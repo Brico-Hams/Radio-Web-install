@@ -33,6 +33,15 @@ jobs:
             args: --preset FieldOps --option ENABLE_FEAT_F4HWN_BEACON=OFF --option ENABLE_VOX=OFF --module satellite
           - variant: spectrum
             args: --preset FieldOps --option ENABLE_FEAT_F4HWN_BEACON=OFF --option ENABLE_VOX=OFF --module spectrum
+          # Compatibility derivatives preserve each upstream preset's default options.
+          - variant: f4hwn-fusion
+            args: --preset Fusion
+          - variant: f4hwn-fieldops
+            args: --preset FieldOps
+          - variant: f4hwn-labs
+            args: --preset Labs
+          - variant: f4hwn-transfer
+            args: --preset Transfer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,7 +81,9 @@ jobs:
           const assert = require("node:assert/strict");
           const { createHash } = require("node:crypto");
           const catalog = require("./precompiled/catalog.json");
-          const entry = catalog.entries.find(item => item.id === `bricohams-${process.env.VARIANT}`);
+          const variant = process.env.VARIANT;
+          const id = variant.startsWith("f4hwn-") ? variant : `bricohams-${variant}`;
+          const entry = catalog.entries.find(item => item.id === id);
           assert(entry, "Missing published firmware entry");
           const directory = path.join(process.env.RUNNER_TEMP, "out/artifacts");
           const info = JSON.parse(fs.readFileSync(path.join(directory, "build-info.json"), "utf8"));
@@ -107,7 +118,11 @@ jobs:
             variant=${dir#firmware/bricohams-firmware-}
             (cd "$dir" && sha256sum --check --quiet SHA256SUMS)
             (cd "$dir" && zip -q -r "$GITHUB_WORKSPACE/upload/bricohams-firmware-$variant-$TAG.zip" .)
-            cp "$dir"/bricohams.*.bin upload/
+            if [[ "$variant" == f4hwn-* ]]; then
+              cp "$dir"/bricohams.*.bin "upload/bricohams.$variant.v6.1.0.bin"
+            else
+              cp "$dir"/bricohams.*.bin upload/
+            fi
           done
           (cd upload && sha256sum -- * > SHA256SUMS-firmware && cat SHA256SUMS-firmware)
       - name: Attach to the release created by the installer workflow
