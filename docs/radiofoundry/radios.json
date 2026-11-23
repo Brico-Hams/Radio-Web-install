@@ -1,0 +1,1012 @@
+[
+  {
+    "id": "dm32",
+    "maker": "Baofeng",
+    "model": "DM-32UV",
+    "also_sold_as": [],
+    "status": "supported",
+    "soc": "Hongruan HR_C7000 (sold by Dahua as DH4570)",
+    "cpu_arch": "C-SKY CK803S",
+    "rf_chips": [
+      "FD6818"
+    ],
+    "display": "color, 240 x 320 (ST7789-class, i8080 bus, RGB565)",
+    "bands_mhz": [
+      "136-174",
+      "400-480"
+    ],
+    "power_w": "1 / 5 W",
+    "program_flash": "1 MB, GD25Q80 class, XIP at 0x03000000",
+    "data_flash": "16 MB SPI NOR, GD25Q128 class (JEDEC accepted: C84018, 852018, EF4018, 684018)",
+    "update_mode": {
+      "keys": [
+        "PTT",
+        "SK1"
+      ],
+      "bootloader_id": "BFUV32-V2"
+    },
+    "stock_versions": [
+      "DM32.01.01.049",
+      "DM32.00.01.046"
+    ],
+    "protected_regions": [
+      {
+        "mem": "data",
+        "start": "0x1000",
+        "end": "0xC9000",
+        "what": "factory calibration: the stock codeplug area's 4 KB page tagged 2, which can be any page of it"
+      },
+      {
+        "mem": "data",
+        "start": "0x710000",
+        "end": "0x711000",
+        "what": "a decoded calibration copy an earlier firmware left, the fallback when no factory page is found"
+      }
+    ],
+    "features": {
+      "fm": "works (work on air; matrix: pass (seed)); TX deviation at 12.5 kHz open",
+      "dmr_voice": "works, needs user-supplied codec from own stock firmware (work on air; matrix: pass (seed))",
+      "subtone_ctcss_dcs": "works (work on air; matrix: pass (seed))",
+      "aprs": "works both ways (work on air; matrix: pass (seed))",
+      "gps": "data works (work on air; matrix: pass (seed)); outdoor fix open per board.toml/radios.json",
+      "hotspot": "works (work on air; matrix: pass (seed))",
+      "split_duplex": "each half works (work on air; matrix: pass (seed)); TX half of a pair not checked",
+      "sfr": "works on SDR bench (measured); matrix: not recorded",
+      "p25": "checked on air against the SDR bench (feature-matrix); matrix: not recorded",
+      "nxdn": "checked on air against the SDR bench (feature-matrix); matrix: not recorded",
+      "nxdn_scrambler": "confirmed on air between DM-32UV radios and a Kenwood 5000-series (dm32-bringup)",
+      "am_rx": "built in, not checked on the radio (not recorded); AM chip hypothesis unverified",
+      "bcast_fm": "built in, not checked on the radio (not recorded)",
+      "vox": "not written",
+      "audio_probe": "not written",
+      "usb": "not supported (no USB data port)",
+      "usb_network": "not supported",
+      "nand_storage": "not supported",
+      "vibrate": "off; part and pin unconfirmed",
+      "migration_tools": "untested on a radio",
+      "serial_loader_install": "measured 2026-10-26"
+    },
+    "open_items": [
+      "Desviación FM TX a 12,5 kHz (1,3 kHz pico frente a 2,5 kHz objetivo)",
+      "Fix GPS en exterior: abierto en radios.json/board.toml, registrado en el bring-up",
+      "Mitad TX de un par split duplex y ambos slots por hotspot duplex",
+      "Fallo de recepción DMR tras horas de uso (2026-10-16), causa desconocida",
+      "AM de aviación y FM de radiodifusión sin comprobar en la radio",
+      "Niveles de potencia DMR no medidos",
+      "Chip y tamaño de la flash de programa sin confirmar",
+      "Motor de vibración no confirmado",
+      "Tiempo de bloqueo del PLL tras cada reajuste (HIL abierto)",
+      "Canales >84, contactos >170 y zonas >28 del codeplug original no se leen"
+    ],
+    "doc": "docs/radiofoundry/dm32.md",
+    "sources": [
+      "boards/dm32/board.toml",
+      "boards/dm32/board.mk",
+      "boards/dm32/config.mk",
+      "boards/dm32/pins.h",
+      "boards/dm32/memory.ld",
+      "data/radios.json",
+      "docs/spec/hardware-dm32.md",
+      "docs/spec/codec-dm32.md",
+      "docs/testing/dm32-bringup.md",
+      "docs/feature-matrix.md",
+      "docs/user/19-moving-from-stock-dm32.md",
+      "docs/user/23-radios.md",
+      "docs/spec/dm32-migration.md",
+      "docs/spec/dm32-stock-codeplug.md",
+      "docs/spec/dm32-stock-cps.md",
+      "docs/spec/radios.md",
+      "docs/user/02-installing.md",
+      "docs/spec/gotchas.md"
+    ]
+  },
+  {
+    "id": "dm1701",
+    "maker": "Baofeng",
+    "model": "DM-1701",
+    "also_sold_as": [
+      "Retevis RT84"
+    ],
+    "status": "supported",
+    "soc": "STM32F405VGTx (LQFP100)",
+    "cpu_arch": "Cortex-M4F",
+    "rf_chips": [
+      "AT1846S (one, VHF and UHF)",
+      "HR_C6000 (DMR baseband)"
+    ],
+    "display": "1.77\" color, 160 × 128 (160 x 120 visible)",
+    "bands_mhz": [
+      "136-174",
+      "400-480"
+    ],
+    "power_w": "1 / 2 / 5 W",
+    "program_flash": "STM32F405 internal flash 1 MB; bootloader sectors 0-2 (0x08000000..0x0800BFFF); application sectors 3-9 0x0800C000..0x080BFFFF (720 KB); RAM 128 KB at 0x20000000, CCM 64 KB at 0x10000000",
+    "data_flash": "16 MB SPI NOR (Winbond W25Q128 class)",
+    "update_mode": {
+      "keys": [
+        "PTT",
+        "SK1"
+      ],
+      "bootloader_id": "0483:DF11 (AnyRoad Technology, Digital Radio in USB mode)"
+    },
+    "stock_versions": [
+      "V02.06 CSV",
+      "V02.06 noCSV",
+      "V02.03 CSV",
+      "V02.03 noCSV",
+      "V02.02 CSV",
+      "V02.01 CSV"
+    ],
+    "protected_regions": [
+      {
+        "mem": "secreg",
+        "start": "0x0",
+        "end": "0x200",
+        "what": "factory calibration in security registers 1 and 2"
+      },
+      {
+        "mem": "secreg",
+        "start": "0x200",
+        "end": "0x300",
+        "what": "factory flags in security register 3: power class, panel type, band limits"
+      }
+    ],
+    "features": {
+      "fm": "works (pass (seed); on air)",
+      "ctcss_dcs": "encode works (on air); decode not run",
+      "dmr_voice": "works (pass (seed); on air), needs user-supplied codec from own stock firmware",
+      "dmr_data_sms_alert_emergency": "works (pass (seed); on air)",
+      "dmr_privacy": "signaling checked (on air (signaling)); scrambling itself not checked",
+      "scan": "works (pass (seed); on air)",
+      "dual_watch": "pseudo, one receiver (pass (seed); on air)",
+      "hotspot": "works (pass (seed))",
+      "hotspot_sfr": "works (passes (2026-10-12)); repeat delay about 210 ms",
+      "standalone_sfr": "open (pass (seed) in matrix; not rechecked with live voice)",
+      "split_duplex": "each half works (pass (seed)); real pair not tested",
+      "usb_network": "works (pass (seed); radio)",
+      "aprs": "packets decode off air (on air); matrix says not recorded",
+      "battery_save": "works (pass (seed); on air)",
+      "vox": "partial (partial)",
+      "p25_nxdn": "checked against the SDR bench (checked on air against the SDR bench), not a live system",
+      "cps_qdmr": "works (radio; pass (seed))",
+      "roaming": "radio settings only (radio); to a repeater not tested (none (rig))",
+      "ip_over_dmr": "end to end not tested; host-tested",
+      "gps": "no module from factory; untested with a module",
+      "vibrate_am_bcast_nand": "unsupported on this hardware (✕)"
+    },
+    "open_items": [
+      "SFR autónomo sin comprobar con voz en directo",
+      "Pareja real de radios en dúplex dividido sin probar",
+      "Itinerancia a repetidor, IP sobre DMR extremo a extremo, VOX con voz y privacidad contra otra radio sin comprobar",
+      "Sin documento de bring-up dm1701-bringup.md",
+      "Niveles de potencia en borrador, sin vatímetro",
+      "GPS sin probar con módulo",
+      "Stub STM32F4 con tested=false",
+      "Contradicciones de reloj HSE y teclas laterales entre fuentes"
+    ],
+    "doc": "docs/radiofoundry/dm1701.md",
+    "sources": [
+      "boards/dm1701/board.toml",
+      "boards/dm1701/board.mk",
+      "boards/dm1701/config.mk",
+      "boards/dm1701/pins.h",
+      "boards/dm1701/memory.ld",
+      "boards/uv380_family/pins.h",
+      "data/radios.json",
+      "docs/spec/hardware-dm1701.md",
+      "docs/spec/codec-dm1701.md",
+      "docs/spec/radios.md",
+      "docs/spec/sfr.md",
+      "docs/spec/md380-migration.md",
+      "docs/feature-matrix.md",
+      "docs/testing/on-air-coverage.md",
+      "docs/user/23-radios.md",
+      "docs/user/02-installing.md"
+    ]
+  },
+  {
+    "id": "dm1801pro",
+    "maker": "Baofeng",
+    "model": "DM-1801 Pro",
+    "also_sold_as": [
+      "Baofeng DM-1801"
+    ],
+    "status": "supported",
+    "soc": "HR_C7000",
+    "cpu_arch": "C-SKY CK803S",
+    "rf_chips": [
+      "FD6818"
+    ],
+    "display": "monochrome, 128 × 64",
+    "bands_mhz": [
+      "136-174",
+      "400-470",
+      "108-136",
+      "65-108"
+    ],
+    "power_w": "L / M / H (radios.json); 7 / 4 / 1 W (radios.md, listado del fabricante)",
+    "program_flash": "1 MB, XIP at 0x03000000; application from 0x0300C000",
+    "data_flash": "16 MB SPI NOR on SPI0 (GD25Q128 / Puya PY25Q128HA)",
+    "update_mode": {
+      "keys": [
+        "PTT",
+        "SK1"
+      ],
+      "bootloader_id": "BF1801-V1"
+    },
+    "stock_versions": [],
+    "protected_regions": [
+      {
+        "mem": "data",
+        "start": "0x1000",
+        "end": "0xC9000",
+        "what": "factory calibration: the stock codeplug area's 4 KB page tagged 2, which can be any page of it (hardware-dm1801pro.md 6.4)"
+      }
+    ],
+    "features": {
+      "fm_rx": "works (pass (seed))",
+      "fm_ctcss_dcs": "works (work on air; subtone pass (seed))",
+      "fm_tx_uhf": "works (measured)",
+      "fm_tx_vhf": "open (not checked on air)",
+      "ref_trim": "works (pass (seed); measured on SDR bench)",
+      "dmr_voice": "works (work on air; pass (seed)); needs user-supplied codec from own stock firmware",
+      "dmr_data_sms": "works (work on air; pass (seed))",
+      "hotspot": "works (work on air; pass (seed))",
+      "sfr": "works (work on air; pass (seed))",
+      "split_duplex": "each half works alone (pass (seed)); real radio pair untested",
+      "net_ppp": "works (pass (seed))",
+      "debuglink": "works (pass (seed))",
+      "aprs_tx": "works per 23-radios.md (aprs not recorded in matrix)",
+      "aprs_rx": "not checked (not recorded)",
+      "vox": "not checked (not recorded)",
+      "airband_am_bcast_fm": "built, not checked on radio (not recorded)",
+      "vibrate": "works (measured; matrix not recorded)",
+      "accelerometer": "responds (measured)",
+      "p25_nxdn": "built, untested on this radio",
+      "gps": "unsupported (no GPS receiver)",
+      "usb": "unsupported (no USB data port)",
+      "lang_zh": "unsupported",
+      "audio_probe": "not written",
+      "power_levels_lmh": "factory calibration; levels 0 and 1 are drafts (unverified)"
+    },
+    "open_items": [
+      "Transmisión VHF sin comprobar en el aire",
+      "VOX sin comprobar",
+      "Recepción APRS, banda aérea y radiodifusión FM sin comprobar en la radio",
+      "Par real de radios en dúplex dividido sin probar",
+      "Niveles de potencia sin vatímetro (L y M a 0.4 dB, H +4.4 dB sobre M en banco SDR)",
+      "Desviación FM a 12.5 kHz y ganancias de micrófono FM sin medir",
+      "Controlador de pantalla y contraste sin identificar",
+      "Si el actualizador del fabricante acepta un archivo BF1801-V1 de RadioFoundry (?)",
+      "Ruta de vuelta al firmware original sin procedimiento confirmado"
+    ],
+    "doc": "docs/radiofoundry/dm1801pro.md",
+    "sources": [
+      "boards/dm1801pro/board.toml",
+      "boards/dm1801pro/board.mk",
+      "boards/dm1801pro/config.mk",
+      "boards/dm1801pro/pins.h",
+      "boards/dm1801pro/memory.ld",
+      "data/radios.json",
+      "docs/spec/hardware-dm1801pro.md",
+      "docs/spec/codec-dm1801pro.md",
+      "docs/testing/dm1801pro-bringup.md",
+      "docs/feature-matrix.md",
+      "docs/spec/radios.md",
+      "docs/user/23-radios.md",
+      "docs/spec/dm32-migration.md",
+      "docs/spec/sfr.md",
+      "docs/testing/on-air-coverage.md"
+    ]
+  },
+  {
+    "id": "db25d",
+    "maker": "Radioddity",
+    "model": "DB25-D PRO",
+    "also_sold_as": [
+      "Kydera CDR-300UV"
+    ],
+    "status": "supported",
+    "soc": "HR_C7000",
+    "cpu_arch": "C-SKY CK803S",
+    "rf_chips": [
+      "BK4819 (main)",
+      "BK4819 (LO)",
+      "FD6818 (older batches D64, D66, D6T)",
+      "0x7813 LO (D64)",
+      "AT1141 LO (D6T)",
+      "RDA5802N (FM broadcast, fitted, not wired)"
+    ],
+    "display": "1.77\" color, 160 × 128 (ST7735S-class, 4-wire serial)",
+    "bands_mhz": [
+      "136-174",
+      "400-480"
+    ],
+    "power_w": "up to 25 W (radios.json); 20 W or 5 W (docs/spec/radios.md)",
+    "program_flash": "2 MB Boya (JEDEC ID 68 40 15), XIP at 0x03000000",
+    "data_flash": "Kioxia TC58CVG1S3HRAIJ 2 Gbit SPI NAND (2 KB pages, 128 KB blocks)",
+    "update_mode": {
+      "keys": [
+        "P1",
+        "power"
+      ],
+      "bootloader_id": "Read_2M_V1.08B"
+    },
+    "stock_versions": [
+      "909E.DBB.EARSAB.018",
+      "909E.DBB.EARSAB.020"
+    ],
+    "protected_regions": [
+      {
+        "mem": "progmem",
+        "start": "0x1FE000",
+        "end": "0x1FF000",
+        "what": "factory calibration, the program flash copy (hardware-db25d.md 6, 6.1)"
+      },
+      {
+        "mem": "nand",
+        "start": "0x0",
+        "end": "0x20000",
+        "what": "the stock firmware's bad-block table in physical block 0 (hardware-db25d.md 6.5; its place inferred from the shared stock NAND driver)"
+      },
+      {
+        "mem": "nand",
+        "start": "0x280000",
+        "end": "0x2E0000",
+        "what": "factory calibration, the NAND copy (logical 0x280000): blocks 20-22, block 21 with no bad block below it, one up for each (hardware-db25d.md 6, 6.5; remapped by the stock bad-block table, inferred from the shared driver)"
+      },
+      {
+        "mem": "nand",
+        "start": "0xF9C0000",
+        "end": "0x10000000",
+        "what": "the stock firmware's reserve pool, the top 10 good blocks: blocks 1998-2047 hold them with up to 40 bad blocks (hardware-db25d.md 6.6)"
+      }
+    ],
+    "features": {
+      "fm_rx": "works (pass (seed))",
+      "fm_tx": "works (measured, SDR bench)",
+      "subtone": "RX CTCSS/DCS works (measured); feature-matrix: not recorded",
+      "ref_trim": "pass (seed)",
+      "dmr_rx": "works (measured; pass (seed))",
+      "dmr_tx": "works (measured, SDR bench)",
+      "dmr_voice": "needs user-supplied codec from own stock firmware; speaker audio not yet heard",
+      "vfo_dmr": "works (pass (seed))",
+      "hotspot": "works, simplex (checked on the radio against SDR bench)",
+      "hotspot_split": "not written",
+      "sfr": "checked on the SDR bench (experimental); repeat test passed 1 of 4",
+      "ppp_network": "works (tested with pppd on the radio); mDNS, TFTP, APRS-IS, KISS, control station not checked",
+      "usrp": "not written",
+      "cps_cable": "works (read/write/verify run on one radio); qdmr not tried",
+      "nand_storage": "mounted clean on owner's radio (measured); survival across power-off not confirmed per feature-matrix",
+      "gps": "module heard (measured); fix not confirmed",
+      "volume": "FM checked on the radio; DMR not checked; steps uncalibrated (unverified)",
+      "hand_mic_keys": "decoded (measured); user guide says not decoded yet",
+      "aprs_rx": "not written",
+      "aprs_igate": "not written",
+      "vox": "not written",
+      "bcast_fm": "not written (chip fitted)",
+      "am_rx": "unsupported",
+      "vibrate": "unsupported",
+      "usb": "unsupported",
+      "lang_zh": "unsupported",
+      "p25_nxdn": "RX on SDR bench; TX on air unconfirmed",
+      "rx_ext": "off by default, not measured on the radio",
+      "dual_watch": "pseudo, one receiver, not checked on air",
+      "variants_D64_D66_D6T": "testing (untested on this hardware)"
+    },
+    "open_items": [
+      "Retevis RT73 sin confirmar como mismo equipo",
+      "Tandas FD6818 (D64, D66, D6T) sin probar en equipo",
+      "Audio DMR por altavoz sin escuchar",
+      "Fix de GPS sin comprobar",
+      "Split duplex del hotspot no escrito",
+      "SFR en hotspot repite la llamada solo 1 de 4 veces",
+      "P25/NXDN TX en el aire sin confirmar",
+      "Versión de firmware real de la PRO (Device Info) por confirmar",
+      "Sin documento de bring-up ni de códec",
+      "Calibración: tablas 0x160/0x1B1/0x2xx sin trazar",
+      "Teclas 15-17 del micro no vistas",
+      "Reinicio ocasional al transmitir (caída de alimentación)"
+    ],
+    "doc": "docs/radiofoundry/db25d.md",
+    "sources": [
+      "boards/db25d/board.toml",
+      "boards/db25d/board.mk",
+      "boards/db25d/config.mk",
+      "boards/db25d/pins.h",
+      "boards/db25d/memory.ld",
+      "data/radios.json",
+      "docs/spec/hardware-db25d.md",
+      "docs/feature-matrix.md",
+      "docs/user/23-radios.md",
+      "docs/spec/radios.md"
+    ]
+  },
+  {
+    "id": "md380",
+    "maker": "TYT",
+    "model": "MD-380",
+    "also_sold_as": [
+      "TYT MD-390",
+      "Retevis RT3"
+    ],
+    "status": "supported",
+    "soc": "STM32F405VGT6",
+    "cpu_arch": "Cortex-M4F",
+    "rf_chips": [
+      "SKY72310-11 synthesizer (unverified as fitted)",
+      "GT3136 FM IF receiver",
+      "HR_C5000 DMR baseband"
+    ],
+    "display": "color, 160 × 128",
+    "bands_mhz": [
+      "400-480",
+      "136-174"
+    ],
+    "power_w": "1 / 5 W",
+    "program_flash": "STM32F405VGT6 1 MB; app sectors 3-10 0x0800C000-0x080DFFFF (848 KB); bootloader sectors 0-2 0x08000000-0x0800BFFF",
+    "data_flash": "Winbond W25Q128FV 16 MB SPI (some early VHF radios 1 MB W25Q80)",
+    "update_mode": {
+      "keys": [
+        "PTT",
+        "SK1"
+      ],
+      "bootloader_id": "0483:DF11 (string 1 \"AnyRoad Technology\", product \"Digital Radio in USB mode\")"
+    },
+    "stock_versions": [
+      "D002.032",
+      "D35.14",
+      "S35.14"
+    ],
+    "protected_regions": [
+      {
+        "mem": "secreg",
+        "start": "0x0",
+        "end": "0x200",
+        "what": "factory calibration in security registers 1 and 2 (hardware-md380.md 11.1)"
+      }
+    ],
+    "features": {
+      "fm": "works (on air 2026-10-18; feature-matrix pass (seed))",
+      "ctcss": "works both ways (on air 2026-10-19)",
+      "dcs_rx": "works (on air 2026-11-02, hardware-md380 6.4); radios.json and 23-radios say not checked",
+      "dcs_tx": "went out inverted, compensated by build default (on air 2026-11-02)",
+      "tone_deviation": "open (SDR 2026-11-02 CTCSS 0.60 kHz peak, DCS ~0.72 kHz)",
+      "dmr_voice": "works on UHF (on air 2026-10-19); needs user-supplied codec from own stock firmware",
+      "dmr_sms": "works (pass (seed))",
+      "dmr_repeater_hotspot": "works (on air)",
+      "codeplug_and_iddb_programming": "works on UHF (web installer run 2026-10-27; migration doc says untested)",
+      "vhf_image": "untested",
+      "ref_trim": "pass (seed)",
+      "gps": "G models only; detected by NMEA; off switch untested on G model (not recorded)",
+      "hotspot": "built in (not recorded)",
+      "usb_network": "built in (not recorded)",
+      "fm_tx_tones": "not written",
+      "dtmf": "not written",
+      "aprs_rx": "not written",
+      "p25": "not written (TX only, AIR_FIT_UNTESTED)",
+      "nxdn": "not written (TX only, AIR_FIT_UNTESTED)",
+      "sfr": "not available (HR_C5000)",
+      "split_duplex": "not written (HR_C6000/HR_C7000 glue only)",
+      "am_rx": "not available",
+      "bcast_fm": "not available",
+      "vibrate": "not available",
+      "lang_zh": "compiles in ci, untested on a radio (contradictory sources)"
+    },
+    "open_items": [
+      "DCS: fuentes contradictorias (no comprobado vs RX funciona/TX invertido)",
+      "Desviación de tono",
+      "Imagen VHF sin probar",
+      "Casi todos los pines '(unverified)'; PA0 vs LED TX",
+      "Códec con D35.14/S35.14 sin probar",
+      "Controlador de pantalla (HX8302A vs GC9xxx/ST7735)",
+      "Polaridades W/N_SW y DMR_SW, curvas RSSI/ruido, plan de frecuencias, escalado APC",
+      "GPS: baudios, polaridad de PD8",
+      "Error de frecuencia 2-2.5 kHz en dos radios (usar Freq trim)",
+      "Entrada al cargador PTT+SK1 'unverified on a radio'",
+      "Potencias 100 mW/500 mW/2.5 W sin vatímetro"
+    ],
+    "doc": "docs/radiofoundry/md380.md",
+    "sources": [
+      "boards/md380/board.toml",
+      "boards/md380/board.mk",
+      "boards/md380/config.mk",
+      "boards/md380/pins.h",
+      "boards/md380/memory.ld",
+      "data/radios.json",
+      "docs/spec/hardware-md380.md",
+      "docs/spec/codec-md380.md",
+      "docs/testing/md380-bringup.md",
+      "docs/feature-matrix.md",
+      "docs/user/18-moving-from-stock-md380.md",
+      "docs/spec/md380-migration.md",
+      "docs/user/23-radios.md",
+      "docs/spec/radios.md"
+    ]
+  },
+  {
+    "id": "mduv380",
+    "maker": "TYT",
+    "model": "MD-UV380",
+    "also_sold_as": [
+      "TYT MD-UV390",
+      "Retevis RT3S",
+      "TYT MD-UV390 Plus 10 W"
+    ],
+    "status": "supported",
+    "soc": "STM32F405VG",
+    "cpu_arch": "Cortex-M4F",
+    "rf_chips": [
+      "HR_C6000",
+      "AT1846S"
+    ],
+    "display": "1.77\" color, 160 × 128",
+    "bands_mhz": [
+      "136-174",
+      "400-480"
+    ],
+    "power_w": "1 / 2 / 5 W (Plus: 10 W)",
+    "program_flash": "1 MB internal flash (STM32F405VG); application sectors 3-9, 0x0800C000 to 0x080BFFFF (720 KB)",
+    "data_flash": "16 MB SPI NOR (25Q128FV per radios.md, unverified)",
+    "update_mode": {
+      "keys": [
+        "PTT",
+        "SK1"
+      ],
+      "bootloader_id": null
+    },
+    "stock_versions": [
+      "V19.26 CSV",
+      "D19.26 REC",
+      "P19.26 CSV-GPS",
+      "S19.26 GPS-REC",
+      "V18.11 CSV",
+      "D18.11 REC",
+      "P18.11 CSV-GPS",
+      "S18.11 GPS-REC",
+      "P18.16 CSV-GPS",
+      "S18.16 GPS-REC",
+      "V18.03 CSV",
+      "D18.03 REC",
+      "P18.03 CSV-GPS",
+      "S18.03 GPS-REC",
+      "V19.06 CSV",
+      "P19.06 CSV-GPS",
+      "P19.33 CSV-GPS",
+      "D19.62 REC",
+      "V19.74 CSV",
+      "D19.74 REC",
+      "P19.74 CSV-GPS",
+      "S19.74 GPS-REC",
+      "10W V19.74 CSV",
+      "10W D19.74 REC",
+      "10W P19.74 CSV-GPS",
+      "10W S19.74 GPS-REC",
+      "V119.33 CSV AES 256",
+      "10W D219.43 REC AES 255",
+      "V219.60 CSV AES 255",
+      "P219.60 CSV-GPS AES 255",
+      "10W S219.43 GPS-REC AES 255",
+      "S219.62 GPS-REC AES 255",
+      "10W D219.71 REC AES 255",
+      "V219.74 CSV AES 255",
+      "D219.74 REC AES 255",
+      "P219.74 CSV-GPS AES 255",
+      "S219.74 GPS-REC AES 255",
+      "10W V219.74 CSV AES 255",
+      "10W D219.74 REC AES 255",
+      "10W P219.74 CSV-GPS AES 255",
+      "10W S219.74 GPS-REC AES 255"
+    ],
+    "protected_regions": [
+      {
+        "mem": "secreg",
+        "start": "0x0",
+        "end": "0x200",
+        "what": "factory calibration in security registers 1 and 2"
+      },
+      {
+        "mem": "secreg",
+        "start": "0x200",
+        "end": "0x300",
+        "what": "factory flags in security register 3: power class, panel type, band limits"
+      }
+    ],
+    "features": {
+      "fm": "built, not recorded (feature matrix: not recorded)",
+      "dmr_voice": "needs user-supplied codec from own stock firmware; not recorded",
+      "dmr_data_sms_scan": "built, not recorded; dual watch 'Not checked on air'",
+      "gps": "G models only, not recorded (unverified)",
+      "aprs": "built, not recorded",
+      "hotspot_split_duplex_sfr": "built, not recorded",
+      "usb_network": "built, not recorded",
+      "volume_from_pc": "yes, as DM-1701 (Not checked on a radio)",
+      "chinese_ui": "off by default; CI compile check only (Untested on a radio)",
+      "10w_detection": "warning only, marker unconfirmed (unverified)",
+      "am_rx": "unsupported (✕)",
+      "bcast_fm": "unsupported (✕)",
+      "vibrate": "unsupported (✕)",
+      "font_xl_font_big": "unsupported (✕)",
+      "nand_storage": "unsupported (✕)",
+      "fault_trace": "unsupported (✕)",
+      "overall": "supported; 'run on radios by community testers' (board.toml) vs 'nothing has run on a radio' (hardware-mduv380)"
+    },
+    "open_items": [
+      "Estado contradictorio: probado por testers vs nada ejecutado en radio",
+      "Marcador de 10 W (byte 0x1C = 0xF4) sin confirmar",
+      "Posición de SK1 respecto a PTT (issue #203)",
+      "Tipos de panel 0-3: MADCTL, RGB/BGR, orientación tipo 2",
+      "Orden de teclas laterales, dirección del codificador, divisor de batería 40.3, rangos de volumen",
+      "Potencia por nivel y factores k sin verificar; ganancia AF DMR del AT1846S",
+      "Bootloader no leído en radio (sin id); stub sin probar (tested=false)",
+      "GPS PA10/PA9 9600 baudios sin confirmar en radio",
+      "Sin tabla de pines propia, sin página de migración, sin vuelta a stock",
+      "Controlador de pantalla: HX8302A (unverified) vs familia ST7735"
+    ],
+    "doc": "docs/radiofoundry/mduv380.md",
+    "sources": [
+      "boards/mduv380/board.toml",
+      "boards/mduv380/board.mk",
+      "boards/mduv380/config.mk",
+      "boards/mduv380/pins.h",
+      "boards/mduv380/memory.ld",
+      "boards/uv380_family/pins.h",
+      "data/radios.json",
+      "docs/spec/hardware-mduv380.md",
+      "docs/spec/codec-mduv380.md",
+      "docs/testing/mduv380-bringup.md",
+      "docs/feature-matrix.md",
+      "docs/user/23-radios.md",
+      "docs/spec/radios.md",
+      "docs/spec/hardware-dm1701.md",
+      "docs/spec/codeplug-stock-tyt.md",
+      "docs/spec/open-firmware-cps.md"
+    ]
+  },
+  {
+    "id": "md9600",
+    "maker": "TYT",
+    "model": "MD-9600",
+    "also_sold_as": [
+      "Retevis RT90"
+    ],
+    "status": "supported",
+    "soc": "STM32F405VGT6",
+    "cpu_arch": null,
+    "rf_chips": [
+      "SKY72310 x2 (V1-V3)",
+      "\"PLL1590\" x2 (V4, part unconfirmed)",
+      "LMX2571 x2 (V4A/V5)",
+      "AK2365A x2 IF (V1-V4)",
+      "HR_C6000 (DMR baseband)"
+    ],
+    "display": "monochrome, 128 × 64 (ST7567)",
+    "bands_mhz": [
+      "136-174",
+      "400-480"
+    ],
+    "power_w": "up to 50 W",
+    "program_flash": "0x0800C000-0x080BFFFF (sectors 3-9, 720 KB); STM32F405VGT6 1 MB internal flash",
+    "data_flash": "25Q128 / W25Q128 class, 16 MB SPI NOR (spi_size 0x1000000)",
+    "update_mode": {
+      "keys": [
+        "P1",
+        "orange (alarm)"
+      ],
+      "bootloader_id": null
+    },
+    "stock_versions": [
+      "03.28 to 06.24 (V1-V3 boards)",
+      "16.24 and 16.45 (V4 boards)",
+      "26.38 to 26.45 and 126.61 (V5 boards)",
+      "26.57 (V4A boards)"
+    ],
+    "protected_regions": [
+      {
+        "mem": "internal flash",
+        "start": "0x08000000",
+        "end": "0x0800C000",
+        "what": "TYT bootloader, sectors 0-2, never written"
+      },
+      {
+        "mem": "SPI flash security registers 1-2",
+        "start": null,
+        "end": null,
+        "what": "factory calibration (512 bytes), read only, never written"
+      },
+      {
+        "mem": "SPI flash security register 3",
+        "start": null,
+        "end": null,
+        "what": "hardware option block (64 bytes), read only, never written"
+      }
+    ],
+    "features": {
+      "boot_usb_debuglink_cps": "works (checked on a V1-V3 radio, 2026-11-02)",
+      "display_keys_encoder_hand_mic": "works (checked on a V1-V3 radio)",
+      "fm_rx_vhf_uhf": "works (checked on a radio; matrix: partial, needs re-run; receive audio overdriven at low volume, open)",
+      "dmr_rx_voice_data": "works (checked on a radio, UHF and VHF); needs user-supplied codec from own stock firmware",
+      "fm_dmr_tx": "works on V1-V3 (checked off air into dummy load; 'work on air' per radios.json); off until enabled in Settings",
+      "power_levels": "checked on a wattmeter on both bands (measured)",
+      "ctcss_dcs": "works (checked off air, 2026-11-03/04)",
+      "aprs": "works per radios.json (matrix: pass, needs re-run); receive untested on air per bring-up",
+      "hotspot_split_duplex_usb_net": "work on air per radios.json (matrix: hotspot pass, needs re-run; split_duplex partial, needs re-run)",
+      "sfr": "unsupported (loses 24 inbound frames, 3 allowed)",
+      "v4_boards": "not tested on a radio",
+      "v4a_v5_boards": "detected; one report of DMR transmit dropping out (#750)",
+      "p25_nxdn": "receive checked on V1-V3 against SDR bench; transmit not checked",
+      "gps": "no module tried; matrix: not recorded",
+      "am_rx_bcast_fm_vibrate_color": "unsupported (hardware)",
+      "rx_ext": "not written"
+    },
+    "open_items": [
+      "Estado en conflicto: supported vs In testing vs hardware doc 'nothing checked'",
+      "Placas V4 sin probar; V4A/V5 con TX DMR cortada (#750)",
+      "SFR pierde tramas entrantes",
+      "Audio de recepción FM saturado a volumen bajo",
+      "Pieza exacta del sintetizador V4 e IF de V5 sin identificar",
+      "Sin detección de lock de sintetizador",
+      "GPS sin probar con módulo",
+      "APRS recepción sin tráfico de prueba",
+      "Sin procedimiento de regreso a firmware original ni página de migración"
+    ],
+    "doc": "docs/radiofoundry/md9600.md",
+    "sources": [
+      "boards/md9600/board.toml",
+      "boards/md9600/board.mk",
+      "boards/md9600/config.mk",
+      "boards/md9600/pins.h",
+      "boards/md9600/memory.ld",
+      "data/radios.json",
+      "docs/spec/hardware-md9600.md",
+      "docs/spec/codec-md9600.md",
+      "docs/testing/md9600-bringup.md",
+      "docs/feature-matrix.md",
+      "docs/user/23-radios.md",
+      "docs/spec/radios.md",
+      "docs/testing/README.md",
+      "docs/spec/hardware-dm1701.md"
+    ]
+  },
+  {
+    "id": "rt10",
+    "maker": "Retevis",
+    "model": "RT10",
+    "also_sold_as": [],
+    "status": "supported",
+    "soc": "HR_C7000",
+    "cpu_arch": "C-SKY CK803S",
+    "rf_chips": [
+      "FD6818"
+    ],
+    "display": "none",
+    "bands_mhz": [
+      "902-928"
+    ],
+    "power_w": "L / H",
+    "program_flash": "2 MB GD25Q16C, XIP at 0x03000000",
+    "data_flash": "2 MB GD25Q16C on SPI0",
+    "update_mode": {
+      "keys": [],
+      "bootloader_id": null
+    },
+    "stock_versions": [],
+    "protected_regions": [
+      {
+        "mem": "data",
+        "start": "0x1FE000",
+        "end": "0x200000",
+        "what": "the activation block (0x1FE000) and the factory calibration (0x1FF000) (hardware-rt10.md 4)"
+      }
+    ],
+    "features": {
+      "boot, host link, stub entry, watchdog, crash log": "works (measured)",
+      "FM receive + CTCSS/DCS decode": "works (measured)",
+      "FM transmit": "works (measured on air)",
+      "DMR transmit and receive": "works (measured on air); needs user-supplied codec from own stock firmware",
+      "DMR microphone": "works (measured)",
+      "speaker": "works (listened to)",
+      "P25 and P25 trunked transmit": "works (measured on air)",
+      "NXDN 4800 bit/s": "works (measured on air)",
+      "NXDN 9600 bit/s": "untested",
+      "P25 trunked receive": "untested",
+      "APRS transmit": "works (hardware-rt10.md 7.2: measured on air; section 9: written)",
+      "APRS receive": "not yet measured on air",
+      "reference trim": "written (untested on air)",
+      "IP data over the air": "works (measured on air)",
+      "PPP": "written, off by default (hardware flaw)",
+      "hotspot": "written, off by default",
+      "hotspot split / USRP": "not written",
+      "VOX / AUDIO_PROBE": "not written",
+      "battery scale, key levels, knob map": "open",
+      "VFO, dual watch, DTMF, UI settings, channel/zone/contact edit, SMS, GPS, AM, FM broadcast, vibration, USB": "unsupported (no display/keypad/hardware)"
+    },
+    "open_items": [
+      "Escala de batería, niveles de teclas y mapa del selector abiertos",
+      "NXDN a 9600 bit/s y P25 troncal en recepción sin probar",
+      "Recepción APRS sin medir en el aire",
+      "PPP y hotspot desactivados por fallo de hardware de la línea del cable",
+      "Stub sin probar (stub_tested false)",
+      "Sin versiones de firmware original ni identificador de bootloader",
+      "Sin documento bring-up ni de códec"
+    ],
+    "doc": "docs/radiofoundry/rt10.md",
+    "sources": [
+      "boards/rt10/board.toml",
+      "boards/rt10/board.mk",
+      "boards/rt10/config.mk",
+      "boards/rt10/pins.h",
+      "boards/rt10/memory.ld",
+      "data/radios.json",
+      "docs/spec/hardware-rt10.md",
+      "docs/feature-matrix.md",
+      "docs/user/23-radios.md",
+      "docs/spec/radios.md"
+    ]
+  },
+  {
+    "id": "anytone",
+    "maker": "Anytone",
+    "model": "AT-D868UV / AT-D878UV / AT-D578UV",
+    "also_sold_as": [
+      "BTECH DMR-6X2",
+      "Alinco DJ-MD5",
+      "Radioddity GD-AT10G",
+      "BTECH DMR-6X2 PRO (planned)",
+      "BridgeCom Maverick (planned)"
+    ],
+    "status": "in-development",
+    "soc": "GD32F303VET6 / GD32F303VGT6 (868, 878); GD32F303VKT6 then Artery AT32F435/437 after 2022-07-01 (578)",
+    "cpu_arch": null,
+    "rf_chips": [
+      "AT1846S (868, 878)",
+      "4x QA4818N, AT1846S-compatible (578)",
+      "Sicomm SCT3258 DMR baseband (vocoder inside)",
+      "TI TLV320AIC3204 audio codec",
+      "RDA5802N FM broadcast"
+    ],
+    "display": "868: ST7735S-compatible 128x160 RGB565, 8-bit 8080 parallel bus; 878: 1.77\" color TFT 160x128 (unverified), controller not found; 578: not found",
+    "bands_mhz": [],
+    "power_w": null,
+    "program_flash": "GD32F303VET6 512 KB (64 KB RAM); GD32F303VGT6 1 MB (96 KB RAM); GD32F303VKT6 3 MB (96 KB RAM); bootloader 0x08000000-0x08003FFF, app from 0x08004000 (868/878) or 0x08006000 (578)",
+    "data_flash": "SPI NAND: 1 Gbit (868, 878), 2 Gbit (878UVII, 578)",
+    "update_mode": {
+      "keys": [
+        "PTT",
+        "PF3 (868/878)",
+        "MENU + EXIT (578)"
+      ],
+      "bootloader_id": null
+    },
+    "stock_versions": [
+      "D868UVE FW 1.40",
+      "D868UVE FW 2.40",
+      "D878UV PLUS 3.08N",
+      "D878UVII PLUS 3.08N",
+      "D578UV PLUS 2.08",
+      "AT-D578 PRO 1.21",
+      "D578UV2 GD 2.08",
+      "D578UV2 AT 2.08"
+    ],
+    "protected_regions": [
+      {
+        "mem": "SPI NAND",
+        "start": "0x02F60000",
+        "end": null,
+        "what": "calibration, primary copy"
+      },
+      {
+        "mem": "SPI NAND",
+        "start": "0x02F80000",
+        "end": null,
+        "what": "calibration, fallback copy"
+      },
+      {
+        "mem": "SPI NAND",
+        "start": "0x02501000",
+        "end": null,
+        "what": "radio settings record (34 bytes), A/B pair"
+      },
+      {
+        "mem": "SPI NAND",
+        "start": "0x02521000",
+        "end": null,
+        "what": "radio settings record (34 bytes), A/B pair"
+      }
+    ],
+    "features": {
+      "RadioFoundry firmware on radio": "no board; port in progress (PR #291), no tests",
+      "USB CDC update mode": "documented (unverified)",
+      "SWD without read-out protection": "on documented units (unverified)",
+      "DMR voice": "needs Sicomm boot block supplied by user from own radio; no vocoder codec in MCU (unverified)",
+      "Voice calls, talker alias, GPS in layer 2 mode": "yes (analysis, not tested)",
+      "CSBK / data / SMS / LRRP / ARS": "likely (to confirm)",
+      "Basic privacy": "not possible unless coded voice passes in DMR mode (unverified)",
+      "Hotspot voice bridge": "not possible unless coded voice passes in DMR mode",
+      "True dual receive (D578UV)": "hardware only (unverified), no support"
+    },
+    "open_items": [
+      "Sin placa ni firmware RadioFoundry; port PR #291 en curso",
+      "Mapas de pines de 878, 578 y AT32F43x sin registrar; el del 868 es unverified",
+      "Bandas, potencia y id del bootloader no indicados",
+      "Paso de voz codificada en modo DMR por confirmar",
+      "Formato .CDD y comprobación de identidad del modelo abiertos",
+      "Protección de lectura actual y accesibilidad de BOOT0 desconocidas",
+      "MCU de la 878UVII sin identificar",
+      "Lectura de calibración por USB sin confirmar",
+      "No hay procedimiento de vuelta a stock, migración ni codeplug"
+    ],
+    "doc": "docs/radiofoundry/anytone.md",
+    "sources": [
+      "docs/spec/hardware-anytone.md",
+      "data/radios.json",
+      "docs/spec/radios.md",
+      "docs/user/23-radios.md",
+      "docs/feature-matrix.md",
+      "docs/user/09-dmr.md",
+      "docs/spec/dmr-data.md",
+      "docs/user/22-glossary.md",
+      "docs/testing/backlight-curve.md",
+      "docs/testing/dm32-bringup.md",
+      "docs/testing/md380-bringup.md"
+    ]
+  },
+  {
+    "id": "gd88",
+    "maker": "Radioddity",
+    "model": "GD-88",
+    "also_sold_as": [
+      "Kydera DR-880UV"
+    ],
+    "status": "in-development",
+    "soc": "Two HR_C7000 (A and B), per hardware-gd88.md; radios.md: 'HR_C7000 class SoC (unverified)', no public source confirms two chips",
+    "cpu_arch": "C-SKY CK803S",
+    "rf_chips": [],
+    "display": "2\" color TFT (controller not confirmed)",
+    "bands_mhz": [
+      "136-174",
+      "400-480"
+    ],
+    "power_w": "2.5/7 W",
+    "program_flash": null,
+    "data_flash": "One SPI NAND per SoC, TC58 family (Toshiba TC58CVG1S3HRAIJ) (unverified)",
+    "update_mode": {
+      "keys": [
+        "P2"
+      ],
+      "bootloader_id": null
+    },
+    "stock_versions": [],
+    "protected_regions": [],
+    "features": {
+      "RadioFoundry port": "in progress (PR #132; builds, host tests)",
+      "programming/update": "USB-serial cable on K1 jack to SoC A UART1, 115200 (described; no USB port)",
+      "dual receiver": "planned via board.rx2 (unverified)",
+      "GPS": "built in on A (module not confirmed)",
+      "FM broadcast": "receiver on A (chip not confirmed)",
+      "DMR voice": "needs user-supplied codec from own stock firmware",
+      "APRS": "built in per product page (not tested in RadioFoundry)"
+    },
+    "open_items": [
+      "Confirmar cantidad e identidad de los SoC",
+      "Chips RF y controlador de pantalla desconocidos",
+      "Cableado del K1 hacia SoC B y nivel eléctrico",
+      "Chip convertidor del cable",
+      "Destino de UART0 para recuperación ROM",
+      "Sin bring-up, códec, migración, versiones stock ni ID de bootloader",
+      "Sin regiones protegidas ni direcciones de calibración"
+    ],
+    "doc": "docs/radiofoundry/gd88.md",
+    "sources": [
+      "docs/spec/hardware-gd88.md",
+      "data/radios.json",
+      "docs/spec/radios.md",
+      "docs/user/23-radios.md",
+      "docs/spec/debuglink.md",
+      "docs/spec/rx2-link.md",
+      "docs/spec/radio-features.md",
+      "docs/spec/hardware-anytone.md",
+      "docs/feature-matrix.md"
+    ]
+  }
+]
