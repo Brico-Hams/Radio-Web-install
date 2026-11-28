@@ -511,7 +511,11 @@ class ProfileActivity : LocalizedActivity() {
             // The BLE link is scanned and opened by the radio's own screen (the RT-S10 gets the read-only probe).
             CatTransport.BLE -> {
                 message(getString(R.string.profile_test_ble))
-                val screen = if (profile.radio == ProfileRadio.RTS10) RtS10Activity::class.java else Rt950Activity::class.java
+                val screen = when (profile.radio) {
+                    ProfileRadio.RTS10 -> RtS10Activity::class.java
+                    ProfileRadio.RT950_FERRITE -> org.bricohams.radiolink.FerriteLinkActivity::class.java
+                    else -> Rt950Activity::class.java
+                }
                 startActivity(Intent(this, screen))
             }
             CatTransport.NETWORK -> runNetworkProbe(profile)

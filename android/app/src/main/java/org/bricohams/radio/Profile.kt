@@ -26,13 +26,18 @@ enum class Tool(val label: Int, val activity: Class<out Activity>) {
     LIVE_AUDIO(R.string.home_open_live, LiveAudioActivity::class.java),
     ROTOR(R.string.rotor_title, RotorActivity::class.java),
     RADIO_TOOLS(R.string.tools_title, ToolsActivity::class.java),
-    ANTENNA(R.string.antenna_title, AntennaActivity::class.java)
+    ANTENNA(R.string.antenna_title, AntennaActivity::class.java),
+    FERRITE_LINK(R.string.home_open_ferrite_link, org.bricohams.radiolink.FerriteLinkActivity::class.java),
+    FERRITE_SAT(R.string.home_open_ferrite_sat, org.bricohams.radiolink.FerriteSatelliteActivity::class.java),
+    FERRITE_PACKAGES(R.string.home_open_ferrite_packages, org.bricohams.radiolink.FerritePackagesActivity::class.java),
+    FOX_HUNT(R.string.home_open_fox_hunt, org.bricohams.foxhunt.FoxHuntActivity::class.java),
+    REMOTE_V2(R.string.home_open_remote_v2, org.bricohams.radiolink.RemoteStationV2Activity::class.java)
 }
 
 // Phone-side tools that work with any radio: SstvActivity decodes WAV files, LiveAudioActivity uses the phone microphone,
 // RotorActivity talks to the separate BricoHams AZ/EL rotor (RotorBle / RotorClient), ToolsActivity is offline calculators,
 // AntennaActivity is the offline antenna designer (it only reads SWR when the profile radio has a sourced meter command).
-private val ANY_RADIO = setOf(Tool.SSTV, Tool.LIVE_AUDIO, Tool.ROTOR, Tool.RADIO_TOOLS, Tool.ANTENNA)
+private val ANY_RADIO = setOf(Tool.SSTV, Tool.LIVE_AUDIO, Tool.ROTOR, Tool.RADIO_TOOLS, Tool.ANTENNA, Tool.REMOTE_V2)
 
 /**
  * Single capability table: the radios the code supports and the tools each one can use. Every entry cites the class that
@@ -71,6 +76,10 @@ enum class ProfileRadio(
     OPENGD77(null, "OpenGD77 (GD-77, DM-1801, RD-5R, MD-UV380, ...)", listOf(CatTransport.USB_CDC), setOf(Tool.GD77)),
     // Rt950Ble / Rt950Activity, AprsChatRadios (BLE KISS link), template profile "rt950pro".
     RT950(null, "Radtel RT-950 Pro", listOf(CatTransport.BLE), setOf(Tool.RT950, Tool.APRS_CHAT, Tool.TEMPLATES)),
+    // Radtel RT-950 running the BricoHams Ferrite firmware: Ferrite Link over BLE (org.bricohams.radiolink.FerriteSession),
+    // satellite CAT only while this profile is active, FPKG installer and the Fox Hunt NFC client.
+    RT950_FERRITE(null, "Radtel RT-950 (Ferrite)", listOf(CatTransport.BLE),
+        setOf(Tool.FERRITE_LINK, Tool.FERRITE_SAT, Tool.FERRITE_PACKAGES, Tool.FOX_HUNT)),
     // The RT-S10 Bluetooth protocol is undocumented: RtS10Activity is a read-only probe (GATT listing and, on request,
     // the identification handshake only). No channels, no APRS, no templates, no writes.
     RTS10(null, "Radtel RT-S10 (Bluetooth, experimental)", listOf(CatTransport.BLE), setOf(Tool.RTS10)),

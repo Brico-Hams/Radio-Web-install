@@ -19,6 +19,62 @@ class Ed25519Test {
         assertFalse(Ed25519.verify(publicKey, byteArrayOf(1), signature))
     }
 
+    private fun jdkSigned(message: ByteArray): Triple<ByteArray, ByteArray, ByteArray> {
+        val pair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
+        val publicKey = pair.public.encoded.let { it.copyOfRange(it.size - 32, it.size) }
+        val signature = Signature.getInstance("Ed25519").run { initSign(pair.private); update(message); sign() }
+        return Triple(publicKey, message, signature)
+    }
+
+    @Test
+    fun platformPathAcceptsAndRejectsLikeTheFallback() {
+        val (publicKey, message, signature) = jdkSigned("platform".toByteArray())
+        var calls = 0
+        Ed25519.platform = PlatformEd25519 { k, m, s -> calls++; JcaEd25519.verify(k, m, s) }
+        try {
+            assertTrue(Ed25519.verify(publicKey, message, signature))
+            assertFalse(Ed25519.verify(publicKey, "other".toByteArray(), signature))
+            assertTrue(calls == 2)
+        } finally {
+            Ed25519.platform = null
+        }
+    }
+
+    @Test
+    fun platformRejectionIsFinalAndUnavailablePlatformFallsBack() {
+        val (publicKey, message, signature) = jdkSigned("fallback".toByteArray())
+        try {
+            Ed25519.platform = PlatformEd25519 { _, _, _ -> false }
+            assertFalse(Ed25519.verify(publicKey, message, signature))
+            Ed25519.platform = PlatformEd25519 { _, _, _ -> null }
+            assertTrue(Ed25519.verify(publicKey, message, signature))
+            Ed25519.platform = PlatformEd25519 { _, _, _ -> throw IllegalStateException("provider broken") }
+            assertTrue(Ed25519.verify(publicKey, message, signature))
+        } finally {
+            Ed25519.platform = null
+        }
+    }
+
+    @Test
+    fun strictChecksRunBeforeThePlatformIsAsked() {
+        val (publicKey, message, signature) = jdkSigned("strict".toByteArray())
+        var asked = false
+        Ed25519.platform = PlatformEd25519 { _, _, _ -> asked = true; true }
+        try {
+            val identity = ByteArray(32).also { it[0] = 1 }
+            assertFalse(Ed25519.verify(identity, message, signature))
+            assertFalse(Ed25519.verify(publicKey, message, signature.copyOf().also { for (i in 32..63) it[i] = 0xff.toByte() }))
+            assertFalse(asked)
+        } finally {
+            Ed25519.platform = null
+        }
+    }
+
+    @Test
+    fun platformIsOnlyUsedFromApi33() {
+        assertFalse(Ed25519.usesPlatform())
+    }
+
     @Test
     fun jdkSignaturesVerifyAndTamperingIsRejected() {
         val pair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
