@@ -316,6 +316,11 @@ class MainActivity : LocalizedActivity() {
         Tool.ROTOR -> ToolInfo(R.drawable.ic_satellite, R.string.tool_rotor_title, R.string.tool_rotor_desc, R.string.tool_rotor_help, "ayuda-android")
         Tool.RADIO_TOOLS -> ToolInfo(R.drawable.ic_tools, R.string.tool_radio_tools_title, R.string.tool_radio_tools_desc, R.string.tool_radio_tools_help, "ayuda-android")
         Tool.ANTENNA -> ToolInfo(R.drawable.ic_antenna, R.string.tool_antenna_title, R.string.tool_antenna_desc, R.string.tool_antenna_help, "ayuda-android")
+        Tool.FERRITE_LINK -> ToolInfo(R.drawable.ic_radio, R.string.tool_ferrite_link_title, R.string.tool_ferrite_link_desc, R.string.tool_ferrite_link_help, "ayuda-android")
+        Tool.FERRITE_SAT -> ToolInfo(R.drawable.ic_satellite, R.string.tool_ferrite_sat_title, R.string.tool_ferrite_sat_desc, R.string.tool_ferrite_sat_help, "ayuda-android")
+        Tool.FERRITE_PACKAGES -> ToolInfo(R.drawable.ic_tools, R.string.tool_ferrite_packages_title, R.string.tool_ferrite_packages_desc, R.string.tool_ferrite_packages_help, "ayuda-android")
+        Tool.FOX_HUNT -> ToolInfo(R.drawable.ic_antenna, R.string.tool_fox_hunt_title, R.string.tool_fox_hunt_desc, R.string.tool_fox_hunt_help, "ayuda-android")
+        Tool.REMOTE_V2 -> ToolInfo(R.drawable.ic_radio, R.string.tool_remote_v2_title, R.string.tool_remote_v2_desc, R.string.tool_remote_v2_help, "ayuda-android")
     }
 
     private fun home() {
@@ -392,15 +397,15 @@ class MainActivity : LocalizedActivity() {
         fun fixed(tag: String, icon: Int, title: Int, desc: Int, help: Int, page: String, open: () -> Unit) =
             BrandUi.tile(this, tag, icon, getString(title), getString(desc), getString(help), page, open)
 
-        group(R.string.home_group_station, R.string.home_group_station_help, Tool.RADIO_TOOLS, Tool.ANTENNA,
+        group(R.string.home_group_station, R.string.home_group_station_help, Tool.RADIO_TOOLS, Tool.ANTENNA, Tool.REMOTE_V2,
             fixed("tool_remote_shack", R.drawable.ic_radio, R.string.tool_remote_title, R.string.tool_remote_desc,
                 R.string.tool_remote_help, "ayuda-android") { startActivity(Intent(this, RemoteShackActivity::class.java)) })
         group(R.string.home_group_radio, R.string.home_group_radio_help,
-            Tool.RIG_CAT, Tool.UVK5_CAT, Tool.RT950, Tool.RTS10, Tool.GD77)
+            Tool.RIG_CAT, Tool.UVK5_CAT, Tool.RT950, Tool.RTS10, Tool.GD77, Tool.FERRITE_LINK, Tool.FERRITE_PACKAGES, Tool.FOX_HUNT)
         group(R.string.home_group_satellites, R.string.home_group_satellites_help,
             fixed("tool_satellites", R.drawable.ic_satellite, R.string.tool_satellites_title, R.string.tool_satellites_desc,
                 R.string.tool_satellites_help, "ayuda-iniciacion-satelite") { startActivity(Intent(this, SatelliteActivity::class.java)) },
-            Tool.ROTOR)
+            Tool.ROTOR, Tool.FERRITE_SAT)
         group(R.string.home_group_digital, R.string.home_group_digital_help,
             fixed("tool_ftx", R.drawable.ic_digital, R.string.tool_ftx_title, R.string.tool_ftx_desc, R.string.tool_ftx_help, "ayuda-ftx1") {
                 startActivity(Intent(this, FtxActivity::class.java))
