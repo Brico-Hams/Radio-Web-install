@@ -1,0 +1,14 @@
+{
+  "generator": "bricohams-remote-station bricohams_station/protocol.py (protocol v2), key = bytes 1..32; test data only",
+  "key": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
+  "cid": "web-1",
+  "nc": "00112233445566778899aabbccddeeff",
+  "na": "ffeeddccbbaa99887766554433221100",
+  "sid": "0123456789abcdef",
+  "srv": "7fb3154337070ddf37a2182e8f50e6a584d83d394a367249b2e4424f4c0a91de",
+  "cli": "05ab013e60647dd3c84abe1ff3d8ad26a813da6766d545ab56b58edeac570679",
+  "skey": "ef7049b721ad9f2837f4db3bc6184cf0a6bce9eaef2e34179ae7fe59cea8c297",
+  "canonical": "{\"args\":{\"hz\":14074000,\"note\":\"caf\\u00e9 \\\"q\\\" \\u00e9\\u4e2d\\ud83d\\ude00 \\u007f\\u0001\"},\"op\":\"rig.set_freq\",\"req\":\"abc\",\"seq\":3,\"sid\":\"0123456789abcdef\",\"t\":\"req\",\"ts\":1788000000,\"v\":2}",
+  "mac": "61ad236ef841f5d781f034b801321b08465f7e46dca909c16221e4a68e9de5ad",
+  "frame": {"v": 2, "t": "req", "sid": "0123456789abcdef", "seq": 3, "req": "abc", "ts": 1788000000, "op": "rig.set_freq", "args": {"hz": 14074000, "note": "caf\u00e9 \"q\" \u00e9\u4e2d\ud83d\ude00 \u007f\u0001"}}
+}

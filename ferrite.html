@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Ferrite RT-950 | Bricohams Radio Workspace</title>
+  <!-- connect-src is wider than the other pages on purpose: the remote-station gateway and the Fox Hunt server are user-supplied
+       addresses. They are validated in code (overlay-only for the station, HTTPS-only for Fox Hunt) before any request. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self' https: wss: ws:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="bricohams-logo.png" type="image/png">
+  <link rel="stylesheet" href="styles.css">
+  <script src="appearance.js" defer></script>
+  <script src="radio-core.js" defer></script>
+  <script src="runtime-mode.js" defer></script>
+  <script src="ui-translations.js" defer></script>
+  <script src="ferrite-translations.js" defer></script>
+  <script src="ui-i18n.js" defer></script>
+  <script src="ferrite-hash.js" defer></script>
+  <script src="ferrite-fpkg.js" defer></script>
+  <script src="ferrite-link.js" defer></script>
+  <script src="ferrite-aprs.js" defer></script>
+  <script src="ferrite-remote.js" defer></script>
+  <script src="ferrite-foxhunt.js" defer></script>
+  <script src="ferrite-ui.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body data-page="ferrite">
+  <a class="skip" href="#main">Saltar al contenido</a>
+  <div id="app"></div>
+  <template id="ferrite-content">
+    <section class="hero"><span class="eyebrow accent">FERRITE RT-950 - PRUEBA</span>
+      <h1>Radtel RT-950 con firmware Ferrite</h1>
+      <p>Canales, contactos, hora UTC, paquetes de apps, mensajes APRS, estacion remota y Fox Hunt. Compilacion de prueba: no validada en radio real.</p>
+    </section>
+    <aside class="notice"><div><h2>Limites</h2>
+      <p>Solo para el firmware Ferrite del RT-950. Nunca uses este formato con Quansheng, F4HWN o Falcon. Si el radio no se identifica como Ferrite, la escritura queda bloqueada. No se transmite ni se activa PTT desde esta pagina.</p></div></aside>
+
+    <section class="panel" id="fx-link">
+      <h2>Enlace Bluetooth y perfil</h2>
+      <p id="fx-link-status" role="status">Sin conexion.</p>
+      <p><button class="button" id="fx-connect" type="button">Conectar por Bluetooth</button>
+        <button class="button secondary" id="fx-read-channels" type="button" disabled>Leer canales</button>
+        <button class="button secondary" id="fx-read-contacts" type="button" disabled>Leer contactos</button>
+        <button class="button secondary" id="fx-snapshot" type="button" disabled>Exportar copia (JSON)</button></p>
+      <table class="table" id="fx-channels"><caption>Canales leidos</caption><thead><tr><th>N.</th><th>Nombre</th><th>RX (MHz)</th></tr></thead><tbody></tbody></table>
+      <p><label>Canal <input id="fx-ch-index" type="number" min="0" max="3999" inputmode="numeric"></label>
+        <label>Nombre <input id="fx-ch-name" maxlength="16" autocomplete="off"></label>
+        <label>RX (MHz) <input id="fx-ch-rx" inputmode="decimal" autocomplete="off"></label>
+        <button class="button" id="fx-ch-write" type="button" disabled>Escribir y verificar canal</button></p>
+      <p><label>Indicativo <input id="fx-ct-call" maxlength="9" autocomplete="off"></label>
+        <label>Nombre <input id="fx-ct-name" maxlength="12" autocomplete="off"></label>
+        <button class="button" id="fx-ct-save" type="button" disabled>Guardar contacto</button></p>
+      <ul id="fx-contacts"></ul>
+      <p id="fx-clock-status" role="status">Hora del radio: sin leer.</p>
+      <p><button class="button secondary" id="fx-clock-read" type="button" disabled>Leer hora</button>
+        <button class="button" id="fx-clock-set" type="button" disabled>Poner hora UTC del equipo</button></p>
+    </section>
+
+    <section class="panel" id="fx-packages">
+      <h2>Paquetes de apps Ferrite (FPKG)</h2>
+      <p>Valida el paquete con las mismas reglas que el firmware: firma Ed25519, hash, modelo, revision, ABI, permisos y proteccion contra versiones anteriores. Ante cualquier duda se rechaza.</p>
+      <p><label>Clave publica de confianza (hex, 64 caracteres) <input id="fx-pk" maxlength="64" autocomplete="off" spellcheck="false"></label></p>
+      <p><label>Modelo <input id="fx-id-model" value="Radtel RT-950 Pro"></label>
+        <label>Rev. HW <input id="fx-id-hw" type="number" min="0" max="15"></label>
+        <label>ABI <input id="fx-id-abi" type="number" min="1"></label>
+        <label>API <input id="fx-id-api" type="number" min="1"></label>
+        <label>Permisos concedidos <input id="fx-id-perm" type="number" min="0" max="15" value="0"></label>
+        <label>Estado max. (bytes) <input id="fx-id-state" type="number" min="0"></label>
+        <label>Carga max. (bytes) <input id="fx-id-payload" type="number" min="0"></label></p>
+      <p><label>Archivo .fpkg <input id="fx-pkg-file" type="file" accept=".fpkg"></label>
+        <button class="button" id="fx-pkg-check" type="button">Validar paquete</button>
+        <button class="button secondary" id="fx-pkg-install" type="button" disabled>Instalar (bloqueado)</button></p>
+      <p id="fx-pkg-result" role="status">Sin paquete.</p>
+      <p class="muted">La instalacion real esta bloqueada: el firmware actual no tiene cargador de paquetes ni expone la identidad del radio.</p>
+      <ul id="fx-catalog"></ul>
+    </section>
+
+    <section class="panel" id="fx-aprs">
+      <h2>Mensajes APRS</h2>
+      <p><label>Destinatario <input id="fx-aprs-to" maxlength="9" autocomplete="off"></label>
+        <label>Mensaje <input id="fx-aprs-text" maxlength="67" autocomplete="off"></label>
+        <span id="fx-aprs-count" aria-live="polite">0/67</span>
+        <button class="button" id="fx-aprs-send" type="button" disabled>Enviar</button>
+        <button class="button secondary" id="fx-aprs-poll" type="button" disabled>Leer bandeja</button></p>
+      <p id="fx-aprs-preview" class="muted"></p>
+      <ul id="fx-aprs-list"></ul>
+    </section>
+
+    <section class="panel" id="fx-remote">
+      <h2>Estacion remota (protocolo v2)</h2>
+      <p>Solo por direccion de la red privada (Tailscale u onion) o local. Primero se lee el estado; los controles se habilitan despues y piden confirmacion. TX y amplificador exigen el rol tx_operator.</p>
+      <p><label>Pasarela (ws://100.x.y.z:puerto o wss://equipo.ts.net) <input id="fx-rm-url" autocomplete="off"></label>
+        <label>ID de cliente <input id="fx-rm-client" value="web-1" maxlength="32"></label>
+        <label>Clave de cliente (hex) <input id="fx-rm-key" type="password" autocomplete="off"></label>
+        <button class="button" id="fx-rm-connect" type="button">Conectar</button>
+        <button class="button secondary" id="fx-rm-close" type="button" disabled>Desconectar</button></p>
+      <p id="fx-rm-status" role="status">Sin conexion.</p>
+      <pre id="fx-rm-state"></pre>
+      <div id="fx-rm-controls"></div>
+    </section>
+
+    <section class="panel" id="fx-fox">
+      <h2>Fox Hunt</h2>
+      <p id="fx-fox-node">Nodo: sin crear.</p>
+      <p><label>Servidor (HTTPS) <input id="fx-fox-url" autocomplete="off"></label>
+        <label>Jugador <input id="fx-fox-player" maxlength="24" autocomplete="off"></label>
+        <label>Zorro <input id="fx-fox-fox" maxlength="8" autocomplete="off"></label>
+        <button class="button secondary" id="fx-fox-game" type="button">Aplicar partida</button></p>
+      <p><label>UID de la etiqueta (hex) <input id="fx-fox-uid" autocomplete="off" spellcheck="false"></label>
+        <button class="button" id="fx-fox-tag" type="button">Registrar etiqueta</button>
+        <button class="button secondary" id="fx-fox-nfc" type="button" hidden>Leer NFC</button>
+        <button class="button secondary" id="fx-fox-sync" type="button">Sincronizar</button></p>
+      <p id="fx-fox-status" role="status">Cola: 0 pendientes, 0 aparcados.</p>
+      <p class="muted">La hora procede del equipo (no verificada por GPS). La posicion se queda en el dispositivo.</p>
+    </section>
+  </template>
+  <noscript>Esta pagina necesita JavaScript.</noscript>
+</body>
+</html>

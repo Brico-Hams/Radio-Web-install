@@ -118,6 +118,7 @@ const anytoneTemplate = document.getElementById("anytone-content");
 const ftx1Template = document.getElementById("ftx1-content");
 const icomTemplate = document.getElementById("icom-content");
 const stationTemplate = document.getElementById("station-content");
+const ferriteTemplate = document.getElementById("ferrite-content");
 const external = 'target="_blank" rel="noopener noreferrer"';
 // Quansheng shows one view at a time (no in-page anchors); the other pages keep scrolling to the step.
 const steps = page === "quansheng"
@@ -150,7 +151,7 @@ const navItem = (file, label, key, extra = "", children = "", itemAttrs = "") =>
 const nav = (key, label) => navItem(`${key}.html`, label, key);
 const sidebarNav = () => `<nav aria-label="Navegacion principal"><ul class="nav-list">${navItem("index.html", "Inicio", "home")}${navItem("herramientas.html", "Estacion", "estacion", page === "herramientas" ? ' class="nav-ancestor"' : "",
   `<ul class="nav-sub" aria-label="Herramientas de estacion">${navItem("herramientas.html", "Herramientas de radio", "herramientas", "", "", DESKTOP_ONLY)}${navItem("remoto.html", "Remote shack", "remoto", "", "", DESKTOP_ONLY)}</ul>`, DESKTOP_ONLY)}${navItem("satelites.html", "Satelites", "satelites")}${navItem("antenna.html", "Antenas", "antenas")}${navItem("radios.html", "Radios", "radios", isModel ? ' class="nav-ancestor"' : "",
-  `<ul class="nav-sub" aria-label="Modelos de radio">${nav("opengd77", "OpenGD77")}${nav("quansheng", "Quansheng")}${nav("anytone", "AnyTone Beta")}${nav("ftx1", "Yaesu FTX-1")}${nav("icom", "Icom transversores")}</ul>`)}${navItem("station.html", "Estación remota (host/agente Python)", "station")}${navItem("ayuda.html", "Ayuda", "ayuda")}</ul></nav>`;
+  `<ul class="nav-sub" aria-label="Modelos de radio">${nav("opengd77", "OpenGD77")}${nav("quansheng", "Quansheng")}${nav("anytone", "AnyTone Beta")}${nav("ftx1", "Yaesu FTX-1")}${nav("icom", "Icom transversores")}</ul>`)}${navItem("station.html", "Estación remota (host/agente Python)", "station")}${navItem("ferrite.html", "Ferrite RT-950", "ferrite")}${navItem("ayuda.html", "Ayuda", "ayuda")}</ul></nav>`;
 function readStorage(key) {
   try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
 }
@@ -283,9 +284,9 @@ document.getElementById("app").innerHTML = `
   <div id="nav-backdrop" class="nav-backdrop" hidden></div>
   <div class="workspace"><header class="topbar">
     <button id="nav-toggle" class="button secondary nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false"><span aria-hidden="true">&#9776;</span> Menú</button>
-    <div class="topbar-left"><span class="crumb">${BRAND.name} <span class="breadcrumb">/ ${current ? current.name : stationTemplate ? "Estación remota (host/agente Python)" : anytoneTemplate ? "AnyTone Beta" : ftx1Template ? "Yaesu FTX-1" : icomTemplate ? "Icom transversores" : helpTemplate ? "Ayuda y soporte" : page === "satelites" ? "Satelites" : page === "antenas" ? "Antenas" : page === "herramientas" ? "Estacion / Herramientas de radio" : page === "radios" ? "Radios" : "Inicio"}</span></span>${current ? '<span class="topbar-status"><span class="status-dot" aria-hidden="true"></span><span id="topbar-status">Sin conexion.</span></span>' : ""}</div>
+    <div class="topbar-left"><span class="crumb">${BRAND.name} <span class="breadcrumb">/ ${current ? current.name : ferriteTemplate ? "Ferrite RT-950" : stationTemplate ? "Estación remota (host/agente Python)" : anytoneTemplate ? "AnyTone Beta" : ftx1Template ? "Yaesu FTX-1" : icomTemplate ? "Icom transversores" : helpTemplate ? "Ayuda y soporte" : page === "satelites" ? "Satelites" : page === "antenas" ? "Antenas" : page === "herramientas" ? "Estacion / Herramientas de radio" : page === "radios" ? "Radios" : "Inicio"}</span></span>${current ? '<span class="topbar-status"><span class="status-dot" aria-hidden="true"></span><span id="topbar-status">Sin conexion.</span></span>' : ""}</div>
     <div class="topbar-right"><span class="pill">BETA - EN VALIDACION</span><span id="mode-badge" class="mode-badge"></span><span class="local-badge">SIN CUENTA &middot; SIN SUBIDAS</span>${current ? '<button id="topbar-connect" class="button primary topbar-connect" type="button" disabled><span aria-hidden="true">⌁</span> Conectar</button>' : ""}</div></header>
-  <main id="main">${current ? detail(current) : stationTemplate || helpTemplate || anytoneTemplate || ftx1Template || icomTemplate || page === "satelites" || page === "antenas" || page === "herramientas" ? "" : page === "radios" ? radios() : home()}</main>  <footer><span>&copy; 2026 ${BRAND.name} ${BRAND.product} <span class="muted">/ GPL-3.0-or-later / Sin garantia</span></span><span><a href="ayuda-referencias.html">Documentacion de referencia</a> &middot; <a href="ayuda.html#inicio">Instalar en local</a> &middot; <a href="ayuda.html">Ayuda y soporte</a> &middot; <a href="${BRAND.repository}" target="_blank" rel="noopener noreferrer">Codigo fuente</a> &middot; No afiliado a OpenGD77, grid.radio, F4HWN ni Quansheng.</span></footer></div>`;
+  <main id="main">${current ? detail(current) : stationTemplate || ferriteTemplate || helpTemplate || anytoneTemplate || ftx1Template || icomTemplate || page === "satelites" || page === "antenas" || page === "herramientas" ? "" : page === "radios" ? radios() : home()}</main>  <footer><span>&copy; 2026 ${BRAND.name} ${BRAND.product} <span class="muted">/ GPL-3.0-or-later / Sin garantia</span></span><span><a href="ayuda-referencias.html">Documentacion de referencia</a> &middot; <a href="ayuda.html#inicio">Instalar en local</a> &middot; <a href="ayuda.html">Ayuda y soporte</a> &middot; <a href="${BRAND.repository}" target="_blank" rel="noopener noreferrer">Codigo fuente</a> &middot; No afiliado a OpenGD77, grid.radio, F4HWN ni Quansheng.</span></footer></div>`;
 // Below 900px the sidebar is a drawer opened by the menu button; the top bar height feeds scroll-padding-top.
 {
   const sidebar = document.getElementById("sidebar"), toggle = document.getElementById("nav-toggle");
@@ -310,6 +311,11 @@ document.getElementById("app").innerHTML = `
 if (anytoneTemplate) {
   document.getElementById("main").append(anytoneTemplate.content.cloneNode(true));
   globalThis.RadioWorkspace.mountAnytoneUI();
+}
+
+if (ferriteTemplate) {
+  document.getElementById("main").replaceChildren(ferriteTemplate.content.cloneNode(true));
+  globalThis.RadioWorkspace.mountFerriteUI();
 }
 
 if (stationTemplate) {
