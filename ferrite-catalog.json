@@ -1,0 +1,5 @@
+{
+  "schema": 1,
+  "note": "Catalog of signed Ferrite app packages (FPKG). Empty on purpose: no signed package has been published yet. Entries are metadata only; every download is re-validated (size, SHA-256 and full FPKG rules) before use.",
+  "apps": []
+}
