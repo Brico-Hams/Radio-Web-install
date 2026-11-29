@@ -114,7 +114,7 @@ const CAPS_LINES = [
 ];
 
 async function fakeRigctld() {
-  const rig = { freq: 7_100_000, mode: "USB", passband: 2400, ptt: 0, modeFails: false, delays: {}, log: [], sockets: new Set() };
+  const rig = { freq: 7_100_000, mode: "USB", passband: 2400, ptt: 0, modeFails: false, delays: {}, log: [], sockets: new Set(), vfo: "VFOA", otherFreq: 7_100_000, split: 0 };
   const server = net.createServer(socket => {
     rig.sockets.add(socket);
     socket.on("close", () => rig.sockets.delete(socket));
@@ -133,10 +133,13 @@ async function fakeRigctld() {
         else if (command === "m") reply = rig.modeFails ? "RPRT -11\n" : `${rig.mode}\n${rig.passband}\n`;
         else if (command === "t") reply = `${rig.ptt}\n`;
         else if (command === "T") rig.ptt = Number(args[0]);
+        else if (command === "M") { rig.mode = args[0]; rig.passband = Number(args[1]); }
+        else if (command === "V") { if (args[0] !== rig.vfo) { [rig.freq, rig.otherFreq] = [rig.otherFreq, rig.freq]; rig.vfo = args[0]; } }
+        else if (command === "S") rig.split = Number(args[0]);
         else if (command === "l" || command === "u") reply = "RPRT -11\n";
         else if (command === "\\dump_caps") reply = `${CAPS_LINES.join("\n")}\nRPRT 0\n`;
-        else if (command === "v") reply = "VFOA\n";
-        else if (command === "s") reply = "0\nVFOA\n";
+        else if (command === "v") reply = `${rig.vfo}\n`;
+        else if (command === "s") reply = `${rig.split}\nVFOB\n`;
         const delay = rig.delays[command] || 0;
         if (delay) { const timer = setTimeout(() => { if (!socket.destroyed) socket.write(reply); }, delay); timer.unref(); } else socket.write(reply);
       }
@@ -415,5 +418,50 @@ test("tune start is checked once with the operator mode; an out-of-band tune is 
     assert.equal((await cmd({ cmd: "mode", value: "LSB", passband: 2700 })).status, 200);
     assert.equal((await cmd({ cmd: "tune" })).status, 200);
     assert.ok(rig.log.includes("G TUNE"));
+  } finally { await cleanup(); await rig.close(); }
+});
+
+test("a VFO change drops the old frequency: nothing keys until the new VFO has been read", async () => {
+  const rig = await fakeRigctld();
+  rig.otherFreq = 7_300_000;
+  const { cmd, state, cleanup } = await startAgent(rig, { txRanges: RANGES });
+  try {
+    await waitFor(async () => (await state()).txInhibit.state === "inside");
+    rig.delays.f = 300;
+    assert.equal((await cmd({ cmd: "vfo", value: "VFOB" })).status, 200);
+    assert.equal((await cmd({ cmd: "ptt", value: true })).status, 409);
+    assert.equal((await cmd({ cmd: "tune" })).status, 409);
+    assert.equal(count(rig, "T 1"), 0);
+    assert.ok(!rig.log.includes("G TUNE"));
+    rig.delays.f = 0;
+    await waitFor(async () => (await state()).txInhibit.state === "outside");
+    assert.equal((await cmd({ cmd: "ptt", value: true })).json.code, "tx-out-of-band");
+    assert.equal((await cmd({ cmd: "vfo", value: "VFOA" })).status, 200);
+    await waitFor(async () => { const now = await state(); return now.freq === 7_100_000 && now.mode === "USB"; });
+    assert.equal((await cmd({ cmd: "ptt", value: true })).status, 200);
+  } finally { await cleanup(); await rig.close(); }
+});
+
+test("split transmits on a frequency the agent does not read: with ranges set it never keys", async () => {
+  const rig = await fakeRigctld();
+  rig.otherFreq = 7_300_000;
+  const { cmd, state, cleanup } = await startAgent(rig, { txRanges: RANGES });
+  try {
+    await waitFor(async () => (await state()).txInhibit.state === "inside");
+    assert.equal((await cmd({ cmd: "split", value: true })).status, 200);
+    for (const body of [{ cmd: "ptt", value: true }, { cmd: "tune" }]) {
+      const refused = await cmd(body);
+      assert.equal(refused.status, 409);
+      assert.equal(refused.json.code, "tx-range-unknown");
+    }
+    assert.equal(count(rig, "T 1"), 0);
+    assert.ok(!rig.log.includes("G TUNE"));
+    assert.equal((await cmd({ cmd: "split", value: false })).status, 200);
+    rig.split = 1; // turned on at the radio
+    await waitFor(async () => (await state()).split === true);
+    assert.equal((await cmd({ cmd: "ptt", value: true })).json.code, "tx-range-unknown");
+    rig.split = 0;
+    await waitFor(async () => (await state()).split === false);
+    assert.equal((await cmd({ cmd: "ptt", value: true })).status, 200);
   } finally { await cleanup(); await rig.close(); }
 });

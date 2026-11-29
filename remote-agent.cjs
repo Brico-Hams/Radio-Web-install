@@ -748,12 +748,18 @@ function createRemoteAgent(options = {}) {
     return run.ending;
   }
 
+  // Frequency a new key-up would use; null when unknown.
+  // shortcut: in split the other VFO transmits and is not read, so it counts as unknown; read it (rigctld "i"/"x") to allow split here
+  const txFreq = () => (rig.split ? null : rig.freq);
+
   // Out-of-band inhibit (remote-txsafety.cjs): a new key-up needs a known frequency and mode whose emission stays inside a configured range.
   function txRangeRefusal() {
-    const verdict = txInhibit.evaluate(rig.freq, rig.mode, rig.passband);
+    const verdict = txInhibit.evaluate(txFreq(), rig.mode, rig.passband);
     if (verdict.state === "inside" || verdict.state === "not-configured") return null;
     const unknown = verdict.state === "unknown";
-    const error = unknown
+    const error = unknown && rig.split
+      ? "Split activo: no se conoce la frecuencia de emisión. Desactívalo para transmitir con rangos de emisión permitidos."
+      : unknown
       ? "Frecuencia o modo desconocidos: no se transmite sin comprobar los rangos de emisión permitidos."
       : `Fuera de los rangos de emisión permitidos (${verdict.span.low} a ${verdict.span.high} Hz).`;
     log(error);
@@ -1308,7 +1314,7 @@ function createRemoteAgent(options = {}) {
       const perm = guestPerm(who);
       const keys = (command.cmd === "ptt" && command.value === true) || command.cmd === "tune" || command.cmd === "cw";
       let refusal = remoteOps.guestCommandRefusal(perm, command);
-      if (!refusal && keys) refusal = remoteOps.guestTxRefusal(perm, { freq: rig.freq, rfpower: rig.levels.rfpower, rigMaxW });
+      if (!refusal && keys) refusal = remoteOps.guestTxRefusal(perm, { freq: txFreq(), rfpower: rig.levels.rfpower, rigMaxW });
       if (!refusal && command.cmd === "level" && command.name === "RFPOWER") {
         const cap = remoteOps.powerCapFraction(perm, rigMaxW);
         if (cap === null || command.value > cap + 1e-9) refusal = "Potencia por encima del limite del invitado.";
@@ -1397,6 +1403,10 @@ function createRemoteAgent(options = {}) {
           const name = rigVfoName(command.value === "VFOA" ? "A" : "B");
           await client.setVfo(name);
           rig.vfo = name;
+          // The old VFO's values must not authorize a key-up; the next poll reads the new one.
+          rig.freq = null;
+          rig.mode = null;
+          rig.passband = null;
           break;
         }
         case "split":
