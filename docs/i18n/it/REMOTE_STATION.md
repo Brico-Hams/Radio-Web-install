@@ -188,7 +188,7 @@ iOS e le funzioni espressamente in sospeso non sono coperte da questi risultati.
 
 ## Ampliamento Yaesu, OpenGD77 e nuovi candidati
 
-- I sette Yaesu del catalogo hanno interrogazioni CW documentate di sola lettura.
+- Sette Yaesu del catalogo hanno interrogazioni CW documentate di sola lettura.
   FT-710, FT-991A, FTDX10, FTDX101D/MP e FTDX3000 incorporano regolazioni opt-in di
   frequenza, modo e valore di potenza per modello. ID corretto, RX, accordatore
   non occupato, limite locale, deduplicazione e readback si verificano senza abilitare il TX.
@@ -376,6 +376,15 @@ La matrice `data/remote-feature-parity.json` elenca ogni radio del catalogo remo
 | Yaesu FTDX101D | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ |
 | Yaesu FTDX101MP | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ |
 | Yaesu FTDX3000 | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ |
+| Yaesu FT-891 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FT-991 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FT-450 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FT-450D | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FT-950 | usb | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FT-2000 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FTDX1200 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FTDX5000 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FTDX9000 | usb | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | Yaesu FTX-1 | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | Yaesu FT-817 / FT-817ND | usb | ◐ | ◐ | ◐ | ✖ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
 | Yaesu FT-818ND | usb | ◐ | ◐ | ◐ | ✖ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
@@ -496,6 +505,15 @@ Le protezioni software non sostituiscono gli interblocchi fisici. Verifica sempr
 | Yaesu FTDX101D | usb · catalog + `yaesu_cat.py` | fonte in sospeso | ok (con audio) | SSB |
 | Yaesu FTDX101MP | usb · catalog + `yaesu_cat.py` | fonte in sospeso | ok (con audio) | SSB |
 | Yaesu FTDX3000 | usb · catalog + `yaesu_cat.py` | fonte in sospeso | ok (con audio) | SSB |
+| Yaesu FT-891 | usb · catalog | fonte in sospeso | ok (con audio) | SSB |
+| Yaesu FT-991 | usb · catalog | fonte in sospeso | ok (con audio) | SSB |
+| Yaesu FT-450 | usb · catalog | fonte in sospeso | ok (con audio) | SSB |
+| Yaesu FT-450D | usb · catalog | fonte in sospeso | ok (con audio) | SSB |
+| Yaesu FT-950 | usb · catalog | fonte in sospeso | ok (con audio) | SSB |
+| Yaesu FT-2000 | usb · catalog | fonte in sospeso | ok (con audio) | SSB |
+| Yaesu FTDX1200 | usb · catalog | fonte in sospeso | ok (con audio) | SSB |
+| Yaesu FTDX5000 | usb · catalog | fonte in sospeso | ok (con audio) | SSB |
+| Yaesu FTDX9000 | usb · catalog | fonte in sospeso | ok (con audio) | SSB |
 | Yaesu FTX-1 | usb · catalog + `ftx1_cat.py` + `Profile.kt` | fonte in sospeso (`SS` sono impostazioni, non campioni) | ok (con audio) | SSB |
 | Elecraft K3 | driver `elecraft_k3s_cat.py` | fonte in sospeso | ok (con audio) | SSB |
 | Elecraft KX3 | driver `elecraft_k3s_cat.py` | fonte in sospeso | ok (con audio) | SSB |

@@ -133,6 +133,27 @@ test("los backends citados existen en las referencias Hamlib y las radios sin mo
   }
 });
 
+test("el extractor encuentra el backend que Hamlib copia de otro al arrancar (FT-450D)", context => {
+  const { extract } = require("../scripts/hamlib-caps-extract.cjs");
+  const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "radicodex-hamlib-"));
+  context.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const write = (file, text) => {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), text);
+  };
+  write("include/hamlib/rig.h", "");
+  write("include/hamlib/riglist.h", ["#define RIG_YAESU 1", "#define RIG_MODEL_BASE RIG_MAKE_MODEL(RIG_YAESU, 27)",
+    "#define RIG_MODEL_COPY RIG_MAKE_MODEL(RIG_YAESU, 46)", "#define RIG_MODEL_LOOSE RIG_MAKE_MODEL(RIG_YAESU, 47)", ""].join("\n"));
+  write("rigs/yaesu/base.c", 'struct rig_caps base_caps =\n{\n    RIG_MODEL(RIG_MODEL_BASE),\n    .model_name = "BASE",\n    .status = RIG_STATUS_STABLE,\n};\n');
+  // The second assignment copies nothing, so it must not create a backend.
+  write("rigs/yaesu/yaesu.c", "    copy_caps = base_caps;\n    copy_caps.rig_model = RIG_MODEL_COPY;\n    copy_caps.model_name = \"COPY\";\n    loose_caps.rig_model = RIG_MODEL_LOOSE;\n");
+  const { byNumber } = extract(dir);
+  assert.deepEqual([...byNumber.keys()].sort((a, b) => a - b), [1027, 1046]);
+  assert.equal(byNumber.get(1046).block, byNumber.get(1027).block);
+  assert.equal(byNumber.get(1046).modelMacro, "RIG_MODEL_COPY");
+  assert.equal(byNumber.get(1046).modelName, "COPY");
+});
+
 test("el Flex no sube el S-meter: el modelo 23005 solo declara PREAMP", () => {
   const caps = loadCaps();
   const flex = catalog.radios.find(radio => radio.id.startsWith("flex-"));

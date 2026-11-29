@@ -139,6 +139,7 @@ function modelNumbers(dir) {
 function extract(dir = DEFAULT_DIR) {
   const models = modelNumbers(dir);
   const byNumber = new Map();
+  const copies = [];
   const macros = new Map();
   collectMacros(read(path.join(dir, "include", "hamlib", "rig.h")), macros);
   for (const sub of BACKEND_DIRS) {
@@ -154,6 +155,10 @@ function extract(dir = DEFAULT_DIR) {
     if (!fs.existsSync(folder)) continue;
     for (const entry of fs.readdirSync(folder).filter(name => name.endsWith(".c")).sort()) {
       const file = path.join(folder, entry);
+      // yaesu.c builds the FT-450D at start-up: "x = y; x.rig_model = RIG_MODEL_X; x.model_name = ...;"
+      for (const copy of read(file).matchAll(/^[ \t]*(\w+)\s*=\s*(\w+);\s*\1\.rig_model\s*=\s*(RIG_MODEL_\w+);(?:\s*\1\.model_name\s*=\s*"([^"]+)";)?/gm)) {
+        copies.push({ from: copy[2], modelMacro: copy[3], modelName: copy[4] });
+      }
       for (const block of findBlocks(file)) {
         const fields = fieldsOf(block.text);
         const model = /RIG_MODEL\(\s*(RIG_MODEL_\w+)\s*\)/.exec(block.text)?.[1] || /\.rig_model\s*=\s*(RIG_MODEL_\w+)/.exec(block.text)?.[1];
@@ -161,6 +166,10 @@ function extract(dir = DEFAULT_DIR) {
         byNumber.set(models.get(model), { file, block, fields, modelMacro: model });
       }
     }
+  }
+  for (const { from, modelMacro, modelName } of copies) {
+    const source = [...byNumber.values()].find(item => item.block.name === from);
+    if (source && models.has(modelMacro)) byNumber.set(models.get(modelMacro), { ...source, modelMacro, modelName });
   }
   return { models, byNumber, macros };
 }
@@ -182,7 +191,7 @@ function describe(entry, macros, dir) {
     caps: block.name,
     file: path.relative(dir, file).split(path.sep).join("/"),
     line: block.line,
-    modelName: /\.model_name\s*=\s*"([^"]+)"/.exec(block.text)?.[1] || "",
+    modelName: entry.modelName || /\.model_name\s*=\s*"([^"]+)"/.exec(block.text)?.[1] || "",
     status: /\.status\s*=\s*RIG_STATUS_(\w+)/.exec(block.text)?.[1] || "",
     level: { get: set("has_get_level", LEVEL_KEYS), set: set("has_set_level", LEVEL_KEYS) },
     func: { get: set("has_get_func", FUNC_KEYS), set: set("has_set_func", FUNC_KEYS) },

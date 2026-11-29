@@ -188,7 +188,7 @@ iOS y funciones expresamente pendientes no quedan cubiertas por estos resultados
 
 ## Ampliacion Yaesu, OpenGD77 y nuevos candidatos
 
-- Los siete Yaesu del catalogo tienen consultas CW documentadas de solo lectura.
+- Siete Yaesu del catalogo tienen consultas CW documentadas de solo lectura.
   FT-710, FT-991A, FTDX10, FTDX101D/MP y FTDX3000 incorporan ajustes opt-in de
   frecuencia, modo y consigna de potencia por modelo. ID correcto, RX, acoplador
   no ocupado, limite local, deduplicacion y readback se verifican sin habilitar TX.
@@ -377,6 +377,15 @@ La matriz `data/remote-feature-parity.json` lista cada radio del catalogo remoto
 | Yaesu FTDX101D | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ |
 | Yaesu FTDX101MP | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ |
 | Yaesu FTDX3000 | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ |
+| Yaesu FT-891 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FT-991 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FT-450 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FT-450D | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FT-950 | usb | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FT-2000 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FTDX1200 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FTDX5000 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FTDX9000 | usb | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | Yaesu FTX-1 | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | Yaesu FT-817 / FT-817ND | usb | ◐ | ◐ | ◐ | ✖ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
 | Yaesu FT-818ND | usb | ◐ | ◐ | ◐ | ✖ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
@@ -499,6 +508,15 @@ Las guardas por software no sustituyen enclavamientos fisicos. Comprueba siempre
 | Yaesu FTDX101D | usb · catalog + `yaesu_cat.py` | pendiente de fuente | ok (con audio) | BLU |
 | Yaesu FTDX101MP | usb · catalog + `yaesu_cat.py` | pendiente de fuente | ok (con audio) | BLU |
 | Yaesu FTDX3000 | usb · catalog + `yaesu_cat.py` | pendiente de fuente | ok (con audio) | BLU |
+| Yaesu FT-891 | usb · catalog | pendiente de fuente | ok (con audio) | BLU |
+| Yaesu FT-991 | usb · catalog | pendiente de fuente | ok (con audio) | BLU |
+| Yaesu FT-450 | usb · catalog | pendiente de fuente | ok (con audio) | BLU |
+| Yaesu FT-450D | usb · catalog | pendiente de fuente | ok (con audio) | BLU |
+| Yaesu FT-950 | usb · catalog | pendiente de fuente | ok (con audio) | BLU |
+| Yaesu FT-2000 | usb · catalog | pendiente de fuente | ok (con audio) | BLU |
+| Yaesu FTDX1200 | usb · catalog | pendiente de fuente | ok (con audio) | BLU |
+| Yaesu FTDX5000 | usb · catalog | pendiente de fuente | ok (con audio) | BLU |
+| Yaesu FTDX9000 | usb · catalog | pendiente de fuente | ok (con audio) | BLU |
 | Yaesu FTX-1 | usb · catalog + `ftx1_cat.py` + `Profile.kt` | pendiente de fuente (`SS` son ajustes, no muestras) | ok (con audio) | BLU |
 | Elecraft K3 | driver `elecraft_k3s_cat.py` | pendiente de fuente | ok (con audio) | BLU |
 | Elecraft KX3 | driver `elecraft_k3s_cat.py` | pendiente de fuente | ok (con audio) | BLU |

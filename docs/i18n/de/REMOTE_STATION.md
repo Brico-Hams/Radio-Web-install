@@ -188,7 +188,7 @@ und ausdrücklich ausstehende Funktionen werden von diesen Ergebnissen nicht abg
 
 ## Erweiterung Yaesu, OpenGD77 und neue Kandidaten
 
-- Die sieben Yaesu des Katalogs haben dokumentierte schreibgeschützte CW-Abfragen.
+- Sieben Yaesu des Katalogs haben dokumentierte schreibgeschützte CW-Abfragen.
   FT-710, FT-991A, FTDX10, FTDX101D/MP und FTDX3000 enthalten Opt-in-Einstellungen für
   Frequenz, Betriebsart und Leistungssollwert je Modell. Korrekte ID, RX, nicht
   belegter Tuner, lokales Limit, Deduplizierung und Readback werden ohne Aktivierung von TX verifiziert.
@@ -376,6 +376,15 @@ Die Matrix `data/remote-feature-parity.json` führt jedes Funkgerät des Remote-
 | Yaesu FTDX101D | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ |
 | Yaesu FTDX101MP | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ |
 | Yaesu FTDX3000 | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ |
+| Yaesu FT-891 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FT-991 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FT-450 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FT-450D | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FT-950 | usb | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FT-2000 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FTDX1200 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FTDX5000 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FTDX9000 | usb | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | Yaesu FTX-1 | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | Yaesu FT-817 / FT-817ND | usb | ◐ | ◐ | ◐ | ✖ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
 | Yaesu FT-818ND | usb | ◐ | ◐ | ◐ | ✖ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
@@ -496,6 +505,15 @@ Softwareschutz ersetzt keine physischen Verriegelungen. Prüfe RX immer am Funkg
 | Yaesu FTDX101D | usb · catalog + `yaesu_cat.py` | Quelle ausstehend | ok (mit Audio) | SSB |
 | Yaesu FTDX101MP | usb · catalog + `yaesu_cat.py` | Quelle ausstehend | ok (mit Audio) | SSB |
 | Yaesu FTDX3000 | usb · catalog + `yaesu_cat.py` | Quelle ausstehend | ok (mit Audio) | SSB |
+| Yaesu FT-891 | usb · catalog | Quelle ausstehend | ok (mit Audio) | SSB |
+| Yaesu FT-991 | usb · catalog | Quelle ausstehend | ok (mit Audio) | SSB |
+| Yaesu FT-450 | usb · catalog | Quelle ausstehend | ok (mit Audio) | SSB |
+| Yaesu FT-450D | usb · catalog | Quelle ausstehend | ok (mit Audio) | SSB |
+| Yaesu FT-950 | usb · catalog | Quelle ausstehend | ok (mit Audio) | SSB |
+| Yaesu FT-2000 | usb · catalog | Quelle ausstehend | ok (mit Audio) | SSB |
+| Yaesu FTDX1200 | usb · catalog | Quelle ausstehend | ok (mit Audio) | SSB |
+| Yaesu FTDX5000 | usb · catalog | Quelle ausstehend | ok (mit Audio) | SSB |
+| Yaesu FTDX9000 | usb · catalog | Quelle ausstehend | ok (mit Audio) | SSB |
 | Yaesu FTX-1 | usb · catalog + `ftx1_cat.py` + `Profile.kt` | Quelle ausstehend (`SS` sind Einstellungen, keine Samples) | ok (mit Audio) | SSB |
 | Elecraft K3 | driver `elecraft_k3s_cat.py` | Quelle ausstehend | ok (mit Audio) | SSB |
 | Elecraft KX3 | driver `elecraft_k3s_cat.py` | Quelle ausstehend | ok (mit Audio) | SSB |
