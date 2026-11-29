@@ -420,6 +420,12 @@ function createRemoteAgent(options = {}) {
   const unreadable = new Set();
   const controlStats = {};
   const slowMs = options.slowControlMs ?? 1500;
+  // Frequency, mode and VFO changes sent, and how many of them a later reading has covered. While they differ, what
+  // `rig` holds is what was asked for, not what the radio says: some radios answer "done" and stay where they were.
+  let changesSent = 0;
+  let changesRead = 0;
+  let readFreq = null;
+  let wantedFreq = null;
   let agentTx = false;
   let tx = null;
   let swrSince = 0;
@@ -755,7 +761,7 @@ function createRemoteAgent(options = {}) {
 
   // Frequency a new key-up would use; null when unknown.
   // shortcut: in split the other VFO transmits and is not read, so it counts as unknown; read it (rigctld "i"/"x") to allow split here
-  const txFreq = () => (rig.split ? null : rig.freq);
+  const txFreq = () => (rig.split || changesSent !== changesRead ? null : rig.freq);
 
   // Every key-up (PTT, tune, CW) asks here before anything is sent; PTT off never does.
   // Out-of-band inhibit (remote-txsafety.cjs): a new key-up needs a known frequency and mode whose emission stays inside a configured range.
@@ -1153,11 +1159,19 @@ function createRemoteAgent(options = {}) {
     if (polling || !client.connected || closing) return;
     polling = true;
     pollCount += 1;
+    // Commands go out in order: these readings are newer than every change sent before this line.
+    const covered = changesSent;
     try {
       rig.freq = await client.getFreq();
       const mode = await client.getMode();
       rig.mode = mode.mode;
       rig.passband = mode.passband;
+      if (covered === changesSent) {
+        changesRead = covered;
+        if (wantedFreq && rig.freq !== wantedFreq.value && rig.freq === wantedFreq.before) notify("La radio no ha cambiado de frecuencia. Comprueba si está en una memoria o bloqueada.");
+        wantedFreq = null;
+        readFreq = rig.freq;
+      }
       const epoch = pttEpoch;
       const genBefore = meterGen;
       const ptt = await client.getPtt();
@@ -1343,7 +1357,9 @@ function createRemoteAgent(options = {}) {
     try {
       switch (command.cmd) {
         case "freq":
+          changesSent += 1;
           await client.setFreq(command.value);
+          wantedFreq = { value: command.value, before: readFreq };
           rig.freq = command.value;
           await accessories.followBand(command.value, { tx: rig.ptt });
           break;
@@ -1355,6 +1371,7 @@ function createRemoteAgent(options = {}) {
           break;
         }
         case "mode":
+          changesSent += 1;
           await client.setMode(command.value, command.passband);
           rig.mode = command.value;
           rig.passband = command.passband;
@@ -1412,7 +1429,9 @@ function createRemoteAgent(options = {}) {
         }
         case "vfo": {
           const name = rigVfoName(command.value === "VFOA" ? "A" : "B");
+          changesSent += 1;
           await client.setVfo(name);
+          wantedFreq = null;
           rig.vfo = name;
           // The old VFO's values must not authorize a key-up; the next poll reads the new one.
           rig.freq = null;

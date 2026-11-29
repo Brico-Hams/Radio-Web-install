@@ -416,6 +416,7 @@ test("tune start is checked once with the operator mode; an out-of-band tune is 
     assert.equal(refused.json.code, "tx-out-of-band");
     assert.ok(!rig.log.includes("G TUNE"));
     assert.equal((await cmd({ cmd: "mode", value: "LSB", passband: 2700 })).status, 200);
+    await waitFor(async () => (await state()).txInhibit.state === "inside");
     assert.equal((await cmd({ cmd: "tune" })).status, 200);
     assert.ok(rig.log.includes("G TUNE"));
   } finally { await cleanup(); await rig.close(); }
@@ -521,4 +522,46 @@ test("only the boolean true in the local config file turns transmit on", async (
 test("the command line leaves transmit off unless --allow-tx is given", () => {
   assert.equal(parseArgs([], {}).allowTx, undefined);
   assert.equal(parseArgs(["--allow-tx"], {}).allowTx, true);
+});
+
+// ---- Requested values are not readings ----
+
+test("a frequency the radio accepts but ignores never authorizes TX, and the operator is told", async () => {
+  // Seen on a real FTX-1: rigctld answers RPRT 0 and the radio stays where it was. This fake ignores F the same way.
+  const rig = await fakeRigctld();
+  rig.freq = 7_300_000;
+  const { cmd, state, cleanup } = await startAgent(rig, { txRanges: RANGES });
+  try {
+    await waitFor(async () => (await state()).txInhibit.state === "outside");
+    rig.delays.f = 300;
+    assert.equal((await cmd({ cmd: "freq", value: 7_100_000 })).status, 200);
+    for (const body of [{ cmd: "ptt", value: true }, { cmd: "tune" }]) {
+      const refused = await cmd(body);
+      assert.equal(refused.status, 409, body.cmd);
+      assert.equal(refused.json.code, "tx-range-unknown", body.cmd);
+    }
+    assert.equal(count(rig, "T 1"), 0);
+    assert.ok(!rig.log.includes("G TUNE"));
+    rig.delays.f = 0;
+    await waitFor(async () => (await state()).freq === 7_300_000);
+    assert.equal((await cmd({ cmd: "ptt", value: true })).json.code, "tx-out-of-band");
+    await waitFor(async () => /no ha cambiado de frecuencia/.test((await state()).notice?.text || ""));
+  } finally { await cleanup(); await rig.close(); }
+});
+
+test("a mode not read back yet never authorizes TX; once read, TX works and there is no false notice", async () => {
+  const rig = await fakeRigctld();
+  rig.freq = 7_200_000; // USB leaves the range here, LSB stays inside
+  const { cmd, state, cleanup } = await startAgent(rig, { txRanges: RANGES });
+  try {
+    await waitFor(async () => (await state()).txInhibit.state === "outside");
+    rig.delays.f = 300;
+    assert.equal((await cmd({ cmd: "mode", value: "LSB", passband: 2700 })).status, 200);
+    assert.equal((await cmd({ cmd: "ptt", value: true })).json.code, "tx-range-unknown");
+    assert.equal(count(rig, "T 1"), 0);
+    rig.delays.f = 0;
+    await waitFor(async () => (await state()).txInhibit.state === "inside");
+    assert.equal((await state()).notice, null);
+    assert.equal((await cmd({ cmd: "ptt", value: true })).status, 200);
+  } finally { await cleanup(); await rig.close(); }
 });

@@ -1936,6 +1936,7 @@ Senal recibida|Received signal|Signal reçu|Empfangenes Signal
 Transmision|Transmission|Émission|Senden
 Mantener para hablar|Hold to talk|Maintenir pour parler|Zum Sprechen halten
 Solo recepción: TX desactivada|Receive only: TX is off|Réception seule : TX désactivée|Nur Empfang: TX ist aus
+La radio no ha cambiado de frecuencia. Comprueba si está en una memoria o bloqueada.|The radio did not change frequency. Check whether it is on a memory channel or locked.|La radio n’a pas changé de fréquence. Vérifiez si elle est sur une mémoire ou verrouillée.|Das Funkgerät hat die Frequenz nicht geändert. Prüfen, ob es auf einem Speicherkanal steht oder gesperrt ist.
 Estado desconocido|Unknown state|État inconnu|Status unbekannt
 Control sin confirmar|Control not confirmed|Contrôle non confirmé|Kontrolle nicht bestätigt
 Sin datos|No data|Pas de données|Keine Daten
