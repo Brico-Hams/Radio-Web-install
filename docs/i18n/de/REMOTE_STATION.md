@@ -424,6 +424,11 @@ Die Schicht ist in [ARCHITECTURE.md](ARCHITECTURE.md#remote-station-und-tx-siche
 [MAPA-TECNICO-PROYECTO.md](../../MAPA-TECNICO-PROYECTO.md#mapa-de-módulos-diagrama-de-dependencias) dokumentiert.
 Die Software sendet nie von selbst; PTT off hat Vorrang vor jeder anderen Aktion.
 
+- **TX standardmäßig aus** (`txEnabled`): Der Agent lehnt PTT, Abstimmung und CW ab (HTTP 403,
+  `tx-disabled`), bevor er sie an das Funkgerät sendet. TX lässt sich nur am Stationsrechner einschalten, mit
+  `"txEnabled": true` in `remote-agent.json` oder mit `--allow-tx`; kein Client kann das ändern. PTT auszuschalten ist
+  immer erlaubt. Bei einer vorhandenen Installation bleibt TX aus, bis der Eigentümer sie einschaltet. PTT und VOX am
+  Funkgerät selbst sind davon nicht betroffen. Der Python-Agent ist unabhängig und hat eigene Einstellungen.
 - **Außerhalb des Bands** (`remote-txsafety.cjs`, `txRanges` in `~/.radicodex/remote-agent.json`, eine Liste von
   `{ startHz, endHz }`): Das belegte Spektrum (`occupiedSpan`, Bandbreite des Funkgeräts oder je nach
   Modus eine Standardbreite) muss innerhalb eines Bereichs liegen. Ohne konfigurierte Bereiche greift es nicht ein (`not-configured`). Unbekannte Frequenz oder unbekannter

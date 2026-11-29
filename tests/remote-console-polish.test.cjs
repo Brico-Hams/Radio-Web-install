@@ -182,3 +182,17 @@ test("every new visible text has a complete es/en/fr/de entry", () => {
   }
   for (const reason of sources.slice(3)) assert.ok(ui.includes(reason), `${reason} is used by remote-ui.js`);
 });
+
+test("with transmit off at the station, talk, tune and CW are disabled and say why in every language", () => {
+  // Older agents do not send txEnabled: only an explicit false turns the buttons off.
+  assert.match(ui, /const txOff = state\?\.txEnabled === false;/);
+  assert.match(ui, /\$\("ptt"\)\.disabled = !free \|\| view\.locked \|\| txOff;/);
+  assert.match(ui, /\$\("btn-tune"\)\.disabled = !\(tuning && caps\.tune\) \|\| view\.tuneBusy \|\| txOff;/);
+  assert.match(ui, /const cwReady = free && !txOff && /);
+  const translations = read("ui-translations.js");
+  for (const text of ["Solo recepción: TX desactivada", "Motivo: la TX esta desactivada en la estacion."]) {
+    assert.ok(ui.includes(`"${text}"`), text);
+    const line = translations.split(/\r?\n/).find(entry => entry.startsWith(`${text}|`));
+    assert.equal(line?.split("|").filter(Boolean).length, 4, `${text}: es, en, fr and de`);
+  }
+});

@@ -516,7 +516,8 @@
     const other = state?.operator === "other";
     const free = online && !other;
     const tuning = free && !view.locked && !view.ptt && !state.ptt;
-    $("ptt").disabled = !free || view.locked;
+    const txOff = state?.txEnabled === false;
+    $("ptt").disabled = !free || view.locked || txOff;
     $("freq").classList.toggle("locked", view.locked);
     $("tuner").classList.toggle("locked", view.locked || !tuning);
     for (const button of document.querySelectorAll("#bands button, #modes button, #step-up, #step-down")) button.disabled = !tuning;
@@ -535,14 +536,15 @@
     $("btn-nb").disabled = !funcReady("NB", "nb");
     $("btn-nr").disabled = !funcReady("NR", "nr");
     $("btn-atu").disabled = !funcReady("TUNER", "tuner");
-    $("btn-tune").disabled = !(tuning && caps.tune) || view.tuneBusy;
-    const cwReady = free && Boolean(state?.cw?.enabled) && !view.locked && !state.ptt && !state.tune;
+    $("btn-tune").disabled = !(tuning && caps.tune) || view.tuneBusy || txOff;
+    const cwReady = free && !txOff && Boolean(state?.cw?.enabled) && !view.locked && !state.ptt && !state.tune;
     setText($("cw-status"), !state?.cw?.enabled ? "CW remoto: desactivado en el agente" : state.cw.active ? "CW remoto: transmitiendo" : "CW remoto: listo");
     $("cw-send").disabled = !cwReady || Boolean(state.cw.active);
     for (const button of document.querySelectorAll("#cw-memories button")) button.disabled = !cwReady || Boolean(state.cw.active);
     // Presentation only: say why the send actions are off, and keep the stop button calm until CW is being sent.
     const cwActive = Boolean(state?.cw?.enabled && state.cw.active);
-    const cwReason = !state?.cw?.enabled ? "Motivo: el CW remoto esta desactivado en el agente."
+    const cwReason = txOff ? "Motivo: la TX esta desactivada en la estacion."
+      : !state?.cw?.enabled ? "Motivo: el CW remoto esta desactivado en el agente."
       : cwActive ? "Motivo: ya se esta enviando CW. Usa Parar CW."
         : view.locked ? "Motivo: el panel esta bloqueado."
           : state.ptt || state.tune ? "Motivo: la radio esta transmitiendo o sintonizando."
@@ -688,7 +690,8 @@
     const tx = view.ptt || Boolean(view.state?.ptt);
     setPressed(button, tx);
     button.classList.toggle("tx", tx);
-    setText($("ptt-label"), tuning ? "Sintonizando..." : tx ? "Transmitiendo..." : "Mantener para hablar");
+    setText($("ptt-label"), tuning ? "Sintonizando..." : tx ? "Transmitiendo..."
+      : view.state?.txEnabled === false ? "Solo recepción: TX desactivada" : "Mantener para hablar");
     $("tune-stop").hidden = !tuning;
     if (tuning && view.state.operator === "me") startTuneBeat();
     else if (!tuning && !view.tuneBusy) stopTuneBeat();
