@@ -160,9 +160,10 @@ test("SPI en blanco o espejada (direcciones repetidas): no verificada", async ()
   assert.equal(blank.status, "COPIA PARCIAL");
 });
 
-test("flash MCU rechazada explicitamente: se anota como no incluida; leida con error: PARCIAL", async () => {
+test("flash MCU rechazada explicitamente o leida con error: COPIA PARCIAL, sin recibo", async () => {
   const refused = await B().runBackup(fakeSmall({ refuseArea: 5 }), smallOptions());
-  assert.equal(refused.status, "COPIA COMPLETA");
+  assert.equal(refused.status, "COPIA PARCIAL");
+  assert.equal(refused.receipt, null);
   assert(refused.manifest.notIncluded.some(item => /Flash MCU/.test(item.what)));
   const blank = await B().runBackup(fakeSmall({ blankArea: 5 }), smallOptions());
   assert.equal(blank.status, "COPIA PARCIAL");

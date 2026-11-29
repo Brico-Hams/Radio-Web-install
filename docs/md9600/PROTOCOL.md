@@ -25,7 +25,7 @@ Wire facts follow the open-firmware CPS interoperability notes of RadioFoundry (
 
 Each range is read twice (second pass in descending address order) and must match byte for byte; the protocol has no CRC. Failures: timeout, short reply, refusal, mismatch, blank (all 0x00/0xFF), mirrored or repeated sectors, blank/repeated calibration, wrong model, unknown or unexpected chip, disconnect.
 
-Status: COPIA COMPLETA needs SPI NOR and factory calibration verified (and the MCU flash verified or explicitly refused by the radio); FALLIDA when identity fails, the link drops, or neither SPI NOR nor calibration verified; otherwise COPIA PARCIAL.
+Status: COPIA COMPLETA needs SPI NOR, factory calibration and MCU flash all verified (a refused MCU flash read gives COPIA PARCIAL); FALLIDA when identity fails, the link drops, or neither SPI NOR nor calibration verified; otherwise COPIA PARCIAL.
 
 ## Output
 

@@ -276,9 +276,9 @@
     const verified = name => by(name)?.status === "verified";
     if (!identityOk || aborted === "disconnected") return STATUS.failed;
     if (!verified("spi-nor") && !verified("calibration-factory")) return STATUS.failed;
-    const rom = by("mcu-flash");
-    const romOk = rom?.status === "verified" || rom?.status === "refused";
-    return verified("spi-nor") && verified("calibration-factory") && romOk && !aborted ? STATUS.complete : STATUS.partial;
+    // The MCU flash holds the installed OpenGD77, which the way back needs: a refused read is never a complete copy.
+    const complete = verified("spi-nor") && verified("calibration-factory") && verified("mcu-flash") && !aborted;
+    return complete ? STATUS.complete : STATUS.partial;
   }
 
   const NOT_INCLUDED = Object.freeze([
