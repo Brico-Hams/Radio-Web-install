@@ -33,7 +33,7 @@ const BASE_FILES = [
   "icom.html", "icom-ui.js",
   ...["docs/js/worker.js", "docs/js/md5.js", "docs/js/codec.js", "docs/js/patch.js", "docs/patches/index.json",
     "docs/patches/9700E150_20261113v3.json", "docs/patches/705E140_20261113v1.json", "docs/patches/705J140_20261113v1.json",
-    "LICENSE"].map(file => `third_party/icom-custom-firmware/${file}`),  "precompiled-catalog.js", "firmware-signature.js", "quansheng-factory.js", "precompiled/catalog.json", "precompiled/LICENSE.txt",
+    "LICENSE"].map(file => `third_party/icom-custom-firmware/${file}`),  "precompiled-catalog.js", "bricohams-test-catalog.js", "firmware-signature.js", "quansheng-factory.js", "precompiled/catalog.json", "precompiled/LICENSE.txt",
   "precompiled/APACHE-2.0.txt", "precompiled/NOTICE.txt", "precompiled/BRICOHAMS-NOTICE.txt",
   "precompiled/apps/catalog.json",
   ...["f4hwn.chirp.v6.1.0.py", "manifest.json", "NOTICE.txt", "COPYING.txt"].map(name => `precompiled/chirp/${name}`),

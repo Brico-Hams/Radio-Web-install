@@ -41,7 +41,7 @@ app_files=(
   firmware-service.cjs data-service.cjs f4hwn-options.js custom-firmware-ui.js
   precompiled-catalog.js quansheng-factory.js quansheng-live.js quansheng-tools.js
   channel-templates.js channel-template-ui.js channel-template-worker.js
-  ota.html ota.css ota.js radicodex-update.json firmware-signature.js
+  ota.html ota.css ota.js radicodex-update.json firmware-signature.js bricohams-test-catalog.js
 )
 
 stage_app() {
