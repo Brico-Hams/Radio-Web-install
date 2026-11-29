@@ -108,7 +108,7 @@ test("segunda lectura corrupta: se detecta y no es completa", async () => {
   const spi = await B().runBackup(fakeSmall({ corruptSecondRead: { area: 1, address: 0x2000 } }), smallOptions());
   assert.equal(spi.status, "COPIA PARCIAL");
   assert.equal(rangeOf(spi, "spi-nor").code, "MISMATCH");
-  const cal = await B().runBackup(fakeSmall({ corruptSecondRead: { area: 10, address: 64 } }), smallOptions());
+  const cal = await B().runBackup(fakeSmall({ corruptSecondRead: { area: 10, address: 0 } }), smallOptions());
   assert.equal(rangeOf(cal, "calibration-factory").code, "MISMATCH");
   assert.equal(cal.status, "COPIA PARCIAL");
   assert.equal(cal.calibrationFile, null);

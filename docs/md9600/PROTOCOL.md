@@ -18,7 +18,7 @@ Wire facts follow the open-firmware CPS interoperability notes of RadioFoundry (
 
 - Read: `52 area addr32BE len16BE`. Reply: `52 len16BE data`, or a single `2D` on refusal.
 - Control: `43 sub` -> `2D`. Used: `0` enter CPS, `5` close CPS, `7` restore GPS. Never sent: `6` (save/reboot), `W`, `X`, `D`, `0xE0`.
-- Areas read: `9` radio info (46 B), `10` security registers (calibration, 512 B in 32 B blocks), `1` SPI flash (512 B blocks; 32 B blocks across 0x7000-0x8000 to avoid the live VFO overlay), `5` MCU flash (offset from 0x08000000, exactly 1 MiB, 512 B blocks).
+- Areas read: `9` radio info (46 B), `10` security registers (calibration, one 512 B read at 0: a real RT90 with OpenGD77 e779365 ignores the address), `1` SPI flash (512 B blocks; 32 B blocks across 0x7000-0x8000 to avoid the live VFO overlay), `5` MCU flash (offset from 0x08000000, exactly 1 MiB, 512 B blocks).
 - Radio info (little endian): u32 struct version, u32 radio type (5 = MD-9600), 16 B firmware, 16 B build `YYYYMMDDhhmmss`, u32 JEDEC id at offset 40 (0x4018 = 16 MiB), u16 features.
 
 ## Verification rules

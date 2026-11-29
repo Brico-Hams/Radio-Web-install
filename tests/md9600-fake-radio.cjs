@@ -62,7 +62,8 @@ class FakeMd9600 extends R.BufferedTransport {
     if (o.refuseArea === area) { this.push(Uint8Array.of(0x2d)); return; }
     let body;
     if (area === 9) body = this.info();
-    else if (area === 10) body = this.calibration().slice(address, address + length);
+    // Measured on a real RT90 (OpenGD77 e779365): area 10 ignores the address and always answers from 0
+    else if (area === 10) body = this.calibration().slice(0, length);
     else if (area === 1 || area === 5) {
       const limit = area === 1 ? this.chipBytes : this.romBytes;
       if (address + length > limit) { this.push(Uint8Array.of(0x2d)); return; }

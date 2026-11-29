@@ -256,10 +256,8 @@
       return { raw, info, chipBytes };
     }
     async readCalibrationOnce() {
-      const { length, block, area } = SPEC.calibration;
-      const out = new Uint8Array(length);
-      for (let position = 0; position < length; position += block) out.set(await this.link.read(area, position, block), position);
-      return out;
+      // One read: the RT90 (OpenGD77 e779365) ignores the address in area 10, so smaller blocks all return the first bytes.
+      return this.link.read(SPEC.calibration.area, SPEC.calibration.address, SPEC.calibration.length);
     }
     async readCalibration() {
       const first = await this.readCalibrationOnce();
@@ -328,7 +326,7 @@
       try {
         backup.progress(0.01, "Leyendo calibracion de fabrica");
         calibration = await backup.readCalibration();
-        backup.record("calibration-factory", { area: 10, address: "0x0", size: calibration.length, status: "verified", method: "dos lecturas de 32 bytes, identicas", sha256: await R.sha256(calibration) });
+        backup.record("calibration-factory", { area: 10, address: "0x0", size: calibration.length, status: "verified", method: "dos lecturas de 512 bytes desde 0, identicas; que el area 10 lea los registros de fabrica consta en la documentacion, no se ha comprobado por otra via", sha256: await R.sha256(calibration) });
         files.push({ name: "calibration-factory.bin", bytes: calibration });
       } catch (error) {
         if (error.code === "DISCONNECTED" || error.code === "CANCELLED" || error.code === "OPCODE_BLOCKED") throw error;
