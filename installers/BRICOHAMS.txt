@@ -1,0 +1,12 @@
+RadiCodex by BricoHams
+RADIOAFICIÓN · HAZLO TÚ MISMO
+https://bricohams.org
+
+Authors: Anatol EA5KAO, Diego EA5JEF, Pedro Roca Molina.
+
+RadiCodex is a modified, unofficial community workspace. It is not affiliated with, nor endorsed by, the
+upstream projects it interoperates with (OpenGD77, grid.radio, F4HWN/armel, egzumer, DualTachyon, Quansheng,
+Ferrite, Radtel and others). All upstream copyright notices and credits are kept: see LICENSE, AUTHORS.md and
+ACKNOWLEDGEMENTS.md. Licence: GPL-3.0-or-later, without warranty.
+
+Source code: https://github.com/Brico-Hams/Radio-Web-install

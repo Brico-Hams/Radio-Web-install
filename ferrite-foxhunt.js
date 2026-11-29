@@ -110,7 +110,7 @@
     const loop = ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname);
     if (u.protocol !== "https:" && !(allowLoopbackHttp && loop && u.protocol === "http:")) throw new FoxError("https_required", "Solo HTTPS.");
     if (u.username || u.password) throw new FoxError("bad_url", "Sin credenciales en la URL.");
-    return u.origin + "/api/foxhunt/events";
+    return new URL("api/foxhunt/events", `${u.origin}/`).href;
   }
 
   /** Uploads due events one by one. fetchFn(url, init) is injectable; 200 stored|duplicate is an acknowledgement. */

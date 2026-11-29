@@ -271,6 +271,7 @@
     {"id": "quansheng-uv-k5", "family": "quansheng-cat", "androidProfile": "UVK5"},
     {"id": "android-opengd77", "family": "android-local", "androidProfile": "OPENGD77"},
     {"id": "android-rt950", "family": "android-local", "androidProfile": "RT950"},
+    {"id": "android-rt950-ferrite", "family": "android-local", "androidProfile": "RT950_FERRITE"},
     {"id": "android-rts10", "family": "android-local", "androidProfile": "RTS10"},
     {"id": "android-d878", "family": "android-local", "androidProfile": "D878"},
     {"id": "android-kiss-tnc", "family": "android-local", "androidProfile": "KISS_TNC"}

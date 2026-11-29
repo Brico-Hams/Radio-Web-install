@@ -1,7 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=RadiCodex
-Comment=RadiCodex de BricoHams: herramientas locales para radios compatibles
+Comment=RadiCodex de BricoHams: herramientas locales para radios compatibles. RADIOAFICIÓN · HAZLO TÚ MISMO
+Comment[en]=RadiCodex by BricoHams: local tools for compatible radios. https://bricohams.org
 Exec=/usr/bin/radicodex
 Icon=/opt/radicodex/app/bricohams-logo.png
 Terminal=false
