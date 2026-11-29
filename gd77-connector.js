@@ -35,7 +35,7 @@
     "DM-1801": { family: "MK22", screen: { width: 128, height: 64, format: "mono" } },
     "RD-5R": { family: "MK22", screen: { width: 128, height: 48, format: "mono" }, note: "USB no fiable durante TX (sin hotspot)." },
     "DM-1801A": { family: "MK22", screen: { width: 128, height: 64, format: "mono" } },
-    "MD-9600": { family: "STM32", screen: { width: 160, height: 128, format: "rgb565" }, fullBackup: STM32_BACKUP },
+    "MD-9600": { family: "STM32", screen: { width: 160, height: 128, format: "rgb565" }, note: "MD-9600/RT90: copia completa solo en el panel dedicado (md9600-backup.js)." },
     "MD-UV380": { family: "STM32", screen: { width: 160, height: 128, format: "rgb565" }, note: "Incluye RT3S y UV390.", fullBackup: STM32_BACKUP },
     // The radio reports MD-UV380 for the UV390 (same platform), so this entry is a selectable alias, not a detected type.
     "MD-UV390 (GPS)": { family: "STM32", screen: { width: 160, height: 128, format: "rgb565" }, note: "GPS; misma plataforma que MD-UV380", alias: "MD-UV380", fullBackup: STM32_BACKUP },
@@ -275,16 +275,19 @@
     }
     async backup(emit) {
       return this.run("Respaldo automatico", () => this.cps(async () => {
-        if (this.family === "STM32") return this.backupSTM32(emit);
+        if (this.family === "STM32" && PROFILES[this.info.model].fullBackup) return this.backupSTM32(emit);
         const address = this.family === "MK22" ? 0x80000 : 0x10000;
         const length = this.family === "MK22" ? 4096 : 512;
         const calibration = await this.readMemory(2, address, length, value => this.progress(value, "Leyendo calibracion"));
         await emit("calibration", calibration, { address, mode: 2, contains: "Calibracion de la unidad, segun mapa CPS" });
         const codeplug = await this.readCodeplugRaw();
         await emit("codeplug", codeplug, { contains: "Codeplug estandar 128 KiB; NO es firmware ni clon completo" });
+        const dedicated = this.info.model === "MD-9600";
         return {
           complete: false,
-          scope: "RESPALDO PARCIAL: calibracion y codeplug guardados; firmware MCU original NO respaldado. Operaciones de radio bloqueadas: no se ha verificado un protocolo de lectura completa del firmware MCU para esta familia. No se sustituye por una imagen descargada."
+          scope: dedicated
+            ? "COPIA PARCIAL (MD-9600/RT90): solo calibracion local y codeplug. La copia completa y verificada de la MD-9600 (SPI NOR, calibracion de fabrica, flash MCU) es el panel dedicado «Copia MD-9600»; este flujo generico no la lee."
+            : "RESPALDO PARCIAL: calibracion y codeplug guardados; firmware MCU original NO respaldado. Operaciones de radio bloqueadas: no se ha verificado un protocolo de lectura completa del firmware MCU para esta familia. No se sustituye por una imagen descargada."
         };
       }));
     }

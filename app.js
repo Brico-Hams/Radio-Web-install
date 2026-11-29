@@ -34,7 +34,7 @@ const tools = {
     firmware: "El equipo debe tener instalado el firmware OpenGD77 correspondiente a su modelo.",
     models: [
       ["MK22", "GD-77 / DM-1801 / RD-5R", "WebUSB. En Windows, comprueba el controlador WinUSB indicado por el CPS."],
-      ["STM32", "MD-UV380 / MD-UV390 (GPS) / MD-9600 / MD-2017 / DM-1701", "WebUSB. En Windows, comprueba el controlador WinUSB indicado por el CPS. MD-UV390 (GPS): misma plataforma que MD-UV380; backup completo con OpenGD77 ya instalado."],
+      ["STM32", "MD-UV380 / MD-UV390 (GPS) / MD-9600 / MD-2017 / DM-1701", "WebUSB. En Windows, comprueba el controlador WinUSB indicado por el CPS. MD-UV390 (GPS): misma plataforma que MD-UV380; backup completo con OpenGD77 ya instalado. MD-9600/RT90: usa el panel «Copia MD-9600» (Web Serial con el controlador de puerto COM de OpenGD77, o WebUSB con WinUSB); no se asume que valga lo del MD-UV380."],
       ["SERIAL", "Baofeng DM-32 / UV008", "Web Serial. Utiliza el puerto serie USB; no necesita el controlador WinUSB del grupo anterior."]
     ],
     features: ["Conexion USB / Serial", "Copia automatica de calibracion", "Editor de canales existentes", "Lectura del codeplug estandar"],
@@ -259,11 +259,13 @@ function detail(tool) {
         <tr><td>Satelites / TLE / pases / Doppler</td><td>Disponible en navegador con lista publicada, calculo local y edicion de lista SAT o memorias RX</td></tr>
         <tr><td>Identificacion y respaldo automatico</td><td>Antes de otras operaciones de radio: identificacion, calibracion y codeplug. La copia es parcial: falta firmware MCU original</td></tr>
         <tr><td>Respaldo del firmware MCU instalado</td><td>NO disponible con protocolo integral verificado por modelo. No se sustituye por firmware descargado ni por el codeplug</td></tr>
+        <tr><td>MD-9600 / RT90: copia completa verificada (SPI NOR, calibracion de fabrica, flash MCU)</td><td>Panel dedicado «Copia MD-9600»: solo lectura, dos lecturas por rango, COPIA COMPLETA / PARCIAL / FALLIDA. Instalacion del firmware BricoHams MD9600: CANDIDATA - NO FLASHEAR, sin instalador. Probado solo con una radio simulada; sin validar en hardware</td></tr>
         <tr><td>Leer nuevamente, capturar pantalla, escribir, borrar o restaurar en radio</td><td>Bloqueado sin respaldo integral persistido y verificado, tambien en PRO</td></tr>
         <tr><td>Flasheo, calibrar/restaurar, voces, base masiva DMR, ajustes generales, editor de zonas completo y canales extendidos</td><td>No implementado aqui; consultar CPS compatible. No se afirma paridad total</td></tr>
       </tbody></table></div>
       <p>El firmware comercial de fabrica ya sustituido por OpenGD77 no puede recuperarse leyendo el firmware actualmente instalado. Conserva una copia previa de tu unidad. No se ha validado hardware OpenGD77 en esta sesion.</p>
     </section>` : ""}
+    ${page === "opengd77" ? `<section class="panel" id="md9600-panel" aria-label="Copia MD-9600 RT90"></section>` : ""}
     <section id="radio-operations" class="panel operations" aria-label="Operaciones reales"></section>
     <section class="panel backups-panel"><h2>Copias locales de esta web</h2><p class="muted">Se guardan en IndexedDB en este navegador y origen. Exportalas: borrar datos del navegador elimina las copias locales. Incluyen canales y otros datos privados; no las publiques.</p><button id="refresh-backups" class="button secondary" type="button">Actualizar historial</button><ul id="backup-list"></ul></section>
     <section id="log-panel" class="panel"><h2>Registro de operaciones</h2><pre id="radio-log" role="log" aria-label="Registro local"></pre></section>

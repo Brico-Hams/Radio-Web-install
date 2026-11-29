@@ -20,6 +20,7 @@ app_files=(
   anytone.html anytone-core.js anytone-ui.js
   ferrite.html ferrite-hash.js ferrite-fpkg.js ferrite-link.js ferrite-aprs.js ferrite-remote.js ferrite-remote-net.js
   ferrite-foxhunt.js ferrite-ui.js ferrite-translations.js ferrite-catalog.json
+  md9600-backup.js md9600-gate.js md9600-ui.js md9600-translations.js
   ftx1.html ftx1-menu.js ftx1-core.js ftx1-ui.js
   herramientas.html tools-core.js tools-ui.js tools.css
   icom.html icom-ui.js index.html opengd77.html quansheng.html ayuda.html ayuda.en.html ayuda.fr.html ayuda.de.html bricohams-logo.png styles.css satelites.html radios.html satellite-ui.js satellites.css antenna.html antenna-core.js antenna-ui.js antenna-worker.js antenna.css

@@ -19,7 +19,7 @@ Licences are those stated in the collection catalogue (inventory 2026-11-23); "t
 
 | Repository | Licence | Class | Intended use |
 |---|---|---|---|
-| RadioFoundry | MIT | REUSE | Driver layering, tests and documentation patterns; keep LICENSE, SPDX and NOTICE of third-party parts |
+| RadioFoundry | MIT | REUSE | Driver layering, tests and documentation patterns; keep LICENSE, SPDX and NOTICE of third-party parts. MD-9600 backup (`md9600-backup.js`): only wire facts from `docs/spec/open-firmware-cps.md` and `hardware-md9600.md` (commit 57ded09, (c) The RadioFoundry Authors, MIT); no source code copied |
 | RadioFoundry-SoapyLR20xx | MIT with Semtech BSD notices | REUSE | Only useful for LR20xx hardware; snapshot is partial (symlinks missing) |
 | RadioFoundryGateway | MIT upstream (not downloaded) | FACTS | Nothing until downloaded and pinned to a commit |
 | Radtel-RT950-Hertzz | GPL-3.0 | REUSE | Main reference for the RT-950 Pro (AT32F403A) bring-up, drivers and tools; hardware revision must match. Candidate build only (Beta, TX inhibited, `firmware-candidates.yml`, see docs/FIRMWARE-ACTUALIZACIONES.md); no source adapted into this repository |

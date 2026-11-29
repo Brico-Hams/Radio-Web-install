@@ -477,4 +477,12 @@ Abfrage am **2026-10-25**, mit Download des Leitfadens zur lokalen Einsicht und 
 
 Die abgefragten `Latest`-Pfade leiteten zu diesen Verzeichnissen weiter; sie können sich ändern und bedeuten nicht «stabil für jedes Gerät». Leitfaden, Pakete und Forumsarchiv haben unterschiedliche Zeitabläufe. Bei Abweichungen sind die verifizierten Anweisungen für genau das Paket und die Hardware maßgeblich; neue Erkenntnisse nicht automatisch übertragen.
 
+## MD-9600 / Retevis RT90: geprüfte Vollsicherung (nur Lesen)
+
+**TEST BUILD - not validated on hardware.** Das Panel „MD-9600-Sicherung“ liest bei bereits installiertem OpenGD77 den gesamten SPI-NOR-Flash (Größe vom Chip gelesen, 16 MiB erwartet), die Werkskalibrierung und den MCU-Flash, **jeden Bereich zweimal**, und sendet nur Lesebefehle. Ergebnis: **VOLLSTÄNDIGE SICHERUNG**, **TEILSICHERUNG** oder **FEHLGESCHLAGEN**; eine Teilsicherung heißt nie vollständig. Die Kalibrierung wird separat gespeichert (`.bin` + `.json` mit SHA-256); das ZIP enthält ein Manifest mit Größen, Hashes und einer Liste dessen, was NICHT enthalten ist.
+
+- **Windows:** OpenGD77 nutzt den seriellen Treiber (usbser); ein COM-Port erscheint, es wird „Web Serial“ verwendet. WebUSB erfordert den Wechsel auf WinUSB. Zeigt der Geräte-Manager „Code 10“, installiere den OpenGD77-Treiber neu.
+- **BricoHams-MD9600-Firmware:** nur „KANDIDAT - NICHT FLASHEN“. Es gibt keinen Installer; das Panel prüft nur die Bedingungen. Kein erweiterter Modus, keine übersprungene oder importierte Sicherung ersetzt sie.
+- Veränderter, inoffizieller Build; nicht verbunden mit und nicht unterstützt von OpenGD77, TYT, Retevis oder RadioFoundry (Interoperabilitätsnotizen, MIT).
+
 **Lizenzen:** Die zitierte GPL-2-Angabe gilt für das Repository des Leitfadens. Sie wird weder als MIT-Lizenz verstanden noch auf aktuelle Firmware, Donor-Firmware, Codec, Sprachdateien, CPS, Images oder sämtliche Abhängigkeiten ausgedehnt. Prüfe für jede Komponente die konkrete Lizenz, bevor du sie weiterverbreitest; ein öffentlicher Download hebt Nutzungs- oder Verbreitungsbedingungen nicht auf.

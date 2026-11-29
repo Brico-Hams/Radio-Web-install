@@ -521,4 +521,12 @@ Consulta realizada el **2026-10-25**, con una descarga de la guía para lecturas
 
 Las rutas `Latest` consultadas redirigían a esos directorios; pueden cambiar y no equivalen a «estable para cualquier equipo». La guía, los paquetes y el archivo del foro tienen cronologías distintas. Ante discrepancias, prioriza las instrucciones verificadas del paquete y hardware exactos sin extrapolar automáticamente novedades.
 
+## MD-9600 / Retevis RT90: copia completa verificada (solo lectura)
+
+**TEST BUILD - not validated on hardware.** El panel «Copia MD-9600» de esta página lee, con OpenGD77 ya instalado, la flash SPI NOR completa (tamaño leído del propio chip, 16 MiB esperados), la calibración de fabrica y la flash MCU, **dos veces cada rango**, y solo envía órdenes de lectura. Resultado: **COPIA COMPLETA**, **COPIA PARCIAL** o **FALLIDA**; nunca se llama completa a una copia parcial. La calibración se guarda aparte (`.bin` + `.json` con su SHA-256) y el ZIP lleva un manifiesto con tamaños, hashes y la lista de lo que NO incluye (firmware TYT de fábrica, registro de seguridad 3, UID/OTP, revisión de placa).
+
+- **Windows:** OpenGD77 usa el controlador de puerto serie (usbser); aparece un puerto COM y se usa «Web Serial». WebUSB exige cambiar el controlador a WinUSB. Si el Administrador de dispositivos marca «Código 10», reinstala el controlador de OpenGD77.
+- **Firmware BricoHams MD9600:** solo «CANDIDATA - NO FLASHEAR». No hay instalador; el panel únicamente comprueba las condiciones (radio identificada, revisión de placa confirmada, COPIA COMPLETA de la misma sesión, calibración guardada, firmware de recuperación con hash, hash del firmware y confirmación escrita). Ningún modo avanzado, copia omitida o copia importada las sustituye.
+- Compilación modificada y no oficial; sin afiliación ni respaldo de OpenGD77, TYT, Retevis ni RadioFoundry. Detalles del protocolo según las notas de interoperabilidad de RadioFoundry (MIT).
+
 **Licencias:** la declaración GPL 2 citada corresponde al repositorio de la guía. No se presupone MIT ni se extiende esa declaración al firmware actual, donantes, códec, voces, CPS, imágenes o todas sus dependencias. Para redistribuir cada componente comprueba su licencia concreta; que una descarga sea pública no elimina condiciones de uso o distribución.
