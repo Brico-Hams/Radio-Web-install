@@ -237,7 +237,9 @@ test("listAudioDevices uses the platform commands (injected runner)", async () =
 
 test("ffmpeg arguments: device input per platform, opus voip 24k 20 ms, single process with RMS output", () => {
   const win = audio.captureArgs("Mic (USB)", "win32");
-  assert.deepEqual(win.slice(win.indexOf("-f"), win.indexOf("-f") + 4), ["-f", "dshow", "-i", "audio=Mic (USB)"]);
+  // DirectShow's own default was 500 ms blocks on a real FTX-1: more than the browser's 300 ms buffer, so it clicked.
+  assert.deepEqual(win.slice(win.indexOf("-f"), win.indexOf("-f") + 6), ["-f", "dshow", "-audio_buffer_size", "40", "-i", "audio=Mic (USB)"]);
+  for (const platform of ["linux", "darwin"]) assert.ok(!audio.captureArgs("x", platform).includes("-audio_buffer_size"), platform);
   assert.ok(audio.captureArgs("hw:1", "linux").join(" ").includes("-f alsa -i hw:1"));
   assert.ok(audio.captureArgs("0", "darwin").join(" ").includes("-f avfoundation -i :0"));
   const text = win.join(" ");
