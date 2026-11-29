@@ -459,6 +459,7 @@ class MainActivity : LocalizedActivity() {
         }
         section(R.string.home_about, R.string.home_about_help) {
             text(getString(R.string.home_version_line, VersionTracker.running(this).name, VersionTracker.running(this).code))
+            text(R.string.home_brand_line)
             text(R.string.home_offline)
             text(R.string.home_features)
             text(R.string.home_ardf_note)
