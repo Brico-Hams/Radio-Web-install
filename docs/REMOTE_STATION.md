@@ -427,6 +427,11 @@ Capa documentada en [ARCHITECTURE.md](ARCHITECTURE.md#estación-remota-y-segurid
 [MAPA-TECNICO-PROYECTO.md](MAPA-TECNICO-PROYECTO.md#mapa-de-módulos-diagrama-de-dependencias).
 El software nunca transmite por si mismo; PTT off tiene prioridad sobre cualquier otra accion.
 
+- **TX desactivada por defecto** (`txEnabled`): el agente rechaza PTT, sintonía y CW (HTTP 403,
+  `tx-disabled`) antes de enviarlos a la radio. Solo se activa en el propio equipo, con `"txEnabled": true` en
+  `remote-agent.json` o con `--allow-tx`; ningún cliente puede cambiarlo. Apagar el PTT siempre está permitido.
+  En una instalación anterior, la TX queda desactivada hasta que el propietario la active. No afecta al PTT
+  físico ni a la VOX de la propia radio. El agente Python es independiente y tiene su propia configuración.
 - **Fuera de banda** (`remote-txsafety.cjs`, `txRanges` en `~/.radicodex/remote-agent.json`, lista de
   `{ startHz, endHz }`): el espectro ocupado (`occupiedSpan`, ancho de la radio o uno por defecto segun
   el modo) debe quedar dentro de un rango. Sin rangos configurados no actua (`not-configured`). Frecuencia o

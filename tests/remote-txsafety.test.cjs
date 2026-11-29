@@ -7,7 +7,7 @@ const http = require("node:http");
 const net = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
-const { createRemoteAgent } = require("../remote-agent.cjs");
+const { createRemoteAgent, parseArgs } = require("../remote-agent.cjs");
 const { OrphanWatch, occupiedSpan, parseTxRanges, createTxInhibit } = require("../remote-txsafety.cjs");
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -153,7 +153,7 @@ async function fakeRigctld() {
 
 async function startAgent(rig, extra = {}) {
   const configDir = fs.mkdtempSync(path.join(os.tmpdir(), "radicodex-txsafety-"));
-  const agent = createRemoteAgent({ configDir, port: 0, rigctldPort: rig.port, reconnectMs: 50, pollMs: 40, ...extra });
+  const agent = createRemoteAgent({ configDir, port: 0, rigctldPort: rig.port, reconnectMs: 50, pollMs: 40, txEnabled: true, ...extra });
   const address = await agent.start();
   const call = (method, url, body) => new Promise((resolve, reject) => {
     const payload = body === undefined ? undefined : JSON.stringify(body);
@@ -464,4 +464,61 @@ test("split transmits on a frequency the agent does not read: with ranges set it
     await waitFor(async () => (await state()).split === false);
     assert.equal((await cmd({ cmd: "ptt", value: true })).status, 200);
   } finally { await cleanup(); await rig.close(); }
+});
+
+// ---- Transmit off by default ----
+
+const CW_RADIO = { radio: require("../data/remote-station-catalog.json").radios.find(radio => radio.id === "yaesu-ftx-1"), cwEnabled: true };
+
+test("transmit is off by default: PTT, tune and CW never reach the radio, and PTT off still does", async () => {
+  const rig = await fakeRigctld();
+  const { cmd, state, cleanup } = await startAgent(rig, { ...CW_RADIO, txEnabled: undefined });
+  try {
+    assert.equal((await state()).txEnabled, false);
+    for (const body of [{ cmd: "ptt", value: true }, { cmd: "tune" }, { cmd: "cw", text: "TEST", wpm: 20 }]) {
+      const refused = await cmd(body);
+      assert.equal(refused.status, 403, body.cmd);
+      assert.equal(refused.json.code, "tx-disabled", body.cmd);
+    }
+    assert.equal((await cmd({ cmd: "freq", value: 7_110_000 })).status, 200);
+    assert.equal((await cmd({ cmd: "ptt", value: false })).status, 200);
+    await waitFor(() => count(rig, "T 0") > 0);
+    const sent = rig.log.slice(rig.mark);
+    assert.ok(!sent.some(line => /^(T [1-9]|G TUNE|b |\\send_morse|w |W |\\send_cmd)/.test(line)), sent.join(" | "));
+    assert.equal((await state()).ptt, false);
+  } finally { await cleanup(); await rig.close(); }
+});
+
+test("transmit off also covers a tuner of its own: it is never started", async () => {
+  const rig = await fakeRigctld();
+  let started = 0;
+  const tuner = { start: async () => { started += 1; }, stop: async () => {} };
+  const accessories = { tuner: { device: "generic", enabled: true } };
+  const { cmd, cleanup } = await startAgent(rig, { txEnabled: undefined, tuner, accessories });
+  try {
+    assert.equal((await cmd({ cmd: "tune" })).json.code, "tx-disabled");
+    assert.equal(started, 0);
+  } finally { await cleanup(); await rig.close(); }
+});
+
+test("only the boolean true in the local config file turns transmit on", async () => {
+  for (const [stored, expected] of [[true, true], ["true", false], [1, false], [null, false]]) {
+    const rig = await fakeRigctld();
+    const configDir = fs.mkdtempSync(path.join(os.tmpdir(), "radicodex-txlock-"));
+    fs.writeFileSync(path.join(configDir, "remote-agent.json"), JSON.stringify({ token: "t".repeat(43), txEnabled: stored }));
+    const agent = createRemoteAgent({ configDir, port: 0, rigctldPort: rig.port, reconnectMs: 50, pollMs: 40 });
+    await agent.start();
+    try {
+      assert.equal(agent.snapshot("x").txEnabled, expected, JSON.stringify(stored));
+    } finally {
+      await agent.close();
+      fs.rmSync(configDir, { recursive: true, force: true });
+      await rig.close();
+    }
+  }
+});
+
+test("the command line leaves transmit off unless --allow-tx is given", () => {
+  assert.equal(parseArgs([], {}).allowTx, undefined);
+  assert.equal(parseArgs(["--allow-tx"], {}).allowTx, true);
 });

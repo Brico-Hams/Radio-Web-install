@@ -84,7 +84,7 @@ async function fakeRigctld() {
 async function startAgent(rig, extra = {}) {
   const configDir = fs.mkdtempSync(path.join(os.tmpdir(), "radicodex-agent-"));
   const agent = createRemoteAgent({
-    configDir, port: 0, rigctldPort: rig.port, reconnectMs: 50, pollMs: 40, ...extra
+    configDir, port: 0, rigctldPort: rig.port, reconnectMs: 50, pollMs: 40, txEnabled: true, ...extra
   });
   const address = await agent.start();
   const call = (method, url, { token = agent.token, body, headers = {}, raw } = {}) => new Promise((resolve, reject) => {

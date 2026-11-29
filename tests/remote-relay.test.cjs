@@ -99,7 +99,7 @@ async function startRelay(extra = {}) {
 async function startStation(relayPort, secret, extra = {}) {
   const rig = await fakeRigctld();
   const configDir = tempDir();
-  const agent = createRemoteAgent({
+  const agent = createRemoteAgent({ txEnabled: true,
     configDir, port: 0, rigctldPort: rig.port, reconnectMs: 50, pollMs: 40, relayBackoffMinMs: 50, relayBackoffMaxMs: 200,
     relay: { url: `http://127.0.0.1:${relayPort}`, station: "ea5kao", secret }, ...extra
   });

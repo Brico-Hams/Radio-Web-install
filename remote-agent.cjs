@@ -101,6 +101,8 @@ function loadConfig(dir) {
     rigctldHost: typeof stored.rigctldHost === "string" ? stored.rigctldHost : "127.0.0.1",
     rigctldPort: Number.isInteger(stored.rigctldPort) ? stored.rigctldPort : 4532,
     txLimitSeconds: Number(stored.txLimitSeconds) > 0 ? Number(stored.txLimitSeconds) : 180,
+    // Transmit (PTT, tune and CW) is off unless the owner sets true in this local file. No API or client can change it.
+    txEnabled: stored.txEnabled === true,
     // Allowed TX ranges [{ startHz, endHz }] set by the operator; empty = out-of-band inhibit not configured (off).
     txRanges: parseTxRanges(stored.txRanges),
     // Protection thresholds: SWR ratio for radios that report one, raw 0-255 RM6 value for raw-CAT radios (not calibrated).
@@ -304,6 +306,7 @@ function createRemoteAgent(options = {}) {
   const log = options.log || (() => {});
   const txLimitMs = (options.txLimitSeconds ?? config.txLimitSeconds) * 1000;
   const heartbeatTimeoutMs = options.heartbeatTimeoutMs ?? HEARTBEAT_TIMEOUT_MS;
+  const txEnabled = (options.txEnabled ?? config.txEnabled) === true;
   const txInhibit = createTxInhibit({ ranges: options.txRanges ?? config.txRanges, log });
   const orphanWatch = new OrphanWatch();
   const pollMs = options.pollMs ?? 250;
@@ -493,6 +496,7 @@ function createRemoteAgent(options = {}) {
       cw: { enabled: cwGuard.enabled, active: Boolean(cwGuard.active()), maxSeconds: cwMaxSeconds },
       tune: activeTune ? { kind: activeTune.kind, seconds: Math.max(0, Math.floor((now() - activeTune.startedAt) / 1000)), maxSeconds: Math.round(tuneMaxMs / 1000) } : null,
       tuneResult: tuneResult ? { ...tuneResult } : null,
+      txEnabled,
       txInhibit: txInhibit.snapshot(),
       meters: metersView(),
       notice: notice && now() - notice.at < NOTICE_MS ? { id: notice.id, text: notice.text } : null,
@@ -545,7 +549,7 @@ function createRemoteAgent(options = {}) {
 
   async function startCw(command) {
     if (!cwGuard.enabled) return { status: 403, body: { error: "El CW remoto esta desactivado (accion explicita del operador)." } };
-    const outOfBand = txRangeRefusal();
+    const outOfBand = txRefusal();
     if (outOfBand) return outOfBand;
     const radio = options.radio;
     let plan;
@@ -752,8 +756,14 @@ function createRemoteAgent(options = {}) {
   // shortcut: in split the other VFO transmits and is not read, so it counts as unknown; read it (rigctld "i"/"x") to allow split here
   const txFreq = () => (rig.split ? null : rig.freq);
 
+  // Every key-up (PTT, tune, CW) asks here before anything is sent; PTT off never does.
   // Out-of-band inhibit (remote-txsafety.cjs): a new key-up needs a known frequency and mode whose emission stays inside a configured range.
-  function txRangeRefusal() {
+  function txRefusal() {
+    if (!txEnabled) {
+      const error = "TX desactivada en esta estación (solo recepción). Solo se activa en el propio equipo.";
+      log(error);
+      return { status: 403, body: { error, code: "tx-disabled" } };
+    }
     const verdict = txInhibit.evaluate(txFreq(), rig.mode, rig.passband);
     if (verdict.state === "inside" || verdict.state === "not-configured") return null;
     const unknown = verdict.state === "unknown";
@@ -1371,7 +1381,7 @@ function createRemoteAgent(options = {}) {
           if (rig.ptt) return { status: 409, body: { error: "Cambio bloqueado durante TX." } };
           {
             // Checked once with the operator's mode and frequency: the radio's temporary tune mode is never evaluated.
-            const outOfBand = txRangeRefusal();
+            const outOfBand = txRefusal();
             if (outOfBand) return outOfBand;
           }
           if (accessories.snapshot().tuner.supported) {
@@ -1416,7 +1426,7 @@ function createRemoteAgent(options = {}) {
         case "ptt":
           if (command.value) {
             if (tune) return { status: 409, body: { error: "Sintonía en curso." } };
-            const outOfBand = txRangeRefusal();
+            const outOfBand = txRefusal();
             if (outOfBand) return outOfBand;
             txLocation = command.location || null;
             if (cwGuard.active()) await cwHalt();
@@ -2063,6 +2073,7 @@ function parseArgs(argv, env = process.env) {
   };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === "--tls" || argv[i] === "--no-tls") { args.tls = argv[i] === "--tls"; continue; }
+    if (argv[i] === "--allow-tx") { args.allowTx = true; continue; }
     if (argv[i] === "--rotor-motion") { args.rotorMotion = true; continue; }
     if (argv[i] === "--smartsdr-allow-tx") { args.smartsdrAllowTx = true; continue; }
     const name = flags[argv[i]];
@@ -2104,6 +2115,7 @@ async function main() {
   if (args.relaySecret) relay.secret = args.relaySecret;
   const agent = createRemoteAgent({
     host: args.listen, port: args.port, rigctldHost: args.rigctldHost, rigctldPort: args.rigctldPort,
+    txEnabled: args.allowTx,
     rotor: rotorFromArgs(args),
     configDir: args.configDir, tls: args.tls, relay: Object.keys(relay).length ? relay : undefined,
     radioScope: args.smartsdrHost ? "smartsdr" : undefined,
@@ -2115,6 +2127,7 @@ async function main() {
   const hosts = args.listen === "0.0.0.0" || args.listen === "::" ? lanAddresses()
     : args.listen === "127.0.0.1" ? ["127.0.0.1"] : [args.listen];
   console.log(`Remote shack escuchando en ${args.listen}:${address.port}`);
+  console.log(agent.snapshot("").txEnabled ? "AVISO: TX ACTIVADA en esta estación." : "TX desactivada: solo recepción.");
   if (args.tls === false) console.warn("AVISO: --no-tls usa HTTP sin cifrar; el token y el control viajan en claro.");
   const fragment = `#token=${agent.token}${agent.tls ? `&fp=${agent.fingerprint}` : ""}`;
   for (const ip of hosts) {
