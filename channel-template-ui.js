@@ -54,6 +54,9 @@
     for (const [id, profile] of Object.entries(R.TEMPLATE_PROFILES)) $("profile-template").add(new Option(profile.label, id));
     $("profile-template").value = nativeProfile || "radicodex";
     let file = null, airports = null, guide = null, forecast = null, satellites = null, entries = [], passRows = [], passSource = null;
+    // Shared country list for web, desktop and Android (scripts/build-template-availability.cjs); null when it cannot be read.
+    const availabilityPromise = fetch("data/channel-templates/availability.json", { signal: AbortSignal.timeout(30000) })
+      .then(response => response.ok ? response.json() : null).catch(() => null);
     let page = 0, passPage = 0, request = 0, previewRequest = 0, blocked = false, calculating = false;
     const selected = new Set(), cache = new Map();
     const text = (id, value) => { $(id).textContent = value; };
@@ -149,10 +152,17 @@
       $("pmr-template").disabled = !pmr; $("pmr-template").checked = pmr;
       $("cb-template").disabled = code !== "ES"; if (code !== "ES") $("cb-template").checked = false;
       text("template-coverage", "Cargando plantilla...");
-      const data = R.validateCountryTemplate(await json(code), code);
+      const availability = (await availabilityPromise)?.countries.find(item => item.code === code);
+      // Known airport-only countries have no repeater file to fetch; without the index, try the file and fall back to airports.
+      let countryData = null;
+      if (!availability || availability.repeaters > 0) {
+        try { countryData = R.validateCountryTemplate(await json(code), code); }
+        catch (error) { if (availability) throw error; }
+      }
       let airportData = null, airportError = "", guideData = null;
       try { airportData = R.validateAirportTemplate(await json(`${code}-airports`), code); }
       catch (error) { airportError = error.message; }
+      const data = R.resolveCountryTemplate(countryData, airportData);
       // Optional primary airport source (Spain only); a missing or invalid file falls back to OurAirports alone.
       if (airportData && code === "ES") {
         try { guideData = R.validateAirbandGuide(await json("ES-airband-guide")); }
@@ -166,7 +176,8 @@
           (airports ? airports.frequencies.filter(entry => airports.airports[entry.ident].regionId === region.id).length : 0);
         $("region-template").add(new Option(`${region.name} (${total})`, region.id));
       }
-      text("template-coverage", `${file.channels.length} repetidores FM disponibles. HearHam.com · ${file.fetchedAt.slice(0, 10)}. Cobertura parcial; no es un registro nacional completo. ${airports ?
+      text("template-coverage", `${data.airportsOnly ? "Sin plantilla de repetidores para este pais (sin fuente verificada): no hay repetidores FM." :
+        `${file.channels.length} repetidores FM disponibles. HearHam.com · ${file.fetchedAt.slice(0, 10)}. Cobertura parcial; no es un registro nacional completo.`} ${airports ?
         `${airports.frequencies.length} frecuencias AM de ${Object.keys(airports.airports).length} aeropuertos (OurAirports, dominio publico) · ${airports.fetchedAt.slice(0, 10)}; ${airports.rejected.total} excluidas. Cobertura parcial.` :
         `Aeropuertos no disponibles: ${airportError}`}`);
       await preview();
@@ -325,17 +336,18 @@
       text("repeater-status", `${result.added} canales anadidos; ${result.duplicates} duplicados omitidos; ${prepared.omitted} no representables en el modelo omitidos. La radio no se modifica.`);
     });
     loadRepeaterIndex().catch(error => text("repeater-status", `Plantillas de repetidores no disponibles: ${error.message}`));
-    // Countries without a source stay selectable only when their template file exists.
-    fetch("data/channel-templates/coverage.json", { signal: AbortSignal.timeout(30000) }).then(response => response.ok ? response.json() : null).then(coverage => {
-      for (const item of coverage?.countries || []) {
-        if (item.status !== PENDING) continue;
+    // Countries with neither a repeater template nor airport data stay listed but disabled. Airport-only countries load
+    // from their airport file (own regions, no repeaters); data/channel-templates/availability.json is the shared list.
+    async function applyAvailability() {
+      const index = await availabilityPromise;
+      for (const item of index?.unavailable || []) {
         const option = [...$("country-template").options].find(candidate => candidate.value === item.code);
         if (option) { option.disabled = true; option.textContent = `${option.textContent} (${label(PENDING)})`; }
       }
       const current = $("country-template").selectedOptions[0];
-      if (current?.disabled) { const ok = [...$("country-template").options].find(option => !option.disabled); if (ok) { $("country-template").value = ok.value; run("Cargar plantilla de pais", load); } }
-    }).catch(() => {});
-    run("Cargar plantilla de pais", load);
+      if (current?.disabled) { const ok = [...$("country-template").options].find(option => !option.disabled); if (ok) $("country-template").value = ok.value; }
+    }
+    run("Cargar plantilla de pais", async () => { await applyAvailability(); await load(); });
     return { setBusy(value) { blocked = value; container.querySelectorAll("input,select,button").forEach(control => { control.disabled = value; }); $("pmr-template").disabled = value || $("country-template").value === "US"; $("cb-template").disabled = value || $("country-template").value !== "ES"; $("airport-template").disabled = value || !airports; if (!value) { render(); renderPasses(); } updateButtons(); updateRepeaterButtons(); } };
   }
   R.mountCountryTemplates = mountCountryTemplates;

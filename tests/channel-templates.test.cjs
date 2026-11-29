@@ -222,7 +222,9 @@ test("airport ingestion keeps only published AM carriers on the 25/8.33 kHz grid
 });
 test("all existing countries ship reproducible airport data bound to catalogue regions", () => {
   for (const country of airportCountries) {
-    const file = R.validateAirportTemplate(country.airports, country.code), template = R.validateCountryTemplate(json(country.code), country.code);
+    const file = R.validateAirportTemplate(country.airports, country.code);
+    const countryFile = path.join(root, `data/channel-templates/${country.code}.json`);
+    const template = fs.existsSync(countryFile) ? R.validateCountryTemplate(json(country.code), country.code) : R.airportOnlyTemplate(country.airports);
     const regions = new Set(template.regions.map(region => region.id));
     assert(file.frequencies.length > 0, country.code);
     assert(file.airports && Object.values(file.airports).every(airport => regions.has(airport.regionId)), country.code);

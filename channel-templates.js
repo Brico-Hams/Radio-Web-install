@@ -5,7 +5,7 @@
     ["ES", "España", true], ["GB", "UK", true], ["US", "Estados Unidos", false],
     ["DE", "Alemania", true], ["FR", "Francia", true], ["HU", "Hungría", true], ["IT", "Italia", true],
     // Europe (EU, EEA, UK, CH, Balkans, eastern neighbours, microstates). PMR446 is a CEPT harmonised service.
-    // Belarus is not a CEPT member, so it gets no PMR446 preset. TR and RU are not split into a European part and stay out.
+    // Belarus is not a CEPT member, so it gets no PMR446 preset. RU is not split into a European part and stays out.
     ["AL", "Albania", true], ["AD", "Andorra", true], ["AT", "Austria", true], ["BY", "Bielorrusia", false], ["BE", "Bélgica", true],
     ["BA", "Bosnia y Herzegovina", true], ["BG", "Bulgaria", true], ["HR", "Croacia", true], ["CY", "Chipre", true],
     ["CZ", "Chequia", true], ["DK", "Dinamarca", true], ["EE", "Estonia", true], ["FI", "Finlandia", true], ["GR", "Grecia", true],
@@ -15,6 +15,9 @@
     ["PL", "Polonia", true], ["PT", "Portugal", true], ["RO", "Rumanía", true], ["SM", "San Marino", true], ["RS", "Serbia", true],
     ["SK", "Eslovaquia", true], ["SI", "Eslovenia", true], ["SE", "Suecia", true], ["CH", "Suiza", true], ["UA", "Ucrania", true],
     ["VA", "Ciudad del Vaticano", true],
+    // Airport-only countries (no repeater template): airport data exists locally, no verified repeater source. PMR446 is not asserted.
+    ["AM", "Armenia", false], ["AZ", "Azerbaiyán", false], ["FO", "Islas Feroe", false], ["GE", "Georgia", false],
+    ["GG", "Guernsey", false], ["GI", "Gibraltar", false], ["IM", "Isla de Man", false], ["JE", "Jersey", false], ["TR", "Turquía", false],
     // Americas (US above): regions are states, provinces or the first-level divisions of Natural Earth. No PMR446 outside Europe.
     ["CA", "Canadá", false], ["MX", "México", false],
     ["BZ", "Belice", false], ["CR", "Costa Rica", false], ["SV", "El Salvador", false], ["GT", "Guatemala", false],
@@ -62,6 +65,10 @@
     const mhz = Number(value);
     return mhz >= 118 && mhz <= 136.975 && Math.abs(mhz * 120 - Math.round(mhz * 120)) < 0.00061;
   }
+  // Airports that have no region in the source go to this group instead of being dropped or given an invented region.
+  const NO_REGION_NAME = "Sin región";
+  const noRegionId = code => `${code}-NONE`;
+  // An airport file may carry its own regions[] (airport-only countries, which have no repeater template to take them from).
   function validateAirportTemplate(file, code) {
     R.assert(file?.format === "bricohams-airport-template" && file.version === 1 && file.country === code &&
       COUNTRIES.some(country => country.code === code) && Number.isFinite(Date.parse(file.fetchedAt)) &&
@@ -72,6 +79,17 @@
       R.assert(typeof airport.regionId === "string" && airport.regionId.startsWith(`${code}-`) &&
         Number.isFinite(airport.latitude) && Number.isFinite(airport.longitude) && typeof airport.name === "string",
       "Aeropuerto de plantilla no valido.");
+    if (file.regions !== undefined) {
+      R.assert(Array.isArray(file.regions), "Regiones de aeropuertos no validas.");
+      const regionIds = new Set();
+      for (const region of file.regions) {
+        R.assert(typeof region.id === "string" && region.id.startsWith(`${code}-`) && !regionIds.has(region.id) &&
+          typeof region.name === "string" && Number.isFinite(region.latitude) && Math.abs(region.latitude) <= 90 &&
+          Number.isFinite(region.longitude) && Math.abs(region.longitude) <= 180, "Region de aeropuertos no valida.");
+        regionIds.add(region.id);
+      }
+      R.assert(Object.values(file.airports).every(airport => regionIds.has(airport.regionId)), "Aeropuerto en una region ausente del fichero.");
+    }
     const ids = new Set();
     for (const entry of file.frequencies) {
       R.assert(Number.isInteger(entry.id) && !ids.has(entry.id) && Object.hasOwn(file.airports, entry.ident) &&
@@ -79,6 +97,22 @@
       ids.add(entry.id);
     }
     return file;
+  }
+  // Country template for a country that has airport data but no repeater template: its regions come from the airport
+  // file and it has no repeater channels (never empty or invented repeater entries). Receive only, like every template.
+  function airportOnlyTemplate(airports) {
+    validateAirportTemplate(airports, airports?.country);
+    R.assert(Array.isArray(airports.regions), "El fichero de aeropuertos no trae regiones: no se puede usar sin plantilla de pais.");
+    return validateCountryTemplate({ format: "bricohams-country-template", version: 1, country: airports.country, name: airports.name,
+      fetchedAt: airports.fetchedAt, source: airports.source, airportsOnly: true, regions: airports.regions.map(region => ({ ...region })),
+      channels: [], coverage: "Sin plantilla de repetidores para este pais (sin fuente verificada): solo frecuencias de aeropuertos, solo RX." },
+    airports.country);
+  }
+  // The country file when it exists, otherwise the airport-only one; both null means the country is not available.
+  function resolveCountryTemplate(countryFile, airportFile) {
+    if (countryFile) return validateCountryTemplate(countryFile, countryFile.country);
+    R.assert(airportFile, "Pais sin plantilla de repetidores ni de aeropuertos.");
+    return airportOnlyTemplate(airportFile);
   }
   // Extracted frequencies of the third-party 101ATM AIRBAND Spain AD COM Guide (primary source for Spanish airports).
   // mhz is the real carrier; icaoChannel is only the 8.33 kHz channel name and is never programmed.
@@ -429,7 +463,7 @@
     }
     return passes.sort((a, b) => a.start - b.start);
   }
-  Object.assign(R, { TEMPLATE_COUNTRIES: COUNTRIES, TEMPLATE_PROFILES: PROFILES, templateGroup, cbChannels, validateCountryTemplate, validateAirportTemplate, validateAirbandGuide, airportChannels,
+  Object.assign(R, { TEMPLATE_COUNTRIES: COUNTRIES, TEMPLATE_PROFILES: PROFILES, templateGroup, cbChannels, validateCountryTemplate, validateAirportTemplate, airportOnlyTemplate, resolveCountryTemplate, noRegionId, NO_REGION_NAME, validateAirbandGuide, airportChannels,
     countryTemplateChannels, prepareTemplateExport, templateZonePlan, templateImportChannels, templateExportFile, templateModulation,
     monthlyTemplatePasses, weeklyTemplatePasses });
   if (typeof module !== "undefined") module.exports = R;

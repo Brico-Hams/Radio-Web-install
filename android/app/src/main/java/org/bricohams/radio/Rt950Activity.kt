@@ -579,7 +579,8 @@ class Rt950Activity : LocalizedActivity() {
     private fun readAsset(name: String) = assets.open("channel-templates/$name").use { String(it.readBytes(), Charsets.UTF_8) }
     // Airports and coverage exist only for some countries.
     private fun readAssetOrNull(name: String) = try { readAsset(name) } catch (error: java.io.IOException) { null }
-    private val zpCountries by lazy { ChannelTemplates.available(ChannelTemplates.coverage(readAssetOrNull("coverage.json"))) }
+    private val zpCountries by lazy { ChannelTemplates.available(ChannelTemplates.coverage(readAssetOrNull("coverage.json")),
+        ChannelTemplates.availability(readAssetOrNull("availability.json"))) }
 
     private fun buildZonePlan(body: LinearLayout) = section(body, R.string.rt950_zp_section) { card ->
         note(card, R.string.rt950_zp_help)
@@ -612,7 +613,7 @@ class Rt950Activity : LocalizedActivity() {
     private fun loadZpCountry() {
         try {
             val selected = zpCountries[zpCountry.selectedItemPosition]
-            val loaded = ChannelTemplates.dataset(selected, readAsset("${selected.code}.json"), readAssetOrNull("${selected.code}-airports.json"),
+            val loaded = ChannelTemplates.dataset(selected, readAssetOrNull("${selected.code}.json"), readAssetOrNull("${selected.code}-airports.json"),
                 if (selected.code == "ES") readAssetOrNull("ES-airband-guide.json") else null)
             zpDataset = loaded
             zpRegions = loaded.regions.sortedBy { it.name }
