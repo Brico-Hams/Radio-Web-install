@@ -242,6 +242,11 @@ test("ffmpeg arguments: device input per platform, opus voip 24k 20 ms, single p
   assert.ok(audio.captureArgs("0", "darwin").join(" ").includes("-f avfoundation -i :0"));
   const text = win.join(" ");
   for (const part of ["-ac 1", "-ar 48000", "-c:a libopus", "-b:a 24k", "-application voip", "-frame_duration 20", "-f ogg pipe:1", "astats", "ametadata"]) assert.ok(text.includes(part), part);
+  // One Ogg page per packet on every platform: ffmpeg's 1 s default sends audio in bursts that the browser mostly drops.
+  for (const platform of ["win32", "linux", "darwin"]) {
+    const ogg = audio.captureArgs("x", platform, { pcm: true }).join(" ");
+    assert.ok(ogg.includes("-page_duration 20000 -f ogg pipe:1"), platform);
+  }
   assert.equal(win.filter(arg => arg === "-i").length, 1);
   assert.deepEqual(audio.playbackArgs("hw:2", "linux").slice(-3), ["-f", "alsa", "hw:2"]);
   assert.ok(audio.playbackArgs("x", "win32").join(" ").endsWith("-f s16le pipe:1"));

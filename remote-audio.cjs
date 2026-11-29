@@ -239,7 +239,8 @@ function captureArgs(input, platform = process.platform, { pcm = false } = {}) {
   return [
     "-hide_banner", "-nostdin", "-loglevel", "info", "-fflags", "nobuffer", "-flags", "low_delay", ...source,
     "-map", "0:a", "-ac", "1", "-ar", String(SAMPLE_RATE), "-c:a", "libopus", "-b:a", "24k", "-application", "voip",
-    "-frame_duration", "20", "-f", "ogg", "pipe:1",
+    // Microseconds. One page per 20 ms packet: with the 1 s default, audio arrives in bursts that overflow the browser's buffer.
+    "-frame_duration", "20", "-page_duration", "20000", "-f", "ogg", "pipe:1",
     "-map", "0:a", "-ac", "1", "-ar", String(SAMPLE_RATE),
     "-af", `asetnsamples=n=${RMS_BLOCK_SAMPLES}:p=0,astats=metadata=1:reset=1,ametadata=mode=print:key=lavfi.astats.Overall.RMS_level`,
     "-f", "null", "-",
