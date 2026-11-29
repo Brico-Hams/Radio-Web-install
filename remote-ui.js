@@ -66,7 +66,7 @@
   }
 
   const view = {
-    state: null, linkUp: false, ptt: false, wantPtt: false, heartbeat: null, freqLockUntil: 0, freqTarget: null, freqTimer: null,
+    state: null, linkUp: false, events: null, aliveAt: null, seenAt: null, ptt: false, wantPtt: false, heartbeat: null, freqLockUntil: 0, freqTarget: null, freqTimer: null,
     locked: false, editing: false, tuneBusy: false, tune: RemoteTuneUI.createTuneTracker(),
     log: [], last: { freq: null, mode: null, ptt: false, txSeconds: 0 }, freqLogTimer: null, bandPending: "", bandTimer: null,
     sliderHold: {}, sliderTimers: {}
@@ -100,6 +100,10 @@
     node.textContent = message || "";
     node.hidden = !message;
   }
+
+  // The agent sends "alive" every 2 s: three missed ones mean the stream is dead.
+  const ALIVE_LIMIT_MS = 6000;
+  const LATENCY_TIMEOUT_MS = 2500; // shorter than the 3 s between probes, so they never pile up
 
   async function api(path, options = {}) {
     const response = await fetch(path, {
@@ -362,11 +366,15 @@
     let ms = null;
     try {
       await fetch("api/heartbeat", {
-        method: "POST", cache: "no-store", body: "{}",
+        method: "POST", cache: "no-store", body: "{}", signal: AbortSignal.timeout(LATENCY_TIMEOUT_MS),
         headers: { Authorization: `Bearer ${token}`, "X-Client-Id": clientId, "Content-Type": "application/json" }
       });
       ms = Math.max(1, Math.round(performance.now() - started));
-    } catch { /* link down: SSE shows it */ }
+    } catch { /* link down: the event stream shows it */ }
+    showLatency(view.linkUp ? ms : null);
+  }
+
+  function showLatency(ms) {
     const level = latencyLevel(ms);
     const pill = $("latency");
     for (const name of ["lat-low", "lat-mid", "lat-high"]) pill.classList.toggle(name, name === level.cls);
@@ -615,12 +623,42 @@
       Boolean(view.state?.ptt || view.state?.tune || tuner.tuning) || view.locked === true;
   }
 
-  function render(state) {
+  // True only while the event stream is live and the agent is connected to the radio.
+  const radioKnown = () => view.linkUp && Boolean(view.state?.connected);
+
+  // Without both links nobody knows if the radio is in RX or TX: show that, and mark what is left as old.
+  function renderTrust() {
+    const known = radioKnown();
+    $("rig").classList.toggle("unknown", !known);
+    $("sticky-summary").classList.toggle("unknown", !known);
+    $("stale-note").hidden = known || !view.seenAt;
+    if (known) return;
+    if (view.seenAt) {
+      setText($("stale-time"), formatClock(view.seenAt));
+      setAttr($("stale-time"), "datetime", view.seenAt.toISOString());
+    }
+    setText($("rig-trx"), "Estado desconocido");
+    setText($("sum-trx"), "Sin datos");
+    $("rig-trx").classList.remove("tx");
+    $("sticky-summary").classList.remove("tx");
+    setText($("operator"), "Control sin confirmar");
+    $("smeter-fill").style.width = "100%";
+    setAttr($("smeter"), "aria-valuenow", "0");
+    setAttr($("smeter"), "aria-valuetext", "--");
+    setText($("smeter-text"), "--");
+    setText($("sum-smeter"), "--");
+    $("tx-meters").hidden = true;
+    $("rx-meters").hidden = false;
+  }
+
+  // live: this state came through the event stream. The answer to a command does not prove that stream works.
+  function render(state, live = false) {
     view.state = state;
-    view.linkUp = true;
+    if (live) view.linkUp = true;
+    if (radioKnown()) view.seenAt = new Date();
     const status = $("status");
-    setText(status, state.connected ? "Radio conectada" : "Radio sin conexion");
-    status.classList.toggle("on", state.connected);
+    if (view.linkUp) setText(status, state.connected ? "Radio conectada" : "Radio sin conexion");
+    status.classList.toggle("on", radioKnown());
     renderRelay(state.relay);
     if (Date.now() >= view.freqLockUntil && !view.editing) showFrequency(state.freq);
     const known = Number.isSafeInteger(state.freq);
@@ -672,6 +710,7 @@
     if (!state.ptt && view.ptt && !view.wantPtt) view.ptt = false;
     updatePttUi();
     refreshControls();
+    renderTrust();
   }
 
   function startTuneBeat() {
@@ -687,13 +726,14 @@
   function updatePttUi() {
     const button = $("ptt");
     const tuning = Boolean(view.state?.tune);
-    const tx = view.ptt || Boolean(view.state?.ptt);
+    const known = radioKnown();
+    const tx = view.ptt || (known && Boolean(view.state.ptt));
     setPressed(button, tx);
     button.classList.toggle("tx", tx);
-    setText($("ptt-label"), tuning ? "Sintonizando..." : tx ? "Transmitiendo..."
+    setText($("ptt-label"), !known ? "Sin datos de la radio" : tuning ? "Sintonizando..." : tx ? "Transmitiendo..."
       : view.state?.txEnabled === false ? "Solo recepción: TX desactivada" : "Mantener para hablar");
     $("tune-stop").hidden = !tuning;
-    if (tuning && view.state.operator === "me") startTuneBeat();
+    if (known && tuning && view.state.operator === "me") startTuneBeat();
     else if (!tuning && !view.tuneBusy) stopTuneBeat();
     const timer = $("tx-timer");
     timer.hidden = !tx;
@@ -1586,17 +1626,38 @@
     $("tune-result-close").addEventListener("click", () => { view.tune.dismiss(); $("tune-result").hidden = true; $("tune-live").hidden = !view.state?.tune; });
   }
 
+  function linkLost() {
+    view.linkUp = false;
+    setText($("status"), "Reconectando...");
+    $("status").classList.remove("on");
+    vox.disarm("link");
+    if (view.wantPtt || view.ptt) pttUp();
+    showLatency(null);
+    stopTuneBeat(); // the agent ends a tune whose operator cannot see the radio
+    updatePttUi();
+    if (view.state) refreshControls(); else $("ptt").disabled = true;
+    renderTrust();
+  }
+
   function connectEvents() {
+    view.events?.close();
     const source = new EventSource(`api/events?token=${encodeURIComponent(token)}&cid=${encodeURIComponent(clientId)}`);
-    source.onmessage = event => { try { render(JSON.parse(event.data)); } catch { /* ignore bad frame */ } };
-    source.onerror = () => {
-      view.linkUp = false;
-      setText($("status"), "Reconectando...");
-      $("status").classList.remove("on");
-      vox.disarm("link");
-      if (view.wantPtt || view.ptt) pttUp();
-      if (view.state) refreshControls(); else $("ptt").disabled = true;
+    view.events = source;
+    // Stays null until the agent sends a first "alive", so an older agent is never taken for a dead link.
+    const alive = () => { if (view.aliveAt !== null) view.aliveAt = performance.now(); };
+    alive();
+    source.addEventListener("alive", () => { if (source === view.events) view.aliveAt = performance.now(); });
+    source.onmessage = event => {
+      if (source !== view.events) return;
+      alive();
+      try { render(JSON.parse(event.data), true); } catch { /* ignore bad frame */ }
     };
+    source.onerror = () => { if (source === view.events) linkLost(); };
+  }
+
+  // A blocked network can leave the stream open and silent with no error: drop it and open it again.
+  function watchLink() {
+    if (view.aliveAt !== null && performance.now() - view.aliveAt > ALIVE_LIMIT_MS) { linkLost(); connectEvents(); }
   }
 
   // CW goes through the radio's own keyer; the agent refuses it unless the operator enabled it there.
@@ -1821,6 +1882,7 @@
     if (globalThis.RemoteFtxUI) globalThis.RemoteFtxUI.mount({ doc: document, api, notify });
     measureLatency();
     setInterval(measureLatency, 3000);
+    setInterval(watchLink, 1000);
   }
 
   init();

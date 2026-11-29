@@ -461,6 +461,7 @@ function createRemoteAgent(options = {}) {
   let watchdog = null;
   let sseTimer = null;
   let keepAliveTimer = null;
+  let aliveTimer = null;
   let pollCount = 0;
   let polling = false;
   let closing = false;
@@ -1996,7 +1997,9 @@ function createRemoteAgent(options = {}) {
     meterTimer = setInterval(pollTxMeters, meterMs);
     sseTimer = setInterval(() => { for (const entry of sseClients) pushState(entry); }, 250);
     keepAliveTimer = setInterval(() => { for (const entry of sseClients) entry.response.write(": keep-alive\n\n"); }, 15_000);
-    for (const timer of [watchdog, meterTimer, sseTimer, keepAliveTimer]) timer.unref?.();
+    // State is only sent when it changes: this named event lets the console tell "no change" from a dead stream.
+    aliveTimer = setInterval(() => { for (const entry of sseClients) entry.response.write("event: alive\ndata: 1\n\n"); }, options.aliveMs ?? 2000);
+    for (const timer of [watchdog, meterTimer, sseTimer, keepAliveTimer, aliveTimer]) timer.unref?.();
     if (wantedUpdate.enabled) {
       updateTimer = setInterval(runUpdateCheck, options.updateEveryMs ?? 6 * 3_600_000);
       updateTimer.unref?.();
@@ -2012,6 +2015,7 @@ function createRemoteAgent(options = {}) {
     clearInterval(meterTimer);
     clearInterval(sseTimer);
     clearInterval(keepAliveTimer);
+    clearInterval(aliveTimer);
     clearInterval(updateTimer);
     const wasEmergency = emergency;
     endEmergency();

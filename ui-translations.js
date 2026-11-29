@@ -1936,6 +1936,11 @@ Senal recibida|Received signal|Signal reçu|Empfangenes Signal
 Transmision|Transmission|Émission|Senden
 Mantener para hablar|Hold to talk|Maintenir pour parler|Zum Sprechen halten
 Solo recepción: TX desactivada|Receive only: TX is off|Réception seule : TX désactivée|Nur Empfang: TX ist aus
+Estado desconocido|Unknown state|État inconnu|Status unbekannt
+Control sin confirmar|Control not confirmed|Contrôle non confirmé|Kontrolle nicht bestätigt
+Sin datos|No data|Pas de données|Keine Daten
+Sin datos de la radio|No data from the radio|Pas de données de la radio|Keine Daten vom Funkgerät
+Datos antiguos. No se sabe si la radio está en RX o en TX. Última lectura:|Old data. It is not known whether the radio is in RX or TX. Last reading:|Données anciennes. On ne sait pas si la radio est en RX ou en TX. Dernière lecture :|Alte Daten. Es ist nicht bekannt, ob das Funkgerät auf RX oder TX steht. Letzte Messung:
 Mantener para transmitir|Hold to transmit|Maintenir pour émettre|Zum Senden halten
 Transmitiendo...|Transmitting...|Émission en cours...|Sendet...
 Sintonizando...|Tuning...|Accord en cours...|Abstimmung läuft...

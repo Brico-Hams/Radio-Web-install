@@ -947,3 +947,22 @@ test("CW memories persist per operator on disk, hold no credentials and reject b
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test("the event stream sends a sign of life even when nothing changes, and it is not a state message", async () => {
+  const rig = await fakeRigctld();
+  const { agent, cleanup } = await startAgent(rig, { aliveMs: 60 });
+  let request;
+  try {
+    const text = await new Promise((resolve, reject) => {
+      let seen = "";
+      const timer = setTimeout(() => resolve(seen), 2500);
+      request = http.get({ host: "127.0.0.1", port: agent.server.address().port, path: `/api/events?token=${agent.token}&cid=alive` }, response => {
+        response.on("data", chunk => {
+          seen += chunk;
+          if ((seen.match(/event: alive\n/g) || []).length >= 3) { clearTimeout(timer); resolve(seen); }
+        });
+      });
+      request.on("error", reject);
+    });
+    assert.ok((text.match(/event: alive\ndata: 1\n\n/g) || []).length >= 3, text.slice(-200));
+  } finally { request?.destroy(); await cleanup(); await rig.close(); }
+});

@@ -41,7 +41,7 @@
   </header>
   <div class="sticky-summary-wrap">
     <div id="sticky-summary" class="sticky-summary" role="group" aria-label="Frecuencia y estado de la radio" hidden>
-      <span id="sum-trx" class="sum-trx">RX</span>
+      <span id="sum-trx" class="sum-trx">Sin datos</span>
       <span id="sum-freq" class="sum-freq" translate="no">--</span>
       <span id="sum-mode" class="sum-mode" translate="no">--</span>
       <span id="sum-smeter" class="sum-smeter" translate="no">--</span>
@@ -57,9 +57,10 @@
         <span id="rig-model" class="chip" translate="no">--</span>
         <span id="rig-mode" class="chip chip-mode" translate="no">-- &middot; --</span>
         <span id="rig-tune" class="chip chip-tune" hidden>Modo de ajuste (temporal)</span>
-        <span id="rig-trx" class="chip chip-rx">RX</span>
-        <span id="operator" class="chip chip-op">Sin operador</span>
+        <span id="rig-trx" class="chip chip-rx">Estado desconocido</span>
+        <span id="operator" class="chip chip-op">Control sin confirmar</span>
       </div>
+      <p id="stale-note" class="action-reason" role="status" hidden><span>Datos antiguos. No se sabe si la radio está en RX o en TX. Última lectura:</span> <time id="stale-time" translate="no"></time></p>
       <div id="freq" class="freq" role="group" aria-label="Frecuencia en Hz. Flechas arriba y abajo cambian el digito."></div>
       <div class="tune-row">
         <button id="step-down" type="button" class="big" aria-label="Bajar un paso">&minus;</button>
