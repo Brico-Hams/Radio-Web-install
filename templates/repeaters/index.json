@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-28T13:27:44.261Z",
+  "generatedAt": "2026-11-29T13:40:44.733Z",
   "sources": [
     "https://hearham.com/api/repeaters/v1",
     "https://hearham.com/repeaters",
@@ -553,16 +553,16 @@
       "radio": "radicodex",
       "country": "US",
       "path": "radicodex/US.csv",
-      "channels": 8682,
+      "channels": 8690,
       "dropped": 0,
-      "sha256": "3dacf501345f8b15fa90db3b04dc4cd198715264c632766702e0ae0a66751370"
+      "sha256": "207e382664175f558b91d9678e35a938911efd16626abc6b4c6767ccfa18dd2f"
     },
     {
       "radio": "rt950pro",
       "country": "US",
       "path": "rt950pro/US.csv",
       "channels": 594,
-      "dropped": 8088,
+      "dropped": 8096,
       "sha256": "003e4dd4dc8bbb0e06503c2bbbaa9835e6611af0d9463dc86a4fc827c642da6d"
     },
     {
@@ -570,24 +570,24 @@
       "country": "US",
       "path": "uvk5v3/US.csv",
       "channels": 1024,
-      "dropped": 7658,
-      "sha256": "e90e29a71f21eceaa3429cbd166a54f1b6ad610b6ff119ef4e699acfdffa3076"
+      "dropped": 7666,
+      "sha256": "994f4ad1324f1b2000a886809fd357ee022f4a0cade2a2d1d3c0b3e23c2cca38"
     },
     {
       "radio": "d878",
       "country": "US",
       "path": "d878/US.json",
       "channels": 4000,
-      "dropped": 4682,
-      "sha256": "b9ceee8beed4aa7645fcad1fd892cbcf9d42ebfc9cfec9c58a4551e965b9e807"
+      "dropped": 4690,
+      "sha256": "2418466776610cba25cec704566799ef651c85ac8315003cd9f69362bc074591"
     },
     {
       "radio": "ftx1",
       "country": "US",
       "path": "ftx1/US.csv",
       "channels": 999,
-      "dropped": 7683,
-      "sha256": "914fbd6e6a74820f7b4835397468e4cd60c4fc6282b01f1846716c68bcbe37b7"
+      "dropped": 7691,
+      "sha256": "9692ae26e43a5e043b9d8cec4b81087adcf30e9bca85a216d1b0f70a0176d054"
     },
     {
       "radio": "radicodex",
@@ -2153,41 +2153,41 @@
       "radio": "radicodex",
       "country": "CL",
       "path": "radicodex/CL.csv",
-      "channels": 7,
+      "channels": 8,
       "dropped": 0,
-      "sha256": "0aa74c2770fa95089cf1c9d60df11cf6fbe739ccdc6fbd6b12bc735270dd1e6e"
+      "sha256": "1cfcff5c597d41ad97df8ed018054b32f9787481c6d59785ed546f3bb0ad4b3c"
     },
     {
       "radio": "rt950pro",
       "country": "CL",
       "path": "rt950pro/CL.csv",
-      "channels": 7,
+      "channels": 8,
       "dropped": 0,
-      "sha256": "29bf898862ea9d90e3eae81945046e3979bcfb2853d311197b289ecc15a8bed8"
+      "sha256": "d8ea560d61713fdd8220a5bf47a1d45a40e7630d3a998e69be6e3022060ba6bc"
     },
     {
       "radio": "uvk5v3",
       "country": "CL",
       "path": "uvk5v3/CL.csv",
-      "channels": 7,
+      "channels": 8,
       "dropped": 0,
-      "sha256": "52df36298dcb94b55a79130a6a1ce3b8358cad14e8f0c698e701cc49fe4f7fa3"
+      "sha256": "7aeca323ce203faeffc9b6b3e3a54af05a5c0ccb8ae787ca990bd12d615bfbcc"
     },
     {
       "radio": "d878",
       "country": "CL",
       "path": "d878/CL.json",
-      "channels": 7,
+      "channels": 8,
       "dropped": 0,
-      "sha256": "f0172d45be1a53b9ce69bb2ec543badb222cae851865ecd79fa49e62a5460417"
+      "sha256": "8c579f6a6b70560681dca99263f4961ede0a1fa009ddd29d29c1c58338857a4f"
     },
     {
       "radio": "ftx1",
       "country": "CL",
       "path": "ftx1/CL.csv",
-      "channels": 7,
+      "channels": 8,
       "dropped": 0,
-      "sha256": "6d476307cc4f434444c0cedd96adc57381d6197cd903af9f7bf7091c6460c1b5"
+      "sha256": "9d8207ea926e32dd4226af84e80788d3c4d09eb449fdfcf54d2e8881c6257b38"
     },
     {
       "radio": "radicodex",
