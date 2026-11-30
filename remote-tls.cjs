@@ -5,6 +5,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { writeAtomic } = require("./remote-files.cjs");
 
 const COMMON_NAME = "RadiCodex Remote Shack";
 const DAY_MS = 86_400_000;
@@ -163,23 +164,6 @@ function loadIdentity(text) {
     return { ...parts, privateKey };
   } catch {
     throw identityError("IDENTITY_DAMAGED", "The stable agent identity file is damaged and was left untouched");
-  }
-}
-
-// Writes next to the target (0600, fsync) and publishes it with `publish`; the temporary file never survives.
-function writeAtomic(file, text, publish) {
-  const tmp = `${file}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;
-  try {
-    const fd = fs.openSync(tmp, "wx", 0o600);
-    try {
-      fs.writeFileSync(fd, text);
-      fs.fsyncSync(fd);
-    } finally {
-      fs.closeSync(fd);
-    }
-    return publish(tmp, file);
-  } finally {
-    fs.rmSync(tmp, { force: true });
   }
 }
 
