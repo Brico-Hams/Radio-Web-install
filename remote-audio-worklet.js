@@ -2,7 +2,7 @@
 // Jitter buffer kept as a plain function so it can be unit-tested without an AudioWorklet.
 function createJitterBuffer(options = {}) {
   const rate = options.sampleRate || 48000;
-  const targetSamples = Math.round(((options.targetMs ?? 80) / 1000) * rate);
+  const targetSamples = Math.round(((options.targetMs ?? 160) / 1000) * rate);
   const maxSamples = Math.round(((options.maxMs ?? 300) / 1000) * rate);
   const chunks = [];
   let queued = 0;

@@ -995,7 +995,8 @@
       audio.ctx = ctx;
       await ctx.resume();
       await ctx.audioWorklet.addModule("remote-audio-worklet.js");
-      const node = new AudioWorkletNode(ctx, "radio-rx", { numberOfInputs: 0, outputChannelCount: [1], processorOptions: { targetMs: 80, maxMs: 300 } });
+      // 160 ms: with 80, a phone on Wi-Fi ran out of audio 4 times at the start and settled at about 120 ms.
+      const node = new AudioWorkletNode(ctx, "radio-rx", { numberOfInputs: 0, outputChannelCount: [1], processorOptions: { targetMs: 160, maxMs: 300 } });
       node.port.onmessage = event => {
         if (event.data && Number.isFinite(event.data.depthMs)) setAttr($("latency"), "title", `Búfer de audio: ${event.data.depthMs} ms, cortes: ${event.data.gaps}, descartado: ${event.data.droppedMs} ms`);
       };

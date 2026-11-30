@@ -78,6 +78,30 @@ test("jitter: cuenta cada corte una sola vez y no cuenta el cebado inicial", () 
   assert.equal(jitter.gaps(), 2);
 });
 
+test("la reserva de la consola aguanta un retraso de 110 ms en bloques de 40 ms sin cortes ni descartes", () => {
+  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "remote-ui.js"), "utf8");
+  const [, targetMs, maxMs] = /"radio-rx".*processorOptions: \{ targetMs: (\d+), maxMs: (\d+) \}/.exec(source).map(Number);
+  // Two 20 ms packets every 40 ms, like the FTX-1. Once a second a block is 110 ms late and, as in TCP, holds back the next ones.
+  const play = options => {
+    const jitter = createJitterBuffer({ sampleRate: 48000, ...options });
+    const arrivals = [];
+    let previous = 0;
+    for (let block = 0; block < 250; block++) {
+      previous = Math.max(previous, block * 40 + (block % 25 === 24 ? 110 : 5));
+      arrivals.push(previous, previous);
+    }
+    let next = 0;
+    for (let time = 0; time < arrivals.at(-1); time += 128 / 48) {
+      while (next < arrivals.length && arrivals[next] <= time) { jitter.push(new Float32Array(960)); next++; }
+      jitter.pull(new Float32Array(128));
+    }
+    return { gaps: jitter.gaps(), dropped: jitter.droppedSamples() };
+  };
+  assert.deepEqual(play({ targetMs, maxMs }), { gaps: 0, dropped: 0 });
+  assert.deepEqual(play({}), { gaps: 0, dropped: 0 });
+  assert.ok(play({ targetMs: 80, maxMs }).gaps > 0);
+});
+
 test("la consola muestra bufer, cortes y audio descartado, traducidos", () => {
   const fs = require("node:fs");
   const path = require("node:path");
