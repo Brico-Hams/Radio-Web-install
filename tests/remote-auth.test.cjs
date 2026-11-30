@@ -105,6 +105,23 @@ function assertFailuresUsed(env, invite, used) {
   assert.ok(env.enroll(invite, keyA).number);
 }
 
+// Counts the calls to trim() on this exact text. `action` must be synchronous: the original is always restored before
+// any other test can run, and other texts behave as usual.
+function countTrims(text, action) {
+  const { trim } = String.prototype;
+  let count = 0;
+  String.prototype.trim = function () {
+    if (String(this) === text) count += 1;
+    return trim.call(this);
+  };
+  try {
+    action();
+  } finally {
+    String.prototype.trim = trim;
+  }
+  return count;
+}
+
 // ---- Fixed examples ----
 
 test("messages, proofs and number match the fixed examples", () => {
@@ -444,6 +461,28 @@ test("the proof is computed for unknown invitations too, before any work with th
   for (const request of requests) assert.deepEqual(record(request), expected);
   env.enroll(invite, keyA);
   assert.deepEqual(record(env.request(invite, keyA)), expected);
+});
+
+test("the label is not read until the proof is correct", t => {
+  const env = setup(t);
+  const label = `${" ".repeat(1000)}${"x".repeat(41)}`;
+  const unknown = { id: "inv_0000000000000000", code: random(16) };
+  const wrongRequests = invite => {
+    const request = env.request(invite, keyA, { label });
+    return [
+      env.request(invite, keyA, { label, code: random(16) }), { ...request, proof: "x" },
+      { ...request, publicKey: "x" }, { ...request, clientNonce: "x" }
+    ];
+  };
+  const refuse = request => assert.throws(() => env.auth.startEnroll(request), INVITE_INVALID);
+  const invite = env.invite();
+  for (const request of [...wrongRequests(invite), ...wrongRequests(unknown)]) {
+    assert.equal(countTrims(label, () => refuse(request)), 0);
+  }
+  // With a correct proof it is read once, and it is the fifth failure.
+  const last = env.request(invite, keyA, { label });
+  assert.equal(countTrims(label, () => refuse(last)), 1);
+  assert.throws(() => env.enroll(invite, keyA), INVITE_INVALID);
 });
 
 test("status and login do the same signature work for unknown values", t => {

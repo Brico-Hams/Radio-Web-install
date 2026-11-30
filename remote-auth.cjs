@@ -264,8 +264,9 @@ function createAuth({
       const proven = sameBytes(expected, proofBytes ?? decoy.proof);
       check(invite, "INVITE_INVALID");
 
-      const cleanLabel = normalizeLabel(label);
-      const valid = wellFormed && proven && cleanLabel !== null && isPublicKey(publicKey) &&
+      // Only after the proof: the label has no size limit yet, so reading it would reveal that the invitation exists.
+      let cleanLabel = null;
+      const valid = wellFormed && proven && (cleanLabel = normalizeLabel(label)) !== null && isPublicKey(publicKey) &&
         verifySignature(publicKey, message, signature) &&
         findKeyOwner(store, invite.operatorId, publicKey).refusal === null;
       if (!valid) {
