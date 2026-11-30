@@ -1,7 +1,6 @@
 "use strict";
 // Client enrolment, login challenges and sessions for the multi-operator station (v2). Everything here stays in memory.
 // tests/fixtures/remote-auth-v2.json documents the messages for other clients.
-// shortcut: each check copies the whole store with data(), add a cheap client lookup to the store if it grows large.
 const crypto = require("node:crypto");
 const { normalizePublicKey } = require("./remote-access.cjs");
 
@@ -96,17 +95,20 @@ function normalizeLabel(value) {
   return /^[^\p{Cc}\p{Cs}\p{Zl}\p{Zp}\p{Bidi_Control}]{1,40}$/u.test(text) ? text : null;
 }
 
-const isOperatorActive = (data, id) => data.operators.some(item => item.id === id && item.status === "active");
+// These always read the store's current state. A cache updated by store listeners could be out of date inside one.
+const isOperatorActive = (store, id) => store.getOperator(id)?.status === "active";
 
-function findActiveClient(data, id) {
-  const client = data.clients.find(item => item.id === id);
-  return client?.status === "active" && isOperatorActive(data, client.operatorId) ? client : null;
+function findActiveClient(store, id) {
+  const client = store.getClient(id);
+  // The operator is looked up for unknown clients too, so refusals do similar work.
+  const operatorActive = isOperatorActive(store, client?.operatorId);
+  return client?.status === "active" && operatorActive ? client : null;
 }
 
-// Says whether this key can be enrolled for this operator now. `client` is the one that already has the key, if any.
-function findKeyOwner(data, operatorId, publicKey) {
-  const client = data.clients.find(item => item.publicKey === publicKey) ?? null;
-  if (!isOperatorActive(data, operatorId)) return { client: null, refusal: "OPERATOR_NOT_ACTIVE" };
+// Says whether this valid key can be enrolled for this operator now. `client` is the one that already has it, if any.
+function findKeyOwner(store, operatorId, publicKey) {
+  const client = store.findClientByKey(publicKey);
+  if (!isOperatorActive(store, operatorId)) return { client: null, refusal: "OPERATOR_NOT_ACTIVE" };
   if (client && client.operatorId !== operatorId) return { client: null, refusal: "KEY_IN_USE" };
   if (client?.status === "revoked") return { client: null, refusal: "CLIENT_REVOKED" };
   return { client, refusal: null };
@@ -161,13 +163,15 @@ function createAuth({
     }
   }
 
-  function findPending(inviteId) {
+  function findInvite(inviteId, states) {
     const invite = invites.get(inviteId);
-    check(invite?.state === "pending" && now() < invite.expiresAt, "ENROLL_NOT_PENDING");
+    check(states.includes(invite?.state) && now() < invite.expiresAt, "ENROLL_NOT_PENDING");
     return invite;
   }
 
   function reject(invite) {
+    // An invitation that was not started has no result to keep.
+    if (invite.state === "open") dropInvite(invite);
     invite.state = "rejected";
     record("enroll-rejected", { operatorId: invite.operatorId });
   }
@@ -176,19 +180,20 @@ function createAuth({
   // called, and all listeners are called before the first error is thrown.
   function review(clientIds, time) {
     const errors = [];
-    let data = null;
-    try {
-      data = store.data();
-    } catch (error) {
-      // Without data, nobody is considered active.
-      errors.push(error);
-    }
-    const byClient = Map.groupBy(sessions, ([, session]) => session.clientId);
+    // Only the sessions of these clients are collected.
+    const byClient = new Map();
+    for (const clientId of clientIds) byClient.set(clientId, []);
+    for (const entry of sessions) byClient.get(entry[1].clientId)?.push(entry);
     const ended = [];
-    for (const clientId of new Set(clientIds)) {
-      const active = data !== null && findActiveClient(data, clientId) !== null;
+    for (const [clientId, own] of byClient) {
+      let active = false;
+      try {
+        active = findActiveClient(store, clientId) !== null;
+      } catch (error) {
+        // A client that cannot be checked is not considered active.
+        errors.push(error);
+      }
       if (!active) challenges.delete(clientId);
-      const own = byClient.get(clientId) ?? [];
       const live = own.filter(([, session]) => time < session.expiresAt);
       for (const entry of own) {
         if (!active || !live.includes(entry)) sessions.delete(entry[0]);
@@ -215,8 +220,9 @@ function createAuth({
       if (live.length) challenges.set(clientId, live);
       else challenges.delete(clientId);
     }
-    const clientIds = [...challenges.keys(), ...[...sessions.values()].map(session => session.clientId)];
-    if (clientIds.length) review(clientIds, time);
+    const clientIds = new Set(challenges.keys());
+    for (const { clientId } of sessions.values()) clientIds.add(clientId);
+    review(clientIds, time);
   }
 
   const unsubscribe = store.onChange(clientIds => review(clientIds, now()));
@@ -230,7 +236,7 @@ function createAuth({
       check(!closed, "AUTH_CLOSED");
       const time = now();
       purgeInvites(time);
-      check(isOperatorActive(store.data(), operatorId), "OPERATOR_NOT_ACTIVE");
+      check(isOperatorActive(store, operatorId), "OPERATOR_NOT_ACTIVE");
       const live = [...invites.values()].filter(invite =>
         ["open", "pending", "confirming"].includes(invite.state) && time < invite.expiresAt);
       check(live.length < MAX_LIVE_INVITES && invites.size < MAX_INVITES, "INVITE_LIMIT");
@@ -244,10 +250,10 @@ function createAuth({
 
     startEnroll(request) {
       const { inviteId, publicKey, clientNonce, proof, signature, label } = request ?? {};
-      const data = store.data();
       const found = invites.get(inviteId);
-      const invite = found?.state === "open" && now() < found.expiresAt && isOperatorActive(data, found.operatorId)
-        ? found : null;
+      // Looked up for unknown invitations too, so refusals do similar work.
+      const operatorActive = isOperatorActive(store, found?.operatorId);
+      const invite = found?.state === "open" && now() < found.expiresAt && operatorActive ? found : null;
       const proofBytes = decode(proof, 32);
       const wellFormed = Boolean(proofBytes && decode(publicKey, 91) && decode(clientNonce, 32));
       const message = enrollMessage({
@@ -261,7 +267,7 @@ function createAuth({
       const cleanLabel = normalizeLabel(label);
       const valid = wellFormed && proven && cleanLabel !== null && isPublicKey(publicKey) &&
         verifySignature(publicKey, message, signature) &&
-        findKeyOwner(data, invite.operatorId, publicKey).refusal === null;
+        findKeyOwner(store, invite.operatorId, publicKey).refusal === null;
       if (!valid) {
         invite.failures += 1;
         if (invite.failures >= MAX_FAILURES) dropInvite(invite);
@@ -279,23 +285,21 @@ function createAuth({
     pending() {
       const time = now();
       const waiting = [...invites.values()].filter(invite => invite.state === "pending" && time < invite.expiresAt);
-      if (!waiting.length) return [];
-      const data = store.data();
       return waiting.map(({ id, operatorId, publicKey, label, number }) => {
         // An existing client keeps its label, so that is the one to show.
-        const { client } = findKeyOwner(data, operatorId, publicKey);
+        const { client } = findKeyOwner(store, operatorId, publicKey);
         return { inviteId: id, operatorId, label: client?.label ?? label, number, existingClient: client?.id ?? null };
       });
     },
 
     confirmEnroll(inviteId, number) {
-      const invite = findPending(inviteId);
+      const invite = findInvite(inviteId, ["pending"]);
       if (typeof number !== "string" || !sameBytes(Buffer.from(number), Buffer.from(invite.number))) {
         reject(invite);
         throw authError("NUMBER_MISMATCH");
       }
       const { operatorId, publicKey, label } = invite;
-      const { client, refusal } = findKeyOwner(store.data(), operatorId, publicKey);
+      const { client, refusal } = findKeyOwner(store, operatorId, publicKey);
       if (refusal) {
         // None of these reasons can go away, so it is cancelled.
         invite.state = "rejected";
@@ -325,8 +329,9 @@ function createAuth({
       return { clientId };
     },
 
+    // Also cancels an invitation that has not been started.
     rejectEnroll(inviteId) {
-      reject(findPending(inviteId));
+      reject(findInvite(inviteId, ["open", "pending"]));
     },
 
     enrollStatus(request) {
@@ -343,7 +348,7 @@ function createAuth({
       if (["pending", "confirming"].includes(invite.state)) {
         return { state: time < invite.expiresAt ? "pending" : "expired" };
       }
-      if (invite.state === "active" && findActiveClient(store.data(), invite.clientId)) {
+      if (invite.state === "active" && findActiveClient(store, invite.clientId)) {
         return { state: "active", clientId: invite.clientId };
       }
       return { state: "rejected" };
@@ -353,7 +358,7 @@ function createAuth({
       const time = now();
       const value = randomBytes(32).toString("base64url");
       const expiresAt = time + CHALLENGE_MS;
-      if (findActiveClient(store.data(), clientId) && !closed) {
+      if (findActiveClient(store, clientId) && !closed) {
         const live = (challenges.get(clientId) ?? []).filter(item => time < item.expiresAt);
         challenges.set(clientId, [...live, { value, expiresAt }].slice(-MAX_CHALLENGES));
       }
@@ -367,7 +372,7 @@ function createAuth({
       const item = list.find(entry => entry.value === challenge);
       // Used up here, whether or not the signature is right.
       if (item) challenges.set(clientId, list.filter(entry => entry !== item));
-      const found = findActiveClient(store.data(), clientId);
+      const found = findActiveClient(store, clientId);
       const client = item && time < item.expiresAt ? found : null;
       const message = sessionMessage({
         challenge: client ? item.value : decoy.nonce, clientId: client ? client.id : decoy.clientId, agentId, spki
@@ -375,12 +380,16 @@ function createAuth({
       const verified = verifySignature(client ? client.publicKey : decoy.publicKey, message, signature);
       check(client && verified, "LOGIN_REFUSED");
 
-      const ownSessions = () => [...sessions].filter(([, session]) => session.clientId === clientId);
+      const ownSessions = () => {
+        const own = [];
+        for (const entry of sessions) if (entry[1].clientId === clientId) own.push(entry);
+        return own;
+      };
       if (ownSessions().some(([, session]) => !(time < session.expiresAt))) {
         // An end that was not reported yet must be reported before the new session exists.
         try { review([clientId], time); } catch (error) { report(error); }
         // Its listeners may have revoked the client or closed everything.
-        check(!closed && findActiveClient(store.data(), clientId), "LOGIN_REFUSED");
+        check(!closed && findActiveClient(store, clientId), "LOGIN_REFUSED");
       }
       const token = `s_${randomBytes(32).toString("base64url")}`;
       const expiresAt = time + SESSION_MS;
@@ -393,14 +402,16 @@ function createAuth({
       if (typeof token !== "string" || !/^s_[A-Za-z0-9_-]{43}$/.test(token)) return null;
       const session = sessions.get(hashToken(token));
       if (!session || !(now() < session.expiresAt)) return null;
-      const client = findActiveClient(store.data(), session.clientId);
+      const client = findActiveClient(store, session.clientId);
       return client && { clientId: client.id, operatorId: client.operatorId };
     },
 
     hasSession(clientId) {
       const time = now();
-      return [...sessions.values()].some(session => session.clientId === clientId && time < session.expiresAt) &&
-        findActiveClient(store.data(), clientId) !== null;
+      for (const session of sessions.values()) {
+        if (session.clientId === clientId && time < session.expiresAt) return findActiveClient(store, clientId) !== null;
+      }
+      return false;
     },
 
     onClientEnd(listener) {

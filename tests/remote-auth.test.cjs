@@ -237,8 +237,8 @@ test("a confirmed client can log in and read its result", t => {
 test("the administrator can reject an enrolment", t => {
   const env = setup(t);
   const invite = env.invite();
+  for (const id of MALFORMED) assert.throws(() => env.auth.rejectEnroll(id), NOT_PENDING);
   for (const id of [invite.id, ...MALFORMED]) {
-    assert.throws(() => env.auth.rejectEnroll(id), NOT_PENDING);
     assert.throws(() => env.auth.confirmEnroll(id, "000000"), NOT_PENDING);
   }
   const started = env.enroll(invite, keyA);
@@ -247,6 +247,50 @@ test("the administrator can reject an enrolment", t => {
   assert.throws(() => env.auth.confirmEnroll(invite.id, started.number), NOT_PENDING);
   assert.deepEqual(env.events(), ["enroll-rejected"]);
   assert.equal(env.store.data().clients.length, 0);
+});
+
+test("the administrator can cancel an invitation that has not started", t => {
+  const env = setup(t);
+  const codes = [];
+  env.auth = env.createAuth({
+    randomBytes: size => {
+      const value = crypto.randomBytes(size);
+      if (size === 16) codes.push(value);
+      return value;
+    }
+  });
+  const invites = Array.from({ length: 20 }, () => env.invite());
+  assert.throws(() => env.invite(), { code: "INVITE_LIMIT" });
+  const [first, second, expired] = invites;
+  const request = env.request(first, keyA);
+  env.auth.rejectEnroll(first.id);
+  assert.deepEqual(codes.map(code => code.every(byte => byte === 0)), [true, ...Array(19).fill(false)]);
+  assert.throws(() => env.auth.startEnroll(request), INVITE_INVALID);
+  assert.throws(() => env.auth.enrollStatus({ inviteId: first.id, signature: sign(keyA, "x") }), INVITE_INVALID);
+  assert.throws(() => env.auth.rejectEnroll(first.id), NOT_PENDING);
+  assert.throws(() => env.auth.confirmEnroll(first.id, "000000"), NOT_PENDING);
+  const [entry] = env.store.data().audit;
+  assert.deepEqual([entry.event, entry.operatorId, env.events().length], ["enroll-rejected", env.op.id, 1]);
+  env.invite();
+  assert.throws(() => env.invite(), { code: "INVITE_LIMIT" });
+
+  // A failed audit save does not bring the invitation back.
+  env.failSaves();
+  env.auth.rejectEnroll(second.id);
+  env.allowSaves();
+  assert.deepEqual(env.errors.map(error => error.code), ["EIO"]);
+  assert.throws(() => env.enroll(second, keyA), INVITE_INVALID);
+
+  // Expired, even without a sweep.
+  env.clock += 5 * MINUTE;
+  assert.throws(() => env.auth.rejectEnroll(expired.id), NOT_PENDING);
+  assert.deepEqual(env.events(), ["enroll-rejected"]);
+});
+
+test("cancelled invitations do not count towards the total limit", t => {
+  const env = setup(t);
+  for (let i = 0; i < 101; i += 1) env.auth.rejectEnroll(env.invite().id);
+  assert.ok(env.invite().id);
 });
 
 test("any malformed number counts as a wrong one", t => {
@@ -575,7 +619,7 @@ test("starts refused because of the operator do not count as failures", t => {
   const env = setup(t);
   let inactive = false;
   env.auth = env.createAuth({
-    store: { ...env.store, data: () => ({ ...env.store.data(), ...(inactive && { operators: [] }) }) }
+    store: { ...env.store, getOperator: id => (inactive ? null : env.store.getOperator(id)) }
   });
   const invite = env.invite();
   inactive = true;
@@ -786,7 +830,7 @@ test("a fourth challenge replaces the oldest one, and expired ones do not count"
 test("sweep forgets expired challenges and does nothing more when idle", t => {
   const env = withClient(t);
   let reads = 0;
-  env.auth = env.createAuth({ store: { ...env.store, data: () => { reads += 1; return env.store.data(); } } });
+  env.auth = env.createAuth({ store: { ...env.store, getClient: id => { reads += 1; return env.store.getClient(id); } } });
   env.auth.challenge(env.a.id);
   reads = 0;
   env.auth.sweep();
@@ -995,25 +1039,98 @@ test("every check reads the store, so access ends even if the auth listener is n
   }
 });
 
+test("nothing copies the whole store after createAuth has started", t => {
+  const env = setup(t);
+  let started = false;
+  env.auth = env.createAuth({
+    store: {
+      ...env.store,
+      data: () => {
+        if (started) throw new Error("data() must not be used");
+        return env.store.data();
+      }
+    }
+  });
+  started = true;
+  const ended = [];
+  env.auth.onClientEnd((id, reason) => ended.push([id, reason]));
+  const [first, second, third] = [env.invite(), env.invite(), env.invite()];
+  assert.throws(() => env.enroll(second, keyA, { code: random(16) }), INVITE_INVALID);
+  assert.throws(() => env.enroll({ id: "inv_0000000000000000", code: random(16) }, keyA), INVITE_INVALID);
+  const a = env.enroll(first, keyA);
+  assert.equal(env.auth.pending().length, 1);
+  assert.deepEqual(env.status(a, keyA), { state: "pending" });
+  const { clientId } = env.auth.confirmEnroll(first.id, a.number);
+  assert.deepEqual(env.status(a, keyA), { state: "active", clientId });
+
+  // Enrolling a suspended client again.
+  env.store.suspendAllClients();
+  const again = env.enroll(second, keyA);
+  assert.equal(env.auth.pending()[0].existingClient, clientId);
+  assert.deepEqual(env.auth.confirmEnroll(second.id, again.number), { clientId });
+  env.auth.rejectEnroll(third.id);
+
+  const client = { id: clientId, key: keyA };
+  assert.equal(bytes(env.auth.challenge("cl_0000000000000000").challenge).length, 32);
+  assert.throws(() => env.login({ id: "cl_0000000000000000", key: keyA }), LOGIN_REFUSED);
+  assert.throws(() => env.login(client, { signWith: keyB }), LOGIN_REFUSED);
+  env.login(client);
+  env.clock += 10 * MINUTE;
+  const { token } = env.login(client);
+  assert.deepEqual(ended, [[clientId, "expired"]]);
+  assert.deepEqual(env.auth.authenticate(token), { clientId, operatorId: env.op.id });
+  assert.equal(env.auth.hasSession(clientId), true);
+  env.auth.sweep();
+  env.clock += 10 * MINUTE;
+  env.auth.sweep();
+  const last = env.login(client);
+  env.store.revokeOperator(env.op.id);
+  assert.equal(env.auth.authenticate(last.token), null);
+  assert.deepEqual(ended, [[clientId, "expired"], [clientId, "expired"], [clientId, "revoked"]]);
+  assert.throws(() => env.invite(), { code: "OPERATOR_NOT_ACTIVE" });
+  assert.deepEqual(env.errors, []);
+});
+
+test("an earlier store listener already sees the access as ended, even if it throws", t => {
+  const env = withClient(t);
+  const silent = { seen: null };
+  env.store.onChange(() => {
+    if (!silent.token) return;
+    silent.seen = [env.auth.authenticate(silent.token), env.auth.hasSession(env.a.id)];
+    throw new Error("listener");
+  });
+  // Created after that listener, so its own listener runs later.
+  env.auth = env.createAuth();
+  silent.token = env.login(env.a).token;
+  env.failSaves();
+  assert.throws(() => env.store.revokeClient(env.a.id), { code: "EIO" });
+  env.allowSaves();
+  assert.ok(env.auth.authenticate(silent.token));
+  assert.throws(() => env.store.revokeClient(env.a.id), /listener/);
+  assert.deepEqual(silent.seen, [null, false]);
+  assert.equal(env.auth.authenticate(silent.token), null);
+});
+
 test("an inactive operator blocks access even if its client is still active", t => {
   const env = withClient(t);
-  let change = data => data;
-  env.auth = env.createAuth({ store: { ...env.store, data: () => change(env.store.data()) } });
+  const normal = operator => operator;
+  let change = normal;
+  env.auth = env.createAuth({ store: { ...env.store, getOperator: id => change(env.store.getOperator(id)) } });
   const { token } = env.login(env.a);
   const request = env.signed(env.a);
-  const revoked = data => { data.operators[0].status = "revoked"; return data; };
-  const removed = data => { data.operators = []; return data; };
+  const revoked = operator => ({ ...operator, status: "revoked" });
+  const removed = () => null;
   for (change of [revoked, removed]) {
     assert.equal(env.auth.authenticate(token), null);
     assert.equal(env.auth.hasSession(env.a.id), false);
     const { challenge } = env.auth.challenge(env.a.id);
-    const active = change;
-    change = data => data;
+    const blocked = change;
+    change = normal;
     assert.throws(() => env.login(env.a, { challenge }), LOGIN_REFUSED);
-    change = active;
+    change = blocked;
   }
   assert.throws(() => env.auth.openSession(request), LOGIN_REFUSED);
-  change = data => data;
+  change = normal;
   assert.ok(env.auth.authenticate(token));
 });
 
@@ -1068,21 +1185,30 @@ test("a listener error never stops the cleanup or the other listeners", t => {
   for (const bad of [undefined, null, "x", {}]) assert.throws(() => env.auth.onClientEnd(bad), { code: "FIELD_INVALID" });
 });
 
-test("if the store cannot be read after a change, the affected clients lose their access", t => {
+test("if one client cannot be read after a change, it loses its access and the others are still handled", t => {
   const env = withClient(t);
   const b = env.addClient(keyB);
   let failing = false;
   const boom = new Error("read failed");
-  const store = { ...env.store, data: () => { if (failing) throw boom; return env.store.data(); } };
+  const store = {
+    ...env.store,
+    getClient: id => {
+      if (failing && id === env.a.id) throw boom;
+      return env.store.getClient(id);
+    }
+  };
   env.auth = env.createAuth({ store });
   const ended = [];
   env.auth.onClientEnd((id, reason) => ended.push([id, reason]));
   const tokens = [env.a, b].map(client => env.login(client).token);
   failing = true;
+  const setPermission = () => env.store.setPermission(env.op.id, env.store.data().stations[0].id, {});
+  assert.throws(setPermission, error => error === boom);
+  assert.deepEqual(ended, [[env.a.id, "revoked"]]);
   assert.throws(() => env.store.suspendAllClients(), error => error === boom);
   failing = false;
   assert.deepEqual(ended, [[env.a.id, "revoked"], [b.id, "revoked"]]);
-  env.store.confirmClient(env.a.id);
+  for (const id of [env.a.id, b.id]) env.store.confirmClient(id);
   for (const token of tokens) assert.equal(env.auth.authenticate(token), null);
 });
 

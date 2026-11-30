@@ -277,6 +277,15 @@ function createAccessStore({
   return {
     data: () => structuredClone(state),
 
+    // Cheap reads of the current state for frequent checks. Both return null for unknown IDs, and their callers must
+    // check the status. A linear search is enough for the limits above and needs no index to keep up to date.
+    getClient: id => structuredClone(state.clients.find(client => client.id === id) ?? null),
+
+    getOperator(id) {
+      const operator = state.operators.find(item => item.id === id);
+      return operator ? { id: operator.id, status: operator.status } : null;
+    },
+
     addOperator({ callsign, name } = {}) {
       const operator = {
         id: newId("op", randomBytes, state.operators), status: "active", callsign: normalizeCallsign(callsign),

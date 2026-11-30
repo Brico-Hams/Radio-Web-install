@@ -683,3 +683,67 @@ test("a document that could not be reopened is never saved", t => {
   store.setPermission(op.id, sta, { control: true, radios: ["main"] });
   assert.deepEqual(env.open().data(), store.data());
 });
+
+test("getClient and getOperator return copies of one record, without operator personal data", t => {
+  const { store, op, a } = withClients(t);
+  assert.deepEqual(store.getClient(a.id), a);
+  assert.deepEqual(store.getOperator(op.id), { id: op.id, status: "active" });
+  store.getClient(a.id).status = "revoked";
+  store.getOperator(op.id).status = "revoked";
+  assert.deepEqual([store.getClient(a.id).status, store.getOperator(op.id).status], ["active", "active"]);
+  const unknown = [
+    undefined, null, 0, "", "x", {}, [], [a.id], [op.id], { toString: () => a.id }, "__proto__", "constructor",
+    "toString", "length", "0", `${a.id}\n`, "cl_0000000000000000", "op_0000000000000000"
+  ];
+  for (const id of unknown) assert.deepEqual([store.getClient(id), store.getOperator(id)], [null, null]);
+  assert.deepEqual([store.getClient(op.id), store.getOperator(a.id)], [null, null]);
+});
+
+test("getClient and getOperator show suspended, revoked and deleted records as such", t => {
+  const { store, op, a, b } = withClients(t);
+  store.suspendAllClients();
+  assert.equal(store.getClient(a.id).status, "suspended");
+  store.confirmClient(a.id);
+  assert.equal(store.getClient(a.id).status, "active");
+  store.revokeClient(a.id);
+  assert.deepEqual([store.getClient(a.id).status, store.getClient(b.id).status], ["revoked", "suspended"]);
+  store.revokeOperator(op.id);
+  assert.deepEqual(store.getOperator(op.id), { id: op.id, status: "revoked" });
+  store.deleteOperator(op.id);
+  assert.deepEqual(store.getOperator(op.id), { id: op.id, status: "revoked" });
+  assert.deepEqual(store.getClient(b.id), { id: b.id, operatorId: op.id, publicKey: KEY_B, status: "revoked" });
+});
+
+test("getClient and getOperator are current inside listeners, and unchanged after a failed save", t => {
+  const env = withClients(t);
+  const { store, op, a } = env;
+  const read = () => [store.getClient(a.id).status, store.getOperator(op.id).status];
+  const seen = [];
+  store.onChange(() => {
+    seen.push(read());
+    throw new Error("listener");
+  });
+  store.onChange(() => seen.push(read()));
+  env.failNextRename();
+  assert.throws(() => store.revokeOperator(op.id), { code: "EIO" });
+  assert.deepEqual([read(), seen], [["active", "active"], []]);
+  assert.throws(() => store.revokeOperator(op.id), /listener/);
+  assert.deepEqual(seen, [["revoked", "revoked"], ["revoked", "revoked"]]);
+  assert.deepEqual(read(), ["revoked", "revoked"]);
+});
+
+test("record lookups never copy the whole store", t => {
+  const { store, op, a } = withClients(t);
+  const copied = [];
+  const original = globalThis.structuredClone;
+  t.mock.method(globalThis, "structuredClone", value => {
+    copied.push(value);
+    return original(value);
+  });
+  assert.equal(store.getClient(a.id).id, a.id);
+  assert.equal(store.getOperator(op.id).id, op.id);
+  assert.equal(store.findClientByKey(KEY_A).id, a.id);
+  assert.ok(copied.every(value => value.id === a.id));
+  store.data();
+  assert.ok(copied.at(-1).clients, "the mock must see a full copy");
+});
