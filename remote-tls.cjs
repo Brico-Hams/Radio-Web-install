@@ -140,4 +140,80 @@ function ensure(dir, { now = Date.now(), ips = localIPv4() } = {}) {
   return { ...parts, file, regenerated, fingerprint: fingerprint(parts.cert) };
 }
 
-module.exports = { generate, ensure, fingerprint, localIPv4, COMMON_NAME, FILE_NAME };
+// SHA-256 of the certificate's public key (SPKI DER), uppercase and colon-separated. Survives certificate renewals.
+function spkiPin(certPem) {
+  const der = new crypto.X509Certificate(certPem).publicKey.export({ type: "spki", format: "der" });
+  return crypto.createHash("sha256").update(der).digest("hex").toUpperCase().match(/../g).join(":");
+}
+
+const STABLE_FILE_NAME = "remote-agent-identity.pem";
+
+function identityError(code, message) {
+  return Object.assign(new Error(message), { code });
+}
+
+// Strict load: a key that is damaged, not P-256 or not matching the certificate is never repaired.
+function loadIdentity(text) {
+  const parts = parse(text);
+  try {
+    if (!parts) throw new Error("incomplete");
+    const privateKey = crypto.createPrivateKey(parts.key);
+    if (privateKey.asymmetricKeyType !== "ec" || privateKey.asymmetricKeyDetails?.namedCurve !== "prime256v1") throw new Error("curve");
+    if (!new crypto.X509Certificate(parts.cert).checkPrivateKey(privateKey)) throw new Error("mismatch");
+    return { ...parts, privateKey };
+  } catch {
+    throw identityError("IDENTITY_DAMAGED", "The stable agent identity file is damaged and was left untouched");
+  }
+}
+
+// Writes next to the target (0600, fsync) and publishes it with `publish`; the temporary file never survives.
+function writeAtomic(file, text, publish) {
+  const tmp = `${file}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;
+  try {
+    const fd = fs.openSync(tmp, "wx", 0o600);
+    try {
+      fs.writeFileSync(fd, text);
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+    return publish(tmp, file);
+  } finally {
+    fs.rmSync(tmp, { force: true });
+  }
+}
+
+// Like ensure(), but the key is the identity: it is created only with `create` when the file does not exist and is
+// kept on every certificate renewal, so the SPKI pin stays the same.
+function ensureStable(dir, { now = Date.now(), ips = localIPv4(), create = false } = {}) {
+  const file = path.join(dir, STABLE_FILE_NAME);
+  const read = () => {
+    try {
+      return fs.readFileSync(file, "utf8");
+    } catch (error) {
+      if (error?.code === "ENOENT") return null;
+      throw error;
+    }
+  };
+  let text = read();
+  if (text === null) {
+    if (!create) throw identityError("IDENTITY_MISSING", "The stable agent identity does not exist");
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const fresh = generate({ now, ips });
+    try {
+      // A hard link fails with EEXIST instead of replacing a file that appeared meanwhile.
+      writeAtomic(file, fresh.pem, fs.linkSync);
+    } catch (error) {
+      if (error?.code !== "EEXIST") throw error;
+    }
+    text = read();
+    if (text === null) throw identityError("IDENTITY_MISSING", "The stable agent identity could not be created");
+  }
+  const { key, cert, privateKey } = loadIdentity(text);
+  if (usable(text, now, ips)) return { key, cert, spki: spkiPin(cert), file, renewed: false };
+  const renewedCert = pemBlock("CERTIFICATE", buildCertificate(privateKey, crypto.createPublicKey(privateKey), now, sanList(ips)));
+  writeAtomic(file, `${key}${renewedCert}`, fs.renameSync);
+  return { key, cert: renewedCert, spki: spkiPin(renewedCert), file, renewed: true };
+}
+
+module.exports = { generate, ensure, ensureStable, spkiPin, fingerprint, localIPv4, COMMON_NAME, FILE_NAME, STABLE_FILE_NAME };
