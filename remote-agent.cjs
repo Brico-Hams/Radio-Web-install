@@ -101,6 +101,8 @@ function loadConfig(dir) {
     rigctldHost: typeof stored.rigctldHost === "string" ? stored.rigctldHost : "127.0.0.1",
     rigctldPort: Number.isInteger(stored.rigctldPort) ? stored.rigctldPort : 4532,
     txLimitSeconds: Number(stored.txLimitSeconds) > 0 ? Number(stored.txLimitSeconds) : 180,
+    // Transmit (PTT, tune and CW) is off unless the owner sets true in this local file. No API or client can change it.
+    txEnabled: stored.txEnabled === true,
     // Allowed TX ranges [{ startHz, endHz }] set by the operator; empty = out-of-band inhibit not configured (off).
     txRanges: parseTxRanges(stored.txRanges),
     // Protection thresholds: SWR ratio for radios that report one, raw 0-255 RM6 value for raw-CAT radios (not calibrated).
@@ -304,6 +306,7 @@ function createRemoteAgent(options = {}) {
   const log = options.log || (() => {});
   const txLimitMs = (options.txLimitSeconds ?? config.txLimitSeconds) * 1000;
   const heartbeatTimeoutMs = options.heartbeatTimeoutMs ?? HEARTBEAT_TIMEOUT_MS;
+  const txEnabled = (options.txEnabled ?? config.txEnabled) === true;
   const txInhibit = createTxInhibit({ ranges: options.txRanges ?? config.txRanges, log });
   const orphanWatch = new OrphanWatch();
   const pollMs = options.pollMs ?? 250;
@@ -417,6 +420,12 @@ function createRemoteAgent(options = {}) {
   const unreadable = new Set();
   const controlStats = {};
   const slowMs = options.slowControlMs ?? 1500;
+  // Frequency, mode and VFO changes sent, and how many of them a later reading has covered. While they differ, what
+  // `rig` holds is what was asked for, not what the radio says: some radios answer "done" and stay where they were.
+  let changesSent = 0;
+  let changesRead = 0;
+  let readFreq = null;
+  let wantedFreq = null;
   let agentTx = false;
   let tx = null;
   let swrSince = 0;
@@ -458,6 +467,7 @@ function createRemoteAgent(options = {}) {
   let watchdog = null;
   let sseTimer = null;
   let keepAliveTimer = null;
+  let aliveTimer = null;
   let pollCount = 0;
   let polling = false;
   let closing = false;
@@ -493,6 +503,7 @@ function createRemoteAgent(options = {}) {
       cw: { enabled: cwGuard.enabled, active: Boolean(cwGuard.active()), maxSeconds: cwMaxSeconds },
       tune: activeTune ? { kind: activeTune.kind, seconds: Math.max(0, Math.floor((now() - activeTune.startedAt) / 1000)), maxSeconds: Math.round(tuneMaxMs / 1000) } : null,
       tuneResult: tuneResult ? { ...tuneResult } : null,
+      txEnabled,
       txInhibit: txInhibit.snapshot(),
       meters: metersView(),
       notice: notice && now() - notice.at < NOTICE_MS ? { id: notice.id, text: notice.text } : null,
@@ -545,7 +556,7 @@ function createRemoteAgent(options = {}) {
 
   async function startCw(command) {
     if (!cwGuard.enabled) return { status: 403, body: { error: "El CW remoto esta desactivado (accion explicita del operador)." } };
-    const outOfBand = txRangeRefusal();
+    const outOfBand = txRefusal();
     if (outOfBand) return outOfBand;
     const radio = options.radio;
     let plan;
@@ -748,12 +759,24 @@ function createRemoteAgent(options = {}) {
     return run.ending;
   }
 
+  // Frequency a new key-up would use; null when unknown.
+  // shortcut: in split the other VFO transmits and is not read, so it counts as unknown; read it (rigctld "i"/"x") to allow split here
+  const txFreq = () => (rig.split || changesSent !== changesRead ? null : rig.freq);
+
+  // Every key-up (PTT, tune, CW) asks here before anything is sent; PTT off never does.
   // Out-of-band inhibit (remote-txsafety.cjs): a new key-up needs a known frequency and mode whose emission stays inside a configured range.
-  function txRangeRefusal() {
-    const verdict = txInhibit.evaluate(rig.freq, rig.mode, rig.passband);
+  function txRefusal() {
+    if (!txEnabled) {
+      const error = "TX desactivada en esta estación (solo recepción). Solo se activa en el propio equipo.";
+      log(error);
+      return { status: 403, body: { error, code: "tx-disabled" } };
+    }
+    const verdict = txInhibit.evaluate(txFreq(), rig.mode, rig.passband);
     if (verdict.state === "inside" || verdict.state === "not-configured") return null;
     const unknown = verdict.state === "unknown";
-    const error = unknown
+    const error = unknown && rig.split
+      ? "Split activo: no se conoce la frecuencia de emisión. Desactívalo para transmitir con rangos de emisión permitidos."
+      : unknown
       ? "Frecuencia o modo desconocidos: no se transmite sin comprobar los rangos de emisión permitidos."
       : `Fuera de los rangos de emisión permitidos (${verdict.span.low} a ${verdict.span.high} Hz).`;
     log(error);
@@ -1136,11 +1159,19 @@ function createRemoteAgent(options = {}) {
     if (polling || !client.connected || closing) return;
     polling = true;
     pollCount += 1;
+    // Commands go out in order: these readings are newer than every change sent before this line.
+    const covered = changesSent;
     try {
       rig.freq = await client.getFreq();
       const mode = await client.getMode();
       rig.mode = mode.mode;
       rig.passband = mode.passband;
+      if (covered === changesSent) {
+        changesRead = covered;
+        if (wantedFreq && rig.freq !== wantedFreq.value && rig.freq === wantedFreq.before) notify("La radio no ha cambiado de frecuencia. Comprueba si está en una memoria o bloqueada.");
+        wantedFreq = null;
+        readFreq = rig.freq;
+      }
       const epoch = pttEpoch;
       const genBefore = meterGen;
       const ptt = await client.getPtt();
@@ -1241,6 +1272,8 @@ function createRemoteAgent(options = {}) {
   }
 
   const guestPerm = who => who.guest?.permissions[radioId] || null;
+  // Control claims must keep the guest id: revoking or expiring that guest releases PTT through it.
+  const claimAs = who => ({ label: who.label, guestId: who.guest?.id || null });
 
   function send(response, status, body, headers = {}) {
     const payload = typeof body === "string" ? body : JSON.stringify(body);
@@ -1308,7 +1341,7 @@ function createRemoteAgent(options = {}) {
       const perm = guestPerm(who);
       const keys = (command.cmd === "ptt" && command.value === true) || command.cmd === "tune" || command.cmd === "cw";
       let refusal = remoteOps.guestCommandRefusal(perm, command);
-      if (!refusal && keys) refusal = remoteOps.guestTxRefusal(perm, { freq: rig.freq, rfpower: rig.levels.rfpower, rigMaxW });
+      if (!refusal && keys) refusal = remoteOps.guestTxRefusal(perm, { freq: txFreq(), rfpower: rig.levels.rfpower, rigMaxW });
       if (!refusal && command.cmd === "level" && command.name === "RFPOWER") {
         const cap = remoteOps.powerCapFraction(perm, rigMaxW);
         if (cap === null || command.value > cap + 1e-9) refusal = "Potencia por encima del limite del invitado.";
@@ -1326,7 +1359,9 @@ function createRemoteAgent(options = {}) {
     try {
       switch (command.cmd) {
         case "freq":
+          changesSent += 1;
           await client.setFreq(command.value);
+          wantedFreq = { value: command.value, before: readFreq };
           rig.freq = command.value;
           await accessories.followBand(command.value, { tx: rig.ptt });
           break;
@@ -1338,6 +1373,7 @@ function createRemoteAgent(options = {}) {
           break;
         }
         case "mode":
+          changesSent += 1;
           await client.setMode(command.value, command.passband);
           rig.mode = command.value;
           rig.passband = command.passband;
@@ -1365,7 +1401,7 @@ function createRemoteAgent(options = {}) {
           if (rig.ptt) return { status: 409, body: { error: "Cambio bloqueado durante TX." } };
           {
             // Checked once with the operator's mode and frequency: the radio's temporary tune mode is never evaluated.
-            const outOfBand = txRangeRefusal();
+            const outOfBand = txRefusal();
             if (outOfBand) return outOfBand;
           }
           if (accessories.snapshot().tuner.supported) {
@@ -1395,8 +1431,14 @@ function createRemoteAgent(options = {}) {
         }
         case "vfo": {
           const name = rigVfoName(command.value === "VFOA" ? "A" : "B");
+          changesSent += 1;
           await client.setVfo(name);
+          wantedFreq = null;
           rig.vfo = name;
+          // The old VFO's values must not authorize a key-up; the next poll reads the new one.
+          rig.freq = null;
+          rig.mode = null;
+          rig.passband = null;
           break;
         }
         case "split":
@@ -1406,7 +1448,7 @@ function createRemoteAgent(options = {}) {
         case "ptt":
           if (command.value) {
             if (tune) return { status: 409, body: { error: "Sintonía en curso." } };
-            const outOfBand = txRangeRefusal();
+            const outOfBand = txRefusal();
             if (outOfBand) return outOfBand;
             txLocation = command.location || null;
             if (cwGuard.active()) await cwHalt();
@@ -1577,9 +1619,13 @@ function createRemoteAgent(options = {}) {
       try { body = await readJson(request); }
       catch (error) { send(response, error.status || 400, { error: error.message }); return; }
       const stop = body?.command === "stop";
-      // Stop never needs the operator lock; every other device command does.
+      // Stop never needs the operator lock or a guest permission; every other device command except read needs both.
       if (stop) claimControl(clientId, { acquire: false });
-      else if (body?.command !== "read" && !claimControl(clientId)) { send(response, 409, { error: "Otro operador tiene el control." }); return; }
+      else if (body?.command !== "read") {
+        const refusal = who.guest ? remoteOps.guestCommandRefusal(guestPerm(who), { cmd: "device" }) : null;
+        if (refusal) { send(response, 403, { error: refusal }); return; }
+        if (!claimControl(clientId, claimAs(who))) { send(response, 409, { error: "Otro operador tiene el control." }); return; }
+      }
       try {
         const result = await stationDevices.command(String(body?.id), body);
         if (body?.command === "move") rotorLockHeld = true;
@@ -1616,7 +1662,7 @@ function createRemoteAgent(options = {}) {
         // A guest that will be refused must not take the operator lock.
         const refusal = who.guest ? remoteOps.guestCommandRefusal(guestPerm(who), command) : null;
         if (refusal) { send(response, 403, { error: refusal }); return; }
-        if (!claimControl(clientId, { label: who.label, guestId: who.guest?.id || null })) {
+        if (!claimControl(clientId, claimAs(who))) {
           send(response, 409, { error: "Otro operador tiene el control." });
           return;
         }
@@ -1641,8 +1687,10 @@ function createRemoteAgent(options = {}) {
       let body;
       try { body = await readJson(request); }
       catch (error) { send(response, error.status || 400, { error: error.message }); return; }
+      const refusal = who.guest ? remoteOps.guestCommandRefusal(guestPerm(who), { cmd: "setting" }) : null;
+      if (refusal) { send(response, 403, { error: refusal }); return; }
       // The bearer-token holder who owns control is the operator; a second client is a viewer.
-      const role = claimControl(clientId) ? radioSettings.OPERATOR_ROLE : "viewer";
+      const role = claimControl(clientId, claimAs(who)) ? radioSettings.OPERATOR_ROLE : "viewer";
       const result = await settingsService.write(typeof body?.id === "string" ? body.id : "", body?.value, { role });
       send(response, result.status, result.body);
       return;
@@ -1976,7 +2024,9 @@ function createRemoteAgent(options = {}) {
     meterTimer = setInterval(pollTxMeters, meterMs);
     sseTimer = setInterval(() => { for (const entry of sseClients) pushState(entry); }, 250);
     keepAliveTimer = setInterval(() => { for (const entry of sseClients) entry.response.write(": keep-alive\n\n"); }, 15_000);
-    for (const timer of [watchdog, meterTimer, sseTimer, keepAliveTimer]) timer.unref?.();
+    // State is only sent when it changes: this named event lets the console tell "no change" from a dead stream.
+    aliveTimer = setInterval(() => { for (const entry of sseClients) entry.response.write("event: alive\ndata: 1\n\n"); }, options.aliveMs ?? 2000);
+    for (const timer of [watchdog, meterTimer, sseTimer, keepAliveTimer, aliveTimer]) timer.unref?.();
     if (wantedUpdate.enabled) {
       updateTimer = setInterval(runUpdateCheck, options.updateEveryMs ?? 6 * 3_600_000);
       updateTimer.unref?.();
@@ -1992,6 +2042,7 @@ function createRemoteAgent(options = {}) {
     clearInterval(meterTimer);
     clearInterval(sseTimer);
     clearInterval(keepAliveTimer);
+    clearInterval(aliveTimer);
     clearInterval(updateTimer);
     const wasEmergency = emergency;
     endEmergency();
@@ -2053,6 +2104,7 @@ function parseArgs(argv, env = process.env) {
   };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === "--tls" || argv[i] === "--no-tls") { args.tls = argv[i] === "--tls"; continue; }
+    if (argv[i] === "--allow-tx") { args.allowTx = true; continue; }
     if (argv[i] === "--rotor-motion") { args.rotorMotion = true; continue; }
     if (argv[i] === "--smartsdr-allow-tx") { args.smartsdrAllowTx = true; continue; }
     const name = flags[argv[i]];
@@ -2094,6 +2146,7 @@ async function main() {
   if (args.relaySecret) relay.secret = args.relaySecret;
   const agent = createRemoteAgent({
     host: args.listen, port: args.port, rigctldHost: args.rigctldHost, rigctldPort: args.rigctldPort,
+    txEnabled: args.allowTx,
     rotor: rotorFromArgs(args),
     configDir: args.configDir, tls: args.tls, relay: Object.keys(relay).length ? relay : undefined,
     radioScope: args.smartsdrHost ? "smartsdr" : undefined,
@@ -2105,6 +2158,7 @@ async function main() {
   const hosts = args.listen === "0.0.0.0" || args.listen === "::" ? lanAddresses()
     : args.listen === "127.0.0.1" ? ["127.0.0.1"] : [args.listen];
   console.log(`Remote shack escuchando en ${args.listen}:${address.port}`);
+  console.log(agent.snapshot("").txEnabled ? "AVISO: TX ACTIVADA en esta estación." : "TX desactivada: solo recepción.");
   if (args.tls === false) console.warn("AVISO: --no-tls usa HTTP sin cifrar; el token y el control viajan en claro.");
   const fragment = `#token=${agent.token}${agent.tls ? `&fp=${agent.fingerprint}` : ""}`;
   for (const ip of hosts) {

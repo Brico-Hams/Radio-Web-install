@@ -188,7 +188,7 @@ iOS y funciones expresamente pendientes no quedan cubiertas por estos resultados
 
 ## Ampliacion Yaesu, OpenGD77 y nuevos candidatos
 
-- Los siete Yaesu del catalogo tienen consultas CW documentadas de solo lectura.
+- Siete Yaesu del catalogo tienen consultas CW documentadas de solo lectura.
   FT-710, FT-991A, FTDX10, FTDX101D/MP y FTDX3000 incorporan ajustes opt-in de
   frecuencia, modo y consigna de potencia por modelo. ID correcto, RX, acoplador
   no ocupado, limite local, deduplicacion y readback se verifican sin habilitar TX.
@@ -377,6 +377,15 @@ La matriz `data/remote-feature-parity.json` lista cada radio del catalogo remoto
 | Yaesu FTDX101D | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ |
 | Yaesu FTDX101MP | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ |
 | Yaesu FTDX3000 | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ |
+| Yaesu FT-891 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FT-991 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FT-450 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FT-450D | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FT-950 | usb | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FT-2000 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FTDX1200 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FTDX5000 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FTDX9000 | usb | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | Yaesu FTX-1 | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | Yaesu FT-817 / FT-817ND | usb | ◐ | ◐ | ◐ | ✖ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
 | Yaesu FT-818ND | usb | ◐ | ◐ | ◐ | ✖ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
@@ -396,6 +405,7 @@ La matriz `data/remote-feature-parity.json` lista cada radio del catalogo remoto
 | Quansheng UV-K5 / UV-K1 (BricoHams Satellite, F4HWN) | usb | ◐ | ✖ | ◐ | ✖ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
 | `android-opengd77` | Android | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✔ | ✖ | ✖ |
 | `android-rt950` | Android | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✔ | ✖ | ✖ |
+| `android-rt950-ferrite` | Android | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✔ | ✖ | ✖ |
 | `android-rts10` | Android | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✔ | ✖ | ✖ |
 | `android-d878` | Android | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✔ | ✖ | ✖ |
 | `android-kiss-tnc` | Android | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✔ | ✖ | ✖ |
@@ -426,6 +436,11 @@ Capa documentada en [ARCHITECTURE.md](ARCHITECTURE.md#estación-remota-y-segurid
 [MAPA-TECNICO-PROYECTO.md](MAPA-TECNICO-PROYECTO.md#mapa-de-módulos-diagrama-de-dependencias).
 El software nunca transmite por si mismo; PTT off tiene prioridad sobre cualquier otra accion.
 
+- **TX desactivada por defecto** (`txEnabled`): el agente rechaza PTT, sintonía y CW (HTTP 403,
+  `tx-disabled`) antes de enviarlos a la radio. Solo se activa en el propio equipo, con `"txEnabled": true` en
+  `remote-agent.json` o con `--allow-tx`; ningún cliente puede cambiarlo. Apagar el PTT siempre está permitido.
+  En una instalación anterior, la TX queda desactivada hasta que el propietario la active. No afecta al PTT
+  físico ni a la VOX de la propia radio. El agente Python es independiente y tiene su propia configuración.
 - **Fuera de banda** (`remote-txsafety.cjs`, `txRanges` en `~/.radicodex/remote-agent.json`, lista de
   `{ startHz, endHz }`): el espectro ocupado (`occupiedSpan`, ancho de la radio o uno por defecto segun
   el modo) debe quedar dentro de un rango. Sin rangos configurados no actua (`not-configured`). Frecuencia o
@@ -493,6 +508,15 @@ Las guardas por software no sustituyen enclavamientos fisicos. Comprueba siempre
 | Yaesu FTDX101D | usb · catalog + `yaesu_cat.py` | pendiente de fuente | ok (con audio) | BLU |
 | Yaesu FTDX101MP | usb · catalog + `yaesu_cat.py` | pendiente de fuente | ok (con audio) | BLU |
 | Yaesu FTDX3000 | usb · catalog + `yaesu_cat.py` | pendiente de fuente | ok (con audio) | BLU |
+| Yaesu FT-891 | usb · catalog | pendiente de fuente | ok (con audio) | BLU |
+| Yaesu FT-991 | usb · catalog | pendiente de fuente | ok (con audio) | BLU |
+| Yaesu FT-450 | usb · catalog | pendiente de fuente | ok (con audio) | BLU |
+| Yaesu FT-450D | usb · catalog | pendiente de fuente | ok (con audio) | BLU |
+| Yaesu FT-950 | usb · catalog | pendiente de fuente | ok (con audio) | BLU |
+| Yaesu FT-2000 | usb · catalog | pendiente de fuente | ok (con audio) | BLU |
+| Yaesu FTDX1200 | usb · catalog | pendiente de fuente | ok (con audio) | BLU |
+| Yaesu FTDX5000 | usb · catalog | pendiente de fuente | ok (con audio) | BLU |
+| Yaesu FTDX9000 | usb · catalog | pendiente de fuente | ok (con audio) | BLU |
 | Yaesu FTX-1 | usb · catalog + `ftx1_cat.py` + `Profile.kt` | pendiente de fuente (`SS` son ajustes, no muestras) | ok (con audio) | BLU |
 | Elecraft K3 | driver `elecraft_k3s_cat.py` | pendiente de fuente | ok (con audio) | BLU |
 | Elecraft KX3 | driver `elecraft_k3s_cat.py` | pendiente de fuente | ok (con audio) | BLU |

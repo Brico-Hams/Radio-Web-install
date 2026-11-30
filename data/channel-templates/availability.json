@@ -1,0 +1,874 @@
+{
+  "format": "bricohams-template-availability",
+  "version": 1,
+  "rxOnly": true,
+  "countries": [
+    {
+      "code": "ES",
+      "name": "España",
+      "pmr": true,
+      "repeaters": 128,
+      "airports": 94,
+      "airportFrequencies": 208,
+      "regions": 52,
+      "noRegionGroup": false,
+      "source": "repeaters+airports"
+    },
+    {
+      "code": "GB",
+      "name": "UK",
+      "pmr": true,
+      "repeaters": 1300,
+      "airports": 196,
+      "airportFrequencies": 416,
+      "regions": 232,
+      "noRegionGroup": false,
+      "source": "repeaters+airports"
+    },
+    {
+      "code": "US",
+      "name": "Estados Unidos",
+      "pmr": false,
+      "repeaters": 8682,
+      "airports": 3860,
+      "airportFrequencies": 11195,
+      "regions": 51,
+      "noRegionGroup": false,
+      "source": "repeaters+airports"
+    },
+    {
+      "code": "DE",
+      "name": "Alemania",
+      "pmr": true,
+      "repeaters": 47,
+      "airports": 480,
+      "airportFrequencies": 631,
+      "regions": 16,
+      "noRegionGroup": false,
+      "source": "repeaters+airports"
+    },
+    {
+      "code": "FR",
+      "name": "Francia",
+      "pmr": true,
+      "repeaters": 260,
+      "airports": 191,
+      "airportFrequencies": 426,
+      "regions": 101,
+      "noRegionGroup": false,
+      "source": "repeaters+airports"
+    },
+    {
+      "code": "HU",
+      "name": "Hungría",
+      "pmr": true,
+      "repeaters": 2,
+      "airports": 14,
+      "airportFrequencies": 25,
+      "regions": 43,
+      "noRegionGroup": false,
+      "source": "repeaters+airports"
+    },
+    {
+      "code": "IT",
+      "name": "Italia",
+      "pmr": true,
+      "repeaters": 731,
+      "airports": 98,
+      "airportFrequencies": 194,
+      "regions": 110,
+      "noRegionGroup": false,
+      "source": "repeaters+airports"
+    },
+    {
+      "code": "AL",
+      "name": "Albania",
+      "pmr": true,
+      "repeaters": 0,
+      "airports": 2,
+      "airportFrequencies": 5,
+      "regions": 2,
+      "noRegionGroup": false,
+      "source": "airports"
+    },
+    {
+      "code": "AT",
+      "name": "Austria",
+      "pmr": true,
+      "repeaters": 74,
+      "airports": 26,
+      "airportFrequencies": 50,
+      "regions": 9,
+      "noRegionGroup": false,
+      "source": "repeaters+airports"
+    },
+    {
+      "code": "BY",
+      "name": "Bielorrusia",
+      "pmr": false,
+      "repeaters": 0,
+      "airports": 6,
+      "airportFrequencies": 12,
+      "regions": 6,
+      "noRegionGroup": false,
+      "source": "airports"
+    },
+    {
+      "code": "BE",
+      "name": "Bélgica",
+      "pmr": true,
+      "repeaters": 4,
+      "airports": 36,
+      "airportFrequencies": 70,
+      "regions": 11,
+      "noRegionGroup": false,
+      "source": "repeaters+airports"
+    },
+    {
+      "code": "BA",
+      "name": "Bosnia y Herzegovina",
+      "pmr": true,
+      "repeaters": 0,
+      "airports": 7,
+      "airportFrequencies": 13,
+      "regions": 2,
+      "noRegionGroup": false,
+      "source": "airports"
+    },
+    {
+      "code": "BG",
+      "name": "Bulgaria",
+      "pmr": true,
+      "repeaters": 0,
+      "airports": 8,
+      "airportFrequencies": 14,
+      "regions": 7,
+      "noRegionGroup": false,
+      "source": "airports"
+    },
+    {
+      "code": "HR",
+      "name": "Croacia",
+      "pmr": true,
+      "repeaters": 5,
+      "airports": 13,
+      "airportFrequencies": 23,
+      "regions": 20,
+      "noRegionGroup": false,
+      "source": "repeaters+airports"
+    },
+    {
+      "code": "CY",
+      "name": "Chipre",
+      "pmr": true,
+      "repeaters": 6,
+      "airports": 4,
+      "airportFrequencies": 10,
+      "regions": 5,
+      "noRegionGroup": false,
+      "source": "repeaters+airports"
+    },
+    {
+      "code": "CZ",
+      "name": "Chequia",
+      "pmr": true,
+      "repeaters": 5,
+      "airports": 114,
+      "airportFrequencies": 150,
+      "regions": 14,
+      "noRegionGroup": false,
+      "source": "repeaters+airports"
+    },
+    {
+      "code": "DK",
+      "name": "Dinamarca",
+      "pmr": true,
+      "repeaters": 3,
+      "airports": 27,
+      "airportFrequencies": 68,
+      "regions": 5,
+      "noRegionGroup": false,
+      "source": "repeaters+airports"
+    },
+    {
+      "code": "EE",
+      "name": "Estonia",
+      "pmr": true,
+      "repeaters": 2,
+      "airports": 10,
+      "airportFrequencies": 13,
+      "regions": 15,
+      "noRegionGroup": false,
+      "source": "repeaters+airports"
+    },
+    {
+      "code": "FI",
+      "name": "Finlandia",
+      "pmr": true,
+      "repeaters": 0,
+      "airports": 82,
+      "airportFrequencies": 154,
+      "regions": 19,
+      "noRegionGroup": false,
+      "source": "airports"
+    },
+    {
+      "code": "GR",
+      "name": "Grecia",
+      "pmr": true,
+      "repeaters": 0,
+      "airports": 47,
+      "airportFrequencies": 81,
+      "regions": 13,
+      "noRegionGroup": false,
+      "source": "airports"
+    },
+    {
+      "code": "IE",
+      "name": "Irlanda",
+      "pmr": true,
+      "repeaters": 21,
+      "airports": 26,
+      "airportFrequencies": 48,
+      "regions": 26,
+      "noRegionGroup": false,
+      "source": "repeaters+airports"
+    },
+    {
+      "code": "IS",
+      "name": "Islandia",
+      "pmr": true,
+      "repeaters": 0,
+      "airports": 15,
+      "airportFrequencies": 37,
+      "regions": 7,
+      "noRegionGroup": false,
+      "source": "airports"
+    },
+    {
+      "code": "XK",
+      "name": "Kosovo",
+      "pmr": true,
+      "repeaters": 0,
+      "airports": 2,
+      "airportFrequencies": 6,
+      "regions": 2,
+      "noRegionGroup": false,
+      "source": "airports"
+    },
+    {
+      "code": "LV",
+      "name": "Letonia",
+      "pmr": true,
+      "repeaters": 0,
+      "airports": 5,
+      "airportFrequencies": 10,
+      "regions": 5,
+      "noRegionGroup": false,
+      "source": "airports"
+    },
+    {
+      "code": "LT",
+      "name": "Lituania",
+      "pmr": true,
+      "repeaters": 0,
+      "airports": 12,
+      "airportFrequencies": 24,
+      "regions": 6,
+      "noRegionGroup": false,
+      "source": "airports"
+    },
+    {
+      "code": "LU",
+      "name": "Luxemburgo",
+      "pmr": true,
+      "repeaters": 0,
+      "airports": 3,
+      "airportFrequencies": 5,
+      "regions": 3,
+      "noRegionGroup": false,
+      "source": "airports"
+    },
+    {
+      "code": "MT",
+      "name": "Malta",
+      "pmr": true,
+      "repeaters": 8,
+      "airports": 1,
+      "airportFrequencies": 6,
+      "regions": 68,
+      "noRegionGroup": false,
+      "source": "repeaters+airports"
+    },
+    {
+      "code": "MD",
+      "name": "Moldavia",
+      "pmr": true,
+      "repeaters": 0,
+      "airports": 3,
+      "airportFrequencies": 6,
+      "regions": 3,
+      "noRegionGroup": false,
+      "source": "airports"
+    },
+    {
+      "code": "ME",
+      "name": "Montenegro",
+      "pmr": true,
+      "repeaters": 6,
+      "airports": 2,
+      "airportFrequencies": 3,
+      "regions": 21,
+      "noRegionGroup": false,
+      "source": "repeaters+airports"
+    },
+    {
+      "code": "NL",
+      "name": "Países Bajos",
+      "pmr": true,
+      "repeaters": 10,
+      "airports": 28,
+      "airportFrequencies": 111,
+      "regions": 15,
+      "noRegionGroup": false,
+      "source": "repeaters+airports"
+    },
+    {
+      "code": "MK",
+      "name": "Macedonia del Norte",
+      "pmr": true,
+      "repeaters": 1,
+      "airports": 3,
+      "airportFrequencies": 5,
+      "regions": 84,
+      "noRegionGroup": false,
+      "source": "repeaters+airports"
+    },
+    {
+      "code": "NO",
+      "name": "Noruega",
+      "pmr": true,
+      "repeaters": 2,
+      "airports": 75,
+      "airportFrequencies": 127,
+      "regions": 21,
+      "noRegionGroup": false,
+      "source": "repeaters+airports"
+    },
+    {
+      "code": "PL",
+      "name": "Polonia",
+      "pmr": true,
+      "repeaters": 18,
+      "airports": 61,
+      "airportFrequencies": 108,
+      "regions": 16,
+      "noRegionGroup": false,
+      "source": "repeaters+airports"
+    },
+    {
+      "code": "PT",
+      "name": "Portugal",
+      "pmr": true,
+      "repeaters": 8,
+      "airports": 49,
+      "airportFrequencies": 79,
+      "regions": 20,
+      "noRegionGroup": false,
+      "source": "repeaters+airports"
+    },
+    {
+      "code": "RO",
+      "name": "Rumanía",
+      "pmr": true,
+      "repeaters": 0,
+      "airports": 28,
+      "airportFrequencies": 50,
+      "regions": 22,
+      "noRegionGroup": false,
+      "source": "airports"
+    },
+    {
+      "code": "SM",
+      "name": "San Marino",
+      "pmr": true,
+      "repeaters": 1,
+      "airports": 0,
+      "airportFrequencies": 0,
+      "regions": 9,
+      "noRegionGroup": false,
+      "source": "repeaters"
+    },
+    {
+      "code": "RS",
+      "name": "Serbia",
+      "pmr": true,
+      "repeaters": 3,
+      "airports": 10,
+      "airportFrequencies": 18,
+      "regions": 25,
+      "noRegionGroup": false,
+      "source": "repeaters+airports"
+    },
+    {
+      "code": "SK",
+      "name": "Eslovaquia",
+      "pmr": true,
+      "repeaters": 0,
+      "airports": 17,
+      "airportFrequencies": 21,
+      "regions": 8,
+      "noRegionGroup": false,
+      "source": "airports"
+    },
+    {
+      "code": "SI",
+      "name": "Eslovenia",
+      "pmr": true,
+      "repeaters": 9,
+      "airports": 24,
+      "airportFrequencies": 28,
+      "regions": 192,
+      "noRegionGroup": false,
+      "source": "repeaters+airports"
+    },
+    {
+      "code": "SE",
+      "name": "Suecia",
+      "pmr": true,
+      "repeaters": 6,
+      "airports": 103,
+      "airportFrequencies": 147,
+      "regions": 21,
+      "noRegionGroup": false,
+      "source": "repeaters+airports"
+    },
+    {
+      "code": "CH",
+      "name": "Suiza",
+      "pmr": true,
+      "repeaters": 20,
+      "airports": 42,
+      "airportFrequencies": 106,
+      "regions": 26,
+      "noRegionGroup": false,
+      "source": "repeaters+airports"
+    },
+    {
+      "code": "UA",
+      "name": "Ucrania",
+      "pmr": true,
+      "repeaters": 0,
+      "airports": 20,
+      "airportFrequencies": 51,
+      "regions": 17,
+      "noRegionGroup": false,
+      "source": "airports"
+    },
+    {
+      "code": "AM",
+      "name": "Armenia",
+      "pmr": false,
+      "repeaters": 0,
+      "airports": 4,
+      "airportFrequencies": 9,
+      "regions": 3,
+      "noRegionGroup": false,
+      "source": "airports"
+    },
+    {
+      "code": "AZ",
+      "name": "Azerbaiyán",
+      "pmr": false,
+      "repeaters": 0,
+      "airports": 3,
+      "airportFrequencies": 10,
+      "regions": 3,
+      "noRegionGroup": false,
+      "source": "airports"
+    },
+    {
+      "code": "FO",
+      "name": "Islas Feroe",
+      "pmr": false,
+      "repeaters": 0,
+      "airports": 1,
+      "airportFrequencies": 1,
+      "regions": 1,
+      "noRegionGroup": false,
+      "source": "airports"
+    },
+    {
+      "code": "GE",
+      "name": "Georgia",
+      "pmr": false,
+      "repeaters": 0,
+      "airports": 3,
+      "airportFrequencies": 6,
+      "regions": 3,
+      "noRegionGroup": false,
+      "source": "airports"
+    },
+    {
+      "code": "GG",
+      "name": "Guernsey",
+      "pmr": false,
+      "repeaters": 0,
+      "airports": 2,
+      "airportFrequencies": 6,
+      "regions": 2,
+      "noRegionGroup": false,
+      "source": "airports"
+    },
+    {
+      "code": "GI",
+      "name": "Gibraltar",
+      "pmr": false,
+      "repeaters": 0,
+      "airports": 1,
+      "airportFrequencies": 3,
+      "regions": 1,
+      "noRegionGroup": false,
+      "source": "airports"
+    },
+    {
+      "code": "IM",
+      "name": "Isla de Man",
+      "pmr": false,
+      "repeaters": 0,
+      "airports": 1,
+      "airportFrequencies": 5,
+      "regions": 1,
+      "noRegionGroup": false,
+      "source": "airports"
+    },
+    {
+      "code": "JE",
+      "name": "Jersey",
+      "pmr": false,
+      "repeaters": 0,
+      "airports": 1,
+      "airportFrequencies": 7,
+      "regions": 1,
+      "noRegionGroup": false,
+      "source": "airports"
+    },
+    {
+      "code": "TR",
+      "name": "Turquía",
+      "pmr": false,
+      "repeaters": 0,
+      "airports": 66,
+      "airportFrequencies": 170,
+      "regions": 45,
+      "noRegionGroup": false,
+      "source": "airports"
+    },
+    {
+      "code": "CA",
+      "name": "Canadá",
+      "pmr": false,
+      "repeaters": 441,
+      "airports": 0,
+      "airportFrequencies": 0,
+      "regions": 13,
+      "noRegionGroup": false,
+      "source": "repeaters"
+    },
+    {
+      "code": "MX",
+      "name": "México",
+      "pmr": false,
+      "repeaters": 96,
+      "airports": 0,
+      "airportFrequencies": 0,
+      "regions": 33,
+      "noRegionGroup": false,
+      "source": "repeaters"
+    },
+    {
+      "code": "BZ",
+      "name": "Belice",
+      "pmr": false,
+      "repeaters": 1,
+      "airports": 0,
+      "airportFrequencies": 0,
+      "regions": 6,
+      "noRegionGroup": false,
+      "source": "repeaters"
+    },
+    {
+      "code": "HN",
+      "name": "Honduras",
+      "pmr": false,
+      "repeaters": 1,
+      "airports": 0,
+      "airportFrequencies": 0,
+      "regions": 18,
+      "noRegionGroup": false,
+      "source": "repeaters"
+    },
+    {
+      "code": "PA",
+      "name": "Panamá",
+      "pmr": false,
+      "repeaters": 1,
+      "airports": 0,
+      "airportFrequencies": 0,
+      "regions": 12,
+      "noRegionGroup": false,
+      "source": "repeaters"
+    },
+    {
+      "code": "AG",
+      "name": "Antigua y Barbuda",
+      "pmr": false,
+      "repeaters": 1,
+      "airports": 0,
+      "airportFrequencies": 0,
+      "regions": 8,
+      "noRegionGroup": false,
+      "source": "repeaters"
+    },
+    {
+      "code": "BB",
+      "name": "Barbados",
+      "pmr": false,
+      "repeaters": 1,
+      "airports": 0,
+      "airportFrequencies": 0,
+      "regions": 11,
+      "noRegionGroup": false,
+      "source": "repeaters"
+    },
+    {
+      "code": "DM",
+      "name": "Dominica",
+      "pmr": false,
+      "repeaters": 1,
+      "airports": 0,
+      "airportFrequencies": 0,
+      "regions": 10,
+      "noRegionGroup": false,
+      "source": "repeaters"
+    },
+    {
+      "code": "DO",
+      "name": "República Dominicana",
+      "pmr": false,
+      "repeaters": 3,
+      "airports": 0,
+      "airportFrequencies": 0,
+      "regions": 32,
+      "noRegionGroup": false,
+      "source": "repeaters"
+    },
+    {
+      "code": "JM",
+      "name": "Jamaica",
+      "pmr": false,
+      "repeaters": 2,
+      "airports": 0,
+      "airportFrequencies": 0,
+      "regions": 14,
+      "noRegionGroup": false,
+      "source": "repeaters"
+    },
+    {
+      "code": "KN",
+      "name": "San Cristóbal y Nieves",
+      "pmr": false,
+      "repeaters": 20,
+      "airports": 0,
+      "airportFrequencies": 0,
+      "regions": 14,
+      "noRegionGroup": false,
+      "source": "repeaters"
+    },
+    {
+      "code": "VC",
+      "name": "San Vicente y las Granadinas",
+      "pmr": false,
+      "repeaters": 1,
+      "airports": 0,
+      "airportFrequencies": 0,
+      "regions": 6,
+      "noRegionGroup": false,
+      "source": "repeaters"
+    },
+    {
+      "code": "TT",
+      "name": "Trinidad y Tobago",
+      "pmr": false,
+      "repeaters": 1,
+      "airports": 0,
+      "airportFrequencies": 0,
+      "regions": 16,
+      "noRegionGroup": false,
+      "source": "repeaters"
+    },
+    {
+      "code": "AR",
+      "name": "Argentina",
+      "pmr": false,
+      "repeaters": 30,
+      "airports": 0,
+      "airportFrequencies": 0,
+      "regions": 24,
+      "noRegionGroup": false,
+      "source": "repeaters"
+    },
+    {
+      "code": "BR",
+      "name": "Brasil",
+      "pmr": false,
+      "repeaters": 2,
+      "airports": 0,
+      "airportFrequencies": 0,
+      "regions": 27,
+      "noRegionGroup": false,
+      "source": "repeaters"
+    },
+    {
+      "code": "CL",
+      "name": "Chile",
+      "pmr": false,
+      "repeaters": 7,
+      "airports": 0,
+      "airportFrequencies": 0,
+      "regions": 16,
+      "noRegionGroup": false,
+      "source": "repeaters"
+    },
+    {
+      "code": "CO",
+      "name": "Colombia",
+      "pmr": false,
+      "repeaters": 4,
+      "airports": 0,
+      "airportFrequencies": 0,
+      "regions": 33,
+      "noRegionGroup": false,
+      "source": "repeaters"
+    },
+    {
+      "code": "EC",
+      "name": "Ecuador",
+      "pmr": false,
+      "repeaters": 2,
+      "airports": 0,
+      "airportFrequencies": 0,
+      "regions": 24,
+      "noRegionGroup": false,
+      "source": "repeaters"
+    },
+    {
+      "code": "GY",
+      "name": "Guyana",
+      "pmr": false,
+      "repeaters": 1,
+      "airports": 0,
+      "airportFrequencies": 0,
+      "regions": 10,
+      "noRegionGroup": false,
+      "source": "repeaters"
+    }
+  ],
+  "unavailable": [
+    {
+      "code": "AD",
+      "name": "Andorra",
+      "reason": "sin plantilla de repetidores ni datos de aeropuertos"
+    },
+    {
+      "code": "LI",
+      "name": "Liechtenstein",
+      "reason": "sin plantilla de repetidores ni datos de aeropuertos"
+    },
+    {
+      "code": "MC",
+      "name": "Mónaco",
+      "reason": "sin plantilla de repetidores ni datos de aeropuertos"
+    },
+    {
+      "code": "VA",
+      "name": "Ciudad del Vaticano",
+      "reason": "sin plantilla de repetidores ni datos de aeropuertos"
+    },
+    {
+      "code": "CR",
+      "name": "Costa Rica",
+      "reason": "sin plantilla de repetidores ni datos de aeropuertos"
+    },
+    {
+      "code": "SV",
+      "name": "El Salvador",
+      "reason": "sin plantilla de repetidores ni datos de aeropuertos"
+    },
+    {
+      "code": "GT",
+      "name": "Guatemala",
+      "reason": "sin plantilla de repetidores ni datos de aeropuertos"
+    },
+    {
+      "code": "NI",
+      "name": "Nicaragua",
+      "reason": "sin plantilla de repetidores ni datos de aeropuertos"
+    },
+    {
+      "code": "BS",
+      "name": "Bahamas",
+      "reason": "sin plantilla de repetidores ni datos de aeropuertos"
+    },
+    {
+      "code": "CU",
+      "name": "Cuba",
+      "reason": "sin plantilla de repetidores ni datos de aeropuertos"
+    },
+    {
+      "code": "GD",
+      "name": "Granada",
+      "reason": "sin plantilla de repetidores ni datos de aeropuertos"
+    },
+    {
+      "code": "HT",
+      "name": "Haití",
+      "reason": "sin plantilla de repetidores ni datos de aeropuertos"
+    },
+    {
+      "code": "LC",
+      "name": "Santa Lucía",
+      "reason": "sin plantilla de repetidores ni datos de aeropuertos"
+    },
+    {
+      "code": "BO",
+      "name": "Bolivia",
+      "reason": "sin plantilla de repetidores ni datos de aeropuertos"
+    },
+    {
+      "code": "PY",
+      "name": "Paraguay",
+      "reason": "sin plantilla de repetidores ni datos de aeropuertos"
+    },
+    {
+      "code": "PE",
+      "name": "Perú",
+      "reason": "sin plantilla de repetidores ni datos de aeropuertos"
+    },
+    {
+      "code": "SR",
+      "name": "Surinam",
+      "reason": "sin plantilla de repetidores ni datos de aeropuertos"
+    },
+    {
+      "code": "UY",
+      "name": "Uruguay",
+      "reason": "sin plantilla de repetidores ni datos de aeropuertos"
+    },
+    {
+      "code": "VE",
+      "name": "Venezuela",
+      "reason": "sin plantilla de repetidores ni datos de aeropuertos"
+    }
+  ]
+}

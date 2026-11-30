@@ -151,6 +151,15 @@ class BleRt950Transport(context: Context, private val address: String) : RadioBy
         android.util.Log.i(TAG, "KISS write characteristic $chosen, notify ${shortUuid(DATA)}; $diagnostics")
     }
 
+    /**
+     * Ferrite Link mode: connect and subscribe to ffe1, nothing else. The ff31 unlock is never sent (that is stock CPS
+     * mode); frames arrive through [kissListener] and go out through [write] in paced 20-byte chunks.
+     */
+    fun connectLink() {
+        openGatt(false)
+        kissMode = true
+    }
+
     private fun openGatt(requestMtu: Boolean): BluetoothGatt {
         val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
         val adapter = manager?.adapter ?: throw LocalizedIOException(UiText(R.string.err_rt950_no_ble))

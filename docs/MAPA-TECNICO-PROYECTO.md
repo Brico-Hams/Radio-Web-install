@@ -191,7 +191,7 @@ Notas de lectura de este mapa (todas comprobadas en el código):
 
 | Origen → destino | Qué hace (código) |
 |---|---|
-| `remote-agent.cjs` → `remote-txsafety.cjs` | `createTxInhibit({ ranges })` con `txRanges` de `~/.radicodex/remote-agent.json`; `txRangeRefusal()` rechaza una nueva puesta en TX (HTTP 409, `tx-range-unknown` o `tx-out-of-band`) y `checkTxRange()` corta con `pttOff("fuera de banda")` una emisión del agente. Sin rangos configurados el estado es `not-configured` y no actúa. |
+| `remote-agent.cjs` → `remote-txsafety.cjs` | `createTxInhibit({ ranges })` con `txRanges` de `~/.radicodex/remote-agent.json`; `txRefusal()` rechaza toda puesta en TX si `txEnabled` no es `true` (HTTP 403, `tx-disabled`) y, con la TX activada, la rechaza fuera de rango (HTTP 409, `tx-range-unknown` o `tx-out-of-band`) y `checkTxRange()` corta con `pttOff("fuera de banda")` una emisión del agente. Sin rangos configurados el estado es `not-configured` y no actúa. |
 | `remote-agent.cjs` → `OrphanWatch` | `watchTx()` observa «el agente tiene TX activo y nadie conserva el lease»; a la segunda observación consecutiva ejecuta `pttOff("TX huérfano")` una sola vez. |
 | `ptt.py` → `txsafety.py` | `TxInhibit(config.tx_ranges)`: mismo criterio de espectro ocupado (`occupied_span`) para el agente Python; sin rangos es `not-configured`. |
 | `remote-ui.js` → `remote-vox.js` | VOX pasa por el mismo `pttDown`/`pttUp` que el botón (solicitud, latido y lease); se arma solo con un clic y se desarma ante cualquier rechazo, corte, pérdida de control, bloqueo o página oculta. |

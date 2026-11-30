@@ -26,7 +26,8 @@ $shortcut = $shell.CreateShortcut($shortcutPath)
 $shortcut.TargetPath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
 $shortcut.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$startScript`""
 $shortcut.WorkingDirectory = $installRoot
-$shortcut.Description = "Inicia RadiCodex de BricoHams en este equipo"
+$shortcut.Description = "RadiCodex de BricoHams - RADIOAFICI$([char]0x00D3)N $([char]0x00B7) HAZLO T$([char]0x00DA) MISMO - https://bricohams.org"
+$shortcut.IconLocation = (Join-Path $appTarget "bricohams.ico")
 $shortcut.Save()
 
 # Remove the pre-RadiCodex install (it holds no user data).

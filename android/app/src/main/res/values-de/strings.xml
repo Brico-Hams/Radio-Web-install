@@ -1258,4 +1258,5 @@
     <string name="tri_err_uncertainty">Die Unsicherheit muss zwischen 0,5 und 90 Grad liegen.</string>
     <string name="tri_err_strength">Ungültige Stärke: S von 0 bis 9 oder dBm von -160 bis 0.</string>
     <string name="tri_err_frequency">Ungültige Frequenz.</string>
+    <string name="home_brand_line" translatable="false">BricoHams · RADIOAFICIÓN · HAZLO TÚ MISMO\nhttps://bricohams.org\nAnatol EA5KAO · Diego EA5JEF · Pedro Roca Molina\nUnofficial modified build; upstream authors keep their credit and do not endorse it. TEST BUILD - not validated on hardware.</string>
 </resources>

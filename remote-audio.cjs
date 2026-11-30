@@ -232,14 +232,16 @@ async function listAudioDevices({ platform = process.platform, run = runCapture,
 // ---- ffmpeg argument builders ----
 // With pcm, a third output writes mono s16le at PCM_RATE (ffmpeg resamples) on fd 3 for the receive-only FT8 decoder.
 function captureArgs(input, platform = process.platform, { pcm = false } = {}) {
-  const source = platform === "win32" ? ["-f", "dshow", "-i", `audio=${input}`]
+  // Milliseconds. DirectShow's default can be 500 ms blocks (measured on an FTX-1), which overflow the browser's 300 ms buffer.
+  const source = platform === "win32" ? ["-f", "dshow", "-audio_buffer_size", "40", "-i", `audio=${input}`]
     : platform === "darwin" ? ["-f", "avfoundation", "-i", `:${input}`]
       : ["-f", "alsa", "-i", input];
   const pcmOutput = pcm ? ["-map", "0:a", "-ac", "1", "-ar", String(PCM_RATE), "-f", "s16le", "pipe:3"] : [];
   return [
     "-hide_banner", "-nostdin", "-loglevel", "info", "-fflags", "nobuffer", "-flags", "low_delay", ...source,
     "-map", "0:a", "-ac", "1", "-ar", String(SAMPLE_RATE), "-c:a", "libopus", "-b:a", "24k", "-application", "voip",
-    "-frame_duration", "20", "-f", "ogg", "pipe:1",
+    // Microseconds. One page per 20 ms packet: with the 1 s default, audio arrives in bursts that overflow the browser's buffer.
+    "-frame_duration", "20", "-page_duration", "20000", "-f", "ogg", "pipe:1",
     "-map", "0:a", "-ac", "1", "-ar", String(SAMPLE_RATE),
     "-af", `asetnsamples=n=${RMS_BLOCK_SAMPLES}:p=0,astats=metadata=1:reset=1,ametadata=mode=print:key=lavfi.astats.Overall.RMS_level`,
     "-f", "null", "-",

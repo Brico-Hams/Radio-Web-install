@@ -1,6 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadCatalog, validateCatalog, findRadio } = require("../remote-catalog.cjs");
+const { validateConfig, buildPlan } = require("../remote-station.cjs");
+const { loadCaps, deriveRadio } = require("../remote-hamlib-caps.cjs");
 
 const catalog = loadCatalog();
 const all = [...catalog.radios, ...catalog.rotors, ...catalog.amplifiers];
@@ -52,6 +54,40 @@ test("el espectro propio de cada radio, los USB verificados y el encendido remot
   assert.deepEqual(withUsb, ["qrplabs-qmx", "quansheng-uv-k5", "yaesu-ftx-1"]);
   assert.deepEqual(findRadio("qrplabs-qmx").serial.usb, [{ vid: "0483", pid: "A34C" }]);
   for (const radio of catalog.radios) assert.equal(radio.remotePowerOn, "unknown", radio.id);
+});
+
+// Hamlib model numbers and TX bands as declared by rigs/yaesu; none of these radios has been tested.
+const UNTESTED_YAESU = {
+  "yaesu-ft-891": [1036, ["HF", "6m"]], "yaesu-ft-991": [1035, ["HF", "6m", "2m", "70cm"]], "yaesu-ft-450": [1027, ["HF", "6m"]],
+  "yaesu-ft-450d": [1046, ["HF", "6m"]], "yaesu-ft-950": [1028, ["HF", "6m"]], "yaesu-ft-2000": [1029, ["HF", "6m"]],
+  "yaesu-ftdx1200": [1034, ["HF", "6m"]], "yaesu-ftdx5000": [1032, ["HF", "6m"]], "yaesu-ftdx9000": [1030, ["HF", "6m"]]
+};
+
+test("los Yaesu sin probar salen de Hamlib, quedan en beta y no prometen nada completo en TX", () => {
+  const caps = loadCaps();
+  for (const [id, [model, bands]] of Object.entries(UNTESTED_YAESU)) {
+    const radio = findRadio(id);
+    assert.ok(radio, id);
+    assert.equal(radio.hamlibModel, model, id);
+    assert.deepEqual(radio.bands, bands, id);
+    assert.equal(radio.status, "beta", id);
+    assert.match(radio.notes_es, /Sin probar con una radio real/, id);
+    assert.equal(radio.cat, undefined, `${id}: sin CAT directo sin verificar`);
+    assert.deepEqual(radio.serial.usb, [], id);
+    assert.ok(caps.radios[id]?.wired, id);
+    const { features } = deriveRadio(caps, radio);
+    for (const feature of ["txMeters", "tune"]) assert.notEqual(features[feature], "ok", `${id}.${feature}`);
+  }
+});
+
+test("los Yaesu sin probar abren el puerto con DTR apagado y sin fijar RTS (Hamlib usa RTS/CTS y se negaria a abrir)", () => {
+  for (const [id, [model]] of Object.entries(UNTESTED_YAESU)) {
+    const plan = buildPlan(validateConfig({ radio: id, port: "COM99" }, catalog), { find: () => "rigctld" });
+    const args = plan.rig.args;
+    assert.equal(args[args.indexOf("-m") + 1], String(model), id);
+    assert.deepEqual(args.filter(arg => arg.startsWith("--set-conf")), ["--set-conf=dtr_state=OFF"], id);
+    assert.ok(!args.some(arg => /rts|ptt/i.test(arg)), id);
+  }
 });
 
 test("el validador rechaza modelos no enteros e ids duplicados", () => {

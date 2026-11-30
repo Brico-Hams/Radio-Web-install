@@ -7,7 +7,7 @@ const http = require("node:http");
 const net = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
-const { createRemoteAgent } = require("../remote-agent.cjs");
+const { createRemoteAgent, parseArgs } = require("../remote-agent.cjs");
 const { OrphanWatch, occupiedSpan, parseTxRanges, createTxInhibit } = require("../remote-txsafety.cjs");
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -114,7 +114,7 @@ const CAPS_LINES = [
 ];
 
 async function fakeRigctld() {
-  const rig = { freq: 7_100_000, mode: "USB", passband: 2400, ptt: 0, modeFails: false, delays: {}, log: [], sockets: new Set() };
+  const rig = { freq: 7_100_000, mode: "USB", passband: 2400, ptt: 0, modeFails: false, delays: {}, log: [], sockets: new Set(), vfo: "VFOA", otherFreq: 7_100_000, split: 0 };
   const server = net.createServer(socket => {
     rig.sockets.add(socket);
     socket.on("close", () => rig.sockets.delete(socket));
@@ -133,10 +133,13 @@ async function fakeRigctld() {
         else if (command === "m") reply = rig.modeFails ? "RPRT -11\n" : `${rig.mode}\n${rig.passband}\n`;
         else if (command === "t") reply = `${rig.ptt}\n`;
         else if (command === "T") rig.ptt = Number(args[0]);
+        else if (command === "M") { rig.mode = args[0]; rig.passband = Number(args[1]); }
+        else if (command === "V") { if (args[0] !== rig.vfo) { [rig.freq, rig.otherFreq] = [rig.otherFreq, rig.freq]; rig.vfo = args[0]; } }
+        else if (command === "S") rig.split = Number(args[0]);
         else if (command === "l" || command === "u") reply = "RPRT -11\n";
         else if (command === "\\dump_caps") reply = `${CAPS_LINES.join("\n")}\nRPRT 0\n`;
-        else if (command === "v") reply = "VFOA\n";
-        else if (command === "s") reply = "0\nVFOA\n";
+        else if (command === "v") reply = `${rig.vfo}\n`;
+        else if (command === "s") reply = `${rig.split}\nVFOB\n`;
         const delay = rig.delays[command] || 0;
         if (delay) { const timer = setTimeout(() => { if (!socket.destroyed) socket.write(reply); }, delay); timer.unref(); } else socket.write(reply);
       }
@@ -150,7 +153,7 @@ async function fakeRigctld() {
 
 async function startAgent(rig, extra = {}) {
   const configDir = fs.mkdtempSync(path.join(os.tmpdir(), "radicodex-txsafety-"));
-  const agent = createRemoteAgent({ configDir, port: 0, rigctldPort: rig.port, reconnectMs: 50, pollMs: 40, ...extra });
+  const agent = createRemoteAgent({ configDir, port: 0, rigctldPort: rig.port, reconnectMs: 50, pollMs: 40, txEnabled: true, ...extra });
   const address = await agent.start();
   const call = (method, url, body) => new Promise((resolve, reject) => {
     const payload = body === undefined ? undefined : JSON.stringify(body);
@@ -413,7 +416,152 @@ test("tune start is checked once with the operator mode; an out-of-band tune is 
     assert.equal(refused.json.code, "tx-out-of-band");
     assert.ok(!rig.log.includes("G TUNE"));
     assert.equal((await cmd({ cmd: "mode", value: "LSB", passband: 2700 })).status, 200);
+    await waitFor(async () => (await state()).txInhibit.state === "inside");
     assert.equal((await cmd({ cmd: "tune" })).status, 200);
     assert.ok(rig.log.includes("G TUNE"));
+  } finally { await cleanup(); await rig.close(); }
+});
+
+test("a VFO change drops the old frequency: nothing keys until the new VFO has been read", async () => {
+  const rig = await fakeRigctld();
+  rig.otherFreq = 7_300_000;
+  const { cmd, state, cleanup } = await startAgent(rig, { txRanges: RANGES });
+  try {
+    await waitFor(async () => (await state()).txInhibit.state === "inside");
+    rig.delays.f = 300;
+    assert.equal((await cmd({ cmd: "vfo", value: "VFOB" })).status, 200);
+    assert.equal((await cmd({ cmd: "ptt", value: true })).status, 409);
+    assert.equal((await cmd({ cmd: "tune" })).status, 409);
+    assert.equal(count(rig, "T 1"), 0);
+    assert.ok(!rig.log.includes("G TUNE"));
+    rig.delays.f = 0;
+    await waitFor(async () => (await state()).txInhibit.state === "outside");
+    assert.equal((await cmd({ cmd: "ptt", value: true })).json.code, "tx-out-of-band");
+    assert.equal((await cmd({ cmd: "vfo", value: "VFOA" })).status, 200);
+    await waitFor(async () => { const now = await state(); return now.freq === 7_100_000 && now.mode === "USB"; });
+    assert.equal((await cmd({ cmd: "ptt", value: true })).status, 200);
+  } finally { await cleanup(); await rig.close(); }
+});
+
+test("split transmits on a frequency the agent does not read: with ranges set it never keys", async () => {
+  const rig = await fakeRigctld();
+  rig.otherFreq = 7_300_000;
+  const { cmd, state, cleanup } = await startAgent(rig, { txRanges: RANGES });
+  try {
+    await waitFor(async () => (await state()).txInhibit.state === "inside");
+    assert.equal((await cmd({ cmd: "split", value: true })).status, 200);
+    for (const body of [{ cmd: "ptt", value: true }, { cmd: "tune" }]) {
+      const refused = await cmd(body);
+      assert.equal(refused.status, 409);
+      assert.equal(refused.json.code, "tx-range-unknown");
+    }
+    assert.equal(count(rig, "T 1"), 0);
+    assert.ok(!rig.log.includes("G TUNE"));
+    assert.equal((await cmd({ cmd: "split", value: false })).status, 200);
+    rig.split = 1; // turned on at the radio
+    await waitFor(async () => (await state()).split === true);
+    assert.equal((await cmd({ cmd: "ptt", value: true })).json.code, "tx-range-unknown");
+    rig.split = 0;
+    await waitFor(async () => (await state()).split === false);
+    assert.equal((await cmd({ cmd: "ptt", value: true })).status, 200);
+  } finally { await cleanup(); await rig.close(); }
+});
+
+// ---- Transmit off by default ----
+
+const CW_RADIO = { radio: require("../data/remote-station-catalog.json").radios.find(radio => radio.id === "yaesu-ftx-1"), cwEnabled: true };
+
+test("transmit is off by default: PTT, tune and CW never reach the radio, and PTT off still does", async () => {
+  const rig = await fakeRigctld();
+  const { cmd, state, cleanup } = await startAgent(rig, { ...CW_RADIO, txEnabled: undefined });
+  try {
+    assert.equal((await state()).txEnabled, false);
+    for (const body of [{ cmd: "ptt", value: true }, { cmd: "tune" }, { cmd: "cw", text: "TEST", wpm: 20 }]) {
+      const refused = await cmd(body);
+      assert.equal(refused.status, 403, body.cmd);
+      assert.equal(refused.json.code, "tx-disabled", body.cmd);
+    }
+    assert.equal((await cmd({ cmd: "freq", value: 7_110_000 })).status, 200);
+    assert.equal((await cmd({ cmd: "ptt", value: false })).status, 200);
+    await waitFor(() => count(rig, "T 0") > 0);
+    const sent = rig.log.slice(rig.mark);
+    assert.ok(!sent.some(line => /^(T [1-9]|G TUNE|b |\\send_morse|w |W |\\send_cmd)/.test(line)), sent.join(" | "));
+    assert.equal((await state()).ptt, false);
+  } finally { await cleanup(); await rig.close(); }
+});
+
+test("transmit off also covers a tuner of its own: it is never started", async () => {
+  const rig = await fakeRigctld();
+  let started = 0;
+  const tuner = { start: async () => { started += 1; }, stop: async () => {} };
+  const accessories = { tuner: { device: "generic", enabled: true } };
+  const { cmd, cleanup } = await startAgent(rig, { txEnabled: undefined, tuner, accessories });
+  try {
+    assert.equal((await cmd({ cmd: "tune" })).json.code, "tx-disabled");
+    assert.equal(started, 0);
+  } finally { await cleanup(); await rig.close(); }
+});
+
+test("only the boolean true in the local config file turns transmit on", async () => {
+  for (const [stored, expected] of [[true, true], ["true", false], [1, false], [null, false]]) {
+    const rig = await fakeRigctld();
+    const configDir = fs.mkdtempSync(path.join(os.tmpdir(), "radicodex-txlock-"));
+    fs.writeFileSync(path.join(configDir, "remote-agent.json"), JSON.stringify({ token: "t".repeat(43), txEnabled: stored }));
+    const agent = createRemoteAgent({ configDir, port: 0, rigctldPort: rig.port, reconnectMs: 50, pollMs: 40 });
+    await agent.start();
+    try {
+      assert.equal(agent.snapshot("x").txEnabled, expected, JSON.stringify(stored));
+    } finally {
+      await agent.close();
+      fs.rmSync(configDir, { recursive: true, force: true });
+      await rig.close();
+    }
+  }
+});
+
+test("the command line leaves transmit off unless --allow-tx is given", () => {
+  assert.equal(parseArgs([], {}).allowTx, undefined);
+  assert.equal(parseArgs(["--allow-tx"], {}).allowTx, true);
+});
+
+// ---- Requested values are not readings ----
+
+test("a frequency the radio accepts but ignores never authorizes TX, and the operator is told", async () => {
+  // Seen on a real FTX-1: rigctld answers RPRT 0 and the radio stays where it was. This fake ignores F the same way.
+  const rig = await fakeRigctld();
+  rig.freq = 7_300_000;
+  const { cmd, state, cleanup } = await startAgent(rig, { txRanges: RANGES });
+  try {
+    await waitFor(async () => (await state()).txInhibit.state === "outside");
+    rig.delays.f = 300;
+    assert.equal((await cmd({ cmd: "freq", value: 7_100_000 })).status, 200);
+    for (const body of [{ cmd: "ptt", value: true }, { cmd: "tune" }]) {
+      const refused = await cmd(body);
+      assert.equal(refused.status, 409, body.cmd);
+      assert.equal(refused.json.code, "tx-range-unknown", body.cmd);
+    }
+    assert.equal(count(rig, "T 1"), 0);
+    assert.ok(!rig.log.includes("G TUNE"));
+    rig.delays.f = 0;
+    await waitFor(async () => (await state()).freq === 7_300_000);
+    assert.equal((await cmd({ cmd: "ptt", value: true })).json.code, "tx-out-of-band");
+    await waitFor(async () => /no ha cambiado de frecuencia/.test((await state()).notice?.text || ""));
+  } finally { await cleanup(); await rig.close(); }
+});
+
+test("a mode not read back yet never authorizes TX; once read, TX works and there is no false notice", async () => {
+  const rig = await fakeRigctld();
+  rig.freq = 7_200_000; // USB leaves the range here, LSB stays inside
+  const { cmd, state, cleanup } = await startAgent(rig, { txRanges: RANGES });
+  try {
+    await waitFor(async () => (await state()).txInhibit.state === "outside");
+    rig.delays.f = 300;
+    assert.equal((await cmd({ cmd: "mode", value: "LSB", passband: 2700 })).status, 200);
+    assert.equal((await cmd({ cmd: "ptt", value: true })).json.code, "tx-range-unknown");
+    assert.equal(count(rig, "T 1"), 0);
+    rig.delays.f = 0;
+    await waitFor(async () => (await state()).txInhibit.state === "inside");
+    assert.equal((await state()).notice, null);
+    assert.equal((await cmd({ cmd: "ptt", value: true })).status, 200);
   } finally { await cleanup(); await rig.close(); }
 });

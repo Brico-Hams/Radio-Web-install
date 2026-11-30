@@ -8,6 +8,7 @@
     <string name="home_workspace">Tu estación de radio</string>
     <string name="home_tools">Radio y recepción</string>
     <string name="home_data">Tus datos y copias</string>
+    <string name="home_brand_line" translatable="false">BricoHams · RADIOAFICIÓN · HAZLO TÚ MISMO\nhttps://bricohams.org\nAnatol EA5KAO · Diego EA5JEF · Pedro Roca Molina\nUnofficial modified build; upstream authors keep their credit and do not endorse it. TEST BUILD - not validated on hardware.</string>
     <string name="home_about">Alcance y privacidad</string>
     <string name="language_label">Idioma de RadiCodex</string>
     <string name="language_system">Idioma del sistema</string>

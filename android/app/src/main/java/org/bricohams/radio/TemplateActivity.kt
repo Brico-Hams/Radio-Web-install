@@ -27,7 +27,8 @@ class TemplateActivity : LocalizedActivity() {
     private var dataset: ChannelTemplates.Dataset? = null
     private var zones = listOf<ChannelTemplates.Region>()
     private var pending: ChannelTemplates.Export? = null
-    private val available by lazy { ChannelTemplates.available(ChannelTemplates.coverage(readAssetOrNull("coverage.json"))) }
+    private val available by lazy { ChannelTemplates.available(ChannelTemplates.coverage(readAssetOrNull("coverage.json")),
+        ChannelTemplates.availability(readAssetOrNull("availability.json"))) }
     private val repeaterIndex by lazy { readRepeaterAsset("index.json")?.let { ChannelTemplates.repeaterIndex(String(it, Charsets.UTF_8)) } }
     private var repeaterCountries = listOf<ChannelTemplates.Country>()
     private lateinit var repeaterRadio: Spinner
@@ -73,7 +74,7 @@ class TemplateActivity : LocalizedActivity() {
     private fun loadCountry() {
         try {
             val selected = available[country.selectedItemPosition]
-            val loaded = ChannelTemplates.dataset(selected, readAsset("${selected.code}.json"), readAssetOrNull("${selected.code}-airports.json"),
+            val loaded = ChannelTemplates.dataset(selected, readAssetOrNull("${selected.code}.json"), readAssetOrNull("${selected.code}-airports.json"),
                 if (selected.code == "ES") readAssetOrNull("ES-airband-guide.json") else null)
             dataset = loaded
             zones = loaded.regions.sortedBy { it.name }
@@ -109,7 +110,8 @@ class TemplateActivity : LocalizedActivity() {
             append(getString(R.string.template_counts, plan.accepted.size, plan.omitted))
             if (reasons.isNotEmpty()) append(" (").append(reasons).append(")")
             plan.zones.forEach { append("\n").append(getString(R.string.template_zone_line, it.index, it.name, it.channels.size)) }
-            append("\n").append(getString(R.string.template_coverage, loaded.coverage, loaded.airportCoverage))
+            append("\n").append(if (loaded.airportsOnly) getString(R.string.template_coverage_airports_only, loaded.airportCoverage)
+                else getString(R.string.template_coverage, loaded.coverage, loaded.airportCoverage))
             if ("rxOnlyNotGuaranteed" in plan.warnings) append("\n").append(getString(R.string.template_rx_not_guaranteed))
         }
         preview.text = plan.accepted.take(PREVIEW_LIMIT).joinToString("\n") { "${it.zone} · ${it.rx} ${it.modulation} ${it.name} ${it.city}".trim() }

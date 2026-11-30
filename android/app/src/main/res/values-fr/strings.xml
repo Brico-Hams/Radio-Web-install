@@ -1258,4 +1258,5 @@
     <string name="tri_err_uncertainty">L\'incertitude doit être comprise entre 0,5 et 90 degrés.</string>
     <string name="tri_err_strength">Force non valide : S de 0 à 9 ou dBm de -160 à 0.</string>
     <string name="tri_err_frequency">Fréquence non valide.</string>
+    <string name="home_brand_line" translatable="false">BricoHams · RADIOAFICIÓN · HAZLO TÚ MISMO\nhttps://bricohams.org\nAnatol EA5KAO · Diego EA5JEF · Pedro Roca Molina\nUnofficial modified build; upstream authors keep their credit and do not endorse it. TEST BUILD - not validated on hardware.</string>
 </resources>

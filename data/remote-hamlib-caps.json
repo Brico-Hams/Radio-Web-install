@@ -5,222 +5,69 @@
  "licence": "Hamlib is LGPL-2.1-or-later; only capability names and handler presence are recorded, no code or calibration tables",
  "note": "Statuses are derived from these capabilities only where the agent code path reaches them (remote-hamlib-caps.cjs); the running rigctld dump_caps still decides at start-up.",
  "radios": {
-  "icom-ic-705": {
-   "hamlibModel": 3085,
-   "wired": true
-  },
-  "icom-ic-7100": {
-   "hamlibModel": 3070,
-   "wired": true
-  },
-  "icom-ic-7200": {
-   "hamlibModel": 3061,
-   "wired": true
-  },
-  "icom-ic-7300": {
-   "hamlibModel": 3073,
-   "wired": true
-  },
-  "icom-ic-7300mk2": {
-   "hamlibModel": 3094,
-   "wired": true
-  },
-  "icom-ic-7410": {
-   "hamlibModel": 3067,
-   "wired": true
-  },
-  "icom-ic-7600": {
-   "hamlibModel": 3063,
-   "wired": true
-  },
-  "icom-ic-7610": {
-   "hamlibModel": 3078,
-   "wired": true
-  },
-  "icom-ic-7700": {
-   "hamlibModel": 3062,
-   "wired": true
-  },
-  "icom-ic-7760": {
-   "hamlibModel": 3092,
-   "wired": true
-  },
-  "icom-ic-7800": {
-   "hamlibModel": 3056,
-   "wired": true
-  },
-  "icom-ic-7850-7851": {
-   "hamlibModel": 3075,
-   "wired": true
-  },
-  "icom-ic-905": {
-   "hamlibModel": 3090,
-   "wired": true
-  },
-  "icom-ic-9100": {
-   "hamlibModel": 3068,
-   "wired": true
-  },
-  "icom-ic-9700": {
-   "hamlibModel": 3081,
-   "wired": true
-  },
-  "icom-ic-r8600": {
-   "hamlibModel": 3079,
-   "wired": true
-  },
-  "flex-flex-6400": {
-   "hamlibModel": 23005,
-   "wired": true
-  },
-  "flex-flex-6400m": {
-   "hamlibModel": 23005,
-   "wired": true
-  },
-  "flex-flex-6600": {
-   "hamlibModel": 23005,
-   "wired": true
-  },
-  "flex-flex-6600m": {
-   "hamlibModel": 23005,
-   "wired": true
-  },
-  "flex-flex-6700": {
-   "hamlibModel": 23005,
-   "wired": true
-  },
-  "flex-flex-8400": {
-   "hamlibModel": 23005,
-   "wired": true
-  },
-  "flex-flex-8400m": {
-   "hamlibModel": 23005,
-   "wired": true
-  },
-  "flex-flex-8600": {
-   "hamlibModel": 23005,
-   "wired": true
-  },
-  "flex-flex-8600m": {
-   "hamlibModel": 23005,
-   "wired": true
-  },
-  "flex-aurora-510": {
-   "hamlibModel": 23005,
-   "wired": true
-  },
-  "flex-aurora-510m": {
-   "hamlibModel": 23005,
-   "wired": true
-  },
-  "flex-aurora-520": {
-   "hamlibModel": 23005,
-   "wired": true
-  },
-  "flex-aurora-520m": {
-   "hamlibModel": 23005,
-   "wired": true
-  },
-  "kenwood-ts-590s": {
-   "hamlibModel": 2031,
-   "wired": true
-  },
-  "kenwood-ts-590sg": {
-   "hamlibModel": 2037,
-   "wired": true
-  },
-  "kenwood-ts-890s": {
-   "hamlibModel": 2041,
-   "wired": true
-  },
-  "kenwood-ts-990s": {
-   "hamlibModel": 2039,
-   "wired": true
-  },
-  "yaesu-ft-710": {
-   "hamlibModel": 1049,
-   "wired": true
-  },
-  "yaesu-ft-991a": {
-   "hamlibModel": 1035,
-   "wired": true
-  },
-  "yaesu-ftdx10": {
-   "hamlibModel": 1042,
-   "wired": true
-  },
-  "yaesu-ftdx101d": {
-   "hamlibModel": 1040,
-   "wired": true
-  },
-  "yaesu-ftdx101mp": {
-   "hamlibModel": 1044,
-   "wired": true
-  },
-  "yaesu-ftdx3000": {
-   "hamlibModel": 1037,
-   "wired": true
-  },
-  "yaesu-ftx-1": {
-   "hamlibModel": 1051,
-   "wired": true
-  },
-  "elecraft-k3s": {
-   "hamlibModel": 2043,
-   "wired": true
-  },
-  "elecraft-k4": {
-   "hamlibModel": 2047,
-   "wired": true
-  },
-  "qrplabs-qmx": {
-   "hamlibModel": 2057,
-   "wired": true
-  },
-  "qrplabs-qcx-qdx": {
-   "hamlibModel": 2052,
-   "wired": true
-  },
-  "dl2man-trusdx": {
-   "hamlibModel": 2055,
-   "wired": true
-  },
-  "hl2-hermes-lite-2": {
-   "hamlibModel": 2040,
-   "wired": true
-  },
-  "xiegu-g90": {
-   "hamlibModel": 3088,
-   "wired": false
-  },
-  "xiegu-x6100": {
-   "hamlibModel": 3087,
-   "wired": false
-  },
-  "xiegu-x6200": {
-   "hamlibModel": 3091,
-   "wired": true
-  },
-  "xiegu-x5105": {
-   "hamlibModel": 3089,
-   "wired": false
-  },
-  "yaesu-ft-817": {
-   "hamlibModel": 1020,
-   "wired": false
-  },
-  "yaesu-ft-818": {
-   "hamlibModel": 1041,
-   "wired": false
-  },
-  "yaesu-ft-857": {
-   "hamlibModel": 1022,
-   "wired": false
-  },
-  "yaesu-ft-897": {
-   "hamlibModel": 1043,
-   "wired": false
-  }
+  "icom-ic-705": { "hamlibModel": 3085, "wired": true },
+  "icom-ic-7100": { "hamlibModel": 3070, "wired": true },
+  "icom-ic-7200": { "hamlibModel": 3061, "wired": true },
+  "icom-ic-7300": { "hamlibModel": 3073, "wired": true },
+  "icom-ic-7300mk2": { "hamlibModel": 3094, "wired": true },
+  "icom-ic-7410": { "hamlibModel": 3067, "wired": true },
+  "icom-ic-7600": { "hamlibModel": 3063, "wired": true },
+  "icom-ic-7610": { "hamlibModel": 3078, "wired": true },
+  "icom-ic-7700": { "hamlibModel": 3062, "wired": true },
+  "icom-ic-7760": { "hamlibModel": 3092, "wired": true },
+  "icom-ic-7800": { "hamlibModel": 3056, "wired": true },
+  "icom-ic-7850-7851": { "hamlibModel": 3075, "wired": true },
+  "icom-ic-905": { "hamlibModel": 3090, "wired": true },
+  "icom-ic-9100": { "hamlibModel": 3068, "wired": true },
+  "icom-ic-9700": { "hamlibModel": 3081, "wired": true },
+  "icom-ic-r8600": { "hamlibModel": 3079, "wired": true },
+  "flex-flex-6400": { "hamlibModel": 23005, "wired": true },
+  "flex-flex-6400m": { "hamlibModel": 23005, "wired": true },
+  "flex-flex-6600": { "hamlibModel": 23005, "wired": true },
+  "flex-flex-6600m": { "hamlibModel": 23005, "wired": true },
+  "flex-flex-6700": { "hamlibModel": 23005, "wired": true },
+  "flex-flex-8400": { "hamlibModel": 23005, "wired": true },
+  "flex-flex-8400m": { "hamlibModel": 23005, "wired": true },
+  "flex-flex-8600": { "hamlibModel": 23005, "wired": true },
+  "flex-flex-8600m": { "hamlibModel": 23005, "wired": true },
+  "flex-aurora-510": { "hamlibModel": 23005, "wired": true },
+  "flex-aurora-510m": { "hamlibModel": 23005, "wired": true },
+  "flex-aurora-520": { "hamlibModel": 23005, "wired": true },
+  "flex-aurora-520m": { "hamlibModel": 23005, "wired": true },
+  "kenwood-ts-590s": { "hamlibModel": 2031, "wired": true },
+  "kenwood-ts-590sg": { "hamlibModel": 2037, "wired": true },
+  "kenwood-ts-890s": { "hamlibModel": 2041, "wired": true },
+  "kenwood-ts-990s": { "hamlibModel": 2039, "wired": true },
+  "yaesu-ft-710": { "hamlibModel": 1049, "wired": true },
+  "yaesu-ft-991a": { "hamlibModel": 1035, "wired": true },
+  "yaesu-ftdx10": { "hamlibModel": 1042, "wired": true },
+  "yaesu-ftdx101d": { "hamlibModel": 1040, "wired": true },
+  "yaesu-ftdx101mp": { "hamlibModel": 1044, "wired": true },
+  "yaesu-ftdx3000": { "hamlibModel": 1037, "wired": true },
+  "yaesu-ft-891": { "hamlibModel": 1036, "wired": true },
+  "yaesu-ft-991": { "hamlibModel": 1035, "wired": true },
+  "yaesu-ft-450": { "hamlibModel": 1027, "wired": true },
+  "yaesu-ft-450d": { "hamlibModel": 1046, "wired": true },
+  "yaesu-ft-950": { "hamlibModel": 1028, "wired": true },
+  "yaesu-ft-2000": { "hamlibModel": 1029, "wired": true },
+  "yaesu-ftdx1200": { "hamlibModel": 1034, "wired": true },
+  "yaesu-ftdx5000": { "hamlibModel": 1032, "wired": true },
+  "yaesu-ftdx9000": { "hamlibModel": 1030, "wired": true },
+  "yaesu-ftx-1": { "hamlibModel": 1051, "wired": true },
+  "elecraft-k3s": { "hamlibModel": 2043, "wired": true },
+  "elecraft-k4": { "hamlibModel": 2047, "wired": true },
+  "qrplabs-qmx": { "hamlibModel": 2057, "wired": true },
+  "qrplabs-qcx-qdx": { "hamlibModel": 2052, "wired": true },
+  "dl2man-trusdx": { "hamlibModel": 2055, "wired": true },
+  "hl2-hermes-lite-2": { "hamlibModel": 2040, "wired": true },
+  "xiegu-g90": { "hamlibModel": 3088, "wired": false },
+  "xiegu-x6100": { "hamlibModel": 3087, "wired": false },
+  "xiegu-x6200": { "hamlibModel": 3091, "wired": true },
+  "xiegu-x5105": { "hamlibModel": 3089, "wired": false },
+  "yaesu-ft-817": { "hamlibModel": 1020, "wired": false },
+  "yaesu-ft-818": { "hamlibModel": 1041, "wired": false },
+  "yaesu-ft-857": { "hamlibModel": 1022, "wired": false },
+  "yaesu-ft-897": { "hamlibModel": 1043, "wired": false }
  },
  "backends": {
   "1020": {
@@ -294,6 +141,216 @@
     "rfpower_meter": "FT857_PWR_CAL"
    }
   },
+  "1027": {
+   "caps": "ft450_caps",
+   "file": "rigs/yaesu/ft450.c",
+   "line": 37,
+   "modelName": "FT-450",
+   "status": "STABLE",
+   "level": {
+    "get": ["STRENGTH", "RAWSTR", "SWR", "ALC", "RFPOWER_METER", "RFPOWER", "AF", "RF", "PREAMP", "ATT", "AGC", "NR"],
+    "set": ["RFPOWER", "AF", "RF", "PREAMP", "ATT", "AGC", "NR"]
+   },
+   "func": {
+    "get": ["NB", "NR", "TUNER", "LOCK", "RIT", "XIT"],
+    "set": ["NB", "NR", "TUNER", "LOCK", "RIT", "XIT"]
+   },
+   "vfoOps": ["TUNE", "XCHG", "CPY", "UP", "DOWN", "BAND_UP", "BAND_DOWN", "TOGGLE"],
+   "handlers": {
+    "set_split_vfo": true,
+    "get_split_vfo": true,
+    "set_split_freq": false,
+    "get_split_freq": false,
+    "set_vfo": true,
+    "get_vfo": true,
+    "vfo_op": true,
+    "set_level": true,
+    "get_level": true,
+    "set_func": true,
+    "get_func": true,
+    "set_ptt": true,
+    "get_ptt": true
+   },
+   "cal": {
+    "str": "FT450_STR_CAL",
+    "rfpower_meter": "FT450_RFPOWER_METER_CAL"
+   }
+  },
+  "1028": {
+   "caps": "ft950_caps",
+   "file": "rigs/yaesu/ft950.c",
+   "line": 99,
+   "modelName": "FT-950",
+   "status": "STABLE",
+   "level": {
+    "get": ["RAWSTR", "SWR", "ALC", "RFPOWER", "COMP", "AF", "RF", "PREAMP", "ATT", "AGC", "NR"],
+    "set": ["RFPOWER", "COMP", "AF", "RF", "PREAMP", "ATT", "AGC", "NR"]
+   },
+   "func": {
+    "get": ["NB", "NR", "TUNER", "COMP", "ANF", "LOCK", "RIT", "XIT"],
+    "set": ["NB", "NR", "TUNER", "COMP", "ANF", "LOCK", "RIT", "XIT"]
+   },
+   "vfoOps": ["TUNE", "XCHG", "CPY", "FROM_VFO", "TO_VFO", "UP", "DOWN", "BAND_UP", "BAND_DOWN", "TOGGLE"],
+   "handlers": {
+    "set_split_vfo": true,
+    "get_split_vfo": true,
+    "set_split_freq": false,
+    "get_split_freq": false,
+    "set_vfo": true,
+    "get_vfo": true,
+    "vfo_op": true,
+    "set_level": true,
+    "get_level": true,
+    "set_func": true,
+    "get_func": true,
+    "set_ptt": true,
+    "get_ptt": true
+   },
+   "cal": {
+    "str": "FT950_STR_CAL",
+    "rfpower_meter": "FT950_RFPOWER_METER_CAL"
+   }
+  },
+  "1029": {
+   "caps": "ft2000_caps",
+   "file": "rigs/yaesu/ft2000.c",
+   "line": 151,
+   "modelName": "FT-2000",
+   "status": "STABLE",
+   "level": {
+    "get": ["STRENGTH", "RAWSTR", "SWR", "ALC", "RFPOWER_METER", "RFPOWER_METER_WATTS", "COMP_METER", "ID_METER", "VD_METER", "RFPOWER", "COMP", "AF", "RF", "PREAMP", "ATT", "AGC", "NR"],
+    "set": ["RFPOWER", "COMP", "AF", "RF", "PREAMP", "ATT", "AGC", "NR"]
+   },
+   "func": {
+    "get": ["NB", "NR", "TUNER", "COMP", "ANF", "LOCK", "RIT", "XIT"],
+    "set": ["NB", "NR", "TUNER", "COMP", "ANF", "LOCK", "RIT", "XIT"]
+   },
+   "vfoOps": ["TUNE", "XCHG", "CPY", "FROM_VFO", "TO_VFO", "UP", "DOWN", "BAND_UP", "BAND_DOWN", "TOGGLE"],
+   "handlers": {
+    "set_split_vfo": true,
+    "get_split_vfo": true,
+    "set_split_freq": false,
+    "get_split_freq": false,
+    "set_vfo": true,
+    "get_vfo": true,
+    "vfo_op": true,
+    "set_level": true,
+    "get_level": true,
+    "set_func": true,
+    "get_func": true,
+    "set_ptt": true,
+    "get_ptt": true
+   },
+   "cal": {
+    "str": "FT2000_STR_CAL",
+    "rfpower_meter": "FT2000D_RFPOWER_METER_CAL"
+   }
+  },
+  "1030": {
+   "caps": "ft9000_caps",
+   "file": "rigs/yaesu/ft9000.c",
+   "line": 43,
+   "modelName": "FTDX-9000",
+   "status": "STABLE",
+   "level": {
+    "get": ["RAWSTR", "SWR", "ALC", "RFPOWER", "COMP", "AF", "RF", "PREAMP", "ATT", "AGC", "NR"],
+    "set": ["RFPOWER", "COMP", "AF", "RF", "PREAMP", "ATT", "AGC", "NR"]
+   },
+   "func": {
+    "get": ["NB", "NR", "COMP", "ANF", "LOCK", "RIT", "XIT"],
+    "set": ["NB", "NR", "COMP", "ANF", "LOCK", "RIT", "XIT"]
+   },
+   "vfoOps": ["TUNE", "XCHG", "CPY", "FROM_VFO", "TO_VFO", "UP", "DOWN", "BAND_UP", "BAND_DOWN", "TOGGLE"],
+   "handlers": {
+    "set_split_vfo": true,
+    "get_split_vfo": true,
+    "set_split_freq": false,
+    "get_split_freq": false,
+    "set_vfo": true,
+    "get_vfo": true,
+    "vfo_op": true,
+    "set_level": true,
+    "get_level": true,
+    "set_func": true,
+    "get_func": true,
+    "set_ptt": true,
+    "get_ptt": true
+   },
+   "cal": {
+    "str": "FT9000_STR_CAL",
+    "rfpower_meter": "FT9000_RFPOWER_METER_CAL"
+   }
+  },
+  "1032": {
+   "caps": "ftdx5000_caps",
+   "file": "rigs/yaesu/ft5000.c",
+   "line": 148,
+   "modelName": "FTDX-5000",
+   "status": "STABLE",
+   "level": {
+    "get": ["STRENGTH", "RAWSTR", "SWR", "ALC", "RFPOWER_METER", "RFPOWER_METER_WATTS", "COMP_METER", "ID_METER", "VD_METER", "RFPOWER", "COMP", "AF", "RF", "PREAMP", "ATT", "AGC", "NR"],
+    "set": ["RFPOWER", "COMP", "AF", "RF", "PREAMP", "ATT", "AGC", "NR"]
+   },
+   "func": {
+    "get": ["NB", "NR", "TUNER", "COMP", "ANF", "LOCK", "RIT", "XIT"],
+    "set": ["NB", "NR", "TUNER", "COMP", "ANF", "LOCK", "RIT", "XIT"]
+   },
+   "vfoOps": ["TUNE", "XCHG", "CPY", "FROM_VFO", "TO_VFO", "UP", "DOWN", "BAND_UP", "BAND_DOWN", "TOGGLE"],
+   "handlers": {
+    "set_split_vfo": true,
+    "get_split_vfo": true,
+    "set_split_freq": false,
+    "get_split_freq": false,
+    "set_vfo": true,
+    "get_vfo": true,
+    "vfo_op": true,
+    "set_level": true,
+    "get_level": true,
+    "set_func": true,
+    "get_func": true,
+    "set_ptt": true,
+    "get_ptt": true
+   },
+   "cal": {
+    "str": "FTDX5000_STR_CAL",
+    "rfpower_meter": "FT5000_RFPOWER_METER_CAL"
+   }
+  },
+  "1034": {
+   "caps": "ftdx1200_caps",
+   "file": "rigs/yaesu/ft1200.c",
+   "line": 165,
+   "modelName": "FTDX-1200",
+   "status": "STABLE",
+   "level": {
+    "get": ["STRENGTH", "RAWSTR", "SWR", "ALC", "RFPOWER_METER", "RFPOWER_METER_WATTS", "COMP_METER", "ID_METER", "VD_METER", "RFPOWER", "COMP", "AF", "RF", "PREAMP", "ATT", "AGC", "NR"],
+    "set": ["RFPOWER", "COMP", "AF", "RF", "PREAMP", "ATT", "AGC", "NR"]
+   },
+   "func": {
+    "get": ["NB", "NR", "TUNER", "COMP", "ANF", "LOCK"],
+    "set": ["NB", "NR", "TUNER", "COMP", "ANF", "LOCK"]
+   },
+   "vfoOps": ["TUNE", "XCHG", "CPY", "FROM_VFO", "TO_VFO", "UP", "DOWN", "BAND_UP", "BAND_DOWN", "TOGGLE"],
+   "handlers": {
+    "set_split_vfo": true,
+    "get_split_vfo": true,
+    "set_split_freq": false,
+    "get_split_freq": false,
+    "set_vfo": true,
+    "get_vfo": true,
+    "vfo_op": true,
+    "set_level": true,
+    "get_level": true,
+    "set_func": true,
+    "get_func": true,
+    "set_ptt": true,
+    "get_ptt": true
+   },
+   "cal": {
+    "str": "FTDX1200_STR_CAL",
+    "rfpower_meter": "FTDX1200_RFPOWER_METER_CAL"
+   }
+  },
   "1035": {
    "caps": "ft991_caps",
    "file": "rigs/yaesu/ft991.c",
@@ -330,6 +387,41 @@
     "comp_meter": "FT991_COMP_CAL",
     "vd_meter": "FT991_VD_CAL",
     "id_meter": "FT991_ID_CAL"
+   }
+  },
+  "1036": {
+   "caps": "ft891_caps",
+   "file": "rigs/yaesu/ft891.c",
+   "line": 136,
+   "modelName": "FT-891",
+   "status": "STABLE",
+   "level": {
+    "get": ["STRENGTH", "RAWSTR", "SWR", "ALC", "RFPOWER_METER", "RFPOWER_METER_WATTS", "COMP_METER", "ID_METER", "RFPOWER", "COMP", "AF", "RF", "PREAMP", "ATT", "AGC", "NB", "NR"],
+    "set": ["RFPOWER", "COMP", "AF", "RF", "PREAMP", "ATT", "AGC", "NB", "NR"]
+   },
+   "func": {
+    "get": ["NB", "NR", "TUNER", "COMP", "ANF", "LOCK"],
+    "set": ["NB", "NR", "TUNER", "COMP", "ANF", "LOCK"]
+   },
+   "vfoOps": ["TUNE", "XCHG", "CPY", "FROM_VFO", "TO_VFO", "UP", "DOWN", "BAND_UP", "BAND_DOWN"],
+   "handlers": {
+    "set_split_vfo": true,
+    "get_split_vfo": true,
+    "set_split_freq": false,
+    "get_split_freq": false,
+    "set_vfo": false,
+    "get_vfo": false,
+    "vfo_op": true,
+    "set_level": true,
+    "get_level": true,
+    "set_func": true,
+    "get_func": true,
+    "set_ptt": true,
+    "get_ptt": true
+   },
+   "cal": {
+    "str": "FT891_STR_CAL",
+    "rfpower_meter": "FT891_RFPOWER_METER_CAL"
    }
   },
   "1037": {
@@ -542,6 +634,41 @@
     "swr": "FTDX101D_SWR_CAL",
     "rfpower_meter": "FTDX101MP_RFPOWER_METER_WATTS_CAL",
     "vd_meter": "YAESU_DEFAULT_VD_METER_200W_CAL"
+   }
+  },
+  "1046": {
+   "caps": "ft450_caps",
+   "file": "rigs/yaesu/ft450.c",
+   "line": 37,
+   "modelName": "FT-450D",
+   "status": "STABLE",
+   "level": {
+    "get": ["STRENGTH", "RAWSTR", "SWR", "ALC", "RFPOWER_METER", "RFPOWER", "AF", "RF", "PREAMP", "ATT", "AGC", "NR"],
+    "set": ["RFPOWER", "AF", "RF", "PREAMP", "ATT", "AGC", "NR"]
+   },
+   "func": {
+    "get": ["NB", "NR", "TUNER", "LOCK", "RIT", "XIT"],
+    "set": ["NB", "NR", "TUNER", "LOCK", "RIT", "XIT"]
+   },
+   "vfoOps": ["TUNE", "XCHG", "CPY", "UP", "DOWN", "BAND_UP", "BAND_DOWN", "TOGGLE"],
+   "handlers": {
+    "set_split_vfo": true,
+    "get_split_vfo": true,
+    "set_split_freq": false,
+    "get_split_freq": false,
+    "set_vfo": true,
+    "get_vfo": true,
+    "vfo_op": true,
+    "set_level": true,
+    "get_level": true,
+    "set_func": true,
+    "get_func": true,
+    "set_ptt": true,
+    "get_ptt": true
+   },
+   "cal": {
+    "str": "FT450_STR_CAL",
+    "rfpower_meter": "FT450_RFPOWER_METER_CAL"
    }
   },
   "1049": {

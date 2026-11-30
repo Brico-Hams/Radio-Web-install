@@ -23,7 +23,7 @@ object ChannelTemplates {
     data class Profile(val id: String, val label: String, val modulations: List<String>,
         val bands: Map<String, List<Pair<Double, Double>>>, val txLock: String, val output: String, val extension: String, val layout: Layout)
     data class Dataset(val country: Country, val regions: List<Region>, val channels: List<Channel>, val airports: List<Channel>,
-        val coverage: String, val airportCoverage: String)
+        val coverage: String, val airportCoverage: String, val airportsOnly: Boolean = false)
     data class Prepared(val accepted: List<Channel>, val omitted: Int, val reasons: Map<String, Int>, val warnings: List<String>)
     data class Zone(val index: Int, val name: String, val regionIds: List<String>, val channels: List<Channel>)
     data class ZonePlan(val profile: String, val zones: List<Zone>, val reasons: Map<String, Int>, val accepted: List<Channel>,
@@ -44,6 +44,9 @@ object ChannelTemplates {
             "PT" to "Portugal", "RO" to "Rumanía", "SM" to "San Marino", "RS" to "Serbia", "SK" to "Eslovaquia", "SI" to "Eslovenia",
             "SE" to "Suecia", "CH" to "Suiza", "UA" to "Ucrania", "VA" to "Ciudad del Vaticano").map { Country(it.first, it.second, true) } +
         Country("BY", "Bielorrusia", false) +
+        // Airport-only countries (no repeater template, PMR446 not asserted); same entries as COUNTRIES in channel-templates.js.
+        listOf("AM" to "Armenia", "AZ" to "Azerbaiyán", "FO" to "Islas Feroe", "GE" to "Georgia", "GG" to "Guernsey", "GI" to "Gibraltar",
+            "IM" to "Isla de Man", "JE" to "Jersey", "TR" to "Turquía").map { Country(it.first, it.second, false) } +
         listOf("CA" to "Canadá", "MX" to "México", "BZ" to "Belice", "CR" to "Costa Rica", "SV" to "El Salvador", "GT" to "Guatemala",
             "HN" to "Honduras", "NI" to "Nicaragua", "PA" to "Panamá", "AG" to "Antigua y Barbuda", "BS" to "Bahamas", "BB" to "Barbados",
             "CU" to "Cuba", "DM" to "Dominica", "DO" to "República Dominicana", "GD" to "Granada", "HT" to "Haití", "JM" to "Jamaica",
@@ -66,9 +69,20 @@ object ChannelTemplates {
         return root.getJSONArray("countries").objects().associate { it.getString("code") to it.getString("status") }
     }
 
-    /** Countries that can be loaded: status "ok"; countries marked "pendiente de fuente" are excluded. */
-    fun available(coverage: Map<String, String>): List<Country> =
-        if (coverage.isEmpty()) countries.filter { it.code in LEGACY_CODES } else countries.filter { coverage[it.code] == "ok" }
+    /** Countries that can be loaded: availability.json (repeater template or airport data) wins; else coverage "ok"; else the legacy list. */
+    fun available(coverage: Map<String, String>, availability: Set<String>? = null): List<Country> = when {
+        availability != null -> countries.filter { it.code in availability }
+        coverage.isEmpty() -> countries.filter { it.code in LEGACY_CODES }
+        else -> countries.filter { coverage[it.code] == "ok" }
+    }
+
+    /** Codes listed in data/channel-templates/availability.json; null when the file is missing. */
+    fun availability(json: String?): Set<String>? {
+        if (json == null) return null
+        val root = JSONObject(json)
+        require(root.getString("format") == "bricohams-template-availability" && root.getInt("version") == 1)
+        return root.getJSONArray("countries").objects().map { it.getString("code") }.toSet()
+    }
 
     data class RepeaterFile(val radio: String, val country: String, val path: String, val channels: Int, val dropped: Int, val sha256: String)
     data class RepeaterRadio(val id: String, val name: String)
@@ -113,22 +127,25 @@ object ChannelTemplates {
             int(item, "from"), int(item, "to"))
     }
 
-    fun dataset(country: Country, countryJson: String, airportsJson: String?, guideJson: String? = null): Dataset {
-        val file = JSONObject(countryJson)
-        require(file.getString("format") == "bricohams-country-template" && file.getInt("version") == 1 && file.getString("country") == country.code)
-        val regions = file.getJSONArray("regions").objects().map { Region(it.getString("id"), it.getString("name")) }
+    /** countryJson is null for a country without a repeater template: regions then come from the airport file and there are no repeaters. */
+    fun dataset(country: Country, countryJson: String?, airportsJson: String?, guideJson: String? = null): Dataset {
+        val file = countryJson?.let { JSONObject(it) }
+        val airportFile = airportsJson?.let { JSONObject(it) }
+        if (file != null) require(file.getString("format") == "bricohams-country-template" && file.getInt("version") == 1 && file.getString("country") == country.code)
+        else require(airportFile != null && airportFile.has("regions")) { "No repeater template and no airport regions for ${country.code}." }
+        val regionSource = file?.getJSONArray("regions") ?: airportFile!!.getJSONArray("regions")
+        val regions = regionSource.objects().map { Region(it.getString("id"), it.getString("name")) }
         val ids = regions.map { it.id }.toSet()
         val names = regions.associate { it.id to it.name }
-        val channels = file.getJSONArray("channels").objects().map {
+        val channels = file?.getJSONArray("channels")?.objects()?.map {
             Channel(it.getString("key"), it.getString("name"), it.getString("rx"), it.getString("tx"),
                 if (it.getInt("mode") == 0) "FM" else "DMR", false, it.getString("regionId"), it.optString("city"),
                 it.optString("callsign"), it.optString("source"), it.optString("notes"), country.code, it.optString("tone"), "", "",
                 names[it.getString("regionId")].orEmpty())
-        }.filter { it.regionId in ids }
+        }?.filter { it.regionId in ids }.orEmpty()
         var airportChannels = emptyList<Channel>()
         var airportCoverage = ""
-        if (airportsJson != null) {
-            val airportFile = JSONObject(airportsJson)
+        if (airportFile != null) {
             require(airportFile.getString("format") == "bricohams-airport-template" && airportFile.getInt("version") == 1 &&
                 airportFile.getString("country") == country.code)
             airportCoverage = airportFile.getString("coverage")
@@ -150,7 +167,7 @@ object ChannelTemplates {
                 airportChannels = withGuide(airportChannels, airports, names, ids, country.code, JSONObject(guideJson))
             }
         }
-        return Dataset(country, regions, channels, airportChannels, file.getString("coverage"), airportCoverage)
+        return Dataset(country, regions, channels, airportChannels, file?.getString("coverage").orEmpty(), airportCoverage, airportsOnly = file == null)
     }
 
     private const val GUIDE_SOURCE = "ENAIRE AIP via 101ATM AIRBAND Spain AD COM Guide v1.0, p.1"

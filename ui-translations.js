@@ -191,6 +191,7 @@
     ["Cargando plantilla...", "Loading template...", "Chargement du modèle...", "Vorlage wird geladen..."],
     ["{0} seleccionados / {1} resultados.", "{0} selected / {1} results.", "{0} sélectionnés / {1} résultats.", "{0} ausgewählt / {1} Ergebnisse."],
     ["{0} repetidores FM disponibles. HearHam.com · {1}. Cobertura parcial; no es un registro nacional completo.", "{0} FM repeaters available. HearHam.com · {1}. Partial coverage; not a complete national register.", "{0} relais FM disponibles. HearHam.com · {1}. Couverture partielle ; ce n'est pas un registre national complet.", "{0} FM-Repeater verfügbar. HearHam.com · {1}. Teilabdeckung; kein vollständiges nationales Verzeichnis."],
+    ["Sin plantilla de repetidores para este pais (sin fuente verificada): no hay repetidores FM.", "No repeater template for this country (no verified source): there are no FM repeaters.", "Pas de modèle de relais pour ce pays (aucune source vérifiée) : aucun relais FM.", "Keine Repeater-Vorlage für dieses Land (keine geprüfte Quelle): keine FM-Repeater."],
     ["Selecciona una region o busca una localidad. Ningun canal se selecciona automaticamente.", "Select a region or search for a location. No channels are selected automatically.", "Sélectionnez une région ou recherchez une localité. Aucun canal n'est sélectionné automatiquement.", "Region wählen oder Ort suchen. Keine Kanäle werden automatisch ausgewählt."],
     ["Calculando prevision mensual...", "Calculating monthly forecast...", "Calcul de la prévision mensuelle...", "Monatsprognose wird berechnet..."],
     ["{0} canales anadidos al archivo local. La radio no se modifica.", "{0} channels added to the local file. The radio is unchanged.", "{0} canaux ajoutés au fichier local. Le talkie reste inchangé.", "{0} Kanäle zur lokalen Datei hinzugefügt. Das Funkgerät bleibt unverändert."],
@@ -1934,6 +1935,13 @@ Senal (S-meter)|Signal (S-meter)|Signal (S-mètre)|Signal (S-Meter)
 Senal recibida|Received signal|Signal reçu|Empfangenes Signal
 Transmision|Transmission|Émission|Senden
 Mantener para hablar|Hold to talk|Maintenir pour parler|Zum Sprechen halten
+Solo recepción: TX desactivada|Receive only: TX is off|Réception seule : TX désactivée|Nur Empfang: TX ist aus
+La radio no ha cambiado de frecuencia. Comprueba si está en una memoria o bloqueada.|The radio did not change frequency. Check whether it is on a memory channel or locked.|La radio n’a pas changé de fréquence. Vérifiez si elle est sur une mémoire ou verrouillée.|Das Funkgerät hat die Frequenz nicht geändert. Prüfen, ob es auf einem Speicherkanal steht oder gesperrt ist.
+Estado desconocido|Unknown state|État inconnu|Status unbekannt
+Control sin confirmar|Control not confirmed|Contrôle non confirmé|Kontrolle nicht bestätigt
+Sin datos|No data|Pas de données|Keine Daten
+Sin datos de la radio|No data from the radio|Pas de données de la radio|Keine Daten vom Funkgerät
+Datos antiguos. No se sabe si la radio está en RX o en TX. Última lectura:|Old data. It is not known whether the radio is in RX or TX. Last reading:|Données anciennes. On ne sait pas si la radio est en RX ou en TX. Dernière lecture :|Alte Daten. Es ist nicht bekannt, ob das Funkgerät auf RX oder TX steht. Letzte Messung:
 Mantener para transmitir|Hold to transmit|Maintenir pour émettre|Zum Senden halten
 Transmitiendo...|Transmitting...|Émission en cours...|Sendet...
 Sintonizando...|Tuning...|Accord en cours...|Abstimmung läuft...
@@ -2113,7 +2121,7 @@ ALC|ALC|ALC|ALC
 ROE alta|High SWR|ROS élevé|Hohes SWR
 La radio no ha iniciado la sintonía (revisa el sintonizador/ATAS en el equipo)|The radio did not start tuning (check the tuner/ATAS on the unit)|La radio n’a pas lancé l’accord (vérifiez le coupleur/ATAS sur l’appareil)|Das Funkgerät hat den Abstimmvorgang nicht gestartet (Tuner/ATAS am Gerät prüfen)
 ROE alta: transmisión cortada|High SWR: transmission cut|ROS élevé : émission coupée|Hohes SWR: Sendung abgebrochen
-Búfer de audio: {0} ms|Audio buffer: {0} ms|Tampon audio : {0} ms|Audiopuffer: {0} ms
+Búfer de audio: {0} ms, cortes: {1}, descartado: {2} ms|Audio buffer: {0} ms, gaps: {1}, dropped: {2} ms|Tampon audio : {0} ms, coupures : {1}, supprimé : {2} ms|Audiopuffer: {0} ms, Aussetzer: {1}, verworfen: {2} ms
 No se pudo acceder al micrófono.|Could not access the microphone.|Impossible d’accéder au microphone.|Zugriff auf das Mikrofon nicht möglich.
 La transmisión de audio no está permitida.|Audio transmission is not allowed.|La transmission audio n’est pas autorisée.|Audioübertragung ist nicht erlaubt.
 Activa el audio para ver el espectro de la banda de paso.|Turn on audio to see the passband spectrum.|Activez l’audio pour voir le spectre de la bande passante.|Schalte das Audio ein, um das Durchlassbereich-Spektrum zu sehen.
@@ -2466,6 +2474,7 @@ Activar audio|Turn on audio|Activer l’audio|Audio einschalten
 Frecuencia y estado de la radio|Radio frequency and state|Fréquence et état de la radio|Frequenz und Zustand des Funkgeräts
 Motivo: el CW remoto esta desactivado en el agente.|Reason: remote CW is disabled at the agent.|Motif : le CW distant est désactivé sur l’agent.|Grund: Remote-CW ist am Agenten deaktiviert.
 Motivo: ya se esta enviando CW. Usa Parar CW.|Reason: CW is already being sent. Use Stop CW.|Motif : du CW est déjà en cours d’envoi. Utilisez Arrêter CW.|Grund: CW wird bereits gesendet. CW stoppen verwenden.
+Motivo: la TX esta desactivada en la estacion.|Reason: TX is off at the station.|Motif : la TX est désactivée à la station.|Grund: TX ist an der Station ausgeschaltet.
 Motivo: el panel esta bloqueado.|Reason: the panel is locked.|Motif : le panneau est verrouillé.|Grund: das Bedienfeld ist gesperrt.
 Motivo: la radio esta transmitiendo o sintonizando.|Reason: the radio is transmitting or tuning.|Motif : la radio émet ou règle l’accord.|Grund: das Funkgerät sendet oder stimmt ab.
 Motivo: sin conexion con la radio o con el control de otro operador.|Reason: no connection to the radio, or another operator has control.|Motif : pas de connexion à la radio, ou un autre opérateur a le contrôle.|Grund: keine Verbindung zum Funkgerät oder ein anderer Operator hat die Kontrolle.

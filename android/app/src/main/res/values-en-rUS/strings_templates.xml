@@ -11,6 +11,7 @@
     <string name="template_cb">Add CB 27 MHz 1-40 AM and FM in the last zone (RX only; only models that receive 27 MHz)</string>
     <string name="template_counts">Representable: %1$d. Omitted: %2$d.</string>
     <string name="template_coverage">Repeaters: %1$s\nAirports: %2$s</string>
+    <string name="template_coverage_airports_only">No repeater template for this country (no verified source): there are no FM repeaters.\nAirports: %1$s</string>
     <string name="template_rx_not_guaranteed">This format cannot guarantee RX only: review and lock TX in your software before use. No write script is generated.</string>
     <string name="template_none_shown">No representable channels.</string>
     <string name="template_none_representable">No channel can be represented on %1$s with a safe mode and TX lock.</string>

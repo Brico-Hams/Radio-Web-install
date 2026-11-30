@@ -19,14 +19,24 @@ class ChannelTemplatesTest {
         transmit, "AM", false, "ES-A", "", "LEXX", "https://ourairports.com/airports/LEXX/", "", "ES", "", "", "")
 
     @Test fun everyCountryLoadsWithRepeatersAirportsAndRegionBoundIdentifiers() {
-        // Countries without a generated file ("pendiente de fuente") and countries without airports are skipped; the legacy seven must exist.
-        for (country in ChannelTemplates.countries.filter { File(directory, "${it.code}.json").exists() }) {
+        // Airport-only countries load without a repeater template; every country with any file must be loadable and offered.
+        val availability = ChannelTemplates.availability(text("availability.json"))!!
+        val offered = ChannelTemplates.available(ChannelTemplates.coverage(null), availability).map { it.code }.toSet()
+        var loaded = 0
+        for (country in ChannelTemplates.countries) {
+            val countryFile = File(directory, "${country.code}.json")
             val airportsFile = File(directory, "${country.code}-airports.json")
-            val data = ChannelTemplates.dataset(country, text("${country.code}.json"), if (airportsFile.exists()) airportsFile.readText() else null)
+            if (!countryFile.exists() && !airportsFile.exists()) continue
+            val data = ChannelTemplates.dataset(country, if (countryFile.exists()) countryFile.readText() else null,
+                if (airportsFile.exists()) airportsFile.readText() else null)
             val regions = data.regions.map { it.id }.toSet()
-            assertTrue(data.airports.all { it.regionId in regions && it.modulation == "AM" })
+            assertTrue(country.code, data.airports.all { it.regionId in regions && it.modulation == "AM" })
             assertTrue(data.airports.all { it.source.startsWith("https://ourairports.com/airports/") && it.license == "Public Domain" })
+            assertTrue(country.code, country.code in offered)
+            assertEquals(country.code, !countryFile.exists(), data.airportsOnly)
+            loaded++
         }
+        assertTrue("expected at least 49 countries, got $loaded", loaded >= 49)
         for (code in listOf("ES", "GB", "US", "DE", "FR", "HU", "IT")) assertTrue(code, File(directory, "$code.json").exists())
     }
 

@@ -165,6 +165,9 @@ test("buildPlan arma rigctld -m/-r/-s/-t 4532 y rotctld -t 4533 con arrays de ar
   assert.deepEqual(plan.rotor.args.slice(-2), ["-t", "4533"]);
   const qmx = station.buildPlan(station.validateConfig({ radio: "qrplabs-qmx", port: "COM5" }, catalog), { catalog, find });
   assert.ok(qmx.rig.args.includes("--set-conf=dtr_state=OFF,rts_state=OFF"));
+  // The FTX-1 can key on DTR or RTS, and Hamlib leaves both "Unset": they must be told to stay off.
+  const ftx1 = station.buildPlan(station.validateConfig({ radio: "yaesu-ftx-1", port: "COM7" }, catalog), { catalog, find: () => "rigctld" });
+  assert.ok(ftx1.rig.args.includes("--set-conf=dtr_state=OFF,rts_state=OFF"));
   assert.equal(station.buildPlan(station.validateConfig({ radio: "dl2man-trusdx", port: "COM5" }, catalog), { catalog, find }).openDelayMs, 1500);
   assert.throws(() => station.buildPlan(config, { catalog, find: () => null }), /rigctld/);
 });

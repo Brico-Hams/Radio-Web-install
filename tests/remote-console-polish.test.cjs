@@ -182,3 +182,46 @@ test("every new visible text has a complete es/en/fr/de entry", () => {
   }
   for (const reason of sources.slice(3)) assert.ok(ui.includes(reason), `${reason} is used by remote-ui.js`);
 });
+
+test("with transmit off at the station, talk, tune and CW are disabled and say why in every language", () => {
+  // Older agents do not send txEnabled: only an explicit false turns the buttons off.
+  assert.match(ui, /const txOff = state\?\.txEnabled === false;/);
+  assert.match(ui, /\$\("ptt"\)\.disabled = !free \|\| view\.locked \|\| txOff;/);
+  assert.match(ui, /\$\("btn-tune"\)\.disabled = !\(tuning && caps\.tune\) \|\| view\.tuneBusy \|\| txOff;/);
+  assert.match(ui, /const cwReady = free && !txOff && /);
+  const translations = read("ui-translations.js");
+  for (const text of ["Solo recepción: TX desactivada", "Motivo: la TX esta desactivada en la estacion."]) {
+    assert.ok(ui.includes(`"${text}"`), text);
+    const line = translations.split(/\r?\n/).find(entry => entry.startsWith(`${text}|`));
+    assert.equal(line?.split("|").filter(Boolean).length, 4, `${text}: es, en, fr and de`);
+  }
+});
+
+test("old data is never shown as live: no link or no radio means an unknown state", () => {
+  // Only the event stream proves the data is live; the answer to a command does not.
+  assert.match(ui, /function render\(state, live = false\)/);
+  assert.match(ui, /if \(live\) view\.linkUp = true;/);
+  assert.equal((ui.match(/view\.linkUp = true/g) || []).length, 1);
+  assert.match(ui, /render\(JSON\.parse\(event\.data\), true\)/);
+  assert.match(ui, /const radioKnown = \(\) => view\.linkUp && Boolean\(view\.state\?\.connected\);/);
+  // A stream that stops without an error is dropped and opened again.
+  assert.match(ui, /addEventListener\("alive"/);
+  assert.match(ui, /performance\.now\(\) - view\.aliveAt > ALIVE_LIMIT_MS\) \{ linkLost\(\); connectEvents\(\); \}/);
+  const lost = ui.slice(ui.indexOf("function linkLost()"), ui.indexOf("function connectEvents()"));
+  for (const step of ["view.linkUp = false", 'vox.disarm("link")', "pttUp()", "stopTuneBeat()", "showLatency(null)", "updatePttUi()", "renderTrust()"]) {
+    assert.ok(lost.includes(step), `linkLost: ${step}`);
+  }
+  // A probe on a blocked network is given up, so it cannot hold one of the few connections the browser allows.
+  assert.match(ui, /signal: AbortSignal\.timeout\(LATENCY_TIMEOUT_MS\)/);
+  assert.match(ui, /showLatency\(view\.linkUp \? ms : null\)/);
+  // Before any data arrives the page claims nothing.
+  assert.match(html, /<span id="rig-trx" class="chip chip-rx">Estado desconocido<\/span>/);
+  assert.match(html, /<span id="sum-trx" class="sum-trx">Sin datos<\/span>/);
+  assert.match(html, /<p id="stale-note" class="action-reason" role="status" hidden>/);
+  const translations = read("ui-translations.js").split(/\r?\n/);
+  for (const text of ["Estado desconocido", "Control sin confirmar", "Sin datos", "Sin datos de la radio",
+    "Datos antiguos. No se sabe si la radio está en RX o en TX. Última lectura:"]) {
+    assert.ok(ui.includes(text) || html.includes(text), text);
+    assert.equal(translations.find(entry => entry.startsWith(`${text}|`))?.split("|").filter(Boolean).length, 4, text);
+  }
+});
