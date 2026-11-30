@@ -516,4 +516,12 @@ Consulted on **2026-10-25**, with a guide download for local reading and limited
 
 The consulted `Latest` paths redirected to those directories; they may change and do not mean “stable for any radio.” The guide, packages, and forum archive have different timelines. In case of discrepancies, prioritize verified instructions for the exact package and hardware without automatically extrapolating later changes.
 
+## MD-9600 / Retevis RT90: verified full backup (read-only)
+
+**TEST BUILD - not validated on hardware.** The "MD-9600 backup" panel on this page reads, with OpenGD77 already installed, the whole SPI NOR flash (size read from the chip itself, 16 MiB expected), the factory calibration and the MCU flash, **each range twice**, and only sends read commands. Result: **COMPLETE BACKUP**, **PARTIAL BACKUP** or **FAILED** (shown in Spanish in the manifest as COPIA COMPLETA / COPIA PARCIAL / FALLIDA); a partial backup is never called complete. The calibration is saved separately (`.bin` + `.json` with its SHA-256) and the ZIP carries a manifest with sizes, hashes and a list of what it does NOT include (factory TYT firmware, security register 3, UID/OTP, board revision).
+
+- **Windows:** OpenGD77 uses the serial port driver (usbser); a COM port appears and "Web Serial" is used. WebUSB requires switching the driver to WinUSB. If Device Manager shows "Code 10", reinstall the OpenGD77 driver.
+- **BricoHams MD9600 firmware:** only "CANDIDATE - DO NOT FLASH". There is no installer; the panel only checks the conditions (radio identified, board revision confirmed, complete backup from the same session, saved calibration, hashed recovery firmware, firmware hash and typed confirmation). No advanced mode, skipped backup or imported backup replaces them.
+- Modified, unofficial build; not affiliated with or endorsed by OpenGD77, TYT, Retevis or RadioFoundry. Protocol details follow the RadioFoundry interoperability notes (MIT).
+
 **Licenses:** the cited GPL 2 statement applies to the guide repository. It is not assumed to be MIT or extended to current firmware, donors, codec, voice files, CPS, images, or all dependencies. Check the specific license for each component before redistributing; a public download does not remove use or distribution conditions.

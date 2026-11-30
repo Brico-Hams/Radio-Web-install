@@ -519,4 +519,12 @@ Consultazione effettuata il **2026-10-25**, con download della guida per la lett
 
 I percorsi `Latest` consultati reindirizzavano a tali directory; possono cambiare e non equivalgono a «stabile per qualsiasi apparecchio». Guida, pacchetti e archivio del forum seguono cronologie diverse. In caso di discrepanze, dai priorità alle istruzioni verificate per il pacchetto e l'hardware esatti, senza estendere automaticamente gli aggiornamenti recenti.
 
+## MD-9600 / Retevis RT90: backup completo verificato (sola lettura)
+
+**TEST BUILD - not validated on hardware.** Il pannello «Copia MD-9600» legge, con OpenGD77 già installato, tutta la flash SPI NOR (dimensione letta dal chip, 16 MiB attesi), la calibrazione di fabbrica e la flash MCU, **ogni intervallo due volte**, e invia solo comandi di lettura. Esito: **COPIA COMPLETA**, **COPIA PARZIALE** o **FALLITA**; una copia parziale non è mai chiamata completa. La calibrazione è salvata a parte (`.bin` + `.json` con SHA-256); lo ZIP contiene un manifesto con dimensioni, hash e l'elenco di ciò che NON è incluso.
+
+- **Windows:** OpenGD77 usa il driver di porta seriale (usbser); compare una porta COM e si usa «Web Serial». WebUSB richiede il passaggio a WinUSB. Se Gestione dispositivi mostra «Codice 10», reinstalla il driver OpenGD77.
+- **Firmware BricoHams MD9600:** solo «CANDIDATA - NON FLASHARE». Non esiste un installatore; il pannello verifica soltanto le condizioni. Nessuna modalità avanzata, copia saltata o importata le sostituisce.
+- Build modificata e non ufficiale; senza affiliazione né approvazione di OpenGD77, TYT, Retevis o RadioFoundry (note di interoperabilità MIT).
+
 **Licenze:** la dichiarazione GPL 2 citata riguarda il repository della guida. Non si presume una licenza MIT né si estende tale dichiarazione al firmware attuale, ai donatori, al codec, alle voci, al CPS, alle immagini o a tutte le relative dipendenze. Prima di ridistribuire qualsiasi componente, verifica la licenza specifica; il fatto che un download sia pubblico non annulla le condizioni d'uso o di distribuzione.

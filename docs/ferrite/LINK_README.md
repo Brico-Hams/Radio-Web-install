@@ -8,7 +8,7 @@ La propuesta de modo FoxHunt en Ferrite y el flujo NFC/GPS de RadiCodex están d
 
 El paquete incluye el cliente Ferrite Link dentro del paquete Java de RadiCodex y un puente CAT Doppler que usa el motor orbital y los modelos de satélite que ya existen en la app. La ruta prevista es: perfil `RT950_FERRITE` seleccionado → elegir pase en RadiCodex → abrir el pase en `FerriteLinkActivity` → conectar por BLE → iniciar CAT Doppler en el slot A/B/C elegido.
 
-El checkout revisado está en `C:\Users\anato\Documents\GitHub\Radio-Web-install`. Este entorno permite escribir en `C:\HamRadio`, pero no en esa carpeta; por eso preparé el módulo y los cambios de enganche documentados, sin modificar el checkout ni generar APK. El paquete se puede copiar a `android\app\src\main\java\org\bricohams\radio\` y aplicar los hooks descritos abajo.
+El checkout revisado está en la copia local de `Radio-Web-install`. Este entorno permite escribir en `C:\HamRadio`, pero no en esa carpeta; por eso preparé el módulo y los cambios de enganche documentados, sin modificar el checkout ni generar APK. El paquete se puede copiar a `android\app\src\main\java\org\bricohams\radio\` y aplicar los hooks descritos abajo.
 
 ## Qué hace el CAT Ferrite
 

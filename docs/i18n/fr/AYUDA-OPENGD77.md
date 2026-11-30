@@ -475,4 +475,12 @@ Consultation effectuée le **2026-10-25**, avec téléchargement du guide pour l
 
 Les chemins `Latest` consultés redirigeaient vers ces répertoires ; ils peuvent changer et ne signifient pas « stable pour tout appareil ». Le guide, les paquets et l'archive du forum ont des chronologies différentes. En cas de divergence, privilégier les instructions vérifiées du paquet et du matériel exacts, sans extrapoler automatiquement les nouveautés.
 
+## MD-9600 / Retevis RT90 : sauvegarde complète vérifiée (lecture seule)
+
+**TEST BUILD - not validated on hardware.** Le panneau « Sauvegarde MD-9600 » lit, avec OpenGD77 déjà installé, toute la flash SPI NOR (taille lue sur la puce, 16 Mio attendus), la calibration d'usine et la flash MCU, **chaque plage deux fois**, et n'envoie que des commandes de lecture. Résultat : **SAUVEGARDE COMPLÈTE**, **PARTIELLE** ou **ÉCHEC** ; une sauvegarde partielle n'est jamais dite complète. La calibration est enregistrée à part (`.bin` + `.json` avec son SHA-256) ; le ZIP contient un manifeste (tailles, hachages, liste de ce qui n'est PAS inclus).
+
+- **Windows :** OpenGD77 utilise le pilote de port série (usbser) ; un port COM apparaît et « Web Serial » est utilisé. WebUSB exige de passer le pilote à WinUSB. Si le Gestionnaire de périphériques affiche « Code 10 », réinstallez le pilote OpenGD77.
+- **Firmware BricoHams MD9600 :** uniquement « CANDIDATE - NE PAS FLASHER ». Il n'y a pas d'installateur ; le panneau ne vérifie que les conditions. Aucun mode avancé, sauvegarde omise ou importée ne les remplace.
+- Version modifiée et non officielle ; sans affiliation ni soutien d'OpenGD77, TYT, Retevis ou RadioFoundry (notes d'interopérabilité MIT).
+
 **Licences :** la déclaration GPL 2 citée concerne le dépôt du guide. Il ne faut pas présumer d'une licence MIT ni étendre cette déclaration au firmware actuel, aux donneurs, au codec, aux voix, au CPS, aux images ou à toutes leurs dépendances. Avant de redistribuer un composant, vérifier sa licence propre ; la disponibilité publique d'un téléchargement n'annule pas les conditions d'utilisation ou de distribution.
