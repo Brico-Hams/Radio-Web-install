@@ -12,7 +12,7 @@ not promoted to verified compatibility.
 
 [Technical map, component diagram and multilingual development](docs/MAPA-TECNICO-PROYECTO.md) (Spanish).
 
-**Architecture (Spanish docs):** [components, security layers and remote TX](docs/i18n/en/ARCHITECTURE.md), [module map](docs/MAPA-TECNICO-PROYECTO.md#mapa-de-módulos-diagrama-de-dependencias) and [Remote shack](docs/i18n/en/REMOTE_STATION.md#tx-safety-of-the-remote-shack-node). Remote TX is never enabled by itself: heartbeat, TX and tune time caps, SWR trip, out-of-band inhibit and amplifier STANDBY; the amplifier drivers are implemented from source and not tested on hardware.
+**Architecture (Spanish docs):** [**general guide for development teams**](docs/GUIA-ARQUITECTURA.md), [components, security layers and remote TX](docs/i18n/en/ARCHITECTURE.md), [module map](docs/MAPA-TECNICO-PROYECTO.md#mapa-de-módulos-diagrama-de-dependencias) and [Remote shack](docs/i18n/en/REMOTE_STATION.md#tx-safety-of-the-remote-shack-node). Remote TX is never enabled by itself: heartbeat, TX and tune time caps, SWR trip, out-of-band inhibit and amplifier STANDBY; the amplifier drivers are implemented from source and not tested on hardware.
 
 Two workspaces with their own WebUSB/Web Serial connectors, local operations, and automatic backup before enabling writes.
 
@@ -189,6 +189,7 @@ See [features, permissions, build, and limitations](docs/i18n/en/ANDROID.md).
 | [Baofeng DM-32UV](docs/i18n/en/DM32UV-FIRMWARE.md) (web: [ayuda-dm32uv.html](ayuda-dm32uv.en.html)) | HR_C7000/FD6818 hardware, OpenGD77 status and license on the DM-32, installation and backups, how to build the open RadioFoundry firmware, and bootloader protocol |
 | [Karina](docs/i18n/en/KARINA.md) / [community repositories](docs/i18n/en/ENLACES-COMUNIDAD.md) | Search for Karina source code (closed source), functional specification for reimplementing it, and verified catalog of Quansheng and DM-32UV repositories |
 | [Examples](docs/i18n/en/EJEMPLOS.md) / [third-party hashes](docs/i18n/en/BINARIOS-TERCEROS.md) | `examples/`: open firmware (F4HWN v6.3.0, moto) with its license, PMR446 channels, and analysis scripts; SHA-256 index and origin of third-party binaries, which are not redistributed |
+| [docs/GUIA-ARQUITECTURA.md](docs/GUIA-ARQUITECTURA.md) | **Start here (in Spanish):** RadiCodex, remote stations, agents, Android app, firmware and where to make each change |
 | [docs/ARCHITECTURE.md](docs/i18n/en/ARCHITECTURE.md) | Components, data flow, modules, and security layers |
 | [docs/DECISIONS.md](docs/i18n/en/DECISIONS.md) | Architecture decisions and why each technology was chosen |
 | [docs/DEPLOYMENT.md](docs/i18n/en/DEPLOYMENT.md) | Installation, configuration, updates, and unsupported deployments |

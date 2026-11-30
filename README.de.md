@@ -12,7 +12,7 @@ dokumentiert und gelten nicht als bestaetigte Kompatibilitaet.
 
 [Technische Übersicht, Komponentendiagramm und mehrsprachige Entwicklung](docs/MAPA-TECNICO-PROYECTO.md) (auf Spanisch).
 
-**Architektur (spanische Dokumente):** [Komponenten, Sicherheitsschichten und Remote-TX](docs/i18n/de/ARCHITECTURE.md), [Modulübersicht](docs/MAPA-TECNICO-PROYECTO.md#mapa-de-módulos-diagrama-de-dependencias) und [Remote Shack](docs/i18n/de/REMOTE_STATION.md#tx-sicherheit-des-remote-shack-node). Remote-TX wird nie von selbst aktiviert: Heartbeat, Zeitlimits für TX und Abstimmung, SWR-Abschaltung, Sperre außerhalb des Bandes und Endstufe im STANDBY; die Endstufentreiber sind aus Quellen implementiert und nicht an Hardware getestet.
+**Architektur (spanische Dokumente):** [**allgemeiner Leitfaden für Entwicklungsteams**](docs/GUIA-ARQUITECTURA.md), [Komponenten, Sicherheitsschichten und Remote-TX](docs/i18n/de/ARCHITECTURE.md), [Modulübersicht](docs/MAPA-TECNICO-PROYECTO.md#mapa-de-módulos-diagrama-de-dependencias) und [Remote Shack](docs/i18n/de/REMOTE_STATION.md#tx-sicherheit-des-remote-shack-node). Remote-TX wird nie von selbst aktiviert: Heartbeat, Zeitlimits für TX und Abstimmung, SWR-Abschaltung, Sperre außerhalb des Bandes und Endstufe im STANDBY; die Endstufentreiber sind aus Quellen implementiert und nicht an Hardware getestet.
 
 Zwei Bereiche mit jeweils eigenen Anschlüssen WebUSB/Web Serial, lokale Vorgänge und automatische Sicherung, bevor Schreibvorgänge zugelassen werden.
 
@@ -133,6 +133,7 @@ Siehe [Funktionen, Berechtigungen, Kompilierung und Grenzen](docs/i18n/de/ANDROI
 
 | [Karina](docs/i18n/de/KARINA.md) / [Community-Repositories](docs/i18n/de/ENLACES-COMUNIDAD.md) | Suche nach dem Quellcode von Karina (geschlossen), funktionale Spezifikation, um ihn neu zu implementieren, und überprüfter Katalog der Repositories Quansheng und DM-32UV |
 | [Beispiele](docs/i18n/de/EJEMPLOS.md) / [Drittanbieter-Hashes](docs/i18n/de/BINARIOS-TERCEROS.md) | `examples/`: offene Firmwares (F4HWN v6.3.0, Moto) mit ihrer Lizenz, Kanäle PMR446 und Analysseskripte; Index von SHA-256 und Ursprung der Drittanbieter-Binärdateien, die nicht weiterverteilt werden |
+| [docs/GUIA-ARQUITECTURA.md](docs/GUIA-ARQUITECTURA.md) | **Hier beginnen (auf Spanisch):** RadiCodex, Remote-Stationen, Agenten, Android-App, Firmware und wo jede Änderung vorgenommen wird |
 | [docs/ARCHITECTURE.md](docs/i18n/de/ARCHITECTURE.md) | Komponenten, Datenfluss, Module und Sicherheitsschichten |
 | [docs/DECISIONS.md](docs/i18n/de/DECISIONS.md) | Architekturentscheidungen und warum jede Technologie gewählt wurde |
 | [docs/DEPLOYMENT.md](docs/i18n/de/DEPLOYMENT.md) | Installation, Konfiguration, Updates und nicht unterstützte Deployments |

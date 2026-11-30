@@ -16,7 +16,7 @@ sin elevarlas a compatibilidad verificada.
 
 [Mapa técnico, gráfico de componentes y desarrollo multilingüe](docs/MAPA-TECNICO-PROYECTO.md).
 
-**Arquitectura:** [componentes, capas de seguridad y TX remoto](docs/ARCHITECTURE.md), [mapa de módulos](docs/MAPA-TECNICO-PROYECTO.md#mapa-de-módulos-diagrama-de-dependencias) y [Remote shack](docs/REMOTE_STATION.md#seguridad-de-tx-del-remote-shack-node). El TX remoto nunca se activa solo: latido, topes de TX y sintonía, ROE, bloqueo fuera de banda y amplificador en STANDBY; los drivers de amplificador están implementados desde fuente, sin probar en hardware.
+**Arquitectura:** [**guía general para equipos de desarrollo**](docs/GUIA-ARQUITECTURA.md), [componentes, capas de seguridad y TX remoto](docs/ARCHITECTURE.md), [mapa de módulos](docs/MAPA-TECNICO-PROYECTO.md#mapa-de-módulos-diagrama-de-dependencias) y [Remote shack](docs/REMOTE_STATION.md#seguridad-de-tx-del-remote-shack-node). El TX remoto nunca se activa solo: latido, topes de TX y sintonía, ROE, bloqueo fuera de banda y amplificador en STANDBY; los drivers de amplificador están implementados desde fuente, sin probar en hardware.
 
 Dos espacios con conectores propios WebUSB/Web Serial, operaciones locales y respaldo automatico antes de habilitar escrituras.
 
@@ -192,6 +192,7 @@ Consulta [funciones, permisos, compilacion y limites](docs/ANDROID.md).
 | [Baofeng DM-32UV](docs/DM32UV-FIRMWARE.md) (web: [ayuda-dm32uv.html](ayuda-dm32uv.html)) | Hardware HR_C7000/FD6818, estado y licencia de OpenGD77 en el DM-32, instalacion y copias, como compilar el firmware abierto RadioFoundry y protocolo del bootloader |
 | [Karina](docs/KARINA.md) / [repositorios de la comunidad](docs/ENLACES-COMUNIDAD.md) | Busqueda del codigo fuente de Karina (cerrado), especificacion funcional para reimplementarla y catalogo verificado de repositorios Quansheng y DM-32UV |
 | [Ejemplos](docs/EJEMPLOS.md) / [hashes de terceros](docs/BINARIOS-TERCEROS.md) | `examples/`: firmwares abiertos (F4HWN v6.3.0, moto) con su licencia, canales PMR446 y scripts de analisis; indice de SHA-256 y origen de los binarios de terceros, que no se redistribuyen |
+| [docs/GUIA-ARQUITECTURA.md](docs/GUIA-ARQUITECTURA.md) | **Empieza aquí:** RadiCodex, estaciones remotas, agentes, app Android, firmware y dónde hacer cada cambio |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Componentes, flujo de datos, modulos y capas de seguridad |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Decisiones de arquitectura y por que se eligio cada tecnologia |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Instalacion, configuracion, actualizacion y despliegues no soportados |

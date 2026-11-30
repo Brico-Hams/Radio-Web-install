@@ -1,5 +1,7 @@
 # Mapa técnico y guía de desarrollo
 
+> Empieza por la [guía general de arquitectura](GUIA-ARQUITECTURA.md).
+
 Este documento describe la organización de Bricohams Radio Workspace y su
 estación remota. Es un mapa de dependencias, no una red neuronal de inteligencia
 artificial. Los enlaces conducen a la documentación y al código de referencia;

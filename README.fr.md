@@ -12,7 +12,7 @@ restent documentes, sans devenir une compatibilite validee.
 
 [Carte technique, diagramme des composants et développement multilingue](docs/MAPA-TECNICO-PROYECTO.md) (en espagnol).
 
-**Architecture (documents en espagnol) :** [composants, couches de sécurité et TX distant](docs/i18n/fr/ARCHITECTURE.md), [carte des modules](docs/MAPA-TECNICO-PROYECTO.md#mapa-de-módulos-diagrama-de-dependencias) et [Remote shack](docs/i18n/fr/REMOTE_STATION.md#sécurité-tx-du-remote-shack-node). Le TX distant ne s’active jamais seul : battement, limites de durée de TX et d’accord, déclenchement ROS, blocage hors bande et amplificateur en STANDBY ; les pilotes d’amplificateur sont implémentés à partir des sources et non testés sur matériel.
+**Architecture (documents en espagnol) :** [**guide général pour les équipes de développement**](docs/GUIA-ARQUITECTURA.md), [composants, couches de sécurité et TX distant](docs/i18n/fr/ARCHITECTURE.md), [carte des modules](docs/MAPA-TECNICO-PROYECTO.md#mapa-de-módulos-diagrama-de-dependencias) et [Remote shack](docs/i18n/fr/REMOTE_STATION.md#sécurité-tx-du-remote-shack-node). Le TX distant ne s’active jamais seul : battement, limites de durée de TX et d’accord, déclenchement ROS, blocage hors bande et amplificateur en STANDBY ; les pilotes d’amplificateur sont implémentés à partir des sources et non testés sur matériel.
 
 Deux espaces de travail avec leurs propres connecteurs WebUSB/Web Serial, des opérations locales et une sauvegarde automatique avant toute écriture.
 
@@ -110,6 +110,7 @@ Consultez [fonctions, autorisations, compilation et limites](docs/i18n/fr/ANDROI
 | [Baofeng DM-32UV](docs/i18n/fr/DM32UV-FIRMWARE.md) (web : [aide-dm32uv.html](ayuda-dm32uv.fr.html)) | Matériel HR_C7000/FD6818, état et licence d’OpenGD77 sur le DM-32, installation et sauvegardes, compilation du firmware ouvert RadioFoundry et protocole du bootloader |
 | [Karina](docs/i18n/fr/KARINA.md) / [dépôts de la communauté](docs/i18n/fr/ENLACES-COMUNIDAD.md) | Recherche du code source de Karina (fermé), spécification fonctionnelle pour sa réimplémentation et catalogue vérifié de dépôts Quansheng et DM-32UV |
 | [Exemples](docs/i18n/fr/EJEMPLOS.md) / [hashes de tiers](docs/i18n/fr/BINARIOS-TERCEROS.md) | `examples/` : firmwares ouverts (F4HWN v6.3.0, moto) avec leurs licences, canaux PMR446 et scripts d’analyse ; index SHA-256 et origine des binaires tiers, qui ne sont pas redistribués |
+| [docs/GUIA-ARQUITECTURA.md](docs/GUIA-ARQUITECTURA.md) | **Commencez ici (en espagnol) :** RadiCodex, stations distantes, agents, application Android, firmware et où effectuer chaque modification |
 | [docs/ARCHITECTURE.md](docs/i18n/fr/ARCHITECTURE.md) | Composants, flux de données, modules et couches de sécurité |
 | [docs/DECISIONS.md](docs/i18n/fr/DECISIONS.md) | Décisions d’architecture et raisons du choix de chaque technologie |
 | [docs/DEPLOYMENT.md](docs/i18n/fr/DEPLOYMENT.md) | Installation, configuration, mise à jour et déploiements non pris en charge |
