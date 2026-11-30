@@ -930,6 +930,62 @@ test("listen-only guests get no CW and no memories; transmit guests keep their o
   } finally { await cleanup(); await rig.close(); }
 });
 
+function guestRouteDevices(calls) {
+  return {
+    status: async () => ({ devices: [], path: [] }),
+    command: async (id, body) => { calls.push(`${id}:${body.command}`); return {}; },
+    safeAll: async () => []
+  };
+}
+
+test("a listen-only guest cannot change settings or station devices, nor take control by trying", async () => {
+  const rig = await fakeRigctld();
+  const calls = [];
+  const { agent, call, cleanup } = await startAgent(rig, { stationDevices: guestRouteDevices(calls) });
+  const guest = agent.guests.invite({ label: "LISTEN", permissions: { main: { transmit: false, bands: [], maxPowerW: null } } });
+  const as = { token: guest.token, headers: { "X-Client-Id": "guest-a" } };
+  try {
+    for (const [url, body] of [
+      ["/api/settings", { id: "any", value: 1 }],
+      ["/api/devices/cmd", { id: "rotor", command: "move", heading: 90 }],
+      ["/api/devices/cmd", { id: "power", command: "set", outlet: "1", on: true, confirm: true }],
+      ["/api/devices/cmd", { id: "power", command: "cycle", outlet: "1", confirm: true }]
+    ]) {
+      const refused = await call("POST", url, { ...as, body });
+      assert.equal(refused.status, 403, `${url} ${body.command || ""}`);
+      assert.match(refused.json.error, /solo escucha/, url);
+      assert.equal((await call("GET", "/api/radios")).json.radios[0].busy, false, `${url} took control`);
+    }
+    assert.deepEqual(calls, []);
+    // Reading and stopping stay available to everyone.
+    assert.equal((await call("POST", "/api/devices/cmd", { ...as, body: { id: "rotor", command: "read" } })).status, 200);
+    assert.equal((await call("POST", "/api/devices/cmd", { ...as, body: { id: "rotor", command: "stop" } })).status, 200);
+    assert.deepEqual(calls, ["rotor:read", "rotor:stop"]);
+  } finally { await cleanup(); await rig.close(); }
+});
+
+for (const [url, body] of [
+  ["/api/settings", { id: "any", value: 1 }],
+  ["/api/devices/cmd", { id: "rotor", command: "move", heading: 90 }]
+]) {
+  test(`revoking a transmitting guest still releases PTT after POST ${url}`, async () => {
+    const rig = await fakeRigctld();
+    const calls = [];
+    const { agent, call, cleanup } = await startAgent(rig, { stationDevices: guestRouteDevices(calls), heartbeatTimeoutMs: 60_000 });
+    const guest = agent.guests.invite({ label: "TALK", permissions: { main: { transmit: true, bands: [], maxPowerW: null } } });
+    const as = { token: guest.token, headers: { "X-Client-Id": "guest-a" } };
+    try {
+      assert.equal((await call("POST", "/api/cmd", { ...as, body: { cmd: "ptt", value: true } })).status, 200);
+      const used = await call("POST", url, { ...as, body });
+      assert.equal(used.status, url === "/api/settings" ? 404 : 200, "a transmit guest passes the permission check");
+      assert.deepEqual(calls, url === "/api/settings" ? [] : ["rotor:move"]);
+      assert.equal(rig.ptt, 1);
+      assert.equal((await call("POST", "/api/guests/revoke", { body: { id: guest.guest.id } })).status, 200);
+      assert.equal(rig.ptt, 0);
+    } finally { await cleanup(); await rig.close(); }
+  });
+}
+
 test("CW memories persist per operator on disk, hold no credentials and reject bad data", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "radicodex-cw-"));
   try {

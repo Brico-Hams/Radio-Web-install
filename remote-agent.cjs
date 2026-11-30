@@ -1272,6 +1272,8 @@ function createRemoteAgent(options = {}) {
   }
 
   const guestPerm = who => who.guest?.permissions[radioId] || null;
+  // Control claims must keep the guest id: revoking or expiring that guest releases PTT through it.
+  const claimAs = who => ({ label: who.label, guestId: who.guest?.id || null });
 
   function send(response, status, body, headers = {}) {
     const payload = typeof body === "string" ? body : JSON.stringify(body);
@@ -1617,9 +1619,13 @@ function createRemoteAgent(options = {}) {
       try { body = await readJson(request); }
       catch (error) { send(response, error.status || 400, { error: error.message }); return; }
       const stop = body?.command === "stop";
-      // Stop never needs the operator lock; every other device command does.
+      // Stop never needs the operator lock or a guest permission; every other device command except read needs both.
       if (stop) claimControl(clientId, { acquire: false });
-      else if (body?.command !== "read" && !claimControl(clientId)) { send(response, 409, { error: "Otro operador tiene el control." }); return; }
+      else if (body?.command !== "read") {
+        const refusal = who.guest ? remoteOps.guestCommandRefusal(guestPerm(who), { cmd: "device" }) : null;
+        if (refusal) { send(response, 403, { error: refusal }); return; }
+        if (!claimControl(clientId, claimAs(who))) { send(response, 409, { error: "Otro operador tiene el control." }); return; }
+      }
       try {
         const result = await stationDevices.command(String(body?.id), body);
         if (body?.command === "move") rotorLockHeld = true;
@@ -1656,7 +1662,7 @@ function createRemoteAgent(options = {}) {
         // A guest that will be refused must not take the operator lock.
         const refusal = who.guest ? remoteOps.guestCommandRefusal(guestPerm(who), command) : null;
         if (refusal) { send(response, 403, { error: refusal }); return; }
-        if (!claimControl(clientId, { label: who.label, guestId: who.guest?.id || null })) {
+        if (!claimControl(clientId, claimAs(who))) {
           send(response, 409, { error: "Otro operador tiene el control." });
           return;
         }
@@ -1681,8 +1687,10 @@ function createRemoteAgent(options = {}) {
       let body;
       try { body = await readJson(request); }
       catch (error) { send(response, error.status || 400, { error: error.message }); return; }
+      const refusal = who.guest ? remoteOps.guestCommandRefusal(guestPerm(who), { cmd: "setting" }) : null;
+      if (refusal) { send(response, 403, { error: refusal }); return; }
       // The bearer-token holder who owns control is the operator; a second client is a viewer.
-      const role = claimControl(clientId) ? radioSettings.OPERATOR_ROLE : "viewer";
+      const role = claimControl(clientId, claimAs(who)) ? radioSettings.OPERATOR_ROLE : "viewer";
       const result = await settingsService.write(typeof body?.id === "string" ? body.id : "", body?.value, { role });
       send(response, result.status, result.body);
       return;
