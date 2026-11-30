@@ -380,7 +380,8 @@ test("permissions are normalized and invalid ones change nothing", t => {
     undefined, null, [], "x", { listen: 1 }, { listen: null }, { transmit: "true" }, { extra: true }, { bands: ["11m"] },
     { bands: "20m" }, { bands: ["__proto__"] }, { maxPowerW: 0 }, { maxPowerW: -1 }, { maxPowerW: 10_001 },
     { maxPowerW: NaN }, { maxPowerW: Infinity }, { maxPowerW: "5" }, { radios: "main" }, { radios: null },
-    { radios: ["main", "main"] }, { radios: ["other"] }, { radios: ["__proto__"] }, { radios: [["main"]] }
+    { radios: ["main", "main"] }, { radios: ["other"] }, { radios: ["__proto__"] }, { radios: [["main"]] },
+    { radios: [,] }, { radios: ["main", ,] }, { bands: [,] }, { bands: ["20m", ,] }
   ];
   for (const permission of bad) assert.throws(() => store.setPermission(op.id, sta, permission), { code: "VALUE_INVALID" });
   for (const id of ["__proto__", "constructor", undefined, `op_${"0".repeat(16)}`]) {
@@ -654,4 +655,31 @@ test("the folder is synced after publishing, and errors there do not fail the sa
   assert.throws(() => env.store.revokeClient(env.a.id), { code: "EIO" });
   assert.deepEqual(log, ["sync file"]);
   assert.deepEqual(fs.readdirSync(env.dir), [FILE]);
+});
+
+test("a document that could not be reopened is never saved", t => {
+  const env = withClients(t);
+  const { store, sta, op } = env;
+  // Each value passes its own check and then changes when it is copied.
+  const changing = (key, good, bad, reads) => {
+    let count = 0;
+    return { get [key]() { count += 1; return count > reads ? bad : good; } };
+  };
+  const withGetter = (values, getter) => Object.defineProperties({ ...values }, Object.getOwnPropertyDescriptors(getter));
+  const calls = [];
+  store.onChange(ids => calls.push(ids));
+  const before = env.text();
+  const memory = store.data();
+  const band = withGetter({ name: "x", maxHz: 2 }, changing("minHz", 1, -5, 3));
+  assert.throws(() => store.setPermission(op.id, sta, { listen: true, bands: [band] }), { code: "VALUE_INVALID" });
+  assert.equal(env.text(), before);
+  assert.deepEqual(store.data(), memory);
+  assert.deepEqual(calls, []);
+  assert.deepEqual(env.open().data(), memory);
+  const dir = path.join(env.dir, "new");
+  const station = withGetter({ name: "Shack", timeZone: "UTC" }, changing("radioId", "main", "a b", 1));
+  assert.throws(() => initAccessStore({ dir, agentName: "Agent", station }), { code: "VALUE_INVALID" });
+  assert.equal(fs.existsSync(dir), false);
+  store.setPermission(op.id, sta, { control: true, radios: ["main"] });
+  assert.deepEqual(env.open().data(), store.data());
 });

@@ -92,9 +92,12 @@ function normalizePermission(value, station) {
   check(bands !== null);
   const maxPowerW = value.maxPowerW ?? null;
   check(maxPowerW === null || (Number.isFinite(maxPowerW) && maxPowerW > 0 && maxPowerW <= 10_000));
-  const radios = value.radios === undefined ? [] : value.radios;
-  check(isList(radios, LIMITS.radios) && isUnique(radios) && radios.every(id => station.radios.includes(id)));
-  return { ...permission, bands, maxPowerW, radios: [...radios] };
+  const list = value.radios === undefined ? [] : value.radios;
+  check(isList(list, LIMITS.radios));
+  // Copied before checking: every() skips the holes of a sparse array, and the copy turns them into undefined.
+  const radios = [...list];
+  check(isUnique(radios) && radios.every(id => station.radios.includes(id)));
+  return { ...permission, bands, maxPowerW, radios };
 }
 
 // OpenSSL also reads compressed and hybrid points and writes them back unchanged, so besides the round trip only the
@@ -113,7 +116,8 @@ function normalizePublicKey(text) {
 }
 
 // Deleted operators keep only { id, status, deleted } and their clients lose the label.
-function validate(data) {
+// `validKeys` holds keys that were already checked: parsing every key again on each save would block the agent.
+function validate(data, validKeys) {
   check(hasExactly(data, ["version", "active", "agentId", "agentName", "stations", "operators", "clients", "audit"]));
   check(data.version === 2 && data.active === true && isId("agt", data.agentId));
   check(normalizeText(data.agentName) === data.agentName);
@@ -152,7 +156,7 @@ function validate(data) {
   for (const client of data.clients) {
     check(isObject(client) && isId("cl", client.id) && !clients.has(client.id) && operators.has(client.operatorId));
     clients.set(client.id, client);
-    normalizePublicKey(client.publicKey);
+    if (!validKeys.has(client.publicKey)) normalizePublicKey(client.publicKey);
     const operator = operators.get(client.operatorId);
     check(operator.status === "active" || client.status === "revoked");
     if (operator.deleted) {
@@ -172,6 +176,17 @@ function validate(data) {
   }
 }
 
+function parse(bytes, code, validKeys = new Set()) {
+  try {
+    const data = JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes));
+    validate(data, validKeys);
+    return data;
+  } catch {
+    // The original error is dropped on purpose: JSON.parse quotes the file's content.
+    throw accessError(code);
+  }
+}
+
 function load(file, fsImpl) {
   let bytes;
   try {
@@ -180,17 +195,14 @@ function load(file, fsImpl) {
     if (error?.code === "ENOENT") throw accessError("ACCESS_MISSING");
     throw error;
   }
-  try {
-    const data = JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes));
-    validate(data);
-    return data;
-  } catch {
-    // The original error is dropped on purpose: JSON.parse quotes the file's content.
-    throw accessError("ACCESS_DAMAGED");
-  }
+  return parse(bytes, "ACCESS_DAMAGED");
 }
 
-const serialize = data => `${JSON.stringify(data, null, 2)}\n`;
+// Returns the bytes to save and the data they contain, after the same checks as when loading.
+function prepare(candidate, validKeys) {
+  const bytes = Buffer.from(`${JSON.stringify(candidate, null, 2)}\n`);
+  return { bytes, data: parse(bytes, "VALUE_INVALID", validKeys) };
+}
 
 function newId(prefix, randomBytes, existing = []) {
   for (let attempt = 0; attempt < 8; attempt += 1) {
@@ -210,8 +222,9 @@ function initAccessStore({ dir, agentName, station, randomBytes = crypto.randomB
     }],
     operators: [], clients: [], audit: []
   };
+  const { bytes } = prepare(data);
   fsImpl.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  writeAtomic(path.join(dir, FILE_NAME), serialize(data), (tmp, file) => {
+  writeAtomic(path.join(dir, FILE_NAME), bytes, (tmp, file) => {
     try {
       fsImpl.linkSync(tmp, file);
     } catch (error) {
@@ -238,15 +251,17 @@ function createAccessStore({
   const findStation = (data, id) => find(data.stations, id, "STATION_NOT_FOUND");
   const clientsOf = (data, operatorId) => data.clients.filter(client => client.operatorId === operatorId);
 
-  // `change` edits a copy and returns the affected clients. Memory changes only after the copy has been saved.
+  // `change` edits a copy and returns the affected clients. The copy must pass the load checks before it is saved, and
+  // memory changes only after that.
   function commit(change) {
     const next = structuredClone(state);
     const clientIds = change(next).map(client => client.id);
     const oldest = now() - auditRetentionMs;
     // Written so that an invalid clock (NaN) keeps every entry.
     next.audit = next.audit.filter(entry => !(entry.at < oldest)).slice(-LIMITS.audit);
-    writeAtomic(file, serialize(next), fsImpl.renameSync, fsImpl);
-    state = next;
+    const { bytes, data } = prepare(next, new Set(state.clients.map(client => client.publicKey)));
+    writeAtomic(file, bytes, fsImpl.renameSync, fsImpl);
+    state = data;
     if (!clientIds.length) return;
     const errors = [];
     for (const { listener } of [...listeners]) {
