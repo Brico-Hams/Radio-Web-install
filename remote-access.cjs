@@ -153,8 +153,10 @@ function validate(data) {
     check(isObject(client) && isId("cl", client.id) && !clients.has(client.id) && operators.has(client.operatorId));
     clients.set(client.id, client);
     normalizePublicKey(client.publicKey);
-    if (operators.get(client.operatorId).deleted) {
-      check(hasExactly(client, ["id", "operatorId", "publicKey", "status"]) && client.status === "revoked");
+    const operator = operators.get(client.operatorId);
+    check(operator.status === "active" || client.status === "revoked");
+    if (operator.deleted) {
+      check(hasExactly(client, ["id", "operatorId", "publicKey", "status"]));
       continue;
     }
     check(hasExactly(client, ["id", "operatorId", "publicKey", "label", "status"]));
@@ -273,11 +275,12 @@ function createAccessStore({
       return structuredClone(operator);
     },
 
-    // The operator's clients keep their own status, but none of them has access any more.
     revokeOperator(id) {
       commit(next => {
         findOperator(next, id).status = "revoked";
-        return clientsOf(next, id);
+        const clients = clientsOf(next, id);
+        for (const client of clients) client.status = "revoked";
+        return clients;
       });
     },
 

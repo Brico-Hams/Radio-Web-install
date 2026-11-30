@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { createAccessStore, initAccessStore, normalizePublicKey, LIMITS } = require("../remote-access.cjs");
+const { writeAtomic } = require("../remote-files.cjs");
 
 const FILE = "remote-access.json";
 const DAY = 86_400_000;
@@ -101,6 +102,30 @@ test("revoking one client keeps the operator's other clients", t => {
   assert.throws(() => store.confirmClient(a.id), { code: "CLIENT_REVOKED" });
 });
 
+test("revoking an operator revokes all its clients in one save", t => {
+  const env = withClients(t);
+  const { store, op, a, b } = env;
+  const other = store.addOperator({ callsign: "EA5BBB" });
+  const c = store.addClient({ operatorId: other.id, publicKey: KEY_C, label: "x" });
+  const d = store.addClient({ operatorId: op.id, publicKey: newKey(), label: "x" });
+  store.revokeClient(a.id);
+  store.suspendAllClients();
+  store.confirmClient(d.id);
+  const statuses = data => Object.fromEntries(data.clients.map(client => [client.id, client.status]));
+  assert.deepEqual(statuses(store.data()), { [a.id]: "revoked", [b.id]: "suspended", [c.id]: "suspended", [d.id]: "active" });
+  const calls = [];
+  store.onChange(ids => calls.push(ids));
+  let saves = 0;
+  env.fsImpl.renameSync = (from, to) => { saves += 1; fs.renameSync(from, to); };
+  store.revokeOperator(op.id);
+  const expected = { [a.id]: "revoked", [b.id]: "revoked", [c.id]: "suspended", [d.id]: "revoked" };
+  assert.deepEqual(statuses(store.data()), expected);
+  assert.deepEqual(statuses(env.open().data()), expected);
+  assert.deepEqual(calls, [[a.id, b.id, d.id]]);
+  assert.equal(saves, 1);
+  for (const client of [a, b, d]) assert.throws(() => env.open().confirmClient(client.id), { code: "CLIENT_REVOKED" });
+});
+
 test("revocation is final and only suspended clients can be confirmed", t => {
   const env = withClients(t);
   const { store, sta, op, a, b } = env;
@@ -116,7 +141,7 @@ test("revocation is final and only suspended clients can be confirmed", t => {
   store.revokeOperator(op.id);
   store.revokeOperator(op.id);
   const reopened = env.open();
-  assert.throws(() => reopened.confirmClient(b.id), { code: "OPERATOR_REVOKED" });
+  assert.throws(() => reopened.confirmClient(b.id), { code: "CLIENT_REVOKED" });
   assert.throws(() => reopened.addClient({ operatorId: op.id, publicKey: KEY_C, label: "x" }), { code: "OPERATOR_REVOKED" });
   assert.throws(() => reopened.setPermission(op.id, sta, { listen: true }), { code: "OPERATOR_REVOKED" });
   const other = reopened.addOperator({ callsign: "EA5BBB" });
@@ -261,6 +286,11 @@ test("every part of the file is validated and a damaged file is never rewritten"
     keyInvalid: d => { d.clients[0].publicKey = `${KEY_A}=`; }, clientStatus: d => { d.clients[0].status = "pending"; },
     clientLabel: d => { d.clients[0].label = "a\u0000b"; }, clientField: d => { d.clients[0].extra = 1; },
     clientId: d => { d.clients[0].id = "constructor"; },
+    revokedOperatorActive: d => { d.operators[0].status = "revoked"; d.clients[0].status = "revoked"; },
+    revokedOperatorSuspended: d => {
+      d.operators[0].status = d.clients[0].status = "revoked";
+      d.clients[1].status = "suspended";
+    },
     auditEvent: d => { d.audit[0].event = "Bad event"; }, auditTime: d => { d.audit[0].at = "1"; },
     auditField: d => { d.audit[0].callsign = "EA5AAA"; }, auditReference: d => { d.audit[0].clientId = missing("cl"); },
     auditNull: d => { d.audit[0].operatorId = null; },
@@ -549,4 +579,79 @@ test("a failing listener neither undoes the change nor stops the others", t => {
   assert.deepEqual(calls, [[a.id]]);
   assert.equal(store.findClientByKey(KEY_A).status, "revoked");
   assert.equal(env.open().findClientByKey(KEY_A).status, "revoked");
+});
+
+const failure = code => () => { throw Object.assign(new Error("boom"), { code }); };
+
+test("a failed cleanup after publishing does not fail the save", t => {
+  const env = withClients(t);
+  const { store, a } = env;
+  env.fsImpl.rmSync = failure("EBUSY");
+  for (const publish of ["renameSync", "linkSync"]) {
+    const file = path.join(env.dir, publish);
+    writeAtomic(file, "saved", fs[publish], env.fsImpl);
+    assert.equal(fs.readFileSync(file, "utf8"), "saved");
+  }
+  const calls = [];
+  store.onChange(ids => calls.push(ids));
+  store.revokeClient(a.id);
+  assert.equal(store.findClientByKey(KEY_A).status, "revoked");
+  assert.equal(env.open().findClientByKey(KEY_A).status, "revoked");
+  assert.deepEqual(calls, [[a.id]]);
+});
+
+test("a failed cleanup never hides the original error", t => {
+  const env = setup(t);
+  const file = path.join(env.dir, "target");
+  fs.writeFileSync(file, "old");
+  const save = overrides => writeAtomic(file, "new", overrides.publish ?? fs.renameSync, { ...fs, rmSync: failure("EBUSY"), ...overrides });
+  // Closes the real descriptor, so nothing is left open, and then fails.
+  const closeSync = fd => { fs.closeSync(fd); failure("EBADF")(); };
+  assert.throws(() => save({ publish: failure("EIO") }), { code: "EIO" });
+  assert.throws(() => save({ openSync: failure("EACCES") }), { code: "EACCES" });
+  assert.throws(() => save({ writeFileSync: failure("ENOSPC") }), { code: "ENOSPC" });
+  assert.throws(() => save({ fsyncSync: failure("EIO") }), { code: "EIO" });
+  assert.throws(() => save({ writeFileSync: failure("ENOSPC"), closeSync }), { code: "ENOSPC" });
+  // A close error after a complete write is the original error, and nothing is published.
+  assert.throws(() => save({ closeSync }), { code: "EBADF" });
+  assert.equal(fs.readFileSync(file, "utf8"), "old");
+  assert.throws(() => initAccessStore({ ...env.initOptions, fsImpl: { ...fs, rmSync: failure("EBUSY") } }), { code: "ACCESS_EXISTS" });
+});
+
+test("the folder is synced after publishing, and errors there do not fail the save", t => {
+  const env = withClients(t);
+  const FOLDER = -100;
+  let log;
+  let failing;
+  const step = name => {
+    log.push(name);
+    if (failing === name) failure("EPERM")();
+  };
+  // Windows cannot sync folders, so the folder descriptor is simulated.
+  Object.assign(env.fsImpl, {
+    openSync: (target, ...rest) => {
+      if (target !== env.dir) return fs.openSync(target, ...rest);
+      step("open folder");
+      return FOLDER;
+    },
+    fsyncSync: fd => (fd === FOLDER ? step("sync folder") : (fs.fsyncSync(fd), step("sync file"))),
+    closeSync: fd => (fd === FOLDER ? step("close folder") : fs.closeSync(fd)),
+    renameSync: (from, to) => { fs.renameSync(from, to); step("publish"); }
+  });
+  const all = ["sync file", "publish", "open folder", "sync folder", "close folder"];
+  for (const [name, steps] of [[null, all], ["open folder", all.slice(0, 3)], ["sync folder", all], ["close folder", all]]) {
+    log = [];
+    failing = name;
+    const event = name ? name.replace(" ", "-") : "no-error";
+    env.store.record(event);
+    assert.deepEqual(log, steps);
+    assert.equal(env.store.data().audit.at(-1).event, event);
+    assert.deepEqual(env.json(), env.store.data());
+  }
+  // Nothing is synced when publishing fails.
+  log = [];
+  env.failNextRename();
+  assert.throws(() => env.store.revokeClient(env.a.id), { code: "EIO" });
+  assert.deepEqual(log, ["sync file"]);
+  assert.deepEqual(fs.readdirSync(env.dir), [FILE]);
 });
