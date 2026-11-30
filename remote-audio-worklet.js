@@ -9,6 +9,7 @@ function createJitterBuffer(options = {}) {
   let offset = 0;
   let primed = false;
   let dropped = 0;
+  let gaps = 0;
 
   function trimOldest() {
     while (queued > maxSamples && chunks.length) {
@@ -49,11 +50,13 @@ function createJitterBuffer(options = {}) {
         queued -= count;
         if (offset >= chunk.length) { chunks.shift(); offset = 0; }
       }
-      if (written < out.length) primed = false;
+      if (written < out.length) { primed = false; gaps += 1; }
       return written > 0;
     },
     depthMs: () => (queued / rate) * 1000,
     droppedSamples: () => dropped,
+    // Times that playback ran out of audio; waiting for the first audio is not counted.
+    gaps: () => gaps,
     reset() { chunks.length = 0; queued = 0; offset = 0; primed = false; }
   };
 }
@@ -79,7 +82,10 @@ if (typeof registerProcessor === "function") {
       this.sinceReport += channel.length;
       if (this.sinceReport >= sampleRate / 5) {
         this.sinceReport = 0;
-        this.port.postMessage({ depthMs: Math.round(this.buffer.depthMs()) });
+        this.port.postMessage({
+          depthMs: Math.round(this.buffer.depthMs()), gaps: this.buffer.gaps(),
+          droppedMs: Math.round((this.buffer.droppedSamples() / sampleRate) * 1000)
+        });
       }
       return true;
     }

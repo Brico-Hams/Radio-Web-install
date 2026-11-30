@@ -60,6 +60,44 @@ test("jitter: underrun rellena con silencio y vuelve a cebar", () => {
   assert.equal(jitter.pull(new Float32Array(100)), false);
 });
 
+test("jitter: cuenta cada corte una sola vez y no cuenta el cebado inicial", () => {
+  const jitter = createJitterBuffer({ sampleRate: 48000, targetMs: 20, maxMs: 300 });
+  const block = () => jitter.pull(new Float32Array(960));
+  assert.equal(block(), false);
+  assert.equal(jitter.gaps(), 0);
+  jitter.push(ramp(1, 960));
+  assert.equal(block(), true);
+  assert.equal(jitter.gaps(), 0);
+  // Three silent blocks in a row are one gap.
+  for (let index = 0; index < 3; index++) assert.equal(block(), false);
+  assert.equal(jitter.gaps(), 1);
+  jitter.push(ramp(1, 960));
+  jitter.push(ramp(1, 480));
+  assert.equal(block(), true);
+  assert.equal(block(), true);
+  assert.equal(jitter.gaps(), 2);
+});
+
+test("la consola muestra bufer, cortes y audio descartado, traducidos", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const source = name => fs.readFileSync(path.join(__dirname, "..", name), "utf8");
+  // The worklet only runs in a browser: give its processor the few globals it needs.
+  const posted = [];
+  let Processor;
+  class Base { constructor() { this.port = { postMessage: value => posted.push(value) }; } }
+  new Function("AudioWorkletProcessor", "registerProcessor", "sampleRate", source("remote-audio-worklet.js"))(
+    Base, (name, type) => { if (name === "radio-rx") Processor = type; }, 48000);
+  const processor = new Processor({ processorOptions: { targetMs: 20, maxMs: 300 } });
+  processor.port.onmessage({ data: { pcm: new Float32Array(20 * 960) } });
+  for (let index = 0; index < 200; index++) processor.process([], [[new Float32Array(128)]]);
+  assert.deepEqual(posted.at(-1), { depthMs: 0, gaps: 1, droppedMs: 100 });
+  const text = "Búfer de audio: {0} ms, cortes: {1}, descartado: {2} ms";
+  const entry = require("../ui-translations.js").find(item => item[0] === text);
+  assert.ok(entry && entry.length >= 4 && entry.every(item => ["{0}", "{1}", "{2}"].every(mark => item.includes(mark))));
+  assert.ok(source("remote-ui.js").includes("`Búfer de audio: ${event.data.depthMs} ms, cortes: ${event.data.gaps}, descartado: ${event.data.droppedMs} ms`"));
+});
+
 test("jitter: al desbordar 300 ms descarta lo mas antiguo", () => {
   const jitter = createJitterBuffer({ sampleRate: 48000, targetMs: 80, maxMs: 300 });
   for (let index = 0; index < 20; index++) jitter.push(ramp(index * 960, 960));

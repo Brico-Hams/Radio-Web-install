@@ -997,7 +997,7 @@
       await ctx.audioWorklet.addModule("remote-audio-worklet.js");
       const node = new AudioWorkletNode(ctx, "radio-rx", { numberOfInputs: 0, outputChannelCount: [1], processorOptions: { targetMs: 80, maxMs: 300 } });
       node.port.onmessage = event => {
-        if (event.data && Number.isFinite(event.data.depthMs)) setAttr($("latency"), "title", `Búfer de audio: ${event.data.depthMs} ms`);
+        if (event.data && Number.isFinite(event.data.depthMs)) setAttr($("latency"), "title", `Búfer de audio: ${event.data.depthMs} ms, cortes: ${event.data.gaps}, descartado: ${event.data.droppedMs} ms`);
       };
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 2048;
