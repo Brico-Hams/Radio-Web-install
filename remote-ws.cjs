@@ -167,6 +167,7 @@ class WebSocketConnection extends EventEmitter {
 }
 
 // Completes the handshake for an `upgrade` event. Returns the connection, or null after answering with an HTTP error.
+// `options.protocol` is the only subprotocol the reply selects. The caller must have checked that the client offered it.
 function acceptUpgrade(request, socket, head, options = {}) {
   const key = request.headers["sec-websocket-key"];
   const valid = request.method === "GET"
@@ -179,7 +180,8 @@ function acceptUpgrade(request, socket, head, options = {}) {
     return null;
   }
   socket.setNoDelay?.(true);
-  socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${acceptKey(key)}\r\n\r\n`);
+  const protocol = options.protocol ? `Sec-WebSocket-Protocol: ${options.protocol}\r\n` : "";
+  socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${acceptKey(key)}\r\n${protocol}\r\n`);
   // Bytes that arrived with the upgrade are replayed through the socket so listeners attached later still see them.
   if (head?.length) socket.unshift(head);
   return new WebSocketConnection(socket, options);

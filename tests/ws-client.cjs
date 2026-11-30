@@ -60,6 +60,7 @@ function connectWs(port, path = "/api/audio", { headers = {}, socket: existing }
         if (end < 0) return;
         const head = buffer.subarray(0, end).toString("latin1");
         buffer = buffer.subarray(end + 4);
+        client.head = head;
         client.status = Number(/^HTTP\/1\.1 (\d+)/.exec(head)?.[1]);
         client.accept = /sec-websocket-accept:\s*(\S+)/i.exec(head)?.[1] || "";
         handshaken = true;
