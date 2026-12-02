@@ -29,10 +29,17 @@ const STORE_FILE = "remote-access.json";
 const IDENTITY_FILE = "remote-agent-identity.pem";
 const ftx1 = () => findRadio("yaesu-ftx-1");
 
-// Starts a v2 agent and always cleans it up, even if the test fails.
+// Starts a v2 agent and always cleans it up, even if the test fails. A key-up without `window` and `press` is sent as a
+// new press of WINDOW, and `env.press` is its number.
 async function setup(t, options) {
   const env = await startV2(options);
   t.after(() => env.cleanup());
+  env.press = 0;
+  const { cmd } = env;
+  const keyUp = body => ["tune", "cw"].includes(body?.cmd) || (body?.cmd === "ptt" && body.value === true);
+  env.cmd = (body, ...rest) => cmd(keyUp(body) && !("window" in body) && !("press" in body)
+    ? { ...body, window: WINDOW, press: ++env.press } : body, ...rest);
+  env.beat = (client = env.a, window = WINDOW, press = Math.max(1, env.press)) => env.call("POST", "/api/heartbeat", { token: client.token, body: { window, press } });
   return env;
 }
 
@@ -512,6 +519,7 @@ test("every route and method follows the table for each permission", async t => 
   const paths = [...new Set(Object.keys(ROUTES).map(route => route.split(" ")[1])), "/api/unknown", "/api/", "/api/v2", "/api/state/"];
   const bodies = { "/api/cmd": { cmd: "freq", value: 7_100_000 }, "/api/rotor": { operation: "park" }, "/api/devices/cmd": { id: "x", command: "read" } };
   const needsControl = Object.keys(bodies);
+  bodies["/api/heartbeat"] = { window: WINDOW, press: 1 };
   let checked = 0;
   for (const url of paths) {
     for (const method of METHODS) {
@@ -1510,11 +1518,11 @@ test("PTT still needs a heartbeat every second", async t => {
   assert.equal((await env.cmd({ cmd: "ptt", value: true })).status, 200);
   for (let i = 0; i < 6; i += 1) {
     await sleep(250);
-    assert.equal((await env.call("POST", "/api/heartbeat", { body: {} })).status, 200);
-    assert.equal((await env.call("POST", "/api/heartbeat", { token: b.token, body: {} })).status, 409);
+    assert.equal((await env.beat()).status, 200);
+    assert.equal((await env.beat(b)).status, 409);
   }
   assert.equal(env.rig.ptt, 1);
-  const beat = setInterval(() => { env.call("POST", "/api/heartbeat", { token: b.token, body: {} }).catch(() => {}); }, 200);
+  const beat = setInterval(() => { env.beat(b).catch(() => {}); }, 200);
   const start = Date.now();
   try { await waitFor(() => env.rig.ptt === 0, 2500); } finally { clearInterval(beat); }
   assert.ok(Date.now() - start >= 700, "only the owner's heartbeats count, and they last one second");
@@ -1524,7 +1532,7 @@ test("a heartbeat never gives or renews control, even while transmitting", async
   let clock = 1_000_000;
   const env = await setup(t, { ...OPEN, now: () => clock });
   const b = env.addClient();
-  const beat = client => env.call("POST", "/api/heartbeat", { token: client.token, body: {} });
+  const beat = client => env.beat(client);
   assert.equal((await beat(env.a)).status, 200);
   assert.equal(env.agent.snapshot("").operator, null);
   await env.freq();
@@ -1767,6 +1775,183 @@ test("the v2 audio service never gets an output device", async t => {
   const legacy = createRemoteAgent({ configDir: temp(t), audio: { input: "Mic", output: "Speakers" } });
   t.after(() => legacy.close());
   assert.deepEqual(outputs, ["", "Speakers"]);
+});
+
+// ---- One window per press (Task 5) ----
+
+const W1 = WINDOW;
+const W2 = "fedcba9876543210fedcba9876543210";
+const ptt = (env, client, value, window, press) => env.call("POST", "/api/cmd", { token: client.token, body: { cmd: "ptt", value, window, press } });
+const heartbeat = (env, client, window, press) => env.call("POST", "/api/heartbeat", { token: client.token, body: { window, press } });
+// Type 3: press and sequence (both uint32 big-endian), then the audio.
+const txFrame = (press, seq = 1) => {
+  const frame = Buffer.alloc(12, 9);
+  frame[0] = 3;
+  frame.writeUInt32BE(press, 1);
+  frame.writeUInt32BE(seq, 5);
+  return frame;
+};
+// Keeps calling `send` every 200 ms until the returned function is called.
+const every200 = send => {
+  const timer = setInterval(() => { Promise.resolve().then(send).catch(() => {}); }, 200);
+  return () => clearInterval(timer);
+};
+
+test("the heartbeat of the window that pressed keeps PTT on for more than a second", async t => {
+  const env = await setup(t, OPEN);
+  assert.equal((await ptt(env, env.a, true, W1, 1)).status, 200);
+  const stop = every200(() => heartbeat(env, env.a, W1, 1));
+  try { await sleep(1800); assert.equal(env.rig.ptt, 1); } finally { stop(); }
+  await waitFor(() => env.rig.ptt === 0, 1600);
+});
+
+test("another window's heartbeat and audio do not keep PTT on", async t => {
+  const env = await setup(t, { ...OPEN, audioService: fakeAudio() });
+  const ws = await env.openAudio(env.a, { window: W2 });
+  assert.equal((await ptt(env, env.a, true, W1, 1)).status, 200);
+  const stop = every200(() => { ws.send(txFrame(1)); return heartbeat(env, env.a, W2, 1); });
+  try { await waitFor(() => env.rig.ptt === 0, 1600); } finally { stop(); }
+});
+
+test("old audio and heartbeats cannot hold a new press of the same window", async t => {
+  const audio = fakeAudio();
+  const env = await setup(t, { ...OPEN, audioService: audio });
+  const ws = await env.openAudio(env.a, { window: W1 });
+  assert.equal((await ptt(env, env.a, true, W1, 1)).status, 200);
+  assert.equal((await ptt(env, env.a, false, W1, 1)).status, 200);
+  assert.equal((await ptt(env, env.a, true, W1, 2)).status, 200);
+  const stop = every200(() => { ws.send(txFrame(1)); return heartbeat(env, env.a, W1, 1); });
+  try { await waitFor(() => env.rig.ptt === 0, 1600); } finally { stop(); }
+  // A frame of the old type is refused too, and no TX audio is ever played in phase 1.
+  ws.send(Buffer.from([2, 0, 0, 0, 1, 9, 9, 9]));
+  assert.equal(JSON.parse((await ws.next(message => message.text?.includes("tx_refused"), 3000)).text).reason, TX_REFUSED);
+  assert.deepEqual(audio.written, []);
+});
+
+test("any window of the client can release PTT, and that closes the window's press number", async t => {
+  const env = await setup(t, OPEN);
+  assert.equal((await ptt(env, env.a, true, W1, 1)).status, 200);
+  assert.equal((await ptt(env, env.a, false, W2, 1)).status, 200);
+  assert.equal(env.rig.ptt, 0);
+  env.rig.log.length = 0;
+  for (const [window, press] of [[W2, 1], [W1, 1]]) assert.equal((await ptt(env, env.a, true, window, press)).status, 409);
+  assert.deepEqual(keyingLines(env.rig), []);
+});
+
+test("another window cannot take over a press, and a late key-down after its release is refused", async t => {
+  const env = await setup(t, OPEN);
+  assert.equal((await ptt(env, env.a, true, W1, 3)).status, 200);
+  env.rig.log.length = 0;
+  for (const press of [3, 4]) assert.deepEqual((await ptt(env, env.a, true, W2, press)).json, { error: "Esta ventana no puede usar esa pulsación." });
+  assert.deepEqual(keyingLines(env.rig), []);
+  assert.equal(env.rig.ptt, 1);
+  assert.equal((await ptt(env, env.a, false, W1, 3)).status, 200);
+  // Released before it was sent: that press, and every older one, can no longer key the radio.
+  assert.equal((await ptt(env, env.a, false, W1, 7)).status, 200);
+  env.rig.log.length = 0;
+  for (const press of [7, 6, 5]) assert.equal((await ptt(env, env.a, true, W1, press)).status, 409);
+  assert.deepEqual(keyingLines(env.rig), []);
+  assert.equal((await ptt(env, env.a, true, W1, 8)).status, 200);
+  assert.equal(env.rig.ptt, 1);
+});
+
+test("tune and CW reserve a press with the same rule", async t => {
+  const env = await setup(t, { ...OPEN, cwEnabled: true, radio: ftx1() });
+  const send = (body, window, press) => env.call("POST", "/api/cmd", { token: env.a.token, body: { ...body, window, press } });
+  const cw = { cmd: "cw", text: "CQ CQ CQ CQ CQ", wpm: 5 };
+  assert.equal((await send(cw, W1, 1)).status, 200);
+  assert.equal(env.agent.snapshot("").cw.active, true);
+  for (const [body, window, press] of [[cw, W2, 2], [{ cmd: "ptt", value: true }, W2, 2], [{ cmd: "tune" }, W2, 2]]) {
+    assert.equal((await send(body, window, press)).status, 409, `${body.cmd} from another window`);
+  }
+  assert.equal((await env.cmd({ cmd: "cwstop" })).status, 200);
+  await waitFor(() => !env.agent.snapshot("").cw.active);
+  assert.equal((await send(cw, W1, 1)).status, 409, "a CW press is used once");
+  assert.equal((await send({ cmd: "tune" }, W1, 1)).status, 409, "a tune cannot reuse it either");
+  assert.equal((await send({ cmd: "tune" }, W1, 2)).status, 200);
+  await waitFor(() => env.agent.snapshot("").tune !== null);
+  // Another window's heartbeat does not keep the tune going.
+  const stop = every200(() => heartbeat(env, env.a, W2, 2));
+  try { await waitFor(() => env.agent.snapshot("").tune === null && env.rig.log.includes("T 0"), 1600); } finally { stop(); }
+  assert.equal((await send({ cmd: "tune" }, W1, 2)).status, 409);
+});
+
+test("another client's stop releases PTT, but only the client can close its own press numbers", async t => {
+  const env = await setup(t, OPEN);
+  const b = env.addClient(null);
+  assert.equal((await ptt(env, env.a, true, W1, 1)).status, 200);
+  assert.equal((await ptt(env, b, false, W1, 5)).status, 200);
+  assert.equal(env.rig.ptt, 0);
+  assert.equal((await ptt(env, env.a, true, W1, 5)).status, 200);
+  assert.equal(env.rig.ptt, 1);
+  // Another client with control cannot hold this client's press either.
+  env.setPermission(b, { transmit: true });
+  const stop = every200(() => heartbeat(env, b, W1, 5));
+  try { await waitFor(() => env.rig.ptt === 0, 1600); } finally { stop(); }
+});
+
+test("a key-up or heartbeat with a missing or invalid window or press is refused; a stop still stops", async t => {
+  const env = await setup(t, { ...OPEN, cwEnabled: true, radio: ftx1() });
+  const bad = [
+    { press: 0 }, { press: 4294967296 }, { press: "1" }, { press: undefined }, { press: 1.5 }, { press: null },
+    { window: W1.toUpperCase() }, { window: W1.slice(2) }, { window: undefined }, { window: 1 }
+  ];
+  env.rig.log.length = 0;
+  for (const change of bad) {
+    const key = { window: W1, press: 1, ...change };
+    for (const body of [{ cmd: "ptt", value: true }, { cmd: "tune" }, { cmd: "cw", text: "CQ" }]) {
+      const reply = await env.call("POST", "/api/cmd", { body: { ...body, ...key } });
+      assert.deepEqual([reply.status, reply.json], [400, { error: "Ventana o pulsación no válida." }], `${body.cmd} ${JSON.stringify(change)}`);
+    }
+    const beat = await env.call("POST", "/api/heartbeat", { body: key });
+    assert.equal(beat.status, 400, `heartbeat ${JSON.stringify(change)}`);
+  }
+  for (const raw of [undefined, "{}", "[]", "x", JSON.stringify({ window: W1, press: 1, extra: 1 })]) {
+    assert.equal((await env.call("POST", "/api/heartbeat", { raw, headers: { "Content-Type": "application/json" } })).status, 400, String(raw));
+  }
+  assert.deepEqual(keyingLines(env.rig), []);
+  assert.equal((await ptt(env, env.a, true, W1, 4294967295)).status, 200);
+  assert.equal((await ptt(env, env.a, false, W1, "1")).status, 200);
+  assert.equal(env.rig.ptt, 0);
+  assert.equal((await ptt(env, env.a, true, W2, 1)).status, 200);
+  assert.equal((await env.cmd({ cmd: "ptt", value: false })).status, 200);
+  assert.equal(env.rig.ptt, 0);
+});
+
+test("closing the audio of the window that holds PTT releases it", async t => {
+  const env = await setup(t, { ...OPEN, audioService: fakeAudio(), heartbeatTimeoutMs: 60_000 });
+  const ws = await env.openAudio(env.a, { window: W1 });
+  assert.equal((await ptt(env, env.a, true, W1, 1)).status, 200);
+  await sleep(300);
+  assert.equal(env.rig.ptt, 1);
+  ws.close();
+  await waitFor(() => env.rig.ptt === 0, 1000);
+});
+
+test("the agent creates no heartbeat: events, audio and state reads do not keep PTT on", async t => {
+  const env = await setup(t, { ...OPEN, audioService: fakeAudio() });
+  const events = await env.openEvents();
+  t.after(() => events.request.destroy());
+  await env.openAudio(env.a, { window: W1 });
+  assert.equal((await ptt(env, env.a, true, W1, 1)).status, 200);
+  const stop = every200(() => env.call("GET", "/api/state"));
+  try { await waitFor(() => env.rig.ptt === 0, 1600); } finally { stop(); }
+});
+
+test("a client's windows are forgotten when its last session ends", async t => {
+  let clock = 0;
+  const env = await setup(t, { ...OPEN, authNow: () => clock });
+  assert.equal((await ptt(env, env.a, true, W1, 1)).status, 200);
+  assert.equal((await ptt(env, env.a, false, W1, 1)).status, 200);
+  clock = 300_000;
+  const second = env.login(env.a);
+  clock = 600_001;
+  env.agent.auth.sweep();
+  assert.equal((await ptt(env, { token: second }, true, W1, 1)).status, 409, "a session is still open");
+  clock = 900_001;
+  env.agent.auth.sweep();
+  const token = env.login(env.a);
+  assert.equal((await ptt(env, { token }, true, W1, 1)).status, 200);
 });
 
 // ---- Closing (F13) ----

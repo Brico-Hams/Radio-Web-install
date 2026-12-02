@@ -29,6 +29,7 @@ const { createFtx } = require("./remote-ftx.cjs");
 const { createAccessStore } = require("./remote-access.cjs");
 const { createAuth } = require("./remote-auth.cjs");
 const { selectLan, createAddressLimiter, createConnectionGuard } = require("./remote-lan.cjs");
+const { createKeying, isKey } = require("./remote-keying.cjs");
 
 const isLoopbackHost = value => value === "localhost" || value === "::1" || /^127\./.test(value);
 
@@ -96,6 +97,7 @@ const V2_PUBLIC_FIELDS = Object.freeze({
 const V2_COMMANDS = Object.freeze(["freq", "mode", "step", "vfo", "split", "level", "func"]);
 // Apart from their stops, these key the radio or arm the amplifier, so the gate is checked first.
 const V2_KEYING = Object.freeze(["ptt", "tune", "cw", "amp"]);
+const PRESS_INVALID = "Ventana o pulsación no válida.";
 
 // Fixed texts: errors that stop the agent from starting never contain values.
 const START_MESSAGES = Object.freeze({
@@ -606,6 +608,8 @@ function createRemoteAgent(options = {}) {
   let stopCount = 0;
   let keyStarts = 0;
   let keyOps = 0;
+  // v2: the window and press that hold the transmission (remote-keying.cjs).
+  const keying = access ? createKeying() : null;
   let networkDown = false;
   let lanTimer = null;
   let pollTimer = null;
@@ -997,6 +1001,7 @@ function createRemoteAgent(options = {}) {
   }
 
   async function pttOff(reason) {
+    keying?.clear();
     stopCount += 1;
     log(`PTT off: ${reason}`);
     if (cwGuard.active()) cwHalt();
@@ -1593,6 +1598,7 @@ function createRemoteAgent(options = {}) {
   // PTT first, then control, then this client's streams and sockets.
   function endClient(clientId) {
     if (owner === clientId) dropControl("acceso terminado");
+    keying.forget(clientId);
     closeLive(clientId);
   }
 
@@ -1796,6 +1802,15 @@ function createRemoteAgent(options = {}) {
     return true;
   }
 
+  // v2: `{ window, press }` of a key-up, heartbeat or release, as a key for remote-keying.cjs; null if either is invalid.
+  const pressKey = (clientId, { window: windowId, press }) => {
+    const key = { clientId, windowId, press };
+    return isKey(key) ? key : null;
+  };
+
+  // Nothing keyed and nothing on its way to the radio.
+  const txIdle = () => keyOps === 0 && !isTransmitting() && hamlibRun === null && !cwGuard.active() && !accessories.snapshot().tuner.tuning;
+
   const isStop = command => (command.cmd === "ptt" && command.value === false) ||
     (command.cmd === "amp" && command.value === "standby") || command.cmd === "cwstop";
 
@@ -1870,13 +1885,19 @@ function createRemoteAgent(options = {}) {
         else startStream(response, clientId);
         return;
       }
-      case "POST /api/heartbeat":
+      case "POST /api/heartbeat": {
+        let body = null;
+        try { body = await readJson(request); } catch { /* refused below */ }
+        if (!stillValid()) { unauthorized(); return; }
         if (ownerActive() && owner !== clientId) { send(response, 409, { error: "Otro operador tiene el control." }); return; }
-        // Keeps a transmission alive, but unlike in legacy mode it never renews control.
+        const key = hasExactly(body, ["window", "press"]) ? pressKey(clientId, body) : null;
+        if (!key) { send(response, 400, { error: PRESS_INVALID }); return; }
+        // Only the press being transmitted, from its own window, keeps it alive. Unlike in legacy mode, it never renews control.
         if (ownerActive() && owner === clientId && allows(clientId, "control") &&
-          ((rig.ptt && agentTx) || hamlibRun || cwGuard.active())) lastBeat = now();
+          ((rig.ptt && agentTx) || hamlibRun || cwGuard.active()) && keying.owns(key)) lastBeat = now();
         send(response, 200, { ok: true });
         return;
+      }
       case "POST /api/v2/control/release": {
         let text = null;
         try { text = await readBody(request); } catch { /* refused below */ }
@@ -1917,9 +1938,15 @@ function createRemoteAgent(options = {}) {
     let failure = null;
     try { body = await readJson(request); } catch (error) { failure = error; }
     if (!stillValid()) { unauthorized(); return; }
-    const command = failure ? null : validateCommand(body, rig);
+    // PTT, tune and CW carry their window and press, which validateCommand does not know.
+    const pressed = ["ptt", "tune", "cw"].includes(body?.cmd);
+    const { window: windowId, press, ...fields } = pressed ? body : {};
+    const command = failure ? null : validateCommand(pressed ? fields : body, rig);
+    const key = pressed ? pressKey(clientId, { window: windowId, press }) : null;
     if (command && isStop(command)) {
-      // Any session may stop. It never takes control, and the state is only for clients that can listen.
+      // Any session may stop, whatever its window and press. A valid one is closed first, so its late key-down is refused.
+      if (key) keying.release(key);
+      // It never takes control, and the state is only for clients that can listen.
       const { status, body: { state, ...result } } = await applyCommand(command, clientId);
       send(response, status, state && stillValid() && allows(clientId, "listen") ? { ...result, state } : result);
       return;
@@ -1935,12 +1962,18 @@ function createRemoteAgent(options = {}) {
       ? remoteOps.guestTxRefusal(access.store.permissionOf(clientId, access.station.id, radioId), { freq: txFreq(), rfpower: rig.levels.rfpower, rigMaxW })
       : remoteOps.guestCommandRefusal({ transmit: false }, command);
     if (refusal) { forbidden(); return; }
+    if (pressed && !key) { send(response, 400, { error: PRESS_INVALID }); return; }
     if (!commandAllowed()) { send(response, 429, { error: "Demasiados comandos." }); return; }
     if (!claimControl(clientId, { label: clientId })) { send(response, 409, { error: "Otro operador tiene el control." }); return; }
+    // A press that ended on its own (a tune or CW that finished) holds nothing any more.
+    if (pressed && txIdle()) keying.clear();
+    if (pressed && !keying.start(key)) { send(response, 409, { error: "Esta ventana no puede usar esa pulsación." }); return; }
     let result;
     if (keys) keyOps += 1;
     try { result = await applyCommand(command, clientId, null, keys ? openTicket(clientId) : null); }
     finally { if (keys) keyOps -= 1; }
+    // A press that failed holds nothing; its number stays used.
+    if (pressed && result.status !== 200 && keying.owns(key)) keying.release(key);
     if (!stillValid()) { unauthorized(); return; }
     const { state, ...rest } = result.body;
     send(response, result.status, state && allows(clientId, "listen") ? { ...rest, state } : rest);

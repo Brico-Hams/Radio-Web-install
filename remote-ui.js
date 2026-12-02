@@ -2,6 +2,7 @@
 (() => {
   const TOKEN_KEY = "radicodex.remote.token";
   const CLIENT_KEY = "radicodex.remote.client";
+  const V2_KEY = "radicodex.remote.v2";
   const LOCK_KEY = "bricohams.remote.lock";
   const BAND_KEY = "bricohams.remote.band.";
   const FREQ_MIN = 30_000;
@@ -55,10 +56,15 @@
   const $ = id => document.getElementById(id);
 
   const params = new URLSearchParams(location.hash.slice(1));
-  if (params.get("token")) sessionStorage.setItem(TOKEN_KEY, params.get("token"));
+  if (params.get("token")) {
+    sessionStorage.setItem(TOKEN_KEY, params.get("token"));
+    // v2 (multi-operator agent): set by the link, like the token, so a reload keeps it.
+    sessionStorage.setItem(V2_KEY, params.get("v") === "2" ? "1" : "");
+  }
   // "fp" (certificate fingerprint) is only for the Android app; the browser just drops it.
   if (params.has("token") || params.has("fp")) history.replaceState(null, "", location.pathname + location.search);
   const token = sessionStorage.getItem(TOKEN_KEY) || "";
+  const v2 = sessionStorage.getItem(V2_KEY) === "1";
   let clientId = sessionStorage.getItem(CLIENT_KEY);
   if (!clientId) {
     clientId = [...crypto.getRandomValues(new Uint8Array(12))].map(byte => byte.toString(16).padStart(2, "0")).join("");
@@ -67,6 +73,8 @@
 
   const view = {
     state: null, linkUp: false, events: null, aliveAt: null, seenAt: null, ptt: false, wantPtt: false, heartbeat: null, freqLockUntil: 0, freqTarget: null, freqTimer: null,
+    // v2: `{ window, press }` of the current PTT or tune press; null otherwise and in legacy mode.
+    pressKey: null,
     locked: false, editing: false, tuneBusy: false, tune: RemoteTuneUI.createTuneTracker(),
     log: [], last: { freq: null, mode: null, ptt: false, txSeconds: 0 }, freqLogTimer: null, bandPending: "", bandTimer: null,
     sliderHold: {}, sliderTimers: {}
@@ -713,9 +721,12 @@
     renderTrust();
   }
 
+  // In v2, a heartbeat names its press; it only keeps that press on, and only from this window.
+  const beatBody = () => JSON.stringify(view.pressKey || {});
+
   function startTuneBeat() {
     if (view.tuneBeat) return;
-    view.tuneBeat = setInterval(() => { api("api/heartbeat", { method: "POST", body: "{}" }).catch(() => {}); }, 250);
+    view.tuneBeat = setInterval(() => { api("api/heartbeat", { method: "POST", body: beatBody() }).catch(() => {}); }, 250);
   }
 
   function stopTuneBeat() {
@@ -752,15 +763,16 @@
     if (viaVox !== true && vox.isArmed() && vox.buttonPressed()) return false;
     if (view.wantPtt || $("ptt").disabled || view.locked) return false;
     view.wantPtt = true;
+    view.pressKey = keying?.next() ?? null;
     try {
-      await command({ cmd: "ptt", value: true });
+      await command({ cmd: "ptt", value: true, ...view.pressKey });
       if (!view.wantPtt) { pttSendOff(); return false; }
       setPttUi(true);
       startTx();
       notify("");
       clearInterval(view.heartbeat);
       view.heartbeat = setInterval(() => {
-        api("api/heartbeat", { method: "POST", body: "{}" }).catch(() => {});
+        api("api/heartbeat", { method: "POST", body: beatBody() }).catch(() => {});
       }, 250);
       return true;
     } catch (error) {
@@ -776,7 +788,7 @@
     fetch("api/cmd", {
       method: "POST", keepalive: true,
       headers: { Authorization: `Bearer ${token}`, "X-Client-Id": clientId, "Content-Type": "application/json" },
-      body: JSON.stringify({ cmd: "ptt", value: false })
+      body: JSON.stringify({ cmd: "ptt", value: false, ...view.pressKey })
     }).catch(() => {});
   }
 
@@ -832,6 +844,8 @@
 
   // ---- Remote audio (RX playback, TX capture, audio-passband waterfall) ----
   const Core = window.RemoteAudioCore;
+  // v2: this page load's window, only in memory (see createWindowKeying).
+  const keying = v2 ? Core.createWindowKeying(crypto.getRandomValues(new Uint8Array(16))) : null;
   const audio = {
     on: false, ctx: null, ws: null, decoder: null, node: null, gain: null, analyser: null, hello: null, scope: "",
     txSupported: false, encoder: null, mic: null, txSeq: 0, txActive: false, micBuffer: new Float32Array(960), micFill: 0,
@@ -1009,10 +1023,11 @@
       gain.connect(ctx.destination);
       Object.assign(audio, { node, analyser, gain, bins: null, hello: null, rxSeq: 0, txSeq: 0 });
       audio.decoder = makeDecoder();
-      const ws = new WebSocket(audioSocketUrl());
+      // v2 offers the session as a protocol; the local client replaces its key with the agent's session (Task 7).
+      const ws = new WebSocket(audioSocketUrl(), v2 ? ["radicodex-v2", `auth.${token}`] : undefined);
       ws.binaryType = "arraybuffer";
       audio.ws = ws;
-      ws.onopen = () => ws.send(JSON.stringify({ type: "auth", token, cid: clientId }));
+      ws.onopen = () => ws.send(JSON.stringify(v2 ? { type: "auth", window: keying.windowId } : { type: "auth", token, cid: clientId }));
       ws.onmessage = onAudioMessage;
       ws.onclose = () => { if (audio.ws === ws && audio.on) { stopAudio(); audioNote("No se pudo conectar el audio."); } };
       audio.on = true;
@@ -1126,10 +1141,10 @@
       if (!audio.encoder || audio.encoder.state === "closed") {
         audio.encoder = new AudioEncoder({
           output: chunk => {
-            if (!audio.txActive || !txAllowed() || chunk.byteLength > Core.MAX_MESSAGE - 5) return;
+            if (!audio.txActive || !txAllowed() || chunk.byteLength > Core.MAX_MESSAGE - (v2 ? 9 : 5) || (v2 && !view.pressKey)) return;
             const packet = new Uint8Array(chunk.byteLength);
             chunk.copyTo(packet);
-            audio.ws.send(Core.buildFrame(Core.TYPE_TX, audio.txSeq++, packet));
+            audio.ws.send(v2 ? Core.buildTxFrameV2(view.pressKey.press, audio.txSeq++, packet) : Core.buildFrame(Core.TYPE_TX, audio.txSeq++, packet));
           },
           error: () => { audio.encoder = null; }
         });
@@ -1618,8 +1633,9 @@
       view.tuneBusy = true;
       refreshControls();
       // The agent aborts a tune whose client stops sending heartbeats, so they start before the request.
+      view.pressKey = keying?.next() ?? null;
       startTuneBeat();
-      const started = await run({ cmd: "tune" });
+      const started = await run({ cmd: "tune", ...view.pressKey });
       if (!started) stopTuneBeat();
       setTimeout(() => { view.tuneBusy = false; refreshControls(); }, 2000);
     });
@@ -1674,7 +1690,7 @@
     })[key].trim().toUpperCase());
     const send = text => {
       if (view.locked || !text.trim() || !view.state?.cw?.enabled) return;
-      run({ cmd: "cw", text, wpm: Number($("cw-wpm").value) || 20 });
+      run({ cmd: "cw", text, wpm: Number($("cw-wpm").value) || 20, ...keying?.next() });
     };
     const stop = () => run({ cmd: "cwstop" });
     const holder = $("cw-memories");
