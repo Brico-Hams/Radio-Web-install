@@ -111,12 +111,14 @@ const START_MESSAGES = Object.freeze({
   RELAY_NOT_ALLOWED: "El modo nuevo no admite relé. Quita su configuración para arrancar.",
   TLS_REQUIRED: "El modo nuevo siempre usa TLS. Quita --no-tls para arrancar.",
   LISTEN_LIVE_NOT_ALLOWED: "El modo nuevo no admite la escucha pública. Desactiva listenLive para arrancar.",
-  HOST_NOT_ALLOWED: "El modo nuevo solo escucha en la interfaz elegida. Quita la dirección indicada para arrancar.",
+  HOST_NOT_ALLOWED: "El modo nuevo solo escucha en la interfaz elegida. Quita la dirección indicada o, en la estación, elige la escucha en la red local.",
+  SETUP_NOT_ALLOWED: "En el modo nuevo, la estación no se configura por red. Configúrala en el propio equipo.",
   LAN_UNREADABLE: "No se pueden leer las interfaces de red.",
   LAN_CHANGED: "La red elegida ha cambiado antes de arrancar.",
   LISTEN_FAILED: "No se puede escuchar en la interfaz elegida. Comprueba si el puerto está ocupado."
 });
-const startError = code => Object.assign(new Error(START_MESSAGES[code]), { code });
+// `status` lets the station's page show the message.
+const startError = code => Object.assign(new Error(START_MESSAGES[code]), { code, status: 409 });
 
 const hasExactly = (value, keys) => value !== null && typeof value === "object" && !Array.isArray(value) &&
   Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
@@ -2803,6 +2805,6 @@ if (require.main === module) {
 }
 
 module.exports = {
-  createRemoteAgent, loadAccess, readAccessMode, v2StartupLines, V2_ROUTES,
+  createRemoteAgent, loadAccess, readAccessMode, startError, v2StartupLines, V2_ROUTES,
   parseArgs, validateCommand, parseRawMeter, parsePower, parseRadioInfo, MODES
 };

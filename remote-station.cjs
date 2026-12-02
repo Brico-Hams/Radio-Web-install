@@ -491,24 +491,33 @@ function createStation(options = {}) {
     starting = true;
     failure = null;
     try {
+      // Checked before rigctld can reach the radio. v2 chooses its own address, and these settings would contradict it.
+      const { readAccessMode, startError } = require("./remote-agent.cjs");
+      const v2 = readAccessMode(configDir) === "v2";
+      if (v2 && config.relay) throw startError("RELAY_NOT_ALLOWED");
+      if (v2 && config.listen === "local") throw startError("HOST_NOT_ALLOWED");
       const plan = buildPlan(config, { catalog, find });
       external = plan.rig ? null : plan.agent;
       if (plan.rig) rig = createManaged({ ...plan.rig, spawn, log, backoff });
       if (plan.rotor) rotor = createManaged({ ...plan.rotor, spawn, log, backoff });
-      rig?.start();
-      rotor?.start();
-      if (plan.openDelayMs) await sleep(plan.openDelayMs);
       const lan = config.listen === "lan";
       const radioEntry = findRadio(config.radio, catalog);
-      agent = createAgent({
-        configDir, host: lan ? "0.0.0.0" : "127.0.0.1", port: config.agentPort, tls: lan,
+      const newAgent = () => createAgent({
+        configDir, port: config.agentPort,
+        ...(v2 ? {} : { host: lan ? "0.0.0.0" : "127.0.0.1", tls: lan, relay: config.relay || undefined }),
         rigctldHost: plan.agent.rigctldHost, rigctldPort: plan.agent.rigctldPort,
         rotor: plan.rotor ? rotorAgentConfig(config.rotor, catalog) : undefined,
         radioScope: radioEntry?.scope, radioCat: radioEntry?.cat, radioId: radioEntry?.id, radio: radioEntry, tunerKind: config.tunerKind,
         socketFactory: options.socketFactory,
         onRigctldHung: plan.rig ? () => emergencyStop({ cat: radioEntry?.cat || null, tunerKind: config.tunerKind || "internal", target: plan.agent }) : undefined,
-        relay: config.relay || undefined, audio: config.audio, log
+        audio: config.audio, log
       });
+      // A v2 agent does all its checks when it is created, which opens nothing.
+      if (v2) agent = newAgent();
+      rig?.start();
+      rotor?.start();
+      if (plan.openDelayMs) await sleep(plan.openDelayMs);
+      if (!v2) agent = newAgent();
       await agent.start();
       active = config;
       running = true;
@@ -540,6 +549,8 @@ function createStation(options = {}) {
 
   function links() {
     if (!agent || !active) return null;
+    // v2 has no tokens, and its clients are enrolled separately.
+    if (agent.spki) return { console: [], android: [], relay: null };
     const port = active.agentPort;
     const hosts = active.listen === "lan" ? lanAddresses() : ["127.0.0.1"];
     const fragment = `#token=${agent.token}${agent.tls ? `&fp=${agent.fingerprint}` : ""}`;
@@ -798,6 +809,9 @@ async function runHeadless(argv = process.argv.slice(2)) {
     printLinks(await controller.start());
     return controller;
   }
+  // The setup page listens on every interface, which v2 never allows.
+  const { readAccessMode, startError } = require("./remote-agent.cjs");
+  if (readAccessMode(configDir) === "v2") throw startError("SETUP_NOT_ALLOWED");
   const pin = generatePin();
   const tlsIdentity = require("./remote-tls.cjs").ensure(configDir);
   setup = createSetupServer({ controller: Object.assign(Object.create(controller), { mode: "setup" }), pin, tlsIdentity, log });

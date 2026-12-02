@@ -7,6 +7,7 @@ const crypto = require("node:crypto");
 const { EventEmitter } = require("node:events");
 const fs = require("node:fs");
 const net = require("node:net");
+const os = require("node:os");
 const path = require("node:path");
 const tls = require("node:tls");
 const remoteAgent = require("../remote-agent.cjs");
@@ -177,6 +178,14 @@ test("v2 refuses to start without one valid LAN address, and loopback needs the 
   refusesToStart(t, dir, "LAN_INTERFACE_MISSING");
   // Without the option, the interfaces are the PC's own ones, and this name does not exist there.
   refusesToStart(t, install({ dir: temp(t) }), "LAN_INTERFACE_UNKNOWN", { interfaces: undefined });
+  // Even if the system reports this name with a loopback address, only the test option accepts it.
+  const real = os.networkInterfaces;
+  os.networkInterfaces = () => loopback();
+  try {
+    refusesToStart(t, install({ dir: temp(t) }), "LAN_ADDRESS_NOT_ALLOWED", { interfaces: undefined });
+  } finally {
+    os.networkInterfaces = real;
+  }
 });
 
 test("v2 serves exactly one station with its radio", t => {
@@ -326,7 +335,20 @@ test("slow peers are disconnected, but event streams and audio are not", async t
   assert.equal((await env.freq()).status, 200);
   await waitFor(() => events.text.includes("7100000"));
   assert.equal(ws.closed, false);
-  assert.deepEqual([env.agent.server.maxHeadersCount > 0, env.agent.server.timeout], [true, 0]);
+  assert.equal(events.request.destroyed, false);
+});
+
+test("requests with too many or too long headers are refused", async t => {
+  const env = await setup(t);
+  for (const headers of [`X: ${"a".repeat(20_000)}\r\n`, "a:b\r\n".repeat(3000)]) {
+    const socket = await env.connect();
+    let text = "";
+    socket.on("data", chunk => { text += chunk; });
+    const closed = new Promise(resolve => socket.on("close", resolve));
+    socket.write(`GET /api/state HTTP/1.1\r\nHost: x\r\n${headers}\r\n`);
+    await closesWithin(closed, "the connection");
+    assert.match(text, /^HTTP\/1\.1 431 /);
+  }
 });
 
 const LAN_CHANGES = {
@@ -731,4 +753,1113 @@ test("the four public routes share 30 requests per minute and address, whatever 
   assert.equal((await env.cmd({ cmd: "ptt", value: false })).status, 200);
   clock = 60_000;
   assert.equal((await post(env, "session", {})).status, 400);
+});
+
+// ---- Live connections (F5) ----
+
+// Records what the radio client is told, and whether someone still had control at that moment.
+function watchStops(env) {
+  const stops = [];
+  const { setPtt } = env.agent.client;
+  env.agent.client.setPtt = function (on, ...rest) {
+    if (!on) stops.push(env.agent.snapshot("").operator);
+    return setPtt.call(this, on, ...rest);
+  };
+  return stops;
+}
+
+test("revocation closes events and audio and releases control", async t => {
+  const env = await setup(t, { audioService: fakeAudio() });
+  const { a, agent } = env;
+  const b = env.addClient();
+  let response;
+  let socket;
+  agent.server.on("request", (_, found) => { response = found; });
+  agent.server.on("upgrade", (_, found) => { socket = found; });
+  const events = await env.openEvents(a);
+  const stream = response;
+  const ws = await env.openAudio(a);
+  await env.freq(a);
+  const other = await env.openEvents(b);
+  const stops = watchStops(env);
+  agent.store.revokeClient(a.id);
+  // All of this happens before revokeClient returns: first the stop, with control still held, and then the rest.
+  assert.deepEqual(stops, ["other"]);
+  assert.equal(agent.snapshot("").operator, null);
+  assert.deepEqual([stream.destroyed, socket.writableEnded], [true, true]);
+  await closesBoth(events, ws);
+  assert.equal((await env.call("GET", "/api/state", { token: a.token })).status, 401);
+  assert.equal((await env.freq(b)).status, 200);
+  assert.equal(other.request.destroyed, false);
+  assert.ok(env.rig.log.includes("T 0"));
+});
+
+test("revocation does not wait for the radio", async t => {
+  const env = await setup(t, { audioService: fakeAudio() });
+  const events = await env.openEvents();
+  const ws = await env.openAudio();
+  await env.freq();
+  const hold = env.rig.hold(/^T 0$/);
+  env.agent.store.revokeOperator(env.a.operatorId);
+  await closesBoth(events, ws);
+  assert.equal(env.agent.snapshot("").operator, null);
+  await hold.seen;
+  hold.release();
+});
+
+test("revocation stops a tune or CW in progress", async t => {
+  const open = { txEnabled: true, txGate: () => null, permission: { transmit: true } };
+  for (const [options, body, active, stop] of [
+    [{}, { cmd: "tune" }, state => state.tune !== null, "T 0"],
+    [{ cwEnabled: true, radio: ftx1() }, { cmd: "cw", text: "CQ CQ CQ CQ CQ", wpm: 5 }, state => state.cw.active, "W KY00; 0"]
+  ]) {
+    const env = await setup(t, { ...open, ...options });
+    assert.equal((await env.cmd(body)).status, 200);
+    assert.equal(active(env.agent.snapshot("")), true);
+    env.rig.log.length = 0;
+    env.agent.store.revokeClient(env.a.id);
+    await waitFor(() => env.rig.log.includes(stop) && !active(env.agent.snapshot("")));
+    await waitFor(() => env.rig.log.includes("T 0"));
+  }
+});
+
+test("renewing the session keeps connections open, and they close when the last one expires", async t => {
+  let clock = 0;
+  const env = await setup(t, { authNow: () => clock, audioService: fakeAudio() });
+  let response;
+  let socket;
+  env.agent.server.on("request", (_, found) => { response = found; });
+  env.agent.server.on("upgrade", (_, found) => { socket = found; });
+  const events = await env.openEvents();
+  const stream = response;
+  const ws = await env.openAudio();
+  clock = 599_999;
+  const token = env.login(env.a);
+  await env.freq({ ...env.a, token });
+  clock = 600_001;
+  env.agent.auth.sweep();
+  assert.equal((await env.call("GET", "/api/state")).status, 401, "the first session has expired");
+  const seen = events.text.length;
+  await waitFor(() => events.text.length > seen);
+  assert.deepEqual([ws.closed, env.agent.snapshot("").operator], [false, "other"]);
+  clock = 1_199_999;
+  const stops = watchStops(env);
+  env.agent.auth.sweep();
+  assert.deepEqual([stops, env.agent.snapshot("").operator], [["other"], null]);
+  // Closed by the end of the session itself, before any timer runs.
+  assert.deepEqual([stream.destroyed, socket.writableEnded], [true, true]);
+  await closesBoth(events, ws);
+});
+
+test("losing listen closes events and audio, and losing control only releases control", async t => {
+  const env = await setup(t, { audioService: fakeAudio() });
+  const b = env.addClient();
+  const other = [await env.openEvents(b), await env.openAudio(b)];
+  const events = await env.openEvents();
+  const ws = await env.openAudio();
+  const stops = watchStops(env);
+  for (const permission of [{ control: false }, { control: true, radios: [] }, { listen: false }]) {
+    env.setPermission(env.a, { control: true });
+    assert.equal((await env.freq()).status, 200);
+    stops.length = 0;
+    env.setPermission(env.a, permission);
+    // Immediately, without waiting for the timer that reviews every client.
+    assert.deepEqual([stops, env.agent.snapshot("").operator], [["other"], null]);
+    if (permission.control === false) {
+      const seen = events.text.length;
+      await waitFor(() => events.text.length > seen);
+      assert.equal(ws.closed, false);
+      assert.equal((await env.freq()).status, 403);
+      assert.equal((await env.freq(b)).status, 200);
+      assert.equal((await env.call("POST", "/api/v2/control/release", { token: b.token })).status, 200);
+      continue;
+    }
+    await closesBoth(events, ws);
+    assert.equal((await env.call("GET", "/api/state")).status, 403);
+    break;
+  }
+  assert.deepEqual([other[0].request.destroyed, other[1].closed], [false, false]);
+});
+
+test("losing listen while holding control releases the radio first", async t => {
+  const env = await setup(t);
+  await env.freq();
+  const stops = watchStops(env);
+  env.setPermission(env.a, { listen: false, control: true, transmit: true });
+  assert.deepEqual([stops, env.agent.snapshot("").operator], [["other"], null]);
+});
+
+for (const [name, breakAccess] of Object.entries({
+  "permissions changed without a notification": store => { store.permissionOf = () => null; },
+  "permissions cannot be read": store => { store.permissionOf = () => { throw new Error(LEGACY_TOKEN); }; },
+  "clients cannot be read": store => { store.getClient = () => { throw new Error(LEGACY_TOKEN); }; }
+})) {
+  test(`a missed notification cannot keep access open: ${name}`, async t => {
+    const audio = fakeAudio();
+    const env = await setup(t, { audioService: audio, aliveMs: 5 });
+    let response;
+    env.agent.server.on("request", (_, found) => { response = found; });
+    const events = await env.openEvents();
+    const streamResponse = response;
+    const ws = await env.openAudio();
+    await env.freq();
+    audio.packet();
+    await ws.next(message => message.binary);
+    const stops = watchStops(env);
+    const written = [];
+    streamResponse.write = text => written.push(text);
+    ws.messages.length = 0;
+    breakAccess(env.agent.store);
+    // Checked when it is sent, before any timer runs.
+    audio.packet();
+    await closesBoth(events, ws);
+    assert.deepEqual(ws.messages.filter(message => message.binary), []);
+    assert.deepEqual(written, []);
+    await waitFor(() => env.agent.snapshot("").operator === null);
+    assert.equal(stops[0], "other");
+    assert.ok(!env.logs.join("\n").includes(LEGACY_TOKEN));
+  });
+}
+
+test("a listener that fails does not stop the agent from ending the client's access", async t => {
+  const env = await setup(t, { audioService: fakeAudio() });
+  const events = await env.openEvents();
+  const ws = await env.openAudio();
+  await env.freq();
+  env.agent.auth.onClientEnd(() => { throw new Error("broken"); });
+  env.agent.client.setPtt = () => { throw new Error("broken"); };
+  assert.throws(() => env.agent.store.revokeClient(env.a.id), /broken/);
+  assert.equal(env.agent.snapshot("").operator, null);
+  await closesBoth(events, ws);
+  delete env.agent.client.setPtt;
+});
+
+test("a client's oldest stream or socket makes room for a new one, and there are limits for all clients", async t => {
+  const env = await setup(t, { audioService: fakeAudio() });
+  const own = [];
+  for (let i = 0; i < 4; i += 1) own.push(await env.openEvents());
+  const fifth = await env.openEvents();
+  await closesWithin(own[0].closed, "the oldest stream");
+  assert.deepEqual([...own.slice(1), fifth].map(events => [events.status, events.request.destroyed]), Array(4).fill([200, false]));
+  const clients = Array.from({ length: 8 }, () => env.addClient());
+  for (const client of clients.slice(0, 7)) for (let i = 0; i < 4; i += 1) assert.equal((await env.openEvents(client)).status, 200);
+  assert.equal((await env.openEvents(clients[7])).status, 429);
+
+  const first = await env.openAudio();
+  await env.openAudio();
+  const third = await env.openAudio();
+  assert.equal(await first.waitClose(), 4408);
+  assert.equal(third.closed, false);
+  for (const client of clients.slice(0, 3)) { await env.openAudio(client); await env.openAudio(client); }
+  assert.equal((await env.openSocket({ "Sec-WebSocket-Protocol": env.protocols(clients[4]) })).status, 429);
+});
+
+test("a stream that stops reading is closed instead of storing data", async t => {
+  const env = await setup(t);
+  let response;
+  env.agent.server.on("request", (_, found) => { response = found; });
+  const events = await env.openEvents();
+  Object.defineProperty(response, "writableLength", { value: 256 * 1024 + 1 });
+  await env.freq();
+  await closesWithin(events.closed, "the stream");
+});
+
+// ---- Access that ends in the middle of something (F4) ----
+
+test("access that ends while the body is being read has no effect on the radio", async t => {
+  const env = await setup(t);
+  for (const [end, status, client] of [
+    [item => env.agent.store.revokeClient(item.id), 401, env.addClient()],
+    [item => env.setPermission(item, { control: false }), 403, env.addClient()],
+    [item => env.setPermission(item, { listen: false }), 403, env.addClient()]
+  ]) {
+    const body = { cmd: "freq", value: 7_100_000 };
+    const slow = await env.callSlowly("POST", "/api/cmd", {
+      token: client.token, body, headers: { "Content-Type": "application/json", "Content-Length": JSON.stringify(body).length }
+    });
+    // The agent has authenticated this request once it has the headers, so it is now waiting for the body.
+    const received = new Promise(resolve => env.agent.server.once("request", resolve));
+    await received.catch(() => {});
+    end(client);
+    slow.finish();
+    assert.equal((await slow.reply).status, status);
+    assert.deepEqual(env.rig.log.filter(line => line.startsWith("F ")), []);
+    assert.equal(env.agent.snapshot("").operator, null);
+  }
+});
+
+test("access that ends during a radio command does not give control back", async t => {
+  const env = await setup(t);
+  const b = env.addClient();
+  for (const end of [() => env.setPermission(env.a, { control: false, listen: false }), () => env.agent.store.revokeClient(env.a.id)]) {
+    env.setPermission(env.a, { control: true });
+    const hold = env.rig.hold(/^F 7100000$/);
+    const reply = env.freq();
+    await hold.seen;
+    end();
+    hold.release();
+    const { status, json } = await reply;
+    assert.ok([200, 401].includes(status));
+    assert.equal(json.state, undefined, "the state is only for clients that can listen");
+    assert.equal(env.agent.snapshot("").operator, null);
+    assert.equal((await env.freq(b)).status, 200);
+    assert.equal((await env.call("POST", "/api/v2/control/release", { token: b.token })).status, 200);
+  }
+});
+
+test("access that ends while audio is being opened gets no audio", async t => {
+  const audio = fakeAudio();
+  const env = await setup(t, { audioService: audio });
+  for (const end of [client => env.agent.store.revokeClient(client.id), client => env.setPermission(client, { listen: false })]) {
+    const client = env.addClient();
+    const ws = await env.openSocket({ "Sec-WebSocket-Protocol": env.protocols(client) });
+    assert.equal(ws.status, 101);
+    end(client);
+    ws.sendJson({ type: "auth", window: WINDOW });
+    assert.equal(await ws.waitClose(), 4401);
+    assert.deepEqual([ws.messages, audio.subscribers.size], [[], 0]);
+  }
+});
+
+// ---- The transmit gate (F1) ----
+
+const OPEN = { txEnabled: true, txGate: () => null, permission: { control: true, transmit: true } };
+
+test("v2 never transmits in phase 1", async t => {
+  const env = await setup(t, { txEnabled: true, cwEnabled: true, config: { txEnabled: true, txGate: null }, permission: { control: true, transmit: true } });
+  for (const body of [{ cmd: "ptt", value: true }, { cmd: "tune" }, { cmd: "cw", text: "CQ" }, { cmd: "amp", value: "operate" }]) {
+    const reply = await env.cmd(body);
+    assert.deepEqual([reply.status, reply.json], [403, { error: TX_REFUSED }], body.cmd);
+  }
+  for (const body of [
+    { cmd: "func", name: "TUNER", on: true }, { cmd: "func", name: "TUNER", on: false }, { cmd: "level", name: "RFPOWER", value: 1 },
+    { cmd: "setting" }, { cmd: "power" }, { cmd: "raw", value: "TX1" }, { cmd: "__proto__" }, { cmd: ["ptt"], value: true }, {}
+  ]) assert.equal((await env.cmd(body)).status, 403, JSON.stringify(body));
+  for (const body of [{ cmd: "mode", value: "LSB" }, { cmd: "step", value: 100 }, { cmd: "split", value: false }, { cmd: "vfo", value: "A" },
+    { cmd: "level", name: "AF", value: 0.3 }, { cmd: "func", name: "NB", on: true }]) {
+    assert.equal((await env.cmd(body)).status, 200, JSON.stringify(body));
+  }
+  assert.deepEqual(keyingLines(env.rig), []);
+  assert.equal((await env.cmd({ cmd: "ptt", value: false })).status, 200);
+});
+
+test("with the default gate, the radio client refuses every keying command and sends every stop", async t => {
+  const radio = ftx1();
+  const env = await setup(t, { txEnabled: true, radioId: radio.id, radio, radioCat: radio.cat, rawIdleMs: 50 });
+  const { client } = env.agent;
+  const keying = [
+    () => client.setPtt(true), () => client.setPtt(true, { priority: true }), () => client.tune(), () => client.sendMorse("CQ"),
+    () => client.sendKeyer("KM1TEST;"), () => client.sendKeyer("KY05;"), () => client.setFunc("TUNER", true), () => client.setLevel("RFPOWER", 1),
+    ...["AC123", "AC103", "AC101", "PS0", "EX0101011"].map(line => () => client.sendRaw(line)),
+    // A raw read sends the same string to the radio, so it can key it too.
+    ...["AC123", "AC103", "EX010101"].map(line => () => client.sendRaw(line, { read: true })),
+    ...["T 1", "T 3", "\\set_ptt 1", "+T 1", "T 0\nT 1", " T 1", "U VOX 1", "U TUNER 2", "W TX1; 0", "W TX1; ;", "W MX1; 0", "w TX1;", "G TUNE ", ""]
+      .map(line => () => client.send(line))
+  ];
+  for (const command of keying) await assert.rejects(command(), { message: TX_REFUSED }, String(command));
+  assert.deepEqual(keyingLines(env.rig), []);
+  env.rig.log.length = 0;
+  await Promise.all([
+    client.setPtt(false), client.sendRaw("TX0"), client.sendRaw("AC120"), client.sendRaw("AC100"), client.sendKeyer("KY00;"), client.setFunc("TUNER", false)
+  ]);
+  for (const line of ["T 0", "W TX0; 0", "W AC120; 0", "W AC100; 0", "W KY00; 0", "U TUNER 0"]) assert.ok(env.rig.log.includes(line), line);
+});
+
+test("only null opens the gate, and stops never ask it", async t => {
+  let gate = () => null;
+  const env = await setup(t, { ...OPEN, txGate: () => gate() });
+  for (const [name, closed] of Object.entries({
+    throws: () => { throw new Error(LEGACY_TOKEN); }, undefined: () => undefined, false: () => false, zero: () => 0, empty: () => "",
+    object: () => ({}), promise: () => Promise.resolve(null), true: () => true
+  })) {
+    gate = closed;
+    const reply = await env.cmd({ cmd: "ptt", value: true });
+    assert.deepEqual([reply.status, reply.json], [403, { error: TX_REFUSED }], name);
+    await assert.rejects(env.agent.client.setPtt(true), { message: TX_REFUSED });
+  }
+  gate = () => "Closed for this test.";
+  assert.deepEqual((await env.cmd({ cmd: "ptt", value: true })).json, { error: "Closed for this test." });
+  assert.deepEqual(keyingLines(env.rig), []);
+  gate = () => null;
+  assert.equal((await env.cmd({ cmd: "ptt", value: true })).status, 200);
+  gate = () => assert.fail("stops must not ask the gate");
+  for (const body of [{ cmd: "cwstop" }, { cmd: "amp", value: "standby" }, { cmd: "ptt", value: false }]) assert.equal((await env.cmd(body)).status, 200);
+  assert.equal(env.rig.ptt, 0);
+  assert.equal((await env.call("POST", "/api/v2/control/release")).status, 200);
+});
+
+test("legacy mode has no gate, so it can still transmit", async t => {
+  const { createServer } = net;
+  const lines = [];
+  const radio = createServer(socket => {
+    socket.on("error", () => {});
+    socket.on("data", chunk => {
+      for (const line of String(chunk).split("\n").filter(Boolean)) { lines.push(line); socket.write("RPRT 0\n"); }
+    });
+  });
+  await new Promise(resolve => radio.listen(0, "127.0.0.1", resolve));
+  const agent = createRemoteAgent({ configDir: temp(t), port: 0, rigctldPort: radio.address().port, txGate: () => "closed" });
+  t.after(async () => { await agent.close(); radio.close(); });
+  await agent.start();
+  await waitFor(() => agent.client.connected);
+  await agent.client.setPtt(true);
+  await agent.client.tune();
+  assert.deepEqual(lines.filter(line => ["T 1", "G TUNE"].includes(line)), ["T 1", "G TUNE"]);
+});
+
+// How to reach each keying path, the line it sends, and how many times the gate is checked before that line: once per
+// layer of protection. If a layer is removed, the radio is keyed too early and the test fails.
+const tunerAccessory = { accessories: { tuner: { device: "hamlib-rig-tune", ratedPowerW: 10 } } };
+const cwBody = { cmd: "cw", text: "CQ" };
+const KEYING_PATHS = {
+  ptt: { body: { cmd: "ptt", value: true }, line: /^T 1$/, checks: 5 },
+  "Hamlib tune": { body: { cmd: "tune" }, line: /^G TUNE$/, checks: 5 },
+  "raw CAT tune (ATAS)": { body: { cmd: "tune" }, line: /^W AC123; 0$/, checks: 6, cat: true, options: { tunerKind: "atas" } },
+  "raw CAT tune (internal)": { body: { cmd: "tune" }, line: /^W AC103; 0$/, checks: 6, cat: true, options: { tunerKind: "internal" } },
+  "accessory tuner over Hamlib": { body: { cmd: "tune" }, line: /^G TUNE$/, checks: 6, options: { config: tunerAccessory } },
+  "accessory tuner over raw CAT": { body: { cmd: "tune" }, line: /^W AC103; 0$/, checks: 7, cat: true, options: { config: tunerAccessory } },
+  "CW over Hamlib": { body: cwBody, line: /^b CQ$/, checks: 5, options: { cwEnabled: true, radio: findRadio("icom-ic-7300") } },
+  "CW memory": { body: cwBody, line: /^W KM5CQ; 0$/, checks: 5, stop: "W KY00; 0", options: { cwEnabled: true, radio: ftx1() } }
+};
+
+async function startPath(t, { cat, options }, gate) {
+  const radio = cat ? { radioCat: ftx1().cat, radioId: "yaesu-ftx-1", rawIdleMs: 30, tuneWatchMs: 30, tunePollMs: 5 } : {};
+  const env = await setup(t, { ...OPEN, ...radio, ...options, txGate: gate });
+  // The accessory tuner refuses to start until it knows the power.
+  await waitFor(() => env.agent.snapshot("").levels.rfpower !== null);
+  return env;
+}
+
+for (const [name, item] of Object.entries(KEYING_PATHS)) {
+  test(`every check of this path can refuse it on its own: ${name}`, async t => {
+    let left = 0;
+    const env = await startPath(t, item, () => { left -= 1; return left >= 0 ? null : "closed"; });
+    for (let passed = 0; passed < item.checks; passed += 1) {
+      left = passed;
+      const { status } = await env.cmd(item.body);
+      assert.deepEqual([passed, status, keyingLines(env.rig)], [passed, 403, []]);
+      await waitFor(() => env.agent.snapshot("").tune === null && !env.agent.snapshot("").ptt);
+    }
+    left = item.checks;
+    await env.cmd(item.body);
+    const keyed = keyingLines(env.rig);
+    assert.ok(keyed.length === 1 && item.line.test(keyed[0]), JSON.stringify(keyed));
+    // The gate closed after the key-down was sent, so a stop follows it.
+    await waitFor(() => env.rig.log.lastIndexOf(item.stop ?? "T 0") > env.rig.log.indexOf(keyed[0]) && env.agent.snapshot("").tune === null);
+    assert.equal(env.agent.snapshot("").ptt, false);
+  });
+}
+
+for (const name of ["ptt", "Hamlib tune", "accessory tuner over Hamlib", "CW over Hamlib", "CW memory"]) {
+  const { body, line, ...item } = KEYING_PATHS[name];
+  for (const [how, cancel, status] of [
+    ["the gate closes", env => { env.gate = "closed"; }, 403],
+    ["another client stops it", env => env.cmd({ cmd: "ptt", value: false }, env.other), 409],
+    ["another client stops CW", env => env.cmd({ cmd: "cwstop" }, env.other), 409],
+    ["the client is revoked", env => { env.agent.store.revokeClient(env.a.id); }, 401],
+    ["the client loses control", env => { env.setPermission(env.a, { control: false }); }, 409]
+  ]) {
+    test(`a key-down waiting in the queue is not sent if ${how}: ${name}`, async t => {
+      let current = null;
+      const env = await startPath(t, item, () => current?.gate ?? null);
+      current = env;
+      env.other = env.addClient(null);
+      const hold = env.rig.hold(/^f$/);
+      await hold.seen;
+      const reply = env.cmd(body);
+      const { queue } = env.agent.client;
+      assert.ok(Array.isArray(queue));
+      await waitFor(() => env.agent.client.queue.some(entry => line.test(entry.line)));
+      const cancelled = cancel(env);
+      // The stop goes ahead of the key-down, which is why the key-down must be cancelled.
+      if (how !== "the gate closes") await waitFor(() => env.agent.client.queue.some(entry => entry.line === "T 0"));
+      hold.release();
+      assert.equal((await reply).status, status);
+      await cancelled;
+      assert.deepEqual(keyingLines(env.rig), []);
+      assert.equal(env.rig.ptt, 0);
+      assert.equal(env.agent.snapshot("").ptt, false);
+    });
+  }
+}
+
+test("a key-down waiting in the queue is not sent if its control expired and another client took it", async t => {
+  let clock = 1_000_000;
+  const env = await setup(t, { ...OPEN, now: () => clock });
+  const b = env.addClient();
+  const hold = env.rig.hold(/^f$/);
+  await hold.seen;
+  const reply = env.cmd({ cmd: "ptt", value: true });
+  await waitFor(() => env.agent.client.queue.some(entry => entry.line === "T 1"));
+  // No stop is sent here: the lease ends and another client takes control.
+  clock += 30_001;
+  const taken = env.freq(b);
+  await waitFor(() => env.agent.snapshot(b.id).operator === "me");
+  hold.release();
+  assert.equal((await reply).status, 409);
+  assert.equal((await taken).status, 200);
+  assert.deepEqual(keyingLines(env.rig), []);
+  assert.equal(env.rig.ptt, 0);
+});
+
+test("a key-down that was already sent is stopped if its client's access ends before the radio replies", async t => {
+  for (const [cancel, status] of [
+    [env => { env.agent.store.revokeClient(env.a.id); }, 401], [env => env.cmd({ cmd: "ptt", value: false }, env.other), 409],
+    [env => { env.gate = "closed"; }, 403]
+  ]) {
+    let current = null;
+    const env = await setup(t, { ...OPEN, txGate: () => current?.gate ?? null });
+    current = env;
+    env.other = env.addClient(null);
+    const hold = env.rig.hold(/^T 1$/);
+    const reply = env.cmd({ cmd: "ptt", value: true });
+    await hold.seen;
+    const cancelled = cancel(env);
+    if (status !== 403) await waitFor(() => env.agent.client.queue.some(entry => entry.line === "T 0"));
+    hold.release();
+    assert.equal((await reply).status, status);
+    await cancelled;
+    assert.equal(env.agent.snapshot("").ptt, false);
+    await waitFor(() => env.rig.log.lastIndexOf("T 0") > env.rig.log.indexOf("T 1"));
+    assert.equal(env.rig.ptt, 0);
+  }
+});
+
+test("a key-down that fails is followed by a stop", async t => {
+  const env = await setup(t, OPEN);
+  const { setPtt } = env.agent.client;
+  env.rig.log.length = 0;
+  env.agent.client.setPtt = function (on, ...rest) { return on ? Promise.reject(new Error("no reply")) : setPtt.call(this, on, ...rest); };
+  assert.equal((await env.cmd({ cmd: "ptt", value: true })).status, 502);
+  assert.ok(env.rig.log.includes("T 0"));
+});
+
+test("the second step of a CW memory needs the gate too", async t => {
+  let closed = false;
+  const env = await startPath(t, KEYING_PATHS["CW memory"], () => (closed ? "closed" : null));
+  const hold = env.rig.hold(/^W KM5CQ; 0$/);
+  const reply = env.cmd(cwBody);
+  await hold.seen;
+  closed = true;
+  hold.release();
+  assert.equal((await reply).status, 403);
+  assert.ok(!env.rig.log.includes("W KY05; 0") && env.rig.log.includes("W KY00; 0"));
+});
+
+test("a raw CAT tune checks again after reading the power", async t => {
+  let current = null;
+  const env = await startPath(t, KEYING_PATHS["raw CAT tune (ATAS)"], () => current?.gate ?? null);
+  current = env;
+  const hold = env.rig.hold(/^W PC; ;$/);
+  const reply = env.cmd({ cmd: "tune" });
+  await hold.seen;
+  env.gate = "closed";
+  hold.release();
+  assert.equal((await reply).status, 403);
+  assert.deepEqual([keyingLines(env.rig), env.agent.snapshot("").tune, env.agent.snapshot("").tuneResult], [[], null, null]);
+});
+
+test("even with the gate open, TX needs TX enabled, the transmit permission and its limits, and the tuner stays off", async t => {
+  const bands = [{ name: "40m", minHz: 7_000_000, maxHz: 7_200_000 }];
+  for (const [options, permission] of [
+    [{}, { transmit: false }], [{ txEnabled: false }, { transmit: true }], [{}, { transmit: true, bands }], [{}, { transmit: true, maxPowerW: 5 }]
+  ]) {
+    const env = await setup(t, { ...OPEN, ...options, permission });
+    for (const body of [{ cmd: "ptt", value: true }, { cmd: "tune" }]) assert.equal((await env.cmd(body)).status, 403, JSON.stringify(permission));
+    assert.equal((await env.cmd({ cmd: "func", name: "TUNER", on: true })).status, 403);
+    assert.equal((await env.cmd({ cmd: "level", name: "RFPOWER", value: 0.1 })).status, 403);
+    assert.deepEqual(keyingLines(env.rig), []);
+  }
+});
+
+const CAPABLE_AMP = { amplifier: { device: "elecraft-kpa1500", operateAllowed: true } };
+
+function fakeAmplifier() {
+  const calls = [];
+  return { calls, setOperate: async on => { calls.push(on); }, setBand: async () => {}, close: async () => {} };
+}
+
+test("the amplifier needs the gate to operate, and losing access puts it in standby", async t => {
+  let left = Infinity;
+  const amplifier = fakeAmplifier();
+  const env = await setup(t, { ...OPEN, amplifier, config: { accessories: CAPABLE_AMP }, txGate: () => { left -= 1; return left >= 0 ? null : "closed"; } });
+  await env.freq();
+  // Checked by the route, the command and the accessories.
+  for (let passed = 0; passed < 3; passed += 1) {
+    left = passed;
+    assert.equal((await env.cmd({ cmd: "amp", value: "operate" })).status, 403);
+    assert.ok(!amplifier.calls.includes(true), `passed ${passed}`);
+  }
+  left = 3;
+  assert.equal((await env.cmd({ cmd: "amp", value: "operate" })).status, 403, "the gate closed after it was sent");
+  assert.deepEqual(amplifier.calls.slice(-2), [true, false]);
+  left = Infinity;
+  assert.equal((await env.cmd({ cmd: "amp", value: "operate" })).status, 200);
+  env.agent.store.revokeClient(env.a.id);
+  assert.equal(amplifier.calls.at(-1), false);
+  // Band following and the automatic checks never put it back in operation.
+  const b = env.addClient();
+  const before = amplifier.calls.filter(Boolean).length;
+  for (const value of [14_200_000, 7_100_000]) assert.equal((await env.freq(b, { value })).status, 200);
+  assert.equal(amplifier.calls.filter(Boolean).length, before);
+  assert.deepEqual(keyingLines(env.rig), []);
+});
+
+test("accessories ask right before arming the amplifier or starting a tune, and never for a stop", async () => {
+  const amplifier = fakeAmplifier();
+  const starts = [];
+  const tuner = { start: async () => { starts.push("start"); }, stop: async () => { starts.push("stop"); } };
+  let closed = true;
+  const accessories = createAccessories({
+    amplifier, tuner, config: { ...CAPABLE_AMP, ...tunerAccessory.accessories },
+    assertTx: () => { if (closed) throw new Error("closed"); }
+  });
+  await accessories.followBand(7_100_000);
+  assert.equal((await accessories.operate()).reason, "refused");
+  assert.equal((await accessories.startTune({ powerW: 1 })).ok, false);
+  await accessories.standby("operator");
+  await accessories.stopTune("operator");
+  await accessories.emergencyStop();
+  assert.ok(!amplifier.calls.includes(true) && !starts.includes("start") && starts.includes("stop") && amplifier.calls.includes(false));
+  closed = false;
+  assert.equal((await accessories.operate()).ok, true);
+});
+
+// Answers every SmartSDR command with success.
+function fakeFlex() {
+  const socket = new EventEmitter();
+  Object.assign(socket, { lines: [], setEncoding() {}, destroy() {} });
+  socket.write = text => {
+    const [, sequence, line] = /^C(\d+)\|(.*)\n$/.exec(text);
+    socket.lines.push(line);
+    setImmediate(() => socket.emit("data", `R${sequence}|0|\n`));
+  };
+  return socket;
+}
+
+test("SmartSDR asks right before every command that keys the radio, also after its own waits", async t => {
+  const isKeying = line => /^xmit 1|^transmit tune on|^atu start|operate=1/.test(line);
+  const actions = {
+    ptt: (session, guard) => session.pttStart(guard), tune: (session, guard) => session.tuneStart(5, guard),
+    atu: (session, guard) => session.atuStart(5, guard)
+  };
+  const limited = allowed => { let left = allowed; return () => { left -= 1; if (left < 0) throw new Error("closed"); }; };
+  for (const [name, action] of Object.entries({ ...actions, amplifier: session => session.amplifierOperate("0x42", true) })) {
+    for (let allowed = 0; ; allowed += 1) {
+      const socket = fakeFlex();
+      const session = new SmartSdrSession({ socket, allowTx: true, allowAmplifierOperate: true, assertTx: limited(allowed) });
+      t.after(() => session.close().catch(() => {}));
+      const error = await action(session).then(() => null, found => found);
+      if (!error) { assert.equal(allowed, ["tune", "atu"].includes(name) ? 2 : 1, name); break; }
+      assert.deepEqual([error.message, socket.lines.filter(isKeying)], ["closed", []], name);
+    }
+  }
+  for (const [name, action] of Object.entries(actions)) {
+    const last = name === "ptt" ? 0 : 1;
+    const socket = fakeFlex();
+    const session = new SmartSdrSession({ socket, allowTx: true });
+    t.after(() => session.close().catch(() => {}));
+    await assert.rejects(action(session, limited(last)), /closed/);
+    assert.deepEqual(socket.lines.filter(isKeying), []);
+    assert.equal(await session.unkey(), true);
+  }
+});
+
+test("the agent never enables TX in SmartSDR with the default gate", async t => {
+  const smartsdr = { host: "127.0.0.1", port: 1, allowTx: true };
+  const make = options => {
+    const agent = createRemoteAgent({ configDir: install({ dir: temp(t) }), interfaces: () => loopback(), txEnabled: true, radioScope: "smartsdr", smartsdr, ...options });
+    t.after(() => agent.close());
+    return agent.client;
+  };
+  const client = make();
+  assert.equal(client.options.allowTx, false);
+  assert.throws(() => client.options.assertTx(), { message: TX_REFUSED });
+  const socket = fakeFlex();
+  client.session = new SmartSdrSession({ ...client.options, socket, allowTx: true });
+  for (const action of [() => client.setPtt(true), () => client.tune()]) await assert.rejects(action(), { message: TX_REFUSED });
+  await client.setPtt(false);
+  assert.deepEqual(socket.lines, ["transmit tune off"]);
+  client.session = null;
+  const open = make({ txGate: () => null });
+  assert.equal(open.options.allowTx, true);
+  const openSocket = fakeFlex();
+  open.session = new SmartSdrSession({ ...open.options, socket: openSocket });
+  for (const action of [options => open.setPtt(true, options), options => open.tune(options)]) {
+    await assert.rejects(action({ guard: () => { throw new Error("cancelled"); } }), /cancelled/);
+  }
+  assert.deepEqual(openSocket.lines, []);
+  open.session = null;
+});
+
+// ---- Stops (F3) ----
+
+const STOPS = [{ cmd: "ptt", value: false }, { cmd: "cwstop" }, { cmd: "amp", value: "standby" }];
+
+test("any session can stop, without permissions or limits and without taking control", async t => {
+  const amplifier = fakeAmplifier();
+  // With this fixed clock, the limit per second never resets.
+  const env = await setup(t, { ...OPEN, now: () => 1_000_000, amplifier, config: { accessories: CAPABLE_AMP } });
+  const b = env.addClient(null);
+  for (const body of STOPS) {
+    const reply = await env.cmd(body, b);
+    assert.deepEqual([reply.status, reply.json], [200, { ok: true }], "a client that cannot listen does not get the state");
+    assert.equal(env.agent.snapshot("").operator, null);
+  }
+  assert.equal((await env.cmd({ cmd: "ptt", value: true })).status, 200);
+  assert.equal((await env.cmd(STOPS[0], b)).status, 200);
+  assert.deepEqual([env.rig.ptt, env.agent.snapshot(env.a.id).operator], [0, "me"], "it stops the other client but keeps its control");
+  assert.equal((await env.cmd({ cmd: "ptt", value: true })).status, 200);
+  assert.equal((await env.cmd(STOPS[1], b)).status, 200);
+  assert.equal(env.rig.ptt, 0);
+  let replies = [];
+  for (let i = 0; i < 25; i += 1) replies.push((await env.freq()).status);
+  assert.ok(replies.includes(429));
+  replies = [];
+  for (let i = 0; i < 12; i += 1) for (const body of STOPS) replies.push((await env.cmd(body, b)).status);
+  assert.deepEqual([...new Set(replies)], [200]);
+  // Nothing that can fail is needed to stop.
+  env.agent.store.permissionOf = () => { throw new Error("broken"); };
+  env.rig.log.length = 0;
+  for (const body of STOPS) assert.deepEqual([(await env.cmd(body, b)).status, (await env.cmd(body, b)).json], [200, { ok: true }]);
+  assert.ok(env.rig.log.includes("T 0") && amplifier.calls.at(-1) === false);
+  for (const token of ["", "wrong", LEGACY_TOKEN]) assert.equal((await env.cmd(STOPS[0], { token })).status, 401);
+});
+
+test("a stop does not renew a control that has expired", async t => {
+  let clock = 1_000_000;
+  const env = await setup(t, { now: () => clock });
+  await env.freq();
+  clock += 30_001;
+  for (const body of STOPS) assert.equal((await env.cmd(body)).status, 200);
+  assert.equal(env.agent.snapshot("").operator, null);
+});
+
+test("rotor and device stops can only stop", async t => {
+  const sent = [];
+  const rotctld = net.createServer(socket => {
+    socket.on("error", () => {});
+    socket.on("data", chunk => { sent.push(String(chunk)); socket.end("stop:\nRPRT 0\n"); });
+  });
+  await new Promise(resolve => rotctld.listen(0, "127.0.0.1", resolve));
+  t.after(() => rotctld.close());
+  const serial = [];
+  const env = await setup(t, {
+    rotor: { port: rotctld.address().port, motionEnabled: true, park: { azimuth: 0, elevation: 0 } },
+    serialFactory: () => ({ write: async text => { serial.push(text); }, read: async () => ";000" }),
+    config: { devices: [{ id: "rot", kind: "rotor", protocol: "rotorez", enabled: true }] }
+  });
+  const b = env.addClient(null);
+  const other = env.addClient();
+  await env.freq(other);
+  const id = "0123456789abcdef";
+  for (const client of [env.a, other]) {
+    for (const [url, bodies] of [
+      ["/api/rotor", [
+        { operation: "move", request_id: id, azimuth_deg: 10, elevation_deg: 0 }, { operation: "park", request_id: id },
+        { operation: "renew", lease_id: "x" }, { operation: "stop", cancel_request_id: id }, { operation: "stop", azimuth_deg: 1 },
+        { operation: ["stop"] }, { operation: "STOP" }, [{ operation: "stop" }], "stop", null, {}, { command: "stop" }
+      ]],
+      ["/api/devices/cmd", [
+        { id: "rot", command: "move", heading: 10 }, { id: "rot", command: "read" }, { id: "rot", command: "stop", heading: 10 },
+        { id: "rot", command: ["stop"] }, { id: ["rot"], command: "stop" }, { id: "__proto__", command: "stop", on: true },
+        { id: "rot", command: "stop", outlet: "x", on: true, confirm: true }, [], null, { command: "stop" }, { id: "rot" }
+      ]]
+    ]) {
+      for (const body of bodies) assert.equal((await env.call("POST", url, { token: client.token, body })).status, 403, JSON.stringify(body));
+    }
+  }
+  assert.deepEqual([sent, serial], [[], []]);
+  for (const [url, body] of [["/api/rotor", { operation: "stop" }], ["/api/devices/cmd", { id: "rot", command: "stop" }]]) {
+    const reply = await env.call("POST", url, { token: b.token, body });
+    assert.deepEqual([reply.status, reply.json], [200, { ok: true }]);
+    const slow = await env.call("POST", url, { token: b.token, raw: "{" });
+    assert.equal(slow.status, 403);
+  }
+  assert.deepEqual([sent, serial], [["+S\n"], [";"]]);
+  assert.equal(env.agent.snapshot(other.id).operator, "me");
+  // The error does not say which devices exist.
+  assert.deepEqual((await env.call("POST", "/api/devices/cmd", { token: b.token, body: { id: "unknown", command: "stop" } })).json, { error: "Parada no confirmada." });
+});
+
+// ---- Control (F10) ----
+
+test("PTT still needs a heartbeat every second", async t => {
+  const env = await setup(t, OPEN);
+  const b = env.addClient();
+  assert.equal((await env.cmd({ cmd: "ptt", value: true })).status, 200);
+  for (let i = 0; i < 6; i += 1) {
+    await sleep(250);
+    assert.equal((await env.call("POST", "/api/heartbeat", { body: {} })).status, 200);
+    assert.equal((await env.call("POST", "/api/heartbeat", { token: b.token, body: {} })).status, 409);
+  }
+  assert.equal(env.rig.ptt, 1);
+  const beat = setInterval(() => { env.call("POST", "/api/heartbeat", { token: b.token, body: {} }).catch(() => {}); }, 200);
+  const start = Date.now();
+  try { await waitFor(() => env.rig.ptt === 0, 2500); } finally { clearInterval(beat); }
+  assert.ok(Date.now() - start >= 700, "only the owner's heartbeats count, and they last one second");
+});
+
+test("a heartbeat never gives or renews control, even while transmitting", async t => {
+  let clock = 1_000_000;
+  const env = await setup(t, { ...OPEN, now: () => clock });
+  const b = env.addClient();
+  const beat = client => env.call("POST", "/api/heartbeat", { token: client.token, body: {} });
+  assert.equal((await beat(env.a)).status, 200);
+  assert.equal(env.agent.snapshot("").operator, null);
+  await env.freq();
+  clock += 29_000;
+  await beat(env.a);
+  clock += 1000;
+  assert.equal(env.agent.snapshot("").operator, null);
+  assert.equal((await env.freq(b)).status, 200);
+  clock += 30_000;
+  assert.equal((await env.cmd({ cmd: "ptt", value: true })).status, 200);
+  for (let i = 0; i < 32; i += 1) { clock += 950; await beat(env.a); }
+  await waitFor(() => env.rig.ptt === 0);
+  assert.equal(env.agent.snapshot("").operator, null);
+});
+
+const release = (env, client = env.a) => env.call("POST", "/api/v2/control/release", { token: client.token });
+
+test("release confirms reception with a new reading before it removes control", async t => {
+  const env = await setup(t);
+  const b = env.addClient();
+  env.rig.log.length = 0;
+  assert.equal((await release(env)).status, 200);
+  assert.ok(!env.rig.log.includes("T 0"), "without control, it does not touch the radio");
+  await env.freq();
+  assert.equal((await release(env, b)).status, 200);
+  assert.equal(env.agent.snapshot(env.a.id).operator, "me", "it never removes another client's control");
+  const hold = env.rig.hold(/^T 0$/);
+  const reply = release(env);
+  await hold.seen;
+  assert.equal(env.agent.snapshot(env.a.id).operator, "me");
+  env.rig.log.length = 0;
+  hold.release();
+  assert.equal((await reply).status, 200);
+  assert.ok(env.rig.log.includes("t"), "read after the stop");
+  assert.equal(env.agent.snapshot("").operator, null);
+  assert.equal((await env.freq(b)).status, 200);
+});
+
+test("release keeps control if it cannot confirm reception", async t => {
+  const env = await setup(t, { meterReadMs: 20, rigTimeoutMs: 10_000 });
+  const b = env.addClient();
+  for (const reply of ["1", "3", "RPRT -1", "?", "", "-1", "USB", "0 1", "00", "14074000"]) {
+    env.rig.pttReply = null;
+    await waitFor(() => !env.agent.snapshot("").ptt);
+    await env.freq();
+    env.rig.pttReply = reply;
+    const { status, json } = await release(env);
+    assert.deepEqual([status, json.error], [503, "No se ha confirmado la recepción. Se mantiene el control."], JSON.stringify(reply));
+    assert.equal(env.agent.snapshot(env.a.id).operator, "me", JSON.stringify(reply));
+  }
+  assert.equal((await env.freq(b)).status, 409);
+  env.rig.pttReply = null;
+  await waitFor(() => !env.agent.snapshot("").ptt);
+  // The radio does not reply at all.
+  const hold = env.rig.hold(/^T 0$/);
+  const reply = release(env);
+  await hold.seen;
+  const silent = env.rig.hold(/^t$/);
+  hold.release();
+  await silent.seen;
+  assert.equal((await reply).status, 503);
+  assert.equal(env.agent.snapshot(env.a.id).operator, "me");
+  silent.release();
+  await waitFor(() => env.agent.client.oldestPendingMs() < 50);
+  assert.equal((await release(env)).status, 200);
+});
+
+test("release keeps control if the radio disconnects", async t => {
+  const env = await setup(t, { reconnectMs: 60_000 });
+  await env.freq();
+  env.rig.dropAll();
+  await waitFor(() => !env.agent.client.connected);
+  assert.equal((await release(env)).status, 503);
+  assert.equal(env.agent.snapshot(env.a.id).operator, "me");
+});
+
+test("release reads the TX state with raw CAT on radios that use it", async t => {
+  const env = await setup(t, { radioId: "yaesu-ftx-1", radioCat: ftx1().cat, rawIdleMs: 30 });
+  for (const [raw, status] of [["TX1;", 503], ["TX2;", 503], ["?;", 503], ["XX0;", 503], ["TX0;", 200]]) {
+    await env.freq();
+    env.rig.raw.TX = raw;
+    assert.equal((await release(env)).status, status, raw);
+  }
+});
+
+test("two releases at once are safe, and never remove control that was taken again", async t => {
+  let clock = 1_000_000;
+  const env = await setup(t, { now: () => clock });
+  await env.freq();
+  assert.deepEqual((await Promise.all([release(env), release(env)])).map(reply => reply.status), [200, 200]);
+  assert.equal(env.agent.snapshot("").operator, null);
+  await env.freq();
+  const hold = env.rig.hold(/^T 0$/);
+  const replies = [release(env), release(env)];
+  await hold.seen;
+  // The control expires, and the same client takes it again before the radio replies to the stop.
+  clock += 30_001;
+  assert.equal(env.agent.snapshot("").operator, null);
+  const again = env.freq();
+  await waitFor(() => env.agent.snapshot(env.a.id).operator === "me");
+  hold.release();
+  assert.equal((await again).status, 200);
+  assert.deepEqual((await Promise.all(replies)).map(reply => reply.status), [503, 503]);
+  assert.equal(env.agent.snapshot(env.a.id).operator, "me");
+});
+
+test("release never removes another client's control, even if it changes hands meanwhile", async t => {
+  let clock = 1_000_000;
+  const env = await setup(t, { now: () => clock });
+  const b = env.addClient();
+  await env.freq();
+  const hold = env.rig.hold(/^T 0$/);
+  const reply = release(env);
+  await hold.seen;
+  clock += 30_001;
+  const taken = env.freq(b);
+  await waitFor(() => env.agent.snapshot(b.id).operator === "me");
+  hold.release();
+  await taken;
+  assert.equal((await reply).status, 200, "the first client has no control any more");
+  assert.equal(env.agent.snapshot(b.id).operator, "me");
+});
+
+test("release keeps control if something was keyed meanwhile, whatever the reading says", async t => {
+  const env = await setup(t, OPEN);
+  await env.freq();
+  const hold = env.rig.hold(/^T 0$/);
+  const reply = release(env);
+  await hold.seen;
+  env.rig.pttReply = "0";
+  const keyed = env.cmd({ cmd: "ptt", value: true });
+  await waitFor(() => env.agent.client.queue.some(entry => entry.line === "T 1"));
+  hold.release();
+  assert.equal((await reply).status, 503);
+  assert.equal((await keyed).status, 200);
+  assert.equal(env.agent.snapshot(env.a.id).operator, "me");
+});
+
+test("release takes no body, and a revocation during it wins", async t => {
+  const env = await setup(t);
+  await env.freq();
+  for (const raw of ["{}", " ", "x".repeat(5000)]) {
+    assert.equal((await env.call("POST", "/api/v2/control/release", { raw })).status, 400);
+  }
+  assert.equal(env.agent.snapshot(env.a.id).operator, "me");
+  const hold = env.rig.hold(/^T 0$/);
+  const reply = release(env);
+  await hold.seen;
+  env.agent.store.revokeClient(env.a.id);
+  assert.equal(env.agent.snapshot("").operator, null);
+  hold.release();
+  assert.equal((await reply).status, 401);
+  assert.equal((await env.freq(env.addClient())).status, 200);
+});
+
+// ---- Audio (F11) ----
+
+test("audio needs exactly the v2 protocol and the session, before the upgrade", async t => {
+  const env = await setup(t, { audioService: fakeAudio() });
+  const { token } = env.a;
+  const auth = `auth.${token}`;
+  const noListen = env.addClient(null);
+  for (const value of [
+    undefined, "", "radicodex-v2", auth, `radicodex-v2, ${auth}, ${auth}`, `radicodex-v2, radicodex-v2, ${auth}`, `${auth}, ${auth}`,
+    "radicodex-v2, radicodex-v2", `radicodex-v2, ${auth}, other`, `radicodex-v1, ${auth}`, `RadiCodex-V2, ${auth}`, `radicodex-v2 ${auth}`,
+    `radicodex-v2, ${token}`, `radicodex-v2, Auth.${token}`, "radicodex-v2, auth.", `radicodex-v2, auth.${LEGACY_TOKEN}`, `radicodex-v2, ${auth}x`,
+    `radicodex-v2, ${auth},`, `radicodex-v2\r\nSec-WebSocket-Protocol: ${auth}`
+  ]) {
+    const headers = { Authorization: `Bearer ${token}`, ...(value === undefined ? {} : { "Sec-WebSocket-Protocol": value }) };
+    const ws = await env.openSocket(headers, `/api/audio?token=${token}&cid=${env.a.id}`);
+    assert.equal(ws.status, 401, String(value));
+    assert.doesNotMatch(ws.head, /sec-websocket|auth\./i);
+    assert.ok(!ws.head.includes(token));
+  }
+  assert.equal((await env.openSocket({ "Sec-WebSocket-Protocol": env.protocols(noListen) })).status, 403);
+  assert.equal((await env.openSocket({ "Sec-WebSocket-Protocol": env.protocols(env.a) }, "/api/other")).status, 403);
+  for (const value of [env.protocols(env.a), `${auth} ,radicodex-v2`]) {
+    const ws = await env.openSocket({ "Sec-WebSocket-Protocol": value });
+    assert.equal(ws.status, 101);
+    assert.deepEqual(ws.head.match(/sec-websocket-protocol:.*/gi), ["Sec-WebSocket-Protocol: radicodex-v2"]);
+    assert.ok(!ws.head.includes(token));
+  }
+  assert.ok(!env.logs.join("\n").includes(token));
+});
+
+test("the first audio message checks access again, even if a change was not notified", async t => {
+  const audio = fakeAudio();
+  const env = await setup(t, { audioService: audio });
+  const ws = await env.openSocket({ "Sec-WebSocket-Protocol": env.protocols(env.a) });
+  env.agent.store.permissionOf = () => null;
+  ws.sendJson({ type: "auth", window: WINDOW });
+  assert.equal(await ws.waitClose(), 4401);
+  assert.deepEqual([ws.messages, audio.subscribers.size], [[], 0]);
+});
+
+test("the first audio message only has the window", async t => {
+  const env = await setup(t, { audioService: fakeAudio() });
+  for (const message of [
+    { type: "auth" }, { type: "auth", window: WINDOW, token: env.a.token }, { type: "auth", window: WINDOW, cid: env.a.id },
+    { type: "auth", window: WINDOW.toUpperCase() }, { type: "auth", window: WINDOW.slice(1) }, { type: "auth", window: `${WINDOW}0` },
+    { type: "auth", window: `${WINDOW}\n` }, { type: "auth", window: [WINDOW] }, { type: "auth", window: 1 }, { type: "other", window: WINDOW },
+    { type: "auth", token: env.a.token }, { type: "auth", listen: true }, [], null, "x"
+  ]) {
+    const ws = await env.openSocket({ "Sec-WebSocket-Protocol": env.protocols(env.a) });
+    ws.sendJson(message);
+    assert.equal(await ws.waitClose(), 4401, JSON.stringify(message));
+    assert.deepEqual(ws.messages, []);
+  }
+  const binary = await env.openSocket({ "Sec-WebSocket-Protocol": env.protocols(env.a) });
+  binary.send(Buffer.from([2, 0, 0, 0, 0, 1]));
+  assert.equal(await binary.waitClose(), 4401);
+});
+
+test("v2 audio is receive only, even while transmitting", async t => {
+  const audio = fakeAudio();
+  const env = await setup(t, { ...OPEN, audioService: audio, heartbeatTimeoutMs: 60_000 });
+  const ws = await env.openAudio();
+  assert.equal(ws.hello.tx.allowed, false);
+  assert.equal(ws.hello.rx.codec, "opus");
+  audio.packet();
+  assert.deepEqual((await ws.next(message => message.binary)).binary.subarray(5), Buffer.from([7, 7, 7]));
+  await env.cmd({ cmd: "ptt", value: true });
+  for (const type of [2, 3]) {
+    ws.send(Buffer.from([type, 0, 0, 0, 1, 9, 9, 9, 9, 9]));
+    if (type === 2) assert.equal(JSON.parse((await ws.next(message => message.text?.includes("tx_refused"))).text).reason, TX_REFUSED);
+  }
+  // The reply to this message shows that the frames before it have been handled.
+  ws.sendFrame(9, "done");
+  await waitFor(() => ws.pongs.length > 0);
+  assert.deepEqual(audio.written, []);
+});
+
+test("the v2 audio service never gets an output device", async t => {
+  const remoteAudio = require("../remote-audio.cjs");
+  const real = remoteAudio.createAudio;
+  const outputs = [];
+  remoteAudio.createAudio = options => { outputs.push(options.output); return fakeAudio(); };
+  t.after(() => { remoteAudio.createAudio = real; });
+  await setup(t, { ...OPEN, audio: { input: "Mic", output: "Speakers" } });
+  const legacy = createRemoteAgent({ configDir: temp(t), audio: { input: "Mic", output: "Speakers" } });
+  t.after(() => legacy.close());
+  assert.deepEqual(outputs, ["", "Speakers"]);
+});
+
+// ---- Closing (F13) ----
+
+test("close releases PTT first and then closes everything", async t => {
+  const env = await setup(t, { ...OPEN, audioService: fakeAudio() });
+  const events = await env.openEvents();
+  const ws = await env.openAudio();
+  const idle = await env.connect();
+  idle.resume();
+  const idleClosed = new Promise(resolve => idle.on("close", resolve));
+  assert.equal((await env.cmd({ cmd: "ptt", value: true })).status, 200);
+  const hold = env.rig.hold(/^T 0$/);
+  const closed = env.agent.close();
+  await hold.seen;
+  assert.equal(env.agent.auth.hasSession(env.a.id), true, "the stop comes first");
+  assert.equal((await env.call("GET", "/api/state")).status, 401, "no request is accepted meanwhile");
+  hold.release();
+  await closed;
+  assert.equal(env.rig.ptt, 0);
+  await closesBoth(events, ws);
+  await closesWithin(idleClosed, "an idle connection");
+  assert.throws(() => env.agent.auth.createInvite({ operatorId: env.a.operatorId }), { code: "AUTH_CLOSED" });
+  assert.equal(env.agent.server.listening, false);
+  const logged = env.logs.length;
+  env.agent.store.revokeClient(env.a.id);
+  assert.equal(env.logs.length, logged, "the agent no longer listens to the store");
+});
+
+// ---- Station supervisor (F9) ----
+
+function makeStation(t, dir, options = {}) {
+  const events = [];
+  const child = () => Object.assign(new EventEmitter(), { stdout: null, stderr: null, pid: 1, kill() { this.emit("exit", 0, null); } });
+  let agentOptions;
+  const station = stationLib.createStation({
+    configDir: dir, findBinary: name => name, sleep: async () => {},
+    spawn: name => { events.push(`spawn ${name}`); return child(); },
+    createAgent: found => {
+      agentOptions = found;
+      events.push("createAgent");
+      return {
+        token: "", spki: "AA:BB", tls: true, fingerprint: "", relayLinks: () => null, close: async () => { events.push("close"); },
+        start: async () => { events.push("start"); }, notify() {},
+        snapshot: () => ({ connected: true, ptt: true, freq: 7_100_000, tx: { swr: 1.5, source: "hamlib" }, relay: { configured: false, connected: false } })
+      };
+    },
+    ...options
+  });
+  t.after(() => station.stop());
+  return { station, events, agentOptions: () => agentOptions };
+}
+
+const stationConfig = extra => stationLib.validateConfig({ radio: "yaesu-ftx-1", port: "COM7", listen: "lan", ...extra });
+
+test("the station starts v2 without host, TLS or relay settings, and checks it before starting rigctld", async t => {
+  const dir = install({ dir: temp(t), radioId: "yaesu-ftx-1" });
+  const { station, events, agentOptions } = makeStation(t, dir, { txGate: () => null, interfaces: () => loopback() });
+  await station.start(stationConfig());
+  assert.deepEqual(events, ["createAgent", "spawn rigctld", "start"]);
+  for (const name of ["host", "tls", "relay", "txGate", "interfaces"]) assert.ok(!Object.hasOwn(agentOptions(), name), name);
+  assert.equal(typeof agentOptions().onRigctldHung, "function");
+  const status = station.status();
+  assert.deepEqual([status.running, status.rigctld.running, status.links], [true, true, { console: [], android: [], relay: null }]);
+  assert.doesNotMatch(JSON.stringify(status), /token|pair\?/);
+  assert.deepEqual([station.swrSample().swr, station.swrSample().ptt], [1.5, true]);
+});
+
+test("the station refuses settings that conflict with v2, and half an installation, before starting anything", async t => {
+  const relay = { url: "https://relay.example.org", station: "my-shack", secret: LEGACY_TOKEN };
+  for (const [config, code, damage] of [
+    [stationConfig({ relay }), "RELAY_NOT_ALLOWED"], [stationConfig({ listen: "local" }), "HOST_NOT_ALLOWED"],
+    [stationConfig(), "ACCESS_STORE_UNEXPECTED", "missing-mode"], [stationConfig(), "ACCESS_MODE_INVALID", "unknown-mode"],
+    [stationConfig(), "CONFIG_DAMAGED", "damaged-config"]
+  ]) {
+    const dir = install({ dir: temp(t), radioId: "yaesu-ftx-1" });
+    if (damage) BROKEN_INSTALLS[damage][1](dir);
+    const before = readFolder(dir);
+    const { station, events } = makeStation(t, dir);
+    await assert.rejects(station.start(config), error => {
+      assert.equal(error.code, code);
+      if (code !== "CONFIG_DAMAGED") assert.equal(error.status, 409, "so the page shows this message");
+      assert.ok(!error.message.includes(LEGACY_TOKEN));
+      assert.equal(station.status().error, error.message);
+      return true;
+    });
+    assert.deepEqual([events, readFolder(dir), station.running], [[], before, false]);
+  }
+});
+
+test("if the real agent refuses to start in v2, the station starts nothing", async t => {
+  const dir = install({ dir: temp(t), radioId: "yaesu-ftx-1" });
+  const { station, events } = makeStation(t, dir, { createAgent: undefined });
+  await assert.rejects(station.start(stationConfig()), { code: "LAN_INTERFACE_UNKNOWN", status: 409 });
+  assert.deepEqual(events, []);
+});
+
+test("the station still starts the legacy agent as before", async t => {
+  const { station, events, agentOptions } = makeStation(t, temp(t));
+  await station.start(stationConfig());
+  assert.deepEqual(events, ["spawn rigctld", "createAgent", "start"]);
+  assert.deepEqual([agentOptions().host, agentOptions().tls, Object.hasOwn(agentOptions(), "relay")], ["0.0.0.0", true, true]);
+});
+
+test("in v2, the headless station never opens its setup page on the network", async t => {
+  const dir = install({ dir: temp(t) });
+  // Blocks every port, so nothing is opened even if the check is missing.
+  const { listen } = net.Server.prototype;
+  net.Server.prototype.listen = () => { throw new Error("a port was opened"); };
+  try {
+    await assert.rejects(stationLib.runHeadless(["--headless", "--config-dir", dir, "--setup-port", "0"]), { code: "SETUP_NOT_ALLOWED" });
+  } finally {
+    net.Server.prototype.listen = listen;
+  }
+  assert.ok(!fs.existsSync(path.join(dir, "remote-agent-tls.pem")));
 });

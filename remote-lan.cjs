@@ -9,7 +9,8 @@ const MESSAGES = Object.freeze({
   LAN_ADDRESS_NOT_ALLOWED: "La interfaz de red elegida no tiene una dirección de red local privada válida."
 });
 
-const lanError = code => Object.assign(new Error(MESSAGES[code]), { code });
+// `status` lets the station's page show the message.
+const lanError = code => Object.assign(new Error(MESSAGES[code]), { code, status: 409 });
 
 // Dotted IPv4, also as IPv4-mapped IPv6, or null. Other spellings are refused so each address has only one value.
 function parseIPv4(text) {
