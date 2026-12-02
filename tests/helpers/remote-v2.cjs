@@ -1,6 +1,7 @@
 "use strict";
 // Starts a v2 agent on 127.0.0.1 (through the test-only `interfaces` option) next to a simulated radio, in a temporary
 // folder, with enrolled clients. Every connection checks the agent's public key before sending any application data.
+require("./net-guard.cjs");
 const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
 const fs = require("node:fs");

@@ -1,5 +1,7 @@
 "use strict";
 // v2 mode of the agent. Every radio here is simulated and everything listens on 127.0.0.1.
+// First, so that nothing in this file can listen outside loopback or reach a real rigctld or rotctld.
+const { guardFile, listenRefusal, connectRefusal } = require("./helpers/net-guard.cjs");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const childProcess = require("node:child_process");
@@ -244,7 +246,7 @@ test("the command line refuses v2 conflicts and prints no tokens or links", asyn
     [["--no-tls"], {}, /TLS/], [["--relay", "https://relay.example.org"], {}, /relé/], [["--station-secret", LEGACY_TOKEN], {}, /relé/],
     [["--allow-tx"], {}, /interfaz de red elegida no existe/], [["--tx-gate", "x"], {}, /Argumento no valido/]
   ]) {
-    const result = childProcess.spawnSync(process.execPath, [path.join(__dirname, "..", "remote-agent.cjs"), "--config-dir", dir, ...safe, ...args],
+    const result = childProcess.spawnSync(process.execPath, ["--require", guardFile, path.join(__dirname, "..", "remote-agent.cjs"), "--config-dir", dir, ...safe, ...args],
       { encoding: "utf8", env: { ...process.env, REMOTE_LISTEN: "", ...env }, timeout: 20_000 });
     assert.equal(result.status, 1, result.stdout + result.stderr);
     assert.match(result.stderr, text);
@@ -270,6 +272,24 @@ test("the v2 startup messages have no links or tokens and say that TX is off", a
   assert.ok(lines.includes(env.agent.spki));
   assert.doesNotMatch(lines, /token|pair|https?:\/\/|ACTIVADA/i);
   assert.ok(!lines.includes(LEGACY_TOKEN));
+});
+
+// Safe even if the guard were missing: nothing here really listens or connects.
+test("the test network guard refuses other addresses and the usual radio ports", () => {
+  for (const args of [[0], [0, "0.0.0.0"], [0, "::"], [0, "192.168.1.10"], [{ port: 0 }], [{ port: 0, host: "0.0.0.0" }], [{ path: "x" }]]) {
+    assert.match(String(listenRefusal(args)), /listening|only TCP/, JSON.stringify(args));
+  }
+  for (const args of [[0, "127.0.0.1"], [{ port: 0, host: "127.0.0.1" }], [{ port: 0, host: "::1" }]]) assert.equal(listenRefusal(args), null);
+  for (const args of [
+    [{ port: 4532, host: "127.0.0.1" }], [{ port: 4533 }], [4532, "localhost"], [[{ port: 4532, host: "127.0.0.1" }, () => {}]],
+    [{ port: 80, host: "192.168.1.10" }], [80, "example.org"]
+  ]) assert.match(String(connectRefusal(args)), /connecting/, JSON.stringify(args));
+  for (const args of [[{ port: 8788, host: "127.0.0.1" }], [[{ port: 8788, host: "127.0.0.1" }, () => {}]]]) assert.equal(connectRefusal(args), null);
+  // The methods that every server and socket use are the guarded ones, here and in the processes the tests start.
+  assert.deepEqual([net.Server.prototype.listen.name, net.Socket.prototype.connect.name], ["guardedListen", "guardedConnect"]);
+  const child = childProcess.spawnSync(process.execPath, ["--require", guardFile, "-e",
+    "const net = require('node:net'); console.log(net.Server.prototype.listen.name, net.Socket.prototype.connect.name)"], { encoding: "utf8" });
+  assert.equal(child.stdout.trim(), "guardedListen guardedConnect");
 });
 
 // ---- Network (F7) ----
@@ -1839,7 +1859,8 @@ test("the station refuses settings that conflict with v2, and half an installati
 
 test("if the real agent refuses to start in v2, the station starts nothing", async t => {
   const dir = install({ dir: temp(t), radioId: "yaesu-ftx-1" });
-  const { station, events } = makeStation(t, dir, { createAgent: undefined });
+  // The radio must never be contacted, even if every check here were missing.
+  const { station, events } = makeStation(t, dir, { createAgent: undefined, socketFactory: () => assert.fail("must not connect to the radio") });
   await assert.rejects(station.start(stationConfig()), { code: "LAN_INTERFACE_UNKNOWN", status: 409 });
   assert.deepEqual(events, []);
 });
