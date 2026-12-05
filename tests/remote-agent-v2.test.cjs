@@ -15,6 +15,7 @@ const { enrollMessage, statusMessage, compareNumber } = require("../remote-auth.
 const { ensureStable } = require("../remote-tls.cjs");
 const { findRadio } = require("../remote-catalog.cjs");
 const { SmartSdrSession } = require("../smartsdr-core.cjs");
+const { isReceiveLine } = require("../rigctld-client.cjs");
 const { createAccessories } = require("../station-accessories.cjs");
 const stationLib = require("../remote-station.cjs");
 const { startV2, install, keyingLines, loopback, tempDir, waitFor, sleep, LAN_NAME, WINDOW } = require("./helpers/remote-v2.cjs");
@@ -731,4 +732,31 @@ test("the four public routes share 30 requests per minute and address, whatever 
   assert.equal((await env.cmd({ cmd: "ptt", value: false })).status, 200);
   clock = 60_000;
   assert.equal((await post(env, "session", {})).status, 400);
+});
+
+// Phase 1 RX-only guarantee: without a test-only txGate, nothing can key the radio, whatever txEnabled or the
+// permissions say. Each check below fails if one protection is removed (see docs/superpowers traspaso, F1).
+test("phase 1: by default the v2 agent never keys the radio, even with txEnabled and the transmit permission", async t => {
+  const env = await setup(t, { txEnabled: true, permission: { transmit: true }, audioService: fakeAudio() });
+  for (const body of [{ cmd: "ptt", value: true }, { cmd: "tune", value: true }, { cmd: "cw", text: "TEST" },
+    { cmd: "level", name: "RFPOWER", value: 0.5 }, { cmd: "func", name: "TUNER", on: true }]) {
+    const reply = await env.cmd(body);
+    assert.notEqual(reply.status, 200, JSON.stringify(body));
+  }
+  // Receive commands still work.
+  assert.equal((await env.freq()).status, 200);
+  await sleep(80);
+  assert.deepEqual(keyingLines(env.rig), []);
+  assert.equal(env.rig.ptt, 0);
+});
+
+test("phase 1: the gate is checked again when a line is written, so even a direct write cannot key", async t => {
+  const env = await setup(t, { txEnabled: true, permission: { transmit: true } });
+  for (const line of ["T 1", "L RFPOWER 0.5", "U TUNER 1", "W TX1; 0", "W KY0TEST; 0", "G TUNE"]) {
+    await assert.rejects(() => env.agent.client.send(line), undefined, line);
+  }
+  for (const line of ["T 1", "T 2", "L RFPOWER 0.5", "U TUNER 1", "W TX1; 0", "W KY0TEST; 0", "G TUNE", "F 7100000; T 1"]) assert.equal(isReceiveLine(line), false, line);
+  await sleep(50);
+  assert.deepEqual(keyingLines(env.rig), []);
+  assert.equal(env.rig.ptt, 0);
 });
