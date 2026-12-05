@@ -177,3 +177,37 @@ test("activation from the page stops the agent first, does not start it, and lea
   assert.ok(response.json.backupFile.endsWith(".radicodex-backup"));
   assert.equal((await env.call("POST", "/api/admin/activate", { body, cookie, csrf })).status, 409);
 });
+
+// ---- how the page is opened ----
+const { handleRemoteApi, parseHeadlessArgs } = require("../remote-station.cjs");
+const { parseArgs, askHidden } = require("../remote-agent.cjs");
+
+async function localApi(t, { allowAdmin, host = "127.0.0.1:8080", origin = "http://127.0.0.1:8080" }) {
+  const calls = [];
+  const controller = { adminStart: async () => { calls.push("admin"); return { url: "http://127.0.0.1:8789/" }; } };
+  const server = http.createServer((request, response) => handleRemoteApi(controller, request, response, new URL(request.url, "http://127.0.0.1"), { allowAdmin }));
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const status = await new Promise((resolve, reject) => {
+    const request = http.request({ host: "127.0.0.1", port: server.address().port, method: "POST", path: "/api/remote/admin/start", headers: { Host: host, Origin: origin, "Content-Type": "application/json" } }, response => { response.resume(); resolve(response.statusCode); });
+    request.on("error", reject);
+    request.end("{}");
+  });
+  return { status, calls };
+}
+
+test("the admin button route exists only on this PC's own server and checks Host and Origin", async t => {
+  assert.deepEqual(await localApi(t, { allowAdmin: false }), { status: 404, calls: [] }, "the LAN setup server has no such route");
+  assert.deepEqual(await localApi(t, { allowAdmin: true }), { status: 200, calls: ["admin"] });
+  assert.equal((await localApi(t, { allowAdmin: true, host: "192.168.1.5:8080", origin: "http://192.168.1.5:8080" })).status, 403);
+  assert.equal((await localApi(t, { allowAdmin: true, origin: "http://evil.example" })).status, 403);
+});
+
+test("the old mode opens administration only with --admin; passwords are never arguments", async () => {
+  assert.equal(parseHeadlessArgs(["--headless"]).admin, false);
+  assert.equal(parseHeadlessArgs(["--headless", "--admin"]).admin, true);
+  assert.equal(parseArgs(["--restore-access", "copia.radicodex-backup"]).restoreAccess, "copia.radicodex-backup");
+  assert.equal(parseArgs(["--leave-access", "antigua.radicodex-backup"]).leaveAccess, "antigua.radicodex-backup");
+  for (const flag of ["--password", "--backup-password", "--pin"]) assert.throws(() => parseArgs([flag, "secret value 123"]));
+  await assert.rejects(askHidden("x", { input: { isTTY: false }, output: { write() {} } }), /consola/);
+});

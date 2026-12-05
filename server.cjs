@@ -152,7 +152,7 @@ return http.createServer(async (request, response) => {
   }
   if (request.url.startsWith("/api/remote/")) {
     try {
-      await require("./remote-station.cjs").handleRemoteApi(remoteStation(), request, response, new URL(request.url, "http://127.0.0.1"));
+      await require("./remote-station.cjs").handleRemoteApi(remoteStation(), request, response, new URL(request.url, "http://127.0.0.1"), { allowAdmin: true });
     } catch (error) {
       console.error(`Estacion remota: ${error.message}`);
       if (!response.headersSent) { response.writeHead(500, { "Content-Type": "application/json; charset=utf-8" }); response.end(JSON.stringify({ error: "Estacion remota no disponible." })); }
