@@ -709,6 +709,8 @@ function createRemoteAgent(options = {}) {
   async function cwHalt() {
     clearTimeout(cwTimer);
     cwTimer = null;
+    // A CW that ends on its own also ends its v2 press.
+    keying.clear();
     const steps = cwGuard.stop();
     if (!client.connected) return;
     for (const step of steps) {
@@ -919,6 +921,8 @@ function createRemoteAgent(options = {}) {
       setNotice(text);
       if (tune === run) tune = null;
       if (hamlibRun === run) hamlibRun = null;
+      // A tune that ends on its own also ends its v2 press.
+      keying.clear();
     })();
     return run.ending;
   }
@@ -1958,11 +1962,17 @@ function createRemoteAgent(options = {}) {
       : remoteOps.guestCommandRefusal({ transmit: false }, command);
     if (refusal) { forbidden(); return; }
     if (!commandAllowed()) { send(response, 429, { error: "Demasiados comandos." }); return; }
-    if (!claimControl(clientId, { label: clientId })) { send(response, 409, { error: "Otro operador tiene el control." }); return; }
-    // Each key-down reserves one press of one window; a closed, older or foreign press is refused.
+    // Each key-down reserves one press of one window; a closed, older or foreign press is refused. This comes before
+    // claimControl, so a refused key-down never takes the control from anyone (same rule as legacy guests).
     const pressed = keys && V2_PRESS_COMMANDS.includes(command.cmd);
     if (pressed && !(validWindow(pressKey?.windowId) && validPress(pressKey?.press))) { send(response, 400, { error: "Falta la ventana o la pulsacion." }); return; }
-    if (pressed && !keying.start(pressKey)) { send(response, 409, { error: "Pulsacion no valida para esta ventana." }); return; }
+    const idle = keyOps === 0 && !isTransmitting() && hamlibRun === null && !cwGuard.active();
+    if (pressed && !keying.start(pressKey, { idle })) { send(response, 409, { error: "Pulsacion no valida para esta ventana." }); return; }
+    if (!claimControl(clientId, { label: clientId })) {
+      if (pressed) keying.release(pressKey);
+      send(response, 409, { error: "Otro operador tiene el control." });
+      return;
+    }
     let result;
     if (keys) keyOps += 1;
     try { result = await applyCommand(command, clientId, null, keys ? openTicket(clientId) : null); }
@@ -2725,7 +2735,9 @@ function createRemoteAgent(options = {}) {
   return {
     auth, store: access ? access.store : null, spki: access ? access.identity.spki : null,
     server, client, token: config.token, config, start, close, snapshot, relayLinks, notify, guests, txLog, runUpdateCheck,
-    tls: useTls, fingerprint: identity?.fingerprint || ""
+    tls: useTls, fingerprint: identity?.fingerprint || "",
+    // Read-only, for diagnostics and tests: which client and press hold the v2 key, never the window id.
+    pressHolder: () => { const held = keying.current(); return held ? { clientId: held.clientId, press: held.press } : null; }
   };
 }
 

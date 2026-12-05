@@ -23,8 +23,11 @@ function createKeying({ maxWindows = MAX_WINDOWS } = {}) {
     return windows || null;
   }
 
-  function start(key) {
+  // `idle` says the station is not transmitting at all. A press still marked active then belongs to an operation that
+  // ended on its own (CW done, tune finished): it is closed so it cannot lock out every later press.
+  function start(key, { idle = false } = {}) {
     if (!validKey(key)) return false;
+    if (active && idle) active = null;
     if (active) return false;
     const windows = windowsOf(key.clientId, true);
     const last = windows.get(key.windowId);
@@ -41,7 +44,8 @@ function createKeying({ maxWindows = MAX_WINDOWS } = {}) {
   }
 
   // Any window of the owning client may release its press. The press named is also closed in the window named, so a
-  // key-down still on its way is refused when it arrives.
+  // key-down still on its way is refused when it arrives. A release from another window marks the press in that other
+  // window, not in the one that held it; that is harmless, because the stop that calls it always ends with pttOff.
   function release(key) {
     if (!validKey(key)) return;
     const windows = windowsOf(key.clientId, false);

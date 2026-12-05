@@ -84,3 +84,12 @@ test("clear drops the active press; forget drops a client's windows", () => {
   assert.equal(k.current(), null);
   assert.equal(k.start({ clientId: "a", windowId: W1, press: 1 }), true, "a new session starts from scratch");
 });
+
+test("an idle station closes a press left active by an operation that ended on its own", () => {
+  const k = createKeying();
+  assert.equal(k.start({ clientId: "a", windowId: W1, press: 1 }), true);
+  assert.equal(k.start({ clientId: "b", windowId: W1, press: 1 }), false, "busy: still refused");
+  assert.equal(k.start({ clientId: "b", windowId: W1, press: 1 }, { idle: true }), true);
+  assert.deepEqual(k.current(), { clientId: "b", windowId: W1, press: 1 });
+  assert.equal(k.start({ clientId: "a", windowId: W1, press: 1 }, { idle: true }), false, "the stale press stays closed");
+});
