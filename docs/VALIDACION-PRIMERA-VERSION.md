@@ -39,7 +39,7 @@ traslada a otra.
 | RS-05 | Consola web (`apps/web-console`): pruebas y lint | PASS | Vitest correcto; lint sin errores, 4 avisos `react(refs)` en `PttPanel.tsx` |
 | RS-06 | `npm run build:station` y `build:station-branding` | PASS | Código de salida 0 |
 | RS-07 | Fase 1 v2 (tareas 1-3) en Linux y Node 22 | PASS | `feat/multiop-phase1`: 1227 pruebas, 1226 correctas, 1 omitida (antes solo Windows/Node 24) |
-| RS-08 | Fase 1 v2: modo nuevo exclusivamente RX en el agente | NOT RUN | Tarea 4 sin terminar; tareas 5-9 pendientes. El modo RX v2 no existe todavía |
+| RS-08 | Fase 1 v2: modo nuevo exclusivamente RX en el agente | PASS (tareas 4-5) | PR #15 `08b53129`: tareas 4 y 5 con revisión independiente aprobada; 1335 pruebas, 1334 correctas, 1 omitida; CI 15/15. Tareas 6-9 pendientes (la 6 en curso) |
 | RS-09 | Humo del paquete `radicodex-v0.10.0-amd64.deb` con rigctld simulado | PASS | Arranca en 127.0.0.1; `/api/state` 401 sin token y 200 con token; consola 200; lectura y cambio de frecuencia |
 | RS-10 | Modo actual (v1): PTT del propietario | Observación | El agente v1 acepta `ptt:true` del propietario sin opt-in de TX. Es el diseño del modo actual, no del v2 solo RX |
 | RS-11 | Protecciones rigctld 4532/4533 y watchdog | PASS (unitarias) | `remote-api`, `remote-station`, `remote-rotor`, `remote-txsafety` en RS-01 |
@@ -48,6 +48,8 @@ traslada a otra.
 | RS-13b | Agente `main` f003df1 + rigctld 4.7.3~rc (`-m 1051`) con la FTX-1, solo RX | PASS | 401 sin token o con token erróneo, 200 con token; freq/modo/VFO correctos; cambio de RX a +1 kHz y vuelta confirmados por agente, rigctl y CAT; nunca PTT; «TX desactivada: solo recepción» |
 | RS-13c | Texto del S-meter | FAIL → corregido en rama | Mostraba «-13 dB (S9)» para S7; ahora «S7 (S9-13 dB)» (PR #14) |
 | RS-13d | Audio RX, medidores en TX, rotor | NOT RUN | No incluidos en este banco |
+| RS-13e | Banco RX con la rama de fase 1 (`08b53129`), FTX-1 por COM7 | PASS | 2026-12-05 23:45 (hora local): Node 24.20, rigctld 4.7.3~rc `-m 1051`. Lecturas f=5214800, USB 3000, Main, t=0, S-meter -29 a -35 dB; agente en 127.0.0.1 con TX apagada: 401 sin token, estado correcto, `ptt:true` → 403 `tx-disabled` (probado contra radio simulada para no arriesgar la real); t=0 en la FTX-1 en todo momento. Sin TX ni cambios en la radio |
+| RS-13f | Pruebas TX con carga ficticia | NOT RUN | No se transmite sin operador de control delante. Guion de 11 pruebas preparado para hacerlo con el propietario |
 | RS-14 | Cliente Android remoto y agente Android USB con el agente | BLOCKED | `adb` no ve el teléfono por depuración inalámbrica (mDNS sin servicios); hace falta IP:puerto |
 
 ### 2. Firmware e integración
@@ -67,6 +69,7 @@ traslada a otra.
 | BUILD-01 | Compilación completa del candidato (rama PR #14, `73c4d7cb`) | PASS | Instaladores `v0.10.1-rc1` locales (7 artefactos, `SHA256SUMS` OK, .deb arranca y exige token); firmware ARM run 47559727509 (9 imágenes, sin firmar, con `refresh_catalog`); Android run 47559729319 (APK release sin firmar y debug 1.6.0) |
 | AND-02 | Android: pruebas host en este entorno | BLOCKED | Sin Android SDK; `dl.google.com` bloqueado por la red del entorno |
 | AND-03 | Android en teléfono: OTG/CDC, CAT RX, CPS, satélites | BLOCKED | Teléfono no accesible por adb (ver RS-14) |
+| BUILD-02 | Paquetes de la fase 1 (`v0.11.0-rc1`, `08b53129`) | PASS | Instaladores locales: Windows x64, .deb amd64/arm64/armhf, Arch, FreeBSD (`SHA256SUMS` OK; el .deb incluye `remote-keying.cjs`). macOS: agente Python y rueda del CI *Remote station* 47565213493. Android: run 47578132523 (release sin firmar y debug). Sin firmar ni publicar |
 | HW-01 | Identificación de puertos en el PC del operador | PASS | COM7 CAT FTX-1; COM5 Standard FTX-1 (no se abre: RTS/DTR pueden activar PTT); COM6 26AA:0030 «YAESU HRI» = FTX-1; COM9 CH340 sin identificar; RT-950 Pro solo por BLE (anuncio `walkie-talkie`, servicio FFE0, sin conectar) |
 
 ## Bloqueos
@@ -76,8 +79,8 @@ traslada a otra.
    `precompiled/` no se regeneró. Solución según `docs/RELEASE.md`: ejecutar *Bricohams firmware* con
    `refresh_catalog`, revisar y confirmar `precompiled/`, firmar con la clave del propietario y volver a verificar sin
    `refresh_catalog`.
-2. **RS-08.** La fase 1 multioperador v2 no está implementada en el agente. La release solo puede llevar el modo actual
-   (v1) o esperar a las tareas 4-9.
+2. **RS-08.** La fase 1 multioperador v2 tiene hechas las tareas 4 y 5 (PR #15). Faltan la 6 (administración,
+   activación y copias, en curso), la 7 (cliente de escritorio), la 8 (Android) y la 9 (prueba completa y documentos).
 3. **Banco físico.** RS-13, RS-14, FW-06 y AND-03 requieren al operador.
 4. **Entorno.** No accesibles desde este hilo: `H:\`, Ponytail, OmniRoute, Graphify, Copilot y ChatGPT. El equipo del
    usuario no está vinculado. Hosts bloqueados: `developer.arm.com`, `dl.google.com`, `hearham.com`,
