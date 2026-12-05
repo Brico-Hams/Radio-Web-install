@@ -137,3 +137,14 @@ test("tune check reports high SWR, timeout, not-started and stuck TX; first cut 
   blindHigh.confirming(); blindHigh.entered(); blindHigh.evidence(false); blindHigh.finished(); blindHigh.finalSwr(9); blindHigh.stopping(); blindHigh.verified(true);
   assert.deepEqual([blindHigh.result().outcome, blindHigh.result().reason], ["fail", "swr-high"]);
 });
+
+test("the S-meter text converts Hamlib dB over S9 into S units instead of always printing S9", () => {
+  const { normalizeLevel } = require("../remote-meters.cjs");
+  const text = db => normalizeLevel("smeter", db).text;
+  assert.equal(text(-13), "S7 (S9-13 dB)");
+  assert.equal(text(0), "S9");
+  assert.equal(text(-54), "S0 (S9-54 dB)");
+  assert.equal(text(-80), "S0 (S9-80 dB)");
+  assert.equal(text(20.4), "S9+20 dB");
+  assert.equal(normalizeLevel("smeter", -13).value, -13);
+});

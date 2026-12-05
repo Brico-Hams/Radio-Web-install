@@ -44,8 +44,11 @@ traslada a otra.
 | RS-10 | Modo actual (v1): PTT del propietario | Observación | El agente v1 acepta `ptt:true` del propietario sin opt-in de TX. Es el diseño del modo actual, no del v2 solo RX |
 | RS-11 | Protecciones rigctld 4532/4533 y watchdog | PASS (unitarias) | `remote-api`, `remote-station`, `remote-rotor`, `remote-txsafety` en RS-01 |
 | RS-12 | Ruff en `remote-station` | Observación | 316 avisos; ruff no forma parte de CI |
-| RS-13 | Radio real por CAT (FTX-1, IC-705 u otra), audio RX, rotor | NOT RUN | Necesita banco físico |
-| RS-14 | Cliente Android remoto y agente Android USB con el agente | NOT RUN | Necesita teléfono y radio |
+| RS-13a | FTX-1 por CAT, solo lectura (COM7 CP2105 Enhanced, 38400 baudios, DTR/RTS bajados) | PASS | 2026-12-05, PC del operador: `ID0840`, FA/FB, MD0/MD1, IF, TX0, SM0; lectura repetida idéntica |
+| RS-13b | Agente `main` f003df1 + rigctld 4.7.3~rc (`-m 1051`) con la FTX-1, solo RX | PASS | 401 sin token o con token erróneo, 200 con token; freq/modo/VFO correctos; cambio de RX a +1 kHz y vuelta confirmados por agente, rigctl y CAT; nunca PTT; «TX desactivada: solo recepción» |
+| RS-13c | Texto del S-meter | FAIL → corregido en rama | Mostraba «-13 dB (S9)» para S7; ahora «S7 (S9-13 dB)» (PR #14) |
+| RS-13d | Audio RX, medidores en TX, rotor | NOT RUN | No incluidos en este banco |
+| RS-14 | Cliente Android remoto y agente Android USB con el agente | BLOCKED | `adb` no ve el teléfono por depuración inalámbrica (mDNS sin servicios); hace falta IP:puerto |
 
 ### 2. Firmware e integración
 
@@ -62,7 +65,8 @@ traslada a otra.
 | WEB-03 | Workflow diario de plantillas de país | FAIL → corregido en rama | Falla desde 2026-12-01 por Guernsey (`GG`). Corrección y prueba de regresión en PR #14 |
 | AND-01 | Android: pruebas host, lint y APK | PASS (CI) | Workflow Android correcto en `973f2c66`; de ahí a `f003df1f` solo cambian documentos |
 | AND-02 | Android: pruebas host en este entorno | BLOCKED | Sin Android SDK; `dl.google.com` bloqueado por la red del entorno |
-| AND-03 | Android en teléfono: OTG/CDC, CAT RX, CPS, satélites | NOT RUN | Necesita banco físico |
+| AND-03 | Android en teléfono: OTG/CDC, CAT RX, CPS, satélites | BLOCKED | Teléfono no accesible por adb (ver RS-14) |
+| HW-01 | Identificación de puertos en el PC del operador | PASS | COM7 CAT FTX-1; COM5 Standard FTX-1 (no se abre: RTS/DTR pueden activar PTT); COM6 26AA:0030 «YAESU HRI» = FTX-1; COM9 CH340 sin identificar; RT-950 Pro solo por BLE (anuncio `walkie-talkie`, servicio FFE0, sin conectar) |
 
 ## Bloqueos
 
