@@ -18,7 +18,7 @@ diseño. Las decisiones R1-R16 y F1-F13 de esta guía completan el plan.**
 | 1. Clave estable del agente (`remote-tls.cjs`, `remote-files.cjs`) | Aprobada |
 | 2. Operadores, clientes y permisos (`remote-access.cjs`) | Aprobada |
 | 3. Altas y sesiones (`remote-auth.cjs`) | Aprobada |
-| 4. Modo nuevo en el agente | **A medias** |
+| 4. Modo nuevo en el agente | Aprobada por revisión independiente el 2026-12-05 (PR #15, `claude/multiop-task-4`) |
 | 5. PTT de una sola ventana | Pendiente |
 | 6. Administración, activación y copias | Pendiente |
 | 7. Cliente de escritorio | Pendiente |
@@ -153,3 +153,16 @@ las protecciones y repetir 5 veces las nuevas. Después hay que pedir otra revis
 - **Registro de acciones:** tiene un máximo de 10 000 entradas. Si se llena, puede guardar menos de 12 meses.
 - **Modo actual:** `POST /api/rotor` no comprueba los permisos de los invitados. **Para corregirlo hace falta el permiso
   del propietario.**
+
+## Estado 2026-12-05 (PR #15)
+
+- Tarea 4 terminada en `claude/multiop-task-4`: prueba de pares lentos corregida (`maxHeadersCount` 64), F9 en
+  `remote-station.cjs`, pruebas de solo RX y 9 pruebas de la revisión independiente. Linux, Node 22: 1303 pruebas,
+  1302 correctas, 1 omitida. CI de GitHub en verde en `2657a49a`.
+- Mutaciones comprobadas: puerta TX por defecto, autorización al escribir, `throw` de la puerta, `T 1` como línea RX,
+  paradas sin permiso, liberar sin confirmar RX y cierre de eventos y audio (por cliente y periódico juntos).
+- **Pendientes no bloqueantes de la revisión:**
+  1. Antes de permitir TX en la fase 2a, añadir una prueba que active la TX con permiso y compruebe todas las
+     protecciones de F1 con la puerta abierta.
+  2. Parada de CW según el perfil de radio (comprobar `W KY00; 0` en la FTX-1 y equivalentes).
+  3. Documentar para la consola la respuesta de una parada (sin `state` si el cliente no puede escuchar).
