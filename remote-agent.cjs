@@ -70,6 +70,7 @@ const TUNE_FAILED = "La radio no ha iniciado la sintonía (revisa el sintonizado
 const TX_UNAVAILABLE = "TX no disponible en este modo.";
 const V2_PROTOCOL = "radicodex-v2";
 // A LAN peer needs far less. Event streams and WebSockets are not affected by these timeouts.
+const V2_MAX_HEADERS = 64;
 const V2_NET_TIMEOUT_MS = 10_000;
 const V2_LAN_CHECK_MS = 3000;
 // A client's oldest stream or socket is closed to make room for a new one, so broken ones never lock it out.
@@ -2202,6 +2203,12 @@ function createRemoteAgent(options = {}) {
     connectionsCheckingInterval: Math.min(1000, netTimeoutMs)
   } : {};
   const server = useTls ? https.createServer({ key: identity.key, cert: identity.cert, ...v2Tls }, requestHandler) : http.createServer(requestHandler);
+  if (access) {
+    // v2 bounds every request: a fixed header count, and the request/header timeouts above instead of an idle timer
+    // (event streams and audio stay open while they are quiet).
+    server.maxHeadersCount = V2_MAX_HEADERS;
+    server.timeout = 0;
+  }
   const connectionGuard = access ? createConnectionGuard({ cidr: lan.cidr }) : null;
   if (connectionGuard) {
     // Every raw connection passes here first, so TLS never sees the ones that are refused.
