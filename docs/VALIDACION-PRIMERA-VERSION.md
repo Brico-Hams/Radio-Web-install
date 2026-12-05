@@ -61,7 +61,7 @@ traslada a otra.
 | FW-05 | Firmas `.sig` y `SHA256SUMS.sig` del catálogo | BLOCKED | Requiere la clave privada del propietario tras regenerar el catálogo |
 | FW-06 | Arranque, slot, relectura y recuperación en UV-K5 V3 / UV-K1 (PY32F071) | NOT RUN | Necesita banco y autorización de flasheo |
 | WEB-01 | Integridad de la release `v0.10.0` | PASS | `sha256sum -c SHA256SUMS` y `SHA256SUMS-android`: todo OK |
-| WEB-02 | Coherencia de la release `v0.10.0` | Corregido en rama | `radicodex-1.1.0-debug.apk` era un nombre fijo del workflow Android: el APK es la 1.6.0 (versionCode 23). Ahora se llama `radicodex-github-debug.apk` (PR #14). `arch.tar.gz` solo contiene `PKGBUILD` (597 bytes), que es lo previsto para Arch |
+| WEB-02 | Coherencia de la release `v0.10.0` | Corregido en rama | `radicodex-1.1.0-debug.apk` era un nombre fijo del workflow Android: el APK es la 1.6.0 (versionCode 23). Ahora el workflow y `build-android.ps1` usan el versionName real (`radicodex-1.6.0-debug.apk`, PR #14). `arch.tar.gz` solo contiene `PKGBUILD` (597 bytes), que es lo previsto para Arch |
 | WEB-03 | Workflow diario de plantillas de país | FAIL → corregido en rama | Falla desde 2026-12-01 por Guernsey (`GG`). Corrección y prueba de regresión en PR #14 |
 | AND-01 | Android: pruebas host, lint y APK | PASS (CI) | Workflow Android correcto en `973f2c66`; de ahí a `f003df1f` solo cambian documentos |
 | BUILD-01 | Compilación completa del candidato (rama PR #14, `73c4d7cb`) | PASS | Instaladores `v0.10.1-rc1` locales (7 artefactos, `SHA256SUMS` OK, .deb arranca y exige token); firmware ARM run 47559727509 (9 imágenes, sin firmar, con `refresh_catalog`); Android run 47559729319 (APK release sin firmar y debug 1.6.0) |
