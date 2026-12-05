@@ -439,6 +439,8 @@ function createStation(options = {}) {
   const spawn = options.spawn || childProcess.spawn;
   const find = options.findBinary || (name => findHamlibBinary(name));
   const createAgent = options.createAgent || (agentOptions => require("./remote-agent.cjs").createRemoteAgent(agentOptions));
+  // The agent's access mode, read before anything starts. Writes nothing (remote-agent.cjs readAccessMode).
+  const readAccessMode = options.readAccessMode || (dir => require("./remote-agent.cjs").readAccessMode(dir));
   const sleep = options.sleep || (ms => new Promise(resolve => setTimeout(resolve, ms)));
   const log = options.log || (() => {});
   const configDir = options.configDir || defaultConfigDir();
@@ -491,6 +493,11 @@ function createStation(options = {}) {
     starting = true;
     failure = null;
     try {
+      // F9: in the new (v2) mode the agent chooses its own LAN address, always uses TLS with its stable key and has no
+      // relay, so an incompatible setting is an error and is never ignored. Checked before any process starts.
+      const v2 = readAccessMode(configDir) === "v2";
+      if (v2 && config.relay) throw fail("El modo multioperador no admite rele: quita el rele de la configuracion.", 409);
+      if (v2 && config.listen !== "lan") throw fail("El modo multioperador solo escucha en la red local: usa listen \"lan\".", 409);
       const plan = buildPlan(config, { catalog, find });
       external = plan.rig ? null : plan.agent;
       if (plan.rig) rig = createManaged({ ...plan.rig, spawn, log, backoff });
@@ -501,13 +508,13 @@ function createStation(options = {}) {
       const lan = config.listen === "lan";
       const radioEntry = findRadio(config.radio, catalog);
       agent = createAgent({
-        configDir, host: lan ? "0.0.0.0" : "127.0.0.1", port: config.agentPort, tls: lan,
+        configDir, ...(v2 ? {} : { host: lan ? "0.0.0.0" : "127.0.0.1", tls: lan }), port: config.agentPort,
         rigctldHost: plan.agent.rigctldHost, rigctldPort: plan.agent.rigctldPort,
         rotor: plan.rotor ? rotorAgentConfig(config.rotor, catalog) : undefined,
         radioScope: radioEntry?.scope, radioCat: radioEntry?.cat, radioId: radioEntry?.id, radio: radioEntry, tunerKind: config.tunerKind,
         socketFactory: options.socketFactory,
         onRigctldHung: plan.rig ? () => emergencyStop({ cat: radioEntry?.cat || null, tunerKind: config.tunerKind || "internal", target: plan.agent }) : undefined,
-        relay: config.relay || undefined, audio: config.audio, log
+        ...(v2 ? {} : { relay: config.relay || undefined }), audio: config.audio, log
       });
       await agent.start();
       active = config;
@@ -540,6 +547,12 @@ function createStation(options = {}) {
 
   function links() {
     if (!agent || !active) return null;
+    // v2 clients enrol with an invitation: the links carry no token, fingerprint or relay.
+    if (agent.spki) {
+      const address = agent.server?.address?.();
+      const console = address && typeof address === "object" ? [`https://${address.address}:${address.port}/`] : [];
+      return { console, android: [], relay: null };
+    }
     const port = active.agentPort;
     const hosts = active.listen === "lan" ? lanAddresses() : ["127.0.0.1"];
     const fragment = `#token=${agent.token}${agent.tls ? `&fp=${agent.fingerprint}` : ""}`;
