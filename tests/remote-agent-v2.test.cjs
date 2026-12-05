@@ -561,7 +561,7 @@ test("replies only show what a receive-only client may know", async t => {
     config: await get("/api/config"), me: await get("/api/me"), radios: await get("/api/radios"), stations: await get("/api/v2/stations")
   };
   assert.deepEqual(replies, {
-    config: { callsign: "", radioScope: "none", audio: { rx: true, tx: false } },
+    config: { callsign: "", radioScope: "none", audio: { rx: true, tx: false }, keying: "window" },
     me: { role: "client", label: "Test client 1", radio: "main", listen: true, control: true, transmit: false, bands: [], maxPowerW: null },
     radios: { radios: [{ id: "main", label: "main", connected: true, busy: true, transmitting: false }] },
     stations: {

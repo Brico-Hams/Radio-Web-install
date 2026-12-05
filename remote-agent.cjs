@@ -1859,7 +1859,8 @@ function createRemoteAgent(options = {}) {
       case "GET /api/state": send(response, 200, snapshot(clientId)); return;
       case "GET /api/config":
         // The station's callsign belongs to another operator.
-        send(response, 200, { callsign: "", radioScope, audio: { rx: Boolean(audio.rx), tx: false } });
+        // `keying: "window"` tells the console to bind each key press to its window (task 5).
+        send(response, 200, { callsign: "", radioScope, audio: { rx: Boolean(audio.rx), tx: false }, keying: "window" });
         return;
       case "GET /api/me":
         send(response, 200, {

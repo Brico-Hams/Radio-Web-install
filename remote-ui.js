@@ -2,6 +2,7 @@
 (() => {
   const TOKEN_KEY = "radicodex.remote.token";
   const CLIENT_KEY = "radicodex.remote.client";
+  const V2_AUDIO_PROTOCOL = "radicodex-v2"; // remote-agent.cjs V2_PROTOCOL
   const LOCK_KEY = "bricohams.remote.lock";
   const BAND_KEY = "bricohams.remote.band.";
   const FREQ_MIN = 30_000;
@@ -64,6 +65,16 @@
     clientId = [...crypto.getRandomValues(new Uint8Array(12))].map(byte => byte.toString(16).padStart(2, "0")).join("");
     sessionStorage.setItem(CLIENT_KEY, clientId);
   }
+  // v2 agents bind every key press to this page's window; legacy agents refuse the extra fields.
+  // The window id is never stored: a reload is a new window.
+  const presses = window.RemoteAudioCore.createPressWindow(crypto);
+  let windowKeying = false;
+  const keyed = body => {
+    const key = windowKeying ? presses.key() : null;
+    return key ? { ...body, ...key } : body;
+  };
+  const nextPress = () => { if (windowKeying) presses.next(); };
+  const beatBody = () => JSON.stringify(keyed({}));
 
   const view = {
     state: null, linkUp: false, events: null, aliveAt: null, seenAt: null, ptt: false, wantPtt: false, heartbeat: null, freqLockUntil: 0, freqTarget: null, freqTimer: null,
@@ -715,7 +726,8 @@
 
   function startTuneBeat() {
     if (view.tuneBeat) return;
-    view.tuneBeat = setInterval(() => { api("api/heartbeat", { method: "POST", body: "{}" }).catch(() => {}); }, 250);
+    const body = beatBody();
+    view.tuneBeat = setInterval(() => { api("api/heartbeat", { method: "POST", body }).catch(() => {}); }, 250);
   }
 
   function stopTuneBeat() {
@@ -753,14 +765,16 @@
     if (view.wantPtt || $("ptt").disabled || view.locked) return false;
     view.wantPtt = true;
     try {
-      await command({ cmd: "ptt", value: true });
+      nextPress();
+      await command(keyed({ cmd: "ptt", value: true }));
       if (!view.wantPtt) { pttSendOff(); return false; }
       setPttUi(true);
       startTx();
       notify("");
       clearInterval(view.heartbeat);
+      const beat = beatBody();
       view.heartbeat = setInterval(() => {
-        api("api/heartbeat", { method: "POST", body: "{}" }).catch(() => {});
+        api("api/heartbeat", { method: "POST", body: beat }).catch(() => {});
       }, 250);
       return true;
     } catch (error) {
@@ -776,7 +790,7 @@
     fetch("api/cmd", {
       method: "POST", keepalive: true,
       headers: { Authorization: `Bearer ${token}`, "X-Client-Id": clientId, "Content-Type": "application/json" },
-      body: JSON.stringify({ cmd: "ptt", value: false })
+      body: JSON.stringify(keyed({ cmd: "ptt", value: false }))
     }).catch(() => {});
   }
 
@@ -1009,10 +1023,11 @@
       gain.connect(ctx.destination);
       Object.assign(audio, { node, analyser, gain, bins: null, hello: null, rxSeq: 0, txSeq: 0 });
       audio.decoder = makeDecoder();
-      const ws = new WebSocket(audioSocketUrl());
+      // v2 takes the token as a subprotocol before the upgrade; the first message names only the window.
+      const ws = windowKeying ? new WebSocket(audioSocketUrl(), [V2_AUDIO_PROTOCOL, `auth.${token}`]) : new WebSocket(audioSocketUrl());
       ws.binaryType = "arraybuffer";
       audio.ws = ws;
-      ws.onopen = () => ws.send(JSON.stringify({ type: "auth", token, cid: clientId }));
+      ws.onopen = () => ws.send(JSON.stringify(windowKeying ? { type: "auth", window: presses.id } : { type: "auth", token, cid: clientId }));
       ws.onmessage = onAudioMessage;
       ws.onclose = () => { if (audio.ws === ws && audio.on) { stopAudio(); audioNote("No se pudo conectar el audio."); } };
       audio.on = true;
@@ -1129,7 +1144,8 @@
             if (!audio.txActive || !txAllowed() || chunk.byteLength > Core.MAX_MESSAGE - 5) return;
             const packet = new Uint8Array(chunk.byteLength);
             chunk.copyTo(packet);
-            audio.ws.send(Core.buildFrame(Core.TYPE_TX, audio.txSeq++, packet));
+            const key = keyed({});
+            audio.ws.send(windowKeying ? Core.buildPressFrame(key.press, audio.txSeq++, packet) : Core.buildFrame(Core.TYPE_TX, audio.txSeq++, packet));
           },
           error: () => { audio.encoder = null; }
         });
@@ -1618,8 +1634,10 @@
       view.tuneBusy = true;
       refreshControls();
       // The agent aborts a tune whose client stops sending heartbeats, so they start before the request.
+      stopTuneBeat();
+      nextPress();
       startTuneBeat();
-      const started = await run({ cmd: "tune" });
+      const started = await run(keyed({ cmd: "tune" }));
       if (!started) stopTuneBeat();
       setTimeout(() => { view.tuneBusy = false; refreshControls(); }, 2000);
     });
@@ -1674,7 +1692,8 @@
     })[key].trim().toUpperCase());
     const send = text => {
       if (view.locked || !text.trim() || !view.state?.cw?.enabled) return;
-      run({ cmd: "cw", text, wpm: Number($("cw-wpm").value) || 20 });
+      nextPress();
+      run(keyed({ cmd: "cw", text, wpm: Number($("cw-wpm").value) || 20 }));
     };
     const stop = () => run({ cmd: "cwstop" });
     const holder = $("cw-memories");
@@ -1866,6 +1885,7 @@
     setLocked(read(sessionStorage, LOCK_KEY) === "1");
     try {
       const config = await api("api/config");
+      windowKeying = config.keying === "window";
       if (config.callsign) {
         setText($("callsign"), config.callsign);
         $("callsign").hidden = false;
