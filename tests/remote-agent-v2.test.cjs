@@ -347,7 +347,7 @@ for (const [name, change] of Object.entries(LAN_CHANGES)) {
     const idle = await env.connect();
     const idleClosed = new Promise(resolve => idle.on("close", resolve));
     idle.resume();
-    assert.equal((await env.cmd({ cmd: "ptt", value: true })).status, 200);
+    assert.equal((await env.cmd({ cmd: "ptt", value: true, window: WINDOW, press: 1 })).status, 200);
     // Without a reply from the radio, everything must still close.
     const hold = env.rig.hold(/^T 0$/);
     current = change;
@@ -759,4 +759,82 @@ test("phase 1: the gate is checked again when a line is written, so even a direc
   await sleep(50);
   assert.deepEqual(keyingLines(env.rig), []);
   assert.equal(env.rig.ptt, 0);
+});
+
+// Task 5: one window, one press. These tests open the test-only gate (txGate: () => null); phase 1 never does.
+const W2 = "fedcba9876543210fedcba9876543210";
+const pttOn = (env, windowId, press, client = env.a) => env.cmd({ cmd: "ptt", value: true, window: windowId, press }, client);
+const pttOffBy = (env, windowId, press, client = env.a) => env.cmd({ cmd: "ptt", value: false, window: windowId, press }, client);
+const beat = (env, windowId, press, client = env.a) => env.call("POST", "/api/heartbeat", { token: client.token, body: { window: windowId, press } });
+const keyedSetup = t => setup(t, { txEnabled: true, txGate: () => null, permission: { transmit: true } });
+
+test("task 5: the heartbeat of the press that holds PTT keeps it on for more than a second", async t => {
+  const env = await keyedSetup(t);
+  assert.equal((await pttOn(env, WINDOW, 1)).status, 200);
+  await waitFor(() => env.rig.ptt === 1);
+  const end = Date.now() + 1800;
+  while (Date.now() < end) { await beat(env, WINDOW, 1); await sleep(150); }
+  assert.equal(env.rig.ptt, 1);
+  assert.equal((await pttOffBy(env, WINDOW, 1)).status, 200);
+  await waitFor(() => env.rig.ptt === 0);
+});
+
+test("task 5: another window's heartbeat, or an older press, does not keep PTT on", async t => {
+  const env = await keyedSetup(t);
+  assert.equal((await pttOn(env, WINDOW, 1)).status, 200);
+  await waitFor(() => env.rig.ptt === 1);
+  const other = setInterval(() => { beat(env, W2, 1); beat(env, WINDOW, 0); beat(env, WINDOW, 2); }, 150);
+  try { await waitFor(() => env.rig.ptt === 0, 2500); } finally { clearInterval(other); }
+  // A released press cannot start again, an older one neither; a newer one can.
+  assert.equal((await pttOn(env, WINDOW, 1)).status, 409);
+  assert.equal((await pttOn(env, WINDOW, 2)).status, 200);
+  assert.equal((await pttOffBy(env, WINDOW, 2)).status, 200);
+});
+
+test("task 5: any window of the client releases its press, and a late key-down of that press is refused", async t => {
+  const env = await keyedSetup(t);
+  assert.equal((await pttOn(env, WINDOW, 5)).status, 200);
+  await waitFor(() => env.rig.ptt === 1);
+  assert.equal((await pttOffBy(env, W2, 5)).status, 200);
+  await waitFor(() => env.rig.ptt === 0);
+  // Released before it ever started: W2 press 6 cannot key afterwards.
+  assert.equal((await pttOffBy(env, W2, 6)).status, 200);
+  assert.equal((await pttOn(env, W2, 6)).status, 409);
+});
+
+test("task 5: another client can always stop, but cannot hold or start the owner's press", async t => {
+  const env = await keyedSetup(t);
+  const b = env.addClient({ transmit: true });
+  assert.equal((await pttOn(env, WINDOW, 1)).status, 200);
+  await waitFor(() => env.rig.ptt === 1);
+  assert.equal((await pttOn(env, WINDOW, 2, b)).status, 409);
+  const other = setInterval(() => beat(env, WINDOW, 1, b), 150);
+  try { await waitFor(() => env.rig.ptt === 0, 2500); } finally { clearInterval(other); }
+  assert.equal((await pttOn(env, WINDOW, 3)).status, 200);
+  await waitFor(() => env.rig.ptt === 1);
+  assert.equal((await pttOffBy(env, W2, 99, b)).status, 200);
+  await waitFor(() => env.rig.ptt === 0);
+});
+
+test("task 5: key-downs need a valid window and press; PTT, tune and CW follow the same rule", async t => {
+  const env = await setup(t, { txEnabled: true, cwEnabled: true, txGate: () => null, permission: { transmit: true } });
+  for (const press of [0, 4294967296, "1", undefined, 1.5]) {
+    for (const body of [{ cmd: "ptt", value: true }, { cmd: "tune" }, { cmd: "cw", text: "CQ" }]) {
+      const reply = await env.cmd({ ...body, window: WINDOW, ...(press === undefined ? {} : { press }) });
+      assert.equal(reply.status, 400, `${JSON.stringify(body)} press=${press}`);
+    }
+  }
+  for (const windowId of [undefined, "abc", WINDOW.toUpperCase()]) {
+    assert.equal((await env.cmd({ cmd: "ptt", value: true, press: 1, ...(windowId === undefined ? {} : { window: windowId }) })).status, 400);
+  }
+  await sleep(80);
+  assert.deepEqual(keyingLines(env.rig), []);
+});
+
+test("task 5: the server never creates presses, and legacy mode keeps rejecting window and press", async t => {
+  const env = await keyedSetup(t);
+  assert.equal(env.agent.snapshot("").ptt, false);
+  const reply = await env.cmd({ cmd: "freq", value: 7_100_000, window: WINDOW, press: 1 });
+  assert.equal(reply.status, 400, "only key-downs carry a press");
+  assert.equal(remoteAgent.validateCommand({ cmd: "ptt", value: true, window: WINDOW, press: 1 }, {}).error, "Cuerpo no valido.");
 });
