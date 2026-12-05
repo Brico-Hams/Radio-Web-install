@@ -27,6 +27,7 @@ const { planCwSend, createCwGuard, createMemoryStore, CwError } = require("./rem
 const remoteQsl = require("./remote-qsl.cjs");
 const { createFtx } = require("./remote-ftx.cjs");
 const { createAccessStore } = require("./remote-access.cjs");
+const accessBackup = require("./remote-access-backup.cjs");
 const { createAuth } = require("./remote-auth.cjs");
 const { selectLan, createAddressLimiter, createConnectionGuard } = require("./remote-lan.cjs");
 const { createKeying, validWindow, validPress } = require("./remote-keying.cjs");
@@ -118,7 +119,9 @@ const START_MESSAGES = Object.freeze({
   HOST_NOT_ALLOWED: "El modo nuevo solo escucha en la interfaz elegida. Quita la dirección indicada para arrancar.",
   LAN_UNREADABLE: "No se pueden leer las interfaces de red.",
   LAN_CHANGED: "La red elegida ha cambiado antes de arrancar.",
-  LISTEN_FAILED: "No se puede escuchar en la interfaz elegida. Comprueba si el puerto está ocupado."
+  LISTEN_FAILED: "No se puede escuchar en la interfaz elegida. Comprueba si el puerto está ocupado.",
+  RESTORE_PENDING: "Una restauración se interrumpió. Repítela antes de arrancar el agente.",
+  AGENT_RUNNING: "Ya hay un agente en marcha con esta configuración."
 });
 const startError = code => Object.assign(new Error(START_MESSAGES[code]), { code });
 
@@ -180,6 +183,8 @@ const readAccessMode = (configDir = defaultConfigDir()) => checkAccessMode(confi
 // created, and half an installation is an error. `config` is the content of remote-agent.json.
 function loadAccess(configDir, config, { ips, radioId = radioIdOf(config) } = {}) {
   if (checkAccessMode(configDir, config) === "legacy") return null;
+  // Half-restored files are never read.
+  if (fs.existsSync(path.join(configDir, accessBackup.RESTORE_MARKER))) throw startError("RESTORE_PENDING");
   try {
     const store = createAccessStore({ dir: configDir });
     const { agentId, agentName, stations } = store.data();
@@ -430,6 +435,13 @@ function createRemoteAgent(options = {}) {
   const lan = checkAccessMode(configDir, stored) === "v2" ? checkV2Network(options, stored) : null;
   const access = loadAccess(configDir, stored, { ips: lan ? [lan.address] : undefined, radioId: options.radioId });
   const config = loadConfig(configDir, stored);
+  // v2 only: remote-agent.lock with this PID, so no backup is restored under a running agent. Taken last among the
+  // start checks, so a refused start changes no file.
+  let releaseLock = () => {};
+  if (access) {
+    try { releaseLock = accessBackup.acquireLock(configDir); }
+    catch (error) { throw startError(error?.code === "RESTORE_PENDING" ? "RESTORE_PENDING" : "AGENT_RUNNING"); }
+  }
   // Phase 1 never transmits in v2. Only tests can replace this gate, and legacy mode has none.
   const txGate = access ? options.txGate ?? (() => TX_UNAVAILABLE) : () => null;
   const now = options.now || Date.now;
@@ -2711,6 +2723,7 @@ function createRemoteAgent(options = {}) {
         tunnelServer.closeAllConnections();
       });
     }
+    releaseLock();
   }
 
   // Lets the station supervisor surface an emergency stop in the console.
