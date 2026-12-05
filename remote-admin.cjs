@@ -1,0 +1,352 @@
+"use strict";
+// Local administration of the multi-operator station (phase 1, task 6). Runs in the agent's own process, because
+// invitations live only in memory, and listens only on 127.0.0.1. It manages operators, permissions, invitations,
+// enrolments, clients, backups and the activation of v2. It has no route that controls a radio or any device.
+const crypto = require("node:crypto");
+const fs = require("node:fs");
+const http = require("node:http");
+const os = require("node:os");
+const path = require("node:path");
+const { writeAtomic } = require("./remote-files.cjs");
+const { createAccessStore } = require("./remote-access.cjs");
+const accessBackup = require("./remote-access-backup.cjs");
+
+const ADMIN_FILE = "remote-admin.json";
+const KDF = Object.freeze({ N: 2 ** 17, r: 8, p: 1 });
+const MAX_MEM = 256 * 1024 * 1024;
+const MAX_FAILURES = 5;
+const LOCK_MS = 15 * 60_000;
+const SESSION_MS = 10 * 60_000;
+const MAX_SESSIONS = 4;
+const MAX_BODY = 16 * 1024;
+const RIGCTLD_PORTS = Object.freeze([4532, 4533]);
+const COOKIE = "radicodex_admin";
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'";
+const STATIC = Object.freeze({
+  "/": ["remote-admin.html", "text/html; charset=utf-8"],
+  "/remote-admin-ui.js": ["remote-admin-ui.js", "text/javascript; charset=utf-8"],
+  "/ui-translations.js": ["ui-translations.js", "text/javascript; charset=utf-8"],
+  "/ui-i18n.js": ["ui-i18n.js", "text/javascript; charset=utf-8"],
+  "/remote.css": ["remote.css", "text/css; charset=utf-8"]
+});
+
+const MESSAGES = Object.freeze({
+  PIN_INVALID: "The PIN needs 8 to 64 characters",
+  PIN_EXISTS: "An admin PIN already exists",
+  PIN_MISSING: "No admin PIN has been created",
+  PIN_WRONG: "Wrong PIN",
+  PIN_LOCKED: "Too many wrong PINs: wait 15 minutes",
+  ADMIN_DAMAGED: "The admin file is damaged and was left untouched",
+  PORT_INVALID: "The admin port is not valid"
+});
+const adminError = (code, status = 400) => Object.assign(new Error(MESSAGES[code] || code), { code, status });
+const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
+
+// ---- PIN (remote-admin.json): only a scrypt hash, plus the failure counter so a restart does not reset it ----
+
+function readAdmin(dir) {
+  let bytes;
+  try { bytes = fs.readFileSync(path.join(dir, ADMIN_FILE)); } catch (error) { if (error?.code === "ENOENT") return null; throw error; }
+  try {
+    const data = JSON.parse(bytes.toString("utf8"));
+    if (!isObject(data) || data.version !== 1 || !isObject(data.pin) || typeof data.pin.salt !== "string" || typeof data.pin.hash !== "string") throw new Error();
+    if (!Number.isSafeInteger(data.failures) || !Number.isFinite(data.lockedUntil)) throw new Error();
+    return data;
+  } catch {
+    throw adminError("ADMIN_DAMAGED", 500);
+  }
+}
+
+function writeAdmin(dir, data, publish = fs.renameSync) {
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  writeAtomic(path.join(dir, ADMIN_FILE), Buffer.from(`${JSON.stringify(data, null, 2)}\n`), publish);
+}
+
+function checkPinText(pin) {
+  if (typeof pin !== "string" || [...pin].length < 8 || [...pin].length > 64) throw adminError("PIN_INVALID");
+}
+
+const hashPin = (pin, salt) => crypto.scryptSync(pin.normalize("NFC"), salt, 32, { ...KDF, maxmem: MAX_MEM });
+
+function pinRecord(pin) {
+  const salt = crypto.randomBytes(16);
+  return { salt: salt.toString("base64"), hash: hashPin(pin, salt).toString("base64"), ...KDF };
+}
+
+// The first PIN only: a hard link refuses to replace one that exists.
+function setPin(dir, pin) {
+  checkPinText(pin);
+  if (readAdmin(dir)) throw adminError("PIN_EXISTS", 409);
+  try {
+    writeAdmin(dir, { version: 1, pin: pinRecord(pin), failures: 0, lockedUntil: 0 }, fs.linkSync);
+  } catch (error) {
+    if (error?.code === "EEXIST") throw adminError("PIN_EXISTS", 409);
+    throw error;
+  }
+}
+
+// Returns { ok, lockedUntil }. Five wrong PINs lock it for 15 minutes, and the lock is on disk.
+function checkPin(dir, pin, now = Date.now) {
+  const data = readAdmin(dir);
+  if (!data) throw adminError("PIN_MISSING", 409);
+  const time = now();
+  if (time < data.lockedUntil) return { ok: false, lockedUntil: data.lockedUntil };
+  const salt = Buffer.from(data.pin.salt, "base64");
+  const expected = Buffer.from(data.pin.hash, "base64");
+  const supplied = typeof pin === "string" && pin.length <= 256 ? hashPin(pin, salt) : crypto.randomBytes(32);
+  const ok = supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected) && typeof pin === "string";
+  const failures = ok ? 0 : data.failures + 1;
+  const lockedUntil = failures >= MAX_FAILURES ? time + LOCK_MS : 0;
+  if (ok || failures !== data.failures) writeAdmin(dir, { ...data, failures: failures >= MAX_FAILURES ? 0 : failures, lockedUntil });
+  return { ok, lockedUntil };
+}
+
+const verifyPin = (dir, pin, now) => checkPin(dir, pin, now).ok;
+
+function changePin(dir, current, pin, now) {
+  checkPinText(pin);
+  const result = checkPin(dir, current, now);
+  if (!result.ok) throw adminError(result.lockedUntil ? "PIN_LOCKED" : "PIN_WRONG", result.lockedUntil ? 429 : 401);
+  writeAdmin(dir, { ...readAdmin(dir), pin: pinRecord(pin), failures: 0, lockedUntil: 0 });
+}
+
+// ---- server ----
+
+function lanInterfaces(networkInterfaces = os.networkInterfaces) {
+  return Object.entries(networkInterfaces())
+    .filter(([, list]) => (list || []).some(item => item.family === "IPv4" && !item.internal))
+    .map(([name]) => name);
+}
+
+function pairLink({ address, spki, agentId, invite }) {
+  const host = address.address;
+  return `radicodex-remote://pair?v=2&host=${host}&port=${address.port}#spki=${spki}&agent=${agentId}&invite=${invite.id}&code=${invite.code}`;
+}
+
+function createAdminServer({ configDir, controller, port, now = Date.now, networkInterfaces, randomBytes = crypto.randomBytes }) {
+  if (!Number.isInteger(port) || port < 1 || port > 65535 || RIGCTLD_PORTS.includes(port)) throw adminError("PORT_INVALID");
+  const sessions = new Map();
+  const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
+  const origins = new Set([`http://127.0.0.1:${port}`, `http://localhost:${port}`]);
+
+  const send = (response, status, body, headers = {}) => {
+    const text = JSON.stringify(body);
+    response.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Content-Length": Buffer.byteLength(text), ...headers });
+    response.end(text);
+  };
+  const fail = (response, error) => {
+    const status = Number.isInteger(error?.status) ? error.status : error?.code ? 400 : 500;
+    // Only fixed texts: an internal error never shows its message.
+    send(response, status, { error: status === 500 && !MESSAGES[error?.code] ? "Error interno." : error.message, code: error?.code });
+  };
+
+  function readBody(request) {
+    return new Promise((resolve, reject) => {
+      let size = 0;
+      const chunks = [];
+      request.on("data", chunk => {
+        size += chunk.length;
+        if (size > MAX_BODY) { reject(Object.assign(new Error("Too large"), { status: 413 })); request.destroy(); return; }
+        chunks.push(chunk);
+      });
+      request.on("end", () => {
+        if (!chunks.length) { resolve({}); return; }
+        try {
+          const value = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+          if (!isObject(value)) throw new Error();
+          resolve(value);
+        } catch { reject(Object.assign(new Error("Invalid body"), { status: 400 })); }
+      });
+      request.on("error", reject);
+    });
+  }
+
+  function cookieOf(request) {
+    const header = request.headers.cookie;
+    if (typeof header !== "string") return null;
+    for (const part of header.split(";")) {
+      const [name, ...rest] = part.trim().split("=");
+      if (name === COOKIE) return rest.join("=");
+    }
+    return null;
+  }
+
+  function sessionOf(request) {
+    const token = cookieOf(request);
+    const session = token ? sessions.get(token) : null;
+    if (!session) return null;
+    if (!(now() < session.expiresAt)) { sessions.delete(token); return null; }
+    return session;
+  }
+
+  function openSession(response) {
+    for (const [token, session] of sessions) if (!(now() < session.expiresAt)) sessions.delete(token);
+    while (sessions.size >= MAX_SESSIONS) sessions.delete(sessions.keys().next().value);
+    const token = randomBytes(32).toString("base64url");
+    const csrf = randomBytes(32).toString("base64url");
+    sessions.set(token, { csrf, expiresAt: now() + SESSION_MS });
+    response.setHeader("Set-Cookie", `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_MS / 1000}`);
+    return { csrf, expiresInS: SESSION_MS / 1000 };
+  }
+
+  const sameText = (a, b) => typeof a === "string" && typeof b === "string" && a.length === b.length &&
+    crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+
+  // The running agent's store when there is one: one store instance per folder.
+  function store() {
+    const access = controller.access?.();
+    return access ? access.store : createAccessStore({ dir: configDir });
+  }
+
+  function accessView() {
+    const data = store().data();
+    return {
+      agentName: data.agentName,
+      stations: data.stations,
+      operators: data.operators.map(operator => (operator.deleted ? { id: operator.id, status: operator.status, deleted: true } :
+        { id: operator.id, status: operator.status, callsign: operator.callsign, name: operator.name, permissions: operator.permissions })),
+      // Public keys stay out of the page.
+      clients: data.clients.map(({ id, operatorId, label, status }) => ({ id, operatorId, label: label ?? "", status }))
+    };
+  }
+
+  function v2Mode() {
+    try { return JSON.parse(fs.readFileSync(path.join(configDir, "remote-agent.json"), "utf8")).accessMode === "v2"; } catch { return false; }
+  }
+
+  const routes = {
+    "GET /api/admin/state": async (request, response, session) => send(response, 200, {
+      pinSet: readAdmin(configDir) !== null, loggedIn: Boolean(session), v2: v2Mode(), agentRunning: Boolean(controller.status?.().running)
+    }),
+    "POST /api/admin/pin/setup": async (request, response, session, body) => {
+      setPin(configDir, body.pin);
+      send(response, 200, openSession(response));
+    },
+    "POST /api/admin/login": async (request, response, session, body) => {
+      const result = checkPin(configDir, body.pin, now);
+      if (!result.ok) { fail(response, adminError(result.lockedUntil ? "PIN_LOCKED" : "PIN_WRONG", result.lockedUntil ? 429 : 401)); return; }
+      send(response, 200, openSession(response));
+    },
+    "POST /api/admin/logout": { auth: true, run: async (request, response) => {
+      sessions.delete(cookieOf(request));
+      send(response, 200, { ok: true }, { "Set-Cookie": `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0` });
+    } },
+    "POST /api/admin/pin/change": { auth: true, run: async (request, response, session, body) => {
+      changePin(configDir, body.current, body.pin, now);
+      sessions.clear();
+      send(response, 200, { ok: true });
+    } },
+    "GET /api/admin/access": { auth: true, run: async (request, response) => send(response, 200, accessView()) },
+    "POST /api/admin/operators": { auth: true, run: async (request, response, session, body) => {
+      send(response, 200, { id: store().addOperator({ callsign: body.callsign, name: body.name }).id });
+    } },
+    "POST /api/admin/operators/revoke": { auth: true, run: async (request, response, session, body) => {
+      store().revokeOperator(body.operatorId);
+      send(response, 200, { ok: true });
+    } },
+    "POST /api/admin/permissions": { auth: true, run: async (request, response, session, body) => {
+      store().setPermission(body.operatorId, body.stationId, body.permission);
+      send(response, 200, { ok: true });
+    } },
+    "POST /api/admin/clients/revoke": { auth: true, run: async (request, response, session, body) => {
+      store().revokeClient(body.clientId);
+      send(response, 200, { ok: true });
+    } },
+    "POST /api/admin/clients/confirm": { auth: true, run: async (request, response, session, body) => {
+      store().confirmClient(body.clientId);
+      send(response, 200, { ok: true });
+    } },
+    // The secret link appears only in this answer, never in a list, a log or a later answer.
+    "POST /api/admin/invites": { auth: true, run: async (request, response, session, body) => {
+      const access = controller.access?.();
+      if (!access) { send(response, 409, { error: "Start the agent to create an invitation", code: "AGENT_STOPPED" }); return; }
+      const invite = access.auth.createInvite({ operatorId: body.operatorId });
+      send(response, 200, { inviteId: invite.id, expiresAt: invite.expiresAt, link: pairLink({ ...access, invite }) });
+    } },
+    "GET /api/admin/enrollments": { auth: true, run: async (request, response) => {
+      const access = controller.access?.();
+      send(response, 200, { pending: access ? access.auth.pending() : [] });
+    } },
+    "POST /api/admin/enrollments/confirm": { auth: true, run: async (request, response, session, body) => {
+      const access = controller.access?.();
+      if (!access) { send(response, 409, { error: "Start the agent first", code: "AGENT_STOPPED" }); return; }
+      send(response, 200, access.auth.confirmEnroll(body.inviteId, body.number));
+    } },
+    "POST /api/admin/enrollments/reject": { auth: true, run: async (request, response, session, body) => {
+      const access = controller.access?.();
+      if (!access) { send(response, 409, { error: "Start the agent first", code: "AGENT_STOPPED" }); return; }
+      access.auth.rejectEnroll(body.inviteId);
+      send(response, 200, { ok: true });
+    } },
+    "POST /api/admin/backup": { auth: true, run: async (request, response, session, body) => {
+      const buffer = accessBackup.createBackup({ dir: configDir, password: body.password });
+      const file = accessBackup.saveBackup(configDir, v2Mode() ? "v2" : "legacy", buffer);
+      send(response, 200, { file: path.basename(file) });
+    } },
+    "GET /api/admin/interfaces": { auth: true, run: async (request, response) => send(response, 200, { interfaces: lanInterfaces(networkInterfaces) }) },
+    // The agent is stopped first and not started again: the administrator does that on the page.
+    "POST /api/admin/activate": { auth: true, run: async (request, response, session, body) => {
+      if (v2Mode()) { send(response, 409, { error: "The multi-operator mode is already active", code: "V2_FILES_EXIST" }); return; }
+      const radioId = controller.status?.().config?.radio;
+      await controller.stop();
+      const { backupFile } = accessBackup.activate({
+        dir: configDir, password: body.password, agentName: body.agentName, callsign: body.callsign,
+        stationName: body.stationName, timeZone: body.timeZone, lanInterface: body.lanInterface, radioId: typeof radioId === "string" ? radioId : "main"
+      });
+      send(response, 200, { backupFile: path.basename(backupFile) });
+    } }
+  };
+
+  async function handler(request, response) {
+    response.setHeader("Content-Security-Policy", CSP);
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    response.setHeader("Referrer-Policy", "no-referrer");
+    response.setHeader("X-Frame-Options", "DENY");
+    response.setHeader("Cache-Control", "no-store");
+    // Only this PC, by its own name for this port: another site or a rebound DNS name cannot reach it.
+    if (!["127.0.0.1", "::ffff:127.0.0.1"].includes(request.socket.remoteAddress) || !hosts.has(request.headers.host)) {
+      send(response, 403, { error: "Forbidden" });
+      return;
+    }
+    let url;
+    try { url = new URL(request.url, `http://127.0.0.1:${port}`); } catch { send(response, 400, { error: "Bad request" }); return; }
+    const key = `${request.method} ${url.pathname}`;
+    if (request.method === "GET" && Object.hasOwn(STATIC, url.pathname)) {
+      const [file, type] = STATIC[url.pathname];
+      try {
+        const body = fs.readFileSync(path.join(__dirname, file));
+        response.writeHead(200, { "Content-Type": type, "Content-Length": body.length });
+        response.end(body);
+      } catch { send(response, 404, { error: "Not found" }); }
+      return;
+    }
+    if (!Object.hasOwn(routes, key)) { send(response, 404, { error: "Not found" }); return; }
+    if (request.method !== "GET" && !origins.has(request.headers.origin)) { send(response, 403, { error: "Forbidden" }); return; }
+    const route = typeof routes[key] === "function" ? { auth: false, run: routes[key] } : routes[key];
+    const session = sessionOf(request);
+    if (route.auth) {
+      if (!session) { send(response, 401, { error: "Log in first", code: "ADMIN_SESSION" }); return; }
+      if (request.method !== "GET" && !sameText(request.headers["x-csrf-token"], session.csrf)) { send(response, 403, { error: "Forbidden", code: "CSRF" }); return; }
+    }
+    try {
+      const body = request.method === "GET" ? {} : await readBody(request);
+      await route.run(request, response, session, body);
+    } catch (error) {
+      fail(response, error);
+    }
+  }
+
+  const server = http.createServer(handler);
+  server.requestTimeout = 30_000;
+  return {
+    server,
+    // Never tries another port: a busy or invalid one is an error.
+    start: () => new Promise((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(port, "127.0.0.1", () => { server.off("error", reject); resolve(server.address()); });
+    }),
+    close: () => new Promise(resolve => { sessions.clear(); server.close(() => resolve()); server.closeAllConnections?.(); })
+  };
+}
+
+module.exports = { createAdminServer, setPin, verifyPin, checkPin, changePin, lanInterfaces, pairLink, ADMIN_FILE, SESSION_MS, LOCK_MS };

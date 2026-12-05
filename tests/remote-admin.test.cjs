@@ -1,0 +1,179 @@
+"use strict";
+// Phase 1 task 6: local administration server (PIN, session, CSRF, invitations, enrolment, activation).
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const http = require("node:http");
+const os = require("node:os");
+const path = require("node:path");
+const admin = require("../remote-admin.cjs");
+const { createAccessStore } = require("../remote-access.cjs");
+const { startV2 } = require("./helpers/remote-v2.cjs");
+
+const PIN = "una clave de admin";
+
+function temp(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "radicodex-admin-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+async function startAdmin(t, { configDir = temp(t), controller = { status: () => ({ running: false }), stop: async () => {} }, now } = {}) {
+  let port = 0;
+  // A free port first, then the server on it: createAdminServer never picks one by itself.
+  await new Promise(resolve => { const probe = http.createServer().listen(0, "127.0.0.1", () => { port = probe.address().port; probe.close(resolve); }); });
+  const server = admin.createAdminServer({ configDir, controller, port, now });
+  await server.start();
+  t.after(() => server.close());
+  const call = (method, route, { body, host = `127.0.0.1:${port}`, origin = `http://127.0.0.1:${port}`, cookie, csrf } = {}) => new Promise((resolve, reject) => {
+    const headers = { Host: host };
+    if (origin !== null) headers.Origin = origin;
+    if (cookie) headers.Cookie = cookie;
+    if (csrf) headers["X-CSRF-Token"] = csrf;
+    const text = body === undefined ? "" : JSON.stringify(body);
+    if (text) { headers["Content-Type"] = "application/json"; headers["Content-Length"] = Buffer.byteLength(text); }
+    const request = http.request({ host: "127.0.0.1", port, method, path: route, headers }, response => {
+      let data = "";
+      response.on("data", chunk => { data += chunk; });
+      response.on("end", () => {
+        let json = null;
+        try { json = JSON.parse(data); } catch { /* not JSON */ }
+        resolve({ status: response.statusCode, headers: response.headers, json, text: data });
+      });
+    });
+    request.on("error", reject);
+    request.end(text);
+  });
+  const login = async pin => {
+    const response = await call("POST", "/api/admin/login", { body: { pin } });
+    const cookie = response.headers["set-cookie"]?.[0]?.split(";")[0];
+    return { ...response, cookie, csrf: response.json?.csrf };
+  };
+  return { server, port, configDir, call, login };
+}
+
+test("the admin server only listens on loopback and checks Host and Origin", async t => {
+  const env = await startAdmin(t);
+  assert.equal(env.server.server.address().address, "127.0.0.1");
+  assert.equal((await env.call("POST", "/api/admin/login", { body: { pin: PIN }, host: "evil.example" })).status, 403);
+  assert.equal((await env.call("POST", "/api/admin/login", { body: { pin: PIN }, origin: "http://evil.example" })).status, 403);
+  assert.equal((await env.call("POST", "/api/admin/login", { body: { pin: PIN }, origin: null })).status, 403);
+  assert.equal((await env.call("GET", "/api/admin/state", { host: `evil.example:${env.port}` })).status, 403);
+});
+
+test("the port is checked and never replaced by another one", async t => {
+  for (const port of [0, 4532, 4533, 70000, 1.5]) {
+    assert.throws(() => admin.createAdminServer({ configDir: temp(t), controller: {}, port }), { code: "PORT_INVALID" });
+  }
+  const env = await startAdmin(t);
+  const second = admin.createAdminServer({ configDir: temp(t), controller: {}, port: env.port });
+  await assert.rejects(second.start(), { code: "EADDRINUSE" });
+});
+
+test("the first PIN is created once; changing it needs the current one", async t => {
+  const env = await startAdmin(t);
+  assert.equal((await env.call("GET", "/api/admin/state")).json.pinSet, false);
+  assert.equal((await env.call("POST", "/api/admin/pin/setup", { body: { pin: "short" } })).status, 400);
+  const setup = await env.call("POST", "/api/admin/pin/setup", { body: { pin: PIN } });
+  assert.equal(setup.status, 200);
+  assert.equal((await env.call("POST", "/api/admin/pin/setup", { body: { pin: "otra clave larga" } })).status, 409);
+  const stored = fs.readFileSync(path.join(env.configDir, admin.ADMIN_FILE), "utf8");
+  assert.ok(!stored.includes(PIN), "only a hash is stored");
+  const { cookie, csrf } = await env.login(PIN);
+  assert.equal((await env.call("POST", "/api/admin/pin/change", { body: { current: "mala clave larga", pin: "nueva clave larga" }, cookie, csrf })).status, 401);
+  assert.equal((await env.call("POST", "/api/admin/pin/change", { body: { current: PIN, pin: "nueva clave larga" }, cookie, csrf })).status, 200);
+  assert.equal(admin.verifyPin(env.configDir, "nueva clave larga"), true);
+});
+
+test("five wrong PINs lock the login for 15 minutes, also after a restart", async t => {
+  let time = 1_000_000;
+  const configDir = temp(t);
+  admin.setPin(configDir, PIN);
+  const env = await startAdmin(t, { configDir, now: () => time });
+  for (let i = 0; i < 4; i += 1) assert.equal((await env.login("mala clave larga")).status, 401);
+  assert.equal((await env.login("mala clave larga")).status, 429, "the fifth one locks");
+  assert.equal((await env.login(PIN)).status, 429, "locked even with the right PIN");
+  const restarted = await startAdmin(t, { configDir, now: () => time });
+  assert.equal((await restarted.login(PIN)).status, 429);
+  time += admin.LOCK_MS;
+  assert.equal((await restarted.login(PIN)).status, 200);
+});
+
+test("the session is a 10-minute HttpOnly SameSite=Strict cookie with a separate CSRF key", async t => {
+  let time = 5_000_000;
+  const configDir = temp(t);
+  admin.setPin(configDir, PIN);
+  const env = await startAdmin(t, { configDir, now: () => time });
+  const { headers, cookie, csrf } = await env.login(PIN);
+  assert.match(headers["set-cookie"][0], /HttpOnly; SameSite=Strict; Path=\//);
+  assert.equal(headers["cache-control"], "no-store");
+  assert.equal((await env.call("POST", "/api/admin/operators", { body: { callsign: "EA5OPR" }, cookie })).status, 403, "no CSRF key");
+  assert.equal((await env.call("POST", "/api/admin/operators", { body: { callsign: "EA5OPR" }, csrf })).status, 401, "no cookie");
+  time += admin.SESSION_MS;
+  assert.equal((await env.call("GET", "/api/admin/state", { cookie })).json.loggedIn, false);
+});
+
+test("the admin cookie and CSRF key are not client sessions", async t => {
+  const env = await startV2({});
+  t.after(() => env.cleanup());
+  admin.setPin(env.configDir, PIN);
+  const controller = { status: () => ({ running: true }), stop: async () => {}, access: () => ({ auth: env.agent.auth, store: env.agent.store, spki: env.spki, agentId: env.agentId, address: env.agent.server.address() }) };
+  const adm = await startAdmin(t, { configDir: env.configDir, controller });
+  const { cookie, csrf } = await adm.login(PIN);
+  const token = cookie.split("=")[1];
+  for (const credential of [token, csrf]) assert.equal((await env.call("GET", "/api/state", { token: credential })).status, 401);
+});
+
+test("an invitation link appears only in the answer that creates it, and enrolment is confirmed by number", async t => {
+  const env = await startV2({});
+  t.after(() => env.cleanup());
+  admin.setPin(env.configDir, PIN);
+  const controller = { status: () => ({ running: true }), stop: async () => {}, access: () => ({ auth: env.agent.auth, store: env.agent.store, spki: env.spki, agentId: env.agentId, address: env.agent.server.address() }) };
+  const adm = await startAdmin(t, { configDir: env.configDir, controller });
+  const { cookie, csrf } = await adm.login(PIN);
+  const operator = await adm.call("POST", "/api/admin/operators", { body: { callsign: "EA5NEW" }, cookie, csrf });
+  assert.equal(operator.status, 200);
+  const invite = await adm.call("POST", "/api/admin/invites", { body: { operatorId: operator.json.id }, cookie, csrf });
+  assert.equal(invite.status, 200);
+  assert.equal(invite.headers["cache-control"], "no-store");
+  assert.match(invite.json.link, /^radicodex-remote:\/\/pair\?v=2&host=127\.0\.0\.1&port=\d+#spki=[^&]+&agent=agt_[0-9a-f]{16}&invite=inv_[0-9a-f]{16}&code=[A-Za-z0-9_-]{22}$/);
+  const code = invite.json.link.split("code=")[1];
+  for (const route of ["/api/admin/access", "/api/admin/enrollments", "/api/admin/state"]) {
+    assert.ok(!(await adm.call("GET", route, { cookie })).text.includes(code), `${route} shows the code`);
+  }
+  assert.deepEqual((await adm.call("GET", "/api/admin/enrollments", { cookie })).json, { pending: [] });
+  assert.equal((await adm.call("POST", "/api/admin/enrollments/confirm", { body: { inviteId: invite.json.inviteId, number: "000000" }, cookie, csrf })).status, 400);
+});
+
+test("administration has no route that controls a radio or a device", async t => {
+  const configDir = temp(t);
+  admin.setPin(configDir, PIN);
+  const env = await startAdmin(t, { configDir });
+  const { cookie, csrf } = await env.login(PIN);
+  for (const route of ["/api/cmd", "/api/admin/cmd", "/api/rotor", "/api/devices/cmd", "/api/heartbeat", "/api/admin/ptt", "/api/remote/start"]) {
+    assert.equal((await env.call("POST", route, { body: { cmd: "ptt", value: true }, cookie, csrf })).status, 404, route);
+  }
+  const source = fs.readFileSync(path.join(__dirname, "..", "remote-admin.cjs"), "utf8");
+  assert.doesNotMatch(source, /"POST \/api\/(?:cmd|rotor|devices|heartbeat)/);
+  assert.doesNotMatch(source, /controller\.start\(/, "the page never starts the agent by itself");
+});
+
+test("activation from the page stops the agent first, does not start it, and leaves TX off", async t => {
+  const configDir = temp(t);
+  fs.writeFileSync(path.join(configDir, "remote-agent.json"), JSON.stringify({ token: "b".repeat(48), txEnabled: true }));
+  admin.setPin(configDir, PIN);
+  const calls = [];
+  const controller = { status: () => ({ running: true, config: { radio: "yaesu-ftx-1" } }), stop: async () => { calls.push("stop"); }, start: async () => { calls.push("start"); } };
+  const env = await startAdmin(t, { configDir, controller });
+  const { cookie, csrf } = await env.login(PIN);
+  const body = { password: "copia de seguridad 1", agentName: "Agente", callsign: "EA5TST", stationName: "Casa", timeZone: "Europe/Madrid", lanInterface: "eth0" };
+  const response = await env.call("POST", "/api/admin/activate", { body, cookie, csrf });
+  assert.equal(response.status, 200, response.text);
+  assert.deepEqual(calls, ["stop"]);
+  const config = JSON.parse(fs.readFileSync(path.join(configDir, "remote-agent.json"), "utf8"));
+  assert.equal(config.accessMode, "v2");
+  assert.equal(config.txEnabled, false);
+  assert.deepEqual(createAccessStore({ dir: configDir }).data().stations[0].radios, ["yaesu-ftx-1"]);
+  assert.ok(response.json.backupFile.endsWith(".radicodex-backup"));
+  assert.equal((await env.call("POST", "/api/admin/activate", { body, cookie, csrf })).status, 409);
+});
