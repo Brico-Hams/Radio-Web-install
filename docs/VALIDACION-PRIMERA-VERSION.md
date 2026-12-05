@@ -61,9 +61,10 @@ traslada a otra.
 | FW-05 | Firmas `.sig` y `SHA256SUMS.sig` del catálogo | BLOCKED | Requiere la clave privada del propietario tras regenerar el catálogo |
 | FW-06 | Arranque, slot, relectura y recuperación en UV-K5 V3 / UV-K1 (PY32F071) | NOT RUN | Necesita banco y autorización de flasheo |
 | WEB-01 | Integridad de la release `v0.10.0` | PASS | `sha256sum -c SHA256SUMS` y `SHA256SUMS-android`: todo OK |
-| WEB-02 | Coherencia de la release `v0.10.0` | Observación | Incluye `radicodex-1.1.0-debug.apk` y `androidTest.apk` (1.1.0) mientras Android publicado es 1.6.0; `arch.tar.gz` solo contiene `PKGBUILD` (597 bytes) |
+| WEB-02 | Coherencia de la release `v0.10.0` | Corregido en rama | `radicodex-1.1.0-debug.apk` era un nombre fijo del workflow Android: el APK es la 1.6.0 (versionCode 23). Ahora se llama `radicodex-github-debug.apk` (PR #14). `arch.tar.gz` solo contiene `PKGBUILD` (597 bytes), que es lo previsto para Arch |
 | WEB-03 | Workflow diario de plantillas de país | FAIL → corregido en rama | Falla desde 2026-12-01 por Guernsey (`GG`). Corrección y prueba de regresión en PR #14 |
 | AND-01 | Android: pruebas host, lint y APK | PASS (CI) | Workflow Android correcto en `973f2c66`; de ahí a `f003df1f` solo cambian documentos |
+| BUILD-01 | Compilación completa del candidato (rama PR #14, `73c4d7cb`) | PASS | Instaladores `v0.10.1-rc1` locales (7 artefactos, `SHA256SUMS` OK, .deb arranca y exige token); firmware ARM run 47559727509 (9 imágenes, sin firmar, con `refresh_catalog`); Android run 47559729319 (APK release sin firmar y debug 1.6.0) |
 | AND-02 | Android: pruebas host en este entorno | BLOCKED | Sin Android SDK; `dl.google.com` bloqueado por la red del entorno |
 | AND-03 | Android en teléfono: OTG/CDC, CAT RX, CPS, satélites | BLOCKED | Teléfono no accesible por adb (ver RS-14) |
 | HW-01 | Identificación de puertos en el PC del operador | PASS | COM7 CAT FTX-1; COM5 Standard FTX-1 (no se abre: RTS/DTR pueden activar PTT); COM6 26AA:0030 «YAESU HRI» = FTX-1; COM9 CH340 sin identificar; RT-950 Pro solo por BLE (anuncio `walkie-talkie`, servicio FFE0, sin conectar) |
