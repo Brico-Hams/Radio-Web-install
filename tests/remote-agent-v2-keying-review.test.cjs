@@ -164,3 +164,12 @@ test("A: a Hamlib tune that the radio ends by itself closes its press while hear
     await waitFor(() => env.agent.pressHolder() === null, 3000);
   } finally { beating = false; await loop; }
 });
+
+test("Q10 while one window holds PTT, another window of the same client cannot start a press", async t => {
+  const env = await setup(t, { txEnabled: true, txGate: () => null, permission: { transmit: true } });
+  assert.equal((await on(env, WINDOW, 1)).status, 200);
+  await waitFor(() => env.rig.ptt === 1);
+  assert.equal((await on(env, W2, 1)).status, 409);
+  assert.deepEqual(env.agent.pressHolder(), { clientId: env.a.id, press: 1 });
+  await off(env, WINDOW, 1);
+});
