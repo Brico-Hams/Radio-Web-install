@@ -54,7 +54,7 @@ class TemplateActivity : LocalizedActivity() {
             body.addView(Brand.text(this, 14f).apply { setText(label) })
             body.addView(it)
         }
-        country = picker(R.string.template_country, available.map { "${it.code} - ${it.name}" })
+        country = picker(R.string.template_country, available.map { "${it.code} - ${it.displayName(resources.configuration.locales[0])}" })
         zone = picker(R.string.template_zone, listOf(getString(R.string.template_all_zones)))
         model = picker(R.string.template_model, profiles.map { it.label })
         airports = CheckBox(this).apply { setText(R.string.template_airports); isChecked = true; setOnCheckedChangeListener { _, _ -> render() } }
@@ -148,7 +148,7 @@ class TemplateActivity : LocalizedActivity() {
         }
         repeaterRadio = plain(R.string.template_repeaters_radio, index.radios.map { it.name })
         repeaterCountry = plain(R.string.template_repeaters_country, repeaterCountries.map {
-            "${getString(if (it.america) R.string.template_repeaters_group_america else R.string.template_repeaters_group_europe)} · ${it.name}"
+            "${getString(if (it.america) R.string.template_repeaters_group_america else R.string.template_repeaters_group_europe)} · ${it.displayName(resources.configuration.locales[0])}"
         })
         body.addView(Brand.button(this, getString(R.string.template_repeaters_download), false) { downloadRepeaters() })
         body.addView(Brand.button(this, getString(R.string.template_repeaters_apply), false) { applyRepeaters() })
@@ -182,7 +182,7 @@ class TemplateActivity : LocalizedActivity() {
         if (modelIndex < 0 || countryIndex < 0) { status.setText(R.string.template_repeaters_none); return }
         model.setSelection(modelIndex)
         country.setSelection(countryIndex)
-        status.text = getString(R.string.template_repeaters_applied, available[countryIndex].name, profiles[modelIndex].label)
+        status.text = getString(R.string.template_repeaters_applied, available[countryIndex].displayName(resources.configuration.locales[0]), profiles[modelIndex].label)
     }
 
     @Deprecated("Platform callback")

@@ -76,11 +76,18 @@
 ### B5 · Baja · Cadenas en español sin tildes
 - **Arreglo:** se añadieron solo diacríticos en `values/strings.xml`. Comprobado por programa: quitando los acentos, el archivo queda idéntico al original. Se revisaron a mano los casos ambiguos y se corrigió «Confirmó» a «Confirmo» en la casilla del rotor, que va en primera persona.
 
-## Observaciones (sin arreglar)
+## Observaciones
 - **O1:** con la letra al 130 %, los textos de la barra inferior quedan pegados al borde de los botones. Se leen, pero en alemán, o al 150 % o más en Android 14, podrían recortarse.
-- **O2:** la lista de países de las plantillas mezcla endónimos («Deutschland», «United Kingdom») con nombres en español («Bélgica», «Albania»).
-- **O3:** un error de validación del usuario (indicativo vacío) se registra en el diagnóstico como `operation_failed` con severidad `error`, lo que mete ruido en los informes.
+- **O2 (arreglado):** la lista de países mezclaba endónimos («Deutschland», «United Kingdom») con nombres en español («Bélgica»). Ahora se muestra en el idioma de la app con `Locale.getDisplayCountry`, sin tocar los datos compartidos con la web. Verificado en el móvil: «GB - Reino Unido», «DE - Alemania», «HU - Hungría». [20-fix-o2-countries](qa-2026-12-06/20-fix-o2-countries.jpg)
+- **O3 (arreglado):** un error de validación del usuario se registraba en el diagnóstico como `operation_failed` con severidad `error`. Ahora `IllegalArgumentException` (y `LocalizedArgumentException`) se registra como `warning`; el resto sigue como `error`. Lo cubre una prueba unitaria.
 - **O4:** «Buscar actualizaciones automáticamente» está activado por defecto. Solo descarga un JSON de GitHub, pero contrasta con el aviso «No se recogen ni transmiten datos».
+
+- **Saludo de la RT-950 por BLE (revisión de código, sin cambios):** Copilot revisó `Rt950Ble.kt` y `Rt950Protocol.kt`. Las sospechas de confianza media son tres:
+  - El desbloqueo de `ff31` no se comprueba, y su respuesta llega antes de `beginClone()`, así que se descarta.
+  - Solo se escucha `ffe1`, de modo que una respuesta por otra característica se pierde.
+  - La radio puede quedar muda tras una sesión KISS.
+
+  Ninguna está confirmada. Cambiar el protocolo a ciegas contra la radio real sería adivinar, así que queda pendiente de probar con el firmware de serie o con una captura de CHIRP o de la app oficial.
 
 ## Verificación de los arreglos en el móvil
 | Bug | Verificación en el SM-G780G | Evidencia |

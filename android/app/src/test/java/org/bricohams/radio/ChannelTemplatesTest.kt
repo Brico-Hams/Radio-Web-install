@@ -18,6 +18,14 @@ class ChannelTemplatesTest {
     private fun airport(frequency: String = "118.30000", transmit: String = frequency) = ChannelTemplates.Channel("ourairports:1", "LEXX TWR", frequency,
         transmit, "AM", false, "ES-A", "", "LEXX", "https://ourairports.com/airports/LEXX/", "", "ES", "", "", "")
 
+    @Test fun countryDisplayNameFollowsLocaleAndFallsBackToStoredName() {
+        fun country(code: String, name: String) = ChannelTemplates.Country(code, name, false)
+        assertEquals("Alemania", country("DE", "Deutschland").displayName(java.util.Locale("es")))
+        val gb = country("GB", "United Kingdom").displayName(java.util.Locale("de"))
+        assertTrue(gb.isNotEmpty() && gb != "GB")
+        assertEquals("Nowhere", country("XX", "Nowhere").displayName(java.util.Locale("es")))
+    }
+
     @Test fun everyCountryLoadsWithRepeatersAirportsAndRegionBoundIdentifiers() {
         // Airport-only countries load without a repeater template; every country with any file must be loadable and offered.
         val availability = ChannelTemplates.availability(text("availability.json"))!!

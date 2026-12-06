@@ -590,7 +590,7 @@ class Rt950Activity : LocalizedActivity() {
 
     private fun buildZonePlan(body: LinearLayout) = section(body, R.string.rt950_zp_section) { card ->
         note(card, R.string.rt950_zp_help)
-        zpCountry = spinner(card, R.string.template_country, zpCountries.map { "${it.code} - ${it.name}" })
+        zpCountry = spinner(card, R.string.template_country, zpCountries.map { "${it.code} - ${it.displayName(resources.configuration.locales[0])}" })
         zpRegion = spinner(card, R.string.rt950_zp_region, listOf(getString(R.string.template_all_zones)))
         zpAirports = check(card, R.string.template_airports, true)
         zpPmr = check(card, R.string.template_pmr)
