@@ -324,6 +324,13 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
     }
   }
 
+  // The agent refused this session (it restarted, or the session was revoked): the next request opens a new one.
+  // The refused request itself is not repeated, because the agent may have acted on part of it.
+  function dropSession(agentId, token) {
+    const entry = sessions.get(agentId);
+    if (entry && entry.token === token) Object.assign(entry, { token: null, expiresAt: 0, failedAt: -Infinity });
+  }
+
   async function open(agentId) {
     const station = readStation(agentId);
     const socket = await connect({ host: station.host, port: station.port, spki: station.spki });
@@ -464,6 +471,7 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
     if (request.method !== "GET") headers["Content-Length"] = body.length;
     const upstream = http.request({ method: request.method, path: parts.rest, headers, createConnection: () => socket }, reply => {
       if (reply.statusCode >= 300 && reply.statusCode < 400) { reply.destroy(); send(response, 502, { error: "The agent tried to redirect" }); return; }
+      if (reply.statusCode === 401) dropSession(parts.agentId, token);
       if (route === "POST /api/v2/control/release" && reply.statusCode === 200 && controlAgent === parts.agentId) controlAgent = null;
       // No Set-Cookie, Location or anything else from the agent reaches the browser.
       const out = { "Cache-Control": "no-store" };
@@ -515,6 +523,7 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
       const rest = buffered.subarray(end + 4);
       const status = Number(/^HTTP\/1\.1 (\d{3})/.exec(headLines[0])?.[1]);
       const fields = new Map(headLines.slice(1).map(line => { const at = line.indexOf(":"); return [line.slice(0, at).trim().toLowerCase(), line.slice(at + 1).trim()]; }));
+      if (status === 401) dropSession(parts.agentId, token);
       if (status !== 101) { agent.destroy(); refuse([401, 403, 429].includes(status) ? status : 502); return; }
       const accept = fields.get("sec-websocket-accept");
       const expected = crypto.createHash("sha1").update(`${wsKey}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest("base64");

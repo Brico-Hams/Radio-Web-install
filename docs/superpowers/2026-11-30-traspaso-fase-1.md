@@ -226,3 +226,36 @@ las protecciones y repetir 5 veces las nuevas. Después hay que pedir otra revis
 - Re-revisión: las pruebas positivas de `PinnedHttpsV2Test` fallaban en CI con «Unexpected end of file». El servidor de
   prueba usa ahora el TLS del JDK (SunJSSE), la clase desactiva Conscrypt en Robolectric, los errores del servidor se
   muestran en el fallo y la prueba negativa exige `RemotePinMismatch` después de comprobar que el pin correcto funciona.
+- Re-revisión 2 en `484da9b`: APROBADA, CI verde. Salvedad: la prueba TLS usa el TLS del JDK (Conscrypt apagado);
+  Conscrypt y Android Keystore en un móvil real siguen NOT RUN. B1 queda para la fase 2a.
+
+## Estado 2026-12-06 (tarea 9, pruebas de extremo a extremo)
+
+- Rama local `claude/multiop-task-9`, sobre la tarea 8. No está subida: subirla necesita permiso del propietario.
+- `tests/remote-v2-e2e.test.cjs` arranca agentes y clientes de escritorio reales, cada uno en su proceso, con TLS en
+  127.0.0.1 y radios simuladas:
+  1. Dos agentes, dos operadores y tres clientes: permisos (403 sin permiso, 404 en un agente donde el cliente no está
+     dado de alta), anulación que cierra el flujo de eventos en menos de 1 s, cambio de IP (un impostor en la dirección
+     antigua no recibe ni un byte y el cliente responde 502; tras cambiar la dirección, 200), sin secretos en la salida y
+     claves 0600 en una carpeta 0700.
+  2. Dos ventanas de un cliente (puerta TX abierta solo en la prueba, con radio simulada): la segunda ventana recibe 409,
+     los latidos de otra ventana no mantienen el PTT, una parada desde cualquier ventana se acepta y un cliente matado
+     con SIGKILL suelta el PTT en 1,6 s como mucho.
+  3. Matar el agente cinco veces mientras escribe deja siempre un archivo de acceso completo y el agente vuelve a arrancar.
+  4. Tras reiniciar el agente, el cliente de escritorio abre una sesión nueva.
+- Hallazgo T9-1, corregido: tras reiniciar el agente, el cliente de escritorio seguía usando la sesión guardada y todas
+  las peticiones recibían 401 hasta que caducaba. Ahora un 401 del agente (HTTP o audio) borra esa sesión; la petición
+  rechazada no se repite, porque el agente pudo haber actuado sobre parte de ella. La siguiente petición abre otra.
+- Pruebas de mutación de 16 protecciones: todas detectadas (12 con fallo, 4 con cuelgue). El cierre al anular tiene
+  cuatro caminos redundantes y solo falla al quitar los cuatro. Informe en la carpeta del proyecto,
+  `revisiones/tarea9-mutaciones.md`.
+- Ayuda «Modo multioperador v2 (fase 1, solo recepción)» en `docs/REMOTE_STATION.md` y sus traducciones.
+- **Pendientes:** T9-2, con una protección quitada algunas pruebas anteriores se cuelgan en lugar de fallar; conviene
+  ponerles un límite de tiempo por petición en la fase 2a.
+- Revisión independiente en `758717c`: APROBADA. Las tareas 4 a 9 cumplen las restricciones de la fase 1 (en producción
+  nadie pasa `txGate` y `parseArgs` rechaza `--tx-gate`). Puntos menores para la fase 2a:
+  1. T9-A: el borrado de la sesión tras un 401 en el WebSocket de audio no tiene prueba propia.
+  2. T9-B: la E2E no busca en la salida los tokens de sesión ni la clave local del cliente.
+  3. T9-C: la ayuda de «Volver al modo antiguo» debe avisar de que se crea una clave de propietario nueva y de que los
+     invitados no vuelven.
+  4. T9-D: la prueba de cierre forzado solo cubre el archivo de acceso.
