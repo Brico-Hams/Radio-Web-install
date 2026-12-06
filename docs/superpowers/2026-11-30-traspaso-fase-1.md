@@ -184,3 +184,13 @@ las protecciones y repetir 5 veces las nuevas. Después hay que pedir otra revis
      los permisos al restaurar.
   5. H8: hasta que se resuelva, parar cualquier agente del modo antiguo antes de activar o restaurar desde la línea de
      comandos, porque mantiene su ajuste de TX en memoria hasta que se reinicia.
+
+## Estado 2026-12-06 (tarea 7, solo en local por decisión del propietario)
+
+- Cliente de escritorio multiestación en `claude/multiop-task-7` (sin subir). Revisión independiente: cambios pedidos,
+  corregidos T7-1 a T7-4 en `19f5e1f`. La prueba real de DPAPI corre en la tarea `client-keys-windows` de CI cuando la
+  rama se suba; hasta entonces está NOT RUN.
+- **Pendientes para la fase 2a:**
+  1. T7-5: el agente que tiene el control solo se recuerda en memoria. Si la app de escritorio se reinicia, otro agente
+     puede recibir órdenes mientras el anterior conserva el control (como mucho 30 s en la fase 1).
+  2. T7-6: DPAPI usa `spawnSync` y bloquea el servidor local de escritorio (no el agente) hasta 30 s.
