@@ -194,3 +194,25 @@ las protecciones y repetir 5 veces las nuevas. Después hay que pedir otra revis
   1. T7-5: el agente que tiene el control solo se recuerda en memoria. Si la app de escritorio se reinicia, otro agente
      puede recibir órdenes mientras el anterior conserva el control (como mucho 30 s en la fase 1).
   2. T7-6: DPAPI usa `spawnSync` y bloquea el servidor local de escritorio (no el agente) hasta 30 s.
+
+## Estado 2026-12-06 (tarea 8, Android)
+
+- Rama `claude/multiop-task-8`, sobre la tarea 7. El propietario aprobó subir las ramas 7 y 8 para que CI compile y
+  pruebe Android (en la nube no hay Android SDK).
+- Hecho: `RemoteShackV2.kt` (enlace v2, mensajes, prueba del agente, número, pin SPKI, cliente HTTPS con pin por
+  conexión, puerta de sesiones), `AndroidKeystoreKeys.kt` (P-256, solo firma, alias `radicodex-remote-<agentId>`),
+  varias estaciones en `RemoteShackStore` (la estación antigua sigue en sus preferencias; cada estación v2 es una
+  entrada aparte) y la lista accesible en `RemoteShackActivity`. La consola recibe la sesión con
+  `window.radicodexSession(token)`: solo en memoria, nunca en la URL ni en `sessionStorage`.
+- Antes de abrir otra estación, el agente v2 anterior debe responder 200 a `/api/v2/control/release`; si no, se rechaza
+  el cambio. Al quitar la estación que tenía el control sin confirmación, se bloquean los cambios 35 s.
+- Pruebas:
+  - Lógica pura (vectores compartidos, enlaces, cliente con agente falso, almacén): PASS en JVM local con un stub de
+    preferencias (24/24). Transporte con pin contra un servidor TLS local: PASS (pin erróneo, ningún byte llega).
+  - Consola con Playwright: no llama a la API antes de recibir la sesión, rechaza una sesión mal formada, renueva el
+    flujo de eventos y no guarda la sesión. PASS.
+  - Pruebas Robolectric, lint y compilación de Android: solo en CI (NOT RUN en la nube).
+  - Android Keystore en un móvil real: NOT RUN (hace falta permiso del propietario).
+- **Pendientes:**
+  1. T8-1: el agente que tiene el control solo se recuerda mientras la pantalla existe (igual que T7-5).
+  2. T8-2: el nombre de una estación v2 es su dirección; no se puede cambiar todavía.

@@ -11,6 +11,9 @@ import android.net.http.SslCertificate
 import android.net.http.SslError
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
@@ -28,24 +31,55 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.security.MessageDigest
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
+import java.util.concurrent.Executors
 
-/** Controls a radio through the desktop RadiCodex remote agent: pairing screen, then its web console in a locked-down WebView. */
+/**
+ * Controls a radio through the desktop RadiCodex remote agent: list of saved stations, then the web console of one of
+ * them in a locked-down WebView. v2 stations (receive only) sign in with a key from the Android Keystore; their session
+ * is handed to the page with window.radicodexSession() and never goes in a URL.
+ */
 class RemoteShackActivity : LocalizedActivity() {
     private var pairing: RemoteTarget? = null
     private var pending: RemoteTarget? = null
+    /** The invitation being confirmed. Its code only lives here, in memory, and is dropped once the enrolment ends. */
+    private var stagedV2: RemoteLinkV2? = null
+    private var enrolling: RemoteAgentV2? = null
     private var web: WebView? = null
     private var status: TextView? = null
     private var pendingMic: PermissionRequest? = null
+    /** The last v2 agent whose console was open: it must release the radio before another station is opened. */
+    private var controlAgent: RemoteAgentV2? = null
+    private var heldUntil = 0L
+    private var busy = false
+    private var pageLoaded = false
+    private val gate = RemoteSessionGate()
+    private val handler = Handler(Looper.getMainLooper())
+    private var renewTask: Runnable? = null
+    private val worker = Executors.newSingleThreadExecutor()
+    private val keys: DeviceKeys by lazy { keysForTest ?: AndroidKeystoreKeys() }
+    private val client: RemoteClientV2 by lazy { RemoteClientV2(keys, transportForTest ?: PinnedHttpsV2) }
 
-    private companion object { const val MIC_REQUEST = 72 }
+    companion object {
+        private const val MIC_REQUEST = 72
+        private const val RENEW_BEFORE_MS = 120_000L
+        private const val RETRY_MS = 15_000L
+        private const val CONTROL_EXPIRY_MS = 35_000L
+        /** Tests only. */
+        internal var keysForTest: DeviceKeys? = null
+        internal var transportForTest: RemoteTransportV2? = null
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        pairing = RemoteShackStore.load(this)
+        // A single approved station opens straight away, as before; several show the list.
+        pairing = RemoteShackStore.all(this).singleOrNull()?.takeIf { it !is RemoteAgentV2 || it.active }
+        (pairing as? RemoteAgentV2)?.let { controlAgent = it }
         val link = intent?.dataString
         if (link != null && !stageLink(link)) Toast.makeText(this, R.string.remote_pair_invalid, Toast.LENGTH_LONG).show()
         render()
@@ -60,21 +94,114 @@ class RemoteShackActivity : LocalizedActivity() {
 
     /** Parses a link and holds it for confirmation; nothing is saved until the user confirms the detected mode and target. */
     private fun stageLink(link: String): Boolean {
+        val invitation = RemoteLinkV2.parse(link)
+        if (invitation != null) { stagedV2 = invitation; pending = null; return true }
         pending = RemoteShack.parseAny(link) ?: return false
+        stagedV2 = null
         return true
     }
 
     private fun confirmPending() {
         val parsed = pending ?: return
         if (!RemoteShackStore.save(this, parsed)) { status?.text = getString(R.string.remote_pair_invalid); return }
-        pairing = parsed
         pending = null
-        render()
+        switchTo(parsed)
     }
 
     private fun describe(target: RemoteTarget): String = when (target) {
         is RemoteRelay -> getString(R.string.remote_detected_relay, target.hostPort, target.station)
         is RemotePairing -> getString(R.string.remote_detected_direct, target.host, target.port)
+        is RemoteAgentV2 -> label(target)
+    }
+
+    private fun label(target: RemoteTarget): String = when (target) {
+        is RemotePairing -> getString(R.string.remote_station_direct, target.host, target.port)
+        is RemoteRelay -> getString(R.string.remote_station_relay, target.hostPort, target.station)
+        is RemoteAgentV2 -> getString(if (target.active) R.string.remote_station_v2 else R.string.remote_station_v2_pending, target.hostPort)
+    }
+
+    /** Runs blocking work off the main thread; the answer is dropped if the screen is gone. */
+    private fun <T> background(work: () -> T, done: (Result<T>) -> Unit) {
+        worker.execute {
+            val result = runCatching(work)
+            runOnUiThread { if (!isFinishing && !isDestroyed) done(result) }
+        }
+    }
+
+    private fun errorText(error: Throwable?): String = getString(when {
+        error is RemotePinMismatch -> R.string.remote_cert_mismatch
+        error is RemoteV2Exception && error.code == "SERVER_PROOF_INVALID" -> R.string.remote_enrol_proof_failed
+        error is RemoteV2Exception && error.code == "AGENT_REFUSED" -> R.string.remote_enrol_refused
+        error is RemoteV2Exception && error.code == "SESSION_FAILED" -> R.string.remote_session_failed
+        else -> R.string.remote_connect_failed
+    })
+
+    /** One radio per client: before another station opens, the previous v2 agent must confirm it released the radio. */
+    private fun switchTo(target: RemoteTarget) {
+        val previous = controlAgent
+        if (SystemClock.elapsedRealtime() < heldUntil) { showStatus(getString(R.string.remote_switch_refused)); return }
+        if (previous == null || (target is RemoteAgentV2 && target.agentId == previous.agentId)) { open(target); return }
+        if (busy) return
+        busy = true
+        background({ client.mayOpen(previous, target) }) { result ->
+            busy = false
+            if (result.getOrDefault(false)) { controlAgent = null; open(target) }
+            else showStatus(getString(R.string.remote_switch_refused))
+        }
+    }
+
+    private fun open(target: RemoteTarget) {
+        pairing = target
+        if (target is RemoteAgentV2) controlAgent = target
+        render()
+    }
+
+    private fun choose(target: RemoteTarget) {
+        if (target is RemoteAgentV2 && !target.active) { enrolling = target; render(); return }
+        switchTo(target)
+    }
+
+    private fun startEnrol() {
+        val link = stagedV2 ?: return
+        if (RemoteShackStore.agents(this).any { it.agentId == link.agentId && it.active }) {
+            showStatus(getString(R.string.remote_already_saved))
+            return
+        }
+        if (busy) return
+        busy = true
+        status?.text = getString(R.string.remote_enrol_working)
+        // The station is saved by the worker, so a closed screen never leaves a key without its station.
+        background({ client.enroll(link, "RadiCodex Android").also { RemoteShackStore.put(this, it) } }) { result ->
+            busy = false
+            stagedV2 = null
+            val agent = result.getOrNull()
+            if (agent != null) { enrolling = agent; render() }
+            else { render(); showStatus(errorText(result.exceptionOrNull())) }
+        }
+    }
+
+    private fun checkEnrol(agent: RemoteAgentV2) {
+        if (busy) return
+        busy = true
+        background({
+            client.enrollState(agent).also { state ->
+                when (state) {
+                    is RemoteEnrolStateV2.Active -> RemoteShackStore.put(this, state.agent)
+                    RemoteEnrolStateV2.Rejected, RemoteEnrolStateV2.Expired -> RemoteStationsV2.forget(this, keys, agent)
+                    RemoteEnrolStateV2.Pending -> Unit
+                }
+            }
+        }) { result ->
+            busy = false
+            when (val state = result.getOrNull()) {
+                is RemoteEnrolStateV2.Active -> { enrolling = null; switchTo(state.agent) }
+                RemoteEnrolStateV2.Pending -> showStatus(getString(R.string.remote_enrol_waiting))
+                RemoteEnrolStateV2.Rejected, RemoteEnrolStateV2.Expired -> {
+                    enrolling = null; render(); showStatus(getString(R.string.remote_enrol_rejected))
+                }
+                null -> showStatus(errorText(result.exceptionOrNull()))
+            }
+        }
     }
 
     private fun root(): LinearLayout = LinearLayout(this).apply {
@@ -94,9 +221,96 @@ class RemoteShackActivity : LocalizedActivity() {
     }
 
     private fun render() {
+        stopRenewing()
+        pageLoaded = false
         web?.let { it.stopLoading(); it.destroy() }
         web = null
-        if (pairing == null || pending != null) pairingScreen() else consoleScreen()
+        val invitation = stagedV2
+        val waiting = enrolling
+        when {
+            invitation != null -> invitationScreen(invitation)
+            waiting != null -> numberScreen(waiting)
+            pairing == null || pending != null -> pairingScreen()
+            else -> consoleScreen()
+        }
+    }
+
+    private fun invitationScreen(link: RemoteLinkV2) {
+        val pad = Brand.dp(this, 16)
+        val layout = root().apply { setPadding(pad, pad, pad, pad) }
+        layout.addView(Brand.heading(this, getString(R.string.remote_shack_title)))
+        layout.addView(Brand.text(this, 15f).apply { text = getString(R.string.remote_detected_v2, link.host, link.port); setPadding(0, pad, 0, pad) })
+        layout.addView(BrandUi.primaryButton(this, getString(R.string.remote_enrol)) { startEnrol() })
+        layout.addView(BrandUi.secondaryButton(this, getString(R.string.remote_pair_cancel)) { stagedV2 = null; render() })
+        status = Brand.text(this, 14f).apply { setPadding(0, pad, 0, 0) }
+        layout.addView(status)
+        setContentView(layout)
+    }
+
+    private fun numberScreen(agent: RemoteAgentV2) {
+        val pad = Brand.dp(this, 16)
+        val layout = root().apply { setPadding(pad, pad, pad, pad) }
+        layout.addView(Brand.heading(this, getString(R.string.remote_shack_title)))
+        layout.addView(Brand.text(this, 15f).apply {
+            text = getString(R.string.remote_enrol_number, agent.enrolment?.number ?: "")
+            setPadding(0, pad, 0, pad)
+        })
+        layout.addView(BrandUi.primaryButton(this, getString(R.string.remote_enrol_check)) { checkEnrol(agent) })
+        layout.addView(BrandUi.secondaryButton(this, getString(R.string.remote_enrol_later)) { enrolling = null; render() })
+        layout.addView(BrandUi.secondaryButton(this, getString(R.string.remote_enrol_cancel)) { forgetStation(agent) })
+        status = Brand.text(this, 14f).apply { setPadding(0, pad, 0, 0) }
+        layout.addView(status)
+        setContentView(layout)
+    }
+
+    private fun stationList(layout: LinearLayout) {
+        val stations = RemoteShackStore.all(this)
+        if (stations.isEmpty()) return
+        layout.addView(Brand.text(this, 17f, bold = true).apply {
+            text = getString(R.string.remote_stations_title)
+            isFocusable = true
+            setPadding(0, Brand.dp(this@RemoteShackActivity, 12), 0, 0)
+        })
+        for (target in stations) {
+            val name = label(target)
+            layout.addView(BrandUi.primaryButton(this, name) { choose(target) }.apply { contentDescription = name })
+            val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            if (target is RemoteAgentV2) {
+                actions.addView(BrandUi.secondaryButton(this, getString(R.string.remote_station_address)) { editAddress(target) }.apply {
+                    contentDescription = getString(R.string.remote_station_address_named, name)
+                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            }
+            actions.addView(BrandUi.secondaryButton(this, getString(R.string.remote_station_remove)) { confirmForget(target) }.apply {
+                contentDescription = getString(R.string.remote_station_remove_named, name)
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            layout.addView(actions)
+        }
+    }
+
+    /** Keeps the key, the pin and the approval: only where the agent is reached changes. */
+    private fun editAddress(agent: RemoteAgentV2) {
+        val input = EditText(this).apply {
+            setText(agent.hostPort)
+            hint = getString(R.string.remote_address_hint)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            setSingleLine(true)
+        }
+        AlertDialog.Builder(this).setTitle(R.string.remote_station_address).setView(input)
+            .setPositiveButton(R.string.remote_address_save) { _, _ ->
+                val text = input.text.toString().trim().lowercase(java.util.Locale.ROOT)
+                val host = text.substringBeforeLast(':', "")
+                val port = text.substringAfterLast(':', "").takeIf { it.all { c -> c in '0'..'9' } && it.length in 1..5 }?.toInt()
+                if (port == null || !RemoteAuthV2.validHost(host) || !RemoteAuthV2.validPort(port)) {
+                    Toast.makeText(this, R.string.remote_address_invalid, Toast.LENGTH_LONG).show()
+                    return@setPositiveButton
+                }
+                val moved = agent.copy(host = host, port = port)
+                RemoteShackStore.put(this, moved)
+                if ((pairing as? RemoteAgentV2)?.agentId == agent.agentId) pairing = moved
+                if (controlAgent?.agentId == agent.agentId) controlAgent = moved
+                render()
+            }
+            .setNegativeButton(R.string.remote_pair_cancel, null).show()
     }
 
     private fun pairingScreen() {
@@ -113,6 +327,7 @@ class RemoteShackActivity : LocalizedActivity() {
             setContentView(layout)
             return
         }
+        stationList(layout)
         layout.addView(Brand.text(this, 15f).apply { text = getString(R.string.remote_pair_help); setPadding(0, pad, 0, pad) })
         val input = EditText(this).apply {
             hint = getString(R.string.remote_pair_hint)
@@ -168,16 +383,77 @@ class RemoteShackActivity : LocalizedActivity() {
     }
 
     private fun showMore() {
-        val labels = arrayOf(getString(R.string.remote_reload), getString(R.string.remote_forget))
+        val labels = arrayOf(getString(R.string.remote_reload), getString(R.string.remote_forget), getString(R.string.remote_stations))
         AlertDialog.Builder(this).setItems(labels) { _, which ->
-            if (which == 0) web?.reload() else confirmForget()
+            when (which) {
+                0 -> web?.reload()
+                1 -> pairing?.let { confirmForget(it) }
+                else -> { pairing = null; render() }
+            }
         }.show()
     }
 
-    private fun confirmForget() {
+    private fun confirmForget(target: RemoteTarget) {
         AlertDialog.Builder(this).setTitle(R.string.remote_forget_title).setMessage(R.string.remote_forget_message)
-            .setPositiveButton(R.string.remote_forget) { _, _ -> RemoteShackStore.clear(this); pairing = null; render() }
+            .setPositiveButton(R.string.remote_forget) { _, _ -> forgetStation(target) }
             .setNegativeButton(R.string.remote_pair_cancel, null).show()
+    }
+
+    /** A v2 station is released first (while its key still exists), then removed together with its key. */
+    private fun forgetStation(target: RemoteTarget) {
+        fun after() {
+            if (pairing == target || (target is RemoteAgentV2 && (pairing as? RemoteAgentV2)?.agentId == target.agentId)) pairing = null
+            if (target is RemoteAgentV2 && enrolling?.agentId == target.agentId) enrolling = null
+            render()
+        }
+        if (target !is RemoteAgentV2) { RemoteShackStore.remove(this, target); after(); return }
+        val holding = controlAgent?.agentId == target.agentId
+        if (busy) return
+        busy = true
+        background({
+            val released = !holding || client.release(target)
+            RemoteStationsV2.forget(this, keys, target)
+            released
+        }) { result ->
+            busy = false
+            if (holding) {
+                controlAgent = null
+                // Not confirmed: the agent drops the control on its own once the session expires.
+                if (result.getOrDefault(false) != true) heldUntil = SystemClock.elapsedRealtime() + CONTROL_EXPIRY_MS
+            }
+            after()
+        }
+    }
+
+    private fun stopRenewing() {
+        gate.cancel()
+        renewTask?.let { handler.removeCallbacks(it) }
+        renewTask = null
+    }
+
+    /** Opens or renews the session and hands it to the page only if the page still shows this agent and its key. */
+    private fun deliverSession(view: WebView, agent: RemoteAgentV2) {
+        renewTask?.let { handler.removeCallbacks(it) }
+        val ticket = gate.begin(agent)
+        background({ client.openSession(agent) }) { result ->
+            if (!gate.accept(ticket, pairing) || web !== view) return@background
+            val session = result.getOrNull()
+            if (session == null) {
+                showStatus(errorText(result.exceptionOrNull()))
+                if (result.exceptionOrNull() !is RemotePinMismatch) renewLater(view, agent, RETRY_MS)
+                return@background
+            }
+            val cert = view.certificate?.let { x509(it) }
+            if (!RemoteAuthV2.mayReceiveSession(agent, view.url, cert)) { showStatus(getString(R.string.remote_cert_mismatch)); return@background }
+            view.evaluateJavascript("window.radicodexSession && window.radicodexSession(${JSONObject.quote(session.token)})", null)
+            renewLater(view, agent, maxOf(session.expiresInMs - RENEW_BEFORE_MS, RETRY_MS))
+        }
+    }
+
+    private fun renewLater(view: WebView, agent: RemoteAgentV2, delayMs: Long) {
+        val task = Runnable { if (web === view && pairing == agent) deliverSession(view, agent) }
+        renewTask = task
+        handler.postDelayed(task, delayMs)
     }
 
     private fun configure(view: WebView, current: RemoteTarget) {
@@ -195,6 +471,19 @@ class RemoteShackActivity : LocalizedActivity() {
         }
         view.webViewClient = object : WebViewClient() {
             override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+                // v2: the agent's key is pinned, so a renewed certificate with the same key is still accepted.
+                if (current is RemoteAgentV2) {
+                    val cert = error.certificate?.let { x509(it) }
+                    val pin = cert?.let { RemoteAuthV2.spkiPin(it) }
+                    if (pin != null && RemoteAuthV2.sameOrigin(current, error.url) &&
+                        MessageDigest.isEqual(pin.toByteArray(), current.spki.toByteArray())) {
+                        handler.proceed()
+                    } else {
+                        handler.cancel()
+                        showStatus(getString(R.string.remote_cert_mismatch))
+                    }
+                    return
+                }
                 // Relay mode relies on system CA validation only: never bypass.
                 if (current !is RemotePairing) {
                     handler.cancel()
@@ -209,6 +498,12 @@ class RemoteShackActivity : LocalizedActivity() {
                     handler.cancel()
                     showStatus(getString(R.string.remote_cert_mismatch))
                 }
+            }
+
+            override fun onPageFinished(view: WebView, url: String?) {
+                if (view !== web) return
+                pageLoaded = true
+                if (current is RemoteAgentV2) deliverSession(view, current)
             }
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -257,6 +552,7 @@ class RemoteShackActivity : LocalizedActivity() {
     }
 
     private fun allowed(url: String?, current: RemoteTarget): Boolean = when (current) {
+        is RemoteAgentV2 -> RemoteAuthV2.sameOrigin(current, url)
         is RemotePairing -> sameHost(url, current)
         is RemoteRelay -> {
             val uri = try { Uri.parse(url ?: "") } catch (error: RuntimeException) { null }
@@ -287,6 +583,10 @@ class RemoteShackActivity : LocalizedActivity() {
         super.onResume()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         web?.onResume()
+        // The session may have run out while paused: ask for a fresh one.
+        val view = web
+        val agent = pairing
+        if (view != null && pageLoaded && agent is RemoteAgentV2 && renewTask == null) deliverSession(view, agent)
     }
 
     override fun onPause() {
@@ -295,6 +595,7 @@ class RemoteShackActivity : LocalizedActivity() {
         // The console stops any rotor motion on pagehide; a paused WebView may not fire it, so ask for it explicitly.
         web?.evaluateJavascript("window.dispatchEvent(new Event('pagehide'))", null)
         web?.onPause()
+        stopRenewing()
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         super.onPause()
     }
@@ -306,6 +607,8 @@ class RemoteShackActivity : LocalizedActivity() {
     }
 
     override fun onDestroy() {
+        stopRenewing()
+        worker.shutdown()
         web?.destroy()
         web = null
         super.onDestroy()

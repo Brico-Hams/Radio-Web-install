@@ -84,7 +84,9 @@
   };
 
   // `api(path, options)` resolves with the parsed JSON or rejects with Error(code) (+ status).
+  // `token` is the session text, or a function that returns the current one (Android renews v2 sessions in place).
   function mount({ doc, api, token, clientId, notify }) {
+    const bearer = () => (typeof token === "function" ? token() : token);
     const $ = id => doc.getElementById(id);
     const panel = $("rotor");
     if (!panel) return null;
@@ -240,7 +242,7 @@
     const halt = () => {
       if (!state.lease && !state.timer) return;
       // keepalive lets the stop survive the page being closed.
-      try { root.fetch("api/rotor", { method: "POST", keepalive: true, headers: { Authorization: `Bearer ${token}`, "X-Client-Id": clientId, "Content-Type": "application/json" }, body: JSON.stringify({ operation: "stop" }) }); } catch { /* the station deadman stops it anyway */ }
+      try { root.fetch("api/rotor", { method: "POST", keepalive: true, headers: { Authorization: `Bearer ${bearer()}`, "X-Client-Id": clientId, "Content-Type": "application/json" }, body: JSON.stringify({ operation: "stop" }) }); } catch { /* the station deadman stops it anyway */ }
       endSession();
     };
     root.addEventListener("pagehide", halt);
