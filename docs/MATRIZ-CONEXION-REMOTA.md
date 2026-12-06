@@ -69,7 +69,7 @@ protegidas). Por eso la compatibilidad remota de cada radio es la de su perfil d
 | Icom | IC-905 | USB, LAN, Wi-Fi | 3090 | hamlib-tx | esperada | sí | sí | sí | sí | sí | PASS: lectura, cambio de frecuencia y TX rechazada | NOT RUN |
 | Icom | IC-9100 | USB | 3068 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | PASS: lectura, cambio de frecuencia y TX rechazada | NOT RUN |
 | Icom | IC-9700 | USB, LAN | 3081 | hamlib-tx | esperada | sí | sí | sí | sí | sí | Lectura PASS; TX rechazada. Tras cambiar la frecuencia, la lectura da 1296,011 MHz: pasa igual con rigctl solo al pedir el split (`s`), así que es cosa de Hamlib 4.7.2 con el simulador, no del agente. Por verificar con la radio | NOT RUN |
-| Icom | IC-R8600 | USB, LAN | 3079 | hamlib-rx | esperada | sí | sí | sí | sí | n/a | Inestable: 1 PASS (lectura y cambio de frecuencia) en 3 intentos; los otros 2 se cuelgan | NOT RUN |
+| Icom | IC-R8600 | USB, LAN | 3079 | hamlib-rx | esperada | sí | sí | sí | sí | n/a | PASS: lectura, cambio de frecuencia y TX rechazada (3 de 3). El simulador tarda unos 8 s en abrir; el primer arnés esperaba solo 4 s por respuesta | NOT RUN |
 | Kenwood | TH-D75 | USB | None | thd75 | beta | parcial | pendiente | sí | sí | parcial | n/a: CAT nativo del agente (pruebas propias del repositorio) | NOT RUN |
 | Kenwood | TS-590S | USB | 2031 | hamlib-tx | esperada | sí | sí | sí | sí | sí | PASS: lectura, cambio de frecuencia y TX rechazada | NOT RUN |
 | Kenwood | TS-590SG | USB | 2037 | hamlib-tx | esperada | sí | sí | sí | sí | sí | PASS: lectura, cambio de frecuencia y TX rechazada (simulador de otro modelo: `simts590`) | NOT RUN |
@@ -142,9 +142,9 @@ protegidas). Por eso la compatibilidad remota de cada radio es la de su perfil d
 - Con radio real solo está probado el **Yaesu FTX-1**: lectura CAT en la rama de fase 1 con TX apagada (banco del
   2026-12-05, RS-13e de `docs/VALIDACION-PRIMERA-VERSION.md`). Su audio RX remoto sigue NOT RUN. El resto es
   `NOT RUN` con radio real.
-- Con el simulador de protocolo de Hamlib 4.7.2, el agente v2 lee y cambia la frecuencia y rechaza la TX en **34**
-  radios. En 3 más (IC-9700, TS-990S, (tr)uSDX) la lectura pasa y el cambio de frecuencia falla por limitaciones del
-  simulador, y el IC-R8600 es inestable. Las 13 FlexRadio (SmartSDR por red), el FTX-1, el HL2, el IC-7760 y los QRP Labs
+- Con el simulador de protocolo de Hamlib 4.7.2, el agente v2 lee y cambia la frecuencia y rechaza la TX en **35**
+  radios. En 3 más (IC-9700, TS-990S, (tr)uSDX) la lectura pasa y el cambio de frecuencia falla por limitaciones de
+  Hamlib o del simulador, no del agente. Las 13 FlexRadio (SmartSDR por red), el FTX-1, el HL2, el IC-7760 y los QRP Labs
   no tienen simulador compatible. Las 10 con CAT nativo del agente se prueban con las pruebas propias del repositorio.
 - Ninguna radio transmite en la fase 1. Las pruebas de TX se harán con el operador presente, siguiendo el guion.
 - Antes de marcar otra radio como `probada` hay que repetir el banco RX (frecuencia, modo, S-meter, audio RX, parada)
