@@ -68,7 +68,7 @@ protegidas). Por eso la compatibilidad remota de cada radio es la de su perfil d
 | Icom | IC-7850 / IC-7851 | USB, LAN | 3075 | hamlib-tx | esperada | sí | sí | sí | sí | sí | PASS: lectura, cambio de frecuencia y TX rechazada | NOT RUN |
 | Icom | IC-905 | USB, LAN, Wi-Fi | 3090 | hamlib-tx | esperada | sí | sí | sí | sí | sí | PASS: lectura, cambio de frecuencia y TX rechazada | NOT RUN |
 | Icom | IC-9100 | USB | 3068 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | PASS: lectura, cambio de frecuencia y TX rechazada | NOT RUN |
-| Icom | IC-9700 | USB, LAN | 3081 | hamlib-tx | esperada | sí | sí | sí | sí | sí | Lectura PASS; TX rechazada. Cambio de frecuencia: la lectura siguiente da 1296,011 MHz (el simulador cambia Main/Sub). Con rigctl directo funciona. Por verificar con la radio | NOT RUN |
+| Icom | IC-9700 | USB, LAN | 3081 | hamlib-tx | esperada | sí | sí | sí | sí | sí | Lectura PASS; TX rechazada. Tras cambiar la frecuencia, la lectura da 1296,011 MHz: pasa igual con rigctl solo al pedir el split (`s`), así que es cosa de Hamlib 4.7.2 con el simulador, no del agente. Por verificar con la radio | NOT RUN |
 | Icom | IC-R8600 | USB, LAN | 3079 | hamlib-rx | esperada | sí | sí | sí | sí | n/a | Inestable: 1 PASS (lectura y cambio de frecuencia) en 3 intentos; los otros 2 se cuelgan | NOT RUN |
 | Kenwood | TH-D75 | USB | None | thd75 | beta | parcial | pendiente | sí | sí | parcial | n/a: CAT nativo del agente (pruebas propias del repositorio) | NOT RUN |
 | Kenwood | TS-590S | USB | 2031 | hamlib-tx | esperada | sí | sí | sí | sí | sí | PASS: lectura, cambio de frecuencia y TX rechazada | NOT RUN |
