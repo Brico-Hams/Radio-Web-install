@@ -6,7 +6,9 @@ const fs = require("node:fs");
 const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
+const crypto = require("node:crypto");
 const admin = require("../remote-admin.cjs");
+const { enrollMessage, statusMessage } = require("../remote-auth.cjs");
 const { createAccessStore } = require("../remote-access.cjs");
 const { startV2 } = require("./helpers/remote-v2.cjs");
 
@@ -143,6 +145,68 @@ test("an invitation link appears only in the answer that creates it, and enrolme
   }
   assert.deepEqual((await adm.call("GET", "/api/admin/enrollments", { cookie })).json, { pending: [] });
   assert.equal((await adm.call("POST", "/api/admin/enrollments/confirm", { body: { inviteId: invite.json.inviteId, number: "000000" }, cookie, csrf })).status, 400);
+});
+
+// End to end: the link made on the page is enough for a new device to enrol with the running agent, the
+// administrator confirms it by number on the page, and the device then opens a session that can only listen.
+test("an invitation made on the page enrols a device with the running agent, confirmed by number", async t => {
+  const env = await startV2({});
+  t.after(() => env.cleanup());
+  admin.setPin(env.configDir, PIN);
+  const controller = { status: () => ({ running: true }), stop: async () => {}, access: () => ({ auth: env.agent.auth, store: env.agent.store, spki: env.spki, agentId: env.agentId, address: env.agent.server.address() }) };
+  const adm = await startAdmin(t, { configDir: env.configDir, controller });
+  const { cookie, csrf } = await adm.login(PIN);
+  const operator = await adm.call("POST", "/api/admin/operators", { body: { callsign: "EA5E2E" }, cookie, csrf });
+  const post = (name, body) => env.call("POST", `/api/v2/${name}`, { token: "", body });
+  // The device only knows what the link says.
+  const enrol = async () => {
+    const { link, inviteId } = (await adm.call("POST", "/api/admin/invites", { body: { operatorId: operator.json.id }, cookie, csrf })).json;
+    const url = new URL(link);
+    const secret = new URLSearchParams(url.hash.slice(1));
+    assert.deepEqual([url.searchParams.get("port"), secret.get("spki"), secret.get("agent"), secret.get("invite")],
+      [String(env.agent.server.address().port), env.spki, env.agentId, inviteId]);
+    const { publicKey, privateKey } = crypto.generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+    const fields = { inviteId, publicKey: publicKey.export({ type: "spki", format: "der" }).toString("base64url"), clientNonce: crypto.randomBytes(32).toString("base64url") };
+    const message = enrollMessage({ agentId: secret.get("agent"), spki: secret.get("spki"), ...fields });
+    const started = await post("enroll/start", {
+      ...fields, label: "Movil de prueba",
+      proof: crypto.createHmac("sha256", Buffer.from(secret.get("code"), "base64url")).update(`client\n${message}`).digest("base64url"),
+      signature: crypto.sign("sha256", Buffer.from(message), privateKey).toString("base64url")
+    });
+    assert.equal(started.status, 200, started.text);
+    const text = statusMessage({ inviteId, agentId: env.agentId, spki: env.spki, clientNonce: fields.clientNonce, serverNonce: started.json.serverNonce });
+    const status = async () => (await post("enroll/status", { inviteId, signature: crypto.sign("sha256", Buffer.from(text), privateKey).toString("base64url") })).json;
+    return { inviteId, code: secret.get("code"), number: started.json.number, privateKey, status };
+  };
+
+  // A wrong number on the page cancels the enrolment: the device has to start again with a new invitation.
+  const first = await enrol();
+  const wrong = first.number === "000000" ? "111111" : "000000";
+  assert.notEqual((await adm.call("POST", "/api/admin/enrollments/confirm", { body: { inviteId: first.inviteId, number: wrong }, cookie, csrf })).status, 200);
+  assert.deepEqual((await adm.call("GET", "/api/admin/enrollments", { cookie })).json, { pending: [] });
+  assert.notEqual((await first.status()).state, "active");
+
+  // The page lists it with the same number the device shows.
+  const { inviteId, code, number, privateKey, status: readStatus } = await enrol();
+  const pending = (await adm.call("GET", "/api/admin/enrollments", { cookie })).json.pending;
+  assert.deepEqual(pending.map(p => [p.inviteId, p.number, p.label]), [[inviteId, number, "Movil de prueba"]]);
+  assert.equal((await adm.call("POST", "/api/admin/enrollments/confirm", { body: { inviteId, number }, cookie, csrf })).status, 200);
+  const status = await readStatus();
+  assert.equal(status.state, "active");
+  const { challenge } = (await post("session/challenge", { clientId: status.clientId })).json;
+  const opened = await post("session", { challenge, clientId: status.clientId, signature: env.sign({ id: status.clientId, privateKey }, challenge) });
+  assert.equal(opened.status, 200);
+  // A new operator has no permission until the administrator gives one on the page.
+  assert.equal((await env.call("GET", "/api/state", { token: opened.json.token })).status, 403);
+  const station = (await adm.call("GET", "/api/admin/access", { cookie })).json.stations[0];
+  assert.equal((await adm.call("POST", "/api/admin/permissions", { body: { operatorId: operator.json.id, stationId: station.id, permission: { listen: true, control: false, radios: station.radios } }, cookie, csrf })).status, 200);
+  const state = await env.call("GET", "/api/state", { token: opened.json.token });
+  assert.equal(state.status, 200, state.text);
+  // Receive only: the new operator cannot key the radio.
+  assert.notEqual((await env.call("POST", "/api/ptt", { token: opened.json.token, body: { on: true } })).status, 200);
+  const listed = (await adm.call("GET", "/api/admin/operators", { cookie })).json;
+  assert.ok(JSON.stringify(listed).includes(status.clientId) || JSON.stringify((await adm.call("GET", "/api/admin/access", { cookie })).json).includes(status.clientId));
+  for (const secretPart of [code, first.code, opened.json.token]) assert.ok(!env.logs.join("\n").includes(secretPart));
 });
 
 test("administration has no route that controls a radio or a device", async t => {
