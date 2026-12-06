@@ -6,7 +6,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { writeAtomic } = require("./remote-files.cjs");
-const { initAccessStore, parseAccessBytes, FILE_NAME: ACCESS_FILE } = require("./remote-access.cjs");
+const { initAccessStore, parseAccessBytes, normalizeText, normalizeTimeZone, FILE_NAME: ACCESS_FILE } = require("./remote-access.cjs");
 const remoteTls = require("./remote-tls.cjs");
 
 const AGENT_FILE = "remote-agent.json";
@@ -252,8 +252,12 @@ function saveBackup(dir, kind, buffer, { now = Date.now, randomBytes = crypto.ra
 // ---- activation: copy, key, configuration, store, in this order ----
 
 // What can be checked before stopping anything: the page calls this before it stops the station.
-function checkActivation({ dir, password, callsign, lanInterface, radioId }) {
+function checkActivation({ dir, password, callsign, lanInterface, radioId, agentName, stationName, timeZone }) {
   checkPassword(password);
+  // The same checks as initAccessStore, so a typo cannot stop the station halfway through the activation.
+  normalizeText(agentName);
+  normalizeText(stationName);
+  normalizeTimeZone(timeZone);
   check(typeof lanInterface === "string" && lanInterface.length > 0 && lanInterface.length <= 64);
   check(typeof callsign === "string" && /^[A-Za-z0-9/]{3,16}$/.test(callsign));
   check(typeof radioId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(radioId));
@@ -262,7 +266,7 @@ function checkActivation({ dir, password, callsign, lanInterface, radioId }) {
 }
 
 function activate({ dir, password, agentName, callsign, stationName, timeZone, lanInterface, radioId, failAfter, now, randomBytes, alive }) {
-  checkActivation({ dir, password, callsign, lanInterface, radioId });
+  checkActivation({ dir, password, callsign, lanInterface, radioId, agentName, stationName, timeZone });
   check(failAfter === undefined || ACTIVATION_STEPS.includes(failAfter));
   checkStopped(dir, { alive });
   check(!exists(dir, RESTORE_MARKER), "RESTORE_PENDING");
@@ -331,8 +335,8 @@ function mergeRevocations(restored, current) {
     for (const client of current.clients) {
       if (client.status !== "revoked" || clientIds.has(client.id) || clientKeys.has(client.publicKey)) continue;
       if (!known.has(client.operatorId)) { data.operators.push({ id: client.operatorId, status: "revoked", deleted: true }); known.add(client.operatorId); }
-      const { label, ...rest } = client;
-      data.clients.push({ ...rest, status: "revoked" });
+      // The label goes only where the operator is deleted; the pass below removes it there.
+      data.clients.push({ ...client, status: "revoked" });
     }
   }
   const deleted = new Set(data.operators.filter(operator => operator.deleted === true).map(operator => operator.id));

@@ -171,7 +171,8 @@ las protecciones y repetir 5 veces las nuevas. Después hay que pedir otra revis
 
 - Tarea 6 en `claude/multiop-task-6`: copias cifradas de acceso, activación, restauración y salida de v2, servidor y
   página de administración local. Revisión independiente: cambios pedidos en `536d96b`, corregidos H1-H6 en
-  `e362ec3` y aprobada en la re-revisión. Nada de la tarea 6 habilita TX; la ruta de permisos rechaza `transmit`,
+  `e362ec3`. La segunda revisión dejó abiertos H1 (etiqueta de un móvil nuevo anulado) y H5 (nombre y zona horaria
+  comprobados tarde), corregidos después; falta su re-revisión. Nada de la tarea 6 habilita TX; la ruta de permisos rechaza `transmit`,
   `reserve` y `maxPowerW`.
 - **Pendientes que deben resolverse antes de que exista TX (fase 2a):**
   1. H7: mientras no hay PIN, cualquier proceso o usuario local del PC puede crear el primero. Pedir el PIN en la
@@ -179,3 +180,7 @@ las protecciones y repetir 5 veces las nuevas. Después hay que pedir otra revis
   2. H8: el bloqueo `remote-agent.lock` solo detecta agentes v2. Un agente del modo antiguo en otro proceso no impide
      activar ni restaurar desde la línea de comandos.
   3. La ruta de permisos debe seguir rechazando TX hasta que la fase 2a añada su propia comprobación y pruebas.
+  4. Una copia v2 antigua o manipulada puede traer un permiso con `transmit: true`: la fase 2a debe volver a comprobar
+     los permisos al restaurar.
+  5. H8: hasta que se resuelva, parar cualquier agente del modo antiguo antes de activar o restaurar desde la línea de
+     comandos, porque mantiene su ajuste de TX en memoria hasta que se reinicia.

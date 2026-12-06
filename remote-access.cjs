@@ -417,4 +417,4 @@ function createAccessStore({
 // Checks bytes with the same rules as when loading, for files that are prepared before they are written (restore).
 const parseAccessBytes = bytes => parse(bytes, "ACCESS_DAMAGED");
 
-module.exports = { createAccessStore, initAccessStore, normalizePublicKey, parseAccessBytes, LIMITS, FILE_NAME };
+module.exports = { createAccessStore, initAccessStore, normalizePublicKey, normalizeText, normalizeTimeZone, parseAccessBytes, LIMITS, FILE_NAME };
