@@ -563,7 +563,8 @@ stations. **In phase 1 TX is always off**, even if TX permissions are given or a
 - **Backups.** They are encrypted with a password. By default they do not include the agent's private key.
 - **Restore.** Only on the PC and with the agent stopped. Every client stays suspended until the administrator confirms
   it, TX stays off, and an old backup does not give access back to a revoked client.
-- **Going back to the old mode.** Restore on the PC the backup made when v2 mode was activated, with TX off.
+- **Going back to the old mode.** Restore on the PC the backup made when v2 mode was activated, with TX off. A new
+  owner token is created (the old one is not in the backup) and guests do not come back: invite them again.
 - **Key protection.** Each client has one key per agent that never leaves the device: on Windows it is protected with
   DPAPI; on Linux and macOS it is in a file only the user can read (0600); on Android it is in the Android Keystore (not
   exportable). Removing a station deletes its key.

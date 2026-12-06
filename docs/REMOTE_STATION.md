@@ -566,7 +566,8 @@ cualquier sesión válida.
 - **Copias.** Están cifradas con una contraseña. Por defecto no incluyen la clave privada del agente.
 - **Restauración.** Solo en el PC y con el agente parado. Todos los clientes quedan suspendidos hasta que el
   administrador los confirme, la TX sigue apagada y una copia antigua no devuelve el acceso a un cliente anulado.
-- **Volver al modo antiguo.** Se restaura en el PC la copia hecha al activar el modo v2, con la TX apagada.
+- **Volver al modo antiguo.** Se restaura en el PC la copia hecha al activar el modo v2, con la TX apagada. Se crea
+  un token de propietario nuevo (el antiguo no está en la copia) y los invitados no vuelven: hay que invitarlos otra vez.
 - **Protección de claves.** Cada cliente tiene una clave por agente que no sale del equipo: en Windows, protegida con
   DPAPI; en Linux y macOS, en un archivo que solo puede leer el usuario (0600); en Android, en Android Keystore (no
   exportable). Quitar una estación borra su clave.

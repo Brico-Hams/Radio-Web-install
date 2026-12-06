@@ -565,6 +565,8 @@ Sitzung angenommen.
 - **Wiederherstellung.** Nur am PC und bei gestopptem Agenten. Alle Clients bleiben gesperrt, bis der Administrator sie
   bestätigt, TX bleibt aus, und eine alte Sicherung gibt einem widerrufenen Client keinen Zugang zurück.
 - **Zurück zum alten Modus.** Am PC die bei der Aktivierung von v2 erstellte Sicherung wiederherstellen, mit TX aus.
+  Es wird ein neues Besitzer-Token erstellt (das alte ist nicht in der Sicherung), und Gäste kommen nicht zurück: Sie
+  müssen neu eingeladen werden.
 - **Schlüsselschutz.** Jeder Client hat pro Agent einen Schlüssel, der das Gerät nie verlässt: unter Windows mit DPAPI
   geschützt; unter Linux und macOS in einer Datei, die nur der Benutzer lesen kann (0600); unter Android im Android
   Keystore (nicht exportierbar). Beim Entfernen einer Station wird ihr Schlüssel gelöscht.

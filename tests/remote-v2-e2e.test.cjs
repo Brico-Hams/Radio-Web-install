@@ -186,7 +186,14 @@ test("phase 1 end to end: two agents, two operators, three clients, revocation a
   assert.equal((await state(one, b)).status, 200);
   assert.equal(fake.state.bytes, 0);
 
-  // ---- 6. No code, local key or private key appears in output or in any file but the protected key files ----
+  // ---- 6. No code, local key, session or private key appears in output or in any file but the protected key files ----
+  let sessions = 0;
+  for (const client of [one, two, three]) {
+    const values = await client.proc.call("secrets");
+    sessions += values.length - 1;
+    secrets.push(...values);
+  }
+  assert.ok(sessions >= 2, "the clients still enrolled have live sessions to look for");
   const keyFiles = [];
   for (const client of [one, two, three]) {
     const keysDir = path.join(client.dir, "keys");

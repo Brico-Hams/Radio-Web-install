@@ -19,6 +19,8 @@ const RENEW_BEFORE_MS = 2 * 60_000;
 const RETRY_AFTER_MS = 15_000;
 // An agent drops a control that is not renewed after 30 s (phase 1); a margin is added before another agent may take it.
 const CONTROL_EXPIRY_MS = 35_000;
+// How long one control order may hold the hand-off queue while it waits for the agent's answer.
+const COMMAND_HOLD_MS = 15_000;
 const CONNECT_TIMEOUT_MS = 10_000;
 const RESPONSE_LIMIT = 64 * 1024;
 const REQUEST_LIMIT = 16 * 1024;
@@ -359,7 +361,11 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
 
   // One radio per client across agents: before a control order goes to another agent, the previous one must answer
   // 200 to its release. Anything else refuses the order.
+  // The order itself stays in the queue until `done()` (its answer has ended), so a delayed order to the previous agent
+  // can never reach it after another agent has taken over. A stuck order lets the queue go after COMMAND_HOLD_MS.
   function takeControl(agentId) {
+    let finish;
+    const finished = new Promise(resolve => { finish = resolve; });
     const step = controlQueue.then(async () => {
       if (controlAgent !== null && controlAgent !== agentId) {
         let released = false;
@@ -368,8 +374,12 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
       }
       controlAgent = agentId;
     });
-    controlQueue = step.catch(() => {});
-    return step;
+    controlQueue = step.then(() => new Promise(resolve => {
+      const timer = setTimeout(resolve, COMMAND_HOLD_MS);
+      timer.unref?.();
+      finished.then(() => { clearTimeout(timer); resolve(); });
+    }), () => {});
+    return step.then(() => finish);
   }
 
   async function remove(agentId) {
@@ -452,7 +462,10 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
     let token;
     try {
       station = readStation(parts.agentId);
-      if (CONTROL_ROUTES.has(route) && !isStop(route, command)) await takeControl(parts.agentId);
+      if (CONTROL_ROUTES.has(route) && !isStop(route, command)) {
+        const done = await takeControl(parts.agentId);
+        if (response.destroyed || response.writableEnded) done(); else response.on("close", done);
+      }
       token = await session(parts.agentId);
     } catch (error) {
       const status = error?.code === "CONTROL_HELD" ? 409 : error?.code === "STATION_MISSING" ? 404 : 502;
