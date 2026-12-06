@@ -72,7 +72,11 @@ Por eso Web Install ofrece tres operaciones, en `ferrite-backup.js` y el panel �
 
 ## Archivos de Ferrite necesarios
 
-Comprobado el 2026-12-06 en la publicación v0.9.7 de GitHub: incluye `ferrite-0.9.7.ffw` (SHA-256 `93a525ae…344c1c`), `ferrite-reader.btf` (`0f4b2d2c…3eff711`) y `ferrite-reader.btf.minisig`, además de `SHA256SUMS` y `SHA256SUMS.minisig`. Todavía no he pasado estos archivos reales por `checkReader` y `checkFfw`.
+Comprobado el 2026-12-06 en la publicación v0.9.7 de GitHub: incluye `ferrite-0.9.7.ffw` (SHA-256 `93a525ae…344c1c`), `ferrite-reader.btf` (`0f4b2d2c…3eff711`) y `ferrite-reader.btf.minisig`, además de `SHA256SUMS` y `SHA256SUMS.minisig`. Verificación con los archivos reales (2026-12-06, commit bdccf99, nube, solo lectura, sin subirlos a Git): **PASS**.
+- `checkReader(ferrite-reader.btf, .minisig)`: firma válida con la clave 5B2C47F45817851B, tipo lector, 37.888 bytes, SHA-256 igual al de `SHA256SUMS`. Con un byte cambiado se rechaza.
+- `minisignVerify(SHA256SUMS, SHA256SUMS.minisig)`: válida.
+- `checkFfw(ferrite-0.9.7.ffw)`: firma del manifiesto válida, `version 0.9.7`, `kind tx`, `model RT-950`, `firmware.btf` de 813.056 bytes reconocido como Ferrite.
+- `buildProblem`: con este `.ffw` se rechaza una radio SOLO-RX y se acepta una TX.
 
 ## Revisión independiente (2026-12-06, commit 1ecd58f)
 
@@ -102,6 +106,5 @@ Aprobable con cambios. A1 (RX/TX), A2 (estado tras cualquier error), A3 (versió
   2. Copia completa, solo con autorización del operador presente.
 - `fdumpz` y velocidades de 230400 para leer más rápido. Ahora se lee a 115200 y 4 MB tardan unos 6 minutos.
 - Copia de datos por BLE, a unos 0,8 KB/s (más de una hora).
-- Pasar los archivos reales de la v0.9.7 por `checkReader` y `checkFfw` (descargarlos requiere permiso).
 - Verificar la firma de `SHA256SUMS`.
 - Traducciones en, fr, de e it del panel.
