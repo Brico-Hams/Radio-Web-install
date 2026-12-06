@@ -318,7 +318,10 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
     "POST /api/admin/activate": { auth: true, run: async (request, response, session, body) => {
       if (v2Mode()) { send(response, 409, { error: "The multi-operator mode is already active", code: "V2_FILES_EXIST" }); return; }
       const radioId = controller.status?.().config?.radio;
-      const activation = { dir: configDir, password: body.password, callsign: body.callsign, lanInterface: body.lanInterface, radioId: typeof radioId === "string" ? radioId : "main" };
+      const activation = {
+        dir: configDir, password: body.password, callsign: body.callsign, lanInterface: body.lanInterface, radioId: typeof radioId === "string" ? radioId : "main",
+        agentName: body.agentName, stationName: body.stationName, timeZone: body.timeZone
+      };
       // A request that cannot succeed leaves the station running.
       accessBackup.checkActivation(activation);
       await controller.stop();

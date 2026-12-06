@@ -248,10 +248,12 @@ test("a refused activation leaves the station running", async t => {
   await admin.setPin(configDir, PIN);
   const { cookie, csrf } = await adm.login(PIN);
   const good = { password: "correct horse battery", agentName: "A", callsign: "EA5TST", stationName: "Casa", timeZone: "Europe/Madrid", lanInterface: "eth0" };
-  for (const body of [{ ...good, password: "short" }, { ...good, callsign: "x" }, { ...good, lanInterface: "" }]) {
+  for (const body of [{ ...good, password: "short" }, { ...good, callsign: "x" }, { ...good, lanInterface: "" }, { ...good, timeZone: "Europe/Madird" },
+    { ...good, stationName: "" }, { ...good, agentName: "" }, { ...good, agentName: undefined }]) {
     assert.equal((await adm.call("POST", "/api/admin/activate", { body, cookie, csrf })).status, 400);
   }
   assert.deepEqual(calls, []);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(configDir, "remote-agent.json"), "utf8")).accessMode, undefined, "nothing was activated");
 });
 
 // Review H6: the PIN hash runs off the event loop, and parallel attempts cannot share one failure count.
@@ -267,6 +269,22 @@ test("PIN checks do not hold the event loop, and parallel wrong PINs still lock 
   crypto.scryptSync = real;
   assert.equal(results.filter(result => result.lockedUntil > 0).length, 1);
   assert.equal((await admin.checkPin(configDir, PIN)).ok, false, "five parallel wrong PINs lock it");
+});
+
+// Second review of H6: a backup made from the page while the agent runs also keeps scrypt off the event loop.
+test("a backup from the page does not use the synchronous scrypt", async t => {
+  const configDir = temp(t);
+  fs.writeFileSync(path.join(configDir, "remote-agent.json"), JSON.stringify({ txEnabled: false }));
+  const adm = await startAdmin(t, { configDir });
+  await admin.setPin(configDir, PIN);
+  const { cookie, csrf } = await adm.login(PIN);
+  const real = crypto.scryptSync;
+  crypto.scryptSync = () => assert.fail("synchronous scrypt in the admin server");
+  t.after(() => { crypto.scryptSync = real; });
+  const reply = await adm.call("POST", "/api/admin/backup", { body: { password: "correct horse battery" }, cookie, csrf });
+  crypto.scryptSync = real;
+  assert.equal(reply.status, 200, reply.text);
+  assert.ok(fs.existsSync(path.join(configDir, reply.json.file)));
 });
 
 test("administration has no route that controls a radio or a device", async t => {

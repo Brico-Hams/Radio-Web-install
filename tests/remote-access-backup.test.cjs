@@ -189,6 +189,21 @@ test("a key or an operator revoked after the backup, and missing from it, stays 
   assert.equal(restored.findClientByKey(kept.publicKey), null);
 });
 
+// Second review of H1: an operator who is in the backup adds a phone afterwards, and that phone is revoked.
+test("a new key of an operator who is in the backup, revoked after it, stays revoked and keeps its name", t => {
+  const { dir } = activated(t);
+  const store = createAccessStore({ dir });
+  const first = addClient(store);
+  const old = backup.createBackup({ dir, password: PASSWORD });
+  const { publicKey } = crypto.generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  const phone = store.addClient({ operatorId: first.operatorId, label: "Movil nuevo", publicKey: publicKey.export({ type: "spki", format: "der" }).toString("base64url") });
+  store.revokeClient(phone.id);
+  backup.restore({ dir, file: save(t, old), password: PASSWORD });
+  const restored = createAccessStore({ dir });
+  assert.deepEqual([restored.findClientByKey(phone.publicKey)?.status, restored.data().clients.find(item => item.id === phone.id).label], ["revoked", "Movil nuevo"]);
+  assert.equal(restored.data().clients.find(item => item.id === first.id).status, "suspended");
+});
+
 test("restore needs a stopped agent and a v2 backup; an interrupted restore blocks the agent", t => {
   const { dir, backupFile } = activated(t);
   const buffer = backup.createBackup({ dir, password: PASSWORD });
