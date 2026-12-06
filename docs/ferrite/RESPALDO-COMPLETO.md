@@ -78,6 +78,11 @@ Comprobado el 2026-12-06 en la publicación v0.9.7 de GitHub: incluye `ferrite-0
 - `checkFfw(ferrite-0.9.7.ffw)`: firma del manifiesto válida, `version 0.9.7`, `kind tx`, `model RT-950`, `firmware.btf` de 813.056 bytes reconocido como Ferrite.
 - `buildProblem`: con este `.ffw` se rechaza una radio SOLO-RX y se acepta una TX.
 
+La radio del operador lleva Ferrite **0.9.10** (2026-12-06). Archivos de la publicación v0.9.10 de GitHub, verificados igual: **PASS**.
+- `ferrite-0.9.10.ffw`: SHA-256 `78ad3303a1eff73022861019893bdb56b7a9d7e91d125716991d5272de7017bb`; manifiesto firmado, `version 0.9.10`, `kind tx`, `model RT-950`; `firmware.btf` de 866.304 bytes.
+- `ferrite-reader.btf`: SHA-256 `d2387214f93d48faa2c9c2b19ce93a087dd3f1fb491ec80302d9f9411e0ceef3`, 38.912 bytes, firma válida y presente en `SHA256SUMS`, cuya firma también es válida.
+- Para la copia completa hay que usar estos dos archivos (y el `.minisig` del lector). Si el `.ffw` se bajó de ferritefw.dev, su SHA-256 debe ser el de arriba.
+
 ## Revisión independiente (2026-12-06, commit 1ecd58f)
 
 Aprobable con cambios. A1 (RX/TX), A2 (estado tras cualquier error), A3 (versión y tipo previos al reinstalar), A4 (protocolo 1), A5 (etiqueta de arranque y clave cero), A6 (texto de recuperación), A7 (END sin ACK) y A8 (CRLF de `package.json`) están corregidos en el commit siguiente. A9 queda documentado y A10 comprobado (arriba). Informe: `revisiones/pr18-respaldo-revision.md` en los archivos del proyecto.
