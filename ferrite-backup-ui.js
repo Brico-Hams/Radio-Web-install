@@ -39,8 +39,16 @@
     const fileBytes = async id => { const f = $(id).files && $(id).files[0]; return f ? new Uint8Array(await f.arrayBuffer()) : null; };
     const fileText = async id => { const f = $(id).files && $(id).files[0]; return f ? f.text() : null; };
     const ID_KEY = "bricohams.ferrite.previous";
-    const loadId = () => { try { return JSON.parse(root.localStorage.getItem(ID_KEY)); } catch { return null; } };
-    const saveId = id => { try { root.localStorage.setItem(ID_KEY, JSON.stringify(id)); } catch { /* storage unavailable: reinstall will ask for the override */ } };
+    // B2: one record per radio (the reader's UID), plus the last one for a radio left in the bootloader (no UID to ask)
+    const loadAll = () => { try { return JSON.parse(root.localStorage.getItem(ID_KEY)) || {}; } catch { return {}; } };
+    const saveId = id => {
+      try {
+        const all = loadAll(); all.byUid = all.byUid || {}; all.last = id;
+        if (id.uid) all.byUid[id.uid] = id;
+        root.localStorage.setItem(ID_KEY, JSON.stringify(all));
+      } catch { /* storage unavailable: reinstall will ask for the explicit kind phrase */ }
+    };
+    const expectFor = uid => { const all = loadAll(); return uid ? (all.byUid && all.byUid[uid]) || null : all.last || null; };
     let busy = false;
     const buttons = ["fx-bk-data", "fx-bk-full", "fx-bk-reader-only", "fx-bk-reinstall"];
     async function run(label, fn) {
@@ -102,7 +110,7 @@
     $("fx-bk-reinstall").addEventListener("click", () => run("Reinstalando Ferrite", async w => {
       const ffw = await fileBytes("fx-bk-ffw");
       if (!ffw) throw new Error("Elige el .ffw firmado de la version que tenia la radio.");
-      const r = await B.reinstallFerrite(w, { ffw, confirmation: $("fx-bk-reinstall-confirm").value.trim(), expect: loadId(),
+      const r = await B.reinstallFerrite(w, { ffw, confirmation: $("fx-bk-reinstall-confirm").value.trim(), expect: expectFor,
         override: $("fx-bk-reinstall-other").value.trim(), onProgress: bar });
       set(`Ferrite ${r.ferrite.version} reinstalado y respondiendo.` + (r.warnings.length ? " " + r.warnings.join(" ") : ""));
     }));

@@ -632,6 +632,7 @@
       state.radio = "reader";
       const backup = await readerBackup(wire, { onStep: s => onStep("backup-" + s), onProgress: (d, t) => onProgress("backup", d, t), reader: new ReaderClient(wire, timing.reader) });
       state.uid = backup.uid;
+      await onIdentity({ ...identity, uid: backup.uid }); // B2: the record now names the radio (the reader's sys)
       onStep("save");
       const saved = await saveBackup(backup.fbin, backup);
       if (saved !== true) fail("not_saved", "La copia no se confirmo como guardada: no se reinstala nada hasta guardarla.");
@@ -649,13 +650,15 @@
       const after = await waitFerrite(wire, timing.ferriteWaitMs ?? 45000, { retryMs: timing.retryMs });
       if (!after) fail("no_ferrite", "Ferrite no respondio tras reinstalarlo.");
       state.radio = "ferrite";
-      if (after.version !== before.version) fail("version_after", `Ferrite responde ${after.version}, se esperaba ${before.version}.`);
+      if (after.version !== before.version || after.kind !== before.kind) fail("version_after", `Ferrite responde ${after.version} ${after.kind}, se esperaba ${before.version} ${before.kind}.`);
       onStep("done");
       return { ...backup, warnings: [...backup.warnings, ...warnings], ferriteBefore: before, ferriteAfter: after, identity };
     } catch (e) {
       // Any error after the REBOOT (ours, a cancelled save dialog, a lost port) says where the radio is and what to do.
-      const err = e instanceof Error ? e : new Error(String(e));
-      if (!err.radioState) { err.message += " " + where(); err.radioState = state.radio; err.backupSaved = state.saved; }
+      // B4: browser errors (DOMException: a cancelled save dialog, a lost port) have a read-only message: wrap, never mutate.
+      if (e && e.radioState) throw e;
+      const err = new BackupError(e && e.code && typeof e.code === "string" ? e.code : (e && e.name) || "error", `${(e && e.message) || String(e)} ${where()}`);
+      err.cause = e; err.radioState = state.radio; err.backupSaved = state.saved;
       throw err;
     }
   }
@@ -686,22 +689,31 @@
     const fw = await checkFfw(ffw, { pubkey, allowUnsigned, inflate });
     if (!fw.ok) fail("ffw_refused", ".ffw rechazado: " + fw.problems.join(" "));
     if (confirmation !== CONFIRM_REINSTALL) fail("not_confirmed", `Escribe exactamente «${CONFIRM_REINSTALL}».`);
-    // A3: the radio no longer runs Ferrite and can't be asked; the version and kind recorded before the reader went in decide.
+    // A3/B1/B2: the radio no longer runs Ferrite and can't be asked; the record kept before the reader went in decides, per
+    // radio when the reader answers `sys`. An override may change the version, never the kind (SOLO-RX vs TX).
     const v = String(fw.manifest.version || "").replace(/^v/, ""), k = String(fw.manifest.kind || "").toLowerCase();
-    const same = expect && String(expect.version || "").replace(/^v/, "") === v && String(expect.ffwKind || "").toLowerCase() === k;
-    if (!same && override !== CONFIRM_OTHER) {
-      fail(expect ? "reinstall_mismatch" : "reinstall_unknown", expect
-        ? `La radio tenia Ferrite ${expect.version} (${String(expect.ffwKind || expect.kind).toUpperCase()}) y este .ffw es v${v} (${k.toUpperCase()}). Para instalar otro escribe «${CONFIRM_OTHER}».`
-        : `No hay registro de la version que tenia la radio en este navegador. Si estas seguro de que es v${v} (${k.toUpperCase()}), escribe «${CONFIRM_OTHER}».`);
+    const reader = new ReaderClient(wire, { lineMs: 500 });
+    const inReader = await reader.probe();
+    const uid = inReader ? await reader.sys().catch(() => null) : null;
+    const rec = typeof expect === "function" ? await expect(uid) : expect;
+    const kindPhrase = `INSTALAR FERRITE ${k.toUpperCase()}`;
+    if (rec) {
+      const rk = String(rec.ffwKind || "").toLowerCase();
+      if (rk !== k) fail("reinstall_kind", `La radio${uid ? " " + uid : ""} tenia Ferrite ${rk === "rx" ? "SOLO-RX" : rk.toUpperCase()} y este .ffw es ${k.toUpperCase()}: el tipo nunca se cambia desde aqui.`);
+      if (String(rec.version || "").replace(/^v/, "") !== v && override !== CONFIRM_OTHER)
+        fail("reinstall_mismatch", `La radio tenia Ferrite ${rec.version} y este .ffw es v${v}. Para instalar otra version del mismo tipo escribe «${CONFIRM_OTHER}».`);
+    } else if (override !== kindPhrase) {
+      fail("reinstall_unknown", `No hay registro de esta radio${uid ? " (" + uid + ")" : ""} en este navegador. Si sabes que llevaba Ferrite ${k === "rx" ? "SOLO-RX" : k.toUpperCase()}, escribe «${kindPhrase}».`);
     }
-    if (await new ReaderClient(wire, { lineMs: 500 }).probe()) await new ReaderClient(wire).reboot();
+    if (inReader) await new ReaderClient(wire).reboot();
     const boot = new BootFlasher(wire, timing.boot);
     if (!(await boot.enter())) fail("no_bootloader", "El bootloader no respondio (apaga y enciende la radio mientras espera).");
     const r = await boot.flash(fw.btf, { onProgress });
     const after = await waitFerrite(wire, timing.ferriteWaitMs ?? 45000, { retryMs: timing.retryMs });
     if (!after) fail("no_ferrite", "Ferrite no respondio tras reinstalarlo." + (r.warning ? " " + r.warning : ""));
-    if (after.version !== "v" + v) fail("version_after", `Ferrite responde ${after.version}, se esperaba v${v}.`);
-    return { manifest: fw.manifest, ferrite: after, warnings: r.warning ? [r.warning] : [] };
+    const kinds = k === "rx" ? ["RX"] : ["TX", "TX-dry-on"];
+    if (after.version !== "v" + v || !kinds.includes(after.kind)) fail("version_after", `Ferrite responde ${after.version} ${after.kind}, se esperaba v${v} ${k.toUpperCase()}.`);
+    return { manifest: fw.manifest, ferrite: after, uid, warnings: r.warning ? [r.warning] : [] };
   }
 
   const api = { CAL, UPDATE_AREA, DATA_END, CHIP_SIZES, READ_MAX, LINK, FD, BOOT, READER_MARK, FERRITE_MARK, FERRITE_RELEASE_PUBKEY,

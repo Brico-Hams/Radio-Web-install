@@ -24,10 +24,12 @@ Por eso Web Install ofrece tres operaciones, en `ferrite-backup.js` y el panel �
    - La firma minisign de `ferrite-reader.btf` con la clave de publicación de Ferrite (`5B2C47F45817851B`, `minisign.pub` del repositorio). Se usa Ed25519 con prehash BLAKE2b-512 y se verifica también el comentario de confianza.
    - La firma de `manifest.json` dentro del `.ffw`, y que el SHA-256 de `firmware.btf` coincide con el manifiesto.
    - La etiqueta de modelo `RT-950` en 0x3E0 y que cada imagen es lo que dice ser. El lector se reconoce por «fdump <addr> <len>» y «Ferrite reader», Ferrite por «Ferrite terminal», y el restaurador se rechaza.
-   - Que la versión del `.ffw` coincide con la que la radio declara en `HELLO`, por ejemplo `v0.9.7`. Así las partes SPI ya instaladas siguen correspondiendo al firmware.
+   - Que la versión del `.ffw` coincide con la que la radio declara en `HELLO`, por ejemplo `v0.9.10`. Así las partes SPI ya instaladas siguen correspondiendo al firmware.
    - Que el tipo del `.ffw` (`kind`: `rx` = SOLO-RX, `tx`) coincide con el build que declara `HELLO`. Una radio SOLO-RX nunca recibe una imagen TX, ni al revés. Las compilaciones de banco, no oficiales o de TX simulado se rechazan.
    - Que `HELLO` habla el protocolo Link 1, y que cada `.btf` lleva la etiqueta `RT-950` también en 0x7E0 de la imagen (0xBE0 del archivo) y la clave cero de las imágenes Ferrite.
-   - La versión y el tipo se guardan en el navegador (localStorage) antes de cargar el lector. «Reinstalar Ferrite» solo acepta un `.ffw` con esa misma versión y tipo, salvo que se escriba `REINSTALAR OTRA VERSION`.
+   - La versión y el tipo se guardan en el navegador (localStorage) antes de cargar el lector y, en cuanto el lector responde, quedan asociados al identificador del equipo (`sys` uid). «Reinstalar Ferrite» lee el uid de la radio conectada y solo acepta un `.ffw` con la versión y el tipo guardados para esa radio.
+   - `REINSTALAR OTRA VERSION` permite cambiar la versión, pero **nunca** el tipo: SOLO-RX sigue siendo SOLO-RX y TX sigue siendo TX. Sin registro para esa radio hay que escribir `INSTALAR FERRITE TX` o `INSTALAR FERRITE RX`, según el `.ffw`.
+   - Tras reinstalar, `HELLO` debe responder con la versión **y** el tipo esperados, tanto en la copia completa como en «Reinstalar Ferrite».
 2. Hace falta la confirmación literal `CARGAR LECTOR Y REINSTALAR FERRITE`.
 3. Secuencia: REBOOT por Link, bootloader (sondas 0x42), lector (bloques de 1 KB), `help`/`sys`/`flash`/`mdump`/`flashcrc`, `fdump` del chip entero a 115200 y `flashcrc` de nuevo.
    - Cada trama lleva su propio CRC-32 y se responde con ACK o NAK; las tramas reenviadas se toleran.
@@ -87,6 +89,13 @@ La radio del operador lleva Ferrite **0.9.10** (2026-12-06). Archivos de la publ
 
 Aprobable con cambios. A1 (RX/TX), A2 (estado tras cualquier error), A3 (versión y tipo previos al reinstalar), A4 (protocolo 1), A5 (etiqueta de arranque y clave cero), A6 (texto de recuperación), A7 (END sin ACK) y A8 (CRLF de `package.json`) están corregidos en el commit siguiente. A9 queda documentado y A10 comprobado (arriba). Informe: `revisiones/pr18-respaldo-revision.md` en los archivos del proyecto.
 
+### Segunda ronda (commit bdccf99)
+
+- B4: un error que no es propio (por ejemplo la `DOMException` de un diálogo de guardado cancelado o de un puerto perdido) ya no se modifica: se envuelve en un `BackupError` que conserva el mensaje, la causa y el estado de la radio.
+- B1: la anulación cambia la versión, nunca el tipo SOLO-RX/TX; sin registro hay que declarar el tipo.
+- B2: el registro se guarda por radio (uid del lector).
+- B3: tras reinstalar se compara también el tipo.
+
 ## Pruebas
 
 `tests/ferrite-backup.test.cjs` usa el simulador `tests/fixtures/ferrite-radio-sim.cjs`, que emula Link, bootloader y lector a partir de las descripciones del protocolo. Comprueba:
@@ -103,6 +112,8 @@ Aprobable con cambios. A1 (RX/TX), A2 (estado tras cualquier error), A3 (versió
 - Una copia no guardada detiene el proceso antes de reinstalar, y la reinstalación de recuperación funciona.
 - Un lector que no arranca deja un mensaje de recuperación.
 - Hallazgos de la revisión: SOLO-RX frente a TX y compilación de banco; guardado cancelado; reinstalación de otra versión o tipo; protocolo distinto; etiqueta de arranque y clave.
+- Segunda ronda: `DOMException` envuelta sin perder el estado; la anulación no cambia el tipo; registro por uid; tipo comprobado tras reinstalar.
+- Los datos de prueba usan la versión 0.9.10, la que lleva la radio.
 
 ## Pendiente
 
