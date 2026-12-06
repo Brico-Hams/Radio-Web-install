@@ -45,7 +45,7 @@ class RadioStoreHostTest {
         val session = RadioStore(context).use { store ->
             store.save(contact)
             val id = store.session("Campo")
-            store.observe(id, 1, "Sin posicion", null)
+            store.observe(id, 1, "Sin posición", null)
             store.observe(id, 2, "Con posicion", Fix(40.0, -3.0, 12.0, contact.utc))
             id
         }
@@ -82,7 +82,7 @@ class RadioStoreHostTest {
 
     @Test fun ardfStatisticsReadPersistedObservationsAndShowSelectedSessionOnly() {
         val first = RadioStore(context).use { store ->
-            val session = store.session("Estadisticas")
+            val session = store.session("Estadísticas")
             store.observe(session, 1, "Sin GPS", null)
             store.observe(session, 2, "Punto conocido", Fix(40.0, -3.0, 8.0, Instant.now()))
             val other = store.session("Otra")
@@ -106,7 +106,7 @@ class RadioStoreHostTest {
                 if (view is ViewGroup) (0 until view.childCount).flatMap { all(view.getChildAt(it)) } else emptyList()
             all(activity.window.decorView).filterIsInstance<Button>().single { it.text == "ARDF" }.performClick()
             all(activity.window.decorView).filterIsInstance<Button>()
-                .single { it.text == "Estadisticas y observaciones de la sesion" }.performClick()
+                .single { it.text == "Estadísticas y observaciones de la sesión" }.performClick()
             val dialog = ShadowAlertDialog.getLatestAlertDialog()
             val report = all(dialog.window!!.decorView).filterIsInstance<android.widget.TextView>()
                 .joinToString("\n") { it.text.toString() }
@@ -385,8 +385,8 @@ class RadioStoreHostTest {
             RadioStore(context).use { assertEquals("EA1ABC", it.contacts().single().call) }
             click(activity, "ARDF")
             activity.findViewById<EditText>(R.id.session_name).setText("Prueba")
-            click(activity, "Crear sesion ARDF")
-            click(activity, "Guardar observacion manual")
+            click(activity, "Crear sesión ARDF")
+            click(activity, "Guardar observación manual")
             RadioStore(context).use {
                 val observation = JSONObject(it.export()).getJSONArray("observations").getJSONObject(0)
                 assertTrue(observation.isNull("latitude"))

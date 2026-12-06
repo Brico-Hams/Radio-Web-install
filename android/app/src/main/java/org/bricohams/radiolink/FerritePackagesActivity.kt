@@ -42,6 +42,8 @@ class FerritePackagesActivity : FerriteScreen() {
                     val key = keyStore.add(hex.text.toString())
                     hex.setText("")
                     notice.text = getString(R.string.ferrite_pkg_key_added, SnapshotCodec.hex(key.keyId))
+                } catch (error: IllegalArgumentException) {
+                    notice.setText(R.string.ferrite_pkg_key_invalid)
                 } catch (error: Exception) {
                     notice.text = errorText(error)
                 }

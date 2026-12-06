@@ -145,4 +145,6 @@
     <string name="screen_help_gd77">Shows your OpenGD77’s screen and sets its clock over USB. It does not transmit.</string>
     <string name="screen_help_aprs">APRS chat through a KISS TNC over Bluetooth or network. Sending is transmitting.</string>
     <string name="screen_help_rotor">Point your antenna with the BricoHams rotor over Bluetooth. Make sure the area is clear.</string>
+        <string name="ble_scan_none">No radio found. Turn on the radio\'s Bluetooth and scan again.</string>
+        <string name="ble_scan_done">Scan finished. Pick a radio from the list.</string>
 </resources>
