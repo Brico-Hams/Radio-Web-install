@@ -86,6 +86,14 @@ function normalizeMeter(key, raw, { head = null } = {}) {
   }
 }
 
+// Hamlib STRENGTH is dB relative to S9; below S9 one S unit is 6 dB (IARU Region 1 R.1), S0 at the bottom.
+function sUnits(dbOverS9) {
+  const db = Math.round(dbOverS9);
+  if (db > 0) return `S9+${db} dB`;
+  if (db === 0) return "S9";
+  return `S${Math.max(0, Math.round(9 + db / 6))} (S9${db} dB)`;
+}
+
 // Values rigctld already scales (Hamlib levels): SWR ratio, PO watts, ALC 0-1, STRENGTH dB relative to S9.
 function normalizeLevel(key, value) {
   const name = resolveKey(key);
@@ -95,7 +103,7 @@ function normalizeLevel(key, value) {
     case "swr": return { ...empty, value: round(value), unit: "", fraction: clamp01((value - 1) / 4), text: `${round(value, 1)}:1` };
     case "po": return { ...empty, value: round(value, 1), unit: "W", text: `${Math.round(value)} W` };
     case "alc": return { ...empty, value: round(value * 100, 1), unit: "%", fraction: clamp01(value), text: `${Math.round(value * 100)} %` };
-    case "smeter": case "smeter-sub": return { ...empty, value: round(value, 1), unit: "dB", text: `${value > 0 ? "+" : ""}${Math.round(value)} dB (S9)` };
+    case "smeter": case "smeter-sub": return { ...empty, value: round(value, 1), unit: "dB", text: sUnits(value) };
     default: return empty;
   }
 }
