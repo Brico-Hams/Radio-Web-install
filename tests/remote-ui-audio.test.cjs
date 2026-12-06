@@ -137,3 +137,53 @@ test("deviceNames acepta cadenas y objetos, quita duplicados y conserva el guard
   assert.deepEqual(deviceNames(undefined, "Guardado"), ["Guardado"]);
   assert.deepEqual(deviceNames([], ""), []);
 });
+
+// ---- task 5: one window per page, one number per key press ----
+const fakeRandom = fill => ({ getRandomValues: bytes => bytes.fill(fill) });
+
+test("task 5: la ventana tiene 32 hex en memoria y la pulsacion solo crece", () => {
+  const presses = core.createPressWindow(fakeRandom(0xab));
+  assert.match(presses.id, /^[0-9a-f]{32}$/);
+  assert.equal(presses.key(), null, "sin pulsar no hay clave");
+  assert.equal(presses.next(), 1);
+  assert.equal(presses.next(), 2);
+  assert.deepEqual(presses.key(), { window: presses.id, press: 2 });
+  const other = core.createPressWindow({ getRandomValues: bytes => require("node:crypto").getRandomValues(bytes) });
+  assert.notEqual(other.id, core.createPressWindow({ getRandomValues: bytes => require("node:crypto").getRandomValues(bytes) }).id);
+});
+
+test("task 5: la pulsacion no pasa de uint32", () => {
+  const presses = core.createPressWindow(fakeRandom(1));
+  for (let i = 0; i < 3; i++) presses.next();
+  assert.throws(() => core.buildPressFrame(0, 1, [1]), RangeError);
+  assert.throws(() => core.buildPressFrame(core.MAX_PRESS + 1, 1, [1]), RangeError);
+  assert.equal(core.parsePressFrame(core.buildPressFrame(core.MAX_PRESS, 7, [5])).press, core.MAX_PRESS);
+});
+
+test("task 5: trama tipo 3 con pulsacion y secuencia big-endian, y tipo 2 no se lee como 3", () => {
+  const frame = core.buildPressFrame(0x0a0b0c0d, 0x01020304, new Uint8Array([9, 8]));
+  assert.deepEqual([...frame], [3, 10, 11, 12, 13, 1, 2, 3, 4, 9, 8]);
+  const parsed = core.parsePressFrame(frame);
+  assert.equal(parsed.type, core.TYPE_TX_PRESS);
+  assert.equal(parsed.press, 0x0a0b0c0d);
+  assert.equal(parsed.seq, 0x01020304);
+  assert.deepEqual([...parsed.packet], [9, 8]);
+  assert.equal(core.parsePressFrame(core.buildFrame(core.TYPE_TX, 1, [1, 2, 3, 4, 5])), null);
+  assert.equal(core.parsePressFrame(new Uint8Array([3, 0, 0, 0, 0, 0, 0, 0, 1, 5])), null, "pulsacion 0");
+  assert.equal(core.parsePressFrame(new Uint8Array([3, 0, 0, 0, 1, 0, 0, 0, 1])), null, "sin audio");
+  assert.equal(core.parseFrame(frame), null, "el lector antiguo no acepta el tipo 3");
+});
+
+test("task 5: la consola solo envia ventana y pulsacion con un agente v2", () => {
+  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "remote-ui.js"), "utf8");
+  assert.match(source, /windowKeying = config\.keying === "window"/);
+  assert.doesNotMatch(source, /sessionStorage\.setItem\([^)]*presses/, "la ventana no se guarda");
+  assert.doesNotMatch(source, /localStorage\.setItem\([^)]*presses/, "la ventana no se guarda");
+  for (const call of ['keyed({ cmd: "ptt", value: true })', 'keyed({ cmd: "ptt", value: false })', 'keyed({ cmd: "tune" })', 'keyed({ cmd: "cw"']) {
+    assert.ok(source.includes(call), call);
+  }
+  // The latency probe stays unkeyed on purpose: it must never keep a press alive.
+  assert.doesNotMatch(source, /api\("api\/heartbeat", \{ method: "POST", body: "\{\}" \}\)/, "los latidos llevan la pulsacion en v2");
+  // Each press (button, VOX, tune, CW) takes a new number before its request.
+  assert.equal((source.match(/nextPress\(\);/g) || []).length, 3);
+});

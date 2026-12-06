@@ -1,0 +1,543 @@
+"use strict";
+// Desktop client for v2 agents (phase 1, task 7). It enrols with a pairing link, keeps one key per agent and opens
+// sessions itself. The browser talks only to this PC: the local server swaps the local key for the agent session in
+// Authorization and in the audio subprotocol, and never gives the agent session to the browser or the local key to
+// the agent. Every connection to an agent is a new TLS connection that is used only after the agent's key matches the
+// stored SPKI pin.
+const crypto = require("node:crypto");
+const fs = require("node:fs");
+const http = require("node:http");
+const net = require("node:net");
+const path = require("node:path");
+const tls = require("node:tls");
+const { enrollMessage, statusMessage, sessionMessage, compareNumber } = require("./remote-auth.cjs");
+const { spkiPin } = require("./remote-tls.cjs");
+const { writeAtomic } = require("./remote-files.cjs");
+const { AGENT_ID } = require("./remote-client-keys.cjs");
+
+const RENEW_BEFORE_MS = 2 * 60_000;
+const RETRY_AFTER_MS = 15_000;
+// An agent drops a control that is not renewed after 30 s (phase 1); a margin is added before another agent may take it.
+const CONTROL_EXPIRY_MS = 35_000;
+const CONNECT_TIMEOUT_MS = 10_000;
+const RESPONSE_LIMIT = 64 * 1024;
+const REQUEST_LIMIT = 16 * 1024;
+const DEFAULT_LABEL = "RadiCodex escritorio";
+const PROTOCOL = "radicodex-v2";
+
+// Agent routes the browser may reach through this PC; enrolment and sessions are only done by the client itself.
+const PROXY_ROUTES = Object.freeze(new Set([
+  "GET /api/state", "GET /api/events", "GET /api/config", "GET /api/me", "GET /api/radios", "POST /api/heartbeat",
+  "POST /api/cmd", "POST /api/rotor", "POST /api/devices/cmd", "GET /api/v2/stations", "POST /api/v2/control/release"
+]));
+// Orders that take a radio: before one goes to another agent, the previous agent must confirm the release.
+const CONTROL_ROUTES = Object.freeze(new Set(["POST /api/cmd", "POST /api/rotor", "POST /api/devices/cmd"]));
+
+const MESSAGES = Object.freeze({
+  LINK_INVALID: "The pairing link is not valid",
+  PIN_MISMATCH: "The agent's key does not match the one saved for this station",
+  CONNECT_FAILED: "Could not connect to the agent",
+  AGENT_REFUSED: "The agent refused the request",
+  AGENT_REPLY_INVALID: "The agent's reply is not valid",
+  SERVER_PROOF_INVALID: "The agent could not prove it knows the invitation; the enrolment was cancelled",
+  ALREADY_ENROLLED: "This agent is already saved",
+  STATION_MISSING: "There is no saved station with this agent",
+  STATION_NOT_ACTIVE: "This station is not active yet",
+  ADDRESS_INVALID: "The address is not valid",
+  SESSION_FAILED: "Could not open a session with the agent; try again in a few seconds",
+  CONTROL_HELD: "Another agent could not confirm the release of its radio"
+});
+const clientError = code => Object.assign(new Error(MESSAGES[code]), { code });
+
+// ---- addresses and links ----
+
+function isPrivateIPv4(host, allowLoopback) {
+  if (net.isIPv4(host) !== true) return false;
+  const [a, b] = host.split(".").map(Number);
+  if (allowLoopback && host === "127.0.0.1") return true;
+  return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+}
+
+// RFC 1918 addresses or .local names only; no relay, no public name, no ts.net.
+function validHost(host, allowLoopback = false) {
+  if (typeof host !== "string" || host.length > 253) return false;
+  if (/^[0-9.]+$/.test(host)) return isPrivateIPv4(host, allowLoopback);
+  return /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+local$/i.test(host);
+}
+
+const validPort = port => Number.isInteger(port) && port >= 1 && port <= 65535 && port !== 4532 && port !== 4533;
+
+const FIELD_PATTERNS = Object.freeze({
+  v: /^2$/, host: /^[A-Za-z0-9.-]{1,253}$/, port: /^[1-9][0-9]{0,4}$/,
+  spki: /^(?:[0-9A-F]{2}:){31}[0-9A-F]{2}$/, agent: AGENT_ID, invite: /^inv_[0-9a-f]{16}$/, code: /^[A-Za-z0-9_-]{22}$/
+});
+
+function pairs(text, keys) {
+  const result = {};
+  for (const part of text.split("&")) {
+    const at = part.indexOf("=");
+    const key = at > 0 ? part.slice(0, at) : null;
+    if (!key || !keys.includes(key) || Object.hasOwn(result, key)) throw clientError("LINK_INVALID");
+    const value = part.slice(at + 1);
+    if (!FIELD_PATTERNS[key].test(value)) throw clientError("LINK_INVALID");
+    result[key] = value;
+  }
+  if (Object.keys(result).length !== keys.length) throw clientError("LINK_INVALID");
+  return result;
+}
+
+// Errors never repeat the link: it holds the invitation code.
+function parseLink(text, { allowLoopback = false } = {}) {
+  const prefix = "radicodex-remote://pair?";
+  if (typeof text !== "string" || text.length > 1024 || !text.startsWith(prefix)) throw clientError("LINK_INVALID");
+  const rest = text.slice(prefix.length);
+  const hash = rest.indexOf("#");
+  if (hash < 0 || rest.indexOf("#", hash + 1) >= 0) throw clientError("LINK_INVALID");
+  const query = pairs(rest.slice(0, hash), ["v", "host", "port"]);
+  const secret = pairs(rest.slice(hash + 1), ["spki", "agent", "invite", "code"]);
+  const port = Number(query.port);
+  if (!validHost(query.host, allowLoopback) || !validPort(port)) throw clientError("LINK_INVALID");
+  return { host: query.host, port, spki: secret.spki, agentId: secret.agent, inviteId: secret.invite, code: secret.code };
+}
+
+// ---- pinned TLS ----
+
+// Certificate checks are replaced by the pin: the connection is only handed out after `secureConnect` compared the
+// agent's public key, so not one byte of a request reaches a different agent.
+function connectPinned({ host, port, spki, timeoutMs = CONNECT_TIMEOUT_MS }) {
+  return new Promise((resolve, reject) => {
+    let done = false;
+    const finish = (error, value) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (error) { socket.destroy(); reject(error); } else resolve(value);
+    };
+    const socket = tls.connect({
+      host, port, rejectUnauthorized: false, minVersion: "TLSv1.2", ...(net.isIP(host) ? {} : { servername: host })
+    });
+    const timer = setTimeout(() => finish(clientError("CONNECT_FAILED")), timeoutMs);
+    socket.once("secureConnect", () => {
+      let pin = null;
+      try { pin = spkiPin(socket.getPeerX509Certificate().toString()); } catch { /* refused below */ }
+      if (pin === null || pin !== spki) { finish(clientError("PIN_MISMATCH")); return; }
+      socket.removeAllListeners("error");
+      socket.on("error", () => {});
+      finish(null, socket);
+    });
+    socket.once("error", () => finish(clientError("CONNECT_FAILED")));
+  });
+}
+
+const hmac = (key, text) => crypto.createHmac("sha256", Buffer.from(key, "base64url")).update(text).digest();
+const sameText = (a, b) => typeof a === "string" && typeof b === "string" && a.length === b.length &&
+  crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+
+// ---- the client ----
+
+function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now, allowLoopback = false, label = DEFAULT_LABEL }) {
+  const stationsDir = path.join(dir, "stations");
+  const sessions = new Map();
+  let controlAgent = null;
+  // After a removed station whose release was not confirmed: no other agent takes control before this time.
+  let controlHeldUntil = 0;
+  let controlQueue = Promise.resolve();
+
+  const fileOf = agentId => {
+    if (typeof agentId !== "string" || !AGENT_ID.test(agentId)) throw clientError("STATION_MISSING");
+    return path.join(stationsDir, `${agentId}.json`);
+  };
+
+  function readStation(agentId) {
+    let text;
+    try { text = fs.readFileSync(fileOf(agentId), "utf8"); } catch (error) {
+      if (error?.code === "ENOENT") throw clientError("STATION_MISSING");
+      throw error;
+    }
+    const data = JSON.parse(text);
+    if (data?.version !== 1 || data.agentId !== agentId || !validHost(data.host, allowLoopback) || !validPort(data.port) ||
+      !FIELD_PATTERNS.spki.test(data.spki)) throw new Error("damaged");
+    return data;
+  }
+
+  function saveStation(data) {
+    fs.mkdirSync(stationsDir, { recursive: true, mode: 0o700 });
+    writeAtomic(fileOf(data.agentId), Buffer.from(`${JSON.stringify(data, null, 2)}\n`), fs.renameSync);
+  }
+
+  // One request on a new pinned connection; the reply is read whole (JSON, bounded).
+  async function call(station, method, route, { body, token } = {}) {
+    const socket = await connect({ host: station.host, port: station.port, spki: station.spki });
+    const text = body === undefined ? "" : JSON.stringify(body);
+    const headers = { Host: `${station.host}:${station.port}`, Accept: "application/json", Connection: "close" };
+    if (body !== undefined) { headers["Content-Type"] = "application/json"; headers["Content-Length"] = Buffer.byteLength(text); }
+    if (token) headers.Authorization = `Bearer ${token}`;
+    return new Promise((resolve, reject) => {
+      const request = http.request({ method, path: route, headers, createConnection: () => socket }, response => {
+        const chunks = [];
+        let size = 0;
+        response.on("data", chunk => {
+          size += chunk.length;
+          if (size > RESPONSE_LIMIT) { response.destroy(); reject(clientError("AGENT_REPLY_INVALID")); return; }
+          chunks.push(chunk);
+        });
+        response.on("end", () => {
+          let json = null;
+          try { json = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { /* not JSON */ }
+          resolve({ status: response.statusCode, json });
+        });
+        response.on("error", () => reject(clientError("CONNECT_FAILED")));
+      });
+      request.on("error", () => reject(clientError("CONNECT_FAILED")));
+      request.end(text);
+    });
+  }
+
+  async function enroll(link, options = {}) {
+    const parsed = parseLink(link, { allowLoopback });
+    const { agentId } = parsed;
+    let existing = null;
+    try { existing = readStation(agentId); } catch { /* none, or damaged: replaced below */ }
+    if (existing?.state === "active") throw clientError("ALREADY_ENROLLED");
+    // A key left by an enrolment that never finished is replaced.
+    if (keys.has(agentId)) keys.remove(agentId);
+    const { publicKey } = keys.create(agentId);
+    try {
+      const clientNonce = crypto.randomBytes(32).toString("base64url");
+      const message = enrollMessage({ agentId, spki: parsed.spki, inviteId: parsed.inviteId, publicKey, clientNonce });
+      const reply = await call(parsed, "POST", "/api/v2/enroll/start", {
+        body: {
+          inviteId: parsed.inviteId, publicKey, clientNonce,
+          proof: hmac(parsed.code, `client\n${message}`).toString("base64url"),
+          signature: keys.sign(agentId, message),
+          label: typeof options.label === "string" && options.label.trim() ? options.label.trim().slice(0, 64) : label
+        }
+      });
+      if (reply.status !== 200) throw clientError("AGENT_REFUSED");
+      const { serverNonce, serverProof, number } = reply.json ?? {};
+      if (typeof serverNonce !== "string" || typeof serverProof !== "string") throw clientError("AGENT_REPLY_INVALID");
+      // Only an agent that knows the invitation code can answer this; otherwise no number is shown.
+      const expected = hmac(parsed.code, `server\n${message}\n${serverNonce}`).toString("base64url");
+      if (!sameText(serverProof, expected)) throw clientError("SERVER_PROOF_INVALID");
+      const shown = compareNumber(message, serverNonce);
+      if (number !== shown) throw clientError("SERVER_PROOF_INVALID");
+      saveStation({
+        version: 1, agentId, host: parsed.host, port: parsed.port, spki: parsed.spki, state: "pending",
+        inviteId: parsed.inviteId, clientNonce, serverNonce, number: shown, addedAt: now()
+      });
+      return { agentId, number: shown };
+    } catch (error) {
+      keys.remove(agentId);
+      try { if (readStation(agentId).state !== "active") fs.rmSync(fileOf(agentId), { force: true }); } catch { /* nothing saved */ }
+      throw error;
+    }
+  }
+
+  async function enrollState(agentId) {
+    const station = readStation(agentId);
+    if (station.state !== "pending") return { state: station.state };
+    const text = statusMessage({ inviteId: station.inviteId, agentId, spki: station.spki, clientNonce: station.clientNonce, serverNonce: station.serverNonce });
+    const reply = await call(station, "POST", "/api/v2/enroll/status", { body: { inviteId: station.inviteId, signature: keys.sign(agentId, text) } });
+    // Only the agent's uniform refusal (403) ends the enrolment. A limit (429) or a server error leaves it waiting.
+    if (reply.status === 403) {
+      saveStation({ ...station, state: "rejected" });
+      return { state: "rejected" };
+    }
+    if (reply.status !== 200) return { state: "pending", number: station.number };
+    const { state, clientId } = reply.json ?? {};
+    if (state === "pending") return { state, number: station.number };
+    if (state === "active" && typeof clientId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(clientId)) {
+      const { inviteId, clientNonce, serverNonce, number, ...kept } = station;
+      saveStation({ ...kept, state: "active", clientId });
+      return { state: "active" };
+    }
+    if (state === "expired" || state === "rejected") { saveStation({ ...station, state }); return { state }; }
+    throw clientError("AGENT_REPLY_INVALID");
+  }
+
+  function list() {
+    let names = [];
+    try { names = fs.readdirSync(stationsDir); } catch (error) { if (error?.code !== "ENOENT") throw error; }
+    const result = [];
+    for (const name of names.sort()) {
+      const match = /^(agt_[0-9a-f]{16})\.json$/.exec(name);
+      if (!match) continue;
+      try {
+        const station = readStation(match[1]);
+        result.push({
+          agentId: station.agentId, host: station.host, port: station.port, state: station.state, addedAt: station.addedAt ?? 0,
+          ...(station.state === "pending" ? { number: station.number } : {})
+        });
+      } catch {
+        // A damaged station is shown as an error; the others stay usable.
+        result.push({ agentId: match[1], state: "damaged", addedAt: Number.MAX_SAFE_INTEGER });
+      }
+    }
+    return result.sort((a, b) => a.addedAt - b.addedAt).map(({ addedAt, ...item }) => item);
+  }
+
+  function updateAddress(agentId, { host, port } = {}) {
+    const station = readStation(agentId);
+    if (!validHost(host, allowLoopback) || !validPort(port)) throw clientError("ADDRESS_INVALID");
+    saveStation({ ...station, host, port });
+  }
+
+  async function openSession(station) {
+    const challenged = await call(station, "POST", "/api/v2/session/challenge", { body: { clientId: station.clientId } });
+    const challenge = challenged.json?.challenge;
+    if (challenged.status !== 200 || typeof challenge !== "string") throw clientError("SESSION_FAILED");
+    const message = sessionMessage({ challenge, clientId: station.clientId, agentId: station.agentId, spki: station.spki });
+    const opened = await call(station, "POST", "/api/v2/session", { body: { challenge, clientId: station.clientId, signature: keys.sign(station.agentId, message) } });
+    const { token, expiresInMs } = opened.json ?? {};
+    if (opened.status !== 200 || typeof token !== "string" || !Number.isFinite(expiresInMs)) throw clientError("SESSION_FAILED");
+    return { token, expiresAt: now() + expiresInMs };
+  }
+
+  // Renewed 2 minutes before it ends. Requests at the same time share one renewal, and a failed one is not retried
+  // in a loop: for a while the old session is used while it lasts, and then the request fails.
+  async function session(agentId) {
+    const station = readStation(agentId);
+    if (station.state !== "active") throw clientError("STATION_NOT_ACTIVE");
+    const entry = sessions.get(agentId) ?? { token: null, expiresAt: 0, renewing: null, failedAt: -Infinity };
+    sessions.set(agentId, entry);
+    const time = now();
+    const valid = entry.token && time < entry.expiresAt;
+    if (valid && time < entry.expiresAt - RENEW_BEFORE_MS) return entry.token;
+    if (!entry.renewing && time - entry.failedAt < RETRY_AFTER_MS) {
+      if (valid) return entry.token;
+      throw clientError("SESSION_FAILED");
+    }
+    if (!entry.renewing) {
+      entry.renewing = openSession(station).then(fresh => {
+        Object.assign(entry, fresh, { failedAt: -Infinity });
+        return fresh.token;
+      }, error => {
+        entry.failedAt = now();
+        throw error?.code === "PIN_MISMATCH" ? error : clientError("SESSION_FAILED");
+      }).finally(() => { entry.renewing = null; });
+    }
+    try {
+      return await entry.renewing;
+    } catch (error) {
+      if (valid && now() < entry.expiresAt && error.code !== "PIN_MISMATCH") return entry.token;
+      throw error;
+    }
+  }
+
+  // The agent refused this session (it restarted, or the session was revoked): the next request opens a new one.
+  // The refused request itself is not repeated, because the agent may have acted on part of it.
+  function dropSession(agentId, token) {
+    const entry = sessions.get(agentId);
+    if (entry && entry.token === token) Object.assign(entry, { token: null, expiresAt: 0, failedAt: -Infinity });
+  }
+
+  async function open(agentId) {
+    const station = readStation(agentId);
+    const socket = await connect({ host: station.host, port: station.port, spki: station.spki });
+    socket.destroy();
+    await session(agentId);
+    return { agentId };
+  }
+
+  async function release(agentId) {
+    let station;
+    try { station = readStation(agentId); } catch (error) {
+      // A removed station counts as released only once the agent has surely dropped the control; a damaged one never.
+      return error?.code === "STATION_MISSING" && now() >= controlHeldUntil;
+    }
+    const token = await session(agentId);
+    const socket = await connect({ host: station.host, port: station.port, spki: station.spki });
+    return new Promise(resolve => {
+      const request = http.request({
+        method: "POST", path: "/api/v2/control/release", createConnection: () => socket,
+        headers: { Host: `${station.host}:${station.port}`, Authorization: `Bearer ${token}`, "Content-Length": 0, Connection: "close" }
+      }, response => { response.resume(); resolve(response.statusCode === 200); });
+      request.on("error", () => resolve(false));
+      request.end();
+    });
+  }
+
+  // One radio per client across agents: before a control order goes to another agent, the previous one must answer
+  // 200 to its release. Anything else refuses the order.
+  function takeControl(agentId) {
+    const step = controlQueue.then(async () => {
+      if (controlAgent !== null && controlAgent !== agentId) {
+        let released = false;
+        try { released = await release(controlAgent); } catch { released = false; }
+        if (!released) throw clientError("CONTROL_HELD");
+      }
+      controlAgent = agentId;
+    });
+    controlQueue = step.catch(() => {});
+    return step;
+  }
+
+  async function remove(agentId) {
+    fileOf(agentId);
+    if (controlAgent === agentId) {
+      let released = false;
+      try { released = await release(agentId); } catch { released = false; }
+      if (released) controlAgent = null;
+      else controlHeldUntil = now() + CONTROL_EXPIRY_MS;
+    }
+    sessions.delete(agentId);
+    keys.remove(agentId);
+    fs.rmSync(fileOf(agentId), { force: true });
+  }
+
+  // ---- proxy for the browser ----
+
+  // `/remote-client/<agentId>/<rest>`; no dot segments, encoded dots, backslashes or full URLs.
+  function splitPath(raw) {
+    if (typeof raw !== "string" || !raw.startsWith("/remote-client/") || /\.\.|%2e|%5c|\\|\/\//i.test(raw)) return null;
+    const match = /^\/remote-client\/(agt_[0-9a-f]{16})(\/[^?#]*)(?:\?([^#]*))?$/.exec(raw);
+    return match ? { agentId: match[1], rest: match[2], query: match[3] ?? "" } : null;
+  }
+
+  function localRequestAllowed(request, { needOrigin }) {
+    const port = request.socket.localPort;
+    const host = `127.0.0.1:${port}`;
+    if (request.headers.host !== host) return false;
+    const origin = request.headers.origin;
+    if (origin === undefined) return !needOrigin;
+    return origin === `http://${host}`;
+  }
+
+  const send = (response, status, body) => {
+    const text = JSON.stringify(body);
+    response.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Content-Length": Buffer.byteLength(text), "Cache-Control": "no-store" });
+    response.end(text);
+  };
+
+  function readBody(request) {
+    return new Promise((resolve, reject) => {
+      const chunks = [];
+      let size = 0;
+      request.on("data", chunk => {
+        size += chunk.length;
+        if (size > REQUEST_LIMIT) { reject(Object.assign(new Error("too large"), { status: 413 })); request.destroy(); return; }
+        chunks.push(chunk);
+      });
+      request.on("end", () => resolve(Buffer.concat(chunks)));
+      request.on("error", reject);
+    });
+  }
+
+  // Stops never wait for another agent. The rotor and the accessories take {operation:"stop"} and {command:"stop"}.
+  const isStop = (route, command) => {
+    if (!command || typeof command !== "object") return false;
+    if (route === "POST /api/rotor") return command.operation === "stop";
+    if (route === "POST /api/devices/cmd") return command.command === "stop";
+    return (command.cmd === "ptt" && command.value === false) || (command.cmd === "amp" && command.value === "standby") || command.cmd === "cwstop";
+  };
+
+  // `localKey(request)` tells whether the request carries this run's local key.
+  async function proxy(request, response, { localKey }) {
+    const parts = splitPath(request.url);
+    if (!parts || !localRequestAllowed(request, { needOrigin: request.method !== "GET" })) { send(response, 403, { error: "Not allowed" }); return; }
+    const route = `${request.method} ${parts.rest}`;
+    if (!PROXY_ROUTES.has(route)) { send(response, 404, { error: "Not found" }); return; }
+    const params = new URLSearchParams(parts.query);
+    const isEvents = route === "GET /api/events";
+    let supplied = /^Bearer (\S+)$/.exec(request.headers.authorization ?? "")?.[1];
+    if (isEvents && request.headers.authorization === undefined && params.getAll("token").length === 1) supplied = params.get("token");
+    if (!localKey(supplied)) { send(response, 403, { error: "Not allowed" }); return; }
+
+    let body = Buffer.alloc(0);
+    try { if (request.method !== "GET") body = await readBody(request); } catch (error) { send(response, error.status || 400, { error: "Invalid body" }); return; }
+    let command = null;
+    if (CONTROL_ROUTES.has(route)) { try { command = JSON.parse(body.toString("utf8")); } catch { /* the agent refuses it */ } }
+
+    let station;
+    let token;
+    try {
+      station = readStation(parts.agentId);
+      if (CONTROL_ROUTES.has(route) && !isStop(route, command)) await takeControl(parts.agentId);
+      token = await session(parts.agentId);
+    } catch (error) {
+      const status = error?.code === "CONTROL_HELD" ? 409 : error?.code === "STATION_MISSING" ? 404 : 502;
+      send(response, status, { error: MESSAGES[error?.code] ?? "Agent not available", code: error?.code ?? "AGENT_UNAVAILABLE" });
+      return;
+    }
+
+    let socket;
+    try { socket = await connect({ host: station.host, port: station.port, spki: station.spki }); } catch (error) {
+      send(response, 502, { error: MESSAGES[error.code] ?? "Agent not available", code: error.code });
+      return;
+    }
+    // Only these headers go to the agent: no cookies, no local key, and the session only in Authorization.
+    const headers = { Host: `${station.host}:${station.port}`, Authorization: `Bearer ${token}`, Connection: "close" };
+    for (const name of ["accept", "content-type", "last-event-id"]) if (typeof request.headers[name] === "string") headers[name] = request.headers[name];
+    if (request.method !== "GET") headers["Content-Length"] = body.length;
+    const upstream = http.request({ method: request.method, path: parts.rest, headers, createConnection: () => socket }, reply => {
+      if (reply.statusCode >= 300 && reply.statusCode < 400) { reply.destroy(); send(response, 502, { error: "The agent tried to redirect" }); return; }
+      if (reply.statusCode === 401) dropSession(parts.agentId, token);
+      if (route === "POST /api/v2/control/release" && reply.statusCode === 200 && controlAgent === parts.agentId) controlAgent = null;
+      // No Set-Cookie, Location or anything else from the agent reaches the browser.
+      const out = { "Cache-Control": "no-store" };
+      if (typeof reply.headers["content-type"] === "string") out["Content-Type"] = reply.headers["content-type"];
+      response.writeHead(reply.statusCode, out);
+      reply.pipe(response);
+      reply.on("error", () => response.destroy());
+    });
+    // If the browser goes, the agent's connection goes too.
+    response.on("close", () => { upstream.destroy(); socket.destroy(); });
+    upstream.on("error", () => { if (!response.headersSent) send(response, 502, { error: "Agent not available" }); else response.destroy(); });
+    upstream.end(body);
+  }
+
+  // Audio: the browser offers `radicodex-v2` and `auth.<local key>`; the agent gets `auth.<session>`. Frames pass
+  // through unchanged; nothing is created or repeated here.
+  async function proxyUpgrade(request, socket, head, { localKey }) {
+    socket.on("error", () => {});
+    const refuse = status => socket.end(`HTTP/1.1 ${status} ${http.STATUS_CODES[status]}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`, () => socket.destroy());
+    const parts = splitPath(request.url);
+    if (!parts || parts.rest !== "/api/audio" || parts.query || request.method !== "GET" || !localRequestAllowed(request, { needOrigin: true })) { refuse(403); return; }
+    const lines = request.headersDistinct["sec-websocket-protocol"] || [];
+    const offered = lines.length === 1 ? lines[0].split(",").map(item => item.trim()) : [];
+    const credential = offered.find(item => item.startsWith("auth."));
+    const wsKey = request.headers["sec-websocket-key"];
+    if (offered.length !== 2 || !offered.includes(PROTOCOL) || !credential || !localKey(credential.slice(5)) ||
+      typeof wsKey !== "string" || !/^[A-Za-z0-9+/]{22}==$/.test(wsKey) || request.headers["sec-websocket-version"] !== "13") { refuse(403); return; }
+    let station;
+    let token;
+    let agent;
+    try {
+      station = readStation(parts.agentId);
+      token = await session(parts.agentId);
+      agent = await connect({ host: station.host, port: station.port, spki: station.spki });
+    } catch { refuse(502); return; }
+    socket.on("close", () => agent.destroy());
+    agent.on("close", () => socket.destroy());
+    agent.write([
+      "GET /api/audio HTTP/1.1", `Host: ${station.host}:${station.port}`, "Upgrade: websocket", "Connection: Upgrade",
+      "Sec-WebSocket-Version: 13", `Sec-WebSocket-Key: ${wsKey}`, `Sec-WebSocket-Protocol: ${PROTOCOL}, auth.${token}`, "", ""
+    ].join("\r\n"));
+    let buffered = Buffer.alloc(0);
+    const onData = chunk => {
+      buffered = Buffer.concat([buffered, chunk]);
+      const end = buffered.indexOf("\r\n\r\n");
+      if (end < 0) { if (buffered.length > 8192) { agent.destroy(); refuse(502); } return; }
+      agent.off("data", onData);
+      const headLines = buffered.subarray(0, end).toString("latin1").split("\r\n");
+      const rest = buffered.subarray(end + 4);
+      const status = Number(/^HTTP\/1\.1 (\d{3})/.exec(headLines[0])?.[1]);
+      const fields = new Map(headLines.slice(1).map(line => { const at = line.indexOf(":"); return [line.slice(0, at).trim().toLowerCase(), line.slice(at + 1).trim()]; }));
+      if (status === 401) dropSession(parts.agentId, token);
+      if (status !== 101) { agent.destroy(); refuse([401, 403, 429].includes(status) ? status : 502); return; }
+      const accept = fields.get("sec-websocket-accept");
+      const expected = crypto.createHash("sha1").update(`${wsKey}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest("base64");
+      if (accept !== expected || fields.get("sec-websocket-protocol") !== PROTOCOL) { agent.destroy(); refuse(502); return; }
+      socket.write(["HTTP/1.1 101 Switching Protocols", "Upgrade: websocket", "Connection: Upgrade", `Sec-WebSocket-Accept: ${accept}`, `Sec-WebSocket-Protocol: ${PROTOCOL}`, "", ""].join("\r\n"));
+      if (rest.length) socket.write(rest);
+      if (head?.length) agent.write(head);
+      agent.pipe(socket);
+      socket.pipe(agent);
+    };
+    agent.on("data", onData);
+  }
+
+  return { parseLink: text => parseLink(text, { allowLoopback }), enroll, enrollState, list, updateAddress, remove, open, session, release, proxy, proxyUpgrade, controlAgent: () => controlAgent };
+}
+
+module.exports = { createRemoteClient, connectPinned, parseLink, validHost, PROXY_ROUTES, RENEW_BEFORE_MS, RETRY_AFTER_MS };

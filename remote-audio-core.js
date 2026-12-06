@@ -3,7 +3,10 @@
 (function (root) {
   const TYPE_RX = 0x01;
   const TYPE_TX = 0x02;
+  // v2 TX audio: type, press (uint32 BE), seq (uint32 BE), Opus. The press ties each packet to one key press.
+  const TYPE_TX_PRESS = 0x03;
   const MAX_MESSAGE = 4096;
+  const MAX_PRESS = 0xffffffff;
 
   function buildFrame(type, seq, packet) {
     const body = packet instanceof Uint8Array ? packet : new Uint8Array(packet);
@@ -23,6 +26,45 @@
     return { type, seq, packet: bytes.subarray(5) };
   }
 
+  function buildPressFrame(press, seq, packet) {
+    if (!Number.isInteger(press) || press < 1 || press > MAX_PRESS) throw new RangeError("press");
+    const body = packet instanceof Uint8Array ? packet : new Uint8Array(packet);
+    const frame = new Uint8Array(9 + body.length);
+    const view = new DataView(frame.buffer);
+    frame[0] = TYPE_TX_PRESS;
+    view.setUint32(1, press, false);
+    view.setUint32(5, seq >>> 0, false);
+    frame.set(body, 9);
+    return frame;
+  }
+
+  function parsePressFrame(data) {
+    const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+    if (bytes.length <= 9 || bytes.length > MAX_MESSAGE || bytes[0] !== TYPE_TX_PRESS) return null;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const press = view.getUint32(1, false);
+    if (press < 1) return null;
+    return { type: TYPE_TX_PRESS, press, seq: view.getUint32(5, false), packet: bytes.subarray(9) };
+  }
+
+  // One window per page load: a random id that lives only in memory and a press number that only grows.
+  // Every key press (button, VOX, tune, CW) takes the next number; heartbeats and the release repeat it.
+  function createPressWindow(random) {
+    const bytes = random.getRandomValues(new Uint8Array(16));
+    const id = [...bytes].map(byte => byte.toString(16).padStart(2, "0")).join("");
+    let press = 0;
+    return {
+      get id() { return id; },
+      get press() { return press; },
+      next() {
+        if (press >= MAX_PRESS) throw new RangeError("press");
+        press += 1;
+        return press;
+      },
+      key() { return press > 0 ? { window: id, press } : null; }
+    };
+  }
+
   // Receive passband shown by the audio waterfall: 0-6 kHz for AM/FM, 0-4 kHz otherwise.
   function passbandHz(mode) {
     return /^(AM|FM|WFM|PKTFM)$/i.test(String(mode || "")) ? 6000 : 4000;
@@ -37,7 +79,7 @@
     return Number.isFinite(hz) ? `${(hz / 1000).toFixed(3).replace(".", ",")} kHz` : "--";
   }
 
-  const api = { TYPE_RX, TYPE_TX, MAX_MESSAGE, buildFrame, parseFrame, passbandHz, rmsToPercent, formatKhz };
+  const api = { TYPE_RX, TYPE_TX, TYPE_TX_PRESS, MAX_MESSAGE, MAX_PRESS, buildFrame, parseFrame, buildPressFrame, parsePressFrame, createPressWindow, passbandHz, rmsToPercent, formatKhz };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.RemoteAudioCore = api;
 })(typeof self !== "undefined" ? self : globalThis);

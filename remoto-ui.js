@@ -346,6 +346,11 @@
     $.save = el("button", { class: "rm-btn", type: "button", text: "Guardar configuracion", on: { click: () => run(() => saveConfig(api, collect()).then(() => api("status")), "Configuracion guardada.") } });
     $.start = el("button", { class: "rm-btn rm-btn-primary", type: "button", text: "Iniciar estacion", on: { click: () => run(() => startStation(api, collect()), "Estacion en marcha.") } });
     $.stop = el("button", { class: "rm-btn rm-btn-danger", type: "button", text: "Detener estacion", on: { click: () => run(() => stopStation(api), "Estacion detenida.") } });
+    // Opens the local administration (127.0.0.1 only). Only this PC's own server offers the route.
+    $.admin = el("button", { class: "rm-btn", type: "button", text: "Abrir la administración", on: { click: () => run(async () => {
+      const { url } = await api("admin/start", "POST", {});
+      if (/^http:\/\/127\.0\.0\.1:\d+\/$/.test(url)) window.open(url, "_blank", "noopener");
+    }, "Administración abierta en otra pestaña.") } });
     $.status = el("div", {});
     $.audioGrid = el("div", { class: "rm-grid" });
     renderAudio();
@@ -379,7 +384,7 @@
         el("div", { class: "rm-row" }, el("button", { class: "rm-btn", type: "button", text: "Buscar de nuevo", on: { click: loadDevices } }))),
       el("section", { class: "rm-card" }, el("h2", { text: "Escucha del agente" }),
         el("div", { class: "rm-grid" }, field("rm-listen", "Escucha del agente", $.listen)),
-        el("div", { class: "rm-row" }, $.save, $.start, $.stop), $.msg),
+        el("div", { class: "rm-row" }, $.save, $.start, $.stop, $.admin), $.msg),
       el("section", { class: "rm-card" }, el("h2", { text: "Estado" }), $.status));
     for (const id of ["port", "baud", "net", "tuner"]) $[`f${id[0].toUpperCase()}${id.slice(1)}`] = document.getElementById(`f-rm-${id}`);
     $.fRotorPort = document.getElementById("f-rm-rotor-port");
@@ -406,6 +411,7 @@
     }
     document.getElementById("rm-back").hidden = state.status.mode !== "desktop";
     build();
+    $.admin.hidden = state.status.mode !== "desktop";
     fillRotors();
     fillRadios();
     applyConfig(state.status.config);
