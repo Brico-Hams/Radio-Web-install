@@ -293,3 +293,18 @@ test("ferrite.html wires the backup panel: every element the UI script uses exis
   assert.match(html, new RegExp(B.CONFIRM_READER));
   assert.match(html, new RegExp(B.CONFIRM_REINSTALL));
 });
+
+test("CLI data copy (tools/ferrite-data-backup): read-only, saved and read back", async () => {
+  const os = require("os"), fs = require("fs"), path = require("path");
+  const cli = require("../tools/ferrite-data-backup/cli.cjs");
+  const spi = makeSpi(4 << 20);
+  const sim = createRadioSim({ spi, mode: "ferrite" });
+  const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "fx-")), "datos.zip");
+  const rep = await cli.run(sim.transport, { out, end: 0x30000 });
+  assert.equal(rep.manifest.complete, false);
+  assert.equal(rep.hello.kind, "TX");
+  assert.ok(fs.statSync(out).size > 0x30000 / 4);
+  assert.equal(sim.state.mode, "ferrite");
+  assert.equal(sim.state.flashed.length, 0);
+  assert.throws(() => cli.args(["--out", "x"]), /--port/);
+});
