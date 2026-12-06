@@ -252,3 +252,10 @@ las protecciones y repetir 5 veces las nuevas. Después hay que pedir otra revis
 - Ayuda «Modo multioperador v2 (fase 1, solo recepción)» en `docs/REMOTE_STATION.md` y sus traducciones.
 - **Pendientes:** T9-2, con una protección quitada algunas pruebas anteriores se cuelgan en lugar de fallar; conviene
   ponerles un límite de tiempo por petición en la fase 2a.
+- Revisión independiente en `758717c`: APROBADA. Las tareas 4 a 9 cumplen las restricciones de la fase 1 (en producción
+  nadie pasa `txGate` y `parseArgs` rechaza `--tx-gate`). Puntos menores para la fase 2a:
+  1. T9-A: el borrado de la sesión tras un 401 en el WebSocket de audio no tiene prueba propia.
+  2. T9-B: la E2E no busca en la salida los tokens de sesión ni la clave local del cliente.
+  3. T9-C: la ayuda de «Volver al modo antiguo» debe avisar de que se crea una clave de propietario nueva y de que los
+     invitados no vuelven.
+  4. T9-D: la prueba de cierre forzado solo cubre el archivo de acceso.
