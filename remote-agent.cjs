@@ -27,6 +27,7 @@ const { planCwSend, createCwGuard, createMemoryStore, CwError } = require("./rem
 const remoteQsl = require("./remote-qsl.cjs");
 const { createFtx } = require("./remote-ftx.cjs");
 const { createAccessStore } = require("./remote-access.cjs");
+const accessBackup = require("./remote-access-backup.cjs");
 const { createAuth } = require("./remote-auth.cjs");
 const { selectLan, createAddressLimiter, createConnectionGuard } = require("./remote-lan.cjs");
 const { createKeying, validWindow, validPress } = require("./remote-keying.cjs");
@@ -118,7 +119,9 @@ const START_MESSAGES = Object.freeze({
   HOST_NOT_ALLOWED: "El modo nuevo solo escucha en la interfaz elegida. Quita la dirección indicada para arrancar.",
   LAN_UNREADABLE: "No se pueden leer las interfaces de red.",
   LAN_CHANGED: "La red elegida ha cambiado antes de arrancar.",
-  LISTEN_FAILED: "No se puede escuchar en la interfaz elegida. Comprueba si el puerto está ocupado."
+  LISTEN_FAILED: "No se puede escuchar en la interfaz elegida. Comprueba si el puerto está ocupado.",
+  RESTORE_PENDING: "Una restauración se interrumpió. Repítela antes de arrancar el agente.",
+  AGENT_RUNNING: "Ya hay un agente en marcha con esta configuración."
 });
 const startError = code => Object.assign(new Error(START_MESSAGES[code]), { code });
 
@@ -180,6 +183,8 @@ const readAccessMode = (configDir = defaultConfigDir()) => checkAccessMode(confi
 // created, and half an installation is an error. `config` is the content of remote-agent.json.
 function loadAccess(configDir, config, { ips, radioId = radioIdOf(config) } = {}) {
   if (checkAccessMode(configDir, config) === "legacy") return null;
+  // Half-restored files are never read.
+  if (fs.existsSync(path.join(configDir, accessBackup.RESTORE_MARKER))) throw startError("RESTORE_PENDING");
   try {
     const store = createAccessStore({ dir: configDir });
     const { agentId, agentName, stations } = store.data();
@@ -430,6 +435,13 @@ function createRemoteAgent(options = {}) {
   const lan = checkAccessMode(configDir, stored) === "v2" ? checkV2Network(options, stored) : null;
   const access = loadAccess(configDir, stored, { ips: lan ? [lan.address] : undefined, radioId: options.radioId });
   const config = loadConfig(configDir, stored);
+  // v2 only: remote-agent.lock with this PID, so no backup is restored under a running agent. Taken last among the
+  // start checks, so a refused start changes no file.
+  let releaseLock = () => {};
+  if (access) {
+    try { releaseLock = accessBackup.acquireLock(configDir); }
+    catch (error) { throw startError(error?.code === "RESTORE_PENDING" ? "RESTORE_PENDING" : "AGENT_RUNNING"); }
+  }
   // Phase 1 never transmits in v2. Only tests can replace this gate, and legacy mode has none.
   const txGate = access ? options.txGate ?? (() => TX_UNAVAILABLE) : () => null;
   const now = options.now || Date.now;
@@ -2711,6 +2723,7 @@ function createRemoteAgent(options = {}) {
         tunnelServer.closeAllConnections();
       });
     }
+    releaseLock();
   }
 
   // Lets the station supervisor surface an emergency stop in the console.
@@ -2750,7 +2763,9 @@ function parseArgs(argv, env = process.env) {
     "--config-dir": "configDir", "--relay": "relayUrl", "--station": "relayStation",
     "--station-secret": "relaySecret", "--audio-input": "audioInput", "--audio-output": "audioOutput",
     "--rotor-port": "rotorPort", "--rotor-park": "rotorPark", "--rotor-offset": "rotorOffset",
-    "--smartsdr-host": "smartsdrHost", "--smartsdr-port": "smartsdrPort"
+    "--smartsdr-host": "smartsdrHost", "--smartsdr-port": "smartsdrPort",
+    // The backup password is always asked on the console: never as an argument or a variable.
+    "--restore-access": "restoreAccess", "--leave-access": "leaveAccess"
   };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === "--tls" || argv[i] === "--no-tls") { args.tls = argv[i] === "--tls"; continue; }
@@ -2798,8 +2813,51 @@ function v2StartupLines(agent, address) {
   ];
 }
 
+// Reads a line from the console without echoing it. Refuses when there is no console to ask.
+function askHidden(question, { input = process.stdin, output = process.stdout } = {}) {
+  if (!input.isTTY || typeof input.setRawMode !== "function") return Promise.reject(new Error("Hace falta una consola para escribir la contraseña."));
+  return new Promise((resolve, reject) => {
+    let value = "";
+    output.write(question);
+    input.setRawMode(true);
+    input.resume();
+    input.setEncoding("utf8");
+    const done = (error, result) => {
+      input.setRawMode(false);
+      input.pause();
+      input.off("data", onData);
+      output.write("\n");
+      if (error) reject(error); else resolve(result);
+    };
+    function onData(chunk) {
+      for (const char of chunk) {
+        if (char === "\r" || char === "\n") { done(null, value); return; }
+        if (char === "\u0003") { done(new Error("Cancelado.")); return; }
+        if (char === "\u007f" || char === "\b") value = value.slice(0, -1);
+        else value += char;
+      }
+    }
+    input.on("data", onData);
+  });
+}
+
+// --restore-access FILE and --leave-access FILE run with the agent stopped, change the files and exit.
+async function runAccessCommand(args) {
+  const dir = args.configDir || defaultConfigDir();
+  const password = await askHidden("Contraseña de la copia: ");
+  if (args.restoreAccess) {
+    accessBackup.restore({ dir, file: args.restoreAccess, password });
+    console.log("Copia restaurada. La TX está apagada y todos los clientes quedan suspendidos hasta que los confirmes.");
+  } else {
+    accessBackup.leaveV2({ dir, file: args.leaveAccess, password });
+    console.log("Modo anterior restaurado con una clave del propietario nueva. La TX está apagada y los invitados no vuelven.");
+  }
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
+  if (args.restoreAccess && args.leaveAccess) throw new Error("Usa solo una de --restore-access y --leave-access.");
+  if (args.restoreAccess || args.leaveAccess) { await runAccessCommand(args); return; }
   const relay = {};
   if (args.relayUrl) relay.url = args.relayUrl;
   if (args.relayStation) relay.station = args.relayStation;
@@ -2853,6 +2911,6 @@ if (require.main === module) {
 }
 
 module.exports = {
-  createRemoteAgent, loadAccess, readAccessMode, v2StartupLines, V2_ROUTES,
-  parseArgs, validateCommand, parseRawMeter, parsePower, parseRadioInfo, MODES
+  createRemoteAgent, loadAccess, readAccessMode, v2StartupLines, V2_ROUTES, STATIC_FILES,
+  parseArgs, askHidden, validateCommand, parseRawMeter, parsePower, parseRadioInfo, MODES
 };

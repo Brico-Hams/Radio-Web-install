@@ -551,3 +551,27 @@ Las guardas por software no sustituyen enclavamientos fisicos. Comprueba siempre
 | Radtel RT-S10 | ble · `Profile.kt` | pendiente de fuente | sin ruta de audio | no |
 | AnyTone D878 | sin conexion · `Profile.kt` | pendiente de fuente | sin ruta de audio | no |
 | KISS TNC | red · `Profile.kt` | pendiente de fuente | sin ruta de audio | no |
+## Modo multioperador v2 (fase 1, solo recepción)
+
+El modo v2 permite que varios operadores, cada uno con sus propios clientes (navegador, escritorio o Android), escuchen
+una o varias estaciones. **En la fase 1 la TX está siempre apagada**, aunque se den permisos de TX o se active una
+opción: el agente responde «TX no disponible en este modo». Las paradas (PTT, rotor, accesorios) se aceptan siempre desde
+cualquier sesión válida.
+
+- **Activación.** Se hace en el PC de la estación, en la página de administración local, con un PIN de administrador. Al
+  activar se guarda una copia, se crea la estación con el equipo actual y la TX queda apagada.
+- **Los clientes actuales pierden el acceso.** El token del propietario y los enlaces de invitado del modo antiguo dejan
+  de funcionar. Cada cliente se da de alta otra vez con un enlace de un solo uso (caduca en 5 minutos) y el
+  administrador comprueba en el PC que el número de 6 cifras coincide con el del cliente.
+- **Copias.** Están cifradas con una contraseña. Por defecto no incluyen la clave privada del agente.
+- **Restauración.** Solo en el PC y con el agente parado. Todos los clientes quedan suspendidos hasta que el
+  administrador los confirme, la TX sigue apagada y una copia antigua no devuelve el acceso a un cliente anulado.
+- **Volver al modo antiguo.** Se restaura en el PC la copia hecha al activar el modo v2, con la TX apagada.
+- **Protección de claves.** Cada cliente tiene una clave por agente que no sale del equipo: en Windows, protegida con
+  DPAPI; en Linux y macOS, en un archivo que solo puede leer el usuario (0600); en Android, en Android Keystore (no
+  exportable). Quitar una estación borra su clave.
+- **Cambio de dirección.** El cliente reconoce el agente por su clave, no por la IP. Si cambia la dirección, se corrige
+  en el cliente y se conserva el alta. Un equipo con otra clave en la dirección antigua no recibe ningún dato.
+- **Aviso.** El agente solo acepta conexiones desde la subred de la LAN elegida, pero **no detecta reenvíos desde otro
+  dispositivo de esa LAN** (por ejemplo, un router o un PC que reenvíe puertos desde Internet). No expongas el puerto
+  del agente fuera de la LAN.

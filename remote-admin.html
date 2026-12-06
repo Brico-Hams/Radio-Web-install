@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>RadiCodex - Administración de la estación</title>
+  <link rel="stylesheet" href="remote.css">
+  <script src="ui-translations.js" defer></script>
+  <script src="ui-i18n.js" defer></script>
+  <script src="remote-admin-ui.js" defer></script>
+</head>
+<body class="admin-page">
+  <main id="main" class="admin">
+    <header>
+      <h1>Administración de la estación</h1>
+      <p>Solo funciona en este PC. Esta página no controla la radio ni otros equipos: para eso hace falta un cliente dado de alta.</p>
+    </header>
+    <p id="admin-status" role="status" aria-live="polite"></p>
+
+    <section id="admin-setup" hidden aria-labelledby="setup-title">
+      <h2 id="setup-title">Crear el PIN de administrador</h2>
+      <p>El PIN tiene de 8 a 64 caracteres. Solo se guarda una versión protegida.</p>
+      <label for="setup-pin">PIN nuevo</label>
+      <input id="setup-pin" type="password" autocomplete="new-password" minlength="8" maxlength="64">
+      <button id="setup-go" type="button">Crear PIN</button>
+    </section>
+
+    <section id="admin-login" hidden aria-labelledby="login-title">
+      <h2 id="login-title">Entrar</h2>
+      <label for="login-pin">PIN de administrador</label>
+      <input id="login-pin" type="password" autocomplete="current-password" maxlength="64">
+      <button id="login-go" type="button">Entrar</button>
+    </section>
+
+    <div id="admin-panel" hidden>
+      <section id="admin-activate" hidden aria-labelledby="activate-title">
+        <h2 id="activate-title">Activar el modo multioperador</h2>
+        <p>Se hace una copia cifrada, la TX queda apagada y las claves actuales del propietario y de los invitados dejan de dar acceso. El agente se detiene y no vuelve a arrancar solo.</p>
+        <label for="act-agent">Nombre del agente</label>
+        <input id="act-agent" type="text" maxlength="40">
+        <label for="act-callsign">Indicativo</label>
+        <input id="act-callsign" type="text" maxlength="16" autocomplete="off">
+        <label for="act-station">Nombre de la estación</label>
+        <input id="act-station" type="text" maxlength="40">
+        <label for="act-zone">Zona horaria</label>
+        <input id="act-zone" type="text" maxlength="64" translate="no">
+        <label for="act-lan">Red local</label>
+        <select id="act-lan"></select>
+        <label for="act-password">Contraseña de la copia</label>
+        <input id="act-password" type="password" autocomplete="new-password" minlength="12">
+        <button id="act-go" type="button">Activar el modo multioperador</button>
+      </section>
+
+      <section aria-labelledby="operators-title">
+        <h2 id="operators-title">Operadores</h2>
+        <ul id="operators"></ul>
+        <label for="op-callsign">Indicativo</label>
+        <input id="op-callsign" type="text" maxlength="16" autocomplete="off">
+        <label for="op-name">Nombre (opcional)</label>
+        <input id="op-name" type="text" maxlength="40" autocomplete="off">
+        <button id="op-add" type="button">Añadir operador</button>
+      </section>
+
+      <section aria-labelledby="invite-title">
+        <h2 id="invite-title">Dar de alta un cliente</h2>
+        <label for="invite-operator">Operador</label>
+        <select id="invite-operator"></select>
+        <button id="invite-go" type="button">Crear invitación</button>
+        <div id="invite-result" hidden>
+          <p><strong>Este enlace es secreto.</strong> Sirve para dar de alta un cliente durante 5 minutos. No lo compartas ni lo guardes.</p>
+          <code id="invite-link" translate="no"></code>
+        </div>
+        <h3>Altas pendientes</h3>
+        <ul id="pending"></ul>
+      </section>
+
+      <section aria-labelledby="clients-title">
+        <h2 id="clients-title">Clientes</h2>
+        <ul id="clients"></ul>
+      </section>
+
+      <section aria-labelledby="backup-title">
+        <h2 id="backup-title">Copia de seguridad</h2>
+        <p>La copia va cifrada. No incluye el PIN ni las claves privadas.</p>
+        <label for="backup-password">Contraseña de la copia</label>
+        <input id="backup-password" type="password" autocomplete="new-password" minlength="12">
+        <button id="backup-go" type="button">Hacer copia</button>
+      </section>
+
+      <section aria-labelledby="pin-title">
+        <h2 id="pin-title">Cambiar el PIN</h2>
+        <label for="pin-current">PIN actual</label>
+        <input id="pin-current" type="password" autocomplete="current-password" maxlength="64">
+        <label for="pin-new">PIN nuevo</label>
+        <input id="pin-new" type="password" autocomplete="new-password" minlength="8" maxlength="64">
+        <button id="pin-go" type="button">Cambiar el PIN</button>
+      </section>
+
+      <button id="logout" type="button">Salir</button>
+    </div>
+  </main>
+</body>
+</html>
