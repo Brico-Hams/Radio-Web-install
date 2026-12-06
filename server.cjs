@@ -43,7 +43,7 @@ const BASE_FILES = [
     "f4hwn-fusion", "f4hwn-fieldops", "f4hwn-transfer", "f4hwn-labs"].map(id => `precompiled/${id}.bin`),
   "radios.html", "satelites.html", "satellite-ui.js", "satellites.css", "antenna.html", "antenna-core.js", "antenna-ui.js", "antenna-worker.js", "antenna.css", "data/world-land-110m.txt",
   "herramientas.html", "tools-core.js", "tools-ui.js", "tools.css",
-  "remoto.html", "remoto-ui.js", "remoto.css", "remoto.webmanifest", "remote-sw.js",
+  "remoto.html", "remoto-ui.js", "remoto.css", "remoto.webmanifest", "remote-sw.js", "remote-client.html", "remote-client-ui.js", "remote.css",
   "index.html", "opengd77.html", "quansheng.html", "ayuda.html", "ayuda.en.html", "ayuda.fr.html", "ayuda.de.html", "bricohams-logo.png", "styles.css", "appearance.js", "app.js", "radio-core.js", "ui-i18n.js", "ui-translations.js",
   "transports.js", "quansheng-connector.js", "tk11-connector.js", "tk11-ui.js", "quansheng-channels.js", "quansheng-live.js", "quansheng-tools.js", "gd77-connector.js", "backup-store.js",
   "codeplug-editor.js", "radio-ui.js", "firmware-core.js", "firmware-catalog.js", "planning-core.js", "radioid-csv.js", "planning-ui.js", "satellite.min.js", "runtime-mode.js", "f4hwn-options.js", "custom-firmware-ui.js",
@@ -72,7 +72,7 @@ const ALLOWED_FILES = Object.freeze([...BASE_FILES, ...["en", "de", "it", "fr"].
   BASE_FILES.filter(file => /^ayuda-.+\.html$/.test(file)).map(file => file.replace(/\.html$/, `.${lang}.html`)))]);
 const allowed = new Set(ALLOWED_FILES);
 // Station tools ship only in the desktop app and the Android APK; the GitHub Pages build skips them.
-const DESKTOP_ONLY_FILES = Object.freeze(["herramientas.html", "tools-core.js", "tools-ui.js", "tools.css", "remoto.html", "remoto-ui.js", "remoto.css", "remoto.webmanifest", "remote-sw.js"]);
+const DESKTOP_ONLY_FILES = Object.freeze(["herramientas.html", "tools-core.js", "tools-ui.js", "tools.css", "remoto.html", "remoto-ui.js", "remoto.css", "remoto.webmanifest", "remote-sw.js", "remote-client.html", "remote-client-ui.js", "remote.css"]);
 const { verify: verifyStudio } = require("./studio-pin.cjs");
 // Studio is a single self-contained page with inline scripts: it gets its own CSP that only admits those exact
 // scripts (hashes pinned in studio.lock.json) and no network access.
@@ -81,11 +81,48 @@ function studioCSP(lock) {
 }
 const defaultStudio = () => ({ file: path.join(__dirname, "studio.html"), lock: require("./studio.lock.json") });
 function remoteLog(message) { console.log(`[remote] ${message}`); }
+
+// ---- desktop client for v2 agents (phase 1, task 7) ----
+const crypto = require("node:crypto");
+const os = require("node:os");
+function defaultRemoteClient() {
+  const { createRemoteClient } = require("./remote-client.cjs");
+  const { createKeyStore } = require("./remote-client-keys.cjs");
+  const dir = path.join(os.homedir(), ".radicodex", "remote-client");
+  return createRemoteClient({ dir, keys: createKeyStore({ dir: path.join(dir, "keys") }) });
+}
+const CLIENT_MESSAGES = Object.freeze({ STATION_MISSING: 404, ALREADY_ENROLLED: 409, CONTROL_HELD: 409 });
+function sendJson(response, status, value) {
+  const body = Buffer.from(JSON.stringify(value));
+  response.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Content-Length": body.length });
+  response.end(body);
+}
+async function readJsonBody(request, limit = 4096) {
+  let text = "";
+  for await (const chunk of request) {
+    text += chunk.toString("utf8");
+    if (Buffer.byteLength(text) > limit) throw Object.assign(new Error("Cuerpo demasiado grande."), { status: 413 });
+  }
+  try { return JSON.parse(text || "{}"); } catch { throw Object.assign(new Error("JSON no valido."), { status: 400 }); }
+}
+// The console is served from this PC, never from the agent; the service worker is left out under this path.
+function consoleFile(rest) {
+  const { STATIC_FILES } = require("./remote-agent.cjs");
+  if (rest === "/sw.js" || !Object.hasOwn(STATIC_FILES, rest)) return null;
+  return STATIC_FILES[rest];
+}
 // diagnostics (4th) and the rigctld remote shack controller (5th) are optional; the controller is created lazily.
-function createServer(firmware = new FirmwareService(), providers = new DataService(), studio = defaultStudio(), diagnostics = null, remote = null) {
+function createServer(firmware = new FirmwareService(), providers = new DataService(), studio = defaultStudio(), diagnostics = null, remote = null, remoteClientArg = null) {
 let remoteController = remote;
 const remoteStation = () => remoteController || (remoteController = require("./remote-station.cjs").createController({ log: remoteLog }));
-return http.createServer(async (request, response) => {
+let remoteClientValue = remoteClientArg;
+const remoteClient = () => remoteClientValue || (remoteClientValue = defaultRemoteClient());
+// A new local key every start. The browser gets it from POST /api/remote-client/key (this origin only); it is never sent
+// to an agent.
+const localKeyValue = crypto.randomBytes(32).toString("base64url");
+const localKey = supplied => typeof supplied === "string" && supplied.length === localKeyValue.length &&
+  crypto.timingSafeEqual(Buffer.from(supplied), Buffer.from(localKeyValue));
+const server = http.createServer(async (request, response) => {
   response.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
   response.setHeader("Permissions-Policy", "usb=(self), serial=(self), camera=(), microphone=(), geolocation=(self)");
   response.setHeader("X-Content-Type-Options", "nosniff");
@@ -148,6 +185,46 @@ return http.createServer(async (request, response) => {
       response.writeHead(error.status || 400, { "Content-Type": "application/json; charset=utf-8" });
       response.end(JSON.stringify({ error: error.message }));
     }
+    return;
+  }
+  if (request.url === "/api/remote-client/key" || request.url.startsWith("/api/remote-client/")) {
+    // Same origin only: another site's page cannot ask for the key or use these routes.
+    if (request.method !== (request.url === "/api/remote-client/stations" ? "GET" : "POST") ||
+      (request.method === "POST" && request.headers.origin !== `http://${request.headers.host}`)) { sendJson(response, 403, { error: "Origen o metodo no permitido." }); return; }
+    if (request.url === "/api/remote-client/key") { sendJson(response, 200, { key: localKeyValue }); return; }
+    if (!localKey(/^Bearer (\S+)$/.exec(request.headers.authorization ?? "")?.[1])) { sendJson(response, 403, { error: "Falta la clave local." }); return; }
+    try {
+      const client = remoteClient();
+      if (request.url === "/api/remote-client/stations") { sendJson(response, 200, { stations: client.list() }); return; }
+      const body = await readJsonBody(request);
+      let result;
+      if (request.url === "/api/remote-client/enroll") result = await client.enroll(body.link, { label: body.label });
+      else if (request.url === "/api/remote-client/enroll-state") result = await client.enrollState(body.agentId);
+      else if (request.url === "/api/remote-client/address") { client.updateAddress(body.agentId, { host: body.host, port: body.port }); result = { ok: true }; }
+      else if (request.url === "/api/remote-client/remove") { await client.remove(body.agentId); result = { ok: true }; }
+      else { sendJson(response, 404, { error: "No encontrado." }); return; }
+      sendJson(response, 200, result);
+    } catch (error) {
+      // Fixed texts only: the link and the keys never appear in an answer.
+      const status = error.status || CLIENT_MESSAGES[error.code] || (error.code ? 400 : 500);
+      sendJson(response, status, { error: error.code ? error.message : "Error interno.", code: error.code ?? "INTERNAL" });
+    }
+    return;
+  }
+  if (request.url.startsWith("/remote-client/")) {
+    const match = /^\/remote-client\/(agt_[0-9a-f]{16})(\/[^?#]*)/.exec(request.url);
+    if (match && match[2].startsWith("/api/")) {
+      try { await remoteClient().proxy(request, response, { localKey }); }
+      catch { if (!response.headersSent) sendJson(response, 502, { error: "Agente no disponible." }); else response.destroy(); }
+      return;
+    }
+    const entry = match && ["GET", "HEAD"].includes(request.method) && !/\.\.|%2e/i.test(request.url) ? consoleFile(match[2]) : null;
+    if (!entry) { response.writeHead(404); response.end("No encontrado."); return; }
+    try {
+      const body = await fs.readFile(path.join(__dirname, entry[0]));
+      response.writeHead(200, { "Content-Type": entry[1], "Content-Length": body.length });
+      response.end(request.method === "HEAD" ? undefined : body);
+    } catch { response.writeHead(404); response.end("No encontrado."); }
     return;
   }
   if (request.url.startsWith("/api/remote/")) {
@@ -284,6 +361,14 @@ return http.createServer(async (request, response) => {
     response.end("No se pudo leer el archivo.");
   }
 });
+server.on("upgrade", (request, socket, head) => {
+  if (typeof request.url === "string" && request.url.startsWith("/remote-client/")) {
+    remoteClient().proxyUpgrade(request, socket, head, { localKey }).catch(() => socket.destroy());
+    return;
+  }
+  socket.destroy();
+});
+return server;
 }
 if (require.main === module) {
 void (async () => {
