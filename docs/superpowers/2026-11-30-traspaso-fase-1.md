@@ -258,4 +258,4 @@ las protecciones y repetir 5 veces las nuevas. Después hay que pedir otra revis
   2. T9-B: hecho, la E2E busca también las sesiones vivas y la clave local de cada cliente.
   3. T9-C: hecho, la ayuda (5 idiomas) avisa de que se crea un token de propietario nuevo y de que los
      invitados no vuelven.
-  4. T9-D: la prueba de cierre forzado solo cubre el archivo de acceso.
+  4. T9-D: hecho, la prueba de cierre forzado cubre también el archivo de administración (el PIN sigue valiendo).

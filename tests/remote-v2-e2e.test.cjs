@@ -301,6 +301,25 @@ test("killing the agent while it writes leaves the old or the new access file, c
   assert.ok(started.port > 0, "the agent starts again from the file left by the killed one");
 });
 
+test("killing the agent while it writes the admin file leaves it complete, with the PIN still valid", { timeout: 60_000 }, async t => {
+  const admin = require("../remote-admin.cjs");
+  const output = [];
+  const dir = install();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const pin = "correct horse 42";
+  for (let round = 0; round < 5; round += 1) {
+    const proc = spawn(AGENT, output);
+    await proc.call("churnAdmin", { dir, pin });
+    await sleep(60 + Math.floor(Math.random() * 200));
+    proc.child.kill("SIGKILL");
+    await new Promise(resolve => proc.child.once("exit", resolve));
+    const text = fs.readFileSync(path.join(dir, admin.ADMIN_FILE), "utf8");
+    assert.doesNotThrow(() => JSON.parse(text), `round ${round}: the admin file is complete`);
+    assert.equal(await admin.verifyPin(dir, pin, Date.now), true, `round ${round}: the PIN still opens the page`);
+  }
+  assert.ok(!output.join("").includes(pin), "the PIN never reaches the output");
+});
+
 test("after the agent restarts, the desktop client drops the refused session and opens a new one", { timeout: 60_000 }, async t => {
   // Sessions live only in the agent's memory. The first request after a restart gets 401; the next one works.
   const output = [];
