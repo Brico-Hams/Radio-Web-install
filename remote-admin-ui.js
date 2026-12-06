@@ -9,6 +9,7 @@
     PIN_INVALID: "El PIN tiene de 8 a 64 caracteres.",
     PIN_EXISTS: "Ya existe un PIN de administrador.",
     PIN_WRONG: "PIN incorrecto.",
+    RECEIVE_ONLY: "Esta versión solo permite escuchar y controlar, nunca transmitir.",
     PIN_LOCKED: "Demasiados PIN incorrectos: espera 15 minutos.",
     PASSWORD_WEAK: "La contraseña de la copia necesita al menos 12 caracteres.",
     AGENT_STOPPED: "Arranca el agente para crear invitaciones o confirmar altas.",
@@ -77,10 +78,10 @@
       if (operator.status === "active") {
         item.append(button("Anular", async () => { await api("POST", "/api/admin/operators/revoke", { operatorId: operator.id }); await refresh(); }));
         for (const station of access.stations) {
-          const current = operator.permissions?.[station.id] ?? {};
-          const listen = el("input", undefined, { type: "checkbox", id: `listen-${operator.id}` });
+          const current = (operator.permissions ?? []).find(permission => permission.stationId === station.id) ?? {};
+          const listen = el("input", undefined, { type: "checkbox", id: `listen-${operator.id}-${station.id}` });
           listen.checked = current.listen === true;
-          const control = el("input", undefined, { type: "checkbox", id: `control-${operator.id}` });
+          const control = el("input", undefined, { type: "checkbox", id: `control-${operator.id}-${station.id}` });
           control.checked = current.control === true;
           const save = button("Guardar permisos", async () => {
             // Phase 1 is receive only: the page never asks for transmit.
@@ -116,6 +117,8 @@
 
   async function refresh() {
     const state = await api("GET", "/api/admin/state");
+    // After a reload the session cookie is still valid; its CSRF key comes back with the state.
+    csrf = state.csrf ?? "";
     $("admin-setup").hidden = state.pinSet;
     $("admin-login").hidden = !state.pinSet || state.loggedIn;
     $("admin-panel").hidden = !state.loggedIn;

@@ -37,7 +37,8 @@ const MESSAGES = Object.freeze({
   PIN_WRONG: "Wrong PIN",
   PIN_LOCKED: "Too many wrong PINs: wait 15 minutes",
   ADMIN_DAMAGED: "The admin file is damaged and was left untouched",
-  PORT_INVALID: "The admin port is not valid"
+  PORT_INVALID: "The admin port is not valid",
+  RECEIVE_ONLY: "This version only gives permission to listen and control, never to transmit"
 });
 const adminError = (code, status = 400) => Object.assign(new Error(MESSAGES[code] || code), { code, status });
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -66,48 +67,69 @@ function checkPinText(pin) {
   if (typeof pin !== "string" || [...pin].length < 8 || [...pin].length > 64) throw adminError("PIN_INVALID");
 }
 
-const hashPin = (pin, salt) => crypto.scryptSync(pin.normalize("NFC"), salt, 32, { ...KDF, maxmem: MAX_MEM });
+// scrypt runs in the thread pool: in the agent's process a synchronous hash would hold the event loop, and with it
+// the watchdog, for a few hundred milliseconds on a slow PC.
+const hashPin = (pin, salt) => new Promise((resolve, reject) =>
+  crypto.scrypt(pin.normalize("NFC"), salt, 32, { ...KDF, maxmem: MAX_MEM }, (error, key) => (error ? reject(error) : resolve(key))));
 
-function pinRecord(pin) {
+// One PIN operation at a time per folder, so two logins at once cannot both read the same failure count.
+const queues = new Map();
+function serial(dir, run) {
+  const key = path.resolve(dir);
+  const next = (queues.get(key) ?? Promise.resolve()).then(run, run);
+  const tail = next.catch(() => {});
+  queues.set(key, tail);
+  tail.then(() => { if (queues.get(key) === tail) queues.delete(key); });
+  return next;
+}
+
+async function pinRecord(pin) {
   const salt = crypto.randomBytes(16);
-  return { salt: salt.toString("base64"), hash: hashPin(pin, salt).toString("base64"), ...KDF };
+  return { salt: salt.toString("base64"), hash: (await hashPin(pin, salt)).toString("base64"), ...KDF };
 }
 
 // The first PIN only: a hard link refuses to replace one that exists.
 function setPin(dir, pin) {
-  checkPinText(pin);
-  if (readAdmin(dir)) throw adminError("PIN_EXISTS", 409);
-  try {
-    writeAdmin(dir, { version: 1, pin: pinRecord(pin), failures: 0, lockedUntil: 0 }, fs.linkSync);
-  } catch (error) {
-    if (error?.code === "EEXIST") throw adminError("PIN_EXISTS", 409);
-    throw error;
-  }
+  return serial(dir, async () => {
+    checkPinText(pin);
+    if (readAdmin(dir)) throw adminError("PIN_EXISTS", 409);
+    const record = await pinRecord(pin);
+    try {
+      writeAdmin(dir, { version: 1, pin: record, failures: 0, lockedUntil: 0 }, fs.linkSync);
+    } catch (error) {
+      if (error?.code === "EEXIST") throw adminError("PIN_EXISTS", 409);
+      throw error;
+    }
+  });
 }
 
 // Returns { ok, lockedUntil }. Five wrong PINs lock it for 15 minutes, and the lock is on disk.
-function checkPin(dir, pin, now = Date.now) {
+async function checkPinNow(dir, pin, now) {
   const data = readAdmin(dir);
   if (!data) throw adminError("PIN_MISSING", 409);
-  const time = now();
-  if (time < data.lockedUntil) return { ok: false, lockedUntil: data.lockedUntil };
+  if (now() < data.lockedUntil) return { ok: false, lockedUntil: data.lockedUntil };
   const salt = Buffer.from(data.pin.salt, "base64");
   const expected = Buffer.from(data.pin.hash, "base64");
-  const supplied = typeof pin === "string" && pin.length <= 256 ? hashPin(pin, salt) : crypto.randomBytes(32);
+  const supplied = typeof pin === "string" && pin.length <= 256 ? await hashPin(pin, salt) : crypto.randomBytes(32);
   const ok = supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected) && typeof pin === "string";
   const failures = ok ? 0 : data.failures + 1;
-  const lockedUntil = failures >= MAX_FAILURES ? time + LOCK_MS : 0;
+  const lockedUntil = failures >= MAX_FAILURES ? now() + LOCK_MS : 0;
   if (ok || failures !== data.failures) writeAdmin(dir, { ...data, failures: failures >= MAX_FAILURES ? 0 : failures, lockedUntil });
   return { ok, lockedUntil };
 }
 
-const verifyPin = (dir, pin, now) => checkPin(dir, pin, now).ok;
+const checkPin = (dir, pin, now = Date.now) => serial(dir, () => checkPinNow(dir, pin, now));
 
-function changePin(dir, current, pin, now) {
-  checkPinText(pin);
-  const result = checkPin(dir, current, now);
-  if (!result.ok) throw adminError(result.lockedUntil ? "PIN_LOCKED" : "PIN_WRONG", result.lockedUntil ? 429 : 401);
-  writeAdmin(dir, { ...readAdmin(dir), pin: pinRecord(pin), failures: 0, lockedUntil: 0 });
+const verifyPin = async (dir, pin, now) => (await checkPin(dir, pin, now)).ok;
+
+function changePin(dir, current, pin, now = Date.now) {
+  return serial(dir, async () => {
+    checkPinText(pin);
+    const result = await checkPinNow(dir, current, now);
+    if (!result.ok) throw adminError(result.lockedUntil ? "PIN_LOCKED" : "PIN_WRONG", result.lockedUntil ? 429 : 401);
+    const record = await pinRecord(pin);
+    writeAdmin(dir, { ...readAdmin(dir), pin: record, failures: 0, lockedUntil: 0 });
+  });
 }
 
 // ---- server ----
@@ -216,14 +238,17 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
 
   const routes = {
     "GET /api/admin/state": async (request, response, session) => send(response, 200, {
-      pinSet: readAdmin(configDir) !== null, loggedIn: Boolean(session), v2: v2Mode(), agentRunning: Boolean(controller.status?.().running)
+      pinSet: readAdmin(configDir) !== null, loggedIn: Boolean(session), v2: v2Mode(), agentRunning: Boolean(controller.status?.().running),
+      // A reloaded page gets its session's CSRF key back. Host, Origin and the loopback check keep it on this PC, and
+      // another site cannot read this answer.
+      ...(session ? { csrf: session.csrf } : {})
     }),
     "POST /api/admin/pin/setup": async (request, response, session, body) => {
-      setPin(configDir, body.pin);
+      await setPin(configDir, body.pin);
       send(response, 200, openSession(response));
     },
     "POST /api/admin/login": async (request, response, session, body) => {
-      const result = checkPin(configDir, body.pin, now);
+      const result = await checkPin(configDir, body.pin, now);
       if (!result.ok) { fail(response, adminError(result.lockedUntil ? "PIN_LOCKED" : "PIN_WRONG", result.lockedUntil ? 429 : 401)); return; }
       send(response, 200, openSession(response));
     },
@@ -232,7 +257,7 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       send(response, 200, { ok: true }, { "Set-Cookie": `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0` });
     } },
     "POST /api/admin/pin/change": { auth: true, run: async (request, response, session, body) => {
-      changePin(configDir, body.current, body.pin, now);
+      await changePin(configDir, body.current, body.pin, now);
       sessions.clear();
       send(response, 200, { ok: true });
     } },
@@ -245,7 +270,12 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       send(response, 200, { ok: true });
     } },
     "POST /api/admin/permissions": { auth: true, run: async (request, response, session, body) => {
-      store().setPermission(body.operatorId, body.stationId, body.permission);
+      // Phase 1 is receive only: a permission to transmit is refused here, so none waits in the store for phase 2a.
+      const permission = body.permission;
+      if (!isObject(permission) || ["transmit", "reserve", "maxPowerW"].some(name => Object.hasOwn(permission, name))) {
+        throw adminError("RECEIVE_ONLY");
+      }
+      store().setPermission(body.operatorId, body.stationId, permission);
       send(response, 200, { ok: true });
     } },
     "POST /api/admin/clients/revoke": { auth: true, run: async (request, response, session, body) => {
@@ -279,8 +309,8 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       send(response, 200, { ok: true });
     } },
     "POST /api/admin/backup": { auth: true, run: async (request, response, session, body) => {
-      const buffer = accessBackup.createBackup({ dir: configDir, password: body.password });
-      const file = accessBackup.saveBackup(configDir, v2Mode() ? "v2" : "legacy", buffer);
+      const { kind, buffer } = await accessBackup.createBackupAsync({ dir: configDir, password: body.password });
+      const file = accessBackup.saveBackup(configDir, kind, buffer);
       send(response, 200, { file: path.basename(file) });
     } },
     "GET /api/admin/interfaces": { auth: true, run: async (request, response) => send(response, 200, { interfaces: lanInterfaces(networkInterfaces) }) },
@@ -288,6 +318,9 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
     "POST /api/admin/activate": { auth: true, run: async (request, response, session, body) => {
       if (v2Mode()) { send(response, 409, { error: "The multi-operator mode is already active", code: "V2_FILES_EXIST" }); return; }
       const radioId = controller.status?.().config?.radio;
+      const activation = { dir: configDir, password: body.password, callsign: body.callsign, lanInterface: body.lanInterface, radioId: typeof radioId === "string" ? radioId : "main" };
+      // A request that cannot succeed leaves the station running.
+      accessBackup.checkActivation(activation);
       await controller.stop();
       const { backupFile } = accessBackup.activate({
         dir: configDir, password: body.password, agentName: body.agentName, callsign: body.callsign,

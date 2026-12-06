@@ -84,13 +84,13 @@ test("the first PIN is created once; changing it needs the current one", async t
   const { cookie, csrf } = await env.login(PIN);
   assert.equal((await env.call("POST", "/api/admin/pin/change", { body: { current: "mala clave larga", pin: "nueva clave larga" }, cookie, csrf })).status, 401);
   assert.equal((await env.call("POST", "/api/admin/pin/change", { body: { current: PIN, pin: "nueva clave larga" }, cookie, csrf })).status, 200);
-  assert.equal(admin.verifyPin(env.configDir, "nueva clave larga"), true);
+  assert.equal(await admin.verifyPin(env.configDir, "nueva clave larga"), true);
 });
 
 test("five wrong PINs lock the login for 15 minutes, also after a restart", async t => {
   let time = 1_000_000;
   const configDir = temp(t);
-  admin.setPin(configDir, PIN);
+  await admin.setPin(configDir, PIN);
   const env = await startAdmin(t, { configDir, now: () => time });
   for (let i = 0; i < 4; i += 1) assert.equal((await env.login("mala clave larga")).status, 401);
   assert.equal((await env.login("mala clave larga")).status, 429, "the fifth one locks");
@@ -104,7 +104,7 @@ test("five wrong PINs lock the login for 15 minutes, also after a restart", asyn
 test("the session is a 10-minute HttpOnly SameSite=Strict cookie with a separate CSRF key", async t => {
   let time = 5_000_000;
   const configDir = temp(t);
-  admin.setPin(configDir, PIN);
+  await admin.setPin(configDir, PIN);
   const env = await startAdmin(t, { configDir, now: () => time });
   const { headers, cookie, csrf } = await env.login(PIN);
   assert.match(headers["set-cookie"][0], /HttpOnly; SameSite=Strict; Path=\//);
@@ -118,7 +118,7 @@ test("the session is a 10-minute HttpOnly SameSite=Strict cookie with a separate
 test("the admin cookie and CSRF key are not client sessions", async t => {
   const env = await startV2({});
   t.after(() => env.cleanup());
-  admin.setPin(env.configDir, PIN);
+  await admin.setPin(env.configDir, PIN);
   const controller = { status: () => ({ running: true }), stop: async () => {}, access: () => ({ auth: env.agent.auth, store: env.agent.store, spki: env.spki, agentId: env.agentId, address: env.agent.server.address() }) };
   const adm = await startAdmin(t, { configDir: env.configDir, controller });
   const { cookie, csrf } = await adm.login(PIN);
@@ -129,7 +129,7 @@ test("the admin cookie and CSRF key are not client sessions", async t => {
 test("an invitation link appears only in the answer that creates it, and enrolment is confirmed by number", async t => {
   const env = await startV2({});
   t.after(() => env.cleanup());
-  admin.setPin(env.configDir, PIN);
+  await admin.setPin(env.configDir, PIN);
   const controller = { status: () => ({ running: true }), stop: async () => {}, access: () => ({ auth: env.agent.auth, store: env.agent.store, spki: env.spki, agentId: env.agentId, address: env.agent.server.address() }) };
   const adm = await startAdmin(t, { configDir: env.configDir, controller });
   const { cookie, csrf } = await adm.login(PIN);
@@ -152,7 +152,7 @@ test("an invitation link appears only in the answer that creates it, and enrolme
 test("an invitation made on the page enrols a device with the running agent, confirmed by number", async t => {
   const env = await startV2({});
   t.after(() => env.cleanup());
-  admin.setPin(env.configDir, PIN);
+  await admin.setPin(env.configDir, PIN);
   const controller = { status: () => ({ running: true }), stop: async () => {}, access: () => ({ auth: env.agent.auth, store: env.agent.store, spki: env.spki, agentId: env.agentId, address: env.agent.server.address() }) };
   const adm = await startAdmin(t, { configDir: env.configDir, controller });
   const { cookie, csrf } = await adm.login(PIN);
@@ -209,9 +209,70 @@ test("an invitation made on the page enrols a device with the running agent, con
   for (const secretPart of [code, first.code, opened.json.token]) assert.ok(!env.logs.join("\n").includes(secretPart));
 });
 
+// Review H2: phase 1 is receive only, so the API refuses any permission to transmit, not only the page.
+test("the permissions route refuses transmit, reserve and power in phase 1", async t => {
+  const env = await startV2({});
+  t.after(() => env.cleanup());
+  await admin.setPin(env.configDir, PIN);
+  const controller = { status: () => ({ running: true }), stop: async () => {}, access: () => ({ auth: env.agent.auth, store: env.agent.store, spki: env.spki, agentId: env.agentId, address: env.agent.server.address() }) };
+  const adm = await startAdmin(t, { configDir: env.configDir, controller });
+  const { cookie, csrf } = await adm.login(PIN);
+  const before = JSON.stringify(env.agent.store.data());
+  for (const extra of [{ transmit: true }, { transmit: false }, { reserve: true }, { maxPowerW: 5 }]) {
+    const reply = await adm.call("POST", "/api/admin/permissions", { body: { operatorId: env.a.operatorId, stationId: env.station.id, permission: { listen: true, radios: ["main"], ...extra } }, cookie, csrf });
+    assert.deepEqual([reply.status, reply.json.code], [400, "RECEIVE_ONLY"]);
+  }
+  assert.equal((await adm.call("POST", "/api/admin/permissions", { body: { operatorId: env.a.operatorId, stationId: env.station.id, permission: null }, cookie, csrf })).status, 400);
+  assert.equal(JSON.stringify(env.agent.store.data()), before);
+});
+
+// Review H3: a reloaded page keeps working with the session it already has.
+test("the state gives a valid session its CSRF key back, and nothing without a session", async t => {
+  const adm = await startAdmin(t);
+  await admin.setPin(adm.configDir, PIN);
+  const { cookie, csrf } = await adm.login(PIN);
+  const state = (await adm.call("GET", "/api/admin/state", { cookie })).json;
+  assert.deepEqual([state.loggedIn, state.csrf], [true, csrf]);
+  assert.equal((await adm.call("GET", "/api/admin/state")).json.csrf, undefined);
+  assert.equal((await adm.call("GET", "/api/admin/state", { cookie: "radicodex_admin=forged" })).json.csrf, undefined);
+  assert.equal((await adm.call("POST", "/api/admin/logout", { cookie, csrf: state.csrf })).status, 200);
+  assert.equal((await adm.call("GET", "/api/admin/state", { cookie })).json.csrf, undefined);
+});
+
+// Review H5: what can be checked is checked before the station is stopped.
+test("a refused activation leaves the station running", async t => {
+  const configDir = temp(t);
+  fs.writeFileSync(path.join(configDir, "remote-agent.json"), JSON.stringify({ txEnabled: false }));
+  const calls = [];
+  const adm = await startAdmin(t, { configDir, controller: { status: () => ({ running: true }), stop: async () => { calls.push("stop"); } } });
+  await admin.setPin(configDir, PIN);
+  const { cookie, csrf } = await adm.login(PIN);
+  const good = { password: "correct horse battery", agentName: "A", callsign: "EA5TST", stationName: "Casa", timeZone: "Europe/Madrid", lanInterface: "eth0" };
+  for (const body of [{ ...good, password: "short" }, { ...good, callsign: "x" }, { ...good, lanInterface: "" }]) {
+    assert.equal((await adm.call("POST", "/api/admin/activate", { body, cookie, csrf })).status, 400);
+  }
+  assert.deepEqual(calls, []);
+});
+
+// Review H6: the PIN hash runs off the event loop, and parallel attempts cannot share one failure count.
+test("PIN checks do not hold the event loop, and parallel wrong PINs still lock the login", async t => {
+  const configDir = temp(t);
+  await admin.setPin(configDir, PIN);
+  let worst = 0;
+  let last = performance.now();
+  const timer = setInterval(() => { const time = performance.now(); worst = Math.max(worst, time - last); last = time; }, 10);
+  t.after(() => clearInterval(timer));
+  assert.equal(await admin.verifyPin(configDir, PIN), true);
+  const results = await Promise.all(Array.from({ length: 5 }, () => admin.checkPin(configDir, "otra clave mala")));
+  clearInterval(timer);
+  assert.ok(worst < 150, `the event loop stopped for ${worst.toFixed(0)} ms`);
+  assert.equal(results.filter(result => result.lockedUntil > 0).length, 1);
+  assert.equal((await admin.checkPin(configDir, PIN)).ok, false, "five parallel wrong PINs lock it");
+});
+
 test("administration has no route that controls a radio or a device", async t => {
   const configDir = temp(t);
-  admin.setPin(configDir, PIN);
+  await admin.setPin(configDir, PIN);
   const env = await startAdmin(t, { configDir });
   const { cookie, csrf } = await env.login(PIN);
   for (const route of ["/api/cmd", "/api/admin/cmd", "/api/rotor", "/api/devices/cmd", "/api/heartbeat", "/api/admin/ptt", "/api/remote/start"]) {
@@ -225,7 +286,7 @@ test("administration has no route that controls a radio or a device", async t =>
 test("activation from the page stops the agent first, does not start it, and leaves TX off", async t => {
   const configDir = temp(t);
   fs.writeFileSync(path.join(configDir, "remote-agent.json"), JSON.stringify({ token: "b".repeat(48), txEnabled: true }));
-  admin.setPin(configDir, PIN);
+  await admin.setPin(configDir, PIN);
   const calls = [];
   const controller = { status: () => ({ running: true, config: { radio: "yaesu-ftx-1" } }), stop: async () => { calls.push("stop"); }, start: async () => { calls.push("start"); } };
   const env = await startAdmin(t, { configDir, controller });

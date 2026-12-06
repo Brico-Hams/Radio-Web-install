@@ -52,6 +52,12 @@ function deriveKey(password, salt) {
   return crypto.scryptSync(password.normalize("NFC"), salt, 32, { N: KDF.N, r: KDF.r, p: KDF.p, maxmem: MAX_MEM });
 }
 
+// The same key without blocking the event loop, for a backup made while the agent runs.
+function deriveKeyAsync(password, salt) {
+  return new Promise((resolve, reject) => crypto.scrypt(password.normalize("NFC"), salt, 32, { N: KDF.N, r: KDF.r, p: KDF.p, maxmem: MAX_MEM },
+    (error, key) => (error ? reject(error) : resolve(key))));
+}
+
 // ---- files of the configuration folder ----
 
 function readOptional(dir, name) {
@@ -146,13 +152,12 @@ function checkStopped(dir, options) {
 // MAGIC, one line of JSON header, then AES-256-GCM ciphertext and its 16-byte tag. MAGIC and the header line are the
 // authenticated data, so the kind, the date and the parameters cannot be changed either.
 
-function encode(kind, files, password, { now = Date.now, randomBytes = crypto.randomBytes } = {}) {
+function encode(kind, files, password, { now = Date.now, randomBytes = crypto.randomBytes, salt = randomBytes(16), key } = {}) {
   checkPassword(password);
-  const salt = randomBytes(16);
   const iv = randomBytes(12);
   const header = { v: 1, kind, createdAt: new Date(now()).toISOString(), kdf: KDF, salt: salt.toString("base64"), iv: iv.toString("base64") };
   const head = Buffer.concat([MAGIC, Buffer.from(`${JSON.stringify(header)}\n`)]);
-  const cipher = crypto.createCipheriv("aes-256-gcm", deriveKey(password, salt), iv);
+  const cipher = crypto.createCipheriv("aes-256-gcm", key ?? deriveKey(password, salt), iv);
   cipher.setAAD(head);
   const plain = Buffer.from(JSON.stringify({ kind, files }));
   const body = Buffer.concat([cipher.update(plain), cipher.final(), cipher.getAuthTag()]);
@@ -205,7 +210,7 @@ function currentKind(dir) {
   return config.accessMode === "v2" ? "v2" : "legacy";
 }
 
-function createBackup({ dir, password, now, randomBytes }) {
+function backupFiles(dir, password) {
   checkPassword(password);
   const kind = currentKind(dir);
   const files = {};
@@ -220,7 +225,20 @@ function createBackup({ dir, password, now, randomBytes }) {
     parseAccessBytes(bytes);
     files[ACCESS_FILE] = bytes.toString("utf8");
   }
+  return { kind, files };
+}
+
+function createBackup({ dir, password, now, randomBytes }) {
+  const { kind, files } = backupFiles(dir, password);
   return encode(kind, files, password, { now, randomBytes });
+}
+
+// For the admin page while the agent runs: scrypt in the thread pool, so the watchdog and the audio keep their pace.
+async function createBackupAsync({ dir, password, now, randomBytes = crypto.randomBytes }) {
+  const { kind, files } = backupFiles(dir, password);
+  const salt = randomBytes(16);
+  const key = await deriveKeyAsync(password, salt);
+  return { kind, buffer: encode(kind, files, password, { now, randomBytes, salt, key }) };
 }
 
 // A new file next to the configuration; an existing backup is never replaced.
@@ -233,11 +251,18 @@ function saveBackup(dir, kind, buffer, { now = Date.now, randomBytes = crypto.ra
 
 // ---- activation: copy, key, configuration, store, in this order ----
 
-function activate({ dir, password, agentName, callsign, stationName, timeZone, lanInterface, radioId, failAfter, now, randomBytes, alive }) {
+// What can be checked before stopping anything: the page calls this before it stops the station.
+function checkActivation({ dir, password, callsign, lanInterface, radioId }) {
   checkPassword(password);
   check(typeof lanInterface === "string" && lanInterface.length > 0 && lanInterface.length <= 64);
   check(typeof callsign === "string" && /^[A-Za-z0-9/]{3,16}$/.test(callsign));
   check(typeof radioId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(radioId));
+  check(!exists(dir, RESTORE_MARKER), "RESTORE_PENDING");
+  check(!exists(dir, ACCESS_FILE) && currentKind(dir) === "legacy", "V2_FILES_EXIST");
+}
+
+function activate({ dir, password, agentName, callsign, stationName, timeZone, lanInterface, radioId, failAfter, now, randomBytes, alive }) {
+  checkActivation({ dir, password, callsign, lanInterface, radioId });
   check(failAfter === undefined || ACTIVATION_STEPS.includes(failAfter));
   checkStopped(dir, { alive });
   check(!exists(dir, RESTORE_MARKER), "RESTORE_PENDING");
@@ -294,6 +319,22 @@ function mergeRevocations(restored, current) {
     if (!revokedOperators.has(operator.id)) return operator;
     return revokedOperators.get(operator.id) ? { id: operator.id, status: "revoked", deleted: true } : { ...operator, status: "revoked" };
   });
+  // A revocation made after the backup also holds: an operator or a key revoked now and missing from the backup
+  // comes back revoked, so a lost phone cannot enrol again with a new invitation.
+  if (current) {
+    const known = new Set(data.operators.map(operator => operator.id));
+    for (const operator of current.operators) {
+      if (operator.status === "revoked" && !known.has(operator.id)) { data.operators.push({ id: operator.id, status: "revoked", deleted: true }); known.add(operator.id); }
+    }
+    const clientIds = new Set(data.clients.map(client => client.id));
+    const clientKeys = new Set(data.clients.map(client => client.publicKey));
+    for (const client of current.clients) {
+      if (client.status !== "revoked" || clientIds.has(client.id) || clientKeys.has(client.publicKey)) continue;
+      if (!known.has(client.operatorId)) { data.operators.push({ id: client.operatorId, status: "revoked", deleted: true }); known.add(client.operatorId); }
+      const { label, ...rest } = client;
+      data.clients.push({ ...rest, status: "revoked" });
+    }
+  }
   const deleted = new Set(data.operators.filter(operator => operator.deleted === true).map(operator => operator.id));
   data.clients = data.clients.map(client => {
     const operatorGone = revokedOperators.has(client.operatorId);
@@ -370,6 +411,7 @@ function leaveV2({ dir, file, password, now, randomBytes = crypto.randomBytes, a
 }
 
 module.exports = {
+  createBackupAsync, checkActivation,
   createBackup, readBackup, saveBackup, activate, restore, leaveV2, acquireLock, agentRunning, mergeRevocations,
   LOCK_FILE, RESTORE_MARKER, EXTENSION, KDF, MIN_PASSWORD, ACTIVATION_STEPS
 };

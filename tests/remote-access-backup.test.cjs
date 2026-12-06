@@ -168,6 +168,27 @@ test("a key revoked now stays revoked even if the backup knew it under another c
   assert.equal(data.clients.find(client => client.id === a.id).status, "revoked");
 });
 
+// Review H1: a key or an operator revoked after the backup, and missing from it, must not be forgotten on restore.
+test("a key or an operator revoked after the backup, and missing from it, stays revoked", t => {
+  const { dir } = activated(t);
+  const old = backup.createBackup({ dir, password: PASSWORD });
+  const store = createAccessStore({ dir });
+  const lost = addClient(store);
+  store.revokeClient(lost.id);
+  const gone = addClient(store);
+  store.revokeOperator(gone.operatorId);
+  const kept = addClient(store);
+  backup.restore({ dir, file: save(t, old), password: PASSWORD });
+  const restored = createAccessStore({ dir });
+  for (const client of [lost, gone]) {
+    assert.equal(restored.findClientByKey(client.publicKey)?.status, "revoked");
+    assert.equal(restored.data().clients.find(item => item.id === client.id).label, undefined, "a forgotten client keeps no name");
+  }
+  assert.equal(restored.data().operators.find(operator => operator.id === gone.operatorId).status, "revoked");
+  // Only revocations are carried over: what was added after the backup and is still valid is not restored.
+  assert.equal(restored.findClientByKey(kept.publicKey), null);
+});
+
 test("restore needs a stopped agent and a v2 backup; an interrupted restore blocks the agent", t => {
   const { dir, backupFile } = activated(t);
   const buffer = backup.createBackup({ dir, password: PASSWORD });
