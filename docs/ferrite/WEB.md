@@ -12,6 +12,7 @@ Page: `ferrite.html` (nav entry "Ferrite RT-950"). Modules (UMD, `globalThis.Rad
 | `ferrite-aprs.js` | 67-char RT-950 limit, radio-accepted payload vs internal preview, ACK/retry, history |
 | `ferrite-remote.js` / `ferrite-remote-net.js` | bricohams-remote-station protocol v2 client, status first, role-gated controls; overlay-only addresses |
 | `ferrite-foxhunt.js` | FHE1 lines, durable queue, HTTPS-only sync per SERVER_API.md |
+| `ferrite-backup.js` / `ferrite-backup-ui.js` | complete backup over the cable: reader image `fdump` to `.fbin`, data copy via `DATA_READ` (no calibration), bootloader load of the reader and Ferrite reinstall (signed files, explicit confirmation). See `RESPALDO-COMPLETO.md` |
 | `ferrite-ui.js` | page glue, Web Bluetooth (FFE0/FFE1), Web NFC (optional) |
 
 ## Known gaps

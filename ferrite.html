@@ -22,6 +22,8 @@
   <script src="ferrite-aprs.js" defer></script>
   <script src="ferrite-remote.js" defer></script>
   <script src="ferrite-foxhunt.js" defer></script>
+  <script src="ferrite-backup.js" defer></script>
+  <script src="ferrite-backup-ui.js" defer></script>
   <script src="ferrite-ui.js" defer></script>
   <script src="app.js" defer></script>
 </head>
@@ -55,6 +57,31 @@
       <p id="fx-clock-status" role="status">Hora del radio: sin leer.</p>
       <p><button class="button secondary" id="fx-clock-read" type="button" disabled>Leer hora</button>
         <button class="button" id="fx-clock-set" type="button" disabled>Poner hora UTC del equipo</button></p>
+    </section>
+
+    <section class="panel" id="fx-backup">
+      <h2>Respaldo completo (cable de programacion)</h2>
+      <p>Por el cable USB (CH340, Web Serial, Chrome o Edge). Ferrite en marcha nunca entrega la calibracion (0xF000-0xFFFF) ni el area de actualizacion: para un respaldo completo hay que cargar el lector de Ferrite en lugar de Ferrite y reinstalarlo despues. Prueba de simulador: no validado aun en radio real.</p>
+      <h3>1. Copia de datos, sin escribir nada</h3>
+      <p>Lee 0x000000-0x2FFFFF con Ferrite en marcha (Puerto de cable en Auto o Link) y verifica cada region con el CRC de la propia radio. No incluye la calibracion: no sirve para flashear ni para restaurar la calibracion.</p>
+      <p><button class="button secondary" id="fx-bk-data" type="button">Copiar datos (sin calibracion)</button></p>
+      <h3>2. Copia completa con calibracion (.fbin)</h3>
+      <p><strong>Escribe firmware en la radio:</strong> sustituye Ferrite por el lector (solo lee la Flash SPI), guarda el .fbin compatible con Ferrite Console y tools/flash.py, y reinstala Ferrite desde el .ffw firmado de la misma version. Antes de escribir comprueba las firmas con la clave de Ferrite (5B2C47F45817851B), el modelo y la version instalada.</p>
+      <p><label>Lector (ferrite-reader.btf) <input id="fx-bk-reader" type="file" accept=".btf"></label>
+        <label>Firma del lector (.minisig) <input id="fx-bk-reader-sig" type="file" accept=".minisig"></label>
+        <label>Ferrite instalado (.ffw firmado) <input id="fx-bk-ffw" type="file" accept=".ffw"></label></p>
+      <p><label>Para autorizar escribe CARGAR LECTOR Y REINSTALAR FERRITE <input id="fx-bk-confirm" autocomplete="off" spellcheck="false"></label>
+        <button class="button" id="fx-bk-full" type="button">Copia completa con calibracion</button></p>
+      <div id="fx-bk-saved" hidden><p role="alert">Comprueba que el .fbin descargado esta en tu disco antes de reinstalar Ferrite.</p>
+        <p><button class="button" id="fx-bk-saved-yes" type="button">El .fbin esta guardado</button>
+          <button class="button secondary" id="fx-bk-saved-no" type="button">No se guardo</button></p></div>
+      <h3>Radio ya en modo lector y recuperacion</h3>
+      <p><button class="button secondary" id="fx-bk-reader-only" type="button">Leer con el lector ya cargado</button></p>
+      <p><label>Para reinstalar escribe REINSTALAR FERRITE <input id="fx-bk-reinstall-confirm" autocomplete="off" spellcheck="false"></label>
+        <button class="button secondary" id="fx-bk-reinstall" type="button">Reinstalar Ferrite (.ffw)</button></p>
+      <p class="muted">La reinstalacion exige la misma version y el mismo tipo (SOLO-RX o TX) que tenia esta radio al empezar la copia completa en este navegador; el tipo nunca se cambia desde aqui. Otra version del mismo tipo: escribe REINSTALAR OTRA VERSION. Sin registro de la radio: escribe INSTALAR FERRITE TX o INSTALAR FERRITE RX segun el tipo que llevaba. <label>Anulacion <input id="fx-bk-reinstall-other" autocomplete="off" spellcheck="false"></label></p>
+      <p><progress id="fx-bk-progress" value="0" max="1"></progress></p>
+      <p id="fx-bk-status" role="status">Sin copia.</p>
     </section>
 
     <section class="panel" id="fx-packages">
