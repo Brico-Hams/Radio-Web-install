@@ -25,6 +25,9 @@ const CONNECT_TIMEOUT_MS = 10_000;
 const RESPONSE_LIMIT = 64 * 1024;
 const REQUEST_LIMIT = 16 * 1024;
 const DEFAULT_LABEL = "RadiCodex escritorio";
+// The agent accepts device names of 1 to 40 characters (code points); a longer one is cut, never refused.
+const LABEL_MAX = 40;
+const fitLabel = text => [...text.trim()].slice(0, LABEL_MAX).join("").trim();
 const PROTOCOL = "radicodex-v2";
 
 // Agent routes the browser may reach through this PC; enrolment and sessions are only done by the client itself.
@@ -212,7 +215,7 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
           inviteId: parsed.inviteId, publicKey, clientNonce,
           proof: hmac(parsed.code, `client\n${message}`).toString("base64url"),
           signature: keys.sign(agentId, message),
-          label: typeof options.label === "string" && options.label.trim() ? options.label.trim().slice(0, 64) : label
+          label: typeof options.label === "string" && options.label.trim() ? fitLabel(options.label) : label
         }
       });
       if (reply.status !== 200) throw clientError("AGENT_REFUSED");
@@ -478,6 +481,8 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
       send(response, 502, { error: MESSAGES[error.code] ?? "Agent not available", code: error.code });
       return;
     }
+    // The browser may have gone while the session or the connection was opening: nothing is sent for it then.
+    if (response.destroyed || response.writableEnded) { socket.destroy(); return; }
     // Only these headers go to the agent: no cookies, no local key, and the session only in Authorization.
     const headers = { Host: `${station.host}:${station.port}`, Authorization: `Bearer ${token}`, Connection: "close" };
     for (const name of ["accept", "content-type", "last-event-id"]) if (typeof request.headers[name] === "string") headers[name] = request.headers[name];
@@ -520,6 +525,8 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
       token = await session(parts.agentId);
       agent = await connect({ host: station.host, port: station.port, spki: station.spki });
     } catch { refuse(502); return; }
+    // The browser may have gone while the session or the connection was opening: nothing is sent for it then.
+    if (socket.destroyed) { agent.destroy(); return; }
     socket.on("close", () => agent.destroy());
     agent.on("close", () => socket.destroy());
     agent.write([
