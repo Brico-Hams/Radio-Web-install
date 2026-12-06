@@ -51,4 +51,5 @@
     <string name="remote_connect_failed">Could not reach the agent. Check the network and the address.</string>
     <string name="remote_session_failed">Could not open a session with the agent. Retrying in a few seconds.</string>
     <string name="remote_switch_refused">The previous station did not confirm it released the radio. Try again in a few seconds.</string>
+    <string name="remote_enrol_pending_exists">This station has a pending enrollment. Cancel it in the list before using another invitation.</string>
 </resources>

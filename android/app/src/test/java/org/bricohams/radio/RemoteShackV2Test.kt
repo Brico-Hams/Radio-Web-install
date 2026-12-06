@@ -416,3 +416,112 @@ class RemoteShackStoreV2Test {
         assertTrue(RemoteShackStore.agents(context).isEmpty())
     }
 }
+
+/** A real TLS server on 127.0.0.1 with a test-only key. It records every request byte it receives after the handshake. */
+private class TlsTestServer(private val status: Int = 200, private val extraHeaders: String = "") : AutoCloseable {
+    companion object {
+        const val KEY = "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQguEnPYS5kOFw3bM3MnoiEDu80CM9j1yuDkVq54+YZIKChRANCAAQnfo1/fXDJsCFxx8NcAMOZZxFpCfMHcDV1iDfiBck/BKAvzIJTd91NgW5lxlv3mzY0fDSFqmskZp1MWFQN06It"
+        const val CERT = "MIIBgzCCASigAwIBAgIBCTAKBggqhkjOPQQDAjAgMR4wHAYDVQQDDBVyYWRpY29kZXgtdGVzdC1zZXJ2ZXIwHhcNMjYxMjA2MDUzOTM5WhcNMzYxMjAzMDUzOTM5WjAgMR4wHAYDVQQDDBVyYWRpY29kZXgtdGVzdC1zZXJ2ZXIwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAQnfo1/fXDJsCFxx8NcAMOZZxFpCfMHcDV1iDfiBck/BKAvzIJTd91NgW5lxlv3mzY0fDSFqmskZp1MWFQN06Ito1MwUTAdBgNVHQ4EFgQUfml6R+KPu1mQzE+qhEVQ0tn1eCYwHwYDVR0jBBgwFoAUfml6R+KPu1mQzE+qhEVQ0tn1eCYwDwYDVR0TAQH/BAUwAwEB/zAKBggqhkjOPQQDAgNJADBGAiEA/l7cnkGpFX9NRxGR43a7+Q5dHCGwILh4c5smz/qixX4CIQCtQV6YZP/VPEbsT8W3uEdf3fUxKYcadk/tYxHuJPmiRA=="
+        val cert: X509Certificate = CertificateFactory.getInstance("X.509")
+            .generateCertificate(ByteArrayInputStream(Base64.getDecoder().decode(CERT))) as X509Certificate
+        val pin: String = RemoteAuthV2.spkiPin(cert)
+    }
+    val received = java.util.Collections.synchronizedList(mutableListOf<String>())
+    private val socket: javax.net.ssl.SSLServerSocket
+    val port: Int get() = socket.localPort
+
+    init {
+        val key = KeyFactory.getInstance("EC").generatePrivate(java.security.spec.PKCS8EncodedKeySpec(Base64.getDecoder().decode(KEY)))
+        val store = java.security.KeyStore.getInstance("PKCS12").apply { load(null); setKeyEntry("k", key, CharArray(0), arrayOf(cert)) }
+        val managers = javax.net.ssl.KeyManagerFactory.getInstance(javax.net.ssl.KeyManagerFactory.getDefaultAlgorithm()).apply { init(store, CharArray(0)) }
+        val context = javax.net.ssl.SSLContext.getInstance("TLS").apply { init(managers.keyManagers, null, null) }
+        socket = context.serverSocketFactory.createServerSocket(0, 5, java.net.InetAddress.getByName("127.0.0.1")) as javax.net.ssl.SSLServerSocket
+        Thread {
+            while (!socket.isClosed) {
+                val client = try { socket.accept() as javax.net.ssl.SSLSocket } catch (error: IOException) { break }
+                try {
+                    client.soTimeout = 5_000
+                    val input = client.inputStream
+                    val head = StringBuilder()
+                    while (!head.endsWith("\r\n\r\n")) { val b = input.read(); if (b < 0) break; head.append(b.toChar()) }
+                    val length = Regex("(?i)content-length: *(\\d+)").find(head)?.groupValues?.get(1)?.toInt() ?: 0
+                    val body = ByteArray(length).also { var read = 0; while (read < length) { val n = input.read(it, read, length - read); if (n < 0) break; read += n } }
+                    if (head.isNotEmpty()) received += head.toString() + String(body)
+                    val reply = "{\"ok\":true}"
+                    client.outputStream.write(("HTTP/1.1 $status X\r\nContent-Type: application/json\r\n$extraHeaders" +
+                        "Content-Length: ${reply.length}\r\nConnection: close\r\n\r\n$reply").toByteArray())
+                    client.outputStream.flush()
+                } catch (error: IOException) {
+                    // A refused handshake ends here, before any request byte.
+                } finally { try { client.close() } catch (error: IOException) { } }
+            }
+        }.apply { isDaemon = true; start() }
+    }
+
+    override fun close() = socket.close()
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28])
+class PinnedHttpsV2Test {
+    @Test fun sendsOnlyToThePinnedKey() {
+        TlsTestServer().use { server ->
+            val reply = PinnedHttpsV2.post("127.0.0.1", server.port, TlsTestServer.pin, "/api/v2/session", JSONObject().put("a", 1), "s".repeat(43))
+            assertEquals(200, reply.status)
+            assertEquals(true, reply.json!!.getBoolean("ok"))
+            assertEquals(1, server.received.size)
+            assertTrue(server.received[0].startsWith("POST /api/v2/session HTTP/1.1"))
+            assertTrue(server.received[0].contains("Authorization: Bearer " + "s".repeat(43)))
+            assertTrue(server.received[0].endsWith("{\"a\":1}"))
+        }
+    }
+
+    @Test fun anotherKeySendsNotOneByte() {
+        TlsTestServer().use { server ->
+            try {
+                PinnedHttpsV2.post("127.0.0.1", server.port, Certs.pinA, "/api/v2/session", JSONObject().put("secret", "x"), "s".repeat(43))
+                fail()
+            } catch (expected: IOException) { }
+            Thread.sleep(200)
+            assertTrue(server.received.isEmpty())
+        }
+    }
+
+    @Test fun redirectsAreNotFollowed() {
+        TlsTestServer(302, "Location: https://example.org/\r\n").use { server ->
+            assertEquals(302, PinnedHttpsV2.post("127.0.0.1", server.port, TlsTestServer.pin, "/api/v2/session", null, null).status)
+            assertEquals(1, server.received.size)
+        }
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28])
+class RemoteShackV2ScreenRulesTest {
+    @Test fun aCertificateErrorIsSkippedOnlyForTheAgentsOwnKeyAndOrigin() {
+        assertTrue(RemoteAuthV2.maySkipCertificateError(agentOne, AGENT_ONE_URL, Certs.a1))
+        assertTrue(RemoteAuthV2.maySkipCertificateError(agentOne, AGENT_ONE_URL, Certs.a2))
+        assertFalse(RemoteAuthV2.maySkipCertificateError(agentOne, AGENT_ONE_URL, Certs.b))
+        assertFalse(RemoteAuthV2.maySkipCertificateError(agentOne, AGENT_ONE_URL, null))
+        assertFalse(RemoteAuthV2.maySkipCertificateError(agentOne, "https://192.168.1.21:8443/", Certs.a1))
+        assertFalse(RemoteAuthV2.maySkipCertificateError(agentOne, "http://192.168.1.20:8443/", Certs.a1))
+    }
+
+    @Test fun aChangedCertificateBetweenTheAppAndThePageGetsNoSession() {
+        // The native connection checked key A; the page then shows key B: the session stays in the app.
+        assertFalse(RemoteAuthV2.mayReceiveSession(agentOne, AGENT_ONE_URL, Certs.b))
+    }
+
+    @Test fun anUnreachableAgentReleasesTheSwitchAfterTheExpiryTime() {
+        var time = 1_000L
+        val hold = RemoteControlHold { time }
+        assertFalse(hold.releaseFailed(agentOne.agentId))
+        time += RemoteControlHold.CONTROL_EXPIRY_MS - 1
+        assertFalse(hold.releaseFailed(agentOne.agentId))
+        time += 1
+        assertTrue(hold.releaseFailed(agentOne.agentId))
+        assertFalse(hold.releaseFailed(agentTwo.agentId))
+        hold.clear()
+        assertFalse(hold.releaseFailed(agentTwo.agentId))
+    }
+}

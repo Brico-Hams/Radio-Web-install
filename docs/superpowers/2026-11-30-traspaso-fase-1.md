@@ -208,10 +208,14 @@ las protecciones y repetir 5 veces las nuevas. Después hay que pedir otra revis
   el cambio. Al quitar la estación que tenía el control sin confirmación, se bloquean los cambios 35 s.
 - Pruebas:
   - Lógica pura (vectores compartidos, enlaces, cliente con agente falso, almacén): PASS en JVM local con un stub de
-    preferencias (24/24). Transporte con pin contra un servidor TLS local: PASS (pin erróneo, ningún byte llega).
+    preferencias. Transporte con pin contra un servidor TLS local: PASS (pin erróneo, ningún byte llega).
   - Consola con Playwright: no llama a la API antes de recibir la sesión, rechaza una sesión mal formada, renueva el
     flujo de eventos y no guarda la sesión. PASS.
-  - Pruebas Robolectric, lint y compilación de Android: solo en CI (NOT RUN en la nube).
+  - Pruebas Robolectric, lint y compilación de Android: PASS en el CI del PR 20 (`91cc1bc`).
+  - Revisión independiente: APROBADA con recomendaciones. A1 (pruebas contra un servidor TLS real y de la decisión
+    ante un certificado distinto), A2 (un agente apagado deja abrir otra estación 35 s después del primer intento
+    fallido) y A3 (una segunda invitación del mismo agente con un alta pendiente se rechaza y no borra su clave):
+    aplicadas. JVM local 30/30; quitar la comprobación del pin hace fallar la prueba TLS.
   - Android Keystore en un móvil real: NOT RUN (hace falta permiso del propietario).
 - **Pendientes:**
   1. T8-1: el agente que tiene el control solo se recuerda mientras la pantalla existe (igual que T7-5).

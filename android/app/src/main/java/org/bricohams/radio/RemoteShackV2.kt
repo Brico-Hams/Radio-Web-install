@@ -204,6 +204,13 @@ object RemoteAuthV2 {
         return uri.host.equals(agent.host, ignoreCase = true) && port == agent.port
     }
 
+    /** WebView TLS errors on a v2 station: proceed only on its own origin and with its pinned key. */
+    fun maySkipCertificateError(agent: RemoteAgentV2, url: String?, cert: X509Certificate?): Boolean {
+        if (cert == null || !sameOrigin(agent, url)) return false
+        val pin = try { spkiPin(cert) } catch (error: RuntimeException) { return false }
+        return MessageDigest.isEqual(pin.toByteArray(Charsets.US_ASCII), agent.spki.toByteArray(Charsets.US_ASCII))
+    }
+
     /** The session is only handed to an approved station's page, on its origin, showing its own key. */
     fun mayReceiveSession(target: RemoteTarget?, url: String?, cert: X509Certificate?): Boolean {
         if (target !is RemoteAgentV2 || !target.active || cert == null || !sameOrigin(target, url)) return false
@@ -410,4 +417,23 @@ class RemoteSessionGate {
     fun begin(target: RemoteTarget?): Int { ticket += 1; this.target = target; return ticket }
     fun accept(ticket: Int, target: RemoteTarget?): Boolean = ticket == this.ticket && target != null && target == this.target
     fun cancel() { ticket += 1; target = null }
+}
+
+/**
+ * When the previous agent cannot confirm its release (switched off, out of reach), another station may open once the
+ * agent has surely dropped the control on its own: 35 s after the first failed attempt, as when a station is removed.
+ */
+class RemoteControlHold(private val now: () -> Long) {
+    companion object { const val CONTROL_EXPIRY_MS = 35_000L }
+    private var agentId: String? = null
+    private var since = 0L
+
+    /** Records a failed release; true once that agent has been unreachable for the whole expiry time. */
+    fun releaseFailed(previous: String): Boolean {
+        val time = now()
+        if (agentId != previous) { agentId = previous; since = time }
+        return time - since >= CONTROL_EXPIRY_MS
+    }
+
+    fun clear() { agentId = null }
 }

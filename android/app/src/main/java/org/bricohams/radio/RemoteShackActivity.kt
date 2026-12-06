@@ -58,6 +58,7 @@ class RemoteShackActivity : LocalizedActivity() {
     private var busy = false
     private var pageLoaded = false
     private val gate = RemoteSessionGate()
+    private val hold = RemoteControlHold { SystemClock.elapsedRealtime() }
     private val handler = Handler(Looper.getMainLooper())
     private var renewTask: Runnable? = null
     private val worker = Executors.newSingleThreadExecutor()
@@ -68,7 +69,7 @@ class RemoteShackActivity : LocalizedActivity() {
         private const val MIC_REQUEST = 72
         private const val RENEW_BEFORE_MS = 120_000L
         private const val RETRY_MS = 15_000L
-        private const val CONTROL_EXPIRY_MS = 35_000L
+        private const val CONTROL_EXPIRY_MS = RemoteControlHold.CONTROL_EXPIRY_MS
         /** Tests only. */
         internal var keysForTest: DeviceKeys? = null
         internal var transportForTest: RemoteTransportV2? = null
@@ -145,7 +146,8 @@ class RemoteShackActivity : LocalizedActivity() {
         busy = true
         background({ client.mayOpen(previous, target) }) { result ->
             busy = false
-            if (result.getOrDefault(false)) { controlAgent = null; open(target) }
+            // An agent that stays unreachable for the whole expiry time has dropped the control on its own.
+            if (result.getOrDefault(false) || hold.releaseFailed(previous.agentId)) { hold.clear(); controlAgent = null; open(target) }
             else showStatus(getString(R.string.remote_switch_refused))
         }
     }
@@ -163,8 +165,10 @@ class RemoteShackActivity : LocalizedActivity() {
 
     private fun startEnrol() {
         val link = stagedV2 ?: return
-        if (RemoteShackStore.agents(this).any { it.agentId == link.agentId && it.active }) {
-            showStatus(getString(R.string.remote_already_saved))
+        val saved = RemoteShackStore.agents(this).firstOrNull { it.agentId == link.agentId }
+        if (saved != null) {
+            // A pending enrolment keeps its key: it has to be cancelled before another invitation of that agent.
+            showStatus(getString(if (saved.active) R.string.remote_already_saved else R.string.remote_enrol_pending_exists))
             return
         }
         if (busy) return
@@ -473,10 +477,7 @@ class RemoteShackActivity : LocalizedActivity() {
             override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
                 // v2: the agent's key is pinned, so a renewed certificate with the same key is still accepted.
                 if (current is RemoteAgentV2) {
-                    val cert = error.certificate?.let { x509(it) }
-                    val pin = cert?.let { RemoteAuthV2.spkiPin(it) }
-                    if (pin != null && RemoteAuthV2.sameOrigin(current, error.url) &&
-                        MessageDigest.isEqual(pin.toByteArray(), current.spki.toByteArray())) {
+                    if (RemoteAuthV2.maySkipCertificateError(current, error.url, error.certificate?.let { x509(it) })) {
                         handler.proceed()
                     } else {
                         handler.cancel()

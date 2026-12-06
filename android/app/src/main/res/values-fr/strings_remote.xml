@@ -51,4 +51,5 @@
     <string name="remote_connect_failed">Impossible de joindre l’agent. Vérifiez le réseau et l’adresse.</string>
     <string name="remote_session_failed">Impossible d’ouvrir une session avec l’agent. Nouvel essai dans quelques secondes.</string>
     <string name="remote_switch_refused">La station précédente n’a pas confirmé avoir libéré la radio. Réessayez dans quelques secondes.</string>
+    <string name="remote_enrol_pending_exists">Cette station a une inscription en attente. Annulez-la dans la liste avant d’utiliser une autre invitation.</string>
 </resources>
