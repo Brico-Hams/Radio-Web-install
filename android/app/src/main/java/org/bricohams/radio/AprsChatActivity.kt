@@ -262,7 +262,13 @@ class AprsChatActivity : LocalizedActivity() {
                 runOnUiThread { if (found.add(address)) devices.addView(Brand.button(this, getString(R.string.rt950_device, address), false) { connectBle(address) }) }
             }
             notice.setText(R.string.rt950_scanning)
-            mainHandler.postDelayed({ stopScan?.invoke(); stopScan = null }, SCAN_MS)
+            val scan = stopScan
+            mainHandler.postDelayed({
+                if (stopScan === scan) {
+                    stopScan?.invoke(); stopScan = null
+                    notice.setText(if (found.isEmpty()) R.string.ble_scan_none else R.string.ble_scan_done)
+                }
+            }, SCAN_MS)
         } catch (error: IOException) {
             notice.text = errorText(error)
         }

@@ -329,7 +329,13 @@ class RtS10Activity : LocalizedActivity() {
                 }
             }
             notice.setText(R.string.rts10_scanning)
-            mainHandler.postDelayed({ stopScan?.invoke(); stopScan = null }, SCAN_MS)
+            val scan = stopScan
+            mainHandler.postDelayed({
+                if (stopScan === scan) {
+                    stopScan?.invoke(); stopScan = null
+                    notice.setText(if (found.isEmpty()) R.string.ble_scan_none else R.string.ble_scan_done)
+                }
+            }, SCAN_MS)
         } catch (error: Exception) {
             notice.text = errorText(error)
         }

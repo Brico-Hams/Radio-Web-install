@@ -431,3 +431,6 @@ object ChannelTemplates {
     private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
     private fun JSONArray.strings() = (0 until length()).map { getString(it) }
 }
+
+fun ChannelTemplates.Country.displayName(locale: java.util.Locale): String =
+    java.util.Locale("", code).getDisplayCountry(locale).takeIf { it.isNotEmpty() && it != code } ?: name

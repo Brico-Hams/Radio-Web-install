@@ -23,6 +23,14 @@ class OtaFlavorTest {
         assertEquals(isGithub, BuildConfig.OTA_ENABLED)
     }
 
+    @Test fun automaticCheckIsOffUntilTheUserEnablesIt() {
+        val context = RuntimeEnvironment.getApplication()
+        context.getSharedPreferences("ota", Context.MODE_PRIVATE).edit().clear().commit()
+        assertFalse(OtaPlatform.autoCheckEnabled(context))
+        OtaPlatform.setAutoCheck(context, true)
+        assertTrue(OtaPlatform.autoCheckEnabled(context))
+    }
+
     @Test fun updaterIsOnlyCreatedWhenEnabled() {
         val context = RuntimeEnvironment.getApplication()
         if (OtaConfig.enabled) {

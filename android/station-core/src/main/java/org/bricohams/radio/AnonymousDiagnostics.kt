@@ -83,7 +83,10 @@ object AnonymousDiagnostics {
         retryDelay.set(60000)
     }
 
-    @Synchronized fun initialize(context: Context, component: String, version: String) {
+    @Synchronized fun initialize(context: Context, component: String, rawVersion: String) {
+        // Report only the leading x.y.z so suffixed builds (1.7.0-beta) do not crash Application.onCreate.
+        val version = Regex("^\\d{1,4}\\.\\d{1,4}\\.\\d{1,4}").find(rawVersion)?.value
+            ?: throw IllegalArgumentException("Invalid diagnostic component or version")
         val application = context.applicationContext
         if (owner === application) {
             require(this.component == component && this.version == version) {
@@ -92,7 +95,7 @@ object AnonymousDiagnostics {
             return
         }
         val definition = JSONObject(context.assets.open("diagnostic-contract.json").bufferedReader().use { it.readText() })
-        require(component in values("components", definition) && version.matches(versionFormat)) {
+        require(component in values("components", definition)) {
             "Invalid diagnostic component or version"
         }
         val previous = database

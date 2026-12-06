@@ -91,7 +91,7 @@ class SatelliteActivityTest {
         val controller = Robolectric.buildActivity(SatelliteActivity::class.java).setup()
         try {
             val activity = controller.get()
-            assertTrue(text(activity).contains("Sin satelites"))
+            assertTrue(text(activity).contains("Sin satélites"))
             // Opening the screen starts the download; a second tap must not duplicate it.
             click(activity, "Actualizar TLE y frecuencias")
             allowDownload.countDown()
@@ -108,7 +108,7 @@ class SatelliteActivityTest {
             assertDenseTrack(radar.track)
             assertTrue(text(activity).contains("437.8000 MHz  FM  Repeater"))
             click(activity, MORE_SHOW)
-            click(activity, "Conectar CAT: Doppler, SSTV y grabacion")
+            click(activity, "Conectar CAT: Doppler, SSTV y grabación")
             val intent = shadowOf(activity).nextStartedActivity
             assertEquals(CatActivity::class.java.name, intent.component?.className)
             val plan = SatellitePlanJson.decode(requireNotNull(intent.getStringExtra("satellite-plan")))
@@ -124,7 +124,7 @@ class SatelliteActivityTest {
             assertEquals(tle.line1, rotorPlan.tle.line1)
             assertEquals(plan.pass.aos.time, rotorPlan.pass.aos.time)
             activity.findViewById<EditText>(R.id.satellite_downlink).setText("200")
-            click(activity, "Conectar CAT: Doppler, SSTV y grabacion")
+            click(activity, "Conectar CAT: Doppler, SSTV y grabación")
             assertNull(shadowOf(activity).nextStartedActivity)
             click(activity, "Mapa")
             idle(activity)
@@ -256,7 +256,7 @@ class SatelliteActivityTest {
             val activity = controller.get()
             idle(activity)
             assertEquals(1, all(activity).filterIsInstance<WorldMapView>().single().satellites.size)
-            click(activity, "Catalogo")
+            click(activity, "Catálogo")
             click(activity, "Ninguno")
             click(activity, "Mapa")
             idle(activity)
@@ -266,7 +266,7 @@ class SatelliteActivityTest {
         try {
             idle(controller.get())
             assertTrue(all(controller.get()).filterIsInstance<WorldMapView>().single().satellites.isEmpty())
-            assertTrue(text(controller.get()), text(controller.get()).contains("Ningun satelite elegido"))
+            assertTrue(text(controller.get()), text(controller.get()).contains("Ningún satélite elegido"))
         } finally { controller.pause().stop().destroy() }
     }
 
@@ -302,14 +302,14 @@ class SatelliteActivityTest {
         try {
             val activity = controller.get()
             idle(activity)
-            click(activity, "Catalogo")
+            click(activity, "Catálogo")
             val box = all(activity).filterIsInstance<CheckBox>().single()
             assertTrue(box.text.toString(), box.isChecked && box.text.startsWith("25544 - ISS"))
             activity.findViewById<EditText>(R.id.satellite_search).setText("nothing")
             assertTrue(all(activity).filterIsInstance<CheckBox>().isEmpty())
             click(activity, "Ninguno")
             click(activity, "Pases")
-            assertTrue(text(activity).contains("Ningun satelite elegido"))
+            assertTrue(text(activity).contains("Ningún satélite elegido"))
             click(activity, "Ajustes")
             assertTrue(text(activity), text(activity).contains("1 min 30 s"))
             activity.findViewById<EditText>(R.id.satellite_latitude).setText("")
