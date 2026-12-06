@@ -100,6 +100,24 @@
 
 Los ajustes del móvil que se tocaron durante la prueba quedaron restaurados: rotación automática y letra al 100 %. La app `org.bricohams.radicodex.qa` sigue instalada para seguir probando; para quitarla basta con `adb uninstall org.bricohams.radicodex.qa`.
 
+## Reverificación independiente (6 de diciembre, 18:20-18:37)
+Segunda pasada sobre `5a08dc74` (cabeza del PR), con un APK recompilado desde cero, instalado como `org.bricohams.radicodex.qa` tras borrar sus datos, en el mismo SM-G780G por adb Wi-Fi. No se tocó ninguna otra app ni se conectó a la radio.
+
+| Comprobación | Resultado |
+|---|---|
+| Unitarias `:app` githubDebug | 725 / 725 OK |
+| Unitarias `:station-core` y `:station-agent` (variantes debug y release) | 6 / 6 y 18 / 18 OK |
+| `connectedGithubDebugAndroidTest` en el SM-G780G | 3 / 3 OK |
+| B1 | Sistema `es-ES,en-US`, idioma de la app en «Idioma del sistema»: onboarding e inicio en español. OK |
+| B3 | Ferrite Link, «Buscar radio»: el escaneo se para a los 15 s y el estado pasa de «Buscando…» a «Búsqueda terminada. Elige una radio de la lista.» (aparece la RT-950). OK |
+| B4 | Clave `zz12`: «Clave no válida: deben ser 64 caracteres hexadecimales de una clave pública Ed25519.» OK |
+| B5 | «Alcance y privacidad» con tildes («búsqueda», «importación», «exportación»). OK |
+| O2 | Los 70 países de las plantillas, en español («Reino Unido», «Alemania», «Países Bajos»). OK |
+| O4 | Instalación nueva: «Buscar actualizaciones automáticamente» desactivado. OK |
+| Cierres y ANR | Ninguno en `logcat -b crash` ni en `am_crash`/`am_anr`. OK |
+
+B2 no se repitió en el móvil: el APK lleva `versionName 1.6.0`; lo cubre la prueba de `SharedDiagnosticsTest`, que pasa.
+
 ## Pendiente (necesita al usuario)
 1. **RT-950 por BLE:** el enlace BLE funciona, pero la radio no responde al saludo de clonado `PROGRAMBT9000U`. Comprobar con el firmware de serie, o con el cable y CHIRP, si la radio atiende la clonación por Bluetooth. Tras una sesión de clonado conviene reiniciar la radio, porque el KISS puede quedar mudo.
 2. **Estación remota en vivo:** hace falta un host HTTPS con un certificado de confianza. El agente `remote-station` sin `--ptt-config` deja el PTT desactivado.
