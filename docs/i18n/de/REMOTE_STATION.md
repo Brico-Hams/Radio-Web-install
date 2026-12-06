@@ -548,3 +548,29 @@ Softwareschutz ersetzt keine physischen Verriegelungen. Prüfe RX immer am Funkg
 | Radtel RT-S10 | ble · `Profile.kt` | Quelle ausstehend | kein Audiopfad | nein |
 | AnyTone D878 | keine Verbindung · `Profile.kt` | Quelle ausstehend | kein Audiopfad | nein |
 | KISS TNC | Netzwerk · `Profile.kt` | Quelle ausstehend | kein Audiopfad | nein |
+## Mehrbenutzer-Modus v2 (Phase 1, nur Empfang)
+
+Im Modus v2 können mehrere Operatoren, jeder mit eigenen Clients (Browser, Desktop oder Android), eine oder mehrere
+Stationen hören. **In Phase 1 ist TX immer aus**, auch wenn TX-Rechte vergeben oder eine Option eingeschaltet wird: Der
+Agent lehnt sie ab („TX no disponible en este modo.“). Stopps (PTT, Rotor, Zubehör) werden immer von jeder gültigen
+Sitzung angenommen.
+
+- **Aktivierung.** Erfolgt am Stations-PC auf der lokalen Verwaltungsseite mit einer Administrator-PIN. Dabei wird eine
+  Sicherung gespeichert, die Station mit dem aktuellen Gerät angelegt und TX bleibt aus.
+- **Bisherige Clients verlieren den Zugang.** Das Besitzer-Token und die Gastlinks des alten Modus funktionieren nicht
+  mehr. Jeder Client meldet sich mit einem Einmal-Link neu an (er läuft nach 5 Minuten ab), und der Administrator prüft
+  am PC, dass die 6-stellige Nummer mit der des Clients übereinstimmt.
+- **Sicherungen.** Sie sind mit einem Passwort verschlüsselt. Standardmäßig enthalten sie den privaten Schlüssel des
+  Agenten nicht.
+- **Wiederherstellung.** Nur am PC und bei gestopptem Agenten. Alle Clients bleiben gesperrt, bis der Administrator sie
+  bestätigt, TX bleibt aus, und eine alte Sicherung gibt einem widerrufenen Client keinen Zugang zurück.
+- **Zurück zum alten Modus.** Am PC die bei der Aktivierung von v2 erstellte Sicherung wiederherstellen, mit TX aus.
+- **Schlüsselschutz.** Jeder Client hat pro Agent einen Schlüssel, der das Gerät nie verlässt: unter Windows mit DPAPI
+  geschützt; unter Linux und macOS in einer Datei, die nur der Benutzer lesen kann (0600); unter Android im Android
+  Keystore (nicht exportierbar). Beim Entfernen einer Station wird ihr Schlüssel gelöscht.
+- **Adressänderung.** Der Client erkennt den Agenten an seinem Schlüssel, nicht an der IP. Ändert sich die Adresse, wird
+  sie im Client korrigiert und die Anmeldung bleibt erhalten. Ein Gerät mit anderem Schlüssel an der alten Adresse
+  erhält keine Daten.
+- **Warnung.** Der Agent nimmt nur Verbindungen aus dem Subnetz des gewählten LAN an, **erkennt aber keine Weiterleitung
+  von einem anderen Gerät in diesem LAN** (zum Beispiel ein Router oder ein PC, der Ports aus dem Internet weiterleitet).
+  Den Port des Agenten nicht außerhalb des LAN freigeben.
