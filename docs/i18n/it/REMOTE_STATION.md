@@ -564,7 +564,8 @@ qualsiasi sessione valida.
 - **Ripristino.** Solo sul PC e con l’agente fermo. Tutti i client restano sospesi finché l’amministratore non li
   conferma, la TX resta spenta e una copia vecchia non restituisce l’accesso a un client revocato.
 - **Tornare alla modalità precedente.** Ripristinare sul PC la copia fatta all’attivazione della modalità v2, con la TX
-  spenta.
+  spenta. Viene creato un nuovo token del proprietario (quello vecchio non è nella copia) e gli ospiti non tornano:
+  vanno invitati di nuovo.
 - **Protezione delle chiavi.** Ogni client ha una chiave per agente che non lascia il dispositivo: su Windows protetta
   con DPAPI; su Linux e macOS in un file leggibile solo dall’utente (0600); su Android nell’Android Keystore (non
   esportabile). Rimuovere una stazione cancella la sua chiave.

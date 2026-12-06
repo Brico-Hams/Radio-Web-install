@@ -66,7 +66,14 @@
       const name = station.host ? `${station.host}:${station.port}` : station.agentId;
       item.append(el("span", name, { translate: "no" }), el("span", STATES[station.state] || station.state, { class: "admin-badge" }));
       if (station.state === "active") item.append(button("Abrir", async () => openConsole(station.agentId), `Abrir ${name}`));
-      if (station.state === "pending") item.append(el("span", station.number, { translate: "no", class: "admin-number" }));
+      if (station.state === "pending") {
+        item.append(el("span", station.number, { translate: "no", class: "admin-number" }),
+          button("Comprobar alta", async () => {
+            const state = await checkEnrolment(station.agentId);
+            status(state === "pending" ? "El administrador aún no ha confirmado el alta." : STATE_TEXT(state));
+            await refresh();
+          }, `Comprobar el alta de ${name}`));
+      }
       if (station.state !== "damaged") {
         const host = el("input", undefined, { type: "text", id: `host-${station.agentId}`, value: station.host, autocomplete: "off", spellcheck: "false" });
         const port = el("input", undefined, { type: "number", id: `port-${station.agentId}`, value: String(station.port), min: "1", max: "65535" });
@@ -86,6 +93,19 @@
     }
   }
 
+  const STATE_TEXT = state => (state === "active" ? "Alta confirmada. Ya puedes abrir la estación." : "El alta no se ha completado.");
+  const checkEnrolment = async agentId => (await api("POST", "api/remote-client/enroll-state", { agentId })).state;
+
+  // An enrolment left pending when the page was closed: each one is asked once when the page opens.
+  async function resumePending() {
+    const { stations } = await api("GET", "api/remote-client/stations");
+    let changed = false;
+    for (const station of stations.filter(item => item.state === "pending")) {
+      try { if (await checkEnrolment(station.agentId) !== "pending") changed = true; } catch { /* the button can ask again */ }
+    }
+    if (changed) await refresh();
+  }
+
   // Asks every few seconds while the administrator confirms; it stops by itself after ten minutes.
   function watch(agentId) {
     clearInterval(polling);
@@ -95,7 +115,7 @@
       if (state !== "pending" || Date.now() > until) {
         clearInterval(polling);
         $("add-pending").hidden = true;
-        status(state === "active" ? "Alta confirmada. Ya puedes abrir la estación." : "El alta no se ha completado.");
+        status(STATE_TEXT(state));
         await refresh();
       }
     }), 3000);
@@ -113,5 +133,6 @@
       watch(agentId);
     }));
     await refresh();
+    await resumePending();
   }), { once: true });
 })();

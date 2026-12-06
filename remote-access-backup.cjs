@@ -397,7 +397,7 @@ function leaveV2({ dir, file, password, now, randomBytes = crypto.randomBytes, a
   delete legacy.accessMode;
   delete legacy.lanInterface;
   // A new owner key: the old one is not in the backup, and guests are not brought back.
-  Object.assign(legacy, { token: randomBytes(32).toString("hex"), txEnabled: false });
+  Object.assign(legacy, { token: randomBytes(32).toString("base64url"), txEnabled: false });
   let stationBytes = null;
   if (typeof backup.files[STATION_FILE] === "string") {
     let station;

@@ -254,8 +254,8 @@ las protecciones y repetir 5 veces las nuevas. Después hay que pedir otra revis
   ponerles un límite de tiempo por petición en la fase 2a.
 - Revisión independiente en `758717c`: APROBADA. Las tareas 4 a 9 cumplen las restricciones de la fase 1 (en producción
   nadie pasa `txGate` y `parseArgs` rechaza `--tx-gate`). Puntos menores para la fase 2a:
-  1. T9-A: el borrado de la sesión tras un 401 en el WebSocket de audio no tiene prueba propia.
-  2. T9-B: la E2E no busca en la salida los tokens de sesión ni la clave local del cliente.
-  3. T9-C: la ayuda de «Volver al modo antiguo» debe avisar de que se crea una clave de propietario nueva y de que los
+  1. T9-A: hecho, prueba en `tests/remote-client.test.cjs` (un 401 en el audio borra la sesión guardada).
+  2. T9-B: hecho, la E2E busca también las sesiones vivas y la clave local de cada cliente.
+  3. T9-C: hecho, la ayuda (5 idiomas) avisa de que se crea un token de propietario nuevo y de que los
      invitados no vuelven.
   4. T9-D: la prueba de cierre forzado solo cubre el archivo de acceso.

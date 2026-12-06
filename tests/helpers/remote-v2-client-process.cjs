@@ -34,6 +34,16 @@ const commands = {
   enroll: async ({ link }) => client.enroll(link),
   enrollState: ({ agentId }) => client.enrollState(agentId),
   list: () => client.list(),
+  // Test only: the local key and the live agent sessions, so the parent can check that none of them is ever printed or
+  // written to a file. They travel only over this IPC channel.
+  secrets: async () => {
+    const values = [localKey];
+    for (const station of client.list()) {
+      if (station.state !== "active") continue;
+      try { values.push(await client.session(station.agentId)); } catch { /* no session now */ }
+    }
+    return values;
+  },
   updateAddress: ({ agentId, host, port }) => { client.updateAddress(agentId, { host, port }); return true; },
   open: async ({ agentId }) => {
     try { await client.open(agentId); return { ok: true }; } catch (error) { return { ok: false, code: error.code }; }
