@@ -166,3 +166,16 @@ las protecciones y repetir 5 veces las nuevas. Después hay que pedir otra revis
      protecciones de F1 con la puerta abierta.
   2. Parada de CW según el perfil de radio (comprobar `W KY00; 0` en la FTX-1 y equivalentes).
   3. Documentar para la consola la respuesta de una parada (sin `state` si el cliente no puede escuchar).
+
+## Estado 2026-12-06 (PR #17, tarea 6)
+
+- Tarea 6 en `claude/multiop-task-6`: copias cifradas de acceso, activación, restauración y salida de v2, servidor y
+  página de administración local. Revisión independiente: cambios pedidos en `536d96b`, corregidos H1-H6 en
+  `e362ec3` y aprobada en la re-revisión. Nada de la tarea 6 habilita TX; la ruta de permisos rechaza `transmit`,
+  `reserve` y `maxPowerW`.
+- **Pendientes que deben resolverse antes de que exista TX (fase 2a):**
+  1. H7: mientras no hay PIN, cualquier proceso o usuario local del PC puede crear el primero. Pedir el PIN en la
+     activación o usar un código de un solo uso mostrado en la consola.
+  2. H8: el bloqueo `remote-agent.lock` solo detecta agentes v2. Un agente del modo antiguo en otro proceso no impide
+     activar ni restaurar desde la línea de comandos.
+  3. La ruta de permisos debe seguir rechazando TX hasta que la fase 2a añada su propia comprobación y pruebas.
