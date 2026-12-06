@@ -27,7 +27,7 @@
     "pendiente en la radio", "ocupado", "no encontrado", "invalido", "cancelado"];
   const FD = Object.freeze({ HDR: 10, BLOCK: 4096, ACK: 0x06, NAK: 0x15, CAN: 0x18, B: 0x42, E: 0x45 });
   const BOOT = Object.freeze({ HELLO: 0x0A, MODEL: 0x02, COUNT: 0x04, DATA: 0x03, END: 0x45, PROBE: 0x42, ACK: 0x06, BLOCK: 1024,
-    MODEL_OFF: 0x3E0, MODEL_TAG: "RT-950      ", MAX: 0xFD000 + 0x400 });
+    MODEL_OFF: 0x3E0, MODEL_OFF_BOOT_BTF: 0xBE0, KEY_OFF: 0x400, MODEL_TAG: "RT-950      ", MAX: 0xFD000 + 0x400 });
   const BOOT_RESULTS = { 0x06: "ok", 0xE1: "trama o longitud erronea", 0xE2: "bloque fuera de orden", 0xE3: "fallo al escribir la Flash",
     0xE5: "orden no valida ahora", 0xE6: "modelo rechazado" };
   const READER_MARK = "fdump <addr> <len>";
@@ -36,6 +36,7 @@
   const FERRITE_RELEASE_PUBKEY = "RWQbhRdY9EcsW+Has6GdiIJMPCVPZltho1Lv4lkOpBYls0fxgxZ6Tvai";
   const CONFIRM_READER = "CARGAR LECTOR Y REINSTALAR FERRITE";
   const CONFIRM_REINSTALL = "REINSTALAR FERRITE";
+  const CONFIRM_OTHER = "REINSTALAR OTRA VERSION";
 
   class BackupError extends Error { constructor(code, msg) { super(msg || code); this.code = code; } }
   const fail = (code, msg) => { throw new BackupError(code, msg); };
@@ -188,6 +189,9 @@
     const b = btf instanceof Uint8Array ? btf : new Uint8Array(btf);
     if (b.length < 0x800 || b.length > BOOT.MAX) return { ok: false, kind: "unknown", reason: "Tamano impropio de un .btf del RT-950 Pro." };
     if (asText(b, BOOT.MODEL_OFF, BOOT.MODEL_OFF + 12) !== BOOT.MODEL_TAG) return { ok: false, kind: "unknown", reason: "La etiqueta de modelo no es la del RT-950 (0x3E0)." };
+    // btf.check_image: the tag the bootloader checks at every power-on (image 0x7E0, file 0xBE0) and Ferrite's all-zero key
+    if (asText(b, BOOT.MODEL_OFF_BOOT_BTF, BOOT.MODEL_OFF_BOOT_BTF + 12) !== BOOT.MODEL_TAG) return { ok: false, kind: "unknown", reason: "Falta la etiqueta RT-950 de arranque (0x7E0 de la imagen): la radio mostraria «Firmware Error!»." };
+    if (b.subarray(BOOT.KEY_OFF, BOOT.KEY_OFF + 16).some(x => x !== 0)) return { ok: false, kind: "unknown", reason: "La clave del .btf no es la clave cero de las imagenes Ferrite." };
     if (contains(b, "Ferrite restorer")) return { ok: false, kind: "restorer", reason: "Es el restaurador de stock de Ferrite, no el lector: no se usa aqui." };
     const reader = contains(b, READER_MARK) && contains(b, "Ferrite reader"), ferrite = contains(b, FERRITE_MARK);
     return { ok: reader !== ferrite, kind: reader ? "reader" : ferrite ? "ferrite" : "unknown", size: b.length, sha256: sha256Hex(b),
@@ -450,6 +454,7 @@
   }
   function parseHello(d) {
     if (d.length < 4) fail("bad_hello", "HELLO incompleto.");
+    if (d[0] !== 1) fail("bad_protocol", `Ferrite habla el protocolo Link ${d[0]}; este cliente habla el 1.`);
     const n = d[3], version = d.length >= 4 + n ? asText(d, 4, 4 + n) : "";
     const build = d[4 + n], caps = d[5 + n];
     const kinds = ["RX", "TX", "TX-dry", "TX-dry-on"];
@@ -564,7 +569,7 @@
         onProgress(seq + 1, blocks.length);
       }
       const end = await this.command(BOOT.END);
-      return { blocks: blocks.length, endAck: end === BOOT.ACK };
+      return { blocks: blocks.length, endAck: end === BOOT.ACK, warning: end === BOOT.ACK ? "" : "El bootloader no confirmo el final (END): comprueba que la radio arranca." };
     }
   }
 
@@ -591,7 +596,7 @@
    *  7. Ferrite answers HELLO with the same version. A failure after step 3 reports where the radio is and how to recover.
    */
   async function fullBackupWithReader(wire, { readerBtf, readerSig, ffw, confirmation, saveBackup, onStep = () => {}, onProgress = () => {},
-    allowUnsigned = false, pubkey = FERRITE_RELEASE_PUBKEY, inflate = browserInflate, timing = {} } = {}) {
+    allowUnsigned = false, allowNonRelease = false, onIdentity = () => {}, pubkey = FERRITE_RELEASE_PUBKEY, inflate = browserInflate, timing = {} } = {}) {
     onStep("check-files");
     const rd = checkReader(readerBtf, readerSig, { pubkey, allowUnsigned });
     if (!rd.ok) fail("reader_refused", "Lector rechazado: " + rd.problems.join(" "));
@@ -604,10 +609,14 @@
     const before = await link.hello();
     const want = "v" + String(fw.manifest.version || "").replace(/^v/, "");
     if (before.version !== want) fail("version_mismatch", `La radio tiene Ferrite ${before.version} y el .ffw es ${want}: usa el .ffw de la version instalada.`);
+    const build = buildProblem(before, fw.manifest, allowNonRelease);
+    if (build) fail("build_mismatch", build);
     if (confirmation !== CONFIRM_READER) fail("not_confirmed", `Escribe exactamente «${CONFIRM_READER}» para autorizar la escritura de firmware.`);
-    const state = { radio: "ferrite", before, uid: null };
-    const where = () => ({ ferrite: "Ferrite sigue instalado.", boot: "La radio esta en el bootloader: reinstala Ferrite con «Reinstalar Ferrite».",
-      reader: "La radio ejecuta el lector (sin Ferrite): reinstala Ferrite con «Reinstalar Ferrite».", unknown: "Estado incierto: apaga y enciende la radio y reinstala Ferrite con «Reinstalar Ferrite»." })[state.radio];
+    const state = { radio: "ferrite", before, uid: null, saved: false };
+    const identity = { version: before.version, kind: before.kind, ffwSha256: sha256Hex(ffw), ffwVersion: fw.manifest.version, ffwKind: fw.manifest.kind, at: new Date().toISOString() };
+    await onIdentity(identity); // kept by the caller (localStorage) so a later «Reinstalar Ferrite» can insist on the same build
+    const where = () => radioStateText(state.radio, state.saved);
+    const warnings = [];
     try {
       onStep("reboot");
       await link.reboot();
@@ -616,7 +625,8 @@
       if (!(await boot.enter())) fail("no_bootloader", "El bootloader no respondio (apaga y enciende la radio mientras espera).");
       state.radio = "boot";
       onStep("flash-reader");
-      await boot.flash(readerBtf, { onProgress: (i, n) => onProgress("reader", i, n) });
+      const r1 = await boot.flash(readerBtf, { onProgress: (i, n) => onProgress("reader", i, n) });
+      if (r1.warning) warnings.push(r1.warning);
       state.radio = "unknown";
       if (!(await waitReader(wire, timing.readerWaitMs ?? 20000))) fail("no_reader", "El lector no arranco tras instalarlo.");
       state.radio = "reader";
@@ -625,13 +635,15 @@
       onStep("save");
       const saved = await saveBackup(backup.fbin, backup);
       if (saved !== true) fail("not_saved", "La copia no se confirmo como guardada: no se reinstala nada hasta guardarla.");
+      state.saved = true;
       onStep("reboot-reader");
       await new ReaderClient(wire).reboot();
       state.radio = "unknown";
       if (!(await boot.enter())) fail("no_bootloader", "El bootloader no respondio tras el lector.");
       state.radio = "boot";
       onStep("flash-ferrite");
-      await boot.flash(fw.btf, { onProgress: (i, n) => onProgress("ferrite", i, n) });
+      const r2 = await boot.flash(fw.btf, { onProgress: (i, n) => onProgress("ferrite", i, n) });
+      if (r2.warning) warnings.push(r2.warning);
       state.radio = "unknown";
       onStep("hello-after");
       const after = await waitFerrite(wire, timing.ferriteWaitMs ?? 45000, { retryMs: timing.retryMs });
@@ -639,30 +651,61 @@
       state.radio = "ferrite";
       if (after.version !== before.version) fail("version_after", `Ferrite responde ${after.version}, se esperaba ${before.version}.`);
       onStep("done");
-      return { ...backup, ferriteBefore: before, ferriteAfter: after };
+      return { ...backup, warnings: [...backup.warnings, ...warnings], ferriteBefore: before, ferriteAfter: after, identity };
     } catch (e) {
-      if (e instanceof BackupError) e.message += " " + where();
-      e.radioState = state.radio;
-      throw e;
+      // Any error after the REBOOT (ours, a cancelled save dialog, a lost port) says where the radio is and what to do.
+      const err = e instanceof Error ? e : new Error(String(e));
+      if (!err.radioState) { err.message += " " + where(); err.radioState = state.radio; err.backupSaved = state.saved; }
+      throw err;
     }
   }
 
+  /** Where the radio was left and what to do next, for any failure after Ferrite was rebooted. */
+  function radioStateText(radio, saved = false) {
+    return ({
+      ferrite: "Ferrite sigue instalado.",
+      boot: "La radio esta en el bootloader: reinstala Ferrite con «Reinstalar Ferrite».",
+      reader: saved ? "La radio ejecuta el lector (sin Ferrite) y la copia esta guardada: reinstala Ferrite con «Reinstalar Ferrite»."
+        : "La radio ejecuta el lector (sin Ferrite) y la copia NO esta guardada: repite «Leer con el lector ya cargado» y guarda el .fbin; despues «Reinstalar Ferrite».",
+      unknown: "Estado incierto: apaga y enciende la radio y usa «Reinstalar Ferrite»; si responde el lector y no tienes la copia, primero «Leer con el lector ya cargado»."
+    })[radio] || "";
+  }
+  /** A1: the .ffw's build kind must be the one running (Ferrite SOLO-RX never gets a TX image, nor the reverse); bench,
+   *  unofficial and dry-TX test builds are refused unless explicitly allowed. "" when fine. */
+  function buildProblem(hello, manifest, allowNonRelease = false) {
+    const k = String(manifest.kind || "").toLowerCase();
+    const want = k === "rx" ? ["RX"] : k === "tx" ? ["TX", "TX-dry-on"] : [];
+    if (!want.length) return `El .ffw declara el tipo «${manifest.kind}»: solo se admiten rx (SOLO-RX) o tx.`;
+    if (!want.includes(hello.kind)) return `La radio ejecuta Ferrite ${hello.kind === "RX" ? "SOLO-RX" : hello.kind} y el .ffw es ${k.toUpperCase()}: usa el .ffw del mismo tipo.`;
+    if (!allowNonRelease && (hello.bench || hello.unofficial || hello.kind === "TX-dry")) return "La radio ejecuta una compilacion de banco, no oficial o de TX simulado: no se reinstala desde una version publicada sin permiso explicito.";
+    return "";
+  }
+
   /** Recovery: the radio in the reader or the bootloader, Ferrite's MCU image put back from a signed .ffw. WRITES FIRMWARE. */
-  async function reinstallFerrite(wire, { ffw, confirmation, onProgress = () => {}, allowUnsigned = false, pubkey = FERRITE_RELEASE_PUBKEY, inflate = browserInflate, timing = {} } = {}) {
+  async function reinstallFerrite(wire, { ffw, confirmation, expect = null, override = "", onProgress = () => {}, allowUnsigned = false, pubkey = FERRITE_RELEASE_PUBKEY, inflate = browserInflate, timing = {} } = {}) {
     const fw = await checkFfw(ffw, { pubkey, allowUnsigned, inflate });
     if (!fw.ok) fail("ffw_refused", ".ffw rechazado: " + fw.problems.join(" "));
     if (confirmation !== CONFIRM_REINSTALL) fail("not_confirmed", `Escribe exactamente «${CONFIRM_REINSTALL}».`);
+    // A3: the radio no longer runs Ferrite and can't be asked; the version and kind recorded before the reader went in decide.
+    const v = String(fw.manifest.version || "").replace(/^v/, ""), k = String(fw.manifest.kind || "").toLowerCase();
+    const same = expect && String(expect.version || "").replace(/^v/, "") === v && String(expect.ffwKind || "").toLowerCase() === k;
+    if (!same && override !== CONFIRM_OTHER) {
+      fail(expect ? "reinstall_mismatch" : "reinstall_unknown", expect
+        ? `La radio tenia Ferrite ${expect.version} (${String(expect.ffwKind || expect.kind).toUpperCase()}) y este .ffw es v${v} (${k.toUpperCase()}). Para instalar otro escribe «${CONFIRM_OTHER}».`
+        : `No hay registro de la version que tenia la radio en este navegador. Si estas seguro de que es v${v} (${k.toUpperCase()}), escribe «${CONFIRM_OTHER}».`);
+    }
     if (await new ReaderClient(wire, { lineMs: 500 }).probe()) await new ReaderClient(wire).reboot();
     const boot = new BootFlasher(wire, timing.boot);
     if (!(await boot.enter())) fail("no_bootloader", "El bootloader no respondio (apaga y enciende la radio mientras espera).");
-    await boot.flash(fw.btf, { onProgress });
+    const r = await boot.flash(fw.btf, { onProgress });
     const after = await waitFerrite(wire, timing.ferriteWaitMs ?? 45000, { retryMs: timing.retryMs });
-    if (!after) fail("no_ferrite", "Ferrite no respondio tras reinstalarlo.");
-    return { manifest: fw.manifest, ferrite: after };
+    if (!after) fail("no_ferrite", "Ferrite no respondio tras reinstalarlo." + (r.warning ? " " + r.warning : ""));
+    if (after.version !== "v" + v) fail("version_after", `Ferrite responde ${after.version}, se esperaba v${v}.`);
+    return { manifest: fw.manifest, ferrite: after, warnings: r.warning ? [r.warning] : [] };
   }
 
   const api = { CAL, UPDATE_AREA, DATA_END, CHIP_SIZES, READ_MAX, LINK, FD, BOOT, READER_MARK, FERRITE_MARK, FERRITE_RELEASE_PUBKEY,
-    CONFIRM_READER, CONFIRM_REINSTALL, BackupError, crc32, crc16x, createZip, readZip, blake2b512, readPubkey, minisignVerify,
+    CONFIRM_READER, CONFIRM_REINSTALL, CONFIRM_OTHER, BackupError, buildProblem, radioStateText, crc32, crc16x, createZip, readZip, blake2b512, readPubkey, minisignVerify,
     classifyBtf, checkReader, checkFfw, Wire, ReaderClient, checkChipImage, buildFbin, openFbin, readerBackup, LinkSession, parseHello,
     linkDataBackup, bootFrame, BootFlasher, waitReader, waitFerrite, fullBackupWithReader, reinstallFerrite, sha256Hex };
   Object.assign(R, { FerriteBackup: api });

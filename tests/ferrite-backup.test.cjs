@@ -175,12 +175,14 @@ test("full backup: nothing is written without the exact confirmation, with a ver
 test("full backup: an unsaved copy stops before Ferrite is reinstalled and says how to recover; reinstall works", async () => {
   const { sim, args } = fullSetup();
   const w = wireFor(sim.transport);
-  await assert.rejects(B.fullBackupWithReader(w, { ...args, saveBackup: async () => false }), e => {
-    assert.match(e.message, /no se reinstala nada/); assert.match(e.message, /Reinstalar Ferrite/); assert.equal(e.radioState, "reader"); return true;
+  let remembered = null;
+  await assert.rejects(B.fullBackupWithReader(w, { ...args, onIdentity: id => { remembered = id; }, saveBackup: async () => false }), e => {
+    assert.match(e.message, /no se reinstala nada/); assert.match(e.message, /Leer con el lector ya cargado/); assert.equal(e.radioState, "reader"); return true;
   });
   assert.equal(sim.state.mode, "reader");
-  await assert.rejects(B.reinstallFerrite(w, { ffw: args.ffw, pubkey: args.pubkey, confirmation: "ok", timing: args.timing }), /REINSTALAR FERRITE/);
-  const r = await B.reinstallFerrite(w, { ffw: args.ffw, pubkey: args.pubkey, confirmation: B.CONFIRM_REINSTALL, timing: args.timing });
+  assert.deepEqual([remembered.version, remembered.kind, remembered.ffwKind], ["v0.9.7", "TX", "tx"]);
+  await assert.rejects(B.reinstallFerrite(w, { ffw: args.ffw, pubkey: args.pubkey, confirmation: "ok", expect: remembered, timing: args.timing }), /REINSTALAR FERRITE/);
+  const r = await B.reinstallFerrite(w, { ffw: args.ffw, pubkey: args.pubkey, confirmation: B.CONFIRM_REINSTALL, expect: remembered, timing: args.timing });
   assert.equal(r.ferrite.version, "v0.9.7");
   assert.equal(sim.state.mode, "ferrite");
 });
@@ -190,6 +192,45 @@ test("full backup: a reader that never starts leaves a recovery message", async 
   await assert.rejects(B.fullBackupWithReader(wireFor(sim.transport), { ...args, saveBackup: async () => true }), e => {
     assert.match(e.message, /lector no arranco/); assert.match(e.message, /Reinstalar Ferrite/); return true;
   });
+});
+
+test("A1: SOLO-RX radio never gets a TX .ffw (nor the reverse); bench builds refused; nothing written", async () => {
+  let s = fullSetup({ sim: { build: 0 } }); // RECEIVE build running, .ffw is tx
+  await assert.rejects(B.fullBackupWithReader(wireFor(s.sim.transport), { ...s.args, saveBackup: async () => true }), /SOLO-RX.*TX/);
+  assert.equal(s.sim.state.log.length, 0);
+  s = fullSetup({ sim: { build: 0x81 } }); // bench TX
+  await assert.rejects(B.fullBackupWithReader(wireFor(s.sim.transport), { ...s.args, saveBackup: async () => true }), /banco/);
+  assert.equal(s.sim.state.log.length, 0);
+  assert.equal(B.buildProblem({ kind: "RX" }, { kind: "rx" }), "");
+  assert.match(B.buildProblem({ kind: "TX" }, { kind: "rx" }), /mismo tipo/);
+});
+
+test("A2: a cancelled save dialog or a lost port after the REBOOT still says where the radio is", async () => {
+  const { sim, args } = fullSetup();
+  const abort = Object.assign(new Error("The user aborted a request."), { name: "AbortError" });
+  await assert.rejects(B.fullBackupWithReader(wireFor(sim.transport), { ...args, saveBackup: async () => { throw abort; } }), e => {
+    assert.equal(e.radioState, "reader"); assert.equal(e.backupSaved, false); assert.match(e.message, /aborted.*Leer con el lector ya cargado/); return true;
+  });
+});
+
+test("A3: reinstall refuses another version or kind than the radio had, unless explicitly overridden", async () => {
+  const { k, sim, args } = fullSetup({ sim: { mode: "reader" } });
+  const w = wireFor(sim.transport);
+  const prev = { version: "v0.9.6", kind: "TX", ffwKind: "tx" };
+  await assert.rejects(B.reinstallFerrite(w, { ffw: args.ffw, pubkey: k.pub, confirmation: B.CONFIRM_REINSTALL, expect: prev, timing: args.timing }), /v0.9.6.*v0.9.7/);
+  await assert.rejects(B.reinstallFerrite(w, { ffw: args.ffw, pubkey: k.pub, confirmation: B.CONFIRM_REINSTALL, expect: { version: "v0.9.7", ffwKind: "rx" }, timing: args.timing }), /RX/);
+  assert.equal(sim.state.flashed.length, 0);
+  const r = await B.reinstallFerrite(w, { ffw: args.ffw, pubkey: k.pub, confirmation: B.CONFIRM_REINSTALL, expect: prev, override: B.CONFIRM_OTHER, timing: args.timing });
+  assert.equal(r.ferrite.version, "v0.9.7");
+});
+
+test("A4 and A5: other Link protocol refused; .btf needs the power-on tag and the zero key", () => {
+  assert.throws(() => B.parseHello(Uint8Array.from([3, 240, 1, 2, 0x76, 0x31])), /protocolo Link 3/);
+  const img = makeBtf("Ferrite terminal");
+  const noBootTag = img.slice(); noBootTag[0xBE0] = 0x58;
+  assert.match(B.classifyBtf(noBootTag).reason, /arranque/);
+  const keyed = img.slice(); keyed[0x400] = 1;
+  assert.match(B.classifyBtf(keyed).reason, /clave cero/);
 });
 
 test("bootloader frames as flash.py builds them", () => {

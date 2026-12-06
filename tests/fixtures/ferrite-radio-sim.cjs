@@ -181,6 +181,8 @@ function makeSpi(size = 2 << 20, { pendingUpdate = false, blankCal = false } = {
 function makeBtf(mark, size = 6 * 1024) {
   const b = new Uint8Array(size).fill(0xff);
   b.set(latin1("RT-950      "), 0x3E0);
+  b.set(latin1("RT-950      "), 0xBE0); // image 0x7E0: the tag the bootloader checks at power-on
+  b.fill(0, 0x400, 0x410); // Ferrite's all-zero key
   b.set(latin1(mark), 0x900);
   return b;
 }

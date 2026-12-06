@@ -25,6 +25,9 @@ Por eso Web Install ofrece tres operaciones, en `ferrite-backup.js` y el panel �
    - La firma de `manifest.json` dentro del `.ffw`, y que el SHA-256 de `firmware.btf` coincide con el manifiesto.
    - La etiqueta de modelo `RT-950` en 0x3E0 y que cada imagen es lo que dice ser. El lector se reconoce por «fdump <addr> <len>» y «Ferrite reader», Ferrite por «Ferrite terminal», y el restaurador se rechaza.
    - Que la versión del `.ffw` coincide con la que la radio declara en `HELLO`, por ejemplo `v0.9.7`. Así las partes SPI ya instaladas siguen correspondiendo al firmware.
+   - Que el tipo del `.ffw` (`kind`: `rx` = SOLO-RX, `tx`) coincide con el build que declara `HELLO`. Una radio SOLO-RX nunca recibe una imagen TX, ni al revés. Las compilaciones de banco, no oficiales o de TX simulado se rechazan.
+   - Que `HELLO` habla el protocolo Link 1, y que cada `.btf` lleva la etiqueta `RT-950` también en 0x7E0 de la imagen (0xBE0 del archivo) y la clave cero de las imágenes Ferrite.
+   - La versión y el tipo se guardan en el navegador (localStorage) antes de cargar el lector. «Reinstalar Ferrite» solo acepta un `.ffw` con esa misma versión y tipo, salvo que se escriba `REINSTALAR OTRA VERSION`.
 2. Hace falta la confirmación literal `CARGAR LECTOR Y REINSTALAR FERRITE`.
 3. Secuencia: REBOOT por Link, bootloader (sondas 0x42), lector (bloques de 1 KB), `help`/`sys`/`flash`/`mdump`/`flashcrc`, `fdump` del chip entero a 115200 y `flashcrc` de nuevo.
    - Cada trama lleva su propio CRC-32 y se responde con ACK o NAK; las tramas reenviadas se toleran.
@@ -34,12 +37,13 @@ Por eso Web Install ofrece tres operaciones, en `ferrite-backup.js` y el panel �
    - Con la API File System Access, se escribe el archivo, se relee y se compara el SHA-256.
    - Sin esa API, el navegador descarga el archivo y el operador confirma que está en su disco.
 6. Ferrite se reinstala desde `firmware.btf` del `.ffw` y debe responder a `HELLO` con la misma versión.
-7. Si algo falla después del REBOOT, el error indica dónde quedó la radio (bootloader, lector o estado incierto) y cómo recuperarla con «Reinstalar Ferrite». El bootloader de stock siempre se puede volver a usar.
+7. Si algo falla después del REBOOT, cualquier error (también cancelar el selector de guardado o perder el puerto) indica dónde quedó la radio (bootloader, lector o estado incierto) y si la copia se guardó. Con el lector cargado y sin copia guardada, propone primero «Leer con el lector ya cargado»; después, «Reinstalar Ferrite». La página resalta el botón que toca. El bootloader de stock siempre se puede volver a usar. Si el bootloader no confirma el final (END), se avisa.
 
 ### Compatibilidad del formato
 
 - El `.fbin` usa ZIP sin compresión y tiene los mismos campos que el de Console: `radio_id` (UID de 24 hex), `chip`, `spi{bytes, sha256, crc32}`, `marker`; `icons` y `ssb` van a `null`.
 - Comprobado con una reimplementación independiente en Python, solo con la biblioteca estándar, de `read_backup` y `check_backup` de `tools/flash.py`. Resultado PASS: 4 MiB, marcador y CRC-32 iguales al del manifiesto. Por política del entorno no ejecuté el `flash.py` descargado.
+- El marcador 0x080F0000 se lee cuando Ferrite ya ocupaba el MCU: si la imagen Ferrite pasa de 948 KB, ya no es el de stock. `flash.py` ignora los marcadores que no son de stock, así que no hace daño.
 - `icons.bin` no se lee. Solo importa para volver a stock con los iconos de menú de stock, y en una radio con Ferrite esa zona del MCU ya está sobrescrita.
 
 ### Hallazgos en el cliente Ferrite existente (`ferrite-link.js`), sin corregir en este PR
@@ -66,6 +70,14 @@ Por eso Web Install ofrece tres operaciones, en `ferrite-backup.js` y el panel �
 | TYT MD-9600 / Retevis RT90 (OpenGD77) | Web Serial | Solo lectura (`md9600-backup.js`) | No | Existente | No validado |
 | DM-32/DM-32UV, AnyTone, RT-S10, QMR+, truSDX, radios CAT | — | Objetivo, sin implementar en Web Install | — | — | — |
 
+## Archivos de Ferrite necesarios
+
+Comprobado el 2026-12-06 en la publicación v0.9.7 de GitHub: incluye `ferrite-0.9.7.ffw` (SHA-256 `93a525ae…344c1c`), `ferrite-reader.btf` (`0f4b2d2c…3eff711`) y `ferrite-reader.btf.minisig`, además de `SHA256SUMS` y `SHA256SUMS.minisig`. Todavía no he pasado estos archivos reales por `checkReader` y `checkFfw`.
+
+## Revisión independiente (2026-12-06, commit 1ecd58f)
+
+Aprobable con cambios. A1 (RX/TX), A2 (estado tras cualquier error), A3 (versión y tipo previos al reinstalar), A4 (protocolo 1), A5 (etiqueta de arranque y clave cero), A6 (texto de recuperación), A7 (END sin ACK) y A8 (CRLF de `package.json`) están corregidos en el commit siguiente. A9 queda documentado y A10 comprobado (arriba). Informe: `revisiones/pr18-respaldo-revision.md` en los archivos del proyecto.
+
 ## Pruebas
 
 `tests/ferrite-backup.test.cjs` usa el simulador `tests/fixtures/ferrite-radio-sim.cjs`, que emula Link, bootloader y lector a partir de las descripciones del protocolo. Comprueba:
@@ -81,6 +93,7 @@ Por eso Web Install ofrece tres operaciones, en `ferrite-backup.js` y el panel �
 - No se escribe nada sin confirmación, con versión distinta o con archivos sin firma.
 - Una copia no guardada detiene el proceso antes de reinstalar, y la reinstalación de recuperación funciona.
 - Un lector que no arranca deja un mensaje de recuperación.
+- Hallazgos de la revisión: SOLO-RX frente a TX y compilación de banco; guardado cancelado; reinstalación de otra versión o tipo; protocolo distinto; etiqueta de arranque y clave.
 
 ## Pendiente
 
@@ -89,5 +102,6 @@ Por eso Web Install ofrece tres operaciones, en `ferrite-backup.js` y el panel �
   2. Copia completa, solo con autorización del operador presente.
 - `fdumpz` y velocidades de 230400 para leer más rápido. Ahora se lee a 115200 y 4 MB tardan unos 6 minutos.
 - Copia de datos por BLE, a unos 0,8 KB/s (más de una hora).
+- Pasar los archivos reales de la v0.9.7 por `checkReader` y `checkFfw` (descargarlos requiere permiso).
 - Verificar la firma de `SHA256SUMS`.
 - Traducciones en, fr, de e it del panel.

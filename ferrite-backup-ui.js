@@ -38,14 +38,25 @@
     const bar = (done, total) => { $("fx-bk-progress").max = total || 1; $("fx-bk-progress").value = done; };
     const fileBytes = async id => { const f = $(id).files && $(id).files[0]; return f ? new Uint8Array(await f.arrayBuffer()) : null; };
     const fileText = async id => { const f = $(id).files && $(id).files[0]; return f ? f.text() : null; };
+    const ID_KEY = "bricohams.ferrite.previous";
+    const loadId = () => { try { return JSON.parse(root.localStorage.getItem(ID_KEY)); } catch { return null; } };
+    const saveId = id => { try { root.localStorage.setItem(ID_KEY, JSON.stringify(id)); } catch { /* storage unavailable: reinstall will ask for the override */ } };
     let busy = false;
     const buttons = ["fx-bk-data", "fx-bk-full", "fx-bk-reader-only", "fx-bk-reinstall"];
     async function run(label, fn) {
       if (busy) return;
       busy = true; buttons.forEach(id => { $(id).disabled = true; });
       let t = null;
+      $("fx-bk-reader-only").classList.add("secondary"); $("fx-bk-reinstall").classList.add("secondary");
       try { set(label + "..."); t = await openSerial(); await fn(new B.Wire(t)); }
-      catch (e) { set("Error: " + (e && e.message ? e.message : String(e))); }
+      catch (e) {
+        const msg = e && e.message ? e.message : String(e);
+        // A2: after a failure mid-way, say where the radio is and point at the button that recovers it
+        const where = e && e.radioState && e.radioState !== "ferrite" ? ` [Estado de la radio: ${e.radioState}${e.backupSaved ? ", copia guardada" : ""}]` : "";
+        set("Error: " + msg + where);
+        if (e && e.radioState === "reader" && !e.backupSaved) $("fx-bk-reader-only").classList.remove("secondary");
+        if (e && e.radioState && e.radioState !== "ferrite") $("fx-bk-reinstall").classList.remove("secondary");
+      }
       finally { if (t) try { await t.close(); } catch { /* ignore */ } busy = false; buttons.forEach(id => { $(id).disabled = false; }); }
     }
     /** Saves the .fbin before anything else is written: with the File System Access API the file is written and read back
@@ -84,15 +95,16 @@
     $("fx-bk-full").addEventListener("click", () => run("Copia completa con calibracion", async w => {
       const readerBtf = await fileBytes("fx-bk-reader"), ffw = await fileBytes("fx-bk-ffw"), readerSig = await fileText("fx-bk-reader-sig");
       if (!readerBtf || !ffw) throw new Error("Elige ferrite-reader.btf, su .minisig y el .ffw de la version instalada.");
-      const r = await B.fullBackupWithReader(w, { readerBtf, readerSig, ffw, confirmation: $("fx-bk-confirm").value.trim(), saveBackup: saveFbin,
+      const r = await B.fullBackupWithReader(w, { readerBtf, readerSig, ffw, confirmation: $("fx-bk-confirm").value.trim(), saveBackup: saveFbin, onIdentity: saveId,
         onStep: s => set("Paso: " + s), onProgress: (what, d, t) => bar(d, t) });
-      set(describe(r) + ` Ferrite ${r.ferriteAfter.version} reinstalado y respondiendo.`);
+      set(describe(r) + ` Ferrite ${r.ferriteAfter.version} reinstalado y respondiendo.` + (r.warnings.length ? " " + r.warnings.join(" ") : ""));
     }));
     $("fx-bk-reinstall").addEventListener("click", () => run("Reinstalando Ferrite", async w => {
       const ffw = await fileBytes("fx-bk-ffw");
       if (!ffw) throw new Error("Elige el .ffw firmado de la version que tenia la radio.");
-      const r = await B.reinstallFerrite(w, { ffw, confirmation: $("fx-bk-reinstall-confirm").value.trim(), onProgress: bar });
-      set(`Ferrite ${r.ferrite.version} reinstalado y respondiendo.`);
+      const r = await B.reinstallFerrite(w, { ffw, confirmation: $("fx-bk-reinstall-confirm").value.trim(), expect: loadId(),
+        override: $("fx-bk-reinstall-other").value.trim(), onProgress: bar });
+      set(`Ferrite ${r.ferrite.version} reinstalado y respondiendo.` + (r.warnings.length ? " " + r.warnings.join(" ") : ""));
     }));
   }
   R.mountFerriteBackupUI = mountFerriteBackupUI;
