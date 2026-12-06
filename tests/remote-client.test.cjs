@@ -485,6 +485,42 @@ test("audio goes through with the session as subprotocol, and the browser keeps 
   opened.socket.destroy();
 });
 
+// Review T9-A: an agent that refuses the session on the audio socket (it restarted) makes the client open a new one.
+test("a 401 on the audio upgrade drops the cached session, and the next request logs in again", async t => {
+  const state = {};
+  const agent = await fakeAgent(t, sessionRoutes(state));
+  const upgrades = [];
+  agent.server.on("upgrade", (request, socket) => {
+    upgrades.push(request.headers["sec-websocket-protocol"]);
+    socket.end("HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+  });
+  const { client, keys, dir } = newClient(t);
+  const id = saveActive(client, keys, dir, agent);
+  const { port, key } = await localServer(t, client);
+  const first = await client.session(id);
+  assert.equal(state.logins, 1);
+  const status = await new Promise((resolve, reject) => {
+    const request = http.request({
+      host: "127.0.0.1", port, path: `/remote-client/${id}/api/audio`,
+      headers: {
+        Host: `127.0.0.1:${port}`, Origin: `http://127.0.0.1:${port}`, Connection: "Upgrade", Upgrade: "websocket",
+        "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": crypto.randomBytes(16).toString("base64"),
+        "Sec-WebSocket-Protocol": `radicodex-v2, auth.${key}`
+      }
+    });
+    request.on("upgrade", (response, socket) => { socket.destroy(); resolve(101); });
+    request.on("response", response => { response.resume(); resolve(response.statusCode); });
+    request.on("error", reject);
+    request.end();
+  });
+  assert.equal(status, 401, "the browser sees the refusal");
+  assert.equal(upgrades.length, 1);
+  assert.ok(upgrades[0].includes(`auth.${first}`));
+  const second = await client.session(id);
+  assert.notEqual(second, first, "the refused session is not used again");
+  assert.equal(state.logins, 2);
+});
+
 // Review T7-1: in v2 the rotor and the accessories only take a stop, and a stop never waits for another agent.
 test("rotor and accessory stops pass even when the previous agent cannot confirm its release", async t => {
   const a = await fakeAgent(t, {

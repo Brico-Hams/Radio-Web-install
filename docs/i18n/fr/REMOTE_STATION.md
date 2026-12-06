@@ -567,7 +567,8 @@ toujours acceptés depuis n’importe quelle session valide.
 - **Restauration.** Uniquement sur le PC et avec l’agent arrêté. Tous les clients restent suspendus jusqu’à ce que
   l’administrateur les confirme, la TX reste coupée et une ancienne sauvegarde ne rend pas l’accès à un client révoqué.
 - **Revenir à l’ancien mode.** Restaurez sur le PC la sauvegarde faite lors de l’activation du mode v2, avec la TX
-  coupée.
+  coupée. Un nouveau jeton de propriétaire est créé (l’ancien n’est pas dans la sauvegarde) et les invités ne
+  reviennent pas : il faut les inviter de nouveau.
 - **Protection des clés.** Chaque client a une clé par agent qui ne quitte pas l’appareil : sous Windows, protégée par
   DPAPI ; sous Linux et macOS, dans un fichier lisible seulement par l’utilisateur (0600) ; sous Android, dans l’Android
   Keystore (non exportable). Retirer une station supprime sa clé.
