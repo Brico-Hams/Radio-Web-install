@@ -62,7 +62,7 @@ Por eso Web Install ofrece tres operaciones, en `ferrite-backup.js` y el panel �
 | Radio / firmware | Transporte | Respaldo completo con calibración | Escribe en la radio para respaldar | Verificado aquí | Radio real |
 |---|---|---|---|---|---|
 | Radtel RT-950 Pro / Ferrite 0.9.x TX | Cable CH340 (Web Serial) | Sí, con el lector (`.fbin`) | Sí, el firmware del MCU de forma temporal | Simulador: lector, bootloader, fdump, CRC, guardado y reinstalación; formato `.fbin` | NOT RUN (falta autorización y operador presente) |
-| RT-950 Pro / Ferrite, solo datos | Cable (BLE pendiente) | **No** (sin calibración) | No | Simulador | NOT RUN |
+| RT-950 Pro / Ferrite, solo datos | Cable (BLE pendiente) | **No** (sin calibración) | No | Simulador | **PASS** 2026-12-06 (ver abajo) |
 | RT-950 Pro / Ferrite por BLE (FFE0) | Web Bluetooth | No: el lector solo habla por cable | — | — | — |
 | Quansheng UV-K5/K1 (F4HWN/egzumer con lectura de Flash) | Web Serial | Sí: calibración, configuración, Main y Flash externa (`quansheng-connector.js`) | No | Existente antes de este PR; no revisado aquí | Según `docs/ESTADO-ENTREGA.md` |
 | Quansheng legacy sin lectura de Flash (0x0738) | Web Serial | **No**: solo copia parcial (calibración y configuración) | No | Existente | — |
@@ -71,6 +71,15 @@ Por eso Web Install ofrece tres operaciones, en `ferrite-backup.js` y el panel �
 | TK11 | Web Serial | Memoria completa con manifiesto (`tk11-connector.js`) | No | Existente | — |
 | TYT MD-9600 / Retevis RT90 (OpenGD77) | Web Serial | Solo lectura (`md9600-backup.js`) | No | Existente | No validado |
 | DM-32/DM-32UV, AnyTone, RT-S10, QMR+, truSDX, radios CAT | — | Objetivo, sin implementar en Web Install | — | — | — |
+
+### Prueba en radio real: copia de datos (2026-12-06)
+
+Autorizada por el usuario, con la radio conectada. Solo lectura: `tools/ferrite-data-backup/cli.cjs` en el commit 860820a, en Windows 11 con Node y `serialport`, por COM9 (CH340). No se abrió ningún otro puerto. Envía únicamente el claim, `HELLO` y `DATA_READ`.
+
+- `HELLO`: Ferrite v0.9.10 TX, protocolo 1, layout 3/3.
+- 3.141.632 bytes leídos en 522 s, sin reintentos. Las 48 regiones coinciden con el CRC-32 que calcula la propia radio. El archivo se guardó y se releyó.
+- `data.bin`: crc32 `78A57780`. La copia se queda en el PC del usuario y no se sube a Git.
+- Resultado: **PASS**. No incluye la calibración, porque Ferrite en marcha no la entrega.
 
 ## Archivos de Ferrite necesarios
 
@@ -118,7 +127,7 @@ Aprobable con cambios. A1 (RX/TX), A2 (estado tras cualquier error), A3 (versió
 ## Pendiente
 
 - Prueba en radio real, en este orden:
-  1. Copia de datos, que no escribe nada.
+  1. Copia de datos, que no escribe nada: **PASS** (2026-12-06).
   2. Copia completa, solo con autorización del operador presente.
 - `fdumpz` y velocidades de 230400 para leer más rápido. Ahora se lee a 115200 y 4 MB tardan unos 6 minutos.
 - Copia de datos por BLE, a unos 0,8 KB/s (más de una hora).
