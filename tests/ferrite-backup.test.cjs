@@ -1,0 +1,213 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
+const B = require("../ferrite-backup.js");
+const { createRadioSim, makeSpi, makeBtf } = require("./fixtures/ferrite-radio-sim.cjs");
+
+// Virtual time: every sleep advances the clock, so timeouts run instantly and deterministically.
+function wireFor(transport) {
+  let t = 0;
+  return new B.Wire(transport, { now: () => t, sleep: ms => { t += Math.max(1, ms); return new Promise(r => setImmediate(r)); } });
+}
+const sha = b => crypto.createHash("sha256").update(b).digest("hex");
+
+// A throwaway minisign key (never Ferrite's): prehashed "ED" signatures as minisign -S writes them.
+function minisignKey() {
+  const { publicKey, privateKey } = crypto.generateKeyPairSync("ed25519");
+  const pk = Buffer.from(publicKey.export({ format: "jwk" }).x, "base64url");
+  const keyId = Buffer.from([1, 2, 3, 4, 5, 6, 7, 8]);
+  const pub = `untrusted comment: test key\n${Buffer.concat([Buffer.from("Ed"), keyId, pk]).toString("base64")}\n`;
+  const sign = (data, comment = "test build") => {
+    const h = crypto.createHash("blake2b512").update(data).digest();
+    const sig = crypto.sign(null, h, privateKey);
+    const glob = crypto.sign(null, Buffer.concat([sig, Buffer.from(comment)]), privateKey);
+    return `untrusted comment: signature\n${Buffer.concat([Buffer.from("ED"), keyId, sig]).toString("base64")}\ntrusted comment: ${comment}\n${glob.toString("base64")}\n`;
+  };
+  return { pub, sign };
+}
+function makeFfw(key, { version = "0.9.7", model = "RT-950", btf = makeBtf("Ferrite terminal v0.9.7"), sign = true, tamper = false } = {}) {
+  const manifest = Buffer.from(JSON.stringify({ format: "ferrite-update-1", build: "abcd", version, model, kind: "tx", layout: 3,
+    files: [{ file: "firmware.btf", target: "mcu", size: btf.length, sha256: sha(btf), max: 0xFD400 }] }));
+  const body = tamper ? btf.slice().fill(0, 0x1000, 0x1010) : btf;
+  const entries = [{ name: "manifest.json", data: manifest }];
+  if (sign) entries.push({ name: "manifest.minisig", data: Buffer.from(key.sign(manifest)) });
+  entries.push({ name: "firmware.btf", data: body });
+  return B.createZip(entries);
+}
+
+test("CRC-32 and BLAKE2b-512 match the reference implementations", () => {
+  assert.equal(B.crc32(0, Buffer.from("123456789")), 0xCBF43926);
+  assert.equal(B.crc32(B.crc32(0, Buffer.from("1234")), Buffer.from("56789")), 0xCBF43926);
+  for (const n of [0, 1, 127, 128, 129, 1000]) {
+    const d = crypto.randomBytes(n);
+    assert.equal(Buffer.from(B.blake2b512(d)).toString("hex"), crypto.createHash("blake2b512").update(d).digest("hex"), `len ${n}`);
+  }
+});
+
+test("minisign: good signature accepted; changed file, other key and changed trusted comment refused", () => {
+  const k = minisignKey(), other = minisignKey(), data = Buffer.from("SHA256SUMS contents");
+  const sig = k.sign(data);
+  assert.deepEqual(B.minisignVerify(k.pub, data, sig), []);
+  assert.match(B.minisignVerify(k.pub, Buffer.from("SHA256SUMS contentz"), sig)[0], /no corresponde/);
+  assert.match(B.minisignVerify(other.pub, data, sig)[0], /no corresponde/); // same test key id, different key
+  const lines = sig.split("\n"); lines[2] = "trusted comment: otro";
+  assert.match(B.minisignVerify(k.pub, data, lines.join("\n"))[0], /comentario/);
+  assert.equal(B.readPubkey(B.FERRITE_RELEASE_PUBKEY).keyId.length, 8);
+});
+
+test("ZIP: what createZip writes, readZip reads back; a flipped byte is caught", async () => {
+  const z = B.createZip([{ name: "a.txt", data: Buffer.from("hola") }, { name: "b.bin", data: new Uint8Array(5000).fill(7) }]);
+  const m = await B.readZip(z);
+  assert.equal(Buffer.from(m.get("a.txt")).toString(), "hola");
+  const bad = z.slice(); bad[35] ^= 1;
+  await assert.rejects(B.readZip(bad), /CRC/);
+});
+
+test("reader backup over the simulated cable: .fbin with calibration, CRCs agree, resent frame handled", async () => {
+  const spi = makeSpi(2 << 20);
+  const marker = Uint8Array.from([0x35, 0x38, 0x56, 0x55, ...new Array(12).fill(0xff)]);
+  const sim = createRadioSim({ spi, mode: "reader", marker, faults: { corruptBlocks: [3] } });
+  const steps = [];
+  const r = await B.readerBackup(wireFor(sim.transport), { onStep: s => steps.push(s) });
+  assert.deepEqual(steps, ["probe", "flashcrc", "fdump", "reread", "done"]);
+  assert.equal(r.uid, "3F2A91C07D44012389ABCDEF");
+  assert.equal(r.manifest.format, "ferrite-backup");
+  assert.equal(r.manifest.spi.sha256, sha(spi));
+  assert.equal(r.manifest.marker, Buffer.from(marker).toString("hex"));
+  assert.equal(r.radioCrc, r.rereadCrc);
+  assert.ok(r.naks >= 1, "the corrupted frame was NAKed and resent");
+  const back = await B.openFbin(r.fbin);
+  assert.deepEqual(Buffer.from(back.spi), Buffer.from(spi));
+  assert.deepEqual(back.check.errors, []);
+  assert.equal(sim.state.writesToSpi, 0);
+});
+
+test("reader backup refuses a radio that isn't the reader, and a blank calibration", async () => {
+  const fer = createRadioSim({ spi: makeSpi(), mode: "ferrite" });
+  await assert.rejects(B.readerBackup(wireFor(fer.transport), { reader: new B.ReaderClient(wireFor(fer.transport), { lineMs: 200 }) }), /lector/);
+  const blank = createRadioSim({ spi: makeSpi(2 << 20, { blankCal: true }), mode: "reader" });
+  await assert.rejects(B.readerBackup(wireFor(blank.transport)), /calibracion/);
+});
+
+test("checkChipImage flags a pending update as flash.py does", () => {
+  const c = B.checkChipImage(makeSpi(4 << 20, { pendingUpdate: true }));
+  assert.deepEqual(c.errors, []);
+  assert.match(c.warnings[0], /0x300000/);
+  assert.match(B.checkChipImage(new Uint8Array(1000)).errors[0], /2, 4 u 8 MB/);
+});
+
+test("data copy through running Ferrite: no calibration, every region re-read by the radio's CRC", async () => {
+  const spi = makeSpi(4 << 20);
+  const sim = createRadioSim({ spi, mode: "ferrite" });
+  const w = wireFor(sim.transport);
+  const s = new B.LinkSession(w);
+  await s.claim();
+  const r = await B.linkDataBackup(s, { end: 0x30000 });
+  assert.equal(r.manifest.complete, false);
+  assert.equal(r.hello.version, "v0.9.7");
+  assert.equal(r.hello.kind, "TX");
+  const data = (await B.readZip(r.zip)).get("data.bin");
+  assert.deepEqual(Buffer.from(data.subarray(0, 0xF000)), Buffer.from(spi.subarray(0, 0xF000)));
+  assert.ok(data.subarray(0xF000, 0x10000).every(x => x === 0xff), "calibration is not in this copy");
+  assert.deepEqual(Buffer.from(data.subarray(0x10000, 0x30000)), Buffer.from(spi.subarray(0x10000, 0x30000)));
+  assert.equal(r.manifest.regions.length, 1 + 2);
+  assert.equal(sim.state.flashed.length, 0);
+});
+
+test("classifyBtf and checkReader: model tag, marks, signature required", () => {
+  const k = minisignKey();
+  const reader = makeBtf("Ferrite reader v0.1.0 fdump <addr> <len>");
+  assert.equal(B.classifyBtf(reader).kind, "reader");
+  assert.equal(B.classifyBtf(makeBtf("Ferrite terminal")).kind, "ferrite");
+  assert.equal(B.classifyBtf(makeBtf("Ferrite restorer: BACK13")).kind, "restorer");
+  const wrongModel = reader.slice(); wrongModel[0x3E0] = 0x58;
+  assert.equal(B.classifyBtf(wrongModel).ok, false);
+  assert.equal(B.checkReader(reader, k.sign(reader), { pubkey: k.pub }).ok, true);
+  assert.match(B.checkReader(reader, null, { pubkey: k.pub }).problems[0], /minisig/);
+  assert.equal(B.checkReader(reader, k.sign(Buffer.from("x")), { pubkey: k.pub }).ok, false);
+});
+
+test("checkFfw: signed release accepted; unsigned, tampered or other model refused", async () => {
+  const k = minisignKey();
+  assert.equal((await B.checkFfw(makeFfw(k), { pubkey: k.pub })).ok, true);
+  assert.match((await B.checkFfw(makeFfw(k, { sign: false }), { pubkey: k.pub })).problems.join(), /firmado/);
+  assert.match((await B.checkFfw(makeFfw(k, { tamper: true }), { pubkey: k.pub })).problems.join(), /no coincide con el manifiesto/);
+  assert.match((await B.checkFfw(makeFfw(k, { model: "UV-K5" }), { pubkey: k.pub })).problems.join(), /Modelo/);
+});
+
+function fullSetup(opts = {}) {
+  const k = minisignKey();
+  const readerBtf = makeBtf("Ferrite reader v0.1.0 fdump <addr> <len>");
+  const spi = makeSpi(2 << 20);
+  const sim = createRadioSim({ spi, version: "v0.9.7", ...opts.sim });
+  const args = { readerBtf, readerSig: k.sign(readerBtf), ffw: makeFfw(k, opts.ffw), pubkey: k.pub, confirmation: B.CONFIRM_READER,
+    timing: { boot: { waitMs: 3000 }, readerWaitMs: 3000, ferriteWaitMs: 5000, retryMs: 100 } };
+  return { k, spi, sim, args };
+}
+
+test("full backup with the reader (simulator): reader in, .fbin saved, Ferrite back with the same version", async () => {
+  const { spi, sim, args } = fullSetup({ sim: { faults: { dropBootReplies: ["0:2"] } } });
+  let saved = null;
+  const steps = [];
+  const r = await B.fullBackupWithReader(wireFor(sim.transport), { ...args, onStep: s => steps.push(s), saveBackup: async f => { saved = f; return true; } });
+  assert.deepEqual(sim.state.log, ["reboot", "flashed:reader", "flashed:ferrite"]);
+  assert.equal(sim.state.mode, "ferrite");
+  assert.equal(r.ferriteAfter.version, "v0.9.7");
+  assert.equal((await B.openFbin(saved)).manifest.spi.sha256, sha(spi));
+  assert.ok(steps.indexOf("save") < steps.indexOf("flash-ferrite"), "saved before Ferrite is written back");
+  assert.equal(sim.state.writesToSpi, 0);
+});
+
+test("full backup: nothing is written without the exact confirmation, with a version mismatch or bad files", async () => {
+  let s = fullSetup();
+  await assert.rejects(B.fullBackupWithReader(wireFor(s.sim.transport), { ...s.args, confirmation: "si", saveBackup: async () => true }), /Escribe exactamente/);
+  assert.equal(s.sim.state.log.length, 0);
+  s = fullSetup({ ffw: { version: "0.9.10" } });
+  await assert.rejects(B.fullBackupWithReader(wireFor(s.sim.transport), { ...s.args, saveBackup: async () => true }), /v0.9.7.*v0.9.10/);
+  assert.equal(s.sim.state.log.length, 0);
+  s = fullSetup();
+  await assert.rejects(B.fullBackupWithReader(wireFor(s.sim.transport), { ...s.args, readerSig: null, saveBackup: async () => true }), /Lector rechazado/);
+  await assert.rejects(B.fullBackupWithReader(wireFor(s.sim.transport), { ...s.args }), /guarda la copia/);
+  assert.equal(s.sim.state.log.length, 0);
+});
+
+test("full backup: an unsaved copy stops before Ferrite is reinstalled and says how to recover; reinstall works", async () => {
+  const { sim, args } = fullSetup();
+  const w = wireFor(sim.transport);
+  await assert.rejects(B.fullBackupWithReader(w, { ...args, saveBackup: async () => false }), e => {
+    assert.match(e.message, /no se reinstala nada/); assert.match(e.message, /Reinstalar Ferrite/); assert.equal(e.radioState, "reader"); return true;
+  });
+  assert.equal(sim.state.mode, "reader");
+  await assert.rejects(B.reinstallFerrite(w, { ffw: args.ffw, pubkey: args.pubkey, confirmation: "ok", timing: args.timing }), /REINSTALAR FERRITE/);
+  const r = await B.reinstallFerrite(w, { ffw: args.ffw, pubkey: args.pubkey, confirmation: B.CONFIRM_REINSTALL, timing: args.timing });
+  assert.equal(r.ferrite.version, "v0.9.7");
+  assert.equal(sim.state.mode, "ferrite");
+});
+
+test("full backup: a reader that never starts leaves a recovery message", async () => {
+  const { sim, args } = fullSetup({ sim: { faults: { readerBroken: true } } });
+  await assert.rejects(B.fullBackupWithReader(wireFor(sim.transport), { ...args, saveBackup: async () => true }), e => {
+    assert.match(e.message, /lector no arranco/); assert.match(e.message, /Reinstalar Ferrite/); return true;
+  });
+});
+
+test("bootloader frames as flash.py builds them", () => {
+  // flash.py frame(0x42): AA 42 0000 0000 crc16-xmodem(42 00 00 00 00) 55
+  const f = B.bootFrame(0x42);
+  assert.deepEqual([...f.subarray(0, 6)], [0xAA, 0x42, 0, 0, 0, 0]);
+  const c = B.crc16x(Uint8Array.of(0x42, 0, 0, 0, 0));
+  assert.deepEqual([...f.subarray(6)], [c >> 8, c & 255, 0x55]);
+});
+
+test("ferrite.html wires the backup panel: every element the UI script uses exists, script order, no inline script", () => {
+  const fs = require("node:fs"), path = require("node:path");
+  const html = fs.readFileSync(path.join(__dirname, "..", "ferrite.html"), "utf8");
+  const ui = fs.readFileSync(path.join(__dirname, "..", "ferrite-backup-ui.js"), "utf8");
+  const ids = new Set([...html.matchAll(/id="(fx-[a-z-]+)"/g)].map(m => m[1]));
+  for (const m of ui.matchAll(/\$\("(fx-[a-z-]+)"\)/g)) assert.ok(ids.has(m[1]), "missing element " + m[1]);
+  assert.ok(html.indexOf("ferrite-backup.js") < html.indexOf("ferrite-backup-ui.js"));
+  assert.ok(html.indexOf("ferrite-backup-ui.js") < html.indexOf("ferrite-ui.js"));
+  assert.match(html, new RegExp(B.CONFIRM_READER));
+  assert.match(html, new RegExp(B.CONFIRM_REINSTALL));
+});

@@ -257,6 +257,7 @@
       });
     }
     refreshLinkButtons();
+    if (R.mountFerriteBackupUI) R.mountFerriteBackupUI();
   }
   R.mountFerriteUI = mountFerriteUI;
 })(globalThis);
