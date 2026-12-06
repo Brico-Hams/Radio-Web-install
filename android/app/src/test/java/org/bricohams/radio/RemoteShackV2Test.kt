@@ -427,14 +427,17 @@ private class TlsTestServer(private val status: Int = 200, private val extraHead
         val pin: String = RemoteAuthV2.spkiPin(cert)
     }
     val received = java.util.Collections.synchronizedList(mutableListOf<String>())
+    /** Every server-side failure, so a broken test server never passes for a refused client. */
+    val errors = java.util.Collections.synchronizedList(mutableListOf<String>())
     private val socket: javax.net.ssl.SSLServerSocket
     val port: Int get() = socket.localPort
 
     init {
         val key = KeyFactory.getInstance("EC").generatePrivate(java.security.spec.PKCS8EncodedKeySpec(Base64.getDecoder().decode(KEY)))
-        val store = java.security.KeyStore.getInstance("PKCS12").apply { load(null); setKeyEntry("k", key, CharArray(0), arrayOf(cert)) }
-        val managers = javax.net.ssl.KeyManagerFactory.getInstance(javax.net.ssl.KeyManagerFactory.getDefaultAlgorithm()).apply { init(store, CharArray(0)) }
-        val context = javax.net.ssl.SSLContext.getInstance("TLS").apply { init(managers.keyManagers, null, null) }
+        // The JDK's own TLS on the server side, whatever provider the test sandbox installs for the client.
+        val store = java.security.KeyStore.getInstance("PKCS12", "SUN").apply { load(null); setKeyEntry("k", key, "test".toCharArray(), arrayOf(cert)) }
+        val managers = javax.net.ssl.KeyManagerFactory.getInstance("SunX509", "SunJSSE").apply { init(store, "test".toCharArray()) }
+        val context = javax.net.ssl.SSLContext.getInstance("TLS", "SunJSSE").apply { init(managers.keyManagers, null, null) }
         socket = context.serverSocketFactory.createServerSocket(0, 5, java.net.InetAddress.getByName("127.0.0.1")) as javax.net.ssl.SSLServerSocket
         Thread {
             while (!socket.isClosed) {
@@ -453,6 +456,7 @@ private class TlsTestServer(private val status: Int = 200, private val extraHead
                     client.outputStream.flush()
                 } catch (error: IOException) {
                     // A refused handshake ends here, before any request byte.
+                    errors += "${error.javaClass.simpleName}: ${error.message}"
                 } finally { try { client.close() } catch (error: IOException) { } }
             }
         }.apply { isDaemon = true; start() }
@@ -463,10 +467,14 @@ private class TlsTestServer(private val status: Int = 200, private val extraHead
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
+@org.robolectric.annotation.ConscryptMode(org.robolectric.annotation.ConscryptMode.Mode.OFF)
 class PinnedHttpsV2Test {
     @Test fun sendsOnlyToThePinnedKey() {
         TlsTestServer().use { server ->
-            val reply = PinnedHttpsV2.post("127.0.0.1", server.port, TlsTestServer.pin, "/api/v2/session", JSONObject().put("a", 1), "s".repeat(43))
+            assertTrue(server.errors.toString(), server.errors.isEmpty())
+            val reply = try {
+                PinnedHttpsV2.post("127.0.0.1", server.port, TlsTestServer.pin, "/api/v2/session", JSONObject().put("a", 1), "s".repeat(43))
+            } catch (error: IOException) { throw AssertionError("server: ${server.errors}", error) }
             assertEquals(200, reply.status)
             assertEquals(true, reply.json!!.getBoolean("ok"))
             assertEquals(1, server.received.size)
@@ -478,10 +486,13 @@ class PinnedHttpsV2Test {
 
     @Test fun anotherKeySendsNotOneByte() {
         TlsTestServer().use { server ->
+            // The right pin works on this server first, so the refusal below is the pin and nothing else.
+            assertEquals(200, PinnedHttpsV2.post("127.0.0.1", server.port, TlsTestServer.pin, "/api/v2/ping", null, null).status)
+            server.received.clear()
             try {
                 PinnedHttpsV2.post("127.0.0.1", server.port, Certs.pinA, "/api/v2/session", JSONObject().put("secret", "x"), "s".repeat(43))
                 fail()
-            } catch (expected: IOException) { }
+            } catch (expected: RemotePinMismatch) { }
             Thread.sleep(200)
             assertTrue(server.received.isEmpty())
         }
@@ -489,7 +500,7 @@ class PinnedHttpsV2Test {
 
     @Test fun redirectsAreNotFollowed() {
         TlsTestServer(302, "Location: https://example.org/\r\n").use { server ->
-            assertEquals(302, PinnedHttpsV2.post("127.0.0.1", server.port, TlsTestServer.pin, "/api/v2/session", null, null).status)
+            assertEquals(server.errors.toString(), 302, PinnedHttpsV2.post("127.0.0.1", server.port, TlsTestServer.pin, "/api/v2/session", null, null).status)
             assertEquals(1, server.received.size)
         }
     }

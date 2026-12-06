@@ -220,3 +220,9 @@ las protecciones y repetir 5 veces las nuevas. Después hay que pedir otra revis
 - **Pendientes:**
   1. T8-1: el agente que tiene el control solo se recuerda mientras la pantalla existe (igual que T7-5).
   2. T8-2: el nombre de una estación v2 es su dirección; no se puede cambiar todavía.
+  3. B1 (re-revisión): la espera de 35 s cuenta desde el primer fallo y solo se borra al cambiar de estación; además,
+     `mayOpen` no distingue un agente inalcanzable de un 503 («recepción no confirmada»). En la fase 2a: borrarla cada
+     vez que se abre o se alcanza el agente, y aplicarla solo cuando no se pueda alcanzar, nunca ante un 503.
+- Re-revisión: las pruebas positivas de `PinnedHttpsV2Test` fallaban en CI con «Unexpected end of file». El servidor de
+  prueba usa ahora el TLS del JDK (SunJSSE), la clase desactiva Conscrypt en Robolectric, los errores del servidor se
+  muestran en el fallo y la prueba negativa exige `RemotePinMismatch` después de comprobar que el pin correcto funciona.
