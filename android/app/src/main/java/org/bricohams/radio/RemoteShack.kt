@@ -1,18 +1,19 @@
 package org.bricohams.radio
 
 import android.content.Context
+import org.json.JSONException
+import org.json.JSONObject
 import java.net.URLDecoder
 import java.security.MessageDigest
 import java.security.cert.X509Certificate
 
-/** Pairing with the desktop RadiCodex remote agent. The token is a credential: never log or show it. */
+/** A saved station of the desktop RadiCodex remote agent. Tokens, codes and sessions are credentials: never log or show them. */
 sealed interface RemoteTarget {
-    val token: String
     val consoleUrl: String
 }
 
 /** Direct mode: private host with a pinned certificate fingerprint. */
-data class RemotePairing(val host: String, val port: Int, override val token: String, val fingerprint: String) : RemoteTarget {
+data class RemotePairing(val host: String, val port: Int, val token: String, val fingerprint: String) : RemoteTarget {
     override val consoleUrl: String get() = "https://$host:$port/#token=$token"
     val origin: String get() = "https://$host:$port"
 
@@ -20,7 +21,7 @@ data class RemotePairing(val host: String, val port: Int, override val token: St
 }
 
 /** Relay mode: self-hosted BricoHams relay reached over https with normal system CA validation. [baseUrl] has no trailing slash. */
-data class RemoteRelay(val baseUrl: String, val station: String, override val token: String) : RemoteTarget {
+data class RemoteRelay(val baseUrl: String, val station: String, val token: String) : RemoteTarget {
     val hostPort: String get() = baseUrl.removePrefix("https://")
     val host: String get() = hostPort.substringBefore(':')
     val port: Int get() = hostPort.substringAfter(':', "443").toInt()
@@ -48,6 +49,7 @@ object RemoteShack {
         return when (target) {
             is RemotePairing -> host.equals(target.host, ignoreCase = true) && port == target.port
             is RemoteRelay -> host.equals(target.host, ignoreCase = true) && port == target.port
+            is RemoteAgentV2 -> host.equals(target.host, ignoreCase = true) && port == target.port
         }
     }
     private val TOKEN = Regex("^[A-Za-z0-9_-]{43}$")
@@ -176,9 +178,14 @@ object RemoteShack {
         MessageDigest.getInstance("SHA-256").digest(der).joinToString(":") { "%02X".format(it) }
 }
 
-/** Stored in the app's private preferences: EncryptedSharedPreferences is not a dependency of this project. */
+/**
+ * Stored in the app's private preferences: EncryptedSharedPreferences is not a dependency of this project.
+ * The original single station (direct or relay) keeps its own preferences; v2 stations hold no secret (their keys are in
+ * the Android Keystore) and each one is a separate entry, so a damaged entry never takes the others with it.
+ */
 object RemoteShackStore {
     private const val PREFERENCES = "remote-shack"
+    private const val STATIONS = "remote-shack-v2"
 
     /** Entries without a "mode" key are the original direct pairing and load unchanged. */
     fun load(context: Context): RemoteTarget? {
@@ -194,8 +201,10 @@ object RemoteShackStore {
     }
 
     fun save(context: Context, target: RemoteTarget): Boolean {
+        if (target is RemoteAgentV2) return put(context, target)
         val edit = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().clear()
         when (target) {
+            is RemoteAgentV2 -> return false
             is RemotePairing -> {
                 require(RemoteShack.valid(target))
                 edit.putString("host", target.host).putInt("port", target.port)
@@ -212,5 +221,64 @@ object RemoteShackStore {
 
     fun clear(context: Context) {
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().clear().commit()
+    }
+
+    /** Every saved station: the original one first, then v2 stations in the order they were added. */
+    fun all(context: Context): List<RemoteTarget> = listOfNotNull(load(context)) + agents(context)
+
+    fun agents(context: Context): List<RemoteAgentV2> {
+        val prefs = context.getSharedPreferences(STATIONS, Context.MODE_PRIVATE)
+        return prefs.all.entries.mapNotNull { (key, value) ->
+            if (!RemoteAuthV2.AGENT_ID.matches(key) || value !is String) return@mapNotNull null
+            decode(key, value)
+        }.sortedWith(compareBy({ it.first }, { it.second.agentId })).map { it.second }
+    }
+
+    /** Adds or replaces one station. Replacing a v2 station (new address, approval) keeps its place in the list. */
+    fun put(context: Context, target: RemoteTarget): Boolean {
+        if (target !is RemoteAgentV2) return save(context, target)
+        require(RemoteAuthV2.valid(target))
+        val prefs = context.getSharedPreferences(STATIONS, Context.MODE_PRIVATE)
+        val existing = prefs.getString(target.agentId, null)?.let { decode(target.agentId, it) }?.first
+        val order = existing ?: ((prefs.all.values.mapNotNull { (it as? String)?.let(::orderOf) }.maxOrNull() ?: 0L) + 1)
+        return prefs.edit().putString(target.agentId, encode(order, target)).commit()
+    }
+
+    /** Removes only this station. The caller deletes a v2 station's key: see [RemoteStationsV2.forget]. */
+    fun remove(context: Context, target: RemoteTarget): Boolean = when (target) {
+        is RemoteAgentV2 -> context.getSharedPreferences(STATIONS, Context.MODE_PRIVATE).edit().remove(target.agentId).commit()
+        is RemotePairing, is RemoteRelay -> { if (load(context) == target) clear(context); true }
+    }
+
+    private fun orderOf(text: String): Long? = try { JSONObject(text).optLong("order", -1).takeIf { it >= 0 } } catch (error: JSONException) { null }
+
+    private fun encode(order: Long, agent: RemoteAgentV2): String {
+        val json = JSONObject().put("order", order).put("name", agent.name).put("host", agent.host).put("port", agent.port)
+            .put("spki", agent.spki)
+        agent.clientId?.let { json.put("clientId", it) }
+        agent.enrolment?.let {
+            json.put("inviteId", it.inviteId).put("clientNonce", it.clientNonce).put("serverNonce", it.serverNonce).put("number", it.number)
+        }
+        return json.toString()
+    }
+
+    private fun decode(agentId: String, text: String): Pair<Long, RemoteAgentV2>? = try {
+        val json = JSONObject(text)
+        fun field(name: String): String? = json.opt(name) as? String
+        val enrolment = field("inviteId")?.let { invite ->
+            RemoteEnrolmentV2(invite, field("clientNonce") ?: "", field("serverNonce") ?: "", field("number") ?: "")
+        }
+        val agent = RemoteAgentV2(agentId, field("name") ?: "", field("host") ?: "", (json.opt("port") as? Int) ?: 0,
+            field("spki") ?: "", field("clientId"), enrolment)
+        val order = (json.opt("order") as? Number)?.toLong() ?: -1
+        if (order >= 0 && RemoteAuthV2.valid(agent)) order to agent else null
+    } catch (error: JSONException) { null }
+}
+
+/** Removes a v2 station together with its key, so nothing of it stays on the phone. */
+object RemoteStationsV2 {
+    fun forget(context: Context, keys: DeviceKeys, target: RemoteTarget): Boolean {
+        if (target is RemoteAgentV2) keys.remove(target.agentId)
+        return RemoteShackStore.remove(context, target)
     }
 }

@@ -56,10 +56,22 @@
   const $ = id => document.getElementById(id);
 
   const params = new URLSearchParams(location.hash.slice(1));
+  // "#v=2" with no token: the Android app hands the v2 session over with window.radicodexSession(). It is kept in
+  // memory only, never in the URL or in storage, and replaced in place when Android renews it.
+  const sessionFromApp = params.get("v") === "2" && !params.has("token");
   if (params.get("token")) sessionStorage.setItem(TOKEN_KEY, params.get("token"));
   // "fp" (certificate fingerprint) is only for the Android app; the browser just drops it.
   if (params.has("token") || params.has("fp")) history.replaceState(null, "", location.pathname + location.search);
-  const token = sessionStorage.getItem(TOKEN_KEY) || "";
+  let token = sessionFromApp ? "" : sessionStorage.getItem(TOKEN_KEY) || "";
+  let waitingForSession = null;
+  window.radicodexSession = value => {
+    if (!sessionFromApp || typeof value !== "string" || !/^[A-Za-z0-9_-]{16,512}$/.test(value)) return false;
+    const first = !token;
+    token = value;
+    if (first && waitingForSession) waitingForSession();
+    else if (!first && view.events) connectEvents();
+    return true;
+  };
   let clientId = sessionStorage.getItem(CLIENT_KEY);
   if (!clientId) {
     clientId = [...crypto.getRandomValues(new Uint8Array(12))].map(byte => byte.toString(16).padStart(2, "0")).join("");
@@ -1855,6 +1867,7 @@
     bindTabs();
     bindSummary();
     bindTopbarMenu();
+    if (!token && sessionFromApp) await new Promise(resolve => { waitingForSession = resolve; });
     if (!token) {
       notify("Falta el token. Abre la direccion completa que muestra el agente (con #token=...).");
       return;
@@ -1897,7 +1910,7 @@
       return;
     }
     connectEvents();
-    if (globalThis.RemoteRotorUI) globalThis.RemoteRotorUI.mount({ doc: document, api, token, clientId, notify });
+    if (globalThis.RemoteRotorUI) globalThis.RemoteRotorUI.mount({ doc: document, api, token: () => token, clientId, notify });
     // Click-to-tune uses the same freq command as the frequency display; the panel can never key the radio.
     if (globalThis.RemoteDxUI) globalThis.RemoteDxUI.mount({ doc: document, api, notify, tune: hz => run({ cmd: "freq", value: hz }) });
     if (globalThis.RemoteFtxUI) globalThis.RemoteFtxUI.mount({ doc: document, api, notify });

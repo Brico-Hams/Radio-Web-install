@@ -2911,6 +2911,6 @@ if (require.main === module) {
 }
 
 module.exports = {
-  createRemoteAgent, loadAccess, readAccessMode, v2StartupLines, V2_ROUTES,
+  createRemoteAgent, loadAccess, readAccessMode, v2StartupLines, V2_ROUTES, STATIC_FILES,
   parseArgs, askHidden, validateCommand, parseRawMeter, parsePower, parseRadioInfo, MODES
 };
