@@ -484,3 +484,100 @@ test("audio goes through with the session as subprotocol, and the browser keeps 
   assert.ok(!Buffer.concat(written).includes(Buffer.from(key)));
   opened.socket.destroy();
 });
+
+// Review T7-1: in v2 the rotor and the accessories only take a stop, and a stop never waits for another agent.
+test("rotor and accessory stops pass even when the previous agent cannot confirm its release", async t => {
+  const a = await fakeAgent(t, {
+    ...sessionRoutes(),
+    "POST /api/cmd": (request, body, response) => json(response, 200, { ok: true }),
+    "POST /api/v2/control/release": (request, body, response) => json(response, 503, {})
+  });
+  const b = await fakeAgent(t, {
+    ...sessionRoutes(),
+    "POST /api/rotor": (request, body, response) => json(response, 200, { ok: true }),
+    "POST /api/devices/cmd": (request, body, response) => json(response, 200, { ok: true })
+  });
+  const { client, keys, dir } = newClient(t);
+  const idA = saveActive(client, keys, dir, a);
+  const idB = saveActive(client, keys, dir, b);
+  const { local, key } = await localServer(t, client);
+  assert.equal((await local("POST", `/remote-client/${idA}/api/cmd`, { key, body: { cmd: "freq", value: 7_100_000 } })).status, 200);
+  assert.equal((await local("POST", `/remote-client/${idB}/api/rotor`, { key, body: { operation: "stop" } })).status, 200);
+  assert.equal((await local("POST", `/remote-client/${idB}/api/devices/cmd`, { key, body: { id: "amp1", command: "stop" } })).status, 200);
+  assert.equal(a.seen.filter(item => item.route === "POST /api/v2/control/release").length, 0, "a stop does not ask for a release");
+  // Anything else on those routes still needs the release.
+  assert.equal((await local("POST", `/remote-client/${idB}/api/rotor`, { key, body: { operation: "move", azimuth: 90 } })).status, 409);
+  assert.equal(client.controlAgent(), idA);
+});
+
+// Review T7-2: only the agent's uniform refusal ends an enrolment; a limit or a server error leaves it waiting.
+test("a server error of the real agent while polling keeps the enrolment pending", async t => {
+  const env = await startV2({});
+  t.after(() => env.cleanup());
+  const { client } = newClient(t);
+  const { invite, link } = inviteLink(env);
+  const { agentId, number } = await client.enroll(link);
+  const real = env.agent.auth.enrollStatus;
+  // An internal error in the agent gives 500.
+  env.agent.auth.enrollStatus = () => { throw new Error("x"); };
+  assert.deepEqual(await client.enrollState(agentId), { state: "pending", number });
+  env.agent.auth.enrollStatus = real;
+  assert.equal(client.list()[0].state, "pending");
+  env.agent.auth.confirmEnroll(invite.id, number);
+  assert.deepEqual(await client.enrollState(agentId), { state: "active" });
+});
+
+test("only the agent's 403 marks an enrolment as rejected", async t => {
+  let status = 429;
+  const agentId = "agt_1122334455667788";
+  const agent = await fakeAgent(t, {
+    "POST /api/v2/enroll/start": (request, body, response) => {
+      const fields = JSON.parse(body);
+      const serverNonce = crypto.randomBytes(32).toString("base64url");
+      const message = enrollMessage({ agentId, spki: agent.spki, inviteId: fields.inviteId, publicKey: fields.publicKey, clientNonce: fields.clientNonce });
+      const code = "B".repeat(22);
+      json(response, 200, {
+        serverNonce, number: compareNumber(message, serverNonce),
+        serverProof: crypto.createHmac("sha256", Buffer.from(code, "base64url")).update(`server\n${message}\n${serverNonce}`).digest("base64url")
+      });
+    },
+    "POST /api/v2/enroll/status": (request, body, response) => json(response, status, { error: "x" })
+  });
+  const { client } = newClient(t);
+  const link = `radicodex-remote://pair?v=2&host=127.0.0.1&port=${agent.port}#spki=${agent.spki}&agent=${agentId}&invite=inv_1122334455667788&code=${"B".repeat(22)}`;
+  const { number } = await client.enroll(link);
+  for (const code of [429, 500, 502]) {
+    status = code;
+    assert.deepEqual(await client.enrollState(agentId), { state: "pending", number });
+  }
+  status = 403;
+  assert.deepEqual(await client.enrollState(agentId), { state: "rejected" });
+});
+
+// Review T7-3: a damaged station never counts as released, and a removed one only after the agent drops the control.
+test("a damaged or removed station in control does not count as released", async t => {
+  let clock = 1_000_000;
+  const a = await fakeAgent(t, {
+    ...sessionRoutes(),
+    "POST /api/cmd": (request, body, response) => json(response, 200, { ok: true }),
+    "POST /api/v2/control/release": (request, body, response) => json(response, 503, {})
+  });
+  const b = await fakeAgent(t, { ...sessionRoutes(), "POST /api/cmd": (request, body, response) => json(response, 200, { ok: true }) });
+  const { client, keys, dir } = newClient(t, { now: () => clock });
+  const idA = saveActive(client, keys, dir, a);
+  const idB = saveActive(client, keys, dir, b);
+  const { local, key } = await localServer(t, client);
+  const freq = { cmd: "freq", value: 7_100_000 };
+  assert.equal((await local("POST", `/remote-client/${idA}/api/cmd`, { key, body: freq })).status, 200);
+  const fileA = path.join(dir, "stations", `${idA}.json`);
+  const saved = fs.readFileSync(fileA);
+  fs.writeFileSync(fileA, "{damaged");
+  assert.equal((await local("POST", `/remote-client/${idB}/api/cmd`, { key, body: freq })).status, 409);
+  fs.writeFileSync(fileA, saved);
+  // Removed while the release fails: the control stays blocked until the agent has surely dropped it.
+  await client.remove(idA);
+  assert.equal((await local("POST", `/remote-client/${idB}/api/cmd`, { key, body: freq })).status, 409);
+  clock += 35_000;
+  assert.equal((await local("POST", `/remote-client/${idB}/api/cmd`, { key, body: freq })).status, 200);
+  assert.equal(b.seen.filter(item => item.route === "POST /api/cmd").length, 1);
+});

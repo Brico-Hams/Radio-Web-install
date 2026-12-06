@@ -17,6 +17,8 @@ const { AGENT_ID } = require("./remote-client-keys.cjs");
 
 const RENEW_BEFORE_MS = 2 * 60_000;
 const RETRY_AFTER_MS = 15_000;
+// An agent drops a control that is not renewed after 30 s (phase 1); a margin is added before another agent may take it.
+const CONTROL_EXPIRY_MS = 35_000;
 const CONNECT_TIMEOUT_MS = 10_000;
 const RESPONSE_LIMIT = 64 * 1024;
 const REQUEST_LIMIT = 16 * 1024;
@@ -137,6 +139,8 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
   const stationsDir = path.join(dir, "stations");
   const sessions = new Map();
   let controlAgent = null;
+  // After a removed station whose release was not confirmed: no other agent takes control before this time.
+  let controlHeldUntil = 0;
   let controlQueue = Promise.resolve();
 
   const fileOf = agentId => {
@@ -234,11 +238,12 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
     if (station.state !== "pending") return { state: station.state };
     const text = statusMessage({ inviteId: station.inviteId, agentId, spki: station.spki, clientNonce: station.clientNonce, serverNonce: station.serverNonce });
     const reply = await call(station, "POST", "/api/v2/enroll/status", { body: { inviteId: station.inviteId, signature: keys.sign(agentId, text) } });
-    if (reply.status !== 200) {
-      // The invitation is gone: the agent says the same for every reason.
+    // Only the agent's uniform refusal (403) ends the enrolment. A limit (429) or a server error leaves it waiting.
+    if (reply.status === 403) {
       saveStation({ ...station, state: "rejected" });
       return { state: "rejected" };
     }
+    if (reply.status !== 200) return { state: "pending", number: station.number };
     const { state, clientId } = reply.json ?? {};
     if (state === "pending") return { state, number: station.number };
     if (state === "active" && typeof clientId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(clientId)) {
@@ -329,7 +334,10 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
 
   async function release(agentId) {
     let station;
-    try { station = readStation(agentId); } catch { return true; }
+    try { station = readStation(agentId); } catch (error) {
+      // A removed station counts as released only once the agent has surely dropped the control; a damaged one never.
+      return error?.code === "STATION_MISSING" && now() >= controlHeldUntil;
+    }
     const token = await session(agentId);
     const socket = await connect({ host: station.host, port: station.port, spki: station.spki });
     return new Promise(resolve => {
@@ -360,7 +368,10 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
   async function remove(agentId) {
     fileOf(agentId);
     if (controlAgent === agentId) {
-      try { if (await release(agentId)) controlAgent = null; } catch { /* the station is removed anyway */ }
+      let released = false;
+      try { released = await release(agentId); } catch { released = false; }
+      if (released) controlAgent = null;
+      else controlHeldUntil = now() + CONTROL_EXPIRY_MS;
     }
     sessions.delete(agentId);
     keys.remove(agentId);
@@ -405,8 +416,10 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
     });
   }
 
-  const isStop = command => command && ((command.cmd === "ptt" && command.value === false) ||
-    (command.cmd === "amp" && command.value === "standby") || command.cmd === "cwstop");
+  // Stops never wait for another agent. The rotor and the accessories take {operation:"stop"} and {command:"stop"}.
+  const isStop = command => Boolean(command) && ((command.cmd === "ptt" && command.value === false) ||
+    (command.cmd === "amp" && command.value === "standby") || command.cmd === "cwstop" ||
+    command.operation === "stop" || command.command === "stop");
 
   // `localKey(request)` tells whether the request carries this run's local key.
   async function proxy(request, response, { localKey }) {
@@ -423,7 +436,7 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
     let body = Buffer.alloc(0);
     try { if (request.method !== "GET") body = await readBody(request); } catch (error) { send(response, error.status || 400, { error: "Invalid body" }); return; }
     let command = null;
-    if (route === "POST /api/cmd") { try { command = JSON.parse(body.toString("utf8")); } catch { /* the agent refuses it */ } }
+    if (CONTROL_ROUTES.has(route)) { try { command = JSON.parse(body.toString("utf8")); } catch { /* the agent refuses it */ } }
 
     let station;
     let token;

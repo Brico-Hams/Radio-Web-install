@@ -44,6 +44,17 @@ jobs:
           name: station-agent-pyz
           path: remote-station/dist/agent/bricoham-station-agent.pyz
           if-no-files-found: error
+  # The desktop client's keys use DPAPI on Windows: the real round trip only runs there.
+  client-keys-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "22"
+      - run: node --test tests/remote-client-keys.test.cjs
   web:
     runs-on: ubuntu-latest
     steps:
