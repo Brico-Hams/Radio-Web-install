@@ -12,6 +12,12 @@ generarla de nuevo.
   repositorio con simuladores. No acreditan una prueba con la radio.
 - **PTT (código)** indica si el agente antiguo (v1) sabe conmutar la radio. **En la fase 1 multioperador v2 la TX está
   apagada para todas las radios**, aunque esta columna diga `sí` y aunque se den permisos de TX.
+- **Simulador Hamlib 4.7.2 (v2 RX)**: el agente v2 real, con `rigctld` 4.7.2 real, contra el simulador de protocolo
+  de Hamlib (`simulators/`) en un pty, en la nube (2026-12-06). Comprueba que el agente lee la frecuencia, la cambia y
+  rechaza la TX con el protocolo CAT de ese modelo. El modo y el S-meter solo se leen cuando el simulador los implementa.
+  Es una simulación: no acredita la radio. Hamlib se compiló desde `hamlib-4.7.2.tar.gz` de la versión oficial en GitHub
+  (SHA-256 `ae1fcf2dbc80ea0786ea8f047b09399c3f7737d1930442f61a031708ed33e88f`), solo para estas pruebas y fuera de Git;
+  `rigctld` escuchó en puertos aleatorios de 127.0.0.1, nunca en 4532 ni 4533.
 - **Evidencia física (v2)**: prueba real del modo remoto v2 solo RX con esa radio. Una simulación no cuenta.
 
 ## Arquitectura de la conexión
@@ -29,74 +35,74 @@ protegidas). Por eso la compatibilidad remota de cada radio es la de su perfil d
 
 ## Radios
 
-| Fabricante | Modelo | Enlaces | Hamlib | Familia | Catálogo | Frec./modo | S-meter | Audio RX | Cascada | PTT (código) | Evidencia física (v2) |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| DL2MAN | (tr)uSDX | USB | 2055 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| Elecraft | K3S | USB | 2043 | hamlib-tx | esperada | sí | sí | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| Elecraft | K4 | USB, LAN, Wi-Fi | 2047 | hamlib-tx | esperada | sí | sí | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| FlexRadio | AURORA-510 | LAN, Wi-Fi | 23005 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| FlexRadio | AURORA-510M | LAN, Wi-Fi | 23005 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| FlexRadio | AURORA-520 | LAN, Wi-Fi | 23005 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| FlexRadio | AURORA-520M | LAN, Wi-Fi | 23005 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| FlexRadio | FLEX-6400 | LAN, Wi-Fi | 23005 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| FlexRadio | FLEX-6400M | LAN, Wi-Fi | 23005 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| FlexRadio | FLEX-6600 | LAN, Wi-Fi | 23005 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| FlexRadio | FLEX-6600M | LAN, Wi-Fi | 23005 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| FlexRadio | FLEX-6700 | LAN, Wi-Fi | 23005 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| FlexRadio | FLEX-8400 | LAN, Wi-Fi | 23005 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| FlexRadio | FLEX-8400M | LAN, Wi-Fi | 23005 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| FlexRadio | FLEX-8600 | LAN, Wi-Fi | 23005 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| FlexRadio | FLEX-8600M | LAN, Wi-Fi | 23005 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| Hermes Lite 2 | Hermes Lite 2 | LAN | 2040 | hamlib-beta | beta | parcial | sí | sí | sí | parcial | NOT RUN (solo simulación genérica de rigctld) |
-| Icom | IC-705 | USB, LAN, Wi-Fi | 3085 | hamlib-tx | esperada | sí | sí | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| Icom | IC-7100 | USB | 3070 | hamlib-tx | esperada | sí | sí | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| Icom | IC-7200 | USB | 3061 | hamlib-tx | esperada | sí | sí | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| Icom | IC-7300 | USB | 3073 | hamlib-tx | esperada | sí | sí | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| Icom | IC-7300MK2 | USB | 3094 | hamlib-beta | beta | parcial | sí | sí | sí | parcial | NOT RUN (solo simulación genérica de rigctld) |
-| Icom | IC-7410 | USB | 3067 | hamlib-tx | esperada | sí | sí | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| Icom | IC-7600 | USB | 3063 | hamlib-tx | esperada | sí | sí | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| Icom | IC-7610 | USB, LAN | 3078 | hamlib-tx | esperada | sí | sí | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| Icom | IC-7700 | USB | 3062 | hamlib-tx | esperada | sí | sí | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| Icom | IC-7760 | USB, LAN | 3092 | hamlib-beta | beta | parcial | sí | sí | sí | parcial | NOT RUN (solo simulación genérica de rigctld) |
-| Icom | IC-7800 | USB | 3056 | hamlib-tx | esperada | sí | sí | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| Icom | IC-7850 / IC-7851 | USB, LAN | 3075 | hamlib-tx | esperada | sí | sí | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| Icom | IC-905 | USB, LAN, Wi-Fi | 3090 | hamlib-tx | esperada | sí | sí | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| Icom | IC-9100 | USB | 3068 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| Icom | IC-9700 | USB, LAN | 3081 | hamlib-tx | esperada | sí | sí | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| Icom | IC-R8600 | USB, LAN | 3079 | hamlib-rx | esperada | sí | sí | sí | sí | n/a | NOT RUN (solo simulación genérica de rigctld) |
-| Kenwood | TH-D75 | USB | None | thd75 | beta | parcial | pendiente | sí | sí | parcial | NOT RUN (solo simulación genérica de rigctld) |
-| Kenwood | TS-590S | USB | 2031 | hamlib-tx | esperada | sí | sí | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| Kenwood | TS-590SG | USB | 2037 | hamlib-tx | esperada | sí | sí | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| Kenwood | TS-890S | USB | 2041 | hamlib-tx | esperada | sí | sí | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| Kenwood | TS-990S | USB | 2039 | hamlib-tx | esperada | sí | sí | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| QRP Labs | QCX / QDX | USB | 2052 | hamlib-tx | esperada | sí | sí | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| QRP Labs | QMX / QMX+ | USB | 2057 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| Quansheng | UV-K5 / UV-K1 (BricoHams Satellite, F4HWN) | USB | None | quansheng-cat | beta | parcial | pendiente | sí | sí | parcial | NOT RUN (solo simulación genérica de rigctld) |
-| Xiegu | G106 / G106C | USB | None | xiegu-civ | beta | pendiente | pendiente | sí | sí | pendiente | NOT RUN (solo simulación genérica de rigctld) |
-| Xiegu | G90 / G90S | USB | None | xiegu-civ | beta | parcial | parcial | sí | sí | pendiente | NOT RUN (solo simulación genérica de rigctld) |
-| Xiegu | X5105 | USB | None | xiegu-civ | beta | parcial | parcial | sí | sí | pendiente | NOT RUN (solo simulación genérica de rigctld) |
-| Xiegu | X6100 | USB | None | xiegu-civ | beta | parcial | parcial | sí | sí | pendiente | NOT RUN (solo simulación genérica de rigctld) |
-| Xiegu | X6200 | USB | 3091 | hamlib-beta | beta | parcial | parcial | sí | sí | parcial | NOT RUN (solo simulación genérica de rigctld) |
-| Yaesu | FT-2000 | USB | 1029 | hamlib-beta | beta | parcial | sí | sí | sí | parcial | NOT RUN (solo simulación genérica de rigctld) |
-| Yaesu | FT-450 | USB | 1027 | hamlib-beta | beta | parcial | sí | sí | sí | parcial | NOT RUN (solo simulación genérica de rigctld) |
-| Yaesu | FT-450D | USB | 1046 | hamlib-beta | beta | parcial | sí | sí | sí | parcial | NOT RUN (solo simulación genérica de rigctld) |
-| Yaesu | FT-710 | USB | 1049 | hamlib-tx | esperada | sí | sí | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| Yaesu | FT-817 / FT-817ND | USB | None | android-fivebyte | beta | parcial | pendiente | sí | sí | parcial | NOT RUN (solo simulación genérica de rigctld) |
-| Yaesu | FT-818ND | USB | None | android-fivebyte | beta | parcial | pendiente | sí | sí | parcial | NOT RUN (solo simulación genérica de rigctld) |
-| Yaesu | FT-857 / FT-857D | USB | None | android-fivebyte | beta | parcial | pendiente | sí | sí | parcial | NOT RUN (solo simulación genérica de rigctld) |
-| Yaesu | FT-891 | USB | 1036 | hamlib-beta | beta | parcial | sí | sí | sí | parcial | NOT RUN (solo simulación genérica de rigctld) |
-| Yaesu | FT-897 / FT-897D | USB | None | android-fivebyte | beta | parcial | pendiente | sí | sí | parcial | NOT RUN (solo simulación genérica de rigctld) |
-| Yaesu | FT-950 | USB | 1028 | hamlib-beta | beta | parcial | parcial | sí | sí | parcial | NOT RUN (solo simulación genérica de rigctld) |
-| Yaesu | FT-991 | USB | 1035 | hamlib-beta | beta | parcial | sí | sí | sí | parcial | NOT RUN (solo simulación genérica de rigctld) |
-| Yaesu | FT-991A | USB | 1035 | hamlib-tx | esperada | sí | sí | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| Yaesu | FTDX10 | USB | 1042 | hamlib-tx | esperada | sí | sí | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| Yaesu | FTDX101D | USB | 1040 | hamlib-tx | esperada | sí | sí | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| Yaesu | FTDX101MP | USB | 1044 | hamlib-tx | esperada | sí | sí | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| Yaesu | FTDX1200 | USB | 1034 | hamlib-beta | beta | parcial | sí | sí | sí | parcial | NOT RUN (solo simulación genérica de rigctld) |
-| Yaesu | FTDX3000 | USB | 1037 | hamlib-tx | esperada | sí | sí | sí | sí | sí | NOT RUN (solo simulación genérica de rigctld) |
-| Yaesu | FTDX5000 | USB | 1032 | hamlib-beta | beta | parcial | sí | sí | sí | parcial | NOT RUN (solo simulación genérica de rigctld) |
-| Yaesu | FTDX9000 | USB | 1030 | hamlib-beta | beta | parcial | parcial | sí | sí | parcial | NOT RUN (solo simulación genérica de rigctld) |
-| Yaesu | FTX-1 | USB | 1051 | ftx1 | probada | sí | sí | sí | sí | sí | CAT RX real PASS 2026-12-05 (rama de fase 1 `08b53129`: frecuencia, modo, VFO y S-meter, TX apagada; ver RS-13e). Audio RX NOT RUN |
+| Fabricante | Modelo | Enlaces | Hamlib | Familia | Catálogo | Frec./modo | S-meter | Audio RX | Cascada | PTT (código) | Simulador Hamlib 4.7.2 (v2 RX) | Evidencia física (v2) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| DL2MAN | (tr)uSDX | USB | 2055 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | Lectura PASS; TX rechazada. El cambio de frecuencia falla también con rigctl directo (error de protocolo del simulador) | NOT RUN |
+| Elecraft | K3S | USB | 2043 | hamlib-tx | esperada | sí | sí | sí | sí | sí | PASS: lectura, cambio de frecuencia y TX rechazada | NOT RUN |
+| Elecraft | K4 | USB, LAN, Wi-Fi | 2047 | hamlib-tx | esperada | sí | sí | sí | sí | sí | PASS: lectura, cambio de frecuencia y TX rechazada | NOT RUN |
+| FlexRadio | AURORA-510 | LAN, Wi-Fi | 23005 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | Sin simulador: SmartSDR (23005) va por red y Hamlib no trae simulador | NOT RUN |
+| FlexRadio | AURORA-510M | LAN, Wi-Fi | 23005 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | Sin simulador: SmartSDR (23005) va por red y Hamlib no trae simulador | NOT RUN |
+| FlexRadio | AURORA-520 | LAN, Wi-Fi | 23005 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | Sin simulador: SmartSDR (23005) va por red y Hamlib no trae simulador | NOT RUN |
+| FlexRadio | AURORA-520M | LAN, Wi-Fi | 23005 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | Sin simulador: SmartSDR (23005) va por red y Hamlib no trae simulador | NOT RUN |
+| FlexRadio | FLEX-6400 | LAN, Wi-Fi | 23005 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | Sin simulador: SmartSDR (23005) va por red y Hamlib no trae simulador | NOT RUN |
+| FlexRadio | FLEX-6400M | LAN, Wi-Fi | 23005 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | Sin simulador: SmartSDR (23005) va por red y Hamlib no trae simulador | NOT RUN |
+| FlexRadio | FLEX-6600 | LAN, Wi-Fi | 23005 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | Sin simulador: SmartSDR (23005) va por red y Hamlib no trae simulador | NOT RUN |
+| FlexRadio | FLEX-6600M | LAN, Wi-Fi | 23005 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | Sin simulador: SmartSDR (23005) va por red y Hamlib no trae simulador | NOT RUN |
+| FlexRadio | FLEX-6700 | LAN, Wi-Fi | 23005 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | Sin simulador: SmartSDR (23005) va por red y Hamlib no trae simulador | NOT RUN |
+| FlexRadio | FLEX-8400 | LAN, Wi-Fi | 23005 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | Sin simulador: SmartSDR (23005) va por red y Hamlib no trae simulador | NOT RUN |
+| FlexRadio | FLEX-8400M | LAN, Wi-Fi | 23005 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | Sin simulador: SmartSDR (23005) va por red y Hamlib no trae simulador | NOT RUN |
+| FlexRadio | FLEX-8600 | LAN, Wi-Fi | 23005 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | Sin simulador: SmartSDR (23005) va por red y Hamlib no trae simulador | NOT RUN |
+| FlexRadio | FLEX-8600M | LAN, Wi-Fi | 23005 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | Sin simulador: SmartSDR (23005) va por red y Hamlib no trae simulador | NOT RUN |
+| Hermes Lite 2 | Hermes Lite 2 | LAN | 2040 | hamlib-beta | beta | parcial | sí | sí | sí | parcial | Sin simulador compatible (el Kenwood genérico es rechazado al abrir) | NOT RUN |
+| Icom | IC-705 | USB, LAN, Wi-Fi | 3085 | hamlib-tx | esperada | sí | sí | sí | sí | sí | PASS: lectura, cambio de frecuencia y TX rechazada | NOT RUN |
+| Icom | IC-7100 | USB | 3070 | hamlib-tx | esperada | sí | sí | sí | sí | sí | PASS: lectura, cambio de frecuencia y TX rechazada | NOT RUN |
+| Icom | IC-7200 | USB | 3061 | hamlib-tx | esperada | sí | sí | sí | sí | sí | PASS: lectura, cambio de frecuencia y TX rechazada | NOT RUN |
+| Icom | IC-7300 | USB | 3073 | hamlib-tx | esperada | sí | sí | sí | sí | sí | PASS: lectura, cambio de frecuencia y TX rechazada | NOT RUN |
+| Icom | IC-7300MK2 | USB | 3094 | hamlib-beta | beta | parcial | sí | sí | sí | parcial | PASS: lectura, cambio de frecuencia y TX rechazada (simulador de otro modelo: `simic7300`) | NOT RUN |
+| Icom | IC-7410 | USB | 3067 | hamlib-tx | esperada | sí | sí | sí | sí | sí | PASS: lectura, cambio de frecuencia y TX rechazada (simulador de otro modelo: `simicgeneric`) | NOT RUN |
+| Icom | IC-7600 | USB | 3063 | hamlib-tx | esperada | sí | sí | sí | sí | sí | PASS: lectura, cambio de frecuencia y TX rechazada | NOT RUN |
+| Icom | IC-7610 | USB, LAN | 3078 | hamlib-tx | esperada | sí | sí | sí | sí | sí | PASS: lectura, cambio de frecuencia y TX rechazada | NOT RUN |
+| Icom | IC-7700 | USB | 3062 | hamlib-tx | esperada | sí | sí | sí | sí | sí | PASS: lectura, cambio de frecuencia y TX rechazada | NOT RUN |
+| Icom | IC-7760 | USB, LAN | 3092 | hamlib-beta | beta | parcial | sí | sí | sí | parcial | Simulador genérico no compatible con el backend (rigctld no responde) | NOT RUN |
+| Icom | IC-7800 | USB | 3056 | hamlib-tx | esperada | sí | sí | sí | sí | sí | PASS: lectura, cambio de frecuencia y TX rechazada (simulador de otro modelo: `simicgeneric`) | NOT RUN |
+| Icom | IC-7850 / IC-7851 | USB, LAN | 3075 | hamlib-tx | esperada | sí | sí | sí | sí | sí | PASS: lectura, cambio de frecuencia y TX rechazada | NOT RUN |
+| Icom | IC-905 | USB, LAN, Wi-Fi | 3090 | hamlib-tx | esperada | sí | sí | sí | sí | sí | PASS: lectura, cambio de frecuencia y TX rechazada | NOT RUN |
+| Icom | IC-9100 | USB | 3068 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | PASS: lectura, cambio de frecuencia y TX rechazada | NOT RUN |
+| Icom | IC-9700 | USB, LAN | 3081 | hamlib-tx | esperada | sí | sí | sí | sí | sí | Lectura PASS; TX rechazada. Cambio de frecuencia: la lectura siguiente da 1296,011 MHz (el simulador cambia Main/Sub). Con rigctl directo funciona. Por verificar con la radio | NOT RUN |
+| Icom | IC-R8600 | USB, LAN | 3079 | hamlib-rx | esperada | sí | sí | sí | sí | n/a | Inestable: 1 PASS (lectura y cambio de frecuencia) en 3 intentos; los otros 2 se cuelgan | NOT RUN |
+| Kenwood | TH-D75 | USB | None | thd75 | beta | parcial | pendiente | sí | sí | parcial | n/a: CAT nativo del agente (pruebas propias del repositorio) | NOT RUN |
+| Kenwood | TS-590S | USB | 2031 | hamlib-tx | esperada | sí | sí | sí | sí | sí | PASS: lectura, cambio de frecuencia y TX rechazada | NOT RUN |
+| Kenwood | TS-590SG | USB | 2037 | hamlib-tx | esperada | sí | sí | sí | sí | sí | PASS: lectura, cambio de frecuencia y TX rechazada (simulador de otro modelo: `simts590`) | NOT RUN |
+| Kenwood | TS-890S | USB | 2041 | hamlib-tx | esperada | sí | sí | sí | sí | sí | PASS: lectura, cambio de frecuencia y TX rechazada | NOT RUN |
+| Kenwood | TS-990S | USB | 2039 | hamlib-tx | esperada | sí | sí | sí | sí | sí | Lectura PASS; TX rechazada. El simulador no responde a SM (S-meter); la espera corta la conexión y el cambio de frecuencia simultáneo da 502 | NOT RUN |
+| QRP Labs | QCX / QDX | USB | 2052 | hamlib-tx | esperada | sí | sí | sí | sí | sí | Simulador de QRP Labs no compatible con el backend 4.7.2 (IF y VN) | NOT RUN |
+| QRP Labs | QMX / QMX+ | USB | 2057 | hamlib-tx | esperada | sí | parcial | sí | sí | sí | Simulador de QRP Labs no compatible con el backend 4.7.2 (IF y VN) | NOT RUN |
+| Quansheng | UV-K5 / UV-K1 (BricoHams Satellite, F4HWN) | USB | None | quansheng-cat | beta | parcial | pendiente | sí | sí | parcial | n/a: CAT nativo del agente (pruebas propias del repositorio) | NOT RUN |
+| Xiegu | G106 / G106C | USB | None | xiegu-civ | beta | pendiente | pendiente | sí | sí | pendiente | n/a: CAT nativo del agente (pruebas propias del repositorio) | NOT RUN |
+| Xiegu | G90 / G90S | USB | None | xiegu-civ | beta | parcial | parcial | sí | sí | pendiente | n/a: CAT nativo del agente (pruebas propias del repositorio) | NOT RUN |
+| Xiegu | X5105 | USB | None | xiegu-civ | beta | parcial | parcial | sí | sí | pendiente | n/a: CAT nativo del agente (pruebas propias del repositorio) | NOT RUN |
+| Xiegu | X6100 | USB | None | xiegu-civ | beta | parcial | parcial | sí | sí | pendiente | n/a: CAT nativo del agente (pruebas propias del repositorio) | NOT RUN |
+| Xiegu | X6200 | USB | 3091 | hamlib-beta | beta | parcial | parcial | sí | sí | parcial | PASS: lectura, cambio de frecuencia y TX rechazada (simulador de otro modelo: `simxiegux6100`) | NOT RUN |
+| Yaesu | FT-2000 | USB | 1029 | hamlib-beta | beta | parcial | sí | sí | sí | parcial | PASS: lectura, cambio de frecuencia y TX rechazada (simulador de otro modelo: `simyaesu`) | NOT RUN |
+| Yaesu | FT-450 | USB | 1027 | hamlib-beta | beta | parcial | sí | sí | sí | parcial | PASS: lectura, cambio de frecuencia y TX rechazada | NOT RUN |
+| Yaesu | FT-450D | USB | 1046 | hamlib-beta | beta | parcial | sí | sí | sí | parcial | PASS: lectura, cambio de frecuencia y TX rechazada (simulador de otro modelo: `simft450`) | NOT RUN |
+| Yaesu | FT-710 | USB | 1049 | hamlib-tx | esperada | sí | sí | sí | sí | sí | PASS: lectura, cambio de frecuencia y TX rechazada | NOT RUN |
+| Yaesu | FT-817 / FT-817ND | USB | None | android-fivebyte | beta | parcial | pendiente | sí | sí | parcial | n/a: CAT nativo del agente (pruebas propias del repositorio) | NOT RUN |
+| Yaesu | FT-818ND | USB | None | android-fivebyte | beta | parcial | pendiente | sí | sí | parcial | n/a: CAT nativo del agente (pruebas propias del repositorio) | NOT RUN |
+| Yaesu | FT-857 / FT-857D | USB | None | android-fivebyte | beta | parcial | pendiente | sí | sí | parcial | n/a: CAT nativo del agente (pruebas propias del repositorio) | NOT RUN |
+| Yaesu | FT-891 | USB | 1036 | hamlib-beta | beta | parcial | sí | sí | sí | parcial | PASS: lectura, cambio de frecuencia y TX rechazada (simulador de otro modelo: `simyaesu`) | NOT RUN |
+| Yaesu | FT-897 / FT-897D | USB | None | android-fivebyte | beta | parcial | pendiente | sí | sí | parcial | n/a: CAT nativo del agente (pruebas propias del repositorio) | NOT RUN |
+| Yaesu | FT-950 | USB | 1028 | hamlib-beta | beta | parcial | parcial | sí | sí | parcial | PASS: lectura, cambio de frecuencia y TX rechazada (simulador de otro modelo: `simyaesu`) | NOT RUN |
+| Yaesu | FT-991 | USB | 1035 | hamlib-beta | beta | parcial | sí | sí | sí | parcial | PASS: lectura, cambio de frecuencia y TX rechazada | NOT RUN |
+| Yaesu | FT-991A | USB | 1035 | hamlib-tx | esperada | sí | sí | sí | sí | sí | PASS: lectura, cambio de frecuencia y TX rechazada | NOT RUN |
+| Yaesu | FTDX10 | USB | 1042 | hamlib-tx | esperada | sí | sí | sí | sí | sí | PASS: lectura, cambio de frecuencia y TX rechazada (simulador de otro modelo: `simftdx101`) | NOT RUN |
+| Yaesu | FTDX101D | USB | 1040 | hamlib-tx | esperada | sí | sí | sí | sí | sí | PASS: lectura, cambio de frecuencia y TX rechazada | NOT RUN |
+| Yaesu | FTDX101MP | USB | 1044 | hamlib-tx | esperada | sí | sí | sí | sí | sí | PASS: lectura, cambio de frecuencia y TX rechazada | NOT RUN |
+| Yaesu | FTDX1200 | USB | 1034 | hamlib-beta | beta | parcial | sí | sí | sí | parcial | PASS: lectura, cambio de frecuencia y TX rechazada | NOT RUN |
+| Yaesu | FTDX3000 | USB | 1037 | hamlib-tx | esperada | sí | sí | sí | sí | sí | PASS: lectura, cambio de frecuencia y TX rechazada | NOT RUN |
+| Yaesu | FTDX5000 | USB | 1032 | hamlib-beta | beta | parcial | sí | sí | sí | parcial | PASS: lectura, cambio de frecuencia y TX rechazada | NOT RUN |
+| Yaesu | FTDX9000 | USB | 1030 | hamlib-beta | beta | parcial | parcial | sí | sí | parcial | PASS: lectura, cambio de frecuencia y TX rechazada (simulador de otro modelo: `simyaesu`) | NOT RUN |
+| Yaesu | FTX-1 | USB | 1051 | ftx1 | probada | sí | sí | sí | sí | sí | Sin simulador: el de Yaesu responde con el ID del FT-991 y el backend lo rechaza | CAT RX real PASS 2026-12-05 (rama de fase 1 `08b53129`: frecuencia, modo, VFO y S-meter, TX apagada; ver RS-13e). Audio RX NOT RUN |
 
 ## Radios por LAN o Wi-Fi
 
@@ -135,7 +141,11 @@ protegidas). Por eso la compatibilidad remota de cada radio es la de su perfil d
 
 - Con radio real solo está probado el **Yaesu FTX-1**: lectura CAT en la rama de fase 1 con TX apagada (banco del
   2026-12-05, RS-13e de `docs/VALIDACION-PRIMERA-VERSION.md`). Su audio RX remoto sigue NOT RUN. El resto es
-  `NOT RUN`: cubierto únicamente por la simulación genérica de `rigctld` de los tests.
+  `NOT RUN` con radio real.
+- Con el simulador de protocolo de Hamlib 4.7.2, el agente v2 lee y cambia la frecuencia y rechaza la TX en **34**
+  radios. En 3 más (IC-9700, TS-990S, (tr)uSDX) la lectura pasa y el cambio de frecuencia falla por limitaciones del
+  simulador, y el IC-R8600 es inestable. Las 13 FlexRadio (SmartSDR por red), el FTX-1, el HL2, el IC-7760 y los QRP Labs
+  no tienen simulador compatible. Las 10 con CAT nativo del agente se prueban con las pruebas propias del repositorio.
 - Ninguna radio transmite en la fase 1. Las pruebas de TX se harán con el operador presente, siguiendo el guion.
 - Antes de marcar otra radio como `probada` hay que repetir el banco RX (frecuencia, modo, S-meter, audio RX, parada)
   con esa radio y anotar firmware, cable y sistema operativo.
