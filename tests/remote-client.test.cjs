@@ -507,6 +507,10 @@ test("rotor and accessory stops pass even when the previous agent cannot confirm
   assert.equal(a.seen.filter(item => item.route === "POST /api/v2/control/release").length, 0, "a stop does not ask for a release");
   // Anything else on those routes still needs the release.
   assert.equal((await local("POST", `/remote-client/${idB}/api/rotor`, { key, body: { operation: "move", azimuth: 90 } })).status, 409);
+  // Each stop counts only on its own route.
+  for (const [route, body] of [["/api/cmd", { operation: "stop" }], ["/api/cmd", { command: "stop" }], ["/api/rotor", { command: "stop" }], ["/api/devices/cmd", { operation: "stop" }]]) {
+    assert.equal((await local("POST", `/remote-client/${idB}${route}`, { key, body })).status, 409, `${route} ${JSON.stringify(body)}`);
+  }
   assert.equal(client.controlAgent(), idA);
 });
 

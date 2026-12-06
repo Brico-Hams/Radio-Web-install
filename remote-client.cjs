@@ -417,9 +417,12 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
   }
 
   // Stops never wait for another agent. The rotor and the accessories take {operation:"stop"} and {command:"stop"}.
-  const isStop = command => Boolean(command) && ((command.cmd === "ptt" && command.value === false) ||
-    (command.cmd === "amp" && command.value === "standby") || command.cmd === "cwstop" ||
-    command.operation === "stop" || command.command === "stop");
+  const isStop = (route, command) => {
+    if (!command || typeof command !== "object") return false;
+    if (route === "POST /api/rotor") return command.operation === "stop";
+    if (route === "POST /api/devices/cmd") return command.command === "stop";
+    return (command.cmd === "ptt" && command.value === false) || (command.cmd === "amp" && command.value === "standby") || command.cmd === "cwstop";
+  };
 
   // `localKey(request)` tells whether the request carries this run's local key.
   async function proxy(request, response, { localKey }) {
@@ -442,7 +445,7 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
     let token;
     try {
       station = readStation(parts.agentId);
-      if (CONTROL_ROUTES.has(route) && !isStop(command)) await takeControl(parts.agentId);
+      if (CONTROL_ROUTES.has(route) && !isStop(route, command)) await takeControl(parts.agentId);
       token = await session(parts.agentId);
     } catch (error) {
       const status = error?.code === "CONTROL_HELD" ? 409 : error?.code === "STATION_MISSING" ? 404 : 502;
