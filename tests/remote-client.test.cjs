@@ -485,6 +485,46 @@ test("audio goes through with the session as subprotocol, and the browser keeps 
   opened.socket.destroy();
 });
 
+// Codex review on PR 16: an order to A that is slow to connect must not reach A after B has taken control.
+test("a slow control order to one agent ends before another agent takes control", async t => {
+  const order = [];
+  const a = await fakeAgent(t, {
+    ...sessionRoutes(),
+    "POST /api/cmd": (request, body, response) => { order.push("A cmd"); json(response, 200, { ok: true }); },
+    "POST /api/v2/control/release": (request, body, response) => { order.push("A release"); json(response, 200, { ok: true }); }
+  });
+  const b = await fakeAgent(t, {
+    ...sessionRoutes(),
+    "POST /api/cmd": (request, body, response) => { order.push("B cmd"); json(response, 200, { ok: true }); }
+  });
+  // The first connection to A after the sessions are open (the order) waits; later ones (the release) do not.
+  let gateArmed = false;
+  let letGo;
+  const gate = new Promise(resolve => { letGo = resolve; });
+  const connect = async options => {
+    if (gateArmed && options.port === a.port) { gateArmed = false; await gate; }
+    return connectPinned(options);
+  };
+  const { client, keys, dir } = newClient(t, { connect });
+  const idA = saveActive(client, keys, dir, a);
+  const idB = saveActive(client, keys, dir, b);
+  const { local, key } = await localServer(t, client);
+  await client.session(idA);
+  await client.session(idB);
+  gateArmed = true;
+  const freq = { cmd: "freq", value: 7_100_000 };
+  const toA = local("POST", `/remote-client/${idA}/api/cmd`, { key, body: freq });
+  await new Promise(resolve => setTimeout(resolve, 100));
+  const toB = local("POST", `/remote-client/${idB}/api/cmd`, { key, body: freq });
+  await new Promise(resolve => setTimeout(resolve, 200));
+  assert.deepEqual(order, [], "B waits while A's order is still on its way");
+  letGo();
+  assert.equal((await toA).status, 200);
+  assert.equal((await toB).status, 200);
+  assert.deepEqual(order, ["A cmd", "A release", "B cmd"]);
+  assert.equal(client.controlAgent(), idB);
+});
+
 // Review T9-A: an agent that refuses the session on the audio socket (it restarted) makes the client open a new one.
 test("a 401 on the audio upgrade drops the cached session, and the next request logs in again", async t => {
   const state = {};

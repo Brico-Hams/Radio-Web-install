@@ -244,6 +244,8 @@ test("leaving v2 checks the backup first, keeps the v2 files aside, makes a new 
   assert.equal(config.accessMode, undefined);
   assert.equal(config.txEnabled, false);
   assert.ok(typeof config.token === "string" && config.token.length >= 32 && config.token !== LEGACY_TOKEN);
+  // The same format as a fresh legacy token: the Android pairing link only accepts 43 base64url characters.
+  assert.match(config.token, /^[A-Za-z0-9_-]{43}$/);
   assert.equal(config.relay, undefined);
   assert.ok(!fs.existsSync(path.join(dir, "remote-access.json")));
   assert.ok(!fs.existsSync(path.join(dir, "remote-guests.json")), "guests do not come back");
