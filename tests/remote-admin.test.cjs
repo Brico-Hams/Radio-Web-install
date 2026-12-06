@@ -258,14 +258,13 @@ test("a refused activation leaves the station running", async t => {
 test("PIN checks do not hold the event loop, and parallel wrong PINs still lock the login", async t => {
   const configDir = temp(t);
   await admin.setPin(configDir, PIN);
-  let worst = 0;
-  let last = performance.now();
-  const timer = setInterval(() => { const time = performance.now(); worst = Math.max(worst, time - last); last = time; }, 10);
-  t.after(() => clearInterval(timer));
+  // A timer cannot tell this reliably on a busy CI runner, so the synchronous scrypt is made to fail instead.
+  const real = crypto.scryptSync;
+  crypto.scryptSync = () => assert.fail("synchronous scrypt in the admin server");
+  t.after(() => { crypto.scryptSync = real; });
   assert.equal(await admin.verifyPin(configDir, PIN), true);
   const results = await Promise.all(Array.from({ length: 5 }, () => admin.checkPin(configDir, "otra clave mala")));
-  clearInterval(timer);
-  assert.ok(worst < 150, `the event loop stopped for ${worst.toFixed(0)} ms`);
+  crypto.scryptSync = real;
   assert.equal(results.filter(result => result.lockedUntil > 0).length, 1);
   assert.equal((await admin.checkPin(configDir, PIN)).ok, false, "five parallel wrong PINs lock it");
 });
