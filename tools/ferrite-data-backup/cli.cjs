@@ -31,8 +31,14 @@ function args(argv) {
   return o;
 }
 
+/** Raw-DEFLATE inflater for readZip, bounded so a hostile zip cannot exhaust memory. */
+function nodeInflate(data) {
+  return require("zlib").inflateRawSync(data, { maxOutputLength: B.MAX_ENTRY });
+}
+
 /** Ejecuta la copia sobre un transporte {onData, write}. Devuelve el informe; escribe el .zip si hay ruta. */
 async function run(transport, { out = null, end = B.DATA_END, helloOnly = false, force = false, log = () => {} } = {}) {
+  if (out && !force && fs.existsSync(out)) throw new Error(`${out} ya existe: no se sobrescribe (usa --force o elige otro nombre).`);
   const s = new B.LinkSession(new B.Wire(transport));
   await s.claim();
   const hello = await s.hello();
@@ -47,7 +53,7 @@ async function run(transport, { out = null, end = B.DATA_END, helloOnly = false,
     const shaFile = crypto.createHash("sha256").update(back).digest("hex");
     const shaMem = crypto.createHash("sha256").update(Buffer.from(r.zip)).digest("hex");
     if (shaFile !== shaMem) throw new Error("El archivo guardado no coincide al releerlo.");
-    const reopened = (await B.readZip(back)).get("data.bin");
+    const reopened = (await B.readZip(back, nodeInflate)).get("data.bin");
     if (B.sha256Hex(reopened) !== r.manifest.data.sha256) throw new Error("data.bin no coincide al reabrir el .zip.");
   }
   return { hello, manifest: r.manifest, seconds: Math.round((Date.now() - t0) / 1000), zipSha256: crypto.createHash("sha256").update(Buffer.from(r.zip)).digest("hex") };
@@ -61,8 +67,9 @@ async function main() {
   try { ({ SerialPort } = require("serialport")); } catch { throw new Error("Falta el paquete serialport: npm install --no-save serialport"); }
   const port = new SerialPort({ path: o.port, baudRate: o.baud, autoOpen: false, rtscts: false, hupcl: false });
   await new Promise((ok, ko) => port.open(e => (e ? ko(e) : ok())));
-  // serialport has no DTR/RTS open option: the OS may assert them for an instant before this call lowers them.
-  await new Promise(ok => port.set({ dtr: false, rts: false }, () => ok()));
+  // serialport has no DTR/RTS open option: the OS may assert them for an instant before this call lowers them. If it fails, abort.
+  const setErr = await new Promise(ok => port.set({ dtr: false, rts: false }, e => ok(e || null)));
+  if (setErr) { await new Promise(ok => port.close(() => ok())); throw new Error(`No se pudieron bajar DTR/RTS (${setErr.message || setErr}): puerto cerrado y operacion cancelada.`); }
   let cb = () => {};
   port.on("data", d => cb(d));
   const transport = { onData(f) { cb = f; }, write: b => new Promise((ok, ko) => port.write(Buffer.from(b), e => (e ? ko(e) : port.drain(ok)))) };
@@ -77,5 +84,5 @@ async function main() {
   } finally { await new Promise(ok => port.close(() => ok())); }
 }
 
-module.exports = { run, args };
+module.exports = { run, args, nodeInflate };
 if (require.main === module) main().catch(e => { console.error("ERROR: " + (e && e.message ? e.message : e)); process.exit(1); });

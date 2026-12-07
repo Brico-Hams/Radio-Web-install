@@ -62,6 +62,7 @@
     <section class="panel" id="fx-backup">
       <h2>Respaldo completo (cable de programacion)</h2>
       <p>Por el cable USB (CH340, Web Serial, Chrome o Edge). Ferrite en marcha nunca entrega la calibracion (0xF000-0xFFFF) ni el area de actualizacion: para un respaldo completo hay que cargar el lector de Ferrite en lugar de Ferrite y reinstalarlo despues. Prueba de simulador: no validado aun en radio real.</p>
+      <p><label><input id="fx-bk-other-adapter" type="checkbox"> Usar otro adaptador (no CH340)</label> <span class="muted">Aviso: un cable CAT/PTT puede activar el transmisor al abrir el puerto. Usa solo el cable de programacion.</span></p>
       <h3>1. Copia de datos, sin escribir nada</h3>
       <p>Lee 0x000000-0x2FFFFF con Ferrite en marcha (Puerto de cable en Auto o Link) y verifica cada region con el CRC de la propia radio. No incluye la calibracion: no sirve para flashear ni para restaurar la calibracion.</p>
       <p><button class="button secondary" id="fx-bk-data" type="button">Copiar datos (sin calibracion)</button></p>
@@ -80,7 +81,7 @@
       <p><label>Para reinstalar escribe REINSTALAR FERRITE <input id="fx-bk-reinstall-confirm" autocomplete="off" spellcheck="false"></label>
         <button class="button secondary" id="fx-bk-reinstall" type="button">Reinstalar Ferrite (.ffw)</button></p>
       <p class="muted">La reinstalacion exige la misma version y el mismo tipo (SOLO-RX o TX) que tenia esta radio al empezar la copia completa en este navegador; el tipo nunca se cambia desde aqui. Otra version del mismo tipo: escribe REINSTALAR OTRA VERSION. Sin registro de la radio: escribe INSTALAR FERRITE TX o INSTALAR FERRITE RX segun el tipo que llevaba. <label>Anulacion <input id="fx-bk-reinstall-other" autocomplete="off" spellcheck="false"></label></p>
-      <p class="muted">Sin UID de la radio (bootloader) nunca se elige un registro automaticamente: hay que escribir el tipo. Si el .ffw es TX y no consta que la radio fuera TX, esto habilita la transmision y exige una confirmacion adicional. Opcional: el .fbin de la copia lleva el tipo y el UID de la radio.</p>
+      <p class="muted">Sin UID de la radio (bootloader) nunca se elige un registro automaticamente: hay que escribir el tipo. Si el .ffw es TX y no consta que la radio fuera TX, esto habilita la transmision y exige una confirmacion adicional. Opcional: el .fbin elegido solo se muestra como referencia (no esta firmado): nunca sustituye la confirmacion.</p>
       <p><label>Copia (.fbin) de esta radio <input id="fx-bk-reinstall-fbin" type="file" accept=".fbin"></label></p>
       <p><label>Confirmacion TX: escribe HABILITAR TRANSMISION <input id="fx-bk-reinstall-tx" autocomplete="off" spellcheck="false"></label></p>
       <p><progress id="fx-bk-progress" value="0" max="1"></progress></p>

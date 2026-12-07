@@ -3,16 +3,25 @@
   // ferrite.html, "Respaldo completo": Web Serial on the programming cable (CH340, 115200 8N1) driving ferrite-backup.js.
   const R = root.RadioWorkspace = root.RadioWorkspace || {};
 
-  // Programming-cable USB-serial bridges the project supports (CH340 is the RT-950 cable; CP210x, FTDI and Prolific as in android SerialRadio).
-  const CABLE_FILTERS = Object.freeze([{ usbVendorId: 0x1a86 }, { usbVendorId: 0x10c4 }, { usbVendorId: 0x0403 }, { usbVendorId: 0x067b }]);
+  // Default: the RT-950 programming cable (CH340). Other USB-serial bridges are only offered through the explicit "otro adaptador" option.
+  const CABLE_FILTERS = Object.freeze([{ usbVendorId: 0x1a86 }]);
+  const OTHER_ADAPTER_WARNING = "Otro adaptador USB-serie: un cable CAT/PTT puede activar el transmisor (PTT) al abrir el puerto. Usa solo el cable de programacion.";
 
-  /** Web Serial port as the byte transport ferrite-backup.js expects: { write(bytes), onData(cb) } plus close(). */
-  async function openSerial(nav = root.navigator) {
+  /** Web Serial port as the byte transport ferrite-backup.js expects: { write(bytes), onData(cb) } plus close().
+   *  `otherAdapter` (explicit, with its warning shown by the caller) lifts the CH340 filter. */
+  async function openSerial(nav = root.navigator, { otherAdapter = false } = {}) {
     if (!nav || !nav.serial) throw new Error("Este navegador no ofrece Web Serial (usa Chrome o Edge de escritorio).");
-    const port = await nav.serial.requestPort({ filters: CABLE_FILTERS.map(f => ({ ...f })) });
+    const port = await nav.serial.requestPort(otherAdapter ? {} : { filters: CABLE_FILTERS.map(f => ({ ...f })) });
     await port.open({ baudRate: 115200, dataBits: 8, stopBits: 1, parity: "none", bufferSize: 65536 });
-    // The OS asserts DTR/RTS on open; drop them at once (on CH340 cables they can reset or key the radio).
-    if (typeof port.setSignals === "function") { try { await port.setSignals({ dataTerminalReady: false, requestToSend: false }); } catch { /* adapter without control lines */ } }
+    // The OS asserts DTR/RTS on open (an unavoidable short window, see docs/ferrite/RESPALDO-COMPLETO.md); drop them at once.
+    // Without setSignals the lines can't be controlled: close and abort rather than talk on a possibly keyed/reset radio.
+    try {
+      if (typeof port.setSignals !== "function") throw new Error("el navegador no ofrece setSignals");
+      await port.setSignals({ dataTerminalReady: false, requestToSend: false });
+    } catch (e) {
+      try { await port.close(); } catch { /* already gone */ }
+      throw new Error(`No se pudieron bajar DTR/RTS (${(e && e.message) || e}): puerto cerrado y operacion cancelada.`);
+    }
     let cb = () => {}, closed = false;
     const writer = port.writable.getWriter();
     const reader = port.readable.getReader();
@@ -62,7 +71,7 @@
       busy = true; buttons.forEach(id => { $(id).disabled = true; });
       let t = null;
       $("fx-bk-reader-only").classList.add("secondary"); $("fx-bk-reinstall").classList.add("secondary");
-      try { set(label + "..."); t = await openSerial(); await fn(new B.Wire(t)); }
+      try { set(label + "..."); t = await openSerial(root.navigator, { otherAdapter: !!($("fx-bk-other-adapter") && $("fx-bk-other-adapter").checked) }); await fn(new B.Wire(t)); }
       catch (e) {
         const msg = e && e.message ? e.message : String(e);
         // A2: after a failure mid-way, say where the radio is and point at the button that recovers it
@@ -123,5 +132,5 @@
     }));
   }
   R.mountFerriteBackupUI = mountFerriteBackupUI;
-  if (typeof module !== "undefined") module.exports = { openSerial, CABLE_FILTERS };
+  if (typeof module !== "undefined") module.exports = { openSerial, CABLE_FILTERS, OTHER_ADAPTER_WARNING };
 })(globalThis);
