@@ -525,6 +525,50 @@ test("a slow control order to one agent ends before another agent takes control"
   assert.equal(client.controlAgent(), idB);
 });
 
+// Codex review on PR 16: the page allowed names the agent refuses (over 40 characters); the client now cuts them.
+test("a long device name is cut to the agent's 40 characters instead of failing the enrolment", async t => {
+  const env = await startV2({});
+  t.after(() => env.cleanup());
+  const { client } = newClient(t);
+  const { invite, link } = inviteLink(env);
+  const name = "\u{1F4FB}".repeat(30) + "x".repeat(34);
+  const { agentId, number } = await client.enroll(link, { label: name });
+  env.agent.auth.confirmEnroll(invite.id, number);
+  assert.deepEqual(await client.enrollState(agentId), { state: "active" });
+  const saved = env.agent.store.data().clients.at(-1).label;
+  assert.equal([...saved].length, 40);
+  assert.equal(saved, [...name].slice(0, 40).join(""));
+});
+
+// Codex review on PR 16: a tab closed while the connection to the agent was opening must not leave a stream behind.
+test("a browser that leaves while the agent connection opens sends nothing to the agent", async t => {
+  const agent = await fakeAgent(t, {
+    ...sessionRoutes(),
+    "GET /api/events": (request, body, response) => { response.writeHead(200, { "Content-Type": "text/event-stream" }); response.write(": open\n\n"); }
+  });
+  let letGo;
+  const gate = new Promise(resolve => { letGo = resolve; });
+  let gated = false;
+  const connect = async options => {
+    if (gated) await gate;
+    return connectPinned(options);
+  };
+  const { client, keys, dir } = newClient(t, { connect });
+  const id = saveActive(client, keys, dir, agent);
+  const { local, key } = await localServer(t, client);
+  await client.session(id);
+  gated = true;
+  const controller = new AbortController();
+  const events = local("GET", `/remote-client/${id}/api/events`, { key, signal: controller.signal });
+  events.catch(() => {});
+  await new Promise(resolve => setTimeout(resolve, 100));
+  controller.abort();
+  await new Promise(resolve => setTimeout(resolve, 100));
+  letGo();
+  await new Promise(resolve => setTimeout(resolve, 300));
+  assert.equal(agent.seen.filter(item => item.route.startsWith("GET /api/events")).length, 0, "no stream was opened for a closed tab");
+});
+
 // Review T9-A: an agent that refuses the session on the audio socket (it restarted) makes the client open a new one.
 test("a 401 on the audio upgrade drops the cached session, and the next request logs in again", async t => {
   const state = {};

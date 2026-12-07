@@ -87,6 +87,16 @@ private fun v2Link(host: String = "192.168.1.20", port: String = "8443", spki: S
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
 class RemoteAuthV2Test {
+    // Codex review on PR 16: the agent refuses names over 40 code points, so the client cuts them.
+    @Test fun deviceNamesAreCutToTheAgentLimitWithoutSplittingCharacters() {
+        assertEquals("Pixel", RemoteAuthV2.fitLabel("  Pixel  "))
+        assertEquals("a".repeat(40), RemoteAuthV2.fitLabel("a".repeat(64)))
+        val emoji = "\uD83D\uDCFB".repeat(41)
+        val cut = RemoteAuthV2.fitLabel(emoji)
+        assertEquals(40, cut.codePointCount(0, cut.length))
+        assertEquals("\uD83D\uDCFB".repeat(40), cut)
+    }
+
     @Test fun messagesAndNumberMatchTheSharedExamples() {
         val message = RemoteAuthV2.enrollMessage(Vectors.input("agentId"), Vectors.input("spki"), Vectors.input("inviteId"),
             Vectors.input("publicKey"), Vectors.input("clientNonce"))

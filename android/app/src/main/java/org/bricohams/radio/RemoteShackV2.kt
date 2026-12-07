@@ -111,6 +111,15 @@ object RemoteAuthV2 {
     val AGENT_ID = Regex("^agt_[0-9a-f]{16}$")
     val INVITE_ID = Regex("^inv_[0-9a-f]{16}$")
     val CLIENT_ID = Regex("^[A-Za-z0-9_-]{1,64}$")
+
+    // The agent accepts device names of 1 to 40 characters (code points); a longer one is cut, never refused.
+    const val LABEL_MAX = 40
+
+    fun fitLabel(text: String): String {
+        val trimmed = text.trim()
+        val count = trimmed.codePointCount(0, trimmed.length)
+        return if (count <= LABEL_MAX) trimmed else trimmed.substring(0, trimmed.offsetByCodePoints(0, LABEL_MAX)).trim()
+    }
     val SPKI = Regex("^([0-9A-F]{2}:){31}[0-9A-F]{2}$")
     private val FIELD = Regex("^[!-~]+$")
     private val BASE64URL = Regex("^[A-Za-z0-9_-]*$")
@@ -343,7 +352,7 @@ class RemoteClientV2(
                 .put("inviteId", link.inviteId).put("publicKey", publicKey).put("clientNonce", clientNonce)
                 .put("proof", RemoteAuthV2.proof(key, message))
                 .put("signature", RemoteAuthV2.encode(keys.sign(agentId, message.toByteArray(Charsets.UTF_8))))
-                .put("label", label.trim().take(64).ifEmpty { "RadiCodex Android" })
+                .put("label", RemoteAuthV2.fitLabel(label).ifEmpty { "RadiCodex Android" })
             val reply = transport.post(link.host, link.port, link.spki, "/api/v2/enroll/start", body, null)
             if (reply.status != 200) throw RemoteV2Exception("AGENT_REFUSED")
             val serverNonce = text(reply.json, "serverNonce")

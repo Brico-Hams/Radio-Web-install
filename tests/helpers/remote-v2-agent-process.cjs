@@ -2,6 +2,7 @@
 // Child process for tests/remote-v2-e2e.test.cjs: one v2 agent with its own simulated radio, on 127.0.0.1.
 // The parent drives it over IPC, like the owner on the admin page. Nothing secret is printed.
 const { createRemoteAgent } = require("../../remote-agent.cjs");
+const admin = require("../../remote-admin.cjs");
 const { install, fakeRigctld, loopback } = require("./remote-v2.cjs");
 
 let agent = null;
@@ -46,6 +47,17 @@ const commands = {
       n += 1;
       agent.store.setPermission(operatorId, stationId, { radios: ["main"], listen: true, control: n % 2 === 0 });
       setImmediate(step);
+    };
+    setImmediate(step);
+    return true;
+  },
+  // Keeps writing the admin file (PIN failures, then a good PIN) until the process is killed.
+  churnAdmin: async ({ dir, pin }) => {
+    try { await admin.setPin(dir, pin); } catch (error) { if (error?.code !== "PIN_EXISTS") throw error; }
+    let n = 0;
+    const step = () => {
+      n += 1;
+      admin.verifyPin(dir, n % 2 === 0 ? pin : `${pin}-wrong`, Date.now).then(() => setImmediate(step), () => setImmediate(step));
     };
     setImmediate(step);
     return true;

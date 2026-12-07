@@ -103,16 +103,38 @@
       if (client.status !== "revoked") item.append(button("Anular", async () => { await api("POST", "/api/admin/clients/revoke", { clientId: client.id }); await refresh(); }));
       clients.append(item);
     }
+    renderPending((await api("GET", "/api/admin/enrollments")).pending);
+  }
+
+  // Numbers already typed survive a redraw, and the list is drawn again only when the requests change.
+  let shownPending = "";
+  function renderPending(entries) {
+    const ids = entries.map(entry => entry.inviteId).join(",");
     const pending = $("pending");
+    if (ids === shownPending && pending.childElementCount === entries.length) return;
+    shownPending = ids;
+    const typed = new Map([...pending.querySelectorAll("input[id^='number-']")].map(input => [input.id, input.value]));
     pending.replaceChildren();
-    for (const entry of (await api("GET", "/api/admin/enrollments")).pending) {
+    for (const entry of entries) {
       const item = el("li");
       const number = el("input", undefined, { type: "text", inputmode: "numeric", maxlength: "6", id: `number-${entry.inviteId}` });
+      number.value = typed.get(number.id) ?? "";
       item.append(el("span", entry.label, { translate: "no" }), el("label", "Número que muestra el cliente", { for: number.id }), number,
         button("Confirmar", async () => { await api("POST", "/api/admin/enrollments/confirm", { inviteId: entry.inviteId, number: number.value }); await refresh(); }),
         button("Rechazar", async () => { await api("POST", "/api/admin/enrollments/reject", { inviteId: entry.inviteId }); await refresh(); }));
       pending.append(item);
     }
+  }
+
+  // While an invitation can still be used, new requests appear without reloading the page.
+  let watching = null;
+  function watchEnrolments(untilMs) {
+    clearInterval(watching);
+    const until = Date.now() + untilMs;
+    watching = setInterval(async () => {
+      if (Date.now() > until || $("admin-panel").hidden) { clearInterval(watching); watching = null; return; }
+      try { renderPending((await api("GET", "/api/admin/enrollments")).pending); } catch { /* the next tick tries again */ }
+    }, 3000);
   }
 
   async function refresh() {
@@ -153,6 +175,7 @@
       $("invite-result").hidden = false;
       // The secret leaves the page once the invitation has expired.
       setTimeout(() => { $("invite-link").textContent = ""; $("invite-result").hidden = true; }, 300_000);
+      watchEnrolments(300_000);
     }));
     $("backup-go").addEventListener("click", () => run(async () => {
       const { file } = await api("POST", "/api/admin/backup", { password: take("backup-password") });
