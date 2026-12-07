@@ -737,7 +737,9 @@
     if (fbin) {
       try {
         const fm = (await openFbin(fbin, inflate)).manifest;
-        fbinText = ` El .fbin elegido dice (sin firmar, no se usa como registro): radio ${fm.radio_id || "?"}, Ferrite ${(fm.ferrite && fm.ferrite.version) || "?"} ${String((fm.ferrite && fm.ferrite.kind) || "?").toUpperCase()}.`;
+        // Untrusted text: keep only short identifier characters so it can't carry instructions or markup.
+        const clip = (x, re) => String(x || "?").replace(re, "").slice(0, 40) || "?";
+        fbinText = ` El .fbin elegido dice (sin firmar, no se usa como registro): radio ${clip(fm.radio_id, /[^0-9A-Fa-f]/g)}, Ferrite ${clip(fm.ferrite && fm.ferrite.version, /[^\w.-]/g)} ${clip(fm.ferrite && fm.ferrite.kind, /[^\w-]/g).toUpperCase()}.`;
       } catch (e) { fbinText = ` El .fbin elegido no se pudo leer (${(e && e.message) || e}); se ignora.`; }
     }
     if (rec && !["rx", "tx"].includes(String(rec.ffwKind || "").toLowerCase())) rec = null; // kind "unknown": not a record
