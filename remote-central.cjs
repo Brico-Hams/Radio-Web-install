@@ -39,8 +39,7 @@ const AUDIO_BACKLOG_BYTES = 64 * 1024;
 
 function listenProbe() {
   return new Promise((resolve, reject) => {
-    const server = net.createServer();
-    server.unref();
+    const server = net.createServer(); // not unref(): it is the only handle while start() awaits the port
     server.once("error", reject);
     server.listen(0, "127.0.0.1", () => {
       const { port } = server.address();
@@ -170,10 +169,11 @@ function createSupervisor({
   let entries = [];
   let stopped = true;
 
-  const sleep = ms => new Promise(resolve => { const timer = setTimeout(resolve, ms); timer.unref?.(); });
+  // Awaited timers stay referenced: an unref'd one lets the process exit mid start()/stop() once nothing else is alive.
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   const within = (promise, ms) => {
     let timer;
-    return Promise.race([promise.then(() => true), new Promise(resolve => { timer = setTimeout(() => resolve(false), ms); timer.unref?.(); })]).finally(() => clearTimeout(timer));
+    return Promise.race([promise.then(() => true), new Promise(resolve => { timer = setTimeout(() => resolve(false), ms); })]).finally(() => clearTimeout(timer));
   };
 
   function loadEntries() {
@@ -592,7 +592,6 @@ function createCentral(options = {}) {
       callSeq += 1;
       const id = `c${callSeq}`;
       const timer = setTimeout(() => { pending.delete(id); resolve({ status: 504, body: { error: "El equipo no responde." } }); }, timeoutMs);
-      timer.unref?.();
       pending.set(id, { radioId, resolve: value => { clearTimeout(timer); resolve(value); } });
       if (!supervisor.send(radioId, { ...message, id })) {
         pending.delete(id);
@@ -621,7 +620,7 @@ function createCentral(options = {}) {
     if (entry) entry.unconfirmed = true;
   }
 
-  const sleepMs = ms => new Promise(resolve => { const timer = setTimeout(resolve, ms); timer.unref?.(); });
+  const sleepMs = ms => new Promise(resolve => setTimeout(resolve, ms));
   // A blocked radio (unconfirmed stop) is not in-person TX.
   const isLocal = id => localTx.has(id) && !control.isBlocked(id);
   const localBlocked = radioId => groupOf(radioId).some(id => isLocal(id) || localHold.has(id));

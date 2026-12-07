@@ -2,7 +2,8 @@
 // "RX confirmed" = two consecutive fresh reads of the radio's real state, each under readTimeoutMs,
 // all within windowMs of the first read. A stop order being accepted or a cached value never counts.
 
-const sleep = ms => new Promise(resolve => { setTimeout(resolve, ms).unref?.(); });
+// Referenced on purpose: the RX confirmation is awaited and must not let the process exit half way.
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // `readOnce()` performs one new read: true = receiving, false = transmitting, null = unreadable.
 // `last` (extra) tells why the most recent read did not count, for diagnostics only.
