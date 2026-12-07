@@ -48,12 +48,14 @@ async function fakeRigctld() {
   const rig = {
     freq: 14074000, mode: "USB", passband: 2400, ptt: 0, failFreq: false, log: [], sockets: new Set(),
     levels: { AF: 0.5, RF: 1, RFPOWER: 0.4, PREAMP: 0, ATT: 0, AGC: 2 }, funcs: { NB: 0, NR: 0, TUNER: 0 }, noCaps: false,
-    vfoName: "VFOA", connections: 0, holds: [], pttReply: null,
+    vfoName: "VFOA", connections: 0, holds: [], pttReply: null, delays: { t: 0, TX: 0 }, errors: { t: null }, nth: [],
     raw: {
       AC: "AC100;", PC: "PC2010;", TX: "TX0;", RI0: "RI00000000;", RM3: "RM3000000;", RM4: "RM4000000;", RM5: "RM5000000;",
       RM6: "RM6000000;", RM7: "RM7000000;", RM8: "RM8201000;"
     }
   };
+  // Delays the reply to the nth line (1-based, counted from now) that matches `pattern` by `ms`.
+  rig.holdNth = (pattern, n, ms) => { rig.nth.push({ pattern, n, ms, seen: 0 }); };
   // Resolves `seen` when a matching line arrives; its reply waits for release().
   rig.hold = pattern => {
     const hold = { pattern };
@@ -68,7 +70,7 @@ async function fakeRigctld() {
     const [command, ...args] = line.split(" ");
     if (command === "f") return `${rig.freq}\n`;
     if (command === "m") return `${rig.mode}\n${rig.passband}\n`;
-    if (command === "t") return `${rig.pttReply ?? rig.ptt}\n`;
+    if (command === "t") return rig.errors.t !== null ? `RPRT ${rig.errors.t}\n` : `${rig.pttReply ?? rig.ptt}\n`;
     if (command === "l") return Object.hasOwn(rig.levels, args[0]) ? `${rig.levels[args[0]]}\n` : "RPRT -11\n";
     if (command === "u") return Object.hasOwn(rig.funcs, args[0]) ? `${rig.funcs[args[0]]}\n` : "RPRT -11\n";
     if (command === "\\dump_caps") return rig.noCaps ? "RPRT -11\n" : `${CAPS_LINES.join("\n")}\nRPRT 0\n`;
@@ -96,10 +98,17 @@ async function fakeRigctld() {
         buffer = buffer.slice(index + 1);
         rig.log.push(line);
         const found = rig.holds.findIndex(hold => hold.pattern.test(line));
-        if (found < 0) { socket.write(answer(line)); continue; }
+        let delay = line === "t" ? rig.delays.t : line === "W TX; ;" ? rig.delays.TX : 0;
+        for (const entry of rig.nth) {
+          if (!entry.pattern.test(line)) continue;
+          entry.seen += 1;
+          if (entry.seen === entry.n) delay += entry.ms;
+        }
+        const write = () => { if (!socket.destroyed) socket.write(answer(line)); };
+        if (found < 0) { if (delay > 0) setTimeout(write, delay); else write(); continue; }
         const [hold] = rig.holds.splice(found, 1);
         hold.arrive();
-        hold.gate.then(() => { if (!socket.destroyed) socket.write(answer(line)); });
+        hold.gate.then(write);
       }
     });
   });

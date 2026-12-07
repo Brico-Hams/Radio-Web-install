@@ -31,6 +31,7 @@ const accessBackup = require("./remote-access-backup.cjs");
 const { createAuth } = require("./remote-auth.cjs");
 const { selectLan, createAddressLimiter, createConnectionGuard } = require("./remote-lan.cjs");
 const { createKeying, validWindow, validPress } = require("./remote-keying.cjs");
+const { confirmRx } = require("./remote-rxconfirm.cjs");
 
 const isLoopbackHost = value => value === "localhost" || value === "::1" || /^127\./.test(value);
 
@@ -49,6 +50,8 @@ const STEP_MAX = 1_000_000;
 const BODY_LIMIT = 4096;
 const CMD_RATE_LIMIT = 20;
 const HEARTBEAT_TIMEOUT_MS = 1000;
+// Each of the tune's three stop attempts confirms RX within 2 s (stricter than the 5 s maximum).
+const TUNE_CONFIRM_MS = 2000;
 const SLOW_POLL_MS = 10000;
 const CONTROL_IDLE_MS = 30_000;
 const AUDIO_PATH = "/api/audio";
@@ -846,19 +849,23 @@ function createRemoteAgent(options = {}) {
     } catch { return null; } finally { clearTimeout(timer); }
   }
 
-  // True when the radio reports RX (TX0 / no PTT), false when still keyed, null when it cannot be read.
+  // One fresh read of the radio's PTT state: true when it reports RX, false when still keyed, null when it cannot be read.
   async function readTxOff() {
     let timer;
     try {
       const read = cat
-        ? client.sendRaw(cat.txState, { read: true, timeoutMs: meterReadMs, abandon: true }).then(reply => {
+        ? client.sendRaw(cat.txState, { read: true, timeoutMs: meterReadMs, abandon: true, fresh: true }).then(reply => {
           const match = /^TX(\d);?$/.exec(reply || "");
           return match ? match[1] === "0" : null;
         })
-        : client.getPtt({ strict: Boolean(access) }).then(ptt => (ptt === null ? null : !ptt));
+        : client.getPtt({ strict: true, timeoutMs: meterReadMs }).then(ptt => (ptt === null ? null : !ptt));
       return await Promise.race([read, new Promise(resolve => { timer = setTimeout(() => resolve(null), meterReadMs + 500); })]);
     } catch { return null; } finally { clearTimeout(timer); }
   }
+
+  // RX is confirmed only by two consecutive fresh reads after the stop order (see remote-rxconfirm.cjs).
+  // `windowMs` may be shorter than the design's 5 s maximum (stricter), e.g. for the tune's three stop attempts.
+  const readTxOffConfirmed = ({ windowMs = Math.max(5000, meterReadMs * 5) } = {}) => confirmRx(readTxOff, { readTimeoutMs: meterReadMs, windowMs });
 
   // Keeps sending the stop sequence until one gets through (a stop that did not take).
   function startStopRetry() {
@@ -909,13 +916,13 @@ function createRemoteAgent(options = {}) {
       check.stopping();
       setRigPtt(false);
       if (await runStop({ tuner: true })) endEmergency();
-      let off = await readTxOff();
-      for (let attempt = 0; off !== true && attempt < 2 && !closing && client.connected; attempt += 1) {
+      let rx = await readTxOffConfirmed({ windowMs: TUNE_CONFIRM_MS });
+      for (let attempt = 0; !rx.ok && attempt < 2 && !closing && client.connected; attempt += 1) {
         await runStop({ tuner: true });
-        off = await readTxOff();
+        rx = await readTxOffConfirmed({ windowMs: TUNE_CONFIRM_MS });
       }
-      if (off !== true && !closing) startStopRetry();
-      check.verified(off === true);
+      if (!rx.ok && !closing) startStopRetry();
+      check.verified(rx.ok);
       const result = check.result();
       const swrText = Number.isFinite(swrRaw) ? ` (ROE bruta ${Math.round(swrRaw)}/255)` : ratio !== null ? ` (ROE ${ratio.toFixed(1)}:1)` : "";
       let text;
@@ -1358,7 +1365,7 @@ function createRemoteAgent(options = {}) {
       const elapsed = now() - run.startedAt;
       const off = await readTxOff();
       if (off === false && !keyed) { keyed = true; run.check.entered(); }
-      if (keyed && off === true) { await endTune(run, null); return; }
+      if (keyed && off === true && (await readTxOffConfirmed()).ok) { await endTune(run, null); return; }
       if (elapsed >= tuneMaxMs) { await endTune(run, "timeout", "time-cap"); return; }
       if (!keyed && elapsed >= tuneWatchMs) { await endTune(run, "fail", "unconfirmed"); return; }
     }
@@ -1643,14 +1650,14 @@ function createRemoteAgent(options = {}) {
     if (!holdsControl(clientId)) return true;
     const control = controlGen;
     const starts = keyStarts;
-    let off = null;
+    let rx = { ok: false };
     try {
       await pttOff("control liberado");
-      off = await readTxOff();
+      rx = await readTxOffConfirmed();
     } catch { /* not confirmed */ }
     if (!holdsControl(clientId)) return true;
     const quiet = keyStarts === starts && keyOps === 0 && !isTransmitting() && hamlibRun === null && !cwGuard.active();
-    if (off !== true || !client.connected || controlGen !== control || !quiet) return false;
+    if (!rx.ok || !client.connected || controlGen !== control || !quiet) return false;
     removeControl();
     return true;
   }
