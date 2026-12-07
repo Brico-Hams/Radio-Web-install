@@ -75,7 +75,13 @@
       "The time comes from this device (not GPS-verified). Position stays on the device.",
       "L'heure provient de l'appareil (non vérifiée par GPS). La position reste sur l'appareil.",
       "Die Zeit stammt vom Gerät (nicht per GPS verifiziert). Die Position bleibt auf dem Gerät."],
-    ["Saltar al contenido", "Skip to content", "Aller au contenu", "Zum Inhalt springen"]
+    ["Saltar al contenido", "Skip to content", "Aller au contenu", "Zum Inhalt springen"],
+    ["Sin UID de la radio (bootloader) nunca se elige un registro automaticamente: hay que escribir el tipo. Si el .ffw es TX y no consta que la radio fuera TX, esto habilita la transmision y exige una confirmacion adicional. Opcional: el .fbin de la copia lleva el tipo y el UID de la radio.",
+      "Without the radio's UID (bootloader) no record is ever picked automatically: you must type the kind. If the .ffw is TX and there is no record that the radio was TX, this enables transmission and needs an extra confirmation. Optional: the backup's .fbin carries the radio's kind and UID.",
+      "Sans l'UID de la radio (bootloader), aucun enregistrement n'est choisi automatiquement : il faut saisir le type. Si le .ffw est TX et rien n'indique que la radio était TX, cela active la transmission et exige une confirmation supplémentaire. Facultatif : le .fbin de la sauvegarde contient le type et l'UID de la radio.",
+      "Ohne UID des Funkgeräts (Bootloader) wird nie automatisch ein Eintrag gewählt: Der Typ muss eingegeben werden. Ist die .ffw TX und nichts belegt, dass das Gerät TX war, aktiviert dies das Senden und verlangt eine zusätzliche Bestätigung. Optional: Die .fbin der Sicherung enthält Typ und UID des Geräts."],
+    ["Copia (.fbin) de esta radio", "Backup (.fbin) of this radio", "Sauvegarde (.fbin) de cette radio", "Sicherung (.fbin) dieses Geräts"],
+    ["Confirmacion TX: escribe HABILITAR TRANSMISION", "TX confirmation: type HABILITAR TRANSMISION", "Confirmation TX : saisir HABILITAR TRANSMISION", "TX-Bestätigung: HABILITAR TRANSMISION eingeben"]
   ];
   const target = root.BricohamsUITranslations = root.BricohamsUITranslations || [];
   const known = new Set(target.map(e => e[0]));

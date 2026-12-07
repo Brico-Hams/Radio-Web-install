@@ -29,6 +29,11 @@ Por eso Web Install ofrece tres operaciones, en `ferrite-backup.js` y el panel �
    - Que `HELLO` habla el protocolo Link 1, y que cada `.btf` lleva la etiqueta `RT-950` también en 0x7E0 de la imagen (0xBE0 del archivo) y la clave cero de las imágenes Ferrite.
    - La versión y el tipo se guardan en el navegador (localStorage) antes de cargar el lector y, en cuanto el lector responde, quedan asociados al identificador del equipo (`sys` uid). «Reinstalar Ferrite» lee el uid de la radio conectada y solo acepta un `.ffw` con la versión y el tipo guardados para esa radio.
    - `REINSTALAR OTRA VERSION` permite cambiar la versión, pero **nunca** el tipo: SOLO-RX sigue siendo SOLO-RX y TX sigue siendo TX. Sin registro para esa radio hay que escribir `INSTALAR FERRITE TX` o `INSTALAR FERRITE RX`, según el `.ffw`.
+   - Sin UID (la radio está en el bootloader o `sys` falló) **nunca** se elige un registro automáticamente: hay que escribir `INSTALAR FERRITE TX|RX`, y el mensaje muestra a qué radio y tipo pertenece el último registro del navegador.
+   - Si el `.ffw` es TX y no hay un registro fiable de que la radio fuera TX (registro por UID o el `.fbin` de esa radio, que ahora guarda `ferrite.kind`/`ferrite.version` junto al `radio_id`), se exige además escribir `HABILITAR TRANSMISION`: esto habilita la transmisión.
+   - Idiomas: los textos fijos de ferrite.html tienen en/fr/de en `ferrite-translations.js`; los mensajes dinámicos de error y estado de la biblioteca siguen en español.
+   - Los ZIP se leen con un límite de 16 MiB por entrada (declarada o descomprimida).
+   - Web Serial solo ofrece puertos de puentes CH340, CP210x, FTDI y Prolific y baja DTR/RTS justo al abrir; en la CLI, `serialport` los baja justo tras abrir (breve activación del SO) y no sobrescribe un archivo existente salvo con `--force`.
    - Tras reinstalar, `HELLO` debe responder con la versión **y** el tipo esperados, tanto en la copia completa como en «Reinstalar Ferrite».
 2. Hace falta la confirmación literal `CARGAR LECTOR Y REINSTALAR FERRITE`.
 3. Secuencia: REBOOT por Link, bootloader (sondas 0x42), lector (bloques de 1 KB), `help`/`sys`/`flash`/`mdump`/`flashcrc`, `fdump` del chip entero a 115200 y `flashcrc` de nuevo.

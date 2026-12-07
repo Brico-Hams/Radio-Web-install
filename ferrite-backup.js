@@ -37,6 +37,8 @@
   const CONFIRM_READER = "CARGAR LECTOR Y REINSTALAR FERRITE";
   const CONFIRM_REINSTALL = "REINSTALAR FERRITE";
   const CONFIRM_OTHER = "REINSTALAR OTRA VERSION";
+  const CONFIRM_TX = "HABILITAR TRANSMISION";
+  const MAX_ENTRY = 16 * 1024 * 1024; // largest ZIP entry read, declared or inflated
 
   class BackupError extends Error { constructor(code, msg) { super(msg || code); this.code = code; } }
   const fail = (code, msg) => { throw new BackupError(code, msg); };
@@ -102,6 +104,7 @@
       const method = dv.getUint16(p + 10, true), crc = dv.getUint32(p + 16, true), csize = dv.getUint32(p + 20, true);
       const usize = dv.getUint32(p + 24, true), nlen = dv.getUint16(p + 28, true), xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
       const lo = dv.getUint32(p + 42, true), name = asText(b, p + 46, p + 46 + nlen);
+      if (usize > MAX_ENTRY || csize > MAX_ENTRY) fail("zip_too_big", `Entrada de mas de 16 MiB rechazada: ${name}.`);
       if (lo + 30 > b.length || dv.getUint32(lo, true) !== 0x04034b50) fail("bad_zip", `Cabecera local danada: ${name}.`);
       const start = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true);
       if (start + csize > b.length) fail("bad_zip", `Entrada truncada: ${name}.`);
@@ -109,6 +112,7 @@
       if (method === 8) {
         if (!inflate) fail("bad_zip", `Entrada comprimida sin descompresor: ${name}.`);
         data = await inflate(data);
+        if (data.length > MAX_ENTRY) fail("zip_too_big", `Entrada de mas de 16 MiB rechazada: ${name}.`);
       } else if (method !== 0) fail("bad_zip", `Metodo ZIP ${method} no admitido: ${name}.`);
       if (data.length !== usize || crc32(0, data) !== crc) fail("bad_zip", `CRC o tamano incorrecto: ${name}.`);
       if (out.has(name)) fail("bad_zip", `Entrada repetida: ${name}.`);
@@ -118,7 +122,20 @@
     return out;
   }
   /** The browser's raw-DEFLATE inflater, when it has one (DecompressionStream). */
-  const browserInflate = typeof DecompressionStream === "function" ? async data => new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer()) : null;
+  const browserInflate = typeof DecompressionStream === "function" ? async data => {
+    const rd = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();
+    const chunks = []; let n = 0;
+    for (;;) {
+      const { value, done } = await rd.read();
+      if (done) break;
+      n += value.length;
+      if (n > MAX_ENTRY) { try { await rd.cancel(); } catch { /* already stopped */ } fail("zip_too_big", "Entrada de mas de 16 MiB rechazada al descomprimir."); }
+      chunks.push(value);
+    }
+    const out = new Uint8Array(n); let o = 0;
+    for (const c of chunks) { out.set(c, o); o += c.length; }
+    return out;
+  } : null;
 
   // ---- BLAKE2b-512 (RFC 7693), for minisign's prehashed "ED" signatures
   const B2_IV = [0x6a09e667f3bcc908n, 0xbb67ae8584caa73bn, 0x3c6ef372fe94f82bn, 0xa54ff53a5f1d36f1n, 0x510e527fade682d1n, 0x9b05688c2b3e6c1fn, 0x1f83d9abfb41bd6bn, 0x5be0cd19137e2179n];
@@ -362,12 +379,14 @@
   }
 
   /** The .fbin (Ferrite Console decision 407): a zip of manifest.json and spi.bin, as tools/flash.py read_backup opens it. */
-  function buildFbin({ spi, uid, chip, marker = null, savedIso = new Date().toISOString(), tool = "BricoHams Radio Web Install" }) {
+  function buildFbin({ spi, uid, chip, marker = null, savedIso = new Date().toISOString(), tool = "BricoHams Radio Web Install", ferrite = null }) {
     const manifest = {
       format: "ferrite-backup", version: 1, radio_id: uid, saved: savedIso, console: tool, chip,
       spi: { file: "spi.bin", bytes: spi.length, sha256: sha256Hex(spi), crc32: hex8(crc32(0, spi)) },
       marker: marker ? hex(marker) : null, icons: null, ssb: null
     };
+    // The build the radio ran before the reader went in (SOLO-RX or TX), so a later reinstall need not trust localStorage alone.
+    if (ferrite) manifest.ferrite = { kind: ferrite.kind, version: ferrite.version };
     const zip = createZip([{ name: "manifest.json", data: latin1(JSON.stringify(manifest, null, 1) + "\n") }, { name: "spi.bin", data: spi }]);
     return { zip, manifest };
   }
@@ -387,7 +406,7 @@
 
   /** The whole chip through a running reader: identity, marker, the radio's CRC, fdump, every check, then the radio's CRC
    *  again (an independent re-read of the chip), and the .fbin rebuilt and reopened before it is offered. */
-  async function readerBackup(wire, { onStep = () => {}, onProgress = () => {}, reread = true, reader = new ReaderClient(wire) } = {}) {
+  async function readerBackup(wire, { onStep = () => {}, onProgress = () => {}, reread = true, reader = new ReaderClient(wire), ferrite = null } = {}) {
     onStep("probe");
     if (!(await reader.probe())) fail("not_reader", "La radio no responde como lector Ferrite (help sin fdump).");
     const uid = await reader.sys();
@@ -408,7 +427,7 @@
     }
     const check = checkChipImage(dump.data, flash.bytes);
     if (check.errors.length) fail("bad_image", check.errors.join(" "));
-    const { zip, manifest } = buildFbin({ spi: dump.data, uid, chip: flash.chip, marker });
+    const { zip, manifest } = buildFbin({ spi: dump.data, uid, chip: flash.chip, marker, ferrite });
     const reopened = await openFbin(zip, null);
     if (reopened.manifest.spi.sha256 !== manifest.spi.sha256) fail("fbin_verify", "El .fbin no se pudo verificar al reabrirlo.");
     onStep("done");
@@ -630,7 +649,8 @@
       state.radio = "unknown";
       if (!(await waitReader(wire, timing.readerWaitMs ?? 20000))) fail("no_reader", "El lector no arranco tras instalarlo.");
       state.radio = "reader";
-      const backup = await readerBackup(wire, { onStep: s => onStep("backup-" + s), onProgress: (d, t) => onProgress("backup", d, t), reader: new ReaderClient(wire, timing.reader) });
+      const backup = await readerBackup(wire, { onStep: s => onStep("backup-" + s), onProgress: (d, t) => onProgress("backup", d, t), reader: new ReaderClient(wire, timing.reader),
+        ferrite: { kind: String(fw.manifest.kind).toLowerCase(), version: before.version } });
       state.uid = backup.uid;
       await onIdentity({ ...identity, uid: backup.uid }); // B2: the record now names the radio (the reader's sys)
       onStep("save");
@@ -685,25 +705,32 @@
   }
 
   /** Recovery: the radio in the reader or the bootloader, Ferrite's MCU image put back from a signed .ffw. WRITES FIRMWARE. */
-  async function reinstallFerrite(wire, { ffw, confirmation, expect = null, override = "", onProgress = () => {}, allowUnsigned = false, pubkey = FERRITE_RELEASE_PUBKEY, inflate = browserInflate, timing = {} } = {}) {
+  async function reinstallFerrite(wire, { ffw, confirmation, expect = null, last = null, fbin = null, override = "", txConfirmation = "", onProgress = () => {}, allowUnsigned = false, pubkey = FERRITE_RELEASE_PUBKEY, inflate = browserInflate, timing = {} } = {}) {
     const fw = await checkFfw(ffw, { pubkey, allowUnsigned, inflate });
     if (!fw.ok) fail("ffw_refused", ".ffw rechazado: " + fw.problems.join(" "));
     if (confirmation !== CONFIRM_REINSTALL) fail("not_confirmed", `Escribe exactamente «${CONFIRM_REINSTALL}».`);
     // A3/B1/B2: the radio no longer runs Ferrite and can't be asked; the record kept before the reader went in decides, per
     // radio when the reader answers `sys`. An override may change the version, never the kind (SOLO-RX vs TX).
+    // Without a UID (bootloader, failed sys) no record is ever picked automatically: the kind phrase is required.
     const v = String(fw.manifest.version || "").replace(/^v/, ""), k = String(fw.manifest.kind || "").toLowerCase();
     const reader = new ReaderClient(wire, { lineMs: 500 });
     const inReader = await reader.probe();
     const uid = inReader ? await reader.sys().catch(() => null) : null;
-    const rec = typeof expect === "function" ? await expect(uid) : expect;
+    let rec = uid ? (typeof expect === "function" ? await expect(uid) : expect) : null;
+    if (!rec && uid && fbin) {
+      const fm = (await openFbin(fbin, inflate)).manifest;
+      if (fm.radio_id === uid && fm.ferrite && fm.ferrite.kind) rec = { version: fm.ferrite.version, ffwKind: fm.ferrite.kind };
+    }
     const kindPhrase = `INSTALAR FERRITE ${k.toUpperCase()}`;
+    const lastText = last ? ` El ultimo registro del navegador es de la radio ${last.uid || "(sin UID)"}: Ferrite ${last.version || "?"} ${String(last.ffwKind || last.kind || "?").toUpperCase()}; no se usa automaticamente.` : "";
     if (rec) {
       const rk = String(rec.ffwKind || "").toLowerCase();
       if (rk !== k) fail("reinstall_kind", `La radio${uid ? " " + uid : ""} tenia Ferrite ${rk === "rx" ? "SOLO-RX" : rk.toUpperCase()} y este .ffw es ${k.toUpperCase()}: el tipo nunca se cambia desde aqui.`);
       if (String(rec.version || "").replace(/^v/, "") !== v && override !== CONFIRM_OTHER)
         fail("reinstall_mismatch", `La radio tenia Ferrite ${rec.version} y este .ffw es v${v}. Para instalar otra version del mismo tipo escribe «${CONFIRM_OTHER}».`);
-    } else if (override !== kindPhrase) {
-      fail("reinstall_unknown", `No hay registro de esta radio${uid ? " (" + uid + ")" : ""} en este navegador. Si sabes que llevaba Ferrite ${k === "rx" ? "SOLO-RX" : k.toUpperCase()}, escribe «${kindPhrase}».`);
+    } else {
+      if (override !== kindPhrase) fail("reinstall_unknown", `No hay registro de esta radio${uid ? " (" + uid + ")" : " (sin UID)"}. Si sabes que llevaba Ferrite ${k === "rx" ? "SOLO-RX" : k.toUpperCase()}, escribe «${kindPhrase}».${lastText}`);
+      if (k === "tx" && txConfirmation !== CONFIRM_TX) fail("reinstall_tx_unconfirmed", `No consta que esta radio llevara Ferrite TX: esto habilita la transmisión. Si estas seguro, escribe tambien «${CONFIRM_TX}».${lastText}`);
     }
     if (inReader) await new ReaderClient(wire).reboot();
     const boot = new BootFlasher(wire, timing.boot);
@@ -717,7 +744,7 @@
   }
 
   const api = { CAL, UPDATE_AREA, DATA_END, CHIP_SIZES, READ_MAX, LINK, FD, BOOT, READER_MARK, FERRITE_MARK, FERRITE_RELEASE_PUBKEY,
-    CONFIRM_READER, CONFIRM_REINSTALL, CONFIRM_OTHER, BackupError, buildProblem, radioStateText, crc32, crc16x, createZip, readZip, blake2b512, readPubkey, minisignVerify,
+    CONFIRM_READER, CONFIRM_REINSTALL, CONFIRM_OTHER, CONFIRM_TX, MAX_ENTRY, browserInflate, BackupError, buildProblem, radioStateText, crc32, crc16x, createZip, readZip, blake2b512, readPubkey, minisignVerify,
     classifyBtf, checkReader, checkFfw, Wire, ReaderClient, checkChipImage, buildFbin, openFbin, readerBackup, LinkSession, parseHello,
     linkDataBackup, bootFrame, BootFlasher, waitReader, waitFerrite, fullBackupWithReader, reinstallFerrite, sha256Hex };
   Object.assign(R, { FerriteBackup: api });

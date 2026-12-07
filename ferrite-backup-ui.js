@@ -3,11 +3,16 @@
   // ferrite.html, "Respaldo completo": Web Serial on the programming cable (CH340, 115200 8N1) driving ferrite-backup.js.
   const R = root.RadioWorkspace = root.RadioWorkspace || {};
 
+  // Programming-cable USB-serial bridges the project supports (CH340 is the RT-950 cable; CP210x, FTDI and Prolific as in android SerialRadio).
+  const CABLE_FILTERS = Object.freeze([{ usbVendorId: 0x1a86 }, { usbVendorId: 0x10c4 }, { usbVendorId: 0x0403 }, { usbVendorId: 0x067b }]);
+
   /** Web Serial port as the byte transport ferrite-backup.js expects: { write(bytes), onData(cb) } plus close(). */
   async function openSerial(nav = root.navigator) {
     if (!nav || !nav.serial) throw new Error("Este navegador no ofrece Web Serial (usa Chrome o Edge de escritorio).");
-    const port = await nav.serial.requestPort();
+    const port = await nav.serial.requestPort({ filters: CABLE_FILTERS.map(f => ({ ...f })) });
     await port.open({ baudRate: 115200, dataBits: 8, stopBits: 1, parity: "none", bufferSize: 65536 });
+    // The OS asserts DTR/RTS on open; drop them at once (on CH340 cables they can reset or key the radio).
+    if (typeof port.setSignals === "function") { try { await port.setSignals({ dataTerminalReady: false, requestToSend: false }); } catch { /* adapter without control lines */ } }
     let cb = () => {}, closed = false;
     const writer = port.writable.getWriter();
     const reader = port.readable.getReader();
@@ -48,7 +53,8 @@
         root.localStorage.setItem(ID_KEY, JSON.stringify(all));
       } catch { /* storage unavailable: reinstall will ask for the explicit kind phrase */ }
     };
-    const expectFor = uid => { const all = loadAll(); return uid ? (all.byUid && all.byUid[uid]) || null : all.last || null; };
+    // Without a UID (bootloader, failed sys) no record is ever matched automatically; reinstall gets the last one only to show it.
+    const expectFor = uid => { const all = loadAll(); return uid && all.byUid ? all.byUid[uid] || null : null; };
     let busy = false;
     const buttons = ["fx-bk-data", "fx-bk-full", "fx-bk-reader-only", "fx-bk-reinstall"];
     async function run(label, fn) {
@@ -110,11 +116,12 @@
     $("fx-bk-reinstall").addEventListener("click", () => run("Reinstalando Ferrite", async w => {
       const ffw = await fileBytes("fx-bk-ffw");
       if (!ffw) throw new Error("Elige el .ffw firmado de la version que tenia la radio.");
-      const r = await B.reinstallFerrite(w, { ffw, confirmation: $("fx-bk-reinstall-confirm").value.trim(), expect: expectFor,
-        override: $("fx-bk-reinstall-other").value.trim(), onProgress: bar });
+      const fbin = await fileBytes("fx-bk-reinstall-fbin");
+      const r = await B.reinstallFerrite(w, { ffw, confirmation: $("fx-bk-reinstall-confirm").value.trim(), expect: expectFor, last: loadAll().last || null, fbin,
+        override: $("fx-bk-reinstall-other").value.trim(), txConfirmation: $("fx-bk-reinstall-tx").value.trim(), onProgress: bar });
       set(`Ferrite ${r.ferrite.version} reinstalado y respondiendo.` + (r.warnings.length ? " " + r.warnings.join(" ") : ""));
     }));
   }
   R.mountFerriteBackupUI = mountFerriteBackupUI;
-  if (typeof module !== "undefined") module.exports = { openSerial };
+  if (typeof module !== "undefined") module.exports = { openSerial, CABLE_FILTERS };
 })(globalThis);

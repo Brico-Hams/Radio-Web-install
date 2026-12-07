@@ -80,6 +80,9 @@
       <p><label>Para reinstalar escribe REINSTALAR FERRITE <input id="fx-bk-reinstall-confirm" autocomplete="off" spellcheck="false"></label>
         <button class="button secondary" id="fx-bk-reinstall" type="button">Reinstalar Ferrite (.ffw)</button></p>
       <p class="muted">La reinstalacion exige la misma version y el mismo tipo (SOLO-RX o TX) que tenia esta radio al empezar la copia completa en este navegador; el tipo nunca se cambia desde aqui. Otra version del mismo tipo: escribe REINSTALAR OTRA VERSION. Sin registro de la radio: escribe INSTALAR FERRITE TX o INSTALAR FERRITE RX segun el tipo que llevaba. <label>Anulacion <input id="fx-bk-reinstall-other" autocomplete="off" spellcheck="false"></label></p>
+      <p class="muted">Sin UID de la radio (bootloader) nunca se elige un registro automaticamente: hay que escribir el tipo. Si el .ffw es TX y no consta que la radio fuera TX, esto habilita la transmision y exige una confirmacion adicional. Opcional: el .fbin de la copia lleva el tipo y el UID de la radio.</p>
+      <p><label>Copia (.fbin) de esta radio <input id="fx-bk-reinstall-fbin" type="file" accept=".fbin"></label></p>
+      <p><label>Confirmacion TX: escribe HABILITAR TRANSMISION <input id="fx-bk-reinstall-tx" autocomplete="off" spellcheck="false"></label></p>
       <p><progress id="fx-bk-progress" value="0" max="1"></progress></p>
       <p id="fx-bk-status" role="status">Sin copia.</p>
     </section>

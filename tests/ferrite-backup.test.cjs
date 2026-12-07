@@ -240,8 +240,66 @@ test("B1: the override changes the version, never SOLO-RX vs TX; without a recor
   await assert.rejects(B.reinstallFerrite(w, { ffw: args.ffw, pubkey: k.pub, confirmation: B.CONFIRM_REINSTALL, expect: rx, override: B.CONFIRM_OTHER, timing: args.timing }), /nunca se cambia/);
   await assert.rejects(B.reinstallFerrite(w, { ffw: args.ffw, pubkey: k.pub, confirmation: B.CONFIRM_REINSTALL, expect: null, override: B.CONFIRM_OTHER, timing: args.timing }), /INSTALAR FERRITE TX/);
   assert.equal(sim.state.flashed.length, 0);
-  const r = await B.reinstallFerrite(w, { ffw: args.ffw, pubkey: k.pub, confirmation: B.CONFIRM_REINSTALL, expect: null, override: "INSTALAR FERRITE TX", timing: args.timing });
+  await assert.rejects(B.reinstallFerrite(w, { ffw: args.ffw, pubkey: k.pub, confirmation: B.CONFIRM_REINSTALL, expect: null, override: "INSTALAR FERRITE TX", timing: args.timing }), /habilita la transmisión/);
+  assert.equal(sim.state.flashed.length, 0);
+  const r = await B.reinstallFerrite(w, { ffw: args.ffw, pubkey: k.pub, confirmation: B.CONFIRM_REINSTALL, expect: null, override: "INSTALAR FERRITE TX", txConfirmation: B.CONFIRM_TX, timing: args.timing });
   assert.equal(r.ferrite.kind, "TX");
+});
+
+test("reinstall without a UID never picks a record; the last one is only shown; a TX record or the .fbin manifest is trustworthy", async () => {
+  const last = { uid: "RADIO-B", version: "v0.9.10", ffwKind: "tx" };
+  let s = fullSetup({ sim: { mode: "boot" } });
+  const asked = [];
+  const base = { ffw: s.args.ffw, pubkey: s.args.pubkey, confirmation: B.CONFIRM_REINSTALL, timing: s.args.timing };
+  await assert.rejects(B.reinstallFerrite(wireFor(s.sim.transport), { ...base, expect: u => { asked.push(u); return last; }, last }), /sin UID.*RADIO-B.*TX.*no se usa automaticamente/);
+  assert.equal(s.sim.state.flashed.length, 0);
+  // reader answering sys, TX record for that radio: trusted, no extra phrase
+  s = fullSetup({ sim: { mode: "reader" } });
+  const rec = { version: "v0.9.10", ffwKind: "tx" };
+  await B.reinstallFerrite(wireFor(s.sim.transport), { ffw: s.args.ffw, pubkey: s.args.pubkey, confirmation: B.CONFIRM_REINSTALL, timing: s.args.timing, expect: rec });
+  // .fbin of that radio records the kind
+  const full = fullSetup();
+  let fbin = null;
+  await B.fullBackupWithReader(wireFor(full.sim.transport), { ...full.args, saveBackup: async f => { fbin = f; return true; } });
+  const m = (await B.openFbin(fbin)).manifest;
+  assert.deepEqual([m.radio_id, m.ferrite.kind, m.ferrite.version], ["3F2A91C07D44012389ABCDEF", "tx", "v0.9.10"]);
+  s = fullSetup({ sim: { mode: "reader" } });
+  const r = await B.reinstallFerrite(wireFor(s.sim.transport), { ffw: s.args.ffw, pubkey: s.args.pubkey, confirmation: B.CONFIRM_REINSTALL, fbin, timing: s.args.timing });
+  assert.equal(r.ferrite.kind, "TX");
+});
+
+test("zip entries over 16 MiB are refused, declared or inflated", async () => {
+  const zlib = require("node:zlib");
+  await assert.rejects(B.readZip(B.createZip([{ name: "big", data: new Uint8Array(B.MAX_ENTRY + 1) }])), /16 MiB/);
+  if (B.browserInflate) await assert.rejects(B.browserInflate(zlib.deflateRawSync(Buffer.alloc(B.MAX_ENTRY + 1))), /16 MiB/);
+  assert.equal((await B.readZip(B.createZip([{ name: "ok", data: new Uint8Array(1000) }]))).get("ok").length, 1000);
+});
+
+test("openSerial filters to the programming-cable vendors and drops DTR/RTS right after open", async () => {
+  const { openSerial } = require("../ferrite-backup-ui.js");
+  const calls = [];
+  const port = {
+    open: async () => { calls.push("open"); },
+    setSignals: async s => { calls.push(["signals", s]); },
+    readable: { getReader: () => ({ read: () => new Promise(() => {}) }) }, writable: { getWriter: () => ({}) }
+  };
+  let opts = null;
+  await openSerial({ serial: { requestPort: async o => { opts = o; return port; } } });
+  assert.ok(opts.filters.some(f => f.usbVendorId === 0x1a86));
+  assert.deepEqual(calls, ["open", ["signals", { dataTerminalReady: false, requestToSend: false }]]);
+});
+
+test("CLI refuses to overwrite an existing backup unless --force", async () => {
+  const os = require("os"), fs = require("fs"), path = require("path");
+  const cli = require("../tools/ferrite-data-backup/cli.cjs");
+  const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "fx-")), "datos.zip");
+  fs.writeFileSync(out, "previous");
+  const sim = () => createRadioSim({ spi: makeSpi(4 << 20), mode: "ferrite" });
+  await assert.rejects(cli.run(sim().transport, { out, end: 0x30000 }), /EEXIST/);
+  assert.equal(fs.readFileSync(out, "utf8"), "previous");
+  await cli.run(sim().transport, { out, end: 0x30000, force: true });
+  assert.ok(fs.statSync(out).size > 1000);
+  assert.equal(cli.args(["--port", "COM1", "--out", "x", "--force"]).force, true);
 });
 
 test("B2: records are per radio: the full backup reports the reader's UID and reinstall asks for that radio's record", async () => {
