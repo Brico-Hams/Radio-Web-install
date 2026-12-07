@@ -259,3 +259,14 @@ las protecciones y repetir 5 veces las nuevas. Después hay que pedir otra revis
   3. T9-C: hecho, la ayuda (5 idiomas) avisa de que se crea un token de propietario nuevo y de que los
      invitados no vuelven.
   4. T9-D: hecho, la prueba de cierre forzado cubre también el archivo de administración (el PIN sigue valiendo).
+
+## Estado 2026-12-07 (fase 2a, solo en local)
+
+- Rama `feat/phase-2a` (worktree `C:HamRadio_copilot_runs13-phase2a`), sin push: tareas 1-12 del plan
+  `docs/superpowers/plans/2026-12-07-estacion-multioperador-fase-2a.md`, solo con equipos simulados.
+- Proceso central con un proceso por equipo, autorizaciones de 2 s cada 500 ms, recepción confirmada con dos lecturas,
+  grupos de recursos, uso en persona que nunca se corta, rutas de administrador, código de un solo uso para el primer PIN,
+  Icom por LAN mediante `rigctld` externo. FlexRadio (SmartSDR) se rechaza con 409 en v2.
+- El permiso de TX sigue cerrado en producción; solo `tests/helpers` lo abre. `HEARTBEAT_TIMEOUT_MS` sigue en 1000.
+- NOT RUN: radios reales, pruebas Android (falta un JDK 17), Tor. Cada una necesita permiso del propietario.
+- Siguiente: revisión independiente de la rama y decisión del propietario sobre el push; después, fase 2b.

@@ -576,3 +576,40 @@ Sitzung angenommen.
 - **Warnung.** Der Agent nimmt nur Verbindungen aus dem Subnetz des gewählten LAN an, **erkennt aber keine Weiterleitung
   von einem anderen Gerät in diesem LAN** (zum Beispiel ein Router oder ein PC, der Ports aus dem Internet weiterleitet).
   Den Port des Agenten nicht außerhalb des LAN freigeben.
+
+## Multioperator-Modus v2: mehrere Geräte (Phase 2a, TX kann weiterhin nicht aktiviert werden)
+
+Ab Phase 2a kann eine v2-Station **mehrere Geräte** haben und der PC kann **mehrere Stationen** bedienen. Ein
+zentraler Prozess bedient die Clients, und jedes Gerät läuft in seinem eigenen internen Prozess, mit seinem eigenen
+`rigctld` auf einem freien Port von `127.0.0.1`. **TX kann weiterhin nicht aktiviert werden:** die Zentrale lehnt sie im
+Normalbetrieb immer ab, auch wenn der Operator Senderecht hat. Stopps (PTT, CW, Rotor, Zubehör) werden immer akzeptiert.
+
+- **Geräte.** Sie werden in `remote-station.json` mit `radios: [{ id, model, path, baud, setConf }]` deklariert. Ohne
+  diese Liste wird das mit `main` konfigurierte Radio verwendet. Icoms über LAN laufen über ein externes `rigctld`
+  (z. B. das von wfview) unter der `netAddress`: die Station verbindet sich damit und startet oder schließt es nicht.
+  **FlexRadio (SmartSDR) wird im Multioperator-Modus nicht unterstützt.**
+- **Zustände jedes Geräts.** `unknown` beim Start, `rx` erst nach Bestätigung des Empfangs mit zwei frischen PTT-Lesungen,
+  `rx-only`, wenn das PTT nicht zuverlässig gelesen werden kann, `tx`, `offline`, wenn sein Prozess oder sein `rigctld`
+  nicht antwortet, und `blocked`, wenn ein Stopp nicht bestätigt werden konnte. Ein `blocked`-Gerät wird nur vom
+  Administrator entsperrt, und nur nach bestätigtem Empfang.
+- **Steuerung.** Jedes Gerät hat höchstens einen Operator mit der Steuerung, und jeder Client steuert höchstens ein
+  Gerät. Die Steuerung bleibt erhalten, solange der Client verbunden bleibt, auch wenn er nur zuhört; ohne irgendeine
+  Verbindung für 30 s wird sie entzogen. Beim Freigeben wird zuerst der Empfang bestätigt.
+- **Ressourcengruppen.** Geräte, die Antenne, Verstärker, Tuner, Netzteil oder eine andere Ressource teilen, bilden eine
+  Gruppe, und in einer Gruppe sendet nie mehr als eines gleichzeitig. Wenn nicht bekannt ist, was ein Gerät teilt, kommt
+  es in die gemeinsame Gruppe. Nur der Administrator kann ein Gerät als isoliert deklarieren. Ein `offline`, `unknown`,
+  `rx-only` oder `blocked` Gerät blockiert die TX der gesamten Gruppe.
+- **Vor-Ort-Bedienung.** Wenn jemand an der eigenen Funkstation sendet, stoppt das System ihn **nie**: die ferne TX der
+  gesamten Gruppe wird blockiert, jede ferne TX auf einem anderen Gerät der Gruppe wird gestoppt, und danach wartet die
+  Gruppe darauf, dass jedes Gerät den Empfang bestätigt. Die Geräteschutzfunktionen (hohes SWR, hängendes `rigctld`)
+  greifen immer.
+- **Was der Administrator macht** (lokale Seite, nur auf dem Stations-PC, mit dem PIN): die Steuerung eines Geräts
+  entziehen (nach vorherigem Lösen von PTT), ein Gerät nach bestätigtem Empfang entsperren, ein Gerät als „physisch
+  getrennt“ markieren oder abwählen (nur im Speicher) und die Ressourcen jedes Geräts festlegen. Nichts davon aktiviert
+  die TX.
+- **Erster PIN.** Zum Erstellen wird ein Einmalcode benötigt, der auf der Konsole des PCs und in der Datei
+  `admin-setup-code.txt` im Konfigurationsordner erscheint (nur dein Benutzer kann ihn lesen). Fünf falsche Codes
+  machen ihn ungültig und es wird ein neuer erzeugt.
+- **Audio.** Jeder Client erhält immer nur ein Audio, vom gewählten Gerät und nur wenn er Hörberechtigung hat.
+- **Clients.** Desktop und Android verwenden weiterhin ein Gerät pro Station; die Geräteauswahl in den Clients kommt mit
+  dem Bedienfeld (Phase 2b).
