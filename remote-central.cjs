@@ -7,7 +7,7 @@ const net = require("node:net");
 const path = require("node:path");
 const childProcess = require("node:child_process");
 const { performance } = require("node:perf_hooks");
-const { normalizeSetConf, parseExternalEndpoint } = require("./remote-radio-agent.cjs");
+const { normalizeSetConf, parseExternalEndpoint, externalEndpointError } = require("./remote-radio-agent.cjs");
 const https = require("node:https");
 const http = require("node:http");
 const os = require("node:os");
@@ -132,7 +132,7 @@ function validateRadios(radios) {
     if (present("external")) {
       if (["model", "path", "baud", "setConf"].some(present)) throw new Error(`Radio ${radio.id}: es serie o externa, no ambas.`);
       const endpoint = parseExternalEndpoint(radio.external);
-      if (endpoint === null) throw new Error(`Radio ${radio.id}: dirección externa no válida.`);
+      if (endpoint === null) throw new Error(`Radio ${radio.id}: ${externalEndpointError(radio.external)}`);
       const key = `${endpoint.host.toLowerCase()}:${endpoint.port}`;
       if (endpoints.has(key)) throw new Error(`Radio ${radio.id}: la dirección externa ya la usa otra radio.`);
       endpoints.add(key);
@@ -151,7 +151,7 @@ function validateRadios(radios) {
 }
 
 function createSupervisor({
-  radios, fork = childProcess.fork, log = () => {}, configDir, reservedPorts = [], pickFreePort: pickPort = pickFreePort,
+  radios, fork = childProcess.fork, log = () => {}, configDir, reservedPorts = [], pickFreePort: pickPort = pickFreePort, remoteActivity = () => false,
   isAlive: alive = isAlive, describeProcess: describe = describeProcess, killPid: kill = killPid,
   agentPath = path.join(__dirname, "remote-radio-agent.cjs"), backoffMinMs = 1000, backoffMaxMs = 30_000,
   hungMs = 1500, startupMs = 5000, stopGraceMs = 6000, stopExitMs = 2000, leftoverGraceMs = 3000, leftoverWaitMs = 5000, now = () => performance.now()
@@ -287,6 +287,8 @@ function createSupervisor({
       : ["--radio-id", cfg.id, "--config-dir", configDir, "--rigctld-port", String(port), "--rigctld-model", String(cfg.model), "--rigctld-device", cfg.path];
     if (cfg.baud) args.push("--rigctld-baud", String(cfg.baud));
     if (cfg.setConf) args.push("--rigctld-set-conf", cfg.setConf);
+    // Tells the new child it may send the PTT stop at startup; without it a PTT that is on is taken for in-person TX.
+    if (remoteActivity(cfg.id)) args.push("--remote-activity", "1");
     let child;
     try {
       child = fork(agentPath, args, { serialization: "advanced", stdio: ["ignore", "ignore", "ignore", "ipc"], windowsHide: true, execArgv: [] });
@@ -520,7 +522,7 @@ function createCentral(options = {}) {
   const publicLimiter = createAddressLimiter({ now: authNow });
   const guard = createConnectionGuard({ cidr: lan.cidr });
 
-  const supervisor = createSupervisor({ radios: configured, fork, log, configDir, ...supervisorOptions });
+  const supervisor = createSupervisor({ radios: configured, fork, log, configDir, remoteActivity: radioId => remoteActivity.has(radioId), ...supervisorOptions });
   const leases = createLeaseIssuer({ send: message => { if (!supervisor.send(message.radioId, message)) throw new Error("offline"); } });
   const control = createControlTable({ now: monotonic });
   const groups = () => groupsOf([...stationOf].map(([radioId, station]) => {
@@ -531,6 +533,9 @@ function createCentral(options = {}) {
   const info = new Map();
   const pending = new Map();
   const reserved = new Map();
+  // Radios with remote TX activity (agent TX, a reserved TX or a lease) since the last fresh RX confirmation; the next child
+  // of such a radio is told at spawn that it may send the PTT stop at startup.
+  const remoteActivity = new Set();
   const streams = new Set();
   const idleTimers = new Map();
   // Radios whose group has a plug or rotor change in flight: none of them may start to transmit meanwhile.
@@ -712,6 +717,8 @@ function createCentral(options = {}) {
     record.snapshot = message.snapshot && typeof message.snapshot === "object" ? message.snapshot : null;
     record.ptt = message.ptt === true;
     record.agentTx = message.agentTx === true;
+    if (record.agentTx) remoteActivity.add(radioId);
+    else if (fresh && message.state === "rx" && !record.ptt && !reserved.has(radioId) && !control.holder(radioId)) remoteActivity.delete(radioId);
     // Any sign of transmission makes the last reception confirmation worthless.
     if (message.state === "tx" || record.ptt || record.agentTx) record.rxAt = null;
     const held = reserved.get(radioId);
@@ -760,7 +767,7 @@ function createCentral(options = {}) {
     // A control change in a group that had in-person TX waits for the RX confirmation.
     if (control.holder(radioId)?.clientId !== clientId && localBlocked(radioId)) return { ok: false, reason: "not-controllable" };
     const result = control.claim(clientId, radioId, { stateOf });
-    if (result.ok) { leases.grant(radioId, { clientId, controlGen: result.controlGen }); armIdle(clientId); }
+    if (result.ok) { remoteActivity.add(radioId); leases.grant(radioId, { clientId, controlGen: result.controlGen }); armIdle(clientId); }
     return result;
   }
 
@@ -943,7 +950,7 @@ function createCentral(options = {}) {
       if (began) groupTx.end(radioId);
       return { status: 403, body: { error: verdict } };
     }
-    if (began) reserved.set(radioId, { replied: false });
+    if (began) { remoteActivity.add(radioId); reserved.set(radioId, { replied: false }); }
     const give = supervisor.send(radioId, { type: "tx-permit", radioId, verdict: null });
     if (!give) { if (began) endTx(radioId); return { status: 503, body: { error: "Equipo no disponible." } }; }
     const reply = await callRadio(radioId, { type: "call", route: "POST /api/cmd", clientId, permission: permissionView(permission), body });
@@ -1127,8 +1134,8 @@ function createCentral(options = {}) {
     const plain = body !== null && typeof body === "object" && !Array.isArray(body);
     // Stops are accepted from any valid session, whatever its permission or the TX permit.
     if (!failure && plain && isStop(body)) {
-      // A stop is accepted, but the in-person radio is never given a PTT-off.
-      if (isLocal(radioId) && (body.cmd === "ptt" || body.cmd === "cwstop")) { if (still()) send(response, 200, { ok: true, sent: false, inPerson: true }); else expired(); return; }
+      // A stop is accepted, but the in-person radio is never given a PTT-off, and its amplifier is not put in standby.
+      if (isLocal(radioId) && (body.cmd === "ptt" || body.cmd === "cwstop" || body.cmd === "amp")) { if (still()) send(response, 200, { ok: true, sent: false, inPerson: true }); else expired(); return; }
       const reply = await call({ route: "POST /api/cmd", body });
       if (reply.status === 200 && body.cmd !== "amp") endTx(radioId);
       if (still()) send(response, reply.status, reply.body ?? {}); else expired();

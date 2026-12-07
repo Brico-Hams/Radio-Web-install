@@ -77,6 +77,7 @@ async function startCentral({
     const rebuilt = [
       "--radio-id", radioId, "--config-dir", args[args.indexOf("--config-dir") + 1],
       ...(args.includes("--rigctld-external") ? ["--rigctld-external", args[args.indexOf("--rigctld-external") + 1]] : ["--rigctld-port", String(rigs[radioId].port)]),
+      ...(args.includes("--remote-activity") ? ["--remote-activity", "1"] : []),
       "--test-options", JSON.stringify({ testTxOpen: testTxPermit, rigMaxPowerW: 100, ...testOptions })
     ];
     const child = childProcess.fork(TEST_ENTRY, rebuilt, { serialization: "advanced", execArgv: [] });

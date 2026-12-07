@@ -50,7 +50,8 @@ const commands = {
       const radioId = args[args.indexOf("--radio-id") + 1];
       const rebuilt = [
         "--radio-id", radioId, "--config-dir", args[args.indexOf("--config-dir") + 1],
-        "--rigctld-port", String(rigPorts[radioId]), "--test-options", JSON.stringify({ testTxOpen: true, rigMaxPowerW: 100 })
+        "--rigctld-port", String(rigPorts[radioId]), ...(args.includes("--remote-activity") ? ["--remote-activity", "1"] : []),
+        "--test-options", JSON.stringify({ testTxOpen: true, rigMaxPowerW: 100 })
       ];
       // Detached so the children survive the kill of this process on Windows too (libuv otherwise ends them with it), as
       // they do on Linux and macOS: the lost IPC channel is the thing under test.

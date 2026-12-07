@@ -636,6 +636,8 @@ function createRemoteAgent(options = {}) {
   let powerHead = null;
   const extraMeters = {};
   let tuneWasActive = false;
+  let keyedBeforeDrop = false;
+  let startupRemoteActivity = options.remoteActivity === true;
   // Remote menu settings: only radios with a sourced CAT menu map (FTX-1) get a live service; others get the read-only model.
   const settingsFamily = radioSettings.familyOf(options.radioId || "");
   const settingsService = radioSettings.createSettingsService({
@@ -839,10 +841,10 @@ function createRemoteAgent(options = {}) {
 
   // Ordered stop (tuner stop, raw txOff, Hamlib T 0); `tuner` says a tune may be active.
   // `guarded` stops (PTT off, tune end) are watched by the hang watchdog; the connect-time one is not.
-  async function runStop({ tuner = false, guarded = true } = {}) {
+  async function runStop({ tuner = false, guarded = true, ptt = true } = {}) {
     stopCount += 1;
     if (guarded) stopping += 1;
-    const run = stopSequence(client, { cat, tunerKind, tuner, stepMs, log });
+    const run = stopSequence(client, { cat, tunerKind, tuner, stepMs, log, ptt });
     stopRuns.add(run);
     try {
       const ok = await run;
@@ -1124,13 +1126,18 @@ function createRemoteAgent(options = {}) {
     // Whatever happened while the link was down, make sure the rig is not transmitting.
     const tuner = tuneWasActive;
     tuneWasActive = false;
-    if (radioRole) confirmStartup(tuner);
+    // The stop is sent only if this agent may have keyed the radio: told at spawn (first connect of a new child) or keyed before the link dropped.
+    const mayHaveKeyed = startupRemoteActivity || keyedBeforeDrop || tuner;
+    startupRemoteActivity = false;
+    keyedBeforeDrop = false;
+    if (radioRole) confirmStartup(tuner, mayHaveKeyed);
     else runStop({ tuner, guarded: false }).then(ok => { if (ok) endEmergency(); });
     unreadable.clear();
     meterOff.clear();
     detectCaps().finally(() => schedulePoll(0));
   });
   client.on("disconnect", () => {
+    if (agentKeyed()) keyedBeforeDrop = true;
     if (radioRole && radioState !== "blocked") radioState = "offline";
     cwGuard.stop();
     clearTimeout(cwTimer);
@@ -1800,7 +1807,11 @@ function createRemoteAgent(options = {}) {
           break;
         case "amp": {
           // Standby is always allowed; operate is refused while transmitting, tuning or after a SWR trip.
-          if (command.value === "standby") { await accessories.standby("operator"); break; }
+          if (command.value === "standby") {
+            if (radioRole && inPersonTx()) return { status: 200, body: { ok: true, sent: false, inPerson: true } };
+            await accessories.standby("operator");
+            break;
+          }
           const closed = gateRefusal();
           if (closed) return closed;
           const result = await accessories.operate({ tx: rig.ptt, tuning: tune !== null, swrTripped });
@@ -2770,16 +2781,23 @@ function createRemoteAgent(options = {}) {
     sendIpc(message);
   }
 
-  // A new agent, or a reconnected rigctld, is "unknown" until the stop was sent and two fresh reads confirm RX.
+  // A new agent, or a reconnected rigctld, is "unknown" until two fresh reads confirm RX. The PTT stop is sent only when this
+  // agent may have keyed the radio itself (`mayHaveKeyed`); otherwise a PTT that is on is in-person TX (design 16.3), which is
+  // never cut: the agent stays "unknown", reports it and waits until the PTT is off. Tuner stops never touch the PTT.
   // A radio that cannot be read reliably is "rx-only"; one that does not confirm after the stop is "blocked".
-  async function confirmStartup(tuner) {
+  async function confirmStartup(tuner, mayHaveKeyed) {
     const gen = ++startupGen;
     if (radioState !== "blocked") setRadioState("unknown");
-    try { if (await runStop({ tuner, guarded: false })) endEmergency(); } catch { /* the reads below decide */ }
+    try { if (await runStop({ tuner, guarded: false, ptt: mayHaveKeyed }) && mayHaveKeyed) endEmergency(); } catch { /* the reads below decide */ }
     if (gen !== startupGen || closing || ipcLost) return;
     let rx;
-    try { rx = await readTxOffConfirmed(); } catch { rx = { ok: false, last: "slow" }; }
-    if (gen !== startupGen || closing || ipcLost || radioState === "blocked") return;
+    for (;;) {
+      try { rx = await readTxOffConfirmed(); } catch { rx = { ok: false, last: "slow" }; }
+      if (gen !== startupGen || closing || ipcLost || radioState === "blocked") return;
+      if (rx.ok || mayHaveKeyed || rx.last !== "tx") break;
+      await sleep(500);
+      if (gen !== startupGen || closing || ipcLost || radioState === "blocked") return;
+    }
     if (rx.ok) {
       rxConfirmedAt = now();
       pttReadable = true;
@@ -2823,8 +2841,8 @@ function createRemoteAgent(options = {}) {
 
   // Always accepted, whoever is in control and whatever the permit says.
   async function stopFromCentral(message) {
-    accessories.standby("operator").catch(() => {});
     if (inPersonTx()) { replyIpc(message.id, 200, { ok: true, sent: false, inPerson: true }); return; }
+    accessories.standby("operator").catch(() => {});
     let ok = false;
     try {
       await pttOff("parada del central");

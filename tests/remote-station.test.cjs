@@ -399,10 +399,10 @@ test("v2 Icom over LAN starts the central with one external radio and spawns no 
 
 test("v2 buildPlan gives an Icom over LAN an external radio and keeps refusing FlexRadio", () => {
   const find = () => { throw new Error("must not look for rigctld"); };
-  const icom = station.validateConfig({ radio: "icom-ic-9700", link: "lan", netAddress: "wfview.local:4533" }, catalog);
+  const icom = station.validateConfig({ radio: "icom-ic-9700", link: "lan", netAddress: "192.168.1.30:4533" }, catalog);
   const plan = station.buildPlan(icom, { catalog, find, v2: true, rigPort: 41001 });
   assert.equal(plan.rig, null);
-  assert.deepEqual(plan.radios, [{ id: "main", external: "wfview.local:4533" }]);
+  assert.deepEqual(plan.radios, [{ id: "main", external: "192.168.1.30:4533" }]);
   const flex = station.validateConfig({ radio: "flex-flex-6600", link: "lan", netAddress: "192.168.1.60:4992" }, catalog);
   assert.throws(() => station.buildPlan(flex, { catalog, find: () => "/usr/bin/rigctld", v2: true, rigPort: 41001 }), error => /FlexRadio/.test(error.message) && error.status === 409);
 });

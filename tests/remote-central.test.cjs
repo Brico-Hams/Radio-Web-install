@@ -507,9 +507,9 @@ test("radios with an invalid port, model or baud rate are rejected up front", ()
 
 test("external radios are validated like serial ones, never both, and never duplicated", () => {
   const make = radios => central.createSupervisor({ radios, configDir: os.tmpdir() });
-  assert.doesNotThrow(() => make([{ id: "r1", external: "127.0.0.1:4532" }, { id: "r2", external: "wfview.local:4533" }]));
+  assert.doesNotThrow(() => make([{ id: "r1", external: "127.0.0.1:4532" }, { id: "r2", external: "192.168.1.20:4533" }]));
   assert.doesNotThrow(() => make([{ id: "r1", external: "localhost:4532" }, ...radioList(["r2"])]));
-  for (const bad of ["bad host:4532", "[::1]:4532", "127.0.0.1:0", "127.0.0.1:70000", "127.0.0.1", "", 5, null]) {
+  for (const bad of ["bad host:4532", "[::1]:4532", "127.0.0.1:0", "127.0.0.1:70000", "127.0.0.1", "", 5, null, "8.8.8.8:4532", "wfview.local:4533"]) {
     assert.throws(() => make([{ id: "r1", external: bad }]), /Radio r1/, String(bad));
   }
   for (const mixed of [{ model: 1051 }, { path: "COM7" }, { baud: 19200 }, { setConf: "dtr_state=OFF" }]) {

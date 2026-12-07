@@ -518,12 +518,13 @@ function withinMs(promise, ms) {
 // Stops any transmission, in this order: tuner stop (only when a tune may be active, or the tuner is an ATAS whose
 // stop is harmless), raw txOff, then Hamlib `T 0`. Every step has queue priority and none waits more than `stepMs`
 // for the previous one. Resolves true when all steps were acknowledged.
-async function stopSequence(client, { cat = null, tunerKind = "internal", tuner = false, stepMs = 1000, log = () => {} } = {}) {
+async function stopSequence(client, { cat = null, tunerKind = "internal", tuner = false, stepMs = 1000, log = () => {}, ptt = true } = {}) {
   const steps = [];
   const tunerStop = cat?.tuner?.[tunerKind]?.stop;
   if (tunerStop && (tuner || tunerKind === "atas")) steps.push([tunerStop, () => client.sendRaw(tunerStop, { priority: true, idleMs: STOP_IDLE_MS })]);
-  if (cat?.txOff) steps.push([cat.txOff, () => client.sendRaw(cat.txOff, { priority: true, idleMs: STOP_IDLE_MS })]);
-  steps.push(["T 0", () => client.setPtt(false, { priority: true })]);
+  // `ptt: false` leaves the PTT alone (it may be in-person TX); only the tuner stop is sent.
+  if (ptt && cat?.txOff) steps.push([cat.txOff, () => client.sendRaw(cat.txOff, { priority: true, idleMs: STOP_IDLE_MS })]);
+  if (ptt) steps.push(["T 0", () => client.setPtt(false, { priority: true })]);
   // Every step is queued at once (last first, so the head of the queue keeps the order): no queued meter or tune
   // poll can slip in between two stop commands. Each step still gets its own stepMs once its turn comes.
   const started = [];

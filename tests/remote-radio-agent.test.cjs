@@ -404,7 +404,7 @@ test("a failed stop leaves the radio blocked", { timeout: 20_000 }, async t => {
   rig.stuckPtt = true;
   let kid;
   try {
-    kid = await startRadio({ rig, testTxOpen: true });
+    kid = await startRadio({ rig, testTxOpen: true, remoteActivity: true });
     await waitFor(() => kid.state === "blocked", 8000);
     kid.lease("c1");
     assert.notEqual((await kid.keyPtt("c1")).status, 200);
@@ -460,7 +460,7 @@ test("--rigctld-external accepts only a valid host and port and excludes every s
   const { parseRadioArgs } = require("../remote-radio-agent.cjs");
   const base = ["--radio-id", "main", "--config-dir", "C:\\cfg"];
   const parse = extra => parseRadioArgs([...base, ...extra]);
-  for (const good of ["127.0.0.1:4532", "localhost:4532", "wfview.local:4533", "192.168.1.50:65535", "rig-1:1"]) {
+  for (const good of ["127.0.0.1:4532", "localhost:4532", "192.168.1.50:65535", "10.0.0.7:1"]) {
     const parsed = parse(["--rigctld-external", good]);
     assert.equal(parsed.rigctld, null, good);
     assert.equal(`${parsed.rigctldHost}:${parsed.rigctldPort}`, good);
@@ -494,4 +494,107 @@ test("the radio child connects to an external rigctld and reaches rx after two f
     assert.ok(!kid.messages.some(message => message.type === "rigctld"));
     assert.deepEqual(keyingLines(rig), []);
   });
+});
+
+test("a child with no remote TX history never sends the PTT stop over an in-person PTT, and confirms RX once it ends", { timeout: 25_000 }, async t => {
+  const rig = await fakeRigctld();
+  rig.ptt = 1;
+  const kid = await startRadio({ rig });
+  try {
+    await waitFor(() => kid.lastState?.ptt === true, 3000);
+    await sleep(1500);
+    assert.equal(kid.state, "unknown");
+    assert.ok(!kid.messages.some(message => message.type === "state" && message.state === "rx"));
+    assert.equal(kid.lastState.agentTx, false);
+    assert.ok(!rig.log.includes("T 0"));
+    assert.deepEqual(keyingLines(rig), []);
+    assert.equal(rig.ptt, 1);
+    rig.ptt = 0;
+    await ready(kid);
+    assert.ok(!rig.log.includes("T 0"));
+  } finally {
+    await kid.close();
+    await rig.close();
+  }
+});
+
+test("a child told it had remote TX activity sends the stop at startup", { timeout: 20_000 }, async t => {
+  const rig = await fakeRigctld();
+  rig.ptt = 1;
+  const kid = await startRadio({ rig, remoteActivity: true });
+  try {
+    await ready(kid);
+    assert.ok(rig.log.includes("T 0"));
+    assert.equal(rig.ptt, 0);
+  } finally {
+    await kid.close();
+    await rig.close();
+  }
+});
+
+test("--remote-activity reaches the child only as the exact value 1", () => {
+  const { parseRadioArgs } = require("../remote-radio-agent.cjs");
+  const base = ["--radio-id", "main", "--config-dir", "C:\\cfg", "--rigctld-port", "4600"];
+  assert.equal(parseRadioArgs(base).remoteActivity, false);
+  assert.equal(parseRadioArgs([...base, "--remote-activity", "1"]).remoteActivity, true);
+  assert.throws(() => parseRadioArgs([...base, "--remote-activity", "yes"]));
+});
+
+test("a rigctld reconnect sends the stop when the agent itself had keyed, and never over in-person TX", { timeout: 30_000 }, async t => {
+  await withKid(t, rig => startRadio({ rig, testTxOpen: true }), async (kid, rig) => {
+    await ready(kid);
+    kid.lease("c1");
+    assert.equal((await kid.keyPtt("c1")).status, 200);
+    await waitFor(() => rig.ptt === 1 && kid.lastState.agentTx === true, 2000);
+    const mark = rig.log.length;
+    const connections = rig.connections;
+    kid.stopLeases();
+    rig.dropAll();
+    await waitFor(() => rig.connections > connections, 3000);
+    await waitFor(() => rig.log.slice(mark).includes("T 0") && rig.ptt === 0, 3000);
+    await ready(kid);
+  });
+  await withKid(t, rig => startRadio({ rig }), async (kid, rig) => {
+    await ready(kid);
+    rig.ptt = 1;
+    await waitFor(() => kid.lastState.ptt === true, 2500);
+    const mark = rig.log.length;
+    const connections = rig.connections;
+    rig.dropAll();
+    await waitFor(() => rig.connections > connections, 3000);
+    await sleep(1500);
+    assert.ok(!rig.log.slice(mark).includes("T 0"));
+    assert.deepEqual(keyingLines({ log: rig.log.slice(mark) }), []);
+    assert.equal(rig.ptt, 1);
+    assert.equal(kid.lastState.agentTx, false);
+  });
+});
+
+test("a stop from the central during in-person TX does not put the amplifier in standby", { timeout: 20_000 }, async t => {
+  const reason = kid => kid.lastState?.snapshot?.accessories?.amplifier?.standbyReason ?? null;
+  await withKid(t, rig => startRadio({ rig }), async (kid, rig) => {
+    await ready(kid);
+    rig.ptt = 1;
+    await waitFor(() => kid.lastState.ptt === true, 2500);
+    const reply = await kid.request({ type: "stop" });
+    assert.equal(reply.status, 200);
+    assert.equal(reply.body.inPerson, true);
+    await sleep(1500);
+    assert.notEqual(reason(kid), "operator");
+    rig.ptt = 0;
+    await waitFor(() => kid.lastState.ptt === false, 2500);
+    assert.equal((await kid.request({ type: "stop" })).status, 200);
+    await waitFor(() => reason(kid) === "operator", 2500);
+  });
+});
+
+test("an external rigctld is accepted only on this machine or the local network", () => {
+  const { parseExternalEndpoint, parseRadioArgs } = require("../remote-radio-agent.cjs");
+  for (const good of ["127.0.0.1:4532", "localhost:4532", "192.168.1.20:4532", "10.1.2.3:1", "172.16.0.5:4532", "169.254.1.1:4532"]) {
+    assert.ok(parseExternalEndpoint(good), good);
+  }
+  for (const bad of ["8.8.8.8:4532", "example.com:4532", "172.32.0.1:4532", "11.0.0.1:4532", "192.169.1.1:4532"]) {
+    assert.equal(parseExternalEndpoint(bad), null, bad);
+    assert.throws(() => parseRadioArgs(["--radio-id", "main", "--config-dir", "C:\\cfg", "--rigctld-external", bad]), /localhost|red local/, bad);
+  }
 });
