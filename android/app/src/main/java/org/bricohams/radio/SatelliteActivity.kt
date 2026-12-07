@@ -422,6 +422,9 @@ class SatelliteActivity : LocalizedActivity() {
         cards.clear()
         page(Page.PASSES) {
             val now = System.currentTimeMillis()
+            addView(Brand.button(this@SatelliteActivity, getString(R.string.geo_title)) {
+                startActivity(Intent(this@SatelliteActivity, GeoPointingActivity::class.java))
+            }.apply { contentDescription = getString(R.string.geo_open_description) })
             val upcoming = passes.filter { it.plan.pass.los.time > now }.take(200)
             if (upcoming.isEmpty()) {
                 addView(Brand.text(this@SatelliteActivity, 15f, colors.muted).apply {

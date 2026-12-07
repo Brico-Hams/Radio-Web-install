@@ -53,6 +53,19 @@ test("catalog keeps the compass row O|W|O|W used by the satellite radar", () => 
   assert.ok(rows.some(row => row.join("|") === "O|W|O|W"));
 });
 
+test("geostationary pointing strings and skew templates are translated", () => {
+  const tools = read("tools-ui.js") + read("tools-core.js");
+  for (const source of ["Elevación", "Estado", "Nota", "Azimut", "Azimut (norte verdadero)", "Posición no válida: latitud -90..90, longitud -180..180.",
+    "Longitud del satélite no válida (-180 a 180)."]) {
+    assert.ok(tools.includes(source) || source === "Azimut", source);
+    for (const locale of ["en-US", "fr", "de"]) if (source !== "Azimut") assert.notEqual(I.translate(source, locale), source, `${locale}: ${source}`);
+  }
+  const cw = "+5,0°: gira el LNB 5,0° en sentido horario visto desde detrás de la parábola";
+  assert.equal(I.translate(cw, "en-US"), "+5,0°: turn the LNB 5,0° clockwise as seen from behind the dish");
+  assert.equal(I.translate(cw.replace("+", "-").replace("horario", "antihorario"), "fr"),
+    "-5,0° : tournez le LNB de 5,0° dans le sens antihoraire vu de derrière la parabole");
+});
+
 test("dynamic catalog messages preserve parameter values and Spanish is lossless", () => {
   assert.equal(I.translate("  Editando EA5KAO.  ", "en-US"), "  Editing EA5KAO.  ");
   assert.equal(I.translate("3 contactos seleccionados (se conservan entre paginas).", "fr"),

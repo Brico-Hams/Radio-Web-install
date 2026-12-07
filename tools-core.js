@@ -166,6 +166,33 @@
     }
   };
 
-  Object.assign(R, { latLonToLocator, greatCircle, swrFromPower, swrFromRatio, COAX_TABLE, coaxLoss, power, erp, antennaLengths, bandOf, REGION_BANDS, RST });
+  // Geostationary dish pointing (QO-100 at 25.9 E, AMSAT-DL). WGS84 ECEF; same formulas as GeoPointing.kt.
+  // skew: LNB offset, positive = clockwise seen from behind the dish looking toward the satellite.
+  function geoPointing(latDeg, lonDeg, satLonDeg, heightM = 0) {
+    R.assert(finite(latDeg) && latDeg >= -90 && latDeg <= 90 && finite(lonDeg) && lonDeg >= -180 && lonDeg <= 180
+      && finite(heightM) && heightM >= -500 && heightM <= 9000, "Posición no válida: latitud -90..90, longitud -180..180.");
+    R.assert(finite(satLonDeg) && satLonDeg >= -180 && satLonDeg <= 180, "Longitud del satélite no válida (-180 a 180).");
+    const rad = Math.PI / 180, a = 6378137, f = 1 / 298.257223563, e2 = f * (2 - f), geo = 42164172;
+    const lat = latDeg * rad, lon = lonDeg * rad, sat = satLonDeg * rad;
+    const n = a / Math.sqrt(1 - e2 * Math.sin(lat) ** 2);
+    const obs = [(n + heightM) * Math.cos(lat) * Math.cos(lon), (n + heightM) * Math.cos(lat) * Math.sin(lon), (n * (1 - e2) + heightM) * Math.sin(lat)];
+    const dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+    const cross = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+    const sub = (p, q) => [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
+    const scale = (p, k) => [p[0] * k, p[1] * k, p[2] * k];
+    const east = [-Math.sin(lon), Math.cos(lon), 0];
+    const north = [-Math.sin(lat) * Math.cos(lon), -Math.sin(lat) * Math.sin(lon), Math.cos(lat)];
+    const up = [Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat)];
+    const d = sub([geo * Math.cos(sat), geo * Math.sin(sat), 0], obs);
+    const los = scale(d, 1 / Math.sqrt(dot(d, d)));
+    const azimuth = (Math.atan2(dot(los, east), dot(los, north)) / rad + 360) % 360;
+    const elevation = Math.asin(Math.max(-1, Math.min(1, dot(los, up)))) / rad;
+    const vertical = sub(up, scale(los, dot(up, los)));
+    const axis = sub([0, 0, 1], scale(los, los[2]));
+    const skew = Math.atan2(dot(cross(vertical, axis), los), dot(vertical, axis)) / rad;
+    return { azimuth, elevation, skew, visible: elevation > 0 };
+  }
+
+  Object.assign(R, { geoPointing, latLonToLocator, greatCircle, swrFromPower, swrFromRatio, COAX_TABLE, coaxLoss, power, erp, antennaLengths, bandOf, REGION_BANDS, RST });
   if (typeof module !== "undefined") module.exports = R;
 })(globalThis);

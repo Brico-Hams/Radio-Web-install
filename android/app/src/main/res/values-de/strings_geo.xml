@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Geostationary dish pointing (GeoPointingActivity.kt, GeoPointingView.kt, GeoPointing.kt) -->
+    <string name="geo_title">Schüssel ausrichten (QO-100 / geostationär)</string>
+    <string name="geo_help">Azimut (rechtweisend Nord), Elevation und LNB-Drehung für einen geostationären Satelliten. QO-100 steht bei 25,9° O (AMSAT-DL, Orbitposition); die Länge ist änderbar. Wird auf dem Handy ohne Netz berechnet.</string>
+    <string name="geo_open_description">Öffnet die Schüssel-Ausrichtung für QO-100 oder einen anderen geostationären Satelliten</string>
+    <string name="geo_sat_longitude">Satellitenlänge (° O, negativ = W)</string>
+    <string name="geo_err_sat_longitude">Ungültige Satellitenlänge (-180 bis 180).</string>
+    <string name="geo_az">Azimut (rechtweisend Nord): %1$s°</string>
+    <string name="geo_az_magnetic">Magnetischer Azimut: %1$s° (Deklination %2$s°)</string>
+    <string name="geo_el">Elevation: %1$s°</string>
+    <string name="geo_skew_cw">LNB-Drehung: LNB um %1$s° im Uhrzeigersinn drehen, von hinter der Schüssel gesehen</string>
+    <string name="geo_skew_ccw">LNB-Drehung: LNB um %1$s° gegen den Uhrzeigersinn drehen, von hinter der Schüssel gesehen</string>
+    <string name="geo_skew_note">Startwert: Drehung fein auf maximales S/N der Bake einstellen</string>
+    <string name="geo_not_visible">Nicht sichtbar: Der Satellit steht von hier %1$s° unter dem Horizont, Ausrichten ist hier nicht möglich.</string>
+    <string name="geo_source">Orbitposition: AMSAT-DL (QO-100 bei 25,9° O).</string>
+    <string name="geo_clockwise">im Uhrzeigersinn</string>
+    <string name="geo_counterclockwise">gegen den Uhrzeigersinn</string>
+    <string name="geo_draw_compass">Azimut</string>
+    <string name="geo_draw_elevation">Elevation</string>
+    <string name="geo_draw_lnb">LNB von hinten</string>
+    <string name="geo_cd_empty">Zeichnung: Position eingeben, um sie zu sehen.</string>
+    <string name="geo_cd_hidden">Zeichnung: Satellit nicht sichtbar, Elevation %1$s°.</string>
+    <string name="geo_cd">Zeichnung: Kompass mit Azimut %1$s°, Elevation %2$s° und LNB um %3$s° %4$s gedreht, von hinter der Schüssel gesehen.</string>
+</resources>
