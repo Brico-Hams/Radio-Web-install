@@ -24,7 +24,7 @@
       <nav aria-label="Ayuda"><a href="ayuda-referencias.html">Documentacion y referencias</a> · <a href="ayuda-firmwares.html">Biblioteca de firmware</a> · <a href="ayuda-atlas-uv-k5-v3.html">Atlas UV-K5 V3</a> · <a href="quansheng.html?lang=es">Quansheng</a> · <a href="opengd77.html?lang=es">OpenGD77</a></nav>
       <nav class="languages" aria-label="Idioma"><a href="ayuda-antenas-satelite.html" hreflang="es" lang="es" aria-current="page">Español</a> · <a href="ayuda-antenas-satelite.en.html" hreflang="en-US" lang="en-US">English (US)</a> · <a href="ayuda-antenas-satelite.de.html" hreflang="de" lang="de">Deutsch</a> · <a href="ayuda-antenas-satelite.it.html" hreflang="it" lang="it">Italiano</a> · <a href="ayuda-antenas-satelite.fr.html" hreflang="fr" lang="fr">Français</a></nav>
     </header>
-    <nav class="panel" aria-label="Contenido de esta guia"><h2>En esta guia</h2><ul><li><a href="#que-antena-elegir">Qué antena elegir</a></li><li><a href="#yagi-bibanda-de-mano">Yagi bibanda de mano</a></li><li><a href="#dipolo-en-v-horizontal-2-m">Dipolo en V horizontal 2 m</a></li><li><a href="#piezas-imprimibles-stl">Piezas imprimibles STL</a></li><li><a href="#metodo-de-calculo-y-verificacion">Método de cálculo y verificación</a></li><li><a href="#seguridad-y-legalidad">Seguridad y legalidad</a></li></ul></nav>
+    <nav class="panel" aria-label="Contenido de esta guia"><h2>En esta guia</h2><ul><li><a href="#que-antena-elegir">Qué antena elegir</a></li><li><a href="#yagi-bibanda-de-mano">Yagi bibanda de mano</a></li><li><a href="#dipolo-en-v-horizontal-2-m">Dipolo en V horizontal 2 m</a></li><li><a href="#piezas-imprimibles-stl">Piezas imprimibles STL</a></li><li><a href="#metodo-de-calculo-y-verificacion">Método de cálculo y verificación</a></li><li><a href="#apuntar-una-parabola-a-qo-100-satelite-geoestacionario">Apuntar una parábola a QO-100 (satélite geoestacionario)</a></li><li><a href="#seguridad-y-legalidad">Seguridad y legalidad</a></li></ul></nav>
     <article class="panel"><h1 id="antenas-para-satelites-disenos-bricohams-y-piezas-imprimibles">Antenas para satélites: diseños Bricohams y piezas imprimibles</h1>
 <p>Autores: Anatol Emilio Lopez Maitchovcow EA5KAO, Diego Roca EA5JEF y Pedro Roca, fundadores y miembros directivos de Bricohams. Información: <a href="https://bricohams.org" target="_blank" rel="noopener noreferrer">https://bricohams.org</a> y <a href="https://bricohams.com" target="_blank" rel="noopener noreferrer">https://bricohams.com</a>.</p>
 <p>Sección de antenas de la guía <a href="ayuda-iniciacion-satelite.html">Iniciación al satélite</a>. Los diseños y las piezas son <strong>propios de Bricohams</strong>: dimensiones calculadas con un solucionador de método de momentos escrito para este proyecto y piezas modeladas por código. No reproducen los proyectos de antena de PY4ZBZ ni de PY5LO incluidos en la guía de PT2VM, cuyo permiso se concedió a ese autor.</p>
@@ -151,6 +151,14 @@
 .venv\Scripts\python disenar.py
 .venv\Scripts\python generar_stl.py
 .venv\Scripts\python vistas.py</code></pre>
+<h2 id="apuntar-una-parabola-a-qo-100-satelite-geoestacionario">Apuntar una parábola a QO-100 (satélite geoestacionario)</h2>
+<p>QO-100 (Es&#39;hail-2) está fijo en el cielo a 25,9° E (AMSAT-DL, posición orbital), así que la parábola se apunta una sola vez. RadiCodex lo calcula en el móvil, sin red: en Satélites, «Apuntar parábola (QO-100 / geoestacionario)» (Android) y «Herramientas de radio» (escritorio). La longitud del satélite es editable.</p>
+<ul>
+<li><strong>Azimut</strong>: dirección en grados desde el norte verdadero, en sentido horario. Con brújula, aplica la declinación magnética de tu zona.</li>
+<li><strong>Elevación</strong>: altura sobre el horizonte. Si sale negativa, el satélite no es visible desde tu posición (por ejemplo, Buenos Aires).</li>
+<li><strong>Giro del LNB (skew, offset de polarización)</strong>: ángulo que debes girar el LNB sobre su eje. Se da como magnitud y sentido, visto desde detrás de la parábola mirando al satélite: positivo = sentido horario, negativo = antihorario. Ejemplo: Madrid, az 138,8°, el 34,3°, skew −30,3° (antihorario).</li>
+</ul>
+<p>El valor calculado es <strong>de partida</strong>: ajusta el giro fino buscando la máxima S/N de la baliza. Cálculo: vectores WGS84 (observador sobre el elipsoide, satélite a 42 164 172 m del centro en el plano ecuatorial); valores de referencia contrastados con un cálculo ECEF independiente (±0,3° en az/el, ±0,5° en skew).</p>
 <h2 id="seguridad-y-legalidad">Seguridad y legalidad</h2>
 <ul>
 <li>Transmitir exige autorización de radioaficionado. Escuchar no.</li>

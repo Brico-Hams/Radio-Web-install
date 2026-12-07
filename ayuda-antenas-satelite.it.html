@@ -24,7 +24,7 @@
       <nav aria-label="Aiuto"><a href="ayuda-referencias.it.html">Documentazione e riferimenti</a> · <a href="ayuda-firmwares.it.html">Libreria firmware</a> · <a href="ayuda-atlas-uv-k5-v3.it.html">Atlas UV-K5 V3</a> · <a href="quansheng.html">Quansheng</a> · <a href="opengd77.html">OpenGD77</a></nav>
       <nav class="languages" aria-label="Lingua"><a href="ayuda-antenas-satelite.html" hreflang="es" lang="es">Español</a> · <a href="ayuda-antenas-satelite.en.html" hreflang="en-US" lang="en-US">English (US)</a> · <a href="ayuda-antenas-satelite.de.html" hreflang="de" lang="de">Deutsch</a> · <a href="ayuda-antenas-satelite.it.html" hreflang="it" lang="it" aria-current="page">Italiano</a> · <a href="ayuda-antenas-satelite.fr.html" hreflang="fr" lang="fr">Français</a></nav>
     </header>
-    <nav class="panel" aria-label="Contenuto di questa guida"><h2>In questa guida</h2><ul><li><a href="#que-antena-elegir">Quale antenna scegliere</a></li><li><a href="#yagi-bibanda-de-mano">Yagi bibanda portatile</a></li><li><a href="#dipolo-en-v-horizontal-2-m">Dipolo a V orizzontale 2 m</a></li><li><a href="#piezas-imprimibles-stl">Componenti stampabili STL</a></li><li><a href="#metodo-de-calculo-y-verificacion">Metodo di calcolo e verifica</a></li><li><a href="#seguridad-y-legalidad">Sicurezza e legalità</a></li></ul></nav>
+    <nav class="panel" aria-label="Contenuto di questa guida"><h2>In questa guida</h2><ul><li><a href="#que-antena-elegir">Quale antenna scegliere</a></li><li><a href="#yagi-bibanda-de-mano">Yagi bibanda portatile</a></li><li><a href="#dipolo-en-v-horizontal-2-m">Dipolo a V orizzontale 2 m</a></li><li><a href="#piezas-imprimibles-stl">Componenti stampabili STL</a></li><li><a href="#metodo-de-calculo-y-verificacion">Metodo di calcolo e verifica</a></li><li><a href="#apuntar-una-parabola-a-qo-100-satelite-geoestacionario">Puntare una parabola su QO-100 (satellite geostazionario)</a></li><li><a href="#seguridad-y-legalidad">Sicurezza e legalità</a></li></ul></nav>
     <article class="panel"><h1 id="antenas-para-satelites-disenos-bricohams-y-piezas-imprimibles">Antenne satellitari: progetti Bricohams e componenti stampabili</h1>
 <p>Autori: Anatol Emilio Lopez Maitchovcow EA5KAO, Diego Roca EA5JEF e Pedro Roca, fondatori e membri del consiglio di Bricohams. Informazioni: <a href="https://bricohams.org" target="_blank" rel="noopener noreferrer">https://bricohams.org</a> e <a href="https://bricohams.com" target="_blank" rel="noopener noreferrer">https://bricohams.com</a>.</p>
 <p>Sezione antenne della guida <a href="ayuda-iniciacion-satelite.it.html">Introduzione ai satelliti</a>. I progetti e i componenti sono <strong>originali Bricohams</strong>: dimensioni calcolate con un risolutore del metodo dei momenti scritto per questo progetto e parti modellate tramite codice. Non riproducono i progetti d&#39;antenna di PY4ZBZ né di PY5LO inclusi nella guida di PT2VM, il cui permesso fu concesso a quell&#39;autore.</p>
@@ -158,6 +158,14 @@
 .venv\Scripts\python disenar.py
 .venv\Scripts\python generar_stl.py
 .venv\Scripts\python vistas.py</code></pre>
+<h2 id="apuntar-una-parabola-a-qo-100-satelite-geoestacionario">Puntare una parabola su QO-100 (satellite geostazionario)</h2>
+<p>QO-100 (Es&#39;hail-2) è fisso nel cielo a 25,9° E (AMSAT-DL, posizione orbitale), quindi la parabola si punta una sola volta. RadiCodex lo calcola sul telefono, senza rete: in Satelliti, «Punta la parabola (QO-100 / geostazionario)» (Android) e «Strumenti radio» (desktop). La longitudine del satellite è modificabile.</p>
+<ul>
+<li><strong>Azimut</strong>: direzione in gradi dal nord vero, in senso orario. Con la bussola, applica la declinazione magnetica della tua zona.</li>
+<li><strong>Elevazione</strong>: altezza sopra l&#39;orizzonte. Se è negativa, il satellite non è visibile dalla tua posizione (per esempio, Buenos Aires).</li>
+<li><strong>Rotazione dell&#39;LNB (skew, offset di polarizzazione)</strong>: angolo di cui ruotare l&#39;LNB sul suo asse. È indicato come valore e verso, visto da dietro la parabola guardando il satellite: positivo = senso orario, negativo = senso antiorario. Esempio: Madrid, az 138,8°, el 34,3°, skew −30,3° (antiorario).</li>
+</ul>
+<p>Il valore calcolato è un <strong>punto di partenza</strong>: regola finemente la rotazione cercando il massimo S/N del beacon. Calcolo: vettori WGS84 (osservatore sull&#39;ellissoide, satellite a 42 164 172 m dal centro nel piano equatoriale); valori di riferimento verificati con un calcolo ECEF indipendente (±0,3° in az/el, ±0,5° nello skew).</p>
 <h2 id="seguridad-y-legalidad">Sicurezza e legalità</h2>
 <ul>
 <li>Per trasmettere è necessaria l&#39;autorizzazione di radioamatore. Per ascoltare no.</li>
