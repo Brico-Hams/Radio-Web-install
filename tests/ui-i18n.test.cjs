@@ -141,13 +141,14 @@ test("Android packaging and tag release artifacts match the current versionCode"
   assert.match(workflow, /gh release create "\$TAG"[^\n]*--latest=false/);
   assert.match(workflow, /gh release upload radicodex-ota [^\n]*--clobber/);
   for (const kind of ["debug", "androidTest"]) {
-    const name = new RegExp(`radicodex-\\d+\\.\\d+\\.\\d+-${kind}\\.apk`);
+    // The file name carries the real versionName: a fixed old number shipped 1.6.0 as "1.1.0" in v0.10.0.
+    const name = new RegExp(`radicodex-${escaped}-${kind}\\.apk`);
     const fromWorkflow = workflow.match(new RegExp(`upload/(${name.source})`));
     assert.ok(fromWorkflow, `workflow uploads a ${kind} APK`);
     assert.ok(script.includes(fromWorkflow[1]), `script and workflow agree on ${fromWorkflow[1]}`);
   }
-  assert.match(script, /applicationVersion = '\d+\.\d+\.\d+'/);
-  assert.match(script, /applicationVersionCode = \d+\b/);
+  assert.ok(script.includes(`applicationVersion = '${versionName}'`), "build-android.ps1 uses the current versionName");
+  assert.match(script, new RegExp(`applicationVersionCode = ${versionCode}\\b`));
   assert.doesNotMatch(workflow + script, /0\.10\.0-beta|0\.9\.0-beta|0\.8\.0-beta|0\.7\.1-beta/);
   for (const suffix of ["", ".en", ".fr", ".de", ".it"]) {
     const readme = read(`README${suffix}.md`);

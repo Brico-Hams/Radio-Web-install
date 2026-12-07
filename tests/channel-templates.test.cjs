@@ -8,7 +8,7 @@ const R = require("../radio-core.js");
 require("../planning-core.js");
 require("../channel-templates.js");
 require("../quansheng-channels.js");
-const { buildTemplates, geometryContains } = require("../scripts/fetch-channel-templates.cjs");
+const { buildTemplates, geometryContains, rebindAirportFile } = require("../scripts/fetch-channel-templates.cjs");
 const { buildForecast, referenceZones } = require("../scripts/fetch-template-passes.cjs");
 const root = path.join(__dirname, "..");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
@@ -495,4 +495,22 @@ test("CB 27 MHz: 40 sourced CEPT channels in AM and FM, RX only, Spain only, las
   }
   const csv = R.templateExportFile("ftx1", channels).content;
   assert.match(csv, /"?CB01 AM"?,"?26\.96500"?,"?26\.96500"?,"?AM"?,"?Yes"?/);
+});
+test("a country that gains a repeater template re-binds its airport-only airports to the template regions (Guernsey)", () => {
+  const airports = json("GG-airports");
+  const template = R.validateCountryTemplate({ format: "bricohams-country-template", version: 1, country: "GG", name: "Guernsey",
+    fetchedAt: "2026-12-05T00:00:00.000Z", source: "s", regions: [{ id: "GG-X01~", name: "Sark", latitude: 49.43, longitude: -2.36 }],
+    channels: [{ key: "hearham:1", name: "GU0TEST", callsign: "GU0TEST", rx: "145.60000", tx: "145.00000", mode: 0, rxOnly: true,
+      country: "GG", region: "Sark", regionId: "GG-X01~", zone: "GG Sark", latitude: 49.43, longitude: -2.36, source: "https://hearham.com/repeaters/1" }] }, "GG");
+  assert(Object.values(airports.airports).some(airport => airport.regionId !== "GG-X01~"));
+  const rebound = rebindAirportFile(airports, template);
+  assert(Object.values(rebound.airports).every(airport => airport.regionId === "GG-X01~" && airport.sourceRegionId.startsWith("GG-")));
+  assert.deepEqual(rebound.frequencies, airports.frequencies);
+  assert.equal(R.validateAirportTemplate(rebound, "GG").country, "GG");
+  assert.deepEqual(rebound.regions.map(region => region.id), ["GG-X01~"]);
+  assert(R.airportOnlyTemplate(rebound).regions.length === 1);
+  assert(R.countryTemplateChannels(template, { region: "GG-X01~", airports: rebound }).some(channel => channel.key.startsWith("ourairports:")));
+  assert.throws(() => R.countryTemplateChannels(template, { region: "GG-X01~", airports }));
+  assert.equal(rebindAirportFile(rebound, template), null);
+  assert.equal(rebound.airports.EGJB.sourceRegionId, airports.airports.EGJB.regionId);
 });
