@@ -24,7 +24,7 @@
       <nav aria-label="Help"><a href="ayuda-referencias.en.html">Documentation and references</a> · <a href="ayuda-firmwares.en.html">Firmware library</a> · <a href="ayuda-atlas-uv-k5-v3.en.html">Atlas UV-K5 V3</a> · <a href="quansheng.html?lang=en-US">Quansheng</a> · <a href="opengd77.html?lang=en-US">OpenGD77</a></nav>
       <nav class="languages" aria-label="Language"><a href="ayuda-antenas-satelite.html" hreflang="es" lang="es">Español</a> · <a href="ayuda-antenas-satelite.en.html" hreflang="en-US" lang="en-US" aria-current="page">English (US)</a> · <a href="ayuda-antenas-satelite.de.html" hreflang="de" lang="de">Deutsch</a> · <a href="ayuda-antenas-satelite.it.html" hreflang="it" lang="it">Italiano</a> · <a href="ayuda-antenas-satelite.fr.html" hreflang="fr" lang="fr">Français</a></nav>
     </header>
-    <nav class="panel" aria-label="Contents of this guide"><h2>In this guide</h2><ul><li><a href="#que-antena-elegir">Which antenna to choose</a></li><li><a href="#yagi-bibanda-de-mano">Handheld dual-band Yagi</a></li><li><a href="#dipolo-en-v-horizontal-2-m">Horizontal 2 m V dipole</a></li><li><a href="#piezas-imprimibles-stl">Printable STL parts</a></li><li><a href="#metodo-de-calculo-y-verificacion">Calculation method and verification</a></li><li><a href="#seguridad-y-legalidad">Safety and legality</a></li></ul></nav>
+    <nav class="panel" aria-label="Contents of this guide"><h2>In this guide</h2><ul><li><a href="#que-antena-elegir">Which antenna to choose</a></li><li><a href="#yagi-bibanda-de-mano">Handheld dual-band Yagi</a></li><li><a href="#dipolo-en-v-horizontal-2-m">Horizontal 2 m V dipole</a></li><li><a href="#piezas-imprimibles-stl">Printable STL parts</a></li><li><a href="#metodo-de-calculo-y-verificacion">Calculation method and verification</a></li><li><a href="#apuntar-una-parabola-a-qo-100-satelite-geoestacionario">Pointing a dish at QO-100 (geostationary satellite)</a></li><li><a href="#seguridad-y-legalidad">Safety and legality</a></li></ul></nav>
     <article class="panel"><h1 id="antenas-para-satelites-disenos-bricohams-y-piezas-imprimibles">Satellite antennas: Bricohams designs and printable parts</h1>
 <p>Authors: Anatol Emilio Lopez Maitchovcow EA5KAO, Diego Roca EA5JEF, and Pedro Roca, Bricohams founders and board members. Information: <a href="https://bricohams.org" target="_blank" rel="noopener noreferrer">https://bricohams.org</a> and <a href="https://bricohams.com" target="_blank" rel="noopener noreferrer">https://bricohams.com</a>.</p>
 <p>Antenna section of the <a href="ayuda-iniciacion-satelite.en.html">Satellite Basics</a> guide. The designs and parts are <strong>original to Bricohams</strong>: dimensions calculated with a method-of-moments solver written for this project and parts modeled in code. They do not reproduce the antenna projects by PY4ZBZ or PY5LO included in PT2VM&#39;s guide, whose permission was granted to that author.</p>
@@ -154,6 +154,14 @@
 .venv\Scripts\python disenar.py
 .venv\Scripts\python generar_stl.py
 .venv\Scripts\python vistas.py</code></pre>
+<h2 id="apuntar-una-parabola-a-qo-100-satelite-geoestacionario">Pointing a dish at QO-100 (geostationary satellite)</h2>
+<p>QO-100 (Es&#39;hail-2) sits fixed in the sky at 25.9° E (AMSAT-DL, orbital position), so the dish is pointed only once. RadiCodex calculates it on the phone, offline: in Satellites, &quot;Point dish (QO-100 / geostationary)&quot; (Android) and &quot;Radio tools&quot; (desktop). The satellite longitude can be edited.</p>
+<ul>
+<li><strong>Azimuth</strong>: direction in degrees from true north, clockwise. With a compass, apply your local magnetic declination.</li>
+<li><strong>Elevation</strong>: height above the horizon. If it is negative, the satellite is not visible from your position (for example, Buenos Aires).</li>
+<li><strong>LNB rotation (skew, polarisation offset)</strong>: the angle to turn the LNB about its axis. It is given as magnitude and direction, seen from behind the dish looking at the satellite: positive = clockwise, negative = anticlockwise. Example: Madrid, az 138.8°, el 34.3°, skew −30.3° (anticlockwise).</li>
+</ul>
+<p>The calculated value is a <strong>starting point</strong>: fine-tune the rotation for maximum beacon S/N. Method: WGS84 vectors (observer on the ellipsoid, satellite 42,164,172 m from the centre in the equatorial plane); reference values checked against an independent ECEF calculation (±0.3° in az/el, ±0.5° in skew).</p>
 <h2 id="seguridad-y-legalidad">Safety and legality</h2>
 <ul>
 <li>Transmitting requires an amateur radio authorization. Listening does not.</li>
