@@ -455,11 +455,14 @@
           lat.value = fmt(latitude, 5); lon.value = fmt(longitude, 5); loc.value = "";
         }
         const r = R.geoPointing(latitude, longitude, num(sat));
-        if (!r.visible) return [["Azimut", `${fmt(r.azimuth, 1)}°`], ["Elevacion", `${fmt(r.elevation, 1)}°`],
+        if (!r.visible) return [["Azimut", `${fmt(r.azimuth, 1)}°`],         ["Elevación", `${fmt(r.elevation, 1)}°`],
           ["Estado", "No visible: el satélite está bajo el horizonte desde tu posición."]];
-        const turn = `gira el LNB ${fmt(Math.abs(r.skew), 1)}° en sentido ${r.skew >= 0 ? "horario" : "antihorario"} visto desde detrás de la parábola`;
-        return [["Azimut (norte verdadero)", `${fmt(r.azimuth, 1)}°`], ["Elevacion", `${fmt(r.elevation, 1)}°`],
-          ["Giro del LNB (skew)", `${r.skew >= 0 ? "+" : "-"}${fmt(Math.abs(r.skew), 1)}°: ${turn}`],
+                const signed = `${r.skew >= 0 ? "+" : "-"}${fmt(Math.abs(r.skew), 1)}°`;
+                const turn = r.skew >= 0
+                  ? `${signed}: gira el LNB ${fmt(Math.abs(r.skew), 1)}° en sentido horario visto desde detrás de la parábola`
+                  : `${signed}: gira el LNB ${fmt(Math.abs(r.skew), 1)}° en sentido antihorario visto desde detrás de la parábola`;
+                return [["Azimut (norte verdadero)", `${fmt(r.azimuth, 1)}°`], ["Elevación", `${fmt(r.elevation, 1)}°`],
+                  ["Giro del LNB (skew)", turn],
           ["Nota", "Valor de partida: ajusta el giro fino buscando la máxima S/N de la baliza"]];
       }
     });

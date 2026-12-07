@@ -92,7 +92,13 @@ class GeoPointingActivity : LocalizedActivity() {
         refresh()
     }
 
-    override fun onPause() { phoneLocation?.stop(); super.onPause() }
+    override fun onPause() { phoneLocation?.stop(); clearGpsStatus(); super.onPause() }
+
+    override fun onResume() { super.onResume(); clearGpsStatus() }
+
+    private fun clearGpsStatus() {
+        if (::gpsStatus.isInitialized) { gpsStatus.text = ""; gpsStatus.visibility = View.GONE }
+    }
     override fun onDestroy() { phoneLocation?.stop(); super.onDestroy() }
 
     private fun field(parent: LinearLayout, label: Int, initial: String, locator: Boolean, onChange: () -> Unit): EditText {

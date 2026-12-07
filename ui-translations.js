@@ -1886,6 +1886,13 @@ Calcular apuntado|Calculate pointing|Calculer le pointage|Ausrichtung berechnen
 Azimut (norte verdadero)|Azimuth (true north)|Azimut (nord vrai)|Azimut (rechtweisend Nord)
 Giro del LNB (skew)|LNB skew|Rotation du LNB (skew)|LNB-Drehung (Skew)
 Valor de partida: ajusta el giro fino buscando la máxima S/N de la baliza|Starting value: fine-tune the skew for maximum beacon S/N|Valeur de départ : affinez la rotation pour le meilleur S/B de la balise|Startwert: Drehung fein auf maximales S/N der Bake einstellen
+Elevación|Elevation|Élévation|Elevation
+Nota|Note|Note|Hinweis
+No visible: el satélite está bajo el horizonte desde tu posición.|Not visible: the satellite is below the horizon from your position.|Non visible : le satellite est sous l’horizon depuis votre position.|Nicht sichtbar: Der Satellit steht von deiner Position aus unter dem Horizont.
+Posición no válida: latitud -90..90, longitud -180..180.|Invalid position: latitude -90..90, longitude -180..180.|Position non valide : latitude -90..90, longitude -180..180.|Ungültige Position: Breite -90..90, Länge -180..180.
+Longitud del satélite no válida (-180 a 180).|Invalid satellite longitude (-180 to 180).|Longitude du satellite non valide (-180 à 180).|Ungültige Satellitenlänge (-180 bis 180).
+{0}: gira el LNB {1}° en sentido horario visto desde detrás de la parábola|{0}: turn the LNB {1}° clockwise as seen from behind the dish|{0} : tournez le LNB de {1}° dans le sens horaire vu de derrière la parabole|{0}: LNB um {1}° im Uhrzeigersinn drehen, von hinten auf die Schüssel gesehen
+{0}: gira el LNB {1}° en sentido antihorario visto desde detrás de la parábola|{0}: turn the LNB {1}° anticlockwise as seen from behind the dish|{0} : tournez le LNB de {1}° dans le sens antihoraire vu de derrière la parabole|{0}: LNB um {1}° gegen den Uhrzeigersinn drehen, von hinten auf die Schüssel gesehen
 Camino corto|Short path|Chemin court|Kurzer Weg
 Camino largo|Long path|Chemin long|Langer Weg
 Rumbo|Bearing|Cap|Peilung

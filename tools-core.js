@@ -170,8 +170,8 @@
   // skew: LNB offset, positive = clockwise seen from behind the dish looking toward the satellite.
   function geoPointing(latDeg, lonDeg, satLonDeg, heightM = 0) {
     R.assert(finite(latDeg) && latDeg >= -90 && latDeg <= 90 && finite(lonDeg) && lonDeg >= -180 && lonDeg <= 180
-      && finite(heightM) && heightM >= -500 && heightM <= 9000, "Posicion no valida: latitud -90..90, longitud -180..180.");
-    R.assert(finite(satLonDeg) && satLonDeg >= -180 && satLonDeg <= 180, "Longitud del satelite no valida (-180 a 180).");
+      && finite(heightM) && heightM >= -500 && heightM <= 9000, "Posición no válida: latitud -90..90, longitud -180..180.");
+    R.assert(finite(satLonDeg) && satLonDeg >= -180 && satLonDeg <= 180, "Longitud del satélite no válida (-180 a 180).");
     const rad = Math.PI / 180, a = 6378137, f = 1 / 298.257223563, e2 = f * (2 - f), geo = 42164172;
     const lat = latDeg * rad, lon = lonDeg * rad, sat = satLonDeg * rad;
     const n = a / Math.sqrt(1 - e2 * Math.sin(lat) ** 2);

@@ -32,12 +32,12 @@ test("geoPointing reports Buenos Aires as not visible", () => {
 });
 
 test("geoPointing validates input", () => {
-  assert.throws(() => R.geoPointing(91, 0, 25.9), /no valida/);
-  assert.throws(() => R.geoPointing(-91, 0, 25.9), /no valida/);
-  assert.throws(() => R.geoPointing(40, 181, 25.9), /no valida/);
-  assert.throws(() => R.geoPointing(40, -181, 25.9), /no valida/);
-  assert.throws(() => R.geoPointing(NaN, 0, 25.9), /no valida/);
-  assert.throws(() => R.geoPointing(40, NaN, 25.9), /no valida/);
-  assert.throws(() => R.geoPointing(40, 0, NaN), /no valida/);
-  assert.throws(() => R.geoPointing(40, 0, 200), /no valida/);
+  assert.throws(() => R.geoPointing(91, 0, 25.9), /no v[aá]lida/);
+  assert.throws(() => R.geoPointing(-91, 0, 25.9), /no v[aá]lida/);
+  assert.throws(() => R.geoPointing(40, 181, 25.9), /no v[aá]lida/);
+  assert.throws(() => R.geoPointing(40, -181, 25.9), /no v[aá]lida/);
+  assert.throws(() => R.geoPointing(NaN, 0, 25.9), /no v[aá]lida/);
+  assert.throws(() => R.geoPointing(40, NaN, 25.9), /no v[aá]lida/);
+  assert.throws(() => R.geoPointing(40, 0, NaN), /no v[aá]lida/);
+  assert.throws(() => R.geoPointing(40, 0, 200), /no v[aá]lida/);
 });
