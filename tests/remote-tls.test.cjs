@@ -57,3 +57,121 @@ test("ensure reuses a valid stored identity and regenerates stale ones", () => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+const DAY = 86_400_000;
+const T0 = Date.parse("2026-01-01T00:00:00Z");
+const IDENTITY = "remote-agent-identity.pem";
+const tmpDir = () => fs.mkdtempSync(path.join(os.tmpdir(), "radicodex-stable-"));
+const leftovers = dir => fs.readdirSync(dir).filter(name => name !== IDENTITY);
+
+test("stable identity keeps its key when the address or the date changes", () => {
+  const dir = tmpDir();
+  try {
+    const a = tls.ensureStable(dir, { now: T0, ips: ["192.168.1.10"], create: true });
+    const b = tls.ensureStable(dir, { now: T0, ips: ["192.168.1.99"] });
+    const c = tls.ensureStable(dir, { now: T0 + 3640 * DAY, ips: ["192.168.1.99"] });
+    assert.deepEqual([a.renewed, b.renewed, c.renewed], [false, true, true]);
+    assert.deepEqual([b.spki, c.spki], [a.spki, a.spki]);
+    assert.notEqual(tls.fingerprint(b.cert), tls.fingerprint(a.cert));
+    assert.match(a.spki, /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
+    assert.equal(tls.spkiPin(a.cert), a.spki);
+    assert.equal(tls.ensureStable(dir, { now: T0 + 3640 * DAY, ips: ["192.168.1.99"] }).renewed, false);
+    assert.deepEqual(leftovers(dir), []);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a missing or damaged stable identity is never replaced", () => {
+  const dir = tmpDir();
+  const emptyDir = tmpDir();
+  try {
+    assert.throws(() => tls.ensureStable(emptyDir, {}), { code: "IDENTITY_MISSING" });
+    assert.deepEqual(fs.readdirSync(emptyDir), []);
+    fs.writeFileSync(path.join(dir, IDENTITY), "damaged");
+    assert.throws(() => tls.ensureStable(dir, { create: true }), { code: "IDENTITY_DAMAGED" });
+    assert.throws(() => tls.ensureStable(dir, {}), { code: "IDENTITY_DAMAGED" });
+    assert.equal(fs.readFileSync(path.join(dir, IDENTITY), "utf8"), "damaged");
+    assert.deepEqual(leftovers(dir), []);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(emptyDir, { recursive: true, force: true });
+  }
+});
+
+test("a stable identity with a foreign key, another curve or a mismatched certificate is damaged", () => {
+  const dir = tmpDir();
+  try {
+    const file = path.join(dir, IDENTITY);
+    const good = tls.generate({ ips: ["10.0.0.2"] });
+    const other = tls.generate({ ips: ["10.0.0.2"] });
+    const p384 = crypto.generateKeyPairSync("ec", { namedCurve: "secp384r1" }).privateKey.export({ type: "pkcs8", format: "pem" });
+    const rsa = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ type: "pkcs8", format: "pem" });
+    for (const text of [`${good.key}${other.cert}`, `${p384}${good.cert}`, `${rsa}${good.cert}`, good.key, good.cert]) {
+      fs.writeFileSync(file, text);
+      assert.throws(() => tls.ensureStable(dir, { create: true, ips: ["10.0.0.2"] }), { code: "IDENTITY_DAMAGED" });
+      assert.equal(fs.readFileSync(file, "utf8"), text);
+    }
+    // The error never leaks key material.
+    fs.writeFileSync(file, `${good.key}${other.cert}`);
+    assert.throws(() => tls.ensureStable(dir, {}), error => !error.message.includes("PRIVATE KEY"));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a read error other than a missing file is not treated as a missing identity", () => {
+  const dir = tmpDir();
+  try {
+    fs.mkdirSync(path.join(dir, IDENTITY));
+    for (const create of [false, true]) {
+      assert.throws(() => tls.ensureStable(dir, { create }), error => error.code !== "IDENTITY_MISSING" && error.code !== undefined);
+    }
+    assert.equal(fs.statSync(path.join(dir, IDENTITY)).isDirectory(), true);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("create never overwrites an existing identity, even when it appears during creation", () => {
+  const dir = tmpDir();
+  const racer = tmpDir();
+  const realLink = fs.linkSync;
+  try {
+    const winner = tls.ensureStable(racer, { now: T0, ips: ["10.0.0.2"], create: true });
+    const file = path.join(dir, IDENTITY);
+    fs.linkSync = (from, to) => {
+      fs.copyFileSync(path.join(racer, IDENTITY), to);
+      return realLink(from, to);
+    };
+    const raced = tls.ensureStable(dir, { now: T0, ips: ["10.0.0.2"], create: true });
+    fs.linkSync = realLink;
+    assert.equal(raced.spki, winner.spki);
+    assert.equal(raced.renewed, false);
+    assert.equal(fs.readFileSync(file, "utf8"), fs.readFileSync(path.join(racer, IDENTITY), "utf8"));
+    assert.deepEqual(leftovers(dir), []);
+    const again = tls.ensureStable(dir, { now: T0, ips: ["10.0.0.2"], create: true });
+    assert.equal(again.spki, winner.spki);
+  } finally {
+    fs.linkSync = realLink;
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(racer, { recursive: true, force: true });
+  }
+});
+
+test("a failed renewal leaves the old identity intact and no temporary file", () => {
+  const dir = tmpDir();
+  const realRename = fs.renameSync;
+  try {
+    tls.ensureStable(dir, { now: T0, ips: ["10.0.0.2"], create: true });
+    const before = fs.readFileSync(path.join(dir, IDENTITY), "utf8");
+    fs.renameSync = () => { throw Object.assign(new Error("boom"), { code: "EIO" }); };
+    assert.throws(() => tls.ensureStable(dir, { now: T0, ips: ["10.0.0.3"] }), { code: "EIO" });
+    fs.renameSync = realRename;
+    assert.equal(fs.readFileSync(path.join(dir, IDENTITY), "utf8"), before);
+    assert.deepEqual(leftovers(dir), []);
+  } finally {
+    fs.renameSync = realRename;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

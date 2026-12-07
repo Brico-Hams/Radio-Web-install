@@ -2,12 +2,12 @@
 
 BricoHams - RADIOAFICIÓN, HAZLO TÚ MISMO - https://bricohams.org
 
-**Estado: revisado por un revisor independiente, que no ha vuelto a leer la versión corregida. Incluye las decisiones de
-la sección 16. Falta la aprobación del propietario (2026-11-30). No hay código de este diseño.** Aprobarlo no autoriza
+**Estado: aprobado por el propietario (2026-11-30), incluidas las decisiones de la sección 16. Un revisor independiente
+leyó la primera versión, pero no la corregida. No hay código de este diseño.** Aprobarlo no autoriza
 descargas, conexiones a Internet, pruebas con la radio ni publicaciones. Cada una necesita su propio permiso.
 
 Origen de cada decisión: **[P]** la pidió el propietario. **[A]** la propuso Claude y el propietario la aprobó junto con
-la opción A, o en la sección 16. **[N]** es nueva y está pendiente de su aprobación en este documento.
+la opción A, o en la sección 16. **[N]** la propuso Claude y el propietario la aprobó con este documento.
 
 ## 1. Intención
 
@@ -374,7 +374,7 @@ las versiones de Node compatibles y no añadir una dependencia si no hace falta.
 
 ## 16. Decisiones del propietario (2026-11-30)
 
-El propietario aceptó las tres recomendaciones. **Esto no aprueba el resto del diseño.**
+El propietario aceptó las tres recomendaciones. Después aprobó el diseño completo.
 
 1. **Uso desde fuera de la red local. [A]** En la primera versión, con Tor solo se puede escuchar, ver el cuadro y
    reservar o cancelar turnos. Los turnos para controlar equipos solo se pueden usar en la red local. Después se

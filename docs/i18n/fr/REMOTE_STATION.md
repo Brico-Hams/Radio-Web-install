@@ -549,3 +549,32 @@ Les gardes logicielles ne remplacent pas des verrouillages physiques. Vérifiez 
 | Radtel RT-S10 | ble · `Profile.kt` | en attente de source | pas de chemin audio | non |
 | AnyTone D878 | sans connexion · `Profile.kt` | en attente de source | pas de chemin audio | non |
 | KISS TNC | réseau · `Profile.kt` | en attente de source | pas de chemin audio | non |
+## Mode multi-opérateur v2 (phase 1, réception seule)
+
+Le mode v2 permet à plusieurs opérateurs, chacun avec ses propres clients (navigateur, ordinateur ou Android), d’écouter
+une ou plusieurs stations. **En phase 1, la TX est toujours coupée**, même si des permissions de TX sont données ou si
+une option est activée : l’agent la refuse
+(« TX no disponible en este modo. »). Les arrêts (PTT, rotor, accessoires) sont
+toujours acceptés depuis n’importe quelle session valide.
+
+- **Activation.** Elle se fait sur le PC de la station, dans la page d’administration locale, avec un PIN
+  d’administrateur. L’activation enregistre une sauvegarde, crée la station avec l’équipement actuel et laisse la TX
+  coupée.
+- **Les clients actuels perdent l’accès.** Le jeton du propriétaire et les liens d’invité de l’ancien mode ne
+  fonctionnent plus. Chaque client s’inscrit de nouveau avec un lien à usage unique (il expire en 5 minutes) et
+  l’administrateur vérifie sur le PC que le numéro à 6 chiffres correspond à celui du client.
+- **Sauvegardes.** Elles sont chiffrées avec un mot de passe. Par défaut, elles n’incluent pas la clé privée de l’agent.
+- **Restauration.** Uniquement sur le PC et avec l’agent arrêté. Tous les clients restent suspendus jusqu’à ce que
+  l’administrateur les confirme, la TX reste coupée et une ancienne sauvegarde ne rend pas l’accès à un client révoqué.
+- **Revenir à l’ancien mode.** Restaurez sur le PC la sauvegarde faite lors de l’activation du mode v2, avec la TX
+  coupée. Un nouveau jeton de propriétaire est créé (l’ancien n’est pas dans la sauvegarde) et les invités ne
+  reviennent pas : il faut les inviter de nouveau.
+- **Protection des clés.** Chaque client a une clé par agent qui ne quitte pas l’appareil : sous Windows, protégée par
+  DPAPI ; sous Linux et macOS, dans un fichier lisible seulement par l’utilisateur (0600) ; sous Android, dans l’Android
+  Keystore (non exportable). Retirer une station supprime sa clé.
+- **Changement d’adresse.** Le client reconnaît l’agent par sa clé, pas par son IP. Si l’adresse change, corrigez-la
+  dans le client et l’inscription est conservée. Un appareil avec une autre clé à l’ancienne adresse ne reçoit aucune
+  donnée.
+- **Avertissement.** L’agent n’accepte que les connexions du sous-réseau du LAN choisi, mais **il ne détecte pas les
+  redirections depuis un autre appareil de ce LAN** (par exemple un routeur ou un PC qui redirige des ports depuis
+  Internet). N’exposez pas le port de l’agent hors du LAN.

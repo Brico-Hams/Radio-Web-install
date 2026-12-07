@@ -548,3 +548,30 @@ Le protezioni software non sostituiscono gli interblocchi fisici. Verifica sempr
 | Radtel RT-S10 | ble · `Profile.kt` | fonte in sospeso | nessun percorso audio | no |
 | AnyTone D878 | nessuna connessione · `Profile.kt` | fonte in sospeso | nessun percorso audio | no |
 | KISS TNC | rete · `Profile.kt` | fonte in sospeso | nessun percorso audio | no |
+## Modalità multioperatore v2 (fase 1, solo ricezione)
+
+La modalità v2 permette a più operatori, ciascuno con i propri client (browser, desktop o Android), di ascoltare una o
+più stazioni. **Nella fase 1 la TX è sempre spenta**, anche se si danno permessi di TX o si attiva un’opzione: l’agente
+la rifiuta («TX no disponible en este modo.»). Gli arresti (PTT, rotore, accessori) sono sempre accettati da
+qualsiasi sessione valida.
+
+- **Attivazione.** Si fa sul PC della stazione, nella pagina di amministrazione locale, con un PIN di amministratore.
+  L’attivazione salva una copia, crea la stazione con l’apparato attuale e lascia la TX spenta.
+- **I client attuali perdono l’accesso.** Il token del proprietario e i link ospite della modalità precedente smettono di
+  funzionare. Ogni client si registra di nuovo con un link monouso (scade in 5 minuti) e l’amministratore verifica sul
+  PC che il numero di 6 cifre coincida con quello del client.
+- **Copie.** Sono cifrate con una password. Per impostazione predefinita non includono la chiave privata dell’agente.
+- **Ripristino.** Solo sul PC e con l’agente fermo. Tutti i client restano sospesi finché l’amministratore non li
+  conferma, la TX resta spenta e una copia vecchia non restituisce l’accesso a un client revocato.
+- **Tornare alla modalità precedente.** Ripristinare sul PC la copia fatta all’attivazione della modalità v2, con la TX
+  spenta. Viene creato un nuovo token del proprietario (quello vecchio non è nella copia) e gli ospiti non tornano:
+  vanno invitati di nuovo.
+- **Protezione delle chiavi.** Ogni client ha una chiave per agente che non lascia il dispositivo: su Windows protetta
+  con DPAPI; su Linux e macOS in un file leggibile solo dall’utente (0600); su Android nell’Android Keystore (non
+  esportabile). Rimuovere una stazione cancella la sua chiave.
+- **Cambio di indirizzo.** Il client riconosce l’agente dalla sua chiave, non dall’IP. Se l’indirizzo cambia, lo si
+  corregge nel client e la registrazione resta valida. Un dispositivo con un’altra chiave al vecchio indirizzo non
+  riceve alcun dato.
+- **Avviso.** L’agente accetta solo connessioni dalla sottorete della LAN scelta, ma **non rileva inoltri da un altro
+  dispositivo della stessa LAN** (per esempio un router o un PC che inoltra porte da Internet). Non esporre la porta
+  dell’agente fuori dalla LAN.

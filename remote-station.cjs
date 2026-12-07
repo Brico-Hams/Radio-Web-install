@@ -439,6 +439,8 @@ function createStation(options = {}) {
   const spawn = options.spawn || childProcess.spawn;
   const find = options.findBinary || (name => findHamlibBinary(name));
   const createAgent = options.createAgent || (agentOptions => require("./remote-agent.cjs").createRemoteAgent(agentOptions));
+  // The agent's access mode, read before anything starts. Writes nothing (remote-agent.cjs readAccessMode).
+  const readAccessMode = options.readAccessMode || (dir => require("./remote-agent.cjs").readAccessMode(dir));
   const sleep = options.sleep || (ms => new Promise(resolve => setTimeout(resolve, ms)));
   const log = options.log || (() => {});
   const configDir = options.configDir || defaultConfigDir();
@@ -491,6 +493,11 @@ function createStation(options = {}) {
     starting = true;
     failure = null;
     try {
+      // F9: in the new (v2) mode the agent chooses its own LAN address, always uses TLS with its stable key and has no
+      // relay, so an incompatible setting is an error and is never ignored. Checked before any process starts.
+      const v2 = readAccessMode(configDir) === "v2";
+      if (v2 && config.relay) throw fail("El modo multioperador no admite rele: quita el rele de la configuracion.", 409);
+      if (v2 && config.listen !== "lan") throw fail("El modo multioperador solo escucha en la red local: usa listen \"lan\".", 409);
       const plan = buildPlan(config, { catalog, find });
       external = plan.rig ? null : plan.agent;
       if (plan.rig) rig = createManaged({ ...plan.rig, spawn, log, backoff });
@@ -501,13 +508,13 @@ function createStation(options = {}) {
       const lan = config.listen === "lan";
       const radioEntry = findRadio(config.radio, catalog);
       agent = createAgent({
-        configDir, host: lan ? "0.0.0.0" : "127.0.0.1", port: config.agentPort, tls: lan,
+        configDir, ...(v2 ? {} : { host: lan ? "0.0.0.0" : "127.0.0.1", tls: lan }), port: config.agentPort,
         rigctldHost: plan.agent.rigctldHost, rigctldPort: plan.agent.rigctldPort,
         rotor: plan.rotor ? rotorAgentConfig(config.rotor, catalog) : undefined,
         radioScope: radioEntry?.scope, radioCat: radioEntry?.cat, radioId: radioEntry?.id, radio: radioEntry, tunerKind: config.tunerKind,
         socketFactory: options.socketFactory,
         onRigctldHung: plan.rig ? () => emergencyStop({ cat: radioEntry?.cat || null, tunerKind: config.tunerKind || "internal", target: plan.agent }) : undefined,
-        relay: config.relay || undefined, audio: config.audio, log
+        ...(v2 ? {} : { relay: config.relay || undefined }), audio: config.audio, log
       });
       await agent.start();
       active = config;
@@ -540,6 +547,12 @@ function createStation(options = {}) {
 
   function links() {
     if (!agent || !active) return null;
+    // v2 clients enrol with an invitation: the links carry no token, fingerprint or relay.
+    if (agent.spki) {
+      const address = agent.server?.address?.();
+      const console = address && typeof address === "object" ? [`https://${address.address}:${address.port}/`] : [];
+      return { console, android: [], relay: null };
+    }
     const port = active.agentPort;
     const hosts = active.listen === "lan" ? lanAddresses() : ["127.0.0.1"];
     const fragment = `#token=${agent.token}${agent.tls ? `&fp=${agent.fingerprint}` : ""}`;
@@ -576,7 +589,15 @@ function createStation(options = {}) {
     };
   }
 
-  return { start, stop, status, swrSample, get running() { return running; } };
+  // v2 only, for the local admin server in this process: the running agent's auth, store and address.
+  function access() {
+    if (!agent?.spki || !agent.auth || !agent.store) return null;
+    const address = agent.server?.address?.();
+    if (!address || typeof address !== "object") return null;
+    return { auth: agent.auth, store: agent.store, spki: agent.spki, agentId: agent.store.data().agentId, address };
+  }
+
+  return { start, stop, status, swrSample, access, get running() { return running; } };
 }
 
 // ---- Controller: configuration file + supervisor + detection ----
@@ -590,6 +611,8 @@ function createController(options = {}) {
   const mode = options.mode || "desktop";
 
   const readConfig = () => loadStationConfig(configDir, catalog);
+  let admin = null;
+  let adminUrl = null;
   return {
     mode, configDir,
     hasConfig() { try { return readConfig() !== null; } catch { return false; } },
@@ -621,13 +644,38 @@ function createController(options = {}) {
       const config = readConfig();
       if (!config) throw fail("Guarda primero la configuracion.", 409);
       await station.start(config);
+      // In v2 the local administration starts with the station.
+      if (readAccessModeOf(configDir) === "v2") await this.adminStart().catch(error => log(`Administracion: ${error.message}`));
       return this.status();
     },
     async stop() {
       await station.stop();
       return this.status();
+    },
+    access: () => station.access?.() ?? null,
+    // 127.0.0.1 only, on the agent port + 1. A busy or invalid port is an error; no other port is tried.
+    async adminStart() {
+      if (admin) return { url: adminUrl };
+      let config = null;
+      try { config = readConfig(); } catch { /* default port */ }
+      const port = (config?.agentPort ?? DEFAULT_AGENT_PORT) + 1;
+      const server = require("./remote-admin.cjs").createAdminServer({ configDir, controller: this, port });
+      await server.start();
+      admin = server;
+      adminUrl = `http://127.0.0.1:${port}/`;
+      return { url: adminUrl };
+    },
+    async adminStop() {
+      const current = admin;
+      admin = null;
+      adminUrl = null;
+      await current?.close();
     }
   };
+}
+
+function readAccessModeOf(configDir) {
+  try { return require("./remote-agent.cjs").readAccessMode(configDir); } catch { return "legacy"; }
 }
 
 // ---- HTTP API shared by server.cjs (desktop) and the headless setup server ----
@@ -643,7 +691,7 @@ async function readBody(request) {
 }
 
 // Returns true when the request belonged to /api/remote/ (and was answered).
-async function handleRemoteApi(controller, request, response, url, { protocol = "http", authorize } = {}) {
+async function handleRemoteApi(controller, request, response, url, { protocol = "http", authorize, allowAdmin = false } = {}) {
   if (!url.pathname.startsWith("/api/remote/")) return false;
   const send = (status, body) => {
     response.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
@@ -657,7 +705,9 @@ async function handleRemoteApi(controller, request, response, url, { protocol = 
     "GET /api/remote/swr": () => controller.swrSample(),
     "POST /api/remote/config": body => controller.saveConfig(body),
     "POST /api/remote/start": () => controller.start(),
-    "POST /api/remote/stop": () => controller.stop()
+    "POST /api/remote/stop": () => controller.stop(),
+    // Only the desktop server on this PC offers it (allowAdmin); the LAN setup server answers 404.
+    ...(allowAdmin ? { "POST /api/remote/admin/start": () => controller.adminStart() } : {})
   };
   const route = routes[`${request.method} ${url.pathname}`];
   if (!route) {
@@ -674,6 +724,7 @@ async function handleRemoteApi(controller, request, response, url, { protocol = 
     let body;
     if (request.method === "POST") {
       if (!request.headers.host || request.headers.origin !== `${protocol}://${request.headers.host}`) throw fail("Origen no permitido.", 403);
+      if (url.pathname === "/api/remote/admin/start" && !/^(?:127\.0\.0\.1|localhost):\d+$/.test(request.headers.host)) throw fail("Origen no permitido.", 403);
       const text = await readBody(request);
       if (url.pathname === "/api/remote/config") {
         if (request.headers["content-type"] !== "application/json") throw fail("Tipo no permitido.", 403);
@@ -758,9 +809,10 @@ function createSetupServer({ controller, pin, tlsIdentity, log = () => {}, close
 }
 
 function parseHeadlessArgs(argv) {
-  const args = { headless: false, configDir: undefined, setupPort: SETUP_PORT };
+  const args = { headless: false, configDir: undefined, setupPort: SETUP_PORT, admin: false };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === "--headless") args.headless = true;
+    else if (argv[i] === "--admin") args.admin = true;
     else if (argv[i] === "--config-dir" && i + 1 < argv.length) args.configDir = argv[i += 1];
     else if (argv[i] === "--setup-port" && i + 1 < argv.length) {
       const port = Number(argv[i += 1]);
@@ -782,13 +834,14 @@ function printLinks(status) {
 
 async function runHeadless(argv = process.argv.slice(2)) {
   const args = parseHeadlessArgs(argv);
-  if (!args.headless) throw new Error("Uso: node remote-station.cjs --headless [--config-dir <dir>] [--setup-port <puerto>]");
+  if (!args.headless) throw new Error("Uso: node remote-station.cjs --headless [--config-dir <dir>] [--setup-port <puerto>] [--admin]");
   const configDir = args.configDir || defaultConfigDir();
   const log = message => console.log(`[station] ${message}`);
   const controller = createController({ configDir, log, mode: "station" });
   let setup = null;
   const shutdown = async () => {
     await setup?.close().catch(() => {});
+    await controller.adminStop().catch(() => {});
     await controller.stop().catch(() => {});
     process.exit(0);
   };
@@ -796,6 +849,8 @@ async function runHeadless(argv = process.argv.slice(2)) {
   process.on("SIGTERM", shutdown);
   if (controller.hasConfig()) {
     printLinks(await controller.start());
+    // Old mode: only with --admin. In v2 it already started with the station. Without a screen, use an SSH tunnel.
+    if (args.admin) console.log(`Administracion (solo este PC): ${(await controller.adminStart()).url}`);
     return controller;
   }
   const pin = generatePin();

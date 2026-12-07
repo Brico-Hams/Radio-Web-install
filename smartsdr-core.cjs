@@ -390,6 +390,8 @@ class SmartSdrSession extends EventEmitter {
     this.port = options.port || TCP_PORT;
     this.allowTx = options.allowTx === true;
     this.allowAmplifierOperate = options.allowAmplifierOperate === true;
+    // Called right before each command that keys the radio or arms an amplifier. It refuses the command by throwing.
+    this.assertTx = options.assertTx || (() => {});
     this.txCapMs = options.txCapMs ?? 30_000;
     this.tuneLimit = options.tuneLimit ?? 20;
     this.swrLimit = options.swrLimit ?? 3;
@@ -507,6 +509,12 @@ class SmartSdrSession extends EventEmitter {
     if (tunePower > this.tuneLimit) throw new SmartSdrError("tunepower exceeds the station tune limit");
   }
 
+  // `guard` is the check of one operation (see RigctldClient.send).
+  #mayKey(guard) {
+    this.assertTx();
+    guard?.();
+  }
+
   #armCap() {
     this.txDeadline = this.now() + this.txCapMs;
     clearTimeout(this.timer);
@@ -514,16 +522,20 @@ class SmartSdrSession extends EventEmitter {
     this.timer.unref?.();
   }
 
-  async tuneStart(tunePower) {
+  async tuneStart(tunePower, guard) {
     this.#requireTx(tunePower);
+    this.#mayKey(guard);
     await this.command(Cmd.transmitSet({ tunepower: tunePower }));
+    this.#mayKey(guard);
     await this.command(Cmd.transmitTune(true));
     this.#armCap();
   }
 
-  async atuStart(tunePower) {
+  async atuStart(tunePower, guard) {
     this.#requireTx(tunePower);
+    this.#mayKey(guard);
     await this.command(Cmd.transmitSet({ tunepower: tunePower }));
+    this.#mayKey(guard);
     await this.command(Cmd.atuStart());
     this.#armCap();
   }
@@ -547,9 +559,10 @@ class SmartSdrSession extends EventEmitter {
   }
 
   // Voice PTT (`xmit 1`): same guards and time cap as tune; nothing keys by itself.
-  async pttStart() {
+  async pttStart(guard) {
     if (!this.allowTx) throw new SmartSdrError("TX disabled by configuration");
     if (this.swrTripped) throw new SmartSdrError("high SWR: reset the alert before transmitting");
+    this.#mayKey(guard);
     await this.command(Cmd.xmit(true));
     this.xmitKeyed = true;
     this.#armCap();
@@ -565,6 +578,7 @@ class SmartSdrSession extends EventEmitter {
     if (operate) {
       if (!this.allowAmplifierOperate) throw new SmartSdrError("amplifier OPERATE disabled (STANDBY by default)");
       if (this.swrTripped) throw new SmartSdrError("high SWR: amplifier blocked");
+      this.#mayKey();
     }
     await this.command(Cmd.amplifierOperate(handle, operate));
     if (operate) this.amplifiers.add(handle); else this.amplifiers.delete(handle);
@@ -766,8 +780,8 @@ class SmartSdrRigClient extends EventEmitter {
 
   async getPtt() { return Boolean(this.session && this.session.txDeadline !== null); }
 
-  async setPtt(on) {
-    if (on) { await this.session.pttStart(); return; }
+  async setPtt(on, { guard } = {}) {
+    if (on) { await this.session.pttStart(guard); return; }
     if (this.session && !(await this.session.unkey())) throw new SmartSdrError("TX off not verified");
   }
 
@@ -782,7 +796,7 @@ class SmartSdrRigClient extends EventEmitter {
 
   stopScope() { this.session?.stopScope(); }
 
-  async tune() { await this.session.tuneStart(this.tunePower); }
+  async tune({ guard } = {}) { await this.session.tuneStart(this.tunePower, guard); }
   async getStrength() { return null; }
   async getVfo() { return "VFOA"; }
   async setVfo() { throw new SmartSdrError("VFO pendiente de fuente"); }

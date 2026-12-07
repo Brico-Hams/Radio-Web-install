@@ -46,6 +46,8 @@ function createAccessories(options = {}) {
   const ampDriver = ampDevice?.driver && options.amplifier ? options.amplifier : null;
   const tunerBridge = tunerDevice?.driver && options.tuner ? options.tuner : null;
   const operateAllowed = config.amplifier?.operateAllowed === true;
+  // Called right before arming the amplifier or starting a tune. It refuses them by throwing. Stops never call it.
+  const assertTx = options.assertTx || (() => {});
 
   let ampState = "standby";
   let band = null;
@@ -83,6 +85,7 @@ function createAccessories(options = {}) {
     if (ampState === "fault") return { ok: false, reason: "fault" };
     if (pendingStandby) return { ok: false, reason: "standby_pending" };
     if (band === null) return { ok: false, reason: "band_unknown" };
+    try { assertTx(); } catch (error) { return { ok: false, reason: "refused", error: error.message }; }
     try {
       await ampDriver.setOperate(true);
     } catch (error) {
@@ -144,7 +147,7 @@ function createAccessories(options = {}) {
     if (ampState === "operate") return { ok: false, reason: "amp_operate" };
     if (!Number.isFinite(context.powerW)) return { ok: false, reason: "power_unknown" };
     if (context.powerW > TUNE_POWER_MAX_W) return { ok: false, reason: "power_too_high" };
-    try { await tunerBridge.start(); } catch (error) { return { ok: false, reason: "driver_error", error: error.message }; }
+    try { assertTx(); await tunerBridge.start(); } catch (error) { return { ok: false, reason: "driver_error", error: error.message }; }
     tune = { startedAt: now() };
     return { ok: true };
   }
