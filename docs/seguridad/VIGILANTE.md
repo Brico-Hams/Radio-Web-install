@@ -90,7 +90,7 @@ Modo: **H** = heredado, **2** = v2. «Prueba» es el test que lo demuestra.
 | rigctld se desconecta y vuelve | `:1067` (solo marca estado interno), `:1058` (envía parada al reconectar) | `tests/remote-agent.test.cjs:206` | H y 2 |
 | Se cierra el socket de audio del dueño | `:2417-2421` | `tests/remote-agent.test.cjs:778`, `:794` (dueño), `:810` (otro); v2: `tests/remote-agent-v2-keying-review.test.cjs:84` | H y 2 |
 | Cierre del agente | `close()` `:2682-2710`: PTT primero, luego `settleStopBeforeClose` `:805` | `tests/remote-agent.test.cjs:221`; `tests/remote-txsafety.test.cjs:292`, `:309`, `:327` | H y 2 |
-| Pulsación tardía tras parada o pérdida de control | `ticketRefusal` `:1800-1806` | `tests/remote-agent-v2.test.cjs:753`; `tests/remote-agent-v2-keying-review.test.cjs:63`, `:132`, `:140`; `tests/remote-keying.test.cjs:19` | 2 |
+| Pulsación tardía tras parada o pérdida de control | `ticketRefusal` `:968-974` | `tests/remote-agent-v2.test.cjs:753`; `tests/remote-agent-v2-keying-review.test.cjs:63`, `:132`, `:140`; `tests/remote-keying.test.cjs:19` | 2 |
 | Cliente termina (revocado, sesión caducada, desconectado) | `endClient` `:1621-1626` (PTT, luego control, luego flujos) | `tests/remote-agent-v2-keying-review.test.cjs:76`; `tests/remote-agent-v2-review.test.cjs:41`, `:83`; `tests/remote-v2-e2e.test.cjs:88` | 2 |
 | Permiso retirado | `reviewClient` `:1629`, `reviewLive` `:1635` | `tests/remote-agent-v2-review.test.cjs:52` | 2 |
 | Cambio de red LAN | `checkLan` `:2628-2638` (`releaseTx("red cambiada")`) | `tests/remote-agent-v2.test.cjs:342` | 2 |
