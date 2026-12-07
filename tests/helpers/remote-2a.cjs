@@ -6,12 +6,14 @@ const childProcess = require("node:child_process");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const http = require("node:http");
+const net = require("node:net");
 const path = require("node:path");
 const tls = require("node:tls");
 const { createCentral } = require("../../remote-central.cjs");
 const { initAccessStore } = require("../../remote-access.cjs");
 const { sessionMessage } = require("../../remote-auth.cjs");
 const { ensureStable, spkiPin } = require("../../remote-tls.cjs");
+const { connectWs } = require("../ws-client.cjs");
 const { fakeRigctld, keyingLines, loopback, tempDir, waitFor, sleep, LAN_NAME, WINDOW } = require("./remote-v2.cjs");
 
 const TEST_ENTRY = path.join(__dirname, "remote-radio-agent-test-entry.cjs");
@@ -23,9 +25,11 @@ const OPEN_FIELDS = Object.freeze({ adminTxEnabled: true, physicalProtection: { 
 const BANDS = [{ name: "40m", minHz: 7_000_000, maxHz: 7_300_000 }];
 
 // `hung` lists radios whose agent stops answering after one state. `resources` maps radio id to {resources, isolated}.
+// `external` lists radios that connect to an external rigctld (the simulated one); `deadExternal` ones whose external
+// rigctld is unreachable.
 async function startCentral({
   stations = THREE_RADIOS_TWO_STATIONS.stations, resources = {}, permission = {}, testTxPermit = false, hung = [],
-  supervisor = {}, controlIdleMs, testOptions = {}
+  supervisor = {}, controlIdleMs, testOptions = {}, rotorService, stationDevices, external = [], deadExternal = []
 } = {}) {
   const dir = tempDir();
   const radioIds = stations.flatMap(station => station.radios);
@@ -51,7 +55,19 @@ async function startCentral({
     rigs[id].freq = 7_100_000;
   }
   const children = new Set();
+  const forks = [];
+  const deadPort = async () => {
+    const server = net.createServer();
+    await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address();
+    await new Promise(resolve => server.close(resolve));
+    return port;
+  };
+  const endpoints = {};
+  for (const id of external) endpoints[id] = `127.0.0.1:${rigs[id].port}`;
+  for (const id of deadExternal) endpoints[id] = `127.0.0.1:${await deadPort()}`;
   const fork = (agentPath, args) => {
+    forks.push(args);
     const radioId = args[args.indexOf("--radio-id") + 1];
     if (hung.includes(radioId)) {
       const child = childProcess.fork(HANG_ENTRY, [], { serialization: "advanced", execArgv: [] });
@@ -60,7 +76,8 @@ async function startCentral({
     }
     const rebuilt = [
       "--radio-id", radioId, "--config-dir", args[args.indexOf("--config-dir") + 1],
-      "--rigctld-port", String(rigs[radioId].port), "--test-options", JSON.stringify({ testTxOpen: testTxPermit, rigMaxPowerW: 100, ...testOptions })
+      ...(args.includes("--rigctld-external") ? ["--rigctld-external", args[args.indexOf("--rigctld-external") + 1]] : ["--rigctld-port", String(rigs[radioId].port)]),
+      "--test-options", JSON.stringify({ testTxOpen: testTxPermit, rigMaxPowerW: 100, ...testOptions })
     ];
     const child = childProcess.fork(TEST_ENTRY, rebuilt, { serialization: "advanced", execArgv: [] });
     children.add(child);
@@ -68,13 +85,14 @@ async function startCentral({
   };
 
   const logs = [];
-  const central = createCentral({
-    configDir: dir, port: 0, interfaces: () => loopback(), log: text => logs.push(text), fork, controlIdleMs,
-    radios: radioIds.map((id, index) => ({ id, model: 1, path: `COM${index + 1}` })),
+  const build = () => createCentral({
+    configDir: dir, port: 0, interfaces: () => loopback(), log: text => logs.push(text), fork, controlIdleMs, rotorService, stationDevices,
+    radios: radioIds.map((id, index) => (endpoints[id] ? { id, external: endpoints[id] } : { id, model: 1, path: `COM${index + 1}` })),
     supervisor: { backoffMinMs: 60_000, backoffMaxMs: 60_000, ...supervisor },
     ...(testTxPermit ? { txPermit: () => OPEN_FIELDS } : {})
   });
-  const env = { central, rigs, dir, logs, stationIds: Object.fromEntries(real), radio: id => rigs[id], spki: central.spki };
+  let central = build();
+  const env = { central, rigs, dir, logs, children, forks, stationIds: Object.fromEntries(real), radio: id => rigs[id], spki: central.spki };
   const sockets = new Set();
   const cleanup = async () => {
     try {
@@ -152,6 +170,23 @@ async function startCentral({
     press += 1;
     return env.cmd(value ? { cmd: "ptt", value: true, window: WINDOW, press } : { cmd: "ptt", value: false }, client, { radio });
   };
+  // A new central over the same folder and the same simulated radios, as after a restart.
+  env.restart = async () => {
+    central = build();
+    env.central = central;
+    ({ port: env.port } = await central.start());
+    env.spki = central.spki;
+    return central;
+  };
+  env.openAudio = async (client, radio, { window = WINDOW } = {}) => {
+    const socket = await env.connect();
+    const ws = await connectWs(env.port, withRadio("/api/audio", radio), { headers: { "Sec-WebSocket-Protocol": `radicodex-v2, auth.${client.token}` }, socket });
+    if (ws.status === 101) {
+      ws.sendJson({ type: "auth", window });
+      ws.hello = JSON.parse((await ws.next(message => message.text?.includes("hello"))).text);
+    }
+    return ws;
+  };
   env.openEvents = async (client, radio) => {
     const request = await env.request("GET", withRadio("/api/events", radio), { token: client.token });
     const events = { text: "", status: 0, request };
@@ -196,7 +231,7 @@ async function startCentral({
     return client;
   };
   try {
-    await waitFor(() => radioIds.every(id => hung.includes(id) || (central.stateOf(id) === "rx" && Number.isFinite(central.snapshotOf(id)?.freq))), 15_000);
+    await waitFor(() => radioIds.every(id => hung.includes(id) || deadExternal.includes(id) || (central.stateOf(id) === "rx" && Number.isFinite(central.snapshotOf(id)?.freq))), 15_000);
     env.a = env.addClient();
     env.b = env.addClient();
   } catch (error) {

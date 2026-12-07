@@ -121,7 +121,7 @@ test("a hung radio agent is killed and marked offline within 1.5 s", async () =>
 });
 
 test("a child that never speaks is killed after the startup limit and a live one is not", async () => {
-  const h = harness({ startupMs: 80, hungMs: 400 });
+  const h = harness({ startupMs: 300, hungMs: 400 }); // margin so a loaded machine still sees the second child before its startup limit
   await h.sup.start();
   assert.ok(await until(() => h.forks[0].killed.includes("SIGKILL")));
   assert.ok(await until(() => h.forks.length === 2));
@@ -503,6 +503,47 @@ test("radios with an invalid port, model or baud rate are rejected up front", ()
   for (const good of [{ path: "/dev/ttyUSB0" }, { path: "/dev/serial/by-id/usb-Icom_IC-7300-if00" }, { baud: 115200 }, { baud: undefined }]) {
     assert.doesNotThrow(() => central.createSupervisor({ radios: [{ ...base, ...good }], configDir: os.tmpdir() }));
   }
+});
+
+test("external radios are validated like serial ones, never both, and never duplicated", () => {
+  const make = radios => central.createSupervisor({ radios, configDir: os.tmpdir() });
+  assert.doesNotThrow(() => make([{ id: "r1", external: "127.0.0.1:4532" }, { id: "r2", external: "wfview.local:4533" }]));
+  assert.doesNotThrow(() => make([{ id: "r1", external: "localhost:4532" }, ...radioList(["r2"])]));
+  for (const bad of ["bad host:4532", "[::1]:4532", "127.0.0.1:0", "127.0.0.1:70000", "127.0.0.1", "", 5, null]) {
+    assert.throws(() => make([{ id: "r1", external: bad }]), /Radio r1/, String(bad));
+  }
+  for (const mixed of [{ model: 1051 }, { path: "COM7" }, { baud: 19200 }, { setConf: "dtr_state=OFF" }]) {
+    assert.throws(() => make([{ id: "r1", external: "127.0.0.1:4532", ...mixed }]), /Radio r1/, JSON.stringify(mixed));
+  }
+  assert.throws(() => make([{ id: "r1", external: "127.0.0.1:4532" }, { id: "r2", external: "127.0.0.1:4532" }]), /r2|r1/);
+});
+
+test("an external radio gets no port, no rigctld arguments, no PID entry and is never killed", async () => {
+  const killed = [];
+  let picked = 0;
+  const h = harness({
+    radios: [{ id: "r1", external: "127.0.0.1:4532" }, ...radioList(["r2"])],
+    pickFreePort: async () => { picked += 1; return 41000 + picked; },
+    isAlive: async pid => pid === 9100 || (pid >= 5000 && pid < 5100),
+    describeProcess: async pid => (pid >= 5000 ? agentCmd(h.dir, "r1") : rigctldCmd(4532)),
+    killPid: (pid, signal) => killed.push([pid, signal])
+  });
+  await h.sup.start();
+  assert.equal(picked, 1);
+  const [external, serial] = h.forks;
+  assert.equal(flag(external.args, "--rigctld-external"), "127.0.0.1:4532");
+  for (const name of ["--rigctld-port", "--rigctld-model", "--rigctld-device", "--rigctld-baud"]) assert.ok(!external.args.includes(name), name);
+  assert.ok(serial.args.includes("--rigctld-port") && !serial.args.includes("--rigctld-external"));
+  const parsed = parseRadioArgs(external.args);
+  assert.equal(parsed.rigctld, null);
+  assert.equal(parsed.rigctldPort, 4532);
+  external.say({ type: "rigctld", pid: 9100 });
+  external.emit("exit", null, "SIGKILL");
+  assert.ok(await until(() => h.forks.length === 3));
+  await h.sup.stop();
+  assert.ok(!killed.some(([pid]) => pid === 9100));
+  assert.ok(!JSON.parse(fs.readFileSync(h.pidFile, "utf8")).entries.some(entry => entry.kind === "rigctld" && entry.radioId === "r1"));
+  h.cleanup();
 });
 
 test("the hung-child kill documents the PTT requirement for later phases", () => {

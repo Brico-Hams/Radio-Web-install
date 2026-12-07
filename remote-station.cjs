@@ -359,7 +359,13 @@ function buildPlan(config, { catalog = loadCatalog(), find = findHamlibBinary, v
     const index = config.netAddress.lastIndexOf(":");
     plan.agent = { rigctldHost: config.netAddress.slice(0, index), rigctldPort: Number(config.netAddress.slice(index + 1)) };
     plan.openDelayMs = 0;
+    if (v2) {
+      // The v2 child connects to this address itself; the same strict grammar as its --rigctld-external flag applies here.
+      if (!require("./remote-radio-agent.cjs").parseExternalEndpoint(config.netAddress)) throw fail("La dirección de la radio por LAN no es válida en el modo multioperador (equipo o IPv4 con puerto; IPv6 no admitido).", 409);
+      plan.radios = config.radios ?? [{ id: "main", external: config.netAddress }];
+    }
   } else {
+    if (v2 && config.link === "lan" && !config.radios) throw fail(`${radio.maker} ${radio.model}: las radios por red (FlexRadio/SmartSDR incluido) no se admiten todavía en el modo multioperador; usa una Icom por LAN o el cable USB.`, 409);
     if (radio.hamlibModel === null) throw fail(`${radio.maker} ${radio.model}: sin modelo Hamlib citado (${radio.nativeProtocol}); CAT del shack pendiente de fuente.`, 409);
     const command = find("rigctld");
     if (!command) throw fail("No se encuentra rigctld. Instala Hamlib 4.x (https://github.com/Hamlib/Hamlib/releases).", 409);
@@ -463,6 +469,32 @@ function createManaged({ name, command, args, spawn, log, backoff, now = Date.no
   };
 }
 
+// The radios the central supervises. A single configured radio takes the id the access store already uses for it.
+function centralRadios(config, plan, configDir) {
+  if (config.radios) return plan.radios;
+  let known = [];
+  try { known = JSON.parse(fs.readFileSync(path.join(configDir, "remote-access.json"), "utf8")).stations.flatMap(station => station.radios); } catch { /* the central reports it */ }
+  const id = known.includes(config.radio) || known.length !== 1 ? config.radio : known[0];
+  return plan.radios.map(radio => {
+    const { setConf, ...rest } = radio;
+    return { ...rest, id, ...(setConf ? { setConf } : {}) };
+  });
+}
+
+// The station only needs a few members of the single agent; the central provides them for its first radio.
+function centralAsAgent(central, radioId) {
+  return {
+    central, start: () => central.start(), close: () => central.close(),
+    get spki() { return central.spki; }, get auth() { return central.auth; }, get store() { return central.store; },
+    get server() { return central.server; },
+    snapshot() {
+      const base = central.snapshotOf(radioId) ?? {};
+      return { ...base, connected: central.stateOf(radioId) !== "offline" && base.connected !== false, relay: null };
+    },
+    relayLinks: () => null
+  };
+}
+
 function lanAddresses() {
   return Object.values(os.networkInterfaces()).flat().filter(item => item && item.family === "IPv4" && !item.internal).map(item => item.address);
 }
@@ -472,6 +504,8 @@ function createStation(options = {}) {
   const spawn = options.spawn || childProcess.spawn;
   const find = options.findBinary || (name => findHamlibBinary(name));
   const createAgent = options.createAgent || (agentOptions => require("./remote-agent.cjs").createRemoteAgent(agentOptions));
+  // In v2 the station runs the central with one child per radio, never the single agent.
+  const createCentral = options.createCentral || (centralOptions => require("./remote-central.cjs").createCentral(centralOptions));
   // The agent's access mode, read before anything starts. Writes nothing (remote-agent.cjs readAccessMode).
   const readAccessMode = options.readAccessMode || (dir => require("./remote-agent.cjs").readAccessMode(dir));
   const sleep = options.sleep || (ms => new Promise(resolve => setTimeout(resolve, ms)));
@@ -541,21 +575,34 @@ function createStation(options = {}) {
       }
       const plan = buildPlan(config, { catalog, find, ...ports });
       external = plan.rig ? null : plan.agent;
-      if (plan.rig) rig = createManaged({ ...plan.rig, spawn, log, backoff });
+      // In v2 each radio's own child starts its rigctld; the station only supervises the rotor's.
+      if (plan.rig && !v2) rig = createManaged({ ...plan.rig, spawn, log, backoff });
       if (plan.rotor) rotor = createManaged({ ...plan.rotor, spawn, log, backoff });
+      let radios = null;
+      if (v2) {
+        radios = centralRadios(config, plan, configDir);
+        if (radios.length === 0) throw fail("El modo multioperador necesita una radio con puerto serie; las radios por LAN no se admiten todavía.", 409);
+      }
       rig?.start();
       rotor?.start();
       if (plan.openDelayMs) await sleep(plan.openDelayMs);
       const lan = config.listen === "lan";
       const radioEntry = findRadio(config.radio, catalog);
-      agent = createAgent({
-        configDir, ...(v2 ? {} : { host: lan ? "0.0.0.0" : "127.0.0.1", tls: lan }), port: config.agentPort,
+      if (v2) {
+        const central = createCentral({
+          configDir, port: config.agentPort, radios, log,
+          rotor: plan.rotor ? rotorAgentConfig(config.rotor, catalog, plan.rotorPort) : undefined,
+          supervisor: { reservedPorts: [config.agentPort, config.agentPort + 1, ...(plan.rotorPort ? [plan.rotorPort] : [])] }
+        });
+        agent = centralAsAgent(central, radios[0].id);
+      } else agent = createAgent({
+        configDir, host: lan ? "0.0.0.0" : "127.0.0.1", tls: lan, port: config.agentPort,
         rigctldHost: plan.agent.rigctldHost, rigctldPort: plan.agent.rigctldPort,
-        rotor: plan.rotor ? rotorAgentConfig(config.rotor, catalog, v2 ? plan.rotorPort : ROTCTLD_PORT) : undefined,
+        rotor: plan.rotor ? rotorAgentConfig(config.rotor, catalog, ROTCTLD_PORT) : undefined,
         radioScope: radioEntry?.scope, radioCat: radioEntry?.cat, radioId: radioEntry?.id, radio: radioEntry, tunerKind: config.tunerKind,
         socketFactory: options.socketFactory,
         onRigctldHung: plan.rig ? () => emergencyStop({ cat: radioEntry?.cat || null, tunerKind: config.tunerKind || "internal", target: plan.agent }) : undefined,
-        ...(v2 ? {} : { relay: config.relay || undefined }), audio: config.audio, log
+        relay: config.relay || undefined, audio: config.audio, log
       });
       await agent.start();
       active = config;
@@ -609,7 +656,7 @@ function createStation(options = {}) {
     const rigState = rig ? rig.state() : null;
     return {
       running, starting, error: failure,
-      rigctld: rig ? { mode: "managed", ...rigState } : external ? { mode: "external", running: Boolean(snapshot?.connected), host: external.rigctldHost, port: external.rigctldPort } : { mode: "none", running: false },
+      rigctld: rig ? { mode: "managed", ...rigState } : external ? { mode: "external", running: Boolean(snapshot?.connected), host: external.rigctldHost, port: external.rigctldPort } : agent?.central ? { mode: "managed", running: Boolean(snapshot?.connected) } : { mode: "none", running: false },
       rotctld: rotor ? rotor.state() : null,
       agent: agent ? { running: true, port: active.agentPort, listen: active.listen, rigConnected: Boolean(snapshot.connected), relay: snapshot.relay } : { running: false },
       links: links()
@@ -635,7 +682,7 @@ function createStation(options = {}) {
     if (!agent?.spki || !agent.auth || !agent.store) return null;
     const address = agent.server?.address?.();
     if (!address || typeof address !== "object") return null;
-    return { auth: agent.auth, store: agent.store, spki: agent.spki, agentId: agent.store.data().agentId, address };
+    return { auth: agent.auth, store: agent.store, spki: agent.spki, agentId: agent.store.data().agentId, address, central: agent.central ?? null };
   }
 
   return { start, stop, status, swrSample, access, get running() { return running; } };

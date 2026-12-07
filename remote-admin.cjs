@@ -1,7 +1,9 @@
 "use strict";
 // Local administration of the multi-operator station (phase 1, task 6). Runs in the agent's own process, because
 // invitations live only in memory, and listens only on 127.0.0.1. It manages operators, permissions, invitations,
-// enrolments, clients, backups and the activation of v2. It has no route that controls a radio or any device.
+// enrolments, clients, backups and the activation of v2, and (phase 2a) the radios of the central: withdraw control,
+// unlock after RX is confirmed, the physical-disconnect mark and the resources. It has no route that keys a radio or
+// moves a device: nothing here opens TX.
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const http = require("node:http");
@@ -38,7 +40,8 @@ const MESSAGES = Object.freeze({
   PIN_LOCKED: "Too many wrong PINs: wait 15 minutes",
   ADMIN_DAMAGED: "The admin file is damaged and was left untouched",
   PORT_INVALID: "The admin port is not valid",
-  RECEIVE_ONLY: "This version only gives permission to listen and control, never to transmit"
+  RECEIVE_ONLY: "This version only gives permission to listen and control, never to transmit",
+  RADIO_INVALID: "The radio request is not valid"
 });
 const adminError = (code, status = 400) => Object.assign(new Error(MESSAGES[code] || code), { code, status });
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -236,6 +239,18 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
     try { return JSON.parse(fs.readFileSync(path.join(configDir, "remote-agent.json"), "utf8")).accessMode === "v2"; } catch { return false; }
   }
 
+  // The central lives in this process; without it (agent stopped or old mode) there are no radios to manage.
+  function centralOf(response) {
+    const central = controller.access?.()?.central;
+    if (!central?.admin) { send(response, 409, { error: "Start the agent first", code: "AGENT_STOPPED" }); return null; }
+    return central;
+  }
+
+  function radioIdOf(body, keys) {
+    if (!isObject(body) || Object.keys(body).length !== keys.length || !keys.every(key => Object.hasOwn(body, key)) || typeof body.radioId !== "string") throw adminError("RADIO_INVALID");
+    return body.radioId;
+  }
+
   const routes = {
     "GET /api/admin/state": async (request, response, session) => send(response, 200, {
       pinSet: readAdmin(configDir) !== null, loggedIn: Boolean(session), v2: v2Mode(), agentRunning: Boolean(controller.status?.().running),
@@ -306,6 +321,40 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       const access = controller.access?.();
       if (!access) { send(response, 409, { error: "Start the agent first", code: "AGENT_STOPPED" }); return; }
       access.auth.rejectEnroll(body.inviteId);
+      send(response, 200, { ok: true });
+    } },
+    // Radios of the central (phase 2a). Withdrawing control releases the PTT first; nothing here opens TX.
+    "GET /api/admin/radios": { auth: true, run: async (request, response) => {
+      const central = centralOf(response);
+      if (central) send(response, 200, { radios: central.admin.radios() });
+    } },
+    "POST /api/admin/radios/withdraw": { auth: true, run: async (request, response, session, body) => {
+      const central = centralOf(response);
+      if (!central) return;
+      const radioId = radioIdOf(body, ["radioId"]);
+      send(response, 200, { withdrawn: await central.admin.withdraw(radioId) });
+    } },
+    // Only after the radio confirms reception; otherwise it stays locked.
+    "POST /api/admin/radios/unlock": { auth: true, run: async (request, response, session, body) => {
+      const central = centralOf(response);
+      if (!central) return;
+      if (!(await central.admin.unlock(radioIdOf(body, ["radioId"])))) { send(response, 409, { error: "No se ha confirmado la recepción", code: "RX_NOT_CONFIRMED" }); return; }
+      send(response, 200, { ok: true });
+    } },
+    // Memory only: it is forgotten when the station restarts.
+    "POST /api/admin/radios/disconnected": { auth: true, run: async (request, response, session, body) => {
+      const central = centralOf(response);
+      if (!central) return;
+      const radioId = radioIdOf(body, ["radioId", "disconnected"]);
+      if (typeof body.disconnected !== "boolean") throw adminError("RADIO_INVALID");
+      send(response, 200, { ok: central.admin.setDisconnected(radioId, body.disconnected) });
+    } },
+    "POST /api/admin/radios/resources": { auth: true, run: async (request, response, session, body) => {
+      const central = centralOf(response);
+      if (!central) return;
+      const radioId = radioIdOf(body, ["radioId", "resources", "isolated"]);
+      const result = central.admin.setResources(radioId, { resources: body.resources, isolated: body.isolated });
+      if (!result.ok) { send(response, 409, { error: "No se pueden cambiar los recursos mientras el grupo transmite", code: result.reason }); return; }
       send(response, 200, { ok: true });
     } },
     "POST /api/admin/backup": { auth: true, run: async (request, response, session, body) => {

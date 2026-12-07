@@ -208,6 +208,19 @@ function fakeAgent() {
   return { createAgent, agents };
 }
 
+function fakeCentral() {
+  const centrals = [];
+  const createCentral = options => {
+    const central = {
+      options, closed: false, start: async () => {}, close: async () => { central.closed = true; },
+      snapshotOf: () => ({ connected: true }), stateOf: () => "rx"
+    };
+    centrals.push(central);
+    return central;
+  };
+  return { createCentral, centrals };
+}
+
 const makeStation = (extra = {}) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "station-"));
   const { spawn, calls } = fakeSpawn();
@@ -283,23 +296,28 @@ test("el PIN de configuracion se bloquea tras cinco fallos y los argumentos head
   assert.throws(() => station.parseHeadlessArgs(["--headless", "--evil"]));
 });
 
-test("modo multioperador (v2): el supervisor no pasa host, TLS ni rele, rechaza ajustes incompatibles y los enlaces no llevan claves", async () => {
+test("modo multioperador (v2): el supervisor arranca el central sin host, TLS ni rele, rechaza ajustes incompatibles y los enlaces no llevan claves", async () => {
   const { createAgent, agents } = fakeAgent();
-  const { sup, calls, dir } = makeStation({ createAgent, readAccessMode: () => "v2" });
+  const { createCentral, centrals } = fakeCentral();
+  const { sup, calls, dir } = makeStation({ createAgent, createCentral, readAccessMode: () => "v2" });
   await assert.rejects(() => sup.start(station.validateConfig({ radio: "yaesu-ftx-1", port: "COM7" }, catalog)), /red local/);
   await assert.rejects(() => sup.start(station.validateConfig({ radio: "yaesu-ftx-1", port: "COM7", listen: "lan",
     relay: { url: "https://relay.example", station: "est1", secret: "s".repeat(32) } }, catalog)), /rele/);
   assert.equal(calls.length, 0);
-  assert.equal(agents.length, 0);
+  assert.equal(centrals.length, 0);
   await sup.start(station.validateConfig({ radio: "yaesu-ftx-1", port: "COM7", listen: "lan" }, catalog));
-  const options = agents[0].options;
-  for (const key of ["host", "tls", "relay"]) assert.equal(Object.hasOwn(options, key), false, key);
-  agents[0].spki = "spki-fingerprint";
-  agents[0].server = { address: () => ({ address: "192.168.1.20", port: 8443 }) };
+  assert.equal(agents.length, 0, "the single agent is not used in v2");
+  const options = centrals[0].options;
+  for (const key of ["host", "tls", "relay", "fork", "txPermit"]) assert.equal(Object.hasOwn(options, key), false, key);
+  assert.deepEqual(options.radios.map(radio => radio.id), ["yaesu-ftx-1"]);
+  centrals[0].spki = "spki-fingerprint";
+  centrals[0].server = { address: () => ({ address: "192.168.1.20", port: 8443 }) };
   const links = sup.status().links;
   assert.deepEqual(links, { console: ["https://192.168.1.20:8443/"], android: [], relay: null });
   assert.equal(JSON.stringify(links).includes("tok"), false);
+  assert.deepEqual(sup.status().rigctld, { mode: "managed", running: true });
   await sup.stop();
+  assert.equal(centrals[0].closed, true);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -342,17 +360,20 @@ test("v2 config accepts a radios list and rejects bad or duplicated entries", ()
   }
 });
 
-test("v2 station starts rigctld and the agent on free ports, legacy radios list is refused", async () => {
-  const { createAgent, agents } = fakeAgent();
+test("v2 station starts the central on free ports and only supervises the rotor's rotctld, legacy radios list is refused", async () => {
+  const { createAgent } = fakeAgent();
+  const { createCentral, centrals } = fakeCentral();
   const picks = [];
   let next = 41000;
   const pickFreePort = async options => { picks.push(options); next += 1; return next; };
-  const { sup, calls, dir } = makeStation({ createAgent, readAccessMode: () => "v2", pickFreePort });
+  const { sup, calls, dir } = makeStation({ createAgent, createCentral, readAccessMode: () => "v2", pickFreePort });
   const config = station.validateConfig({ radio: "yaesu-ftx-1", port: "COM7", listen: "lan", rotor: { id: "hygain-dcu-1", port: "COM8" } }, catalog);
   await sup.start(config);
-  assert.deepEqual(calls.map(call => call.args.at(-1)), ["41001", "41002"]);
-  assert.equal(agents[0].options.rigctldPort, 41001);
-  assert.equal(agents[0].options.rotor.port, 41002);
+  // Each radio's child starts its own rigctld: the station only spawns rotctld.
+  assert.deepEqual(calls.map(call => call.args.at(-1)), ["41002"]);
+  assert.equal(centrals[0].options.rotor.port, 41002);
+  assert.equal(centrals[0].options.port, config.agentPort);
+  assert.deepEqual(centrals[0].options.supervisor.reservedPorts, [config.agentPort, config.agentPort + 1, 41002]);
   assert.ok(picks[0].reserved.includes(config.agentPort) && picks[0].reserved.includes(config.agentPort + 1));
   assert.deepEqual(picks[1].taken, [41001]);
   await sup.stop();
@@ -361,4 +382,27 @@ test("v2 station starts rigctld and the agent on free ports, legacy radios list 
   assert.equal(legacy.calls.length, 0);
   fs.rmSync(dir, { recursive: true, force: true });
   fs.rmSync(legacy.dir, { recursive: true, force: true });
+});
+
+test("v2 Icom over LAN starts the central with one external radio and spawns no rigctld", async () => {
+  const { createAgent, agents } = fakeAgent();
+  const { createCentral, centrals } = fakeCentral();
+  const { sup, calls, dir } = makeStation({ createAgent, createCentral, readAccessMode: () => "v2" });
+  await sup.start(station.validateConfig({ radio: "icom-ic-9700", link: "lan", netAddress: "127.0.0.1:4533", listen: "lan" }, catalog));
+  assert.equal(calls.length, 0);
+  assert.equal(agents.length, 0);
+  assert.deepEqual(centrals[0].options.radios, [{ id: "icom-ic-9700", external: "127.0.0.1:4533" }]);
+  assert.deepEqual(sup.status().rigctld, { mode: "external", running: true, host: "127.0.0.1", port: 4533 });
+  await sup.stop();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("v2 buildPlan gives an Icom over LAN an external radio and keeps refusing FlexRadio", () => {
+  const find = () => { throw new Error("must not look for rigctld"); };
+  const icom = station.validateConfig({ radio: "icom-ic-9700", link: "lan", netAddress: "wfview.local:4533" }, catalog);
+  const plan = station.buildPlan(icom, { catalog, find, v2: true, rigPort: 41001 });
+  assert.equal(plan.rig, null);
+  assert.deepEqual(plan.radios, [{ id: "main", external: "wfview.local:4533" }]);
+  const flex = station.validateConfig({ radio: "flex-flex-6600", link: "lan", netAddress: "192.168.1.60:4992" }, catalog);
+  assert.throws(() => station.buildPlan(flex, { catalog, find: () => "/usr/bin/rigctld", v2: true, rigPort: 41001 }), error => /FlexRadio/.test(error.message) && error.status === 409);
 });

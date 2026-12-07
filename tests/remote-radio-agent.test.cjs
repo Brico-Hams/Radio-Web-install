@@ -75,8 +75,8 @@ async function startRadio({ rig, testTxOpen = false, dir = radioDir(), ...option
 }
 
 // A real child process. `production` forks the production entry, which ignores every test option.
-async function forkRadio({ rig, testTxOpen = false, production = false, dir = radioDir() } = {}) {
-  const args = ["--radio-id", "main", "--config-dir", dir, "--rigctld-port", String(rig.port)];
+async function forkRadio({ rig, testTxOpen = false, production = false, external = false, dir = radioDir() } = {}) {
+  const args = ["--radio-id", "main", "--config-dir", dir, ...(external ? ["--rigctld-external", `127.0.0.1:${rig.port}`] : ["--rigctld-port", String(rig.port)])];
   if (testTxOpen) args.push("--test-options", JSON.stringify({ testTxOpen: true, rigMaxPowerW: 100 }));
   const child = fork(production ? PRODUCTION_ENTRY : TEST_ENTRY, args, { stdio: ["ignore", "ignore", "ignore", "ipc"] });
   const kid = central({ testTxOpen, send: message => { if (child.connected) child.send(message); } });
@@ -453,5 +453,45 @@ test("calls from a client without the lease cannot control the radio", { timeout
     assert.deepEqual(keyingLines(rig), []);
     assert.equal((await kid.call("GET /api/state", undefined, "c2")).status, 200);
     assert.equal((await kid.call("POST /api/rotor", {}, "c1")).status, 400);
+  });
+});
+
+test("--rigctld-external accepts only a valid host and port and excludes every serial flag", () => {
+  const { parseRadioArgs } = require("../remote-radio-agent.cjs");
+  const base = ["--radio-id", "main", "--config-dir", "C:\\cfg"];
+  const parse = extra => parseRadioArgs([...base, ...extra]);
+  for (const good of ["127.0.0.1:4532", "localhost:4532", "wfview.local:4533", "192.168.1.50:65535", "rig-1:1"]) {
+    const parsed = parse(["--rigctld-external", good]);
+    assert.equal(parsed.rigctld, null, good);
+    assert.equal(`${parsed.rigctldHost}:${parsed.rigctldPort}`, good);
+  }
+  const bad = ["bad host:4532", "-bad:4532", "host_x:4532", "a;calc:4532", "[::1]:4532", "::1:4532", "fe80::1:4532", "127.0.0.1:0", "127.0.0.1:70000", "127.0.0.1:abc", "127.0.0.1", ":4532", "999.1.1.1:4532", `${"a".repeat(254)}:4532`, ""];
+  for (const value of bad) assert.throws(() => parse(["--rigctld-external", value]), undefined, value);
+  for (const mixed of [["--rigctld-port", "4600"], ["--rigctld-model", "1051"], ["--rigctld-device", "COM5"], ["--rigctld-baud", "19200"], ["--rigctld-set-conf", "dtr_state=OFF"]]) {
+    assert.throws(() => parse(["--rigctld-external", "127.0.0.1:4532", ...mixed]), undefined, mixed.join(" "));
+    assert.throws(() => parse([...mixed, "--rigctld-external", "127.0.0.1:4532"]), undefined, mixed.join(" "));
+  }
+  assert.equal(parse(["--rigctld-port", "4600", "--rigctld-model", "1051", "--rigctld-device", "COM5"]).rigctldHost, "127.0.0.1");
+});
+
+test("an external rigctld spawns nothing and reports no rigctld PID", () => {
+  const calls = [];
+  const sent = [];
+  const spawnProcess = (...args) => { calls.push(args); return { on() {}, kill() {} }; };
+  const dir = radioDir();
+  try {
+    const ipc = Object.assign(new EventEmitter(), { send: message => sent.push(message) });
+    runRadioAgent({ argv: ["--radio-id", "main", "--config-dir", dir, "--rigctld-external", "127.0.0.1:1"], ipc, exit() {}, spawnProcess, findBinary: () => "C:\\hamlib\\rigctld.exe" });
+    assert.equal(calls.length, 0);
+    assert.ok(!sent.some(message => message.type === "rigctld"));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("the radio child connects to an external rigctld and reaches rx after two fresh reads", { timeout: 25_000 }, async t => {
+  await withKid(t, rig => forkRadio({ rig, external: true }), async (kid, rig) => {
+    await ready(kid);
+    assert.equal(kid.state, "rx");
+    assert.ok(!kid.messages.some(message => message.type === "rigctld"));
+    assert.deepEqual(keyingLines(rig), []);
   });
 });

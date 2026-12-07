@@ -14,6 +14,36 @@ if (test.testTxOpen === true) {
 }
 for (const key of ["rigMaxPowerW", "heartbeatTimeoutMs", "txLimitSeconds"]) if (test[key] !== undefined) extra[key] = test[key];
 
+// Simulated receive audio: one packet every 40 ms, each carrying the radio id so a test can tell the radios apart.
+function fakeAudio(radioId) {
+  const subscribers = new Set();
+  let count = 0;
+  const timer = setInterval(() => { for (const entry of [...subscribers]) entry.onPacket(Buffer.from(`${radioId}:${count++}`)); }, 40);
+  timer.unref?.();
+  return { rx: true, tx: false, subscribe(entry) { subscribers.add(entry); return () => subscribers.delete(entry); }, close() { clearInterval(timer); } };
+}
+if (test.fakeAudio === true) extra.audioService = fakeAudio(process.argv[process.argv.indexOf("--radio-id") + 1]);
+
 const flags = process.argv.slice(2).filter((_, index, all) => all[index - 1] !== "--test-options" && all[index] !== "--test-options");
-const running = runRadioAgent({ argv: flags, ipc: process, exit: code => process.exit(code), extra });
+// Test-only: delays the answer to the first `confirmDelayCount` confirm-rx orders, so a keying request keeps awaiting
+// (with a stale confirmation) while other requests run.
+let delayLeft = Number.isFinite(test.confirmDelayMs) && test.confirmDelayMs > 0 ? (test.confirmDelayCount ?? Infinity) : 0;
+const stopDelayMs = Number.isFinite(test.stopDelayMs) && test.stopDelayMs > 0 ? test.stopDelayMs : 0;
+const wrapped = new Map();
+const ipc = delayLeft > 0 || stopDelayMs > 0 ? {
+  get connected() { return process.connected; },
+  send: (message, callback) => process.send(message, callback),
+  on(event, listener) {
+    if (event !== "message") { process.on(event, listener); return; }
+    const delayed = message => {
+      if (message?.type === "confirm-rx" && delayLeft > 0) { delayLeft -= 1; setTimeout(() => listener(message), test.confirmDelayMs); }
+      else if (message?.type === "stop" && stopDelayMs > 0) setTimeout(() => listener(message), stopDelayMs);
+      else listener(message);
+    };
+    wrapped.set(listener, delayed);
+    process.on("message", delayed);
+  },
+  off(event, listener) { process.off(event, event === "message" ? wrapped.get(listener) ?? listener : listener); }
+} : process;
+const running = runRadioAgent({ argv: flags, ipc, exit: code => process.exit(code), extra });
 running.start().catch(() => { running.stopRigctld(); process.exit(1); });

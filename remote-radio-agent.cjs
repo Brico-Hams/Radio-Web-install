@@ -9,7 +9,8 @@ const { isValidPort, findHamlibBinary } = require("./remote-station.cjs");
 
 const FLAGS = Object.freeze({
   "--radio-id": "radioId", "--config-dir": "configDir", "--rigctld-port": "rigctldPort", "--radio-model": "radioModel",
-  "--rigctld-model": "rigModel", "--rigctld-device": "rigDevice", "--rigctld-baud": "rigBaud", "--rigctld-set-conf": "rigSetConf"
+  "--rigctld-model": "rigModel", "--rigctld-device": "rigDevice", "--rigctld-baud": "rigBaud",   "--rigctld-set-conf": "rigSetConf",
+    "--rigctld-external": "rigExternal"
 });
 
 // Only these serial/PTT keys may reach `--set-conf`; values are plain tokens, so nothing can add a flag or a second argument.
@@ -40,6 +41,24 @@ const intIn = (text, min, max) => {
   return value >= min && value <= max ? value : null;
 };
 
+const HOSTNAME = /^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/;
+const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
+
+// "host:port" of an external rigctld (e.g. wfview's). IPv4 literal, "localhost" or a hostname; no IPv6. Returns null when invalid.
+function parseExternalEndpoint(text) {
+  if (typeof text !== "string" || text.length > 260) return null;
+  const index = text.lastIndexOf(":");
+  if (index < 1) return null;
+  const host = text.slice(0, index);
+  const port = intIn(text.slice(index + 1), 1, 65535);
+  if (port === null || host.length > 253 || host.includes(":")) return null;
+  const quad = IPV4.exec(host);
+  if (quad) return quad.slice(1).every(octet => Number(octet) <= 255) ? { host, port } : null;
+  // A dotted run of digits that is not a valid IPv4 literal is never taken for a hostname.
+  if (/^[\d.]+$/.test(host) || !HOSTNAME.test(host)) return null;
+  return { host, port };
+}
+
 // The command line is never taken from argv: only these validated fields are accepted, and any other argument is refused.
 function parseRadioArgs(argv) {
   const args = {};
@@ -53,6 +72,12 @@ function parseRadioArgs(argv) {
   }
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(args.radioId ?? "")) throw new Error("--radio-id no válido.");
   if (typeof args.configDir !== "string" || !args.configDir) throw new Error("--config-dir es obligatorio.");
+  if (args.rigExternal !== undefined) {
+    if (["rigctldPort", "rigModel", "rigDevice", "rigBaud", "rigSetConf"].some(key => args[key] !== undefined)) throw new Error("--rigctld-external no se combina con las opciones de rigctld propio.");
+    const endpoint = parseExternalEndpoint(args.rigExternal);
+    if (endpoint === null) throw new Error("--rigctld-external no válido (equipo:puerto; IPv6 no admitido).");
+    return { radioId: args.radioId, configDir: args.configDir, rigctldHost: endpoint.host, rigctldPort: endpoint.port, radioModel: args.radioModel, rigctld: null };
+  }
   const port = intIn(args.rigctldPort, 1024, 65535);
   if (port === null) throw new Error("--rigctld-port no válido.");
   let rigctld = null;
@@ -73,7 +98,7 @@ function parseRadioArgs(argv) {
     }
     rigctld = { model, device: args.rigDevice, baud, setConf };
   }
-  return { radioId: args.radioId, configDir: args.configDir, rigctldPort: port, radioModel: args.radioModel, rigctld };
+  return { radioId: args.radioId, configDir: args.configDir, rigctldHost: "127.0.0.1", rigctldPort: port, radioModel: args.radioModel, rigctld };
 }
 
 // Always listens on 127.0.0.1 only.
@@ -104,7 +129,7 @@ function runRadioAgent({ argv, ipc, exit, extra = {}, spawnProcess = spawn, find
   }
   const stopRigctld = () => { try { rigctld?.kill(); } catch { /* already gone */ } };
   const agent = createRemoteAgent({
-    role: "radio", radioId: parsed.radioId, configDir: parsed.configDir, rigctldPort: parsed.rigctldPort, ipc,
+    role: "radio", radioId: parsed.radioId, configDir: parsed.configDir, rigctldHost: parsed.rigctldHost, rigctldPort: parsed.rigctldPort, ipc,
     radio: entry ?? undefined, radioCat: entry?.cat, radioScope: entry?.scope,
     onExit: () => { stopRigctld(); exit(0); },
     ...extra
@@ -127,4 +152,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { runRadioAgent, parseRadioArgs, normalizeSetConf };
+module.exports = { runRadioAgent, parseRadioArgs, normalizeSetConf, parseExternalEndpoint };

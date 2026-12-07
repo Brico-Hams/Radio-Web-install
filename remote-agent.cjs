@@ -473,6 +473,7 @@ function createRemoteAgent(options = {}) {
   let rxConfirmedAt = null;
   let ipcLost = false;
   let startupGen = 0;
+  let unreachableTimer = null;
   let releasing = false;
   let lastPermit = null;
   let lastReport = "";
@@ -594,7 +595,7 @@ function createRemoteAgent(options = {}) {
       txCapMs: Math.min(txLimitMs, tuneMaxMs), swrLimit, reconnectMs: options.reconnectMs
     })
     : new RigctldClient({
-      host: options.rigctldHost || config.rigctldHost,
+      host: options.rigctldHost || (radioRole ? "127.0.0.1" : config.rigctldHost),
       port: options.rigctldPort ?? config.rigctldPort,
       socketFactory: options.socketFactory,
       reconnectMs: options.reconnectMs,
@@ -2716,7 +2717,7 @@ function createRemoteAgent(options = {}) {
 
   // ---- radio role: everything below runs only in the internal agent child; the central process drives it over IPC ----
   function sendIpc(message) {
-    try { ipc.send(message); } catch { /* a dead channel is handled by its "disconnect" event */ }
+    try { if (ipc.connected !== false) ipc.send(message, () => {}); } catch { /* a dead channel is handled by its "disconnect" event */ }
   }
 
   function setRadioState(next) {
@@ -2809,6 +2810,11 @@ function createRemoteAgent(options = {}) {
     let rx = { ok: false };
     try { rx = await readTxOffConfirmed(); } catch { /* not confirmed */ }
     if (rx.ok) rxConfirmedAt = now();
+    // Only the administrator's unlock (asked by the central) takes a radio out of "blocked", and only after the reads.
+    if (rx.ok && message.unlock === true && radioState === "blocked" && !ipcLost && !closing) {
+      endEmergency();
+      setRadioState("rx");
+    }
     replyIpc(message.id, rx.ok ? 200 : 503, rx.ok ? { ok: true } : { ok: false, error: "No se ha confirmado la recepción." });
   }
 
@@ -2932,6 +2938,12 @@ function createRemoteAgent(options = {}) {
     watchdog = setInterval(watchTx, 100);
     meterTimer = setInterval(pollTxMeters, meterMs);
     for (const timer of [watchdog, meterTimer]) timer.unref?.();
+    // A rigctld that never answers leaves the state "unknown", which is not "offline": report it after a grace period.
+    const startedAt = monotonic();
+    unreachableTimer = setInterval(() => {
+      if (radioState === "unknown" && !client.connected && monotonic() - startedAt > (options.unreachableMs ?? 1500)) setRadioState("offline");
+    }, 100);
+    unreachableTimer.unref?.();
     // Receive audio goes to the central as it is; there is no TX audio path in this role.
     if (audio.rx) {
       stopAudio = audio.subscribe({ onPacket: packet => sendIpc({ type: "audio", radioId, frame: Buffer.from(packet) }), onLevel: () => {} });
@@ -2987,6 +2999,7 @@ function createRemoteAgent(options = {}) {
     clearInterval(aliveTimer);
     clearInterval(updateTimer);
     clearInterval(lanTimer);
+    clearInterval(unreachableTimer);
     if (radioRole) {
       stopAudio?.();
       stopAudio = null;
