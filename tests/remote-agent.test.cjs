@@ -964,6 +964,37 @@ test("a listen-only guest cannot change settings or station devices, nor take co
   } finally { await cleanup(); await rig.close(); }
 });
 
+test("legacy /api/rotor: a listen-only guest cannot move the rotor but can stop it; owner and transmit guests move", async () => {
+  const rig = await fakeRigctld();
+  const commands = [];
+  const rotord = require("node:net").createServer(socket => socket.on("data", chunk => {
+    const command = chunk.toString().trim();
+    commands.push(command);
+    const op = command.split(" ")[0];
+    socket.write(op === "+S" ? "stop:\nRPRT 0\n" : op === "+p" ? "get_pos:\nAzimuth: 20\nElevation: 0\nRPRT 0\n" : `set_pos: ${command.slice(3)}\nRPRT 0\n`);
+  }));
+  await new Promise(resolve => rotord.listen(0, "127.0.0.1", resolve));
+  const { agent, call, cleanup } = await startAgent(rig, { rotor: { port: rotord.address().port, motionEnabled: true, elevationMax: 90 } });
+  const perm = transmit => ({ main: { transmit, bands: [], maxPowerW: null } });
+  const listener = agent.guests.invite({ label: "LISTEN", permissions: perm(false) });
+  const talker = agent.guests.invite({ label: "TALK", permissions: perm(true) });
+  let n = 0;
+  const move = () => ({ operation: "move", request_id: `req-${++n}-abcdefghijklmnop`, azimuth_deg: 90, elevation_deg: 0 });
+  const moves = () => commands.filter(command => command.startsWith("+P"));
+  try {
+    const refused = await call("POST", "/api/rotor", { token: listener.token, headers: { "X-Client-Id": "guest-a" }, body: move() });
+    assert.equal(refused.status, 403);
+    assert.match(refused.json.error, /solo escucha/);
+    assert.equal(moves().length, 0);
+    assert.equal((await call("POST", "/api/rotor", { token: listener.token, headers: { "X-Client-Id": "guest-a" }, body: { operation: "stop" } })).status, 200);
+    assert.ok(commands.includes("+S"));
+    assert.equal((await call("POST", "/api/rotor", { body: move(), headers: { "X-Client-Id": "owner" } })).status, 200);
+    assert.equal((await call("POST", "/api/rotor", { token: talker.token, headers: { "X-Client-Id": "guest-b" }, body: { operation: "stop" } })).status, 200);
+    assert.equal((await call("POST", "/api/rotor", { token: talker.token, headers: { "X-Client-Id": "guest-b" }, body: move() })).status, 200);
+    assert.equal(moves().length, 2);
+  } finally { await cleanup(); await rig.close(); await new Promise(resolve => rotord.close(resolve)); }
+});
+
 for (const [url, body] of [
   ["/api/settings", { id: "any", value: 1 }],
   ["/api/devices/cmd", { id: "rotor", command: "move", heading: 90 }]
