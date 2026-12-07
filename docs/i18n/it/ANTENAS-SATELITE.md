@@ -214,6 +214,28 @@ python -m venv .venv
 .venv\Scripts\python vistas.py
 ```
 
+## Puntare una parabola su QO-100 (satellite geostazionario)
+
+QO-100 (Es'hail-2) è fisso nel cielo a 25,9° E (AMSAT-DL, posizione orbitale),
+quindi la parabola si punta una sola volta. RadiCodex lo calcola sul telefono, senza
+rete: in Satelliti, «Punta la parabola (QO-100 / geostazionario)» (Android) e
+«Strumenti radio» (desktop). La longitudine del satellite è modificabile.
+
+- **Azimut**: direzione in gradi dal nord vero, in senso orario. Con la bussola,
+  applica la declinazione magnetica della tua zona.
+- **Elevazione**: altezza sopra l'orizzonte. Se è negativa, il satellite non è
+  visibile dalla tua posizione (per esempio, Buenos Aires).
+- **Rotazione dell'LNB (skew, offset di polarizzazione)**: angolo di cui ruotare
+  l'LNB sul suo asse. È indicato come valore e verso, visto da dietro la parabola
+  guardando il satellite: positivo = senso orario, negativo = senso antiorario.
+  Esempio: Madrid, az 138,8°, el 34,3°, skew −30,3° (antiorario).
+
+Il valore calcolato è un **punto di partenza**: regola finemente la rotazione
+cercando il massimo S/N del beacon. Calcolo: vettori WGS84 (osservatore
+sull'ellissoide, satellite a 42 164 172 m dal centro nel piano equatoriale); valori
+di riferimento verificati con un calcolo ECEF indipendente (±0,3° in az/el, ±0,5°
+nello skew).
+
 ## Sicurezza e legalità
 
 - Per trasmettere è necessaria l'autorizzazione di radioamatore. Per ascoltare no.

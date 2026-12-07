@@ -219,6 +219,28 @@ python -m venv .venv
 .venv\Scripts\python vistas.py
 ```
 
+## Eine Parabolantenne auf QO-100 ausrichten (geostationärer Satellit)
+
+QO-100 (Es'hail-2) steht fest am Himmel bei 25,9° O (AMSAT-DL, Orbitposition),
+daher wird die Schüssel nur einmal ausgerichtet. RadiCodex berechnet das offline auf
+dem Telefon: unter Satelliten „Schüssel ausrichten (QO-100 / geostationär)“
+(Android) und „Funkwerkzeuge“ (Desktop). Die Satellitenlänge ist einstellbar.
+
+- **Azimut**: Richtung in Grad ab geografisch Nord, im Uhrzeigersinn. Mit Kompass
+  die örtliche Missweisung berücksichtigen.
+- **Elevation**: Höhe über dem Horizont. Ist sie negativ, ist der Satellit von
+  Ihrem Standort nicht sichtbar (zum Beispiel Buenos Aires).
+- **LNB-Drehung (Skew, Polarisationsversatz)**: Winkel, um den das LNB um seine
+  Achse gedreht wird. Angabe als Betrag und Richtung, von hinter der Schüssel in
+  Richtung Satellit gesehen: positiv = im Uhrzeigersinn, negativ = gegen den
+  Uhrzeigersinn. Beispiel: Madrid, Az 138,8°, El 34,3°, Skew −30,3° (gegen den
+  Uhrzeigersinn).
+
+Der berechnete Wert ist ein **Startwert**: die Feinjustierung auf maximales S/N
+der Bake vornehmen. Berechnung: WGS84-Vektoren (Beobachter auf dem Ellipsoid,
+Satellit 42 164 172 m vom Erdmittelpunkt in der Äquatorebene); Referenzwerte mit
+einer unabhängigen ECEF-Rechnung geprüft (±0,3° bei Az/El, ±0,5° beim Skew).
+
 ## Sicherheit und Rechtmäßigkeit
 
 - Zum Senden ist eine Amateurfunkgenehmigung erforderlich. Zum Zuhören nicht.
