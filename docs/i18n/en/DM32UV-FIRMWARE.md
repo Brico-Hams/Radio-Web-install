@@ -149,3 +149,16 @@ remove the battery and re-enter update mode.
 
 Bricohams also maintains a technical dossier and a C-SKY port skeleton in the private
 `dm32uv-opengd77-port` repository. The recommended route today is to build RadioFoundry.
+
+## Bricohams Package (`dm32uv-opengd77-port`)
+
+Since 2026-12-07 (PR #7, commit `a307263`), the private repository `dm32uv-opengd77-port` builds the firmware from
+RadioFoundry pinned to commit `a4b7d59`, with the real target `BOARD=dm32`:
+
+- The CI generates the raw `.bin` image and the `BFUV32` container, and checks the container with the loader's
+  `dry-run` mode, without a radio.
+- The old OpenGD77 C-SKY skeleton remains a manual task and **cannot be flashed**.
+- The package **does not include the AMBE codec**. For DMR voice, you have to combine it locally with a compatible
+  factory firmware from the radio itself.
+- The image preserves the RadioFoundry interface and **has not yet been tested on a physical radio**. Before
+  flashing, make the backup from step 0.

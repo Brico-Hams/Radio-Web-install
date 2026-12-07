@@ -43,3 +43,13 @@ Referencias: [análisis del formato BTF y fallos de carga de jaymart1983](https:
 4. Para cerrar el incidente, registrar qué respondió, qué se recuperó y qué se verificó. Ante una causa incierta, mantenerla como pendiente en el registro.
 
 Validación actual: contraste documental. La recuperación y las comprobaciones de flasheo siguen pendientes en una unidad física.
+
+## Copia completa del SPI por USB (en desarrollo)
+
+El PR #13 de `rt950pro-satellite-mode-aprs` (borrador, CI correcto) añade a la interfaz web una copia de solo lectura
+de los 2 MiB del SPI externo:
+
+- Solo por cable USB. **No funciona por Bluetooth.**
+- Separa la calibración de `0x00F000` y la vuelve a leer para verificarla.
+- Descarga la imagen, la calibración y un manifiesto con SHA-256.
+- Falta probarla en una radio física y fusionar el PR. Hasta entonces, mantener una copia independiente.

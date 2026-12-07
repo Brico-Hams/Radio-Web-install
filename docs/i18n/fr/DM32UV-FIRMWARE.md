@@ -136,3 +136,16 @@ Le bootloader est séparé et survit à un échec d'écriture : si l'image ne d�
 - Émettre uniquement sur les bandes autorisées, même si un firmware modifié le permet.
 
 Bricohams conserve également un dossier technique et une ébauche de portage C-SKY dans le dépôt privé `dm32uv-opengd77-port`. La voie recommandée aujourd'hui est de compiler RadioFoundry.
+
+## Paquet de Bricohams (`dm32uv-opengd77-port`)
+
+Depuis le 2026-12-07 (PR #7, commit `a307263`), le dépôt privé `dm32uv-opengd77-port` construit le firmware à
+partir de RadioFoundry figé au commit `a4b7d59`, avec la cible réelle `BOARD=dm32` :
+
+- Le CI génère l’image brute `.bin` et le conteneur `BFUV32`, et vérifie le conteneur avec le mode `dry-run` du
+  chargeur, sans radio.
+- L’ancien squelette OpenGD77 pour C-SKY reste une tâche manuelle et **ne peut pas être flashé**.
+- Le paquet **n’inclut pas le codec AMBE**. Pour la voix DMR, il faut le combiner localement avec un firmware
+  d’usine compatible de la radio elle-même.
+- L’image conserve l’interface de RadioFoundry et **n’a pas encore été testée sur une radio physique**. Avant de
+  flasher, fais la sauvegarde de l’étape 0.

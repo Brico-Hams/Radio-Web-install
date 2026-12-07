@@ -24,7 +24,7 @@
       <nav aria-label="Hilfe"><a href="ayuda-referencias.de.html">Dokumentation und Referenzen</a> · <a href="ayuda-firmwares.de.html">Firmware-Bibliothek</a> · <a href="ayuda-atlas-uv-k5-v3.de.html">Atlas UV-K5 V3</a> · <a href="quansheng.html?lang=de">Quansheng</a> · <a href="opengd77.html?lang=de">OpenGD77</a></nav>
       <nav class="languages" aria-label="Sprache"><a href="ayuda-dm32uv.html" hreflang="es" lang="es">Español</a> · <a href="ayuda-dm32uv.en.html" hreflang="en-US" lang="en-US">English (US)</a> · <a href="ayuda-dm32uv.de.html" hreflang="de" lang="de" aria-current="page">Deutsch</a> · <a href="ayuda-dm32uv.it.html" hreflang="it" lang="it">Italiano</a> · <a href="ayuda-dm32uv.fr.html" hreflang="fr" lang="fr">Français</a></nav>
     </header>
-    <nav class="panel" aria-label="Inhalt dieser Anleitung"><h2>In dieser Anleitung</h2><ul><li><a href="#resumen">Zusammenfassung</a></li><li><a href="#hardware">Hardware</a></li><li><a href="#familias-de-firmware-de-fabrica">Werksfirmware-Familien</a></li><li><a href="#paso-0-copia-de-seguridad">Schritt 0: Sicherung</a></li><li><a href="#instalar-opengd77-experimental">OpenGD77 installieren (experimentell)</a></li><li><a href="#construir-firmware-radiofoundry">Firmware bauen: RadioFoundry</a></li><li><a href="#protocolo-del-bootloader-de-baofeng">Baofeng-Bootloader-Protokoll</a></li><li><a href="#otros-recursos-encontrados">Weitere gefundene Ressourcen</a></li><li><a href="#licencias-y-limites">Lizenzen und Einschränkungen</a></li></ul></nav>
+    <nav class="panel" aria-label="Inhalt dieser Anleitung"><h2>In dieser Anleitung</h2><ul><li><a href="#resumen">Zusammenfassung</a></li><li><a href="#hardware">Hardware</a></li><li><a href="#familias-de-firmware-de-fabrica">Werksfirmware-Familien</a></li><li><a href="#paso-0-copia-de-seguridad">Schritt 0: Sicherung</a></li><li><a href="#instalar-opengd77-experimental">OpenGD77 installieren (experimentell)</a></li><li><a href="#construir-firmware-radiofoundry">Firmware bauen: RadioFoundry</a></li><li><a href="#protocolo-del-bootloader-de-baofeng">Baofeng-Bootloader-Protokoll</a></li><li><a href="#otros-recursos-encontrados">Weitere gefundene Ressourcen</a></li><li><a href="#licencias-y-limites">Lizenzen und Einschränkungen</a></li><li><a href="#paquete-de-bricohams-dm32uv-opengd77-port">Bricohams-Paket (`dm32uv-opengd77-port`)</a></li></ul></nav>
     <article class="panel"><h1 id="baofeng-dm-32uv-firmware-abierto-opengd77-y-como-construirlo">Baofeng DM-32UV: offene Firmware, OpenGD77 und wie man sie baut</h1>
 <p>Stand: 26-10-2026. Ergebnis der Suche nach dem Quellcode und der Möglichkeit, Firmware für das DM-32UV auf GitHub, Codeberg, GitLab, GitFlic, der OpenGD77-Website und in den Telegram-Gruppen OpenGD77 EA, Baofeng DM-32UV EA, Baofeng DM-32UV RU und OpenGD77 Rus zu bauen. Nichts in diesem Leitfaden wurde an einem Bricohams-Funkgerät getestet: Für jede Angabe ist die Quelle genannt.</p>
 <h2 id="resumen">Zusammenfassung</h2>
@@ -131,7 +131,15 @@ tools/serial_loader.py --model dm32 build/dm32/rfoundry_dm32_codec.bin --wrap bu
 <li>Kalibrierung und ALPU-Schlüssel sind gerätespezifisch: nicht von einem anderen Gerät kopieren.</li>
 <li>Nur in zugelassenen Bändern senden, auch wenn eine modifizierte Firmware es ermöglicht.</li>
 </ul>
-<p>Bricohams pflegt außerdem ein technisches Dossier und ein Port-Grundgerüst für C-SKY im privaten Repository <code>dm32uv-opengd77-port</code>. Derzeit wird empfohlen, RadioFoundry zu bauen.</p></article>
+<p>Bricohams pflegt außerdem ein technisches Dossier und ein Port-Grundgerüst für C-SKY im privaten Repository <code>dm32uv-opengd77-port</code>. Derzeit wird empfohlen, RadioFoundry zu bauen.</p>
+<h2 id="paquete-de-bricohams-dm32uv-opengd77-port">Bricohams-Paket (<code>dm32uv-opengd77-port</code>)</h2>
+<p>Seit dem 2026-12-07 (PR #7, Commit <code>a307263</code>) baut das private Repository <code>dm32uv-opengd77-port</code> die Firmware aus RadioFoundry, festgelegt auf Commit <code>a4b7d59</code>, mit dem echten Target <code>BOARD=dm32</code>:</p>
+<ul>
+<li>Das CI erzeugt das rohe <code>.bin</code>-Image und den <code>BFUV32</code>-Container und prüft den Container mit dem <code>dry-run</code>-Modus des Bootloaders, ohne Funkgerät.</li>
+<li>Das alte OpenGD77-Skelett für C-SKY bleibt eine manuelle Aufgabe und <strong>kann nicht geflasht werden</strong>.</li>
+<li>Das Paket <strong>enthält den AMBE-Codec nicht</strong>. Für DMR-Sprachbetrieb muss er lokal mit einer kompatiblen Werksfirmware des Funkgeräts selbst kombiniert werden.</li>
+<li>Das Image behält die RadioFoundry-Oberfläche bei und <strong>wurde noch nicht auf einem physischen Funkgerät getestet</strong>. Vor dem Flashen, mache die Sicherung aus Schritt 0.</li>
+</ul></article>
     <footer><p class="translation-note">Übersetzung des spanischen Originals. Bei Abweichungen gilt die spanische Fassung.</p><p>Aus dem versionierten Markdown erzeugtes Dokument. Beachte die Quellen und Grenzen jeder Anleitung. <a href="ayuda-firmwares.de.html">Zurück zum Index</a>.</p></footer>
   </main>
 </body>
