@@ -24,7 +24,11 @@ let beating = null;
 
 const commands = {
   async start({ dir, label }) {
-    const keys = createKeyStore({ dir: path.join(dir, "keys"), platform: "linux" });
+    // Real DPAPI (one powershell.exe per key) is too slow for the timing assertions, and Windows has no Unix modes, so on
+    // Windows the store runs in its win32 mode with an identity "DPAPI"; elsewhere the real 0600/0700 checks apply.
+    const keys = process.platform === "win32"
+      ? createKeyStore({ dir: path.join(dir, "keys"), platform: "win32", spawn: (cmd, args, options) => ({ status: 0, stdout: options.input }) })
+      : createKeyStore({ dir: path.join(dir, "keys"), platform: "linux" });
     client = createRemoteClient({ dir, keys, allowLoopback: true, label });
     server = http.createServer((request, response) => client.proxy(request, response, { localKey: value => value === localKey }));
     await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
