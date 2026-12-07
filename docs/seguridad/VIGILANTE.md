@@ -36,7 +36,7 @@ Si el agente se cuelga, **no hay corte independiente** (sin evidencia de corte f
 | Constante | Valor | Línea | Para qué |
 |---|---|---|---|
 | `HEARTBEAT_TIMEOUT_MS` | 1000 ms | `:51` | Silencio máximo de latido antes de cortar. Regla vinculante: no se cambia. |
-| Opción `heartbeatTimeoutMs` | 450 (valor usado en pruebas) | `tests/remote-agent.test.cjs:178` | Solo para pruebas |
+| Opción `heartbeatTimeoutMs` | 1000 ms por defecto (`HEARTBEAT_TIMEOUT_MS`); las pruebas lo suben a 60 000 | `:450`; `tests/remote-agent.test.cjs:780`, `:796`, `:812` (60 000); `:178` (prueba con el valor por defecto) | Solo para pruebas |
 | `CMD_RATE_LIMIT` | 20 órdenes/s | `:50`, `commandAllowed` ~`:1819` | Las paradas no se cuentan |
 | `CONTROL_IDLE_MS` | 30 000 ms | `:53`, `ownerActive` `:638` | Inactividad tras la cual otro puede tomar el control (modo heredado) |
 | `txLimitSeconds` | 180 s | `:227` | Límite de TX continua |
@@ -52,7 +52,7 @@ Si el agente se cuelga, **no hay corte independiente** (sin evidencia de corte f
 | Temporizador `watchTx` | cada 100 ms | `:2662` | Vigilante |
 | Estado SSE | cada 250 ms | `:2664` | Solo informa |
 | Evento `alive` | cada 2000 ms | `:2667` | Solo informa |
-| `V2_LAN_CHECK_MS` | 3000 ms | sin línea verificada; uso en `checkLan` `:2628-2638` | Comprobación de la red LAN |
+| `V2_LAN_CHECK_MS` | 3000 ms | definida en `:77`; usada en `start()` `:2645` | Comprobación de la red LAN |
 | `STOP_IDLE_MS` | 100 ms | `rigctld-client.cjs` (sin línea verificada) | Cola de parada |
 | Tiempo de espera / reconexión rigctld | 5000 / 3000 ms | `rigctld-client.cjs` (sin línea verificada) | Conexión a rigctld |
 | `CONTROL_EXPIRY_MS` | 35 000 ms | `remote-client.cjs` (cliente de escritorio) | Caducidad de control en el cliente; ver B1 en el inventario |
@@ -101,10 +101,10 @@ Modo: **H** = heredado, **2** = v2. «Prueba» es el test que lo demuestra.
 
 Notas:
 
-- El latido solo mantiene viva la pulsación que lo posee en v2 (`:1900-1908`, `remote-keying.cjs`; `tests/remote-agent-v2.test.cjs:771`, `:782`, `:794`, `:805`).
-- En v2 el latido **no** renueva el control (`:1902-1904`). En modo heredado sí, solo con PTT, sintonía o CW activos (`:2173`).
-- Las paradas (`ptt:false`, `cwstop`, `amp:standby`) las acepta cualquier sesión válida, incluso sin permisos (`tests/remote-agent-v2-review.test.cjs:16`, `:31`, `:63`).
-- `/api/v2/control/release` solo libera el control si `readTxOff()` da verdadero; si no, responde 503 (`:1642`; `tests/remote-agent-v2-review.test.cjs:59`, `:74`).
+- El latido solo mantiene viva la pulsación que lo posee en v2 (`:1903-1910`, `remote-keying.cjs`; `tests/remote-agent-v2.test.cjs:771`, `:782`, `:794`, `:805`).
+- En v2 el latido **no** renueva el control (`:1905-1906`, condición `:1907-1908`). En modo heredado sí, solo con PTT, sintonía o CW activos (`:2173`).
+- Las paradas (`ptt:false`, `cwstop`, `amp:standby`) las acepta cualquier sesión válida, incluso sin permisos (`tests/remote-agent-v2-review.test.cjs:16`, `:31`).
+- `/api/v2/control/release` solo libera el control si `readTxOff()` da verdadero; si no, responde 503 (`:1649`; `tests/remote-agent-v2-review.test.cjs:59`, `:74`).
 
 ## 6. Secuencia de parada
 
@@ -117,7 +117,7 @@ Las paradas pasan antes que cualquier otro trabajo pendiente.
 |---|---|---|
 | Autorizaciones de 2 s renovadas cada 500 ms desde el proceso central; sin una válida el agente interno suelta el PTT | **planificado, no implementado** | Diseño §7. No existe `remote-lease.cjs`. Inventario §2.2: fase 2a «no iniciada» |
 | Paquetes SEG-01 (permiso de TX), SEG-02 (autorizaciones y corte en todos los casos), SEG-03 (prioridad presencial) | pendientes | `docs/estado/REGISTRO-TAREAS.md` |
-| «Recepción confirmada»: dos lecturas reales seguidas, cada una < 1 s, en 5 s | **planificado, no implementado** | Diseño §7. El código usa una sola lectura `readTxOff()` (`:1642`) |
+| «Recepción confirmada»: dos lecturas reales seguidas, cada una < 1 s, en 5 s | **planificado, no implementado** | Diseño §7. El código usa una sola lectura `readTxOff()` (`:1649`) |
 | Puerto libre de rigctld elegido por el supervisor | **planificado, no implementado** | Hoy fijo 4532/4533 |
 | Salto de reloj > 60 s libera el PTT | **planificado, no implementado** | sin evidencia en código |
 | Protección física independiente (§16.2) | decisión del propietario pendiente | sin evidencia |

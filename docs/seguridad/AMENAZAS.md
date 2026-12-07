@@ -24,10 +24,10 @@ Antes de integrar Tor hay que medirlo con un tono, sin radio (diseño línea 277
 | Activo | Dónde está | Evidencia |
 |---|---|---|
 | Transmisor y PTT de la radio | agente + rigctld | `remote-agent.cjs` (ver VIGILANTE) |
-| Claves de identidad del agente (TLS, P-256) | `remote-agent-identity.pem`, carpeta 0700, fichero 0600 | `remote-tls.cjs:135-137`, `:150`, `:185` |
+| Claves de identidad del agente (TLS, P-256) | `remote-agent-identity.pem`, carpeta 0700, fichero 0600 | `remote-tls.cjs:150` (`STABLE_FILE_NAME`), `:172-189` (`ensureStable`), `:185` (`mkdirSync` 0700) |
 | Almacén de accesos (operadores, clientes, permisos, auditoría) | `remote-access.cjs`, escritura atómica 0600 | `remote-files.cjs:19`, `remote-access.cjs:226` |
 | Clave privada del cliente | DPAPI en Windows; PEM 0600 en carpeta 0700 en otros; Android Keystore | `remote-client-keys.cjs:3`, `:24-47`, `:60-70`; `RemoteShackActivity.kt` (Keystore, no probado en teléfono real) |
-| PIN del administrador | scrypt N=2^17 | `remote-admin.cjs:114` |
+| PIN del administrador | scrypt N=2^17 | `remote-admin.cjs:15` |
 | Token y secreto de relé (modo heredado) | fichero de configuración 0600 | `tests/remote-station.test.cjs:261` |
 | Datos de operadores (indicativo, nombre) | almacén de accesos | `tests/remote-access.test.cjs:416` |
 | Audio de recepción | flujo WebSocket | `remote-agent.cjs:2417` |
@@ -60,7 +60,7 @@ Antes de integrar Tor hay que medirlo con un tono, sin radio (diseño línea 277
 |---|---|---|---|
 | 4532 | 127.0.0.1 | rigctld | `remote-station.cjs:15`, `:303` |
 | 4533 | 127.0.0.1 | rotctld | `remote-station.cjs:16`, `:310` |
-| 8788 (por defecto) | Heredado: `--listen`, por defecto 127.0.0.1; **`--listen 0.0.0.0` escucha en todas las interfaces**. Con `listen=lan` en el supervisor, 0.0.0.0 con TLS. v2: la dirección LAN de la interfaz elegida | `remote-agent.cjs:2656`, parseArgs `:2760`, `:2889`, `:2906`; `remote-station.cjs:511`, `:500` |
+| 8788 (por defecto) | Heredado: `--listen`, por defecto 127.0.0.1; **`--listen 0.0.0.0` escucha en todas las interfaces**. Con `listen=lan` en el supervisor, 0.0.0.0 con TLS. v2: la dirección LAN de la interfaz elegida | `remote-agent.cjs:2657`, parseArgs `:2757` (`--listen` `:2762`), `:2889`, `:2906`; `remote-station.cjs:511`, `:500` |
 | 8073 | **0.0.0.0**, HTTPS, PIN de un solo uso; se cierra tras guardar | `remote-station.cjs:18`, `:859` |
 | 8787 | 127.0.0.1 | servidor web local | `server.cjs:401`; puerto según inventario |
 | Puerto admin | 127.0.0.1; comprueba Host, Origin y remoteAddress; rechaza 4532/4533 | `remote-admin.cjs:343`, `:151`, `:149`, `:382` |
@@ -79,8 +79,8 @@ Reglas de v2 (`checkV2Network`, `remote-agent.cjs:~210`): rechaza relé, `--no-t
 | Sesión | 10 min, máx. 4 por cliente, solo en memoria; se guarda el SHA-256 | `remote-auth.cjs:11`, `:18`; `tests/remote-auth.test.cjs:921`, `:1003`, `:1034`, `:1050` |
 | Comparación | `timingSafeEqual` y valores señuelo | `remote-auth.cjs:70`, `:134` |
 | Clave de cliente | Solo P-256 SPKI | `remote-access.cjs:19-21`; `tests/remote-access.test.cjs:160` |
-| Certificado del agente | Clave estable; renovación 30 días antes; TLS ≥ 1.2 en v2 | `remote-tls.cjs:12`, `:150`; `tests/remote-tls.test.cjs:67` |
-| Modo heredado | Token ≥ 32 caracteres, `timingSafeEqual`; invitados | `remote-agent.cjs:315` (`tokenMatches`) |
+| Certificado del agente | Clave estable; renovación 30 días antes; TLS ≥ 1.2 en v2 | `remote-tls.cjs:12`, `:172-189` (`ensureStable`); `tests/remote-tls.test.cjs:67` |
+| Modo heredado | Token ≥ 32 caracteres, `timingSafeEqual`; invitados | `remote-agent.cjs:312` (`tokenMatches`) |
 | Cliente de escritorio | No entrega la clave al navegador; comprueba Host y Origin | `tests/remote-client.test.cjs:308`, `:339` |
 
 Límites conocidos: DPAPI solo se prueba en el trabajo de CI `client-keys-windows` (no ejecutado en local); `spawnSync` de DPAPI puede bloquear hasta 30 s (T7-6); la clave Android no se probó en teléfono real.
@@ -134,7 +134,7 @@ Límites conocidos: DPAPI solo se prueba en el trabajo de CI `client-keys-window
 ## 11. Modo heredado: escucha en 0.0.0.0 y TX
 
 - Es el modo **por defecto** (v2 es opcional; hay que activarlo).
-- Con `--listen 0.0.0.0` escucha en todas las interfaces (`remote-agent.cjs:2889`, `:2906`). `--no-tls` solo imprime un aviso (`:2894`).
+- Con `--listen 0.0.0.0` escucha en todas las interfaces (`remote-agent.cjs:2889`, `:2906`). `--no-tls` solo imprime un aviso (`:2893`).
 - Con `txEnabled` en la configuración o `--allow-tx` puede transmitir (`:229`, `:2772`, `:2867`). En ese modo la puerta de TX está abierta (devuelve `null`).
 - Admite relé, invitados y `listenLive`. Todo eso lo rechaza v2.
 - `POST /api/rotor` en modo heredado no comprueba permisos de invitado (traspaso, «Modo actual»; paquete RAD-08).
@@ -161,7 +161,7 @@ Límites conocidos: DPAPI solo se prueba en el trabajo de CI `client-keys-window
 | Denegación de servicio por conexiones | Guardia de conexiones, límite por dirección | `tests/remote-lan.test.cjs:127`, `:137` | Sin medición de carga | SEG-04 |
 | Secretos en registros | Reglas F12, errores genéricos | `tests/remote-agent-v2.test.cjs:674`; `tests/remote-v2-e2e.test.cjs` | Sin escáner de secretos en CI; `remote-log` sin prueba | SEG-07 |
 | Corrupción del almacén por corte de luz | Escritura atómica | `tests/remote-v2-e2e.test.cjs:304` | Sin fsync de carpeta en Windows (R12) | SEG-04 |
-| Dos agentes con la misma configuración | `remote-agent.lock` | `tests/remote-access-backup.test.cjs:285` | Solo detecta agentes v2 (H8) | AG-03 |
+| Dos agentes con la misma configuración | `remote-agent.lock` | `tests/remote-access-backup.test.cjs:268` | Solo detecta agentes v2 (H8) | AG-03 |
 | rigctld colgado con TX | `checkHung`, reinicio por el supervisor | `tests/remote-tx.test.cjs:337`, `:797` | Puerto fijo, no libre | SEG-02 |
 | Cambio de LAN con v2 activo | `checkLan` libera y cierra | `tests/remote-agent-v2.test.cjs:342` | — | SEG-04 |
 | Descubrimiento (mDNS) | No existe | sin evidencia | Decisión del propietario | AG-06, DOC-06 |

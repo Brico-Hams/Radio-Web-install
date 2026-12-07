@@ -15,13 +15,15 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
   Pruebas: `tests/geo-pointing.test.cjs`, `GeoPointingTest.kt`.
 - **Respaldo completo de la RT-950 Pro (Ferrite) desde Web Install** (PR 18). Copia de datos de solo lectura, lector ya cargado, copia completa y reinstalación de Ferrite.
   Hay también una herramienta de línea de órdenes. Guía: `docs/ferrite/RESPALDO-COMPLETO.md`.
-  La copia de datos de solo lectura pasó en una radio real (RT-950 Pro, Ferrite 0.9.10 TX, 2026-12-06).
+  La copia de datos de solo lectura pasó en una radio real (RT-950 Pro, Ferrite 0.9.10 TX, 2026-12-06); consta en `docs/ferrite/RESPALDO-COMPLETO.md`, sección «Prueba en radio real», línea 82.
   No incluye la calibración. La opción «copia completa» y «reinstalar Ferrite» **escriben el firmware del MCU**.
 - **Matriz de conexión remota por radio** y **matriz de aceptación de la primera versión** (PR 14):
   `docs/MATRIZ-CONEXION-REMOTA.md` y `docs/VALIDACION-PRIMERA-VERSION.md`. La evidencia de la matriz es de simulador Hamlib, no de radios reales.
 - **Informe de QA de Android del 2026-12-06** (PR 23): `docs/QA-ANDROID-2026-12-06.md`, probado en un Samsung SM-G780G con Android 13 y RadiCodex 1.6.0.
 - **Inventario del proyecto, registro de tareas y matriz de compatibilidad de radios** (PR 26):
   `docs/estado/INVENTARIO-2026-12-07.md`, `docs/estado/REGISTRO-TAREAS.md`, `docs/COMPATIBILIDAD-RADIOS.md`.
+
+- **Arreglo de las pruebas de extremo a extremo en Windows y páginas de ayuda de satélite regeneradas** (PR 27): `tests/helpers/remote-v2-client-process.cjs` y las cinco `ayuda-antenas-satelite*.html` con la sección de QO-100.
 
 ### Cambiado
 
@@ -57,7 +59,7 @@ La fase 1 es **solo recepción**: el modo nuevo (v2) no transmite.
 - Panel de administración en el propio PC (solo loopback, con PIN).
 - Cliente de escritorio que guarda la clave con DPAPI o con permisos 0600.
 - Clave en Android Keystore (sin probar en teléfono real).
-- Pruebas de extremo a extremo y 16 pruebas de mutación.
+- Pruebas de extremo a extremo y 16 pruebas de mutación (`docs/superpowers/2026-11-30-traspaso-fase-1.md:249`).
 - Ayuda del modo v2 en cinco idiomas.
 - Liberación del PTT al terminar el cliente (revocación, caducidad, cambio de red, cierre).
 
