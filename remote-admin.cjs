@@ -14,6 +14,7 @@ const { createAccessStore } = require("./remote-access.cjs");
 const accessBackup = require("./remote-access-backup.cjs");
 
 const ADMIN_FILE = "remote-admin.json";
+const SETUP_CODE_FILE = "admin-setup-code.txt";
 const KDF = Object.freeze({ N: 2 ** 17, r: 8, p: 1 });
 const MAX_MEM = 256 * 1024 * 1024;
 const MAX_FAILURES = 5;
@@ -35,6 +36,7 @@ const STATIC = Object.freeze({
 const MESSAGES = Object.freeze({
   PIN_INVALID: "The PIN needs 8 to 64 characters",
   PIN_EXISTS: "An admin PIN already exists",
+  SETUP_CODE: "The one-time code shown on the PC console is missing or wrong",
   PIN_MISSING: "No admin PIN has been created",
   PIN_WRONG: "Wrong PIN",
   PIN_LOCKED: "Too many wrong PINs: wait 15 minutes",
@@ -148,11 +150,34 @@ function pairLink({ address, spki, agentId, invite }) {
   return `radicodex-remote://pair?v=2&host=${host}&port=${address.port}#spki=${spki}&agent=${agentId}&invite=${invite.id}&code=${invite.code}`;
 }
 
-function createAdminServer({ configDir, controller, port, now = Date.now, networkInterfaces, randomBytes = crypto.randomBytes }) {
+function createAdminServer({ configDir, controller, port, now = Date.now, networkInterfaces, randomBytes = crypto.randomBytes, setupCode: fixedCode, onSetupCode }) {
   if (!Number.isInteger(port) || port < 1 || port > 65535 || RIGCTLD_PORTS.includes(port)) throw adminError("PORT_INVALID");
   const sessions = new Map();
   const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
   const origins = new Set([`http://127.0.0.1:${port}`, `http://localhost:${port}`]);
+
+  // The first PIN needs a one-time code that only the PC console shows: another process or user of this PC cannot
+  // create it by calling the local page. Five wrong codes burn it and a new one is shown.
+  // Installed apps hide the console, so the code is also written to a private file next to the configuration. It is
+  // deleted when the PIN exists, when the code is burnt (a new file replaces it) and when the server closes.
+  const setupFile = path.join(configDir, SETUP_CODE_FILE);
+  const removeSetupFile = () => { try { fs.rmSync(setupFile, { force: true }); } catch { /* best effort */ } };
+  let setupCode = null;
+  let setupFailures = 0;
+  const newSetupCode = () => {
+    setupFailures = 0;
+    setupCode = fixedCode ?? randomBytes(6).toString("hex");
+    try {
+      writeAtomic(setupFile, `${setupCode}\nCódigo de un solo uso para crear el PIN de administración de RadiCodex. Se borra al crear el PIN.\n`, fs.renameSync);
+    } catch { /* the console still shows it */ }
+    if (typeof onSetupCode === "function") onSetupCode(setupCode);
+  };
+  const setupCodeOk = supplied => {
+    const ok = setupCode !== null && typeof supplied === "string" && supplied.length === setupCode.length &&
+      crypto.timingSafeEqual(Buffer.from(supplied), Buffer.from(setupCode));
+    if (!ok && (setupFailures += 1) >= MAX_FAILURES) newSetupCode();
+    return ok;
+  };
 
   const send = (response, status, body, headers = {}) => {
     const text = JSON.stringify(body);
@@ -252,14 +277,23 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
   }
 
   const routes = {
-    "GET /api/admin/state": async (request, response, session) => send(response, 200, {
-      pinSet: readAdmin(configDir) !== null, loggedIn: Boolean(session), v2: v2Mode(), agentRunning: Boolean(controller.status?.().running),
-      // A reloaded page gets its session's CSRF key back. Host, Origin and the loopback check keep it on this PC, and
-      // another site cannot read this answer.
-      ...(session ? { csrf: session.csrf } : {})
-    }),
+    "GET /api/admin/state": async (request, response, session) => {
+      const pinSet = readAdmin(configDir) !== null;
+      send(response, 200, {
+        pinSet, loggedIn: Boolean(session), v2: v2Mode(), agentRunning: Boolean(controller.status?.().running),
+        // The path of the code file is not secret; the code itself is never sent.
+        ...(pinSet ? {} : { setupFile }),
+        // A reloaded page gets its session's CSRF key back. Host, Origin and the loopback check keep it on this PC, and
+        // another site cannot read this answer.
+        ...(session ? { csrf: session.csrf } : {})
+      });
+    },
     "POST /api/admin/pin/setup": async (request, response, session, body) => {
+      if (readAdmin(configDir) !== null) throw adminError("PIN_EXISTS", 409);
+      if (!setupCodeOk(body.code)) throw adminError("SETUP_CODE", 403);
       await setPin(configDir, body.pin);
+      setupCode = null;
+      removeSetupFile();
       send(response, 200, openSession(response));
     },
     "POST /api/admin/login": async (request, response, session, body) => {
@@ -428,9 +462,15 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
     // Never tries another port: a busy or invalid one is an error.
     start: () => new Promise((resolve, reject) => {
       server.once("error", reject);
-      server.listen(port, "127.0.0.1", () => { server.off("error", reject); resolve(server.address()); });
+      server.listen(port, "127.0.0.1", () => {
+        server.off("error", reject);
+        let hasPin = true;
+        try { hasPin = readAdmin(configDir) !== null; } catch { /* a damaged file blocks setup anyway */ }
+        if (!hasPin && setupCode === null) newSetupCode();
+        resolve(server.address());
+      });
     }),
-    close: () => new Promise(resolve => { sessions.clear(); server.close(() => resolve()); server.closeAllConnections?.(); })
+    close: () => new Promise(resolve => { sessions.clear(); removeSetupFile(); server.close(() => resolve()); server.closeAllConnections?.(); })
   };
 }
 

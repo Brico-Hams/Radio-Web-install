@@ -13,6 +13,7 @@ const { createAccessStore } = require("../remote-access.cjs");
 const { startV2 } = require("./helpers/remote-v2.cjs");
 
 const PIN = "una clave de admin";
+const SETUP_CODE = "codigo-unico-de-prueba";
 
 function temp(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "radicodex-admin-"));
@@ -20,11 +21,11 @@ function temp(t) {
   return dir;
 }
 
-async function startAdmin(t, { configDir = temp(t), controller = { status: () => ({ running: false }), stop: async () => {} }, now } = {}) {
+async function startAdmin(t, { configDir = temp(t), controller = { status: () => ({ running: false }), stop: async () => {} }, now, setupCode = SETUP_CODE, onSetupCode } = {}) {
   let port = 0;
   // A free port first, then the server on it: createAdminServer never picks one by itself.
   await new Promise(resolve => { const probe = http.createServer().listen(0, "127.0.0.1", () => { port = probe.address().port; probe.close(resolve); }); });
-  const server = admin.createAdminServer({ configDir, controller, port, now });
+  const server = admin.createAdminServer({ configDir, controller, port, now, setupCode: setupCode ?? undefined, onSetupCode });
   await server.start();
   t.after(() => server.close());
   const call = (method, route, { body, host = `127.0.0.1:${port}`, origin = `http://127.0.0.1:${port}`, cookie, csrf } = {}) => new Promise((resolve, reject) => {
@@ -72,13 +73,79 @@ test("the port is checked and never replaced by another one", async t => {
   await assert.rejects(second.start(), { code: "EADDRINUSE" });
 });
 
+test("the first PIN needs the one-time code shown on the PC console", async t => {
+  const shown = [];
+  const env = await startAdmin(t, { setupCode: null, onSetupCode: code => shown.push(code) });
+  assert.equal(shown.length, 1, "the code is given to the console once");
+  const [code] = shown;
+  assert.match(code, /^[0-9a-f]{12}$/);
+  const setup = body => env.call("POST", "/api/admin/pin/setup", { body });
+  const state = await env.call("GET", "/api/admin/state");
+  assert.equal(state.json.pinSet, false);
+  assert.ok(!state.text.includes(code), "no answer shows the code");
+  for (const body of [{ pin: PIN }, { pin: PIN, code: "" }, { pin: PIN, code: 123 }, { pin: PIN, code: "0".repeat(12) }, { pin: PIN, code: `${code}0` }]) {
+    const refused = await setup(body);
+    assert.equal(refused.status, 403);
+    assert.ok(!refused.text.includes(code));
+  }
+  assert.equal(admin.ADMIN_FILE && fs.existsSync(path.join(env.configDir, admin.ADMIN_FILE)), false, "no PIN was created");
+  assert.equal((await setup({ pin: PIN, code })).status, 403, "five wrong codes burned it");
+  assert.equal(shown.length, 2, "a new code is shown on the console");
+  assert.notEqual(shown[1], code);
+  assert.equal((await setup({ pin: PIN, code: shown[1] })).status, 200);
+  assert.equal((await setup({ pin: "otra clave larga", code: shown[1] })).status, 409, "a used code is useless");
+  assert.equal(await admin.verifyPin(env.configDir, PIN), true);
+});
+
+test("the setup code is not asked for once a PIN exists, and a PIN set elsewhere ends the code", async t => {
+  const configDir = temp(t);
+  const shown = [];
+  await admin.setPin(configDir, PIN);
+  const env = await startAdmin(t, { configDir, setupCode: null, onSetupCode: code => shown.push(code) });
+  assert.deepEqual(shown, [], "no code is generated when a PIN already exists");
+  assert.equal((await env.call("POST", "/api/admin/pin/setup", { body: { pin: "otra clave larga" } })).status, 409);
+});
+
+test("the setup code is also written to a private file that follows the code's life", async t => {
+  const shown = [];
+  const env = await startAdmin(t, { setupCode: null, onSetupCode: code => shown.push(code) });
+  const file = path.join(env.configDir, "admin-setup-code.txt");
+  const read = () => fs.readFileSync(file, "utf8");
+  assert.ok(read().startsWith(`${shown[0]}\n`));
+  assert.ok(read().split("\n")[1].length > 10, "a Spanish line explains the file");
+  if (process.platform !== "win32") assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  const state = await env.call("GET", "/api/admin/state");
+  assert.equal(state.json.setupFile, file, "the path is shown, not the code");
+  assert.ok(!state.text.includes(shown[0]));
+  const html = await env.call("GET", "/");
+  assert.ok(!html.text.includes(shown[0]));
+  const setup = body => env.call("POST", "/api/admin/pin/setup", { body });
+  for (let i = 0; i < 5; i += 1) assert.ok(!(await setup({ pin: PIN, code: "0".repeat(12) })).text.includes(shown[0]));
+  assert.equal(shown.length, 2);
+  assert.ok(read().startsWith(`${shown[1]}\n`), "the burnt code's file is replaced");
+  assert.ok(!read().includes(shown[0]));
+  const created = await setup({ pin: PIN, code: shown[1] });
+  assert.equal(created.status, 200);
+  assert.ok(!created.text.includes(shown[1]));
+  assert.equal(fs.existsSync(file), false, "deleted once the PIN exists");
+  assert.equal((await env.call("GET", "/api/admin/state")).json.setupFile, undefined);
+});
+
+test("the setup code file is deleted when the admin server closes", async t => {
+  const env = await startAdmin(t, { setupCode: null });
+  const file = path.join(env.configDir, "admin-setup-code.txt");
+  assert.equal(fs.existsSync(file), true);
+  await env.server.close();
+  assert.equal(fs.existsSync(file), false);
+});
+
 test("the first PIN is created once; changing it needs the current one", async t => {
   const env = await startAdmin(t);
   assert.equal((await env.call("GET", "/api/admin/state")).json.pinSet, false);
-  assert.equal((await env.call("POST", "/api/admin/pin/setup", { body: { pin: "short" } })).status, 400);
-  const setup = await env.call("POST", "/api/admin/pin/setup", { body: { pin: PIN } });
+  assert.equal((await env.call("POST", "/api/admin/pin/setup", { body: { pin: "short", code: SETUP_CODE } })).status, 400);
+  const setup = await env.call("POST", "/api/admin/pin/setup", { body: { pin: PIN, code: SETUP_CODE } });
   assert.equal(setup.status, 200);
-  assert.equal((await env.call("POST", "/api/admin/pin/setup", { body: { pin: "otra clave larga" } })).status, 409);
+  assert.equal((await env.call("POST", "/api/admin/pin/setup", { body: { pin: "otra clave larga", code: SETUP_CODE } })).status, 409);
   const stored = fs.readFileSync(path.join(env.configDir, admin.ADMIN_FILE), "utf8");
   assert.ok(!stored.includes(PIN), "only a hash is stored");
   const { cookie, csrf } = await env.login(PIN);

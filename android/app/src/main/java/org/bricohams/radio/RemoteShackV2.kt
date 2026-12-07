@@ -408,15 +408,23 @@ class RemoteClientV2(
     }
 
     /** True only when the agent answered 200 to the release of this client's control. */
-    fun release(agent: RemoteAgentV2): Boolean = try {
+    fun release(agent: RemoteAgentV2): Boolean = releaseOutcome(agent) == ReleaseOutcome.RELEASED
+
+    /** Tells a refusal (the agent answered) from an agent that cannot be reached at all. */
+    fun releaseOutcome(agent: RemoteAgentV2): ReleaseOutcome = try {
         val session = openSession(agent)
-        transport.post(agent.host, agent.port, agent.spki, "/api/v2/control/release", null, session.token).status == 200
-    } catch (error: Exception) { false }
+        val status = transport.post(agent.host, agent.port, agent.spki, "/api/v2/control/release", null, session.token).status
+        if (status == 200) ReleaseOutcome.RELEASED else ReleaseOutcome.REFUSED
+    } catch (error: RemoteV2Exception) { ReleaseOutcome.REFUSED
+    } catch (error: Exception) { ReleaseOutcome.UNREACHABLE }
 
     /** One radio per client across agents: another station may only be opened once the previous agent released it. */
     fun mayOpen(previous: RemoteAgentV2?, next: RemoteTarget): Boolean =
         previous == null || (next is RemoteAgentV2 && next.agentId == previous.agentId) || release(previous)
 }
+
+/** How the last release of a station's control ended. */
+enum class ReleaseOutcome { RELEASED, REFUSED, UNREACHABLE }
 
 /** Drops a session answer that arrives after the screen moved to another station or another page load. */
 class RemoteSessionGate {
@@ -437,8 +445,9 @@ class RemoteControlHold(private val now: () -> Long) {
     private var agentId: String? = null
     private var since = 0L
 
-    /** Records a failed release; true once that agent has been unreachable for the whole expiry time. */
-    fun releaseFailed(previous: String): Boolean {
+    /** Records a failed release; true once that agent has been unreachable for the whole expiry time. A reached agent (even a refusal) restarts the wait. */
+    fun releaseFailed(previous: String, reached: Boolean = false): Boolean {
+        if (reached) { agentId = null; return false }
         val time = now()
         if (agentId != previous) { agentId = previous; since = time }
         return time - since >= CONTROL_EXPIRY_MS

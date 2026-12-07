@@ -466,6 +466,8 @@ function createRemoteAgent(options = {}) {
   if (access) {
     try { releaseLock = accessBackup.acquireLock(configDir); }
     catch (error) { throw startError(error?.code === "RESTORE_PENDING" ? "RESTORE_PENDING" : "AGENT_RUNNING"); }
+  } else if (!radioRole) {
+    releaseLock = accessBackup.markLegacyRunning(configDir);
   }
   // Radio role state. `radioState` is one of RADIO_STATES; only "rx" can ever open the TX gate.
   let radioState = "unknown";
@@ -767,12 +769,17 @@ function createRemoteAgent(options = {}) {
     dir: configDir, config, now, log, request: options.qslRequest, spawn: options.qslSpawn, tmpdir: options.qslTmpdir
   });
 
-  async function cwHalt() {
+  async function cwHalt({ profileStop = false } = {}) {
     clearTimeout(cwTimer);
     cwTimer = null;
     // A CW that ends on its own also ends its v2 press.
     keying.clear();
-    const steps = cwGuard.stop();
+    let steps = cwGuard.stop();
+    // A stop request also reaches a keyer this agent did not start (a restart, another console): the radio profile's
+    // own stop, only for raw CAT radios (the FTX-1 `KY00;`); Hamlib send_morse has none.
+    if (profileStop && !steps.length) {
+      try { const plan = planCwSend(options.radio, "E"); steps = plan.via === "cat" ? plan.stop : []; } catch { steps = []; }
+    }
     if (!client.connected) return;
     for (const step of steps) {
       try { await client.sendKeyer(step, { priority: true }); } catch (error) { log(`CW stop: ${error.message}`); }
@@ -1751,8 +1758,8 @@ function createRemoteAgent(options = {}) {
         if (cwGuard.active()) await cwHalt();
         return { status: 200, body: { ok: true, sent: false, inPerson: true, state: snapshot(clientId) } };
       }
-      if (v2) await Promise.all([cwHalt(), pttOff("parada de CW")]);
-      else await cwHalt();
+      if (v2) await Promise.all([cwHalt({ profileStop: true }), pttOff("parada de CW")]);
+      else await cwHalt({ profileStop: true });
       return { status: 200, body: { ok: true, state: snapshot(clientId) } };
     }
     if (command.cmd === "amp" && command.value === "standby") {

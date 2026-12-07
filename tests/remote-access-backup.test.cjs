@@ -282,6 +282,46 @@ test("a v2 agent takes the lock, refuses a live one and an interrupted restore, 
   assert.ok(!fs.existsSync(lock));
 });
 
+test("a running old-mode agent blocks activation, restore and leaving v2 until it closes", async t => {
+  const dir = legacyInstall(t);
+  const agent = createRemoteAgent({ configDir: dir });
+  assert.throws(() => backup.activate({ ...options, dir }), { code: "AGENT_RUNNING" });
+  assert.ok(!fs.existsSync(path.join(dir, "remote-agent.lock")), "the v2 lock is not the old mode's");
+  assert.deepEqual(Object.keys(readConfig(dir)).includes("accessMode"), false, "nothing was activated");
+  await agent.close();
+  assert.ok(backup.activate({ ...options, dir }).backupFile);
+  const v2 = createRemoteAgent({ configDir: dir, interfaces: () => loopback(), socketFactory: () => assert.fail("no radio") });
+  await v2.close();
+  const buffer = backup.createBackup({ dir, password: PASSWORD });
+  const legacy = createRemoteAgent({ configDir: temp(t) });
+  await legacy.close();
+  // A mark of a live process that is not ours also blocks, and a dead one does not.
+  fs.writeFileSync(path.join(dir, backup.LEGACY_LOCK_FILE), `${process.ppid}\n`);
+  assert.throws(() => backup.restore({ dir, file: save(t, buffer), password: PASSWORD }), { code: "AGENT_RUNNING" });
+  assert.throws(() => backup.leaveV2({ dir, file: save(t, buffer), password: PASSWORD }), { code: "AGENT_RUNNING" });
+  assert.equal(backup.agentRunning(dir, { alive: () => false }), false);
+  fs.rmSync(path.join(dir, backup.LEGACY_LOCK_FILE));
+  backup.restore({ dir, file: save(t, buffer), password: PASSWORD });
+});
+
+test("restore saves transmit: true of a backup as false and keeps the other permission flags", t => {
+  const { dir } = activated(t);
+  let store = createAccessStore({ dir });
+  const operator = store.addOperator({ callsign: "EA5OPR" }).id;
+  const station = store.data().stations[0].id;
+  store.setPermission(operator, station, { listen: true, control: true, transmit: true, reserve: true, radios: ["main"] });
+  assert.equal(store.data().operators.find(item => item.id === operator).permissions[0].transmit, true, "the fixture really has transmit");
+  const buffer = backup.createBackup({ dir, password: PASSWORD });
+  backup.restore({ dir, file: save(t, buffer), password: PASSWORD });
+  store = createAccessStore({ dir });
+  const [permission] = store.data().operators.find(item => item.id === operator).permissions;
+  assert.equal(permission.transmit, false);
+  assert.equal(permission.listen, true);
+  assert.equal(permission.control, true);
+  assert.equal(permission.reserve, true);
+  assert.equal(readConfig(dir).txEnabled, false);
+});
+
 test("the old mode never uses the lock", async t => {
   const dir = legacyInstall(t);
   const agent = createRemoteAgent({ configDir: dir });

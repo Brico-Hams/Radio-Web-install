@@ -747,7 +747,10 @@ function createController(options = {}) {
       let config = null;
       try { config = readConfig(); } catch { /* default port */ }
       const port = (config?.agentPort ?? DEFAULT_AGENT_PORT) + 1;
-      const server = require("./remote-admin.cjs").createAdminServer({ configDir, controller: this, port });
+      // The one-time code for the first PIN goes to the console and to a private file in the config dir (the admin
+      // server writes it): never to a log or a response.
+      const onSetupCode = code => console.log(`BricoHams: código de un solo uso para crear el PIN de administración (solo este PC): ${code} (también en ${path.join(configDir, "admin-setup-code.txt")})`);
+      const server = require("./remote-admin.cjs").createAdminServer({ configDir, controller: this, port, onSetupCode });
       await server.start();
       admin = server;
       adminUrl = `http://127.0.0.1:${port}/`;

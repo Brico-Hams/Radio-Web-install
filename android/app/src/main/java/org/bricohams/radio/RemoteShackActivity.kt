@@ -81,6 +81,8 @@ class RemoteShackActivity : LocalizedActivity() {
         // A single approved station opens straight away, as before; several show the list.
         pairing = RemoteShackStore.all(this).singleOrNull()?.takeIf { it !is RemoteAgentV2 || it.active }
         (pairing as? RemoteAgentV2)?.let { controlAgent = it }
+        // After a restart the agent that held the control before is still the one to release first.
+        RemoteShackStore.controlHolder(this)?.let { id -> RemoteShackStore.agents(this).firstOrNull { it.agentId == id }?.let { controlAgent = it } }
         val link = intent?.dataString
         if (link != null && !stageLink(link)) Toast.makeText(this, R.string.remote_pair_invalid, Toast.LENGTH_LONG).show()
         render()
@@ -144,17 +146,28 @@ class RemoteShackActivity : LocalizedActivity() {
         if (previous == null || (target is RemoteAgentV2 && target.agentId == previous.agentId)) { open(target); return }
         if (busy) return
         busy = true
-        background({ client.mayOpen(previous, target) }) { result ->
+        background({
+            if (target is RemoteAgentV2 && target.agentId == previous.agentId) ReleaseOutcome.RELEASED else client.releaseOutcome(previous)
+        }) { result ->
             busy = false
-            // An agent that stays unreachable for the whole expiry time has dropped the control on its own.
-            if (result.getOrDefault(false) || hold.releaseFailed(previous.agentId)) { hold.clear(); controlAgent = null; open(target) }
+            val outcome = result.getOrDefault(ReleaseOutcome.UNREACHABLE)
+            // Only an agent that stays unreachable for the whole expiry time has dropped the control on its own;
+            // one that answered (a 503, a refusal) restarts the wait.
+            if (outcome == ReleaseOutcome.RELEASED || hold.releaseFailed(previous.agentId, reached = outcome == ReleaseOutcome.REFUSED)) {
+                hold.clear(); holdControl(null); open(target)
+            }
             else showStatus(getString(R.string.remote_switch_refused))
         }
     }
 
+    private fun holdControl(agent: RemoteAgentV2?) {
+        controlAgent = agent
+        RemoteShackStore.setControlHolder(this, agent?.agentId)
+    }
+
     private fun open(target: RemoteTarget) {
         pairing = target
-        if (target is RemoteAgentV2) controlAgent = target
+        if (target is RemoteAgentV2) holdControl(target)
         render()
     }
 
@@ -421,7 +434,7 @@ class RemoteShackActivity : LocalizedActivity() {
         }) { result ->
             busy = false
             if (holding) {
-                controlAgent = null
+                holdControl(null)
                 // Not confirmed: the agent drops the control on its own once the session expires.
                 if (result.getOrDefault(false) != true) heldUntil = SystemClock.elapsedRealtime() + CONTROL_EXPIRY_MS
             }

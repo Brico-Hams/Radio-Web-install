@@ -148,6 +148,24 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
   let controlHeldUntil = 0;
   let controlQueue = Promise.resolve();
 
+  // The agent that holds the control survives a restart of this app (agent id and hold time only, no secrets): the next
+  // control order to another agent releases it first. A damaged file is ignored: there is nothing else to go on.
+  const controlFile = path.join(dir, "control-agent.json");
+  function saveControl() {
+    try {
+      if (controlAgent === null && controlHeldUntil <= now()) { fs.rmSync(controlFile, { force: true }); return; }
+      fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+      writeAtomic(controlFile, Buffer.from(`${JSON.stringify({ version: 1, agentId: controlAgent, heldUntil: controlHeldUntil })}\n`), fs.renameSync);
+    } catch { /* the in-memory state still holds for this run */ }
+  }
+  try {
+    const saved = JSON.parse(fs.readFileSync(controlFile, "utf8"));
+    if (saved?.version === 1) {
+      if (typeof saved.agentId === "string" && AGENT_ID.test(saved.agentId)) controlAgent = saved.agentId;
+      if (Number.isFinite(saved.heldUntil)) controlHeldUntil = saved.heldUntil;
+    }
+  } catch { /* no file, or a damaged one */ }
+
   const fileOf = agentId => {
     if (typeof agentId !== "string" || !AGENT_ID.test(agentId)) throw clientError("STATION_MISSING");
     return path.join(stationsDir, `${agentId}.json`);
@@ -376,6 +394,7 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
         if (!released) throw clientError("CONTROL_HELD");
       }
       controlAgent = agentId;
+      saveControl();
     });
     controlQueue = step.then(() => new Promise(resolve => {
       const timer = setTimeout(resolve, COMMAND_HOLD_MS);
@@ -392,6 +411,7 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
       try { released = await release(agentId); } catch { released = false; }
       if (released) controlAgent = null;
       else controlHeldUntil = now() + CONTROL_EXPIRY_MS;
+      saveControl();
     }
     sessions.delete(agentId);
     keys.remove(agentId);
@@ -490,7 +510,7 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
     const upstream = http.request({ method: request.method, path: parts.rest, headers, createConnection: () => socket }, reply => {
       if (reply.statusCode >= 300 && reply.statusCode < 400) { reply.destroy(); send(response, 502, { error: "The agent tried to redirect" }); return; }
       if (reply.statusCode === 401) dropSession(parts.agentId, token);
-      if (route === "POST /api/v2/control/release" && reply.statusCode === 200 && controlAgent === parts.agentId) controlAgent = null;
+      if (route === "POST /api/v2/control/release" && reply.statusCode === 200 && controlAgent === parts.agentId) { controlAgent = null; saveControl(); }
       // No Set-Cookie, Location or anything else from the agent reaches the browser.
       const out = { "Cache-Control": "no-store" };
       if (typeof reply.headers["content-type"] === "string") out["Content-Type"] = reply.headers["content-type"];

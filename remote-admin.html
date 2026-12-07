@@ -21,6 +21,9 @@
     <section id="admin-setup" hidden aria-labelledby="setup-title">
       <h2 id="setup-title">Crear el PIN de administrador</h2>
       <p>El PIN tiene de 8 a 64 caracteres. Solo se guarda una versión protegida.</p>
+      <p>Escribe el código de un solo uso. Lo encontrarás en la consola o en el archivo <span id="setup-file" translate="no"></span></p>
+      <label for="setup-code">Código de un solo uso</label>
+      <input id="setup-code" type="text" autocomplete="off" maxlength="64" spellcheck="false">
       <label for="setup-pin">PIN nuevo</label>
       <input id="setup-pin" type="password" autocomplete="new-password" minlength="8" maxlength="64">
       <button id="setup-go" type="button">Crear PIN</button>
