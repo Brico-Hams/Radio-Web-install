@@ -153,3 +153,16 @@ Wenn das Image nicht startet, Akku entfernen und erneut in den Aktualisierungsmo
 
 Bricohams pflegt außerdem ein technisches Dossier und ein Port-Grundgerüst für C-SKY im privaten
 Repository `dm32uv-opengd77-port`. Derzeit wird empfohlen, RadioFoundry zu bauen.
+
+## Bricohams-Paket (`dm32uv-opengd77-port`)
+
+Seit dem 2026-12-07 (PR #7, Commit `a307263`) baut das private Repository `dm32uv-opengd77-port` die Firmware aus
+RadioFoundry, festgelegt auf Commit `a4b7d59`, mit dem echten Target `BOARD=dm32`:
+
+- Das CI erzeugt das rohe `.bin`-Image und den `BFUV32`-Container und prüft den Container mit dem `dry-run`-Modus des
+  Bootloaders, ohne Funkgerät.
+- Das alte OpenGD77-Skelett für C-SKY bleibt eine manuelle Aufgabe und **kann nicht geflasht werden**.
+- Das Paket **enthält den AMBE-Codec nicht**. Für DMR-Sprachbetrieb muss er lokal mit einer kompatiblen
+  Werksfirmware des Funkgeräts selbst kombiniert werden.
+- Das Image behält die RadioFoundry-Oberfläche bei und **wurde noch nicht auf einem physischen Funkgerät getestet**. Vor
+  dem Flashen, mache die Sicherung aus Schritt 0.

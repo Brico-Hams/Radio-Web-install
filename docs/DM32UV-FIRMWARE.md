@@ -153,3 +153,16 @@ quitar la bateria y volver a entrar en modo actualizacion.
 
 Bricohams mantiene ademas un dossier tecnico y un esqueleto de port para C-SKY en el
 repositorio privado `dm32uv-opengd77-port`. La ruta recomendada hoy es compilar RadioFoundry.
+
+## Paquete de Bricohams (`dm32uv-opengd77-port`)
+
+Desde el 2026-12-07 (PR #7, commit `a307263`), el repositorio privado `dm32uv-opengd77-port` construye el firmware a
+partir de RadioFoundry fijado en el commit `a4b7d59`, con el target real `BOARD=dm32`:
+
+- El CI genera la imagen cruda `.bin` y el contenedor `BFUV32`, y comprueba el contenedor con el modo `dry-run` del
+  cargador, sin radio.
+- El esqueleto antiguo de OpenGD77 para C-SKY queda como tarea manual y **no se puede flashear**.
+- El paquete **no incluye el codec AMBE**. Para voz DMR hay que combinarlo en local con un firmware de fabrica
+  compatible de la propia radio.
+- La imagen conserva la interfaz de RadioFoundry y **todavia no se ha probado en una radio fisica**. Antes de
+  flashear, haz la copia del paso 0.
