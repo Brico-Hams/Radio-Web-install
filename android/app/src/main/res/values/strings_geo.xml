@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Geostationary dish pointing (GeoPointingActivity.kt, GeoPointingView.kt, GeoPointing.kt) -->
+    <string name="geo_title">Apuntar parábola (QO-100 / geoestacionario)</string>
+    <string name="geo_help">Azimut (norte verdadero), elevación y giro del LNB para un satélite geoestacionario. QO-100 está a 25,9° E (AMSAT-DL, posición orbital); la longitud es editable. Se calcula en el móvil, sin red.</string>
+    <string name="geo_open_description">Abre el cálculo de apuntado de parábola para QO-100 u otro satélite geoestacionario</string>
+    <string name="geo_sat_longitude">Longitud del satélite (° E, negativo = W)</string>
+    <string name="geo_err_sat_longitude">Longitud del satélite no válida (-180 a 180).</string>
+    <string name="geo_az">Azimut (norte verdadero): %1$s°</string>
+    <string name="geo_az_magnetic">Azimut magnético: %1$s° (declinación %2$s°)</string>
+    <string name="geo_el">Elevación: %1$s°</string>
+    <string name="geo_skew_cw">Giro del LNB: gira el LNB %1$s° en sentido horario visto desde detrás de la parábola</string>
+    <string name="geo_skew_ccw">Giro del LNB: gira el LNB %1$s° en sentido antihorario visto desde detrás de la parábola</string>
+    <string name="geo_skew_note">Valor de partida: ajusta el giro fino buscando la máxima S/N de la baliza</string>
+    <string name="geo_not_visible">No visible: el satélite queda a %1$s° bajo el horizonte desde tu posición, no se puede apuntar desde aquí.</string>
+    <string name="geo_source">Posición orbital: AMSAT-DL (QO-100 a 25,9° E).</string>
+    <string name="geo_clockwise">horario</string>
+    <string name="geo_counterclockwise">antihorario</string>
+    <string name="geo_draw_compass">Azimut</string>
+    <string name="geo_draw_elevation">Elevación</string>
+    <string name="geo_draw_lnb">LNB desde detrás</string>
+    <string name="geo_cd_empty">Dibujo de apuntado: introduce tu posición para verlo.</string>
+    <string name="geo_cd_hidden">Dibujo de apuntado: el satélite no es visible, elevación %1$s°.</string>
+    <string name="geo_cd">Dibujo de apuntado: brújula con azimut %1$s°, elevación %2$s° y LNB girado %3$s° en sentido %4$s visto desde detrás de la parábola.</string>
+</resources>

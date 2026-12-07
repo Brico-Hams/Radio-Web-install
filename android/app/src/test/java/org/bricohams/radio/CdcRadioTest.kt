@@ -182,7 +182,7 @@ class CdcRadioTest {
             activity.findViewById<EditText>(R.id.cat_frequency).setText("436.50000")
             click(activity, "Sintonizar RX (se renueva hasta STOP)")
             waitForUsb(activity)
-            assertTrue(views(activity.window.decorView).filterIsInstance<TextView>().any { it.text.contains("Sintonia activa en 436500000 Hz") })
+            assertTrue(views(activity.window.decorView).filterIsInstance<TextView>().any { it.text.contains("Sintonía activa en 436500000 Hz") })
             val connection = Connection.last
             controller.pause().stop()
             waitForUsb(activity)

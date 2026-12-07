@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Geostationary dish pointing (GeoPointingActivity.kt, GeoPointingView.kt, GeoPointing.kt) -->
+    <string name="geo_title">Dish pointing (QO-100 / geostationary)</string>
+    <string name="geo_help">Azimuth (true north), elevation and LNB skew for a geostationary satellite. QO-100 is at 25.9° E (AMSAT-DL, orbital position); the longitude is editable. Computed on the phone, offline.</string>
+    <string name="geo_open_description">Opens the dish pointing calculator for QO-100 or another geostationary satellite</string>
+    <string name="geo_sat_longitude">Satellite longitude (° E, negative = W)</string>
+    <string name="geo_err_sat_longitude">Invalid satellite longitude (-180 to 180).</string>
+    <string name="geo_az">Azimuth (true north): %1$s°</string>
+    <string name="geo_az_magnetic">Magnetic azimuth: %1$s° (declination %2$s°)</string>
+    <string name="geo_el">Elevation: %1$s°</string>
+    <string name="geo_skew_cw">LNB skew: turn the LNB %1$s° clockwise as seen from behind the dish</string>
+    <string name="geo_skew_ccw">LNB skew: turn the LNB %1$s° counterclockwise as seen from behind the dish</string>
+    <string name="geo_skew_note">Starting value: fine-tune the skew for maximum beacon S/N</string>
+    <string name="geo_not_visible">Not visible: the satellite is %1$s° below the horizon from your position, so you cannot point at it from here.</string>
+    <string name="geo_source">Orbital position: AMSAT-DL (QO-100 at 25.9° E).</string>
+    <string name="geo_clockwise">clockwise</string>
+    <string name="geo_counterclockwise">counterclockwise</string>
+    <string name="geo_draw_compass">Azimuth</string>
+    <string name="geo_draw_elevation">Elevation</string>
+    <string name="geo_draw_lnb">LNB from behind</string>
+    <string name="geo_cd_empty">Pointing drawing: enter your position to see it.</string>
+    <string name="geo_cd_hidden">Pointing drawing: the satellite is not visible, elevation %1$s°.</string>
+    <string name="geo_cd">Pointing drawing: compass with azimuth %1$s°, elevation %2$s° and LNB turned %3$s° %4$s as seen from behind the dish.</string>
+</resources>

@@ -52,7 +52,7 @@ class LiveAudioActivityTest {
             ReflectionHelpers.callInstanceMethod<Unit>(activity, "onRequestPermissionsResult",
                 from(Int::class.javaPrimitiveType, 60), from(Array<String>::class.java, arrayOf(Manifest.permission.RECORD_AUDIO)),
                 from(IntArray::class.java, intArrayOf(PackageManager.PERMISSION_DENIED)))
-            assertTrue(text(activity, "Sin permiso de microfono"))
+            assertTrue(text(activity, "Sin permiso de micrófono"))
             shadowOf(activity).grantPermissions(Manifest.permission.RECORD_AUDIO)
             ReflectionHelpers.callInstanceMethod<Unit>(activity, "onRequestPermissionsResult",
                 from(Int::class.javaPrimitiveType, 60), from(Array<String>::class.java, arrayOf(Manifest.permission.RECORD_AUDIO)),

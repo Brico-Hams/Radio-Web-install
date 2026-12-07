@@ -202,6 +202,49 @@ async function fetchBytes(url, limit) {
   } finally { reader.releaseLock(); }
   return Buffer.concat(chunks).toString("utf8");
 }
+// A country that gains a repeater template after its airport-only file was imported (for example Guernsey, whose Natural
+// Earth regions differ from the OurAirports ones) must keep every airport inside a catalogue region of that template.
+// Airports outside it are re-bound to the nearest template region and keep the original id in sourceRegionId; the
+// airport-only regions[] follow, so the file stays valid with or without the country template.
+function rebindAirportFile(airportFile, template) {
+  const known = new Map(template.regions.map(region => [region.id, region]));
+  const file = { ...airportFile, airports: {} };
+  let changed = 0;
+  for (const [ident, airport] of Object.entries(airportFile.airports)) {
+    const entry = { ...airport };
+    if (!known.has(entry.regionId)) {
+      const target = nearestRegion(template.regions, entry.latitude, entry.longitude);
+      R.assert(target, `Plantilla ${template.country} sin regiones para sus aeropuertos.`);
+      if (!entry.sourceRegionId) entry.sourceRegionId = entry.regionId;
+      entry.regionId = target.id;
+      changed++;
+    }
+    file.airports[ident] = entry;
+  }
+  if (!changed) return null;
+  if (Array.isArray(airportFile.regions)) {
+    const used = new Set(Object.values(file.airports).map(airport => airport.regionId));
+    const regions = new Map(airportFile.regions.filter(region => used.has(region.id)).map(region => [region.id, region]));
+    for (const id of used) if (!regions.has(id)) {
+      const { id: regionId, name, latitude, longitude } = known.get(id);
+      regions.set(id, { id: regionId, name, latitude, longitude });
+    }
+    file.regions = [...regions.values()].sort((a, b) => a.name.localeCompare(b.name, "en"));
+  }
+  R.validateAirportTemplate(file, file.country);
+  return file;
+}
+function nearestRegion(regions, latitude, longitude) {
+  const rad = Math.PI / 180;
+  let best = null, bestDistance = Infinity;
+  for (const region of regions) {
+    if (!Number.isFinite(region.latitude) || !Number.isFinite(region.longitude)) continue;
+    const dLat = (region.latitude - latitude) * rad, dLon = (region.longitude - longitude) * rad;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(latitude * rad) * Math.cos(region.latitude * rad) * Math.sin(dLon / 2) ** 2;
+    if (h < bestDistance) { best = region; bestDistance = h; }
+  }
+  return best;
+}
 async function fetchJSON(url, limit) { return JSON.parse(await fetchBytes(url, limit)); }
 async function main() {
   const airportsOnly = process.argv.includes("--airports-only");
@@ -217,6 +260,14 @@ async function main() {
     for (const file of writable) {
       fs.writeFileSync(path.join(directory, `${file.country}.json`), JSON.stringify(file) + "\n");
       console.log(`${file.country}: ${file.channels.length} FM; ${file.regions.length} regions; ${file.rejected} excluded`);
+      const airportPath = path.join(directory, `${file.country}-airports.json`);
+      if (!AIRPORT_COUNTRIES.includes(file.country) && fs.existsSync(airportPath)) {
+        const rebound = rebindAirportFile(JSON.parse(fs.readFileSync(airportPath, "utf8")), file);
+        if (rebound) {
+          fs.writeFileSync(airportPath, JSON.stringify(rebound) + "\n");
+          console.log(`${file.country}: airports re-bound to the regions of the repeater template`);
+        }
+      }
     }
     for (const entry of coverage.countries.filter(item => item.status !== "ok")) {
       // A stale template of a country that lost its source must not stay next to a "pendiente de fuente" status.
@@ -231,4 +282,4 @@ async function main() {
   }
 }
 if (require.main === module) main().catch(error => { console.error(error); process.exitCode = 1; });
-module.exports = { buildTemplates, coverageReport, buildAirportTemplates, parseCSV, airbandFrequency, geometryContains, fetchJSON, AIRPORT_COUNTRIES };
+module.exports = { buildTemplates, coverageReport, buildAirportTemplates, rebindAirportFile, parseCSV, airbandFrequency, geometryContains, fetchJSON, AIRPORT_COUNTRIES };

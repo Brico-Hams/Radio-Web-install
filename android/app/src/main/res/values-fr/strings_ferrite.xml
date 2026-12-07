@@ -237,4 +237,5 @@
     <string name="rv2_err_not_connected">Pas de connexion avec la station.</string>
     <string name="rv2_err_status_first">Lisez d’abord l’état de la station.</string>
     <string name="rv2_err_freq">Fréquence hors plage.</string>
+        <string name="ferrite_pkg_key_invalid">Clé non valide : il faut 64 caractères hexadécimaux d\'une clé publique Ed25519.</string>
 </resources>

@@ -216,6 +216,27 @@ python -m venv .venv
 .venv\Scripts\python vistas.py
 ```
 
+## Pointing a dish at QO-100 (geostationary satellite)
+
+QO-100 (Es'hail-2) sits fixed in the sky at 25.9° E (AMSAT-DL, orbital position),
+so the dish is pointed only once. RadiCodex calculates it on the phone, offline:
+in Satellites, "Point dish (QO-100 / geostationary)" (Android) and "Radio tools"
+(desktop). The satellite longitude can be edited.
+
+- **Azimuth**: direction in degrees from true north, clockwise. With a compass,
+  apply your local magnetic declination.
+- **Elevation**: height above the horizon. If it is negative, the satellite is not
+  visible from your position (for example, Buenos Aires).
+- **LNB rotation (skew, polarisation offset)**: the angle to turn the LNB about its
+  axis. It is given as magnitude and direction, seen from behind the dish looking
+  at the satellite: positive = clockwise, negative = anticlockwise.
+  Example: Madrid, az 138.8°, el 34.3°, skew −30.3° (anticlockwise).
+
+The calculated value is a **starting point**: fine-tune the rotation for maximum
+beacon S/N. Method: WGS84 vectors (observer on the ellipsoid, satellite 42,164,172 m
+from the centre in the equatorial plane); reference values checked against an
+independent ECEF calculation (±0.3° in az/el, ±0.5° in skew).
+
 ## Safety and legality
 
 - Transmitting requires an amateur radio authorization. Listening does not.

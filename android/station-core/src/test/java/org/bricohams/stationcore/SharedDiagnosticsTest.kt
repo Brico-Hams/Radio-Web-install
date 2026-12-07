@@ -45,13 +45,22 @@ class SharedDiagnosticsTest {
         assertFalse(AnonymousDiagnostics.enabled())
     }
 
+    @Test fun prereleaseVersionNameIsReportedAsItsLeadingTriple() {
+        AnonymousDiagnostics.initialize(RuntimeEnvironment.getApplication(), "station-agent", "1.7.0-beta")
+        assertEquals("1.7.0", inspect().getString("version"))
+        AnonymousDiagnostics.reset()
+        assertThrows(IllegalArgumentException::class.java) {
+            AnonymousDiagnostics.initialize(RuntimeEnvironment.getApplication(), "station-agent", "beta")
+        }
+    }
+
     @Test fun invalidIdentityCannotReplaceOrInitializeAReporter() {
         val context = RuntimeEnvironment.getApplication()
         assertThrows(IllegalArgumentException::class.java) {
             AnonymousDiagnostics.initialize(context, "unrecognized", "0.1.0")
         }
         assertThrows(IllegalArgumentException::class.java) {
-            AnonymousDiagnostics.initialize(context, "station-agent", "0.1.0-private-id")
+            AnonymousDiagnostics.initialize(context, "station-agent", "private-id")
         }
         AnonymousDiagnostics.initialize(context, "station-agent", "0.1.0")
         assertThrows(IllegalArgumentException::class.java) {

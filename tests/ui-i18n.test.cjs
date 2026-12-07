@@ -53,6 +53,19 @@ test("catalog keeps the compass row O|W|O|W used by the satellite radar", () => 
   assert.ok(rows.some(row => row.join("|") === "O|W|O|W"));
 });
 
+test("geostationary pointing strings and skew templates are translated", () => {
+  const tools = read("tools-ui.js") + read("tools-core.js");
+  for (const source of ["Elevación", "Estado", "Nota", "Azimut", "Azimut (norte verdadero)", "Posición no válida: latitud -90..90, longitud -180..180.",
+    "Longitud del satélite no válida (-180 a 180)."]) {
+    assert.ok(tools.includes(source) || source === "Azimut", source);
+    for (const locale of ["en-US", "fr", "de"]) if (source !== "Azimut") assert.notEqual(I.translate(source, locale), source, `${locale}: ${source}`);
+  }
+  const cw = "+5,0°: gira el LNB 5,0° en sentido horario visto desde detrás de la parábola";
+  assert.equal(I.translate(cw, "en-US"), "+5,0°: turn the LNB 5,0° clockwise as seen from behind the dish");
+  assert.equal(I.translate(cw.replace("+", "-").replace("horario", "antihorario"), "fr"),
+    "-5,0° : tournez le LNB de 5,0° dans le sens antihoraire vu de derrière la parabole");
+});
+
 test("dynamic catalog messages preserve parameter values and Spanish is lossless", () => {
   assert.equal(I.translate("  Editando EA5KAO.  ", "en-US"), "  Editing EA5KAO.  ");
   assert.equal(I.translate("3 contactos seleccionados (se conservan entre paginas).", "fr"),
@@ -141,13 +154,14 @@ test("Android packaging and tag release artifacts match the current versionCode"
   assert.match(workflow, /gh release create "\$TAG"[^\n]*--latest=false/);
   assert.match(workflow, /gh release upload radicodex-ota [^\n]*--clobber/);
   for (const kind of ["debug", "androidTest"]) {
-    const name = new RegExp(`radicodex-\\d+\\.\\d+\\.\\d+-${kind}\\.apk`);
+    // The file name carries the real versionName: a fixed old number shipped 1.6.0 as "1.1.0" in v0.10.0.
+    const name = new RegExp(`radicodex-${escaped}-${kind}\\.apk`);
     const fromWorkflow = workflow.match(new RegExp(`upload/(${name.source})`));
     assert.ok(fromWorkflow, `workflow uploads a ${kind} APK`);
     assert.ok(script.includes(fromWorkflow[1]), `script and workflow agree on ${fromWorkflow[1]}`);
   }
-  assert.match(script, /applicationVersion = '\d+\.\d+\.\d+'/);
-  assert.match(script, /applicationVersionCode = \d+\b/);
+  assert.ok(script.includes(`applicationVersion = '${versionName}'`), "build-android.ps1 uses the current versionName");
+  assert.match(script, new RegExp(`applicationVersionCode = ${versionCode}\\b`));
   assert.doesNotMatch(workflow + script, /0\.10\.0-beta|0\.9\.0-beta|0\.8\.0-beta|0\.7\.1-beta/);
   for (const suffix of ["", ".en", ".fr", ".de", ".it"]) {
     const readme = read(`README${suffix}.md`);

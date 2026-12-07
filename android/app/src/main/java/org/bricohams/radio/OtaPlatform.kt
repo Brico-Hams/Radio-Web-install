@@ -161,7 +161,8 @@ object OtaPlatform {
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
-    fun autoCheckEnabled(context: Context) = prefs(context).getBoolean("auto", true)
+    // Off until the user opts in, so a fresh install contacts no server on its own.
+    fun autoCheckEnabled(context: Context) = prefs(context).getBoolean("auto", false)
     fun setAutoCheck(context: Context, value: Boolean) { prefs(context).edit().putBoolean("auto", value).apply() }
     fun meteredAllowed(context: Context) = prefs(context).getBoolean("metered", false)
     fun setMeteredAllowed(context: Context, value: Boolean) { prefs(context).edit().putBoolean("metered", value).apply() }

@@ -269,7 +269,13 @@ class Rt950Activity : LocalizedActivity() {
                 runOnUiThread { if (found.add(address)) devices.addView(Brand.button(this, getString(R.string.rt950_device, address), false) { connectTo(address) }) }
             }
             notice.setText(R.string.rt950_scanning)
-            mainHandler.postDelayed({ stopScan?.invoke(); stopScan = null }, SCAN_MS)
+            val scan = stopScan
+            mainHandler.postDelayed({
+                if (scan != null && stopScan === scan) {
+                    stopScan?.invoke(); stopScan = null
+                    notice.setText(if (found.isEmpty()) R.string.ble_scan_none else R.string.ble_scan_done)
+                }
+            }, SCAN_MS)
         } catch (error: IOException) {
             notice.text = errorText(error)
         }
@@ -584,7 +590,7 @@ class Rt950Activity : LocalizedActivity() {
 
     private fun buildZonePlan(body: LinearLayout) = section(body, R.string.rt950_zp_section) { card ->
         note(card, R.string.rt950_zp_help)
-        zpCountry = spinner(card, R.string.template_country, zpCountries.map { "${it.code} - ${it.name}" })
+        zpCountry = spinner(card, R.string.template_country, zpCountries.map { "${it.code} - ${it.displayName(resources.configuration.locales[0])}" })
         zpRegion = spinner(card, R.string.rt950_zp_region, listOf(getString(R.string.template_all_zones)))
         zpAirports = check(card, R.string.template_airports, true)
         zpPmr = check(card, R.string.template_pmr)

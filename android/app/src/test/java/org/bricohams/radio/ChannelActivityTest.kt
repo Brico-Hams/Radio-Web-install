@@ -46,7 +46,7 @@ class ChannelActivityTest {
             click(activity, "2. Respaldo completo (Flash 2 MiB, 10-20 min)")
             drain(activity)
             assertTrue(text(activity).contains("Conecta primero la radio"))
-            assertTrue(text(activity).contains("Sesion invalidada"))
+            assertTrue(text(activity).contains("Sesión invalidada"))
         } finally { controller.pause().stop().destroy() }
     }
 

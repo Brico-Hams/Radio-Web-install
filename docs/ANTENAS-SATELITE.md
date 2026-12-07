@@ -215,6 +215,27 @@ python -m venv .venv
 .venv\Scripts\python vistas.py
 ```
 
+## Apuntar una parábola a QO-100 (satélite geoestacionario)
+
+QO-100 (Es'hail-2) está fijo en el cielo a 25,9° E (AMSAT-DL, posición orbital),
+así que la parábola se apunta una sola vez. RadiCodex lo calcula en el móvil, sin
+red: en Satélites, «Apuntar parábola (QO-100 / geoestacionario)» (Android) y
+«Herramientas de radio» (escritorio). La longitud del satélite es editable.
+
+- **Azimut**: dirección en grados desde el norte verdadero, en sentido horario.
+  Con brújula, aplica la declinación magnética de tu zona.
+- **Elevación**: altura sobre el horizonte. Si sale negativa, el satélite no es
+  visible desde tu posición (por ejemplo, Buenos Aires).
+- **Giro del LNB (skew, offset de polarización)**: ángulo que debes girar el LNB
+  sobre su eje. Se da como magnitud y sentido, visto desde detrás de la parábola
+  mirando al satélite: positivo = sentido horario, negativo = antihorario.
+  Ejemplo: Madrid, az 138,8°, el 34,3°, skew −30,3° (antihorario).
+
+El valor calculado es **de partida**: ajusta el giro fino buscando la máxima S/N
+de la baliza. Cálculo: vectores WGS84 (observador sobre el elipsoide, satélite a
+42 164 172 m del centro en el plano ecuatorial); valores de referencia contrastados
+con un cálculo ECEF independiente (±0,3° en az/el, ±0,5° en skew).
+
 ## Seguridad y legalidad
 
 - Transmitir exige autorización de radioaficionado. Escuchar no.

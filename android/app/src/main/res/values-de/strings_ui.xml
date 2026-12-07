@@ -145,4 +145,6 @@
     <string name="screen_help_gd77">Zeigt das Display Ihres OpenGD77 und stellt dessen Uhr per USB. Es sendet nicht.</string>
     <string name="screen_help_aprs">APRS-Chat über einen KISS-TNC per Bluetooth oder Netz. Senden heißt senden.</string>
     <string name="screen_help_rotor">Antenne mit dem BricoHams-Rotor per Bluetooth ausrichten. Stellen Sie sicher, dass der Bereich frei ist.</string>
+        <string name="ble_scan_none">Kein Funkgerät gefunden. Schalte Bluetooth am Funkgerät ein und suche erneut.</string>
+        <string name="ble_scan_done">Suche beendet. Wähle ein Funkgerät aus der Liste.</string>
 </resources>
