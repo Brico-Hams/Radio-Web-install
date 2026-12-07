@@ -84,7 +84,7 @@ internal object ErrorRecordDedupe {
 /** Localized text for an error: resource-backed for [LocalizedError], raw diagnostic otherwise. */
 fun Context.errorText(error: Throwable?, fallback: Int = R.string.error_unknown): String {
     if (error != null && ErrorRecordDedupe.shouldRecord("operation_failed", error)) {
-        val severity = if (error is IllegalArgumentException) "warning" else "error"
+        val severity = if (error is LocalizedArgumentException) "warning" else "error"
         AnonymousDiagnostics.record("operation_failed", "native", severity, error)
     }
     return if (error is LocalizedError) error.text.resolve(this) else error?.message ?: getString(fallback)

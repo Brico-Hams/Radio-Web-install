@@ -54,7 +54,7 @@ class AnonymousDiagnosticsTest {
         val controller = Robolectric.buildActivity(AnonymousDiagnosticsActivity::class.java).setup()
         try {
             ErrorRecordDedupe.clear()
-            controller.get().errorText(IllegalArgumentException("bad"))
+            controller.get().errorText(LocalizedArgumentException(UiText(R.string.error_unknown)))
             controller.get().errorText(java.io.IOException("io"))
             val events = JSONObject(inspect()).getJSONArray("events")
             val severities = (0 until events.length()).map { events.getJSONObject(it) }

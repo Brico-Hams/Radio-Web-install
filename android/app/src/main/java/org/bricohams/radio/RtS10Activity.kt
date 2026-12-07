@@ -331,7 +331,7 @@ class RtS10Activity : LocalizedActivity() {
             notice.setText(R.string.rts10_scanning)
             val scan = stopScan
             mainHandler.postDelayed({
-                if (stopScan === scan) {
+                if (scan != null && stopScan === scan) {
                     stopScan?.invoke(); stopScan = null
                     notice.setText(if (found.isEmpty()) R.string.ble_scan_none else R.string.ble_scan_done)
                 }
