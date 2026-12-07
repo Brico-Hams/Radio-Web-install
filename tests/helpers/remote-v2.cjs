@@ -48,7 +48,7 @@ async function fakeRigctld() {
   const rig = {
     freq: 14074000, mode: "USB", passband: 2400, ptt: 0, failFreq: false, log: [], sockets: new Set(),
     levels: { AF: 0.5, RF: 1, RFPOWER: 0.4, PREAMP: 0, ATT: 0, AGC: 2 }, funcs: { NB: 0, NR: 0, TUNER: 0 }, noCaps: false,
-    vfoName: "VFOA", connections: 0, holds: [], pttReply: null, delays: { t: 0, TX: 0 }, errors: { t: null }, nth: [],
+    vfoName: "VFOA", connections: 0, holds: [], pttReply: null, stuckPtt: false, delays: { t: 0, TX: 0 }, errors: { t: null }, nth: [],
     raw: {
       AC: "AC100;", PC: "PC2010;", TX: "TX0;", RI0: "RI00000000;", RM3: "RM3000000;", RM4: "RM4000000;", RM5: "RM5000000;",
       RM6: "RM6000000;", RM7: "RM7000000;", RM8: "RM8201000;"
@@ -81,7 +81,7 @@ async function fakeRigctld() {
     else if (command === "V") rig.vfoName = args[0];
     else if (command === "F") { if (rig.failFreq) return "RPRT -1\n"; rig.freq = Number(args[0]); }
     else if (command === "M") { rig.mode = args[0]; rig.passband = Number(args[1]); }
-    else if (command === "T") rig.ptt = Number(args[0]);
+    else if (command === "T") { if (!(rig.stuckPtt && args[0] === "0")) rig.ptt = Number(args[0]); }
     return "RPRT 0\n";
   }
   const server = net.createServer(socket => {
