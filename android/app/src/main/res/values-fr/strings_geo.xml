@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Geostationary dish pointing (GeoPointingActivity.kt, GeoPointingView.kt, GeoPointing.kt) -->
+    <string name="geo_title">Pointage de la parabole (QO-100 / géostationnaire)</string>
+    <string name="geo_help">Azimut (nord vrai), élévation et rotation du LNB pour un satellite géostationnaire. QO-100 est à 25,9° E (AMSAT-DL, position orbitale) ; la longitude est modifiable. Calcul sur le téléphone, sans réseau.</string>
+    <string name="geo_open_description">Ouvre le calcul de pointage de parabole pour QO-100 ou un autre satellite géostationnaire</string>
+    <string name="geo_sat_longitude">Longitude du satellite (° E, négatif = O)</string>
+    <string name="geo_err_sat_longitude">Longitude du satellite non valide (-180 à 180).</string>
+    <string name="geo_az">Azimut (nord vrai) : %1$s°</string>
+    <string name="geo_az_magnetic">Azimut magnétique : %1$s° (déclinaison %2$s°)</string>
+    <string name="geo_el">Élévation : %1$s°</string>
+    <string name="geo_skew_cw">Rotation du LNB : tournez le LNB de %1$s° dans le sens horaire, vu de derrière la parabole</string>
+    <string name="geo_skew_ccw">Rotation du LNB : tournez le LNB de %1$s° dans le sens antihoraire, vu de derrière la parabole</string>
+    <string name="geo_skew_note">Valeur de départ : affinez la rotation pour le meilleur S/B de la balise</string>
+    <string name="geo_not_visible">Non visible : le satellite est à %1$s° sous l’horizon depuis votre position, pointage impossible d’ici.</string>
+    <string name="geo_source">Position orbitale : AMSAT-DL (QO-100 à 25,9° E).</string>
+    <string name="geo_clockwise">horaire</string>
+    <string name="geo_counterclockwise">antihoraire</string>
+    <string name="geo_draw_compass">Azimut</string>
+    <string name="geo_draw_elevation">Élévation</string>
+    <string name="geo_draw_lnb">LNB vu de derrière</string>
+    <string name="geo_cd_empty">Schéma de pointage : saisissez votre position pour le voir.</string>
+    <string name="geo_cd_hidden">Schéma de pointage : satellite non visible, élévation %1$s°.</string>
+    <string name="geo_cd">Schéma de pointage : boussole avec azimut %1$s°, élévation %2$s° et LNB tourné de %3$s° dans le sens %4$s, vu de derrière la parabole.</string>
+</resources>
