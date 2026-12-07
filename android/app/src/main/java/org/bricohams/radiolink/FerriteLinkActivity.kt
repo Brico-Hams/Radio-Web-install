@@ -139,7 +139,13 @@ class FerriteLinkActivity : FerriteScreen() {
                 }
             }
             notice.setText(R.string.ferrite_scanning)
-            ui.postDelayed({ stopScan?.invoke(); stopScan = null }, SCAN_MS)
+            val scan = stopScan
+            ui.postDelayed({
+                if (scan != null && stopScan === scan) {
+                    stopScan?.invoke(); stopScan = null
+                    notice.setText(if (found.isEmpty()) R.string.ble_scan_none else R.string.ble_scan_done)
+                }
+            }, SCAN_MS)
         } catch (error: IOException) {
             notice.text = errorText(error)
         }

@@ -50,6 +50,19 @@ class AnonymousDiagnosticsTest {
         } finally { controller.pause().stop().destroy() }
     }
 
+    @Test fun errorTextRecordsValidationAsWarningAndOthersAsError() {
+        val controller = Robolectric.buildActivity(AnonymousDiagnosticsActivity::class.java).setup()
+        try {
+            ErrorRecordDedupe.clear()
+            controller.get().errorText(LocalizedArgumentException(UiText(R.string.error_unknown)))
+            controller.get().errorText(java.io.IOException("io"))
+            val events = JSONObject(inspect()).getJSONArray("events")
+            val severities = (0 until events.length()).map { events.getJSONObject(it) }
+                .filter { it.getString("code") == "operation_failed" }.map { it.getString("severity") }
+            assertEquals(listOf("error", "warning"), severities.sorted())
+        } finally { controller.pause().stop().destroy() }
+    }
+
     @Test fun sendingIsDisabledByDefaultAndUnsafeConfigurationIsRejected() {
         val controller = Robolectric.buildActivity(AnonymousDiagnosticsActivity::class.java).setup()
         try {

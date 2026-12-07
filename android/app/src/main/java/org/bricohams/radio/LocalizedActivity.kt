@@ -3,7 +3,9 @@ package org.bricohams.radio
 import android.app.Activity
 import android.content.Context
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.os.Build
+import android.os.LocaleList
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
@@ -26,10 +28,18 @@ object AppLanguage {
         }
     }
 
-    fun localized(context: Context): Context {
+    // App resources reorder the locale list to put their best match (en-US) first, so read the system's own list.
+    fun localized(context: Context, systemLocales: LocaleList = Resources.getSystem().configuration.locales): Context {
         val tag = selected(context)
-        if (tag.isEmpty()) return context
         val configuration = Configuration(context.resources.configuration)
+        if (tag.isEmpty()) {
+            val locales = systemLocales
+            val match = (0 until locales.size()).map { locales[it].language }
+                .firstNotNullOfOrNull { mapOf("es" to "es", "en" to "en-US", "fr" to "fr", "de" to "de")[it] }
+                ?: return context
+            configuration.setLocale(Locale.forLanguageTag(match))
+            return context.createConfigurationContext(configuration)
+        }
         configuration.setLocale(Locale.forLanguageTag(tag))
         return context.createConfigurationContext(configuration)
     }

@@ -1,5 +1,10 @@
 package org.bricohams.radio
 
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.res.Configuration
+import android.content.res.Resources
+import android.os.LocaleList
 import android.widget.Spinner
 import org.junit.Assert.*
 import org.junit.Test
@@ -24,7 +29,7 @@ class AppLanguageTest {
                 assertEquals("Idioma de RadiCodex", context.getString(R.string.language_label))
             }
             AppLanguage.save(context, "")
-            assertSame(context, AppLanguage.localized(context))
+            assertEquals("Idioma de RadiCodex", AppLanguage.localized(context, LocaleList.forLanguageTags("es-ES")).getString(R.string.language_label))
             try {
                 AppLanguage.save(context, "invalid")
                 fail("Unsupported language must be rejected")
@@ -32,6 +37,32 @@ class AppLanguageTest {
                 assertEquals("", AppLanguage.selected(context))
             }
         } finally { AppLanguage.save(context, "") }
+    }
+
+    @Test fun systemLanguageFollowsTheFirstSupportedLocaleOfTheList() {
+        RuntimeEnvironment.setQualifiers("es")
+        val app = RuntimeEnvironment.getApplication()
+        AppLanguage.save(app, "")
+        fun contextFor(tags: String): Context {
+            val configuration = Configuration(app.resources.configuration)
+            configuration.setLocales(LocaleList.forLanguageTags(tags))
+            @Suppress("DEPRECATION")
+            val resources = object : Resources(app.assets, app.resources.displayMetrics, configuration) {
+                override fun getConfiguration() = configuration
+            }
+            return object : ContextWrapper(app) {
+                override fun getResources() = resources
+            }
+        }
+        fun label(tags: String) = AppLanguage.localized(contextFor(tags), LocaleList.forLanguageTags(tags)).getString(R.string.language_label)
+        assertEquals("Idioma de RadiCodex", label("es-ES,en-US"))
+        assertEquals("Langue de RadiCodex", label("fr-FR"))
+        assertEquals("RadiCodex-Sprache", label("ja-JP,de-DE"))
+        // Android hands activities a list reordered to the app's best match (en-US first); the system list must win.
+        assertEquals("Idioma de RadiCodex",
+            AppLanguage.localized(contextFor("en-US,es-ES"), LocaleList.forLanguageTags("es-ES,en-US")).getString(R.string.language_label))
+        val japanese = contextFor("ja-JP")
+        assertSame(japanese, AppLanguage.localized(japanese, LocaleList.forLanguageTags("ja-JP")))
     }
 
     @Test fun selectorAndOtherScreensUseTheSavedLanguage() {

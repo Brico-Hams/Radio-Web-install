@@ -237,4 +237,5 @@
     <string name="rv2_err_not_connected">Nicht mit der Station verbunden.</string>
     <string name="rv2_err_status_first">Lies zuerst den Status der Station.</string>
     <string name="rv2_err_freq">Frequenz außerhalb des Bereichs.</string>
+        <string name="ferrite_pkg_key_invalid">Ungültiger Schlüssel: 64 Hex-Zeichen eines öffentlichen Ed25519-Schlüssels erforderlich.</string>
 </resources>
