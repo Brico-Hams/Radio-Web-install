@@ -440,6 +440,30 @@
       drawCompass(compassBox, data);
     });
 
+    // b2. Geostationary dish pointing (QO-100)
+    const geoCard = add(section("geo", "Apuntar parábola (QO-100 / geoestacionario)", "Azimut (norte verdadero), elevación y giro del LNB para un satélite geoestacionario. QO-100: 25,9° E (AMSAT-DL, posición orbital)."));
+    form(geoCard, {
+      id: "geo", button: "Calcular apuntado",
+      fields: [["lat", "Latitud (-90 a 90)", { value: station ? station.latitude : "" }], ["lon", "Longitud (-180 a 180)", { value: station ? station.longitude : "" }],
+        ["loc", "Locator Maidenhead (opcional)", { type: "text", maxlength: 8, placeholder: "IN80dk" }],
+        ["sat", "Longitud del satélite (° E, negativo = W)", { value: 25.9 }]],
+      run: ({ lat, lon, loc, sat }) => {
+        let latitude = num(lat), longitude = num(lon);
+        if (loc.value.trim()) {
+          const point = R.maidenheadToLatLon(loc.value);
+          latitude = point.latitude; longitude = point.longitude;
+          lat.value = fmt(latitude, 5); lon.value = fmt(longitude, 5); loc.value = "";
+        }
+        const r = R.geoPointing(latitude, longitude, num(sat));
+        if (!r.visible) return [["Azimut", `${fmt(r.azimuth, 1)}°`], ["Elevacion", `${fmt(r.elevation, 1)}°`],
+          ["Estado", "No visible: el satélite está bajo el horizonte desde tu posición."]];
+        const turn = `gira el LNB ${fmt(Math.abs(r.skew), 1)}° en sentido ${r.skew >= 0 ? "horario" : "antihorario"} visto desde detrás de la parábola`;
+        return [["Azimut (norte verdadero)", `${fmt(r.azimuth, 1)}°`], ["Elevacion", `${fmt(r.elevation, 1)}°`],
+          ["Giro del LNB (skew)", `${r.skew >= 0 ? "+" : "-"}${fmt(Math.abs(r.skew), 1)}°: ${turn}`],
+          ["Nota", "Valor de partida: ajusta el giro fino buscando la máxima S/N de la baliza"]];
+      }
+    });
+
     // c. SWR
     const swrCard = add(section("swr", "ROE (relacion de ondas estacionarias)", "Cuanto menor es la ROE, menos potencia vuelve al equipo; hasta 1,5 se considera buena."));
     const swrRows = result => [["ROE", fmt(result.swr, 2)], ["Perdida de retorno", `${fmt(result.returnLossDb, 2)} dB`],

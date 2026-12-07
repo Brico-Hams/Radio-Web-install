@@ -1878,6 +1878,14 @@ Distancia y rumbo|Distance and bearing|Distance et cap|Entfernung und Peilung
 Mi locator|My locator|Mon locator|Mein Locator
 Locator de la otra estacion|Other station’s locator|Locator de l’autre station|Locator der Gegenstation
 Calcular distancia|Calculate distance|Calculer la distance|Entfernung berechnen
+Apuntar parábola (QO-100 / geoestacionario)|Dish pointing (QO-100 / geostationary)|Pointage de la parabole (QO-100 / géostationnaire)|Schüssel ausrichten (QO-100 / geostationär)
+Azimut, elevación y giro del LNB para un satélite geoestacionario. QO-100: 25,9° E (AMSAT-DL, posición orbital).|Azimuth, elevation and LNB skew for a geostationary satellite. QO-100: 25.9° E (AMSAT-DL, orbital position).|Azimut, élévation et rotation du LNB pour un satellite géostationnaire. QO-100 : 25,9° E (AMSAT-DL, position orbitale).|Azimut, Elevation und LNB-Drehung für einen geostationären Satelliten. QO-100: 25,9° E (AMSAT-DL, Orbitposition).
+Longitud del satélite (° E, negativo = W)|Satellite longitude (° E, negative = W)|Longitude du satellite (° E, négatif = O)|Satellitenlänge (° O, negativ = W)
+Locator Maidenhead (opcional)|Maidenhead locator (optional)|Locator Maidenhead (facultatif)|Maidenhead-Locator (optional)
+Calcular apuntado|Calculate pointing|Calculer le pointage|Ausrichtung berechnen
+Azimut (norte verdadero)|Azimuth (true north)|Azimut (nord vrai)|Azimut (rechtweisend Nord)
+Giro del LNB (skew)|LNB skew|Rotation du LNB (skew)|LNB-Drehung (Skew)
+Valor de partida: ajusta el giro fino buscando la máxima S/N de la baliza|Starting value: fine-tune the skew for maximum beacon S/N|Valeur de départ : affinez la rotation pour le meilleur S/B de la balise|Startwert: Drehung fein auf maximales S/N der Bake einstellen
 Camino corto|Short path|Chemin court|Kurzer Weg
 Camino largo|Long path|Chemin long|Langer Weg
 Rumbo|Bearing|Cap|Peilung
