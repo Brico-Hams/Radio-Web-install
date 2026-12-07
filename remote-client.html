@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>RadiCodex - Estaciones remotas guardadas</title>
+  <link rel="stylesheet" href="remote.css">
+  <script src="ui-translations.js" defer></script>
+  <script src="ui-i18n.js" defer></script>
+  <script src="remote-client-ui.js" defer></script>
+</head>
+<body class="admin-page">
+  <main id="main" class="admin">
+    <header>
+      <h1>Estaciones remotas guardadas</h1>
+      <p>Este PC guarda una clave distinta para cada estación. En Windows la clave se protege con DPAPI para tu usuario; en Linux y macOS, en un archivo que solo puede leer tu usuario.</p>
+      <p>En el modo multioperador la transmisión no está disponible: solo se puede escuchar y controlar la radio.</p>
+    </header>
+    <p id="client-status" role="status" aria-live="polite"></p>
+
+    <section aria-labelledby="add-title">
+      <h2 id="add-title">Añadir una estación</h2>
+      <p>Pega el enlace de invitación que te ha dado el administrador de la estación. El enlace es secreto y caduca a los pocos minutos.</p>
+      <label for="add-link">Enlace de invitación</label>
+      <input id="add-link" type="password" autocomplete="off" spellcheck="false" maxlength="1024">
+      <label for="add-label">Nombre de este equipo (opcional)</label>
+      <input id="add-label" type="text" maxlength="40" autocomplete="off">
+      <button id="add-go" type="button">Añadir</button>
+      <div id="add-pending" hidden>
+        <p>Dile este número al administrador para que confirme el alta en su página:</p>
+        <p id="add-number" class="admin-number" translate="no"></p>
+      </div>
+    </section>
+
+    <section aria-labelledby="list-title">
+      <h2 id="list-title">Estaciones</h2>
+      <p id="list-empty" hidden>Todavía no hay estaciones guardadas.</p>
+      <ul id="stations"></ul>
+    </section>
+  </main>
+</body>
+</html>

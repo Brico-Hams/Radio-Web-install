@@ -282,3 +282,34 @@ test("el PIN de configuracion se bloquea tras cinco fallos y los argumentos head
   assert.equal(station.parseHeadlessArgs(["--headless"]).setupPort, 8073);
   assert.throws(() => station.parseHeadlessArgs(["--headless", "--evil"]));
 });
+
+test("modo multioperador (v2): el supervisor no pasa host, TLS ni rele, rechaza ajustes incompatibles y los enlaces no llevan claves", async () => {
+  const { createAgent, agents } = fakeAgent();
+  const { sup, calls, dir } = makeStation({ createAgent, readAccessMode: () => "v2" });
+  await assert.rejects(() => sup.start(station.validateConfig({ radio: "yaesu-ftx-1", port: "COM7" }, catalog)), /red local/);
+  await assert.rejects(() => sup.start(station.validateConfig({ radio: "yaesu-ftx-1", port: "COM7", listen: "lan",
+    relay: { url: "https://relay.example", station: "est1", secret: "s".repeat(32) } }, catalog)), /rele/);
+  assert.equal(calls.length, 0);
+  assert.equal(agents.length, 0);
+  await sup.start(station.validateConfig({ radio: "yaesu-ftx-1", port: "COM7", listen: "lan" }, catalog));
+  const options = agents[0].options;
+  for (const key of ["host", "tls", "relay"]) assert.equal(Object.hasOwn(options, key), false, key);
+  agents[0].spki = "spki-fingerprint";
+  agents[0].server = { address: () => ({ address: "192.168.1.20", port: 8443 }) };
+  const links = sup.status().links;
+  assert.deepEqual(links, { console: ["https://192.168.1.20:8443/"], android: [], relay: null });
+  assert.equal(JSON.stringify(links).includes("tok"), false);
+  await sup.stop();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("modo actual (legacy): el supervisor sigue pasando host, TLS y rele como antes", async () => {
+  const { createAgent, agents } = fakeAgent();
+  const { sup, dir } = makeStation({ createAgent, readAccessMode: () => "legacy" });
+  await sup.start(station.validateConfig({ radio: "yaesu-ftx-1", port: "COM7", listen: "lan" }, catalog));
+  assert.equal(agents[0].options.host, "0.0.0.0");
+  assert.equal(agents[0].options.tls, true);
+  assert.equal(Object.hasOwn(agents[0].options, "relay"), true);
+  await sup.stop();
+  fs.rmSync(dir, { recursive: true, force: true });
+});

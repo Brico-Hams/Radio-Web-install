@@ -549,3 +549,27 @@ Software guards do not replace physical interlocks. Always check RX on the radio
 | Radtel RT-S10 | ble · `Profile.kt` | pending a source | no audio path | no |
 | AnyTone D878 | no connection · `Profile.kt` | pending a source | no audio path | no |
 | KISS TNC | network · `Profile.kt` | pending a source | no audio path | no |
+## Multi-operator v2 mode (phase 1, receive only)
+
+v2 mode lets several operators, each with their own clients (browser, desktop or Android), listen to one or more
+stations. **In phase 1 TX is always off**, even if TX permissions are given or an option is turned on: the agent refuses it
+("TX no disponible en este modo."). Stops (PTT, rotor, accessories) are always accepted from any valid session.
+
+- **Activation.** Done on the station PC, on the local admin page, with an administrator PIN. Activation saves a backup,
+  creates the station with the current radio and leaves TX off.
+- **Current clients lose access.** The owner token and the guest links of the old mode stop working. Each client enrolls
+  again with a one-time link (it expires in 5 minutes) and the administrator checks on the PC that the 6-digit number
+  matches the client's.
+- **Backups.** They are encrypted with a password. By default they do not include the agent's private key.
+- **Restore.** Only on the PC and with the agent stopped. Every client stays suspended until the administrator confirms
+  it, TX stays off, and an old backup does not give access back to a revoked client.
+- **Going back to the old mode.** Restore on the PC the backup made when v2 mode was activated, with TX off. A new
+  owner token is created (the old one is not in the backup) and guests do not come back: invite them again.
+- **Key protection.** Each client has one key per agent that never leaves the device: on Windows it is protected with
+  DPAPI; on Linux and macOS it is in a file only the user can read (0600); on Android it is in the Android Keystore (not
+  exportable). Removing a station deletes its key.
+- **Address change.** The client recognizes the agent by its key, not by its IP. If the address changes, fix it in the
+  client and the enrollment is kept. A device with another key on the old address receives no data.
+- **Warning.** The agent only accepts connections from the subnet of the chosen LAN, but **it does not detect forwarding
+  from another device on that LAN** (for example a router or a PC forwarding ports from the Internet). Do not expose the
+  agent's port outside the LAN.

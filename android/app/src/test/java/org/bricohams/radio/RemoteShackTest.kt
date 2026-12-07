@@ -198,7 +198,8 @@ class RemoteShackBarTest {
             more.performClick()
             val menu = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
             val items = org.robolectric.Shadows.shadowOf(menu).items
-            assertEquals(listOf(activity.getString(R.string.remote_reload), activity.getString(R.string.remote_forget)), items.toList())
+            assertEquals(listOf(activity.getString(R.string.remote_reload), activity.getString(R.string.remote_forget),
+                activity.getString(R.string.remote_stations)), items.toList())
             menu.listView.performItemClick(null, 1, 1)
             val confirm = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
             assertNotNull(RemoteShackStore.load(context))
@@ -215,3 +216,84 @@ class RemoteShackBarTest {
     }
 }
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28], qualifiers = "en-rUS")
+class RemoteShackListTest {
+    private val token = "AbC-_".repeat(8) + "xyz"
+    private val fp = (0 until 32).joinToString(":") { "%02X".format(it * 7) }
+    private val pin = (0 until 32).joinToString(":") { "%02X".format(it * 5) }
+    private val agent = RemoteAgentV2("agt_0123456789abcdef", "Shack", "192.168.1.20", 8443, pin, "cl_abc")
+    private fun views(view: android.view.View): List<android.view.View> = listOf(view) +
+        if (view is android.view.ViewGroup) (0 until view.childCount).flatMap { views(view.getChildAt(it)) } else emptyList()
+
+    private fun waitFor(condition: () -> Boolean) {
+        val until = System.currentTimeMillis() + 5_000
+        while (!condition()) {
+            if (System.currentTimeMillis() > until) throw AssertionError("timed out")
+            Thread.sleep(10)
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        }
+    }
+
+    @Test fun severalStationsShowAnAccessibleListAndRemovingOneDeletesItsKey() {
+        val context = RuntimeEnvironment.getApplication()
+        val keys = FakeKeys().apply { create(agent.agentId) }
+        RemoteShackActivity.keysForTest = keys
+        RemoteShackActivity.transportForTest = RemoteTransportV2 { _, _, _, _, _, _ -> throw java.io.IOException("offline") }
+        assertTrue(RemoteShackStore.save(context, RemotePairing("192.168.1.30", 8443, token, fp)))
+        assertTrue(RemoteShackStore.put(context, agent))
+        val controller = org.robolectric.Robolectric.buildActivity(RemoteShackActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            val minimum = (48 * context.resources.displayMetrics.density).toInt()
+            val buttons = views(activity.window.decorView).filterIsInstance<android.widget.Button>()
+            val direct = activity.getString(R.string.remote_station_direct, "192.168.1.30", 8443)
+            val v2 = activity.getString(R.string.remote_station_v2, agent.hostPort)
+            assertTrue(buttons.any { it.contentDescription == direct })
+            assertTrue(buttons.any { it.contentDescription == v2 })
+            assertTrue(buttons.any { it.contentDescription == activity.getString(R.string.remote_station_address_named, v2) })
+            for (button in buttons) assertTrue(button.text.toString(), button.minHeight >= minimum || button.minimumHeight >= minimum)
+            buttons.single { it.contentDescription == activity.getString(R.string.remote_station_remove_named, v2) }.performClick()
+            org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
+                .getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick()
+            waitFor { RemoteShackStore.agents(context).isEmpty() && keys.removed.contains(agent.agentId) }
+            waitFor { views(activity.window.decorView).filterIsInstance<android.widget.Button>().none { it.contentDescription == v2 } }
+            assertNotNull(RemoteShackStore.load(context))
+        } finally {
+            controller.pause().stop().destroy()
+            RemoteShackActivity.keysForTest = null
+            RemoteShackActivity.transportForTest = null
+        }
+    }
+
+    @Test fun anInvitationIsConfirmedBeforeAnythingIsSavedAndItsCodeIsNotKept() {
+        val context = RuntimeEnvironment.getApplication()
+        val code = "QEFCQ0RFRkdISUpLTE1OTw"
+        val link = "radicodex-remote://pair?v=2&host=192.168.1.20&port=8443#spki=$pin&agent=agt_0123456789abcdef&invite=inv_00112233445566ff&code=$code"
+        val keys = FakeKeys()
+        RemoteShackActivity.keysForTest = keys
+        RemoteShackActivity.transportForTest = RemoteTransportV2 { _, _, _, _, _, _ -> RemoteReplyV2(403, null) }
+        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(link))
+        val controller = org.robolectric.Robolectric.buildActivity(RemoteShackActivity::class.java, intent).setup()
+        try {
+            val activity = controller.get()
+            val texts = views(activity.window.decorView).filterIsInstance<android.widget.TextView>().map { it.text.toString() }
+            assertTrue(texts.any { it == activity.getString(R.string.remote_detected_v2, "192.168.1.20", 8443) })
+            assertTrue(texts.none { it.contains(code) })
+            assertTrue(RemoteShackStore.all(context).isEmpty())
+            views(activity.window.decorView).filterIsInstance<android.widget.Button>()
+                .single { it.text == activity.getString(R.string.remote_enrol) }.performClick()
+            waitFor { keys.removed.size >= 2 }
+            waitFor { views(activity.window.decorView).filterIsInstance<android.widget.TextView>()
+                .any { it.text == activity.getString(R.string.remote_enrol_refused) } }
+            assertTrue(keys.pairs.isEmpty())
+            assertTrue(RemoteShackStore.all(context).isEmpty())
+            val prefs = context.getSharedPreferences("remote-shack-v2", android.content.Context.MODE_PRIVATE).all.values.joinToString()
+            assertFalse(prefs.contains(code))
+        } finally {
+            controller.pause().stop().destroy()
+            RemoteShackActivity.keysForTest = null
+            RemoteShackActivity.transportForTest = null
+        }
+    }
+}

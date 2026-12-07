@@ -1,0 +1,71 @@
+{
+  "testOnly": true,
+  "notes": [
+    "Fake values for automated tests only. Never use them in a real station. The private key was deleted and is not stored anywhere.",
+    "Messages are UTF-8 text. Fields are joined with one line feed (0x0A), without a final one. Every field is printable ASCII without spaces.",
+    "enrollMessage: radicodex-enroll-v2, agentId, spki, inviteId, publicKey, clientNonce.",
+    "statusMessage: radicodex-enroll-status-v2, inviteId, agentId, spki, clientNonce, serverNonce.",
+    "sessionMessage: radicodex-session-v2, challenge, clientId, agentId, spki.",
+    "The fields in messages use exactly the same text as in this file: nonces, challenges and keys stay in base64url there. They are not decoded.",
+    "spki is the pin of the agent key: SHA-256 of its SPKI DER, as 32 uppercase hexadecimal bytes separated by colons.",
+    "publicKey is the client key: SPKI DER of an uncompressed P-256 point (91 bytes), as base64url. Other encodings are refused.",
+    "base64url always means RFC 4648 section 5 without padding, in its canonical form (unused bits are zero).",
+    "The HMAC key is the 16 decoded bytes of code. The client never sends the code.",
+    "proof = base64url(HMAC-SHA256(key, 'client' LF enrollMessage)).",
+    "serverProof = base64url(HMAC-SHA256(key, 'server' LF enrollMessage LF serverNonce)). The client must check it, in constant time, before showing the number.",
+    "number: SHA-256('number' LF enrollMessage LF serverNonce). Read its first 4 bytes as an unsigned big-endian integer, modulo 1000000, as 6 decimal digits with leading zeros. It is text, not a number.",
+    "Signatures: ECDSA P-256 with SHA-256 over the UTF-8 message bytes (hashed once), DER encoded (8 to 72 bytes), as base64url. ECDSA is randomized: verify these signatures, do not compare new ones with them.",
+    "numbers has more compare numbers for the same enrollMessage with other serverNonce values. One of them starts with 0.",
+    "byteLengths gives the decoded size of each base64url value. LF means one 0x0A byte."
+  ],
+  "byteLengths": {
+    "code": 16,
+    "clientNonce": 32,
+    "serverNonce": 32,
+    "challenge": 32,
+    "proof": 32,
+    "serverProof": 32,
+    "publicKey": 91
+  },
+  "input": {
+    "agentId": "agt_0123456789abcdef",
+    "spki": "00:01:02:03:04:05:06:07:08:09:0A:0B:0C:0D:0E:0F:10:11:12:13:14:15:16:17:18:19:1A:1B:1C:1D:1E:1F",
+    "inviteId": "inv_00112233445566ff",
+    "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEdJcHD1W48urjXjeZWK_Yov9EjXg2vzuj5LxHsKVxz6xynSm2A1GyyCdcYfv_PkXSpxitwiS3edu_4JQZOp8lnQ",
+    "clientNonce": "4OHi4-Tl5ufo6err7O3u7_Dx8vP09fb3-Pn6-_z9_v8"
+  },
+  "code": "QEFCQ0RFRkdISUpLTE1OTw",
+  "serverNonce": "YGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn8",
+  "enrollMessage": "radicodex-enroll-v2\nagt_0123456789abcdef\n00:01:02:03:04:05:06:07:08:09:0A:0B:0C:0D:0E:0F:10:11:12:13:14:15:16:17:18:19:1A:1B:1C:1D:1E:1F\ninv_00112233445566ff\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEdJcHD1W48urjXjeZWK_Yov9EjXg2vzuj5LxHsKVxz6xynSm2A1GyyCdcYfv_PkXSpxitwiS3edu_4JQZOp8lnQ\n4OHi4-Tl5ufo6err7O3u7_Dx8vP09fb3-Pn6-_z9_v8",
+  "proof": "w3ihI52mRcig8TmMlgyE1yVMntg2xF-IlRTQTmAYj-k",
+  "serverProof": "tcRS-eUmeL8CEBQoslGVf3Svreq3454oWW0yLYK0m9A",
+  "number": "642041",
+  "numbers": [
+    {
+      "serverNonce": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "number": "490031"
+    },
+    {
+      "serverNonce": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ",
+      "number": "004201"
+    }
+  ],
+  "enrollSignature": "MEUCIQDcFUddwzukjh2l69GRM_xqdn8WZy0uyeXrpY32qlCM9QIgRV0SAqFkQNeaNX54rWJjDwWQ6983vfA4X1RwlNT3Fas",
+  "statusInput": {
+    "inviteId": "inv_00112233445566ff",
+    "agentId": "agt_0123456789abcdef",
+    "spki": "00:01:02:03:04:05:06:07:08:09:0A:0B:0C:0D:0E:0F:10:11:12:13:14:15:16:17:18:19:1A:1B:1C:1D:1E:1F",
+    "clientNonce": "4OHi4-Tl5ufo6err7O3u7_Dx8vP09fb3-Pn6-_z9_v8",
+    "serverNonce": "YGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn8"
+  },
+  "statusMessage": "radicodex-enroll-status-v2\ninv_00112233445566ff\nagt_0123456789abcdef\n00:01:02:03:04:05:06:07:08:09:0A:0B:0C:0D:0E:0F:10:11:12:13:14:15:16:17:18:19:1A:1B:1C:1D:1E:1F\n4OHi4-Tl5ufo6err7O3u7_Dx8vP09fb3-Pn6-_z9_v8\nYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn8",
+  "statusSignature": "MEUCIQCt0J2S93OD0J-rHtGfEgESpW6ojJ8TwGA_M2QLkdiaigIgC4SjbUU9wlmuSoA-FZOOn2uSXY0o5AI2mW8YXMfvg7s",
+  "sessionInput": {
+    "challenge": "oKGio6SlpqeoqaqrrK2ur7CxsrO0tba3uLm6u7y9vr8",
+    "clientId": "cl_fedcba9876543210",
+    "agentId": "agt_0123456789abcdef",
+    "spki": "00:01:02:03:04:05:06:07:08:09:0A:0B:0C:0D:0E:0F:10:11:12:13:14:15:16:17:18:19:1A:1B:1C:1D:1E:1F"
+  },
+  "sessionMessage": "radicodex-session-v2\noKGio6SlpqeoqaqrrK2ur7CxsrO0tba3uLm6u7y9vr8\ncl_fedcba9876543210\nagt_0123456789abcdef\n00:01:02:03:04:05:06:07:08:09:0A:0B:0C:0D:0E:0F:10:11:12:13:14:15:16:17:18:19:1A:1B:1C:1D:1E:1F",
+  "sessionSignature": "MEYCIQDc7oJKCWZd0greOx38_0VAw7PvAcS4CtTzHMb5pl_QwQIhAIq31ws5HSRIciHDBa9BeqQvUc33nfWQjyTQyR4WrNtY"
+}
