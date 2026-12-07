@@ -12,7 +12,7 @@ const { normalizeBands } = require("./remote-ops.cjs");
 const FILE_NAME = "remote-access.json";
 const AUDIT_RETENTION_MS = 365 * 86_400_000;
 // Revoked clients and deleted operators count too, because their keys and IDs stay reserved.
-const LIMITS = Object.freeze({ stations: 32, radios: 32, operators: 500, clients: 1000, audit: 10_000 });
+const LIMITS = Object.freeze({ stations: 32, radios: 32, operators: 500, clients: 1000, audit: 10_000, radioResources: 16 });
 const FLAGS = Object.freeze(["listen", "reserve", "control", "transmit"]);
 const PERMISSION_KEYS = Object.freeze([...FLAGS, "bands", "maxPowerW", "radios"]);
 // 91 bytes of DER as base64url.
@@ -102,6 +102,21 @@ function normalizePermission(value, station) {
 
 // OpenSSL also reads compressed and hybrid points and writes them back unchanged, so besides the round trip only the
 // uncompressed form is accepted: each key has exactly one valid text.
+// `isolated: true` is the administrator's confirmation that the list is complete, so it needs a list.
+const RESERVED_KEYS = Object.freeze(["__proto__", "constructor", "prototype"]);
+const isResourceKey = key => !RESERVED_KEYS.includes(key) && !(key in Object.prototype);
+
+function normalizeRadioResources(value) {
+  check(hasExactly(value, ["resources", "isolated"]) && typeof value.isolated === "boolean");
+  if (value.resources === null) {
+    check(!value.isolated);
+    return { resources: null, isolated: false };
+  }
+  check(isList(value.resources, LIMITS.radioResources) && isUnique(value.resources));
+  check(value.resources.every(resource => matches(resource, /^[a-z0-9-]{1,32}$/)));
+  return { resources: [...value.resources], isolated: value.isolated };
+}
+
 function normalizePublicKey(text) {
   if (!matches(text, P256_SPKI_TEXT)) throw accessError("KEY_INVALID");
   try {
@@ -125,10 +140,18 @@ function validate(data, validKeys) {
 
   const stations = new Map();
   for (const station of data.stations) {
-    check(hasExactly(station, ["id", "name", "timeZone", "radios"]) && isId("sta", station.id) && !stations.has(station.id));
+    check(hasOnly(station, ["id", "name", "timeZone", "radios", "radioResources"]));
+    check(["id", "name", "timeZone", "radios"].every(key => Object.hasOwn(station, key)));
+    check(isId("sta", station.id) && !stations.has(station.id));
     check(normalizeText(station.name) === station.name);
     normalizeTimeZone(station.timeZone);
     check(isList(station.radios, LIMITS.radios) && isUnique(station.radios) && station.radios.every(isRadioId));
+    if (Object.hasOwn(station, "radioResources")) {
+      check(isObject(station.radioResources));
+      for (const [radioId, value] of Object.entries(station.radioResources)) {
+        check(isResourceKey(radioId) && station.radios.includes(radioId) && isDeepStrictEqual(normalizeRadioResources(value), value));
+      }
+    }
     stations.set(station.id, station);
   }
   check(stations.size > 0);
@@ -328,6 +351,25 @@ function createAccessStore({
         operator.permissions = operator.permissions.filter(item => item.stationId !== stationId);
         operator.permissions.push({ stationId, ...normalized });
         return clientsOf(next, operatorId);
+      });
+    },
+
+    // Missing data means "shares with everyone" (resources: null, isolated: false).
+    radioResources(stationId, radioId) {
+      const station = findStation(state, stationId);
+      check(isResourceKey(radioId) && station.radios.includes(radioId));
+      return { radioId, ...structuredClone((isResourceKey(radioId) && Object.hasOwn(station.radioResources ?? {}, radioId) ? station.radioResources[radioId] : { resources: null, isolated: false })) };
+    },
+
+    // Admin-only: nothing but the PC's admin code calls this.
+    setRadioResources(stationId, radioId, value) {
+      const normalized = normalizeRadioResources(value);
+      commit(next => {
+        const station = findStation(next, stationId);
+        check(isResourceKey(radioId) && station.radios.includes(radioId));
+        station.radioResources = { ...(station.radioResources ?? {}), [radioId]: normalized };
+        next.audit.push({ event: "radio-resources", at: now(), stationId: station.id });
+        return [];
       });
     },
 
