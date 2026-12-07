@@ -21,6 +21,7 @@ const { createLeaseIssuer } = require("./remote-lease.cjs");
 const { createControlTable } = require("./remote-control.cjs");
 const { groupsOf, createGroupTx } = require("./remote-resources.cjs");
 const { txPermit: evaluateTxPermit } = require("./remote-txpermit.cjs");
+const { onLocalTx } = require("./remote-priority.cjs");
 const { CENTRAL_ROUTES, V2_PUBLIC_FIELDS } = require("./remote-v2-routes.cjs");
 const remoteWs = require("./remote-ws.cjs");
 const { createRotor, RotorError } = require("./remote-rotor.cjs");
@@ -534,6 +535,11 @@ function createCentral(options = {}) {
   const idleTimers = new Map();
   // Radios whose group has a plug or rotor change in flight: none of them may start to transmit meanwhile.
   const changing = new Map();
+  // In-person TX (PTT the agent did not start): radios keyed now, and radios of an ended episode whose RX is not yet confirmed.
+  const localTx = new Set();
+  const localHold = new Set();
+  const confirming = new Set();
+  const stoppingLocal = new Set();
   const audioSockets = new Set();
   // Accessories and rotors exist only when the station gives a backend; without one every move is denied.
   const rotorBackend = options.rotorService ?? (options.rotor ? createRotor({ config: options.rotor, now: options.now, connect: options.rotorConnect }) : null);
@@ -592,6 +598,8 @@ function createCentral(options = {}) {
   }
 
   async function stopRadio(radioId) {
+    // The in-person radio is never cut: the agent did not key it, so it gets no stop.
+    if (isLocal(radioId)) return { status: 200, body: { ok: true, sent: false, inPerson: true } };
     const reply = await callRadio(radioId, { type: "stop" }, STOP_TIMEOUT_MS);
     if (reply.status === 200) endTx(radioId);
     return reply;
@@ -600,10 +608,72 @@ function createCentral(options = {}) {
   // A stop that was not confirmed may have left the radio keyed: it is blocked (only the administrator unlocks it, after
   // RX is confirmed) and its group stays reserved until the radio reports reception with a new confirmation.
   function holdUnconfirmed(radioId) {
+    // A radio left keyed by an unconfirmed stop is blocked, not in-person.
+    localTx.delete(radioId);
     const holder = control.holder(radioId);
     if (holder) control.finishRelease(holder.clientId, { confirmed: false, controlGen: holder.controlGen });
     const entry = reserved.get(radioId);
     if (entry) entry.unconfirmed = true;
+  }
+
+  const sleepMs = ms => new Promise(resolve => { const timer = setTimeout(resolve, ms); timer.unref?.(); });
+  // A blocked radio (unconfirmed stop) is not in-person TX.
+  const isLocal = id => localTx.has(id) && !control.isBlocked(id);
+  const localBlocked = radioId => groupOf(radioId).some(id => isLocal(id) || localHold.has(id));
+  const localReason = radioId => (groupOf(radioId).some(id => isLocal(id))
+    ? "Hay uso en persona en un equipo de este grupo: la transmisión remota está bloqueada."
+    : "Terminó un uso en persona: se espera la confirmación de recepción del grupo.");
+
+  // Stops what the agent itself keys in the group of an in-person radio; the in-person radio is never touched.
+  function enforceLocal(radioId) {
+    const keyed = new Set([...info].filter(([id, record]) => record.agentTx === true).map(([id]) => id));
+    for (const id of onLocalTx(radioId, { groups: groups(), agentTx: keyed }).stop) {
+      if (stoppingLocal.has(id) || isLocal(id)) continue;
+      stoppingLocal.add(id);
+      stopRadio(id).then(reply => { if (reply.status !== 200) holdUnconfirmed(id); }, () => holdUnconfirmed(id)).finally(() => stoppingLocal.delete(id));
+    }
+  }
+
+  // Two fresh reads on each radio of the group after the episode; only then may remote TX or a control change resume.
+  async function confirmHold(radioId) {
+    if (confirming.has(radioId)) return;
+    confirming.add(radioId);
+    try {
+      while (localHold.has(radioId) && !closing && stateOf(radioId) !== "offline" && stateOf(radioId) !== "unknown") {
+        if (groupOf(radioId).some(id => isLocal(id))) return;
+        const reply = await callRadio(radioId, { type: "confirm-rx" }, CONFIRM_TIMEOUT_MS);
+        if (reply.status === 200 && !groupOf(radioId).some(id => isLocal(id)) && info.get(radioId)?.ptt !== true) {
+          recordOf(radioId).rxAt = monotonic();
+          localHold.delete(radioId);
+          return;
+        }
+        await sleepMs(500);
+      }
+      localHold.delete(radioId);
+    } finally { confirming.delete(radioId); }
+  }
+
+  // The group stays blocked until every member that is online has confirmed RX; an offline member does not release it early.
+  function startLocalHold(radioId) {
+    log(`Fin del uso en persona en el equipo ${radioId}: transmisión remota bloqueada hasta confirmar la recepción.`);
+    for (const id of groupOf(radioId)) {
+      if (stateOf(id) === "offline" || stateOf(id) === "unknown") continue;
+      localHold.add(id);
+      confirmHold(id).catch(() => {});
+    }
+  }
+
+  function watchLocal(radioId) {
+    const record = info.get(radioId);
+    const inPerson = record?.ptt === true && record.agentTx !== true && !control.isBlocked(radioId);
+    if (inPerson && !localTx.has(radioId)) {
+      localTx.add(radioId);
+      localHold.delete(radioId);
+      log(onLocalTx(radioId, { groups: groups(), agentTx: [] }).log);
+    } else if (!inPerson && localTx.delete(radioId) && !control.isBlocked(radioId)) {
+      startLocalHold(radioId);
+    }
+    for (const id of groupOf(radioId)) if (isLocal(id)) { enforceLocal(id); break; }
   }
 
   function dropRadioControl(radioId, reason) {
@@ -618,6 +688,9 @@ function createCentral(options = {}) {
     if (next === "offline" || next === "unknown") {
       const record = info.get(radioId);
       if (record) { record.rawRx = null; record.rxAt = null; }
+      const wasLocal = localTx.delete(radioId);
+      localHold.delete(radioId);
+      if (wasLocal) startLocalHold(radioId);
       dropRadioControl(radioId, next);
       failPending(radioId);
       if (next === "offline") endTx(radioId);
@@ -645,6 +718,7 @@ function createCentral(options = {}) {
     // After an unconfirmed stop the reservation stays until the radio itself reports reception with a new confirmation.
     if (held?.unconfirmed) { if (fresh && message.state === "rx" && !record.ptt && !record.agentTx) endTx(radioId); }
     else if (held?.replied && !record.ptt && !record.agentTx) endTx(radioId);
+    watchLocal(radioId);
   });
 
   // ---- control and connections ----
@@ -683,6 +757,8 @@ function createCentral(options = {}) {
   }
 
   function claimFor(clientId, radioId) {
+    // A control change in a group that had in-person TX waits for the RX confirmation.
+    if (control.holder(radioId)?.clientId !== clientId && localBlocked(radioId)) return { ok: false, reason: "not-controllable" };
     const result = control.claim(clientId, radioId, { stateOf });
     if (result.ok) { leases.grant(radioId, { clientId, controlGen: result.controlGen }); armIdle(clientId); }
     return result;
@@ -700,7 +776,7 @@ function createCentral(options = {}) {
   }
 
   // ---- administration (called by the PC's admin page, never reachable from the network) ----
-  const transmitting = radioId => childStateOf(radioId) === "tx" || reserved.has(radioId) || info.get(radioId)?.ptt === true || info.get(radioId)?.agentTx === true;
+  const transmitting = radioId => childStateOf(radioId) === "tx" || localHold.has(radioId) || reserved.has(radioId) || info.get(radioId)?.ptt === true || info.get(radioId)?.agentTx === true;
   const groupTransmits = members => members.some(transmitting);
 
   const admin = {
@@ -826,6 +902,7 @@ function createCentral(options = {}) {
     const group = groupOf(radioId);
     const blockedIn = members => members.some(id => control.isBlocked(id));
     if (group.some(id => changing.has(id))) return { status: 409, body: { error: "Hay un cambio de accesorios en curso." } };
+    if (localBlocked(radioId)) return { status: 403, body: { error: localReason(radioId) } };
     if (blockedIn(group)) return { status: 409, body: { error: "Equipo bloqueado: el administrador debe desbloquearlo." } };
     if (fields.adminTxEnabled === true) {
       // Fresh reads for the members whose confirmation is old; the stamp is the central's, taken after the reply.
@@ -840,6 +917,7 @@ function createCentral(options = {}) {
     if (!still()) return { status: 401, body: { error: "Sesión no válida." } };
     const current = groupOf(radioId);
     if (current.some(id => changing.has(id))) return { status: 409, body: { error: "Hay un cambio de accesorios en curso." } };
+    if (localBlocked(radioId)) return { status: 403, body: { error: localReason(radioId) } };
     if (blockedIn(current)) return { status: 409, body: { error: "Equipo bloqueado: el administrador debe desbloquearlo." } };
     permission = permissionOf(clientId, radioId);
     if (permission?.listen !== true || permission.control !== true) return { status: 403, body: { error: "Sin permiso." } };
@@ -898,7 +976,7 @@ function createCentral(options = {}) {
   function viewFor(entry) {
     const holder = control.holder(entry.radioId);
     const base = info.get(entry.radioId)?.snapshot ?? {};
-    return { ...base, connected: stateOf(entry.radioId) !== "offline" && base.connected !== false, state: stateOf(entry.radioId), operator: !holder ? null : holder.clientId === entry.clientId ? "me" : "other" };
+    return { ...base, connected: stateOf(entry.radioId) !== "offline" && base.connected !== false, state: stateOf(entry.radioId), operator: !holder ? null : holder.clientId === entry.clientId ? "me" : "other", ...(localBlocked(entry.radioId) ? { inPerson: true } : {}) };
   }
 
   function pushState(entry, force = false) {
@@ -979,6 +1057,14 @@ function createCentral(options = {}) {
         const holder = control.holder(radioId);
         if (holder?.clientId !== clientId) { relay({ status: 200, body: { ok: true } }); return; }
         control.beginSwitch(clientId, holder);
+        if (isLocal(radioId)) {
+          // Nothing the agent keyed is on: the control goes away and the in-person TX is not touched.
+          control.finishRelease(clientId, { confirmed: true, controlGen: holder.controlGen });
+          leases.revoke(radioId);
+          clearIdle(clientId);
+          relay({ status: 200, body: { ok: true, sent: false, inPerson: true } });
+          return;
+        }
         let confirmed = (await call({ route })).status === 200;
         if (confirmed) {
           // Accepting the order is not enough: two fresh reads of the radio must say it is receiving.
@@ -1041,6 +1127,8 @@ function createCentral(options = {}) {
     const plain = body !== null && typeof body === "object" && !Array.isArray(body);
     // Stops are accepted from any valid session, whatever its permission or the TX permit.
     if (!failure && plain && isStop(body)) {
+      // A stop is accepted, but the in-person radio is never given a PTT-off.
+      if (isLocal(radioId) && (body.cmd === "ptt" || body.cmd === "cwstop")) { if (still()) send(response, 200, { ok: true, sent: false, inPerson: true }); else expired(); return; }
       const reply = await call({ route: "POST /api/cmd", body });
       if (reply.status === 200 && body.cmd !== "amp") endTx(radioId);
       if (still()) send(response, reply.status, reply.body ?? {}); else expired();

@@ -1069,8 +1069,13 @@ function createRemoteAgent(options = {}) {
     if (verdict.state === "outside" && !tuning && ((agentTx && rig.ptt) || cwGuard.active())) pttOff("fuera de banda");
   }
 
-  async function pttOff(reason) {
+  // In-person TX (PTT on that the agent did not key, design 16.3) is never cut by the agent; the radio role refuses to touch it.
+  const inPersonTx = () => radioRole && rig.ptt === true && !agentKeyed() && (radioState !== "blocked" || ipcLost) && !emergency;
+
+  // force is for hardware protections only (design 16.3 exception: TX limits are never weakened, so they still cut in-person TX).
+  async function pttOff(reason, { force = false } = {}) {
     keying.clear();
+    if (!force && inPersonTx()) { log(`PTT off omitido (uso en persona): ${reason}`); return false; }
     stopCount += 1;
     log(`PTT off: ${reason}`);
     if (cwGuard.active()) cwHalt();
@@ -1257,7 +1262,8 @@ function createRemoteAgent(options = {}) {
     swrTripped = true;
     accessories.standby("swr");
     setNotice(tuning ? "ROE alta: sintonía cortada" : "ROE alta: transmisión cortada");
-    await pttOff("ROE alta");
+    // Hardware protection: cuts even in-person TX (design 16.3 exception).
+    await pttOff("ROE alta", { force: true });
   }
 
   // Runs on the same serialized rigctld connection; PTT off keeps queue priority, so it waits for at most one meter read.
@@ -1519,6 +1525,7 @@ function createRemoteAgent(options = {}) {
   // A command pending for too long while transmitting means rigctld hung with the radio possibly keyed.
   // With a supervisor (onRigctldHung) it restarts rigctld; otherwise the stop is retried until it gets through.
   function checkHung() {
+    // checkHung is a hardware protection: it still cuts in-person TX (design 16.3 exception).
     if (emergency || closing || !client.connected) return;
     if (!(rig.ptt || agentTx || tune || stopping > 0) || client.oldestPendingMs() <= hangMs) return;
     if (options.onRigctldHung && Date.now() - lastHangAt < hangCooldownMs) return;
@@ -1719,6 +1726,8 @@ function createRemoteAgent(options = {}) {
   // Control taken again meanwhile, or anything keyed meanwhile, is kept.
   async function releaseControl(clientId) {
     if (!holdsControl(clientId)) return true;
+    // In-person TX is not cut: control is simply removed (nothing the agent keyed is on).
+    if (inPersonTx()) { removeControl(); return true; }
     const control = controlGen;
     const starts = keyStarts;
     let rx = { ok: false };
@@ -1738,6 +1747,10 @@ function createRemoteAgent(options = {}) {
     // Stopping CW is never refused.
     if (command.cmd === "cwstop") {
       // In v2 this also sends the general stop, so it works even if the agent did not start the CW.
+      if (inPersonTx()) {
+        if (cwGuard.active()) await cwHalt();
+        return { status: 200, body: { ok: true, sent: false, inPerson: true, state: snapshot(clientId) } };
+      }
       if (v2) await Promise.all([cwHalt(), pttOff("parada de CW")]);
       else await cwHalt();
       return { status: 200, body: { ok: true, state: snapshot(clientId) } };
@@ -1756,6 +1769,10 @@ function createRemoteAgent(options = {}) {
         if (cap === null || command.value > cap + 1e-9) refusal = "Potencia por encima del limite del invitado.";
       }
       if (refusal) return { status: 403, body: { error: refusal } };
+    }
+    // Never convert in-person TX into agent TX.
+    if (radioRole && (command.cmd === "tune" || command.cmd === "cw" || (command.cmd === "ptt" && command.value === true)) && inPersonTx()) {
+      return { status: 409, body: { error: "La radio se está usando en persona." } };
     }
     if (command.cmd === "ptt" && command.value === true && !client.connected) {
       return { status: 503, body: { error: "Radio sin conexion." } };
@@ -1873,7 +1890,8 @@ function createRemoteAgent(options = {}) {
             agentTx = true;
             txStart = now();
             lastBeat = txStart;
-          } else await pttOff("solicitado por el operador");
+          } else if (inPersonTx()) return { status: 200, body: { ok: true, sent: false, inPerson: true, state: snapshot(clientId) } };
+          else await pttOff("solicitado por el operador");
           break;
         default: break;
       }
@@ -1991,9 +2009,10 @@ function createRemoteAgent(options = {}) {
         try { text = await readBody(request); } catch { /* refused below */ }
         if (!stillValid()) { unauthorized(); return; }
         if (text !== "") { send(response, 400, { error: "Esta petición no admite cuerpo." }); return; }
+        const inPerson = inPersonTx();
         const released = await releaseControl(clientId);
         if (!stillValid()) unauthorized();
-        else if (released) send(response, 200, { ok: true });
+        else if (released) send(response, 200, inPerson ? { ok: true, sent: false, inPerson: true } : { ok: true });
         else send(response, 503, { error: "No se ha confirmado la recepción. Se mantiene el control." });
         return;
       }
@@ -2798,6 +2817,7 @@ function createRemoteAgent(options = {}) {
   // Always accepted, whoever is in control and whatever the permit says.
   async function stopFromCentral(message) {
     accessories.standby("operator").catch(() => {});
+    if (inPersonTx()) { replyIpc(message.id, 200, { ok: true, sent: false, inPerson: true }); return; }
     let ok = false;
     try {
       await pttOff("parada del central");
@@ -2876,8 +2896,11 @@ function createRemoteAgent(options = {}) {
         let text = null;
         try { text = await readBody(request); } catch { /* refused below */ }
         if (text !== "") send(captured, 400, { error: "Esta petición no admite cuerpo." });
-        else if (await releaseControl(clientId)) send(captured, 200, { ok: true });
-        else send(captured, 503, { error: "No se ha confirmado la recepción. Se mantiene el control." });
+        else {
+          const inPerson = inPersonTx();
+          if (await releaseControl(clientId)) send(captured, 200, inPerson ? { ok: true, sent: false, inPerson: true } : { ok: true });
+          else send(captured, 503, { error: "No se ha confirmado la recepción. Se mantiene el control." });
+        }
       } else await handleV2Command(request, captured, clientId, { stillValid, unauthorized, forbidden });
     } catch {
       log("Error interno al atender una llamada del central.");
@@ -2923,7 +2946,7 @@ function createRemoteAgent(options = {}) {
     });
     await within((async () => {
       await pttOff("canal interno perdido");
-      confirmed = (await readTxOffConfirmed()).ok;
+      confirmed = inPersonTx() ? false : (await readTxOffConfirmed()).ok;
     })(), RADIO_IPC_STOP_MS);
     await within(close(), RADIO_IPC_CLOSE_MS);
     finish();
