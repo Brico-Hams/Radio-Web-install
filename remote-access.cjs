@@ -6,7 +6,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { isDeepStrictEqual } = require("node:util");
-const { writeAtomic } = require("./remote-files.cjs");
+const { writeAtomic, publishExclusive } = require("./remote-files.cjs");
 const { normalizeBands } = require("./remote-ops.cjs");
 
 const FILE_NAME = "remote-access.json";
@@ -235,7 +235,7 @@ function newId(prefix, randomBytes, existing = []) {
   throw accessError("ID_UNAVAILABLE");
 }
 
-function initAccessStore({ dir, agentName, station, randomBytes = crypto.randomBytes, fsImpl = fs }) {
+function initAccessStore({ dir, agentName, station, randomBytes = crypto.randomBytes, fsImpl = fs, platform = process.platform }) {
   check(isObject(station) && isRadioId(station.radioId));
   const data = {
     version: 2, active: true, agentId: newId("agt", randomBytes), agentName: normalizeText(agentName),
@@ -247,9 +247,10 @@ function initAccessStore({ dir, agentName, station, randomBytes = crypto.randomB
   };
   const { bytes } = prepare(data);
   fsImpl.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const publish = publishExclusive(fsImpl, platform);
   writeAtomic(path.join(dir, FILE_NAME), bytes, (tmp, file) => {
     try {
-      fsImpl.linkSync(tmp, file);
+      publish(tmp, file);
     } catch (error) {
       throw error?.code === "EEXIST" ? accessError("ACCESS_EXISTS") : error;
     }

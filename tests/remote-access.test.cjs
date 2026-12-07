@@ -223,12 +223,20 @@ test("init never overwrites a store that appears meanwhile and cleans up after a
   const dir = path.join(env.dir, "new");
   const file = path.join(dir, FILE);
   const fsImpl = { ...fs, linkSync: (from, to) => { fs.writeFileSync(to, "winner"); return fs.linkSync(from, to); } };
-  assert.throws(() => initAccessStore({ ...env.initOptions, dir, fsImpl }), { code: "ACCESS_EXISTS" });
+  assert.throws(() => initAccessStore({ ...env.initOptions, dir, fsImpl, platform: "linux" }), { code: "ACCESS_EXISTS" });
   assert.equal(fs.readFileSync(file, "utf8"), "winner");
   assert.deepEqual(fs.readdirSync(dir), [FILE]);
   fs.rmSync(file);
   fsImpl.linkSync = () => { throw Object.assign(new Error("boom"), { code: "EIO" }); };
-  assert.throws(() => initAccessStore({ ...env.initOptions, dir, fsImpl }), { code: "EIO" });
+  assert.throws(() => initAccessStore({ ...env.initOptions, dir, fsImpl, platform: "linux" }), { code: "EIO" });
+  assert.deepEqual(fs.readdirSync(dir), []);
+  const winFs = { ...fs, copyFileSync: (from, to, flags) => { fs.writeFileSync(to, "winner"); return fs.copyFileSync(from, to, flags); } };
+  assert.throws(() => initAccessStore({ ...env.initOptions, dir, fsImpl: winFs, platform: "win32" }), { code: "ACCESS_EXISTS" });
+  assert.equal(fs.readFileSync(file, "utf8"), "winner");
+  assert.deepEqual(fs.readdirSync(dir), [FILE]);
+  fs.rmSync(file);
+  winFs.copyFileSync = failure("EIO");
+  assert.throws(() => initAccessStore({ ...env.initOptions, dir, fsImpl: winFs, platform: "win32" }), { code: "EIO" });
   assert.deepEqual(fs.readdirSync(dir), []);
 });
 

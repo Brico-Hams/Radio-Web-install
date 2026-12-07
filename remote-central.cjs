@@ -13,6 +13,7 @@ const http = require("node:http");
 const os = require("node:os");
 const { isValidPort } = require("./remote-station.cjs");
 const { createAccessStore } = require("./remote-access.cjs");
+const { renameWithRetry } = require("./remote-files.cjs");
 const accessBackup = require("./remote-access-backup.cjs");
 const { createAuth } = require("./remote-auth.cjs");
 const { selectLan, inSubnet, createAddressLimiter, createConnectionGuard } = require("./remote-lan.cjs");
@@ -196,7 +197,7 @@ function createSupervisor({
     try {
       fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
       fs.writeFileSync(temp, `${JSON.stringify({ version: 1, entries }, null, 2)}\n`, { mode: 0o600 });
-      fs.renameSync(temp, pidFile);
+      renameWithRetry(fs, temp, pidFile);
       try { fs.chmodSync(pidFile, 0o600); } catch { /* not supported on every platform */ }
     } catch {
       try { fs.rmSync(temp, { force: true }); } catch { /* nothing to clean */ }

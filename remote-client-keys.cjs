@@ -7,7 +7,7 @@ const childProcess = require("node:child_process");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
-const { writeAtomic } = require("./remote-files.cjs");
+const { writeAtomic, publishExclusive } = require("./remote-files.cjs");
 
 const AGENT_ID = /^agt_[0-9a-f]{16}$/;
 const MESSAGES = Object.freeze({
@@ -69,7 +69,7 @@ function createKeyStore({ dir, platform = process.platform, spawn = defaultSpawn
     const der = privateKey.export({ type: "pkcs8", format: "der" });
     const bytes = windows ? Buffer.from(dpapi("Protect", der).toString("base64")) : Buffer.from(privateKey.export({ type: "pkcs8", format: "pem" }));
     try {
-      writeAtomic(file, bytes, fs.linkSync);
+      writeAtomic(file, bytes, publishExclusive());
     } catch (error) {
       if (error?.code === "EEXIST") throw keyError("KEY_EXISTS");
       throw error;

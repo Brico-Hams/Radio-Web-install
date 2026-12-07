@@ -137,15 +137,22 @@ test("create never overwrites an existing identity, even when it appears during 
   const dir = tmpDir();
   const racer = tmpDir();
   const realLink = fs.linkSync;
+  const realCopy = fs.copyFileSync;
   try {
     const winner = tls.ensureStable(racer, { now: T0, ips: ["10.0.0.2"], create: true });
     const file = path.join(dir, IDENTITY);
+    // Mock the call the current OS publishes with, so the same race is tested everywhere.
     fs.linkSync = (from, to) => {
-      fs.copyFileSync(path.join(racer, IDENTITY), to);
+      realCopy(path.join(racer, IDENTITY), to);
       return realLink(from, to);
+    };
+    fs.copyFileSync = (from, to, flags) => {
+      realCopy(path.join(racer, IDENTITY), to);
+      return realCopy(from, to, flags);
     };
     const raced = tls.ensureStable(dir, { now: T0, ips: ["10.0.0.2"], create: true });
     fs.linkSync = realLink;
+    fs.copyFileSync = realCopy;
     assert.equal(raced.spki, winner.spki);
     assert.equal(raced.renewed, false);
     assert.equal(fs.readFileSync(file, "utf8"), fs.readFileSync(path.join(racer, IDENTITY), "utf8"));
@@ -154,6 +161,7 @@ test("create never overwrites an existing identity, even when it appears during 
     assert.equal(again.spki, winner.spki);
   } finally {
     fs.linkSync = realLink;
+    fs.copyFileSync = realCopy;
     fs.rmSync(dir, { recursive: true, force: true });
     fs.rmSync(racer, { recursive: true, force: true });
   }

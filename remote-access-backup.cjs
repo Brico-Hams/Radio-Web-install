@@ -5,7 +5,7 @@
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
-const { writeAtomic } = require("./remote-files.cjs");
+const { writeAtomic, publishExclusive } = require("./remote-files.cjs");
 const { initAccessStore, parseAccessBytes, normalizeText, normalizeTimeZone, FILE_NAME: ACCESS_FILE } = require("./remote-access.cjs");
 const remoteTls = require("./remote-tls.cjs");
 
@@ -95,7 +95,7 @@ function withoutSecrets(name, value) {
 }
 
 function writeNew(file, bytes) {
-  writeAtomic(file, bytes, fs.linkSync);
+  writeAtomic(file, bytes, publishExclusive());
 }
 
 function replaceFile(file, bytes) {

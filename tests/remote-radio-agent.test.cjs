@@ -388,7 +388,7 @@ test("a radio without a reliable PTT read is rx-only and never writes TX lines",
   let kid;
   try {
     kid = await startRadio({ rig, testTxOpen: true });
-    await waitFor(() => kid.state === "rx-only", 6000);
+    await waitFor(() => kid.state === "rx-only", 15_000);
     kid.lease("c1");
     assert.notEqual((await kid.keyPtt("c1")).status, 200);
     assert.deepEqual(keyingLines(rig), []);

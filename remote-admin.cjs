@@ -9,7 +9,7 @@ const fs = require("node:fs");
 const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
-const { writeAtomic } = require("./remote-files.cjs");
+const { writeAtomic, publishExclusive } = require("./remote-files.cjs");
 const { createAccessStore } = require("./remote-access.cjs");
 const accessBackup = require("./remote-access-backup.cjs");
 
@@ -100,7 +100,7 @@ function setPin(dir, pin) {
     if (readAdmin(dir)) throw adminError("PIN_EXISTS", 409);
     const record = await pinRecord(pin);
     try {
-      writeAdmin(dir, { version: 1, pin: record, failures: 0, lockedUntil: 0 }, fs.linkSync);
+      writeAdmin(dir, { version: 1, pin: record, failures: 0, lockedUntil: 0 }, publishExclusive());
     } catch (error) {
       if (error?.code === "EEXIST") throw adminError("PIN_EXISTS", 409);
       throw error;

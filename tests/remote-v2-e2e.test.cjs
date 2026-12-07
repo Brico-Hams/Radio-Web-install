@@ -168,7 +168,8 @@ test("phase 1 end to end: two agents, two operators, three clients, revocation a
     const entry = await two.proc.call("stream", { agentId: a.agentId });
     return entry?.closedAt ? entry : null;
   }, 3000);
-  assert.ok(stream.closedAt >= revokedAt && stream.closedAt - revokedAt < 1000, `the stream closed after ${stream.closedAt - revokedAt} ms`);
+  // closedAt comes from another process: Date.now() can differ by a millisecond or two between processes on Windows.
+  assert.ok(stream.closedAt >= revokedAt - 5 && stream.closedAt - revokedAt < 1000, `the stream closed after ${stream.closedAt - revokedAt} ms`);
   assert.notEqual((await state(two, a)).status, 200);
   assert.equal((await state(one, a)).status, 200);
   assert.equal((await one.proc.call("stream", { agentId: a.agentId })).closedAt, null, "the other client keeps its stream");

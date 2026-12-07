@@ -10,6 +10,7 @@ const os = require("node:os");
 const path = require("node:path");
 const tls = require("node:tls");
 const { Transform } = require("node:stream");
+const { renameWithRetry } = require("./remote-files.cjs");
 
 const STATION_ID = /^[a-z0-9-]{3,32}$/;
 const SESSION_ID = /^[A-Za-z0-9_-]{16,64}$/;
@@ -47,7 +48,7 @@ function writeStations(file, stations) {
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
   const temp = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(temp, `${JSON.stringify({ version: 1, stations }, null, 2)}\n`, { mode: 0o600 });
-  fs.renameSync(temp, file);
+  renameWithRetry(fs, temp, file);
   try { fs.chmodSync(file, 0o600); } catch { /* not supported on every platform */ }
 }
 
