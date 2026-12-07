@@ -767,7 +767,7 @@ function createCentral(options = {}) {
     // A control change in a group that had in-person TX waits for the RX confirmation.
     if (control.holder(radioId)?.clientId !== clientId && localBlocked(radioId)) return { ok: false, reason: "not-controllable" };
     const result = control.claim(clientId, radioId, { stateOf });
-    if (result.ok) { remoteActivity.add(radioId); leases.grant(radioId, { clientId, controlGen: result.controlGen }); armIdle(clientId); }
+    if (result.ok) { leases.grant(radioId, { clientId, controlGen: result.controlGen }); armIdle(clientId); }
     return result;
   }
 

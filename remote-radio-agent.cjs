@@ -3,6 +3,7 @@
 // never reads keys or the access store, and starts and stops its own rigctld on the port the supervisor gives it.
 // It takes no test options: only tests/helpers/remote-radio-agent-test-entry.cjs may accept an open tx-permit.
 const { spawn } = require("node:child_process");
+const net = require("node:net");
 const { createRemoteAgent } = require("./remote-agent.cjs");
 const { loadCatalog, findRadio } = require("./remote-catalog.cjs");
 const { isValidPort, findHamlibBinary } = require("./remote-station.cjs");
@@ -48,7 +49,7 @@ const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 function isLocalExternalHost(host) {
   if (host.toLowerCase() === "localhost") return true;
   const quad = IPV4.exec(host);
-  if (!quad) return false;
+  if (!quad || !net.isIPv4(host) || quad.slice(1).some(octet => /^0\d/.test(octet))) return false;
   const [a, b] = quad.slice(1).map(Number);
   return a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254);
 }
@@ -76,7 +77,7 @@ function parseEndpointSyntax(text) {
   const port = intIn(text.slice(index + 1), 1, 65535);
   if (port === null || host.length > 253 || host.includes(":")) return null;
   const quad = IPV4.exec(host);
-  if (quad) return quad.slice(1).every(octet => Number(octet) <= 255) ? { host, port } : null;
+  if (quad) return net.isIPv4(host) && quad.slice(1).every(octet => Number(octet) <= 255 && !/^0\d/.test(octet)) ? { host, port } : null;
   // A dotted run of digits that is not a valid IPv4 literal is never taken for a hostname.
   if (/^[\d.]+$/.test(host) || !HOSTNAME.test(host)) return null;
   return { host, port };

@@ -124,6 +124,7 @@ La TX sigue cerrada en el uso normal: el permiso de TX solo se abre en las prueb
 | Salto de reloj > 60 s | sin efecto sobre las autorizaciones (reloj monotónico); los avisos por salto quedan para la fase 2b | plan de la fase 2a, «Fase 2b» |
 | Uso en persona: nunca se corta; las protecciones del equipo (ROE alta, `rigctld` colgado) sí cortan | implementado (simulado) | `remote-agent.cjs` (`inPersonTx`, `pttOff`); `tests/remote-priority.test.cjs` |
 | Protección física independiente (§16.2) | el permiso la exige; falta el hardware y la decisión del propietario | `remote-txpermit.cjs` |
+| Antes de abrir la TX (fase 2b) | **pendiente**: guardar en disco la actividad remota y el bloqueo de cada equipo para que sobrevivan a un reinicio del central; soltar el PTT fuera de proceso antes del SIGKILL del agente colgado | `remote-central.cjs` ~`:319`, ~`:406` |
 | Cambio de operador por turno (fase 2b) | **planificado, no implementado** | Traspaso |
 | Prueba con radios reales | **NOT RUN**: necesita permiso del propietario | — |
 

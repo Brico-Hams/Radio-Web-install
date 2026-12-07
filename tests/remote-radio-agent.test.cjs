@@ -593,8 +593,8 @@ test("an external rigctld is accepted only on this machine or the local network"
   for (const good of ["127.0.0.1:4532", "localhost:4532", "192.168.1.20:4532", "10.1.2.3:1", "172.16.0.5:4532", "169.254.1.1:4532"]) {
     assert.ok(parseExternalEndpoint(good), good);
   }
-  for (const bad of ["8.8.8.8:4532", "example.com:4532", "172.32.0.1:4532", "11.0.0.1:4532", "192.169.1.1:4532"]) {
+  for (const bad of ["8.8.8.8:4532", "example.com:4532", "172.32.0.1:4532", "11.0.0.1:4532", "192.169.1.1:4532", "010.1.1.1:4532", "0127.0.0.1:4532"]) {
     assert.equal(parseExternalEndpoint(bad), null, bad);
-    assert.throws(() => parseRadioArgs(["--radio-id", "main", "--config-dir", "C:\\cfg", "--rigctld-external", bad]), /localhost|red local/, bad);
+    assert.throws(() => parseRadioArgs(["--radio-id", "main", "--config-dir", "C:\\cfg", "--rigctld-external", bad]), /localhost|red local|no válido/, bad);
   }
 });

@@ -143,6 +143,16 @@ test("the hold survives a group member going offline", LIMIT, withEnv({ ...SHARE
   await waitFor(async () => { const reply = await env.cmd({ cmd: "ptt", value: true, window: WINDOW, press: 2 }, env.b, { radio: "s2r1" }); return !/persona/.test(reply.json?.error ?? ""); }, 20_000);
 }));
 
+test("a claim and release with no TX leaves the remote-activity flag unset for a restarted child", LIMIT, withEnv({ ...SHARED_TX, supervisor: { backoffMinMs: 200, backoffMaxMs: 200 } }, async env => {
+  const idOf = args => args[args.indexOf("--radio-id") + 1];
+  assert.equal((await env.claim(env.a, "s1r1")).status, 200);
+  assert.equal((await env.release(env.a, "s1r1")).status, 200);
+  const index = env.forks.findIndex(args => idOf(args) === "s1r1");
+  [...env.children][index].kill("SIGKILL");
+  await waitFor(() => env.forks.filter(args => idOf(args) === "s1r1").length >= 2, 15_000);
+  for (const args of env.forks.filter(args => idOf(args) === "s1r1")) assert.ok(!args.includes("--remote-activity"));
+}));
+
 test("the agent stops its own TX on another radio of the group", LIMIT, withEnv(SHARED_TX, async env => {
   assert.equal((await env.ptt(env.a, "s1r1")).status, 200);
   assert.equal(env.rigs.s1r1.ptt, 1);
