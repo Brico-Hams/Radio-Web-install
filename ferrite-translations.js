@@ -75,7 +75,15 @@
       "The time comes from this device (not GPS-verified). Position stays on the device.",
       "L'heure provient de l'appareil (non vérifiée par GPS). La position reste sur l'appareil.",
       "Die Zeit stammt vom Gerät (nicht per GPS verifiziert). Die Position bleibt auf dem Gerät."],
-    ["Saltar al contenido", "Skip to content", "Aller au contenu", "Zum Inhalt springen"]
+    ["Saltar al contenido", "Skip to content", "Aller au contenu", "Zum Inhalt springen"],
+    ["Sin UID de la radio (bootloader) nunca se elige un registro automaticamente: hay que escribir el tipo. Si el .ffw es TX y no consta que la radio fuera TX, esto habilita la transmision y exige una confirmacion adicional. Opcional: el .fbin elegido solo se muestra como referencia (no esta firmado): nunca sustituye la confirmacion.",
+      "Without the radio's UID (bootloader) no record is ever picked automatically: you must type the kind. If the .ffw is TX and there is no record that the radio was TX, this enables transmission and needs an extra confirmation. Optional: the chosen .fbin is only shown for reference (it is unsigned): it never replaces the confirmation.",
+      "Sans l'UID de la radio (bootloader), aucun enregistrement n'est choisi automatiquement : il faut saisir le type. Si le .ffw est TX et rien n'indique que la radio était TX, cela active la transmission et exige une confirmation supplémentaire. Facultatif : le .fbin choisi n'est affiché qu'à titre indicatif (non signé) : il ne remplace jamais la confirmation.",
+      "Ohne UID des Funkgeräts (Bootloader) wird nie automatisch ein Eintrag gewählt: Der Typ muss eingegeben werden. Ist die .ffw TX und nichts belegt, dass das Gerät TX war, aktiviert dies das Senden und verlangt eine zusätzliche Bestätigung. Optional: Die gewählte .fbin wird nur als Hinweis angezeigt (unsigniert): Sie ersetzt nie die Bestätigung."],
+    ["Usar otro adaptador (no CH340)", "Use another adapter (not CH340)", "Utiliser un autre adaptateur (pas CH340)", "Anderen Adapter verwenden (nicht CH340)"],
+    ["Aviso: un cable CAT/PTT puede activar el transmisor al abrir el puerto. Usa solo el cable de programacion.", "Warning: a CAT/PTT cable can key the transmitter when the port opens. Use only the programming cable.", "Attention : un câble CAT/PTT peut activer l'émetteur à l'ouverture du port. Utilisez uniquement le câble de programmation.", "Warnung: Ein CAT/PTT-Kabel kann beim Öffnen des Ports den Sender tasten. Nur das Programmierkabel verwenden."],
+    ["Copia (.fbin) de esta radio", "Backup (.fbin) of this radio", "Sauvegarde (.fbin) de cette radio", "Sicherung (.fbin) dieses Geräts"],
+    ["Confirmacion TX: escribe HABILITAR TRANSMISION", "TX confirmation: type HABILITAR TRANSMISION", "Confirmation TX : saisir HABILITAR TRANSMISION", "TX-Bestätigung: HABILITAR TRANSMISION eingeben"]
   ];
   const target = root.BricohamsUITranslations = root.BricohamsUITranslations || [];
   const known = new Set(target.map(e => e[0]));
