@@ -9,8 +9,30 @@ const { isValidPort, findHamlibBinary } = require("./remote-station.cjs");
 
 const FLAGS = Object.freeze({
   "--radio-id": "radioId", "--config-dir": "configDir", "--rigctld-port": "rigctldPort", "--radio-model": "radioModel",
-  "--rigctld-model": "rigModel", "--rigctld-device": "rigDevice", "--rigctld-baud": "rigBaud"
+  "--rigctld-model": "rigModel", "--rigctld-device": "rigDevice", "--rigctld-baud": "rigBaud", "--rigctld-set-conf": "rigSetConf"
 });
+
+// Only these serial/PTT keys may reach `--set-conf`; values are plain tokens, so nothing can add a flag or a second argument.
+const SET_CONF_KEYS = Object.freeze(new Set([
+  "dtr_state", "rts_state", "ptt_type", "serial_handshake", "data_bits", "stop_bits", "serial_parity",
+  "timeout", "retry", "write_delay", "post_write_delay"
+]));
+const SET_CONF_VALUE = /^[A-Za-z0-9_.]{1,32}$/;
+
+// Accepts "k=v,k=v" or { k: v }; returns the canonical "k=v,k=v" string or null when anything is not allowed.
+function normalizeSetConf(input) {
+  let pairs;
+  if (typeof input === "string") pairs = input.split(",").map(item => item.split("="));
+  else if (input && typeof input === "object" && !Array.isArray(input)) pairs = Object.entries(input).map(([key, value]) => [key, typeof value === "number" ? String(value) : value]);
+  else return null;
+  if (pairs.length === 0 || pairs.length > SET_CONF_KEYS.size) return null;
+  const seen = new Set();
+  for (const pair of pairs) {
+    if (pair.length !== 2 || !SET_CONF_KEYS.has(pair[0]) || seen.has(pair[0]) || typeof pair[1] !== "string" || !SET_CONF_VALUE.test(pair[1])) return null;
+    seen.add(pair[0]);
+  }
+  return pairs.map(([key, value]) => `${key}=${value}`).join(",");
+}
 
 const intIn = (text, min, max) => {
   if (typeof text !== "string" || !/^\d{1,9}$/.test(text)) return null;
@@ -34,6 +56,7 @@ function parseRadioArgs(argv) {
   const port = intIn(args.rigctldPort, 1024, 65535);
   if (port === null) throw new Error("--rigctld-port no válido.");
   let rigctld = null;
+  if (args.rigSetConf !== undefined && args.rigModel === undefined) throw new Error("--rigctld-set-conf necesita --rigctld-model.");
   if (args.rigModel !== undefined || args.rigDevice !== undefined || args.rigBaud !== undefined) {
     const model = intIn(args.rigModel, 1, 99999);
     if (model === null) throw new Error("--rigctld-model no válido.");
@@ -43,15 +66,21 @@ function parseRadioArgs(argv) {
       baud = intIn(args.rigBaud, 300, 4000000);
       if (baud === null) throw new Error("--rigctld-baud no válido.");
     }
-    rigctld = { model, device: args.rigDevice, baud };
+    let setConf = null;
+    if (args.rigSetConf !== undefined) {
+      setConf = normalizeSetConf(args.rigSetConf);
+      if (setConf === null || setConf !== args.rigSetConf) throw new Error("--rigctld-set-conf no válido.");
+    }
+    rigctld = { model, device: args.rigDevice, baud, setConf };
   }
   return { radioId: args.radioId, configDir: args.configDir, rigctldPort: port, radioModel: args.radioModel, rigctld };
 }
 
 // Always listens on 127.0.0.1 only.
-function rigctldArgs({ model, device, baud }, port) {
+function rigctldArgs({ model, device, baud, setConf }, port) {
   const list = ["-m", String(model), "-r", device];
   if (baud) list.push("-s", String(baud));
+  if (setConf) list.push(`--set-conf=${setConf}`);
   list.push("-T", "127.0.0.1", "-t", String(port));
   return list;
 }
@@ -70,6 +99,8 @@ function runRadioAgent({ argv, ipc, exit, extra = {}, spawnProcess = spawn, find
     if (!binary) throw new Error("No se ha encontrado rigctld.");
     rigctld = spawnProcess(binary, rigctldArgs(parsed.rigctld, parsed.rigctldPort), { stdio: "ignore", windowsHide: true, shell: false });
     rigctld.on?.("error", () => {});
+    // The supervisor records this PID so a killed agent cannot leave its rigctld holding the serial port.
+    if (Number.isSafeInteger(rigctld.pid) && rigctld.pid > 1) { try { ipc.send({ type: "rigctld", pid: rigctld.pid }); } catch { /* channel closed */ } }
   }
   const stopRigctld = () => { try { rigctld?.kill(); } catch { /* already gone */ } };
   const agent = createRemoteAgent({
@@ -96,4 +127,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { runRadioAgent, parseRadioArgs };
+module.exports = { runRadioAgent, parseRadioArgs, normalizeSetConf };

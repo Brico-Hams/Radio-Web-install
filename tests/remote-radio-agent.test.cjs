@@ -272,6 +272,28 @@ test("the radio child builds its rigctld command line from validated fields only
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test("rigctld-set-conf reaches the rigctld command line only when it is on the allow-list", () => {
+  const calls = [];
+  const sent = [];
+  const spawnProcess = (command, args) => { calls.push(args); return { pid: 7777, on() {}, kill() {} }; };
+  const dir = radioDir();
+  try {
+    const base = ["--radio-id", "main", "--config-dir", dir, "--rigctld-port", "4600", "--rigctld-model", "1051", "--rigctld-device", "COM5"];
+    const ipc = () => Object.assign(new EventEmitter(), { send: message => sent.push(message) });
+    const run = extraArgs => runRadioAgent({ argv: [...base, ...extraArgs], ipc: ipc(), exit() {}, spawnProcess, findBinary: () => "C:\\hamlib\\rigctld.exe" });
+    run(["--rigctld-set-conf", "dtr_state=OFF,rts_state=OFF"]);
+    assert.deepEqual(calls[0], ["-m", "1051", "-r", "COM5", "--set-conf=dtr_state=OFF,rts_state=OFF", "-T", "127.0.0.1", "-t", "4600"]);
+    assert.deepEqual(sent.filter(message => message.type === "rigctld"), [{ type: "rigctld", pid: 7777 }]);
+    run([]);
+    assert.ok(!calls[1].some(arg => arg.startsWith("--set-conf")));
+    for (const bad of ["a=b c", "x;y", "evil=1", "-T 0.0.0.0", "dtr_state=OFF;calc", "dtr_state=", "dtr_state=OFF,", "dtr_state=OFF,dtr_state=ON", "dtr_state=" + "a".repeat(33), ""]) {
+      assert.throws(() => run(["--rigctld-set-conf", bad]), undefined, bad);
+    }
+    assert.throws(() => runRadioAgent({ argv: ["--radio-id", "main", "--config-dir", dir, "--rigctld-port", "4600", "--rigctld-set-conf", "dtr_state=OFF"], ipc: ipc(), exit() {}, spawnProcess, findBinary: () => "x" }));
+    assert.equal(calls.length, 2);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test("malformed IPC messages never stop the radio child and a stop still works afterwards", { timeout: 25_000 }, async t => {
   await withKid(t, rig => forkRadio({ rig, testTxOpen: true }), async (kid, rig) => {
     await ready(kid);

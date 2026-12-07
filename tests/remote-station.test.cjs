@@ -313,3 +313,52 @@ test("modo actual (legacy): el supervisor sigue pasando host, TLS y rele como an
   await sup.stop();
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test("v2 buildPlan uses the free ports it is given and never 4532/4533", () => {
+  const find = name => `/usr/bin/${name}`;
+  const config = station.validateConfig({ radio: "yaesu-ftx-1", port: "/dev/ttyUSB0", rotor: { id: "hygain-dcu-1", port: "/dev/ttyUSB1" } }, catalog);
+  const plan = station.buildPlan(config, { catalog, find, v2: true, rigPort: 41001, rotorPort: 41002 });
+  assert.deepEqual(plan.rig.args.slice(-4), ["-T", "127.0.0.1", "-t", "41001"]);
+  assert.deepEqual(plan.rotor.args.slice(-4), ["-T", "127.0.0.1", "-t", "41002"]);
+  assert.deepEqual(plan.agent, { rigctldHost: "127.0.0.1", rigctldPort: 41001 });
+  assert.equal(plan.rotorPort, 41002);
+  assert.deepEqual(plan.radios, [{ id: "main", model: 1051, path: "/dev/ttyUSB0", baud: 38400, setConf: "dtr_state=OFF,rts_state=OFF" }]);
+  assert.throws(() => station.buildPlan(config, { catalog, find, v2: true }), /puerto/i);
+  assert.equal(station.buildPlan(config, { catalog, find }).rig.args.at(-1), "4532");
+});
+
+test("v2 config accepts a radios list and rejects bad or duplicated entries", () => {
+  const radios = [{ id: "r1", model: 1051, path: "COM7", baud: 38400, setConf: "dtr_state=OFF" }, { id: "r2", model: 3073, path: "COM8" }];
+  const config = station.validateConfig({ radio: "yaesu-ftx-1", port: "COM7", radios }, catalog);
+  assert.deepEqual(config.radios, [{ id: "r1", model: 1051, path: "COM7", baud: 38400, setConf: "dtr_state=OFF" }, { id: "r2", model: 3073, path: "COM8" }]);
+  assert.equal(Object.hasOwn(station.validateConfig({ radio: "yaesu-ftx-1", port: "COM7" }, catalog), "radios"), false);
+  const plan = station.buildPlan(config, { catalog, find: name => name, v2: true, rigPort: 41001 });
+  assert.deepEqual(plan.radios.map(radio => radio.id), ["r1", "r2"]);
+  const base = { radio: "yaesu-ftx-1", port: "COM7" };
+  for (const bad of [[], "r1", [{ id: "r1", model: 1, path: "COM7" }, { id: "r1", model: 1, path: "COM8" }], [{ id: "a b", model: 1, path: "COM7" }],
+    [{ id: "r1", model: "1051", path: "COM7" }], [{ id: "r1", model: 1, path: "COM7; calc" }], [{ id: "r1", model: 1, path: "COM7", extra: 1 }],
+    [{ id: "r1", model: 1, path: "COM7", setConf: "a;b" }], [{ id: "r1", model: 1, path: "COM7", baud: 5 }]]) {
+    assert.throws(() => station.validateConfig({ ...base, radios: bad }, catalog), /./, JSON.stringify(bad));
+  }
+});
+
+test("v2 station starts rigctld and the agent on free ports, legacy radios list is refused", async () => {
+  const { createAgent, agents } = fakeAgent();
+  const picks = [];
+  let next = 41000;
+  const pickFreePort = async options => { picks.push(options); next += 1; return next; };
+  const { sup, calls, dir } = makeStation({ createAgent, readAccessMode: () => "v2", pickFreePort });
+  const config = station.validateConfig({ radio: "yaesu-ftx-1", port: "COM7", listen: "lan", rotor: { id: "hygain-dcu-1", port: "COM8" } }, catalog);
+  await sup.start(config);
+  assert.deepEqual(calls.map(call => call.args.at(-1)), ["41001", "41002"]);
+  assert.equal(agents[0].options.rigctldPort, 41001);
+  assert.equal(agents[0].options.rotor.port, 41002);
+  assert.ok(picks[0].reserved.includes(config.agentPort) && picks[0].reserved.includes(config.agentPort + 1));
+  assert.deepEqual(picks[1].taken, [41001]);
+  await sup.stop();
+  const legacy = makeStation({ createAgent, readAccessMode: () => "legacy" });
+  await assert.rejects(() => legacy.sup.start(station.validateConfig({ radio: "yaesu-ftx-1", port: "COM7", radios: [{ id: "r1", model: 1, path: "COM7" }] }, catalog)), /multioperador/);
+  assert.equal(legacy.calls.length, 0);
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.rmSync(legacy.dir, { recursive: true, force: true });
+});
