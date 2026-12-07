@@ -8,7 +8,19 @@ const path = require("node:path");
 const childProcess = require("node:child_process");
 const { performance } = require("node:perf_hooks");
 const { normalizeSetConf } = require("./remote-radio-agent.cjs");
+const https = require("node:https");
+const os = require("node:os");
 const { isValidPort } = require("./remote-station.cjs");
+const { createAccessStore } = require("./remote-access.cjs");
+const accessBackup = require("./remote-access-backup.cjs");
+const { createAuth } = require("./remote-auth.cjs");
+const { selectLan, inSubnet, createAddressLimiter, createConnectionGuard } = require("./remote-lan.cjs");
+const remoteTls = require("./remote-tls.cjs");
+const { createLeaseIssuer } = require("./remote-lease.cjs");
+const { createControlTable } = require("./remote-control.cjs");
+const { groupsOf, createGroupTx } = require("./remote-resources.cjs");
+const { txPermit: evaluateTxPermit } = require("./remote-txpermit.cjs");
+const { CENTRAL_ROUTES, V2_PUBLIC_FIELDS } = require("./remote-v2-routes.cjs");
 
 const PID_FILE = "remote-central.pids.json";
 const LOCK_FILE = "remote-central.lock";
@@ -398,4 +410,635 @@ function createSupervisor({
   };
 }
 
-module.exports = { createSupervisor, pickFreePort, ownsProcess, describeProcess, createDescribeProcess, PID_FILE };
+// ---- central process: one TLS entry for every station and one internal agent per radio ----
+const CENTRAL_BODY_LIMIT = 4096;
+const CALL_TIMEOUT_MS = 8000;
+const STOP_TIMEOUT_MS = 6000;
+const CONFIRM_TIMEOUT_MS = 7000;
+const RX_REFRESH_MS = 4000;
+const CONTROL_IDLE_MS = 30_000;
+const STREAMS_PER_CLIENT = 4;
+const MAX_STREAMS = 32;
+const CENTRAL_CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const KEYING_COMMANDS = Object.freeze(["ptt", "tune", "cw", "amp"]);
+const PLAIN_COMMANDS = Object.freeze(["freq", "mode", "step", "vfo", "split", "level", "func"]);
+const NO_PERMISSION = Object.freeze({ listen: false, control: false, transmit: false, bands: [], maxPowerW: null });
+const DEFAULT_RIG_MAX_W = 100;
+const CENTRAL_PORT = 8788;
+// The reserved TX fields are constants in the central. Only a test may replace them, through createCentral's `txPermit`.
+const CLOSED_TX_FIELDS = Object.freeze({ adminTxEnabled: false, physicalProtection: false, noForwardingConfirmed: false });
+// Options that could open TX. No command line, configuration file or `main()` may carry them.
+const TX_OPTION_KEYS = Object.freeze(["fork", "txPermit", "testTxPermit", "txEnabled", "txGate", "allowTx", "allowOpenTxPermit"]);
+const CENTRAL_FLAGS = Object.freeze({ "--config-dir": "configDir", "--port": "port" });
+const CENTRAL_CONFIG_KEYS = Object.freeze(["accessMode", "lanInterface", "radios", "port"]);
+
+function parseCentralArgs(argv) {
+  const args = {};
+  if (!Array.isArray(argv) || argv.length % 2 !== 0) throw new Error("Argumentos del central no válidos.");
+  for (let index = 0; index < argv.length; index += 2) {
+    const key = Object.hasOwn(CENTRAL_FLAGS, argv[index]) ? CENTRAL_FLAGS[argv[index]] : null;
+    if (!key || typeof argv[index + 1] !== "string" || key in args) throw new Error(`Argumento no admitido: ${String(argv[index]).slice(0, 40)}`);
+    args[key] = argv[index + 1];
+  }
+  if (args.port !== undefined) {
+    const port = Number(args.port);
+    if (!/^\d{1,5}$/.test(args.port) || port > 65535) throw new Error("--port no válido.");
+    args.port = port;
+  }
+  return args;
+}
+
+// What the production central takes from the command line and remote-agent.json. A TX-related option stops it.
+function productionOptions(argv, stored = {}) {
+  const args = parseCentralArgs(argv);
+  const source = stored && typeof stored === "object" && !Array.isArray(stored) ? stored : {};
+  for (const key of TX_OPTION_KEYS) {
+    if (Object.hasOwn(source, key)) throw new Error("El central no admite opciones de transmisión.");
+  }
+  const options = { configDir: args.configDir, port: args.port ?? (Number.isInteger(source.port) ? source.port : CENTRAL_PORT) };
+  if (typeof source.lanInterface === "string") options.lanInterface = source.lanInterface;
+  if (Array.isArray(source.radios)) options.radios = source.radios;
+  return options;
+}
+
+function createCentral(options = {}) {
+  const {
+    configDir, log = () => {}, fork, txPermit: txFields, controlIdleMs = CONTROL_IDLE_MS, rigMaxPowerW = DEFAULT_RIG_MAX_W,
+    supervisor: supervisorOptions = {}, authNow = () => performance.now()
+  } = options;
+  if (typeof configDir !== "string" || !configDir) throw new Error("Falta la carpeta de configuración.");
+  if (fork !== undefined && typeof fork !== "function") throw new Error("fork no válido.");
+  if (txFields !== undefined && typeof txFields !== "function") throw new Error("txPermit no válido.");
+  const monotonic = () => performance.now();
+
+  let stored;
+  try { stored = JSON.parse(fs.readFileSync(path.join(configDir, "remote-agent.json"), "utf8")); } catch { stored = null; }
+  if (!stored || typeof stored !== "object" || stored.accessMode !== "v2") throw new Error("El central necesita el modo nuevo (accessMode v2).");
+  if (typeof stored.lanInterface !== "string") throw new Error("lanInterface debe ser un texto.");
+  if (fs.existsSync(path.join(configDir, accessBackup.RESTORE_MARKER))) throw new Error("Hay una restauración pendiente.");
+  const store = createAccessStore({ dir: configDir });
+  const data = store.data();
+
+  // One radio id belongs to one station: the central addresses radios by id alone.
+  const stationOf = new Map();
+  for (const station of data.stations) {
+    for (const radioId of station.radios) {
+      if (stationOf.has(radioId)) throw new Error("Un equipo no puede estar en dos estaciones.");
+      stationOf.set(radioId, station);
+    }
+  }
+  const configured = (Array.isArray(options.radios) ? options.radios : stored.radios ?? []).filter(radio => radio && stationOf.has(radio.id));
+  const supervised = new Set(configured.map(radio => radio.id));
+
+  let lan;
+  try { lan = selectLan((options.interfaces || os.networkInterfaces)(), stored.lanInterface, { allowLoopback: Boolean(options.interfaces) }); } catch (error) { throw new Error(`Red local no válida: ${error.code ?? "LAN"}.`); }
+  const identity = remoteTls.ensureStable(configDir, { ips: [lan.address] });
+  const auth = createAuth({ store, spki: identity.spki, now: authNow, onError: () => log("Error interno de autenticación.") });
+  const publicLimiter = createAddressLimiter({ now: authNow });
+  const guard = createConnectionGuard({ cidr: lan.cidr });
+
+  const supervisor = createSupervisor({ radios: configured, fork, log, configDir, ...supervisorOptions });
+  const leases = createLeaseIssuer({ send: message => { if (!supervisor.send(message.radioId, message)) throw new Error("offline"); } });
+  const control = createControlTable({ now: monotonic });
+  const groups = () => groupsOf([...stationOf].map(([radioId, station]) => {
+    const { resources, isolated } = store.radioResources(station.id, radioId);
+    return { radioId, resources, isolated };
+  }));
+  const groupTx = createGroupTx({ groupsOf: groups, now: monotonic });
+  const info = new Map();
+  const pending = new Map();
+  const reserved = new Map();
+  const streams = new Set();
+  const idleTimers = new Map();
+  let callSeq = 0;
+  let closing = false;
+  let releaseLock = () => {};
+  let stopWatchingStore = null;
+  let stopWatchingEnd = null;
+  let timers = [];
+
+  const stateOf = radioId => (supervised.has(radioId) ? supervisor.stateOf(radioId) : "offline");
+  const recordOf = radioId => { if (!info.has(radioId)) info.set(radioId, { snapshot: null, ptt: false, agentTx: false, rawRx: null, rxAt: null }); return info.get(radioId); };
+  const reservedFields = radioId => {
+    const fields = typeof txFields === "function" ? txFields(radioId) : CLOSED_TX_FIELDS;
+    return fields && typeof fields === "object" ? fields : CLOSED_TX_FIELDS;
+  };
+  const groupOf = radioId => groups().find(members => members.includes(radioId)) ?? [radioId];
+  const states = () => new Map([...stationOf.keys()].map(radioId => [radioId, { state: stateOf(radioId), rxConfirmedAt: info.get(radioId)?.rxAt ?? null }]));
+  const permissionOf = (clientId, radioId) => {
+    try { return store.permissionOf(clientId, stationOf.get(radioId)?.id, radioId); } catch { return null; }
+  };
+  const permissionView = permission => (permission ? {
+    listen: permission.listen === true, control: permission.control === true, transmit: permission.transmit === true,
+    bands: permission.bands, maxPowerW: permission.maxPowerW
+  } : NO_PERMISSION);
+
+  function endTx(radioId) {
+    if (reserved.delete(radioId)) groupTx.end(radioId);
+  }
+
+  function failPending(radioId) {
+    for (const [id, entry] of [...pending]) {
+      if (entry.radioId !== radioId) continue;
+      pending.delete(id);
+      entry.resolve({ status: 503, body: { error: "Equipo no disponible." } });
+    }
+  }
+
+  function callRadio(radioId, message, timeoutMs = CALL_TIMEOUT_MS) {
+    return new Promise(resolve => {
+      callSeq += 1;
+      const id = `c${callSeq}`;
+      const timer = setTimeout(() => { pending.delete(id); resolve({ status: 504, body: { error: "El equipo no responde." } }); }, timeoutMs);
+      timer.unref?.();
+      pending.set(id, { radioId, resolve: value => { clearTimeout(timer); resolve(value); } });
+      if (!supervisor.send(radioId, { ...message, id })) {
+        pending.delete(id);
+        clearTimeout(timer);
+        resolve({ status: 503, body: { error: "Equipo no disponible." } });
+      }
+    });
+  }
+
+  async function stopRadio(radioId) {
+    const reply = await callRadio(radioId, { type: "stop" }, STOP_TIMEOUT_MS);
+    if (reply.status === 200) endTx(radioId);
+    return reply;
+  }
+
+  function dropRadioControl(radioId, reason) {
+    const holder = control.holder(radioId);
+    control.drop(radioId, reason);
+    leases.revoke(radioId);
+    endTx(radioId);
+    if (holder) armIdle(holder.clientId);
+  }
+
+  supervisor.onState((radioId, next) => {
+    if (next === "offline" || next === "unknown") {
+      const record = info.get(radioId);
+      if (record) { record.rawRx = null; record.rxAt = null; }
+      dropRadioControl(radioId, next);
+      failPending(radioId);
+      if (next === "offline") endTx(radioId);
+    } else groupTx.radioAppeared(radioId);
+  });
+
+  supervisor.onMessage((radioId, message) => {
+    if (message.type === "reply") {
+      const entry = pending.get(message.id);
+      if (entry && entry.radioId === radioId) { pending.delete(message.id); entry.resolve({ status: message.status, body: message.body }); }
+      return;
+    }
+    if (message.type !== "state") return;
+    const record = recordOf(radioId);
+    // The agent's own clock is not trusted for freshness: a new confirmation is stamped with the central's monotonic clock.
+    if (Number.isFinite(message.rxConfirmedAt) && message.rxConfirmedAt !== record.rawRx) { record.rawRx = message.rxConfirmedAt; record.rxAt = monotonic(); }
+    record.snapshot = message.snapshot && typeof message.snapshot === "object" ? message.snapshot : null;
+    record.ptt = message.ptt === true;
+    record.agentTx = message.agentTx === true;
+    if (reserved.get(radioId)?.replied && !record.ptt && !record.agentTx) endTx(radioId);
+  });
+
+  // ---- control and connections ----
+  const streamCount = clientId => [...streams].filter(entry => entry.clientId === clientId).length;
+
+  function clearIdle(clientId) {
+    clearTimeout(idleTimers.get(clientId));
+    idleTimers.delete(clientId);
+  }
+
+  // Control lasts while the client has a live event stream, even if it only listens; 30 s without one withdraws it.
+  function armIdle(clientId) {
+    clearIdle(clientId);
+    if (closing || !control.radioOf(clientId) || streamCount(clientId) > 0) return;
+    const timer = setTimeout(() => { idleTimers.delete(clientId); dropClient(clientId, "idle").catch(() => {}); }, controlIdleMs);
+    timer.unref?.();
+    idleTimers.set(clientId, timer);
+  }
+
+  // The PTT is released and the stop sent before the control is taken away.
+  async function dropClient(clientId, reason) {
+    const radioId = control.radioOf(clientId);
+    if (!radioId) return;
+    const holder = control.holder(radioId);
+    await stopRadio(radioId);
+    if (control.holder(radioId)?.controlGen !== holder.controlGen) return;
+    control.drop(radioId, reason);
+    leases.revoke(radioId);
+    endTx(radioId);
+    clearIdle(clientId);
+    log(`Control retirado en el equipo ${radioId} (${reason}).`);
+  }
+
+  function claimFor(clientId, radioId) {
+    const result = control.claim(clientId, radioId, { stateOf });
+    if (result.ok) { leases.grant(radioId, { clientId, controlGen: result.controlGen }); armIdle(clientId); }
+    return result;
+  }
+
+  // The administrator unlocks a radio only after two fresh reads confirm reception.
+  async function unlock(radioId) {
+    if (!stationOf.has(radioId)) return false;
+    const reply = await callRadio(radioId, { type: "confirm-rx" }, CONFIRM_TIMEOUT_MS);
+    if (reply.status !== 200) return false;
+    recordOf(radioId).rxAt = monotonic();
+    control.clearBlocked(radioId);
+    return true;
+  }
+
+  // ---- HTTP ----
+  const send = (response, status, body, headers = {}) => {
+    const payload = typeof body === "string" ? body : JSON.stringify(body);
+    response.writeHead(status, { "Content-Type": typeof body === "string" ? "text/plain; charset=utf-8" : "application/json; charset=utf-8", ...headers });
+    response.end(payload);
+  };
+  const forbid = response => send(response, 403, { error: "Sin permiso." });
+  const hasExactly = (value, keys) => value !== null && typeof value === "object" && !Array.isArray(value) &&
+    Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
+
+  function readBody(request) {
+    return new Promise((resolve, reject) => {
+      const tooBig = () => reject(Object.assign(new Error("Cuerpo demasiado grande."), { status: 413 }));
+      if (Number(request.headers["content-length"]) > CENTRAL_BODY_LIMIT) { request.resume(); tooBig(); return; }
+      let size = 0;
+      let rejected = false;
+      const chunks = [];
+      request.on("data", chunk => {
+        size += chunk.length;
+        if (size > CENTRAL_BODY_LIMIT) { if (!rejected) { rejected = true; tooBig(); } return; }
+        chunks.push(chunk);
+      });
+      request.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+      request.on("error", reject);
+    });
+  }
+
+  async function readJson(request) {
+    if (!/^application\/json\s*(?:;|$)/i.test(request.headers["content-type"] || "")) throw Object.assign(new Error("Se requiere application/json."), { status: 415 });
+    const text = await readBody(request);
+    try { return JSON.parse(text); } catch { throw Object.assign(new Error("JSON no valido."), { status: 400 }); }
+  }
+
+  function identify(request, url) {
+    if (closing) return null;
+    const header = request.headers.authorization;
+    let token = /^Bearer (\S+)$/.exec(header ?? "")?.[1];
+    if (header === undefined && request.method === "GET" && url.pathname === "/api/events") {
+      const supplied = url.searchParams.getAll("token");
+      if (supplied.length === 1) [token] = supplied;
+    }
+    return auth.authenticate(token);
+  }
+
+  // Decided by the socket that received the request, never by anything the client sends.
+  const entryOf = socket => (inSubnet(socket.remoteAddress, lan.cidr) ? "lan" : "other");
+
+  async function handlePublic(request, response, route) {
+    if (!publicLimiter.allow(request.socket.remoteAddress)) { send(response, 429, { error: "Demasiadas peticiones." }); return; }
+    let body;
+    try { body = await readJson(request); } catch (error) { send(response, error.status || 400, { error: error.status ? error.message : "Cuerpo no valido." }); return; }
+    const fields = V2_PUBLIC_FIELDS[route];
+    if (!hasExactly(body, fields) || fields.some(field => typeof body[field] !== "string")) { send(response, 400, { error: "Cuerpo no valido." }); return; }
+    try {
+      let result;
+      if (route === "POST /api/v2/enroll/start") result = auth.startEnroll(body);
+      else if (route === "POST /api/v2/enroll/status") result = auth.enrollStatus(body);
+      else if (route === "POST /api/v2/session/challenge") result = auth.challenge(body.clientId);
+      else result = auth.openSession(body);
+      const { expiresAt, ...reply } = result;
+      if (expiresAt !== undefined) reply.expiresInMs = Math.max(0, Math.floor(expiresAt - authNow())) || 0;
+      send(response, 200, reply);
+    } catch (error) {
+      if (["INVITE_INVALID", "LOGIN_REFUSED"].includes(error?.code)) { send(response, 403, { error: "Solicitud rechazada." }); return; }
+      log("Error interno en una petición de acceso.");
+      send(response, 500, { error: "Error interno." });
+    }
+  }
+
+  // `?radio=<id>`. Without it only an agent with a single radio answers, so phase 1 clients keep working.
+  function resolveRadio(url) {
+    const asked = url.searchParams.getAll("radio");
+    if (asked.length > 1) return { status: 400, error: "Equipo no válido." };
+    if (asked.length === 1) return stationOf.has(asked[0]) ? { radioId: asked[0] } : { status: 404, error: "Equipo no encontrado." };
+    return stationOf.size === 1 ? { radioId: [...stationOf.keys()][0] } : { status: 400, error: "Falta el equipo." };
+  }
+
+  const bandName = (permission, freq) => (Number.isFinite(freq) ? permission?.bands?.find(band => freq >= band.minHz && freq <= band.maxHz)?.name ?? null : null);
+
+  // Order matters: nothing between the reservation and the permit awaits, so two requests cannot both reserve a group.
+  async function keyRadio(clientId, who, radioId, permission, body, request) {
+    const fields = reservedFields(radioId);
+    const group = groupOf(radioId);
+    if (fields.adminTxEnabled === true) {
+      // Fresh reads for the members whose confirmation is old; the stamp is the central's, taken after the reply.
+      await Promise.all(group.map(async id => {
+        const record = info.get(id);
+        if (stateOf(id) !== "rx" || (record?.rxAt != null && monotonic() - record.rxAt < RX_REFRESH_MS)) return;
+        const reply = await callRadio(id, { type: "confirm-rx" }, CONFIRM_TIMEOUT_MS);
+        if (reply.status === 200) recordOf(id).rxAt = monotonic();
+      }));
+    }
+    const probe = groupTx.check(radioId, states());
+    let began = false;
+    let verdict = null;
+    let result;
+    if (probe.reason === "ALREADY_TRANSMITTING") result = { ok: true };
+    else { result = groupTx.tryBegin(radioId, states()); began = result.ok; }
+    const snapshot = info.get(radioId)?.snapshot;
+    const holder = control.holder(radioId);
+    verdict = evaluateTxPermit({
+      radio: fields, groupShared: group.length > 1, entry: entryOf(request.socket),
+      client: { active: true, id: clientId, operatorId: who.operatorId }, controlHolder: holder?.clientId ?? null,
+      permission: { transmit: permission?.transmit, bands: (permission?.bands ?? []).map(band => band.name), maxPowerW: permission?.maxPowerW },
+      request: { band: bandName(permission, snapshot?.freq), powerW: Number.isFinite(snapshot?.levels?.rfpower) ? snapshot.levels.rfpower * rigMaxPowerW : rigMaxPowerW },
+      groupTx: result,
+      // The internal agent applies its own guards to the command itself.
+      existingGuards: null
+    });
+    if (verdict !== null) {
+      if (began) groupTx.end(radioId);
+      return { status: 403, body: { error: verdict } };
+    }
+    if (began) reserved.set(radioId, { replied: false });
+    const give = supervisor.send(radioId, { type: "tx-permit", radioId, verdict: null });
+    if (!give) { if (began) endTx(radioId); return { status: 503, body: { error: "Equipo no disponible." } }; }
+    const reply = await callRadio(radioId, { type: "call", route: "POST /api/cmd", clientId, permission: permissionView(permission), body });
+    if (reply.status !== 200) { if (began) endTx(radioId); }
+    else if (reserved.has(radioId)) reserved.get(radioId).replied = true;
+    return reply;
+  }
+
+  function startStream(response, clientId, radioId) {
+    const own = [...streams].filter(entry => entry.clientId === clientId);
+    for (const entry of own.slice(0, Math.max(0, own.length - STREAMS_PER_CLIENT + 1))) closeStream(entry);
+    if (streams.size >= MAX_STREAMS) { send(response, 429, { error: "Demasiadas conexiones." }); return; }
+    response.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", Connection: "keep-alive", "X-Accel-Buffering": "no" });
+    const entry = { response, clientId, radioId, last: "" };
+    streams.add(entry);
+    clearIdle(clientId);
+    response.on("close", () => { streams.delete(entry); armIdle(clientId); });
+    response.write("retry: 1000\n\n");
+    pushState(entry, true);
+  }
+
+  function closeStream(entry) {
+    streams.delete(entry);
+    entry.response.destroy();
+  }
+
+  function viewFor(entry) {
+    const holder = control.holder(entry.radioId);
+    const base = info.get(entry.radioId)?.snapshot ?? {};
+    return { ...base, connected: stateOf(entry.radioId) !== "offline" && base.connected !== false, state: stateOf(entry.radioId), operator: !holder ? null : holder.clientId === entry.clientId ? "me" : "other" };
+  }
+
+  function pushState(entry, force = false) {
+    if (permissionOf(entry.clientId, entry.radioId)?.listen !== true) { closeStream(entry); return; }
+    const text = JSON.stringify(viewFor(entry));
+    if (!force && text === entry.last) return;
+    entry.last = text;
+    try { entry.response.write(`data: ${text}\n\n`); } catch { closeStream(entry); }
+  }
+
+  async function handleApi(request, response, url) {
+    const route = `${request.method} ${url.pathname}`;
+    const need = Object.hasOwn(CENTRAL_ROUTES, route) ? CENTRAL_ROUTES[route] : null;
+    if (need === "public") { await handlePublic(request, response, route); return; }
+    const who = identify(request, url);
+    if (!who) { send(response, 401, { error: "Sesión no válida." }, { "WWW-Authenticate": "Bearer" }); return; }
+    const { clientId } = who;
+    if (need === null) { forbid(response); return; }
+    const still = () => identify(request, url)?.clientId === clientId;
+    const expired = () => send(response, 401, { error: "Sesión no válida." }, { "WWW-Authenticate": "Bearer" });
+
+    if (route === "GET /api/v2/stations") {
+      const stations = [];
+      for (const station of store.data().stations) {
+        const radios = station.radios.filter(radioId => permissionOf(clientId, radioId)?.listen === true);
+        if (radios.length) stations.push({ id: station.id, name: station.name, timeZone: station.timeZone, radios, radioStates: radios.map(id => ({ id, state: stateOf(id) })) });
+      }
+      send(response, 200, { agentId: data.agentId, agentName: data.agentName, stations });
+      return;
+    }
+
+    const target = resolveRadio(url);
+    if (target.error) { send(response, target.status, { error: target.error }); return; }
+    const { radioId } = target;
+    const permission = permissionOf(clientId, radioId);
+    if (need === "listen" && permission?.listen !== true) { forbid(response); return; }
+    const call = (extra = {}) => callRadio(radioId, { type: "call", clientId, permission: permissionView(permission), ...extra });
+    const relay = reply => (still() ? send(response, reply.status, reply.body ?? {}) : expired());
+
+    switch (route) {
+      case "GET /api/state": relay(await call({ route })); return;
+      case "GET /api/config":
+        send(response, 200, { callsign: "", radioScope: "none", audio: { rx: false, tx: false }, keying: "window" });
+        return;
+      case "GET /api/me":
+        send(response, 200, { role: "client", label: store.getClient(clientId)?.label ?? "", radio: radioId, listen: true, control: permission.control === true, transmit: false, bands: [], maxPowerW: null });
+        return;
+      case "GET /api/radios": {
+        const visible = [...stationOf.keys()].filter(id => stationOf.get(id) === stationOf.get(radioId) && permissionOf(clientId, id)?.listen === true);
+        send(response, 200, { radios: visible.map(id => ({ id, label: id, connected: stateOf(id) !== "offline", busy: control.holder(id) !== null, transmitting: stateOf(id) === "tx" })) });
+        return;
+      }
+      case "GET /api/events": startStream(response, clientId, radioId); return;
+      case "POST /api/heartbeat": {
+        let body;
+        try { const text = await readBody(request); body = text === "" ? undefined : JSON.parse(text); } catch { send(response, 400, { error: "Cuerpo no valido." }); return; }
+        const holder = control.holder(radioId);
+        if (holder && holder.clientId !== clientId) { send(response, 409, { error: "Otro operador tiene el control." }); return; }
+        relay(await call({ route, body }));
+        return;
+      }
+      case "POST /api/v2/control/claim": {
+        if (permission?.listen !== true || permission.control !== true) { forbid(response); return; }
+        if ((await readBody(request)) !== "") { send(response, 400, { error: "Esta petición no admite cuerpo." }); return; }
+        const result = claimFor(clientId, radioId);
+        if (!still()) { expired(); return; }
+        if (result.ok) send(response, 200, { ok: true, radio: radioId, controlGen: result.controlGen });
+        else send(response, 409, { error: result.reason === "not-controllable" ? "El equipo no se puede controlar ahora." : "Otro operador tiene el control o ya controlas otro equipo." });
+        return;
+      }
+      case "POST /api/v2/control/release": {
+        if ((await readBody(request)) !== "") { send(response, 400, { error: "Esta petición no admite cuerpo." }); return; }
+        const holder = control.holder(radioId);
+        if (holder?.clientId !== clientId) { relay({ status: 200, body: { ok: true } }); return; }
+        control.beginSwitch(clientId, holder);
+        let confirmed = (await call({ route })).status === 200;
+        if (confirmed) {
+          // Accepting the order is not enough: two fresh reads of the radio must say it is receiving.
+          confirmed = (await callRadio(radioId, { type: "confirm-rx" }, CONFIRM_TIMEOUT_MS)).status === 200;
+          if (confirmed) recordOf(radioId).rxAt = monotonic();
+        }
+        control.finishRelease(clientId, { confirmed, controlGen: holder.controlGen });
+        if (confirmed) { leases.revoke(radioId); endTx(radioId); clearIdle(clientId); }
+        relay(confirmed ? { status: 200, body: { ok: true } } : { status: 503, body: { error: "No se ha confirmado la recepción. Se mantiene el control." } });
+        return;
+      }
+      case "POST /api/rotor":
+      case "POST /api/devices/cmd": {
+        let body = null;
+        try { body = await readJson(request); } catch { /* refused below */ }
+        if (!still()) { expired(); return; }
+        // Only the stop is accepted; accessories and rotors are denied by default.
+        const isRotor = route === "POST /api/rotor";
+        const valid = isRotor ? hasExactly(body, ["operation"]) && body.operation === "stop"
+          : hasExactly(body, ["id", "command"]) && body.command === "stop" && typeof body.id === "string" && /^[a-z0-9_-]{1,32}$/.test(body.id);
+        if (!valid) { forbid(response); return; }
+        send(response, 503, { error: isRotor ? "rotor_not_configured" : "Parada no confirmada." });
+        return;
+      }
+      case "POST /api/cmd": await handleCommand(request, response, { clientId, who, radioId, permission, call, still, expired }); return;
+      default: forbid(response);
+    }
+  }
+
+  const isStop = body => body?.cmd === "cwstop" || (body?.cmd === "ptt" && body.value === false) || (body?.cmd === "amp" && body.value === "standby");
+
+  async function handleCommand(request, response, { clientId, who, radioId, permission, call, still, expired }) {
+    let body = null;
+    let failure = null;
+    try { body = await readJson(request); } catch (error) { failure = error; }
+    if (!still()) { expired(); return; }
+    const plain = body !== null && typeof body === "object" && !Array.isArray(body);
+    // Stops are accepted from any valid session, whatever its permission or the TX permit.
+    if (!failure && plain && isStop(body)) {
+      const reply = await call({ route: "POST /api/cmd", body });
+      if (reply.status === 200 && body.cmd !== "amp") endTx(radioId);
+      if (still()) send(response, reply.status, reply.body ?? {}); else expired();
+      return;
+    }
+    if (permission?.listen !== true || permission.control !== true) { forbid(response); return; }
+    if (failure) { send(response, failure.status || 400, { error: failure.status ? failure.message : "Cuerpo no valido." }); return; }
+    const keys = plain && KEYING_COMMANDS.includes(body.cmd);
+    if (!keys && !(plain && PLAIN_COMMANDS.includes(body.cmd))) { forbid(response); return; }
+    // Phase 1 clients never claim: the first command takes control, as in the single-radio agent.
+    if (control.holder(radioId)?.clientId !== clientId && !claimFor(clientId, radioId).ok) { send(response, 409, { error: "Otro operador tiene el control." }); return; }
+    const reply = keys ? await keyRadio(clientId, who, radioId, permission, body, request) : await call({ route: "POST /api/cmd", body });
+    if (still()) send(response, reply.status, reply.body ?? {}); else expired();
+  }
+
+  function serveStatic(request, response, url) {
+    const { STATIC_FILES } = require("./remote-agent.cjs");
+    const entry = Object.hasOwn(STATIC_FILES, url.pathname) ? STATIC_FILES[url.pathname] : null;
+    if (!entry || (request.method !== "GET" && request.method !== "HEAD")) { send(response, 404, "No encontrado."); return; }
+    fs.readFile(path.join(__dirname, entry[0]), (error, file) => {
+      if (error) { send(response, 404, "No encontrado."); return; }
+      response.writeHead(200, { "Content-Type": entry[1], "Content-Length": file.length });
+      response.end(request.method === "HEAD" ? undefined : file);
+    });
+  }
+
+  const requestHandler = async (request, response) => {
+    response.setHeader("Content-Security-Policy", CENTRAL_CSP);
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    response.setHeader("Referrer-Policy", "no-referrer");
+    response.setHeader("Cache-Control", "no-store");
+    try {
+      const url = new URL(request.url, "http://agent.local");
+      if (url.pathname.startsWith("/api/")) await handleApi(request, response, url);
+      else serveStatic(request, response, url);
+    } catch {
+      if (!response.headersSent) send(response, 500, { error: "Error interno." });
+      else response.end();
+    }
+  };
+  const netTimeoutMs = options.netTimeoutMs ?? 10_000;
+  const server = https.createServer({
+    key: identity.key, cert: identity.cert, minVersion: "TLSv1.2", handshakeTimeout: netTimeoutMs, headersTimeout: netTimeoutMs,
+    requestTimeout: netTimeoutMs, connectionsCheckingInterval: Math.min(1000, netTimeoutMs)
+  }, requestHandler);
+  server.maxHeadersCount = 64;
+  server.timeout = 0;
+  const { emit } = server;
+  server.emit = function emitGuarded(event, ...args) {
+    if (event === "connection" && !guard.accept(args[0])) return true;
+    return emit.call(this, event, ...args);
+  };
+
+  const quietly = action => clientId => { try { action(clientId); } catch { log("Error interno al revisar un acceso."); } };
+  const endClient = clientId => {
+    for (const entry of [...streams]) if (entry.clientId === clientId) closeStream(entry);
+    dropClient(clientId, "client-ended").catch(() => {});
+  };
+  // A client that lost its control permission (or was revoked) loses its radio.
+  const reviewClient = clientId => {
+    const radioId = control.radioOf(clientId);
+    if (radioId && permissionOf(clientId, radioId)?.control !== true) dropClient(clientId, "permission").catch(() => {});
+  };
+  stopWatchingEnd = auth.onClientEnd(quietly(endClient));
+  stopWatchingStore = store.onChange(clientIds => { clientIds.forEach(quietly(reviewClient)); });
+
+  async function start() {
+    if (closing) throw new Error("El central está cerrado.");
+    try { releaseLock = accessBackup.acquireLock(configDir); } catch { throw new Error("Hay otro agente o una restauración pendiente en esta carpeta."); }
+    try {
+      await supervisor.start();
+      const address = await new Promise((resolve, reject) => {
+        server.once("error", reject);
+        server.listen(options.port ?? CENTRAL_PORT, lan.address, () => { server.off("error", reject); resolve(server.address()); });
+      });
+      timers = [
+        setInterval(() => { for (const entry of [...streams]) pushState(entry); }, 250),
+        setInterval(() => { for (const entry of streams) { try { entry.response.write("event: alive\ndata: 1\n\n"); } catch { /* closed */ } } }, options.aliveMs ?? 2000)
+      ];
+      for (const timer of timers) timer.unref?.();
+      return address;
+    } catch (error) {
+      await close();
+      throw error;
+    }
+  }
+
+  async function close() {
+    if (closing) return;
+    closing = true;
+    for (const timer of timers) clearInterval(timer);
+    for (const timer of idleTimers.values()) clearTimeout(timer);
+    idleTimers.clear();
+    for (const entry of [...streams]) closeStream(entry);
+    leases.stop();
+    stopWatchingStore?.();
+    stopWatchingEnd?.();
+    try { await supervisor.stop(); }
+    finally {
+      for (const radioId of [...reserved.keys()]) endTx(radioId);
+      groupTx.endAll();
+      for (const radioId of stationOf.keys()) failPending(radioId);
+      guard.shutdown();
+      auth.close();
+      await new Promise(resolve => { if (!server.listening) { resolve(); return; } server.close(() => resolve()); server.closeAllConnections(); });
+      releaseLock();
+    }
+  }
+
+  return {
+    start, close, unlock, auth, store, spki: identity.spki, stateOf, control, stopRadio,
+    snapshotOf: radioId => info.get(radioId)?.snapshot ?? null, groupOf, server
+  };
+}
+
+// The production entry point. It never takes `fork`, `txPermit` or any TX option from the command line or the file.
+async function main() {
+  const args = parseCentralArgs(process.argv.slice(2));
+  const configDir = args.configDir || path.join(os.homedir(), ".radicodex-remote");
+  let stored = {};
+  try { stored = JSON.parse(fs.readFileSync(path.join(configDir, "remote-agent.json"), "utf8")); } catch { stored = {}; }
+  const unexpected = Object.keys(stored).filter(key => TX_OPTION_KEYS.includes(key));
+  if (unexpected.length) throw new Error("El central no admite opciones de transmisión.");
+  const central = createCentral({
+    ...productionOptions(process.argv.slice(2), Object.fromEntries(CENTRAL_CONFIG_KEYS.filter(key => Object.hasOwn(stored, key)).map(key => [key, stored[key]]))),
+    configDir, log: message => console.log(`[central] ${message}`)
+  });
+  await central.start();
+  let stopping = false;
+  const stop = async () => { if (stopping) return; stopping = true; await central.close().catch(() => {}); process.exit(0); };
+  process.on("SIGINT", stop);
+  process.on("SIGTERM", stop);
+}
+
+if (require.main === module) main().catch(error => { console.error(error.message); process.exit(1); });
+
+module.exports = { createCentral, productionOptions, parseCentralArgs, createSupervisor, pickFreePort, ownsProcess, describeProcess, createDescribeProcess, PID_FILE };

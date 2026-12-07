@@ -100,20 +100,7 @@ const V2_MAX_STREAMS = 32;
 const V2_STREAM_BACKLOG_BYTES = 256 * 1024;
 // Every route that exists in v2, and who may use it. Anything else is refused. In /api/cmd, /api/rotor and
 // /api/devices/cmd, "session" only covers stops.
-const V2_ROUTES = Object.freeze({
-  "GET /api/state": "listen", "GET /api/events": "listen", "GET /api/config": "listen", "GET /api/me": "listen",
-  "GET /api/radios": "listen", "POST /api/heartbeat": "listen",
-  "POST /api/cmd": "session", "POST /api/rotor": "session", "POST /api/devices/cmd": "session",
-  "GET /api/v2/stations": "session", "POST /api/v2/control/release": "session",
-  "POST /api/v2/enroll/start": "public", "POST /api/v2/enroll/status": "public",
-  "POST /api/v2/session/challenge": "public", "POST /api/v2/session": "public"
-});
-const V2_PUBLIC_FIELDS = Object.freeze({
-  "POST /api/v2/enroll/start": ["inviteId", "publicKey", "clientNonce", "proof", "signature", "label"],
-  "POST /api/v2/enroll/status": ["inviteId", "signature"],
-  "POST /api/v2/session/challenge": ["clientId"],
-  "POST /api/v2/session": ["challenge", "clientId", "signature"]
-});
+const { V2_ROUTES, V2_PUBLIC_FIELDS } = require("./remote-v2-routes.cjs");
 const V2_COMMANDS = Object.freeze(["freq", "mode", "step", "vfo", "split", "level", "func"]);
 // Apart from their stops, these key the radio or arm the amplifier, so the gate is checked first.
 const V2_KEYING = Object.freeze(["ptt", "tune", "cw", "amp"]);
@@ -2750,7 +2737,6 @@ function createRemoteAgent(options = {}) {
     const at = monotonic();
     if (key === lastReportKey && at - lastReportAt < RADIO_STATE_EVERY_MS) return;
     const text = JSON.stringify(message);
-    if (key === lastReportKey && text === lastReport) return;
     lastReportKey = key;
     lastReport = text;
     lastReportAt = at;
