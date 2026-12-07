@@ -1,0 +1,68 @@
+# Changelog
+
+Todos los cambios notables de este proyecto se anotan aquí.
+El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
+Las entradas se agrupan por fecha de fusión en `main`. Solo se anota lo que consta en las fusiones de Git.
+Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
+
+## [2026-12-07]
+
+### Añadido
+
+- **Apuntar una parábola a QO-100 / satélite geoestacionario** (PR 25). Calcula azimut, elevación y giro del LNB (skew) sin red.
+  Está en Satélites (Android, con dibujo) y en «Herramientas de radio» (escritorio). La longitud del satélite se puede editar.
+  Incluye textos en es, en, fr, de e it y la sección en `docs/ANTENAS-SATELITE.md`.
+  Pruebas: `tests/geo-pointing.test.cjs`, `GeoPointingTest.kt`.
+- **Respaldo completo de la RT-950 Pro (Ferrite) desde Web Install** (PR 18). Copia de datos de solo lectura, lector ya cargado, copia completa y reinstalación de Ferrite.
+  Hay también una herramienta de línea de órdenes. Guía: `docs/ferrite/RESPALDO-COMPLETO.md`.
+  La copia de datos de solo lectura pasó en una radio real (RT-950 Pro, Ferrite 0.9.10 TX, 2026-12-06); consta en `docs/ferrite/RESPALDO-COMPLETO.md`, sección «Prueba en radio real», línea 82.
+  No incluye la calibración. La opción «copia completa» y «reinstalar Ferrite» **escriben el firmware del MCU**.
+- **Matriz de conexión remota por radio** y **matriz de aceptación de la primera versión** (PR 14):
+  `docs/MATRIZ-CONEXION-REMOTA.md` y `docs/VALIDACION-PRIMERA-VERSION.md`. La evidencia de la matriz es de simulador Hamlib, no de radios reales.
+- **Informe de QA de Android del 2026-12-06** (PR 23): `docs/QA-ANDROID-2026-12-06.md`, probado en un Samsung SM-G780G con Android 13 y RadiCodex 1.6.0.
+- **Inventario del proyecto, registro de tareas y matriz de compatibilidad de radios** (PR 26):
+  `docs/estado/INVENTARIO-2026-12-07.md`, `docs/estado/REGISTRO-TAREAS.md`, `docs/COMPATIBILIDAD-RADIOS.md`.
+
+- **Arreglo de las pruebas de extremo a extremo en Windows y páginas de ayuda de satélite regeneradas** (PR 27): `tests/helpers/remote-v2-client-process.cjs` y las cinco `ayuda-antenas-satelite*.html` con la sección de QO-100.
+
+### Cambiado
+
+- El S-metro remoto se muestra en unidades S (S9, S9+dB) en lugar de «dB (S9)» (PR 14, `remote-meters.cjs`).
+- Los APK de depuración de Android se nombran con el `versionName` real (PR 14, CI y `scripts/build-android.ps1`).
+- La comprobación automática de actualizaciones de Android queda desactivada hasta que el usuario la active (PR 23).
+
+### Corregido
+
+- Plantillas de canales: los aeropuertos que solo estaban ligados a un aeropuerto se vuelven a asociar cuando un país gana una plantilla de repetidor (PR 14).
+- Android: el idioma del sistema respeta la lista de idiomas del sistema (por ejemplo es-ES, en-US) (PR 23).
+- Android: los diagnósticos anónimos ya no fallan al arrancar con versiones con sufijo como `1.7.0-beta` (PR 23).
+- Android: las búsquedas BLE (RT-950, RT-S10, chat APRS, Ferrite Link) muestran «no se encontró radio» o «búsqueda terminada» al agotar el tiempo (PR 23).
+- Android: errores de claves de confianza de Ferrite traducidos y tildes que faltaban en español (PR 23).
+- Android: nombres de países de plantillas traducidos (PR 23).
+
+### Pendiente o no verificado
+
+- Los resultados de Android y de simulador no sustituyen una prueba con radio real, salvo la copia de datos de la RT-950 Pro citada arriba.
+- Las decisiones del propietario (puerto 8080, mDNS, Docker, modo heredado, QO-100) siguen pendientes (paquete DOC-06 de `docs/estado/REGISTRO-TAREAS.md`).
+
+## [2026-12-06 / 2026-12-07] Fase 1 del acceso remoto multioperador
+
+Fusiones de los PR 15 a 24 (rama de integración `feat/multiop-phase1`, PR 16). Diseño: `docs/superpowers/specs/2026-11-30-estacion-remota-multioperador-design.md`.
+La fase 1 es **solo recepción**: el modo nuevo (v2) no transmite.
+
+### Añadido
+
+- Identidades de operadores y clientes, con un almacén de accesos y registro de auditoría.
+- Clave estable del agente y certificado TLS con huella.
+- Varios clientes por operador; invitación con número de confirmación, retos de inicio de sesión de un solo uso y sesiones de 10 minutos.
+- Modo v2 en LAN con puerta de TX cerrada por defecto.
+- Panel de administración en el propio PC (solo loopback, con PIN).
+- Cliente de escritorio que guarda la clave con DPAPI o con permisos 0600.
+- Clave en Android Keystore (sin probar en teléfono real).
+- Pruebas de extremo a extremo y 16 pruebas de mutación (`docs/superpowers/2026-11-30-traspaso-fase-1.md:249`).
+- Ayuda del modo v2 en cinco idiomas.
+- Liberación del PTT al terminar el cliente (revocación, caducidad, cambio de red, cierre).
+
+### Pendiente
+
+- Fases 2a (autorizaciones de 2 s, permiso de TX), 2b, 3 y 4 (Tor): no implementadas. Ver `docs/seguridad/VIGILANTE.md` y `docs/seguridad/AMENAZAS.md`.
