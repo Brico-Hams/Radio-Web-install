@@ -50,6 +50,8 @@ Fichier `BFUV32-V2` : en-tête de 256 octets (`BFUV32-V2` ... `END`), suivi de l
 
 ## Étape 0 : sauvegarde
 
+[Ouvrir le vérificateur de sauvegardes du DM-32UV](../../../dm32-backup.html)
+
 Avant tout firmware, sauvegarder les **deux** mémoires flash. Elles contiennent le calibrage RX/TX et la clé ALPU, propres à chaque radio :
 
 - `OpenUV008_Flasher_v1` d'andynvkz ([infotex58, sujet 1155](http://infotex58.ru/forum/index.php?topic=1155.0)) : radio éteinte, choisir Read, puis l'allumer lorsqu'on le demande. Répéter pour la flash programme et celle des données.

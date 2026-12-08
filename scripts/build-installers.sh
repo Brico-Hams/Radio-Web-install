@@ -15,6 +15,7 @@ node "$root/scripts/build-help.cjs"
 # Rate-limit fallback listing for the firmware catalog; a failed refresh keeps the committed snapshot.
 node "$root/scripts/fetch-firmware-fallback.cjs"
 app_files=(
+  dm32-backup.html dm32-backup.mjs dm32-backup-ui.mjs data/dm32/BricoHams-DM32-Espana.yaml
   station.html station-ui.js diagnostic-contract.mjs diagnostics-core.mjs diagnostics-node.cjs diagnostics-ui.mjs
   LICENSE AUTHORS.md ACKNOWLEDGEMENTS.md SUPPORT.md SECURITY.md
   anytone.html anytone-core.js anytone-ui.js
@@ -47,7 +48,7 @@ app_files=(
 
 stage_app() {
   local destination=$1 file
-  mkdir -p "$destination"
+  mkdir -p "$destination/data/dm32"
   for file in "${app_files[@]}"; do cp "$root/$file" "$destination/$file"; done
   # BricoHams identity, upstream credit and the unofficial-build notice travel with every package.
   cp "$root/installers/BRICOHAMS.txt" "$destination/BRICOHAMS.txt"

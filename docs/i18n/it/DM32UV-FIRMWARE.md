@@ -58,6 +58,8 @@ collegata a `0x0300C000`. Non è cifrato né firmato.
 
 ## Passo 0: backup
 
+[Apri la verifica dei backup del DM-32UV](../../../dm32-backup.html)
+
 Prima di installare qualsiasi firmware, copia entrambe le flash. Contengono calibrazione RX/TX e
 chiave ALPU, uniche per ciascuna radio:
 
