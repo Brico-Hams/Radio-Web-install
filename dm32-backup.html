@@ -5,41 +5,44 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>Copias DM-32UV · BricoHams</title>
+  <title>Copias DM-32UV � BricoHams</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="help-docs.css">
   <script type="module" src="dm32-backup-ui.mjs"></script>
 </head>
 <body>
   <main class="help-doc">
-    <p><a href="ayuda-dm32uv.html">Volver a la guía DM-32UV</a></p>
+    <p><a href="ayuda-dm32uv.html">Volver a la gu�a DM-32UV</a></p>
     <h1>Copias de seguridad del Baofeng DM-32UV</h1>
-    <p>Verifica en este navegador las dos memorias físicas, con firmware de fábrica o BricoHams. Los archivos permanecen en el equipo.</p>
+    <p>Verifica en este navegador las dos memorias f�sicas, con firmware de f�brica o BricoHams. Los archivos permanecen en el equipo.</p>
     <ol>
-      <li>Con la radio apagada, usa un lector de la ROM HR_C7000. Sigue la <a href="ayuda-dm32uv.html">guía de lectura</a> o el <a href="https://github.com/va3bpf/OpenDMR/blob/develop/docs/installation.en.md">procedimiento de OpenDMR</a> y guarda dos lecturas independientes de cada chip.</li>
-      <li>Selecciona el firmware que llevaba la radio al hacer las lecturas. El verificador compara los archivos, calcula sus SHA‑256 y busca la página candidata de calibración.</li>
-      <li>Para verificar la conservación de la calibración, procesa las copias de fábrica y BricoHams del mismo equipo en esta pestaña. Conserva los volcados completos en privado.</li>
+      <li>Con la radio apagada, usa un lector de la ROM HR_C7000. Sigue la <a href="ayuda-dm32uv.html">gu�a de lectura</a> o el <a href="https://github.com/va3bpf/OpenDMR/blob/develop/docs/installation.en.md">procedimiento de OpenDMR</a> y guarda dos lecturas independientes de cada chip.</li>
+      <li>Selecciona el firmware que llevaba la radio al hacer las lecturas. El verificador compara los archivos, calcula sus SHA-256 y busca la p�gina candidata de calibraci�n.</li>
+      <li>Para verificar la conservaci�n de la calibraci�n, procesa las copias de f�brica y BricoHams del mismo equipo en esta pesta�a. Conserva los volcados completos en privado.</li>
     </ol>
-    <p>Una exportación de CPS contiene la programación y se guarda por separado. El archivo de actualización del firmware tampoco sustituye a un volcado físico.</p>
-    <p><label>Firmware al tomar la copia <select id="stage"><option value="fabrica">Baofeng de fábrica</option><option value="bricohams">BricoHams / Open25</option></select></label></p>
+    <p>Una exportaci�n de CPS contiene la programaci�n y se guarda por separado. El archivo de actualizaci�n del firmware tampoco sustituye a un volcado f�sico.</p>
+    <p><label>Firmware al tomar la copia <select id="stage"><option value="fabrica">Baofeng de f�brica</option><option value="bricohams">BricoHams / Open25</option></select></label></p>
+    <h2>Firmware BricoHams DM-32UV · perfil satélite</h2>
+    <p>Compilación del 8 de diciembre de 2026 con TLE, Doppler y SSTV Robot 36 en recepción. Esta imagen se compiló sin códec AMBE, D-STAR, M17 ni PSK.</p>
+    <p><a href="https://github.com/Brico-Hams/Radio-Web-install/raw/refs/heads/main/firmware/dm32/satellite-20261208/BricoHams-DM32UV-satellite.bin">Descargar imagen de firmware</a> · <a href="https://github.com/Brico-Hams/Radio-Web-install/raw/refs/heads/main/firmware/dm32/satellite-20261208/SHA256SUMS">SHA-256 del paquete</a> · <a href="https://github.com/Brico-Hams/Radio-Web-install/raw/refs/heads/main/firmware/dm32/satellite-20261208/build-info.txt">Ficha de compilación</a> · <a href="https://github.com/Brico-Hams/Radio-Web-install/raw/refs/heads/main/firmware/dm32/satellite-20261208/BricoHams-DM32UV-satellite-source.zip">Código fuente y scripts de compilación</a></p>
     <fieldset>
       <legend>Flash de programa</legend>
-      <p><label>Capacidad confirmada por el lector <select id="program-size"><option value="1048576">1 MiB · 25Q08</option><option value="2097152">2 MiB · 25Q16</option></select></label></p>
+      <p><label>Capacidad confirmada por el lector <select id="program-size"><option value="1048576">1 MiB � 25Q08</option><option value="2097152">2 MiB � 25Q16</option></select></label></p>
       <p><label>Lectura 1 <input id="program1" type="file" accept=".bin"></label></p>
       <p><label>Lectura 2 <input id="program2" type="file" accept=".bin"></label></p>
     </fieldset>
     <fieldset>
-      <legend>Flash de datos · 16 MiB</legend>
+      <legend>Flash de datos � 16 MiB</legend>
       <p><label>Lectura 1 <input id="data1" type="file" accept=".bin"></label></p>
       <p><label>Lectura 2 <input id="data2" type="file" accept=".bin"></label></p>
     </fieldset>
     <p><button id="verify" type="button">Verificar las cuatro lecturas</button></p>
     <pre id="results" role="status"></pre>
-    <p><button id="compare" type="button" disabled>Comparar calibración entre las dos copias</button></p>
+    <p><button id="compare" type="button" disabled>Comparar calibraci�n entre las dos copias</button></p>
     <p id="comparison" role="status"></p>
-    <h2>Configuración BricoHams de España</h2>
+    <h2>Configuraci�n BricoHams de Espa�a</h2>
     <p><a href="data/dm32/BricoHams-DM32-Espana.yaml" download>Descargar codeplug para el editor Open25</a></p>
-    <p>Importa el YAML en el editor Open25 de la versión instalada y guarda aparte el codeplug leído de la radio. La plantilla contiene canales de recepción y requiere tu configuración personal para operar.</p>
+    <p>Importa el YAML en el editor Open25 de la versi�n instalada y guarda aparte el codeplug le�do de la radio. La plantilla contiene canales de recepci�n y requiere tu configuraci�n personal para operar.</p>
   </main>
 </body>
 </html>
