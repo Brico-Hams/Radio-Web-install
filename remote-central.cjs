@@ -985,11 +985,12 @@ function createCentral(options = {}) {
     }
   }
 
-  // `?radio=<id>`. Without it only an agent with a single radio answers, so phase 1 clients keep working.
+  // `?radio=<id>`. Without it only a central running a single radio (else a single registered one) answers, so phase 1 clients keep working.
   function resolveRadio(url) {
     const asked = url.searchParams.getAll("radio");
     if (asked.length > 1) return { status: 400, error: "Equipo no válido." };
     if (asked.length === 1) return stationOf.has(asked[0]) ? { radioId: asked[0] } : { status: 404, error: "Equipo no encontrado." };
+    if (supervised.size === 1) return { radioId: [...supervised][0] };
     return stationOf.size === 1 ? { radioId: [...stationOf.keys()][0] } : { status: 400, error: "Falta el equipo." };
   }
 

@@ -30,6 +30,13 @@ test("a route the central does not offer is 404 not_offered for an enrolled clie
   assert.equal(reply.json.error, "not_offered");
 }));
 
+test("without ?radio= the single configured radio answers even if more are registered", LIMIT, async () => {
+  const one = await startCentral({ ...THREE_RADIOS_TWO_STATIONS, configured: ["s1r1"] });
+  try { assert.equal((await one.get("/api/state", one.a)).status, 200); } finally { await one.cleanup(); }
+  const both = await startCentral({ ...THREE_RADIOS_TWO_STATIONS, configured: ["s1r1", "s1r2"] });
+  try { assert.equal((await both.get("/api/state", both.a)).status, 400); } finally { await both.cleanup(); }
+});
+
 test("a client with two sessions still controls one radio", LIMIT, withEnv(THREE_RADIOS_TWO_STATIONS, async env => {
   const second = { ...env.a, token: env.login(env.a) };
   assert.notEqual(second.token, env.a.token);
