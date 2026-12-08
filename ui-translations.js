@@ -58,6 +58,8 @@
     ["PIN actual", "Current PIN", "Code PIN actuel", "Aktuelle PIN"],
     ["Salir", "Sign out", "Se déconnecter", "Abmelden"],
     ["Detener estación", "Stop station", "Arrêter la station", "Station beenden"],
+    ["¿Detener la estación? Se cierran la radio, rigctld y las conexiones. Para volver a usarla hay que arrancarla de nuevo en este PC.", "Stop the station? The radio, rigctld and the connections are closed. To use it again, start it on this PC.", "Arrêter la station ? La radio, rigctld et les connexions sont fermés. Pour la réutiliser, redémarrez-la sur ce PC.", "Station beenden? Funkgerät, rigctld und Verbindungen werden geschlossen. Um sie wieder zu nutzen, starte sie auf diesem PC neu."],
+    ["Sí, detener", "Yes, stop", "Oui, arrêter", "Ja, beenden"],
     ["Estación detenida. Ya puedes cerrar esta página.", "Station stopped. You can close this page now.", "Station arrêtée. Vous pouvez fermer cette page.", "Station beendet. Du kannst diese Seite jetzt schließen."],
     ["Este enlace es secreto.", "This link is secret.", "Ce lien est secret.", "Dieser Link ist geheim."],
     ["El PIN tiene de 8 a 64 caracteres.", "The PIN has 8 to 64 characters.", "Le code PIN comporte de 8 à 64 caractères.", "Die PIN hat 8 bis 64 Zeichen."],

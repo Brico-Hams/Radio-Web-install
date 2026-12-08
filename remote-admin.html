@@ -113,6 +113,11 @@
 
       <button id="logout" type="button">Salir</button>
       <button id="station-stop" type="button" hidden>Detener estación</button>
+      <div id="station-stop-confirm" role="alertdialog" aria-labelledby="station-stop-question" hidden>
+        <p id="station-stop-question">¿Detener la estación? Se cierran la radio, rigctld y las conexiones. Para volver a usarla hay que arrancarla de nuevo en este PC.</p>
+        <button id="station-stop-yes" type="button">Sí, detener</button>
+        <button id="station-stop-no" type="button">Cancelar</button>
+      </div>
     </div>
   </main>
 </body>

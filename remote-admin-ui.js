@@ -177,8 +177,11 @@
     $("setup-go").addEventListener("click", () => run(async () => { csrf = (await api("POST", "/api/admin/pin/setup", { pin: take("setup-pin"), code: take("setup-code") })).csrf; await refresh(); }));
     $("login-go").addEventListener("click", () => run(async () => { csrf = (await api("POST", "/api/admin/login", { pin: take("login-pin") })).csrf; await refresh(); }));
     $("logout").addEventListener("click", () => run(async () => { await api("POST", "/api/admin/logout"); csrf = ""; await refresh(); }));
-    $("station-stop").addEventListener("click", () => run(async () => {
-      if (!window.confirm("¿Detener la estación? Se cierran la radio, rigctld y las conexiones. Para volver a usarla hay que arrancarla de nuevo en este PC.")) return;
+    // In-page confirmation: some embedded browsers answer window.confirm with "Cancel" on their own.
+    const askStop = open => { $("station-stop-confirm").hidden = !open; $("station-stop").hidden = open; (open ? $("station-stop-yes") : $("station-stop")).focus(); };
+    $("station-stop").addEventListener("click", () => askStop(true));
+    $("station-stop-no").addEventListener("click", () => askStop(false));
+    $("station-stop-yes").addEventListener("click", () => run(async () => {
       await api("POST", "/api/admin/station/stop", { confirm: true });
       for (const control of document.querySelectorAll("#admin-panel button, #admin-panel input, #admin-panel select")) control.disabled = true;
       status("Estación detenida. Ya puedes cerrar esta página.");
