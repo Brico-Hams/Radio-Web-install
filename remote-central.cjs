@@ -146,7 +146,7 @@ function validateRadios(radios) {
       const key = `${endpoint.host.toLowerCase()}:${endpoint.port}`;
       if (endpoints.has(key)) throw new Error(`Radio ${radio.id}: la dirección externa ya la usa otra radio.`);
       endpoints.add(key);
-      return { id: radio.id, external: `${endpoint.host}:${endpoint.port}` };
+      return { id: radio.id, external: `${endpoint.host}:${endpoint.port}`, ...audioInputOf(radio) };
     }
     let setConf = null;
     if (radio.setConf !== undefined && radio.setConf !== null) {
@@ -156,8 +156,16 @@ function validateRadios(radios) {
     if (!Number.isInteger(radio.model) || radio.model <= 0) throw new Error(`Radio ${radio.id}: modelo no válido.`);
     if (!isValidPort(radio.path)) throw new Error(`Radio ${radio.id}: puerto serie no válido.`);
     if (radio.baud !== undefined && radio.baud !== null && !SERIAL_BAUDS.has(radio.baud)) throw new Error(`Radio ${radio.id}: velocidad no válida.`);
-    return { id: radio.id, model: radio.model, path: radio.path, baud: radio.baud || null, setConf };
+    return { id: radio.id, model: radio.model, path: radio.path, baud: radio.baud || null, setConf, ...audioInputOf(radio) };
   });
+}
+
+// Optional RX capture device of a radio; it only ever feeds receive audio.
+function audioInputOf(radio) {
+  if (radio.audioInput === undefined || radio.audioInput === null) return {};
+  const device = radio.audioInput;
+  if (typeof device !== "string" || device.length < 1 || device.length > 128 || /[\u0000-\u001f\u007f"'`]/.test(device)) throw new Error(`Radio ${radio.id}: dispositivo de audio no válido.`);
+  return { audioInput: device };
 }
 
 function createSupervisor({
@@ -313,6 +321,7 @@ function createSupervisor({
       : ["--radio-id", cfg.id, "--config-dir", configDir, "--rigctld-port", String(port), "--rigctld-model", String(cfg.model), "--rigctld-device", cfg.path];
     if (cfg.baud) args.push("--rigctld-baud", String(cfg.baud));
     if (cfg.setConf) args.push("--rigctld-set-conf", cfg.setConf);
+    if (cfg.audioInput) args.push("--audio-input", cfg.audioInput);
     // Tells the new child it may send the PTT stop at startup; without it a PTT that is on is taken for in-person TX.
     if (remoteActivity(cfg.id)) args.push("--remote-activity", "1");
     let child;
@@ -547,6 +556,7 @@ function createCentral(options = {}) {
   }
   const configured = (Array.isArray(options.radios) ? options.radios : stored.radios ?? []).filter(radio => radio && stationOf.has(radio.id));
   const supervised = new Set(configured.map(radio => radio.id));
+  const rxAudio = new Set(configured.filter(radio => typeof radio.audioInput === "string" && radio.audioInput).map(radio => radio.id));
 
   let lan;
   try { lan = selectLan((options.interfaces || os.networkInterfaces)(), stored.lanInterface, { allowLoopback: Boolean(options.interfaces) }); } catch (error) { throw new Error(`Red local no válida: ${error.code ?? "LAN"}.`); }
@@ -1113,7 +1123,7 @@ function createCentral(options = {}) {
     switch (route) {
       case "GET /api/state": relay(await call({ route })); return;
       case "GET /api/config":
-        send(response, 200, { callsign: "", radioScope: "none", audio: { rx: false, tx: false }, keying: "window" });
+        send(response, 200, { callsign: "", radioScope: "none", audio: { rx: rxAudio.has(radioId), tx: false }, keying: "window" });
         return;
       case "GET /api/me":
         send(response, 200, { role: "client", label: store.getClient(clientId)?.label ?? "", radio: radioId, listen: true, control: permission.control === true, transmit: false, bands: [], maxPowerW: null });

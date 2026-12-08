@@ -209,7 +209,7 @@ function validateRadios(input) {
   const seen = new Set();
   return input.map(item => {
     if (!item || typeof item !== "object" || Array.isArray(item)) throw fail("Radio no valida.");
-    for (const key of Object.keys(item)) if (!["id", "model", "path", "baud", "setConf"].includes(key)) throw fail(`Campo de radio no admitido: ${key}`);
+    for (const key of Object.keys(item)) if (!["id", "model", "path", "baud", "setConf", "audioInput"].includes(key)) throw fail(`Campo de radio no admitido: ${key}`);
     if (typeof item.id !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(item.id) || seen.has(item.id)) throw fail("Identificador de radio no valido o repetido.");
     seen.add(item.id);
     if (!Number.isInteger(item.model) || item.model < 1 || item.model > 99999) throw fail("Modelo Hamlib no valido.");
@@ -222,6 +222,10 @@ function validateRadios(input) {
     if (item.setConf !== undefined) {
       if (typeof item.setConf !== "string" || !/^[A-Za-z0-9_=,.-]{1,120}$/.test(item.setConf)) throw fail("Ajuste de la radio no valido.");
       radio.setConf = item.setConf;
+    }
+    if (item.audioInput !== undefined) {
+      if (typeof item.audioInput !== "string" || !AUDIO_DEVICE.test(item.audioInput)) throw fail("Nombre de dispositivo de audio no valido (maximo 128 caracteres, sin comillas ni saltos de linea).");
+      if (item.audioInput.trim()) radio.audioInput = item.audioInput.trim();
     }
     return radio;
   });
@@ -483,7 +487,7 @@ function centralRadios(config, plan, configDir) {
   const id = known.includes(config.radio) || known.length !== 1 ? config.radio : known[0];
   return plan.radios.map(radio => {
     const { setConf, ...rest } = radio;
-    return { ...rest, id, ...(setConf ? { setConf } : {}) };
+    return { ...rest, id, ...(setConf ? { setConf } : {}), ...(config.audio?.input ? { audioInput: config.audio.input } : {}) };
   });
 }
 

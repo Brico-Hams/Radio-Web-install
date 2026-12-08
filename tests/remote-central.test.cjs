@@ -295,6 +295,24 @@ test("setConf is forwarded to the radio child and an invalid one rejects the rad
   }
 });
 
+test("audioInput is forwarded as --audio-input only when set and an unsafe one rejects the radio", async () => {
+  const withAudio = harness({ radios: [{ ...radioList(["r1"])[0], audioInput: "USB Audio CODEC" }] });
+  await withAudio.sup.start();
+  assert.equal(flag(withAudio.forks[0].args, "--audio-input"), "USB Audio CODEC");
+  assert.equal(parseRadioArgs(withAudio.forks[0].args).audioInput, "USB Audio CODEC");
+  await withAudio.sup.stop();
+  withAudio.cleanup();
+  const plain = harness();
+  await plain.sup.start();
+  assert.ok(!plain.forks[0].args.includes("--audio-input"));
+  await plain.sup.stop();
+  plain.cleanup();
+  for (const bad of ["", 'a"b', "a\nb", "x".repeat(129), 5]) {
+    assert.throws(() => central.createSupervisor({ radios: [{ ...radioList(["r1"])[0], audioInput: bad }], configDir: os.tmpdir() }), /Radio r1: dispositivo de audio/, JSON.stringify(bad));
+  }
+  assert.doesNotThrow(() => central.createSupervisor({ radios: [{ id: "r1", external: "127.0.0.1:4532", audioInput: "Mic" }], configDir: os.tmpdir() }));
+});
+
 test("an orphaned rigctld is recorded, killed after verification and before the radio restarts", async () => {
   const alive = new Set([9001]);
   const killed = [];

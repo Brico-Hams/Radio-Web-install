@@ -294,6 +294,15 @@ test("rigctld-set-conf reaches the rigctld command line only when it is on the a
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test("--audio-input is parsed for own and external rigctld and refused when unsafe", () => {
+  const { parseRadioArgs } = require("../remote-radio-agent.cjs");
+  const own = ["--radio-id", "main", "--config-dir", "C:\\cfg", "--rigctld-port", "4600"];
+  assert.equal(parseRadioArgs([...own, "--audio-input", "USB Audio CODEC"]).audioInput, "USB Audio CODEC");
+  assert.equal(parseRadioArgs(["--radio-id", "main", "--config-dir", "C:\\cfg", "--rigctld-external", "127.0.0.1:4532", "--audio-input", "Mic"]).audioInput, "Mic");
+  assert.equal(parseRadioArgs(own).audioInput, undefined);
+  for (const bad of ["", 'a"b', "a\nb", "x".repeat(129)]) assert.throws(() => parseRadioArgs([...own, "--audio-input", bad]), /audio-input/, JSON.stringify(bad));
+});
+
 test("malformed IPC messages never stop the radio child and a stop still works afterwards", { timeout: 25_000 }, async t => {
   await withKid(t, rig => forkRadio({ rig, testTxOpen: true }), async (kid, rig) => {
     await ready(kid);

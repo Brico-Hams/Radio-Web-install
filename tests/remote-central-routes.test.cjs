@@ -19,6 +19,11 @@ test("3 radios in 2 stations: one control per radio and one radio per client", L
   assert.equal((await env.claim(env.b, "s2r1")).status, 200);
 }));
 
+test("GET /api/config reports RX audio only for a radio with an audio input", LIMIT, withEnv({ ...THREE_RADIOS_TWO_STATIONS, audioInputs: { s1r1: "USB Audio CODEC" } }, async env => {
+  assert.deepEqual((await env.get("/api/config?radio=s1r1", env.a)).json.audio, { rx: true, tx: false });
+  assert.deepEqual((await env.get("/api/config?radio=s1r2", env.a)).json.audio, { rx: false, tx: false });
+}));
+
 test("a route the central does not offer is 404 not_offered for an enrolled client", LIMIT, withEnv(THREE_RADIOS_TWO_STATIONS, async env => {
   const reply = await env.call("GET", "/api/cw/memories", { token: env.a.token });
   assert.equal(reply.status, 404);

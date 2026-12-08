@@ -409,6 +409,29 @@ test("v2 Icom over LAN starts the central with one external radio and spawns no 
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test("v2 radios[].audioInput is validated and reaches the central radios", () => {
+  const base = { radio: "yaesu-ftx-1", port: "COM7" };
+  const config = station.validateConfig({ ...base, radios: [{ id: "r1", model: 1051, path: "COM7", audioInput: "  USB Audio CODEC " }] }, catalog);
+  assert.equal(config.radios[0].audioInput, "USB Audio CODEC");
+  const plan = station.buildPlan(config, { catalog, find: name => name, v2: true, rigPort: 41001 });
+  assert.equal(plan.radios[0].audioInput, "USB Audio CODEC");
+  for (const bad of ['a"b', "a'b", "a\nb", "x".repeat(129), 5]) {
+    assert.throws(() => station.validateConfig({ ...base, radios: [{ id: "r1", model: 1051, path: "COM7", audioInput: bad }] }, catalog), /dispositivo de audio/, JSON.stringify(bad));
+  }
+  const single = station.validateConfig({ ...base, audio: { input: "USB Audio CODEC" } }, catalog);
+  assert.equal(single.audio.input, "USB Audio CODEC");
+});
+
+test("v2 single radio hands its audio input to the central radio", async () => {
+  const { createAgent } = fakeAgent();
+  const { createCentral, centrals } = fakeCentral();
+  const { sup, dir } = makeStation({ createAgent, createCentral, readAccessMode: () => "v2" });
+  await sup.start(station.validateConfig({ radio: "yaesu-ftx-1", port: "COM7", listen: "lan", audio: { input: "USB Audio CODEC" } }, catalog));
+  assert.equal(centrals[0].options.radios[0].audioInput, "USB Audio CODEC");
+  await sup.stop();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test("v2 buildPlan gives an Icom over LAN an external radio and keeps refusing FlexRadio", () => {
   const find = () => { throw new Error("must not look for rigctld"); };
   const icom = station.validateConfig({ radio: "icom-ic-9700", link: "lan", netAddress: "192.168.1.30:4533" }, catalog);
