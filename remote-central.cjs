@@ -1083,7 +1083,7 @@ function createCentral(options = {}) {
     const who = identify(request, url);
     if (!who) { send(response, 401, { error: "Sesión no válida." }, { "WWW-Authenticate": "Bearer" }); return; }
     const { clientId } = who;
-    if (need === null) { forbid(response); return; }
+    if (need === null) { send(response, 404, { error: "not_offered" }); return; }
     const still = () => identify(request, url)?.clientId === clientId;
     const expired = () => send(response, 401, { error: "Sesión no válida." }, { "WWW-Authenticate": "Bearer" });
 

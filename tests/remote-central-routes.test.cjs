@@ -19,6 +19,12 @@ test("3 radios in 2 stations: one control per radio and one radio per client", L
   assert.equal((await env.claim(env.b, "s2r1")).status, 200);
 }));
 
+test("a route the central does not offer is 404 not_offered for an enrolled client", LIMIT, withEnv(THREE_RADIOS_TWO_STATIONS, async env => {
+  const reply = await env.call("GET", "/api/cw/memories", { token: env.a.token });
+  assert.equal(reply.status, 404);
+  assert.equal(reply.json.error, "not_offered");
+}));
+
 test("a client with two sessions still controls one radio", LIMIT, withEnv(THREE_RADIOS_TWO_STATIONS, async env => {
   const second = { ...env.a, token: env.login(env.a) };
   assert.notEqual(second.token, env.a.token);
@@ -263,6 +269,6 @@ test("killing the central releases every PTT within 2 s and the radios restart u
   assert.equal((await env.claim(env.a, "s1r1")).status, 200);
 }));
 
-test("route tables: the central adds only the claim route", () => {
-  assert.deepEqual(Object.keys(CENTRAL_ROUTES).filter(route => !(route in V2_ROUTES)), ["POST /api/v2/control/claim"]);
+test("route tables: the central adds only the claim and rotor status routes", () => {
+  assert.deepEqual(Object.keys(CENTRAL_ROUTES).filter(route => !(route in V2_ROUTES)), ["GET /api/rotor", "POST /api/v2/control/claim"]);
 });
