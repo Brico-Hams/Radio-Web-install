@@ -956,13 +956,14 @@ async function runHeadless(argv = process.argv.slice(2)) {
   return controller;
 }
 
-if (require.main === module) {
-  runHeadless().catch(error => { console.error(error.message); process.exit(1); });
-}
-
 module.exports = {
   isValidPort, isValidNetAddress, findHamlibBinary, parseWindowsPnp, parseByIdLinks, parseByIdListing, readSysfsIds, listLinuxPorts,
   annotatePorts, detectPorts, validateConfig, loadStationConfig, writeStationConfig, redactConfig, rigctldArgs, rotctldArgs, buildPlan,
   createManaged, createStation, createController, handleRemoteApi, createSetupServer, pinAuthorizer, generatePin, parseHeadlessArgs,
   runHeadless, WINDOWS_PNP_COMMAND, SETUP_PORT, DEFAULT_AGENT_PORT, CONFIG_FILE
 };
+
+// After module.exports: the central and radio agent require this file back while the headless station starts.
+if (require.main === module) {
+  runHeadless().catch(error => { console.error(error.message); process.exit(1); });
+}

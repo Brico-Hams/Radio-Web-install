@@ -406,3 +406,9 @@ test("v2 buildPlan gives an Icom over LAN an external radio and keeps refusing F
   const flex = station.validateConfig({ radio: "flex-flex-6600", link: "lan", netAddress: "192.168.1.60:4992" }, catalog);
   assert.throws(() => station.buildPlan(flex, { catalog, find: () => "/usr/bin/rigctld", v2: true, rigPort: 41001 }), error => /FlexRadio/.test(error.message) && error.status === 409);
 });
+
+test("running remote-station.cjs as the main module exports everything before starting", () => {
+  // The headless start requires remote-central.cjs, which requires this file back: exports must exist by then.
+  const source = fs.readFileSync(path.join(__dirname, "..", "remote-station.cjs"), "utf8");
+  assert.ok(source.lastIndexOf("module.exports = {") < source.indexOf("if (require.main === module)"));
+});
