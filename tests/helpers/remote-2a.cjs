@@ -89,7 +89,7 @@ async function startCentral({
   const build = () => createCentral({
     configDir: dir, port: 0, interfaces: () => loopback(), log: text => logs.push(text), fork, controlIdleMs, rotorService, stationDevices,
     radios: radioIds.map((id, index) => (endpoints[id] ? { id, external: endpoints[id] } : { id, model: 1, path: `COM${index + 1}` })),
-    supervisor: { backoffMinMs: 60_000, backoffMaxMs: 60_000, ...supervisor },
+    supervisor: { backoffMinMs: 60_000, backoffMaxMs: 60_000, releasePtt: async () => true, ...supervisor },
     ...(testTxPermit ? { txPermit: () => OPEN_FIELDS } : {})
   });
   let central = build();

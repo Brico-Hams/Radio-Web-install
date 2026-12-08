@@ -42,7 +42,7 @@ function harness(extra = {}) {
   let port = 41000;
   const sup = central.createSupervisor({
     radios: radioList(["r1"]), configDir: dir, fork, log: () => {}, pickFreePort: async () => ++port,
-    backoffMinMs: 5, backoffMaxMs: 20, stopGraceMs: 60, stopExitMs: 60, leftoverGraceMs: 20, leftoverWaitMs: 400, ...extra
+    backoffMinMs: 5, backoffMaxMs: 20, stopGraceMs: 60, stopExitMs: 60, leftoverGraceMs: 20, leftoverWaitMs: 400, releasePtt: async () => true, ...extra
   });
   const cleanup = () => fs.rmSync(dir, { recursive: true, force: true });
   return { sup, forks, dir, cleanup, pidFile: path.join(dir, "remote-central.pids.json") };
@@ -546,9 +546,9 @@ test("an external radio gets no port, no rigctld arguments, no PID entry and is 
   h.cleanup();
 });
 
-test("the hung-child kill documents the PTT requirement for later phases", () => {
+test("the hung-child kill releases the PTT out of process first", () => {
   const source = fs.readFileSync(path.join(__dirname, "..", "remote-central.cjs"), "utf8");
-  assert.match(source, /Before TX can ever open \(later phase\), a hung agent must get PTT off over loopback before its rigctld is killed\./);
+  assert.match(source, /The PTT is released out of process once per hang, then the agent is killed whatever the result\./);
 });
 
 // Real child processes, but only a fake that speaks IPC: no rigctld, no serial port, no radio.
