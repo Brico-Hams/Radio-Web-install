@@ -58,6 +58,8 @@ enlazada en `0x0300C000`. No va cifrado ni firmado.
 
 ## Paso 0: copia de seguridad
 
+[Abrir el verificador de copias del DM-32UV](../dm32-backup.html) para comparar dos lecturas por chip, exportar hashes y contrastar la página candidata de calibración antes y después del cambio de firmware.
+
 Antes de cualquier firmware, copia las **dos** flashes. Contienen la calibracion RX/TX y la
 clave ALPU, unicas de cada radio:
 
