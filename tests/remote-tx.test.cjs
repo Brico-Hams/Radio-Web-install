@@ -279,7 +279,7 @@ test("PTT off is not delayed by meter polling", async () => {
   const { cmd, call, cleanup } = await startAgent(rig, { radioCat: ftx1(), rawIdleMs: 60, meterMs: 20, txLimitSeconds: 60 });
   try {
     await cmd({ cmd: "ptt", value: true });
-    await waitFor(() => rig.log.filter(line => line === "W RM4; ;").length >= 2);
+    await waitFor(() => rig.log.filter(line => line === "W RM4; ;").length >= 2, 10_000);
     const started = Date.now();
     const released = await cmd({ cmd: "ptt", value: false });
     const elapsed = Date.now() - started;

@@ -1,0 +1,137 @@
+"use strict";
+// Phase 2a task 8: the admin page of the central (127.0.0.1, PIN): withdraw control, unlock after RX is confirmed, the
+// physical-disconnect mark and the radios' resources. None of it opens TX.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const http = require("node:http");
+const admin = require("../remote-admin.cjs");
+const { startCentral, THREE_RADIOS_TWO_STATIONS, keyingLines, waitFor } = require("./helpers/remote-2a.cjs");
+
+const PIN = "correct horse battery";
+const LIMIT = { timeout: 90_000 };
+
+async function startPage(env) {
+  await admin.setPin(env.dir, PIN);
+  const access = () => ({ auth: env.central.auth, store: env.central.store, spki: env.central.spki, agentId: env.central.store.data().agentId, address: "127.0.0.1", central: env.central });
+  const controller = { status: () => ({ running: true }), stop: async () => {}, access };
+  let port = 0;
+  await new Promise(resolve => { const probe = http.createServer().listen(0, "127.0.0.1", () => { port = probe.address().port; probe.close(resolve); }); });
+  const server = admin.createAdminServer({ configDir: env.dir, controller, port });
+  await server.start();
+  const call = (method, route, { body, cookie, csrf } = {}) => new Promise((resolve, reject) => {
+    const text = body === undefined ? "" : JSON.stringify(body);
+    const headers = { Host: `127.0.0.1:${port}`, Origin: `http://127.0.0.1:${port}`, ...(cookie ? { Cookie: cookie } : {}), ...(csrf ? { "X-CSRF-Token": csrf } : {}) };
+    if (text) { headers["Content-Type"] = "application/json"; headers["Content-Length"] = Buffer.byteLength(text); }
+    const request = http.request({ host: "127.0.0.1", port, method, path: route, headers }, response => {
+      let data = "";
+      response.on("data", chunk => { data += chunk; });
+      response.on("end", () => { let json = null; try { json = JSON.parse(data); } catch { /* not JSON */ } resolve({ status: response.statusCode, headers: response.headers, json }); });
+    });
+    request.on("error", reject);
+    request.end(text);
+  });
+  const login = await call("POST", "/api/admin/login", { body: { pin: PIN } });
+  const session = { cookie: login.headers["set-cookie"][0].split(";")[0], csrf: login.json.csrf };
+  const page = (method, route, body) => call(method, route, { body, ...session });
+  return { page, call, close: () => server.close() };
+}
+
+const withPage = (options, body) => async () => {
+  const env = await startCentral(options);
+  const page = await startPage(env);
+  try { await body(env, page); } finally { await page.close(); await env.cleanup(); }
+};
+const SHARED_TX = { ...THREE_RADIOS_TWO_STATIONS, testTxPermit: true };
+
+test("the radio pages need the admin session and the CSRF key", LIMIT, withPage(THREE_RADIOS_TWO_STATIONS, async (env, page) => {
+  assert.equal((await page.call("GET", "/api/admin/radios")).status, 401);
+  assert.equal((await page.call("POST", "/api/admin/radios/withdraw", { body: { radioId: "s1r1" } })).status, 401);
+  assert.equal((await page.call("POST", "/api/admin/radios/unlock", { body: { radioId: "s1r1" }, cookie: "radicodex_admin=x" })).status, 401);
+  const listed = await page.page("GET", "/api/admin/radios");
+  assert.equal(listed.status, 200);
+  assert.deepEqual(listed.json.radios.map(radio => radio.id), ["s1r1", "s1r2", "s2r1"]);
+  assert.equal((await page.page("POST", "/api/admin/radios/withdraw", { radioId: "s1r1", extra: 1 })).status, 400);
+}));
+
+test("withdrawing control releases the PTT first, is logged, and does not open TX", LIMIT, withPage(SHARED_TX, async (env, page) => {
+  assert.equal((await env.ptt(env.a, "s1r1")).status, 200);
+  assert.ok(env.radio("s1r1").ptt);
+  const reply = await page.page("POST", "/api/admin/radios/withdraw", { radioId: "s1r1" });
+  assert.equal(reply.status, 200);
+  assert.equal(reply.json.withdrawn, true);
+  assert.ok(!env.radio("s1r1").ptt, "PTT is off");
+  assert.equal(env.central.control.holder("s1r1"), null);
+  assert.ok(env.logs.some(text => text.includes("s1r1") && text.includes("admin")), "logged");
+  // Nothing to withdraw now, and the radio keeps receiving.
+  assert.equal((await page.page("POST", "/api/admin/radios/withdraw", { radioId: "s1r1" })).json.withdrawn, false);
+  await waitFor(() => env.central.stateOf("s1r1") === "rx", 10_000);
+  // The client may ask again, but the page never keyed anything by itself.
+  const lines = keyingLines(env.radio("s1r2"));
+  assert.deepEqual(lines, []);
+}));
+
+test("a radio is unlocked only after RX is confirmed", LIMIT, withPage(SHARED_TX, async (env, page) => {
+  const rig = env.radio("s1r1");
+  assert.equal((await env.ptt(env.a, "s1r1")).status, 200);
+  rig.stuckPtt = true;
+  assert.equal((await env.release(env.a, "s1r1")).status, 503);
+  await waitFor(() => env.central.control.isBlocked("s1r1"), 10_000);
+  const blocked = (await page.page("GET", "/api/admin/radios")).json.radios.find(radio => radio.id === "s1r1");
+  assert.equal(blocked.blocked, true);
+  const refused = await page.page("POST", "/api/admin/radios/unlock", { radioId: "s1r1" });
+  assert.equal(refused.status, 409);
+  assert.equal(env.central.control.isBlocked("s1r1"), true);
+  assert.equal((await env.claim(env.b, "s1r1")).status, 409);
+  rig.stuckPtt = false;
+  rig.ptt = 0;
+  assert.equal((await page.page("POST", "/api/admin/radios/unlock", { radioId: "s1r1" })).status, 200);
+  assert.equal(env.central.control.isBlocked("s1r1"), false);
+  await waitFor(() => env.central.stateOf("s1r1") === "rx", 10_000);
+  assert.equal((await env.claim(env.a, "s1r1")).status, 200);
+}));
+
+test("the physical-disconnect mark exempts an offline radio only when TX is open, and never opens TX itself", LIMIT, async () => {
+  const closed = await startCentral({ ...THREE_RADIOS_TWO_STATIONS, hung: ["s1r2"] });
+  const closedPage = await startPage(closed);
+  try {
+    assert.equal((await closedPage.page("POST", "/api/admin/radios/disconnected", { radioId: "s1r2", disconnected: true })).status, 200);
+    assert.equal((await closedPage.page("GET", "/api/admin/radios")).json.radios.find(radio => radio.id === "s1r2").disconnected, true);
+    const reply = await closed.ptt(closed.a, "s1r1");
+    assert.equal(reply.status, 403, "the gate is closed in normal use");
+    for (const id of ["s1r1", "s2r1"]) assert.deepEqual(keyingLines(closed.radio(id)), []);
+    assert.equal((await closedPage.page("POST", "/api/admin/radios/disconnected", { radioId: "s1r2", disconnected: "yes" })).status, 400);
+  } finally { await closedPage.close(); await closed.cleanup(); }
+
+  const open = await startCentral({ ...SHARED_TX, hung: ["s1r2"] });
+  const openPage = await startPage(open);
+  try {
+    assert.notEqual((await open.ptt(open.a, "s1r1")).status, 200, "an unmarked offline radio blocks the group");
+    assert.equal((await openPage.page("POST", "/api/admin/radios/disconnected", { radioId: "s1r2", disconnected: true })).status, 200);
+    assert.equal((await open.ptt(open.a, "s1r1")).status, 200, "the marked radio no longer blocks it");
+    await open.ptt(open.a, "s1r1", false);
+    assert.equal((await openPage.page("POST", "/api/admin/radios/disconnected", { radioId: "s1r2", disconnected: false })).status, 200);
+    assert.notEqual((await open.ptt(open.a, "s1r1")).status, 200, "clearing the mark closes it again");
+  } finally { await openPage.close(); await open.cleanup(); }
+});
+
+test("resources are set from the page, refused while the group transmits, and never open TX", LIMIT, withPage(SHARED_TX, async (env, page) => {
+  const set = (radioId, resources, isolated) => page.page("POST", "/api/admin/radios/resources", { radioId, resources, isolated });
+  assert.equal((await set("s2r1", ["ant-b"], true)).status, 200);
+  const listed = (await page.page("GET", "/api/admin/radios")).json.radios;
+  assert.deepEqual(listed.find(radio => radio.id === "s2r1").group, ["s2r1"]);
+  assert.deepEqual(listed.find(radio => radio.id === "s2r1").resources, ["ant-b"]);
+  assert.equal((await set("s2r1", ["bad resource!"], true)).status, 400);
+  assert.equal((await set("nope", null, false)).status, 409);
+  // While a radio of the group transmits, neither it nor a radio joining it can change.
+  assert.equal((await env.ptt(env.a, "s1r1")).status, 200);
+  assert.equal((await set("s1r2", ["x"], true)).status, 409);
+  assert.equal((await set("s1r1", ["x"], true)).status, 409);
+  assert.equal((await set("s2r1", null, false)).status, 409, "joining the group of a transmitting radio");
+  assert.equal((await set("s2r1", ["ant-b"], true)).status, 200, "an unrelated change is fine");
+  await env.ptt(env.a, "s1r1", false);
+  await waitFor(() => env.central.stateOf("s1r1") === "rx", 10_000);
+  assert.equal((await set("s1r2", ["x"], true)).status, 200);
+  // A resource change never keys a radio.
+  assert.deepEqual(keyingLines(env.radio("s1r2")), []);
+  assert.deepEqual(keyingLines(env.radio("s2r1")), []);
+}));

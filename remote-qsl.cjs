@@ -16,6 +16,7 @@ const https = require("node:https");
 const os = require("node:os");
 const path = require("node:path");
 const adif = require("./remote-log.cjs");
+const { renameWithRetry } = require("./remote-files.cjs");
 
 const QRZ_BASE_URL = "https://xmldata.qrz.com/xml/current/";
 const QRZ_AGENT = "RadiCodex";
@@ -218,7 +219,7 @@ function createQsoStore({ dir, fsImpl = fs }) {
     fsImpl.mkdirSync(dir, { recursive: true, mode: 0o700 });
     const temp = `${file}.tmp`;
     fsImpl.writeFileSync(temp, `${JSON.stringify({ version: 1, contacts })}\n`, { mode: 0o600 });
-    fsImpl.renameSync(temp, file);
+    renameWithRetry(fsImpl, temp, file);
   }
 
   return {

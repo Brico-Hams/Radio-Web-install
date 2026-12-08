@@ -5,6 +5,8 @@ const http = require("node:http");
 const path = require("node:path");
 const { createRemoteClient } = require("../../remote-client.cjs");
 const { createKeyStore } = require("../../remote-client-keys.cjs");
+const { spkiPin } = require("../../remote-tls.cjs");
+const tls = require("node:tls");
 
 let client = null;
 let server = null;
@@ -21,6 +23,31 @@ function local(method, route, { stream = false } = {}) {
   return request;
 }
 let beating = null;
+
+async function direct({ agentId, method, route, body, port, spki }) {
+  const token = await client.session(agentId);
+  const socket = await new Promise((resolve, reject) => {
+    const connection = tls.connect({ port, host: "127.0.0.1", rejectUnauthorized: false }, () => {
+      if (spkiPin(connection.getPeerX509Certificate().toString()) !== spki) { connection.destroy(); reject(new Error("wrong pin")); return; }
+      resolve(connection);
+    });
+    connection.on("error", reject);
+  });
+  const text = body === undefined ? "" : JSON.stringify(body);
+  return new Promise(resolve => {
+    const request = http.request({
+      method, path: route, createConnection: () => socket,
+      headers: { Host: "agent.test", Connection: "close", Authorization: `Bearer ${token}`, ...(text ? { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(text) } : {}) }
+    }, response => {
+      let out = "";
+      response.on("data", chunk => { out += chunk; });
+      response.on("end", () => resolve({ status: response.statusCode, text: out.slice(0, 300) }));
+    });
+    request.setTimeout(10_000, () => request.destroy());
+    request.on("error", () => resolve({ status: 0, text: "" }));
+    request.end(text);
+  });
+}
 
 const commands = {
   async start({ dir, label }) {
@@ -78,15 +105,19 @@ const commands = {
   }),
   post: ({ agentId, route, body }) => new Promise(resolve => {
     const request = local("POST", `/remote-client/${agentId}${route}`);
-    request.on("response", response => { response.resume(); response.on("end", () => resolve({ status: response.statusCode })); });
+    request.on("response", response => {
+      let text = "";
+      response.on("data", chunk => { text += chunk; });
+      response.on("end", () => resolve({ status: response.statusCode, text: text.slice(0, 300) }));
+    });
     request.on("error", error => resolve({ status: 0, code: error.code }));
     request.end(JSON.stringify(body));
   }),
   // Heartbeats of one window, as the console sends them while a press is held.
-  beat: ({ agentId, body }) => {
+  beat: ({ agentId, body, query = "" }) => {
     clearInterval(beating);
     beating = setInterval(() => {
-      const request = local("POST", `/remote-client/${agentId}/api/heartbeat`);
+      const request = local("POST", `/remote-client/${agentId}/api/heartbeat${query}`);
       request.on("response", response => response.resume());
       request.on("error", () => {});
       request.end(JSON.stringify(body));
@@ -94,6 +125,14 @@ const commands = {
     return true;
   },
   stream: ({ agentId }) => streams.get(agentId) ?? null,
+  // Phase 2a: the desktop proxy does not carry `?radio=` yet, so a test that must address one radio of a central sends
+  // its own request with this client's real session, on a connection that checks the central's public key first.
+  radioPost: ({ agentId, route, body, port, spki }) => direct({ agentId, method: "POST", route, body, port, spki }),
+  radioBeat: ({ agentId, route, body, port, spki }) => {
+    clearInterval(beating);
+    beating = setInterval(() => { direct({ agentId, method: "POST", route, body, port, spki }).catch(() => {}); }, 250);
+    return true;
+  },
   exit: () => { server?.close(); setImmediate(() => process.exit(0)); return true; }
 };
 

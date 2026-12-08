@@ -364,6 +364,18 @@ class RemoteShackStoreV2Test {
         stations().edit().clear().commit()
     }
 
+    @Test fun theAgentHoldingTheControlSurvivesARestartUntilItIsReleased() {
+        RemoteShackStore.put(context, agentOne)
+        assertNull(RemoteShackStore.controlHolder(context))
+        RemoteShackStore.setControlHolder(context, agentOne.agentId)
+        assertEquals(agentOne.agentId, RemoteShackStore.controlHolder(context))
+        RemoteShackStore.setControlHolder(context, null)
+        assertNull(RemoteShackStore.controlHolder(context))
+        // A holder that is no longer a saved station is forgotten.
+        RemoteShackStore.setControlHolder(context, agentTwo.agentId)
+        assertNull(RemoteShackStore.controlHolder(context))
+    }
+
     @Test fun savingAnotherStationKeepsTheOldOnes() {
         RemoteShackStore.save(context, legacyDirect)
         RemoteShackStore.put(context, agentOne); RemoteShackStore.put(context, agentTwo)
@@ -531,6 +543,19 @@ class RemoteShackV2ScreenRulesTest {
     @Test fun aChangedCertificateBetweenTheAppAndThePageGetsNoSession() {
         // The native connection checked key A; the page then shows key B: the session stays in the app.
         assertFalse(RemoteAuthV2.mayReceiveSession(agentOne, AGENT_ONE_URL, Certs.b))
+    }
+
+    @Test fun reachingTheAgentClearsTheWaitAndARefusalNeverStartsIt() {
+        var time = 1_000L
+        val hold = RemoteControlHold { time }
+        assertFalse(hold.releaseFailed(agentOne.agentId))
+        time += RemoteControlHold.CONTROL_EXPIRY_MS - 1
+        // The agent answered (for example a 503): the wait starts over instead of running out.
+        assertFalse(hold.releaseFailed(agentOne.agentId, reached = true))
+        time += 1
+        assertFalse(hold.releaseFailed(agentOne.agentId))
+        time += RemoteControlHold.CONTROL_EXPIRY_MS
+        assertFalse(hold.releaseFailed(agentOne.agentId, reached = true))
     }
 
     @Test fun anUnreachableAgentReleasesTheSwitchAfterTheExpiryTime() {

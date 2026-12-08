@@ -186,6 +186,7 @@ object RemoteShack {
 object RemoteShackStore {
     private const val PREFERENCES = "remote-shack"
     private const val STATIONS = "remote-shack-v2"
+    private const val CONTROL = "remote-shack-control"
 
     /** Entries without a "mode" key are the original direct pairing and load unchanged. */
     fun load(context: Context): RemoteTarget? {
@@ -221,6 +222,18 @@ object RemoteShackStore {
 
     fun clear(context: Context) {
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().clear().commit()
+    }
+
+    fun controlHolder(context: Context): String? {
+        val id = context.getSharedPreferences(CONTROL, Context.MODE_PRIVATE).getString("agentId", null) ?: return null
+        return id.takeIf { RemoteAuthV2.AGENT_ID.matches(it) && agents(context).any { agent -> agent.agentId == it } }
+    }
+
+    /** The agent whose control this app holds, kept so a restart still releases it before another station opens. */
+    fun setControlHolder(context: Context, agentId: String?) {
+        val edit = context.getSharedPreferences(CONTROL, Context.MODE_PRIVATE).edit()
+        if (agentId == null) edit.remove("agentId") else edit.putString("agentId", agentId)
+        edit.commit()
     }
 
     /** Every saved station: the original one first, then v2 stations in the order they were added. */

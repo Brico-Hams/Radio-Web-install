@@ -197,13 +197,13 @@ class RigctldClient extends EventEmitter {
   // Queue one rigctld command. `priority` jumps ahead of waiting commands (used for PTT off);
   // `block` collects a variable-length reply (`\dump_caps`).
   // `guard` runs right before the command is written, after any wait in the queue. It refuses the command by throwing.
-  send(line, { priority = false, block = false, raw = false, read = false, idleMs = 0, timeoutMs = 0, abandon = false, guard = null } = {}) {
+  send(line, { priority = false, block = false, raw = false, read = false, idleMs = 0, timeoutMs = 0, abandon = false, guard = null, fresh = false } = {}) {
     return new Promise((resolve, reject) => {
       if (!this.connected) {
         reject(new RigctldError("rigctld not connected", "disconnected"));
         return;
       }
-      const item = { line, block, raw, read, idleMs, timeoutMs, abandon, guard, cmd: raw ? line.split(" ")[1].replace(";", "") : "", queuedAt: Date.now(), expected: GET_LINES[line.split(" ")[0]] || 0, resolve, reject, timer: null, idle: null };
+      const item = { line, block, raw, read, idleMs, timeoutMs, abandon, guard, fresh, cmd: raw ? line.split(" ")[1].replace(";", "") : "", queuedAt: Date.now(), expected: GET_LINES[line.split(" ")[0]] || 0, resolve, reject, timer: null, idle: null };
       if (priority) this.queue.unshift(item); else this.queue.push(item);
       this.pump();
     });
@@ -238,10 +238,19 @@ class RigctldClient extends EventEmitter {
       if (this.current !== item) return;
       if (!allowed) { this.finish(item, refusal || new RigctldError("command refused", "refused")); return; }
     }
-    this.ghosts = this.ghosts.filter(ghost => ghost.cmd !== item.cmd && Date.now() - ghost.at < GHOST_TTL_MS);
+    // A `fresh` read never trusts the stream after an earlier read of its command went unanswered: ghosts of the
+    // same command younger than FRESH_GHOST_MS are kept (their late reply is discarded), an older one means the
+    // reply may be lost or still arriving, so the connection is dropped and resynchronised.
+    const nowMs = Date.now();
+    if (item.fresh && this.ghosts.some(ghost => ghost.cmd === item.cmd && nowMs - ghost.at >= FRESH_GHOST_MS)) {
+      this.dropForTimeout(item, `rigctld pending late reply before "${item.line}"`);
+      return;
+    }
+    this.ghosts = this.ghosts.filter(ghost => nowMs - ghost.at < GHOST_TTL_MS && (item.fresh || ghost.cmd !== item.cmd));
     item.timer = setTimeout(() => {
       if (this.current !== item) return;
-      if (item.abandon && item.raw && item.read) {
+      // A fresh read that timed out never leaves a ghost: a late reply could be read later as a new answer.
+      if (item.abandon && item.raw && item.read && !item.fresh) {
         // The late reply is recognised by its command prefix and discarded; the connection stays up.
         this.ghosts.push({ cmd: item.cmd, at: Date.now() });
         this.buffer = "";
@@ -249,15 +258,19 @@ class RigctldClient extends EventEmitter {
         return;
       }
       // A late answer would desynchronise the stream: drop the connection and reconnect.
-      const socket = this.socket;
-      this.socket = null;
-      this.dropConnection(new RigctldError(`rigctld timeout on "${item.line}"`, "timeout"), true);
-      socket?.destroy();
-      this.scheduleReconnect();
+      this.dropForTimeout(item, `rigctld timeout on "${item.line}"`);
     }, item.timeoutMs || this.timeoutMs);
     this.socket.write(`${item.line}\n`);
     // A raw set the radio does not answer must not drop the connection: it just goes quiet.
     if (item.raw && !item.read) this.armRawIdle(item);
+  }
+
+  dropForTimeout(item, message) {
+    const socket = this.socket;
+    this.socket = null;
+    this.dropConnection(new RigctldError(message, "timeout"), true);
+    socket?.destroy();
+    this.scheduleReconnect();
   }
 
   armRawIdle(item) {
@@ -386,8 +399,8 @@ class RigctldClient extends EventEmitter {
   setMode(mode, passband = 0) { return this.send(`M ${mode} ${passband}`); }
 
   // `strict` gives null for a reply that is not a valid PTT state, so it is never taken as "receiving".
-  async getPtt({ strict = false } = {}) {
-    const [reply] = await this.send("t");
+  async getPtt({ strict = false, timeoutMs = 0 } = {}) {
+    const [reply] = await this.send("t", { timeoutMs });
     if (strict && !/^[0-3]$/.test(reply.trim())) return null;
     return Number(reply) > 0;
   }
@@ -465,14 +478,14 @@ class RigctldClient extends EventEmitter {
   // Raw CAT through rigctld's `W` command. `read` commands wait for the reply; others resolve with null
   // on rigctld's single NUL (or after a long safety silence). Rejects with code "rejected" on a "?;" reply.
   // `abandon`: a timed-out read is dropped without reconnecting; its late reply is discarded by command prefix.
-  sendRaw(cmd, { priority = false, read = false, idleMs = 0, timeoutMs = 0, abandon = false, guard = null } = {}) {
+  sendRaw(cmd, { priority = false, read = false, idleMs = 0, timeoutMs = 0, abandon = false, guard = null, fresh = false } = {}) {
     const matched = typeof cmd === "string" && cmd.length <= 24 && this.rawMatchers.some(matcher => matcher.test(cmd));
     if (!matched && (typeof cmd !== "string" || !RAW_FORMAT.test(cmd) || !this.rawAllow.has(cmd))) {
       return Promise.reject(new RigctldError("raw command not allowed", "invalid"));
     }
     // Sets use expected reply length 0 ("; 0"): rigctld answers a single NUL at once. The "; ;" terminator form
     // makes it wait ~1.8 s for a reply the radio never sends, blocking every following command.
-    return this.send(read ? `W ${cmd}; ;` : `W ${cmd}; 0`, { priority, raw: true, read, idleMs, timeoutMs, abandon, guard });
+    return this.send(read ? `W ${cmd}; ;` : `W ${cmd}; 0`, { priority, raw: true, read, idleMs, timeoutMs, abandon, guard, fresh });
   }
 
   // CW keyer commands built by remote-cw.cjs: FTX-1 `KM<slot><text>;` / `KY0<slot>;` / `KY00;` as raw CAT (docs/FTX1-KNOWLEDGE.md).
@@ -494,6 +507,7 @@ class RigctldClient extends EventEmitter {
 
 const STOP_IDLE_MS = 100;
 const GHOST_TTL_MS = 10_000;
+const FRESH_GHOST_MS = 3000;
 
 function withinMs(promise, ms) {
   let timer;
@@ -504,12 +518,13 @@ function withinMs(promise, ms) {
 // Stops any transmission, in this order: tuner stop (only when a tune may be active, or the tuner is an ATAS whose
 // stop is harmless), raw txOff, then Hamlib `T 0`. Every step has queue priority and none waits more than `stepMs`
 // for the previous one. Resolves true when all steps were acknowledged.
-async function stopSequence(client, { cat = null, tunerKind = "internal", tuner = false, stepMs = 1000, log = () => {} } = {}) {
+async function stopSequence(client, { cat = null, tunerKind = "internal", tuner = false, stepMs = 1000, log = () => {}, ptt = true } = {}) {
   const steps = [];
   const tunerStop = cat?.tuner?.[tunerKind]?.stop;
   if (tunerStop && (tuner || tunerKind === "atas")) steps.push([tunerStop, () => client.sendRaw(tunerStop, { priority: true, idleMs: STOP_IDLE_MS })]);
-  if (cat?.txOff) steps.push([cat.txOff, () => client.sendRaw(cat.txOff, { priority: true, idleMs: STOP_IDLE_MS })]);
-  steps.push(["T 0", () => client.setPtt(false, { priority: true })]);
+  // `ptt: false` leaves the PTT alone (it may be in-person TX); only the tuner stop is sent.
+  if (ptt && cat?.txOff) steps.push([cat.txOff, () => client.sendRaw(cat.txOff, { priority: true, idleMs: STOP_IDLE_MS })]);
+  if (ptt) steps.push(["T 0", () => client.setPtt(false, { priority: true })]);
   // Every step is queued at once (last first, so the head of the queue keeps the order): no queued meter or tune
   // poll can slip in between two stop commands. Each step still gets its own stepMs once its turn comes.
   const started = [];

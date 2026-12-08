@@ -223,12 +223,20 @@ test("init never overwrites a store that appears meanwhile and cleans up after a
   const dir = path.join(env.dir, "new");
   const file = path.join(dir, FILE);
   const fsImpl = { ...fs, linkSync: (from, to) => { fs.writeFileSync(to, "winner"); return fs.linkSync(from, to); } };
-  assert.throws(() => initAccessStore({ ...env.initOptions, dir, fsImpl }), { code: "ACCESS_EXISTS" });
+  assert.throws(() => initAccessStore({ ...env.initOptions, dir, fsImpl, platform: "linux" }), { code: "ACCESS_EXISTS" });
   assert.equal(fs.readFileSync(file, "utf8"), "winner");
   assert.deepEqual(fs.readdirSync(dir), [FILE]);
   fs.rmSync(file);
   fsImpl.linkSync = () => { throw Object.assign(new Error("boom"), { code: "EIO" }); };
-  assert.throws(() => initAccessStore({ ...env.initOptions, dir, fsImpl }), { code: "EIO" });
+  assert.throws(() => initAccessStore({ ...env.initOptions, dir, fsImpl, platform: "linux" }), { code: "EIO" });
+  assert.deepEqual(fs.readdirSync(dir), []);
+  const winFs = { ...fs, copyFileSync: (from, to, flags) => { fs.writeFileSync(to, "winner"); return fs.copyFileSync(from, to, flags); } };
+  assert.throws(() => initAccessStore({ ...env.initOptions, dir, fsImpl: winFs, platform: "win32" }), { code: "ACCESS_EXISTS" });
+  assert.equal(fs.readFileSync(file, "utf8"), "winner");
+  assert.deepEqual(fs.readdirSync(dir), [FILE]);
+  fs.rmSync(file);
+  winFs.copyFileSync = failure("EIO");
+  assert.throws(() => initAccessStore({ ...env.initOptions, dir, fsImpl: winFs, platform: "win32" }), { code: "EIO" });
   assert.deepEqual(fs.readdirSync(dir), []);
 });
 
@@ -746,4 +754,37 @@ test("record lookups never copy the whole store", t => {
   assert.ok(copied.every(value => value.id === a.id));
   store.data();
   assert.ok(copied.at(-1).clients, "the mock must see a full copy");
+});
+
+test("radioResources rejects prototype-like keys, and setRadioResources writes an audit entry", t => {
+  const env = setup(t);
+  for (const key of ["__proto__", "constructor", "prototype"]) {
+    assert.throws(() => env.store.setRadioResources(env.sta, key, { resources: [], isolated: false }), { code: "VALUE_INVALID" }, key);
+    assert.throws(() => env.store.radioResources(env.sta, key), { code: "VALUE_INVALID" }, key);
+  }
+  env.store.setRadioResources(env.sta, "main", { resources: ["ant"], isolated: true });
+  const last = env.json().audit.at(-1);
+  assert.deepEqual(last, { event: "radio-resources", at: T0, stationId: env.sta });
+  assert.deepEqual(Object.keys(env.json().stations[0].radioResources), ["main"]);
+});
+
+test("a hand-written file with bad radioResources is damaged, and an old file without the field still loads", t => {
+  const env = setup(t);
+  const good = env.json();
+  assert.equal(Object.hasOwn(good.stations[0], "radioResources"), false);
+  assert.deepEqual(env.open().radioResources(env.sta, "main"), { radioId: "main", resources: null, isolated: false });
+  const bad = [
+    { nope: { resources: [], isolated: false } },
+    { main: { resources: Array.from({ length: 17 }, (_, i) => `r${i}`), isolated: false } },
+    { main: { resources: ["A B"], isolated: false } },
+    { main: { resources: ["a"], isolated: true, extra: 1 } },
+    JSON.parse("{\"__proto__\":{\"resources\":[],\"isolated\":false}}"),
+    []
+  ];
+  for (const radioResources of bad) {
+    const copy = structuredClone(good);
+    copy.stations[0].radioResources = radioResources;
+    fs.writeFileSync(env.file, JSON.stringify(copy));
+    assert.throws(() => env.open(), { code: "ACCESS_DAMAGED" }, JSON.stringify(radioResources));
+  }
 });
