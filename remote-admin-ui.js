@@ -18,7 +18,11 @@
     V2_FILES_EXIST: "El modo multioperador ya está activo.",
     AGENT_RUNNING: "Detén el agente antes de seguir.",
     STOP_INVALID: "La petición de detener la estación no es válida.",
-    STOP_UNAVAILABLE: "Esta versión no puede detener la estación desde la página."
+    STOP_UNAVAILABLE: "Esta versión no puede detener la estación desde la página.",
+    RADIO_EXISTS: "Esa radio ya está registrada.",
+    RADIO_INVALID: "El identificador de la radio no es válido (letras, cifras, guion y guion bajo; hasta 64).",
+    STATION_NOT_FOUND: "La estación no existe.",
+    LIMIT_REACHED: "La estación ha alcanzado el máximo de radios."
   };
   const GENERIC = "No se ha podido completar la acción.";
 
@@ -96,6 +100,17 @@
       }
       operators.append(item);
     }
+    const radios = $("radios");
+    const stationSelect = $("radio-station");
+    const chosen = stationSelect.value;
+    radios.replaceChildren();
+    stationSelect.replaceChildren();
+    for (const station of access.stations) {
+      for (const radioId of station.radios) radios.append(el("li", radioId, { translate: "no" }));
+      stationSelect.append(el("option", station.name, { value: station.id, translate: "no" }));
+    }
+    if (chosen && access.stations.some(station => station.id === chosen)) stationSelect.value = chosen;
+    stationSelect.hidden = $("radio-station-label").hidden = access.stations.length < 2;
     const clients = $("clients");
     clients.replaceChildren();
     for (const client of access.clients) {
@@ -177,6 +192,11 @@
     $("op-add").addEventListener("click", () => run(async () => {
       const name = take("op-name");
       await api("POST", "/api/admin/operators", { callsign: take("op-callsign"), ...(name ? { name } : {}) });
+      await refresh();
+    }));
+    $("radio-add").addEventListener("click", () => run(async () => {
+      await api("POST", "/api/admin/radios/add", { stationId: $("radio-station").value, radioId: take("radio-id").trim() });
+      status("Radio añadida.");
       await refresh();
     }));
     $("invite-go").addEventListener("click", () => run(async () => {

@@ -45,16 +45,16 @@ const intIn = (text, min, max) => {
 const HOSTNAME = /^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/;
 const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 
-// Only this machine or the local network: "localhost", 127.0.0.0/8, RFC1918 and link-local 169.254/16 IPv4 literals.
+// Only this machine or the local network: "localhost", 127.0.0.0/8, RFC1918, link-local 169.254/16 and the RadioFoundry radio net 12.0.0.0/8 IPv4 literals.
 function isLocalExternalHost(host) {
   if (host.toLowerCase() === "localhost") return true;
   const quad = IPV4.exec(host);
   if (!quad || !net.isIPv4(host) || quad.slice(1).some(octet => /^0\d/.test(octet))) return false;
   const [a, b] = quad.slice(1).map(Number);
-  return a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254);
+  return a === 127 || a === 10 || a === 12 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254);
 }
 
-const EXTERNAL_HOST_ERROR = "--rigctld-external solo admite localhost o una dirección IPv4 de esta máquina o de la red local (127.x, 10.x, 172.16-31.x, 192.168.x, 169.254.x).";
+const EXTERNAL_HOST_ERROR = "--rigctld-external solo admite localhost o una dirección IPv4 de esta máquina o de la red local (127.x, 10.x, 172.16-31.x, 192.168.x, 169.254.x, 12.x (radios RadioFoundry por red USB)).";
 
 // "host:port" of an external rigctld (e.g. wfview's). IPv4 literal or "localhost" on this machine or the local network; no IPv6. Returns null when invalid.
 function parseExternalEndpoint(text) {

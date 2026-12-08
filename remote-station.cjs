@@ -209,17 +209,25 @@ function validateRadios(input) {
   const seen = new Set();
   return input.map(item => {
     if (!item || typeof item !== "object" || Array.isArray(item)) throw fail("Radio no valida.");
-    for (const key of Object.keys(item)) if (!["id", "model", "path", "baud", "setConf", "audioInput"].includes(key)) throw fail(`Campo de radio no admitido: ${key}`);
+    for (const key of Object.keys(item)) if (!["id", "external", "model", "path", "baud", "setConf", "audioInput"].includes(key)) throw fail(`Campo de radio no admitido: ${key}`);
     if (typeof item.id !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(item.id) || seen.has(item.id)) throw fail("Identificador de radio no valido o repetido.");
     seen.add(item.id);
-    if (!Number.isInteger(item.model) || item.model < 1 || item.model > 99999) throw fail("Modelo Hamlib no valido.");
-    if (!isValidPort(item.path)) throw fail("Puerto serie de la radio no valido.");
-    const radio = { id: item.id, model: item.model, path: item.path };
-    if (item.baud !== undefined) {
+    let radio;
+    if (item.external !== undefined) {
+      if (["model", "path", "baud", "setConf"].some(key => item[key] !== undefined)) throw fail("Una radio con rigctld externo no lleva modelo, puerto, velocidad ni ajustes.");
+      const error = require("./remote-radio-agent.cjs").externalEndpointError(item.external);
+      if (error) throw fail(error);
+      radio = { id: item.id, external: item.external };
+    } else {
+      if (!Number.isInteger(item.model) || item.model < 1 || item.model > 99999) throw fail("Modelo Hamlib no valido.");
+      if (!isValidPort(item.path)) throw fail("Puerto serie de la radio no valido.");
+      radio = { id: item.id, model: item.model, path: item.path };
+    }
+    if (item.baud !== undefined && item.external === undefined) {
       if (!Number.isInteger(item.baud) || item.baud < 300 || item.baud > 4_000_000) throw fail("Velocidad no valida.");
       radio.baud = item.baud;
     }
-    if (item.setConf !== undefined) {
+    if (item.setConf !== undefined && item.external === undefined) {
       if (typeof item.setConf !== "string" || !/^[A-Za-z0-9_=,.-]{1,120}$/.test(item.setConf)) throw fail("Ajuste de la radio no valido.");
       radio.setConf = item.setConf;
     }

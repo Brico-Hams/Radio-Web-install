@@ -7,6 +7,7 @@
 // TX: the PTT owner's raw Opus packets are wrapped in Ogg and fed to ffmpeg, which plays them through ALSA (Linux) or
 // decodes to PCM for scripts/winaudio-out.ps1 (Windows, waveOut). macOS TX is not supported yet.
 const childProcess = require("node:child_process");
+const dgram = require("node:dgram");
 const path = require("node:path");
 
 // Single-talker idea adapted from remoteAudio audio/nodes/doorman/doorman.go (MIT, Copyright (c) 2016 Tobias Wellnitz,
@@ -229,11 +230,35 @@ async function listAudioDevices({ platform = process.platform, run = runCapture,
   return { inputs: [], outputs: [] };
 }
 
+// ---- USRP receive source (MD-9600 / RadioFoundry). Receive only: nothing in this path ever sends. ----
+const USRP_FRAME_BYTES = 352;
+const USRP_HEADER_BYTES = 32;
+const USRP_SILENCE = Buffer.alloc(320);
+const USRP_TICK_MS = 20;
+const USRP_GAP_MS = 40;
+const IPV4_LITERAL = /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;
+
+// "usrp:<bind IPv4>:<port>:<radio IPv4>" or null.
+function parseUsrpInput(text) {
+  if (typeof text !== "string") return null;
+  const parts = text.split(":");
+  if (parts.length !== 4 || parts[0] !== "usrp" || !IPV4_LITERAL.test(parts[1]) || !IPV4_LITERAL.test(parts[3]) || !/^\d{1,5}$/.test(parts[2])) return null;
+  const port = Number(parts[2]);
+  return port >= 1024 && port <= 65535 ? { bind: parts[1], port, radio: parts[3] } : null;
+}
+
+// The 320 PCM bytes of a well-formed USRP voice frame, else null.
+function usrpFramePcm(msg) {
+  if (!Buffer.isBuffer(msg) || msg.length !== USRP_FRAME_BYTES || msg.toString("latin1", 0, 4) !== "USRP") return null;
+  return msg.subarray(USRP_HEADER_BYTES);
+}
+
 // ---- ffmpeg argument builders ----
 // With pcm, a third output writes mono s16le at PCM_RATE (ffmpeg resamples) on fd 3 for the receive-only FT8 decoder.
 function captureArgs(input, platform = process.platform, { pcm = false } = {}) {
   // Milliseconds. DirectShow's default can be 500 ms blocks (measured on an FTX-1), which overflow the browser's 300 ms buffer.
-  const source = platform === "win32" ? ["-f", "dshow", "-audio_buffer_size", "40", "-i", `audio=${input}`]
+  const source = parseUsrpInput(input) ? ["-f", "s16le", "-ar", "8000", "-ac", "1", "-i", "pipe:0"]
+    : platform === "win32" ? ["-f", "dshow", "-audio_buffer_size", "40", "-i", `audio=${input}`]
     : platform === "darwin" ? ["-f", "avfoundation", "-i", `:${input}`]
       : ["-f", "alsa", "-i", input];
   const pcmOutput = pcm ? ["-map", "0:a", "-ac", "1", "-ar", String(PCM_RATE), "-f", "s16le", "pipe:3"] : [];
@@ -265,13 +290,58 @@ function parseRmsLine(line) {
 }
 
 // ---- Capture (RX) ----
-function createCapture({ input, platform, spawn, ffmpegPath, log, onPacket, onLevel, onPcm, wantsPcm = () => false, backoffMinMs = 500, backoffMaxMs = 10_000 }) {
+function createCapture({ input, platform, spawn, ffmpegPath, log, onPacket, onLevel, onPcm, wantsPcm = () => false, backoffMinMs = 500, backoffMaxMs = 10_000, createSocket = dgram.createSocket, now = Date.now }) {
   let child = null;
   let withPcm = false;
   let wanted = false;
   let retry = null;
   let attempt = 0;
   let missing = false;
+  let usrpDropped = 0;
+  let usrpTeardown = null;
+  const usrp = parseUsrpInput(input);
+
+  // Binds the receive-only UDP socket and feeds `current`'s stdin; returns a function that releases both.
+  function startUsrp(current) {
+    let socket = null;
+    let lastFrame = 0;
+    let failed = false;
+    const write = chunk => { if (current.stdin?.writable) current.stdin.write(chunk); };
+    current.stdin?.on?.("error", () => {});
+    const timer = setInterval(() => { if (now() - lastFrame >= USRP_GAP_MS) write(USRP_SILENCE); }, USRP_TICK_MS);
+    timer.unref?.();
+    const release = () => {
+      clearInterval(timer);
+      try { socket?.close(); } catch { /* already closed */ }
+    };
+    try {
+      socket = createSocket("udp4");
+      socket.on("message", (msg, rinfo) => {
+        const frame = rinfo?.address === usrp.radio ? usrpFramePcm(msg) : null;
+        if (!frame) { usrpDropped += 1; return; }
+        lastFrame = now();
+        write(frame);
+      });
+      socket.on("error", error => {
+        if (failed || child !== current) return;
+        failed = true;
+        log(`USRP RX: ${error.message}`);
+        release();
+        child = null;
+        current.kill();
+        scheduleRetry();
+      });
+      socket.bind(usrp.port, usrp.bind);
+    } catch (error) {
+      failed = true;
+      log(`USRP RX: ${error.message}`);
+      release();
+      child = null;
+      current.kill();
+      scheduleRetry();
+    }
+    return release;
+  }
 
   function launch() {
     if (!wanted || child || missing) return;
@@ -281,11 +351,13 @@ function createCapture({ input, platform, spawn, ffmpegPath, log, onPacket, onLe
     const pcm = Boolean(onPcm) && wantsPcm();
     try {
       current = spawn(ffmpegPath, captureArgs(input, platform, { pcm }), {
-        stdio: pcm ? ["ignore", "pipe", "pipe", "pipe"] : ["ignore", "pipe", "pipe"], windowsHide: true, shell: false
+        stdio: [usrp ? "pipe" : "ignore", "pipe", "pipe", ...(pcm ? ["pipe"] : [])], windowsHide: true, shell: false
       });
     } catch (error) { log(`ffmpeg RX: ${error.message}`); scheduleRetry(); return; }
     child = current;
     withPcm = pcm;
+    if (usrp) usrpTeardown = startUsrp(current);
+    if (child !== current) return;
     if (pcm) {
       current.stdio?.[3]?.on("data", chunk => { if (child === current) onPcm(chunk); });
       current.stdio?.[3]?.on("error", () => {});
@@ -307,9 +379,15 @@ function createCapture({ input, platform, spawn, ffmpegPath, log, onPacket, onLe
       else log(`ffmpeg RX: ${error.message}`);
     });
     current.on("close", code => {
-      if (child === current) child = null;
+      if (child === current) { child = null; releaseUsrp(); }
       if (wanted && !missing) { log(`ffmpeg RX terminado (${code}); reintentando`); scheduleRetry(); }
     });
+  }
+
+  function releaseUsrp() {
+    const release = usrpTeardown;
+    usrpTeardown = null;
+    release?.();
   }
 
   function scheduleRetry() {
@@ -329,10 +407,12 @@ function createCapture({ input, platform, spawn, ffmpegPath, log, onPacket, onLe
       attempt = 0;
       const current = child;
       child = null;
+      releaseUsrp();
       current?.kill();
     },
     get running() { return Boolean(child); },
-    get pcm() { return withPcm; }
+    get pcm() { return withPcm; },
+    get usrpDropped() { return usrpDropped; }
   };
 }
 
@@ -498,5 +578,5 @@ function createAudio(options = {}) {
 module.exports = {
   oggCrc, oggPage, opusHead, opusTags, OggOpusMuxer, OggPacketParser,
   parseDshowAudioDevices, parseAlsaList, parseAvfoundationAudioDevices, parseRmsLine,
-  PCM_RATE, captureArgs, playbackArgs, listAudioDevices, createAudio, createCapture, createPlaybackSink
+  PCM_RATE, captureArgs, playbackArgs, listAudioDevices, createAudio, createCapture, createPlaybackSink, parseUsrpInput, usrpFramePcm
 };

@@ -381,6 +381,17 @@ test("v2 config accepts a radios list and rejects bad or duplicated entries", ()
   }
 });
 
+test("v2 config accepts an external rigctld radio and rejects it mixed with serial fields", () => {
+  const base = { radio: "yaesu-ftx-1", port: "COM7" };
+  const entry = { id: "md9600", external: "12.32.206.151:4532", audioInput: "usrp:13.32.206.151:32001:12.32.206.151" };
+  assert.deepEqual(station.validateConfig({ ...base, radios: [entry] }, catalog).radios, [entry]);
+  for (const extra of [{ model: 1 }, { path: "COM7" }, { baud: 38400 }, { setConf: "dtr_state=OFF" }]) {
+    assert.throws(() => station.validateConfig({ ...base, radios: [{ ...entry, ...extra }] }, catalog), /rigctld externo no lleva modelo, puerto, velocidad ni ajustes/, JSON.stringify(extra));
+  }
+  assert.throws(() => station.validateConfig({ ...base, radios: [{ id: "x" }] }, catalog), /./);
+  assert.throws(() => station.validateConfig({ ...base, radios: [{ id: "x", external: "8.8.8.8:4532" }] }, catalog), /./);
+});
+
 test("v2 station starts the central on free ports and only supervises the rotor's rotctld, legacy radios list is refused", async () => {
   const { createAgent } = fakeAgent();
   const { createCentral, centrals } = fakeCentral();

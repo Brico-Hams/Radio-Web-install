@@ -597,6 +597,12 @@ test("a stop from the central during in-person TX does not put the amplifier in 
   });
 });
 
+test("an external rigctld accepts only 12.0.0.0/8 of the public space (RadioFoundry USB network)", () => {
+  const { parseExternalEndpoint } = require("../remote-radio-agent.cjs");
+  assert.deepEqual(parseExternalEndpoint("12.32.206.151:4532"), { host: "12.32.206.151", port: 4532 });
+  for (const bad of ["8.8.8.8:4532", "13.1.2.3:4532", "012.32.206.151:4532"]) assert.equal(parseExternalEndpoint(bad), null, bad);
+});
+
 test("an external rigctld is accepted only on this machine or the local network", () => {
   const { parseExternalEndpoint, parseRadioArgs } = require("../remote-radio-agent.cjs");
   for (const good of ["127.0.0.1:4532", "localhost:4532", "192.168.1.20:4532", "10.1.2.3:1", "172.16.0.5:4532", "169.254.1.1:4532"]) {

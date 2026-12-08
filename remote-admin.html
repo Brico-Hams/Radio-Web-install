@@ -78,6 +78,17 @@
         <ul id="pending"></ul>
       </section>
 
+      <section aria-labelledby="radios-title">
+        <h2 id="radios-title">Radios</h2>
+        <p>Una radio nueva no tiene permisos para nadie hasta que se los des. Después de añadirla, configúrala en la estación y reinicia.</p>
+        <ul id="radios"></ul>
+        <label for="radio-id">Identificador de la radio</label>
+        <input id="radio-id" type="text" maxlength="64" autocomplete="off" spellcheck="false" translate="no">
+        <label id="radio-station-label" for="radio-station" hidden>Estación</label>
+        <select id="radio-station" hidden></select>
+        <button id="radio-add" type="button">Añadir radio</button>
+      </section>
+
       <section aria-labelledby="clients-title">
         <h2 id="clients-title">Clientes</h2>
         <ul id="clients"></ul>

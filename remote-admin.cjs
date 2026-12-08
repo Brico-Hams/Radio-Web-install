@@ -365,6 +365,17 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       const central = centralOf(response);
       if (central) send(response, 200, { radios: central.admin.radios() });
     } },
+    "POST /api/admin/radios/add": { auth: true, run: async (request, response, session, body) => {
+      if (Object.keys(body).length !== 2 || typeof body.stationId !== "string" || typeof body.radioId !== "string") throw adminError("RADIO_INVALID");
+      try {
+        store().addRadio(body.stationId, body.radioId);
+      } catch (error) {
+        if (error?.code === "RADIO_EXISTS") error.status = 409;
+        else if (error?.code === "STATION_NOT_FOUND") error.status = 404;
+        throw error;
+      }
+      send(response, 200, { ok: true });
+    } },
     "POST /api/admin/radios/withdraw": { auth: true, run: async (request, response, session, body) => {
       const central = centralOf(response);
       if (!central) return;

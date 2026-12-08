@@ -299,6 +299,31 @@ test("the permissions route refuses transmit, reserve and power in phase 1", asy
   assert.equal(JSON.stringify(env.agent.store.data()), before);
 });
 
+// Phase 2b: the admin registers a new radio id; it has no permissions until the admin grants them.
+test("the add-radio route needs a session and CSRF, rejects bad bodies and duplicates, and registers the radio", async t => {
+  const env = await startV2({});
+  t.after(() => env.cleanup());
+  await admin.setPin(env.configDir, PIN);
+  const controller = { status: () => ({ running: true }), stop: async () => {}, access: () => ({ auth: env.agent.auth, store: env.agent.store, spki: env.spki, agentId: env.agentId, address: env.agent.server.address() }) };
+  const adm = await startAdmin(t, { configDir: env.configDir, controller });
+  const { cookie, csrf } = await adm.login(PIN);
+  const route = "/api/admin/radios/add";
+  const body = { stationId: env.station.id, radioId: "md9600" };
+  assert.equal((await adm.call("POST", route, { body, csrf })).status, 401, "no cookie");
+  assert.equal((await adm.call("POST", route, { body, cookie })).status, 403, "no CSRF key");
+  for (const bad of [{}, { stationId: env.station.id }, { ...body, extra: 1 }, { stationId: 5, radioId: "md9600" }, { stationId: env.station.id, radioId: "a b" }]) {
+    assert.equal((await adm.call("POST", route, { body: bad, cookie, csrf })).status, 400, JSON.stringify(bad));
+  }
+  assert.equal((await adm.call("POST", route, { body: { stationId: "sta_0000000000000000", radioId: "md9600" }, cookie, csrf })).status, 404);
+  assert.deepEqual(env.agent.store.data().stations[0].radios, ["main"]);
+  const added = await adm.call("POST", route, { body, cookie, csrf });
+  assert.deepEqual([added.status, added.json], [200, { ok: true }]);
+  const again = await adm.call("POST", route, { body, cookie, csrf });
+  assert.deepEqual([again.status, again.json.code], [409, "RADIO_EXISTS"]);
+  assert.deepEqual((await adm.call("GET", "/api/admin/access", { cookie })).json.stations[0].radios, ["main", "md9600"]);
+  assert.equal(env.agent.store.permissionOf(env.a.id, env.station.id, "md9600"), null);
+});
+
 // Review H3: a reloaded page keeps working with the session it already has.
 test("the state gives a valid session its CSRF key back, and nothing without a session", async t => {
   const adm = await startAdmin(t);
