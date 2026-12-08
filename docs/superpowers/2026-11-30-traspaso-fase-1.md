@@ -260,7 +260,7 @@ las protecciones y repetir 5 veces las nuevas. Después hay que pedir otra revis
      invitados no vuelven.
   4. T9-D: hecho, la prueba de cierre forzado cubre también el archivo de administración (el PIN sigue valiendo).
 
-## Estado 2026-12-07 (fase 2a, solo en local)
+## Estado 2026-12-07 (fase 2a)
 
 - Rama `feat/phase-2a` (worktree `C:\HamRadio\_copilot_runs\r13-phase2a`), sin push: tareas 1-12 del plan
   `docs/superpowers/plans/2026-12-07-estacion-multioperador-fase-2a.md`, solo con equipos simulados.
@@ -273,3 +273,17 @@ las protecciones y repetir 5 veces las nuevas. Después hay que pedir otra revis
 - Antes de abrir la TX (fase 2b): soltar el PTT fuera de proceso antes del SIGKILL del agente colgado (`remote-central.cjs` ~`:319`, ~`:406`).
 - Revisión independiente final: veredicto OK; sus dos fallos menores están corregidos.
 - Siguiente: decisión del propietario sobre el push; después, fase 2b.
+
+## Estado 2026-12-08 (fase 2a, PR #34 en borrador)
+
+- `feat/phase-2a` subida y PR #34 abierto en borrador. CI: 17 comprobaciones correctas.
+- Corregido: los archivos de código vuelven a LF (`0293360d`); los temporizadores que se esperan ya no usan `unref`, porque Node 22
+  salía del bucle a mitad de espera (`c7878362`); escritura fiable de archivos privados en Windows con Node 22 (`023b231a`).
+- Causa del último fallo: en Windows con Node 22, publicar con `linkSync` y borrar el temporal puede dejar el archivo pendiente de
+  borrado mientras el antivirus lo retiene, y el siguiente `renameSync` falla con EPERM. Ahora `publishExclusive` copia con
+  `COPYFILE_EXCL` en Windows, y `publishWithRetry` / `renameWithRetry` reintentan EPERM/EACCES/EBUSY durante 1 s como máximo.
+  Atajo: en Windows la copia no es atómica; se puede volver a `linkSync` cuando RadiCodex lleve Node 24 o superior.
+- Verificado: los 116 archivos de prueba, uno a uno, en Node 24 y en Node 22; `npm test` (1667 pruebas, 0 fallos) en Windows
+  con Node 24, en Windows con Node 22 y en Linux (WSL).
+- Sin cambios: TX cerrada en producción, radios reales y Android sin probar, y los dos requisitos de la fase 2b de arriba.
+- Siguiente: revisión del propietario y paso del PR #34 de borrador a listo; después, fase 2b.

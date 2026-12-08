@@ -130,3 +130,4 @@ Total: 52 paquetes (agente 8, web/escritorio 6, Android 5, protocolos de radio 1
 | Fecha | ID | Tipo (bloqueo / revisión / decisión / nota) | Detalle | Responsable |
 |---|---|---|---|---|
 | 2026-12-07 | — | nota | Creación del registro. Nada reclamado | — |
+| 2026-12-08 | — | nota | Fase 2a en el PR #34 (borrador), CI correcto. Corregidos los finales de línea, los temporizadores con Node 22 y la escritura de archivos en Windows con Node 22. `npm test`: 1667 pruebas correctas en Windows y Linux | — |
