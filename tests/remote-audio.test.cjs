@@ -258,6 +258,110 @@ test("ffmpeg arguments: device input per platform, opus voip 24k 20 ms, single p
 });
 
 // ---- Service ----
+const { EventEmitter: UsrpEmitter } = require("node:events");
+
+function usrpFrame(fill = 7, { length = 352, magic = "USRP" } = {}) {
+  const frame = Buffer.alloc(length, fill);
+  frame.write(magic, 0, "latin1");
+  return frame;
+}
+
+function usrpHarness(input = "usrp:13.32.206.151:32001:12.32.206.151") {
+  const writes = [];
+  const logs = [];
+  const sockets = [];
+  const children = [];
+  const spawn = (cmd, args, options) => {
+    const child = new UsrpEmitter();
+    child.args = args;
+    child.options = options;
+    child.stdout = new UsrpEmitter();
+    child.stderr = new UsrpEmitter();
+    child.stdin = { writable: true, write: chunk => { writes.push(Buffer.from(chunk)); return true; }, on() {}, end() {} };
+    child.kill = () => { child.killed = true; };
+    children.push(child);
+    return child;
+  };
+  const createSocket = type => {
+    const socket = new UsrpEmitter();
+    socket.type = type;
+    socket.sends = 0;
+    socket.closed = false;
+    socket.bind = (port, address) => { socket.bound = { port, address }; };
+    socket.send = () => { socket.sends += 1; };
+    socket.close = () => { socket.closed = true; };
+    sockets.push(socket);
+    return socket;
+  };
+  const capture = audio.createCapture({
+    input, platform: "linux", spawn, ffmpegPath: "ffmpeg", log: line => logs.push(line), createSocket,
+    onPacket() {}, onLevel() {}, backoffMinMs: 10, backoffMaxMs: 10
+  });
+  return { capture, writes, logs, sockets, children };
+}
+
+test("USRP input grammar and frame validation", () => {
+  assert.deepEqual(audio.parseUsrpInput("usrp:13.32.206.151:32001:12.32.206.151"), { bind: "13.32.206.151", port: 32001, radio: "12.32.206.151" });
+  for (const bad of ["usrp:13.32.206.151:32001", "usrp:13.32.206.999:32001:12.32.206.151", "usrp:13.32.206.151:80:12.32.206.151",
+    "usrp:13.32.206.151:70000:12.32.206.151", "usrp:13.32.206.151:32001:radio", "udp:13.32.206.151:32001:12.32.206.151", "Mic (USB)"]) {
+    assert.equal(audio.parseUsrpInput(bad), null, bad);
+  }
+  const frame = usrpFrame(0);
+  for (let i = 0; i < 320; i += 1) frame[32 + i] = i & 0xff;
+  assert.deepEqual(audio.usrpFramePcm(frame), frame.subarray(32));
+  assert.equal(audio.usrpFramePcm(frame).length, 320);
+  assert.equal(audio.usrpFramePcm(usrpFrame(0, { length: 300 })), null);
+  assert.equal(audio.usrpFramePcm(usrpFrame(0, { magic: "XSRP" })), null);
+});
+
+test("USRP capture arguments read raw s16le from stdin and keep the outputs", () => {
+  const args = audio.captureArgs("usrp:13.32.206.151:32001:12.32.206.151", "win32", { pcm: true });
+  const text = args.join(" ");
+  assert.ok(text.includes("-f s16le -ar 8000 -ac 1 -i pipe:0"));
+  assert.ok(!text.includes("dshow") && !text.includes("alsa") && !text.includes("avfoundation"));
+  assert.equal(args.filter(arg => arg === "-i").length, 1);
+  for (const part of ["-c:a libopus", "-f ogg pipe:1", "astats", "-f s16le pipe:3"]) assert.ok(text.includes(part), part);
+});
+
+test("USRP capture writes only valid frames from the radio, feeds silence, never sends", async () => {
+  const { capture, writes, sockets, children } = usrpHarness();
+  capture.start();
+  assert.equal(sockets.length, 1);
+  assert.equal(sockets[0].type, "udp4");
+  assert.deepEqual(sockets[0].bound, { port: 32001, address: "13.32.206.151" });
+  assert.equal(children[0].options.stdio[0], "pipe");
+  const radio = { address: "12.32.206.151", port: 34001 };
+  const good = usrpFrame(9);
+  sockets[0].emit("message", good, radio);
+  assert.deepEqual(writes.at(-1), good.subarray(32));
+  const before = writes.length;
+  sockets[0].emit("message", usrpFrame(9), { address: "12.32.206.152", port: 34001 });
+  sockets[0].emit("message", usrpFrame(9, { length: 300 }), radio);
+  sockets[0].emit("message", usrpFrame(9, { magic: "XSRP" }), radio);
+  assert.equal(writes.length, before);
+  assert.equal(capture.usrpDropped, 3);
+  // Silence between transmissions keeps the Opus stream alive.
+  await new Promise(resolve => setTimeout(resolve, 200));
+  const silence = writes.slice(before).filter(chunk => chunk.length === 320 && chunk.every(byte => byte === 0));
+  assert.ok(silence.length >= 4, `silence blocks: ${silence.length}`);
+  capture.stop();
+  assert.equal(sockets[0].closed, true);
+  assert.equal(sockets[0].sends, 0);
+});
+
+test("USRP bind failure is logged once and retried without throwing", async () => {
+  const { capture, logs, sockets } = usrpHarness();
+  capture.start();
+  sockets[0].emit("error", Object.assign(new Error("bind EADDRNOTAVAIL"), { code: "EADDRNOTAVAIL" }));
+  sockets[0].emit("error", Object.assign(new Error("bind EADDRNOTAVAIL"), { code: "EADDRNOTAVAIL" }));
+  assert.equal(logs.filter(line => /EADDRNOTAVAIL/.test(line)).length, 1);
+  assert.equal(sockets[0].closed, true);
+  await new Promise(resolve => setTimeout(resolve, 80));
+  assert.equal(sockets.length, 2);
+  capture.stop();
+  assert.ok(sockets.every(socket => socket.sends === 0));
+});
+
 test("service starts capture on the first subscriber, stops it 10 s (here 40 ms) after the last, and honours TX stop delay", async () => {
   const events = [];
   let handlers;

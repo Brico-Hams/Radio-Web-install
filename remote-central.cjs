@@ -13,7 +13,8 @@ const http = require("node:http");
 const os = require("node:os");
 const { isValidPort } = require("./remote-station.cjs");
 const { createAccessStore } = require("./remote-access.cjs");
-const { renameWithRetry } = require("./remote-files.cjs");
+const { renameWithRetry, writeAtomic } = require("./remote-files.cjs");
+const { releasePttDirect } = require("./remote-ptt-release.cjs");
 const accessBackup = require("./remote-access-backup.cjs");
 const { createAuth } = require("./remote-auth.cjs");
 const { selectLan, inSubnet, createAddressLimiter, createConnectionGuard } = require("./remote-lan.cjs");
@@ -29,6 +30,15 @@ const { createRotor, RotorError } = require("./remote-rotor.cjs");
 
 const PID_FILE = "remote-central.pids.json";
 const LOCK_FILE = "remote-central.lock";
+const STATE_FILE = "remote-central-state.json";
+
+// A Set that reports real changes, so the central can persist them.
+class ChangeSet extends Set {
+  constructor(onChange) { super(); this.onChange = onChange; }
+  add(value) { const had = this.has(value); super.add(value); if (!had) this.onChange(); return this; }
+  delete(value) { const had = super.delete(value); if (had) this.onChange(); return had; }
+  restore(value) { super.add(value); }
+}
 const SERIAL_BAUDS = new Set([1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 230400, 460800]);
 const LEGACY_PORTS = Object.freeze([4532, 4533]);
 const RADIO_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -136,7 +146,7 @@ function validateRadios(radios) {
       const key = `${endpoint.host.toLowerCase()}:${endpoint.port}`;
       if (endpoints.has(key)) throw new Error(`Radio ${radio.id}: la dirección externa ya la usa otra radio.`);
       endpoints.add(key);
-      return { id: radio.id, external: `${endpoint.host}:${endpoint.port}` };
+      return { id: radio.id, external: `${endpoint.host}:${endpoint.port}`, ...audioInputOf(radio) };
     }
     let setConf = null;
     if (radio.setConf !== undefined && radio.setConf !== null) {
@@ -146,13 +156,22 @@ function validateRadios(radios) {
     if (!Number.isInteger(radio.model) || radio.model <= 0) throw new Error(`Radio ${radio.id}: modelo no válido.`);
     if (!isValidPort(radio.path)) throw new Error(`Radio ${radio.id}: puerto serie no válido.`);
     if (radio.baud !== undefined && radio.baud !== null && !SERIAL_BAUDS.has(radio.baud)) throw new Error(`Radio ${radio.id}: velocidad no válida.`);
-    return { id: radio.id, model: radio.model, path: radio.path, baud: radio.baud || null, setConf };
+    return { id: radio.id, model: radio.model, path: radio.path, baud: radio.baud || null, setConf, ...audioInputOf(radio) };
   });
+}
+
+// Optional RX capture device of a radio; it only ever feeds receive audio.
+function audioInputOf(radio) {
+  if (radio.audioInput === undefined || radio.audioInput === null) return {};
+  const device = radio.audioInput;
+  if (typeof device !== "string" || device.length < 1 || device.length > 128 || /[\u0000-\u001f\u007f"'`]/.test(device)) throw new Error(`Radio ${radio.id}: dispositivo de audio no válido.`);
+  return { audioInput: device };
 }
 
 function createSupervisor({
   radios, fork = childProcess.fork, log = () => {}, configDir, reservedPorts = [], pickFreePort: pickPort = pickFreePort, remoteActivity = () => false,
   isAlive: alive = isAlive, describeProcess: describe = describeProcess, killPid: kill = killPid,
+  releasePtt = releasePttDirect, onPttUnconfirmed = () => {},
   agentPath = path.join(__dirname, "remote-radio-agent.cjs"), backoffMinMs = 1000, backoffMaxMs = 30_000,
   hungMs = 1500, startupMs = 5000, stopGraceMs = 6000, stopExitMs = 2000, leftoverGraceMs = 3000, leftoverWaitMs = 5000, now = () => performance.now()
 }) {
@@ -207,6 +226,19 @@ function createSupervisor({
 
   const dropEntry = pid => { entries = entries.filter(entry => entry.pid !== pid); saveEntries(); };
 
+  // PTT off over loopback (or the external endpoint) right before an agent is SIGKILLed; the kill happens whatever the result.
+  // An unconfirmed release may leave the radio keyed, so the radio gets blocked until the administrator unlocks it.
+  async function releaseBeforeKill(radioId, port) {
+    const cfg = records.get(radioId)?.cfg;
+    const endpoint = cfg?.external ? parseExternalEndpoint(cfg.external) : (Number.isInteger(port) ? { host: "127.0.0.1", port } : null);
+    if (!endpoint) return;
+    let confirmed = false;
+    try { confirmed = (await releasePtt({ host: endpoint.host, port: endpoint.port })) === true; } catch { /* treated as unconfirmed */ }
+    if (confirmed) { log(`PTT apagado y confirmado antes de cerrar el agente de la radio ${radioId}.`); return; }
+    log(`No se ha confirmado el PTT apagado antes de cerrar el agente de la radio ${radioId}: la radio queda bloqueada.`);
+    try { onPttUnconfirmed(radioId); } catch { /* the kill must go on */ }
+  }
+
   async function waitGone(pid, ms) {
     const end = Date.now() + ms;
     while (Date.now() < end) {
@@ -234,6 +266,7 @@ function createSupervisor({
       if (entry.kind === "agent" && await waitGone(entry.pid, leftoverGraceMs)) { dropEntry(entry.pid); continue; }
       if (!await alive(entry.pid)) { dropEntry(entry.pid); continue; }
       if (await verify(entry) !== "ours") continue;
+      await releaseBeforeKill(entry.radioId, entry.port);
       kill(entry.pid, "SIGKILL");
       if (!await waitGone(entry.pid, leftoverWaitMs)) { log(`El proceso anterior de la radio ${entry.radioId} no termina; la radio no arranca.`); clear = false; continue; }
       dropEntry(entry.pid);
@@ -288,6 +321,7 @@ function createSupervisor({
       : ["--radio-id", cfg.id, "--config-dir", configDir, "--rigctld-port", String(port), "--rigctld-model", String(cfg.model), "--rigctld-device", cfg.path];
     if (cfg.baud) args.push("--rigctld-baud", String(cfg.baud));
     if (cfg.setConf) args.push("--rigctld-set-conf", cfg.setConf);
+    if (cfg.audioInput) args.push("--audio-input", cfg.audioInput);
     // Tells the new child it may send the PTT stop at startup; without it a PTT that is on is taken for in-person TX.
     if (remoteActivity(cfg.id)) args.push("--remote-activity", "1");
     let child;
@@ -311,14 +345,20 @@ function createSupervisor({
     setState(record, "unknown");
 
     let hungLogged = false;
+    let releasingHung = false;
     const tick = Math.max(10, Math.min(50, Math.floor(hungMs / 20)));
     record.watchdog = setInterval(() => {
-      if (record.stopping || now() - record.lastMsgAt <= (record.seen ? hungMs : startupMs)) return;
-      if (!hungLogged) log(`El agente de la radio ${cfg.id} no responde: se cierra y se reinicia.`);
+      if (record.stopping || releasingHung || now() - record.lastMsgAt <= (record.seen ? hungMs : startupMs)) return;
+      if (hungLogged) { try { child.kill("SIGKILL"); } catch { /* already gone */ } return; }
+      log(`El agente de la radio ${cfg.id} no responde: se cierra y se reinicia.`);
       hungLogged = true;
       setState(record, "offline");
-      // Before TX can ever open (later phase), a hung agent must get PTT off over loopback before its rigctld is killed.
-      try { child.kill("SIGKILL"); } catch { /* already gone */ }
+      // The PTT is released out of process once per hang, then the agent is killed whatever the result.
+      releasingHung = true;
+      releaseBeforeKill(cfg.id, port).catch(() => {}).finally(() => {
+        releasingHung = false;
+        try { child.kill("SIGKILL"); } catch { /* already gone */ }
+      });
     }, tick);
     record.watchdog.unref?.();
 
@@ -410,6 +450,7 @@ function createSupervisor({
       try { child.disconnect?.(); } catch { /* channel closed */ }
       if (await within(record.gone, stopExitMs)) return;
     }
+    await releaseBeforeKill(record.cfg.id, record.port);
     try { child.kill("SIGKILL"); } catch { /* already gone */ }
     if (!await within(record.gone, 2000)) log(`El agente de la radio ${record.cfg.id} no termina tras cerrarlo.`);
   }
@@ -515,6 +556,7 @@ function createCentral(options = {}) {
   }
   const configured = (Array.isArray(options.radios) ? options.radios : stored.radios ?? []).filter(radio => radio && stationOf.has(radio.id));
   const supervised = new Set(configured.map(radio => radio.id));
+  const rxAudio = new Set(configured.filter(radio => typeof radio.audioInput === "string" && radio.audioInput).map(radio => radio.id));
 
   let lan;
   try { lan = selectLan((options.interfaces || os.networkInterfaces)(), stored.lanInterface, { allowLoopback: Boolean(options.interfaces) }); } catch (error) { throw new Error(`Red local no válida: ${error.code ?? "LAN"}.`); }
@@ -523,7 +565,7 @@ function createCentral(options = {}) {
   const publicLimiter = createAddressLimiter({ now: authNow });
   const guard = createConnectionGuard({ cidr: lan.cidr });
 
-  const supervisor = createSupervisor({ radios: configured, fork, log, configDir, remoteActivity: radioId => remoteActivity.has(radioId), ...supervisorOptions });
+  const supervisor = createSupervisor({ radios: configured, fork, log, configDir, remoteActivity: radioId => remoteActivity.has(radioId), onPttUnconfirmed: radioId => blockUnconfirmedKill(radioId), ...supervisorOptions });
   const leases = createLeaseIssuer({ send: message => { if (!supervisor.send(message.radioId, message)) throw new Error("offline"); } });
   const control = createControlTable({ now: monotonic });
   const groups = () => groupsOf([...stationOf].map(([radioId, station]) => {
@@ -536,7 +578,57 @@ function createCentral(options = {}) {
   const reserved = new Map();
   // Radios with remote TX activity (agent TX, a reserved TX or a lease) since the last fresh RX confirmation; the next child
   // of such a radio is told at spawn that it may send the PTT stop at startup.
-  const remoteActivity = new Set();
+  const stateFile = path.join(configDir, STATE_FILE);
+  // True while the state file is unreadable: it is not overwritten until an unlock writes a valid state.
+  let stateBad = false;
+
+  function persistState() {
+    if (stateBad) return;
+    const text = `${JSON.stringify({ version: 1, remoteActivity: [...remoteActivity], blocked: [...supervised].filter(id => control.isBlocked(id)) }, null, 2)}\n`;
+    try {
+      fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
+      writeAtomic(stateFile, text, (from, to) => fs.renameSync(from, to));
+      try { fs.chmodSync(stateFile, 0o600); } catch { /* not supported on every platform */ }
+    } catch {
+      log("No se ha podido guardar el estado del central (actividad remota y radios bloqueadas).");
+    }
+  }
+
+  const remoteActivity = new ChangeSet(persistState);
+
+  // Restores remote activity and blocked radios before any agent starts; ids of radios no longer configured are dropped.
+  (function loadState() {
+    let text;
+    try { text = fs.readFileSync(stateFile, "utf8"); } catch (error) {
+      if (error.code === "ENOENT") return;
+      text = null;
+    }
+    let state = null;
+    try { state = text === null ? null : JSON.parse(text); } catch { state = null; }
+    const valid = state && state.version === 1 && Array.isArray(state.remoteActivity) && Array.isArray(state.blocked);
+    if (!valid) {
+      log("El estado guardado del central no es válido: todas las radios quedan bloqueadas hasta que el administrador las desbloquee.");
+      stateBad = true;
+      for (const id of supervised) control.restoreBlocked(id);
+      return;
+    }
+    for (const id of state.remoteActivity) if (supervised.has(id)) remoteActivity.restore(id);
+    for (const id of state.blocked) if (supervised.has(id)) control.restoreBlocked(id);
+  })();
+
+  control.onChange(event => {
+    if (event.type !== "blocked" && event.type !== "unblocked") return;
+    if (event.type === "unblocked") stateBad = false;
+    persistState();
+  });
+
+  // A kill whose PTT release was not confirmed may leave the radio keyed.
+  function blockUnconfirmedKill(radioId) {
+    if (!supervised.has(radioId)) return;
+    holdUnconfirmed(radioId);
+    control.restoreBlocked(radioId);
+  }
+
   const streams = new Set();
   const idleTimers = new Map();
   // Radios whose group has a plug or rotor change in flight: none of them may start to transmit meanwhile.
@@ -893,11 +985,12 @@ function createCentral(options = {}) {
     }
   }
 
-  // `?radio=<id>`. Without it only an agent with a single radio answers, so phase 1 clients keep working.
+  // `?radio=<id>`. Without it only a central running a single radio (else a single registered one) answers, so phase 1 clients keep working.
   function resolveRadio(url) {
     const asked = url.searchParams.getAll("radio");
     if (asked.length > 1) return { status: 400, error: "Equipo no válido." };
     if (asked.length === 1) return stationOf.has(asked[0]) ? { radioId: asked[0] } : { status: 404, error: "Equipo no encontrado." };
+    if (supervised.size === 1) return { radioId: [...supervised][0] };
     return stationOf.size === 1 ? { radioId: [...stationOf.keys()][0] } : { status: 400, error: "Falta el equipo." };
   }
 
@@ -1001,7 +1094,7 @@ function createCentral(options = {}) {
     const who = identify(request, url);
     if (!who) { send(response, 401, { error: "Sesión no válida." }, { "WWW-Authenticate": "Bearer" }); return; }
     const { clientId } = who;
-    if (need === null) { forbid(response); return; }
+    if (need === null) { send(response, 404, { error: "not_offered" }); return; }
     const still = () => identify(request, url)?.clientId === clientId;
     const expired = () => send(response, 401, { error: "Sesión no válida." }, { "WWW-Authenticate": "Bearer" });
 
@@ -1031,7 +1124,7 @@ function createCentral(options = {}) {
     switch (route) {
       case "GET /api/state": relay(await call({ route })); return;
       case "GET /api/config":
-        send(response, 200, { callsign: "", radioScope: "none", audio: { rx: false, tx: false }, keying: "window" });
+        send(response, 200, { callsign: "", radioScope: "none", audio: { rx: rxAudio.has(radioId), tx: false }, keying: "window" });
         return;
       case "GET /api/me":
         send(response, 200, { role: "client", label: store.getClient(clientId)?.label ?? "", radio: radioId, listen: true, control: permission.control === true, transmit: false, bands: [], maxPowerW: null });
@@ -1039,6 +1132,18 @@ function createCentral(options = {}) {
       case "GET /api/radios": {
         const visible = [...stationOf.keys()].filter(id => stationOf.get(id) === stationOf.get(radioId) && permissionOf(clientId, id)?.listen === true);
         send(response, 200, { radios: visible.map(id => ({ id, label: id, connected: stateOf(id) !== "offline", busy: control.holder(id) !== null, transmitting: childStateOf(id) === "tx" })) });
+        return;
+      }
+      case "GET /api/rotor": {
+        if (!rotorBackend) { send(response, 503, { error: "rotor_not_configured" }); return; }
+        if (permission?.listen !== true) { forbid(response); return; }
+        try {
+          const snapshot = await rotorBackend.snapshot({ readPositionNow: url.searchParams.get("command") === "position", clientId });
+          if (still()) send(response, 200, snapshot); else expired();
+        } catch (error) {
+          if (error instanceof RotorError) send(response, error.status, { error: error.code });
+          else send(response, 502, { error: "Operación no confirmada." });
+        }
         return;
       }
       case "GET /api/events": startStream(response, clientId, radioId); return;

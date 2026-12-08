@@ -228,6 +228,27 @@ const makeStation = (extra = {}) => {
   return { sup, calls, dir };
 };
 
+test("createController passes onStopRequest to the admin server; the desktop controller gets none", async () => {
+  const net = require("node:net");
+  const freePort = () => new Promise(resolve => { const probe = net.createServer().listen(0, "127.0.0.1", () => { const { port } = probe.address(); probe.close(() => resolve(port)); }); });
+  const get = async (port, route) => (await fetch(`http://127.0.0.1:${port}${route}`)).json();
+  for (const withCallback of [true, false]) {
+    const { sup, dir } = makeStation();
+    const agentPort = await freePort();
+    const stopRequest = () => {};
+    const controller = station.createController({ configDir: dir, catalog, station: sup, ...(withCallback ? { onStopRequest: stopRequest } : {}) });
+    controller.saveConfig({ radio: "yaesu-ftx-1", port: "COM7", agentPort });
+    try {
+      const { url } = await controller.adminStart();
+      assert.equal((await get(agentPort + 1, "/api/admin/state")).canStopStation, withCallback);
+      assert.ok(url.endsWith(`:${agentPort + 1}/`));
+    } finally {
+      await controller.adminStop();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
 test("el supervisor lanza hamlib sin shell, arranca el agente y lo detiene limpiamente", async () => {
   const { createAgent, agents } = fakeAgent();
   const { sup, calls, dir } = makeStation({ createAgent });
@@ -360,6 +381,17 @@ test("v2 config accepts a radios list and rejects bad or duplicated entries", ()
   }
 });
 
+test("v2 config accepts an external rigctld radio and rejects it mixed with serial fields", () => {
+  const base = { radio: "yaesu-ftx-1", port: "COM7" };
+  const entry = { id: "md9600", external: "12.32.206.151:4532", audioInput: "usrp:13.32.206.151:32001:12.32.206.151" };
+  assert.deepEqual(station.validateConfig({ ...base, radios: [entry] }, catalog).radios, [entry]);
+  for (const extra of [{ model: 1 }, { path: "COM7" }, { baud: 38400 }, { setConf: "dtr_state=OFF" }]) {
+    assert.throws(() => station.validateConfig({ ...base, radios: [{ ...entry, ...extra }] }, catalog), /rigctld externo no lleva modelo, puerto, velocidad ni ajustes/, JSON.stringify(extra));
+  }
+  assert.throws(() => station.validateConfig({ ...base, radios: [{ id: "x" }] }, catalog), /./);
+  assert.throws(() => station.validateConfig({ ...base, radios: [{ id: "x", external: "8.8.8.8:4532" }] }, catalog), /./);
+});
+
 test("v2 station starts the central on free ports and only supervises the rotor's rotctld, legacy radios list is refused", async () => {
   const { createAgent } = fakeAgent();
   const { createCentral, centrals } = fakeCentral();
@@ -384,6 +416,18 @@ test("v2 station starts the central on free ports and only supervises the rotor'
   fs.rmSync(legacy.dir, { recursive: true, force: true });
 });
 
+test("v2 refuses radios that no station of remote-access.json lists", async () => {
+  const { createAgent } = fakeAgent();
+  const { createCentral, centrals } = fakeCentral();
+  const { sup, calls, dir } = makeStation({ createAgent, createCentral, readAccessMode: () => "v2" });
+  fs.writeFileSync(path.join(dir, "remote-access.json"), JSON.stringify({ stations: [{ id: "s1", radios: ["qrplabs-qmx"] }] }));
+  const config = station.validateConfig({ radio: "yaesu-ftx-1", port: "COM7", listen: "lan", radios: [{ id: "qrplabs-qmx", model: 1051, path: "COM7" }, { id: "trusdx", model: 3073, path: "COM8" }] }, catalog);
+  await assert.rejects(() => sup.start(config), error => error.status === 409 && /trusdx/.test(error.message) && !/qrplabs-qmx/.test(error.message.split(".")[0]));
+  assert.equal(centrals.length, 0);
+  assert.equal(calls.length, 0);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test("v2 Icom over LAN starts the central with one external radio and spawns no rigctld", async () => {
   const { createAgent, agents } = fakeAgent();
   const { createCentral, centrals } = fakeCentral();
@@ -397,6 +441,29 @@ test("v2 Icom over LAN starts the central with one external radio and spawns no 
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test("v2 radios[].audioInput is validated and reaches the central radios", () => {
+  const base = { radio: "yaesu-ftx-1", port: "COM7" };
+  const config = station.validateConfig({ ...base, radios: [{ id: "r1", model: 1051, path: "COM7", audioInput: "  USB Audio CODEC " }] }, catalog);
+  assert.equal(config.radios[0].audioInput, "USB Audio CODEC");
+  const plan = station.buildPlan(config, { catalog, find: name => name, v2: true, rigPort: 41001 });
+  assert.equal(plan.radios[0].audioInput, "USB Audio CODEC");
+  for (const bad of ['a"b', "a'b", "a\nb", "x".repeat(129), 5]) {
+    assert.throws(() => station.validateConfig({ ...base, radios: [{ id: "r1", model: 1051, path: "COM7", audioInput: bad }] }, catalog), /dispositivo de audio/, JSON.stringify(bad));
+  }
+  const single = station.validateConfig({ ...base, audio: { input: "USB Audio CODEC" } }, catalog);
+  assert.equal(single.audio.input, "USB Audio CODEC");
+});
+
+test("v2 single radio hands its audio input to the central radio", async () => {
+  const { createAgent } = fakeAgent();
+  const { createCentral, centrals } = fakeCentral();
+  const { sup, dir } = makeStation({ createAgent, createCentral, readAccessMode: () => "v2" });
+  await sup.start(station.validateConfig({ radio: "yaesu-ftx-1", port: "COM7", listen: "lan", audio: { input: "USB Audio CODEC" } }, catalog));
+  assert.equal(centrals[0].options.radios[0].audioInput, "USB Audio CODEC");
+  await sup.stop();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test("v2 buildPlan gives an Icom over LAN an external radio and keeps refusing FlexRadio", () => {
   const find = () => { throw new Error("must not look for rigctld"); };
   const icom = station.validateConfig({ radio: "icom-ic-9700", link: "lan", netAddress: "192.168.1.30:4533" }, catalog);
@@ -405,4 +472,10 @@ test("v2 buildPlan gives an Icom over LAN an external radio and keeps refusing F
   assert.deepEqual(plan.radios, [{ id: "main", external: "192.168.1.30:4533" }]);
   const flex = station.validateConfig({ radio: "flex-flex-6600", link: "lan", netAddress: "192.168.1.60:4992" }, catalog);
   assert.throws(() => station.buildPlan(flex, { catalog, find: () => "/usr/bin/rigctld", v2: true, rigPort: 41001 }), error => /FlexRadio/.test(error.message) && error.status === 409);
+});
+
+test("running remote-station.cjs as the main module exports everything before starting", () => {
+  // The headless start requires remote-central.cjs, which requires this file back: exports must exist by then.
+  const source = fs.readFileSync(path.join(__dirname, "..", "remote-station.cjs"), "utf8");
+  assert.ok(source.lastIndexOf("module.exports = {") < source.indexOf("if (require.main === module)"));
 });

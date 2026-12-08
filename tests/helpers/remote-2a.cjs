@@ -29,7 +29,7 @@ const BANDS = [{ name: "40m", minHz: 7_000_000, maxHz: 7_300_000 }];
 // rigctld is unreachable.
 async function startCentral({
   stations = THREE_RADIOS_TWO_STATIONS.stations, resources = {}, permission = {}, testTxPermit = false, hung = [],
-  supervisor = {}, controlIdleMs, testOptions = {}, rotorService, stationDevices, external = [], deadExternal = []
+  supervisor = {}, controlIdleMs, testOptions = {}, rotorService, stationDevices, external = [], deadExternal = [], audioInputs = {}, configured = null
 } = {}) {
   const dir = tempDir();
   const radioIds = stations.flatMap(station => station.radios);
@@ -88,8 +88,8 @@ async function startCentral({
   const logs = [];
   const build = () => createCentral({
     configDir: dir, port: 0, interfaces: () => loopback(), log: text => logs.push(text), fork, controlIdleMs, rotorService, stationDevices,
-    radios: radioIds.map((id, index) => (endpoints[id] ? { id, external: endpoints[id] } : { id, model: 1, path: `COM${index + 1}` })),
-    supervisor: { backoffMinMs: 60_000, backoffMaxMs: 60_000, ...supervisor },
+    radios: radioIds.map((id, index) => ({ id, index })).filter(({ id }) => !configured || configured.includes(id)).map(({ id, index }) => ({ ...(endpoints[id] ? { id, external: endpoints[id] } : { id, model: 1, path: `COM${index + 1}` }), ...(audioInputs[id] ? { audioInput: audioInputs[id] } : {}) })),
+    supervisor: { backoffMinMs: 60_000, backoffMaxMs: 60_000, releasePtt: async () => true, ...supervisor },
     ...(testTxPermit ? { txPermit: () => OPEN_FIELDS } : {})
   });
   let central = build();
@@ -232,7 +232,7 @@ async function startCentral({
     return client;
   };
   try {
-    await waitFor(() => radioIds.every(id => hung.includes(id) || deadExternal.includes(id) || (central.stateOf(id) === "rx" && Number.isFinite(central.snapshotOf(id)?.freq))), 15_000);
+    await waitFor(() => radioIds.every(id => hung.includes(id) || deadExternal.includes(id) || (configured && !configured.includes(id)) || (central.stateOf(id) === "rx" && Number.isFinite(central.snapshotOf(id)?.freq))), 15_000);
     env.a = env.addClient();
     env.b = env.addClient();
   } catch (error) {

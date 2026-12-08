@@ -16,7 +16,13 @@
     ADMIN_SESSION: "La sesión ha caducado. Vuelve a entrar.",
     NUMBER_MISMATCH: "El número no coincide. El alta se ha cancelado.",
     V2_FILES_EXIST: "El modo multioperador ya está activo.",
-    AGENT_RUNNING: "Detén el agente antes de seguir."
+    AGENT_RUNNING: "Detén el agente antes de seguir.",
+    STOP_INVALID: "La petición de detener la estación no es válida.",
+    STOP_UNAVAILABLE: "Esta versión no puede detener la estación desde la página.",
+    RADIO_EXISTS: "Esa radio ya está registrada.",
+    RADIO_INVALID: "El identificador de la radio no es válido (letras, cifras, guion y guion bajo; hasta 64).",
+    STATION_NOT_FOUND: "La estación no existe.",
+    LIMIT_REACHED: "La estación ha alcanzado el máximo de radios."
   };
   const GENERIC = "No se ha podido completar la acción.";
 
@@ -94,6 +100,17 @@
       }
       operators.append(item);
     }
+    const radios = $("radios");
+    const stationSelect = $("radio-station");
+    const chosen = stationSelect.value;
+    radios.replaceChildren();
+    stationSelect.replaceChildren();
+    for (const station of access.stations) {
+      for (const radioId of station.radios) radios.append(el("li", radioId, { translate: "no" }));
+      stationSelect.append(el("option", station.name, { value: station.id, translate: "no" }));
+    }
+    if (chosen && access.stations.some(station => station.id === chosen)) stationSelect.value = chosen;
+    stationSelect.hidden = $("radio-station-label").hidden = access.stations.length < 2;
     const clients = $("clients");
     clients.replaceChildren();
     for (const client of access.clients) {
@@ -145,6 +162,7 @@
     $("setup-file").textContent = state.setupFile ?? "";
     $("admin-login").hidden = !state.pinSet || state.loggedIn;
     $("admin-panel").hidden = !state.loggedIn;
+    $("station-stop").hidden = !(state.loggedIn && state.canStopStation);
     if (!state.loggedIn) return;
     $("admin-activate").hidden = state.v2;
     if (!state.v2) {
@@ -159,6 +177,15 @@
     $("setup-go").addEventListener("click", () => run(async () => { csrf = (await api("POST", "/api/admin/pin/setup", { pin: take("setup-pin"), code: take("setup-code") })).csrf; await refresh(); }));
     $("login-go").addEventListener("click", () => run(async () => { csrf = (await api("POST", "/api/admin/login", { pin: take("login-pin") })).csrf; await refresh(); }));
     $("logout").addEventListener("click", () => run(async () => { await api("POST", "/api/admin/logout"); csrf = ""; await refresh(); }));
+    // In-page confirmation: some embedded browsers answer window.confirm with "Cancel" on their own.
+    const askStop = open => { $("station-stop-confirm").hidden = !open; $("station-stop").hidden = open; (open ? $("station-stop-yes") : $("station-stop")).focus(); };
+    $("station-stop").addEventListener("click", () => askStop(true));
+    $("station-stop-no").addEventListener("click", () => askStop(false));
+    $("station-stop-yes").addEventListener("click", () => run(async () => {
+      await api("POST", "/api/admin/station/stop", { confirm: true });
+      for (const control of document.querySelectorAll("#admin-panel button, #admin-panel input, #admin-panel select")) control.disabled = true;
+      status("Estación detenida. Ya puedes cerrar esta página.");
+    }));
     $("pin-go").addEventListener("click", () => run(async () => {
       await api("POST", "/api/admin/pin/change", { current: take("pin-current"), pin: take("pin-new") });
       csrf = "";
@@ -168,6 +195,11 @@
     $("op-add").addEventListener("click", () => run(async () => {
       const name = take("op-name");
       await api("POST", "/api/admin/operators", { callsign: take("op-callsign"), ...(name ? { name } : {}) });
+      await refresh();
+    }));
+    $("radio-add").addEventListener("click", () => run(async () => {
+      await api("POST", "/api/admin/radios/add", { stationId: $("radio-station").value, radioId: take("radio-id").trim() });
+      status("Radio añadida.");
       await refresh();
     }));
     $("invite-go").addEventListener("click", () => run(async () => {

@@ -294,6 +294,15 @@ test("rigctld-set-conf reaches the rigctld command line only when it is on the a
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test("--audio-input is parsed for own and external rigctld and refused when unsafe", () => {
+  const { parseRadioArgs } = require("../remote-radio-agent.cjs");
+  const own = ["--radio-id", "main", "--config-dir", "C:\\cfg", "--rigctld-port", "4600"];
+  assert.equal(parseRadioArgs([...own, "--audio-input", "USB Audio CODEC"]).audioInput, "USB Audio CODEC");
+  assert.equal(parseRadioArgs(["--radio-id", "main", "--config-dir", "C:\\cfg", "--rigctld-external", "127.0.0.1:4532", "--audio-input", "Mic"]).audioInput, "Mic");
+  assert.equal(parseRadioArgs(own).audioInput, undefined);
+  for (const bad of ["", 'a"b', "a\nb", "x".repeat(129)]) assert.throws(() => parseRadioArgs([...own, "--audio-input", bad]), /audio-input/, JSON.stringify(bad));
+});
+
 test("malformed IPC messages never stop the radio child and a stop still works afterwards", { timeout: 25_000 }, async t => {
   await withKid(t, rig => forkRadio({ rig, testTxOpen: true }), async (kid, rig) => {
     await ready(kid);
@@ -586,6 +595,12 @@ test("a stop from the central during in-person TX does not put the amplifier in 
     assert.equal((await kid.request({ type: "stop" })).status, 200);
     await waitFor(() => reason(kid) === "operator", 2500);
   });
+});
+
+test("an external rigctld accepts only 12.0.0.0/8 of the public space (RadioFoundry USB network)", () => {
+  const { parseExternalEndpoint } = require("../remote-radio-agent.cjs");
+  assert.deepEqual(parseExternalEndpoint("12.32.206.151:4532"), { host: "12.32.206.151", port: 4532 });
+  for (const bad of ["8.8.8.8:4532", "13.1.2.3:4532", "012.32.206.151:4532"]) assert.equal(parseExternalEndpoint(bad), null, bad);
 });
 
 test("an external rigctld is accepted only on this machine or the local network", () => {

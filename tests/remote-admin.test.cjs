@@ -21,11 +21,11 @@ function temp(t) {
   return dir;
 }
 
-async function startAdmin(t, { configDir = temp(t), controller = { status: () => ({ running: false }), stop: async () => {} }, now, setupCode = SETUP_CODE, onSetupCode } = {}) {
+async function startAdmin(t, { configDir = temp(t), controller = { status: () => ({ running: false }), stop: async () => {} }, now, setupCode = SETUP_CODE, onSetupCode, onStopStation } = {}) {
   let port = 0;
   // A free port first, then the server on it: createAdminServer never picks one by itself.
   await new Promise(resolve => { const probe = http.createServer().listen(0, "127.0.0.1", () => { port = probe.address().port; probe.close(resolve); }); });
-  const server = admin.createAdminServer({ configDir, controller, port, now, setupCode: setupCode ?? undefined, onSetupCode });
+  const server = admin.createAdminServer({ configDir, controller, port, now, setupCode: setupCode ?? undefined, onSetupCode, onStopStation });
   await server.start();
   t.after(() => server.close());
   const call = (method, route, { body, host = `127.0.0.1:${port}`, origin = `http://127.0.0.1:${port}`, cookie, csrf } = {}) => new Promise((resolve, reject) => {
@@ -137,6 +137,12 @@ test("the setup code file is deleted when the admin server closes", async t => {
   assert.equal(fs.existsSync(file), true);
   await env.server.close();
   assert.equal(fs.existsSync(file), false);
+});
+
+test("the first PIN accepts a setup code pasted with surrounding whitespace", async t => {
+  const env = await startAdmin(t);
+  const setup = await env.call("POST", "/api/admin/pin/setup", { body: { pin: PIN, code: `  ${SETUP_CODE}\n` } });
+  assert.equal(setup.status, 200);
 });
 
 test("the first PIN is created once; changing it needs the current one", async t => {
@@ -293,6 +299,31 @@ test("the permissions route refuses transmit, reserve and power in phase 1", asy
   assert.equal(JSON.stringify(env.agent.store.data()), before);
 });
 
+// Phase 2b: the admin registers a new radio id; it has no permissions until the admin grants them.
+test("the add-radio route needs a session and CSRF, rejects bad bodies and duplicates, and registers the radio", async t => {
+  const env = await startV2({});
+  t.after(() => env.cleanup());
+  await admin.setPin(env.configDir, PIN);
+  const controller = { status: () => ({ running: true }), stop: async () => {}, access: () => ({ auth: env.agent.auth, store: env.agent.store, spki: env.spki, agentId: env.agentId, address: env.agent.server.address() }) };
+  const adm = await startAdmin(t, { configDir: env.configDir, controller });
+  const { cookie, csrf } = await adm.login(PIN);
+  const route = "/api/admin/radios/add";
+  const body = { stationId: env.station.id, radioId: "md9600" };
+  assert.equal((await adm.call("POST", route, { body, csrf })).status, 401, "no cookie");
+  assert.equal((await adm.call("POST", route, { body, cookie })).status, 403, "no CSRF key");
+  for (const bad of [{}, { stationId: env.station.id }, { ...body, extra: 1 }, { stationId: 5, radioId: "md9600" }, { stationId: env.station.id, radioId: "a b" }]) {
+    assert.equal((await adm.call("POST", route, { body: bad, cookie, csrf })).status, 400, JSON.stringify(bad));
+  }
+  assert.equal((await adm.call("POST", route, { body: { stationId: "sta_0000000000000000", radioId: "md9600" }, cookie, csrf })).status, 404);
+  assert.deepEqual(env.agent.store.data().stations[0].radios, ["main"]);
+  const added = await adm.call("POST", route, { body, cookie, csrf });
+  assert.deepEqual([added.status, added.json], [200, { ok: true }]);
+  const again = await adm.call("POST", route, { body, cookie, csrf });
+  assert.deepEqual([again.status, again.json.code], [409, "RADIO_EXISTS"]);
+  assert.deepEqual((await adm.call("GET", "/api/admin/access", { cookie })).json.stations[0].radios, ["main", "md9600"]);
+  assert.equal(env.agent.store.permissionOf(env.a.id, env.station.id, "md9600"), null);
+});
+
 // Review H3: a reloaded page keeps working with the session it already has.
 test("the state gives a valid session its CSRF key back, and nothing without a session", async t => {
   const adm = await startAdmin(t);
@@ -304,6 +335,47 @@ test("the state gives a valid session its CSRF key back, and nothing without a s
   assert.equal((await adm.call("GET", "/api/admin/state", { cookie: "radicodex_admin=forged" })).json.csrf, undefined);
   assert.equal((await adm.call("POST", "/api/admin/logout", { cookie, csrf: state.csrf })).status, 200);
   assert.equal((await adm.call("GET", "/api/admin/state", { cookie })).json.csrf, undefined);
+});
+
+// Review H5: what can be checked is checked before the station is stopped.
+test("canStopStation follows the stop callback, and the stop route is closed without a session or CSRF", async t => {
+  for (const [onStopStation, expected] of [[undefined, false], [() => {}, true]]) {
+    const adm = await startAdmin(t, { onStopStation });
+    await admin.setPin(adm.configDir, PIN);
+    const { cookie, csrf } = await adm.login(PIN);
+    assert.equal((await adm.call("GET", "/api/admin/state", { cookie })).json.canStopStation, expected);
+    const body = { confirm: true };
+    assert.equal((await adm.call("POST", "/api/admin/station/stop", { body })).status, 401);
+    assert.equal((await adm.call("POST", "/api/admin/station/stop", { body, cookie })).status, 403);
+    assert.equal((await adm.call("POST", "/api/admin/station/stop", { body: {}, cookie, csrf })).json.code, "STOP_INVALID");
+    assert.equal((await adm.call("POST", "/api/admin/station/stop", { body: { confirm: "yes" }, cookie, csrf })).status, 400);
+    assert.equal((await adm.call("POST", "/api/admin/station/stop", { body: { confirm: true, extra: 1 }, cookie, csrf })).status, 400);
+    assert.equal((await adm.call("POST", "/api/admin/station/stop", { body: null, cookie, csrf })).status, 400);
+  }
+});
+
+test("stopping the station answers 409 without a callback", async t => {
+  const adm = await startAdmin(t);
+  await admin.setPin(adm.configDir, PIN);
+  const { cookie, csrf } = await adm.login(PIN);
+  const stop = await adm.call("POST", "/api/admin/station/stop", { body: { confirm: true }, cookie, csrf });
+  assert.deepEqual([stop.status, stop.json.code], [409, "STOP_UNAVAILABLE"]);
+});
+
+test("stopping the station answers 202 first and calls the callback once, after the response; its errors are swallowed", async t => {
+  for (const failing of [false, true]) {
+    const seen = [];
+    let last = null;
+    const adm = await startAdmin(t, { onStopStation: () => { seen.push(last.writableFinished); if (failing) throw new Error("boom"); } });
+    adm.server.server.on("request", (request, response) => { last = response; });
+    await admin.setPin(adm.configDir, PIN);
+    const { cookie, csrf } = await adm.login(PIN);
+    const stop = await adm.call("POST", "/api/admin/station/stop", { body: { confirm: true }, cookie, csrf });
+    assert.deepEqual([stop.status, stop.json], [202, { stopping: true }]);
+    await new Promise(resolve => setTimeout(resolve, 50));
+    assert.deepEqual(seen, [true]);
+    assert.equal((await adm.call("GET", "/api/admin/state", { cookie })).status, 200, "the server keeps answering");
+  }
 });
 
 // Review H5: what can be checked is checked before the station is stopped.
