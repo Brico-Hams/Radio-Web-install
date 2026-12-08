@@ -102,6 +102,27 @@ test("a late reply of an earlier fresh read is never accepted by a later fresh r
   assert.equal(await client.sendRaw("TX", { read: true, timeoutMs: 500, abandon: true, fresh: true }), "TX0;");
 });
 
+test("a final read truncated by the window keeps the earlier 'unreadable' reason", async () => {
+  let t = 0;
+  let calls = 0;
+  const readOnce = () => {
+    calls += 1;
+    if (calls <= 5) { t += 900; return null; }
+    t += 300;
+    return new Promise(() => {});
+  };
+  const r = await confirmRx(readOnce, { now: () => t, readTimeoutMs: 1000, windowMs: 5000, pauseMs: 0 });
+  assert.deepEqual(r, { ok: false, reason: "window", last: "unreadable" });
+});
+
+test("a read slower than readTimeoutMs still reports last 'slow'", async () => {
+  let t = 0;
+  const readOnce = async () => { t += 1500; return null; };
+  const r = await confirmRx(readOnce, { now: () => t, readTimeoutMs: 1000, windowMs: 5000, pauseMs: 0 });
+  assert.equal(r.ok, false);
+  assert.equal(r.last, "slow");
+});
+
 test("a throwing read counts as unreadable", async () => {
   const r = await confirmRx(async () => { throw new Error("boom"); }, { windowMs: 100 });
   assert.equal(r.ok, false);
