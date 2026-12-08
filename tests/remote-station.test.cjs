@@ -228,6 +228,27 @@ const makeStation = (extra = {}) => {
   return { sup, calls, dir };
 };
 
+test("createController passes onStopRequest to the admin server; the desktop controller gets none", async () => {
+  const net = require("node:net");
+  const freePort = () => new Promise(resolve => { const probe = net.createServer().listen(0, "127.0.0.1", () => { const { port } = probe.address(); probe.close(() => resolve(port)); }); });
+  const get = async (port, route) => (await fetch(`http://127.0.0.1:${port}${route}`)).json();
+  for (const withCallback of [true, false]) {
+    const { sup, dir } = makeStation();
+    const agentPort = await freePort();
+    const stopRequest = () => {};
+    const controller = station.createController({ configDir: dir, catalog, station: sup, ...(withCallback ? { onStopRequest: stopRequest } : {}) });
+    controller.saveConfig({ radio: "yaesu-ftx-1", port: "COM7", agentPort });
+    try {
+      const { url } = await controller.adminStart();
+      assert.equal((await get(agentPort + 1, "/api/admin/state")).canStopStation, withCallback);
+      assert.ok(url.endsWith(`:${agentPort + 1}/`));
+    } finally {
+      await controller.adminStop();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
 test("el supervisor lanza hamlib sin shell, arranca el agente y lo detiene limpiamente", async () => {
   const { createAgent, agents } = fakeAgent();
   const { sup, calls, dir } = makeStation({ createAgent });

@@ -48,6 +48,8 @@
     ["Cambiar el PIN", "Change the PIN", "Changer le code PIN", "PIN ändern"],
     ["PIN actual", "Current PIN", "Code PIN actuel", "Aktuelle PIN"],
     ["Salir", "Sign out", "Se déconnecter", "Abmelden"],
+    ["Detener estación", "Stop station", "Arrêter la station", "Station beenden"],
+    ["Estación detenida. Ya puedes cerrar esta página.", "Station stopped. You can close this page now.", "Station arrêtée. Vous pouvez fermer cette page.", "Station beendet. Du kannst diese Seite jetzt schließen."],
     ["Este enlace es secreto.", "This link is secret.", "Ce lien est secret.", "Dieser Link ist geheim."],
     ["El PIN tiene de 8 a 64 caracteres.", "The PIN has 8 to 64 characters.", "Le code PIN comporte de 8 à 64 caractères.", "Die PIN hat 8 bis 64 Zeichen."],
     ["Ya existe un PIN de administrador.", "An admin PIN already exists.", "Un code PIN d’administration existe déjà.", "Es gibt bereits eine Admin-PIN."],

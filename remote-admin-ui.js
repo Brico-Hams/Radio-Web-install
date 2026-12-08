@@ -16,7 +16,9 @@
     ADMIN_SESSION: "La sesión ha caducado. Vuelve a entrar.",
     NUMBER_MISMATCH: "El número no coincide. El alta se ha cancelado.",
     V2_FILES_EXIST: "El modo multioperador ya está activo.",
-    AGENT_RUNNING: "Detén el agente antes de seguir."
+    AGENT_RUNNING: "Detén el agente antes de seguir.",
+    STOP_INVALID: "La petición de detener la estación no es válida.",
+    STOP_UNAVAILABLE: "Esta versión no puede detener la estación desde la página."
   };
   const GENERIC = "No se ha podido completar la acción.";
 
@@ -145,6 +147,7 @@
     $("setup-file").textContent = state.setupFile ?? "";
     $("admin-login").hidden = !state.pinSet || state.loggedIn;
     $("admin-panel").hidden = !state.loggedIn;
+    $("station-stop").hidden = !(state.loggedIn && state.canStopStation);
     if (!state.loggedIn) return;
     $("admin-activate").hidden = state.v2;
     if (!state.v2) {
@@ -159,6 +162,12 @@
     $("setup-go").addEventListener("click", () => run(async () => { csrf = (await api("POST", "/api/admin/pin/setup", { pin: take("setup-pin"), code: take("setup-code") })).csrf; await refresh(); }));
     $("login-go").addEventListener("click", () => run(async () => { csrf = (await api("POST", "/api/admin/login", { pin: take("login-pin") })).csrf; await refresh(); }));
     $("logout").addEventListener("click", () => run(async () => { await api("POST", "/api/admin/logout"); csrf = ""; await refresh(); }));
+    $("station-stop").addEventListener("click", () => run(async () => {
+      if (!window.confirm("¿Detener la estación? Se cierran la radio, rigctld y las conexiones. Para volver a usarla hay que arrancarla de nuevo en este PC.")) return;
+      await api("POST", "/api/admin/station/stop", { confirm: true });
+      for (const control of document.querySelectorAll("#admin-panel button, #admin-panel input, #admin-panel select")) control.disabled = true;
+      status("Estación detenida. Ya puedes cerrar esta página.");
+    }));
     $("pin-go").addEventListener("click", () => run(async () => {
       await api("POST", "/api/admin/pin/change", { current: take("pin-current"), pin: take("pin-new") });
       csrf = "";

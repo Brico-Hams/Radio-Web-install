@@ -43,7 +43,9 @@ const MESSAGES = Object.freeze({
   ADMIN_DAMAGED: "The admin file is damaged and was left untouched",
   PORT_INVALID: "The admin port is not valid",
   RECEIVE_ONLY: "This version only gives permission to listen and control, never to transmit",
-  RADIO_INVALID: "The radio request is not valid"
+  RADIO_INVALID: "The radio request is not valid",
+  STOP_INVALID: "The stop request is not valid",
+  STOP_UNAVAILABLE: "This version cannot stop the station from the page; close it from its window"
 });
 const adminError = (code, status = 400) => Object.assign(new Error(MESSAGES[code] || code), { code, status });
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -150,7 +152,7 @@ function pairLink({ address, spki, agentId, invite }) {
   return `radicodex-remote://pair?v=2&host=${host}&port=${address.port}#spki=${spki}&agent=${agentId}&invite=${invite.id}&code=${invite.code}`;
 }
 
-function createAdminServer({ configDir, controller, port, now = Date.now, networkInterfaces, randomBytes = crypto.randomBytes, setupCode: fixedCode, onSetupCode }) {
+function createAdminServer({ configDir, controller, port, now = Date.now, networkInterfaces, randomBytes = crypto.randomBytes, setupCode: fixedCode, onSetupCode, onStopStation }) {
   if (!Number.isInteger(port) || port < 1 || port > 65535 || RIGCTLD_PORTS.includes(port)) throw adminError("PORT_INVALID");
   const sessions = new Map();
   const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
@@ -281,7 +283,7 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
     "GET /api/admin/state": async (request, response, session) => {
       const pinSet = readAdmin(configDir) !== null;
       send(response, 200, {
-        pinSet, loggedIn: Boolean(session), v2: v2Mode(), agentRunning: Boolean(controller.status?.().running),
+        pinSet, loggedIn: Boolean(session), v2: v2Mode(), agentRunning: Boolean(controller.status?.().running), canStopStation: typeof onStopStation === "function",
         // The path of the code file is not secret; the code itself is never sent.
         ...(pinSet ? {} : { setupFile }),
         // A reloaded page gets its session's CSRF key back. Host, Origin and the loopback check keep it on this PC, and
@@ -396,6 +398,15 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       const { kind, buffer } = await accessBackup.createBackupAsync({ dir: configDir, password: body.password });
       const file = accessBackup.saveBackup(configDir, kind, buffer);
       send(response, 200, { file: path.basename(file) });
+    } },
+    // Runs the same clean shutdown as Ctrl+C, but only after the answer has been sent.
+    "POST /api/admin/station/stop": { auth: true, run: async (request, response, session, body) => {
+      if (Object.keys(body).length !== 1 || body.confirm !== true) throw adminError("STOP_INVALID");
+      if (typeof onStopStation !== "function") throw adminError("STOP_UNAVAILABLE", 409);
+      response.once("finish", () => {
+        try { Promise.resolve(onStopStation()).catch(() => {}); } catch { /* never thrown */ }
+      });
+      send(response, 202, { stopping: true });
     } },
     "GET /api/admin/interfaces": { auth: true, run: async (request, response) => send(response, 200, { interfaces: lanInterfaces(networkInterfaces) }) },
     // The agent is stopped first and not started again: the administrator does that on the page.

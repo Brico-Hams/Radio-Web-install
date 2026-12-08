@@ -21,11 +21,11 @@ function temp(t) {
   return dir;
 }
 
-async function startAdmin(t, { configDir = temp(t), controller = { status: () => ({ running: false }), stop: async () => {} }, now, setupCode = SETUP_CODE, onSetupCode } = {}) {
+async function startAdmin(t, { configDir = temp(t), controller = { status: () => ({ running: false }), stop: async () => {} }, now, setupCode = SETUP_CODE, onSetupCode, onStopStation } = {}) {
   let port = 0;
   // A free port first, then the server on it: createAdminServer never picks one by itself.
   await new Promise(resolve => { const probe = http.createServer().listen(0, "127.0.0.1", () => { port = probe.address().port; probe.close(resolve); }); });
-  const server = admin.createAdminServer({ configDir, controller, port, now, setupCode: setupCode ?? undefined, onSetupCode });
+  const server = admin.createAdminServer({ configDir, controller, port, now, setupCode: setupCode ?? undefined, onSetupCode, onStopStation });
   await server.start();
   t.after(() => server.close());
   const call = (method, route, { body, host = `127.0.0.1:${port}`, origin = `http://127.0.0.1:${port}`, cookie, csrf } = {}) => new Promise((resolve, reject) => {
@@ -310,6 +310,47 @@ test("the state gives a valid session its CSRF key back, and nothing without a s
   assert.equal((await adm.call("GET", "/api/admin/state", { cookie: "radicodex_admin=forged" })).json.csrf, undefined);
   assert.equal((await adm.call("POST", "/api/admin/logout", { cookie, csrf: state.csrf })).status, 200);
   assert.equal((await adm.call("GET", "/api/admin/state", { cookie })).json.csrf, undefined);
+});
+
+// Review H5: what can be checked is checked before the station is stopped.
+test("canStopStation follows the stop callback, and the stop route is closed without a session or CSRF", async t => {
+  for (const [onStopStation, expected] of [[undefined, false], [() => {}, true]]) {
+    const adm = await startAdmin(t, { onStopStation });
+    await admin.setPin(adm.configDir, PIN);
+    const { cookie, csrf } = await adm.login(PIN);
+    assert.equal((await adm.call("GET", "/api/admin/state", { cookie })).json.canStopStation, expected);
+    const body = { confirm: true };
+    assert.equal((await adm.call("POST", "/api/admin/station/stop", { body })).status, 401);
+    assert.equal((await adm.call("POST", "/api/admin/station/stop", { body, cookie })).status, 403);
+    assert.equal((await adm.call("POST", "/api/admin/station/stop", { body: {}, cookie, csrf })).json.code, "STOP_INVALID");
+    assert.equal((await adm.call("POST", "/api/admin/station/stop", { body: { confirm: "yes" }, cookie, csrf })).status, 400);
+    assert.equal((await adm.call("POST", "/api/admin/station/stop", { body: { confirm: true, extra: 1 }, cookie, csrf })).status, 400);
+    assert.equal((await adm.call("POST", "/api/admin/station/stop", { body: null, cookie, csrf })).status, 400);
+  }
+});
+
+test("stopping the station answers 409 without a callback", async t => {
+  const adm = await startAdmin(t);
+  await admin.setPin(adm.configDir, PIN);
+  const { cookie, csrf } = await adm.login(PIN);
+  const stop = await adm.call("POST", "/api/admin/station/stop", { body: { confirm: true }, cookie, csrf });
+  assert.deepEqual([stop.status, stop.json.code], [409, "STOP_UNAVAILABLE"]);
+});
+
+test("stopping the station answers 202 first and calls the callback once, after the response; its errors are swallowed", async t => {
+  for (const failing of [false, true]) {
+    const seen = [];
+    let last = null;
+    const adm = await startAdmin(t, { onStopStation: () => { seen.push(last.writableFinished); if (failing) throw new Error("boom"); } });
+    adm.server.server.on("request", (request, response) => { last = response; });
+    await admin.setPin(adm.configDir, PIN);
+    const { cookie, csrf } = await adm.login(PIN);
+    const stop = await adm.call("POST", "/api/admin/station/stop", { body: { confirm: true }, cookie, csrf });
+    assert.deepEqual([stop.status, stop.json], [202, { stopping: true }]);
+    await new Promise(resolve => setTimeout(resolve, 50));
+    assert.deepEqual(seen, [true]);
+    assert.equal((await adm.call("GET", "/api/admin/state", { cookie })).status, 200, "the server keeps answering");
+  }
 });
 
 // Review H5: what can be checked is checked before the station is stopped.
