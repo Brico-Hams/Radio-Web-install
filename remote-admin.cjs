@@ -173,8 +173,9 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
     if (typeof onSetupCode === "function") onSetupCode(setupCode);
   };
   const setupCodeOk = supplied => {
-    const ok = setupCode !== null && typeof supplied === "string" && supplied.length === setupCode.length &&
-      crypto.timingSafeEqual(Buffer.from(supplied), Buffer.from(setupCode));
+    const code = typeof supplied === "string" ? supplied.trim() : supplied;
+    const ok = setupCode !== null && typeof code === "string" && code.length === setupCode.length &&
+      crypto.timingSafeEqual(Buffer.from(code), Buffer.from(setupCode));
     if (!ok && (setupFailures += 1) >= MAX_FAILURES) newSetupCode();
     return ok;
   };

@@ -1123,6 +1123,18 @@ function createCentral(options = {}) {
         send(response, 200, { radios: visible.map(id => ({ id, label: id, connected: stateOf(id) !== "offline", busy: control.holder(id) !== null, transmitting: childStateOf(id) === "tx" })) });
         return;
       }
+      case "GET /api/rotor": {
+        if (!rotorBackend) { send(response, 503, { error: "rotor_not_configured" }); return; }
+        if (permission?.listen !== true) { forbid(response); return; }
+        try {
+          const snapshot = await rotorBackend.snapshot({ readPositionNow: url.searchParams.get("command") === "position", clientId });
+          if (still()) send(response, 200, snapshot); else expired();
+        } catch (error) {
+          if (error instanceof RotorError) send(response, error.status, { error: error.code });
+          else send(response, 502, { error: "Operación no confirmada." });
+        }
+        return;
+      }
       case "GET /api/events": startStream(response, clientId, radioId); return;
       case "POST /api/heartbeat": {
         let body;

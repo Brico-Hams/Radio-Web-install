@@ -471,7 +471,13 @@ function createManaged({ name, command, args, spawn, log, backoff, now = Date.no
 
 // The radios the central supervises. A single configured radio takes the id the access store already uses for it.
 function centralRadios(config, plan, configDir) {
-  if (config.radios) return plan.radios;
+  if (config.radios) {
+    let registered = null;
+    try { registered = JSON.parse(fs.readFileSync(path.join(configDir, "remote-access.json"), "utf8")).stations.flatMap(station => station.radios); } catch { /* the central reports it */ }
+    const unknown = registered ? plan.radios.map(radio => radio.id).filter(id => !registered.includes(id)) : [];
+    if (unknown.length) throw fail(`Estas radios no están en ninguna estación: ${unknown.join(", ")}. En esta versión solo se usan las radios registradas al activar el modo multioperador.`, 409);
+    return plan.radios;
+  }
   let known = [];
   try { known = JSON.parse(fs.readFileSync(path.join(configDir, "remote-access.json"), "utf8")).stations.flatMap(station => station.radios); } catch { /* the central reports it */ }
   const id = known.includes(config.radio) || known.length !== 1 ? config.radio : known[0];

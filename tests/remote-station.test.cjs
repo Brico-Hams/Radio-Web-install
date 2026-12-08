@@ -384,6 +384,18 @@ test("v2 station starts the central on free ports and only supervises the rotor'
   fs.rmSync(legacy.dir, { recursive: true, force: true });
 });
 
+test("v2 refuses radios that no station of remote-access.json lists", async () => {
+  const { createAgent } = fakeAgent();
+  const { createCentral, centrals } = fakeCentral();
+  const { sup, calls, dir } = makeStation({ createAgent, createCentral, readAccessMode: () => "v2" });
+  fs.writeFileSync(path.join(dir, "remote-access.json"), JSON.stringify({ stations: [{ id: "s1", radios: ["qrplabs-qmx"] }] }));
+  const config = station.validateConfig({ radio: "yaesu-ftx-1", port: "COM7", listen: "lan", radios: [{ id: "qrplabs-qmx", model: 1051, path: "COM7" }, { id: "trusdx", model: 3073, path: "COM8" }] }, catalog);
+  await assert.rejects(() => sup.start(config), error => error.status === 409 && /trusdx/.test(error.message) && !/qrplabs-qmx/.test(error.message.split(".")[0]));
+  assert.equal(centrals.length, 0);
+  assert.equal(calls.length, 0);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test("v2 Icom over LAN starts the central with one external radio and spawns no rigctld", async () => {
   const { createAgent, agents } = fakeAgent();
   const { createCentral, centrals } = fakeCentral();

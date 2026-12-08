@@ -139,6 +139,12 @@ test("the setup code file is deleted when the admin server closes", async t => {
   assert.equal(fs.existsSync(file), false);
 });
 
+test("the first PIN accepts a setup code pasted with surrounding whitespace", async t => {
+  const env = await startAdmin(t);
+  const setup = await env.call("POST", "/api/admin/pin/setup", { body: { pin: PIN, code: `  ${SETUP_CODE}\n` } });
+  assert.equal(setup.status, 200);
+});
+
 test("the first PIN is created once; changing it needs the current one", async t => {
   const env = await startAdmin(t);
   assert.equal((await env.call("GET", "/api/admin/state")).json.pinSet, false);
