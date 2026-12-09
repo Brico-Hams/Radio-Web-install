@@ -73,3 +73,11 @@ Fuentes primarias para el seguimiento técnico [WSJT-X](https://github.com/WSJTX
 - El agente publica la capacidad de cambiar el modo. Los puentes que carecen de lectura de modo dejan de recibir la consulta CAT correspondiente y continúan leyendo frecuencia y PTT.
 - El salto de banda conserva el cambio de frecuencia en radios que no admiten selección de modo. La consola desactiva los botones de modo y filtro para esos perfiles.
 - El estado de la API y el flujo de eventos incluyen el permiso efectivo de control RX. La consola desactiva los mandos de sintonía para el rol Escucha. La autorización del agente sigue comprobándose al ejecutar órdenes.
+
+### Selector multirradio y pruebas digitales pendientes
+
+La consola v2 obtiene las radios asignadas antes de consultar el estado CAT. En Android el selector se muestra en la consola integrada. Si la URL no indica equipo, se usa la primera radio autorizada. Un identificador explícito que ya no esté autorizado requiere una selección manual. Al cambiar de equipo, la consola libera el control anterior si lo tiene y conserva en Android el mecanismo de sesión en memoria.
+
+El banco local cubre cuatro opciones de radio, el cambio de equipo, la liberación de control y el bloqueo de cambio con PTT solicitado. La estación en servicio y la configuración guardada de cuatro radios requieren una comprobación separada en el móvil físico.
+
+El decodificador FT8 de recepción y el importador ADIF pasaron sus comprobaciones locales por separado. La API v2 todavía no permite el flujo remoto de FT8 y carga de ADIF con aislamiento por operador. FT4 y FT2 no están cableados al decodificador remoto. Para aceptar el QMX+ queda comprobar Digi y la ruta USB de audio con el equipo físico.

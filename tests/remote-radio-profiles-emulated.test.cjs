@@ -167,3 +167,61 @@ test("perfiles CAT y cliente emparejado controlan radios emuladas sin emitir", {
   assert.ok(outputs.get("hf").includes("F 7100000"));
   assert.ok(![...outputs.values()].flat().includes("T 1"));
 });
+
+test("la consola Android selecciona una de cuatro radios sin exponer la sesión", async () => {
+  const vm = require("node:vm");
+  const source = fs.readFileSync(path.join(__dirname, "..", "remote-ui.js"), "utf8");
+  const start = source.indexOf("  let radioId =");
+  const end = source.indexOf("  async function api(", start);
+  const elements = new Map();
+  const radios = ["md9600", "qmx", "ftx1", "g90"];
+  let selectedUrl, replacedUrl, change, note, released = false;
+  const selector = {
+    options: [],
+    append(group) { this.options.push(...group.children); },
+    addEventListener(event, handler) { assert.equal(event, "change"); change = handler; }
+  };
+  elements.set("console-radio", selector);
+  elements.set("console-radio-picker", { hidden: true });
+  const view = {};
+  const ctx = vm.createContext({
+    URL, URLSearchParams, desktopProxy: false, sessionFromApp: true, view,
+    location: {
+      search: "", href: "https://radicodex.local:8443/#v=2",
+      assign(url) { selectedUrl = url; }
+    },
+    history: { replaceState(_state, _title, url) { replacedUrl = url; } },
+    $: id => elements.get(id),
+    api: async (route, options) => {
+      if (route === "api/v2/control/release") {
+        assert.equal(options.method, "POST");
+        assert.equal(selectedUrl, undefined);
+        released = true;
+        return;
+      }
+      assert.equal(route, "api/v2/stations");
+      return { stations: [{ name: "Shack", radios }] };
+    },
+    notify: text => { note = text; },
+    document: {
+      createElement: () => ({ children: [], append(option) { this.children.push(option); } })
+    }
+  });
+  vm.runInContext(source.slice(start, end), ctx);
+  assert.equal(await vm.runInContext("bindRadioSelector()", ctx), true);
+  assert.deepEqual(selector.options.map(option => option.value), radios);
+  assert.equal(replacedUrl, "https://radicodex.local:8443/?radio=md9600#v=2");
+  assert.equal(vm.runInContext('radioRoute("api/audio")', ctx), "https://radicodex.local:8443/api/audio?radio=md9600");
+  selector.value = "qmx";
+  view.wantPtt = true;
+  change();
+  assert.equal(selectedUrl, undefined);
+  assert.equal(selector.value, "md9600");
+  assert.match(note, /antes de cambiar de radio/);
+  view.wantPtt = false;
+  view.state = { operator: "me" };
+  selector.value = "qmx";
+  await change();
+  assert.equal(released, true);
+  assert.equal(selectedUrl, "https://radicodex.local:8443/?radio=qmx#v=2");
+});

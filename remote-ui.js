@@ -58,7 +58,8 @@
   const params = new URLSearchParams(location.hash.slice(1));
   // "#v=2" with no token: the Android app hands the v2 session over with window.radicodexSession(). It is kept in
   // memory only, never in the URL or in storage, and replaced in place when Android renews it.
-  const sessionFromApp = params.get("v") === "2" && !params.has("token");
+  const desktopProxy = /^\/remote-client\/agt_[0-9a-f]{16}\/$/.test(location.pathname);
+  const sessionFromApp = params.get("v") === "2" && !params.has("token") && !desktopProxy;
   if (params.get("token")) sessionStorage.setItem(TOKEN_KEY, params.get("token"));
   // "fp" (certificate fingerprint) is only for the Android app; the browser just drops it.
   if (params.has("token") || params.has("fp")) history.replaceState(null, "", location.pathname + location.search);
@@ -128,9 +129,61 @@
   const ALIVE_LIMIT_MS = 6000;
   const LATENCY_TIMEOUT_MS = 2500; // shorter than the 3 s between probes, so they never pile up
 
-  const radioId = new URLSearchParams(location.search).get("radio");
+  let radioId = new URLSearchParams(location.search).get("radio");
+
+  async function bindRadioSelector() {
+    if (!sessionFromApp && !desktopProxy) return true;
+    const { stations } = await api("api/v2/stations");
+    const selector = $("console-radio");
+    for (const station of stations) {
+      const group = document.createElement("optgroup");
+      group.label = station.name;
+      for (const id of station.radios) {
+        const option = document.createElement("option");
+        option.value = id;
+        option.textContent = id;
+        group.append(option);
+      }
+      selector.append(group);
+    }
+    if (!selector.options.length) {
+      notify("No tienes radios asignadas.");
+      return false;
+    }
+    if (!radioId) {
+      radioId = selector.options[0].value;
+      history.replaceState(null, "", radioPageUrl(radioId));
+    }
+    selector.value = radioId;
+    $("console-radio-picker").hidden = false;
+    selector.addEventListener("change", async () => {
+      if (view.wantPtt || view.ptt || view.state?.tune) {
+        selector.value = radioId;
+        notify("Detén la transmisión o la sintonización antes de cambiar de radio.");
+        return;
+      }
+      const selected = selector.value;
+      selector.disabled = true;
+      try {
+        if (view.state?.operator === "me") await api("api/v2/control/release", { method: "POST" });
+        location.assign(radioPageUrl(selected));
+      } catch (error) {
+        selector.value = radioId;
+        selector.disabled = false;
+        notify(error.message);
+      }
+    });
+    return true;
+  }
+
+  function radioPageUrl(id) {
+    const url = new URL(location.href);
+    url.searchParams.set("radio", id);
+    if (sessionFromApp) url.hash = "v=2";
+    return url.href;
+  }
   function radioRoute(path) {
-    if (!radioId) return path;
+    if (!radioId || path === "api/v2/stations") return path;
     const url = new URL(path, location.href);
     url.searchParams.set("radio", radioId);
     return url.href;
@@ -1881,6 +1934,12 @@
     if (!token && sessionFromApp) await new Promise(resolve => { waitingForSession = resolve; });
     if (!token) {
       notify("Falta el token. Abre la direccion completa que muestra el agente (con #token=...).");
+      return;
+    }
+    try {
+      if (!(await bindRadioSelector())) return;
+    } catch (error) {
+      notify(error.message);
       return;
     }
     $("step-up").addEventListener("click", () => changeFreq(stepSize()));
