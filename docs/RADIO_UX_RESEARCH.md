@@ -81,3 +81,21 @@ RadiCodex pliega la configuracion de conexion para ceder espacio a la consola
 sin reemplazar WebView; mantiene desconexion/estado visibles y restaura la
 configuracion al cerrar o abandonar la sesion. Los limites TLS, origen y permisos
 de microfono no cambian.
+
+## Inventario funcional de wfview y comparación con RadiCodex
+
+| Área de wfview | Funciones de referencia | Cobertura y trabajo pendiente en RadiCodex |
+| --- | --- | --- |
+| Conexión y puesta en marcha | USB/CAT, Ethernet y Wi-Fi OEM, perfiles por modelo, asistentes, gestión del puerto serie | USB y puente rigctld configurables. Falta transporte OEM nativo y verificar las variantes por radio. |
+| Consola | Entrada de frecuencia, VFO, selector de banda, paso, modo, controles de recepción y transmisión, medidores | CAT, medidores y selector de radio integrados. Los controles avanzados quedan sujetos a capacidad y permisos por equipo. |
+| Espectro | FFT de radio, cascada, traza de máximos, personalización, selección de frecuencia y rueda sobre la gráfica | Cascada de audio y RF de SDRangel. Se añade retención de picos. Pendientes alcance nativo por fabricante y sintonía RF vinculada a un transceptor identificado. |
+| Repetidores y split | Desplazamiento, tonos y trabajo en frecuencias distintas | Hay split en los perfiles que lo ofrecen. Pendiente completar configuración de repetidor y tonos por modelo en la consola remota. |
+| CW | Panel emisor, mensajes predefinidos y control del manipulador | Hay controles y memorias CW. La capacidad y el permiso remoto dependen del agente y del perfil. |
+| Audio y DSP | Audio local y por red, compartir con otras aplicaciones, procesadores RX/TX | Audio remoto y cascada en la consola. Pendiente paridad de procesadores, rutas de audio virtual y audio OEM nativo. |
+| Memorias | Editor de memorias de la radio | Hay herramientas de programación para equipos compatibles. Pendiente un editor remoto para los modelos de wfview con soporte de lectura y escritura verificado. |
+| Interacción | Teclado, ratón, táctil, mandos RC-28/Shuttle/Stream Deck, personalización | Consola accesible desde navegador y Android. Pendientes mapeo de mandos USB, atajos configurables y personalización equivalente. |
+| Integración externa | Emulación rigctld, puerto serie virtual, TCI, audio para terceros y APRS | Consumo de puentes rigctld y decodificación digital. Pendientes salida TCI, puerto serie virtual y prueba APRS sobre audio remoto. |
+| Servidor y soporte | Operación remota, servidor sin interfaz, CLI, configuración persistente, diagnóstico y perfiles de radios editables | Agente sin interfaz, configuración, permisos y diagnóstico. Pendiente evaluar protocolo de servidor wfview y su editor de perfiles e importación interoperable. |
+| Radios de referencia | IC-705/905/7300/MKII/7610/7760/7850/7851/9700/R8600, TS-590S/890S, FT-710, X6100/X6200 y equipos anteriores | El nombre en ambos catálogos no acredita la misma cobertura. Se requiere matriz por radio, firmware, USB y protocolo LAN, con pruebas CAT, audio, espectro y controles. |
+
+Referencias [manual de wfview](https://wfview.org/wfview-user-manual/), [ventana principal](https://wfview.org/wfview-user-manual/main-window/) y [radios y prestaciones](https://wfview.org/wfview-user-manual/supported-radios-and-features/).

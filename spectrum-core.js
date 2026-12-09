@@ -278,9 +278,11 @@
   // ---- Canvas renderer (spectrum line with dB scale on top, waterfall below) ----
   function createRenderer(lineCanvas, fallCanvas) {
     let rowImage = null;
+    let peak = null;
+    let peakAxis = null;
     return {
       // columnsDb: Float32Array of dB values, one per output column; axis: { startHz, endHz, rf }
-      draw({ columnsDb, floorDb, ceilDb, axis, lut }) {
+      draw({ columnsDb, floorDb, ceilDb, axis, lut, holdPeak = false }) {
         const lineCtx = lineCanvas.getContext("2d");
         const fallCtx = fallCanvas.getContext("2d");
         const { width, height } = lineCanvas;
@@ -316,9 +318,33 @@
           }
         }
         lineCtx.stroke();
+        const axisKey = JSON.stringify([axis.rf, axis.startHz, axis.endHz]);
+        if (holdPeak) {
+          if (!peak || peak.length !== columnsDb.length || peakAxis !== axisKey) {
+            peak = Float32Array.from(columnsDb, value => Number.isFinite(value) ? value : FLOOR_DB);
+          } else {
+            for (let i = 0; i < columnsDb.length; i++) {
+              if (Number.isFinite(columnsDb[i])) peak[i] = Math.max(peak[i], columnsDb[i]);
+            }
+          }
+          peakAxis = axisKey;
+          lineCtx.strokeStyle = "#70D6DD";
+          lineCtx.beginPath();
+          for (let x = 0; x < width; x++) {
+            const db = peak[Math.min(peak.length - 1, Math.floor(x * peak.length / width))];
+            const y = height - 1 - levelToByte(db, floorDb, ceilDb) * (height - 2) / 255;
+            if (x) lineCtx.lineTo(x, y); else lineCtx.moveTo(x, y);
+          }
+          lineCtx.stroke();
+        } else {
+          peak = null;
+          peakAxis = null;
+        }
         fallCtx.putImageData(rowImage, 0, 0);
       },
+      resetPeak() { peak = null; peakAxis = null; },
       clear() {
+        this.resetPeak();
         for (const canvas of [lineCanvas, fallCanvas]) {
           const ctx = canvas.getContext("2d");
           ctx.fillStyle = "#05080A";
