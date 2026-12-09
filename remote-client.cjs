@@ -35,7 +35,7 @@ const PROTOCOL = "radicodex-v2";
 const PROXY_ROUTES = Object.freeze(new Set([
   "GET /api/state", "GET /api/events", "GET /api/config", "GET /api/me", "GET /api/radios", "POST /api/heartbeat",
   "GET /api/qso", "POST /api/qso", "POST /api/qso/import", "GET /api/qso.adif",
-  "GET /api/ftx", "POST /api/ftx", "POST /api/cmd", "POST /api/rotor", "POST /api/devices/cmd", "GET /api/v2/stations", "POST /api/v2/control/release"
+  "GET /api/spectrum", "GET /api/ftx", "POST /api/ftx", "POST /api/cmd", "POST /api/rotor", "POST /api/devices/cmd", "GET /api/v2/stations", "POST /api/v2/control/release"
 ]));
 // Orders that take a radio: before one goes to another agent, the previous agent must confirm the release.
 const CONTROL_ROUTES = Object.freeze(new Set(["POST /api/cmd", "POST /api/rotor", "POST /api/devices/cmd"]));

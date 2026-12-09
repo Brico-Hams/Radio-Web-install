@@ -69,6 +69,9 @@ test("perfiles CAT y cliente emparejado controlan radios emuladas sin emitir", {
   controller.configureAdminRadio({ radioId: "vhf", profile: "quansheng-uv-k5", transport: "bridge", endpoint: "127.0.0.1:4543" }, () => store.addRadio(stationId, "vhf"));
   controller.configureAdminRadio({ radioId: "qmx", profile: "qrplabs-qmx", transport: "usb", endpoint: "COM8", audioInput: "QMX USB" }, () => store.addRadio(stationId, "qmx"));
   const radios = loadStationConfig(dir).radios;
+  radios.find(radio => radio.id === "qmx").sdrangelSpectrumPort = 8887;
+  const spectrum = new EventTarget();
+  spectrum.close = () => spectrum.dispatchEvent(new Event("close"));
   function fork(_, args) {
     const parent = new EventEmitter(), child = new EventEmitter();
     child.send = msg => { queueMicrotask(() => parent.emit("message", msg)); return true; };
@@ -107,6 +110,7 @@ test("perfiles CAT y cliente emparejado controlan radios emuladas sin emitir", {
   }
   central = createCentral({ configDir:dir, port:0, radios, fork,
     interfaces:()=>({test:[{family:"IPv4",address:"127.0.0.1",cidr:"127.0.0.1/24",internal:true}]}),
+    spectrumConnect: url => { assert.equal(url, "ws://127.0.0.1:8887/"); return spectrum; },
     supervisor:{pickFreePort:async()=>49001,releasePtt:async()=>true} });
   const address = await central.start();
   const agentHttp = http.createServer(central.server.listeners("request")[0]);
@@ -165,6 +169,19 @@ test("perfiles CAT y cliente emparejado controlan radios emuladas sin emitir", {
   assert.equal((await call("/api/ftx?radio=hf", { enabled: false })).status, 200);
   assert.equal((await call("/api/cmd?radio=vhf", {cmd:"freq",value:146000000})).status,403);
   assert.equal((await call("/api/state?radio=hf&radio=vhf")).status,400);
+  assert.equal((await call("/api/config?radio=qmx")).body.rfSpectrum, "sdrangel");
+  assert.equal((await call("/api/spectrum?radio=qmx")).body.frame, null);
+  const bins = new ArrayBuffer(44);
+  const fft = new DataView(bins);
+  fft.setBigInt64(0, 7074000n, true);
+  fft.setUint32(24, 2, true);
+  fft.setUint32(28, 48000, true);
+  fft.setFloat32(36, -90, true);
+  fft.setFloat32(40, -42, true);
+  spectrum.dispatchEvent(new MessageEvent("message", { data: bins }));
+  assert.deepEqual((await call("/api/spectrum?radio=qmx")).body.frame,
+    { startHz: 7050000, endHz: 7098000, levels: [-90, -42] });
+  assert.equal((await call("/api/spectrum?radio=vhf")).status, 404);
   const identified = await call("/api/state?radio=qmx");
   assert.equal((await call("/api/config?radio=qmx")).body.audio.rx, true);
   assert.equal((await call("/api/ftx?radio=qmx", { enabled: true })).body.enabled, true);
@@ -175,6 +192,7 @@ test("perfiles CAT y cliente emparejado controlan radios emuladas sin emitir", {
   assert.equal((await call("/api/v2/control/release", "")).status,200);
   central.store.setPermission(operator.id,stationId,{listen:true,control:true,radios:["hf"]});
   assert.equal((await call("/api/state?radio=vhf")).status,404);
+  assert.equal((await call("/api/spectrum?radio=qmx")).status,404);
   assert.equal((await call("/api/ftx?radio=vhf")).status,404);
   assert.deepEqual((await call("/api/v2/stations")).body.stations[0].radios, ["hf"]);
   assert.equal(central.snapshotOf("vhf").mode,null);

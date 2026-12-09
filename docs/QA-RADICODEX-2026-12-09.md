@@ -95,3 +95,9 @@ La consola v2 permite listar, añadir, importar y exportar el libro ADIF. La ses
 El banco físico queda pendiente. Primero se debe comprobar en recepción qué entrada presenta cada equipo, seleccionar el perfil CAT y confirmar una decodificación con audio recibido. En el FTX-1 se prueba DATA-U y el audio USB de la unidad frontal. En el QMX+ se prueba DiGi y su dispositivo de audio USB. En el (tr)uSDX se debe identificar si el equipo usa un puente de audio sobre serie y anotar su versión antes de configurar la entrada RX. Las pruebas locales no activaron PTT.
 
 Fuentes de conexión [manual avanzado FTX-1](https://www.yaesu.com/Files/4CB893D7-1018-01AF-FA97E9E9AD48B50C/FTX-1_AM_ENG_2506-B.pdf) · [manual QMX](https://www.qrp-labs.com/images/qmx/manuals/operation_1_02_000a.pdf) · [puente W5PL para (tr)uSDX](https://github.com/jwheeler188/W5PL-truSDX-Driver/releases).
+
+### Panadapter RF de SDRangel
+
+Para el banco multirradio, habilita Spectrum Server en SDRangel con escucha en 127.0.0.1. Añade el puerto en el objeto de la radio correspondiente en la configuración de estación (por ejemplo `"sdrangelSpectrumPort": 8887`). La consola v2 obtiene la FFT de ese receptor a través del agente y presenta el eje de frecuencia RF. La ruta de espectro requiere permiso Escucha en esa radio. El banco emulado verifica el encaminamiento, los límites RF y la denegación tras retirar permisos.
+
+La primera integración transporta FFT, no muestras I/Q. Quedan pendientes el cliente del protocolo SDR++ Server, el flujo I/Q, el control remoto del dispositivo SDRangel y el PTT desde el cliente SDR. El espectro nuevo usa el servidor WebSocket documentado por SDRangel [formato de la FFT](https://github.com/f4exb/sdrangel/blob/master/sdrgui/gui/spectrum.md).

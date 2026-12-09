@@ -1,4 +1,5 @@
 "use strict";
+
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const S = require("../spectrum-core.js");
@@ -99,4 +100,19 @@ test("parseScopeCivFrame ignores other CI-V traffic", () => {
   assert.equal(S.parseScopeCivFrame([0xfe, 0xfe, 0xe0, 0x94, 0x03, 0xfd]), null);
   assert.equal(S.parseScopeCivFrame(civ(0x01, 0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), { radioAddress: 0xa4 }), null);
   assert.equal(S.parseScopeCivFrame(Uint8Array.from([0xfe, 0xfe, 0xe0, 0x94, 0x27, 0x00, 0x00, 1, 1])), null);
+});
+
+const { parseSdrangelSpectrum } = require("../remote-central.cjs");
+
+test("SDRangel frames yield bounded RF bins and reject malformed or SSB frames", () => {
+  const wire = Buffer.alloc(44);
+  wire.writeBigInt64LE(14074000n, 0);
+  wire.writeUInt32LE(2, 24);
+  wire.writeUInt32LE(48000, 28);
+  wire.writeFloatLE(-86, 36);
+  wire.writeFloatLE(-34, 40);
+  assert.deepEqual(parseSdrangelSpectrum(wire), { startHz: 14050000, endHz: 14098000, levels: [-86, -34] });
+  assert.equal(parseSdrangelSpectrum(wire.subarray(0, 40)), null);
+  wire.writeUInt32LE(2, 32);
+  assert.equal(parseSdrangelSpectrum(wire), null);
 });
