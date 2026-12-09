@@ -592,4 +592,47 @@ Depuis la phase 2a, une station v2 peut avoir **plusieurs équipements** et le P
 - **Ce que fait l’administrateur** (page locale, seulement sur le PC de la station, avec le PIN) : retirer le contrôle d’un équipement (en relâchant d’abord le PTT), débloquer un équipement après confirmation de la réception, marquer ou démarrer un équipement comme « physiquement déconnecté » (en mémoire seulement) et fixer les ressources de chaque équipement. Rien de tout cela n’active la TX.
 - **Premier PIN.** Pour le créer, il faut un code à usage unique qui apparaît dans la console du PC et dans le fichier `admin-setup-code.txt` du dossier de configuration (seul votre utilisateur peut le lire). Cinq codes incorrects l’invalident et un autre est généré.
 - **Audio.** Chaque client ne reçoit qu’un seul audio à la fois, de l’équipement qu’il choisit et seulement s’il a l’autorisation d’écoute.
-- **Clients.** Le poste de travail et Android utilisent toujours un équipement par station ; la sélection de l’équipement depuis les clients arrivera avec le tableau de bord (phase 2b).
+- **Clients.** Depuis le poste de travail, ouvrez **Radios** dans la station associée et choisissez l’une des radios attribuées.
+  Cette sélection a été vérifiée avec le client de bureau émulé. Android nécessite sa propre vérification.
+- **Attribution.** Dans **Administration → Opérateurs**, choisissez par station et par radio entre **Aucun accès**,
+  **Écoute** et **Contrôle RX**, puis enregistrez. L’administrateur local gère les rôles avec son PIN. Chaque opérateur
+  applique la même politique sur tous ses clients. Les radios ajoutées exigent une attribution explicite. Les permissions
+  existantes sont conservées. L’agent filtre les radios avant de les afficher et vérifie le rôle avant d’exécuter des
+  commandes CAT.
+  Consultez la [matrice QA et l’état des demandes](../../QA-RADICODEX-2026-12-09.md).
+
+### Pont CAT pour G106 et Quansheng
+
+Pour le G106 et les UV-K5/UV-K1 avec CAT v1/v2, exécutez le pont sur le même ordinateur que l’agent. Installez la dépendance Node avec `npm install --no-save --package-lock=false serialport` si elle manque dans votre copie.
+
+```powershell
+node scripts/native-rigctld.cjs xiegu-g106 COM5 4542
+node scripts/native-rigctld.cjs quansheng-uv-k5 COM6 4543 --usb-cdc
+```
+
+Exécutez chaque commande dans sa propre console si vous voulez utiliser les deux équipements en même temps. Utilisez `--usb-cdc` avec le port USB CDC du Quansheng. Avec un adaptateur série conventionnel, omettez cette option.
+
+Dans Administration → Radios, choisissez l’équipement et sélectionnez **LAN / pont rigctld**. Saisissez `127.0.0.1:4542` pour le G106 ou `127.0.0.1:4543` pour le Quansheng. Enregistrez la configuration et redémarrez l’agent. Le pont prend en charge l’accord en réception, l’interrogation du PTT et, sur le G106, la sélection du mode. Le PTT distant reste désactivé. La variante G106C est en attente de vérification physique.
+
+Le profil QMX/QMX+ interroge l’identifiant du firmware avec la commande CAT de lecture `VN` à la connexion. Si l’équipement répond, l’identifiant apparaît à côté du modèle dans la console. L’interrogation figure dans le [manuel CAT de QRP Labs](https://www.qrp-labs.com/images/qmx/manuals/cat_1_03_000.pdf).
+
+Pour le TH-D75, vérifiez que `rigctl -l` énumère le modèle 2059. Hamlib 4.7.2 ne l’inclut pas. Les compilations de la branche Hamlib-4.7 qui intègrent déjà le pilote l’énumèrent.
+
+### Inventaire CAT de Hamlib
+
+Dans **Administration → Radios**, filtrez par fabricant et par famille et choisissez le modèle. En série, utilisez **Détecter les ports** pour choisir le COM ou saisissez son chemin. Ajustez la vitesse CAT pour qu’elle corresponde à l’équipement. Pour le LAN, indiquez l’IPv4 et le port TCP d’un pont compatible rigctld. L’IP native d’une radio nécessite un pont qui parle son protocole.
+
+Les entrées importées de Hamlib affichent les capacités déclarées par le binaire. Les simulateurs, les appareils avec des transports qui nécessitent un adaptateur supplémentaire et les modèles sans lecture CAT confirmée apparaissent dans l’inventaire avec l’ajout désactivé. L’autorisation de transmission se gère séparément.
+
+L’inventaire distribué est généré avec les commandes suivantes depuis la racine du projet. Remplacez le chemin du binaire selon votre installation. L’audit énumère les modèles et interroge leurs capacités, sans ouvrir le port CAT.
+
+```powershell
+node scripts/audit-wsjtx-radios.cjs 'C:\HamRadio\wsjtx\bin\rigctl-wsjtx.exe' > docs/WSJTX-3.0.2-RadiCodex.csv
+node scripts/import-local-hamlib-radios.cjs
+```
+
+### Appairage privé par Tor
+
+Exigence de la station distante. L’agent doit créer et superviser un service onion v3 avec autorisation client X25519 et générer une invitation QR pour cette adresse. Le client Android doit importer l’invitation et se connecter par Tor. L’invitation doit expirer et l’autorisation doit pouvoir être révoquée par client.
+
+Le test de livraison doit être fait depuis un client en dehors du LAN. Le QR Tor ne doit être affiché que lorsque le service onion est prêt. L’invitation LAN actuelle relève d’un flux différent et ne satisfait pas ce test.
