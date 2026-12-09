@@ -1,6 +1,6 @@
 "use strict";
 /*
- * FT8, FT4 and FT2 legacy receive path (with FT8 synthesis for tests), ported to dependency-free CommonJS from the
+ * FT8, FT4 and FT2 receive path (with FT8 synthesis for tests), ported to dependency-free CommonJS from the
  * Bricohams Java sources of this repository (android/app/src/main/java/org/bricohams/digital):
  *   ft8/Ft8Decoder, ftx/FtxReceiver, ftx/FtxFrames, ftx/FtxRxProfile, ftx/Unpack77, fec/Ldpc174, fec/Osd174,
  *   fec/Crc14, dsp/Fft, ft8/Ft8Encoder, ftx/Pack77, ftx/GfskSynth.
@@ -882,7 +882,7 @@ const FT8 = (() => {
   };
 })();
 
-// FT4 and the Android FT2 legacy profile share framing and differ in rate.
+// FT2 shares the FT4 framing at twice the symbol rate. Verified with the BricoHams FT2 WAV fixture.
 const FT4_XOR = "01001010010111101000100110110100101100001000101001111001010101011011111000101";
 function fastProfile(sps, nominalStartSeconds, startMin, startMax) {
   const tones = 4;
