@@ -973,7 +973,7 @@
       scopeView.renderer.draw({
         columnsDb: Spectrum.resampleRow(frame.levels, 1, frame.levels.length, line.width),
         floorDb: scopeView.floorDb, ceilDb: scopeView.ceilDb,
-        axis: { startHz: frame.startHz, endHz: frame.endHz, rf: true }, lut: scopeView.lut
+        axis: { startHz: frame.startHz, endHz: frame.endHz, rf: true }, lut: scopeView.lut, holdPeak: scopeView.holdPeak
       });
       setText($("scope-axis"), "SDRangel · Espectro RF");
     } catch {
@@ -997,7 +997,7 @@
 
   const Spectrum = window.SpectrumCore;
   let rfScopeReady = false;
-  const scopeView = { paused: false, map: "heat", lut: null, renderer: null, floorDb: -100, ceilDb: -20, spanHz: 0, frame: null };
+  const scopeView = { paused: false, holdPeak: false, map: "heat", lut: null, renderer: null, floorDb: -100, ceilDb: -20, spanHz: 0, frame: null };
 
   // Bounded display: one row every 40 ms (25 fps) at the fixed canvas size; paused keeps the last picture.
   function drawScope(now) {
@@ -1017,7 +1017,7 @@
     scopeView.lut ||= Spectrum.colorLut(scopeView.map);
     scopeView.renderer.draw({
       columnsDb: Spectrum.resampleRow(audio.bins, binHz, span, line.width),
-      floorDb: scopeView.floorDb, ceilDb: scopeView.ceilDb, axis: { startHz: 0, endHz: span, rf: false }, lut: scopeView.lut
+      floorDb: scopeView.floorDb, ceilDb: scopeView.ceilDb, axis: { startHz: 0, endHz: span, rf: false }, lut: scopeView.lut, holdPeak: scopeView.holdPeak
     });
     scopeView.frame = { spanHz: span };
     const freq = view.state?.freq;
@@ -1028,6 +1028,11 @@
   function bindScopeControls() {
     $("scope-span").addEventListener("change", event => {
       scopeView.spanHz = Number(event.target.value);
+    });
+    $("scope-peak").addEventListener("click", () => {
+      scopeView.holdPeak = !scopeView.holdPeak;
+      scopeView.renderer?.resetPeak();
+      setPressed($("scope-peak"), scopeView.holdPeak);
     });
     $("scope-pause").addEventListener("click", () => {
       scopeView.paused = !scopeView.paused;
