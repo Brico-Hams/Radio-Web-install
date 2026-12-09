@@ -282,5 +282,5 @@ test("killing the central releases every PTT within 2 s and the radios restart u
 }));
 
 test("route tables: the central adds claim, rotor status and receive decoding routes", () => {
-  assert.deepEqual(Object.keys(CENTRAL_ROUTES).filter(route => !(route in V2_ROUTES)), ["GET /api/rotor", "POST /api/v2/control/claim", "GET /api/ftx", "POST /api/ftx"]);
+  assert.deepEqual(Object.keys(CENTRAL_ROUTES).filter(route => !(route in V2_ROUTES)), ["GET /api/rotor", "POST /api/v2/control/claim", "GET /api/ftx", "POST /api/ftx", "GET /api/qso", "POST /api/qso", "POST /api/qso/import", "GET /api/qso.adif"]);
 });

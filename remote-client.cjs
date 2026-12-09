@@ -23,6 +23,7 @@ const CONTROL_EXPIRY_MS = 35_000;
 const COMMAND_HOLD_MS = 15_000;
 const CONNECT_TIMEOUT_MS = 10_000;
 const RESPONSE_LIMIT = 64 * 1024;
+const { IMPORT_LIMIT_BYTES } = require("./remote-qsl.cjs");
 const REQUEST_LIMIT = 16 * 1024;
 const DEFAULT_LABEL = "RadiCodex escritorio";
 // The agent accepts device names of 1 to 40 characters (code points); a longer one is cut, never refused.
@@ -33,6 +34,7 @@ const PROTOCOL = "radicodex-v2";
 // Agent routes the browser may reach through this PC; enrolment and sessions are only done by the client itself.
 const PROXY_ROUTES = Object.freeze(new Set([
   "GET /api/state", "GET /api/events", "GET /api/config", "GET /api/me", "GET /api/radios", "POST /api/heartbeat",
+  "GET /api/qso", "POST /api/qso", "POST /api/qso/import", "GET /api/qso.adif",
   "GET /api/ftx", "POST /api/ftx", "POST /api/cmd", "POST /api/rotor", "POST /api/devices/cmd", "GET /api/v2/stations", "POST /api/v2/control/release"
 ]));
 // Orders that take a radio: before one goes to another agent, the previous agent must confirm the release.
@@ -449,13 +451,13 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
     response.end(text);
   };
 
-  function readBody(request) {
+  function readBody(request, limit = REQUEST_LIMIT) {
     return new Promise((resolve, reject) => {
       const chunks = [];
       let size = 0;
       request.on("data", chunk => {
         size += chunk.length;
-        if (size > REQUEST_LIMIT) { reject(Object.assign(new Error("too large"), { status: 413 })); request.destroy(); return; }
+        if (size > limit) { reject(Object.assign(new Error("too large"), { status: 413 })); request.destroy(); return; }
         chunks.push(chunk);
       });
       request.on("end", () => resolve(Buffer.concat(chunks)));
@@ -487,7 +489,7 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
     if (!upstreamPath) { send(response, 400, { error: "Invalid radio" }); return; }
 
     let body = Buffer.alloc(0);
-    try { if (request.method !== "GET") body = await readBody(request); } catch (error) { send(response, error.status || 400, { error: "Invalid body" }); return; }
+    try { if (request.method !== "GET") body = await readBody(request, route === "POST /api/qso/import" ? IMPORT_LIMIT_BYTES : REQUEST_LIMIT); } catch (error) { send(response, error.status || 400, { error: "Invalid body" }); return; }
     let command = null;
     if (CONTROL_ROUTES.has(route)) { try { command = JSON.parse(body.toString("utf8")); } catch { /* the agent refuses it */ } }
 

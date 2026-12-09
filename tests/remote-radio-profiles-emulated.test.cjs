@@ -112,30 +112,33 @@ test("perfiles CAT y cliente emparejado controlan radios emuladas sin emitir", {
   const agentHttp = http.createServer(central.server.listeners("request")[0]);
   const operator = central.store.addOperator({callsign:"EA5KAO"});
   central.store.setPermission(operator.id,stationId,{listen:true,control:true,radios:["hf","vhf","qmx"],controlRadios:["hf","qmx"]});
-  const invite = central.auth.createInvite({operatorId:operator.id});
   const agentId = central.store.data().agentId;
-  const clientDir=path.join(dir,"client");
-  const client=createRemoteClient({dir:clientDir,keys:createKeyStore({dir:path.join(clientDir,"keys")}),
-    allowLoopback:true,connect:async options=>{
-      assert.equal(options.spki,central.spki);
-      return requestSocket(agentHttp);
-    }});
-  const link=pairLink({address,spki:central.spki,agentId,invite});
-  const pending=await client.enroll(link);
-  assert.equal(pending.agentId,agentId);
-  central.auth.confirmEnroll(invite.id,pending.number);
-  assert.equal((await client.enrollState(agentId)).state,"active");
+  async function enroll(operatorId, name) {
+    const invite = central.auth.createInvite({ operatorId });
+    const clientDir = path.join(dir, name);
+    const client = createRemoteClient({ dir: clientDir, keys: createKeyStore({ dir: path.join(clientDir, "keys") }),
+      allowLoopback: true, connect: async options => {
+        assert.equal(options.spki, central.spki);
+        return requestSocket(agentHttp);
+      } });
+    const pending = await client.enroll(pairLink({ address, spki: central.spki, agentId, invite }));
+    assert.equal(pending.agentId, agentId);
+    central.auth.confirmEnroll(invite.id, pending.number);
+    assert.equal((await client.enrollState(agentId)).state, "active");
+    return client;
+  }
+  const client = await enroll(operator.id, "client");
   await until(()=>central.snapshotOf("hf")?.freq===7074000 && central.snapshotOf("vhf")?.freq===145500000);
   const proxy=http.createServer((req,res)=>client.proxy(req,res,{localKey:key=>key==="test"}));
-  function call(route,body) {
+  function call(route,body, via = proxy) {
     return new Promise((resolve,reject)=>{
       const headers={host:"127.0.0.1:8789",origin:"http://127.0.0.1:8789",authorization:"Bearer test"};
       const bytes=body === "" ? Buffer.alloc(0) : body ? Buffer.from(JSON.stringify(body)) : null;
       if(bytes){headers["Content-Type"]="application/json";headers["Content-Length"]=bytes.length;}
       const req=http.request({path:"/remote-client/"+agentId+route,method:body !== undefined ? "POST" : "GET",headers,
-        createConnection:()=>requestSocket(proxy)}, res=>{
+        createConnection:()=>requestSocket(via)}, res=>{
         let response="";res.on("data",chunk=>response+=chunk);
-        res.on("end",()=>resolve({status:res.statusCode,body:JSON.parse(response)}));
+        res.on("end",()=>resolve({status:res.statusCode,body:route === "/api/qso.adif" ? response : JSON.parse(response)}));
       });
       req.on("error",reject);req.end(bytes);
     });
@@ -178,6 +181,22 @@ test("perfiles CAT y cliente emparejado controlan radios emuladas sin emitir", {
   assert.ok(outputs.get("vhf").includes("t"));
   assert.ok(!outputs.get("vhf").includes("m"));
   assert.ok(outputs.get("hf").includes("F 7100000"));
+  const other = central.store.addOperator({ callsign: "EA4XYZ" });
+  const otherClient = await enroll(other.id, "other-client");
+  const otherProxy = http.createServer((req,res)=>otherClient.proxy(req,res,{localKey:key=>key==="test"}));
+  const adif = "<CALL:6>EA1ABC<QSO_DATE:8>20261209<TIME_ON:6>120000<FREQ:6>7.0475<MODE:4>MFSK<SUBMODE:3>FT4<RST_SENT:3>-10<RST_RCVD:3>-12<EOR>";
+  const imported = await call("/api/qso/import", { adif });
+  assert.equal(imported.status, 200, JSON.stringify(imported.body));
+  assert.equal(imported.body.added, 1);
+  const ft2 = adif.replace("FT4", "FT2");
+  assert.equal((await call("/api/qso/import", { adif: ft2 })).body.added, 1);
+  assert.equal((await call("/api/qso/import", { adif })).body.skipped, 1);
+  assert.equal((await call("/api/qso?radio=vhf")).body.total, 2);
+  assert.equal((await call("/api/qso", undefined, otherProxy)).body.total, 0);
+  const exported = (await call("/api/qso.adif")).body;
+  assert.match(exported, /<SUBMODE:3>FT4/);
+  assert.match(exported, /<SUBMODE:3>FT2/);
+  assert.doesNotMatch((await call("/api/qso.adif", undefined, otherProxy)).body, /EA1ABC/);
   assert.ok(![...outputs.values()].flat().includes("T 1"));
 });
 
