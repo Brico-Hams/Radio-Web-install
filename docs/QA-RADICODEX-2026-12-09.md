@@ -80,4 +80,10 @@ La consola v2 obtiene las radios asignadas antes de consultar el estado CAT. En 
 
 El banco local cubre cuatro opciones de radio, el cambio de equipo, la liberación de control y el bloqueo de cambio con PTT solicitado. La estación en servicio y la configuración guardada de cuatro radios requieren una comprobación separada en el móvil físico.
 
-El decodificador FT8 de recepción y el importador ADIF pasaron sus comprobaciones locales por separado. La API v2 todavía no permite el flujo remoto de FT8 y carga de ADIF con aislamiento por operador. FT4 y FT2 no están cableados al decodificador remoto. Para aceptar el QMX+ queda comprobar Digi y la ruta USB de audio con el equipo físico.
+El decodificador FT8 de recepción y el importador ADIF pasaron sus comprobaciones locales por separado. La carga remota de ADIF con aislamiento por operador sigue pendiente. FT4 y FT2 no están cableados al decodificador remoto. Para aceptar el QMX+ queda comprobar Digi y la ruta USB de audio con el equipo físico.
+
+### Digitales y espectro en el cliente v2
+
+La consola de escritorio y la integrada en Android consultan el decodificador FT8 de la radio seleccionada. El rol Escucha puede ver las decodificaciones. El rol Control RX puede arrancar o detener el decodificador de esa radio cuando dispone de audio RX.
+
+La cascada usa el audio recibido de la radio seleccionada. Se puede ajustar la escala de audio a la banda de paso o a un máximo de 1, 2 o 3 kHz. El control de audio del espectro indica si falta configurar una entrada RX. La implementación actual sigue midiendo audio de banda de paso. Quedan pendientes el panadapter RF/IQ nativo, FT4, FT2, el ADIF por operador y Digi/USB con un QMX+ físico.

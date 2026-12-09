@@ -67,7 +67,7 @@ test("perfiles CAT y cliente emparejado controlan radios emuladas sin emitir", {
   const controller = createController({ configDir: dir });
   controller.configureAdminRadio({ radioId: "hf", profile: "hamlib-3060", transport: "usb", endpoint: "COM7" }, () => {});
   controller.configureAdminRadio({ radioId: "vhf", profile: "quansheng-uv-k5", transport: "bridge", endpoint: "127.0.0.1:4543" }, () => store.addRadio(stationId, "vhf"));
-  controller.configureAdminRadio({ radioId: "qmx", profile: "qrplabs-qmx", transport: "usb", endpoint: "COM8" }, () => store.addRadio(stationId, "qmx"));
+  controller.configureAdminRadio({ radioId: "qmx", profile: "qrplabs-qmx", transport: "usb", endpoint: "COM8", audioInput: "QMX USB" }, () => store.addRadio(stationId, "qmx"));
   const radios = loadStationConfig(dir).radios;
   function fork(_, args) {
     const parent = new EventEmitter(), child = new EventEmitter();
@@ -99,7 +99,7 @@ test("perfiles CAT y cliente emparejado controlan radios emuladas sin emitir", {
     }
     const radio = runRadioAgent({ argv:args, ipc:child, exit:()=>parent.emit("exit",0),
       findBinary:()=>"rigctld", spawnProcess:()=>({on(){},kill(){}}),
-      extra:{socketFactory,pollMs:80,notify:false} });
+      extra:{socketFactory,pollMs:80,notify:false, ...(id === "qmx" ? { audioService: { rx: true, subscribe: () => () => {} } } : {})} });
     parent.kill = () => { void radio.agent.close().finally(() => parent.emit("exit",0)); };
     children.push(radio.agent);
     queueMicrotask(() => radio.start().catch(error => parent.emit("error", error)));
@@ -111,7 +111,7 @@ test("perfiles CAT y cliente emparejado controlan radios emuladas sin emitir", {
   const address = await central.start();
   const agentHttp = http.createServer(central.server.listeners("request")[0]);
   const operator = central.store.addOperator({callsign:"EA5KAO"});
-  central.store.setPermission(operator.id,stationId,{listen:true,control:true,radios:["hf","vhf","qmx"],controlRadios:["hf"]});
+  central.store.setPermission(operator.id,stationId,{listen:true,control:true,radios:["hf","vhf","qmx"],controlRadios:["hf","qmx"]});
   const invite = central.auth.createInvite({operatorId:operator.id});
   const agentId = central.store.data().agentId;
   const clientDir=path.join(dir,"client");
@@ -152,14 +152,27 @@ test("perfiles CAT y cliente emparejado controlan radios emuladas sin emitir", {
   assert.equal(vhfState.freq,145500000);
   assert.equal(vhfState.caps.setMode,false);
   assert.equal(vhfState.controlAllowed,false);
+  assert.equal((await call("/api/config?radio=vhf")).body.audio.rx, false);
+  const readonlyFtx = await call("/api/ftx?radio=vhf");
+  assert.equal(readonlyFtx.status, 200);
+  assert.equal(readonlyFtx.body.controlAllowed, false);
+  assert.equal((await call("/api/ftx?radio=vhf", { enabled: true })).status, 403);
+  assert.equal((await call("/api/ftx?radio=hf", { enabled: "yes" })).status, 400);
+  assert.equal((await call("/api/ftx?radio=hf", { enabled: true })).status, 503);
+  assert.equal((await call("/api/ftx?radio=hf", { enabled: false })).status, 200);
   assert.equal((await call("/api/cmd?radio=vhf", {cmd:"freq",value:146000000})).status,403);
   assert.equal((await call("/api/state?radio=hf&radio=vhf")).status,400);
   const identified = await call("/api/state?radio=qmx");
+  assert.equal((await call("/api/config?radio=qmx")).body.audio.rx, true);
+  assert.equal((await call("/api/ftx?radio=qmx", { enabled: true })).body.enabled, true);
+  assert.equal((await call("/api/ftx?radio=hf")).body.enabled, false);
+  assert.equal((await call("/api/ftx?radio=qmx", { enabled: false })).body.enabled, false);
   assert.equal(identified.body.firmware, "1_03_000QMX", JSON.stringify(outputs.get("qmx")));
   assert.deepEqual((await call("/api/v2/stations")).body.stations[0].radios, ["hf", "vhf", "qmx"]);
   assert.equal((await call("/api/v2/control/release", "")).status,200);
   central.store.setPermission(operator.id,stationId,{listen:true,control:true,radios:["hf"]});
   assert.equal((await call("/api/state?radio=vhf")).status,404);
+  assert.equal((await call("/api/ftx?radio=vhf")).status,404);
   assert.deepEqual((await call("/api/v2/stations")).body.stations[0].radios, ["hf"]);
   assert.equal(central.snapshotOf("vhf").mode,null);
   assert.ok(outputs.get("vhf").includes("t"));

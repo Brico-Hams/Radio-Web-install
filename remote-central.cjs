@@ -26,6 +26,7 @@ const { txPermit: evaluateTxPermit } = require("./remote-txpermit.cjs");
 const { onLocalTx } = require("./remote-priority.cjs");
 const { CENTRAL_ROUTES, V2_PUBLIC_FIELDS } = require("./remote-v2-routes.cjs");
 const remoteWs = require("./remote-ws.cjs");
+const { findRadio } = require("./remote-catalog.cjs");
 const { createRotor, RotorError } = require("./remote-rotor.cjs");
 
 const PID_FILE = "remote-central.pids.json";
@@ -557,6 +558,7 @@ function createCentral(options = {}) {
   }
   const configured = (Array.isArray(options.radios) ? options.radios : stored.radios ?? []).filter(radio => radio && stationOf.has(radio.id));
   const supervised = new Set(configured.map(radio => radio.id));
+  const radioScopes = new Map(configured.map(radio => [radio.id, radio.profile ? findRadio(radio.profile)?.scope : null]));
   const rxAudio = new Set(configured.filter(radio => typeof radio.audioInput === "string" && radio.audioInput).map(radio => radio.id));
 
   let lan;
@@ -1138,8 +1140,29 @@ function createCentral(options = {}) {
         return;
       }
       case "GET /api/config":
-        send(response, 200, { callsign: "", radioScope: "none", audio: { rx: rxAudio.has(radioId), tx: false }, keying: "window" });
+        send(response, 200, { callsign: "", radioScope: radioScopes.get(radioId) || (rxAudio.has(radioId) ? "audio" : "none"), audio: { rx: rxAudio.has(radioId), tx: false }, keying: "window" });
         return;
+      case "GET /api/ftx":
+      case "POST /api/ftx": {
+        const controlAllowed = permission.control === true;
+        let body;
+        if (request.method === "POST") {
+          if (!controlAllowed) { forbid(response); return; }
+          try { body = JSON.parse(await readBody(request)); } catch { send(response, 400, { error: "Cuerpo no valido." }); return; }
+          if (!body || Object.keys(body).length !== 1 || typeof body.enabled !== "boolean") {
+            send(response, 400, { error: "Estado no valido." });
+            return;
+          }
+          if (!still()) { expired(); return; }
+          if (permissionOf(clientId, radioId)?.control !== true) { forbid(response); return; }
+        }
+        const reply = await call({ route, body });
+        if (!still()) { expired(); return; }
+        if (permissionOf(clientId, radioId)?.listen !== true) { hidden(); return; }
+        if (reply.status === 200) reply.body = { ...reply.body, controlAllowed: permissionOf(clientId, radioId)?.control === true };
+        relay(reply);
+        return;
+      }
       case "GET /api/me":
         send(response, 200, { role: "client", label: store.getClient(clientId)?.label ?? "", radio: radioId, listen: true, control: permission.control === true, transmit: false, bands: [], maxPowerW: null });
         return;

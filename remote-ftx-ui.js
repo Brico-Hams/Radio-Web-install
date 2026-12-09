@@ -27,7 +27,8 @@
   }
 
   function statusText(info) {
-    if (!info || info.available === false) return "FT8 no disponible: el agente no tiene audio de recepcion.";
+    if (!info) return "No se pudo consultar el decodificador FT8.";
+    if (info.available === false) return "FT8 no disponible: el agente no tiene audio de recepcion.";
     if (!info.enabled) return "FT8 apagado.";
     return info.stats && info.stats.slots > 0 ? "FT8 activo: escuchando." : "FT8 activo: esperando la primera ranura completa de 15 s.";
   }
@@ -59,7 +60,7 @@
       const on = Boolean(info && info.enabled);
       toggle.setAttribute("aria-pressed", String(on));
       toggle.textContent = on ? "Detener FT8" : "Activar FT8";
-      toggle.disabled = !info || info.available === false;
+      toggle.disabled = !info || info.available === false || info.controlAllowed === false;
       status.textContent = statusText(info);
       if (slots) slots.textContent = String(info?.stats?.slots ?? 0);
       if (dropped) dropped.textContent = String((info?.stats?.dropped ?? 0) + (info?.stats?.skipped ?? 0));
@@ -80,7 +81,7 @@
     }
 
     async function poll() {
-      try { render(await api("api/ftx")); } catch { /* keep the last view */ }
+      try { render(await api("api/ftx")); } catch { render(null); }
     }
 
     async function flip() {
