@@ -1848,7 +1848,7 @@
         time.textContent = item.utc.slice(0, 16).replace("T", " ");
         const text = document.createElement("span");
         text.translate = false;
-        text.textContent = `${item.call} ${item.frequencyMHz} ${item.mode} ${item.sent}/${item.received}${item.lotwSentAt ? " LoTW" : ""}`;
+        text.textContent = `${item.call} ${item.frequencyMHz} ${item.submode || item.mode} ${item.sent}/${item.received}${item.lotwSentAt ? " LoTW" : ""}`;
         row.append(time, text);
         list.append(row);
       }

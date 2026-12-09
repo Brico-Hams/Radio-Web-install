@@ -87,3 +87,11 @@ El decodificador FT8 de recepción y el importador ADIF pasaron sus comprobacion
 La consola de escritorio y la integrada en Android consultan el decodificador FT8 de la radio seleccionada. El rol Escucha puede ver las decodificaciones. El rol Control RX puede arrancar o detener el decodificador de esa radio cuando dispone de audio RX.
 
 La cascada usa el audio recibido de la radio seleccionada. Se puede ajustar la escala de audio a la banda de paso o a un máximo de 1, 2 o 3 kHz. El control de audio del espectro indica si falta configurar una entrada RX. La implementación actual sigue midiendo audio de banda de paso. Quedan pendientes el panadapter RF/IQ nativo, FT4, FT2, el ADIF por operador y Digi/USB con un QMX+ físico.
+
+### ADIF por operador y banco Digi/USB
+
+La consola v2 permite listar, añadir, importar y exportar el libro ADIF. La sesión identifica al operador en el agente central. Los contactos se guardan en `operator-logs/<id-del-operador>/qso-log.json` dentro del directorio de configuración. Se comparten entre radios y clientes del mismo operador. La prueba emulada comprueba que otro operador no puede listar ni exportar esos contactos. La importación y exportación conservan SUBMODE para registros FT4 y FT2. El libro existente del agente no se migra automáticamente.
+
+El banco físico queda pendiente. Primero se debe comprobar en recepción qué entrada presenta cada equipo, seleccionar el perfil CAT y confirmar una decodificación con audio recibido. En el FTX-1 se prueba DATA-U y el audio USB de la unidad frontal. En el QMX+ se prueba DiGi y su dispositivo de audio USB. En el (tr)uSDX se debe identificar si el equipo usa un puente de audio sobre serie y anotar su versión antes de configurar la entrada RX. Las pruebas locales no activaron PTT.
+
+Fuentes de conexión [manual avanzado FTX-1](https://www.yaesu.com/Files/4CB893D7-1018-01AF-FA97E9E9AD48B50C/FTX-1_AM_ENG_2506-B.pdf) · [manual QMX](https://www.qrp-labs.com/images/qmx/manuals/operation_1_02_000a.pdf) · [puente W5PL para (tr)uSDX](https://github.com/jwheeler188/W5PL-truSDX-Driver/releases).

@@ -11,7 +11,8 @@ const V2_ROUTES = Object.freeze({
 });
 
 // The central also takes control claims. The single-radio agent never lists this route.
-const CENTRAL_ROUTES = Object.freeze({ ...V2_ROUTES, "GET /api/rotor": "listen", "POST /api/v2/control/claim": "session", "GET /api/ftx": "listen", "POST /api/ftx": "listen" });
+const CENTRAL_ROUTES = Object.freeze({ ...V2_ROUTES, "GET /api/rotor": "listen", "POST /api/v2/control/claim": "session", "GET /api/ftx": "listen", "POST /api/ftx": "listen",
+  "GET /api/qso": "session", "POST /api/qso": "session", "POST /api/qso/import": "session", "GET /api/qso.adif": "session" });
 
 const V2_PUBLIC_FIELDS = Object.freeze({
   "POST /api/v2/enroll/start": ["inviteId", "publicKey", "clientNonce", "proof", "signature", "label"],

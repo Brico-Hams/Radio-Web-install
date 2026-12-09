@@ -201,7 +201,7 @@ function normalizeContact(body, nowMs) {
 
 // ADIF carries whole seconds, so the comparison ignores milliseconds on manually entered times.
 const utcSecond = value => String(value).slice(0, 19);
-const sameQso = (a, b) => a.call === b.call && utcSecond(a.utc) === utcSecond(b.utc) && Number(a.frequencyMHz) === Number(b.frequencyMHz) && a.mode === b.mode;
+const sameQso = (a, b) => a.call === b.call && utcSecond(a.utc) === utcSecond(b.utc) && Number(a.frequencyMHz) === Number(b.frequencyMHz) && a.mode === b.mode && (a.submode || "") === (b.submode || "");
 
 // File-backed QSO book. Writes are atomic (temp file + rename) and 0600 like the rest of the agent config.
 function createQsoStore({ dir, fsImpl = fs }) {
