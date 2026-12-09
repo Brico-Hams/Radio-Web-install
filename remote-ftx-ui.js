@@ -29,13 +29,15 @@
   function statusText(info) {
     if (!info) return "No se pudo consultar el decodificador FT8.";
     if (info.available === false) return "FT8 no disponible: el agente no tiene audio de recepcion.";
-    if (!info.enabled) return "FT8 apagado.";
-    return info.stats && info.stats.slots > 0 ? "FT8 activo: escuchando." : "FT8 activo: esperando la primera ranura completa de 15 s.";
+    const mode = (info.mode || "ft8").toUpperCase();
+    if (!info.enabled) return mode + " apagado.";
+    return info.stats && info.stats.slots > 0 ? mode + " activo: escuchando." : mode + " activo: esperando la primera ranura completa de " + (info.slotSeconds || 15) + " s.";
   }
 
   function mount({ doc, api, notify }) {
     const toggle = doc.getElementById("ftx-toggle");
     const status = doc.getElementById("ftx-status");
+    const modeSelect = doc.getElementById("ftx-mode");
     const list = doc.getElementById("ftx-list");
     if (!toggle || !status || !list) return null;
     const slots = doc.getElementById("ftx-slots");
@@ -59,7 +61,12 @@
       state.info = info;
       const on = Boolean(info && info.enabled);
       toggle.setAttribute("aria-pressed", String(on));
-      toggle.textContent = on ? "Detener FT8" : "Activar FT8";
+      if (modeSelect) {
+        modeSelect.disabled = !info || info.available === false || info.controlAllowed === false || on;
+        if (on || !modeSelect.value) modeSelect.value = info?.mode || "ft8";
+      }
+      const mode = (on ? info?.mode || "ft8" : modeSelect?.value || "ft8").toUpperCase();
+      toggle.textContent = (on ? "Detener " : "Activar ") + mode;
       toggle.disabled = !info || info.available === false || info.controlAllowed === false;
       status.textContent = statusText(info);
       if (slots) slots.textContent = String(info?.stats?.slots ?? 0);
@@ -73,7 +80,7 @@
       if (decodes.length) list.replaceChildren(...decodes.map(row));
       else {
         const tr = doc.createElement("tr");
-        const td = cell("Sin decodificaciones FT8 todavia.");
+        const td = cell("Sin decodificaciones " + mode + " todavia.");
         td.colSpan = 5;
         tr.append(td);
         list.replaceChildren(tr);
@@ -86,11 +93,12 @@
 
     async function flip() {
       try {
-        render(await api("api/ftx", { method: "POST", body: JSON.stringify({ enabled: !(state.info && state.info.enabled) }) }));
+        render(await api("api/ftx", { method: "POST", body: JSON.stringify({ enabled: !(state.info && state.info.enabled), ...(modeSelect ? { mode: modeSelect.value } : {}) }) }));
         notify("");
       } catch (error) { notify(error.message); }
     }
 
+    modeSelect?.addEventListener("change", () => render(state.info));
     toggle.addEventListener("click", flip);
     poll();
     state.timer = root.setInterval(poll, POLL_MS);

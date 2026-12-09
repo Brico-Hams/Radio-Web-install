@@ -114,7 +114,8 @@ test("a synthesized UTC-aligned slot is buffered, decoded in the worker and list
   assert.ok(Math.abs(row.dt) <= 0.1, `dt ${row.dt}`);
   assert.ok(Number.isFinite(row.snr));
   assert.equal(view.stats.slots, 1);
-  assert.equal(view.modes.ft4, false);
+  assert.equal(view.modes.ft4, true);
+  assert.equal(view.modes.ft2, true);
 });
 
 test("off by default: PCM is ignored, nothing subscribes, and enabling needs RX audio", () => {

@@ -26,6 +26,7 @@ const { txPermit: evaluateTxPermit } = require("./remote-txpermit.cjs");
 const { onLocalTx } = require("./remote-priority.cjs");
 const { CENTRAL_ROUTES, V2_PUBLIC_FIELDS } = require("./remote-v2-routes.cjs");
 const { createQslService, IMPORT_LIMIT_BYTES } = require("./remote-qsl.cjs");
+const { isMode: isFtxMode } = require("./remote-ftx.cjs");
 const remoteWs = require("./remote-ws.cjs");
 const { findRadio } = require("./remote-catalog.cjs");
 const { createRotor, RotorError } = require("./remote-rotor.cjs");
@@ -1167,7 +1168,8 @@ function createCentral(options = {}) {
         if (request.method === "POST") {
           if (!controlAllowed) { forbid(response); return; }
           try { body = JSON.parse(await readBody(request)); } catch { send(response, 400, { error: "Cuerpo no valido." }); return; }
-          if (!body || Object.keys(body).length !== 1 || typeof body.enabled !== "boolean") {
+          if (typeof body?.enabled !== "boolean" || Object.keys(body).some(key => key !== "enabled" && key !== "mode") ||
+              (body.mode !== undefined && !isFtxMode(body.mode))) {
             send(response, 400, { error: "Estado no valido." });
             return;
           }

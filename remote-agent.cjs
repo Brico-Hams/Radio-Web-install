@@ -25,7 +25,7 @@ const { createDxCluster, normalizeDxConfig } = require("./remote-dxcluster.cjs")
 const remoteOps = require("./remote-ops.cjs");
 const { planCwSend, createCwGuard, createMemoryStore, CwError } = require("./remote-cw.cjs");
 const remoteQsl = require("./remote-qsl.cjs");
-const { createFtx } = require("./remote-ftx.cjs");
+const { createFtx, isMode: isFtxMode } = require("./remote-ftx.cjs");
 const { createAccessStore } = require("./remote-access.cjs");
 const accessBackup = require("./remote-access-backup.cjs");
 const { createAuth } = require("./remote-auth.cjs");
@@ -2259,9 +2259,9 @@ function createRemoteAgent(options = {}) {
       let body;
       try { body = await readJson(request); }
       catch (error) { send(response, error.status || 400, { error: error.message }); return; }
-      if (typeof body?.enabled !== "boolean") { send(response, 400, { error: "Estado no valido." }); return; }
+      if (typeof body?.enabled !== "boolean" || (body.mode !== undefined && !isFtxMode(body.mode))) { send(response, 400, { error: "Estado no valido." }); return; }
       if (body.enabled && !audio.rx) { send(response, 503, { error: "Audio de recepcion no disponible." }); return; }
-      ftx.enable(body.enabled);
+      ftx.enable(body.enabled, body.mode);
       send(response, 200, ftx.snapshot());
       return;
     }
@@ -2931,10 +2931,10 @@ function createRemoteAgent(options = {}) {
     try {
       if (route === "GET /api/ftx" || route === "POST /api/ftx") {
         if (permission.listen !== true || (route === "POST /api/ftx" && permission.control !== true)) forbidden();
-        else if (route === "POST /api/ftx" && typeof body?.enabled !== "boolean") send(captured, 400, { error: "Estado no valido." });
+        else if (route === "POST /api/ftx" && (typeof body?.enabled !== "boolean" || (body.mode !== undefined && !isFtxMode(body.mode)))) send(captured, 400, { error: "Estado no valido." });
         else if (route === "POST /api/ftx" && body.enabled && !audio.rx) send(captured, 503, { error: "Audio de recepcion no disponible." });
         else {
-          if (route === "POST /api/ftx") ftx.enable(body.enabled);
+          if (route === "POST /api/ftx") ftx.enable(body.enabled, body.mode);
           send(captured, 200, ftx.snapshot());
         }
       } else if (route.startsWith("GET") || route === "POST /api/heartbeat") {

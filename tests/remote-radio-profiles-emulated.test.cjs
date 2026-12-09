@@ -167,7 +167,13 @@ test("perfiles CAT y cliente emparejado controlan radios emuladas sin emitir", {
   assert.equal((await call("/api/state?radio=hf&radio=vhf")).status,400);
   const identified = await call("/api/state?radio=qmx");
   assert.equal((await call("/api/config?radio=qmx")).body.audio.rx, true);
-  assert.equal((await call("/api/ftx?radio=qmx", { enabled: true })).body.enabled, true);
+  assert.equal((await call("/api/ftx?radio=qmx", { enabled: true, mode: "invalid" })).status, 400);
+  const ft4 = await call("/api/ftx?radio=qmx", { enabled: true, mode: "ft4" });
+  assert.equal(ft4.body.enabled, true);
+  assert.equal(ft4.body.slotSeconds, 7.5);
+  const ft2Mode = await call("/api/ftx?radio=qmx", { enabled: true, mode: "ft2" });
+  assert.equal(ft2Mode.body.mode, "ft2");
+  assert.equal(ft2Mode.body.slotSeconds, 3.75);
   assert.equal((await call("/api/ftx?radio=hf")).body.enabled, false);
   assert.equal((await call("/api/ftx?radio=qmx", { enabled: false })).body.enabled, false);
   assert.equal(identified.body.firmware, "1_03_000QMX", JSON.stringify(outputs.get("qmx")));
