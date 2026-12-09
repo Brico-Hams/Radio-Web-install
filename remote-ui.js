@@ -268,7 +268,7 @@
   }
 
   function setFrequency(hz) {
-    if (view.locked || view.ptt) return;
+    if (view.locked || view.ptt || view.state?.controlAllowed === false) return;
     const next = Math.min(FREQ_MAX, Math.max(FREQ_MIN, hz));
     view.freqTarget = next;
     view.freqLockUntil = Date.now() + 800;
@@ -348,12 +348,12 @@
     const target = loadBand(key);
     clearTimeout(view.freqTimer);
     view.freqTarget = null;
-    if (view.state?.mode !== target.mode && !(await run({ cmd: "mode", value: target.mode, passband: 0 }))) return;
+    if (view.state?.caps?.setMode !== false && view.state?.mode !== target.mode && !(await run({ cmd: "mode", value: target.mode, passband: 0 }))) return;
     await run({ cmd: "freq", value: target.freq });
   }
 
   function pickMode(button) {
-    if (view.locked) return;
+    if (view.locked || view.state?.caps?.setMode === false) return;
     let mode = button.dataset.mode;
     if (mode === "DATA") mode = ["LSB", "PKTLSB"].includes(view.state?.mode) ? "PKTLSB" : "PKTUSB";
     run({ cmd: "mode", value: mode, passband: 0 });
@@ -361,7 +361,7 @@
 
   function pickFilter(button) {
     const widths = FILTERS[FILTER_GROUP[view.state?.mode]];
-    if (view.locked || !widths) return;
+    if (view.locked || !widths || view.state?.caps?.setMode === false) return;
     run({ cmd: "mode", value: view.state.mode, passband: widths[Number(button.dataset.filter)] });
   }
 
@@ -553,15 +553,17 @@
     const state = view.state;
     const online = view.linkUp && Boolean(state?.connected);
     const other = state?.operator === "other";
-    const free = online && !other;
+    const free = online && !other && state?.controlAllowed !== false;
     const tuning = free && !view.locked && !view.ptt && !state.ptt;
     const txOff = state?.txEnabled === false;
     $("ptt").disabled = !free || view.locked || txOff;
     $("freq").classList.toggle("locked", view.locked);
     $("tuner").classList.toggle("locked", view.locked || !tuning);
-    for (const button of document.querySelectorAll("#bands button, #modes button, #step-up, #step-down")) button.disabled = !tuning;
+    for (const button of document.querySelectorAll("#bands button, #step-up, #step-down")) button.disabled = !tuning;
+    const modeReady = tuning && state?.caps?.setMode !== false;
+    for (const button of document.querySelectorAll("#modes button")) button.disabled = !modeReady;
     const widths = FILTERS[FILTER_GROUP[state?.mode]];
-    for (const button of document.querySelectorAll("#filters button")) button.disabled = !tuning || !widths;
+    for (const button of document.querySelectorAll("#filters button")) button.disabled = !modeReady || !widths;
     const levels = state?.levels || {};
     const caps = state?.caps || { level: {}, func: {} };
     for (const name of Object.keys(LEVEL_KEYS)) renderSlider(name, state || {}, free);

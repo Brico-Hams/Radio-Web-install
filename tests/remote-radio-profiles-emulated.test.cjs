@@ -142,12 +142,16 @@ test("perfiles CAT y cliente emparejado controlan radios emuladas sin emitir", {
   }
   const first = await call("/api/state?radio=hf");
   assert.equal(first.status,200,JSON.stringify(first.body));
+  assert.equal(first.body.controlAllowed,true);
   assert.equal(first.body.freq,7074000,JSON.stringify(first.body));
   assert.equal((await call("/api/cmd?radio=hf",{cmd:"freq",value:7100000})).status,200);
   assert.equal((await call("/api/cmd?radio=hf",{cmd:"mode",value:"LSB",passband:2400})).status,200);
   assert.equal((await call("/api/state?radio=hf")).body.mode,"LSB");
   assert.equal((await call("/api/cmd?radio=hf",{cmd:"ptt",value:true})).status,403);
-  assert.equal((await call("/api/state?radio=vhf")).body.freq,145500000);
+  const vhfState = (await call("/api/state?radio=vhf")).body;
+  assert.equal(vhfState.freq,145500000);
+  assert.equal(vhfState.caps.setMode,false);
+  assert.equal(vhfState.controlAllowed,false);
   assert.equal((await call("/api/cmd?radio=vhf", {cmd:"freq",value:146000000})).status,403);
   assert.equal((await call("/api/state?radio=hf&radio=vhf")).status,400);
   const identified = await call("/api/state?radio=qmx");
@@ -159,6 +163,7 @@ test("perfiles CAT y cliente emparejado controlan radios emuladas sin emitir", {
   assert.deepEqual((await call("/api/v2/stations")).body.stations[0].radios, ["hf"]);
   assert.equal(central.snapshotOf("vhf").mode,null);
   assert.ok(outputs.get("vhf").includes("t"));
+  assert.ok(!outputs.get("vhf").includes("m"));
   assert.ok(outputs.get("hf").includes("F 7100000"));
   assert.ok(![...outputs.values()].flat().includes("T 1"));
 });

@@ -1077,7 +1077,7 @@ function createCentral(options = {}) {
   function viewFor(entry) {
     const holder = control.holder(entry.radioId);
     const base = info.get(entry.radioId)?.snapshot ?? {};
-    return { ...base, connected: stateOf(entry.radioId) !== "offline" && base.connected !== false, state: stateOf(entry.radioId), operator: !holder ? null : holder.clientId === entry.clientId ? "me" : "other", ...(localBlocked(entry.radioId) ? { inPerson: true } : {}) };
+    return { ...base, controlAllowed: permissionOf(entry.clientId, entry.radioId)?.control === true, connected: stateOf(entry.radioId) !== "offline" && base.connected !== false, state: stateOf(entry.radioId), operator: !holder ? null : holder.clientId === entry.clientId ? "me" : "other", ...(localBlocked(entry.radioId) ? { inPerson: true } : {}) };
   }
 
   function pushState(entry, force = false) {
@@ -1131,7 +1131,12 @@ function createCentral(options = {}) {
     const relay = reply => (still() ? send(response, reply.status, reply.body ?? {}) : expired());
 
     switch (route) {
-      case "GET /api/state": relay(await call({ route })); return;
+      case "GET /api/state": {
+        const reply = await call({ route });
+        if (reply.status === 200) reply.body = { ...reply.body, controlAllowed: permission.control === true };
+        relay(reply);
+        return;
+      }
       case "GET /api/config":
         send(response, 200, { callsign: "", radioScope: "none", audio: { rx: rxAudio.has(radioId), tx: false }, keying: "window" });
         return;

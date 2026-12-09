@@ -505,6 +505,8 @@ function createRemoteAgent(options = {}) {
   const pollMs = options.pollMs ?? 250;
   const host = access ? lan.address : options.host || "127.0.0.1";
   const radioScope = SCOPES.includes(options.radioScope) ? options.radioScope : "none";
+  const canSetMode = options.radio?.setMode !== false && options.radio?.nativeProtocol !== "quansheng-cat";
+  const canReadMode = options.radio?.getMode !== false && options.radio?.nativeProtocol !== "quansheng-cat";
   const profileCat = options.radioCat || null;
   const cat = profileCat?.protocol === "qmx" ? null : profileCat;
   const swrLimit = options.swrLimit ?? config.swrLimit ?? 3;
@@ -711,7 +713,7 @@ function createRemoteAgent(options = {}) {
       smeter: rig.smeter,
       levels: { ...rig.levels },
       funcs: { ...rig.funcs },
-      caps: capsView(),
+      caps: canSetMode ? capsView() : { ...capsView(), setMode: false },
       ...(profileCat?.firmware ? { firmware: rig.firmware ?? null } : {}),
       txSeconds: rig.ptt ? Math.max(0, Math.floor((now() - txStart) / 1000)) : 0,
       tx: rig.ptt && tx ? { ...tx, fraction: { ...tx.fraction } } : null,
@@ -1468,14 +1470,16 @@ function createRemoteAgent(options = {}) {
     const covered = changesSent;
     try {
       rig.freq = await client.getFreq();
-      try {
-        const mode = await client.getMode();
-        rig.mode = mode.mode;
-        rig.passband = mode.passband;
-      } catch (error) {
-        if (error.code !== -11) throw error;
-        rig.mode = null;
-        rig.passband = null;
+      if (canReadMode) {
+        try {
+          const mode = await client.getMode();
+          rig.mode = mode.mode;
+          rig.passband = mode.passband;
+        } catch (error) {
+          if (error.code !== -11 && error.code !== -4) throw error;
+          rig.mode = null;
+          rig.passband = null;
+        }
       }
       if (covered === changesSent) {
         changesRead = covered;
@@ -1834,7 +1838,7 @@ function createRemoteAgent(options = {}) {
           break;
         }
         case "mode":
-          if (options.radio?.setMode === false || options.radio?.nativeProtocol === "quansheng-cat") {
+          if (!canSetMode) {
             return { status: 501, body: { error: "La radio no admite cambiar el modo mediante este perfil CAT." } };
           }
           changesSent += 1;

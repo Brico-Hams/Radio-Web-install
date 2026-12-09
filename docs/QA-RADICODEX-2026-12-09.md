@@ -67,3 +67,9 @@ git -c core.whitespace=cr-at-eol diff --check
 ```
 
 Fuentes primarias para el seguimiento técnico [WSJT-X](https://github.com/WSJTX/wsjtx), [control de red Hamlib](https://github.com/Hamlib/Hamlib/wiki/Network-Device-Control) y [autorización cliente onion](https://community.torproject.org/onion-services/advanced/client-auth/).
+
+## Seguimiento
+
+- El agente publica la capacidad de cambiar el modo. Los puentes que carecen de lectura de modo dejan de recibir la consulta CAT correspondiente y continúan leyendo frecuencia y PTT.
+- El salto de banda conserva el cambio de frecuencia en radios que no admiten selección de modo. La consola desactiva los botones de modo y filtro para esos perfiles.
+- El estado de la API y el flujo de eventos incluyen el permiso efectivo de control RX. La consola desactiva los mandos de sintonía para el rol Escucha. La autorización del agente sigue comprobándose al ejecutar órdenes.
