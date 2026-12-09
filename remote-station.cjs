@@ -58,20 +58,26 @@ function hamlibDirs(platform, env, fsImpl) {
 function findHamlibBinary(name, { platform = process.platform, env = process.env, fsImpl = fs, model } = {}) {
   if (!/^(?:rigctld|rotctld)$/.test(name)) throw new Error("Binario Hamlib no admitido.");
   const p = platform === "win32" ? path.win32 : path.posix;
-  if (name === "rigctld" && model === 2059 && platform === "win32") {
-    // The stand-alone 4.7.2 package predates the TH-D75 backend.
+  function findWsjtxRigctld() {
+    if (name !== "rigctld" || platform !== "win32") return null;
     const dirs = [env.RADICODEX_WSJTX_BIN, "C:/HamRadio/wsjtx/bin"];
     for (const dir of dirs.filter(value => typeof value === "string" && p.isAbsolute(value))) {
       const candidate = p.join(dir, "rigctld-wsjtx.exe");
-      try { if (fsImpl.statSync(candidate).isFile()) return candidate; } catch { /* use standard Hamlib */ }
+      try { if (fsImpl.statSync(candidate).isFile()) return candidate; } catch { /* try the next installation */ }
     }
+    return null;
+  }
+  // The standalone 4.7.2 package predates the TH-D75 backend.
+  if (model === 2059) {
+    const wsjtx = findWsjtxRigctld();
+    if (wsjtx) return wsjtx;
   }
   const file = platform === "win32" ? `${name}.exe` : name;
   for (const dir of hamlibDirs(platform, env, fsImpl)) {
     const candidate = p.join(dir, file);
     try { if (fsImpl.statSync(candidate).isFile()) return candidate; } catch { /* keep looking */ }
   }
-  return null;
+  return findWsjtxRigctld();
 }
 
 // ---- Serial detection (parsers are pure; nothing ever opens a port) ----

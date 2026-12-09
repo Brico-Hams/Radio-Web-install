@@ -527,6 +527,18 @@ test("TH-D75 uses installed WSJT-X rigctld while other radios keep standard Haml
   assert.equal(station.findHamlibBinary("rigctld", { ...options, model: 1020 }), "C:\\Hamlib\\bin\\rigctld.exe");
 });
 
+test("WSJT-X rigctld is a fallback for installed radios without standalone Hamlib", () => {
+  const options = { platform: "win32", env: { RADICODEX_WSJTX_BIN: "D:\\WSJT-X\\bin" },
+    fsImpl: {
+      readdirSync: () => [],
+      statSync: file => ({ isFile: () => file === "D:\\WSJT-X\\bin\\rigctld-wsjtx.exe" })
+    } };
+  for (const model of [1051, 2040, 2055, 2057]) {
+    assert.equal(station.findHamlibBinary("rigctld", { ...options, model }), "D:\\WSJT-X\\bin\\rigctld-wsjtx.exe");
+  }
+  assert.equal(station.findHamlibBinary("rotctld", options), null);
+});
+
 test("every inventory profile has a valid configuration or an explicit unsupported transport", () => {
   const { adminProfiles, findStationRadio } = require("../remote-hamlib-inventory.cjs");
   const profiles = adminProfiles(catalog);
