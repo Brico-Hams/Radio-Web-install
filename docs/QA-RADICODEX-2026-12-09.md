@@ -157,3 +157,7 @@ Sobre e105d998 se intentaron las 118 suites de npm test, con un límite inicial 
 Pasaron otras ocho comprobaciones seleccionadas del registro de rutas, interfaz, traducciones e inventario Hamlib. Al repetir el acceso físico, COM7, COM26 y COM20 seguían visibles pero Windows denegó abrirlos. No se emitieron órdenes CAT ni se activó el PTT desde esta sesión.
 
 La repetición de cuatro suites con menos concurrencia produjo 182 pruebas aprobadas y cuatro fallos. Tres fallos reproducen el bloqueo TCP. El cuarto detectó secciones ausentes en las traducciones de la guía de estación. Se incorporó el commit de traducciones ya disponible y pasaron las tres comprobaciones seleccionadas de paridad documental, interfaz y rutas después del cambio.
+
+### Verificación de FT2 con el audio del banco Decodium
+
+La consola remota muestra FT2. Se mantuvo la trama de recepción existente tras verificar que decodifica el WAV de 12 kHz y 3,75 s del banco BricoHams/OpenWebRX+ para Decodium (ft2_261004_120015.wav, SHA-256 2583c7771dd411ad71266e311655ffe9cfc2cb5be97ad2a05c1a470be3938309). El worker del agente recuperó CQ EA5KAO IM98 a 1234 Hz. Pasaron 14 pruebas del decodificador e integración. Esta evidencia cubre el audio de referencia y el flujo de recepción. Falta comparar distintas versiones de WSJT-X Improved y Decodium con más capturas.
