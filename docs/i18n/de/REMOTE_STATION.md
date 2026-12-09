@@ -612,5 +612,47 @@ Normalbetrieb immer ab, auch wenn der Operator Senderecht hat. Stopps (PTT, CW, 
   `admin-setup-code.txt` im Konfigurationsordner erscheint (nur dein Benutzer kann ihn lesen). Fünf falsche Codes
   machen ihn ungültig und es wird ein neuer erzeugt.
 - **Audio.** Jeder Client erhält immer nur ein Audio, vom gewählten Gerät und nur wenn er Hörberechtigung hat.
-- **Clients.** Desktop und Android verwenden weiterhin ein Gerät pro Station; die Geräteauswahl in den Clients kommt mit
-  dem Bedienfeld (Phase 2b).
+- **Clients.** Öffne auf dem Desktop **Radios** bei der gekoppelten Station und wähle eines der zugewiesenen Geräte.
+  Diese Auswahl wurde mit dem emulierten Desktop-Client geprüft. Android erfordert eine eigene Überprüfung.
+- **Zuweisung.** Wähle unter **Administration → Operatoren** pro Station und Gerät zwischen **Kein Zugriff**, **Hören**
+  und **RX-Steuerung** und speichere. Der lokale Administrator verwaltet die Rollen mit seiner PIN. Jeder Operator
+  wendet dieselbe Richtlinie auf alle seine Clients an. Hinzugefügte Geräte erfordern eine ausdrückliche Zuweisung.
+  Bestehende Berechtigungen bleiben erhalten. Der Agent filtert die Geräte, bevor er sie anzeigt, und prüft die Rolle,
+  bevor er CAT-Befehle ausführt.
+  Siehe die [QA-Matrix und den Status der Anfragen](../../QA-RADICODEX-2026-12-09.md).
+
+### CAT-Brücke für G106 und Quansheng
+
+Für das G106 und die UV-K5/UV-K1 mit CAT v1/v2 führst du die Brücke auf demselben Computer wie den Agenten aus. Installiere die Node-Abhängigkeit mit `npm install --no-save --package-lock=false serialport`, falls sie in deiner Kopie fehlt.
+
+```powershell
+node scripts/native-rigctld.cjs xiegu-g106 COM5 4542
+node scripts/native-rigctld.cjs quansheng-uv-k5 COM6 4543 --usb-cdc
+```
+
+Führe jeden Befehl in einer eigenen Konsole aus, wenn du beide Geräte gleichzeitig nutzen möchtest. Verwende `--usb-cdc` mit dem USB-CDC-Port des Quansheng. Lass diese Option bei einem herkömmlichen seriellen Adapter weg.
+
+Wähle unter Administration → Radios das Gerät und dann **LAN / rigctld-Brücke**. Gib `127.0.0.1:4542` für das G106 oder `127.0.0.1:4543` für das Quansheng ein. Speichere die Konfiguration und starte den Agenten neu. Die Brücke unterstützt das Abstimmen im Empfang, die PTT-Abfrage und beim G106 die Betriebsartwahl. Die Fern-PTT bleibt deaktiviert. Die Variante G106C muss noch physisch geprüft werden.
+
+Das Profil QMX/QMX+ fragt beim Verbinden die Firmware-Kennung mit dem CAT-Lesebefehl `VN` ab. Antwortet das Gerät, erscheint die Kennung in der Konsole neben dem Modell. Die Abfrage ist im [CAT-Handbuch von QRP Labs](https://www.qrp-labs.com/images/qmx/manuals/cat_1_03_000.pdf) aufgeführt.
+
+Prüfe für das TH-D75, ob `rigctl -l` das Modell 2059 auflistet. Hamlib 4.7.2 enthält es nicht. Builds des Hamlib-4.7-Zweigs, die den Treiber bereits enthalten, listen es auf.
+
+### Hamlib-CAT-Inventar
+
+Filtere unter **Administration → Radios** nach Hersteller und Familie und wähle das Modell. Verwende bei seriellen Geräten **Ports erkennen**, um den COM-Port zu wählen, oder gib seinen Pfad ein. Stelle die CAT-Geschwindigkeit passend zum Gerät ein. Gib für LAN die IPv4-Adresse und den TCP-Port einer rigctld-kompatiblen Brücke an. Die native IP eines Geräts erfordert eine Brücke, die sein Protokoll spricht.
+
+Aus Hamlib importierte Einträge zeigen die vom Binärprogramm deklarierten Fähigkeiten. Simulatoren, Geräte mit Transporten, die einen zusätzlichen Adapter erfordern, und Modelle ohne bestätigtes CAT-Lesen erscheinen im Inventar mit deaktivierter Anlage. Die Sendeberechtigung wird getrennt verwaltet.
+
+Das mitgelieferte Inventar wird mit den folgenden Befehlen aus dem Projektstamm erzeugt. Ersetze den Pfad zum Binärprogramm entsprechend deiner Installation. Die Prüfung listet Modelle auf und fragt ihre Fähigkeiten ab, ohne den CAT-Port zu öffnen.
+
+```powershell
+node scripts/audit-wsjtx-radios.cjs 'C:\HamRadio\wsjtx\bin\rigctl-wsjtx.exe' > docs/WSJTX-3.0.2-RadiCodex.csv
+node scripts/import-local-hamlib-radios.cjs
+```
+
+### Private Kopplung über Tor
+
+Anforderung an die Fernstation. Der Agent muss einen Onion-v3-Dienst mit X25519-Clientautorisierung erstellen und überwachen und eine QR-Einladung für diese Adresse erzeugen. Der Android-Client muss die Einladung importieren und sich über Tor verbinden. Die Einladung muss ablaufen, und die Autorisierung muss pro Client widerrufbar sein.
+
+Der Zustellungstest muss von einem Client außerhalb des LAN durchgeführt werden. Der Tor-QR darf nur angezeigt werden, wenn der Onion-Dienst bereit ist. Die aktuelle LAN-Einladung gehört zu einem anderen Ablauf und erfüllt diesen Test nicht.

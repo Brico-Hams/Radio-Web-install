@@ -608,5 +608,46 @@ operator has transmit permission. Stops (PTT, CW, rotor, accessories) are always
   generated.
 - **Audio.** Each client receives only one audio stream at a time, from the radio they choose and only if they have
   listen permission.
-- **Clients.** Desktop and Android still use one radio per station; choosing the radio from clients will come with the
-  control panel (phase 2b).
+- **Clients.** From the desktop, open **Radios** on the paired station and choose one of the assigned radios.
+  This selection was checked with the emulated desktop client. Android requires its own verification.
+- **Assignment.** In **Administration → Operators**, choose per station and radio among **No access**, **Listen**, and
+  **RX control**, and save. The local administrator manages roles with their PIN. Each operator applies the same policy
+  on all their clients. Added radios require an explicit assignment. Existing permissions are kept.
+  The agent filters radios before showing them and checks the role before running CAT commands.
+  See the [QA matrix and request status](../../QA-RADICODEX-2026-12-09.md).
+
+### CAT bridge for G106 and Quansheng
+
+For the G106 and the UV-K5/UV-K1 with CAT v1/v2, run the bridge on the same computer as the agent. Install the Node dependency with `npm install --no-save --package-lock=false serialport` if it is missing in your copy.
+
+```powershell
+node scripts/native-rigctld.cjs xiegu-g106 COM5 4542
+node scripts/native-rigctld.cjs quansheng-uv-k5 COM6 4543 --usb-cdc
+```
+
+Run each command in its own console if you want to use both radios at the same time. Use `--usb-cdc` with the Quansheng's USB CDC port. With a conventional serial adapter, omit that option.
+
+In Administration → Radios, choose the radio and select **LAN / rigctld bridge**. Enter `127.0.0.1:4542` for the G106 or `127.0.0.1:4543` for the Quansheng. Save the configuration and restart the agent. The bridge supports receive tuning, PTT query and, on the G106, mode selection. Remote PTT remains disabled. The G106C variant is pending physical verification.
+
+The QMX/QMX+ profile queries the firmware identifier with the read CAT command `VN` on connection. If the radio answers, the identifier appears next to the model in the console. The query is listed in the [QRP Labs CAT manual](https://www.qrp-labs.com/images/qmx/manuals/cat_1_03_000.pdf).
+
+For the TH-D75, check that `rigctl -l` lists model 2059. Hamlib 4.7.2 does not include it. Builds of the Hamlib-4.7 branch that already incorporate the driver do list it.
+
+### Hamlib CAT inventory
+
+In **Administration → Radios**, filter by manufacturer and family and choose the model. For serial, use **Detect ports** to choose the COM port or type its path. Adjust the CAT speed to match the radio. For LAN, give the IPv4 address and the TCP port of an rigctld-compatible bridge. A radio's native IP requires a bridge that speaks its protocol.
+
+Entries imported from Hamlib show the capabilities declared by the binary. Simulators, devices with transports that require an additional adapter, and models without confirmed CAT reading appear in the inventory with enrollment disabled. Transmit permission is managed separately.
+
+The distributed inventory is generated with the following commands from the project root. Replace the path to the binary according to your installation. The audit lists models and queries their capabilities, without opening the CAT port.
+
+```powershell
+node scripts/audit-wsjtx-radios.cjs 'C:\HamRadio\wsjtx\bin\rigctl-wsjtx.exe' > docs/WSJTX-3.0.2-RadiCodex.csv
+node scripts/import-local-hamlib-radios.cjs
+```
+
+### Private pairing over Tor
+
+Requirement of the remote station. The agent must create and supervise a v3 onion service with X25519 client authorization and generate a QR invitation for that address. The Android client must import the invitation and connect over Tor. The invitation must expire and the authorization must be revocable per client.
+
+The delivery test must be done from a client outside the LAN. The Tor QR must only be shown when the onion service is ready. The current LAN invitation belongs to a different flow and does not satisfy this test.
