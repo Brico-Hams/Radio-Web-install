@@ -49,6 +49,36 @@ function withClients(t, options) {
   return env;
 }
 
+test("each of the nine two-radio role combinations survives reopening and stays operator-scoped", t => {
+  const env = withClients(t);
+  env.store.addRadio(env.sta, "second");
+  const other = env.store.addOperator({ callsign: "EA5BBB" });
+  const thirdClient = env.store.addClient({ operatorId: other.id, publicKey: KEY_C, label: "Other operator" });
+  const roles = ["none", "listen", "control"];
+  for (const first of roles) {
+    for (const second of roles) {
+      const pairs = [["main", first], ["second", second]];
+      const radios = pairs.filter(([, role]) => role !== "none").map(([radio]) => radio);
+      const controlRadios = pairs.filter(([, role]) => role === "control").map(([radio]) => radio);
+      const permission = { listen: radios.length > 0, control: controlRadios.length > 0, radios };
+      if (permission.control && controlRadios.length !== radios.length) permission.controlRadios = controlRadios;
+      env.store.setPermission(env.op.id, env.sta, permission);
+      const reopened = env.open();
+      for (const [radio, role] of pairs) {
+        for (const client of [env.a, env.b]) {
+          const effective = reopened.permissionOf(client.id, env.sta, radio);
+          if (role === "none") assert.equal(effective, null);
+          else assert.deepEqual([effective.listen, effective.control, effective.transmit], [true, role === "control", false]);
+        }
+        assert.equal(reopened.permissionOf(thirdClient.id, env.sta, radio), null);
+      }
+    }
+  }
+  for (const controlRadios of [["second"], ["main", "main"], ["__proto__"], "main"]) {
+    assert.throws(() => env.store.setPermission(env.op.id, env.sta, { listen: true, control: true, radios: ["main"], controlRadios }));
+  }
+});
+
 test("init creates a complete store and data survives reopening", t => {
   const env = withClients(t);
   const data = env.store.data();

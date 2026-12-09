@@ -88,7 +88,7 @@ test("valida nombres de puerto y direcciones de red", () => {
 
 test("interpreta la salida PnP de Windows con COM y VID/PID", () => {
   const ports = station.parseWindowsPnp(WINDOWS_PNP);
-  assert.deepEqual(ports.map(port => [port.port, port.vid, port.pid, port.iface]), [["COM7", "10C4", "EA70", 0], ["COM8", "10C4", "EA70", 1], ["COM12", "26AA", "0030", null]]);
+  assert.deepEqual(ports.map(port => [port.port, port.vid, port.pid, port.iface]), [["COM7", "10C4", "EA70", 0], ["COM8", "10C4", "EA70", 1], ["COM12", "26AA", "0030", null], ["COM1", null, null, null]]);
   assert.deepEqual(station.parseWindowsPnp(""), []);
   assert.deepEqual(station.parseWindowsPnp("no es json"), []);
   assert.equal(station.parseWindowsPnp(JSON.stringify({ Name: "USB Serial (COM4)", PNPDeviceID: "USB\\VID_0483&PID_A34C\\1" }))[0].port, "COM4");
@@ -478,4 +478,71 @@ test("running remote-station.cjs as the main module exports everything before st
   // The headless start requires remote-central.cjs, which requires this file back: exports must exist by then.
   const source = fs.readFileSync(path.join(__dirname, "..", "remote-station.cjs"), "utf8");
   assert.ok(source.lastIndexOf("module.exports = {") < source.indexOf("if (require.main === module)"));
+});
+test("administrator saves serial and bridged radios and edits an existing registration", t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "radicodex-radio-config-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const controller = station.createController({ configDir: dir, station: { running: true }, catalog });
+  station.writeStationConfig(dir, station.validateConfig({ radio: "yaesu-ftx-1", port: "COM7", listen: "lan" }, catalog));
+  // Existing systems may have recorded the ID only.
+  fs.writeFileSync(path.join(dir, "remote-access.json"), JSON.stringify({ stations: [{ radios: ["yaesu-ftx-1", "md9600"] }] }));
+
+  const qmx = { radioId: "qmx", profile: "qrplabs-qmx", transport: "usb", endpoint: "COM5" };
+  let registrations = 0;
+  const register = () => { registrations++; };
+  assert.throws(() => controller.configureAdminRadio({ ...qmx, endpoint: "COM7" }, register), /ya usa/);
+  assert.throws(() => controller.configureAdminRadio({ ...qmx, baud: 12345 }, register), /Velocidad/);
+  assert.throws(() => controller.configureAdminRadio({ ...qmx, endpoint: "COM5 && whoami" }, register), /Puerto serie/);
+  assert.equal(registrations, 0);
+  controller.configureAdminRadio(qmx, register);
+  assert.equal(registrations, 1);
+  controller.configureAdminRadio({
+    radioId: "md9600", profile: "hl2-hermes-lite-2", transport: "bridge",
+    endpoint: "192.168.3.8:4532", audioInput: "USB Audio CODEC"
+  }, () => {});
+  const config = station.loadStationConfig(dir, catalog);
+  assert.equal(config.listen, "lan");
+  assert.deepEqual(config.radios.map(radio => radio.id), ["yaesu-ftx-1", "qmx", "md9600"]);
+  assert.deepEqual(config.radios[1], {
+    id: "qmx", profile: "qrplabs-qmx", model: 2057, path: "COM5", baud: 38400, setConf: "dtr_state=OFF,rts_state=OFF"
+  });
+  assert.equal(config.radios[2].external, "192.168.3.8:4532");
+  assert.equal(config.radios[2].audioInput, "USB Audio CODEC");
+  assert.deepEqual(controller.adminRadioConfig().connections, config.radios);
+  controller.configureAdminRadio({ ...qmx, endpoint: "COM6" }, () => {});
+  assert.equal(station.loadStationConfig(dir, catalog).radios[1].path, "COM6");
+  assert.throws(() => controller.configureAdminRadio({ ...qmx, endpoint: "COM9" }, () => {
+    throw Error("cannot register");
+  }), /cannot register/);
+  assert.equal(station.loadStationConfig(dir, catalog).radios[1].path, "COM6");
+});
+
+test("TH-D75 uses installed WSJT-X rigctld while other radios keep standard Hamlib", () => {
+  const options = { platform: "win32", env: { PATH: "C:\\Hamlib\\bin", RADICODEX_WSJTX_BIN: "D:\\WSJT-X\\bin" },
+    fsImpl: {
+      readdirSync: () => [],
+      statSync: file => ({ isFile: () => ["D:\\WSJT-X\\bin\\rigctld-wsjtx.exe", "C:\\Hamlib\\bin\\rigctld.exe"].includes(file) })
+    } };
+  assert.equal(station.findHamlibBinary("rigctld", { ...options, model: 2059 }), "D:\\WSJT-X\\bin\\rigctld-wsjtx.exe");
+  assert.equal(station.findHamlibBinary("rigctld", { ...options, model: 1020 }), "C:\\Hamlib\\bin\\rigctld.exe");
+});
+
+test("every inventory profile has a valid configuration or an explicit unsupported transport", () => {
+  const { adminProfiles, findStationRadio } = require("../remote-hamlib-inventory.cjs");
+  const profiles = adminProfiles(catalog);
+  assert.ok(profiles.length >= 300);
+  assert.equal(new Set(profiles.map(item => item.id)).size, profiles.length);
+  for (const profile of profiles) {
+    const radio = findStationRadio(profile.id, catalog);
+    const base = { radio: "yaesu-ftx-1", port: "COM7" };
+    const external = { ...base, radios: [{ id: "radio1", profile: radio.id, external: "192.168.3.8:4532" }] };
+    if (profile.bridge) assert.equal(station.validateConfig(external, catalog).radios[0].profile, profile.id);
+    else assert.throws(() => station.validateConfig(external, catalog), /Perfil de radio/);
+    if (profile.usb) {
+      const serial = { id: "radio1", model: radio.hamlibModel, profile: profile.id, path: "COM12" };
+      const config = station.validateConfig({ radio: profile.id, link: "usb", port: "COM12", radios: [serial] }, catalog);
+      const plan = station.buildPlan(config, { catalog, v2: true, rigPort: 48123, find: () => "rigctld" });
+      assert.deepEqual(plan.radios, [serial]);
+    }
+  }
 });

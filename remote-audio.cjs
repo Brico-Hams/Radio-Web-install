@@ -275,7 +275,8 @@ function captureArgs(input, platform = process.platform, { pcm = false } = {}) {
 }
 
 function playbackArgs(output, platform = process.platform) {
-  const input = ["-hide_banner", "-nostdin", "-loglevel", "error", "-fflags", "nobuffer", "-f", "ogg", "-i", "pipe:0"];
+  // Ogg probing can consume the first Opus packet when nobuffer is enabled.
+  const input = ["-hide_banner", "-nostdin", "-loglevel", "error", "-f", "ogg", "-i", "pipe:0"];
   if (platform === "win32") return [...input, "-ac", "1", "-ar", String(SAMPLE_RATE), "-f", "s16le", "pipe:1"];
   return [...input, "-f", "alsa", output];
 }

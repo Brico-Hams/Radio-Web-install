@@ -5,7 +5,7 @@
 const { spawn } = require("node:child_process");
 const net = require("node:net");
 const { createRemoteAgent } = require("./remote-agent.cjs");
-const { loadCatalog, findRadio } = require("./remote-catalog.cjs");
+const { findStationRadio } = require("./remote-hamlib-inventory.cjs");
 const { isValidPort, findHamlibBinary } = require("./remote-station.cjs");
 
 const FLAGS = Object.freeze({
@@ -141,16 +141,16 @@ function rigctldArgs({ model, device, baud, setConf }, port) {
 }
 
 function catalogEntry(parsed) {
-  try { return findRadio(parsed.radioModel || parsed.radioId, loadCatalog()) ?? null; } catch { return null; }
+  try { return findStationRadio(parsed.radioModel || parsed.radioId) ?? null; } catch { return null; }
 }
 
 // `extra` is for the test entry only; the production main() never passes it.
-function runRadioAgent({ argv, ipc, exit, extra = {}, spawnProcess = spawn, findBinary = name => findHamlibBinary(name) }) {
+function runRadioAgent({ argv, ipc, exit, extra = {}, spawnProcess = spawn, findBinary = (name, model) => findHamlibBinary(name, { model }) }) {
   const parsed = parseRadioArgs(argv);
   const entry = catalogEntry(parsed);
   let rigctld = null;
   if (parsed.rigctld) {
-    const binary = findBinary("rigctld");
+    const binary = findBinary("rigctld", parsed.rigctld.model);
     if (!binary) throw new Error("No se ha encontrado rigctld.");
     rigctld = spawnProcess(binary, rigctldArgs(parsed.rigctld, parsed.rigctldPort), { stdio: "ignore", windowsHide: true, shell: false });
     rigctld.on?.("error", () => {});

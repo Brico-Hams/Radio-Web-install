@@ -14,7 +14,7 @@ const AUDIT_RETENTION_MS = 365 * 86_400_000;
 // Revoked clients and deleted operators count too, because their keys and IDs stay reserved.
 const LIMITS = Object.freeze({ stations: 32, radios: 32, operators: 500, clients: 1000, audit: 10_000, radioResources: 16 });
 const FLAGS = Object.freeze(["listen", "reserve", "control", "transmit"]);
-const PERMISSION_KEYS = Object.freeze([...FLAGS, "bands", "maxPowerW", "radios"]);
+const PERMISSION_KEYS = Object.freeze([...FLAGS, "bands", "maxPowerW", "radios", "controlRadios"]);
 // 91 bytes of DER as base64url.
 const P256_SPKI_TEXT = /^[A-Za-z0-9_-]{122}$/;
 // SPKI header for P-256 plus 0x04, the uncompressed point marker.
@@ -99,6 +99,13 @@ function normalizePermission(value, station) {
   // Copied before checking: every() skips the holes of a sparse array, and the copy turns them into undefined.
   const radios = [...list];
   check(isUnique(radios) && radios.every(id => station.radios.includes(id)));
+  if (Object.hasOwn(value, "controlRadios")) {
+    check(isList(value.controlRadios, LIMITS.radios));
+    const controlRadios = [...value.controlRadios];
+    check(isUnique(controlRadios) && controlRadios.every(id => radios.includes(id)));
+    check(permission.listen && permission.control && !permission.transmit && !permission.reserve);
+    return { ...permission, bands, maxPowerW, radios, controlRadios };
+  }
   return { ...permission, bands, maxPowerW, radios };
 }
 
@@ -446,7 +453,9 @@ function createAccessStore({
       const found = operator.permissions.find(item => item.stationId === stationId);
       if (!station?.radios.includes(radioId) || !found?.radios.includes(radioId)) return null;
       const { stationId: _station, ...permission } = found;
-      return structuredClone(permission);
+      const { controlRadios, ...result } = permission;
+      if (controlRadios) result.control = controlRadios.includes(radioId);
+      return structuredClone(result);
     },
 
     record(event, fields = {}) {
