@@ -125,3 +125,21 @@ Se recuperó la validación de la cabecera RTL0 antes de entregar muestras al cl
 Las importaciones ADIF detectan duplicados mediante un índice y publican el nuevo libro en memoria después de guardarlo correctamente. La prueba simula un fallo de escritura y verifica que el operador puede reintentar sin registros fantasma ni saltos de ID.
 
 Pasaron 106 pruebas locales, incluidas las regresiones de integración. También pasaron la comprobación estática del repositorio y la validación de sintaxis de los JavaScript modificados en la rama. El QA físico y la batería completa siguen pendientes.
+
+### Integración de radios, escritorio y Android
+
+| Equipo o plataforma | Resultado en este entorno |
+| --- | --- |
+| Yaesu FTX-1 | Backend Hamlib 1051 confirmado en el binario instalado. Alta serie, arranque del hijo, lectura de frecuencia y estado RX emulados. Falta validar USB y audio en el equipo. |
+| (tr)uSDX | Backend Hamlib 2055 confirmado. Alta serie a partir del perfil, lectura CAT y entrada de audio emuladas. Falta probar el puente de audio y COM con el equipo físico. |
+| QMX/QMX+ | Backend Hamlib 2057 confirmado. Lectura de firmware VN, decodificación y selección de entrada RX emuladas. Falta probar Digi y el audio USB real. |
+| MD-9600 | Configuración y sesión por puente rigctld emuladas. Falta medir audio y CAT del montaje en servicio. |
+| Hermes-Lite 2 | Backend Hamlib 2040 presente. Falta conectar piHPSDR, comprobar I/Q y validar el hardware. |
+| Kenwood TH-D75 | Modelo 2059 comprobado en rigctl-wsjtx.exe. La instalación independiente de Hamlib 4.7.2 usa el binario de WSJT-X para este modelo. |
+| Inventario | 329 perfiles y comprobación automatizada de las formas USB y LAN declaradas. Es una verificación del catálogo, no del hardware de todos los modelos. |
+| Agente y escritorio | 176 pruebas en las suites seleccionadas. Banco ampliado de seis radios, autenticación, permisos, CAT, audio, FT4/FT2, ADIF e I/Q emulados. La prueba TLS con sockets reales terminó en CONNECT_FAILED y una prueba TCP independiente reprodujo el bloqueo de loopback. |
+| Android | El selector WebView pasó en el banco emulado. Compilados los codecs Java de Android con JDK 21. Android y Node decodificaron las mismas tramas FT4 y FT2 Legacy. El Gradle aislado siguió bloqueado al conectar al daemon local. Sin APK nueva ni ejecución en un móvil durante esta prueba. |
+
+Hamlib 4.7.2 y rotctld están instalados. FFmpeg 9.0.2 incluye libopus. Se verificó la resolución de satellite.js. El paquete opcional serialport para los puentes nativos no está instalado. La consulta al registro npm devolvió ENOTFOUND. No se detectaron COM ni binarios SDRangel/SDR++ en PATH. Los procesos y radios en servicio no se modificaron.
+
+El descubrimiento de binarios conserva Hamlib independiente como primera opción salvo el caso TH-D75. En Windows, ahora aprovecha el rigctld instalado con WSJT-X como alternativa si no encuentra Hamlib independiente.
