@@ -154,6 +154,7 @@ test("perfiles CAT y cliente emparejado controlan radios emuladas sin emitir", {
       req.on("error",reject);req.end(bytes);
     });
   }
+  assert.equal((await call("/api/cmd?radio=hf", { data: "x".repeat(20000) })).status, 413);
   const first = await call("/api/state?radio=hf");
   assert.equal(first.status,200,JSON.stringify(first.body));
   assert.equal(first.body.controlAllowed,true);
@@ -215,12 +216,18 @@ test("perfiles CAT y cliente emparejado controlan radios emuladas sin emitir", {
   assert.equal(iqConnections[0].port, 12345);
   rtl.destroy();
   await new Promise(resolve => setImmediate(resolve));
+  const invalidRtl = upgradeIq("rtl0");
+  const invalidData = [];
+  invalidRtl.on("data", chunk => invalidData.push(chunk));
+  iqConnections[1].receiver.write(Buffer.from("HTTPwrong-data"));
+  await until(() => invalidRtl.destroyed);
+  assert.doesNotMatch(Buffer.concat(invalidData).toString(), /HTTPwrong-data/);
   const sdr = upgradeIq("sdrpp");
   const received = [];
-  iqConnections[1].receiver.on("data", chunk => received.push(chunk));
+  iqConnections[2].receiver.on("data", chunk => received.push(chunk));
   sdr.write(Buffer.from([4, 3, 2, 1]));
   await until(() => received.length);
-  assert.equal(iqConnections[1].port, 5259);
+  assert.equal(iqConnections[2].port, 5259);
   assert.deepEqual(received[0], Buffer.from([4, 3, 2, 1]));
   const identified = await call("/api/state?radio=qmx");
   assert.equal((await call("/api/config?radio=qmx")).body.audio.rx, true);

@@ -1528,8 +1528,27 @@ function createCentral(options = {}) {
         if (!auth.authenticate(token) || !permitted() || closing) { entry.close(); return; }
         established = true;
         socket.write("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: radicodex-iq\r\n\r\n");
-        upstream.pipe(socket);
-        if (mode === "sdrpp") socket.pipe(upstream); else socket.resume();
+        if (mode === "sdrpp") {
+          upstream.pipe(socket);
+          socket.pipe(upstream);
+        } else {
+          let header = Buffer.alloc(0);
+          const rtl = new Transform({
+            transform(chunk, _encoding, done) {
+              if (header === null) { done(null, chunk); return; }
+              const take = Math.min(chunk.length, 12 - header.length);
+              header = Buffer.concat([header, chunk.subarray(0, take)]);
+              if (header.length !== 12) { done(); return; }
+              if (header.toString("ascii", 0, 4) !== "RTL0") { done(new Error("Cabecera RTL0 incorrecta.")); return; }
+              this.push(header);
+              header = null;
+              done(null, chunk.subarray(take));
+            }
+          });
+          rtl.once("error", entry.close);
+          upstream.pipe(rtl).pipe(socket);
+          socket.resume();
+        }
       });
       return;
     }

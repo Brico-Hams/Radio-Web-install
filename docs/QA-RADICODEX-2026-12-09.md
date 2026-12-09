@@ -117,3 +117,11 @@ El banco automatizado emula ambos orígenes, comprueba los puertos, la cabecera 
 ### QO-100 con SDRangel
 
 En Administración, sección Radios, el campo Desplazamiento RF del espectro (Hz) suma un desplazamiento al eje del panadapter. Si SDRangel ya muestra la frecuencia de bajada, se deja vacío o a cero. Si entrega la frecuencia intermedia, se usa la diferencia `RF de bajada - IF del SDR` medida para la instalación. Una señal de referencia sirve para verificar la corrección. El campo solo cambia las etiquetas RF del panadapter. La sintonía CAT y el flujo I/Q conservan sus frecuencias originales. La revisión local emula una trama de IF centrada en 739,7 MHz y comprueba su representación a 10 489,7 MHz con el desplazamiento del banco.
+
+### Revisión de integración
+
+Se recuperó la validación de la cabecera RTL0 antes de entregar muestras al cliente. El puente de escritorio se cierra al eliminar la estación o cambiar su dirección. Las peticiones que exceden el límite reciben HTTP 413.
+
+Las importaciones ADIF detectan duplicados mediante un índice y publican el nuevo libro en memoria después de guardarlo correctamente. La prueba simula un fallo de escritura y verifica que el operador puede reintentar sin registros fantasma ni saltos de ID.
+
+Pasaron 106 pruebas locales, incluidas las regresiones de integración. También pasaron la comprobación estática del repositorio y la validación de sintaxis de los JavaScript modificados en la rama. El QA físico y la batería completa siguen pendientes.

@@ -305,6 +305,7 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
     const station = readStation(agentId);
     if (!validHost(host, allowLoopback) || !validPort(port)) throw clientError("ADDRESS_INVALID");
     saveStation({ ...station, host, port });
+    if (iqBridge?.agentId === agentId) stopIqBridge();
   }
 
   async function openSession(station) {
@@ -408,6 +409,7 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
 
   async function remove(agentId) {
     fileOf(agentId);
+    if (iqBridge?.agentId === agentId) stopIqBridge();
     if (controlAgent === agentId) {
       let released = false;
       try { released = await release(agentId); } catch { released = false; }
@@ -455,9 +457,12 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
     return new Promise((resolve, reject) => {
       const chunks = [];
       let size = 0;
+      const tooLarge = () => reject(Object.assign(new Error("too large"), { status: 413 }));
+      if (Number(request.headers["content-length"]) > limit) { request.resume(); tooLarge(); return; }
       request.on("data", chunk => {
+        if (size > limit) return;
         size += chunk.length;
-        if (size > limit) { reject(Object.assign(new Error("too large"), { status: 413 })); request.destroy(); return; }
+        if (size > limit) { chunks.length = 0; tooLarge(); return; }
         chunks.push(chunk);
       });
       request.on("end", () => resolve(Buffer.concat(chunks)));
@@ -601,13 +606,13 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
   }
 
   async function startIqBridge(agentId, radio, mode) {
-    if (!/^[A-Za-z0-9_-]{1,64}$/.test(radio ?? "") || (mode !== "rtl0" && mode !== "sdrpp")) {
+    if (typeof radio !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(radio) || (mode !== "rtl0" && mode !== "sdrpp")) {
       throw Object.assign(new Error("Radio o protocolo I/Q no valido."), { status: 400 });
     }
     const station = readStation(agentId);
     await session(agentId);
     stopIqBridge();
-    const bridge = { local: null, listener: null };
+    const bridge = { agentId, local: null, listener: null };
     const listener = net.createServer({ pauseOnConnect: true }, async local => {
       if (bridge.local) { local.destroy(); return; }
       bridge.local = local;
@@ -628,6 +633,7 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
         upstream.once("response", response => { response.destroy(); local.destroy(); });
         upstream.once("upgrade", (response, socket, head) => {
           if (response.statusCode !== 101 || response.headers.upgrade !== "radicodex-iq") { local.destroy(); return; }
+          socket.setTimeout(0);
           socket.on("error", () => local.destroy());
           socket.once("close", () => local.destroy());
           if (head.length) local.write(head);
