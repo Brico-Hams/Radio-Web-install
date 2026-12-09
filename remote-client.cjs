@@ -427,6 +427,13 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
     return match ? { agentId: match[1], rest: match[2], query: match[3] ?? "" } : null;
   }
 
+  function radioPath(parts, params) {
+    const radios = params.getAll("radio");
+    if (radios.length === 0) return parts.rest;
+    if (radios.length !== 1 || !/^[A-Za-z0-9_-]{1,64}$/.test(radios[0])) return null;
+    return parts.rest + "?radio=" + encodeURIComponent(radios[0]);
+  }
+
   function localRequestAllowed(request, { needOrigin }) {
     const port = request.socket.localPort;
     const host = `127.0.0.1:${port}`;
@@ -476,6 +483,9 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
     if (isEvents && request.headers.authorization === undefined && params.getAll("token").length === 1) supplied = params.get("token");
     if (!localKey(supplied)) { send(response, 403, { error: "Not allowed" }); return; }
 
+    const upstreamPath = radioPath(parts, params);
+    if (!upstreamPath) { send(response, 400, { error: "Invalid radio" }); return; }
+
     let body = Buffer.alloc(0);
     try { if (request.method !== "GET") body = await readBody(request); } catch (error) { send(response, error.status || 400, { error: "Invalid body" }); return; }
     let command = null;
@@ -507,7 +517,7 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
     const headers = { Host: `${station.host}:${station.port}`, Authorization: `Bearer ${token}`, Connection: "close" };
     for (const name of ["accept", "content-type", "last-event-id"]) if (typeof request.headers[name] === "string") headers[name] = request.headers[name];
     if (request.method !== "GET") headers["Content-Length"] = body.length;
-    const upstream = http.request({ method: request.method, path: parts.rest, headers, createConnection: () => socket }, reply => {
+    const upstream = http.request({ method: request.method, path: upstreamPath, headers, createConnection: () => socket }, reply => {
       if (reply.statusCode >= 300 && reply.statusCode < 400) { reply.destroy(); send(response, 502, { error: "The agent tried to redirect" }); return; }
       if (reply.statusCode === 401) dropSession(parts.agentId, token);
       if (route === "POST /api/v2/control/release" && reply.statusCode === 200 && controlAgent === parts.agentId) { controlAgent = null; saveControl(); }
@@ -530,7 +540,10 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
     socket.on("error", () => {});
     const refuse = status => socket.end(`HTTP/1.1 ${status} ${http.STATUS_CODES[status]}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`, () => socket.destroy());
     const parts = splitPath(request.url);
-    if (!parts || parts.rest !== "/api/audio" || parts.query || request.method !== "GET" || !localRequestAllowed(request, { needOrigin: true })) { refuse(403); return; }
+    if (!parts || parts.rest !== "/api/audio" || request.method !== "GET" || !localRequestAllowed(request, { needOrigin: true })) { refuse(403); return; }
+    const params = new URLSearchParams(parts.query);
+    const upstreamPath = radioPath(parts, params);
+    if (!upstreamPath || [...params.keys()].some(key => key !== "radio")) { refuse(403); return; }
     const lines = request.headersDistinct["sec-websocket-protocol"] || [];
     const offered = lines.length === 1 ? lines[0].split(",").map(item => item.trim()) : [];
     const credential = offered.find(item => item.startsWith("auth."));
@@ -550,7 +563,7 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
     socket.on("close", () => agent.destroy());
     agent.on("close", () => socket.destroy());
     agent.write([
-      "GET /api/audio HTTP/1.1", `Host: ${station.host}:${station.port}`, "Upgrade: websocket", "Connection: Upgrade",
+      `GET ${upstreamPath} HTTP/1.1`, `Host: ${station.host}:${station.port}`, "Upgrade: websocket", "Connection: Upgrade",
       "Sec-WebSocket-Version: 13", `Sec-WebSocket-Key: ${wsKey}`, `Sec-WebSocket-Protocol: ${PROTOCOL}, auth.${token}`, "", ""
     ].join("\r\n"));
     let buffered = Buffer.alloc(0);

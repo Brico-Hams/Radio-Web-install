@@ -11,7 +11,7 @@ const { normalizeSetConf, parseExternalEndpoint, externalEndpointError } = requi
 const https = require("node:https");
 const http = require("node:http");
 const os = require("node:os");
-const { isValidPort } = require("./remote-station.cjs");
+const { isValidPort, SERIAL_BAUDS } = require("./remote-station.cjs");
 const { createAccessStore } = require("./remote-access.cjs");
 const { renameWithRetry, writeAtomic } = require("./remote-files.cjs");
 const { releasePttDirect } = require("./remote-ptt-release.cjs");
@@ -39,7 +39,6 @@ class ChangeSet extends Set {
   delete(value) { const had = super.delete(value); if (had) this.onChange(); return had; }
   restore(value) { super.add(value); }
 }
-const SERIAL_BAUDS = new Set([1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 230400, 460800]);
 const LEGACY_PORTS = Object.freeze([4532, 4533]);
 const RADIO_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const STATE_NAME = /^[a-z][a-z-]{0,19}$/;
@@ -138,6 +137,7 @@ function validateRadios(radios) {
   return radios.map(radio => {
     if (!radio || typeof radio !== "object" || !RADIO_ID.test(radio.id ?? "") || seen.has(radio.id)) throw new Error("Radio del supervisor no válida.");
     seen.add(radio.id);
+    const profile = typeof radio.profile === "string" ? { profile: radio.profile } : {};
     const present = key => radio[key] !== undefined && radio[key] !== null;
     if (present("external")) {
       if (["model", "path", "baud", "setConf"].some(present)) throw new Error(`Radio ${radio.id}: es serie o externa, no ambas.`);
@@ -146,7 +146,7 @@ function validateRadios(radios) {
       const key = `${endpoint.host.toLowerCase()}:${endpoint.port}`;
       if (endpoints.has(key)) throw new Error(`Radio ${radio.id}: la dirección externa ya la usa otra radio.`);
       endpoints.add(key);
-      return { id: radio.id, external: `${endpoint.host}:${endpoint.port}`, ...audioInputOf(radio) };
+      return { id: radio.id, external: `${endpoint.host}:${endpoint.port}`, ...profile, ...audioInputOf(radio) };
     }
     let setConf = null;
     if (radio.setConf !== undefined && radio.setConf !== null) {
@@ -156,7 +156,7 @@ function validateRadios(radios) {
     if (!Number.isInteger(radio.model) || radio.model <= 0) throw new Error(`Radio ${radio.id}: modelo no válido.`);
     if (!isValidPort(radio.path)) throw new Error(`Radio ${radio.id}: puerto serie no válido.`);
     if (radio.baud !== undefined && radio.baud !== null && !SERIAL_BAUDS.has(radio.baud)) throw new Error(`Radio ${radio.id}: velocidad no válida.`);
-    return { id: radio.id, model: radio.model, path: radio.path, baud: radio.baud || null, setConf, ...audioInputOf(radio) };
+    return { id: radio.id, model: radio.model, path: radio.path, baud: radio.baud || null, setConf, ...profile, ...audioInputOf(radio) };
   });
 }
 
@@ -319,6 +319,7 @@ function createSupervisor({
     const args = cfg.external
       ? ["--radio-id", cfg.id, "--config-dir", configDir, "--rigctld-external", cfg.external]
       : ["--radio-id", cfg.id, "--config-dir", configDir, "--rigctld-port", String(port), "--rigctld-model", String(cfg.model), "--rigctld-device", cfg.path];
+    if (cfg.profile) args.push("--radio-model", cfg.profile);
     if (cfg.baud) args.push("--rigctld-baud", String(cfg.baud));
     if (cfg.setConf) args.push("--rigctld-set-conf", cfg.setConf);
     if (cfg.audioInput) args.push("--audio-input", cfg.audioInput);
@@ -1108,7 +1109,15 @@ function createCentral(options = {}) {
       return;
     }
 
-    const target = resolveRadio(url);
+    const releaseCurrent = route === "POST /api/v2/control/release" && !url.searchParams.has("radio");
+    const heldRadio = releaseCurrent ? control.radioOf(clientId) : null;
+    if (releaseCurrent && !heldRadio) {
+      if ((await readBody(request)) !== "") { send(response, 400, { error: "Esta petición no admite cuerpo." }); return; }
+      if (!still()) { expired(); return; }
+      send(response, 200, { ok: true });
+      return;
+    }
+    const target = heldRadio ? { radioId: heldRadio } : resolveRadio(url);
     if (target.error) { send(response, target.status, { error: target.error }); return; }
     const { radioId } = target;
     const permission = permissionOf(clientId, radioId);

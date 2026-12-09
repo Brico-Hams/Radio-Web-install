@@ -47,12 +47,15 @@ test("radioDefaults toma baud y enlaces de la entrada del catalogo", () => {
 
 test("parityView lista todas las funciones y deshabilita con motivo las que la radio no puede", () => {
   const parity = require("../data/remote-feature-parity.json");
-  const g90 = parityView(parity, "xiegu-g90");
-  assert.equal(g90.length, parity.featureOrder.length);
-  const ptt = g90.find(item => item.feature === "ptt");
+  const receiveOnly = parityView(parity, "xiegu-g106");
+  assert.equal(receiveOnly.length, parity.featureOrder.length);
+  const ptt = receiveOnly.find(item => item.feature === "ptt");
   assert.equal(ptt.enabled, false);
-  assert.match(ptt.reason, /pendiente de fuente/);
-  assert.equal(g90.find(item => item.feature === "audioRx").enabled, true);
+  assert.match(ptt.reason, /solo admite control RX/);
+  assert.equal(receiveOnly.find(item => item.feature === "audioRx").enabled, true);
+  const g90Ptt = parityView(parity, "xiegu-g90").find(item => item.feature === "ptt");
+  assert.equal(g90Ptt.status, "partial");
+  assert.match(g90Ptt.reason, /sin verificar en hardware/);
   assert.deepEqual(parityView(parity, "no-existe"), []);
 });
 

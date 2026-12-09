@@ -128,8 +128,16 @@
   const ALIVE_LIMIT_MS = 6000;
   const LATENCY_TIMEOUT_MS = 2500; // shorter than the 3 s between probes, so they never pile up
 
+  const radioId = new URLSearchParams(location.search).get("radio");
+  function radioRoute(path) {
+    if (!radioId) return path;
+    const url = new URL(path, location.href);
+    url.searchParams.set("radio", radioId);
+    return url.href;
+  }
+
   async function api(path, options = {}) {
-    const response = await fetch(path, {
+    const response = await fetch(radioRoute(path), {
       ...options,
       headers: { Authorization: `Bearer ${token}`, "X-Client-Id": clientId, ...(options.body ? { "Content-Type": "application/json" } : {}) }
     });
@@ -388,7 +396,7 @@
     const started = performance.now();
     let ms = null;
     try {
-      await fetch("api/heartbeat", {
+      await fetch(radioRoute("api/heartbeat"), {
         method: "POST", cache: "no-store", body: "{}", signal: AbortSignal.timeout(LATENCY_TIMEOUT_MS),
         headers: { Authorization: `Bearer ${token}`, "X-Client-Id": clientId, "Content-Type": "application/json" }
       });
@@ -688,7 +696,8 @@
     $("tuner").setAttribute("aria-valuenow", String(known ? state.freq : FREQ_MIN));
     $("tuner").setAttribute("aria-valuetext", known ? `${formatHz(state.freq)} Hz` : "--");
 
-    setText($("rig-model"), state.caps?.model || "Radio");
+    const model = state.caps?.model || "Radio";
+    setText($("rig-model"), state.firmware ? `${model} · ${state.firmware}` : model);
     const tuning = Boolean(state.tune);
     setText($("rig-mode"), state.mode ? `${modeLabel(state.mode)} \u00b7 ${filterText(state.passband)}` : "-- \u00b7 --");
     $("rig-tune").hidden = !tuning;
@@ -799,7 +808,7 @@
   function pttSendOff() {
     clearInterval(view.heartbeat);
     view.heartbeat = null;
-    fetch("api/cmd", {
+    fetch(radioRoute("api/cmd"), {
       method: "POST", keepalive: true,
       headers: { Authorization: `Bearer ${token}`, "X-Client-Id": clientId, "Content-Type": "application/json" },
       body: JSON.stringify(keyed({ cmd: "ptt", value: false }))
@@ -961,7 +970,7 @@
   }
 
   function audioSocketUrl() {
-    const url = new URL("api/audio", location.href);
+    const url = new URL(radioRoute("api/audio"), location.href);
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
     return url.href;
   }
@@ -1122,7 +1131,7 @@
 
   async function ensureMic() {
     if (audio.mic) return audio.mic;
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } });
     const source = audio.ctx.createMediaStreamSource(stream);
     const node = new AudioWorkletNode(audio.ctx, "radio-mic", { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 1, channelCountMode: "explicit" });
     node.port.onmessage = event => {
@@ -1672,7 +1681,7 @@
 
   function connectEvents() {
     view.events?.close();
-    const source = new EventSource(`api/events?token=${encodeURIComponent(token)}&cid=${encodeURIComponent(clientId)}`);
+    const source = new EventSource(radioRoute(`api/events?token=${encodeURIComponent(token)}&cid=${encodeURIComponent(clientId)}`));
     view.events = source;
     // Stays null until the agent sends a first "alive", so an older agent is never taken for a dead link.
     const alive = () => { if (view.aliveAt !== null) view.aliveAt = performance.now(); };

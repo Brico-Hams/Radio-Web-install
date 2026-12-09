@@ -184,12 +184,12 @@ test("Xiegu: direccion, baudios y modelo Hamlib del catalogo salen de xiegu.c", 
   for (const [id, model] of Object.entries(cat.XIEGU_MODELS)) {
     const radio = radios.get(id);
     assert.equal(radio.civAddress, `0x${model.address.toString(16).toUpperCase()}`, id);
-    assert.match(radio.hamlibNote, new RegExp(`= ${model.hamlibModel} `), id);
+    if (model.hamlibModel !== null) assert.match(radio.hamlibNote, new RegExp(`= ${model.hamlibModel} `), id);
     if (model.baudMin === model.baudMax) assert.equal(radio.serial.baud, model.baudMax, id);
     else assert.equal(radio.serial.baud, 0, id);
   }
-  assert.equal(radios.get("xiegu-g106").civAddress, undefined);
-  assert.throws(() => cat.createNativeRig("xiegu-civ", {}, { radio: "xiegu-g106" }), /pendiente de fuente/);
+  assert.equal(radios.get("xiegu-g106").hamlibModel, null);
+  assert.throws(() => cat.createNativeRig("xiegu-civ", {}, { radio: "xiegu-desconocido" }), /pendiente de fuente/);
 });
 
 test("Xiegu G90: frecuencia 7.074 MHz en BCD de 5 bytes, orden 1 Hz primero", async () => {
@@ -270,4 +270,42 @@ test("Xiegu: una subida rechazada intenta la bajada y el tune solo existe en G90
   assert.equal(tuneTransport.writes[1][6], 0x02);
   await assert.rejects(new cat.XieguCivRig(tuneTransport, { radio: "xiegu-x6100", allowTx: true }).setTuner(true), { code: "unsupported" });
   await assert.rejects(new cat.XieguCivRig(tuneTransport, { radio: "xiegu-x6100" }).setSplit(true), { code: "unsupported" });
+});
+
+test("G106 mode writes include the documented filter byte and reject ambiguous PTT", async () => {
+  const transport = byteTransport(frame => {
+    if (frame[4] === 0x06) return civReply(0x70, 0xfb);
+    if (frame[4] === 0x04) return civReply(0x70, 0x04, 0x01, 0x01);
+    return civReply(0x70, 0x1c, 0x00);
+  });
+  const rig = cat.createNativeRig("xiegu-civ", transport, { radio: "xiegu-g106" });
+  await rig.setMode("USB");
+  assert.deepEqual([...transport.writes[0]], [0xfe, 0xfe, 0x70, 0xe0, 0x06, 0x01, 0x01, 0xfd]);
+  await assert.rejects(() => rig.getPtt(), /invalid PTT reply/);
+  assert.equal(await rig.getStrength(), null);
+});
+
+test("native rigctld bridge reads CAT, restricts writes during TX, and never forwards PTT", async () => {
+  const { dispatch } = require("../scripts/native-rigctld.cjs");
+  const { findRadio } = require("../remote-catalog.cjs");
+  const writes = [];
+  let tx = false;
+  const rig = {
+    getFreq: async () => 7074000, getMode: async () => "USB",
+    getPtt: async () => tx, setFreq: async hz => writes.push(hz),
+    setMode: async mode => writes.push(mode), setPtt: async on => writes.push(on)
+  };
+  const g106 = findRadio("xiegu-g106");
+  const q = findRadio("quansheng-uv-k5");
+  assert.equal(await dispatch(rig, g106, "\\get_freq"), "7074000\n");
+  assert.equal(await dispatch(rig, g106, "F 7100000"), "RPRT 0\n");
+  assert.equal(await dispatch(rig, g106, "M CW 0"), "RPRT 0\n");
+  assert.equal(await dispatch(rig, g106, "F 145000000"), "RPRT -1\n");
+  assert.equal(await dispatch(rig, g106, "T 1"), "RPRT -11\n");
+  assert.equal(await dispatch(rig, g106, "\\set_ptt 0"), "RPRT -11\n");
+  assert.equal(await dispatch(rig, q, "M FM 0"), "RPRT -11\n");
+  tx = true;
+  assert.equal(await dispatch(rig, q, "F 145000000"), "RPRT -1\n");
+  assert.deepEqual(writes, [7100000, "CW"]);
+  assert.match(await dispatch(rig, q, "\\dump_caps"), /Can set PTT: N/);
 });

@@ -50,6 +50,10 @@ function validateRadio(radio, where) {
 // Per-radio raw CAT overrides (Yaesu CAT syntax, without the trailing ";"), sent through rigctld's raw command.
 function validateCat(cat, fail) {
   if (!cat || typeof cat !== "object" || Array.isArray(cat)) fail("cat no valido");
+  if (cat.protocol === "qmx") {
+    if (cat.firmware !== "VN" || Object.keys(cat).length !== 2) fail("cat QMX solo admite la consulta VN");
+    return;
+  }
   if (cat.protocol !== "yaesu") fail("cat.protocol debe ser \"yaesu\"");
   const command = (value, name) => { if (typeof value !== "string" || !CAT_COMMAND.test(value)) fail(`cat.${name} no valido`); };
   if (cat.tuner !== undefined) {
@@ -81,7 +85,7 @@ function validateCat(cat, fail) {
 function catAllowList(cat) {
   if (!cat) return [];
   const tuner = cat.tuner ? [cat.tuner.read, ...Object.values(cat.tuner.atas || {}), ...Object.values(cat.tuner.internal || {})] : [];
-  const list = [cat.txState, cat.power, cat.status, cat.txOff, cat.powerOff, ...Object.values(cat.meters || {}), ...tuner].filter(Boolean);
+  const list = [cat.txState, cat.power, cat.status, cat.firmware, cat.txOff, cat.powerOff, ...Object.values(cat.meters || {}), ...tuner].filter(Boolean);
   return [...new Set(list)];
 }
 

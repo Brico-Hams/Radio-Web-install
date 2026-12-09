@@ -30,7 +30,7 @@ app_files=(
   ayuda-anytone.html ayuda-ftx1.html ayuda-icom.html ayuda-icom-internals.html ayuda-icom-parches.html ayuda-referencias.html ayuda-arquitectura.html ayuda-marca.html ayuda-ftx1-conocimiento.html
   ayuda-decisiones.html ayuda-despliegue.html
   ayuda-estacion-remota.html ayuda-diagnostico.html ayuda-rotor.html ayuda-aprs-chat-radios.html ayuda-karina-v3-k1.html ayuda-tk11.html
-  remote-station.cjs remote-catalog.cjs radio-settings.cjs remote-parity.cjs remote-hamlib-caps.cjs remote-meters.cjs remote-native-cat.cjs remote-rotor.cjs remote-agent.cjs remote-txsafety.cjs remote-rxconfirm.cjs remote-lease.cjs remote-control.cjs remote-resources.cjs remote-txpermit.cjs remote-priority.cjs remote-radio-agent.cjs remote-central.cjs remote-v2-routes.cjs remote-tls.cjs remote-files.cjs remote-access.cjs remote-lan.cjs remote-keying.cjs remote-access-backup.cjs remote-admin.cjs remote-admin.html remote-admin-ui.js remote-client.cjs remote-client-keys.cjs remote-client.html remote-client-ui.js remote-auth.cjs rigctld-client.cjs smartsdr-core.cjs remote-relay.cjs remote-ws.cjs remote-audio.cjs station-accessories.cjs station-amplifier-drivers.cjs station-devices.cjs remote-ops.cjs firmware-signature.js remote-cw.cjs remote-log.cjs remote-qsl.cjs   remote-dxcluster.cjs remote-ftx.cjs remote-controls.js
+  remote-station.cjs remote-catalog.cjs remote-hamlib-inventory.cjs radio-settings.cjs remote-parity.cjs remote-hamlib-caps.cjs remote-meters.cjs remote-native-cat.cjs remote-rotor.cjs remote-agent.cjs remote-txsafety.cjs remote-rxconfirm.cjs remote-lease.cjs remote-control.cjs remote-resources.cjs remote-txpermit.cjs remote-priority.cjs remote-radio-agent.cjs remote-central.cjs remote-v2-routes.cjs remote-tls.cjs remote-files.cjs remote-access.cjs remote-lan.cjs remote-keying.cjs remote-access-backup.cjs remote-admin.cjs remote-qr-vendor.cjs remote-admin.html remote-admin-ui.js remote-client.cjs remote-client-keys.cjs remote-client.html remote-client-ui.js remote-auth.cjs rigctld-client.cjs smartsdr-core.cjs remote-relay.cjs remote-ws.cjs remote-audio.cjs station-accessories.cjs station-amplifier-drivers.cjs station-devices.cjs remote-ops.cjs firmware-signature.js remote-cw.cjs remote-log.cjs remote-qsl.cjs   remote-dxcluster.cjs remote-ftx.cjs remote-controls.js
       remote.html remote-ui.js remote.css remote-audio-core.js remote-speech-proc.js remote-vox.js remote-digital.js spectrum-core.js ftx-core.js remote-rotor-ui.js remote-tune-ui.js remote-dxcluster-ui.js remote-ftx-ui.js  remote-audio-worklet.js remoto.html remoto-ui.js remoto.css remote-sw.js remote.webmanifest remoto.webmanifest
   ayuda-entrega.html ayuda-android.html ayuda-tutoriales-android.html ayuda-validacion-v3-android.html
   ayuda-egzumer.html ayuda-pack-dim0s.html ayuda-atlas-uv-k5-v3.html
@@ -81,6 +81,7 @@ stage_app() {
   cp "$root/data/firmware-catalog-fallback.json" "$destination/data/firmware-catalog-fallback.json"
   cp "$root/data/world-land-110m.txt" "$destination/data/world-land-110m.txt"
   cp "$root/data/remote-station-catalog.json" "$destination/data/remote-station-catalog.json"
+  cp "$root/data/local-hamlib-radios.json" "$destination/data/local-hamlib-radios.json"
   cp "$root/data/remote-feature-parity.json" "$destination/data/remote-feature-parity.json"
   cp "$root/data/remote-meter-model.json" "$destination/data/remote-meter-model.json"
   cp "$root/data/remote-hamlib-caps.json" "$destination/data/remote-hamlib-caps.json"
@@ -89,7 +90,7 @@ stage_app() {
   cp "$root/data/radio-settings-catalog.json" "$destination/data/radio-settings-catalog.json"  # Windows audio helper spawned by remote-audio.cjs.
   cp "$root/data/ftx-ldpc174.json" "$destination/data/ftx-ldpc174.json"
   mkdir -p "$destination/scripts"
-  cp "$root/scripts/winaudio-out.ps1" "$destination/scripts/winaudio-out.ps1"
+  cp "$root/scripts/winaudio-out.ps1" "$root/scripts/native-rigctld.cjs" "$destination/scripts/"
   mkdir -p "$destination/node_modules"
   cp -R "$root/node_modules/satellite.js" "$destination/node_modules/satellite.js"
   node - "$destination" <<'NODE'

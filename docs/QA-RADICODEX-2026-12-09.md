@@ -1,0 +1,69 @@
+# RadiCodex · Registro de solicitudes y QA · 9 de diciembre de 2026
+
+Rama de trabajo `fix/admin-radio-connection`. Las evidencias de catálogo, integración emulada y comprobación con equipos físicos corresponden a niveles de validación distintos. La puerta de publicación a `main` requiere una ejecución satisfactoria de la batería y una integración que conserve el historial remoto.
+
+## Solicitudes del chat y criterios de cierre
+
+| ID | Solicitud | Entrega y comprobación | Pendiente |
+| --- | --- | --- | --- |
+| 01 | Interfaz USB para QMR+/QMX+ | Perfil QRP Labs QMX/QMX+ y alta CAT por USB CDC, VID/PID 0483:A34C, selección de COM y velocidad | Confirmar identificación del equipo solicitado y probar el QMX+ conectado |
+| 02 | Detectar hardware y firmware, y configurar y operar QRP Labs de forma remota | Enumeración de puertos, perfil CAT QMX/QMX+ y lectura de firmware `VN` verificada en emulación | Detectar modelo físico exacto, comprobar la consulta de firmware en hardware, implementar la configuración de menús y cubrir el resto de QRP Labs |
+| 03 | Alta por COM o IP para Icom, Kenwood y Yaesu. Soporte para (tr)uSDX, Hermes-Lite 2 y SDR con RX/TX | Configuración por fabricante, familia, perfil y transporte. LAN admite un puente rigctld. Hermes-Lite 2 requiere el CAT de piHPSDR | Comprobar IP nativa y audio/SDR por modelo, completar RX/TX donde falte |
+| 04 | Corregir el formulario que solo admitía el nombre | Selector de fabricante, familia, modelo y conexión, COM o ruta serie, velocidad, IP y puerto LAN | Verificación visual del formulario en el escritorio instalado |
+| 05 | Obtener la lista de radios soportadas | Inventario importado en `data/local-hamlib-radios.json`. Capacidades de cada modelo en el CSV WSJT-X y la matriz de paridad | Clasificar la aceptación física por firmware, transporte y función |
+| 06 | Integrar TH-D75, FT-817/817ND, FT-818ND, FT-857/857D, FT-897/897D, G90/G90S, X6100, X5105, G106/G106C y UV-K5/UV-K1 | Perfiles seleccionables. G106 y Quansheng mediante puente CAT local. TH-D75 requiere un Hamlib que enumere el modelo 2059 | Ensayar cada variante real y su versión de firmware |
+| 07 | Evaluar WSJT-X y probar TX/PTT en cada radio | 316 entradas del binario local WSJT-X auditadas, incluidas las entradas virtuales. Integración emulada de control CAT y rechazo de PTT sin permiso | Aceptación TX/PTT por equipo real. Esta interfaz de permisos habilita roles RX |
+| 08 | Verificar LAN sin licencias adicionales | La ruta del agente usa rigctld por TCP y el flujo de RadiCodex carece de activación comercial | Comprobar si cada fabricante exige software, licencia o adaptador para su LAN nativa |
+| 09 | Ampliar librerías locales y probar todos los modelos con controles por fabricante, familia y puerto | Inventario local con 314 modelos importados de Hamlib, perfiles incorporados y controles que dependen de capacidades | Ensayar cada combinación física de radio, transporte, firmware y sistema operativo |
+| 10 | Generar QR para conexión privada | QR local para invitación LAN, ligado al emparejamiento de estación | QR para Tor |
+| 11 | Crear red privada Tor | Requisito y criterios documentados en la guía de estación | Servicio onion v3, autorización X25519 por cliente, invitación con caducidad, revocación y prueba fuera de la LAN |
+| 12 | Integrar radios y emular conexión agente–cliente | Prueba del cliente y agente reales con HTTP en memoria, invitación, confirmación, sesión, inventario, CAT de tres radios, lectura VN del QMX, permisos, liberación y guardas PTT | TLS y WebSocket reales, LAN entre equipos y Android |
+| 13 | Corregir audio TX metálico y entrecortado | Se corrige la pérdida inicial de 960 muestras a 48 kHz al abrir el flujo Ogg/Opus. La salida Windows acumula tres bloques de 20 ms y también arranca con flujos cortos. Se desactivan la supresión de ruido y la ganancia automática del micrófono para la ruta de voz | Medir voz de extremo a extremo y capturar audio a la salida de una radio real para verificar el síntoma |
+| 14 | RBAC de estación y radio | PIN local de administración. Roles por operador, estación y radio. En el cliente solo se enumeran las radios asignadas. El agente comprueba comandos y escucha. Los permisos existentes se conservan | Administradores delegados con cuentas independientes y prueba de la interfaz instalada |
+| 15 | QA de todos los módulos, entrega y push a main | Matriz de cobertura y evidencia reproducible más abajo | Pruebas que requieren sockets, radios, cliente Android y Tor. Integrar y publicar cuando la puerta de QA esté verde |
+
+## Cobertura comprobada y límites
+
+| Módulo | Evidencia automatizada | Alcance pendiente |
+| --- | --- | --- |
+| Catálogo y paridad | `remote-parity.test.cjs`, `remote-station.test.cjs`, inventarios de WSJT-X y Hamlib | Representa capacidades declaradas, no aceptación de todas las funciones por radio |
+| Agente, supervisor y adaptadores | `remote-radio-profiles-emulated.test.cjs`, `remote-native-cat.test.cjs`, emulación IC-7000 COM, QMX/QMX+ y puente Quansheng | Equipos reales, puertos y desconexiones USB, LAN propia de fabricantes, SDR |
+| Administración y acceso | `remote-access.test.cjs`, `remote-access-backup.test.cjs`, `remote-admin.test.cjs` | Matriz finita de nueve combinaciones de roles sobre dos radios, persistencia, segundo operador aislado y validación de datos. Queda aceptación visual y HTTP real |
+| Cliente, sesión y descubrimiento | `remote-radio-profiles-emulated.test.cjs`, `remote-client.test.cjs`, `remote-auth.test.cjs`, `remote-lan.test.cjs`, `remote-tls.test.cjs` | El ensayo emulado comprueba la huella que recibe el transporte de prueba. Handshake, sockets reales y Tor requieren otro entorno |
+| Control RX, PTT, recursos y paradas | Suites de control, lease, recursos, confirmación RX, rutas, prioridades y e2e 2a | En la emulación se comprueba que PTT recibe 403 y que ningún CAT emite `T 1`. Falta validar los cortes con radio real y completar las suites que abren sockets |
+| Audio RX/TX y waterfall | Suites de audio, TX de voz, WebCodecs y espectro. FFmpeg con tono sintético y comprobación de la duración del Ogg remultiplexado. Compilación y listado de la salida waveOut de Windows | Jitter y pérdida de paquetes en red real, niveles y distorsión en USB, latencia, señal por RF y prueba de reproducción con un dispositivo real |
+| Shack, rotor, antenas y accesorios | Suites de equipos de estación, rotor, amplificadores, sintonizador y control de dispositivos | Hardware, concurrencia con la operación física y pruebas HTTP bloqueadas |
+| Digital, DX y logs | Suites FT8/FT4, CW, ADIF/QSL y DX Cluster | Servicios externos y señales/ciclo operativo completo |
+| Web, desktop, instaladores, firmware, canales y antenas | Batería general `npm test` | El informe de ejecución distingue los fallos de sockets, dependencias o tiempo de los casos funcionales verificables |
+| Android e iOS | Pruebas de recursos compartidos incluidas en la batería general | Validar selección de radio, audio, gestión de conexión y pérdida de red en dispositivos |
+| Tor y QR | QR LAN y guía de aceptación del modo onion | Falta implementar y probar servicio onion, cliente Tor y credenciales revocables fuera de LAN |
+
+## Hallazgos técnicos
+
+- El guardado de roles añadía todas las radios de la estación a cada operador. Ahora la lista de escucha contiene exclusivamente radios autorizadas. Una lista opcional de control restringe el permiso por radio cuando un mismo operador tiene roles distintos. Los permisos históricos homogéneos mantienen su significado.
+- El QMX/QMX+ informa su versión con `VN`, una consulta fija y de solo lectura admitida por el agente. El valor se presenta en la consola cuando la respuesta cumple el formato de firmware de QRP Labs.
+- El proxy de escritorio eliminaba el parámetro `radio`. Ahora conserva exclusivamente ese parámetro, también al negociar el WebSocket de audio. La página de estaciones obtiene la lista filtrada por el agente y cada consola mantiene la selección en su URL.
+- Al cambiar de estación, una petición de liberación sin identificador fallaba si había varias radios. Ahora el agente resuelve la radio bajo el control del cliente actual y mantiene la confirmación RX de la ruta de liberación.
+- Si un equipo no implementaba la lectura de modo, el sondeo omitía las consultas que le seguían, entre ellas PTT. El sondeo conserva PTT y medidores aplicables aunque el modo no esté disponible. La UI solo debe ofrecer modos modificables en los perfiles que los admiten.
+- FFmpeg descartaba el primer bloque Opus durante el sondeo con `-fflags nobuffer`. La prueba sintética pasa de 47 688 a 48 648 muestras PCM tras retirar esa opción del decodificador TX, una diferencia de 20 ms. Los ajustes del micrófono y del reproductor Windows tratan causas adicionales plausibles del síntoma, pendientes de medición física.
+
+## Resultados de esta ejecución
+
+- Se intentaron las 118 suites de npm test con un límite de 45 segundos por suite. Resultado inicial de 76 suites correctas, 21 con fallos y 21 interrumpidas al vencer el plazo. El [registro por suite](QA-RADICODEX-2026-12-09-suites.tsv) incluye las repeticiones.
+- Se corrigieron las traducciones del formulario y se repitió la prueba de cobertura. Pasaron 24 pruebas de consola, paridad y emulación tras ajustar la regresión del G90 y del G106.
+- Pasaron 122 de 123 pruebas en el conjunto de acceso, copias, catálogo, CAT, emulación, audio TX e instaladores. La prueba HTTP del empaquetado falló con `connect EACCES 127.0.0.1`. También pasaron el control estático y el escaneo de secretos.
+- La ejecución general sin límite por suite quedó bloqueada. Un socket mínimo reprodujo `connect EACCES 127.0.0.1` fuera de RadiCodex. Otras suites devolvieron `CONNECT_FAILED`, timeout o cierre antes del handshake.
+- `git ls-remote` no pudo resolver `github.com`. La referencia local de `origin/main` y la rama de trabajo ya tenían commits exclusivos antes de estos cambios. Falta integrar y publicar en `main` cuando pase el QA completo.
+- El banco emulado permitió comprobar órdenes CAT, consulta de firmware y rechazo de PTT sin una radio física. La prueba de audio TX fue sintética y queda pendiente la medición por radio.
+
+## Reproducción
+
+```powershell
+npm test
+node --test tests/remote-access.test.cjs tests/remote-access-backup.test.cjs tests/remote-radio-profiles-emulated.test.cjs tests/remote-native-cat.test.cjs tests/remote-parity.test.cjs tests/remote-txaudio.test.cjs
+powershell.exe -NoProfile -File scripts/winaudio-out.ps1 -List
+node scripts/audit-wsjtx-radios.cjs 'C:\HamRadio\wsjtx\bin\rigctl-wsjtx.exe'
+git -c core.whitespace=cr-at-eol diff --check
+```
+
+Fuentes primarias para el seguimiento técnico [WSJT-X](https://github.com/WSJTX/wsjtx), [control de red Hamlib](https://github.com/Hamlib/Hamlib/wiki/Network-Device-Control) y [autorización cliente onion](https://community.torproject.org/onion-services/advanced/client-auth/).

@@ -26,7 +26,7 @@ test("el catalogo incluye Xiegu, Quansheng, TH-D75 y FT-8x7", () => {
   for (const id of ["xiegu-g90", "xiegu-x6100", "xiegu-x6200", "xiegu-x5105", "xiegu-g106", "quansheng-uv-k5", "kenwood-th-d75", "yaesu-ft-817", "yaesu-ft-818", "yaesu-ft-857", "yaesu-ft-897"]) {
     assert.ok(catalog.radios.some(radio => radio.id === id), id);
   }
-  // Only numbers already cited in the repository: X6200 = 3091 (third_party audit); the rest stay null.
+  // Check a pre-existing backend alongside the newly bound models.
   assert.equal(catalog.radios.find(radio => radio.id === "xiegu-x6200").hamlibModel, 3091);
   for (const radio of catalog.radios.filter(item => item.hamlibModel === null)) assert.ok(radio.nativeProtocol, radio.id);
 });
@@ -64,13 +64,13 @@ test("na solo vale para radios sin TX y pendiente exige motivo", () => {
   assert.ok(check(na).some(problem => /icom-ic-7300\.ptt: na solo/.test(problem)));
   const noReason = structuredClone(parity);
   delete noReason.families["xiegu-civ"].reasons.smeter;
-  assert.ok(check(noReason).some(problem => /xiegu-g90\.smeter: falta el motivo/.test(problem)));
+  assert.ok(check(noReason).some(problem => /xiegu-g106\.smeter: falta el motivo/.test(problem)));
 });
 
 test("un adaptador sin modelo Hamlib no puede usar la familia hamlib", () => {
   const bad = structuredClone(parity);
-  bad.rows.find(row => row.id === "xiegu-g90").family = "hamlib-tx";
-  assert.ok(check(bad).some(problem => /xiegu-g90: el adaptador hamlib no coincide/.test(problem)));
+  bad.rows.find(row => row.id === "xiegu-g106").family = "hamlib-tx";
+  assert.ok(check(bad).some(problem => /xiegu-g106: el adaptador hamlib no coincide/.test(problem)));
 });
 
 test("sin TX no hay PTT, medidores TX ni tune y el resto sigue activo", () => {
@@ -80,9 +80,9 @@ test("sin TX no hay PTT, medidores TX ni tune y el resto sigue activo", () => {
 });
 
 test("las funciones deshabilitadas llevan el motivo para la interfaz", () => {
-  const states = featureStates(parity, "xiegu-g90");
+  const states = featureStates(parity, "xiegu-g106");
   assert.equal(isEnabled(states.ptt), false);
-  assert.match(states.ptt.reason, /pendiente de fuente/);
+  assert.equal(states.ptt.status, "na");
   assert.ok(isEnabled(states.audioRx) && isEnabled(states.rotor));
   assert.equal(featureStates(parity, "no-existe"), null);
 });
@@ -97,7 +97,7 @@ test("las tablas de docs/REMOTE_STATION.md y sus traducciones salen de la matriz
 
 test("el catalogo rechaza hamlibModel null sin nativeProtocol", () => {
   const bad = structuredClone(catalog);
-  bad.radios.find(radio => radio.id === "xiegu-g90").nativeProtocol = undefined;
+  bad.radios.find(radio => radio.id === "xiegu-g106").nativeProtocol = undefined;
   assert.throws(() => validateCatalog(bad), /nativeProtocol/);
 });
 

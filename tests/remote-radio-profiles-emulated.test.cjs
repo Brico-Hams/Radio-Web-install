@@ -1,0 +1,164 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const http = require("node:http");
+const os = require("node:os");
+const { EventEmitter } = require("node:events");
+const { Duplex } = require("node:stream");
+const { createCentral } = require("../remote-central.cjs");
+const { initAccessStore } = require("../remote-access.cjs");
+const { ensureStable } = require("../remote-tls.cjs");
+const { createKeyStore } = require("../remote-client-keys.cjs");
+const { createRemoteClient } = require("../remote-client.cjs");
+const { pairLink } = require("../remote-admin.cjs");
+const { createController, loadStationConfig } = require("../remote-station.cjs");
+const { runRadioAgent } = require("../remote-radio-agent.cjs");
+
+function socketPair() {
+  const make = peer => new Duplex({
+    read() {},
+    write(chunk, encoding, done) { peer().push(Buffer.from(chunk)); done(); },
+    final(done) { peer().push(null); done(); }
+  });
+  const a = make(() => b);
+  const b = make(() => a);
+  for (const socket of [a, b]) {
+    socket.setTimeout = () => socket;
+    socket.setNoDelay = () => socket;
+    socket.remoteAddress = "127.0.0.1";
+    socket.localPort = 8789;
+    socket.on("error", () => {});
+    socket.once("close", () => (socket === a ? b : a).destroy());
+  }
+  return [a, b];
+}
+
+function requestSocket(server) {
+  const [client, incoming] = socketPair();
+  server.emit("connection", incoming);
+  return client;
+}
+
+async function until(predicate) {
+  for (let i = 0; i < 80; i++) {
+    if (predicate()) return;
+    await new Promise(resolve => setTimeout(resolve, 25));
+  }
+  throw Error("El estado de la radio emulada no llego a tiempo.");
+}
+
+test("perfiles CAT y cliente emparejado controlan radios emuladas sin emitir", { timeout: 15000 }, async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "radicodex-memory-"));
+  const outputs = new Map(), children = [];
+  let central;
+  t.after(async () => {
+    await central?.close();
+    await Promise.all(children.map(radio => radio.close()));
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  fs.writeFileSync(path.join(dir, "remote-agent.json"), JSON.stringify({ accessMode: "v2", lanInterface: "test" }));
+  ensureStable(dir, { create: true, ips: ["127.0.0.1"] });
+  initAccessStore({ dir, agentName: "Emulador RadiCodex", station: { name: "Banco", timeZone: "Europe/Madrid", radioId: "hf" } });
+  const store = require("../remote-access.cjs").createAccessStore({ dir });
+  const stationId = store.data().stations[0].id;
+  const controller = createController({ configDir: dir });
+  controller.configureAdminRadio({ radioId: "hf", profile: "hamlib-3060", transport: "usb", endpoint: "COM7" }, () => {});
+  controller.configureAdminRadio({ radioId: "vhf", profile: "quansheng-uv-k5", transport: "bridge", endpoint: "127.0.0.1:4543" }, () => store.addRadio(stationId, "vhf"));
+  controller.configureAdminRadio({ radioId: "qmx", profile: "qrplabs-qmx", transport: "usb", endpoint: "COM8" }, () => store.addRadio(stationId, "qmx"));
+  const radios = loadStationConfig(dir).radios;
+  function fork(_, args) {
+    const parent = new EventEmitter(), child = new EventEmitter();
+    child.send = msg => { queueMicrotask(() => parent.emit("message", msg)); return true; };
+    parent.send = msg => { queueMicrotask(() => child.emit("message", msg)); return true; };
+    const id = args[args.indexOf("--radio-id")+1];
+    let freq = id === "hf" ? 7074000 : 145500000, mode = "USB";
+    const seen = [];
+    outputs.set(id, seen);
+    function socketFactory() {
+      const sock = new EventEmitter();
+      sock.destroy = () => sock.emit("close");
+      sock.write = (line, cb) => {
+        line = line.trim();
+        seen.push(line);
+        let reply = "RPRT -11\n";
+        if (line === "f") reply = freq + "\n";
+        if (line === "t") reply = "0\n";
+        if (id === "qmx" && line === "W VN; ;") reply = "VN1_03_000QMX;\0";
+        if (line === "m" && id === "hf") reply = mode + "\n2400\n";
+        if (line.startsWith("F ")) { freq = Number(line.slice(2)); reply = "RPRT 0\n"; }
+        if (line.startsWith("M ") && id === "hf") { mode = line.split(" ")[1]; reply = "RPRT 0\n"; }
+        if (line === "T 0") reply = "RPRT 0\n";
+        queueMicrotask(() => { if (typeof cb === "function") cb(); sock.emit("data", reply); });
+        return true;
+      };
+      queueMicrotask(() => sock.emit("connect"));
+      return sock;
+    }
+    const radio = runRadioAgent({ argv:args, ipc:child, exit:()=>parent.emit("exit",0),
+      findBinary:()=>"rigctld", spawnProcess:()=>({on(){},kill(){}}),
+      extra:{socketFactory,pollMs:80,notify:false} });
+    parent.kill = () => { void radio.agent.close().finally(() => parent.emit("exit",0)); };
+    children.push(radio.agent);
+    queueMicrotask(() => radio.start().catch(error => parent.emit("error", error)));
+    return parent;
+  }
+  central = createCentral({ configDir:dir, port:0, radios, fork,
+    interfaces:()=>({test:[{family:"IPv4",address:"127.0.0.1",cidr:"127.0.0.1/24",internal:true}]}),
+    supervisor:{pickFreePort:async()=>49001,releasePtt:async()=>true} });
+  const address = await central.start();
+  const agentHttp = http.createServer(central.server.listeners("request")[0]);
+  const operator = central.store.addOperator({callsign:"EA5KAO"});
+  central.store.setPermission(operator.id,stationId,{listen:true,control:true,radios:["hf","vhf","qmx"],controlRadios:["hf"]});
+  const invite = central.auth.createInvite({operatorId:operator.id});
+  const agentId = central.store.data().agentId;
+  const clientDir=path.join(dir,"client");
+  const client=createRemoteClient({dir:clientDir,keys:createKeyStore({dir:path.join(clientDir,"keys")}),
+    allowLoopback:true,connect:async options=>{
+      assert.equal(options.spki,central.spki);
+      return requestSocket(agentHttp);
+    }});
+  const link=pairLink({address,spki:central.spki,agentId,invite});
+  const pending=await client.enroll(link);
+  assert.equal(pending.agentId,agentId);
+  central.auth.confirmEnroll(invite.id,pending.number);
+  assert.equal((await client.enrollState(agentId)).state,"active");
+  await until(()=>central.snapshotOf("hf")?.freq===7074000 && central.snapshotOf("vhf")?.freq===145500000);
+  const proxy=http.createServer((req,res)=>client.proxy(req,res,{localKey:key=>key==="test"}));
+  function call(route,body) {
+    return new Promise((resolve,reject)=>{
+      const headers={host:"127.0.0.1:8789",origin:"http://127.0.0.1:8789",authorization:"Bearer test"};
+      const bytes=body === "" ? Buffer.alloc(0) : body ? Buffer.from(JSON.stringify(body)) : null;
+      if(bytes){headers["Content-Type"]="application/json";headers["Content-Length"]=bytes.length;}
+      const req=http.request({path:"/remote-client/"+agentId+route,method:body !== undefined ? "POST" : "GET",headers,
+        createConnection:()=>requestSocket(proxy)}, res=>{
+        let response="";res.on("data",chunk=>response+=chunk);
+        res.on("end",()=>resolve({status:res.statusCode,body:JSON.parse(response)}));
+      });
+      req.on("error",reject);req.end(bytes);
+    });
+  }
+  const first = await call("/api/state?radio=hf");
+  assert.equal(first.status,200,JSON.stringify(first.body));
+  assert.equal(first.body.freq,7074000,JSON.stringify(first.body));
+  assert.equal((await call("/api/cmd?radio=hf",{cmd:"freq",value:7100000})).status,200);
+  assert.equal((await call("/api/cmd?radio=hf",{cmd:"mode",value:"LSB",passband:2400})).status,200);
+  assert.equal((await call("/api/state?radio=hf")).body.mode,"LSB");
+  assert.equal((await call("/api/cmd?radio=hf",{cmd:"ptt",value:true})).status,403);
+  assert.equal((await call("/api/state?radio=vhf")).body.freq,145500000);
+  assert.equal((await call("/api/cmd?radio=vhf", {cmd:"freq",value:146000000})).status,403);
+  assert.equal((await call("/api/state?radio=hf&radio=vhf")).status,400);
+  const identified = await call("/api/state?radio=qmx");
+  assert.equal(identified.body.firmware, "1_03_000QMX", JSON.stringify(outputs.get("qmx")));
+  assert.deepEqual((await call("/api/v2/stations")).body.stations[0].radios, ["hf", "vhf", "qmx"]);
+  assert.equal((await call("/api/v2/control/release", "")).status,200);
+  central.store.setPermission(operator.id,stationId,{listen:true,control:true,radios:["hf"]});
+  assert.equal((await call("/api/state?radio=vhf")).status,404);
+  assert.deepEqual((await call("/api/v2/stations")).body.stations[0].radios, ["hf"]);
+  assert.equal(central.snapshotOf("vhf").mode,null);
+  assert.ok(outputs.get("vhf").includes("t"));
+  assert.ok(outputs.get("hf").includes("F 7100000"));
+  assert.ok(![...outputs.values()].flat().includes("T 1"));
+});
