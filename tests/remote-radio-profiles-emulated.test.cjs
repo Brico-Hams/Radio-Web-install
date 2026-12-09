@@ -67,9 +67,9 @@ test("perfiles CAT y cliente emparejado controlan radios emuladas sin emitir", {
   const controller = createController({ configDir: dir });
   controller.configureAdminRadio({ radioId: "hf", profile: "hamlib-3060", transport: "usb", endpoint: "COM7" }, () => {});
   controller.configureAdminRadio({ radioId: "vhf", profile: "quansheng-uv-k5", transport: "bridge", endpoint: "127.0.0.1:4543" }, () => store.addRadio(stationId, "vhf"));
-  controller.configureAdminRadio({ radioId: "qmx", profile: "qrplabs-qmx", transport: "usb", endpoint: "COM8", audioInput: "QMX USB" }, () => store.addRadio(stationId, "qmx"));
+  controller.configureAdminRadio({ radioId: "qmx", profile: "qrplabs-qmx", transport: "usb", endpoint: "COM8", audioInput: "QMX USB", rtlIqPort: 12345, sdrangelSpectrumPort: 8887, sdrppServer: true }, () => store.addRadio(stationId, "qmx"));
   const radios = loadStationConfig(dir).radios;
-  radios.find(radio => radio.id === "qmx").sdrangelSpectrumPort = 8887;
+  const iqConnections = [];
   const spectrum = new EventTarget();
   spectrum.close = () => spectrum.dispatchEvent(new Event("close"));
   function fork(_, args) {
@@ -110,6 +110,13 @@ test("perfiles CAT y cliente emparejado controlan radios emuladas sin emitir", {
   }
   central = createCentral({ configDir:dir, port:0, radios, fork,
     interfaces:()=>({test:[{family:"IPv4",address:"127.0.0.1",cidr:"127.0.0.1/24",internal:true}]}),
+    iqConnect: address => {
+      assert.equal(address.host, "127.0.0.1");
+      const [upstream, receiver] = socketPair();
+      iqConnections.push({ port: address.port, receiver });
+      queueMicrotask(() => upstream.emit("connect"));
+      return upstream;
+    },
     spectrumConnect: url => { assert.equal(url, "ws://127.0.0.1:8887/"); return spectrum; },
     supervisor:{pickFreePort:async()=>49001,releasePtt:async()=>true} });
   const address = await central.start();
@@ -182,6 +189,39 @@ test("perfiles CAT y cliente emparejado controlan radios emuladas sin emitir", {
   assert.deepEqual((await call("/api/spectrum?radio=qmx")).body.frame,
     { startHz: 7050000, endHz: 7098000, levels: [-90, -42] });
   assert.equal((await call("/api/spectrum?radio=vhf")).status, 404);
+  const listed = (await call("/api/v2/stations")).body.stations[0];
+  assert.deepEqual(listed.radioStates.find(radio => radio.id === "qmx").iq, ["rtl0", "sdrpp"]);
+  const bridge = await client.startIqBridge(agentId, "qmx", "sdrpp");
+  assert.equal(bridge.host, "127.0.0.1");
+  assert.ok(bridge.port > 0);
+  client.stopIqBridge();
+  const iqToken = await client.session(agentId);
+  function upgradeIq(mode) {
+    const [remote, server] = socketPair();
+    central.server.emit("upgrade", {
+      url: "/api/iq?radio=qmx&mode=" + mode, method: "GET",
+      headers: { authorization: "Bearer " + iqToken, upgrade: "radicodex-iq" }
+    }, server, Buffer.alloc(0));
+    return remote;
+  }
+  const rtl = upgradeIq("rtl0");
+  const chunks = [];
+  rtl.on("data", chunk => chunks.push(chunk));
+  const header = Buffer.alloc(12);
+  header.write("RTL0");
+  iqConnections[0].receiver.write(header.subarray(0, 3));
+  iqConnections[0].receiver.write(Buffer.concat([header.subarray(3), Buffer.from([1, 2, 3, 4])]));
+  await until(() => Buffer.concat(chunks).includes(Buffer.from([1, 2, 3, 4])));
+  assert.equal(iqConnections[0].port, 12345);
+  rtl.destroy();
+  await new Promise(resolve => setImmediate(resolve));
+  const sdr = upgradeIq("sdrpp");
+  const received = [];
+  iqConnections[1].receiver.on("data", chunk => received.push(chunk));
+  sdr.write(Buffer.from([4, 3, 2, 1]));
+  await until(() => received.length);
+  assert.equal(iqConnections[1].port, 5259);
+  assert.deepEqual(received[0], Buffer.from([4, 3, 2, 1]));
   const identified = await call("/api/state?radio=qmx");
   assert.equal((await call("/api/config?radio=qmx")).body.audio.rx, true);
   assert.equal((await call("/api/ftx?radio=qmx", { enabled: true, mode: "invalid" })).status, 400);
@@ -199,6 +239,7 @@ test("perfiles CAT y cliente emparejado controlan radios emuladas sin emitir", {
   central.store.setPermission(operator.id,stationId,{listen:true,control:true,radios:["hf"]});
   assert.equal((await call("/api/state?radio=vhf")).status,404);
   assert.equal((await call("/api/spectrum?radio=qmx")).status,404);
+  await until(() => sdr.destroyed);
   assert.equal((await call("/api/ftx?radio=vhf")).status,404);
   assert.deepEqual((await call("/api/v2/stations")).body.stations[0].radios, ["hf"]);
   assert.equal(central.snapshotOf("vhf").mode,null);

@@ -592,7 +592,64 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
     agent.on("data", onData);
   }
 
-  return { parseLink: text => parseLink(text, { allowLoopback }), enroll, enrollState, list, updateAddress, remove, open, session, release, proxy, proxyUpgrade, controlAgent: () => controlAgent };
+  let iqBridge = null;
+  function stopIqBridge() {
+    if (!iqBridge) return;
+    iqBridge.listener.close();
+    iqBridge.local?.destroy();
+    iqBridge = null;
+  }
+
+  async function startIqBridge(agentId, radio, mode) {
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(radio ?? "") || (mode !== "rtl0" && mode !== "sdrpp")) {
+      throw Object.assign(new Error("Radio o protocolo I/Q no valido."), { status: 400 });
+    }
+    const station = readStation(agentId);
+    await session(agentId);
+    stopIqBridge();
+    const bridge = { local: null, listener: null };
+    const listener = net.createServer({ pauseOnConnect: true }, async local => {
+      if (bridge.local) { local.destroy(); return; }
+      bridge.local = local;
+      local.on("error", () => {});
+      let remote;
+      let upstream;
+      local.once("close", () => { bridge.local = null; upstream?.destroy(); remote?.destroy(); });
+      try {
+        const token = await session(agentId);
+        remote = await connect({ host: station.host, port: station.port, spki: station.spki });
+        if (local.destroyed) { remote.destroy(); return; }
+        upstream = http.request({
+          path: `/api/iq?radio=${encodeURIComponent(radio)}&mode=${mode}`,
+          headers: { Host: `${station.host}:${station.port}`, Authorization: `Bearer ${token}`, Connection: "Upgrade", Upgrade: "radicodex-iq" },
+          createConnection: () => remote
+        });
+        upstream.once("error", () => local.destroy());
+        upstream.once("response", response => { response.destroy(); local.destroy(); });
+        upstream.once("upgrade", (response, socket, head) => {
+          if (response.statusCode !== 101 || response.headers.upgrade !== "radicodex-iq") { local.destroy(); return; }
+          socket.on("error", () => local.destroy());
+          socket.once("close", () => local.destroy());
+          if (head.length) local.write(head);
+          socket.pipe(local);
+          if (mode === "sdrpp") local.pipe(socket); else local.resume();
+        });
+        upstream.setTimeout(CONNECT_TIMEOUT_MS, () => local.destroy());
+        upstream.end();
+      } catch { local.destroy(); }
+    });
+    bridge.listener = listener;
+    iqBridge = bridge;
+    await new Promise((resolve, reject) => {
+      listener.once("error", reject);
+      listener.listen(0, "127.0.0.1", resolve);
+    }).catch(error => { if (iqBridge === bridge) stopIqBridge(); throw error; });
+    if (iqBridge !== bridge) { listener.close(); throw Object.assign(new Error("Puente reemplazado."), { status: 409 }); }
+    listener.unref();
+    return { host: "127.0.0.1", port: listener.address().port };
+  }
+
+  return { startIqBridge, stopIqBridge, parseLink: text => parseLink(text, { allowLoopback }), enroll, enrollState, list, updateAddress, remove, open, session, release, proxy, proxyUpgrade, controlAgent: () => controlAgent };
 }
 
 module.exports = { createRemoteClient, connectPinned, parseLink, validHost, PROXY_ROUTES, RENEW_BEFORE_MS, RETRY_AFTER_MS };

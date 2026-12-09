@@ -5,6 +5,7 @@
 const fs = require("node:fs");
 const net = require("node:net");
 const path = require("node:path");
+const { Transform } = require("node:stream");
 const childProcess = require("node:child_process");
 const { performance } = require("node:perf_hooks");
 const { normalizeSetConf, parseExternalEndpoint, externalEndpointError } = require("./remote-radio-agent.cjs");
@@ -163,6 +164,11 @@ function validateRadios(radios) {
     if (!radio || typeof radio !== "object" || !RADIO_ID.test(radio.id ?? "") || seen.has(radio.id)) throw new Error("Radio del supervisor no válida.");
     seen.add(radio.id);
     const profile = typeof radio.profile === "string" ? { profile: radio.profile } : {};
+    if (radio.rtlIqPort !== undefined) {
+      if (!Number.isInteger(radio.rtlIqPort) || radio.rtlIqPort < 1024 || radio.rtlIqPort > 65535) throw new Error("Puerto I/Q no valido.");
+      profile.rtlIqPort = radio.rtlIqPort;
+    }
+    if (radio.sdrppServer === true) profile.sdrppServer = true;
     if (radio.sdrangelSpectrumPort !== undefined) {
       const port = radio.sdrangelSpectrumPort;
       if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("Puerto de espectro SDRangel no valido.");
@@ -691,6 +697,8 @@ function createCentral(options = {}) {
   const confirming = new Set();
   const stoppingLocal = new Set();
   const audioSockets = new Set();
+  const iqSockets = new Set();
+  const iqSources = new Map(configured.map(radio => [radio.id, { rtl0: radio.rtlIqPort, sdrpp: radio.sdrppServer ? 5259 : null }]));
   // Accessories and rotors exist only when the station gives a backend; without one every move is denied.
   const rotorBackend = options.rotorService ?? (options.rotor ? createRotor({ config: options.rotor, now: options.now, connect: options.rotorConnect }) : null);
   const devicesBackend = options.stationDevices ?? null;
@@ -1171,7 +1179,11 @@ function createCentral(options = {}) {
       const stations = [];
       for (const station of store.data().stations) {
         const radios = station.radios.filter(radioId => permissionOf(clientId, radioId)?.listen === true);
-        if (radios.length) stations.push({ id: station.id, name: station.name, timeZone: station.timeZone, radios, radioStates: radios.map(id => ({ id, state: stateOf(id) })) });
+        if (radios.length) stations.push({ id: station.id, name: station.name, timeZone: station.timeZone, radios, radioStates: radios.map(id => {
+          const source = iqSources.get(id);
+          const iq = [source?.rtl0 && "rtl0", source?.sdrpp && permissionOf(clientId, id)?.control === true && "sdrpp"].filter(Boolean);
+          return { id, state: stateOf(id), ...(iq.length ? { iq } : {}) };
+        }) });
       }
       send(response, 200, { agentId: data.agentId, agentName: data.agentName, stations });
       return;
@@ -1479,6 +1491,41 @@ function createCentral(options = {}) {
     };
     let url;
     try { url = new URL(request.url, "http://agent.local"); } catch { reject(400); return; }
+    if (url.pathname === "/api/iq") {
+      const token = /^Bearer (\S+)$/.exec(request.headers.authorization ?? "")?.[1];
+      const who = closing ? null : auth.authenticate(token);
+      if (!who) { reject(401); return; }
+      if (request.method !== "GET" || request.headers.upgrade !== "radicodex-iq" || head.length) { reject(400); return; }
+      const target = resolveRadio(url);
+      if (target.error) { reject(target.status); return; }
+      const mode = url.searchParams.get("mode");
+      if (mode !== "rtl0" && mode !== "sdrpp") { reject(400); return; }
+      const permitted = () => {
+        const grant = permissionOf(who.clientId, target.radioId);
+        return grant?.listen === true && (mode === "rtl0" || grant.control === true);
+      };
+      const port = iqSources.get(target.radioId)?.[mode];
+      if (!permitted() || !port) { reject(404); return; }
+      if (iqSockets.size >= 8 || [...iqSockets].some(entry => entry.clientId === who.clientId || (mode === "sdrpp" && entry.port === port))) { reject(429); return; }
+      const upstream = (options.iqConnect || net.connect)({ host: "127.0.0.1", port });
+      let established = false;
+      const entry = { clientId: who.clientId, port, permitted, close: () => { upstream.destroy(); socket.destroy(); } };
+      iqSockets.add(entry);
+      const timer = setInterval(() => { if (!auth.authenticate(token) || !permitted()) entry.close(); }, 1000);
+      timer.unref();
+      socket.once("close", () => { clearInterval(timer); iqSockets.delete(entry); upstream.destroy(); });
+      upstream.setTimeout?.(10000, () => entry.close());
+      upstream.once("error", () => { if (established) entry.close(); else reject(502); });
+      upstream.once("close", () => { if (established) socket.destroy(); });
+      upstream.once("connect", () => {
+        if (!auth.authenticate(token) || !permitted() || closing) { entry.close(); return; }
+        established = true;
+        socket.write("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: radicodex-iq\r\n\r\n");
+        upstream.pipe(socket);
+        if (mode === "sdrpp") socket.pipe(upstream); else socket.resume();
+      });
+      return;
+    }
     if (url.pathname !== "/api/audio") { reject(403); return; }
     const who = closing ? null : auth.authenticate(offeredToken(request));
     if (!who) { reject(401); return; }
@@ -1498,10 +1545,12 @@ function createCentral(options = {}) {
   const endClient = clientId => {
     for (const entry of [...streams]) if (entry.clientId === clientId) closeStream(entry);
     for (const entry of [...audioSockets]) if (entry.clientId === clientId) entry.ws.fail(4401, "auth");
+    for (const entry of iqSockets) if (entry.clientId === clientId) entry.close();
     dropClient(clientId, "client-ended").catch(() => {});
   };
   // A client that lost its control permission (or was revoked) loses its radio.
   const reviewClient = clientId => {
+    for (const entry of iqSockets) if (entry.clientId === clientId && !entry.permitted()) entry.close();
     const radioId = control.radioOf(clientId);
     if (radioId && permissionOf(clientId, radioId)?.control !== true) dropClient(clientId, "permission").catch(() => {});
     for (const entry of [...audioSockets]) if (entry.clientId === clientId && !mayListen(entry)) entry.ws.fail(4401, "auth");
@@ -1553,6 +1602,7 @@ function createCentral(options = {}) {
       if (ownsRotor) await rotorBackend.close().catch(() => {});
       await devicesBackend?.safeAll?.().catch(() => {});
       for (const feed of spectrumFeeds.values()) feed.socket?.close();
+      for (const entry of iqSockets) entry.close();
       auth.close();
       await new Promise(resolve => { if (!server.listening) { resolve(); return; } server.close(() => resolve()); server.closeAllConnections(); });
       releaseLock();

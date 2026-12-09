@@ -120,6 +120,11 @@
         </div>
         <label for="radio-audio">Entrada de audio RX del agente (opcional)</label>
         <input id="radio-audio" maxlength="128" autocomplete="off" spellcheck="false">
+        <label for="radio-iq-port">Puerto local I/Q RTL-TCP</label>
+        <input id="radio-iq-port" type="number" min="1024" max="65535">
+        <label for="radio-spectrum-port">Puerto local de espectro SDRangel</label>
+        <input id="radio-spectrum-port" type="number" min="1024" max="65535">
+        <label><input id="radio-sdrpp" type="checkbox"> SDR++ Server local (puerto 5259)</label>
         <button id="radio-add" type="button">Guardar radio</button>
         <button id="radio-new" type="button" hidden>Nueva radio</button>
       </section>
