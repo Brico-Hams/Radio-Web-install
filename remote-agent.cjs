@@ -81,7 +81,7 @@ const V2_MAX_HEADERS = 64;
 const V2_NET_TIMEOUT_MS = 10_000;
 const V2_LAN_CHECK_MS = 3000;
 // ---- radio role (one internal agent process per radio, driven over IPC by the central process) ----
-const RADIO_CALL_ROUTES = Object.freeze(["GET /api/state", "POST /api/heartbeat", "POST /api/cmd", "POST /api/v2/control/release"]);
+const RADIO_CALL_ROUTES = Object.freeze(["GET /api/ftx", "POST /api/ftx", "GET /api/state", "POST /api/heartbeat", "POST /api/cmd", "POST /api/v2/control/release"]);
 // One total deadline from the IPC loss to the process exit: stop + RX confirmation, then close, then exit no matter what.
 const RADIO_IPC_EXIT_MS = 5000;
 const RADIO_IPC_STOP_MS = 3500;
@@ -2929,7 +2929,15 @@ function createRemoteAgent(options = {}) {
     const unauthorized = () => send(captured, 401, { error: "Sesión no válida." });
     const forbidden = () => send(captured, 403, { error: "Sin permiso." });
     try {
-      if (route.startsWith("GET") || route === "POST /api/heartbeat") {
+      if (route === "GET /api/ftx" || route === "POST /api/ftx") {
+        if (permission.listen !== true || (route === "POST /api/ftx" && permission.control !== true)) forbidden();
+        else if (route === "POST /api/ftx" && typeof body?.enabled !== "boolean") send(captured, 400, { error: "Estado no valido." });
+        else if (route === "POST /api/ftx" && body.enabled && !audio.rx) send(captured, 503, { error: "Audio de recepcion no disponible." });
+        else {
+          if (route === "POST /api/ftx") ftx.enable(body.enabled);
+          send(captured, 200, ftx.snapshot());
+        }
+      } else if (route.startsWith("GET") || route === "POST /api/heartbeat") {
         if (!allows(clientId, "listen")) forbidden();
         else if (route === "GET /api/state") send(captured, 200, snapshot(clientId));
         else if (ownerActive() && owner !== clientId) send(captured, 409, { error: "Otro operador tiene el control." });

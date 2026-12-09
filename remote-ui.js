@@ -914,9 +914,11 @@
     none: "Activa el audio para ver el espectro de la banda de paso."
   });
 
-  function showSpectrumPlaceholder(scope) {
+  function showSpectrumPlaceholder(scope, rxAvailable) {
     audio.scope = scope;
-    setText($("spectrum-note"), SPECTRUM_TEXT[scope] || SPECTRUM_TEXT.none);
+    $("spectrum-audio").disabled = rxAvailable === false;
+    setText($("spectrum-note"), rxAvailable === false ? "La radio seleccionada no tiene audio RX configurado." :
+      SPECTRUM_TEXT[scope] || SPECTRUM_TEXT.none);
     updateScopeVisibility();
   }
 
@@ -965,7 +967,7 @@
   }
 
   const Spectrum = window.SpectrumCore;
-  const scopeView = { paused: false, map: "heat", lut: null, renderer: null, floorDb: -100, ceilDb: -20, frame: null };
+  const scopeView = { paused: false, map: "heat", lut: null, renderer: null, floorDb: -100, ceilDb: -20, spanHz: 0, frame: null };
 
   // Bounded display: one row every 40 ms (25 fps) at the fixed canvas size; paused keeps the last picture.
   function drawScope(now) {
@@ -977,7 +979,8 @@
     const analyser = audio.analyser;
     if (!audio.bins || audio.bins.length !== analyser.frequencyBinCount) audio.bins = new Float32Array(analyser.frequencyBinCount);
     analyser.getFloatFrequencyData(audio.bins);
-    const span = Core.passbandHz(view.state?.mode);
+    const passband = Core.passbandHz(view.state?.mode);
+    const span = scopeView.spanHz ? Math.min(scopeView.spanHz, passband) : passband;
     const binHz = analyser.context.sampleRate / analyser.fftSize;
     const line = $("scope-line");
     scopeView.renderer ||= Spectrum.createRenderer(line, $("scope-fall"));
@@ -993,6 +996,9 @@
 
   // Click-to-tune reuses setFrequency (which already refuses while locked or transmitting); SSB only, see SpectrumCore.
   function bindScopeControls() {
+    $("scope-span").addEventListener("change", event => {
+      scopeView.spanHz = Number(event.target.value);
+    });
     $("scope-pause").addEventListener("click", () => {
       scopeView.paused = !scopeView.paused;
       setPressed($("scope-pause"), scopeView.paused);
@@ -1974,7 +1980,7 @@
         $("callsign").hidden = false;
       }
       await bindCw(config.callsign || "");
-      showSpectrumPlaceholder(config.radioScope);
+      showSpectrumPlaceholder(config.radioScope, config.audio?.rx);
     } catch (error) {
       notify(error.status === 401 ? "Token no valido." : error.message);
       return;
