@@ -947,13 +947,42 @@
   }
 
   function updateScopeVisibility() {
-    const show = audio.on && Boolean(audio.hello?.rx);
+    const show = rfScopeReady || (audio.on && Boolean(audio.hello?.rx));
     $("scope").hidden = !show;
     $("spectrum-note").hidden = show;
     // Without audio the card collapses to one short row with its action.
     $("spectrum").classList.toggle("collapsed", !show);
     $("spectrum-audio").hidden = audio.on;
-    if (show) startScope(); else stopScope();
+    if (show && !rfScopeReady) startScope(); else stopScope();
+  }
+
+  async function pollRfSpectrum() {
+    try {
+      if (document.hidden || scopeView.paused) return;
+      const { frame } = await api("api/spectrum");
+      rfScopeReady = Boolean(frame);
+      updateScopeVisibility();
+      if (!frame) {
+        setText($("spectrum-note"), "Esperando espectro RF de SDRangel.");
+        return;
+      }
+      const line = $("scope-line");
+      scopeView.renderer ||= Spectrum.createRenderer(line, $("scope-fall"));
+      scopeView.lut ||= Spectrum.colorLut(scopeView.map);
+      scopeView.frame = null;
+      scopeView.renderer.draw({
+        columnsDb: Spectrum.resampleRow(frame.levels, 1, frame.levels.length, line.width),
+        floorDb: scopeView.floorDb, ceilDb: scopeView.ceilDb,
+        axis: { startHz: frame.startHz, endHz: frame.endHz, rf: true }, lut: scopeView.lut
+      });
+      setText($("scope-axis"), "SDRangel · Espectro RF");
+    } catch {
+      rfScopeReady = false;
+      updateScopeVisibility();
+      setText($("spectrum-note"), "Espectro RF de SDRangel no disponible.");
+    } finally {
+      setTimeout(pollRfSpectrum, 250);
+    }
   }
 
   function startScope() {
@@ -967,6 +996,7 @@
   }
 
   const Spectrum = window.SpectrumCore;
+  let rfScopeReady = false;
   const scopeView = { paused: false, map: "heat", lut: null, renderer: null, floorDb: -100, ceilDb: -20, spanHz: 0, frame: null };
 
   // Bounded display: one row every 40 ms (25 fps) at the fixed canvas size; paused keeps the last picture.
@@ -1981,6 +2011,7 @@
       }
       await bindCw(config.callsign || "");
       showSpectrumPlaceholder(config.radioScope, config.audio?.rx);
+      if (config.rfSpectrum === "sdrangel") void pollRfSpectrum();
     } catch (error) {
       notify(error.status === 401 ? "Token no valido." : error.message);
       return;

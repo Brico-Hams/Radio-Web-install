@@ -220,7 +220,7 @@ function validateRadios(input, catalog) {
   const seen = new Set();
   return input.map(item => {
     if (!item || typeof item !== "object" || Array.isArray(item)) throw fail("Radio no valida.");
-    for (const key of Object.keys(item)) if (!["id", "external", "model", "path", "baud", "setConf", "audioInput", "profile"].includes(key)) throw fail(`Campo de radio no admitido: ${key}`);
+    for (const key of Object.keys(item)) if (!["id", "external", "model", "path", "baud", "setConf", "audioInput", "profile", "sdrangelSpectrumPort"].includes(key)) throw fail(`Campo de radio no admitido: ${key}`);
     if (typeof item.id !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(item.id) || seen.has(item.id)) throw fail("Identificador de radio no valido o repetido.");
     seen.add(item.id);
     let radio;
@@ -246,6 +246,11 @@ function validateRadios(input, catalog) {
       const profile = findStationRadio(item.profile, catalog);
       if (!profile || (radio.external ? profile.bridge === false : profile.hamlibModel !== radio.model || profile.usb === false)) throw fail("Perfil de radio no valido.");
       radio.profile = profile.id;
+    }
+    if (item.sdrangelSpectrumPort !== undefined) {
+      const port = item.sdrangelSpectrumPort;
+      if (!Number.isInteger(port) || port < 1024 || port > 65535) throw fail("Puerto de espectro SDRangel no valido.");
+      radio.sdrangelSpectrumPort = port;
     }
     if (item.audioInput !== undefined) {
       if (typeof item.audioInput !== "string" || !AUDIO_DEVICE.test(item.audioInput)) throw fail("Nombre de dispositivo de audio no valido (maximo 128 caracteres, sin comillas ni saltos de linea).");
