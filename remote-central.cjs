@@ -33,14 +33,16 @@ const { findRadio } = require("./remote-catalog.cjs");
 const { createRotor, RotorError } = require("./remote-rotor.cjs");
 
 // SDRangel Spectrum Server, 36-byte little-endian header followed by Float32 power bins.
-function parseSdrangelSpectrum(bytes) {
+function parseSdrangelSpectrum(bytes, offsetHz = 0) {
   const b = Buffer.from(bytes);
   if (b.length < 36 || b.length > 36 + 16384 * 4) return null;
-  const center = Number(b.readBigInt64LE(0));
+  const sourceCenter = Number(b.readBigInt64LE(0));
+  if (!Number.isSafeInteger(sourceCenter) || sourceCenter < 0 || !Number.isSafeInteger(offsetHz)) return null;
+  const center = sourceCenter + offsetHz;
   const size = b.readUInt32LE(24);
   const span = b.readUInt32LE(28);
   const flags = b.readUInt32LE(32);
-  if (!Number.isSafeInteger(center) || center < 0 || !span || size < 2 || b.length !== 36 + size * 4 || (flags & ~1)) return null;
+  if (!Number.isSafeInteger(center) || center < span / 2 || center + span / 2 > Number.MAX_SAFE_INTEGER || !span || size < 2 || b.length !== 36 + size * 4 || (flags & ~1)) return null;
   const bins = Math.min(size, 1024);
   const levels = Array.from({ length: bins }, (_, i) => {
     let peak = -160;
@@ -169,6 +171,11 @@ function validateRadios(radios) {
       profile.rtlIqPort = radio.rtlIqPort;
     }
     if (radio.sdrppServer === true) profile.sdrppServer = true;
+    if (radio.sdrangelRfOffsetHz !== undefined) {
+      const offset = radio.sdrangelRfOffsetHz;
+      if (!Number.isSafeInteger(offset) || Math.abs(offset) > 100_000_000_000) throw new Error("Desplazamiento RF no valido.");
+      profile.sdrangelRfOffsetHz = offset;
+    }
     if (radio.sdrangelSpectrumPort !== undefined) {
       const port = radio.sdrangelSpectrumPort;
       if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("Puerto de espectro SDRangel no valido.");
@@ -594,7 +601,7 @@ function createCentral(options = {}) {
   const configured = (Array.isArray(options.radios) ? options.radios : stored.radios ?? []).filter(radio => radio && stationOf.has(radio.id));
   const supervised = new Set(configured.map(radio => radio.id));
   const spectrumFeeds = new Map(configured.filter(radio => radio.sdrangelSpectrumPort)
-    .map(radio => [radio.id, { port: radio.sdrangelSpectrumPort, socket: null, frame: null, at: 0 }]));
+    .map(radio => [radio.id, { port: radio.sdrangelSpectrumPort, offsetHz: radio.sdrangelRfOffsetHz, socket: null, frame: null, at: 0 }]));
 
   function spectrumFrame(feed) {
     if (!feed.socket) {
@@ -604,7 +611,7 @@ function createCentral(options = {}) {
       ws.binaryType = "arraybuffer";
       ws.addEventListener("message", event => {
         if (!(event.data instanceof ArrayBuffer)) return;
-        const frame = parseSdrangelSpectrum(event.data);
+        const frame = parseSdrangelSpectrum(event.data, feed.offsetHz);
         if (frame) { feed.frame = frame; feed.at = Date.now(); }
       });
       ws.addEventListener("error", () => ws.close(), { once: true });

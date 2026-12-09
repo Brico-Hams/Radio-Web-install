@@ -220,7 +220,7 @@ function validateRadios(input, catalog) {
   const seen = new Set();
   return input.map(item => {
     if (!item || typeof item !== "object" || Array.isArray(item)) throw fail("Radio no valida.");
-    for (const key of Object.keys(item)) if (!["id", "external", "model", "path", "baud", "setConf", "audioInput", "profile", "sdrangelSpectrumPort", "rtlIqPort", "sdrppServer"].includes(key)) throw fail(`Campo de radio no admitido: ${key}`);
+    for (const key of Object.keys(item)) if (!["id", "external", "model", "path", "baud", "setConf", "audioInput", "profile", "sdrangelSpectrumPort", "sdrangelRfOffsetHz", "rtlIqPort", "sdrppServer"].includes(key)) throw fail(`Campo de radio no admitido: ${key}`);
     if (typeof item.id !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(item.id) || seen.has(item.id)) throw fail("Identificador de radio no valido o repetido.");
     seen.add(item.id);
     let radio;
@@ -254,6 +254,11 @@ function validateRadios(input, catalog) {
     if (item.sdrppServer !== undefined) {
       if (typeof item.sdrppServer !== "boolean") throw fail("Configuracion SDR++ no valida.");
       radio.sdrppServer = item.sdrppServer;
+    }
+    if (item.sdrangelRfOffsetHz !== undefined) {
+      const offset = item.sdrangelRfOffsetHz;
+      if (!Number.isSafeInteger(offset) || Math.abs(offset) > 100_000_000_000) throw fail("Desplazamiento RF no valido.");
+      radio.sdrangelRfOffsetHz = offset;
     }
     if (item.sdrangelSpectrumPort !== undefined) {
       const port = item.sdrangelSpectrumPort;
@@ -797,7 +802,7 @@ function createController(options = {}) {
       }
       if (input.audioInput) entry.audioInput = input.audioInput;
       const saved = existing.find(value => value.id === entry.id);
-      for (const key of ["rtlIqPort", "sdrangelSpectrumPort", "sdrppServer"]) {
+      for (const key of ["rtlIqPort", "sdrangelSpectrumPort", "sdrangelRfOffsetHz", "sdrppServer"]) {
         const value = Object.hasOwn(input, key) ? input[key] : saved?.[key];
         if (value !== undefined && value !== null) entry[key] = value;
       }

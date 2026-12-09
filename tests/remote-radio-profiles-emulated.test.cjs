@@ -67,7 +67,7 @@ test("perfiles CAT y cliente emparejado controlan radios emuladas sin emitir", {
   const controller = createController({ configDir: dir });
   controller.configureAdminRadio({ radioId: "hf", profile: "hamlib-3060", transport: "usb", endpoint: "COM7" }, () => {});
   controller.configureAdminRadio({ radioId: "vhf", profile: "quansheng-uv-k5", transport: "bridge", endpoint: "127.0.0.1:4543" }, () => store.addRadio(stationId, "vhf"));
-  controller.configureAdminRadio({ radioId: "qmx", profile: "qrplabs-qmx", transport: "usb", endpoint: "COM8", audioInput: "QMX USB", rtlIqPort: 12345, sdrangelSpectrumPort: 8887, sdrppServer: true }, () => store.addRadio(stationId, "qmx"));
+  controller.configureAdminRadio({ radioId: "qmx", profile: "qrplabs-qmx", transport: "usb", endpoint: "COM8", audioInput: "QMX USB", rtlIqPort: 12345, sdrangelSpectrumPort: 8887, sdrangelRfOffsetHz: 9750000000, sdrppServer: true }, () => store.addRadio(stationId, "qmx"));
   const radios = loadStationConfig(dir).radios;
   const iqConnections = [];
   const spectrum = new EventTarget();
@@ -180,14 +180,14 @@ test("perfiles CAT y cliente emparejado controlan radios emuladas sin emitir", {
   assert.equal((await call("/api/spectrum?radio=qmx")).body.frame, null);
   const bins = new ArrayBuffer(44);
   const fft = new DataView(bins);
-  fft.setBigInt64(0, 7074000n, true);
+  fft.setBigInt64(0, 739700000n, true);
   fft.setUint32(24, 2, true);
   fft.setUint32(28, 48000, true);
   fft.setFloat32(36, -90, true);
   fft.setFloat32(40, -42, true);
   spectrum.dispatchEvent(new MessageEvent("message", { data: bins }));
   assert.deepEqual((await call("/api/spectrum?radio=qmx")).body.frame,
-    { startHz: 7050000, endHz: 7098000, levels: [-90, -42] });
+    { startHz: 10489676000, endHz: 10489724000, levels: [-90, -42] });
   assert.equal((await call("/api/spectrum?radio=vhf")).status, 404);
   const listed = (await call("/api/v2/stations")).body.stations[0];
   assert.deepEqual(listed.radioStates.find(radio => radio.id === "qmx").iq, ["rtl0", "sdrpp"]);

@@ -124,6 +124,8 @@
         <input id="radio-iq-port" type="number" min="1024" max="65535">
         <label for="radio-spectrum-port">Puerto local de espectro SDRangel</label>
         <input id="radio-spectrum-port" type="number" min="1024" max="65535">
+        <label for="radio-spectrum-offset">Desplazamiento RF del espectro (Hz)</label>
+        <input id="radio-spectrum-offset" type="number" min="-100000000000" max="100000000000" step="1" placeholder="0">
         <label><input id="radio-sdrpp" type="checkbox"> SDR++ Server local (puerto 5259)</label>
         <button id="radio-add" type="button">Guardar radio</button>
         <button id="radio-new" type="button" hidden>Nueva radio</button>
