@@ -143,3 +143,9 @@ Pasaron 106 pruebas locales, incluidas las regresiones de integración. También
 Hamlib 4.7.2 y rotctld están instalados. FFmpeg 9.0.2 incluye libopus. Se verificó la resolución de satellite.js. El paquete opcional serialport para los puentes nativos no está instalado. La consulta al registro npm devolvió ENOTFOUND. No se detectaron COM ni binarios SDRangel/SDR++ en PATH. Los procesos y radios en servicio no se modificaron.
 
 El descubrimiento de binarios conserva Hamlib independiente como primera opción salvo el caso TH-D75. En Windows, ahora aprovecha el rigctld instalado con WSJT-X como alternativa si no encuentra Hamlib independiente.
+
+### Hardware detectado tras conectar las radios
+
+Windows enumeró el FTX-1 en COM7 Enhanced, el puerto HRI en COM6, el QMX+ en COM26 y dos adaptadores CH340 en COM9 y COM20. La configuración de cuatro radios asigna COM20 al (tr)uSDX y un puente rigctld al MD-9600. Se validó la sintaxis de esta configuración con el agente. La configuración activa leída en station-test solo incluye el MD-9600.
+
+Se intentaron, con DTR y RTS desactivados, las consultas CAT de lectura FA en el FTX-1, VN en el QMX+ e ID en el (tr)uSDX. Windows denegó abrir COM7, COM26 y COM20 en el entorno de ejecución. La prueba TCP de lectura de frecuencia al puente MD-9600 devolvió EACCES. PnP identifica los dispositivos de audio USB, pero FFmpeg DirectShow en esta sesión no anunció entradas de audio. Quedan pendientes las lecturas CAT reales y la captura física. No se reinició la estación ni se solicitó PTT.
