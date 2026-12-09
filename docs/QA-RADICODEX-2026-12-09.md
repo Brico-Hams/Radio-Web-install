@@ -161,3 +161,11 @@ La repetición de cuatro suites con menos concurrencia produjo 182 pruebas aprob
 ### Verificación de FT2 con el audio del banco Decodium
 
 La consola remota muestra FT2. Se mantuvo la trama de recepción existente tras verificar que decodifica el WAV de 12 kHz y 3,75 s del banco BricoHams/OpenWebRX+ para Decodium (ft2_261004_120015.wav, SHA-256 2583c7771dd411ad71266e311655ffe9cfc2cb5be97ad2a05c1a470be3938309). El worker del agente recuperó CQ EA5KAO IM98 a 1234 Hz. Pasaron 14 pruebas del decodificador e integración. Esta evidencia cubre el audio de referencia y el flujo de recepción. Falta comparar distintas versiones de WSJT-X Improved y Decodium con más capturas.
+
+### Modos digitales en la consola
+
+La consola Digitales recibe BPSK31, BPSK63, BPSK125 y RTTY desde el audio de la radio. El agente decodifica FT8, FT4 y FT2. Pasaron 14 pruebas del módulo de texto, incluidas las dos velocidades PSK añadidas con ruido y desplazamiento de portadora.
+
+La matriz de referencia para ampliar cobertura incluye WSPR, FST4/FST4W, JT4/JT9/JT65, Q65 y MSK144 de WSJT-X, y QPSK, Olivia, Contestia, MFSK, DominoEX, THOR y MT63 del ecosistema fldigi. Además, deben evaluarse Packet/APRS, SSTV, FreeDV y sistemas digitales de voz y datos como integraciones separadas. Estos modos adicionales todavía no aparecen como decodificadores operativos en la consola.
+
+Referencias [WSJT-X](https://wsjt.sourceforge.io/wsjtx-main_en.html) · [tabla de modos fldigi](https://www.w1hkj.org/FldigiHelp/mode_table_page.html).

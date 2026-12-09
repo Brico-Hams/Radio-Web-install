@@ -1469,7 +1469,7 @@
 
   function renderDigital() {
     const mode = $("digital-mode").value;
-    $("digital-psk").hidden = mode !== "bpsk31";
+    $("digital-psk").hidden = !mode.startsWith("bpsk");
     $("digital-rtty").hidden = mode !== "rtty";
     setPressed($("digital-toggle"), digital.on);
     setText($("digital-toggle"), digital.on ? "Detener decodificador" : "Activar decodificador");
