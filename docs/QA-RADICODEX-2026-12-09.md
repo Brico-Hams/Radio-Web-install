@@ -149,3 +149,11 @@ El descubrimiento de binarios conserva Hamlib independiente como primera opción
 Windows enumeró el FTX-1 en COM7 Enhanced, el puerto HRI en COM6, el QMX+ en COM26 y dos adaptadores CH340 en COM9 y COM20. La configuración de cuatro radios asigna COM20 al (tr)uSDX y un puente rigctld al MD-9600. Se validó la sintaxis de esta configuración con el agente. La configuración activa leída en station-test solo incluye el MD-9600.
 
 Se intentaron, con DTR y RTS desactivados, las consultas CAT de lectura FA en el FTX-1, VN en el QMX+ e ID en el (tr)uSDX. Windows denegó abrir COM7, COM26 y COM20 en el entorno de ejecución. La prueba TCP de lectura de frecuencia al puente MD-9600 devolvió EACCES. PnP identifica los dispositivos de audio USB, pero FFmpeg DirectShow en esta sesión no anunció entradas de audio. Quedan pendientes las lecturas CAT reales y la captura física. No se reinició la estación ni se solicitó PTT.
+
+### Repetición funcional del banco completo
+
+Sobre e105d998 se intentaron las 118 suites de npm test, con un límite inicial de 35 segundos por archivo. El barrido registró 76 aprobadas, 18 fallidas y 24 que agotaron el plazo. Entre las aprobadas figuran la integración emulada agente–escritorio, el selector Android, CAT, permisos, FT4/FT2, ADIF y el espectro. Los fallos registrados corresponden a pruebas que necesitan sockets, con errores EACCES, fallo de handshake o espera de conexión. Los timeouts se contabilizan aparte porque no establecen por sí solos la causa.
+
+Pasaron otras ocho comprobaciones seleccionadas del registro de rutas, interfaz, traducciones e inventario Hamlib. Al repetir el acceso físico, COM7, COM26 y COM20 seguían visibles pero Windows denegó abrirlos. No se emitieron órdenes CAT ni se activó el PTT desde esta sesión.
+
+La repetición de cuatro suites con menos concurrencia produjo 182 pruebas aprobadas y cuatro fallos. Tres fallos reproducen el bloqueo TCP. El cuarto detectó secciones ausentes en las traducciones de la guía de estación. Se incorporó el commit de traducciones ya disponible y pasaron las tres comprobaciones seleccionadas de paridad documental, interfaz y rutas después del cambio.
