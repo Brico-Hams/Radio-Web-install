@@ -1,6 +1,6 @@
 "use strict";
-// FT8 receive-only decoder of the remote shack agent. It takes the 12 kHz mono s16le RX PCM that remote-audio.cjs taps
-// from the one ffmpeg capture (ffmpeg does the resampling), places it by UTC time into 15 s FT8 slots, and decodes each
+// Receive-only FTx decoder of the remote shack agent. It takes 12 kHz mono s16le RX PCM from remote-audio.cjs,
+// places it into UTC-aligned slots for the selected mode and decodes each
 // closed slot with ftx-core.js inside a worker_thread. The queue is bounded: a slot is dropped rather than letting the
 // decoder fall behind. Off by default; only the authenticated owner switches it on (remote-agent.cjs, POST /api/ftx).
 // Licence rule of data/ftx-ldpc174.json: no robotic or unattended QSOs. This module only lists decodes: it has no
@@ -12,6 +12,8 @@ const SLOT_MS = 15_000;
 const SLOT_SAMPLES = SAMPLE_RATE * 15;
 // Shortest buffer ftx-core.decodeFt8 accepts (one full FT8 frame).
 const MIN_SLOT_SAMPLES = 151_680;
+const MODES = { ft8: { ms: SLOT_MS, min: MIN_SLOT_SAMPLES }, ft4: { ms: 7500, min: 60480 }, ft2: { ms: 3750, min: 30240 } };
+const isMode = value => typeof value === "string" && Object.hasOwn(MODES, value);
 const QUEUE_MAX = 1;
 const DECODES_MAX = 100;
 const DECODE_WORK_MS = 12_000;
@@ -22,9 +24,9 @@ const RESYNC_MS = 1000;
 if (!isMainThread && workerData && workerData.ftxWorker) {
   const core = require("./ftx-core.js");
   const ldpc = core.loadLdpc();
-  parentPort.on("message", ({ id, samples }) => {
+  parentPort.on("message", ({ id, samples, mode }) => {
     try {
-      const results = core.decodeFt8(samples, { ldpc, maxWorkMs: DECODE_WORK_MS });
+      const results = core.decodeFtx(mode, samples, { ldpc, maxWorkMs: DECODE_WORK_MS });
       parentPort.postMessage({ id, ok: true, results });
     } catch (error) {
       parentPort.postMessage({ id, ok: false, error: String(error && error.code || "DECODE_FAILED") });
@@ -46,6 +48,9 @@ function createFtx(options = {}) {
   const clearTimer = options.clearTimer || clearTimeout;
 
   let enabled = false;
+  let mode = "ft8";
+  let slotMs = SLOT_MS;
+  let slotSamples = SLOT_SAMPLES;
   let unsubscribe = null;
   let tickTimer = null;
   let slot = null;
@@ -62,7 +67,7 @@ function createFtx(options = {}) {
   const stats = { slots: 0, dropped: 0, skipped: 0, errors: 0 };
 
   function startSlot(index) {
-    slot = { index, samples: new Float32Array(SLOT_SAMPLES), filled: 0 };
+    slot = { index, samples: new Float32Array(slotSamples), filled: 0 };
   }
 
   function closeSlot() {
@@ -70,8 +75,8 @@ function createFtx(options = {}) {
     slot = null;
     if (!closed) return;
     lastClosed = closed.index;
-    if (closed.filled < MIN_SLOT_SAMPLES) { stats.skipped += 1; return; }
-    enqueue({ utcMs: closed.index * SLOT_MS, samples: closed.samples });
+    if (closed.filled < MODES[mode].min) { stats.skipped += 1; return; }
+    enqueue({ utcMs: closed.index * slotMs, samples: closed.samples });
   }
 
   function enqueue(job) {
@@ -133,7 +138,7 @@ function createFtx(options = {}) {
       next();
     }, decodeTimeoutMs);
     watchdog.unref?.();
-    try { ensureWorker().postMessage({ id: busy.id, samples: job.samples }, [job.samples.buffer]); }
+    try { ensureWorker().postMessage({ id: busy.id, samples: job.samples, mode }, [job.samples.buffer]); }
     catch (error) {
       log(`FT8: ${error.message}`);
       stats.errors += 1;
@@ -167,16 +172,16 @@ function createFtx(options = {}) {
     let done = 0;
     while (done < count) {
       const t = anchorMs + ((totalSamples + done) * 1000) / SAMPLE_RATE;
-      const index = Math.floor(t / SLOT_MS);
+      const index = Math.floor(t / slotMs);
       // Late bytes of a slot already closed by tick() carry nothing the decoder needs.
       if (index <= lastClosed && (!slot || slot.index !== index)) {
-        const skip = Math.min(count - done, Math.max(1, Math.ceil(((index + 1) * SLOT_MS - t) * SAMPLE_RATE / 1000)));
+        const skip = Math.min(count - done, Math.max(1, Math.ceil(((index + 1) * slotMs - t) * SAMPLE_RATE / 1000)));
         done += skip;
         continue;
       }
       if (!slot || slot.index !== index) { closeSlot(); startSlot(index); }
-      const offset = Math.min(SLOT_SAMPLES - 1, Math.max(0, Math.round(((t - index * SLOT_MS) * SAMPLE_RATE) / 1000)));
-      const take = Math.min(count - done, SLOT_SAMPLES - offset);
+      const offset = Math.min(slotSamples - 1, Math.max(0, Math.round(((t - index * slotMs) * SAMPLE_RATE) / 1000)));
+      const take = Math.min(count - done, slotSamples - offset);
       for (let k = 0; k < take; k += 1) slot.samples[offset + k] = bytes.readInt16LE((done + k) * 2) / 32768;
       slot.filled += take;
       done += take;
@@ -185,7 +190,7 @@ function createFtx(options = {}) {
   }
 
   function tick() {
-    if (enabled && slot && now() >= (slot.index + 1) * SLOT_MS) closeSlot();
+    if (enabled && slot && now() >= (slot.index + 1) * slotMs) closeSlot();
   }
 
   function reset() {
@@ -202,7 +207,15 @@ function createFtx(options = {}) {
     dropWorker();
   }
 
-  function enable(on) {
+  function enable(on, selected = mode) {
+    if (!isMode(selected)) return false;
+    if (selected !== mode) {
+      reset();
+      Object.assign(stats, { slots: 0, dropped: 0, skipped: 0, errors: 0 });
+      mode = selected;
+      slotMs = MODES[mode].ms;
+      slotSamples = SAMPLE_RATE * slotMs / 1000;
+    }
     if (on === enabled) return enabled;
     if (on) {
       if (!audio || !audio.rx) return false;
@@ -225,8 +238,9 @@ function createFtx(options = {}) {
     return {
       enabled,
       available: Boolean(audio && audio.rx),
-      modes: { ft8: true, ft4: false },
-      slotSeconds: SLOT_MS / 1000,
+      mode,
+      modes: { ft8: true, ft4: true, ft2: true },
+      slotSeconds: slotMs / 1000,
       decodes: decodes.map(row => ({ ...row })),
       stats: { ...stats, queued: queue.length, busy: Boolean(busy) }
     };
@@ -236,5 +250,5 @@ function createFtx(options = {}) {
 }
 
 module.exports = {
-  createFtx, SAMPLE_RATE, SLOT_MS, SLOT_SAMPLES, MIN_SLOT_SAMPLES, QUEUE_MAX, DECODES_MAX, DECODE_TIMEOUT_MS
+  createFtx, isMode, SAMPLE_RATE, SLOT_MS, SLOT_SAMPLES, MIN_SLOT_SAMPLES, QUEUE_MAX, DECODES_MAX, DECODE_TIMEOUT_MS
 };

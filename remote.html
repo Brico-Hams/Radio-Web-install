@@ -347,14 +347,19 @@
       </div>
       <p id="digital-status" class="hint" role="status" aria-live="polite">Decodificador apagado.</p>
       <pre id="digital-text" class="digital-text" translate="no" role="log" aria-label="Texto decodificado" aria-live="off"></pre>
-      <h3 class="panel-title">FT8 (solo recepcion)</h3>
-      <p class="hint">El agente decodifica en ranuras de 15 s el audio de recepcion de la radio. Nunca transmite ni responde por si solo.</p>
+      <h3 class="panel-title">FT8, FT4 y FT2 Legacy</h3>
+      <p class="hint">Decodificación del audio de recepción de la radio seleccionada.</p>
       <div class="cw-actions">
+        <label for="ftx-mode">Modo digital</label>
+        <select id="ftx-mode">
+          <option value="ft8">FT8</option>
+          <option value="ft4">FT4</option>
+          <option value="ft2">FT2 Legacy</option>
+        </select>
         <button id="ftx-toggle" type="button" class="toggle" aria-pressed="false">Activar FT8</button>
       </div>
       <p id="ftx-status" class="hint" role="status" aria-live="polite">FT8 apagado.</p>
       <p class="hint"><span>Ranuras decodificadas:</span> <span id="ftx-slots">0</span> · <span>Ranuras descartadas:</span> <span id="ftx-dropped">0</span></p>
-      <p class="hint">FT4: todavia no disponible.</p>
       <p id="ftx-clock-warning" class="hint" role="alert" hidden></p>
       <div class="ftx-wrap">
         <table class="ftx-table">

@@ -80,13 +80,13 @@ La consola v2 obtiene las radios asignadas antes de consultar el estado CAT. En 
 
 El banco local cubre cuatro opciones de radio, el cambio de equipo, la liberación de control y el bloqueo de cambio con PTT solicitado. La estación en servicio y la configuración guardada de cuatro radios requieren una comprobación separada en el móvil físico.
 
-El decodificador FT8 de recepción y el importador ADIF pasaron sus comprobaciones locales por separado. La carga remota de ADIF con aislamiento por operador sigue pendiente. FT4 y FT2 no están cableados al decodificador remoto. Para aceptar el QMX+ queda comprobar Digi y la ruta USB de audio con el equipo físico.
+El decodificador FT8 de recepción y el importador ADIF pasaron sus comprobaciones locales por separado. La carga remota de ADIF con aislamiento por operador sigue pendiente. El estado del decodificador se amplía en la sección FT4 y FT2 Legacy. Para aceptar el QMX+ queda comprobar Digi y la ruta USB de audio con el equipo físico.
 
 ### Digitales y espectro en el cliente v2
 
 La consola de escritorio y la integrada en Android consultan el decodificador FT8 de la radio seleccionada. El rol Escucha puede ver las decodificaciones. El rol Control RX puede arrancar o detener el decodificador de esa radio cuando dispone de audio RX.
 
-La cascada usa el audio recibido de la radio seleccionada. Se puede ajustar la escala de audio a la banda de paso o a un máximo de 1, 2 o 3 kHz. El control de audio del espectro indica si falta configurar una entrada RX. La implementación actual sigue midiendo audio de banda de paso. Quedan pendientes el panadapter RF/IQ nativo, FT4, FT2, el ADIF por operador y Digi/USB con un QMX+ físico.
+La cascada usa el audio recibido de la radio seleccionada. Se puede ajustar la escala de audio a la banda de paso o a un máximo de 1, 2 o 3 kHz. El control de audio del espectro indica si falta configurar una entrada RX. La implementación actual sigue midiendo audio de banda de paso. La cobertura posterior de RF, FT4 y FT2 figura en sus secciones. Queda la prueba de Digi/USB con un QMX+ físico.
 
 ### ADIF por operador y banco Digi/USB
 
@@ -101,3 +101,7 @@ Fuentes de conexión [manual avanzado FTX-1](https://www.yaesu.com/Files/4CB893D
 Para el banco multirradio, habilita Spectrum Server en SDRangel con escucha en 127.0.0.1. Añade el puerto en el objeto de la radio correspondiente en la configuración de estación (por ejemplo `"sdrangelSpectrumPort": 8887`). La consola v2 obtiene la FFT de ese receptor a través del agente y presenta el eje de frecuencia RF. La ruta de espectro requiere permiso Escucha en esa radio. El banco emulado verifica el encaminamiento, los límites RF y la denegación tras retirar permisos.
 
 La primera integración transporta FFT, no muestras I/Q. Quedan pendientes el cliente del protocolo SDR++ Server, el flujo I/Q, el control remoto del dispositivo SDRangel y el PTT desde el cliente SDR. El espectro nuevo usa el servidor WebSocket documentado por SDRangel [formato de la FFT](https://github.com/f4exb/sdrangel/blob/master/sdrgui/gui/spectrum.md).
+
+### FT4 y FT2 Legacy en recepción remota
+
+En la pestaña Digitales se puede escoger FT8, FT4 o FT2 Legacy. El agente usa ranuras UTC de 15, 7,5 o 3,75 segundos para la radio seleccionada. Cambiar de modo descarta las muestras y resultados del modo anterior. FT2 usa el perfil Legacy implementado en Android. En FT4 y FT2 se usa el decodificador base de una pasada. La validación reproduce una trama GFSK con ruido en el worker de recepción, comprueba el mensaje, la frecuencia y DT, y verifica el cambio de modo desde la API emulada. Queda probar señales de radio reales.
