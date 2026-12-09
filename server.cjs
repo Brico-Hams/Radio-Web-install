@@ -201,6 +201,8 @@ const server = http.createServer(async (request, response) => {
       if (request.url === "/api/remote-client/enroll") result = await client.enroll(body.link, { label: body.label });
       else if (request.url === "/api/remote-client/enroll-state") result = await client.enrollState(body.agentId);
       else if (request.url === "/api/remote-client/address") { client.updateAddress(body.agentId, { host: body.host, port: body.port }); result = { ok: true }; }
+      else if (request.url === "/api/remote-client/iq/start") result = await client.startIqBridge(body.agentId, body.radio, body.mode);
+      else if (request.url === "/api/remote-client/iq/stop") { client.stopIqBridge(); result = { ok: true }; }
       else if (request.url === "/api/remote-client/remove") { await client.remove(body.agentId); result = { ok: true }; }
       else { sendJson(response, 404, { error: "No encontrado." }); return; }
       sendJson(response, 200, result);

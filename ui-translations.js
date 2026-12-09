@@ -3,6 +3,9 @@
   // Exact Spanish source text, followed by US English, French and German.
   // Hardware identifiers, confirmation tokens and imported user data are not translated.
   const entries = [
+    ["Puerto local I/Q RTL-TCP","Local RTL-TCP I/Q port","Port local I/Q RTL-TCP","Lokaler RTL-TCP-I/Q-Port"],
+    ["Puerto local de espectro SDRangel","Local SDRangel spectrum port","Port local du spectre SDRangel","Lokaler SDRangel-Spektrumport"],
+    ["SDR++ Server local (puerto 5259)","Local SDR++ Server (port 5259)","Serveur SDR++ local (port 5259)","Lokaler SDR++ Server (Port 5259)"],
     ["El puente CAT solo admite control RX y consulta del estado PTT.","The CAT bridge only supports RX control and reading PTT status.","La passerelle CAT permet uniquement la commande RX et la lecture de l’état PTT.","Die CAT-Brücke unterstützt nur RX-Steuerung und das Abfragen des PTT-Status."],
     ["Fabricante","Manufacturer","Fabricant","Hersteller"],
     ["Familia","Family","Famille","Familie"],

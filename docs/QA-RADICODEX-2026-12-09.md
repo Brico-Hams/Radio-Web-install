@@ -105,3 +105,11 @@ La primera integración transporta FFT, no muestras I/Q. Quedan pendientes el cl
 ### FT4 y FT2 Legacy en recepción remota
 
 En la pestaña Digitales se puede escoger FT8, FT4 o FT2 Legacy. El agente usa ranuras UTC de 15, 7,5 o 3,75 segundos para la radio seleccionada. Cambiar de modo descarta las muestras y resultados del modo anterior. FT2 usa el perfil Legacy implementado en Android. En FT4 y FT2 se usa el decodificador base de una pasada. La validación reproduce una trama GFSK con ruido en el worker de recepción, comprueba el mensaje, la frecuencia y DT, y verifica el cambio de modo desde la API emulada. Queda probar señales de radio reales.
+
+### Puentes I/Q para SDRangel y SDR++
+
+En Administración, sección Radios, se puede configurar el puerto local I/Q RTL-TCP de SDRangel y el puerto de su espectro. Para SDR++ Server se activa la casilla de la radio y el agente se conecta al puerto 5259 del propio host. Los procesos de SDRangel y SDR++ Server se ejecutan por separado y deben estar ligados a loopback. RadiCodex autentica y reenvía el tráfico del receptor seleccionado.
+
+En Estaciones remotas del cliente de escritorio, abre Radios y pulsa I/Q RTL-TCP o SDR++ Server. Introduce el host y puerto local mostrados en la fuente compatible del cliente SDR. El agente exige Escucha para RTL0 y Control RX para el flujo bidireccional de SDR++ y cierra las conexiones al revocar el permiso. RTL0 solo pasa la cabecera y las muestras hacia el cliente. El modo SDR++ transporta el protocolo nativo, con una conexión por backend.
+
+El banco automatizado emula ambos orígenes, comprueba los puertos, la cabecera RTL0 fragmentada, el flujo de comandos SDR++ y el cierre por revocación. Falta validar la interoperabilidad con los dos programas instalados y con una radio física. El PTT sigue en la ruta CAT de RadiCodex y esta versión del puente no lo integra en los clientes SDR.

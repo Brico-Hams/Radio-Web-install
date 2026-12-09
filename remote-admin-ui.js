@@ -279,6 +279,9 @@
     $("radio-lan-port").value = port;
     $("radio-baud").value = connection?.baud || profile?.baud || "";
     $("radio-audio").value = connection?.audioInput || "";
+    $("radio-iq-port").value = connection?.rtlIqPort || "";
+    $("radio-spectrum-port").value = connection?.sdrangelSpectrumPort || "";
+    $("radio-sdrpp").checked = connection?.sdrppServer === true;
     renderRadioTransport();
     (editingRadio ? $("radio-profile") : $("radio-id")).focus();
   }
@@ -343,7 +346,10 @@
       await api("POST", "/api/admin/radio-config", {
         stationId: $("radio-station").value, radioId, profile, transport, endpoint,
         ...(transport === "usb" && baud !== undefined ? { baud } : {}),
-        audioInput: $("radio-audio").value.trim()
+        audioInput: $("radio-audio").value.trim(),
+        rtlIqPort: $("radio-iq-port").value ? Number($("radio-iq-port").value) : null,
+        sdrangelSpectrumPort: $("radio-spectrum-port").value ? Number($("radio-spectrum-port").value) : null,
+        sdrppServer: $("radio-sdrpp").checked
       });
       selectRadio("", "", null);
       await refresh();
