@@ -169,3 +169,11 @@ La consola Digitales recibe BPSK31, BPSK63, BPSK125 y RTTY desde el audio de la 
 La matriz de referencia para ampliar cobertura incluye WSPR, FST4/FST4W, JT4/JT9/JT65, Q65 y MSK144 de WSJT-X, y QPSK, Olivia, Contestia, MFSK, DominoEX, THOR y MT63 del ecosistema fldigi. Además, deben evaluarse Packet/APRS, SSTV, FreeDV y sistemas digitales de voz y datos como integraciones separadas. Estos modos adicionales todavía no aparecen como decodificadores operativos en la consola.
 
 Referencias [WSJT-X](https://wsjt.sourceforge.io/wsjtx-main_en.html) · [tabla de modos fldigi](https://www.w1hkj.org/FldigiHelp/mode_table_page.html).
+
+### Recepción mediante los decodificadores de WSJT-X
+
+La consola Digitales ofrece WSPR, FST4, FST4W, JT4A, JT9A, JT65A, Q65A y MSK144 cuando el agente encuentra los ejecutables correspondientes. Puede encontrarlos en RADICODEX_WSJTX_BIN o en PATH. En Windows también se prueba la instalación local de WSJT-X. Las ventanas iniciales son 60 s para FST4, JT4A, JT9A, JT65A y Q65A, 120 s para WSPR y FST4W, y 15 s para MSK144. El agente usa WAV privados de una ventana y arranca jt9 o wsprd con argumentos fijos, desde el worker de recepción.
+
+Los programas instalados recuperaron los mensajes de las muestras FST4, FST4W y Q65 generadas por los simuladores de WSJT-X. Para WSPR, JT4A, JT9A, JT65A y MSK144 se verificó la ejecución con audio de silencio. Queda validar la decodificación con señales representativas de estos cinco modos. QPSK, Olivia, Contestia, MFSK, DominoEX, THOR y MT63 todavía requieren un motor de texto integrado en la consola.
+
+Referencia [guía WSJT-X](https://wsjt.sourceforge.io/wsjtx-main_en.html) · [manual wsprd](https://manpages.ubuntu.com/manpages/tenacious/man1/wsprd.1.html).
