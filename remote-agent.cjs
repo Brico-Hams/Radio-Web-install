@@ -2261,7 +2261,8 @@ function createRemoteAgent(options = {}) {
       catch (error) { send(response, error.status || 400, { error: error.message }); return; }
       if (typeof body?.enabled !== "boolean" || (body.mode !== undefined && !isFtxMode(body.mode))) { send(response, 400, { error: "Estado no valido." }); return; }
       if (body.enabled && !audio.rx) { send(response, 503, { error: "Audio de recepcion no disponible." }); return; }
-      ftx.enable(body.enabled, body.mode);
+      if (body.enabled && !ftx.enable(true, body.mode)) { send(response, 503, { error: "Decodificador no disponible." }); return; }
+      if (!body.enabled) ftx.enable(false, body.mode);
       send(response, 200, ftx.snapshot());
       return;
     }
@@ -2934,7 +2935,11 @@ function createRemoteAgent(options = {}) {
         else if (route === "POST /api/ftx" && (typeof body?.enabled !== "boolean" || (body.mode !== undefined && !isFtxMode(body.mode)))) send(captured, 400, { error: "Estado no valido." });
         else if (route === "POST /api/ftx" && body.enabled && !audio.rx) send(captured, 503, { error: "Audio de recepcion no disponible." });
         else {
-          if (route === "POST /api/ftx") ftx.enable(body.enabled, body.mode);
+          if (route === "POST /api/ftx" && body.enabled && !ftx.enable(true, body.mode)) {
+            send(captured, 503, { error: "Decodificador no disponible." });
+            return;
+          }
+          if (route === "POST /api/ftx" && !body.enabled) ftx.enable(false, body.mode);
           send(captured, 200, ftx.snapshot());
         }
       } else if (route.startsWith("GET") || route === "POST /api/heartbeat") {

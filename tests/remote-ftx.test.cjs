@@ -342,3 +342,14 @@ test("registration: static route, service worker, page, translations and build l
     assert.ok(row && row.length === 4, key);
   }
 });
+
+test("WSJT-X CLI output keeps weak-signal messages and audio frequency", () => {
+  const { parseDecoderOutput } = require("../remote-ftx.cjs");
+  const jt9 = "1200 -10  0.1 1500 :  K1ABC W9XYZ EN37                      q3 \r\n<DecodeFinished> 0 1 0";
+  assert.deepEqual(parseDecoderOutput(jt9, "q65"), [
+    { snrDb: -10, dtSeconds: 0.1, frequencyHz: 1500, text: "K1ABC W9XYZ EN37" }
+  ]);
+  assert.deepEqual(parseDecoderOutput("1200 -12 0.2 0.001500 0 K1JT FN20 37", "wspr"), [
+    { snrDb: -12, dtSeconds: 0.2, frequencyHz: 1500, text: "K1JT FN20 37" }
+  ]);
+});

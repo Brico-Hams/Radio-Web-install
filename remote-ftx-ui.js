@@ -62,6 +62,8 @@
       const on = Boolean(info && info.enabled);
       toggle.setAttribute("aria-pressed", String(on));
       if (modeSelect) {
+        for (const option of modeSelect.options) option.disabled = info?.modes?.[option.value] === false;
+        if (modeSelect.selectedOptions[0]?.disabled) modeSelect.value = info?.mode || "ft8";
         modeSelect.disabled = !info || info.available === false || info.controlAllowed === false || on;
         if (on || !modeSelect.value) modeSelect.value = info?.mode || "ft8";
       }
