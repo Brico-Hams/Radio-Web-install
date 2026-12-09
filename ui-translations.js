@@ -3,6 +3,7 @@
   // Exact Spanish source text, followed by US English, French and German.
   // Hardware identifiers, confirmation tokens and imported user data are not translated.
   const entries = [
+    ["Desplazamiento RF del espectro (Hz)", "Spectrum RF offset (Hz)", "Décalage RF du spectre (Hz)", "HF-Versatz des Spektrums (Hz)"],
     ["Puerto local I/Q RTL-TCP","Local RTL-TCP I/Q port","Port local I/Q RTL-TCP","Lokaler RTL-TCP-I/Q-Port"],
     ["Puerto local de espectro SDRangel","Local SDRangel spectrum port","Port local du spectre SDRangel","Lokaler SDRangel-Spektrumport"],
     ["SDR++ Server local (puerto 5259)","Local SDR++ Server (port 5259)","Serveur SDR++ local (port 5259)","Lokaler SDR++ Server (Port 5259)"],

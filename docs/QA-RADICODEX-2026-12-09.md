@@ -113,3 +113,7 @@ En Administración, sección Radios, se puede configurar el puerto local I/Q RTL
 En Estaciones remotas del cliente de escritorio, abre Radios y pulsa I/Q RTL-TCP o SDR++ Server. Introduce el host y puerto local mostrados en la fuente compatible del cliente SDR. El agente exige Escucha para RTL0 y Control RX para el flujo bidireccional de SDR++ y cierra las conexiones al revocar el permiso. RTL0 solo pasa la cabecera y las muestras hacia el cliente. El modo SDR++ transporta el protocolo nativo, con una conexión por backend.
 
 El banco automatizado emula ambos orígenes, comprueba los puertos, la cabecera RTL0 fragmentada, el flujo de comandos SDR++ y el cierre por revocación. Falta validar la interoperabilidad con los dos programas instalados y con una radio física. El PTT sigue en la ruta CAT de RadiCodex y esta versión del puente no lo integra en los clientes SDR.
+
+### QO-100 con SDRangel
+
+En Administración, sección Radios, el campo Desplazamiento RF del espectro (Hz) suma un desplazamiento al eje del panadapter. Si SDRangel ya muestra la frecuencia de bajada, se deja vacío o a cero. Si entrega la frecuencia intermedia, se usa la diferencia `RF de bajada - IF del SDR` medida para la instalación. Una señal de referencia sirve para verificar la corrección. El campo solo cambia las etiquetas RF del panadapter. La sintonía CAT y el flujo I/Q conservan sus frecuencias originales. La revisión local emula una trama de IF centrada en 739,7 MHz y comprueba su representación a 10 489,7 MHz con el desplazamiento del banco.
