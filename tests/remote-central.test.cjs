@@ -42,7 +42,7 @@ function harness(extra = {}) {
   let port = 41000;
   const sup = central.createSupervisor({
     radios: radioList(["r1"]), configDir: dir, fork, log: () => {}, pickFreePort: async () => ++port,
-    backoffMinMs: 5, backoffMaxMs: 20, stopGraceMs: 60, stopExitMs: 60, leftoverGraceMs: 20, leftoverWaitMs: 400, ...extra
+    backoffMinMs: 5, backoffMaxMs: 20, stopGraceMs: 60, stopExitMs: 60, leftoverGraceMs: 20, leftoverWaitMs: 400, releasePtt: async () => true, ...extra
   });
   const cleanup = () => fs.rmSync(dir, { recursive: true, force: true });
   return { sup, forks, dir, cleanup, pidFile: path.join(dir, "remote-central.pids.json") };
@@ -293,6 +293,24 @@ test("setConf is forwarded to the radio child and an invalid one rejects the rad
   for (const bad of ["a=b c", "x;y", "evil=1", "-T 0.0.0.0", "dtr_state=OFF;calc", "dtr_state", "dtr_state=OFF,dtr_state=ON", "", { dtr_state: "O FF" }, { rts_state: ["OFF"] }, 5]) {
     assert.throws(() => central.createSupervisor({ radios: [{ ...radioList(["r1"])[0], setConf: bad }], configDir: os.tmpdir() }), /setConf/, JSON.stringify(bad));
   }
+});
+
+test("audioInput is forwarded as --audio-input only when set and an unsafe one rejects the radio", async () => {
+  const withAudio = harness({ radios: [{ ...radioList(["r1"])[0], audioInput: "USB Audio CODEC" }] });
+  await withAudio.sup.start();
+  assert.equal(flag(withAudio.forks[0].args, "--audio-input"), "USB Audio CODEC");
+  assert.equal(parseRadioArgs(withAudio.forks[0].args).audioInput, "USB Audio CODEC");
+  await withAudio.sup.stop();
+  withAudio.cleanup();
+  const plain = harness();
+  await plain.sup.start();
+  assert.ok(!plain.forks[0].args.includes("--audio-input"));
+  await plain.sup.stop();
+  plain.cleanup();
+  for (const bad of ["", 'a"b', "a\nb", "x".repeat(129), 5]) {
+    assert.throws(() => central.createSupervisor({ radios: [{ ...radioList(["r1"])[0], audioInput: bad }], configDir: os.tmpdir() }), /Radio r1: dispositivo de audio/, JSON.stringify(bad));
+  }
+  assert.doesNotThrow(() => central.createSupervisor({ radios: [{ id: "r1", external: "127.0.0.1:4532", audioInput: "Mic" }], configDir: os.tmpdir() }));
 });
 
 test("an orphaned rigctld is recorded, killed after verification and before the radio restarts", async () => {
@@ -546,9 +564,9 @@ test("an external radio gets no port, no rigctld arguments, no PID entry and is 
   h.cleanup();
 });
 
-test("the hung-child kill documents the PTT requirement for later phases", () => {
+test("the hung-child kill releases the PTT out of process first", () => {
   const source = fs.readFileSync(path.join(__dirname, "..", "remote-central.cjs"), "utf8");
-  assert.match(source, /Before TX can ever open \(later phase\), a hung agent must get PTT off over loopback before its rigctld is killed\./);
+  assert.match(source, /The PTT is released out of process once per hang, then the agent is killed whatever the result\./);
 });
 
 // Real child processes, but only a fake that speaks IPC: no rigctld, no serial port, no radio.

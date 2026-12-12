@@ -1536,7 +1536,7 @@
       if (!settingsView.list.length) setText($("settings-note"), "Esta radio no tiene protocolo de ajustes remoto con fuente documentada.");
       renderSettings();
       notify("");
-    } catch (error) { notify(error.message); }
+    } catch (error) { if (error.status !== 404) notify(error.message); }
   }
 
   async function readSetting(setting, output) {
@@ -1698,7 +1698,7 @@
     try {
       const stored = await api("api/cw/memories");
       if (Array.isArray(stored?.memories) && stored.memories.length === 8) memories = stored.memories;
-    } catch (error) { notify(error.message); }
+    } catch (error) { if (error.status !== 404) notify(error.message); }
     const expand = template => template.replace(/\{(CALL|MYCALL|RST|NR)\}/g, (_, key) => ({
       CALL: $("cw-call").value, MYCALL: callsign, RST: $("cw-rst").value, NR: $("cw-nr").value
     })[key].trim().toUpperCase());
@@ -1786,7 +1786,7 @@
 
     async function refresh() {
       try { renderQso(await api("api/qso")); }
-      catch (error) { fail(error); }
+      catch (error) { if (error.status !== 404) fail(error); }
     }
 
     $("qso-fill").addEventListener("click", () => {

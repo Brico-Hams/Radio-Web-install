@@ -34,6 +34,8 @@ const MESSAGES = Object.freeze({
   CLIENT_REVOKED: "The client is revoked",
   CLIENT_NOT_SUSPENDED: "The client is not suspended",
   STATION_NOT_FOUND: "The station does not exist",
+  RADIO_INVALID: "The radio identifier is not valid",
+  RADIO_EXISTS: "The radio is already registered",
   LIMIT_REACHED: "The access store has reached its limit",
   ID_UNAVAILABLE: "A new identifier could not be created"
 });
@@ -360,6 +362,19 @@ function createAccessStore({
       const station = findStation(state, stationId);
       check(isResourceKey(radioId) && station.radios.includes(radioId));
       return { radioId, ...structuredClone((isResourceKey(radioId) && Object.hasOwn(station.radioResources ?? {}, radioId) ? station.radioResources[radioId] : { resources: null, isolated: false })) };
+    },
+
+    // Admin-only: registers a radio id in a station with no permission for anyone, so every operator is denied until the admin grants it.
+    addRadio(stationId, radioId) {
+      check(isRadioId(radioId), "RADIO_INVALID");
+      commit(next => {
+        const station = findStation(next, stationId);
+        check(!next.stations.some(other => other.radios.includes(radioId)), "RADIO_EXISTS");
+        check(station.radios.length < LIMITS.radios, "LIMIT_REACHED");
+        station.radios.push(radioId);
+        next.audit.push({ event: "radio-added", at: now(), stationId: station.id });
+        return [];
+      });
     },
 
     // Admin-only: nothing but the PC's admin code calls this.

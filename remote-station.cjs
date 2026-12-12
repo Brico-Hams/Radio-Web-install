@@ -209,19 +209,31 @@ function validateRadios(input) {
   const seen = new Set();
   return input.map(item => {
     if (!item || typeof item !== "object" || Array.isArray(item)) throw fail("Radio no valida.");
-    for (const key of Object.keys(item)) if (!["id", "model", "path", "baud", "setConf"].includes(key)) throw fail(`Campo de radio no admitido: ${key}`);
+    for (const key of Object.keys(item)) if (!["id", "external", "model", "path", "baud", "setConf", "audioInput"].includes(key)) throw fail(`Campo de radio no admitido: ${key}`);
     if (typeof item.id !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(item.id) || seen.has(item.id)) throw fail("Identificador de radio no valido o repetido.");
     seen.add(item.id);
-    if (!Number.isInteger(item.model) || item.model < 1 || item.model > 99999) throw fail("Modelo Hamlib no valido.");
-    if (!isValidPort(item.path)) throw fail("Puerto serie de la radio no valido.");
-    const radio = { id: item.id, model: item.model, path: item.path };
-    if (item.baud !== undefined) {
+    let radio;
+    if (item.external !== undefined) {
+      if (["model", "path", "baud", "setConf"].some(key => item[key] !== undefined)) throw fail("Una radio con rigctld externo no lleva modelo, puerto, velocidad ni ajustes.");
+      const error = require("./remote-radio-agent.cjs").externalEndpointError(item.external);
+      if (error) throw fail(error);
+      radio = { id: item.id, external: item.external };
+    } else {
+      if (!Number.isInteger(item.model) || item.model < 1 || item.model > 99999) throw fail("Modelo Hamlib no valido.");
+      if (!isValidPort(item.path)) throw fail("Puerto serie de la radio no valido.");
+      radio = { id: item.id, model: item.model, path: item.path };
+    }
+    if (item.baud !== undefined && item.external === undefined) {
       if (!Number.isInteger(item.baud) || item.baud < 300 || item.baud > 4_000_000) throw fail("Velocidad no valida.");
       radio.baud = item.baud;
     }
-    if (item.setConf !== undefined) {
+    if (item.setConf !== undefined && item.external === undefined) {
       if (typeof item.setConf !== "string" || !/^[A-Za-z0-9_=,.-]{1,120}$/.test(item.setConf)) throw fail("Ajuste de la radio no valido.");
       radio.setConf = item.setConf;
+    }
+    if (item.audioInput !== undefined) {
+      if (typeof item.audioInput !== "string" || !AUDIO_DEVICE.test(item.audioInput)) throw fail("Nombre de dispositivo de audio no valido (maximo 128 caracteres, sin comillas ni saltos de linea).");
+      if (item.audioInput.trim()) radio.audioInput = item.audioInput.trim();
     }
     return radio;
   });
@@ -471,13 +483,19 @@ function createManaged({ name, command, args, spawn, log, backoff, now = Date.no
 
 // The radios the central supervises. A single configured radio takes the id the access store already uses for it.
 function centralRadios(config, plan, configDir) {
-  if (config.radios) return plan.radios;
+  if (config.radios) {
+    let registered = null;
+    try { registered = JSON.parse(fs.readFileSync(path.join(configDir, "remote-access.json"), "utf8")).stations.flatMap(station => station.radios); } catch { /* the central reports it */ }
+    const unknown = registered ? plan.radios.map(radio => radio.id).filter(id => !registered.includes(id)) : [];
+    if (unknown.length) throw fail(`Estas radios no están en ninguna estación: ${unknown.join(", ")}. En esta versión solo se usan las radios registradas al activar el modo multioperador.`, 409);
+    return plan.radios;
+  }
   let known = [];
   try { known = JSON.parse(fs.readFileSync(path.join(configDir, "remote-access.json"), "utf8")).stations.flatMap(station => station.radios); } catch { /* the central reports it */ }
   const id = known.includes(config.radio) || known.length !== 1 ? config.radio : known[0];
   return plan.radios.map(radio => {
     const { setConf, ...rest } = radio;
-    return { ...rest, id, ...(setConf ? { setConf } : {}) };
+    return { ...rest, id, ...(setConf ? { setConf } : {}), ...(config.audio?.input ? { audioInput: config.audio.input } : {}) };
   });
 }
 
@@ -750,7 +768,7 @@ function createController(options = {}) {
       // The one-time code for the first PIN goes to the console and to a private file in the config dir (the admin
       // server writes it): never to a log or a response.
       const onSetupCode = code => console.log(`BricoHams: código de un solo uso para crear el PIN de administración (solo este PC): ${code} (también en ${path.join(configDir, "admin-setup-code.txt")})`);
-      const server = require("./remote-admin.cjs").createAdminServer({ configDir, controller: this, port, onSetupCode });
+      const server = require("./remote-admin.cjs").createAdminServer({ configDir, controller: this, port, onSetupCode, onStopStation: options.onStopRequest });
       await server.start();
       admin = server;
       adminUrl = `http://127.0.0.1:${port}/`;
@@ -928,9 +946,12 @@ async function runHeadless(argv = process.argv.slice(2)) {
   if (!args.headless) throw new Error("Uso: node remote-station.cjs --headless [--config-dir <dir>] [--setup-port <puerto>] [--admin]");
   const configDir = args.configDir || defaultConfigDir();
   const log = message => console.log(`[station] ${message}`);
-  const controller = createController({ configDir, log, mode: "station" });
+  const controller = createController({ configDir, log, mode: "station", onStopRequest: () => shutdown() });
   let setup = null;
+  let stopping = false;
   const shutdown = async () => {
+    if (stopping) return;
+    stopping = true;
     await setup?.close().catch(() => {});
     await controller.adminStop().catch(() => {});
     await controller.stop().catch(() => {});
@@ -956,13 +977,14 @@ async function runHeadless(argv = process.argv.slice(2)) {
   return controller;
 }
 
-if (require.main === module) {
-  runHeadless().catch(error => { console.error(error.message); process.exit(1); });
-}
-
 module.exports = {
   isValidPort, isValidNetAddress, findHamlibBinary, parseWindowsPnp, parseByIdLinks, parseByIdListing, readSysfsIds, listLinuxPorts,
   annotatePorts, detectPorts, validateConfig, loadStationConfig, writeStationConfig, redactConfig, rigctldArgs, rotctldArgs, buildPlan,
   createManaged, createStation, createController, handleRemoteApi, createSetupServer, pinAuthorizer, generatePin, parseHeadlessArgs,
   runHeadless, WINDOWS_PNP_COMMAND, SETUP_PORT, DEFAULT_AGENT_PORT, CONFIG_FILE
 };
+
+// After module.exports: the central and radio agent require this file back while the headless station starts.
+if (require.main === module) {
+  runHeadless().catch(error => { console.error(error.message); process.exit(1); });
+}

@@ -81,11 +81,18 @@ function createControlTable({ now } = {}) {
     if (blocked.delete(radioId)) emit({ type: "unblocked", radioId });
   }
 
+  // Blocks a radio without a holder (restart restore, or a kill whose PTT release was not confirmed).
+  function restoreBlocked(radioId) {
+    if (blocked.has(radioId)) return;
+    blocked.add(radioId);
+    emit({ type: "blocked", radioId });
+  }
+
   function onChange(fn) {
     if (typeof fn === "function") listeners.push(fn);
   }
 
-  return { claim, holder, radioOf, beginSwitch, finishRelease, drop, isBlocked, clearBlocked, onChange };
+  return { claim, holder, radioOf, beginSwitch, finishRelease, drop, isBlocked, clearBlocked, restoreBlocked, onChange };
 }
 
 module.exports = { createControlTable, RADIO_STATES };

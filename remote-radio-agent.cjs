@@ -11,7 +11,7 @@ const { isValidPort, findHamlibBinary } = require("./remote-station.cjs");
 const FLAGS = Object.freeze({
   "--radio-id": "radioId", "--config-dir": "configDir", "--rigctld-port": "rigctldPort", "--radio-model": "radioModel",
   "--rigctld-model": "rigModel", "--rigctld-device": "rigDevice", "--rigctld-baud": "rigBaud",   "--rigctld-set-conf": "rigSetConf",
-    "--rigctld-external": "rigExternal", "--remote-activity": "remoteActivity"
+    "--rigctld-external": "rigExternal", "--remote-activity": "remoteActivity", "--audio-input": "audioInput"
 });
 
 // Only these serial/PTT keys may reach `--set-conf`; values are plain tokens, so nothing can add a flag or a second argument.
@@ -45,16 +45,16 @@ const intIn = (text, min, max) => {
 const HOSTNAME = /^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/;
 const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 
-// Only this machine or the local network: "localhost", 127.0.0.0/8, RFC1918 and link-local 169.254/16 IPv4 literals.
+// Only this machine or the local network: "localhost", 127.0.0.0/8, RFC1918, link-local 169.254/16 and the RadioFoundry radio net 12.0.0.0/8 IPv4 literals.
 function isLocalExternalHost(host) {
   if (host.toLowerCase() === "localhost") return true;
   const quad = IPV4.exec(host);
   if (!quad || !net.isIPv4(host) || quad.slice(1).some(octet => /^0\d/.test(octet))) return false;
   const [a, b] = quad.slice(1).map(Number);
-  return a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254);
+  return a === 127 || a === 10 || a === 12 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254);
 }
 
-const EXTERNAL_HOST_ERROR = "--rigctld-external solo admite localhost o una dirección IPv4 de esta máquina o de la red local (127.x, 10.x, 172.16-31.x, 192.168.x, 169.254.x).";
+const EXTERNAL_HOST_ERROR = "--rigctld-external solo admite localhost o una dirección IPv4 de esta máquina o de la red local (127.x, 10.x, 172.16-31.x, 192.168.x, 169.254.x, 12.x (radios RadioFoundry por red USB)).";
 
 // "host:port" of an external rigctld (e.g. wfview's). IPv4 literal or "localhost" on this machine or the local network; no IPv6. Returns null when invalid.
 function parseExternalEndpoint(text) {
@@ -100,11 +100,13 @@ function parseRadioArgs(argv) {
   // Set by the supervisor when the previous child of this radio ended with remote TX activity (agent TX, an unconfirmed stop or a lease):
   // only then may the new child send the PTT stop at startup. Otherwise the PTT may be in-person TX and is left alone.
   const remoteActivity = args.remoteActivity === "1";
+  if (args.audioInput !== undefined && (args.audioInput.length < 1 || args.audioInput.length > 128 || /[\u0000-\u001f\u007f"'`]/.test(args.audioInput))) throw new Error("--audio-input no válido.");
+  const audioInput = args.audioInput;
   if (args.rigExternal !== undefined) {
     if (["rigctldPort", "rigModel", "rigDevice", "rigBaud", "rigSetConf"].some(key => args[key] !== undefined)) throw new Error("--rigctld-external no se combina con las opciones de rigctld propio.");
     const endpoint = parseExternalEndpoint(args.rigExternal);
     if (endpoint === null) throw new Error(externalEndpointError(args.rigExternal));
-    return { radioId: args.radioId, configDir: args.configDir, rigctldHost: endpoint.host, rigctldPort: endpoint.port, radioModel: args.radioModel, rigctld: null, remoteActivity };
+    return { radioId: args.radioId, configDir: args.configDir, rigctldHost: endpoint.host, rigctldPort: endpoint.port, radioModel: args.radioModel, rigctld: null, remoteActivity, audioInput };
   }
   const port = intIn(args.rigctldPort, 1024, 65535);
   if (port === null) throw new Error("--rigctld-port no válido.");
@@ -126,7 +128,7 @@ function parseRadioArgs(argv) {
     }
     rigctld = { model, device: args.rigDevice, baud, setConf };
   }
-  return { radioId: args.radioId, configDir: args.configDir, rigctldHost: "127.0.0.1", rigctldPort: port, radioModel: args.radioModel, rigctld, remoteActivity };
+  return { radioId: args.radioId, configDir: args.configDir, rigctldHost: "127.0.0.1", rigctldPort: port, radioModel: args.radioModel, rigctld, remoteActivity, audioInput };
 }
 
 // Always listens on 127.0.0.1 only.
@@ -159,6 +161,7 @@ function runRadioAgent({ argv, ipc, exit, extra = {}, spawnProcess = spawn, find
   const agent = createRemoteAgent({
     role: "radio", radioId: parsed.radioId, configDir: parsed.configDir, rigctldHost: parsed.rigctldHost, rigctldPort: parsed.rigctldPort, ipc,
     radio: entry ?? undefined, radioCat: entry?.cat, radioScope: entry?.scope, remoteActivity: parsed.remoteActivity,
+    audio: { input: parsed.audioInput || "", output: "" },
     onExit: () => { stopRigctld(); exit(0); },
     ...extra
   });

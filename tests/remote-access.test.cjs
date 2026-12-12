@@ -756,6 +756,23 @@ test("record lookups never copy the whole store", t => {
   assert.ok(copied.at(-1).clients, "the mock must see a full copy");
 });
 
+test("addRadio registers a radio with no permissions, rejects duplicates, bad ids, unknown stations and the limit", t => {
+  const env = withClients(t);
+  env.store.addRadio(env.sta, "md9600");
+  assert.deepEqual(env.store.data().stations[0].radios, ["main", "md9600"]);
+  assert.deepEqual(env.json().audit.at(-1), { event: "radio-added", at: T0, stationId: env.sta });
+  // The operator's permission covers only "main": the new radio grants nothing, to any client.
+  for (const client of [env.a, env.b]) assert.equal(env.store.permissionOf(client.id, env.sta, "md9600"), null);
+  assert.deepEqual(env.open().data().stations[0].radios, ["main", "md9600"]);
+  assert.throws(() => env.store.addRadio(env.sta, "md9600"), { code: "RADIO_EXISTS" });
+  assert.throws(() => env.store.addRadio(env.sta, "main"), { code: "RADIO_EXISTS" });
+  for (const bad of ["", "a b", "x".repeat(65), "__proto__", "constructor", 5, null]) assert.throws(() => env.store.addRadio(env.sta, bad), { code: "RADIO_INVALID" }, String(bad));
+  assert.throws(() => env.store.addRadio("sta_0000000000000000", "other"), { code: "STATION_NOT_FOUND" });
+  for (let i = env.store.data().stations[0].radios.length; i < 32; i += 1) env.store.addRadio(env.sta, `r${i}`);
+  assert.throws(() => env.store.addRadio(env.sta, "overflow"), { code: "LIMIT_REACHED" });
+  assert.equal(env.store.data().stations[0].radios.length, 32);
+});
+
 test("radioResources rejects prototype-like keys, and setRadioResources writes an audit entry", t => {
   const env = setup(t);
   for (const key of ["__proto__", "constructor", "prototype"]) {

@@ -48,6 +48,15 @@ test("accessories and rotors are denied by default, and only the stops answer", 
   } finally { await env.cleanup(); }
 });
 
+test("GET /api/rotor answers 503 rotor_not_configured when the central has no rotor", LIMIT, async () => {
+  const env = await startCentral(THREE_RADIOS_TWO_STATIONS);
+  try {
+    const reply = await env.get("/api/rotor?radio=s1r1", env.a);
+    assert.equal(reply.status, 503);
+    assert.equal(reply.json.error, "rotor_not_configured");
+  } finally { await env.cleanup(); }
+});
+
 test("only a client holding control of a radio of the group moves its rotor or changes a plug", LIMIT, withEnv({ resources: SPLIT }, async env => {
   const listener = env.addClient({ control: false });
   assert.equal((await rotor(env, env.a, MOVE, "s1r1")).status, 403, "no control held yet");

@@ -19,6 +19,24 @@ test("3 radios in 2 stations: one control per radio and one radio per client", L
   assert.equal((await env.claim(env.b, "s2r1")).status, 200);
 }));
 
+test("GET /api/config reports RX audio only for a radio with an audio input", LIMIT, withEnv({ ...THREE_RADIOS_TWO_STATIONS, audioInputs: { s1r1: "USB Audio CODEC" } }, async env => {
+  assert.deepEqual((await env.get("/api/config?radio=s1r1", env.a)).json.audio, { rx: true, tx: false });
+  assert.deepEqual((await env.get("/api/config?radio=s1r2", env.a)).json.audio, { rx: false, tx: false });
+}));
+
+test("a route the central does not offer is 404 not_offered for an enrolled client", LIMIT, withEnv(THREE_RADIOS_TWO_STATIONS, async env => {
+  const reply = await env.call("GET", "/api/cw/memories", { token: env.a.token });
+  assert.equal(reply.status, 404);
+  assert.equal(reply.json.error, "not_offered");
+}));
+
+test("without ?radio= the single configured radio answers even if more are registered", LIMIT, async () => {
+  const one = await startCentral({ ...THREE_RADIOS_TWO_STATIONS, configured: ["s1r1"] });
+  try { assert.equal((await one.get("/api/state", one.a)).status, 200); } finally { await one.cleanup(); }
+  const both = await startCentral({ ...THREE_RADIOS_TWO_STATIONS, configured: ["s1r1", "s1r2"] });
+  try { assert.equal((await both.get("/api/state", both.a)).status, 400); } finally { await both.cleanup(); }
+});
+
 test("a client with two sessions still controls one radio", LIMIT, withEnv(THREE_RADIOS_TWO_STATIONS, async env => {
   const second = { ...env.a, token: env.login(env.a) };
   assert.notEqual(second.token, env.a.token);
@@ -263,6 +281,6 @@ test("killing the central releases every PTT within 2 s and the radios restart u
   assert.equal((await env.claim(env.a, "s1r1")).status, 200);
 }));
 
-test("route tables: the central adds only the claim route", () => {
-  assert.deepEqual(Object.keys(CENTRAL_ROUTES).filter(route => !(route in V2_ROUTES)), ["POST /api/v2/control/claim"]);
+test("route tables: the central adds only the claim and rotor status routes", () => {
+  assert.deepEqual(Object.keys(CENTRAL_ROUTES).filter(route => !(route in V2_ROUTES)), ["GET /api/rotor", "POST /api/v2/control/claim"]);
 });

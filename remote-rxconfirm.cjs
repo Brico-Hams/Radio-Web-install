@@ -27,7 +27,11 @@ async function confirmRx(readOnce, { now = () => performance.now(), readTimeoutM
       ]);
     } finally { clearTimeout(timer); }
     const took = now() - began;
-    if (value === undefined || took > readTimeoutMs) { streak = 0; last = "slow"; }
+    if (value === undefined || took > readTimeoutMs) {
+      streak = 0;
+      // A read cut short only by the end of the window says nothing about the radio: keep the earlier reason.
+      if (took > readTimeoutMs || limit >= readTimeoutMs) last = "slow";
+    }
     else if (value === true) {
       streak += 1;
       if (streak >= 2) return { ok: true };
