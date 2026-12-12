@@ -7,8 +7,21 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-MODES = ("CW", "SSB", "USB", "LSB", "AM", "FM", "RTTY", "FT8", "FT4")
+# Digital modes accepted by the station logbook. These are QSO labels; adding
+# a label does not claim that a decoder or transmitter for that mode is built in.
+MODES = (
+    "CW", "SSB", "USB", "LSB", "AM", "FM", "RTTY",
+    "FT8", "FT4", "FT2", "MSK144", "JTMS", "FSK441", "JT6M",
+    "ISCAT", "JT65", "Q65", "PI4", "JT4", "JT9", "FREEDV",
+)
 _MAX_SQLITE_INTEGER = 2**63 - 1
+_ADIF_MODE_SUBMODE = {
+    "FT2": ("MFSK", "FT2"),
+    "FT4": ("MFSK", "FT4"),
+    "JTMS": ("MFSK", "JTMS"),
+    "Q65": ("MFSK", "Q65"),
+    "FREEDV": ("DIGITALVOICE", "FREEDV"),
+}
 
 
 @dataclass(frozen=True)
@@ -95,6 +108,15 @@ def _adif_field(name: str, value: str) -> str:
     return f"<{name}:{len(value)}>{value}"
 
 
+def _adif_mode_fields(mode: str) -> list[str]:
+    if mode in _ADIF_MODE_SUBMODE:
+        adif_mode, submode = _ADIF_MODE_SUBMODE[mode]
+        return [_adif_field("MODE", adif_mode), _adif_field("SUBMODE", submode)]
+    if mode in ("USB", "LSB"):
+        return [_adif_field("MODE", "SSB"), _adif_field("SUBMODE", mode)]
+    return [_adif_field("MODE", mode)]
+
+
 def export_adif(database: Path, *, max_records: int | None = None) -> str:
     if max_records is not None and (type(max_records) is not int or max_records < 1):
         raise ValueError("El límite de exportación debe ser un entero positivo.")
@@ -106,24 +128,21 @@ def export_adif(database: Path, *, max_records: int | None = None) -> str:
         timestamp = datetime.fromisoformat(qso.started_at)
         frequency = f"{qso.frequency_hz // 1_000_000}.{qso.frequency_hz % 1_000_000:06d}"
         frequency = frequency.rstrip("0").rstrip(".")
-        mode = "SSB" if qso.mode in ("USB", "LSB") else "MFSK" if qso.mode == "FT4" else qso.mode
         fields = [
             _adif_field("CALL", qso.call),
             _adif_field("QSO_DATE", timestamp.strftime("%Y%m%d")),
             _adif_field("TIME_ON", timestamp.strftime("%H%M%S")),
             _adif_field("FREQ", frequency),
-            _adif_field("MODE", mode),
+            *_adif_mode_fields(qso.mode),
         ]
-        if qso.mode != mode:
-            fields.append(_adif_field("SUBMODE", qso.mode))
         records.append(" ".join(fields) + " <EOR>")
     return (
-        _adif_field("ADIF_VER", "3.1.4")
+        _adif_field("ADIF_VER", "3.1.8")
         + " "
         + _adif_field("PROGRAMID", "BricoHam")
-        + " <EOH>\n"
-        + "\n".join(records)
-        + "\n"
+        + " <EOH>\\n"
+        + "\\n".join(records)
+        + "\\n"
     )
 
 
