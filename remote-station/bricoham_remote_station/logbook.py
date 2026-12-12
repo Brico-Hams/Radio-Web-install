@@ -141,8 +141,8 @@ def export_adif(database: Path, *, max_records: int | None = None) -> str:
         + " "
         + _adif_field("PROGRAMID", "BricoHam")
         + " <EOH>\\n"
-        + "\\n".join(records)
-        + "\\n"
+        + "\n".join(records)
+        + "\n"
     )
 
 
