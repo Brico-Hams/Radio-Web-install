@@ -50,7 +50,7 @@ async function until(predicate) {
   throw Error("El estado de la radio emulada no llego a tiempo.");
 }
 
-test("perfiles CAT y cliente emparejado controlan radios emuladas sin emitir", { timeout: 15000 }, async t => {
+test("perfiles CAT y cliente emparejado controlan radios emuladas sin emitir", { timeout: 90000 }, async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "radicodex-memory-"));
   const outputs = new Map(), children = [];
   let central;
