@@ -59,6 +59,8 @@ und danach das rohe, bei `0x0300C000` gelinkte Image. Sie ist weder verschlüsse
 
 ## Schritt 0: Sicherung
 
+[DM-32UV-Sicherungsprüfung öffnen](../../../dm32-backup.html)
+
 Sichere vor jeder Firmware beide Flash-Speicher. Sie enthalten die **Kalibrierung RX/TX**
 und den ALPU-Schlüssel, die für jedes Funkgerät einzigartig sind:
 
