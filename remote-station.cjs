@@ -58,20 +58,26 @@ function hamlibDirs(platform, env, fsImpl) {
 function findHamlibBinary(name, { platform = process.platform, env = process.env, fsImpl = fs, model } = {}) {
   if (!/^(?:rigctld|rotctld)$/.test(name)) throw new Error("Binario Hamlib no admitido.");
   const p = platform === "win32" ? path.win32 : path.posix;
-  if (name === "rigctld" && model === 2059 && platform === "win32") {
-    // The stand-alone 4.7.2 package predates the TH-D75 backend.
+  function findWsjtxRigctld() {
+    if (name !== "rigctld" || platform !== "win32") return null;
     const dirs = [env.RADICODEX_WSJTX_BIN, "C:/HamRadio/wsjtx/bin"];
     for (const dir of dirs.filter(value => typeof value === "string" && p.isAbsolute(value))) {
       const candidate = p.join(dir, "rigctld-wsjtx.exe");
-      try { if (fsImpl.statSync(candidate).isFile()) return candidate; } catch { /* use standard Hamlib */ }
+      try { if (fsImpl.statSync(candidate).isFile()) return candidate; } catch { /* try the next installation */ }
     }
+    return null;
+  }
+  // The standalone 4.7.2 package predates the TH-D75 backend.
+  if (model === 2059) {
+    const wsjtx = findWsjtxRigctld();
+    if (wsjtx) return wsjtx;
   }
   const file = platform === "win32" ? `${name}.exe` : name;
   for (const dir of hamlibDirs(platform, env, fsImpl)) {
     const candidate = p.join(dir, file);
     try { if (fsImpl.statSync(candidate).isFile()) return candidate; } catch { /* keep looking */ }
   }
-  return null;
+  return findWsjtxRigctld();
 }
 
 // ---- Serial detection (parsers are pure; nothing ever opens a port) ----
@@ -220,7 +226,7 @@ function validateRadios(input, catalog) {
   const seen = new Set();
   return input.map(item => {
     if (!item || typeof item !== "object" || Array.isArray(item)) throw fail("Radio no valida.");
-    for (const key of Object.keys(item)) if (!["id", "external", "model", "path", "baud", "setConf", "audioInput", "profile"].includes(key)) throw fail(`Campo de radio no admitido: ${key}`);
+    for (const key of Object.keys(item)) if (!["id", "external", "model", "path", "baud", "setConf", "audioInput", "profile", "sdrangelSpectrumPort", "sdrangelRfOffsetHz", "rtlIqPort", "sdrppServer"].includes(key)) throw fail(`Campo de radio no admitido: ${key}`);
     if (typeof item.id !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(item.id) || seen.has(item.id)) throw fail("Identificador de radio no valido o repetido.");
     seen.add(item.id);
     let radio;
@@ -246,6 +252,24 @@ function validateRadios(input, catalog) {
       const profile = findStationRadio(item.profile, catalog);
       if (!profile || (radio.external ? profile.bridge === false : profile.hamlibModel !== radio.model || profile.usb === false)) throw fail("Perfil de radio no valido.");
       radio.profile = profile.id;
+    }
+    if (item.rtlIqPort !== undefined) {
+      if (!Number.isInteger(item.rtlIqPort) || item.rtlIqPort < 1024 || item.rtlIqPort > 65535) throw fail("Puerto I/Q no valido.");
+      radio.rtlIqPort = item.rtlIqPort;
+    }
+    if (item.sdrppServer !== undefined) {
+      if (typeof item.sdrppServer !== "boolean") throw fail("Configuracion SDR++ no valida.");
+      radio.sdrppServer = item.sdrppServer;
+    }
+    if (item.sdrangelRfOffsetHz !== undefined) {
+      const offset = item.sdrangelRfOffsetHz;
+      if (!Number.isSafeInteger(offset) || Math.abs(offset) > 100_000_000_000) throw fail("Desplazamiento RF no valido.");
+      radio.sdrangelRfOffsetHz = offset;
+    }
+    if (item.sdrangelSpectrumPort !== undefined) {
+      const port = item.sdrangelSpectrumPort;
+      if (!Number.isInteger(port) || port < 1024 || port > 65535) throw fail("Puerto de espectro SDRangel no valido.");
+      radio.sdrangelSpectrumPort = port;
     }
     if (item.audioInput !== undefined) {
       if (typeof item.audioInput !== "string" || !AUDIO_DEVICE.test(item.audioInput)) throw fail("Nombre de dispositivo de audio no valido (maximo 128 caracteres, sin comillas ni saltos de linea).");
@@ -783,6 +807,11 @@ function createController(options = {}) {
         entry.setConf = profile.serial.setConf;
       }
       if (input.audioInput) entry.audioInput = input.audioInput;
+      const saved = existing.find(value => value.id === entry.id);
+      for (const key of ["rtlIqPort", "sdrangelSpectrumPort", "sdrangelRfOffsetHz", "sdrppServer"]) {
+        const value = Object.hasOwn(input, key) ? input[key] : saved?.[key];
+        if (value !== undefined && value !== null) entry[key] = value;
+      }
       const endpointKey = value => String(value.external ?? value.path).toLowerCase().replace(/^localhost:/, "127.0.0.1:");
       if (existing.some(value => value.id !== entry.id && endpointKey(value) === endpointKey(entry))) throw fail("Otra radio ya usa ese puerto o direccion.", 409);
       const radios = existing.some(value => value.id === entry.id)

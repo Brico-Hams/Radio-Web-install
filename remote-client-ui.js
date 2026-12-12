@@ -72,10 +72,24 @@
           choices.replaceChildren();
           for (const group of available) {
             for (const radio of group.radios) {
-              choices.append(button(`${group.name} · ${radio}`, () => openConsole(station.agentId, radio)));
+              const row = el("div");
+              row.append(button(`${group.name} · ${radio}`, () => openConsole(station.agentId, radio)));
+              const modes = group.radioStates?.find(state => state.id === radio)?.iq || [];
+              for (const [mode, label] of [["rtl0", "I/Q RTL-TCP"], ["sdrpp", "SDR++ Server"]]) {
+                if (!modes.includes(mode)) continue;
+                row.append(button(label, async () => {
+                  const { host, port } = await api("POST", "api/remote-client/iq/start", { agentId: station.agentId, radio, mode });
+                  status(`${radio} · ${label} · ${host}:${port}`);
+                }));
+              }
+              choices.append(row);
             }
           }
           if (!choices.childElementCount) choices.textContent = "No tienes radios asignadas.";
+          else choices.append(button("Cerrar puente I/Q", async () => {
+            await api("POST", "api/remote-client/iq/stop", {});
+            status("Puente I/Q cerrado.");
+          }));
         }, `Radios de ${name}`), choices);
       }
       if (station.state === "pending") {
