@@ -5,6 +5,51 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Las entradas se agrupan por fecha de fusión en `main`. Solo se anota lo que consta en las fusiones de Git.
 Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
+## [2026-12-12]
+
+### Añadido
+
+- **Estación remota multioperador, fase 2a** (PR 34). Un agente central supervisa varias radios en una o varias estaciones. Cada radio tiene su propio agente, con puertos libres en 127.0.0.1, grupos de recursos y recepción confirmada.
+  La TX remota sigue cerrada por diseño: el central rechaza las opciones de TX y nunca abre la puerta de producción.
+- **Requisitos de la fase 2b y MD-9600 por rigctld externo** (PR 35). Parada limpia de procesos hijos, liberación del PTT fuera de proceso antes de cerrar un agente colgado y elección de la radio cuando el cliente no la indica.
+- **Perfiles de radio, permisos por radio y selector de radio** (PR 36). Alta por fabricante, familia, modelo y conexión (COM o IP). Roles Escucha y Control por radio y operador. Selector multirradio en la consola web, de escritorio y Android.
+- **Modos digitales en recepción remota y ADIF por operador** (PR 38). FT8, FT4 y FT2 por radio en el agente; BPSK31/63/125 y RTTY en la consola; WSPR, FST4, FST4W, JT4, JT9, JT65, Q65 y MSK144 con los ejecutables de WSJT-X instalados.
+  El libro ADIF se guarda aislado por operador y la importación y la exportación conservan SUBMODE.
+- **SDR** (PR 39). Panadapter RF de SDRangel, puentes I/Q autenticados para SDRangel (RTL-TCP) y SDR++ Server, desplazamiento para QO-100 y retención de picos en el espectro.
+- **Administración y cliente** (PR 40):
+  - acceso de administrador con Google y cuentas personales de Microsoft (OpenID Connect), cuentas locales y registro de auditoría;
+  - consola de operador embebida en el panel;
+  - publicación de la estación por HTTPS en la LAN;
+  - memorias de CW;
+  - integración con FoxSDR.
+
+### Seguridad
+
+- Correcciones de la auditoría del 10 de diciembre (`docs/seguridad/AUDITORIA-RADICODEX-2026-12-10.md`):
+  - el origen de cada escritura del panel debe coincidir con su Host;
+  - la prueba de alta se compara por longitud de bytes;
+  - los cuerpos JSON se decodifican una sola vez y deben ser un objeto;
+  - el estado OIDC cuenta hasta canjear el código;
+  - se comprueba la vigencia del certificado fijado.
+- Correcciones de la revisión independiente del 12 de diciembre:
+  - la consola embebida y su clave local exigen sesión de administrador;
+  - el decodificador FT8 y el puente SDR++ exigen tener el control de la radio;
+  - el PTT se suelta si se retira el permiso de TX o la banda durante una transmisión;
+  - el PTT se suelta fuera de proceso cuando un agente de radio cae;
+  - FoxSDR no arranca dos veces;
+  - los decodificadores de WSJT-X ya no se buscan en un directorio fijo;
+  - solo se admite una importación ADIF por operador a la vez.
+
+### Cambiado
+
+- El agente de estación en Rust queda aparcado fuera de la v1 (rama `archive/rust-agent-wip`, tarea INT-10 del registro).
+
+### Pendiente antes de publicar
+
+- Banco físico con TX en carga ficticia y con el propietario presente: FTX-1, (tr)uSDX, QMX+ y MD-9600.
+- FT8, FT4 y FT2 con audio real, y emparejamiento y prueba de la app Android en un teléfono.
+- Tor, Mumble y SonarQube con un servidor configurado.
+
 ## [2026-12-07]
 
 ### Añadido
