@@ -293,3 +293,20 @@ test("runProcess never uses a shell and settles once", async () => {
   assert.equal(spawn.calls[0].options.shell, false);
   await assert.rejects(() => qsl.runProcess("tqsl", [], { spawn: () => { throw new Error("EACCES"); } }), error => error.status === 502);
 });
+
+test("failed ADIF persistence leaves the active book unchanged and import can be retried", async t => {
+  const dir = tempDir();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  let fail = true;
+  const fsImpl = { ...fs, writeFileSync(...args) {
+    if (fail) throw Object.assign(new Error("disk full"), { code: "ENOSPC" });
+    return fs.writeFileSync(...args);
+  } };
+  const book = qsl.createQslService({ dir, fsImpl });
+  const adif = "<CALL:6>EA1ABC<QSO_DATE:8>20261209<TIME_ON:6>120000<FREQ:6>7.0475<MODE:4>MFSK<SUBMODE:3>FT4<RST_SENT:3>-10<RST_RCVD:3>-12<EOR>";
+  assert.equal((await book.importAdif({ adif })).status, 500);
+  assert.equal(book.list().body.total, 0);
+  fail = false;
+  assert.equal((await book.importAdif({ adif })).body.added, 1);
+  assert.equal(book.list().body.contacts[0].id, 1);
+});

@@ -201,7 +201,7 @@ function normalizeContact(body, nowMs) {
 
 // ADIF carries whole seconds, so the comparison ignores milliseconds on manually entered times.
 const utcSecond = value => String(value).slice(0, 19);
-const sameQso = (a, b) => a.call === b.call && utcSecond(a.utc) === utcSecond(b.utc) && Number(a.frequencyMHz) === Number(b.frequencyMHz) && a.mode === b.mode && (a.submode || "") === (b.submode || "");
+const qsoKey = contact => JSON.stringify([contact.call, utcSecond(contact.utc), Number(contact.frequencyMHz), contact.mode, contact.submode || ""]);
 
 // File-backed QSO book. Writes are atomic (temp file + rename) and 0600 like the rest of the agent config.
 function createQsoStore({ dir, fsImpl = fs }) {
@@ -215,11 +215,12 @@ function createQsoStore({ dir, fsImpl = fs }) {
   }
   let nextId = contacts.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0) + 1;
 
-  function save() {
+  function save(nextContacts) {
     fsImpl.mkdirSync(dir, { recursive: true, mode: 0o700 });
     const temp = `${file}.tmp`;
-    fsImpl.writeFileSync(temp, `${JSON.stringify({ version: 1, contacts })}\n`, { mode: 0o600 });
+    fsImpl.writeFileSync(temp, `${JSON.stringify({ version: 1, contacts: nextContacts })}\n`, { mode: 0o600 });
     renameWithRetry(fsImpl, temp, file);
+    contacts = nextContacts;
   }
 
   return {
@@ -228,29 +229,30 @@ function createQsoStore({ dir, fsImpl = fs }) {
       if (contacts.length >= MAX_RECORDS) throw new QslError(413, "El libro de QSO esta lleno.");
       const dupe = adif.findDupe(contact, contacts);
       const stored = { id: nextId, ...contact };
+      save([...contacts, stored]);
       nextId += 1;
-      contacts.push(stored);
-      save();
       return { contact: stored, dupe: dupe ? { id: dupe.id, utc: dupe.utc } : null };
     },
     // Imports parsed ADIF contacts, skipping those already in the book (same call, UTC, frequency and mode).
     import(parsed) {
-      let added = 0;
-      let skipped = 0;
+      const seen = new Set(contacts.map(qsoKey));
+      const added = [];
       for (const item of parsed) {
-        if (contacts.some(other => sameQso(other, item))) { skipped += 1; continue; }
-        if (contacts.length >= MAX_RECORDS) throw new QslError(413, "El libro de QSO esta lleno.");
-        contacts.push({ id: nextId, ...item });
-        nextId += 1;
-        added += 1;
+        const key = qsoKey(item);
+        if (seen.has(key)) continue;
+        if (contacts.length + added.length >= MAX_RECORDS) throw new QslError(413, "El libro de QSO esta lleno.");
+        added.push({ id: nextId + added.length, ...item });
+        seen.add(key);
       }
-      if (added) save();
-      return { added, skipped };
+      if (added.length) {
+        save(contacts.concat(added));
+        nextId += added.length;
+      }
+      return { added: added.length, skipped: parsed.length - added.length };
     },
     markLotwSent(ids, atIso) {
       const wanted = new Set(ids);
-      for (const item of contacts) if (wanted.has(item.id)) item.lotwSentAt = atIso;
-      save();
+      save(contacts.map(item => wanted.has(item.id) ? { ...item, lotwSentAt: atIso } : item));
     }
   };
 }
