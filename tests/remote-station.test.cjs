@@ -291,7 +291,14 @@ test("first station setup provisions a self-signed identity and config edits kee
 
 test("createController passes onStopRequest to the admin server; the desktop controller gets none", async () => {
   const net = require("node:net");
-  const freePort = () => new Promise(resolve => { const probe = net.createServer().listen(0, "127.0.0.1", () => { const { port } = probe.address(); probe.close(() => resolve(port)); }); });
+  const bindable = port => new Promise(resolve => { const probe = net.createServer().once("error", () => resolve(false)).listen(port, "127.0.0.1", () => probe.close(() => resolve(true))); });
+  // The admin panel listens on agentPort + 1, so both ports must be free (parallel suites grab ports too).
+  const freePort = async () => {
+    for (;;) {
+      const port = await new Promise(resolve => { const probe = net.createServer().listen(0, "127.0.0.1", () => { const { port } = probe.address(); probe.close(() => resolve(port)); }); });
+      if (port < 65535 && await bindable(port + 1)) return port;
+    }
+  };
   const get = async (port, route) => (await fetch(`http://127.0.0.1:${port}${route}`)).json();
   for (const withCallback of [true, false]) {
     const { sup, dir } = makeStation();
