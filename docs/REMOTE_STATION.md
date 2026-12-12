@@ -328,12 +328,9 @@ y firma debug v2 comprobados. El mismo bundle aparece en wheel/APK/Android/iOS
 y SHA256SUMS coincide con los cuatro paquetes. ZIPAPP y APK RadiCodex no cambian.
 No se atribuye aceptacion fisica/movil ni compilacion/firma iOS.
 
-<!-- remote-parity:start -->
-## Paridad de funciones remotas por radio
+## Acceso a FoxSDR
 
-### Acceso a FoxSDR
-
-#### FoxSDR gestionado por el agente RadiCodex
+### FoxSDR gestionado por el agente RadiCodex
 
 Instala el ejecutable oficial de FoxSDR en Windows o Linux y abre FoxSDR una vez con la cuenta del agente. En **EXTEND → Web access**, habilita HTTP en `127.0.0.1` y elige su puerto. Cierra FoxSDR y registra el ejecutable desde la carpeta de RadiCodex:
 
@@ -345,11 +342,11 @@ Sustituye el puerto por el seleccionado en FoxSDR. El instalador de integración
 
 Esta modalidad requiere una sesión gráfica para el ejecutable de FoxSDR. En Windows, inicia el agente desde la sesión del usuario. En Linux, la sesión que ejecuta el agente debe tener acceso al servidor gráfico y al SDR. El módulo registra un ejecutable instalado por separado. [Distribuciones oficiales de FoxSDR](https://github.com/wonderingStars/foxsdr/releases).
 
-#### Alojar el agente RadiCodex dentro de FoxSDR
+### Alojar el agente RadiCodex dentro de FoxSDR
 
 El [módulo nativo RadiCodex](../integrations/foxsdr/README.md) se carga en FoxSDR y añade su propio panel. Desde FoxSDR se inicia y detiene el agente central. El agente mantiene su proceso Node separado, vinculado al módulo mediante una tubería de control que solicita el cierre al descargarse FoxSDR.
 
-#### Panel nativo de recepción
+### Panel nativo de recepción
 
 1. En el equipo del agente central multioperador, inicia FoxSDR y activa **EXTEND → Web access** en `127.0.0.1`. Usa un puerto dedicado.
 2. Configura `RADICODEX_FOXSDR_PORT` con ese puerto y `RADICODEX_FOXSDR_RADIO` con el identificador de la radio que debe habilitar la lectura. Reinicia el agente con esas variables en su entorno.
@@ -361,7 +358,7 @@ En FoxSDR, activa **EXTEND → Web access** y copia la URL que muestra. Pégala 
 
 En OpenWebRX+, configura `foxsdrUrl` en el plugin RadiCodex para mostrar el mismo acceso HTTPS. OpenWebRX+ conserva su propia fuente SDR. Compartir I/Q, sincronizar la sintonía y aplicar permisos RadiCodex a las acciones internas de FoxSDR requieren una integración adicional.
 
-#### Requisitos para incrustar FoxSDR
+### Requisitos para incrustar FoxSDR
 
 La interfaz web de FoxSDR publica `X-Frame-Options: DENY` y `frame-ancestors 'none'` en su documento principal. Estos encabezados impiden montar la interfaz original en un panel del agente, escritorio u OpenWebRX+. FoxSDR usa además una cookie de sesión `SameSite=Strict`, por lo que un panel alojado en otro sitio necesita verificar el inicio de sesión además de la carga del documento. [Servidor web de FoxSDR, revisión consultada](https://github.com/wonderingStars/foxsdr/blob/f605895b3175f90659a42c088c0642efa15e253b/src/net/web_server.cpp).
 
@@ -374,6 +371,9 @@ La interfaz web de FoxSDR publica `X-Frame-Options: DENY` y `frame-ancestors 'no
 Para aceptar el panel integrado hay que probar inicio y cierre de sesión dentro del panel, audio tras interacción del usuario, permisos de sintonía, reconexión y bloqueo cuando el panel se carga desde un origen ajeno. Para el escritorio se requiere comprobar estos flujos con la aplicación empaquetada en Windows, Linux y macOS. [Compilación de FoxSDR](https://github.com/wonderingStars/foxsdr/blob/main/docs/BUILDING.md).
 
 Para Hermes‑Lite 2 con placa N2ADR, la [guía del acoplador LDG AT-1000 Pro II](../remote-station/docs/hardware/network-radio-protocols.md#acoplador-ldg-at-1000-pro-ii-con-hl2-io-board) describe el cableado, el puente Thetis propuesto y la validación del ajuste remoto.
+
+<!-- remote-parity:start -->
+## Paridad de funciones remotas por radio
 
 La matriz `data/remote-feature-parity.json` lista cada radio del catalogo remoto y cada perfil Android contra las funciones base. Una funcion marcada ✔ o ◐ cita archivos fuente existentes; ✖ es «pendiente de fuente» y las consolas la muestran deshabilitada con su motivo. Nunca se transmite sin accion explicita del operador, con limite de tiempo, parada de emergencia y corte por ROE alta; no transmitas sin carga adaptada o antena.
 

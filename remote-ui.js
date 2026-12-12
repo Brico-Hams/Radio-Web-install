@@ -2050,7 +2050,8 @@
     bindTopbarMenu();
     if (desktopProxy && !token) {
       try {
-        const reply = await fetch("/api/remote-client/key", { method: "POST", cache: "no-store" });
+        // desktopProxy pages live exactly at /remote-client/agt_…/, so ../../ reaches the desktop origin root.
+        const reply = await fetch("../../api/remote-client/key", { method: "POST", cache: "no-store" });
         if (!reply.ok) throw new Error();
         const local = (await reply.json()).key;
         if (!/^[A-Za-z0-9_-]{43}$/.test(typeof local === "string" ? local : "")) throw new Error();
