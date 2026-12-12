@@ -276,13 +276,15 @@ hay, la funcionalidad queda como "pendiente de fuente".
 
 ### 2.11 `logbook.py`
 
-- `Qso(call, started_at, frequency_hz, mode)`; `MODES = CW, SSB, USB, LSB, AM,
-  FM, RTTY, FT8, FT4`.
+- `Qso(call, started_at, frequency_hz, mode)`; acepta CW/SSB/USB/LSB/AM/FM/RTTY,
+  FT8/FT4/FT2, MSK144, JTMS, FSK441, JT6M, ISCAT, JT65, Q65, PI4, JT4, JT9 y FREEDV.
 - `validate_qso`: indicativo ASCII (`[A-Z0-9]+(/…)*`, 1..32), modo permitido,
   frecuencia entera positiva, fecha ISO con zona horaria (se normaliza a UTC).
 - `initialize_logbook`, `add_qso` (SQL parametrizado), `read_qsos` (abre en
-  `mode=ro`), `export_adif` (ADIF 3.1.4; `USB/LSB` → `SSB`, `FT4` → `MFSK` +
-  `SUBMODE`), `ExportLimitError` si se supera el límite.
+  `mode=ro`), `export_adif` (ADIF 3.1.8; asigna FT2/FT4/JTMS/Q65 a MFSK con SUBMODE
+  y FreeDV a DIGITALVOICE con SUBMODE FREEDV), `ExportLimitError` si se supera el límite.
+- La ampliación admite registrar y exportar QSOs; no incorpora decodificador,
+  secuenciador, modulador ni control PTT de MSHV o FreeDV.
 - Servidor: `GET /logbook?offset=N` devuelve hasta 50 QSO y `has_more`;
   `GET /logbook/adif` exporta como máximo 5000 (413 `use_cli_export` si hay más);
   `POST /logbook` exige exactamente `{call, started_at, frequency_hz, mode}` y
