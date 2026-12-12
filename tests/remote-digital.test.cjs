@@ -23,8 +23,8 @@ function noiseSource(seed) {
 }
 
 // BPSK31 audio: raised-cosine symbol shaping, "0" = phase reversal, "1" = no change, plus a carrier offset and noise.
-function synthBpsk(bits, { sampleRate, carrierHz, offsetHz = 0, sigma = 0.3, lead = 1234, seed = 7 }) {
-  const symbolSamples = sampleRate / tables.psk31.symbolRate;
+function synthBpsk(bits, { sampleRate, carrierHz, offsetHz = 0, sigma = 0.3, lead = 1234, seed = 7, baud = 31.25 }) {
+  const symbolSamples = sampleRate / baud;
   const signs = [1];
   for (const bit of bits) signs.push(bit === "0" ? -signs[signs.length - 1] : signs[signs.length - 1]);
   const total = lead + Math.ceil((signs.length + 2) * symbolSamples);
@@ -124,6 +124,17 @@ test("BPSK31: decodes at 48 kHz and ignores silence", () => {
   const quiet = Digital.createBpsk31Decoder({ tables, sampleRate: 8000, carrierHz: 1000 });
   assert.equal(feed(quiet, new Float32Array(16000)), "");
 });
+
+for (const [mode, baud] of [["bpsk63", 62.5], ["bpsk125", 125]]) {
+  test(mode + " decodes Varicode on the browser PCM path", () => {
+    const bits = "0".repeat(80) + Digital.encodeVaricode(tables, " CQ DE TEST 73") + "0".repeat(20);
+    const audio = synthBpsk(bits, { sampleRate: 48000, carrierHz: 1500, baud, offsetHz: 3 });
+    const session = Digital.createDigitalSession({ tables, sampleRate: 48000 });
+    assert.equal(session.configure({ mode, carrierHz: 1500 }).ok, true);
+    for (let i = 0; i < audio.length; i += 960) session.push(audio.subarray(i, i + 960));
+    assert.match(session.text(), /CQ DE TEST 73/);
+  });
+}
 
 test("BPSK31: carrier outside the audio band is rejected", () => {
   assert.throws(() => Digital.createBpsk31Decoder({ tables, sampleRate: 8000, carrierHz: 4000 }));

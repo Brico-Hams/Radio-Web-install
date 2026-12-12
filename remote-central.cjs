@@ -25,7 +25,10 @@ const { groupsOf, createGroupTx } = require("./remote-resources.cjs");
 const { txPermit: evaluateTxPermit } = require("./remote-txpermit.cjs");
 const { onLocalTx } = require("./remote-priority.cjs");
 const { CENTRAL_ROUTES, V2_PUBLIC_FIELDS } = require("./remote-v2-routes.cjs");
+const { createQslService, IMPORT_LIMIT_BYTES } = require("./remote-qsl.cjs");
+const { isMode: isFtxMode } = require("./remote-ftx.cjs");
 const remoteWs = require("./remote-ws.cjs");
+const { findRadio } = require("./remote-catalog.cjs");
 const { createRotor, RotorError } = require("./remote-rotor.cjs");
 
 const PID_FILE = "remote-central.pids.json";
@@ -557,6 +560,7 @@ function createCentral(options = {}) {
   }
   const configured = (Array.isArray(options.radios) ? options.radios : stored.radios ?? []).filter(radio => radio && stationOf.has(radio.id));
   const supervised = new Set(configured.map(radio => radio.id));
+  const radioScopes = new Map(configured.map(radio => [radio.id, radio.profile ? findRadio(radio.profile)?.scope : null]));
   const rxAudio = new Set(configured.filter(radio => typeof radio.audioInput === "string" && radio.audioInput).map(radio => radio.id));
 
   let lan;
@@ -927,16 +931,16 @@ function createCentral(options = {}) {
   const hasExactly = (value, keys) => value !== null && typeof value === "object" && !Array.isArray(value) &&
     Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
 
-  function readBody(request) {
+  function readBody(request, limit = CENTRAL_BODY_LIMIT) {
     return new Promise((resolve, reject) => {
       const tooBig = () => reject(Object.assign(new Error("Cuerpo demasiado grande."), { status: 413 }));
-      if (Number(request.headers["content-length"]) > CENTRAL_BODY_LIMIT) { request.resume(); tooBig(); return; }
+      if (Number(request.headers["content-length"]) > limit) { request.resume(); tooBig(); return; }
       let size = 0;
       let rejected = false;
       const chunks = [];
       request.on("data", chunk => {
         size += chunk.length;
-        if (size > CENTRAL_BODY_LIMIT) { if (!rejected) { rejected = true; tooBig(); } return; }
+        if (size > limit) { if (!rejected) { rejected = true; tooBig(); } return; }
         chunks.push(chunk);
       });
       request.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
@@ -944,9 +948,9 @@ function createCentral(options = {}) {
     });
   }
 
-  async function readJson(request) {
+  async function readJson(request, limit) {
     if (!/^application\/json\s*(?:;|$)/i.test(request.headers["content-type"] || "")) throw Object.assign(new Error("Se requiere application/json."), { status: 415 });
-    const text = await readBody(request);
+    const text = await readBody(request, limit);
     try { return JSON.parse(text); } catch { throw Object.assign(new Error("JSON no valido."), { status: 400 }); }
   }
 
@@ -1099,6 +1103,23 @@ function createCentral(options = {}) {
     const still = () => identify(request, url)?.clientId === clientId;
     const expired = () => send(response, 401, { error: "Sesión no válida." }, { "WWW-Authenticate": "Bearer" });
 
+    if (url.pathname === "/api/qso" || url.pathname === "/api/qso/import" || url.pathname === "/api/qso.adif") {
+      let body;
+      if (request.method === "POST") {
+        try { body = await readJson(request, route === "POST /api/qso/import" ? IMPORT_LIMIT_BYTES : CENTRAL_BODY_LIMIT); }
+        catch (error) { send(response, error.status || 400, { error: error.message }); return; }
+        if (!still()) { expired(); return; }
+      }
+      const book = createQslService({ dir: path.join(configDir, "operator-logs", who.operatorId),
+        config: { callsign: store.getOperator(who.operatorId)?.callsign } });
+      const result = route === "GET /api/qso" ? book.list() :
+        route === "GET /api/qso.adif" ? await book.exportAdif() :
+        route === "POST /api/qso/import" ? await book.importAdif(body) : await book.add(body);
+      if (!still()) { expired(); return; }
+      send(response, result.status, result.body, result.headers);
+      return;
+    }
+
     if (route === "GET /api/v2/stations") {
       const stations = [];
       for (const station of store.data().stations) {
@@ -1138,8 +1159,30 @@ function createCentral(options = {}) {
         return;
       }
       case "GET /api/config":
-        send(response, 200, { callsign: "", radioScope: "none", audio: { rx: rxAudio.has(radioId), tx: false }, keying: "window" });
+        send(response, 200, { callsign: "", radioScope: radioScopes.get(radioId) || (rxAudio.has(radioId) ? "audio" : "none"), audio: { rx: rxAudio.has(radioId), tx: false }, keying: "window" });
         return;
+      case "GET /api/ftx":
+      case "POST /api/ftx": {
+        const controlAllowed = permission.control === true;
+        let body;
+        if (request.method === "POST") {
+          if (!controlAllowed) { forbid(response); return; }
+          try { body = JSON.parse(await readBody(request)); } catch { send(response, 400, { error: "Cuerpo no valido." }); return; }
+          if (typeof body?.enabled !== "boolean" || Object.keys(body).some(key => key !== "enabled" && key !== "mode") ||
+              (body.mode !== undefined && !isFtxMode(body.mode))) {
+            send(response, 400, { error: "Estado no valido." });
+            return;
+          }
+          if (!still()) { expired(); return; }
+          if (permissionOf(clientId, radioId)?.control !== true) { forbid(response); return; }
+        }
+        const reply = await call({ route, body });
+        if (!still()) { expired(); return; }
+        if (permissionOf(clientId, radioId)?.listen !== true) { hidden(); return; }
+        if (reply.status === 200) reply.body = { ...reply.body, controlAllowed: permissionOf(clientId, radioId)?.control === true };
+        relay(reply);
+        return;
+      }
       case "GET /api/me":
         send(response, 200, { role: "client", label: store.getClient(clientId)?.label ?? "", radio: radioId, listen: true, control: permission.control === true, transmit: false, bands: [], maxPowerW: null });
         return;

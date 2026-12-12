@@ -25,7 +25,7 @@ const { createDxCluster, normalizeDxConfig } = require("./remote-dxcluster.cjs")
 const remoteOps = require("./remote-ops.cjs");
 const { planCwSend, createCwGuard, createMemoryStore, CwError } = require("./remote-cw.cjs");
 const remoteQsl = require("./remote-qsl.cjs");
-const { createFtx } = require("./remote-ftx.cjs");
+const { createFtx, isMode: isFtxMode } = require("./remote-ftx.cjs");
 const { createAccessStore } = require("./remote-access.cjs");
 const accessBackup = require("./remote-access-backup.cjs");
 const { createAuth } = require("./remote-auth.cjs");
@@ -81,7 +81,7 @@ const V2_MAX_HEADERS = 64;
 const V2_NET_TIMEOUT_MS = 10_000;
 const V2_LAN_CHECK_MS = 3000;
 // ---- radio role (one internal agent process per radio, driven over IPC by the central process) ----
-const RADIO_CALL_ROUTES = Object.freeze(["GET /api/state", "POST /api/heartbeat", "POST /api/cmd", "POST /api/v2/control/release"]);
+const RADIO_CALL_ROUTES = Object.freeze(["GET /api/ftx", "POST /api/ftx", "GET /api/state", "POST /api/heartbeat", "POST /api/cmd", "POST /api/v2/control/release"]);
 // One total deadline from the IPC loss to the process exit: stop + RX confirmation, then close, then exit no matter what.
 const RADIO_IPC_EXIT_MS = 5000;
 const RADIO_IPC_STOP_MS = 3500;
@@ -2259,9 +2259,10 @@ function createRemoteAgent(options = {}) {
       let body;
       try { body = await readJson(request); }
       catch (error) { send(response, error.status || 400, { error: error.message }); return; }
-      if (typeof body?.enabled !== "boolean") { send(response, 400, { error: "Estado no valido." }); return; }
+      if (typeof body?.enabled !== "boolean" || (body.mode !== undefined && !isFtxMode(body.mode))) { send(response, 400, { error: "Estado no valido." }); return; }
       if (body.enabled && !audio.rx) { send(response, 503, { error: "Audio de recepcion no disponible." }); return; }
-      ftx.enable(body.enabled);
+      if (body.enabled && !ftx.enable(true, body.mode)) { send(response, 503, { error: "Decodificador no disponible." }); return; }
+      if (!body.enabled) ftx.enable(false, body.mode);
       send(response, 200, ftx.snapshot());
       return;
     }
@@ -2929,7 +2930,19 @@ function createRemoteAgent(options = {}) {
     const unauthorized = () => send(captured, 401, { error: "Sesión no válida." });
     const forbidden = () => send(captured, 403, { error: "Sin permiso." });
     try {
-      if (route.startsWith("GET") || route === "POST /api/heartbeat") {
+      if (route === "GET /api/ftx" || route === "POST /api/ftx") {
+        if (permission.listen !== true || (route === "POST /api/ftx" && permission.control !== true)) forbidden();
+        else if (route === "POST /api/ftx" && (typeof body?.enabled !== "boolean" || (body.mode !== undefined && !isFtxMode(body.mode)))) send(captured, 400, { error: "Estado no valido." });
+        else if (route === "POST /api/ftx" && body.enabled && !audio.rx) send(captured, 503, { error: "Audio de recepcion no disponible." });
+        else {
+          if (route === "POST /api/ftx" && body.enabled && !ftx.enable(true, body.mode)) {
+            send(captured, 503, { error: "Decodificador no disponible." });
+            return;
+          }
+          if (route === "POST /api/ftx" && !body.enabled) ftx.enable(false, body.mode);
+          send(captured, 200, ftx.snapshot());
+        }
+      } else if (route.startsWith("GET") || route === "POST /api/heartbeat") {
         if (!allows(clientId, "listen")) forbidden();
         else if (route === "GET /api/state") send(captured, 200, snapshot(clientId));
         else if (ownerActive() && owner !== clientId) send(captured, 409, { error: "Otro operador tiene el control." });

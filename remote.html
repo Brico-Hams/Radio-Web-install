@@ -127,6 +127,14 @@
         <p id="scope-axis" class="hint scope-axis" aria-live="off"></p>
         <div class="scope-controls">
           <button id="scope-pause" type="button" aria-pressed="false">Pausar cascada</button>
+          <label>Escala de audio
+            <select id="scope-span">
+              <option value="0">Banda de paso</option>
+              <option value="1000">0–1 kHz</option>
+              <option value="2000">0–2 kHz</option>
+              <option value="3000">0–3 kHz</option>
+            </select>
+          </label>
           <label>Paleta
             <select id="scope-map">
               <option value="heat">Calor</option>
@@ -207,7 +215,7 @@
       <button id="tab-band" type="button" role="tab" aria-selected="true" aria-controls="panel-band">Banda</button>
       <button id="tab-levels" type="button" role="tab" aria-selected="false" aria-controls="panel-levels" tabindex="-1">Niveles</button>
       <button id="tab-cw" type="button" role="tab" aria-selected="false" aria-controls="panel-cw" tabindex="-1">CW</button>
-      <button id="tab-digital" type="button" role="tab" aria-selected="false" aria-controls="panel-digital" tabindex="-1">RTTY/PSK31</button>
+      <button id="tab-digital" type="button" role="tab" aria-selected="false" aria-controls="panel-digital" tabindex="-1">Digitales</button>
       <button id="tab-dx" type="button" role="tab" aria-selected="false" aria-controls="panel-dx" tabindex="-1">Cluster DX</button>
       <button id="tab-log" type="button" role="tab" aria-selected="false" aria-controls="panel-log" tabindex="-1">Registro</button>
       <button id="tab-qso" type="button" role="tab" aria-selected="false" aria-controls="panel-qso" tabindex="-1">Libro QSO</button>
@@ -311,6 +319,8 @@
       <label class="slider" for="digital-mode">Modo digital</label>
       <select id="digital-mode">
         <option value="bpsk31">BPSK31</option>
+        <option value="bpsk63">BPSK63</option>
+        <option value="bpsk125">BPSK125</option>
         <option value="rtty">RTTY</option>
       </select>
       <div id="digital-psk">
@@ -339,14 +349,27 @@
       </div>
       <p id="digital-status" class="hint" role="status" aria-live="polite">Decodificador apagado.</p>
       <pre id="digital-text" class="digital-text" translate="no" role="log" aria-label="Texto decodificado" aria-live="off"></pre>
-      <h3 class="panel-title">FT8 (solo recepcion)</h3>
-      <p class="hint">El agente decodifica en ranuras de 15 s el audio de recepcion de la radio. Nunca transmite ni responde por si solo.</p>
+      <h3 class="panel-title">Modos de señal débil</h3>
+      <p class="hint">Decodificación del audio de recepción de la radio seleccionada.</p>
       <div class="cw-actions">
+        <label for="ftx-mode">Modo digital</label>
+        <select id="ftx-mode">
+          <option value="ft8">FT8</option>
+          <option value="ft4">FT4</option>
+          <option value="ft2">FT2</option>
+          <option value="wspr">WSPR</option>
+          <option value="fst4">FST4 (60 s)</option>
+          <option value="fst4w">FST4W (120 s)</option>
+          <option value="jt4">JT4A</option>
+          <option value="jt9">JT9A</option>
+          <option value="jt65">JT65A</option>
+          <option value="q65">Q65A (60 s)</option>
+          <option value="msk144">MSK144</option>
+        </select>
         <button id="ftx-toggle" type="button" class="toggle" aria-pressed="false">Activar FT8</button>
       </div>
       <p id="ftx-status" class="hint" role="status" aria-live="polite">FT8 apagado.</p>
       <p class="hint"><span>Ranuras decodificadas:</span> <span id="ftx-slots">0</span> · <span>Ranuras descartadas:</span> <span id="ftx-dropped">0</span></p>
-      <p class="hint">FT4: todavia no disponible.</p>
       <p id="ftx-clock-warning" class="hint" role="alert" hidden></p>
       <div class="ftx-wrap">
         <table class="ftx-table">
