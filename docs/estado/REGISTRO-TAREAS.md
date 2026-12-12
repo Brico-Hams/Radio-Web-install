@@ -95,7 +95,7 @@ Columnas: **ID**, **Título**, **Fase**, **Archivos propios**, **Depende de**, *
 | SEG-06 | Decisión sobre el modo heredado y su TX | continuo | `docs/seguridad/MODO-HEREDADO.md` (nuevo) | — | Documento con la propuesta de retirar o limitar `txEnabled` y `--listen` | Documento | sí | pendiente | Decisión del propietario |
 | SEG-07 | Escáner de secretos y registros saneados | 2a | `scripts/check-secrets.cjs` (nuevo), `tests/secrets-scan.test.cjs` (nuevo) | — | Falla si hay claves, tokens o datos de REMER en repo, registros, capturas o fixtures | Script y prueba | sí | hecho (simulado, `feat/phase-2a`) | No |
 
-### 3.6 Integración (9)
+### 3.6 Integración (10)
 
 | ID | Título | Fase | Archivos propios | Depende de | Criterios de aceptación | Entregables | Rev. | Estado | Permiso / hardware |
 |---|---|---|---|---|---|---|---|---|---|
@@ -108,6 +108,7 @@ Columnas: **ID**, **Título**, **Fase**, **Archivos propios**, **Depende de**, *
 | INT-06 | Evaluar/portar desde H:\android | continuo | `docs/estado/h-drive/EVAL-ANDROID.md` (nuevo) | INT-09 | Comparar con QR, servicio en primer plano, notificaciones y Tor (AND-01, AND-03, AND-05); verificar que ninguna ruta transmite por Tor ni deja claves en logs | Informe | sí | pendiente | Teléfono real para validar |
 | INT-07 | Evaluar/portar desde H:\BricoHams-QO100-Station y H:\bricohams-sdr | continuo | `docs/estado/h-drive/EVAL-QO100-SDR.md` (nuevo) | INT-09 | Comparar con RAD-07 y RAD-10; TX bloqueada por defecto; telemetría solo con interfaz real; contrastar con el motivo de rechazo de `qo100-remote-station` y `sdr_agent` | Informe | sí | pendiente | Equipo QO-100 y SDR reales |
 | INT-08 | Evaluar/portar desde H:\Radtel-950-PRO-Firmware, informes UV-K5 V3 y DM32V y H:\radicodex-core | continuo | `docs/estado/h-drive/EVAL-FIRMWARE-RADIOS.md` (nuevo) | INT-09 | Comparar con RAD-04, RAD-05, RAD-06; los firmware en C rechazados no se integran sin informe de revisión; la evidencia de banco se cita sin datos secretos | Informe | sí | pendiente | Radios reales; permiso del propietario para firmware |
+| INT-10 | Agente de estación en Rust (prototipo de `agent-rust/`) | post-v1 | `agent-rust/**` (solo en la rama `archive/rust-agent-wip`) | — | Fuera del ciclo v1: no se compila, no se prueba y no se fusiona en `main`; se reevalúa tras publicar la v1.0.0 | Rama archivada | sí | diferido (post-v1, 2026-12-12) | Decisión del propietario |
 
 ### 3.7 Revisión y documentación (7)
 
