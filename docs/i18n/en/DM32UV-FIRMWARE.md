@@ -57,6 +57,8 @@ linked at `0x0300C000`. It is not encrypted or signed.
 
 ## Step 0: backup
 
+[Open the DM-32UV backup verifier](../../../dm32-backup.html)
+
 Before installing any firmware, back up **both** flash chips. They contain each radio's unique RX/TX calibration and ALPU key:
 
 - `OpenUV008_Flasher_v1` by andynvkz ([infotex58, topic 1155](http://infotex58.ru/forum/index.php?topic=1155.0)): radio off, click Read, turn it on when prompted. Repeat for the program flash and the data flash.
