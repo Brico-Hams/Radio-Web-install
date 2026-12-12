@@ -11,6 +11,29 @@ const { performance } = require("node:perf_hooks");
 const { normalizeSetConf, parseExternalEndpoint, externalEndpointError } = require("./remote-radio-agent.cjs");
 const https = require("node:https");
 const http = require("node:http");
+const foxsdr = require("./remote-foxsdr.cjs");
+
+async function foxsdrStatus(port, signal = AbortSignal.timeout(2000)) {
+  const response = await fetch(`http://127.0.0.1:${port}/api/status`, { redirect: "error", signal });
+  if (!response.ok) throw new Error("FoxSDR unavailable");
+  const chunks = [];
+  let length = 0;
+  for await (const chunk of response.body) {
+    length += chunk.byteLength;
+    if (length > 65536) throw new Error("FoxSDR response too large");
+    chunks.push(chunk);
+  }
+  const status = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  if (typeof status?.running !== "boolean" || typeof status.faulted !== "boolean") {
+    throw new Error("Invalid FoxSDR status");
+  }
+  return {
+    running: status.running, faulted: status.faulted,
+    frequencyHz: Number.isFinite(status.centerHz) && Number.isFinite(status.vfoOffsetHz) ? status.centerHz + status.vfoOffsetHz : null,
+    mode: typeof status.mode === "string" ? status.mode.slice(0, 24) : null,
+    signalDb: Number.isFinite(status.signalDb) ? status.signalDb : null
+  };
+}
 const os = require("node:os");
 const { isValidPort, SERIAL_BAUDS } = require("./remote-station.cjs");
 const { createAccessStore } = require("./remote-access.cjs");
@@ -27,6 +50,7 @@ const { txPermit: evaluateTxPermit } = require("./remote-txpermit.cjs");
 const { onLocalTx } = require("./remote-priority.cjs");
 const { CENTRAL_ROUTES, V2_PUBLIC_FIELDS } = require("./remote-v2-routes.cjs");
 const { createQslService, IMPORT_LIMIT_BYTES } = require("./remote-qsl.cjs");
+const { createMemoryStore, CwError } = require("./remote-cw.cjs");
 const { isMode: isFtxMode } = require("./remote-ftx.cjs");
 const remoteWs = require("./remote-ws.cjs");
 const { findRadio } = require("./remote-catalog.cjs");
@@ -73,7 +97,7 @@ const STATE_NAME = /^[a-z][a-z-]{0,19}$/;
 const PORT_ATTEMPTS = 5;
 const AUDIO_AUTH_MS = 5000;
 const AUDIO_MAX_CLIENTS = 64;
-const AUDIO_BACKLOG_BYTES = 64 * 1024;
+const AUDIO_BACKLOG_BYTES = 4 * 1024;
 
 function listenProbe() {
   return new Promise((resolve, reject) => {
@@ -578,6 +602,15 @@ function createCentral(options = {}) {
     supervisor: supervisorOptions = {}, authNow = () => performance.now()
   } = options;
   if (typeof configDir !== "string" || !configDir) throw new Error("Falta la carpeta de configuración.");
+  let foxConfig;
+  let foxProcess;
+  try { foxConfig = foxsdr.load(configDir); }
+  catch (error) { log(`Configuración FoxSDR: ${error.message}`); }
+  function foxPortFor(radioId) {
+    const port = foxConfig?.port ?? Number(process.env.RADICODEX_FOXSDR_PORT);
+    const radio = foxConfig?.radio ?? process.env.RADICODEX_FOXSDR_RADIO;
+    return radioId === radio && Number.isInteger(port) && port > 0 && port <= 65535 ? port : null;
+  }
   if (fork !== undefined && typeof fork !== "function") throw new Error("fork no válido.");
   if (txFields !== undefined && typeof txFields !== "function") throw new Error("txPermit no válido.");
   const monotonic = () => performance.now();
@@ -610,14 +643,14 @@ function createCentral(options = {}) {
       feed.socket = ws;
       ws.binaryType = "arraybuffer";
       ws.addEventListener("message", event => {
-        if (!(event.data instanceof ArrayBuffer)) return;
+        if (feed.socket !== ws || !(event.data instanceof ArrayBuffer)) return;
         const frame = parseSdrangelSpectrum(event.data, feed.offsetHz);
-        if (frame) { feed.frame = frame; feed.at = Date.now(); }
+        if (frame) { feed.frame = frame; feed.at = monotonic(); }
       });
       ws.addEventListener("error", () => ws.close(), { once: true });
       ws.addEventListener("close", () => { feed.socket = null; feed.frame = null; }, { once: true });
     }
-    return Date.now() - feed.at < 2000 ? feed.frame : null;
+    return monotonic() - feed.at < 2000 ? feed.frame : null;
   }
 
   const radioScopes = new Map(configured.map(radio => [radio.id, radio.profile ? findRadio(radio.profile)?.scope : null]));
@@ -1165,6 +1198,34 @@ function createCentral(options = {}) {
     const still = () => identify(request, url)?.clientId === clientId;
     const expired = () => send(response, 401, { error: "Sesión no válida." }, { "WWW-Authenticate": "Bearer" });
 
+    if (url.pathname === "/api/cw/memories") {
+      let body;
+      if (request.method === "POST") {
+        try { body = await readJson(request, CENTRAL_BODY_LIMIT); }
+        catch (error) { send(response, error.status || 400, { error: error.message }); return; }
+        if (!still()) { expired(); return; }
+        if (!body || Object.keys(body).length !== 2 || !Number.isInteger(body.slot) || body.slot < 1 ||
+          body.slot > 8 || typeof body.text !== "string") {
+          send(response, 400, { error: "Memoria CW no valida." });
+          return;
+        }
+      }
+      const operator = store.getOperator(who.operatorId);
+      const memory = createMemoryStore({ dir: path.join(configDir, "operator-logs", who.operatorId) });
+      let memories = memory.get("owner");
+      if (body) {
+        memories[body.slot - 1] = body.text;
+        try { memories = memory.set("owner", memories); }
+        catch (error) {
+          if (!(error instanceof CwError)) throw error;
+          send(response, 400, { error: error.message });
+          return;
+        }
+      }
+      send(response, 200, { memories, callsign: operator?.callsign || "", slotUpdates: true });
+      return;
+    }
+
     if (url.pathname === "/api/qso" || url.pathname === "/api/qso/import" || url.pathname === "/api/qso.adif") {
       let body;
       if (request.method === "POST") {
@@ -1218,6 +1279,24 @@ function createCentral(options = {}) {
     const relay = reply => (still() ? send(response, reply.status, reply.body ?? {}) : expired());
 
     switch (route) {
+      case "GET /api/foxsdr/status": {
+        const port = foxPortFor(radioId);
+        if (port === null) {
+          send(response, 404, { error: "FoxSDR no configurado." });
+          return;
+        }
+        try {
+          const status = await foxsdrStatus(port);
+          if (!still()) { expired(); return; }
+          if (permissionOf(clientId, radioId)?.listen !== true) { hidden(); return; }
+          send(response, 200, status);
+        } catch {
+          if (!still()) { expired(); return; }
+          if (permissionOf(clientId, radioId)?.listen !== true) { hidden(); return; }
+          send(response, 503, { error: "FoxSDR no disponible." });
+        }
+        return;
+      }
       case "GET /api/state": {
         const reply = await call({ route });
         if (reply.status === 200) reply.body = { ...reply.body, controlAllowed: permission.control === true };
@@ -1225,7 +1304,7 @@ function createCentral(options = {}) {
         return;
       }
       case "GET /api/config":
-        send(response, 200, { callsign: "", radioScope: radioScopes.get(radioId) || (rxAudio.has(radioId) ? "audio" : "none"), audio: { rx: rxAudio.has(radioId), tx: false }, keying: "window", ...(spectrumFeeds.has(radioId) ? { rfSpectrum: "sdrangel" } : {}) });
+        send(response, 200, { callsign: "", radioScope: radioScopes.get(radioId) || (rxAudio.has(radioId) ? "audio" : "none"), audio: { rx: rxAudio.has(radioId), tx: false }, keying: "window", ...(spectrumFeeds.has(radioId) ? { rfSpectrum: "sdrangel" } : {}), ...(foxPortFor(radioId) !== null ? { foxsdr: true } : {}) });
         return;
       case "GET /api/spectrum": {
         const feed = spectrumFeeds.get(radioId);
@@ -1601,6 +1680,10 @@ function createCentral(options = {}) {
         setInterval(() => { for (const entry of streams) { try { entry.response.write("event: alive\ndata: 1\n\n"); } catch { /* closed */ } } }, options.aliveMs ?? 2000)
       ];
       for (const timer of timers) timer.unref?.();
+      if (foxConfig && stationOf.has(foxConfig.radio)) {
+        try { foxProcess = foxsdr.start(foxConfig, log); }
+        catch (error) { log(`FoxSDR: ${error.message}`); }
+      }
       return address;
     } catch (error) {
       await close();
@@ -1631,6 +1714,7 @@ function createCentral(options = {}) {
       for (const entry of iqSockets) entry.close();
       auth.close();
       await new Promise(resolve => { if (!server.listening) { resolve(); return; } server.close(() => resolve()); server.closeAllConnections(); });
+      await foxProcess?.close();
       releaseLock();
     }
   }
@@ -1644,14 +1728,17 @@ function createCentral(options = {}) {
 
 // The production entry point. It never takes `fork`, `txPermit` or any TX option from the command line or the file.
 async function main() {
-  const args = parseCentralArgs(process.argv.slice(2));
+  const argv = process.argv.slice(2);
+  const hosted = argv[0] === "--foxsdr-host";
+  if (hosted) argv.shift();
+  const args = parseCentralArgs(argv);
   const configDir = args.configDir || path.join(os.homedir(), ".radicodex-remote");
   let stored = {};
   try { stored = JSON.parse(fs.readFileSync(path.join(configDir, "remote-agent.json"), "utf8")); } catch { stored = {}; }
   const unexpected = Object.keys(stored).filter(key => TX_OPTION_KEYS.includes(key));
   if (unexpected.length) throw new Error("El central no admite opciones de transmisión.");
   const central = createCentral({
-    ...productionOptions(process.argv.slice(2), Object.fromEntries(CENTRAL_CONFIG_KEYS.filter(key => Object.hasOwn(stored, key)).map(key => [key, stored[key]]))),
+    ...productionOptions(argv, Object.fromEntries(CENTRAL_CONFIG_KEYS.filter(key => Object.hasOwn(stored, key)).map(key => [key, stored[key]]))),
     configDir, log: message => console.log(`[central] ${message}`)
   });
   await central.start();
@@ -1659,6 +1746,11 @@ async function main() {
   const stop = async () => { if (stopping) return; stopping = true; await central.close().catch(() => {}); process.exit(0); };
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
+  if (hosted) {
+    process.stdin.once("end", stop);
+    process.stdin.once("error", stop);
+    process.stdin.resume();
+  }
 }
 
 if (require.main === module) main().catch(error => { console.error(error.message); process.exit(1); });

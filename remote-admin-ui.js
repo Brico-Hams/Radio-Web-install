@@ -4,15 +4,21 @@
   const $ = id => document.getElementById(id);
   let csrf = "";
   let inviteTimer;
+  let visibleInviteId = null;
 
   function clearInvite() {
     clearTimeout(inviteTimer);
+    visibleInviteId = null;
+    $("invite-go").disabled = false;
     $("invite-qr").removeAttribute("src");
     $("invite-link").textContent = "";
+    $("invite-spki").textContent = "";
     $("invite-result").hidden = true;
   }
   let editingRadio = false;
+  let savingRadio = false;
   let radioProfiles = [];
+  const radioStateLabels = { rx: "CAT en recepción", tx: "En transmisión", offline: "Sin conexión", blocked: "Bloqueada", unknown: "Estado sin confirmar" };
 
   // Fixed Spanish texts (translated by ui-i18n.js); the server's own messages are never shown.
   const ERRORS = {
@@ -21,8 +27,19 @@
     PIN_WRONG: "PIN incorrecto.",
     RECEIVE_ONLY: "Esta versión solo permite escuchar y controlar, nunca transmitir.",
     PIN_LOCKED: "Demasiados PIN incorrectos: espera 15 minutos.",
+    LOCAL_LOGIN_FAILED: "Credenciales incorrectas o cuenta bloqueada.",
+    LOCAL_LOGIN_BUSY: "Hay otra comprobación en curso. Inténtalo de nuevo.",
+    LOCAL_PIN_REQUIRED: "Entra con el PIN para gestionar cuentas locales.",
+    LOCAL_ACCOUNT_INVALID: "Revisa el nombre de usuario y la longitud de la contraseña.",
+    LOCAL_ACCOUNT_EXISTS: "Ese nombre de usuario ya está registrado.",
+    LOCAL_ACCOUNT_MISSING: "La cuenta local no existe.",
+    OIDC_LOCALHOST: "Abre el panel en localhost para usar el acceso federado.",
+    OIDC_DISABLED: "El proveedor de acceso federado no está configurado.",
+    HTTPS_UNAVAILABLE: "Activa el modo multioperador para publicar la estación.",
+    HTTPS_START_FAILED: "No se pudo iniciar la estación HTTPS. Revisa la configuración y el estado del agente.",
+    HTTPS_CHECK_FAILED: "No se pudo verificar la conexión HTTPS con la clave del agente.",
     PASSWORD_WEAK: "La contraseña de la copia necesita al menos 12 caracteres.",
-    AGENT_STOPPED: "Arranca el agente para crear invitaciones o confirmar altas.",
+    AGENT_STOPPED: "Arranca el agente para consultar el estado o gestionar las altas.",
     ADMIN_SESSION: "La sesión ha caducado. Vuelve a entrar.",
     NUMBER_MISMATCH: "El número no coincide. El alta se ha cancelado.",
     V2_FILES_EXIST: "El modo multioperador ya está activo.",
@@ -144,12 +161,16 @@
       for (const radioId of station.radios) {
         const connection = config.connections.find(entry => entry.id === radioId);
         const profile = radioProfiles.find(entry => entry.id === connection?.profile);
-        const label = [radioId, profile && profile.maker + " " + profile.model,
-          connection?.external || connection?.path || "Pendiente de configurar"].filter(Boolean).join(" / ");
         const row = el("li");
+        const description = el("div", undefined, { class: "admin-radio-description" });
+        const endpoint = connection?.external ? "Puente CAT " + connection.external : connection?.path;
+        description.append(el("strong", radioId, { translate: "no" }),
+          el("span", [profile && profile.maker + " " + profile.model, endpoint || "Pendiente de configurar"].filter(Boolean).join(" · ")));
+        const state = el("span", "", { class: "admin-badge", "data-radio-state": radioId });
+        state.hidden = true;
         const edit = el("button", "Configurar", { type: "button", "aria-label": "Configurar " + radioId });
         edit.addEventListener("click", () => selectRadio(station.id, radioId, connection));
-        row.append(el("span", label, { translate: "no" }), edit);
+        row.append(description, state, edit);
         radios.append(row);
       }
       stationSelect.append(el("option", station.name, { value: station.id, translate: "no" }));
@@ -182,10 +203,16 @@
       const number = el("input", undefined, { type: "text", inputmode: "numeric", maxlength: "6", id: `number-${entry.inviteId}` });
       number.value = typed.get(number.id) ?? "";
       item.append(el("span", entry.label, { translate: "no" }), el("label", "Número que muestra el cliente", { for: number.id }), number,
-        button("Confirmar", async () => { await api("POST", "/api/admin/enrollments/confirm", { inviteId: entry.inviteId, number: number.value }); await refresh(); }),
-        button("Rechazar", async () => { await api("POST", "/api/admin/enrollments/reject", { inviteId: entry.inviteId }); await refresh(); }));
+        button("Confirmar", () => finishInvite(entry.inviteId, "confirm", { number: number.value })),
+        button("Rechazar", () => finishInvite(entry.inviteId, "reject")));
       pending.append(item);
     }
+  }
+
+  async function finishInvite(inviteId, action, fields) {
+    await api("POST", `/api/admin/enrollments/${action}`, { inviteId, ...fields });
+    if (visibleInviteId === inviteId) clearInvite();
+    await refresh();
   }
 
   // While an invitation can still be used, new requests appear without reloading the page.
@@ -199,6 +226,28 @@
     }, 3000);
   }
 
+  function renderHttps(publication = {}) {
+    const running = publication.running === true;
+    $("https-endpoint").hidden = !running;
+    $("https-check").hidden = !running;
+    $("https-start").hidden = running || publication.canStart !== true;
+    $("https-url").value = publication.url || "";
+    $("https-spki").textContent = publication.spki || "";
+    $("https-state").textContent = publication.protocol
+      ? `Conexión verificada · ${publication.protocol} · Certificado válido hasta ${new Date(publication.expiresAt).toLocaleDateString()}`
+      : running ? "HTTPS activo en la red local." : "La estación está detenida.";
+  }
+
+  function showWebClient(open) {
+    const frame = $("web-client-frame");
+    const toggle = $("web-client-toggle");
+    if (open) frame.src = "/remote-client.html";
+    else frame.removeAttribute("src");
+    frame.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.textContent = open ? "Cerrar cliente web" : "Mostrar cliente web";
+  }
+
   async function refresh() {
     const state = await api("GET", "/api/admin/state");
     // After a reload the session cookie is still valid; its CSRF key comes back with the state.
@@ -207,6 +256,29 @@
     $("setup-file").textContent = state.setupFile ?? "";
     $("admin-login").hidden = !state.pinSet || state.loggedIn;
     $("admin-panel").hidden = !state.loggedIn;
+    $("admin-web-client").hidden = !state.v2;
+    if ((!state.loggedIn || !state.v2) && !$("web-client-frame").hidden) showWebClient(false);
+    $("admin-https").hidden = !state.v2;
+    renderHttps(state.publication);
+    $("local-accounts").hidden = !state.manageLocalAccounts;
+    $("oidc-redirect").textContent = state.oidcRedirect || "";
+    const providers = state.oidcProviders || [];
+    for (const section of ["login", "link"]) {
+      $(`oidc-${section}`).hidden = providers.length === 0;
+      const localLink = $(`oidc-${section}-localhost`);
+      localLink.hidden = location.hostname === "localhost" || !state.oidcPanel;
+      if (state.oidcPanel) localLink.href = state.oidcPanel;
+    }
+    for (const provider of ["google", "microsoft"]) {
+      const hidden = location.hostname !== "localhost" || !providers.includes(provider);
+      $(`oidc-${provider}`).hidden = hidden;
+      $(`oidc-link-${provider}`).hidden = hidden;
+    }
+    $("admin-audit-warning").hidden = !state.auditFailed;
+    $("admin-navigation").hidden = !state.v2;
+    for (const id of ["radios-title", "operators-title", "invite-title", "clients-title"]) {
+      $(id).closest("section").hidden = !state.v2;
+    }
     $("station-stop").hidden = !(state.loggedIn && state.canStopStation);
     if (!state.loggedIn) { clearInvite(); return; }
     $("admin-activate").hidden = state.v2;
@@ -253,7 +325,7 @@
     }
     $("radio-usb-fields").hidden = !available || transport.value !== "usb";
     $("radio-lan-fields").hidden = !available || transport.value !== "bridge";
-    $("radio-add").disabled = !available;
+    $("radio-add").disabled = savingRadio || !available;
     $("radio-profile-info").textContent = profile ? [
       profile.source, profile.portType, profile.status,
       profile.setFrequency === false && "Sin ajuste de frecuencia declarado",
@@ -264,6 +336,8 @@
 
   function selectRadio(stationId, radioId, connection) {
     editingRadio = Boolean(radioId);
+    $("radio-probe-result").textContent = "";
+    $("radio-editor-title").textContent = editingRadio ? "Configurar " + radioId : "Añadir radio";
     $("radio-id").value = radioId;
     $("radio-id").readOnly = editingRadio;
     $("radio-new").hidden = !editingRadio;
@@ -288,6 +362,63 @@
   }
 
   function bind() {
+    $("web-client-toggle").addEventListener("click", () => showWebClient($("web-client-frame").hidden));
+    for (const [id, action] of [["https-start", "start"], ["https-check", "check"]]) {
+      $(id).addEventListener("click", () => run(async () => {
+        const button = $(id);
+        button.disabled = true;
+        try {
+          const publication = await api("POST", `/api/admin/station/https/${action}`, {});
+          if (action === "start") await refresh();
+          renderHttps(publication);
+        } finally { button.disabled = false; }
+      }));
+    }
+    function clearProbe() { $("radio-probe-result").textContent = ""; }
+    $("radio-host").addEventListener("input", clearProbe);
+    $("radio-lan-port").addEventListener("input", clearProbe);
+    $("radio-rigplane").addEventListener("click", () => {
+      $("radio-host").value = "127.0.0.1";
+      $("radio-lan-port").value = "4534";
+      $("radio-probe-result").textContent = "Inicia el servidor CAT de RigPlane en 127.0.0.1:4534 para probar la conexión.";
+    });
+    $("radio-probe").addEventListener("click", () => {
+      const probe = $("radio-probe");
+      if (probe.disabled) return;
+      probe.disabled = true;
+      clearProbe();
+      void run(async () => {
+        const host = $("radio-host").value.trim();
+        const port = Number($("radio-lan-port").value);
+        if (!["127.0.0.1", "localhost"].includes(host)) throw new Error("La prueba CAT local requiere 127.0.0.1 o localhost.");
+        $("radio-probe-result").textContent = "Consultando frecuencia, modo y PTT…";
+        try {
+          const result = await api("POST", "/api/admin/radio-probe-local", { port });
+          if (host === $("radio-host").value.trim() && port === Number($("radio-lan-port").value)) {
+            $("radio-probe-result").textContent = `${result.frequencyHz.toLocaleString("es-ES")} Hz · ${result.mode} · ${result.ptt ? "PTT activo" : "PTT inactivo"}`;
+          }
+        } catch (error) {
+          clearProbe();
+          throw error;
+        }
+      }).finally(() => { probe.disabled = false; });
+    });
+    $("radio-refresh-state").addEventListener("click", () => run(async () => {
+      const { radios } = await api("GET", "/api/admin/radios");
+      const states = new Map(radios.map(radio => [radio.id, radio.state]));
+      for (const badge of $("radios").querySelectorAll("[data-radio-state]")) {
+        const name = states.get(badge.dataset.radioState);
+        badge.textContent = !name ? "Pendiente de aplicar" : radioStateLabels[name] || radioStateLabels.unknown;
+        badge.hidden = false;
+      }
+      status("Estado de las conexiones en ejecución actualizado.");
+    }));
+    $("radio-detect-audio").addEventListener("click", () => run(async () => {
+      const { inputs } = await api("GET", "/api/admin/radio-audio-devices");
+      $("radio-audio-devices").replaceChildren(...inputs.map(value => el("option", undefined, { value })));
+      status(inputs.length ? "Entradas detectadas. Selecciona la que lleva el audio RX de la radio." : "No se detectaron entradas. Puedes indicar un dispositivo manualmente.");
+      $("radio-audio").focus();
+    }));
     $("radio-maker").addEventListener("change", () => {
       $("radio-family").value = "";
       renderRadioModels();
@@ -307,11 +438,37 @@
       const candidates = ports.filter(port => !port.nonCat);
       $("radio-ports").replaceChildren(...candidates.map(port => el("option", port.name, { value: port.port })));
       $("radio-detected-port").replaceChildren(el("option", "Selecciona un puerto", { value: "" }),
-        ...candidates.map(port => el("option", port.port + " / " + port.name, { value: port.port })));
+        ...candidates.map(port => el("option", port.port === port.name ? port.port : port.port + " / " + port.name, { value: port.port })));
       status(candidates.length ? "Puertos detectados. Elige el que usa CAT." : "No se detectaron puertos CAT. Puedes introducir el puerto manualmente.");
     }));
     $("setup-go").addEventListener("click", () => run(async () => { csrf = (await api("POST", "/api/admin/pin/setup", { pin: take("setup-pin"), code: take("setup-code") })).csrf; await refresh(); }));
     $("login-go").addEventListener("click", () => run(async () => { csrf = (await api("POST", "/api/admin/login", { pin: take("login-pin") })).csrf; await refresh(); }));
+    $("local-go").addEventListener("click", () => run(async () => {
+      csrf = (await api("POST", "/api/admin/local/login", {
+        login: $("local-login").value.trim(), password: take("local-password")
+      })).csrf;
+      await refresh();
+    }));
+    $("local-add").addEventListener("click", () => run(async () => {
+      await api("POST", "/api/admin/local/accounts", {
+        login: $("local-new-login").value.trim(), password: take("local-new-password")
+      });
+      status("Administrador local creado.");
+    }));
+    $("local-revoke").addEventListener("click", () => run(async () => {
+      await api("POST", "/api/admin/local/revoke", { login: $("local-new-login").value.trim() });
+      status("Cuenta local revocada.");
+    }));
+    for (const provider of ["google", "microsoft"]) {
+      const begin = link => run(async () => {
+        const { url } = await api("POST", "/api/admin/oidc/start", {
+          provider, ...(link ? { login: $("local-new-login").value.trim() } : {})
+        });
+        location.assign(url);
+      });
+      $(`oidc-${provider}`).addEventListener("click", () => begin(false));
+      $(`oidc-link-${provider}`).addEventListener("click", () => begin(true));
+    }
     $("logout").addEventListener("click", () => run(async () => { await api("POST", "/api/admin/logout"); csrf = ""; await refresh(); }));
     // In-page confirmation: some embedded browsers answer window.confirm with "Cancel" on their own.
     const askStop = open => { $("station-stop-confirm").hidden = !open; $("station-stop").hidden = open; (open ? $("station-stop-yes") : $("station-stop")).focus(); };
@@ -333,39 +490,65 @@
       await api("POST", "/api/admin/operators", { callsign: take("op-callsign"), ...(name ? { name } : {}) });
       await refresh();
     }));
-    $("radio-add").addEventListener("click", () => run(async () => {
-      const transport = $("radio-transport").value;
-      const host = $("radio-host").value.trim();
-      const tcpPort = $("radio-lan-port").value;
-      const endpoint = transport === "usb" ? $("radio-port").value.trim() :
-        (host && tcpPort ? host + ":" + tcpPort : "");
-      const baud = Number($("radio-baud").value) || undefined;
-      const radioId = $("radio-id").value.trim();
-      const profile = $("radio-profile").value;
-      if (!/^[A-Za-z0-9_-]{1,64}$/.test(radioId)) throw new Error(ERRORS.RADIO_INVALID);
-      if (!profile || !endpoint) throw new Error("Selecciona el modelo e indica el puerto CAT.");
-      await api("POST", "/api/admin/radio-config", {
-        stationId: $("radio-station").value, radioId, profile, transport, endpoint,
-        ...(transport === "usb" && baud !== undefined ? { baud } : {}),
-        audioInput: $("radio-audio").value.trim(),
-        rtlIqPort: $("radio-iq-port").value ? Number($("radio-iq-port").value) : null,
-        sdrangelSpectrumPort: $("radio-spectrum-port").value ? Number($("radio-spectrum-port").value) : null,
-        sdrangelRfOffsetHz: $("radio-spectrum-offset").value ? Number($("radio-spectrum-offset").value) : null,
-        sdrppServer: $("radio-sdrpp").checked
+    $("radio-editor").addEventListener("submit", event => {
+      event.preventDefault();
+      const save = $("radio-add");
+      if (save.disabled) return;
+      savingRadio = true;
+      save.disabled = true;
+      void run(async () => {
+        const transport = $("radio-transport").value;
+        const host = $("radio-host").value.trim();
+        const tcpPort = $("radio-lan-port").value;
+        const endpoint = transport === "usb" ? $("radio-port").value.trim() :
+          (host && tcpPort ? host + ":" + tcpPort : "");
+        const baud = Number($("radio-baud").value) || undefined;
+        const radioId = $("radio-id").value.trim();
+        const profile = $("radio-profile").value;
+        if (!/^[A-Za-z0-9_-]{1,64}$/.test(radioId)) throw new Error(ERRORS.RADIO_INVALID);
+        if (!profile || !endpoint) throw new Error("Selecciona el modelo e indica el puerto CAT.");
+        await api("POST", "/api/admin/radio-config", {
+          stationId: $("radio-station").value, radioId, profile, transport, endpoint,
+          ...(transport === "usb" && baud !== undefined ? { baud } : {}),
+          audioInput: $("radio-audio").value.trim(),
+          rtlIqPort: $("radio-iq-port").value ? Number($("radio-iq-port").value) : null,
+          sdrangelSpectrumPort: $("radio-spectrum-port").value ? Number($("radio-spectrum-port").value) : null,
+          sdrangelRfOffsetHz: $("radio-spectrum-offset").value ? Number($("radio-spectrum-offset").value) : null,
+          sdrppServer: $("radio-sdrpp").checked
+        });
+        selectRadio("", "", null);
+        await refresh();
+        status("Radio guardada. Reinicia el agente para aplicar la conexión.");
+      }).finally(() => {
+        savingRadio = false;
+        renderRadioTransport();
       });
-      selectRadio("", "", null);
-      await refresh();
-      status("Radio guardada. Reinicia el agente para aplicar la conexión.");
-    }));
+    });
     $("invite-go").addEventListener("click", () => run(async () => {
-      clearInvite();
-      const { link, qr } = await api("POST", "/api/admin/invites", { operatorId: $("invite-operator").value });
-      $("invite-qr").src = qr;
-      $("invite-link").textContent = link;
-      $("invite-result").hidden = false;
-      // The secret leaves the page once the invitation has expired.
-      inviteTimer = setTimeout(clearInvite, 300_000);
-      watchEnrolments(300_000);
+      if ($("invite-go").disabled) return;
+      $("invite-go").disabled = true;
+      try {
+        const { link, qr, spki, inviteId } = await api("POST", "/api/admin/invites", { operatorId: $("invite-operator").value });
+        if ($("admin-panel").hidden) return;
+        visibleInviteId = inviteId;
+        $("invite-qr").src = qr;
+        $("invite-link").textContent = link;
+        $("invite-spki").textContent = spki || "";
+        $("invite-result").hidden = false;
+        inviteTimer = setTimeout(clearInvite, 300_000);
+        watchEnrolments(300_000);
+      } finally {
+        if (!visibleInviteId) $("invite-go").disabled = false;
+      }
+    }));
+    $("invite-cancel").addEventListener("click", () => run(async () => {
+      if (!visibleInviteId) return;
+      const cancel = $("invite-cancel");
+      cancel.disabled = true;
+      try {
+        await finishInvite(visibleInviteId, "reject");
+        $("invite-go").focus();
+      } finally { cancel.disabled = false; }
     }));
     $("backup-go").addEventListener("click", () => run(async () => {
       const { file } = await api("POST", "/api/admin/backup", { password: take("backup-password") });
@@ -381,5 +564,25 @@
     }));
   }
 
-  document.addEventListener("DOMContentLoaded", () => { bind(); run(refresh); }, { once: true });
+  document.addEventListener("DOMContentLoaded", () => {
+    $("foxsdr-url").addEventListener("input", event => {
+      const link = $("foxsdr-open");
+      link.hidden = true;
+      link.removeAttribute("href");
+      try {
+        const url = new URL(event.target.value);
+        const localHttp = url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+        if (!(localHttp || url.protocol === "https:") || url.username || url.password) return;
+        link.href = url.href;
+        link.hidden = false;
+      } catch {
+        // The link stays hidden while the URL is incomplete.
+      }
+    });
+    bind();
+    run(async () => {
+      await refresh();
+      if (new URLSearchParams(location.search).get("oidc") === "linked") status("Identidad federada vinculada.");
+    });
+  }, { once: true });
 })();

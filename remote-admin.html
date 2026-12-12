@@ -13,8 +13,9 @@
 <body class="admin-page">
   <main id="main" class="admin">
     <header>
-      <h1>Administración de la estación</h1>
-      <p>Solo funciona en este PC. Esta página no controla la radio ni otros equipos: para eso hace falta un cliente dado de alta.</p>
+      <a class="admin-brand" href="#main">RadiCodex</a>
+      <h1>Configuración del agente</h1>
+      <p>Administra desde este PC las radios, los operadores y el acceso a la estación.</p>
     </header>
     <p id="admin-status" role="status" aria-live="polite"></p>
 
@@ -34,9 +35,62 @@
       <label for="login-pin">PIN de administrador</label>
       <input id="login-pin" type="password" autocomplete="current-password" maxlength="64">
       <button id="login-go" type="button">Entrar</button>
+      <h3>Cuenta local</h3>
+      <label for="local-login">Usuario</label>
+      <input id="local-login" autocomplete="username" maxlength="64">
+      <label for="local-password">Contraseña</label>
+      <input id="local-password" type="password" autocomplete="current-password" maxlength="256">
+      <button id="local-go" type="button">Entrar con cuenta local</button>
+      <div id="oidc-login" hidden>
+        <h3>Acceso federado</h3>
+        <button id="oidc-google" type="button" hidden>Entrar con Google</button>
+        <button id="oidc-microsoft" type="button" hidden>Entrar con Microsoft</button>
+        <a id="oidc-login-localhost" hidden>Abrir el panel en localhost</a>
+      </div>
     </section>
 
     <div id="admin-panel" hidden>
+      <p id="admin-audit-warning" role="alert" hidden>No se pudo escribir el registro de auditoría. Revisa los permisos y el espacio en disco.</p>
+      <nav id="admin-navigation" aria-label="Configuración de la estación" hidden>
+        <a href="#radios-title">Radios</a>
+        <a href="#operators-title">Operadores</a>
+        <a href="#invite-title">Invitaciones</a>
+        <a href="#https-title">Publicación HTTPS</a>
+        <a href="#web-client-title">Cliente web</a>
+        <a href="#clients-title">Clientes</a>
+        <a href="#backup-title">Copia y PIN</a>
+      </nav>
+      <section id="admin-https" aria-labelledby="https-title" hidden>
+        <h2 id="https-title">Publicación HTTPS</h2>
+        <p>La estación escucha en la red local. Comparte una invitación con cada operador para que su cliente compruebe la clave del agente.</p>
+        <p id="https-state" role="status"></p>
+        <div id="https-endpoint" hidden>
+          <label for="https-url">URL de la estación</label>
+          <input id="https-url" type="url" readonly translate="no">
+          <p>Huella SHA-256 de la clave del agente</p>
+          <code id="https-spki" translate="no"></code>
+          <a href="#invite-title">Crear invitación</a>
+        </div>
+        <div class="admin-radio-actions">
+          <button id="https-start" type="button" hidden>Publicar en la red local</button>
+          <button id="https-check" type="button" hidden>Verificar conexión HTTPS</button>
+        </div>
+      </section>
+      <section id="admin-web-client" aria-labelledby="web-client-title" hidden>
+        <h2 id="web-client-title">Cliente web</h2>
+        <p>Añade una estación con la invitación de un operador. Al seleccionar una radio se abre la consola con sus permisos.</p>
+        <div class="admin-radio-actions">
+          <button id="web-client-toggle" type="button" aria-expanded="false" aria-controls="web-client-frame">Mostrar cliente web</button>
+          <a href="/remote-client.html" target="_blank" rel="noopener noreferrer">Abrir en otra pestaña</a>
+        </div>
+        <iframe id="web-client-frame" title="Cliente web" referrerpolicy="no-referrer" hidden></iframe>
+      </section>
+      <section aria-labelledby="foxsdr-title">
+        <h2 id="foxsdr-title">FoxSDR</h2>
+        <label for="foxsdr-url">URL de FoxSDR</label>
+        <input id="foxsdr-url" type="url" placeholder="http://127.0.0.1:8080/" autocomplete="off">
+        <a id="foxsdr-open" target="_blank" rel="noopener noreferrer" hidden>Abrir FoxSDR</a>
+      </section>
       <section id="admin-activate" hidden aria-labelledby="activate-title">
         <h2 id="activate-title">Activar el modo multioperador</h2>
         <p>Se hace una copia cifrada, la TX queda apagada y las claves actuales del propietario y de los invitados dejan de dar acceso. El agente se detiene y no vuelve a arrancar solo.</p>
@@ -53,6 +107,78 @@
         <label for="act-password">Contraseña de la copia</label>
         <input id="act-password" type="password" autocomplete="new-password" minlength="12">
         <button id="act-go" type="button">Activar el modo multioperador</button>
+      </section>
+
+      <section class="admin-radios" aria-labelledby="radios-title">
+        <div class="admin-radio-heading">
+          <h2 id="radios-title">Radios</h2>
+          <button id="radio-refresh-state" type="button">Comprobar estado CAT</button>
+        </div>
+        <p>El alta guarda el modelo y su conexi&oacute;n. Las radios nuevas requieren permisos. Los cambios se aplican al reiniciar el agente.</p>
+        <ul id="radios"></ul>
+        <h3 id="radio-editor-title">Añadir radio</h3>
+        <form id="radio-editor" aria-labelledby="radio-editor-title">
+          <fieldset>
+            <legend>Equipo</legend>
+            <label for="radio-id">Identificador de la radio</label>
+            <input id="radio-id" type="text" maxlength="64" autocomplete="off" spellcheck="false" translate="no">
+            <label id="radio-station-label" for="radio-station" hidden>Estación</label>
+            <select id="radio-station" hidden></select>
+            <label for="radio-maker">Fabricante</label>
+            <select id="radio-maker"></select>
+            <label for="radio-family">Familia</label>
+            <select id="radio-family"></select>
+            <label for="radio-profile">Modelo</label>
+            <select id="radio-profile"></select>
+            <p id="radio-profile-info" aria-live="polite"></p>
+          </fieldset>
+          <fieldset>
+            <legend>Conexión CAT</legend>
+            <label for="radio-transport">Conexión CAT</label>
+            <select id="radio-transport">
+              <option value="usb">USB / puerto serie</option>
+              <option value="bridge">LAN / puente rigctld</option>
+            </select>
+            <div id="radio-usb-fields">
+              <label for="radio-port">Puerto COM o dispositivo serie del agente</label>
+              <input id="radio-port" list="radio-ports" maxlength="200" autocomplete="off" spellcheck="false" placeholder="COM5">
+              <datalist id="radio-ports"></datalist>
+              <label for="radio-detected-port">Puertos detectados</label>
+              <select id="radio-detected-port"><option value="">Detecta los puertos para elegir uno</option></select>
+              <button id="radio-detect" type="button">Detectar puertos</button>
+              <label for="radio-baud">Velocidad CAT (baud)</label>
+              <select id="radio-baud"></select>
+            </div>
+            <div id="radio-lan-fields" hidden>
+              <label for="radio-host">Dirección IPv4 o localhost del puente CAT</label>
+              <input id="radio-host" maxlength="253" autocomplete="off" spellcheck="false" placeholder="192.168.1.25">
+              <label for="radio-lan-port">Puerto TCP del puente CAT</label>
+              <input id="radio-lan-port" type="number" min="1" max="65535" step="1" placeholder="4532">
+              <p>Introduce la direcci&oacute;n del servidor rigctld o compatible. En Icom puede ser el puente de wfview. Para un SDR, usa el puente CAT del software que lo controla.</p>
+              <button id="radio-rigplane" type="button">Usar RigPlane local</button>
+              <button id="radio-probe" type="button">Probar CAT local</button>
+              <p id="radio-probe-result" role="status"></p>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Audio y SDR</legend>
+            <label for="radio-audio">Entrada de audio RX del agente (opcional)</label>
+            <input id="radio-audio" list="radio-audio-devices" maxlength="128" autocomplete="off" spellcheck="false">
+            <datalist id="radio-audio-devices"></datalist>
+            <button id="radio-detect-audio" type="button">Detectar entradas de audio</button>
+            <label for="radio-iq-port">Puerto local I/Q RTL-TCP</label>
+            <input id="radio-iq-port" type="number" min="1024" max="65535">
+            <label for="radio-spectrum-port">Puerto local de espectro SDRangel</label>
+            <input id="radio-spectrum-port" type="number" min="1024" max="65535">
+            <label for="radio-spectrum-offset">Desplazamiento RF del espectro (Hz)</label>
+            <input id="radio-spectrum-offset" type="number" min="-100000000000" max="100000000000" step="1" placeholder="0">
+            <label><input id="radio-sdrpp" type="checkbox"> SDR++ Server local (puerto 5259)</label>
+          </fieldset>
+          <div class="admin-radio-actions">
+            <button id="radio-add" type="submit">Guardar radio</button>
+            <button id="radio-new" type="button" hidden>Nueva radio</button>
+          </div>
+        </form>
       </section>
 
       <section aria-labelledby="operators-title">
@@ -76,59 +202,14 @@
           <p>Escanea el c&oacute;digo con el cliente de RadiCodex y confirma el alta en esta p&aacute;gina.</p>
           <img id="invite-qr" alt="C&oacute;digo QR de invitaci&oacute;n privada">
           <code id="invite-link" translate="no"></code>
+          <button id="invite-cancel" type="button">Cancelar invitación</button>
+          <details>
+            <summary>Huella SHA-256 de la clave del agente</summary>
+            <code id="invite-spki" translate="no"></code>
+          </details>
         </div>
         <h3>Altas pendientes</h3>
         <ul id="pending"></ul>
-      </section>
-
-      <section aria-labelledby="radios-title">
-        <h2 id="radios-title">Radios</h2>
-        <p>El alta guarda el modelo y su conexi&oacute;n. Las radios nuevas requieren permisos. Los cambios se aplican al reiniciar el agente.</p>
-        <ul id="radios"></ul>
-        <label for="radio-id">Identificador de la radio</label>
-        <input id="radio-id" type="text" maxlength="64" autocomplete="off" spellcheck="false" translate="no">
-        <label id="radio-station-label" for="radio-station" hidden>Estación</label>
-        <select id="radio-station" hidden></select>
-        <label for="radio-maker">Fabricante</label>
-        <select id="radio-maker"></select>
-        <label for="radio-family">Familia</label>
-        <select id="radio-family"></select>
-        <label for="radio-profile">Modelo</label>
-        <select id="radio-profile"></select>
-        <p id="radio-profile-info" aria-live="polite"></p>
-        <label for="radio-transport">Conexión CAT</label>
-        <select id="radio-transport">
-          <option value="usb">USB / puerto serie</option>
-          <option value="bridge">LAN / puente rigctld</option>
-        </select>
-        <div id="radio-usb-fields">
-          <label for="radio-port">Puerto COM o dispositivo serie del agente</label>
-          <input id="radio-port" list="radio-ports" maxlength="200" autocomplete="off" spellcheck="false" placeholder="COM5">
-          <datalist id="radio-ports"></datalist>
-          <label for="radio-detected-port">Puertos detectados</label>
-          <select id="radio-detected-port"><option value="">Detecta los puertos para elegir uno</option></select>
-          <button id="radio-detect" type="button">Detectar puertos</button>
-          <label for="radio-baud">Velocidad CAT (baud)</label>
-          <select id="radio-baud"></select>
-        </div>
-        <div id="radio-lan-fields" hidden>
-          <label for="radio-host">Dirección IPv4 o localhost del puente CAT</label>
-          <input id="radio-host" maxlength="253" autocomplete="off" spellcheck="false" placeholder="192.168.1.25">
-          <label for="radio-lan-port">Puerto TCP del puente CAT</label>
-          <input id="radio-lan-port" type="number" min="1" max="65535" step="1" placeholder="4532">
-          <p>Introduce la direcci&oacute;n del servidor rigctld o compatible. En Icom puede ser el puente de wfview. Para un SDR, usa el puente CAT del software que lo controla.</p>
-        </div>
-        <label for="radio-audio">Entrada de audio RX del agente (opcional)</label>
-        <input id="radio-audio" maxlength="128" autocomplete="off" spellcheck="false">
-        <label for="radio-iq-port">Puerto local I/Q RTL-TCP</label>
-        <input id="radio-iq-port" type="number" min="1024" max="65535">
-        <label for="radio-spectrum-port">Puerto local de espectro SDRangel</label>
-        <input id="radio-spectrum-port" type="number" min="1024" max="65535">
-        <label for="radio-spectrum-offset">Desplazamiento RF del espectro (Hz)</label>
-        <input id="radio-spectrum-offset" type="number" min="-100000000000" max="100000000000" step="1" placeholder="0">
-        <label><input id="radio-sdrpp" type="checkbox"> SDR++ Server local (puerto 5259)</label>
-        <button id="radio-add" type="button">Guardar radio</button>
-        <button id="radio-new" type="button" hidden>Nueva radio</button>
       </section>
 
       <section aria-labelledby="clients-title">
@@ -154,6 +235,33 @@
       </section>
 
       <button id="logout" type="button">Salir</button>
+      <section id="local-accounts" hidden aria-labelledby="local-title">
+        <h2 id="local-title">Administradores locales</h2>
+        <p>Usa un nombre en minúsculas y una contraseña de al menos 15 caracteres.</p>
+        <label for="local-new-login">Usuario</label>
+        <input id="local-new-login" autocomplete="off" maxlength="64">
+        <label for="local-new-password">Contraseña nueva</label>
+        <input id="local-new-password" type="password" autocomplete="new-password" maxlength="256">
+        <button id="local-add" type="button">Crear administrador local</button>
+        <button id="local-revoke" type="button">Revocar cuenta local</button>
+        <details>
+          <summary>Configurar Google y Microsoft</summary>
+          <p>En Google Auth Platform crea un cliente de escritorio. En Microsoft Entra registra un cliente público de escritorio para cuentas personales de Microsoft y añade esta URI de retorno.</p>
+          <code id="oidc-redirect" translate="no"></code>
+          <p>Configura las variables del agente y reinícialo.</p>
+          <ul translate="no">
+            <li>RADICODEX_GOOGLE_CLIENT_ID</li>
+            <li>RADICODEX_GOOGLE_CLIENT_SECRET</li>
+            <li>RADICODEX_MICROSOFT_CLIENT_ID</li>
+          </ul>
+        </details>
+        <div id="oidc-link" hidden>
+          <p>Indica arriba el usuario local que quieres vincular. Completa el acceso con la cuenta del titular.</p>
+          <button id="oidc-link-google" type="button" hidden>Vincular Google</button>
+          <button id="oidc-link-microsoft" type="button" hidden>Vincular Microsoft</button>
+          <a id="oidc-link-localhost" hidden>Abrir el panel en localhost</a>
+        </div>
+      </section>
       <button id="station-stop" type="button" hidden>Detener estación</button>
       <div id="station-stop-confirm" role="alertdialog" aria-labelledby="station-stop-question" hidden>
         <p id="station-stop-question">¿Detener la estación? Se cierran la radio, rigctld y las conexiones. Para volver a usarla hay que arrancarla de nuevo en este PC.</p>

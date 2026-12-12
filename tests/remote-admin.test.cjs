@@ -21,13 +21,18 @@ function temp(t) {
   return dir;
 }
 
-async function startAdmin(t, { configDir = temp(t), controller = { status: () => ({ running: false }), stop: async () => {} }, now, setupCode = SETUP_CODE, onSetupCode, onStopStation } = {}) {
+async function startAdmin(t, { configDir, controller = { status: () => ({ running: false }), stop: async () => {} }, now, setupCode = SETUP_CODE, onSetupCode, onStopStation, oidcEnv, oidcFetch } = {}) {
+  const owned = configDir === undefined;
+  configDir ??= fs.mkdtempSync(path.join(os.tmpdir(), "radicodex-admin-"));
   let port = 0;
   // A free port first, then the server on it: createAdminServer never picks one by itself.
   await new Promise(resolve => { const probe = http.createServer().listen(0, "127.0.0.1", () => { port = probe.address().port; probe.close(resolve); }); });
-  const server = admin.createAdminServer({ configDir, controller, port, now, setupCode: setupCode ?? undefined, onSetupCode, onStopStation });
+  const server = admin.createAdminServer({ configDir, controller, port, now, setupCode: setupCode ?? undefined, onSetupCode, onStopStation, oidcEnv, oidcFetch });
   await server.start();
-  t.after(() => server.close());
+  t.after(async () => {
+    await server.close();
+    if (owned) fs.rmSync(configDir, { recursive: true, force: true });
+  });
   const call = (method, route, { body, host = `127.0.0.1:${port}`, origin = `http://127.0.0.1:${port}`, cookie, csrf } = {}) => new Promise((resolve, reject) => {
     const headers = { Host: host };
     if (origin !== null) headers.Origin = origin;
@@ -61,7 +66,150 @@ test("the admin server only listens on loopback and checks Host and Origin", asy
   assert.equal((await env.call("POST", "/api/admin/login", { body: { pin: PIN }, host: "evil.example" })).status, 403);
   assert.equal((await env.call("POST", "/api/admin/login", { body: { pin: PIN }, origin: "http://evil.example" })).status, 403);
   assert.equal((await env.call("POST", "/api/admin/login", { body: { pin: PIN }, origin: null })).status, 403);
+  assert.equal((await env.call("POST", "/api/admin/login", {
+    body: { pin: PIN }, host: `localhost:${env.port}`, origin: `http://127.0.0.1:${env.port}`
+  })).status, 403);
   assert.equal((await env.call("GET", "/api/admin/state", { host: `evil.example:${env.port}` })).status, 403);
+});
+
+test("radio audio discovery requires the local admin session and returns RX inputs only", async t => {
+  const configDir = temp(t);
+  fs.writeFileSync(path.join(configDir, "remote-agent.json"), JSON.stringify({ accessMode: "v2" }));
+  let probes = 0;
+  const env = await startAdmin(t, { configDir, controller: {
+    status: () => ({ running: false }),
+    devices: async () => { probes++; return { inputs: ["USB Audio CODEC"], outputs: ["Speakers"] }; }
+  } });
+  const route = "/api/admin/radio-audio-devices";
+  assert.equal((await env.call("GET", route)).status, 401);
+  assert.equal(probes, 0);
+  assert.equal((await env.call("POST", "/api/admin/pin/setup", { body: { pin: PIN, code: SETUP_CODE } })).status, 200);
+  const { cookie } = await env.login(PIN);
+  const reply = await env.call("GET", route, { cookie });
+  assert.equal(reply.status, 200);
+  assert.deepEqual(reply.json, { inputs: ["USB Audio CODEC"] });
+  assert.equal(probes, 1);
+});
+
+test("local CAT probe is authenticated, uses CSRF, and accepts only a port", async t => {
+  const configDir = temp(t);
+  fs.writeFileSync(path.join(configDir, "remote-agent.json"), JSON.stringify({ accessMode: "v2" }));
+  const calls = [];
+  const env = await startAdmin(t, { configDir, controller: {
+    status: () => ({ running: false }),
+    probeLocalCat: async port => { calls.push(port); return { frequencyHz: 14074000, mode: "USB", ptt: false }; }
+  } });
+  const route = "/api/admin/radio-probe-local";
+  assert.equal((await env.call("POST", route, { body: { port: 4534 } })).status, 401);
+  await env.call("POST", "/api/admin/pin/setup", { body: { pin: PIN, code: SETUP_CODE } });
+  const { cookie, csrf } = await env.login(PIN);
+  assert.equal((await env.call("POST", route, { cookie, body: { port: 4534 } })).status, 403);
+  assert.equal((await env.call("POST", route, { cookie, csrf, body: { host: "192.168.1.50", port: 4534 } })).status, 400);
+  assert.deepEqual(calls, []);
+  const reply = await env.call("POST", route, { cookie, csrf, body: { port: 4534 } });
+  assert.equal(reply.status, 200);
+  assert.equal(reply.json.frequencyHz, 14074000);
+  assert.deepEqual(calls, [4534]);
+});
+
+test("local administrators have named sessions, revocation and secret-free audit records", async t => {
+  const env = await startAdmin(t);
+  const body = { login: "operator-admin", password: "A private password for testing" };
+  await env.call("POST", "/api/admin/pin/setup", { body: { pin: PIN, code: SETUP_CODE } });
+  const { cookie, csrf } = await env.login(PIN);
+  const create = await env.call("POST", "/api/admin/local/accounts", { cookie, csrf, body });
+  assert.equal(create.status, 201);
+  assert.equal((await env.call("POST", "/api/admin/local/login", { body: { ...body, password: "wrong but long enough" } })).status, 401);
+  const login = await env.call("POST", "/api/admin/local/login", { body });
+  assert.equal(login.status, 200);
+  const named = { cookie: login.headers["set-cookie"][0].split(";")[0], csrf: login.json.csrf };
+  assert.equal((await env.call("GET", "/api/admin/state", named)).json.manageLocalAccounts, false);
+  assert.equal((await env.call("POST", "/api/admin/local/accounts", { ...named, body })).status, 403);
+  assert.equal((await env.call("POST", "/api/admin/local/revoke", { cookie, csrf, body: { login: body.login } })).status, 200);
+  assert.equal((await env.call("GET", "/api/admin/state", named)).json.loggedIn, false);
+  assert.equal((await env.call("POST", "/api/admin/local/login", { body })).status, 401);
+  await env.server.close();
+  const auditDir = path.join(env.configDir, "audit");
+  const audit = fs.readdirSync(auditDir).map(name => fs.readFileSync(path.join(auditDir, name), "utf8")).join("");
+  const events = audit.trim().split("\n").map(JSON.parse);
+  assert.ok(events.some(event => event.action === "POST /api/admin/local/login" && event.actor === create.json.id && event.status === 200));
+  assert.ok(events.some(event => event.action === "POST /api/admin/local/login" && event.status === 401));
+  assert.ok(events.some(event => event.action === "POST /api/admin/local/revoke" && event.actor === "local-pin" && event.target === create.json.id));
+  for (const secret of [body.login, body.password, PIN, SETUP_CODE, csrf, named.cookie]) assert.ok(!audit.includes(secret));
+});
+
+test("Google and Microsoft OIDC link to an existing account and require signed, browser-bound callbacks", async t => {
+  const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const tenant = "9188040d-6c67-4c5b-b112-36a304b66dad";
+  const jwk = { ...publicKey.export({ format: "jwk" }), kid: "test-key", alg: "RS256", use: "sig" };
+  let authorization;
+  let exchanges = 0;
+  const env = await startAdmin(t, {
+    oidcEnv: { RADICODEX_GOOGLE_CLIENT_ID: "google-test", RADICODEX_GOOGLE_CLIENT_SECRET: "test-secret", RADICODEX_MICROSOFT_CLIENT_ID: "microsoft-test" },
+    oidcFetch: async (url, options) => {
+      if (url.endsWith("/certs") || url.endsWith("/keys")) return Response.json({ keys: [jwk] });
+      exchanges++;
+      const form = options.body;
+      assert.equal(form.get("redirect_uri"), authorization.searchParams.get("redirect_uri"));
+      assert.equal(crypto.createHash("sha256").update(form.get("code_verifier")).digest("base64url"), authorization.searchParams.get("code_challenge"));
+      const microsoft = url.includes("microsoftonline");
+      assert.equal(form.get("client_secret"), microsoft ? null : "test-secret");
+      const issued = Math.floor(Date.now() / 1000);
+      const encode = value => Buffer.from(JSON.stringify(value)).toString("base64url");
+      const data = encode({ alg: "RS256", kid: jwk.kid }) + "." + encode({
+        iss: microsoft ? `https://login.microsoftonline.com/${tenant}/v2.0` : "https://accounts.google.com",
+        aud: form.get("client_id"), nonce: form.get("code") === "bad-nonce" ? "wrong" : authorization.searchParams.get("nonce"),
+        sub: "stable-provider-subject", tid: microsoft ? tenant : undefined, iat: issued, exp: issued + 300
+      });
+      return Response.json({ id_token: data + "." + crypto.sign("RSA-SHA256", Buffer.from(data), privateKey).toString("base64url") });
+    }
+  });
+  const host = `localhost:${env.port}`;
+  const origin = `http://${host}`;
+  const setup = await env.call("POST", "/api/admin/pin/setup", { host, origin, body: { pin: PIN, code: SETUP_CODE } });
+  const owner = { cookie: setup.headers["set-cookie"][0].split(";")[0], csrf: setup.json.csrf };
+  const username = "federated-admin";
+  assert.equal((await env.call("POST", "/api/admin/local/accounts", {
+    host, origin, ...owner, body: { login: username, password: "A private federated password" }
+  })).status, 201);
+  assert.equal((await env.call("POST", "/api/admin/oidc/start", {
+    host, origin, cookie: owner.cookie, body: { provider: "google", login: username }
+  })).status, 403);
+  const federatedCookies = [];
+  for (const provider of ["google", "microsoft"]) {
+    const begin = async link => {
+      const reply = await env.call("POST", "/api/admin/oidc/start", {
+        host, origin, ...(link ? owner : {}), body: { provider, ...(link ? { login: username } : {}) }
+      });
+      assert.equal(reply.status, 200);
+      authorization = new URL(reply.json.url);
+      assert.equal(authorization.searchParams.get("scope"), "openid");
+      const flowCookie = reply.headers["set-cookie"][0].split(";")[0];
+      return { cookie: flowCookie, callback: "/api/admin/oidc/callback?state=" + authorization.searchParams.get("state") };
+    };
+    const rejected = await begin(false);
+    assert.equal((await env.call("GET", rejected.callback + "&code=good", { host, origin })).status, 401);
+    assert.equal((await env.call("GET", rejected.callback + "&code=good", { host, origin, cookie: rejected.cookie })).status, 401);
+    const malformed = await begin(true);
+    assert.equal((await env.call("GET", malformed.callback + "&code=bad-nonce", { host, origin, cookie: malformed.cookie })).status, 401);
+    const link = await begin(true);
+    assert.equal((await env.call("GET", link.callback + "&code=good", { host, origin, cookie: link.cookie })).headers.location, "/?oidc=linked");
+    const before = exchanges;
+    assert.equal((await env.call("GET", link.callback + "&code=good", { host, origin, cookie: link.cookie })).status, 401);
+    assert.equal(exchanges, before);
+    const login = await begin(false);
+    const signedIn = await env.call("GET", login.callback + "&code=good", { host, origin, cookie: login.cookie });
+    assert.equal(signedIn.headers.location, "/?oidc=signed-in");
+    const cookie = signedIn.headers["set-cookie"].find(value => value.startsWith("radicodex_admin=")).split(";")[0];
+    federatedCookies.push(cookie);
+    assert.equal((await env.call("GET", "/api/admin/state", { host, origin, cookie })).json.loggedIn, true);
+  }
+  assert.equal((await env.call("POST", "/api/admin/local/revoke", {
+    host, origin, ...owner, body: { login: username }
+  })).status, 200);
+  for (const cookie of federatedCookies) {
+    assert.equal((await env.call("GET", "/api/admin/state", { host, origin, cookie })).json.loggedIn, false);
+  }
 });
 
 test("the port is checked and never replaced by another one", async t => {
@@ -227,6 +375,61 @@ test("an invitation link appears only in the answer that creates it, and enrolme
 
 // End to end: the link made on the page is enough for a new device to enrol with the running agent, the
 // administrator confirms it by number on the page, and the device then opens a session that can only listen.
+test("the agent serves the embedded operator client and keeps the local origin boundary", async t => {
+  const env = await startAdmin(t);
+  const root = await env.call("GET", "/");
+  assert.match(root.headers["content-security-policy"], /frame-src 'self'/);
+  assert.match(root.headers["content-security-policy"], /frame-ancestors 'none'/);
+  assert.equal(root.headers["x-frame-options"], "DENY");
+  const host = `localhost:${env.port}`;
+  const origin = `http://${host}`;
+  const portal = await env.call("GET", "/remote-client.html", { host, origin });
+  assert.equal(portal.status, 200);
+  assert.match(portal.headers["content-security-policy"], /frame-ancestors 'self'/);
+  assert.equal(portal.headers["x-frame-options"], undefined);
+  const keyRoute = "/api/remote-client/key";
+  assert.equal((await env.call("POST", keyRoute, { host, origin: "https://example.net" })).status, 403);
+  const key = await env.call("POST", keyRoute, { host, origin });
+  assert.match(key.json.key, /^[A-Za-z0-9_-]{43}$/);
+  assert.equal((await env.call("GET", "/api/admin/access", { host, origin })).status, 401);
+  assert.equal((await env.call("GET", "/api/firmware", { host, origin })).status, 404);
+  const console = await env.call("GET", "/remote-client/agt_1234567890abcdef/", { host, origin });
+  assert.equal(console.status, 200);
+  assert.match(console.text, /remote-ui\.js/);
+  assert.match(console.headers["content-security-policy"], /frame-ancestors 'self'/);
+});
+
+test("publishing HTTPS from the panel verifies the live certificate before pairing", async t => {
+  const env = await startV2({});
+  t.after(() => env.cleanup());
+  await admin.setPin(env.configDir, PIN);
+  let running = false;
+  let starts = 0;
+  const controller = {
+    status: () => ({ running }),
+    async start() { starts++; running = true; },
+    access: () => running ? { address: env.agent.server.address(), spki: env.spki } : null
+  };
+  const adm = await startAdmin(t, { configDir: env.configDir, controller });
+  const route = "/api/admin/station/https";
+  assert.equal((await adm.call("GET", route)).status, 401);
+  const { cookie, csrf } = await adm.login(PIN);
+  assert.deepEqual((await adm.call("GET", route, { cookie })).json, { running: false, canStart: true });
+  assert.equal((await adm.call("POST", route + "/start", { cookie })).status, 403);
+  assert.equal((await adm.call("POST", route + "/check", { cookie, csrf })).status, 409);
+  const started = await adm.call("POST", route + "/start", { cookie, csrf });
+  assert.equal(started.status, 200);
+  assert.equal(started.json.url, `https://127.0.0.1:${env.agent.server.address().port}/`);
+  assert.equal(started.json.spki, env.spki);
+  assert.equal((await adm.call("POST", route + "/start", { cookie, csrf })).status, 200);
+  assert.equal(starts, 1);
+  const report = await adm.call("POST", route + "/check", { cookie, csrf });
+  assert.equal(report.status, 200);
+  assert.match(report.json.protocol, /^TLSv1\.[23]$/);
+  assert.ok(Date.parse(report.json.expiresAt) > Date.now());
+  assert.equal(report.json.spki, env.spki);
+});
+
 test("an invitation made on the page enrols a device with the running agent, confirmed by number", async t => {
   const env = await startV2({});
   t.after(() => env.cleanup());
@@ -441,7 +644,7 @@ test("administration has no route that controls a radio or a device", async t =>
   }
   const source = fs.readFileSync(path.join(__dirname, "..", "remote-admin.cjs"), "utf8");
   assert.doesNotMatch(source, /"POST \/api\/(?:cmd|rotor|devices|heartbeat)/);
-  assert.doesNotMatch(source, /controller\.start\(/, "the page never starts the agent by itself");
+  assert.equal((await env.call("POST", "/api/admin/station/https/start", { body: {}, cookie, csrf })).status, 409);
 });
 
 test("activation from the page stops the agent first, does not start it, and leaves TX off", async t => {

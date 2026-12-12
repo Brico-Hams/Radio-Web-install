@@ -35,7 +35,8 @@
     "build:station": "node scripts/build-station.cjs",
     "build:station-branding": "node scripts/build-station-branding.cjs",
     "check:diagnostics": "node --check diagnostics-core.mjs && node --check diagnostic-contract.mjs && node --check diagnostics-node.cjs && node --check diagnostics-ui.mjs",
-    "test:diagnostics": "node --test tests/diagnostics.test.cjs"
+    "test:diagnostics": "node --test tests/diagnostics.test.cjs",
+    "test:remote-dom": "node --test tests/remote-spectrum-dom.test.cjs"
   },
   "engines": {
     "node": ">=22"

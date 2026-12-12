@@ -1,7 +1,8 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { EventEmitter } = require("node:events");
+const { EventEmitter, once } = require("node:events");
+const dgram = require("node:dgram");
 const sdr = require("../smartsdr-core.cjs");
 
 const { Cmd, SmartSdrSession } = sdr;
@@ -263,4 +264,26 @@ test("rig client turns the pan FFT into scope frames with the pan's own edges", 
   assert.equal(frames.length, 1);
   assert.deepEqual([frames[0].startHz, frames[0].endHz, [...frames[0].levels]], [14000000, 14200000, [255, 0]]);
   client.stop();
+});
+
+test("native panadapter registers its UDP port and receives a VITA-49 frame", { timeout: 5000 }, async t => {
+  const socket = fakeRadio({ "meter list": ["0", METER_LIST] });
+  socket.localAddress = socket.remoteAddress = "127.0.0.1";
+  socket.destroy = () => { if (!socket.destroyed) { socket.destroyed = true; socket.emit("close"); } };
+  const client = new sdr.SmartSdrRigClient({ sessionFactory: options => new SmartSdrSession({ ...options, socket }), receiveUdp: true });
+  const sender = dgram.createSocket("udp4");
+  t.after(() => { client.stop(); sender.close(); });
+  const connected = once(client, "connect", { signal: AbortSignal.timeout(2000) });
+  client.start();
+  socket.emit("data", "V3.4.1.2\nH0000ABCD\nS0|display pan 0x40000000 center=14.1 bandwidth=0.2\n");
+  await connected;
+  const registration = socket.sent.find(line => line.startsWith("client udpport "));
+  assert.ok(registration);
+  const port = Number(registration.split(" ").at(-1));
+  assert.ok(port > 0);
+  await client.startScope(5);
+  const received = once(client, "scope", { signal: AbortSignal.timeout(2000) });
+  sender.send(fft(0x40000000, 0, [0, 255], 2, 1), port, "127.0.0.1");
+  const [frame] = await received;
+  assert.deepEqual(frame, { startHz: 14000000, endHz: 14200000, levels: Uint8Array.of(255, 0) });
 });

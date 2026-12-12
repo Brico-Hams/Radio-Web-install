@@ -656,3 +656,9 @@ node scripts/import-local-hamlib-radios.cjs
 Anforderung an die Fernstation. Der Agent muss einen Onion-v3-Dienst mit X25519-Clientautorisierung erstellen und überwachen und eine QR-Einladung für diese Adresse erzeugen. Der Android-Client muss die Einladung importieren und sich über Tor verbinden. Die Einladung muss ablaufen, und die Autorisierung muss pro Client widerrufbar sein.
 
 Der Zustellungstest muss von einem Client außerhalb des LAN durchgeführt werden. Der Tor-QR darf nur angezeigt werden, wenn der Onion-Dienst bereit ist. Die aktuelle LAN-Einladung gehört zu einem anderen Ablauf und erfüllt diesen Test nicht.
+
+## Stabilität der Sprachübertragung
+
+Die Konsole verwendet beim Wiedereinsetzen der Wiedergabe und beim Verwerfen verspäteter Audiodaten 2-ms-Überblendungen. Sie begrenzt die Warteschlange des Mikrofon-Encoders und fügt bei einem überlasteten WebSocket keine weiteren Pakete hinzu. Der Digitaldecoder erhält die PCM-Daten vor den Überblendungen.
+
+Opus über WebSocket ist verfügbar. Die Mumble-Integration steht noch aus. Verwende für einen Vergleich dasselbe Funkgerät, denselben USB-Eingang und dieselbe Verstärkung. Erfasse Aussetzer, verworfene Audiodaten und Latenz über LAN und Tor.

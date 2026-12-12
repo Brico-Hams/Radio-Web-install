@@ -49,6 +49,8 @@
   const LEVEL_KEYS = Object.freeze({ AF: "af", RF: "rf", RFPOWER: "rfpower" });
   const MIC_GAIN_KEY = "bricohams.remote.micgain";
   const MIC_GAIN_DEFAULT = 50;
+  const TX_ENCODE_QUEUE_LIMIT = 5;
+  const TX_SOCKET_QUEUE_LIMIT = 2048;
   const TABS = Object.freeze(["band", "levels", "digital", "cw", "dx", "log", "qso", "settings"]);
   const CW_KEY = "bricohams.remote.cwmemories";
   // Placeholders {CALL} (their call, typed in the panel), {MYCALL}, {RST}, {NR} are expanded here and validated again by the agent.
@@ -60,10 +62,10 @@
   // memory only, never in the URL or in storage, and replaced in place when Android renews it.
   const desktopProxy = /^\/remote-client\/agt_[0-9a-f]{16}\/$/.test(location.pathname);
   const sessionFromApp = params.get("v") === "2" && !params.has("token") && !desktopProxy;
-  if (params.get("token")) sessionStorage.setItem(TOKEN_KEY, params.get("token"));
+  if (!desktopProxy && params.get("token")) sessionStorage.setItem(TOKEN_KEY, params.get("token"));
   // "fp" (certificate fingerprint) is only for the Android app; the browser just drops it.
   if (params.has("token") || params.has("fp")) history.replaceState(null, "", location.pathname + location.search);
-  let token = sessionFromApp ? "" : sessionStorage.getItem(TOKEN_KEY) || "";
+  let token = sessionFromApp || desktopProxy ? "" : sessionStorage.getItem(TOKEN_KEY) || "";
   let waitingForSession = null;
   window.radicodexSession = value => {
     if (!sessionFromApp || typeof value !== "string" || !/^[A-Za-z0-9_-]{16,512}$/.test(value)) return false;
@@ -953,35 +955,57 @@
     // Without audio the card collapses to one short row with its action.
     $("spectrum").classList.toggle("collapsed", !show);
     $("spectrum-audio").hidden = audio.on;
+    $("scope-rf-marker").hidden = !rfScopeReady;
+    setAttr($("scope-line"), "aria-label", rfScopeReady ? "Espectro de radiofrecuencia" : "Espectro de audio de la banda de paso");
+    setAttr($("scope-fall"), "aria-label", rfScopeReady ? "Cascada de radiofrecuencia" : "Cascada de audio de la banda de paso, toca para sintonizar en BLU");
     if (show && !rfScopeReady) startScope(); else stopScope();
   }
 
-  async function pollRfSpectrum() {
+  function clearRfScope() {
+    if (!rfScopeReady) return;
+    rfScopeReady = false;
+    scopeView.frame = null;
+    scopeView.markerHz = null;
+    scopeView.renderer?.clear();
+    setText($("scope-rf-marker"), RF_MARKER_HINT);
+  }
+
+  async function pollRfSpectrum(source) {
+    const native = source === "smartsdr";
+    const label = native ? "SmartSDR" : "SDRangel";
     try {
       if (document.hidden || scopeView.paused) return;
       const { frame } = await api("api/spectrum");
-      rfScopeReady = Boolean(frame);
-      updateScopeVisibility();
       if (!frame) {
-        setText($("spectrum-note"), "Esperando espectro RF de SDRangel.");
+        clearRfScope();
+        updateScopeVisibility();
+        setText($("spectrum-note"), `Esperando espectro RF de ${label}.`);
         return;
       }
       const line = $("scope-line");
       scopeView.renderer ||= Spectrum.createRenderer(line, $("scope-fall"));
       scopeView.lut ||= Spectrum.colorLut(scopeView.map);
-      scopeView.frame = null;
+      const axis = { startHz: frame.startHz, endHz: frame.endHz, rf: true };
+      const previous = scopeView.frame;
+      if (!previous?.rf || previous.startHz !== axis.startHz || previous.endHz !== axis.endHz) {
+        scopeView.renderer.clear();
+      }
+      scopeView.frame = axis;
+      rfScopeReady = true;
+      updateScopeVisibility();
       scopeView.renderer.draw({
         columnsDb: Spectrum.resampleRow(frame.levels, 1, frame.levels.length, line.width),
         floorDb: scopeView.floorDb, ceilDb: scopeView.ceilDb,
-        axis: { startHz: frame.startHz, endHz: frame.endHz, rf: true }, lut: scopeView.lut, holdPeak: scopeView.holdPeak
+        axis, lut: scopeView.lut, holdPeak: scopeView.holdPeak, markerHz: scopeView.markerHz,
+        relativeScale: native, smoothTrace: scopeView.smoothTrace
       });
-      setText($("scope-axis"), "SDRangel · Espectro RF");
+      setText($("scope-axis"), native ? "SmartSDR · Espectro RF con escala relativa" : "SDRangel · Espectro RF");
     } catch {
-      rfScopeReady = false;
+      clearRfScope();
       updateScopeVisibility();
-      setText($("spectrum-note"), "Espectro RF de SDRangel no disponible.");
+      setText($("spectrum-note"), `Espectro RF de ${label} no disponible.`);
     } finally {
-      setTimeout(pollRfSpectrum, 250);
+      setTimeout(() => pollRfSpectrum(source), 250);
     }
   }
 
@@ -996,8 +1020,9 @@
   }
 
   const Spectrum = window.SpectrumCore;
+  const RF_MARKER_HINT = "Selecciona un punto de la gráfica RF para marcar su frecuencia.";
   let rfScopeReady = false;
-  const scopeView = { paused: false, holdPeak: false, map: "heat", lut: null, renderer: null, floorDb: -100, ceilDb: -20, spanHz: 0, frame: null };
+  const scopeView = { paused: false, holdPeak: false, smoothTrace: false, map: "heat", lut: null, renderer: null, floorDb: -100, ceilDb: -20, spanHz: 0, frame: null, markerHz: null };
 
   // Bounded display: one row every 40 ms (25 fps) at the fixed canvas size; paused keeps the last picture.
   function drawScope(now) {
@@ -1017,14 +1042,14 @@
     scopeView.lut ||= Spectrum.colorLut(scopeView.map);
     scopeView.renderer.draw({
       columnsDb: Spectrum.resampleRow(audio.bins, binHz, span, line.width),
-      floorDb: scopeView.floorDb, ceilDb: scopeView.ceilDb, axis: { startHz: 0, endHz: span, rf: false }, lut: scopeView.lut, holdPeak: scopeView.holdPeak
+      floorDb: scopeView.floorDb, ceilDb: scopeView.ceilDb, axis: { startHz: 0, endHz: span, rf: false }, lut: scopeView.lut, holdPeak: scopeView.holdPeak, smoothTrace: scopeView.smoothTrace
     });
     scopeView.frame = { spanHz: span };
     const freq = view.state?.freq;
     setText($("scope-axis"), `${Number.isFinite(freq) ? Core.formatKhz(freq) : "--"} | 0 - ${span} Hz | ${scopeView.floorDb}..${scopeView.ceilDb} dB`);
   }
 
-  // Click-to-tune reuses setFrequency (which already refuses while locked or transmitting); SSB only, see SpectrumCore.
+  // RF can belong to a separate receiver or use a transverter. A marker only measures the displayed frequency.
   function bindScopeControls() {
     $("scope-span").addEventListener("change", event => {
       scopeView.spanHz = Number(event.target.value);
@@ -1037,6 +1062,10 @@
     $("scope-pause").addEventListener("click", () => {
       scopeView.paused = !scopeView.paused;
       setPressed($("scope-pause"), scopeView.paused);
+    });
+    $("scope-smooth").addEventListener("click", () => {
+      scopeView.smoothTrace = !scopeView.smoothTrace;
+      setPressed($("scope-smooth"), scopeView.smoothTrace);
     });
     $("scope-map").addEventListener("change", event => {
       scopeView.map = Spectrum.COLOR_MAPS.includes(event.target.value) ? event.target.value : "heat";
@@ -1054,10 +1083,20 @@
     const click = event => {
       const state = view.state;
       const frame = scopeView.frame;
-      if (!frame || !state || !Number.isFinite(state.freq)) return;
+      if (!frame) return;
       const rect = event.currentTarget.getBoundingClientRect();
       if (!rect.width) return;
-      const clickHz = ((event.clientX - rect.left) / rect.width) * frame.spanHz;
+      const fraction = (event.clientX - rect.left) / rect.width;
+      if (frame.rf) {
+        if (scopeView.paused) return;
+        const hz = Spectrum.tuneFromScopeClick({ ...frame, fraction });
+        if (hz === null) return;
+        scopeView.markerHz = hz;
+        setText($("scope-rf-marker"), `Marcador RF · ${(hz / 1e6).toFixed(6)} MHz`);
+        return;
+      }
+      if (!state || !Number.isFinite(state.freq)) return;
+      const clickHz = fraction * frame.spanHz;
       const next = Spectrum.tuneFromAudioClick({ mode: state.mode, dialHz: view.freqTarget ?? state.freq, clickHz, targetHz: frame.spanHz / 2 });
       if (next !== null) setFrequency(next);
     };
@@ -1197,12 +1236,15 @@
       audio.micBuffer[audio.micFill++] = sample;
       sum += sample * sample;
       if (audio.micFill === audio.micBuffer.length) {
-        const pcm = audio.micBuffer.slice();
         audio.micFill = 0;
+        const timestamp = audio.micTimestamp;
+        audio.micTimestamp += 20000;
+        // Keep microphone audio live when the encoder or the network stops draining.
+        if (encoder.encodeQueueSize >= TX_ENCODE_QUEUE_LIMIT || audio.ws?.bufferedAmount >= TX_SOCKET_QUEUE_LIMIT) continue;
+        const pcm = audio.micBuffer.slice();
         // Untouched while the speech processor is off.
         speech.process(pcm);
-        const data = new AudioData({ format: "f32-planar", sampleRate: 48000, numberOfFrames: pcm.length, numberOfChannels: 1, timestamp: audio.micTimestamp, data: pcm });
-        audio.micTimestamp += 20000;
+        const data = new AudioData({ format: "f32-planar", sampleRate: 48000, numberOfFrames: pcm.length, numberOfChannels: 1, timestamp, data: pcm });
         try { encoder.encode(data); } catch { /* encoder closed */ }
         data.close();
       }
@@ -1256,16 +1298,18 @@
       if (!audio.txActive) { releaseMic(); return; }
       const config = { codec: "opus", sampleRate: 48000, numberOfChannels: 1, bitrate: 24000, opus: { frameDuration: 20000 } };
       if (!audio.encoder || audio.encoder.state === "closed") {
-        audio.encoder = new AudioEncoder({
+        const encoder = new AudioEncoder({
           output: chunk => {
-            if (!audio.txActive || !txAllowed() || chunk.byteLength > Core.MAX_MESSAGE - 5) return;
+            if (audio.encoder !== encoder || !audio.txActive || !txAllowed() ||
+                audio.ws.bufferedAmount >= TX_SOCKET_QUEUE_LIMIT || chunk.byteLength > Core.MAX_MESSAGE - (windowKeying ? 9 : 5)) return;
             const packet = new Uint8Array(chunk.byteLength);
             chunk.copyTo(packet);
             const key = keyed({});
             audio.ws.send(windowKeying ? Core.buildPressFrame(key.press, audio.txSeq++, packet) : Core.buildFrame(Core.TYPE_TX, audio.txSeq++, packet));
           },
-          error: () => { audio.encoder = null; }
+          error: () => { if (audio.encoder === encoder) audio.encoder = null; }
         });
+        audio.encoder = encoder;
         audio.encoder.configure(config);
       }
       audio.micFill = 0;
@@ -1800,9 +1844,16 @@
   // F1-F8 memories live in the agent, per operator; the browser keeps nothing.
   async function bindCw(callsign) {
     let memories = [...CW_DEFAULTS];
+    let editable = false;
+    let slotUpdates = false;
     try {
       const stored = await api("api/cw/memories");
-      if (Array.isArray(stored?.memories) && stored.memories.length === 8) memories = stored.memories;
+      if (Array.isArray(stored?.memories) && stored.memories.length === 8) {
+        memories = stored.memories;
+        editable = true;
+        slotUpdates = stored.slotUpdates === true;
+        callsign = stored.callsign || callsign;
+      }
     } catch (error) { if (error.status !== 404) notify(error.message); }
     const expand = template => template.replace(/\{(CALL|MYCALL|RST|NR)\}/g, (_, key) => ({
       CALL: $("cw-call").value, MYCALL: callsign, RST: $("cw-rst").value, NR: $("cw-nr").value
@@ -1820,17 +1871,23 @@
       const input = document.createElement("input");
       input.type = "text";
       input.value = memory;
+      input.readOnly = !editable;
       input.maxLength = 50;
       input.setAttribute("aria-label", `F${index + 1}`);
       input.addEventListener("change", async () => {
+        input.readOnly = true;
         const next = [...memories];
         next[index] = input.value;
         try {
-          memories = (await api("api/cw/memories", { method: "POST", body: JSON.stringify({ memories: next }) })).memories;
+          const body = slotUpdates ? { slot: index + 1, text: input.value } : { memories: next };
+          memories = (await api("api/cw/memories", { method: "POST", body: JSON.stringify(body) })).memories;
+          input.value = memories[index];
           notify("");
         } catch (error) {
           input.value = memories[index];
           notify(error.message);
+        } finally {
+          input.readOnly = !editable;
         }
       });
       const button = document.createElement("button");
@@ -1971,7 +2028,38 @@
     renderLog();
     bindTabs();
     bindSummary();
+    $("foxsdr-refresh")?.addEventListener("click", async event => {
+      const button = event.currentTarget;
+      const output = $("foxsdr-status");
+      const values = $("foxsdr-values");
+      button.disabled = true;
+      output.textContent = "Consultando FoxSDR…";
+      values.hidden = true;
+      try {
+        const status = await api("api/foxsdr/status");
+        output.textContent = status.faulted ? "FoxSDR: fallo" : status.running ? "FoxSDR: activo" : "FoxSDR: detenido";
+        values.textContent = [status.frequencyHz == null ? null : `${status.frequencyHz} Hz`,
+          status.mode, status.signalDb == null ? null : `${status.signalDb} dB`].filter(Boolean).join(" · ");
+        values.hidden = !values.textContent;
+      } catch {
+        output.textContent = "FoxSDR no disponible.";
+      } finally {
+        button.disabled = false;
+      }
+    });
     bindTopbarMenu();
+    if (desktopProxy && !token) {
+      try {
+        const reply = await fetch("/api/remote-client/key", { method: "POST", cache: "no-store" });
+        if (!reply.ok) throw new Error();
+        const local = (await reply.json()).key;
+        if (!/^[A-Za-z0-9_-]{43}$/.test(typeof local === "string" ? local : "")) throw new Error();
+        token = local;
+      } catch {
+        notify("No se pudo iniciar el cliente local.");
+        return;
+      }
+    }
     if (!token && sessionFromApp) await new Promise(resolve => { waitingForSession = resolve; });
     if (!token) {
       notify("Falta el token. Abre la direccion completa que muestra el agente (con #token=...).");
@@ -2009,6 +2097,8 @@
     setLocked(read(sessionStorage, LOCK_KEY) === "1");
     try {
       const config = await api("api/config");
+      const foxPanel = $("foxsdr-panel");
+      if (foxPanel) foxPanel.hidden = config.foxsdr !== true;
       windowKeying = config.keying === "window";
       if (config.callsign) {
         setText($("callsign"), config.callsign);
@@ -2016,7 +2106,7 @@
       }
       await bindCw(config.callsign || "");
       showSpectrumPlaceholder(config.radioScope, config.audio?.rx);
-      if (config.rfSpectrum === "sdrangel") void pollRfSpectrum();
+      if (["sdrangel", "smartsdr"].includes(config.rfSpectrum)) void pollRfSpectrum(config.rfSpectrum);
     } catch (error) {
       notify(error.status === 401 ? "Token no valido." : error.message);
       return;

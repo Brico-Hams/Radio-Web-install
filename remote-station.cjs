@@ -8,6 +8,7 @@ const https = require("node:https");
 const os = require("node:os");
 const path = require("node:path");
 const childProcess = require("node:child_process");
+const { once } = require("node:events");
 const { loadCatalog, findRotor, catAllowList, TUNER_KINDS } = require("./remote-catalog.cjs");
 const { findStationRadio, adminProfiles } = require("./remote-hamlib-inventory.cjs");
 const { writeAtomic } = require("./remote-files.cjs");
@@ -179,7 +180,13 @@ function runCommand(command, args, { spawn = childProcess.spawn, timeoutMs = 15_
 async function detectPorts({ platform = process.platform, run = runCommand, fsImpl = fs, catalog = loadCatalog() } = {}) {
   let ports = [];
   if (platform === "win32") {
-    ports = parseWindowsPnp(await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", WINDOWS_PNP_COMMAND]));
+    const powershell = command => run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", command]);
+    ports = parseWindowsPnp(await powershell(WINDOWS_PNP_COMMAND).catch(() => ""));
+    if (!ports.length) {
+      const names = await powershell("[System.IO.Ports.SerialPort]::GetPortNames()").catch(() => "");
+      ports = [...new Set(names.split(/\s+/).filter(name => /^COM\d{1,3}$/.test(name)))]
+        .map(port => ({ port, name: port, vid: null, pid: null, iface: null }));
+    }
   } else if (platform === "linux") {
     ports = listLinuxPorts(fsImpl);
   }
@@ -786,6 +793,28 @@ function createController(options = {}) {
     catalog: () => ({ radios: catalog.radios, rotors: catalog.rotors, amplifiers: catalog.amplifiers, hamlibVersion: catalog.hamlibVersion, parity: loadParity() }),
     ports: () => detect(),
     devices: () => listDevices(),
+    async probeLocalCat(port) {
+      if (!Number.isInteger(port) || port < 1024 || port > 65535) throw fail("Introduce un puerto TCP local válido (1024–65535).");
+      const rig = new RigctldClient({ host: "127.0.0.1", port, timeoutMs: 1200, authorize(line) {
+        if (!["f", "m", "t"].includes(line)) throw new Error("La comprobación CAT solo admite lecturas.");
+      } });
+      try {
+        const connected = once(rig, "connect", { signal: AbortSignal.timeout(1200) });
+        rig.start();
+        await connected;
+        const frequencyHz = await rig.getFreq();
+        const { mode, passband } = await rig.getMode();
+        const ptt = await rig.getPtt({ strict: true });
+        if (!Number.isSafeInteger(frequencyHz) || frequencyHz < 1 || !/^[A-Z0-9-]{1,16}$/.test(mode) || ptt === null) {
+          throw new Error("Respuesta CAT incompleta.");
+        }
+        return { frequencyHz, mode, passband, ptt };
+      } catch {
+        throw fail("El puente local no respondió con frecuencia, modo y estado PTT válidos.", 409);
+      } finally {
+        rig.stop();
+      }
+    },
     adminRadioConfig() {
       return { profiles: adminProfiles(catalog), bauds: [...SERIAL_BAUDS], connections: configuredRadios(readConfig()) };
     },
@@ -840,6 +869,9 @@ function createController(options = {}) {
           throw fail("Indica el secreto del rele.");
         }
         config.relay.secret = previous.relay.secret;
+      }
+      if (!fs.existsSync(path.join(configDir, CONFIG_FILE)) && !fs.existsSync(path.join(configDir, "remote-access.json"))) {
+        require("./remote-tls.cjs").ensureStable(configDir, { create: true });
       }
       writeStationConfig(configDir, config);
       return redactConfig(config);
@@ -1065,13 +1097,14 @@ async function runHeadless(argv = process.argv.slice(2)) {
     return controller;
   }
   const pin = generatePin();
-  const tlsIdentity = require("./remote-tls.cjs").ensure(configDir);
+  const remoteTls = require("./remote-tls.cjs");
+  const tlsIdentity = remoteTls.ensureStable(configDir, { create: true });
   setup = createSetupServer({ controller: Object.assign(Object.create(controller), { mode: "setup" }), pin, tlsIdentity, log });
   await new Promise((resolve, reject) => { setup.server.once("error", reject); setup.server.listen(args.setupPort, "0.0.0.0", resolve); });
   const port = setup.server.address().port;
   const banner = `PIN de configuracion RadiCodex: ${pin}`;
   console.log(banner);
-  for (const ip of lanAddresses()) console.log(`Configura la estacion en https://${ip}:${port}/ (huella TLS SHA-256: ${tlsIdentity.fingerprint})`);
+  for (const ip of lanAddresses()) console.log(`Configura la estacion en https://${ip}:${port}/ (huella TLS SHA-256: ${remoteTls.fingerprint(tlsIdentity.cert)})`);
   console.log("El PIN solo sirve una vez: se descarta al guardar y arrancar la estacion.");
   return controller;
 }
