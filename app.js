@@ -195,6 +195,7 @@ function taskList(key) {
 function radios() {
   const families = [...Object.entries(tools).map(([key, tool]) => [key, card(key, tool)]), ["anytone", anytoneCard], ["ftx1", ftx1Card], ["icom", icomCard]];
   return `<header class="page-head">${eyebrow}<h1>Radios</h1><p class="page-lead">Elige tu familia de radio y entra en la tarea que necesitas.</p></header>
+  <p><a class="button secondary" href="dm32-backup.html">Baofeng DM-32UV: copias y configuración</a></p>
   <section id="families" class="cards radio-families" aria-label="Familias de radio">${families.map(([key, html]) => `<div class="radio-family">${html}${taskList(key)}</div>`).join("")}</section>`;
 }
 
