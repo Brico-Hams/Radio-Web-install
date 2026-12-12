@@ -122,11 +122,13 @@
         <button id="spectrum-audio" type="button" class="primary spectrum-audio">Activar audio</button>
       </div>
       <div id="scope" class="scope" hidden>
-        <canvas id="scope-line" class="scope-line" width="640" height="90" role="img" aria-label="Espectro de audio de la banda de paso"></canvas>
-        <canvas id="scope-fall" class="scope-fall" width="640" height="160" role="img" aria-label="Cascada de audio de la banda de paso; pulsa para sintonizar en BLU"></canvas>
+        <canvas id="scope-line" class="scope-line" width="640" height="90" role="img" aria-label="Espectro"></canvas>
+        <canvas id="scope-fall" class="scope-fall" width="640" height="160" role="img" aria-label="Cascada"></canvas>
         <p id="scope-axis" class="hint scope-axis" aria-live="off"></p>
+        <p id="scope-rf-marker" class="hint scope-axis" hidden>Selecciona un punto de la gráfica RF para marcar su frecuencia.</p>
         <div class="scope-controls">
           <button id="scope-peak" type="button" aria-pressed="false">Retener picos</button>
+          <button id="scope-smooth" type="button" aria-pressed="false">Suavizar traza</button>
           <button id="scope-pause" type="button" aria-pressed="false">Pausar cascada</button>
           <label>Escala de audio
             <select id="scope-span">
@@ -437,6 +439,12 @@
       <h2 class="panel-title">Ajustes</h2>
       <p class="hint settings-warning" role="note">Nunca transmitas sin una carga o antena adaptada. Los ajustes se rechazan mientras se transmite.</p>
       <p id="settings-summary" class="hint" role="status" aria-live="polite"></p>
+      <details id="foxsdr-panel" hidden>
+        <summary>FoxSDR</summary>
+        <button id="foxsdr-refresh" type="button">Consultar FoxSDR</button>
+        <p id="foxsdr-status" role="status"></p>
+        <p id="foxsdr-values" translate="no" hidden></p>
+      </details>
       <div class="settings-tools">
         <button id="settings-load" type="button" class="primary">Leer ajustes</button>
         <label class="settings-search">Buscar ajuste

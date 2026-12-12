@@ -33,8 +33,9 @@ const PROTOCOL = "radicodex-v2";
 
 // Agent routes the browser may reach through this PC; enrolment and sessions are only done by the client itself.
 const PROXY_ROUTES = Object.freeze(new Set([
-  "GET /api/state", "GET /api/events", "GET /api/config", "GET /api/me", "GET /api/radios", "POST /api/heartbeat",
+  "GET /api/state", "GET /api/events", "GET /api/config", "GET /api/me", "GET /api/radios", "POST /api/heartbeat", "GET /api/foxsdr/status",
   "GET /api/qso", "POST /api/qso", "POST /api/qso/import", "GET /api/qso.adif",
+  "GET /api/cw/memories", "POST /api/cw/memories",
   "GET /api/spectrum", "GET /api/ftx", "POST /api/ftx", "POST /api/cmd", "POST /api/rotor", "POST /api/devices/cmd", "GET /api/v2/stations", "POST /api/v2/control/release"
 ]));
 // Orders that take a radio: before one goes to another agent, the previous agent must confirm the release.
@@ -43,6 +44,7 @@ const CONTROL_ROUTES = Object.freeze(new Set(["POST /api/cmd", "POST /api/rotor"
 const MESSAGES = Object.freeze({
   LINK_INVALID: "The pairing link is not valid",
   PIN_MISMATCH: "The agent's key does not match the one saved for this station",
+  CERT_INVALID: "The station certificate is outside its validity period",
   CONNECT_FAILED: "Could not connect to the agent",
   AGENT_REFUSED: "The agent refused the request",
   AGENT_REPLY_INVALID: "The agent's reply is not valid",
@@ -125,9 +127,20 @@ function connectPinned({ host, port, spki, timeoutMs = CONNECT_TIMEOUT_MS }) {
     });
     const timer = setTimeout(() => finish(clientError("CONNECT_FAILED")), timeoutMs);
     socket.once("secureConnect", () => {
+      let cert;
       let pin = null;
-      try { pin = spkiPin(socket.getPeerX509Certificate().toString()); } catch { /* refused below */ }
+      try {
+        cert = socket.getPeerX509Certificate();
+        pin = spkiPin(cert.toString());
+      } catch { /* refused below */ }
       if (pin === null || pin !== spki) { finish(clientError("PIN_MISMATCH")); return; }
+      const now = Date.now();
+      const expiresAt = Date.parse(cert.validTo);
+      if (!(Date.parse(cert.validFrom) <= now && now < expiresAt)) {
+        finish(clientError("CERT_INVALID"));
+        return;
+      }
+      socket.radicodexTls = { protocol: socket.getProtocol(), expiresAt: new Date(expiresAt).toISOString() };
       socket.removeAllListeners("error");
       socket.on("error", () => {});
       finish(null, socket);
@@ -137,12 +150,16 @@ function connectPinned({ host, port, spki, timeoutMs = CONNECT_TIMEOUT_MS }) {
 }
 
 const hmac = (key, text) => crypto.createHmac("sha256", Buffer.from(key, "base64url")).update(text).digest();
-const sameText = (a, b) => typeof a === "string" && typeof b === "string" && a.length === b.length &&
-  crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+function sameText(a, b) {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  return left.length === right.length && crypto.timingSafeEqual(left, right);
+}
 
 // ---- the client ----
 
-function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now, allowLoopback = false, label = DEFAULT_LABEL }) {
+function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now, allowLoopback = false, allowLocalhostOrigin = false, label = DEFAULT_LABEL }) {
   const stationsDir = path.join(dir, "stations");
   const sessions = new Map();
   let controlAgent = null;
@@ -290,7 +307,7 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
       try {
         const station = readStation(match[1]);
         result.push({
-          agentId: station.agentId, host: station.host, port: station.port, state: station.state, addedAt: station.addedAt ?? 0,
+          agentId: station.agentId, host: station.host, port: station.port, state: station.state, addedAt: station.addedAt ?? 0, spki: station.spki,
           ...(station.state === "pending" ? { number: station.number } : {})
         });
       } catch {
@@ -339,13 +356,13 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
         return fresh.token;
       }, error => {
         entry.failedAt = now();
-        throw error?.code === "PIN_MISMATCH" ? error : clientError("SESSION_FAILED");
+        throw ["PIN_MISMATCH", "CERT_INVALID"].includes(error?.code) ? error : clientError("SESSION_FAILED");
       }).finally(() => { entry.renewing = null; });
     }
     try {
       return await entry.renewing;
     } catch (error) {
-      if (valid && now() < entry.expiresAt && error.code !== "PIN_MISMATCH") return entry.token;
+      if (valid && now() < entry.expiresAt && !["PIN_MISMATCH", "CERT_INVALID"].includes(error.code)) return entry.token;
       throw error;
     }
   }
@@ -440,8 +457,8 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
 
   function localRequestAllowed(request, { needOrigin }) {
     const port = request.socket.localPort;
-    const host = `127.0.0.1:${port}`;
-    if (request.headers.host !== host) return false;
+    const host = request.headers.host;
+    if (host !== `127.0.0.1:${port}` && !(allowLocalhostOrigin && host === `localhost:${port}`)) return false;
     const origin = request.headers.origin;
     if (origin === undefined) return !needOrigin;
     return origin === `http://${host}`;

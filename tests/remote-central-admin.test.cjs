@@ -135,3 +135,26 @@ test("resources are set from the page, refused while the group transmits, and ne
   assert.deepEqual(keyingLines(env.radio("s1r2")), []);
   assert.deepEqual(keyingLines(env.radio("s2r1")), []);
 }));
+
+test("a client that loses TX or its band while keyed has the PTT released within one watchdog tick, keeping control", LIMIT, async () => {
+  const env = await startCentral(SHARED_TX);
+  try {
+    const rig = env.radio("s1r1");
+    const station = env.stationIds.s1;
+    const grant = { radios: ["s1r1", "s1r2"], listen: true, control: true, transmit: true, bands: [{ name: "40m", minHz: 7_000_000, maxHz: 7_300_000 }], maxPowerW: 100 };
+    const offLines = () => rig.log.filter(line => line === "T 0").length;
+    for (const change of [{ transmit: false }, { bands: [{ name: "20m", minHz: 14_000_000, maxHz: 14_350_000 }] }]) {
+      env.central.store.setPermission(env.a.operatorId, station, grant);
+      assert.equal((await env.ptt(env.a, "s1r1")).status, 200);
+      assert.ok(rig.ptt);
+      const before = offLines();
+      const began = Date.now();
+      env.central.store.setPermission(env.a.operatorId, station, { ...grant, ...change });
+      await waitFor(() => !rig.ptt, 1500);
+      assert.ok(Date.now() - began <= 1500);
+      assert.ok(offLines() > before, "T 0 was sent");
+      assert.equal(env.central.control.holder("s1r1")?.clientId, env.a.id, "control is kept");
+      await env.ptt(env.a, "s1r1", false);
+    }
+  } finally { await env.cleanup(); }
+});

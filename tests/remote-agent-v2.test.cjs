@@ -437,6 +437,7 @@ const ROUTES = {
   "POST /api/v2/enroll/start": "public", "POST /api/v2/enroll/status": "public",
   "POST /api/v2/session/challenge": "public", "POST /api/v2/session": "public",
   ...Object.fromEntries([
+    "GET /api/spectrum",
     "GET /api/listen/state", "GET /api/guests", "POST /api/guests", "POST /api/guests/revoke", "GET /api/txlog", "GET /api/txlog.csv",
     "POST /api/power", "GET /api/update", "GET /api/qso", "POST /api/qso", "POST /api/qso/import", "GET /api/qso.adif",
     "GET /api/qrz/lookup", "POST /api/lotw/upload", "GET /api/cw/memories", "POST /api/cw/memories", "GET /api/dxcluster",

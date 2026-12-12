@@ -113,6 +113,28 @@ async function startAgent(rig, extra = {}) {
   return { agent, call, configDir, cleanup: async () => { await agent.close(); fs.rmSync(configDir, { recursive: true, force: true }); } };
 }
 
+test("SmartSDR panadapter is authenticated, starts on demand and expires stale data", async t => {
+  const rig = await fakeRigctld();
+  t.after(() => rig.close());
+  const client = new RigctldClient({ port: rig.port });
+  let attempts = 0;
+  let now = performance.now();
+  client.startScope = async fps => { assert.equal(fps, 5); attempts++; };
+  const { call, cleanup } = await startAgent(rig, { radioScope: "smartsdr", rigClient: client, monotonic: () => now });
+  t.after(cleanup);
+  assert.equal((await call("GET", "/api/config")).json.rfSpectrum, "smartsdr");
+  assert.equal((await call("GET", "/api/spectrum", { token: null })).status, 401);
+  assert.equal(attempts, 0);
+  assert.equal((await call("GET", "/api/spectrum")).json.frame, null);
+  assert.equal(attempts, 1);
+  const frame = { startHz: 14000000, endHz: 14200000 };
+  client.emit("scope", { ...frame, levels: Uint8Array.of(0, 255) });
+  assert.deepEqual((await call("GET", "/api/spectrum")).json.frame, { ...frame, levels: [-120, 0] });
+  now += 2100;
+  assert.equal((await call("GET", "/api/spectrum")).json.frame, null);
+  assert.equal(attempts, 1);
+});
+
 test("rigctld client parses replies and RPRT errors", async () => {
   const rig = await fakeRigctld();
   const client = new RigctldClient({ port: rig.port, reconnectMs: 50 });

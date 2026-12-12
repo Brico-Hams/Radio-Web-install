@@ -60,7 +60,7 @@ const AUDIO_PATH = "/api/audio";
 const AUDIO_AUTH_MS = 5000;
 const AUDIO_MAX_CLIENTS = 8;
 const AUDIO_TX_RATE = 60;
-const AUDIO_BACKLOG_BYTES = 64 * 1024;
+const AUDIO_BACKLOG_BYTES = 4 * 1024;
 const AUDIO_FRAME = Object.freeze({ codec: "opus", sampleRate: 48000, channels: 1, frameMs: 20 });
 const SWR_TRIP_MS = 1000;
 const TUNE_MAX_SECONDS = Object.freeze({ atas: { default: 45, cap: 60 }, internal: { default: 20, cap: 30 } });
@@ -595,6 +595,7 @@ function createRemoteAgent(options = {}) {
   const client = options.rigClient || (radioScope === "smartsdr" && options.smartsdr
     ? new SmartSdrRigClient({
       host: options.smartsdr.host, port: options.smartsdr.port, udpPort: options.smartsdr.udpPort,
+      receiveUdp: !v2,
       allowTx: options.smartsdr.allowTx === true && (!v2 || (!radioRole && options.txGate !== undefined)),
       assertTx: v2 ? assertTx : undefined, tunePower: options.smartsdr.tunePower, tuneLimit: options.smartsdr.tuneLimit,
       txCapMs: Math.min(txLimitMs, tuneMaxMs), swrLimit, reconnectMs: options.reconnectMs
@@ -1126,6 +1127,30 @@ function createRemoteAgent(options = {}) {
     }
   }
 
+  const nativeSpectrum = !v2 && radioScope === "smartsdr" && typeof client.startScope === "function";
+  let nativeFrame = null;
+  let nativeFrameAt = -Infinity;
+  let nativeScopeAttemptAt = -Infinity;
+  if (nativeSpectrum) client.on("scope", frame => {
+    if (!client.connected || !Number.isSafeInteger(frame.startHz) || !Number.isSafeInteger(frame.endHz) ||
+        frame.endHz <= frame.startHz || !(frame.levels instanceof Uint8Array) || frame.levels.length < 2 ||
+        frame.levels.length > 16384) return;
+    nativeFrame = {
+      startHz: frame.startHz, endHz: frame.endHz,
+      levels: Array.from(frame.levels, level => -120 + level * (120 / 255))
+    };
+    nativeFrameAt = monotonic();
+  });
+
+  function readNativeSpectrum() {
+    const now = monotonic();
+    if (client.connected && now - nativeFrameAt > 2000 && now - nativeScopeAttemptAt >= 5000) {
+      nativeScopeAttemptAt = now;
+      client.startScope(5).catch(() => { /* An active panadapter may not be available yet. */ });
+    }
+    return client.connected && now - nativeFrameAt <= 2000 ? nativeFrame : null;
+  }
+
   client.on("connect", () => {
     // Whatever happened while the link was down, make sure the rig is not transmitting.
     const tuner = tuneWasActive;
@@ -1142,6 +1167,8 @@ function createRemoteAgent(options = {}) {
     detectCaps().finally(() => schedulePoll(0));
   });
   client.on("disconnect", () => {
+    nativeFrame = null;
+    nativeFrameAt = nativeScopeAttemptAt = -Infinity;
     rig.firmware = undefined;
     if (agentKeyed()) keyedBeforeDrop = true;
     if (radioRole && radioState !== "blocked") radioState = "offline";
@@ -1527,6 +1554,14 @@ function createRemoteAgent(options = {}) {
     pollTimer.unref?.();
   }
 
+  // The central refreshes the permission with every call: a keyed owner that lost TX or sits outside its bands is released.
+  function ownerLostTx() {
+    const permission = owner === null ? null : radioCallers.get(owner);
+    if (!permission) return false;
+    if (permission.transmit !== true) return true;
+    return permission.bands.length > 0 && Number.isFinite(rig.freq) && !permission.bands.some(band => rig.freq >= band.minHz && rig.freq <= band.maxHz);
+  }
+
   function watchTx() {
     if (v2) reviewLive();
     if (radioRole) {
@@ -1550,6 +1585,7 @@ function createRemoteAgent(options = {}) {
     const time = now();
     if (time - lastBeat > heartbeatTimeoutMs) { accessories.standby("lease"); pttOff("sin latido"); }
     else if (ownerGuestId && !guests.isActiveId(ownerGuestId)) { accessories.standby("lease"); pttOff("invitado revocado o caducado"); }
+    else if (radioRole && ownerLostTx()) { accessories.standby("lease"); pttOff("permiso de TX retirado o frecuencia fuera de banda"); }
     else if (time - txStart >= txLimitMs) pttOff("limite de TX");
     else if (tune && time - tune.startedAt >= tuneMaxMs) pttOff(`tiempo máximo de sintonía (${Math.round(tuneMaxMs / 1000)} s)`);
     else if (tunerKind !== "atas" && tune?.hiSwrSince && time - tune.hiSwrSince > tuneHiSwrMs) pttOff("Hi-SWR de la radio");
@@ -2248,7 +2284,12 @@ function createRemoteAgent(options = {}) {
       return;
     }
     if (route === "GET /api/config") {
-      send(response, 200, { callsign: config.callsign, radioScope, audio: { rx: Boolean(audio.rx), tx: Boolean(audio.tx) } });
+      send(response, 200, { callsign: config.callsign, radioScope, audio: { rx: Boolean(audio.rx), tx: Boolean(audio.tx) },
+        ...(nativeSpectrum ? { rfSpectrum: "smartsdr" } : {}) });
+      return;
+    }
+    if (route === "GET /api/spectrum" && nativeSpectrum) {
+      send(response, 200, { frame: readNativeSpectrum() });
       return;
     }
     if (route === "GET /api/dxcluster") { send(response, 200, dxCluster.snapshot()); return; }
@@ -2508,7 +2549,9 @@ function createRemoteAgent(options = {}) {
           packet.copy(frame, 5);
           ws.send(frame);
         },
-        onLevel: rms => { if (mayReceive()) sendJson({ type: "level", rms }); }
+        onLevel: rms => {
+          if (mayReceive() && ws.socket.writableLength <= AUDIO_BACKLOG_BYTES) sendJson({ type: "level", rms });
+        }
       });
     }
 

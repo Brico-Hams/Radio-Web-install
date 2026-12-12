@@ -6,8 +6,8 @@ const os = require("node:os");
 const path = require("node:path");
 const https = require("node:https");
 const { once } = require("node:events");
-const { execFileSync } = require("node:child_process");
 const { createDiagnostics } = require("../diagnostics-node.cjs");
+const { generate } = require("../remote-tls.cjs");
 
 const report = () => ({
   schema_version: 1, component: "workspace-web", platform: "web", version: "0.8.0",
@@ -105,13 +105,11 @@ test("local relay preserves origin and payload guards without exposing RF APIs",
 test("HTTPS relay verifies certificates and requires exact bounded acknowledgements", async t => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "bricohams-diagnostic-tls-"));
   t.after(() => fs.rm(directory, { recursive: true, force: true }));
-  const openssl = process.platform === "win32" ? "C:\\Program Files\\Git\\usr\\bin\\openssl.exe" : "openssl";
-  const cert = path.join(directory, "cert.pem"), key = path.join(directory, "key.pem");
-  execFileSync(openssl, ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
-    "-subj", "/CN=127.0.0.1", "-addext", "subjectAltName=IP:127.0.0.1", "-keyout", key, "-out", cert],
-  { stdio: "pipe" });
+  const { cert, key } = generate({ ips: ["127.0.0.1"] });
+  const ca = path.join(directory, "cert.pem");
+  await fs.writeFile(ca, cert);
   let acknowledgement = '{"accepted":true}', status = 202, bodies = [];
-  const server = https.createServer({ cert: await fs.readFile(cert), key: await fs.readFile(key) }, async (req, res) => {
+  const server = https.createServer({ cert, key }, async (req, res) => {
     let text = "";
     for await (const chunk of req) text += chunk;
     bodies.push(JSON.parse(text));
@@ -124,7 +122,7 @@ test("HTTPS relay verifies certificates and requires exact bounded acknowledgeme
   await once(server, "listening");
   t.after(() => server.close());
   const url = `https://127.0.0.1:${server.address().port}`;
-  const runtime = await createDiagnostics({ directory: path.join(directory, "trusted"), optIn: true, url, token: "d".repeat(32), ca: cert });
+  const runtime = await createDiagnostics({ directory: path.join(directory, "trusted"), optIn: true, url, token: "d".repeat(32), ca });
   t.after(() => runtime.close());
   await runtime.accept(report());
   assert.deepEqual(bodies[0], report());

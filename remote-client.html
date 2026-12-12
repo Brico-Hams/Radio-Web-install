@@ -19,6 +19,12 @@
     </header>
     <p id="client-status" role="status" aria-live="polite"></p>
 
+      <section aria-labelledby="foxsdr-title">
+        <h2 id="foxsdr-title">FoxSDR</h2>
+        <label for="foxsdr-url">URL de FoxSDR</label>
+        <input id="foxsdr-url" type="url" placeholder="http://127.0.0.1:8080/" autocomplete="off">
+        <a id="foxsdr-open" target="_blank" rel="noopener noreferrer" hidden>Abrir FoxSDR</a>
+      </section>
     <section aria-labelledby="add-title">
       <h2 id="add-title">Añadir una estación</h2>
       <p>Pega el enlace de invitación que te ha dado el administrador de la estación. El enlace es secreto y caduca a los pocos minutos.</p>
@@ -37,6 +43,16 @@
       <h2 id="list-title">Estaciones</h2>
       <p id="list-empty" hidden>Todavía no hay estaciones guardadas.</p>
       <ul id="stations"></ul>
+    </section>
+    <section id="client-console" aria-labelledby="client-console-title" hidden>
+      <div class="admin-radio-heading">
+        <h2 id="client-console-title">Consola de radio</h2>
+        <div class="admin-radio-actions">
+          <a id="client-console-tab" target="_blank" rel="noopener noreferrer">Abrir en otra pestaña</a>
+          <button id="client-console-close" type="button">Cerrar consola</button>
+        </div>
+      </div>
+      <iframe id="client-console-frame" title="Consola de radio" referrerpolicy="no-referrer"></iframe>
     </section>
   </main>
 </body>

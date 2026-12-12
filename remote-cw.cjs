@@ -135,6 +135,7 @@ function validateMemories(memories) {
 function createMemoryStore({ dir = null } = {}) {
   const fs = require("node:fs");
   const path = require("node:path");
+  const { writeAtomic } = require("./remote-files.cjs");
   const file = dir ? path.join(dir, "remote-cw-memories.json") : null;
   let data = {};
   if (file && fs.existsSync(file)) {
@@ -151,11 +152,12 @@ function createMemoryStore({ dir = null } = {}) {
     },
     set(operator, memories) {
       const clean = validateMemories(memories);
-      data[key(operator)] = clean;
+      const next = { ...data, [key(operator)]: clean };
       if (file) {
         fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-        fs.writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`, { mode: 0o600 });
+        writeAtomic(file, `${JSON.stringify(next, null, 2)}\n`, fs.renameSync);
       }
+      data = next;
       return clean;
     }
   };

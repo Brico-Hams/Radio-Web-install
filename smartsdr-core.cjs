@@ -7,7 +7,7 @@
 // scale comes from remote-station/docs/FLEX-SMARTSDR-API.md. "pendiente de fuente" items are not implemented.
 const net = require("node:net");
 const dgram = require("node:dgram");
-const { EventEmitter } = require("node:events");
+const { EventEmitter, once } = require("node:events");
 
 const TCP_PORT = 4992;
 const DISCOVERY_PORTS = Object.freeze([4991, 4992]);
@@ -662,16 +662,17 @@ class SmartSdrSession extends EventEmitter {
   }
 
   // UDP socket for VITA-49 streams; pass its port to setup({ udpPort }).
-  openUdp(port, onNormalized) {
+  openUdp(port, onNormalized, { localAddress, remoteAddress } = {}) {
     const socket = dgram.createSocket("udp4");
-    socket.on("message", packet => {
+    socket.on("message", (packet, peer) => {
+      if (remoteAddress && peer.address !== remoteAddress) return;
       try {
         const frame = this.ingestFftPacket(packet);
         if (frame) this.emit("scope", frame);
         else if (!parseFftPacket(packet)) onNormalized(this.ingestMeterPacket(packet));
       } catch (error) { this.emit("parseError", error); }
     });
-    socket.bind(port);
+    socket.bind(port, localAddress);
     return socket;
   }
 }
@@ -730,7 +731,12 @@ class SmartSdrRigClient extends EventEmitter {
     if (!this.running || this.session) return;
     const session = this.sessionFactory({ ...this.options });
     this.session = session;
+    let udp;
     const lost = () => {
+      if (udp) {
+        udp.close();
+        udp = null;
+      }
       if (this.session !== session) return;
       this.session = null;
       const was = this.connected;
@@ -742,7 +748,19 @@ class SmartSdrRigClient extends EventEmitter {
     session.on("error", () => {});
     try {
       await session.connect();
-      await session.setup({ udpPort: this.options.udpPort });
+      if (this.session !== session) return;
+      let udpPort = this.options.udpPort;
+      if (this.options.receiveUdp) {
+        udp = session.openUdp(udpPort ?? 0, () => {}, {
+          localAddress: session.socket.localAddress,
+          remoteAddress: session.socket.remoteAddress
+        });
+        udp.on("error", () => session.socket.destroy());
+        await once(udp, "listening");
+        udpPort = udp.address().port;
+      }
+      if (this.session !== session) return;
+      await session.setup({ udpPort });
       if (this.session !== session) return;
       this.connected = true;
       this.emit("connect");

@@ -70,6 +70,31 @@ distingue inequívocamente un Hermes-Lite 2. La única candidata Hermes-Lite en 
 catálogo es Hermes Lite 2; su identificación exacta y compatibilidad en
 BricoHams aún requieren comprobar hardware y firmware.
 
+### Acoplador LDG AT-1000 Pro II con HL2 IO Board
+
+El firmware de Aleziss/VA2CST v1.6 para el Pico de la placa N2ADR implementa la interfaz START/KEY del acoplador. El autor documenta una prueba con el LDG AT-1000 Pro II con firmware **V1.7**. Según el proyecto, V1.8 deshabilita los puertos RADIO y METER. El soporte AH-4 se diseñó a partir de documentación y mediciones con un IC-7300 y queda pendiente de prueba con un AH-4 físico. [Requisitos y cableado de referencia](https://github.com/Aleziss/HL2IOBoard-LDG-AT1000-ProII#requirements).
+
+| Señal | HL2 IO Board | Función |
+| --- | --- | --- |
+| START | J6 Out6 | Salida que conmuta a masa para solicitar el ciclo. |
+| KEY | J8 In2, con pull-up P3 | Entrada por la que el acoplador solicita y libera la portadora. |
+| KEY del amplificador final | J6 Out5 | El secuenciador mantiene el final en bypass durante el ajuste automático. |
+| KEY del amplificador excitador (driver) | J6 Out7 | Salida opcional para la etapa que suministra potencia al acoplador durante el ajuste. |
+| Masa | G1, G2 o G3 | Referencia común. El LDG usa una fuente externa de 12 V. |
+
+El DB9 del montaje transporta señales discretas. Un adaptador RS-232 puede dañar la placa. En una actualización desde v1.4 o anterior, revisar el puente opcional de J4 pin 7 a J8 In5, ya que Out7 ahora pertenece al secuenciador. Dejar desactivado **Pin Control** en Thetis para evitar escrituras sobre las mismas salidas. [Cableado, migración y ajustes](https://github.com/Aleziss/HL2IOBoard-LDG-AT1000-ProII#wiring-tuner-and-amplifier).
+
+El Pico comprueba KEY en reposo, activa START durante 560 ms y espera que KEY quede a nivel bajo antes de pedir portadora a Thetis mediante `0xEE`. Cuando KEY vuelve a nivel alto, el Pico pide cortar RF. El firmware limita el ciclo a 30 s. Para el LDG, `0x00` solo confirma el cierre del ciclo. El puerto RADIO devuelve el mismo estado si el ajuste falla, por lo que la confirmación remota requiere una medida de ROE fiable. [Secuencia START/KEY](https://github.com/Aleziss/HL2IOBoard-LDG-AT1000-ProII#how-it-works).
+
+#### Integración propuesta en RadiCodex
+
+1. Ejecutar Thetis junto al agente y mantener el tráfico del HL2 en la red local. El puente propuesto usaría el CAT de **Thetis v2.10.3.15 modificado por VA2CST**, que documenta `ZZTT` para ajuste automático y `ZZTY` para reset/bypass. En el LDG, reset/bypass alterna entre bypass y el último ajuste memorizado. Registrar el comando como solicitado y mostrar la posición únicamente si existe una lectura independiente. [Versión y comandos](https://github.com/Aleziss/HL2IOBoard-LDG-AT1000-ProII#thetis-modifications).
+2. Autorizar el ajuste con permiso TX para ese HL2 y una reserva exclusiva de transmisión. Mantener el corte local de RF ante pérdida de sesión, cancelación o vencimiento de la reserva. Verificar el mecanismo de cancelación antes de habilitar la función remota. La placa conserva la secuencia de relés y el agente controla el acceso.
+3. Mostrar estados de solicitud, ajuste activo, ciclo finalizado sin verificación de ROE y fallo. Publicar `0xFA` (KEY ocupado al iniciar), `0xFB` (sin solicitud de portadora), `0xFC` (fallo señalado por AH-4) y `0xFD` (tiempo máximo) si el adaptador obtiene esa telemetría. Registrar operador, radio, frecuencia, duración y resultado.
+4. Validar primero errores y pérdida de sesión con un puente simulado. En banco físico, medir la potencia a la entrada del LDG y comprobar el retardo de RF y la secuencia del driver y del final. El proyecto indica 10–25 W a la entrada del LDG para ajustar. [Secuenciador y mediciones](https://github.com/Aleziss/HL2IOBoard-LDG-AT1000-ProII/blob/main/docs/AMPLIFIER_SAFETY.md).
+
+El perfil LAN de RadiCodex usa Hamlib 2040 vía piHPSDR para CAT. El puente Thetis, la lectura del acoplador y la validación física quedan pendientes. En modo ALT RX del firmware citado, J9 se selecciona en RX y J10 en TX, por lo que ese modo tampoco acredita monitorización simultánea por J9 durante TX para QO‑100. [Conmutación ALT RX](https://github.com/Aleziss/HL2IOBoard-LDG-AT1000-ProII#-rf-input-mode-control-alt-rx).
+
 ## Evidencia, límites y validación
 
 - FlexRadio, documentación SmartSDR API: [TCP/IP API](https://github.com/flexradio/smartsdr-api-docs/wiki/SmartSDR-TCPIP-API)

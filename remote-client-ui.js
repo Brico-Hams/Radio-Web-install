@@ -10,6 +10,7 @@
     LINK_INVALID: "El enlace no es válido. Pide uno nuevo al administrador.",
     PIN_MISMATCH: "La clave de la estación no coincide con la guardada. No se ha enviado nada.",
     CONNECT_FAILED: "No se puede conectar con la estación.",
+    CERT_INVALID: "El certificado de la estación está caducado o todavía no es válido.",
     AGENT_REFUSED: "La estación ha rechazado la invitación. Puede haber caducado.",
     SERVER_PROOF_INVALID: "La estación no ha demostrado conocer la invitación. El alta se ha cancelado.",
     ALREADY_ENROLLED: "Esta estación ya está guardada.",
@@ -51,9 +52,24 @@
     return node;
   }
 
-  // The console opens in a new tab with the local key in the fragment, which is never sent to a server.
-  function openConsole(agentId, radio) {
-    window.open(`remote-client/${agentId}/?radio=${encodeURIComponent(radio)}#token=${encodeURIComponent(key)}&v=2`, "_blank", "noopener");
+  let consoleTrigger = null;
+  function releaseConsole() {
+    const frame = $("client-console-frame");
+    try { frame.contentWindow?.dispatchEvent(new Event("radicodex-release")); } catch { /* Frame already closed. */ }
+    frame.removeAttribute("src");
+    $("client-console").hidden = true;
+  }
+
+  function openConsole(agentId, radio, trigger) {
+    if (!/^agt_[0-9a-f]{16}$/.test(agentId) || !/^[A-Za-z0-9_-]{1,64}$/.test(radio)) return;
+    releaseConsole();
+    consoleTrigger = trigger;
+    const url = `remote-client/${agentId}/?radio=${encodeURIComponent(radio)}`;
+    $("client-console-tab").href = url;
+    $("client-console").hidden = false;
+    $("client-console-frame").src = url;
+    $("client-console-close").focus();
+    $("client-console").scrollIntoView({ block: "start" });
   }
 
   async function refresh() {
@@ -65,18 +81,39 @@
       const item = el("li");
       const name = station.host ? `${station.host}:${station.port}` : station.agentId;
       item.append(el("span", name, { translate: "no" }), el("span", STATES[station.state] || station.state, { class: "admin-badge" }));
+      if (station.spki) {
+        const identity = el("details");
+        identity.append(el("summary", "Huella SHA-256 de la clave del agente"),
+          el("code", station.spki, { translate: "no" }));
+        item.append(identity);
+      }
       if (station.state === "active") {
-        const choices = el("div");
-        item.append(button("Radios", async () => {
-          const { stations: available } = await api("GET", `remote-client/${station.agentId}/api/v2/stations`);
+        const choices = el("div", undefined, { id: `radios-${station.agentId}`, hidden: "" });
+        const radios = button("Radios", async () => {
+          if (radios.getAttribute("aria-disabled") === "true") return;
+          if (!choices.hidden) {
+            choices.hidden = true;
+            radios.setAttribute("aria-expanded", "false");
+            return;
+          }
+          radios.setAttribute("aria-disabled", "true");
+          let available;
+          try {
+            ({ stations: available } = await api("GET", `remote-client/${station.agentId}/api/v2/stations`));
+          } finally {
+            radios.removeAttribute("aria-disabled");
+          }
           choices.replaceChildren();
+          let hasIq = false;
           for (const group of available) {
             for (const radio of group.radios) {
               const row = el("div");
-              row.append(button(`${group.name} · ${radio}`, () => openConsole(station.agentId, radio)));
+              const open = button(`${group.name} · ${radio}`, () => openConsole(station.agentId, radio, open));
+              row.append(open);
               const modes = group.radioStates?.find(state => state.id === radio)?.iq || [];
               for (const [mode, label] of [["rtl0", "I/Q RTL-TCP"], ["sdrpp", "SDR++ Server"]]) {
                 if (!modes.includes(mode)) continue;
+                hasIq = true;
                 row.append(button(label, async () => {
                   const { host, port } = await api("POST", "api/remote-client/iq/start", { agentId: station.agentId, radio, mode });
                   status(`${radio} · ${label} · ${host}:${port}`);
@@ -86,11 +123,16 @@
             }
           }
           if (!choices.childElementCount) choices.textContent = "No tienes radios asignadas.";
-          else choices.append(button("Cerrar puente I/Q", async () => {
+          if (hasIq) choices.append(button("Cerrar puente I/Q", async () => {
             await api("POST", "api/remote-client/iq/stop", {});
             status("Puente I/Q cerrado.");
           }));
-        }, `Radios de ${name}`), choices);
+          choices.hidden = false;
+          radios.setAttribute("aria-expanded", "true");
+        }, `Radios de ${name}`);
+        radios.setAttribute("aria-controls", choices.id);
+        radios.setAttribute("aria-expanded", "false");
+        item.append(radios, choices);
       }
       if (station.state === "pending") {
         item.append(el("span", station.number, { translate: "no", class: "admin-number" }),
@@ -112,6 +154,7 @@
       }
       item.append(button("Eliminar", async () => {
         await api("POST", "api/remote-client/remove", { agentId: station.agentId });
+        if ($("client-console-frame").getAttribute("src")?.startsWith(`remote-client/${station.agentId}/`)) releaseConsole();
         status("Estación eliminada de este PC.");
         await refresh();
       }, `Eliminar ${name}`));
@@ -149,6 +192,25 @@
 
   document.addEventListener("DOMContentLoaded", () => run(async () => {
     key = (await (await fetch("api/remote-client/key", { method: "POST", cache: "no-store" })).json()).key;
+    $("foxsdr-url").addEventListener("input", event => {
+      const link = $("foxsdr-open");
+      link.hidden = true;
+      link.removeAttribute("href");
+      try {
+        const url = new URL(event.target.value);
+        const localHttp = url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+        if (!(localHttp || url.protocol === "https:") || url.username || url.password) return;
+        link.href = url.href;
+        link.hidden = false;
+      } catch {
+        // The link stays hidden while the URL is incomplete.
+      }
+    });
+    $("client-console-close").addEventListener("click", () => {
+      releaseConsole();
+      if (consoleTrigger?.isConnected) consoleTrigger.focus();
+      else $("list-title").scrollIntoView({ block: "start" });
+    });
     $("add-go").addEventListener("click", () => run(async () => {
       const link = $("add-link").value.trim();
       $("add-link").value = "";

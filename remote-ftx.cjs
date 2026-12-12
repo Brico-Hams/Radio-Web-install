@@ -35,7 +35,7 @@ const RESYNC_MS = 1000;
 function findDecoder(tool) {
   const name = process.platform === "win32" ? tool + ".exe" : tool;
   const dirs = [process.env.RADICODEX_WSJTX_BIN, ...(process.env.PATH || "").split(path.delimiter)];
-  if (process.platform === "win32") dirs.push("C:/HamRadio/wsjtx/bin");
+  if (process.platform === "win32" && process.env.ProgramFiles) dirs.push(path.join(process.env.ProgramFiles, "wsjtx", "bin"));
   for (const dir of dirs) {
     if (!dir || !path.isAbsolute(dir)) continue;
     const candidate = path.join(dir, name);
@@ -322,5 +322,5 @@ function createFtx(options = {}) {
 }
 
 module.exports = {
-  createFtx, isMode, decodeExternal, parseDecoderOutput, SAMPLE_RATE, SLOT_MS, SLOT_SAMPLES, MIN_SLOT_SAMPLES, QUEUE_MAX, DECODES_MAX, DECODE_TIMEOUT_MS
+  createFtx, isMode, decodeExternal, parseDecoderOutput, findDecoder, SAMPLE_RATE, SLOT_MS, SLOT_SAMPLES, MIN_SLOT_SAMPLES, QUEUE_MAX, DECODES_MAX,   DECODE_TIMEOUT_MS
 };

@@ -5,11 +5,47 @@ const os = require("node:os");
 const path = require("node:path");
 const vm = require("node:vm");
 const { EventEmitter } = require("node:events");
+const net = require("node:net");
 const { stationURL } = require("../station-ui.js");
 const station = require("../remote-station.cjs");
 const { loadCatalog } = require("../remote-catalog.cjs");
 
 const catalog = loadCatalog();
+
+test("Windows lists COM names without claiming model identity when PnP is unavailable", async () => {
+  const calls = [];
+  const ports = await station.detectPorts({ platform: "win32", catalog, run: async (_command, args) => {
+    calls.push(args.at(-1));
+    if (calls.length === 1) throw new Error("Access denied");
+    return "COM7\r\nCOM20\r\nCOM7\r\ninvalid\r\n";
+  } });
+  assert.equal(calls.length, 2);
+  assert.deepEqual(ports.map(({ port, vid, pid, radios }) => ({ port, vid, pid, radios })), [
+    { port: "COM7", vid: null, pid: null, radios: [] }, { port: "COM20", vid: null, pid: null, radios: [] }
+  ]);
+});
+
+test("local CAT probe accepts rigctld replies and never writes to the radio", async t => {
+  const commands = [];
+  let pttReply = "0";
+  const bridge = net.createServer(socket => {
+    socket.setEncoding("utf8");
+    socket.on("data", data => {
+      const command = data.trim();
+      commands.push(command);
+      socket.write(({ f: "14074000", m: "USB\n2400", t: pttReply })[command] + "\n");
+    });
+  });
+  await new Promise(resolve => bridge.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise(resolve => bridge.close(resolve)));
+  const controller = station.createController({ catalog, station: { running: false } });
+  const { port } = bridge.address();
+  await assert.rejects(controller.probeLocalCat(80), { status: 400 });
+  assert.deepEqual(await controller.probeLocalCat(port), { frequencyHz: 14074000, mode: "USB", passband: 2400, ptt: false });
+  pttReply = "unknown";
+  await assert.rejects(controller.probeLocalCat(port), { status: 409 });
+  assert.deepEqual(commands, ["f", "m", "t", "f", "m", "t"]);
+});
 
 // Part 1: Python remote station portal page (station.html / station-ui.js).
 
@@ -63,6 +99,15 @@ test("station pages are served without exposing firmware APIs or opening cross-o
     assert.match(response.headers.get("permissions-policy"), /microphone=\(\)/);
     assert.equal((await fetch(`${base}/${file}`, { method: "POST" })).status, 405);
   }
+  const portal = await fetch(`${base}/remote-client.html`);
+  assert.match(portal.headers.get("content-security-policy"), /frame-src 'self'/);
+  assert.match(portal.headers.get("content-security-policy"), /frame-ancestors 'none'/);
+  const console = await fetch(`${base}/remote-client/agt_1234567890abcdef/?radio=qmx`);
+  assert.equal(console.status, 200);
+  assert.match(console.headers.get("content-security-policy"), /frame-ancestors 'self'/);
+  assert.match(await console.text(), /remote-ui\.js/);
+  const asset = await fetch(`${base}/remote-client/agt_1234567890abcdef/remote-ui.js`);
+  assert.match(asset.headers.get("content-security-policy"), /frame-ancestors 'none'/);
 });
 
 // Part 2: rigctld remote shack supervisor (remote-station.cjs).
@@ -228,6 +273,22 @@ const makeStation = (extra = {}) => {
   return { sup, calls, dir };
 };
 
+test("first station setup provisions a self-signed identity and config edits keep its pin", () => {
+  const { sup, dir } = makeStation();
+  const remoteTls = require("../remote-tls.cjs");
+  const { X509Certificate } = require("node:crypto");
+  try {
+    const controller = station.createController({ configDir: dir, catalog, station: sup });
+    controller.saveConfig({ radio: "yaesu-ftx-1", port: "COM7" });
+    const identity = remoteTls.ensureStable(dir);
+    const certificate = new X509Certificate(identity.cert);
+    assert.equal(certificate.issuer, certificate.subject);
+    assert.ok(certificate.verify(certificate.publicKey));
+    controller.saveConfig({ radio: "yaesu-ftx-1", port: "COM8" });
+    assert.equal(remoteTls.ensureStable(dir).spki, identity.spki);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test("createController passes onStopRequest to the admin server; the desktop controller gets none", async () => {
   const net = require("node:net");
   const bindable = port => new Promise(resolve => { const probe = net.createServer().once("error", () => resolve(false)).listen(port, "127.0.0.1", () => probe.close(() => resolve(true))); });
@@ -241,7 +302,7 @@ test("createController passes onStopRequest to the admin server; the desktop con
   const get = async (port, route) => (await fetch(`http://127.0.0.1:${port}${route}`)).json();
   for (const withCallback of [true, false]) {
     const { sup, dir } = makeStation();
-    const agentPort = await freePort();
+    const agentPort = (await freePort()) - 1; // The administration server listens on agentPort + 1.
     const stopRequest = () => {};
     const controller = station.createController({ configDir: dir, catalog, station: sup, ...(withCallback ? { onStopRequest: stopRequest } : {}) });
     controller.saveConfig({ radio: "yaesu-ftx-1", port: "COM7", agentPort });
@@ -532,6 +593,15 @@ test("TH-D75 uses installed WSJT-X rigctld while other radios keep standard Haml
     } };
   assert.equal(station.findHamlibBinary("rigctld", { ...options, model: 2059 }), "D:\\WSJT-X\\bin\\rigctld-wsjtx.exe");
   assert.equal(station.findHamlibBinary("rigctld", { ...options, model: 1020 }), "C:\\Hamlib\\bin\\rigctld.exe");
+});
+
+test("the WSJT-X rigctld search never uses a hard-coded directory, only RADICODEX_WSJTX_BIN or %ProgramFiles%", () => {
+  const seen = [];
+  const fsImpl = { readdirSync: () => [], statSync: file => { seen.push(file); return { isFile: () => file === "E:\\PF\\wsjtx\\bin\\rigctld-wsjtx.exe" }; } };
+  assert.equal(station.findHamlibBinary("rigctld", { platform: "win32", env: { ProgramFiles: "E:\\PF" }, fsImpl, model: 2059 }), "E:\\PF\\wsjtx\\bin\\rigctld-wsjtx.exe");
+  seen.length = 0;
+  assert.equal(station.findHamlibBinary("rigctld", { platform: "win32", env: {}, fsImpl, model: 2059 }), null);
+  assert.ok(seen.every(file => !/HamRadio/i.test(file)), seen.join(","));
 });
 
 test("WSJT-X rigctld is a fallback for installed radios without standalone Hamlib", () => {
