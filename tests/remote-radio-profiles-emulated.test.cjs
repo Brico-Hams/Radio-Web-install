@@ -50,6 +50,7 @@ async function until(predicate) {
   throw Error("El estado de la radio emulada no llego a tiempo.");
 }
 
+// The full scenario starts several agents, pairs two clients and writes their logs to disk.
 test("perfiles CAT y cliente emparejado controlan radios emuladas sin emitir", { timeout: 90000 }, async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "radicodex-memory-"));
   const outputs = new Map(), children = [];
@@ -74,8 +75,7 @@ test("perfiles CAT y cliente emparejado controlan radios emuladas sin emitir", {
   const radios = loadStationConfig(dir).radios;
   const launches = new Map();
   const iqConnections = [];
-  const spectrum = new EventTarget();
-  spectrum.close = () => spectrum.dispatchEvent(new Event("close"));
+  let spectrum;
   function fork(_, args) {
     const parent = new EventEmitter(), child = new EventEmitter();
     child.send = msg => { queueMicrotask(() => parent.emit("message", msg)); return true; };
@@ -122,8 +122,15 @@ test("perfiles CAT y cliente emparejado controlan radios emuladas sin emitir", {
       queueMicrotask(() => upstream.emit("connect"));
       return upstream;
     },
-    spectrumConnect: url => { assert.equal(url, "ws://127.0.0.1:8887/"); return spectrum; },
-    supervisor:{pickFreePort:async()=>49001,releasePtt:async()=>true} });
+    spectrumConnect: url => {
+      assert.equal(url, "ws://127.0.0.1:8887/");
+      const socket = new EventTarget();
+      socket.close = () => socket.dispatchEvent(new Event("close"));
+      spectrum = socket;
+      return socket;
+    },
+    // The emulated children share the runner's event loop and can be delayed by host load.
+    supervisor:{pickFreePort:async()=>49001,releasePtt:async()=>true,hungMs:15000,startupMs:15000} });
   const address = await central.start();
   const agentHttp = http.createServer(central.server.listeners("request")[0]);
   const operator = central.store.addOperator({callsign:"EA5KAO"});
@@ -194,6 +201,13 @@ test("perfiles CAT y cliente emparejado controlan radios emuladas sin emitir", {
   spectrum.dispatchEvent(new MessageEvent("message", { data: bins }));
   assert.deepEqual((await call("/api/spectrum?radio=qmx")).body.frame,
     { startHz: 10489676000, endHz: 10489724000, levels: [-90, -42] });
+  const disconnectedSpectrum = spectrum;
+  disconnectedSpectrum.close();
+  assert.equal((await call("/api/spectrum?radio=qmx")).body.frame, null);
+  disconnectedSpectrum.dispatchEvent(new MessageEvent("message", { data: bins }));
+  assert.equal((await call("/api/spectrum?radio=qmx")).body.frame, null);
+  spectrum.dispatchEvent(new MessageEvent("message", { data: bins }));
+  assert.equal((await call("/api/spectrum?radio=qmx")).body.frame.startHz, 10489676000);
   assert.equal((await call("/api/spectrum?radio=vhf")).status, 404);
   const listed = (await call("/api/v2/stations")).body.stations[0];
   assert.deepEqual(listed.radioStates.find(radio => radio.id === "qmx").iq, ["rtl0", "sdrpp"]);
@@ -269,6 +283,14 @@ test("perfiles CAT y cliente emparejado controlan radios emuladas sin emitir", {
   const other = central.store.addOperator({ callsign: "EA4XYZ" });
   const otherClient = await enroll(other.id, "other-client");
   const otherProxy = http.createServer((req,res)=>otherClient.proxy(req,res,{localKey:key=>key==="test"}));
+  const cw = "/api/cw/memories";
+  const initialCw = (await call(cw)).body;
+  assert.equal(initialCw.slotUpdates, true);
+  assert.equal((await call(cw, { slot: 1, text: "CQ DE {MYCALL}" })).body.memories[0], "CQ DE {MYCALL}");
+  assert.equal((await call(cw, { slot: 2, text: "73" })).status, 200);
+  assert.equal((await call(cw, { slot: 0, text: "invalid" })).status, 400);
+  assert.deepEqual((await call(cw + "?radio=hf")).body.memories.slice(0, 2), ["CQ DE {MYCALL}", "73"]);
+  assert.equal((await call(cw, undefined, otherProxy)).body.memories[0], initialCw.memories[0]);
   const adif = "<CALL:6>EA1ABC<QSO_DATE:8>20261209<TIME_ON:6>120000<FREQ:6>7.0475<MODE:4>MFSK<SUBMODE:3>FT4<RST_SENT:3>-10<RST_RCVD:3>-12<EOR>";
   const imported = await call("/api/qso/import", { adif });
   assert.equal(imported.status, 200, JSON.stringify(imported.body));

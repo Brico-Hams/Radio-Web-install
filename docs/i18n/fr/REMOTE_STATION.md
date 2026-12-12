@@ -636,3 +636,9 @@ node scripts/import-local-hamlib-radios.cjs
 Exigence de la station distante. L’agent doit créer et superviser un service onion v3 avec autorisation client X25519 et générer une invitation QR pour cette adresse. Le client Android doit importer l’invitation et se connecter par Tor. L’invitation doit expirer et l’autorisation doit pouvoir être révoquée par client.
 
 Le test de livraison doit être fait depuis un client en dehors du LAN. Le QR Tor ne doit être affiché que lorsque le service onion est prêt. L’invitation LAN actuelle relève d’un flux différent et ne satisfait pas ce test.
+
+## Stabilité de l’audio vocal
+
+La console applique des fondus de 2 ms à la reprise de la lecture ou après suppression de l’audio en retard. Elle limite la file de l’encodeur du microphone et cesse d’ajouter des paquets au WebSocket si l’envoi est saturé. Le décodeur numérique reçoit le PCM avant les fondus.
+
+Opus sur WebSocket est le transport disponible. L’intégration de Mumble reste à faire. Pour comparer les transports, utilise la même radio, la même entrée USB et le même gain. Relève les coupures, l’audio écarté et la latence sur le réseau local et via Tor.

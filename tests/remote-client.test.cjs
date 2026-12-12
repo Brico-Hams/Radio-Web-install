@@ -30,15 +30,21 @@ function newClient(t, options = {}) {
 }
 
 // A TLS server with another identity; it counts every byte that reaches it after the handshake.
-async function impostor(t) {
-  const identity = generate({ ips: ["127.0.0.1"] });
+async function impostor(t, options = {}) {
+  const identity = generate({ ips: ["127.0.0.1"], ...options });
+  const sockets = new Set();
   const server = tls.createServer({ key: identity.key, cert: identity.cert }, socket => {
+    sockets.add(socket);
+    socket.once("close", () => sockets.delete(socket));
     socket.on("data", chunk => { server.bytesReceived += chunk.length; });
     socket.on("error", () => {});
   });
   server.bytesReceived = 0;
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-  t.after(() => new Promise(resolve => server.close(resolve)));
+  t.after(() => new Promise(resolve => {
+    for (const socket of sockets) socket.destroy();
+    server.close(resolve);
+  }));
   return { server, host: "127.0.0.1", port: server.address().port, spki: spkiPin(identity.cert) };
 }
 
@@ -148,6 +154,12 @@ test("nothing is sent before the agent key is checked", async t => {
   socket.destroy();
 });
 
+test("the pinned client refuses an expired certificate even when its key matches", async t => {
+  const station = await impostor(t, { now: Date.now() - 11 * 365 * 86400_000 });
+  await assert.rejects(connectPinned(station), { code: "CERT_INVALID" });
+  assert.equal(station.server.bytesReceived, 0);
+});
+
 // ---- enrolment ----
 
 test("a client enrols with the link, waits for the number and opens a session", async t => {
@@ -160,29 +172,32 @@ test("a client enrols with the link, waits for the number and opens a session", 
   // The saved station never holds the invitation code.
   assert.ok(!fs.readFileSync(path.join(dir, "stations", `${agentId}.json`), "utf8").includes(invite.code));
   assert.deepEqual(env.agent.auth.pending().map(item => [item.number, item.label]), [[number, "Portatil"]]);
-  assert.deepEqual(client.list(), [{ agentId, host: "127.0.0.1", port: env.port, state: "pending", number }]);
+  assert.deepEqual(client.list(), [{ agentId, host: "127.0.0.1", port: env.port, state: "pending", number, spki: env.spki }]);
   assert.deepEqual(await client.enrollState(agentId), { state: "pending", number });
   env.agent.auth.confirmEnroll(invite.id, number);
   assert.deepEqual(await client.enrollState(agentId), { state: "active" });
-  assert.deepEqual(client.list(), [{ agentId, host: "127.0.0.1", port: env.port, state: "active" }]);
+  assert.deepEqual(client.list(), [{ agentId, host: "127.0.0.1", port: env.port, state: "active", spki: env.spki }]);
   assert.deepEqual(await client.open(agentId), { agentId });
   await assert.rejects(client.enroll(inviteLink(env).link), { code: "ALREADY_ENROLLED" });
 });
 
 test("a wrong serverProof cancels the enrolment, shows no number and saves nothing", async t => {
   const agentId = "agt_0011223344556677";
+  let proof = null;
   const agent = await fakeAgent(t, {
     // The right number, but a proof made without the invitation code.
     "POST /api/v2/enroll/start": (request, body, response) => {
       const fields = JSON.parse(body);
       const serverNonce = crypto.randomBytes(32).toString("base64url");
       const message = enrollMessage({ agentId, spki: agent.spki, inviteId: fields.inviteId, publicKey: fields.publicKey, clientNonce: fields.clientNonce });
-      json(response, 200, { serverNonce, serverProof: crypto.createHmac("sha256", Buffer.from("wrong")).update(message).digest("base64url"), number: compareNumber(message, serverNonce) });
+      json(response, 200, { serverNonce, serverProof: proof ?? crypto.createHmac("sha256", Buffer.from("wrong")).update(message).digest("base64url"), number: compareNumber(message, serverNonce) });
     }
   });
   const { client, keys, dir } = newClient(t);
   const link = `radicodex-remote://pair?v=2&host=127.0.0.1&port=${agent.port}#spki=${agent.spki}&agent=${agentId}&invite=inv_0011223344556677&code=${"A".repeat(22)}`;
   await assert.rejects(client.enroll(link), error => error.code === "SERVER_PROOF_INVALID" && !/\d{6}/.test(error.message));
+  proof = "á".repeat(43);
+  await assert.rejects(client.enroll(link), { code: "SERVER_PROOF_INVALID" });
   assert.deepEqual(client.list(), []);
   assert.equal(keys.has(agentId), false);
   assert.equal(fs.existsSync(path.join(dir, "stations", `${agentId}.json`)), false);
@@ -351,6 +366,9 @@ test("the local API refuses another Host or Origin, or no local key", async t =>
   assert.equal((await local("POST", "/api/remote-client/key", { origin: null })).status, 403);
   assert.equal((await local("GET", "/api/remote-client/stations", {})).status, 403);
   assert.equal((await local("POST", "/api/remote-client/enroll", { body: { link: "x" } })).status, 403);
+  for (const body of [null, [], 42]) {
+    assert.equal((await local("POST", "/api/remote-client/enroll", { key, body })).status, 400);
+  }
   assert.equal((await local("GET", "/api/remote-client/stations", { key })).status, 200);
   assert.equal((await local("POST", `/remote-client/${id}/api/cmd`, { key, origin: null, body: { cmd: "freq", value: 7_100_000 } })).status, 403, "a POST needs an Origin");
   void port;

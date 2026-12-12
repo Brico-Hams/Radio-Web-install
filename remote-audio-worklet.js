@@ -4,14 +4,22 @@ function createJitterBuffer(options = {}) {
   const rate = options.sampleRate || 48000;
   const targetSamples = Math.round(((options.targetMs ?? 160) / 1000) * rate);
   const maxSamples = Math.round(((options.maxMs ?? 300) / 1000) * rate);
+  const rampSamples = Math.max(0, Math.round(((options.rampMs ?? 0) / 1000) * rate));
   const chunks = [];
   let queued = 0;
   let offset = 0;
   let primed = false;
   let dropped = 0;
   let gaps = 0;
+  let blendFrom = 0;
+  let blendLeft = rampSamples;
+  let lastSample = 0;
 
   function trimOldest() {
+    if (queued > maxSamples) {
+      blendFrom = lastSample;
+      blendLeft = rampSamples;
+    }
     while (queued > maxSamples && chunks.length) {
       const excess = queued - maxSamples;
       const available = chunks[0].length - offset;
@@ -50,14 +58,33 @@ function createJitterBuffer(options = {}) {
         queued -= count;
         if (offset >= chunk.length) { chunks.shift(); offset = 0; }
       }
-      if (written < out.length) { primed = false; gaps += 1; }
+      for (let index = 0; index < written && blendLeft; index++, blendLeft--) {
+        const weight = 1 - blendLeft / rampSamples;
+        out[index] = blendFrom * (1 - weight) + out[index] * weight;
+      }
+      if (written) lastSample = out[written - 1];
+      if (written < out.length) {
+        const taper = Math.min(written, rampSamples);
+        for (let index = 0; index < taper; index++) out[written - taper + index] *= (taper - index - 1) / taper;
+        if (!written) {
+          const tail = Math.min(out.length, rampSamples);
+          for (let index = 0; index < tail - 1; index++) out[index] = lastSample * (tail - index - 1) / tail;
+        }
+        primed = false;
+        gaps += 1;
+        blendFrom = lastSample = 0;
+        blendLeft = rampSamples;
+      }
       return written > 0;
     },
     depthMs: () => (queued / rate) * 1000,
     droppedSamples: () => dropped,
     // Times that playback ran out of audio; waiting for the first audio is not counted.
     gaps: () => gaps,
-    reset() { chunks.length = 0; queued = 0; offset = 0; primed = false; }
+    reset() {
+      chunks.length = 0; queued = 0; offset = 0; primed = false;
+      blendFrom = lastSample = 0; blendLeft = rampSamples;
+    }
   };
 }
 
@@ -66,7 +93,7 @@ if (typeof registerProcessor === "function") {
     constructor(options) {
       super();
       const config = options.processorOptions || {};
-      this.buffer = createJitterBuffer({ sampleRate: sampleRate, targetMs: config.targetMs, maxMs: config.maxMs });
+      this.buffer = createJitterBuffer({ sampleRate: sampleRate, targetMs: config.targetMs, maxMs: config.maxMs, rampMs: 2 });
       this.sinceReport = 0;
       this.port.onmessage = event => {
         const data = event.data;

@@ -23,8 +23,73 @@ const LOCK_MS = 15 * 60_000;
 const SESSION_MS = 10 * 60_000;
 const MAX_SESSIONS = 4;
 const MAX_BODY = 16 * 1024;
+const ACCOUNT_LOGIN = /^[a-z0-9][a-z0-9_.-]{2,63}$/;
+const ACCOUNT_PASSWORD = value => typeof value === "string" && value.length <= 256 && [...value].length >= 15;
+const auditActor = Symbol("auditActor");
+const auditTarget = Symbol("auditTarget");
 const RIGCTLD_PORTS = Object.freeze([4532, 4533]);
 const COOKIE = "radicodex_admin";
+const OIDC_COOKIE = "radicodex_oidc";
+const OIDC_MS = 5 * 60_000;
+const MS_CONSUMERS = "9188040d-6c67-4c5b-b112-36a304b66dad";
+const OIDC_PROVIDERS = Object.freeze({
+  google: {
+    authorize: "https://accounts.google.com/o/oauth2/v2/auth",
+    token: "https://oauth2.googleapis.com/token",
+    keys: "https://www.googleapis.com/oauth2/v3/certs",
+    issuers: ["https://accounts.google.com", "accounts.google.com"]
+  },
+  microsoft: {
+    authorize: "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize",
+    token: "https://login.microsoftonline.com/consumers/oauth2/v2.0/token",
+    keys: "https://login.microsoftonline.com/consumers/discovery/v2.0/keys",
+    issuers: [`https://login.microsoftonline.com/${MS_CONSUMERS}/v2.0`]
+  }
+});
+
+async function oidcJson(fetchJson, url, options = {}) {
+  const response = await fetchJson(url, { ...options, redirect: "error", signal: AbortSignal.timeout(8000) });
+  if (!response.ok || !response.body) throw new Error("OIDC response");
+  let length = 0;
+  const chunks = [];
+  for await (const chunk of response.body) {
+    length += chunk.length;
+    if (length > 128 * 1024) throw new Error("OIDC response too large");
+    chunks.push(chunk);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+}
+
+async function oidcSubject(fetchJson, settings, flow, code, now) {
+  const provider = OIDC_PROVIDERS[flow.provider];
+  const form = new URLSearchParams({
+    client_id: settings.clientId, grant_type: "authorization_code", code,
+    redirect_uri: flow.redirect, code_verifier: flow.verifier
+  });
+  if (settings.secret) form.set("client_secret", settings.secret);
+  const { id_token: token } = await oidcJson(fetchJson, provider.token, { method: "POST", body: form });
+  if (typeof token !== "string" || token.length > 16384 ||
+      !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token)) throw new Error("OIDC token");
+  const [header, payload, signature] = token.split(".");
+  const parse = part => JSON.parse(Buffer.from(part, "base64url").toString("utf8"));
+  const { alg, kid, crit } = parse(header);
+  const claims = parse(payload);
+  const time = Math.floor(now() / 1000);
+  if (alg !== "RS256" || crit !== undefined || typeof kid !== "string" || !provider.issuers.includes(claims.iss) ||
+      claims.aud !== settings.clientId || (claims.azp !== undefined && claims.azp !== settings.clientId) ||
+      claims.nonce !== flow.nonce || !Number.isSafeInteger(claims.exp) || claims.exp <= time ||
+      !Number.isSafeInteger(claims.iat) || claims.iat > time + 60 || claims.iat < time - 600 ||
+      (claims.nbf !== undefined && (!Number.isSafeInteger(claims.nbf) || claims.nbf > time)) ||
+      (flow.provider === "microsoft" && claims.tid !== MS_CONSUMERS) ||
+      typeof claims.sub !== "string" || !/^[\x21-\x7e]{1,255}$/.test(claims.sub)) throw new Error("OIDC claims");
+  const { keys } = await oidcJson(fetchJson, provider.keys);
+  const jwk = keys.find(key => key.kid === kid && key.kty === "RSA" && (!key.use || key.use === "sig") &&
+    (!key.alg || key.alg === "RS256") && (!key.issuer || key.issuer === claims.iss ||
+      (flow.provider === "microsoft" && key.issuer.replace("{tenantid}", MS_CONSUMERS) === claims.iss)));
+  if (!jwk || !crypto.verify("RSA-SHA256", Buffer.from(`${header}.${payload}`),
+    crypto.createPublicKey({ key: jwk, format: "jwk" }), Buffer.from(signature, "base64url"))) throw new Error("OIDC signature");
+  return claims.sub;
+}
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'";
 const STATIC = Object.freeze({
   "/": ["remote-admin.html", "text/html; charset=utf-8"],
@@ -50,6 +115,12 @@ const MESSAGES = Object.freeze({
 });
 const adminError = (code, status = 400) => Object.assign(new Error(MESSAGES[code] || code), { code, status });
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
+function sameText(a, b) {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  return left.length === right.length && crypto.timingSafeEqual(left, right);
+}
 
 // ---- PIN (remote-admin.json): only a scrypt hash, plus the failure counter so a restart does not reset it ----
 
@@ -153,11 +224,77 @@ function pairLink({ address, spki, agentId, invite }) {
   return `radicodex-remote://pair?v=2&host=${host}&port=${address.port}#spki=${spki}&agent=${agentId}&invite=${invite.id}&code=${invite.code}`;
 }
 
-function createAdminServer({ configDir, controller, port, now = Date.now, networkInterfaces, randomBytes = crypto.randomBytes, setupCode: fixedCode, onSetupCode, onStopStation }) {
+function createAdminServer({ configDir, controller, port, now = Date.now, networkInterfaces, randomBytes = crypto.randomBytes, setupCode: fixedCode, onSetupCode, onStopStation,
+  oidcEnv = process.env, oidcFetch = fetch }) {
   if (!Number.isInteger(port) || port < 1 || port > 65535 || RIGCTLD_PORTS.includes(port)) throw adminError("PORT_INVALID");
   const sessions = new Map();
+  let embedded;
+  const upgraded = new Set();
+  function webClient() {
+    if (!embedded) {
+      const { createRemoteClient } = require("./remote-client.cjs");
+      const { createKeyStore } = require("./remote-client-keys.cjs");
+      const dir = path.join(configDir, "remote-client");
+      const client = createRemoteClient({ dir, keys: createKeyStore({ dir: path.join(dir, "keys") }), allowLocalhostOrigin: true });
+      const router = require("./server.cjs").createServer(null, null, null, null, null, client, { embeddedClient: true });
+      embedded = { client, router };
+    }
+    return embedded;
+  }
+  const oidcFlows = new Map();
+  const oidcSettings = {
+    google: { clientId: oidcEnv.RADICODEX_GOOGLE_CLIENT_ID, secret: oidcEnv.RADICODEX_GOOGLE_CLIENT_SECRET },
+    microsoft: { clientId: oidcEnv.RADICODEX_MICROSOFT_CLIENT_ID }
+  };
+  const oidcEnabled = provider => Object.hasOwn(oidcSettings, provider) && Boolean(oidcSettings[provider].clientId &&
+    (provider !== "google" || oidcSettings.google.secret));
+  const oidcRedirect = `http://localhost:${port}/api/admin/oidc/callback`;
+  let auditQueue = Promise.resolve();
+  let auditFailed = false;
+  function audit(response, action, actor) {
+    response.once("finish", () => {
+      const time = new Date(now()).toISOString();
+      const event = { time, action, actor: response[auditActor] ?? actor, status: response.statusCode,
+        ...(response[auditTarget] ? { target: response[auditTarget] } : {}) };
+      auditQueue = auditQueue.then(async () => {
+        try {
+          const directory = path.join(configDir, "audit");
+          await fs.promises.mkdir(directory, { recursive: true, mode: 0o700 });
+          const file = path.join(directory, `admin-${time.slice(0, 10)}.jsonl`);
+          await fs.promises.appendFile(file, JSON.stringify(event) + "\n",
+            { mode: 0o600, flush: true });
+          auditFailed = false;
+        } catch {
+          if (!auditFailed) process.emitWarning("RadiCodex: administrative audit log unavailable.", { code: "RADICODEX_AUDIT" });
+          auditFailed = true;
+        }
+      });
+    });
+  }
+
+  function accounts(run) {
+    const { DatabaseSync } = require("node:sqlite");
+    const file = path.join(configDir, "remote-identities.sqlite");
+    try { fs.closeSync(fs.openSync(file, "wx", 0o600)); }
+    catch (error) { if (error.code !== "EEXIST") throw error; }
+    if (!fs.lstatSync(file).isFile()) throw new Error("Invalid identity database");
+    const db = new DatabaseSync(file);
+    try {
+      db.exec(`PRAGMA trusted_schema = OFF;
+        CREATE TABLE IF NOT EXISTS local_admin (
+          id TEXT PRIMARY KEY, login TEXT NOT NULL UNIQUE,
+          salt TEXT NOT NULL, hash TEXT NOT NULL,
+          failures INTEGER NOT NULL DEFAULT 0, locked_until INTEGER NOT NULL DEFAULT 0,
+          enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1))
+        ) STRICT;
+        CREATE TABLE IF NOT EXISTS federated_admin (
+          provider TEXT NOT NULL, subject TEXT NOT NULL, account_id TEXT NOT NULL REFERENCES local_admin(id),
+          PRIMARY KEY (provider, subject), UNIQUE (provider, account_id)
+        ) STRICT`);
+      return run(db);
+    } finally { db.close(); }
+  }
   const hosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
-  const origins = new Set([`http://127.0.0.1:${port}`, `http://localhost:${port}`]);
 
   // The first PIN needs a one-time code that only the PC console shows: another process or user of this PC cannot
   // create it by calling the local page. Five wrong codes burn it and a new one is shown.
@@ -177,8 +314,7 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
   };
   const setupCodeOk = supplied => {
     const code = typeof supplied === "string" ? supplied.trim() : supplied;
-    const ok = setupCode !== null && typeof code === "string" && code.length === setupCode.length &&
-      crypto.timingSafeEqual(Buffer.from(code), Buffer.from(setupCode));
+    const ok = sameText(code, setupCode);
     if (!ok && (setupFailures += 1) >= MAX_FAILURES) newSetupCode();
     return ok;
   };
@@ -215,12 +351,12 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
     });
   }
 
-  function cookieOf(request) {
+  function cookieOf(request, cookieName = COOKIE) {
     const header = request.headers.cookie;
     if (typeof header !== "string") return null;
     for (const part of header.split(";")) {
       const [name, ...rest] = part.trim().split("=");
-      if (name === COOKIE) return rest.join("=");
+      if (name === cookieName) return rest.join("=");
     }
     return null;
   }
@@ -233,18 +369,16 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
     return session;
   }
 
-  function openSession(response) {
+  function openSession(response, actor = "local-pin") {
     for (const [token, session] of sessions) if (!(now() < session.expiresAt)) sessions.delete(token);
     while (sessions.size >= MAX_SESSIONS) sessions.delete(sessions.keys().next().value);
     const token = randomBytes(32).toString("base64url");
     const csrf = randomBytes(32).toString("base64url");
-    sessions.set(token, { csrf, expiresAt: now() + SESSION_MS });
-    response.setHeader("Set-Cookie", `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_MS / 1000}`);
+    sessions.set(token, { csrf, expiresAt: now() + SESSION_MS, actor });
+    response[auditActor] = actor;
+    response.appendHeader("Set-Cookie", `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_MS / 1000}`);
     return { csrf, expiresInS: SESSION_MS / 1000 };
   }
-
-  const sameText = (a, b) => typeof a === "string" && typeof b === "string" && a.length === b.length &&
-    crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
   // The running agent's store when there is one: one store instance per folder.
   function store() {
@@ -280,6 +414,13 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
     return body.radioId;
   }
 
+  function httpsPublication() {
+    const access = controller.access?.();
+    return access ? {
+      running: true, url: `https://${access.address.address}:${access.address.port}/`, spki: access.spki
+    } : { running: false, canStart: v2Mode() && typeof controller.start === "function" };
+  }
+
   const routes = {
     "GET /api/admin/state": async (request, response, session) => {
       const pinSet = readAdmin(configDir) !== null;
@@ -289,7 +430,10 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
         ...(pinSet ? {} : { setupFile }),
         // A reloaded page gets its session's CSRF key back. Host, Origin and the loopback check keep it on this PC, and
         // another site cannot read this answer.
-        ...(session ? { csrf: session.csrf } : {})
+        oidcProviders: pinSet ? Object.keys(oidcSettings).filter(oidcEnabled) : [],
+        oidcPanel: `http://localhost:${port}/`,
+        ...(session?.actor === "local-pin" ? { oidcRedirect } : {}),
+        ...(session ? { csrf: session.csrf, manageLocalAccounts: session.actor === "local-pin", auditFailed, publication: httpsPublication() } : {})
       });
     },
     "POST /api/admin/pin/setup": async (request, response, session, body) => {
@@ -305,11 +449,129 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       if (!result.ok) { fail(response, adminError(result.lockedUntil ? "PIN_LOCKED" : "PIN_WRONG", result.lockedUntil ? 429 : 401)); return; }
       send(response, 200, openSession(response));
     },
+    "POST /api/admin/oidc/start": async (request, response, session, body) => {
+      if (request.headers.host !== `localhost:${port}` || request.headers.origin !== `http://localhost:${port}`) {
+        throw adminError("OIDC_LOCALHOST", 400);
+      }
+      if (!readAdmin(configDir) || typeof body.provider !== "string" || !oidcEnabled(body.provider)) {
+        throw adminError("OIDC_DISABLED", 404);
+      }
+      const link = Object.hasOwn(body, "login");
+      if (link && (session?.actor !== "local-pin" || !sameText(request.headers["x-csrf-token"], session.csrf))) {
+        throw adminError("LOCAL_PIN_REQUIRED", 403);
+      }
+      let accountId = null;
+      if (link) {
+        if (typeof body.login !== "string" || !ACCOUNT_LOGIN.test(body.login)) throw adminError("LOCAL_ACCOUNT_INVALID");
+        accountId = accounts(db => db.prepare("SELECT id FROM local_admin WHERE login = ? AND enabled = 1").get(body.login)?.id);
+        if (!accountId) throw adminError("LOCAL_ACCOUNT_MISSING", 404);
+      }
+      for (const [state, flow] of oidcFlows) if (!flow.consumed && now() >= flow.expires) oidcFlows.delete(state);
+      if (oidcFlows.size >= 32) throw adminError("LOCAL_LOGIN_BUSY", 429);
+      const state = randomBytes(32).toString("base64url");
+      const binding = randomBytes(32).toString("base64url");
+      const verifier = randomBytes(32).toString("base64url");
+      const nonce = randomBytes(32).toString("base64url");
+      oidcFlows.set(state, { provider: body.provider, binding, verifier, nonce, redirect: oidcRedirect, accountId,
+        ownerToken: link ? cookieOf(request) : null, expires: now() + OIDC_MS });
+      const authorize = new URL(OIDC_PROVIDERS[body.provider].authorize);
+      authorize.search = new URLSearchParams({ client_id: oidcSettings[body.provider].clientId,
+        redirect_uri: oidcRedirect, response_type: "code", scope: "openid",
+        state, nonce, prompt: "select_account", code_challenge_method: "S256",
+        code_challenge: crypto.createHash("sha256").update(verifier).digest("base64url") }).toString();
+      response.setHeader("Set-Cookie", `${OIDC_COOKIE}=${binding}; HttpOnly; SameSite=Lax; Path=/api/admin/oidc/callback; Max-Age=300`);
+      send(response, 200, { url: authorize.href });
+    },
+    "GET /api/admin/oidc/callback": async (request, response) => {
+      const query = new URL(request.url, oidcRedirect).searchParams;
+      const state = query.get("state");
+      const flow = oidcFlows.get(state);
+      let result = "error";
+      if (request.headers.host === `localhost:${port}` && flow && !flow.consumed && sameText(cookieOf(request, OIDC_COOKIE), flow.binding)) {
+        flow.consumed = true;
+        response.appendHeader("Set-Cookie", `${OIDC_COOKIE}=; HttpOnly; SameSite=Lax; Path=/api/admin/oidc/callback; Max-Age=0`);
+        try {
+          const code = query.get("code");
+          if (query.has("error") || query.getAll("state").length !== 1 || query.getAll("code").length !== 1 ||
+              typeof code !== "string" || code.length > 4096 || now() >= flow.expires) throw new Error("OIDC flow");
+          const subject = await oidcSubject(oidcFetch, oidcSettings[flow.provider], flow, code, now);
+          if (now() >= flow.expires || oidcFlows.get(state) !== flow) throw new Error("OIDC expired");
+          if (flow.accountId) {
+            const owner = sessions.get(flow.ownerToken);
+            if (owner?.actor !== "local-pin" || now() >= owner.expiresAt) throw new Error("OIDC owner");
+            const linked = accounts(db => db.prepare(`INSERT INTO federated_admin (provider, subject, account_id)
+              SELECT ?, ?, id FROM local_admin WHERE id = ? AND enabled = 1 ON CONFLICT DO NOTHING`)
+              .run(flow.provider, subject, flow.accountId).changes);
+            if (linked !== 1) throw new Error("OIDC link");
+            response[auditActor] = owner.actor;
+            response[auditTarget] = flow.accountId;
+            result = "linked";
+          } else {
+            const account = accounts(db => db.prepare(`SELECT a.id FROM local_admin a JOIN federated_admin f
+              ON a.id = f.account_id WHERE f.provider = ? AND f.subject = ? AND a.enabled = 1`).get(flow.provider, subject));
+            if (!account) throw new Error("OIDC account");
+            openSession(response, account.id);
+            result = "signed-in";
+          }
+        } catch { /* Do not expose provider codes, credentials, or account existence. */ }
+        finally { oidcFlows.delete(state); }
+      }
+      response.writeHead(result === "error" ? 401 : 303, result === "error" ?
+        { "Content-Type": "text/html; charset=utf-8" } : { Location: `/?oidc=${result}` });
+      response.end(result === "error" ? '<!doctype html><meta charset="utf-8"><p>No se pudo completar el acceso federado.</p><a href="/">Volver al panel</a>' : "");
+    },
+    "POST /api/admin/local/login": async (request, response, session, body) => {
+      if (!readAdmin(configDir) || !ACCOUNT_LOGIN.test(typeof body.login === "string" ? body.login : "") ||
+          !ACCOUNT_PASSWORD(body.password)) throw adminError("LOCAL_LOGIN_FAILED", 401);
+      if (queues.has(path.resolve(configDir))) throw adminError("LOCAL_LOGIN_BUSY", 429);
+      const signedIn = await serial(configDir, async () => {
+        const row = accounts(db => db.prepare("SELECT * FROM local_admin WHERE login = ?").get(body.login));
+        if (row && (!row.enabled || now() < row.locked_until)) return null;
+        const hash = await hashPin(body.password, row ? Buffer.from(row.salt, "base64") : Buffer.alloc(16));
+        if (!row) return null;
+        const expected = Buffer.from(row.hash, "base64");
+        const ok = expected.length === hash.length && crypto.timingSafeEqual(hash, expected);
+        const locked = !ok && row.failures + 1 >= MAX_FAILURES;
+        accounts(db => db.prepare("UPDATE local_admin SET failures = ?, locked_until = ? WHERE id = ?")
+          .run(ok || locked ? 0 : row.failures + 1, locked ? now() + LOCK_MS : 0, row.id));
+        if (ok) send(response, 200, openSession(response, row.id));
+        return ok;
+      });
+      if (!signedIn) throw adminError("LOCAL_LOGIN_FAILED", 401);
+    },
+    "POST /api/admin/local/accounts": { auth: true, run: async (request, response, session, body) => {
+      if (session.actor !== "local-pin") throw adminError("LOCAL_PIN_REQUIRED", 403);
+      if (!ACCOUNT_LOGIN.test(typeof body.login === "string" ? body.login : "") ||
+          !ACCOUNT_PASSWORD(body.password)) throw adminError("LOCAL_ACCOUNT_INVALID");
+      if (queues.has(path.resolve(configDir))) throw adminError("LOCAL_LOGIN_BUSY", 429);
+      const id = await serial(configDir, async () => {
+        const record = await pinRecord(body.password);
+        const id = crypto.randomUUID();
+        const changes = accounts(db => db.prepare("INSERT INTO local_admin (id, login, salt, hash) VALUES (?, ?, ?, ?) ON CONFLICT(login) DO NOTHING")
+          .run(id, body.login, record.salt, record.hash)).changes;
+        if (!changes) throw adminError("LOCAL_ACCOUNT_EXISTS", 409);
+        return id;
+      });
+      response[auditTarget] = id;
+      send(response, 201, { id });
+    } },
+    "POST /api/admin/local/revoke": { auth: true, run: async (request, response, session, body) => {
+      if (session.actor !== "local-pin") throw adminError("LOCAL_PIN_REQUIRED", 403);
+      if (!ACCOUNT_LOGIN.test(typeof body.login === "string" ? body.login : "")) throw adminError("LOCAL_ACCOUNT_INVALID");
+      await serial(configDir, () => {
+        const row = accounts(db => db.prepare("UPDATE local_admin SET enabled = 0 WHERE login = ? RETURNING id").get(body.login));
+        if (!row) throw adminError("LOCAL_ACCOUNT_MISSING", 404);
+        response[auditTarget] = row.id;
+        for (const [token, active] of sessions) if (active.actor === row.id) sessions.delete(token);
+      });
+      send(response, 200, { ok: true });
+    } },
     "POST /api/admin/logout": { auth: true, run: async (request, response) => {
       sessions.delete(cookieOf(request));
       send(response, 200, { ok: true }, { "Set-Cookie": `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0` });
     } },
     "POST /api/admin/pin/change": { auth: true, run: async (request, response, session, body) => {
+      if (session.actor !== "local-pin") throw adminError("LOCAL_PIN_REQUIRED", 403);
       await changePin(configDir, body.current, body.pin, now);
       sessions.clear();
       send(response, 200, { ok: true });
@@ -348,7 +610,7 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       const qr = qrCode(0, "M");
       qr.addData(link);
       qr.make();
-      send(response, 200, { inviteId: invite.id, expiresAt: invite.expiresAt, link, qr: qr.createDataURL(4, 16) });
+      send(response, 200, { inviteId: invite.id, expiresAt: invite.expiresAt, link, spki: access.spki, qr: qr.createDataURL(4, 16) });
     } },
     "GET /api/admin/enrollments": { auth: true, run: async (request, response) => {
       const access = controller.access?.();
@@ -373,6 +635,21 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
     "GET /api/admin/radio-ports": { auth: true, run: async (request, response) => {
       if (!v2Mode() || !controller.ports) throw adminError("RADIO_CONFIG_UNAVAILABLE", 409);
       send(response, 200, { ports: await controller.ports() });
+    } },
+    "GET /api/admin/radio-audio-devices": { auth: true, run: async (request, response) => {
+      if (!v2Mode() || !controller.devices) throw adminError("RADIO_CONFIG_UNAVAILABLE", 409);
+      const { inputs } = await controller.devices();
+      send(response, 200, { inputs });
+    } },
+    "POST /api/admin/radio-probe-local": { auth: true, run: async (request, response, session, body) => {
+      if (!v2Mode() || !controller.probeLocalCat) throw adminError("RADIO_CONFIG_UNAVAILABLE", 409);
+      if (Object.keys(body).length !== 1 || !Number.isInteger(body.port)) throw adminError("RADIO_INVALID");
+      try {
+        send(response, 200, await controller.probeLocalCat(body.port));
+      } catch (error) {
+        if (error.status === 400 || error.status === 409) error.code = "RADIO_CONNECTION_INVALID";
+        throw error;
+      }
     } },
     "POST /api/admin/radio-config": { auth: true, run: async (request, response, session, body) => {
       if (!v2Mode() || !controller.configureAdminRadio) throw adminError("RADIO_CONFIG_UNAVAILABLE", 409);
@@ -446,6 +723,39 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       send(response, 200, { file: path.basename(file) });
     } },
     // Runs the same clean shutdown as Ctrl+C, but only after the answer has been sent.
+    "GET /api/admin/station/https": { auth: true, run: async (request, response) => {
+      send(response, 200, httpsPublication());
+    } },
+    "POST /api/admin/station/https/start": { auth: true, run: async (request, response, session, body) => {
+      if (Object.keys(body).length) throw adminError("HTTPS_INVALID");
+      if (!httpsPublication().running) {
+        if (!v2Mode() || typeof controller.start !== "function") throw adminError("HTTPS_UNAVAILABLE", 409);
+        try { await controller.start(); }
+        catch (error) {
+          if (!httpsPublication().running) throw adminError("HTTPS_START_FAILED", error.status === 409 ? 409 : 503);
+        }
+      }
+      const state = httpsPublication();
+      if (!state.running) throw adminError("HTTPS_START_FAILED", 503);
+      send(response, 200, state);
+    } },
+    "POST /api/admin/station/https/check": { auth: true, run: async (request, response, session, body) => {
+      if (Object.keys(body).length) throw adminError("HTTPS_INVALID");
+      const access = controller.access?.();
+      if (!access) throw adminError("AGENT_STOPPED", 409);
+      let socket;
+      try {
+        const { connectPinned } = require("./remote-client.cjs");
+        socket = await connectPinned({ host: access.address.address, port: access.address.port, spki: access.spki, timeoutMs: 3000 });
+        const current = httpsPublication();
+        if (current.url !== `https://${access.address.address}:${access.address.port}/` || current.spki !== access.spki) {
+          throw new Error("Station changed during verification");
+        }
+        send(response, 200, { ...current, ...socket.radicodexTls });
+      } catch {
+        throw adminError("HTTPS_CHECK_FAILED", 502);
+      } finally { socket?.destroy(); }
+    } },
     "POST /api/admin/station/stop": { auth: true, run: async (request, response, session, body) => {
       if (Object.keys(body).length !== 1 || body.confirm !== true) throw adminError("STOP_INVALID");
       if (typeof onStopStation !== "function") throw adminError("STOP_UNAVAILABLE", 409);
@@ -487,20 +797,39 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
     }
     let url;
     try { url = new URL(request.url, `http://127.0.0.1:${port}`); } catch { send(response, 400, { error: "Bad request" }); return; }
+    const rawPath = request.url.split("?")[0];
+    const clientPage = rawPath === "/remote-client.html";
+    const consolePage = /^\/remote-client\/agt_[0-9a-f]{16}\/$/.test(url.pathname);
+    if (clientPage || rawPath === "/remote-client-ui.js" ||
+        request.url.startsWith("/api/remote-client/") || request.url.startsWith("/remote-client/")) {
+      try {
+        if (clientPage || consolePage) response.removeHeader("X-Frame-Options");
+        await webClient().router.listeners("request")[0](request, response);
+      } catch {
+        if (!response.headersSent) send(response, 500, { error: "Cliente web no disponible." });
+        else response.destroy();
+      }
+      return;
+    }
     const key = `${request.method} ${url.pathname}`;
     if (request.method === "GET" && Object.hasOwn(STATIC, url.pathname)) {
       const [file, type] = STATIC[url.pathname];
       try {
         const body = fs.readFileSync(path.join(__dirname, file));
+        if (url.pathname === "/") response.setHeader("Content-Security-Policy", `${CSP}; frame-src 'self'`);
         response.writeHead(200, { "Content-Type": type, "Content-Length": body.length });
         response.end(body);
       } catch { send(response, 404, { error: "Not found" }); }
       return;
     }
     if (!Object.hasOwn(routes, key)) { send(response, 404, { error: "Not found" }); return; }
-    if (request.method !== "GET" && !origins.has(request.headers.origin)) { send(response, 403, { error: "Forbidden" }); return; }
-    const route = typeof routes[key] === "function" ? { auth: false, run: routes[key] } : routes[key];
     const session = sessionOf(request);
+    if (request.method === "POST" || key === "GET /api/admin/oidc/callback") audit(response, key, session?.actor ?? null);
+    if (request.method !== "GET" && request.headers.origin !== `http://${request.headers.host}`) {
+      send(response, 403, { error: "Forbidden" });
+      return;
+    }
+    const route = typeof routes[key] === "function" ? { auth: false, run: routes[key] } : routes[key];
     if (route.auth) {
       if (!session) { send(response, 401, { error: "Log in first", code: "ADMIN_SESSION" }); return; }
       if (request.method !== "GET" && !sameText(request.headers["x-csrf-token"], session.csrf)) { send(response, 403, { error: "Forbidden", code: "CSRF" }); return; }
@@ -514,6 +843,15 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
   }
 
   const server = http.createServer(handler);
+  server.on("upgrade", (request, socket, head) => {
+    if (!["127.0.0.1", "::ffff:127.0.0.1"].includes(socket.remoteAddress) ||
+        !hosts.has(request.headers.host) || !request.url?.startsWith("/remote-client/")) return socket.destroy();
+    try {
+      upgraded.add(socket);
+      socket.once("close", () => upgraded.delete(socket));
+      webClient().router.emit("upgrade", request, socket, head);
+    } catch { socket.destroy(); }
+  });
   server.requestTimeout = 30_000;
   return {
     server,
@@ -528,7 +866,15 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
         resolve(server.address());
       });
     }),
-    close: () => new Promise(resolve => { sessions.clear(); removeSetupFile(); server.close(() => resolve()); server.closeAllConnections?.(); })
+    close: () => new Promise(resolve => {
+      sessions.clear();
+      oidcFlows.clear();
+      embedded?.client.stopIqBridge();
+      for (const socket of upgraded) socket.destroy();
+      removeSetupFile();
+      server.close(() => resolve(auditQueue));
+      server.closeAllConnections?.();
+    })
   };
 }
 

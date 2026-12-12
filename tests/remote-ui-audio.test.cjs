@@ -60,6 +60,23 @@ test("jitter: underrun rellena con silencio y vuelve a cebar", () => {
   assert.equal(jitter.pull(new Float32Array(100)), false);
 });
 
+test("voice output ramps after priming, at an underrun, and after discarding old samples", () => {
+  const buffer = createJitterBuffer({ sampleRate: 1000, targetMs: 4, maxMs: 6, rampMs: 2 });
+  const out = new Float32Array(6);
+  buffer.push(Float32Array.of(1, 1, 1, 1));
+  assert.equal(buffer.pull(out), true);
+  assert.deepEqual([...out], [0, 0.5, 0.5, 0, 0, 0]);
+  buffer.push(new Float32Array(6).fill(1));
+  buffer.pull(new Float32Array(2));
+  buffer.push(new Float32Array(6).fill(-1));
+  buffer.pull(out);
+  assert.deepEqual([...out], [0.5, -0.25, -1, -1, -1, -1]);
+  assert.equal(buffer.gaps(), 1);
+  assert.equal(buffer.droppedSamples(), 4);
+  assert.equal(buffer.pull(out), false);
+  assert.deepEqual([...out], [-0.5, 0, 0, 0, 0, 0]);
+});
+
 test("jitter: cuenta cada corte una sola vez y no cuenta el cebado inicial", () => {
   const jitter = createJitterBuffer({ sampleRate: 48000, targetMs: 20, maxMs: 300 });
   const block = () => jitter.pull(new Float32Array(960));

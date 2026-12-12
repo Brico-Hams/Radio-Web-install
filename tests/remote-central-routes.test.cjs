@@ -12,6 +12,42 @@ const withEnv = (options, body) => async () => {
 };
 const SHARED_TX = { ...THREE_RADIOS_TWO_STATIONS, testTxPermit: true };
 
+test("FoxSDR status relays only receiver fields for the configured radio", LIMIT, async t => {
+  const http = require("node:http");
+  const { once } = require("node:events");
+  let upstreamOffline = false;
+  const fox = http.createServer((request, response) => {
+    assert.equal(request.url, "/api/status");
+    if (upstreamOffline) {
+      response.writeHead(503).end();
+      return;
+    }
+    response.end(JSON.stringify({ running: true, faulted: false, centerHz: 7100000,
+      vfoOffsetHz: 1000, mode: "USB", signalDb: -55, txActive: true }));
+  });
+  fox.listen(0, "127.0.0.1");
+  await once(fox, "listening");
+  t.after(() => new Promise(resolve => fox.close(resolve)));
+  const config = { RADICODEX_FOXSDR_PORT: String(fox.address().port), RADICODEX_FOXSDR_RADIO: "s1r1" };
+  for (const [key, value] of Object.entries(config)) {
+    const previous = process.env[key];
+    t.after(() => { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; });
+    process.env[key] = value;
+  }
+  await withEnv(THREE_RADIOS_TWO_STATIONS, async env => {
+    const url = "/api/foxsdr/status?radio=s1r1";
+    assert.equal((await env.call("GET", url, {})).status, 401);
+    assert.equal((await env.get("/api/foxsdr/status?radio=s1r2", env.a)).status, 404);
+    assert.equal((await env.get("/api/config?radio=s1r1", env.a)).json.foxsdr, true);
+    assert.equal((await env.get("/api/config?radio=s1r2", env.a)).json.foxsdr, undefined);
+    const reply = await env.get(url, env.a);
+    assert.equal(reply.status, 200);
+    assert.deepEqual(reply.json, { running: true, faulted: false, frequencyHz: 7101000, mode: "USB", signalDb: -55 });
+    upstreamOffline = true;
+    assert.equal((await env.get(url, env.a)).status, 503);
+  })();
+});
+
 test("3 radios in 2 stations: one control per radio and one radio per client", LIMIT, withEnv(THREE_RADIOS_TWO_STATIONS, async env => {
   assert.equal((await env.claim(env.a, "s1r1")).status, 200);
   assert.equal((await env.claim(env.b, "s1r1")).status, 409);
@@ -25,7 +61,7 @@ test("GET /api/config reports RX audio only for a radio with an audio input", LI
 }));
 
 test("a route the central does not offer is 404 not_offered for an enrolled client", LIMIT, withEnv(THREE_RADIOS_TWO_STATIONS, async env => {
-  const reply = await env.call("GET", "/api/cw/memories", { token: env.a.token });
+  const reply = await env.call("GET", "/api/dxcluster", { token: env.a.token });
   assert.equal(reply.status, 404);
   assert.equal(reply.json.error, "not_offered");
 }));
@@ -282,5 +318,5 @@ test("killing the central releases every PTT within 2 s and the radios restart u
 }));
 
 test("route tables: the central adds claim, rotor status and receive decoding routes", () => {
-  assert.deepEqual(Object.keys(CENTRAL_ROUTES).filter(route => !(route in V2_ROUTES)), ["GET /api/rotor", "POST /api/v2/control/claim", "GET /api/spectrum", "GET /api/ftx", "POST /api/ftx", "GET /api/qso", "POST /api/qso", "POST /api/qso/import", "GET /api/qso.adif"]);
+  assert.deepEqual(Object.keys(CENTRAL_ROUTES).filter(route => !(route in V2_ROUTES)), ["GET /api/rotor", "POST /api/v2/control/claim", "GET /api/spectrum", "GET /api/ftx", "POST /api/ftx", "GET /api/qso", "POST /api/qso", "POST /api/qso/import", "GET /api/qso.adif", "GET /api/cw/memories", "POST /api/cw/memories", "GET /api/foxsdr/status"]);
 });

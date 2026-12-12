@@ -119,11 +119,15 @@ test("SDRangel frames yield bounded RF bins and reject malformed or SSB frames",
 
 test("peak hold keeps the strongest bin and restarts when RF geometry changes", () => {
   const traces = [];
+  const markers = [];
   let points = [];
   const ctx = {
     fillRect() {}, fillText() {}, beginPath() { points = []; },
     moveTo(x, y) { points.push([x, y]); }, lineTo(x, y) { points.push([x, y]); },
-    stroke() { if (this.strokeStyle === "#70D6DD") traces.push(points); },
+    stroke() {
+      if (this.strokeStyle === "#70D6DD") traces.push(points);
+      if (this.strokeStyle === "#FFFFFF") markers.push(points);
+    },
     createImageData(width) { return { width, data: new Uint8ClampedArray(width * 4) }; },
     drawImage() {}, putImageData() {}
   };
@@ -132,7 +136,7 @@ test("peak hold keeps the strongest bin and restarts when RF geometry changes", 
   const draw = (columnsDb, startHz) => view.draw({
     columnsDb, floorDb: -100, ceilDb: 0,
     axis: { startHz, endHz: startHz + 100, rf: true },
-    lut: S.colorLut("heat"), holdPeak: true
+    lut: S.colorLut("heat"), holdPeak: true, markerHz: 1100
   });
   draw([-10, -70], 1000);
   draw([-80, -55], 1000);
@@ -143,4 +147,5 @@ test("peak hold keeps the strongest bin and restarts when RF geometry changes", 
   view.resetPeak();
   draw([-90, -55], 2000);
   assert.ok(traces[3][0][1] > traces[2][0][1]);
+  assert.deepEqual(markers, [[[1, 0], [1, 100]], [[1, 0], [1, 100]]]);
 });

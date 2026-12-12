@@ -177,3 +177,53 @@ La consola Digitales ofrece WSPR, FST4, FST4W, JT4A, JT9A, JT65A, Q65A y MSK144 
 Los programas instalados recuperaron los mensajes de las muestras FST4, FST4W y Q65 generadas por los simuladores de WSJT-X. Para WSPR, JT4A, JT9A, JT65A y MSK144 se verificó la ejecución con audio de silencio. Queda validar la decodificación con señales representativas de estos cinco modos. QPSK, Olivia, Contestia, MFSK, DominoEX, THOR y MT63 todavía requieren un motor de texto integrado en la consola.
 
 Referencia [guía WSJT-X](https://wsjt.sourceforge.io/wsjtx-main_en.html) · [manual wsprd](https://manpages.ubuntu.com/manpages/tenacious/man1/wsprd.1.html).
+
+## Revisión de audio, panel y clientes
+
+| Flujo | Evidencia automatizada | Pendiente en estación |
+| --- | --- | --- |
+| Audio de voz | Las pruebas de la consola verifican la rampa al iniciar, recortar y recuperar la reproducción, y reproducen un retraso de 110 ms. El agente y el central descartan audio cuando se acumula la cola de escritura. | Comparación con grabación de RX y TX usando cada radio y dispositivo USB, en LAN y Tor. |
+| Audio y PTT multioperador | Las suites verifican el aislamiento de escucha entre radios, el cierre al revocar permisos y el corte del PTT al terminar procesos en la estación emulada. | Prueba del PTT por radio física y ensayo de pérdida de red en los clientes instalados. |
+| Panel y espectro | El recorrido DOM en Edge cubre la consola web, la ruta de escritorio, la entrega de sesión Android emulada y la configuración del agente. Incluye la prueba CAT local de RigPlane y los controles de espectro. | SDK y dispositivo Android, FlexRadio y RigPlane físicos, SDRangel y SDR++ con I/Q real. |
+| Mumble | Continúa disponible Opus sobre WebSocket. El cambio actual mejora el manejo de audio atrasado en ese transporte. | Integrar el protocolo Mumble en agente y clientes y comparar voz por UDP en LAN y por TCP sobre Tor. |
+| Detección USB en Windows | Al faltar acceso a CIM, el agente enumera los nombres COM mediante .NET. La prueba automatizada comprueba que la lista elimina duplicados y deja el VID, el PID y el modelo sin identificar. En este equipo se enumeraron COM5, COM6, COM7, COM9, COM20 y COM26. | Asociar cada puerto con su radio y comprobar CAT y audio sin interferir con la estación en funcionamiento. |
+
+Para repetir el DOM, define `RADICODEX_DOM_BROWSER` con la ruta de Edge o Chrome y ejecuta `npm run test:remote-dom`. Para el resto de las suites de Node, usa `npm test`. La prueba DOM de Android emula el intercambio de sesión con la consola. La ejecución del APK en un teléfono es una comprobación separada.
+
+La primera ejecución general de `npm test` terminó con fallos. El reintento secuencial de audio central, perfiles emulados y DOM pasó 12 pruebas. La prueba de caída de PTT durante el sondeo de medidores pasó al repetirla en aislamiento. También pasaron 16 pruebas de audio de consola, 16 de localización y 5 de extremo a extremo con dos agentes, varios clientes, revocación y reinicio. El reintento de Gradle con caché temporal llegó a la configuración de Android, pero se detuvo al no encontrar un SDK. La publicación continúa pendiente de una batería general satisfactoria y de las pruebas físicas.
+
+El reintento general con tres procesos concurrentes registró 1.719 pruebas superadas, dos fallos y tres omitidas. Los dos fallos fueron la dependencia del ejecutable OpenSSL de Git para generar un certificado de prueba en Windows y la falta de la ruta de espectro SmartSDR directo en la lista de rutas que el agente v2 debe denegar. La suite de diagnóstico pasó al generar el certificado con el módulo TLS del repositorio. La prueba del inventario de rutas pasó al declarar explícitamente esa denegación. Queda repetir la batería general sobre los cambios finales.
+
+## UX del portal embebido
+
+En Edge se simuló la pérdida de conexión al consultar radios. El selector anuncia el error, conserva el foco y admite un nuevo intento. El recorrido comprueba el estado expandido, la apertura y el cierre de la consola, la devolución de foco y el ajuste del portal al ancho del navegador. Se probaron también el espectro y el editor de estación. Las pruebas usan el DOM y una estación emulada.
+## Seguimiento de pendientes del 10 de diciembre de 2026
+
+La regresión de cancelación del QR pasó en Edge junto con los otros cuatro recorridos DOM. Pasaron 64 pruebas de autenticación, 16 de traducción y 70 de administración, perfiles de radio emulados y estación. Para traducción e integración se usaron las dependencias instaladas en la copia principal del repositorio.
+
+| Bloque | Estado |
+| --- | --- |
+| Alta privada por QR | El panel permite cancelar la invitación visible y retira el QR al confirmar, rechazar o caducar. La cancelación usa el endpoint del agente para invalidar el código. Queda el ensayo desde una red externa con Tor y autorización de cliente X25519. |
+| Radios y audio físico | Queda identificar cada puerto, probar CAT y audio USB en FTX-1, truSDX y QMX+, comprobar el modo Digi, medir cortes y validar PTT por radio y retirada de permisos con los clientes instalados. |
+| Digitales y ADIF | Queda el recorrido FT4/FT2 con audio físico y exportación ADIF por operador. QPSK, Olivia, Contestia, MFSK, DominoEX, THOR y MT63 requieren integración. |
+| SDR y QO-100 | Queda verificar I/Q real de extremo a extremo con SDR++ Server y SDRangel, y comprobar el arbitraje del PTT entre clientes. |
+| Audio Mumble | Queda integrar y probar el transporte entre agente y clientes. |
+| Identidad y clientes | Quedan la autenticación real con Google y Microsoft, la instalación y prueba en Android físico y la prueba del escritorio empaquetado. |
+| SonarQube | Queda ejecutar el análisis con un scanner y un servidor configurados, y verificar el quality gate. |
+
+## Revalidación del 11 de diciembre de 2026
+
+El escenario agente–cliente emulado completó la importación y exportación FT4/FT2, la detección de duplicados y la comprobación de que un segundo operador no puede listar ni exportar los contactos del primero. También pasó la selección de radio en la consola Android emulada. La prueba integral comparte el bucle de eventos de Windows con todos los agentes emulados. Se ampliaron los plazos del escenario y de su supervisor de pruebas. Los parámetros del supervisor de producción se conservan.
+
+Tres pruebas del conector que agotaron el límite global de 30 segundos pasaron en una repetición dirigida sin ese límite.
+
+## UX y QA de FoxSDR
+
+| Flujo | Resultado |
+| --- | --- |
+| Consolas web y Desktop en Edge | El panel muestra carga, telemetría y error. La prueba simula una respuesta 503, comprueba que la muestra anterior se oculta y recupera frecuencia, modo y nivel al reintentar. Comprueba también el identificador de radio de cada petición. |
+| Consola Android emulada | FoxSDR permanece oculto cuando el agente indica que la radio carece de esa fuente. |
+| Agente central y proxy Desktop | La ruta rechaza solicitudes sin sesión, distingue la radio configurada y traduce un fallo del receptor a 503. El cliente conserva sus restricciones de proxy. |
+| OpenWebRX+ | La suite local cubre el módulo FoxSDR y los recorridos previos del plugin. Usa un servidor emulado. |
+
+Pasaron 34 comprobaciones de DOM, traducciones y empaquetado, 3 de rutas y proxy y 19 del plugin. Falta validar con FoxSDR y SDR físicos, una instancia desplegada de OpenWebRX+ y clientes Desktop empaquetados en cada sistema operativo.

@@ -88,7 +88,7 @@ de microfono no cambian.
 | --- | --- | --- |
 | Conexión y puesta en marcha | USB/CAT, Ethernet y Wi-Fi OEM, perfiles por modelo, asistentes, gestión del puerto serie | USB y puente rigctld configurables. Falta transporte OEM nativo y verificar las variantes por radio. |
 | Consola | Entrada de frecuencia, VFO, selector de banda, paso, modo, controles de recepción y transmisión, medidores | CAT, medidores y selector de radio integrados. Los controles avanzados quedan sujetos a capacidad y permisos por equipo. |
-| Espectro | FFT de radio, cascada, traza de máximos, personalización, selección de frecuencia y rueda sobre la gráfica | Cascada de audio y RF de SDRangel. Se añade retención de picos. Pendientes alcance nativo por fabricante y sintonía RF vinculada a un transceptor identificado. |
+| Espectro | FFT de radio, cascada, traza de máximos, personalización, selección de frecuencia y rueda sobre la gráfica | Cascada de audio y RF de SDRangel, retención de picos y marcador de frecuencia RF por clic o toque en la consola compartida. El marcador usa la escala del agente con el desplazamiento del transverter. Pendientes espectro nativo por fabricante y sintonía RF vinculada a un transceptor identificado. |
 | Repetidores y split | Desplazamiento, tonos y trabajo en frecuencias distintas | Hay split en los perfiles que lo ofrecen. Pendiente completar configuración de repetidor y tonos por modelo en la consola remota. |
 | CW | Panel emisor, mensajes predefinidos y control del manipulador | Hay controles y memorias CW. La capacidad y el permiso remoto dependen del agente y del perfil. |
 | Audio y DSP | Audio local y por red, compartir con otras aplicaciones, procesadores RX/TX | Audio remoto y cascada en la consola. Pendiente paridad de procesadores, rutas de audio virtual y audio OEM nativo. |
@@ -99,3 +99,33 @@ de microfono no cambian.
 | Radios de referencia | IC-705/905/7300/MKII/7610/7760/7850/7851/9700/R8600, TS-590S/890S, FT-710, X6100/X6200 y equipos anteriores | El nombre en ambos catálogos no acredita la misma cobertura. Se requiere matriz por radio, firmware, USB y protocolo LAN, con pruebas CAT, audio, espectro y controles. |
 
 Referencias [manual de wfview](https://wfview.org/wfview-user-manual/), [ventana principal](https://wfview.org/wfview-user-manual/main-window/) y [radios y prestaciones](https://wfview.org/wfview-user-manual/supported-radios-and-features/).
+
+### Configuración del agente RadiCodex
+
+En el panel local con PIN, **Radios** reúne equipo, conexión CAT y audio/SDR. El formulario permite reabrir una radio guardada, seleccionar USB o un puente rigctld según el perfil, detectar puertos serie y buscar entradas de audio RX del ordenador. La comprobación de CAT consulta el estado de las conexiones en ejecución. La configuración guardada se aplica al reiniciar el agente.
+
+El panel también enlaza los permisos por radio, las invitaciones, los clientes registrados y las copias cifradas. La selección de audio disponible en esta interfaz corresponde a la entrada RX. La configuración LAN usa un puente rigctld compatible. Los protocolos OEM de red y la selección de audio TX por radio siguen pendientes en este editor.
+
+Referencia de configuración [wfview Settings](https://wfview.org/wfview-user-manual/settings/).
+
+### Puente RigPlane
+
+El agente puede consumir el servidor rigctld de RigPlane para los modelos admitidos por ambos proyectos. En RadiCodex, selecciona el perfil de la radio y **LAN / puente rigctld → Usar RigPlane local**. El botón completa `127.0.0.1:4534`. **Probar CAT local** lee la frecuencia, el modo y el PTT del puente antes de guardar. La prueba usa exclusivamente loopback y comandos de lectura.
+
+Ejemplo para comprobar inicialmente un IC-7610 con RigPlane 3.0 en modo de solo lectura. Sustituye la IP, el usuario y la ruta al archivo de contraseña por los de la estación.
+
+```sh
+rigplane --model IC-7610 --host 192.168.1.50 --user operador --pass-file ./rigplane-pass serve --listen 127.0.0.1 --port 4534 --read-only
+```
+
+RigPlane se ejecuta por separado. El puente añade CAT. El audio sigue la entrada RX configurada en RadiCodex. Guarda la radio y reinicia el agente para aplicar el enlace. Los clientes acceden por los mecanismos y permisos de RadiCodex.
+
+Referencias [CLI de RigPlane](https://rigplane.dev/3.0/guide/cli/) y [protocolo rigctld de la copia local](../third_party/ftx1/rigplane-rigplane-core/docs/api/rigctld.md).
+
+### Referencia AetherSDR
+
+La consola compartida incorpora suavizado temporal opcional de la traza FFT, inspirado en FFT Smooth de AetherSDR. La cascada y la retención de picos reciben las muestras originales. El filtro se reinicia al cambiar la escala o la fuente.
+
+El agente directo SmartSDR publica la FFT del panadapter activo mediante la API autenticada. La consola indica que la escala de amplitud es relativa. El agente usa el rango RF informado por la radio y descarta las tramas caducadas. Esta primera integración está disponible en modo directo. La supervisión multioperador conserva la fuente SDRangel existente.
+
+Referencia [AetherSDR](https://github.com/aethersdr/AetherSDR).

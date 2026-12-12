@@ -273,8 +273,29 @@ button.ptt::before{content:none}
 .rig.unknown .chip-rx,.sticky-summary.unknown .sum-trx{color:var(--amber);border-color:var(--amber);border-style:dashed}
 
 /* Local administration page (remote-admin.html) */
-.admin { max-width: 46rem; margin: 0 auto; padding: 1rem; display: grid; gap: 1.25rem; }
+.admin { max-width: 72rem; margin: 0 auto; padding: clamp(1rem, 3vw, 2rem); display: grid; gap: 1.25rem; }
+.admin > header { border-block-start: .25rem solid #f26b1d; padding-block-start: 1rem; }
+.admin-brand { color: inherit; font-weight: 700; text-decoration-thickness: .14em; text-decoration-color: #f26b1d; }
+.admin h1 { font-size: clamp(1.7rem, 4vw, 2.7rem); margin-block: .3em .2em; }
+.admin #admin-navigation { display: flex; flex-wrap: wrap; gap: .35rem 1rem; border-block-end: 1px solid currentColor; padding-block-end: .8rem; }
+.admin #admin-navigation a { color: inherit; text-underline-offset: .25rem; padding-block: .45rem; }
+.admin :focus-visible { outline: 2px solid #f26b1d; outline-offset: 3px; }
+.admin-radio-heading, .admin-radio-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.admin-radio-heading { justify-content: space-between; }
+.admin #radios li { padding-block: .65rem; border-block-end: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
+.admin-radio-description { display: grid; flex: 1 1 15rem; overflow-wrap: anywhere; min-width: 0; }
+.admin-radio-description span { font-size: .9rem; }
+.admin #radio-editor { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .85rem; }
+.admin #radio-editor fieldset { display: grid; align-content: start; gap: .4rem; margin: 0; min-width: 0; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); padding: .8rem; }
+.admin #radio-editor legend { font-weight: 700; padding-inline: .35rem; }
+.admin #radio-editor input:not([type="checkbox"]), .admin #radio-editor select { min-width: 0; width: 100%; }
+.admin #radio-usb-fields, .admin #radio-lan-fields { display: grid; gap: .4rem; }
+.admin-radio-actions { grid-column: 1 / -1; }
+#client-console-frame { width: 100%; height: max(42rem, 85dvh); border: 0; display: block; background: Canvas; }
+#web-client-frame { width: 100%; height: max(36rem, 85dvh); border: 1px solid color-mix(in srgb, currentColor 20%, transparent); background: Canvas; }
 .admin section { display: grid; gap: .4rem; padding: 1rem; border: 1px solid color-mix(in srgb, currentColor 20%, transparent); border-radius: .6rem; }
+.admin section, .admin li > * { min-width: 0; overflow-wrap: anywhere; }
+.admin button[aria-disabled="true"] { cursor: wait; }
 .admin label { font-weight: 600; margin-top: .4rem; }
 .admin ul { list-style: none; padding: 0; display: grid; gap: .6rem; }
 .admin li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }

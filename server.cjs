@@ -98,12 +98,18 @@ function sendJson(response, status, value) {
   response.end(body);
 }
 async function readJsonBody(request, limit = 4096) {
-  let text = "";
+  let length = 0;
+  const chunks = [];
   for await (const chunk of request) {
-    text += chunk.toString("utf8");
-    if (Buffer.byteLength(text) > limit) throw Object.assign(new Error("Cuerpo demasiado grande."), { status: 413 });
+    length += chunk.length;
+    if (length > limit) throw Object.assign(new Error("Cuerpo demasiado grande."), { status: 413 });
+    chunks.push(chunk);
   }
-  try { return JSON.parse(text || "{}"); } catch { throw Object.assign(new Error("JSON no valido."), { status: 400 }); }
+  try {
+    const body = JSON.parse(length ? Buffer.concat(chunks).toString("utf8") : "{}");
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new TypeError();
+    return body;
+  } catch { throw Object.assign(new Error("JSON no valido."), { status: 400 }); }
 }
 // The console is served from this PC, never from the agent; the service worker is left out under this path.
 function consoleFile(rest) {
@@ -112,7 +118,7 @@ function consoleFile(rest) {
   return STATIC_FILES[rest];
 }
 // diagnostics (4th) and the rigctld remote shack controller (5th) are optional; the controller is created lazily.
-function createServer(firmware = new FirmwareService(), providers = new DataService(), studio = defaultStudio(), diagnostics = null, remote = null, remoteClientArg = null) {
+function createServer(firmware = new FirmwareService(), providers = new DataService(), studio = defaultStudio(), diagnostics = null, remote = null, remoteClientArg = null, { embeddedClient = false } = {}) {
 let remoteController = remote;
 const remoteStation = () => remoteController || (remoteController = require("./remote-station.cjs").createController({ log: remoteLog }));
 let remoteClientValue = remoteClientArg;
@@ -121,20 +127,25 @@ const remoteClient = () => remoteClientValue || (remoteClientValue = defaultRemo
 // to an agent.
 const localKeyValue = crypto.randomBytes(32).toString("base64url");
 const localKey = supplied => typeof supplied === "string" && supplied.length === localKeyValue.length &&
-  crypto.timingSafeEqual(Buffer.from(supplied), Buffer.from(localKeyValue));
+  /^[A-Za-z0-9_-]+$/.test(supplied) && crypto.timingSafeEqual(Buffer.from(supplied), Buffer.from(localKeyValue));
+const LOCAL_CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const server = http.createServer(async (request, response) => {
-  response.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+  const page = request.url.split("?")[0];
+  const policy = page === "/remote-client.html" ? `${embeddedClient ? LOCAL_CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : LOCAL_CSP}; frame-src 'self'`
+    : /^\/remote-client\/agt_[0-9a-f]{16}\/$/.test(page) ? LOCAL_CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'")
+      : LOCAL_CSP;
+  response.setHeader("Content-Security-Policy", policy);
   response.setHeader("Permissions-Policy", "usb=(self), serial=(self), camera=(), microphone=(), geolocation=(self)");
   response.setHeader("X-Content-Type-Options", "nosniff");
   response.setHeader("Referrer-Policy", "no-referrer");
   response.setHeader("Cache-Control", "no-store");
   // Send localhost navigations to the single supported origin so IndexedDB backups never split.
-  if (/^localhost(?::\d+)?$/i.test(request.headers.host || "") && !request.headers.origin && ["GET", "HEAD"].includes(request.method)) {
+  if (!embeddedClient && /^localhost(?::\d+)?$/i.test(request.headers.host || "") && !request.headers.origin && ["GET", "HEAD"].includes(request.method)) {
     response.writeHead(307, { Location: `http://127.0.0.1:${request.socket.localPort}${request.url}` });
     response.end();
     return;
   }
-  if (!/^127\.0\.0\.1(?::\d+)?$/.test(request.headers.host || "") ||
+  if (!(embeddedClient ? /^(?:127\.0\.0\.1|localhost)(?::\d+)?$/ : /^127\.0\.0\.1(?::\d+)?$/).test(request.headers.host || "") ||
     (request.headers.origin && request.headers.origin !== `http://${request.headers.host}`)) {
     response.writeHead(403);
     response.end("Solo se permite el origen local.");
