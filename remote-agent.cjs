@@ -2136,6 +2136,9 @@ function createRemoteAgent(options = {}) {
           return;
         }
         const body = await readJson(request);
+        // Moving the rotor is a device command: listen-only guests may only stop it.
+        const refusal = who.guest && body?.operation !== "stop" ? remoteOps.guestCommandRefusal(guestPerm(who), { cmd: "device" }) : null;
+        if (refusal) { send(response, 403, { error: refusal }); return; }
         send(response, 200, await rotor.operate(body, clientId));
       } catch (error) {
         if (error instanceof RotorError) send(response, error.status, { error: error.code });
