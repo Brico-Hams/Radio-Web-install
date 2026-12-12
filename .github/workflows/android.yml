@@ -48,6 +48,13 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          cache: gradle
+      # Robolectric fetches its android-all jars from Maven Central at test time; cached so a rate-limited Central (HTTP 429) does not fail the build.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ runner.os }}-${{ hashFiles('android/**/build.gradle.kts', 'android/gradle/libs.versions.toml') }}
+          restore-keys: robolectric-${{ runner.os }}-
       - name: Check wrapper integrity
         run: echo "498495120a03b9a6ab5d155f5de3c8f0d986a449153702fb80fc80e134484f17  android/gradle/wrapper/gradle-wrapper.jar" | sha256sum --check
       - name: Check Android store metadata and release tag
