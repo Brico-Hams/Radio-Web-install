@@ -151,7 +151,7 @@ Límites conocidos: DPAPI solo se prueba en el trabajo de CI `client-keys-window
 | Sesión robada | 10 min, solo memoria, revocación inmediata | `tests/remote-auth.test.cjs:921`; `tests/remote-v2-e2e.test.cjs:88` | Token en URL de eventos (F4) | SEG-04 |
 | Cliente revocado sigue transmitiendo | `endClient` corta PTT primero | `tests/remote-agent-v2-keying-review.test.cjs:76`; `tests/remote-agent-v2-review.test.cjs:41` | La TX está cerrada en v2 | SEG-02 |
 | Pérdida de enlace con PTT activo | Vigilante de 1 s | `tests/remote-agent.test.cjs:178` | Sin corte físico independiente | SEG-02 |
-| TX no autorizada por v2 | Puerta cerrada y revisada en cada escritura | `tests/remote-agent-v2.test.cjs:739`, `:753` | Fase 2a no implementada | SEG-01 |
+| TX no autorizada por v2 | Puerta cerrada y revisada en cada escritura | `tests/remote-agent-v2.test.cjs:739`, `:753`; `tests/remote-v2-txgate-open.test.cjs`; `tests/remote-2a-e2e.test.cjs` | Fase 2a hecha solo con equipos simulados; el permiso de TX sigue cerrado en producción | SEG-01 |
 | TX por Tor | Excluida por diseño; no hay código de Tor | sin evidencia (no hay código que probar) | Fase 4 futura | SEG-05 |
 | Escucha en 0.0.0.0 sin TLS (modo heredado) | Solo aviso | sin evidencia de prueba del aviso | Exposición en LAN; con `--allow-tx` puede transmitir | SEG-06 |
 | Rotor sin permisos de invitado (heredado) | Ninguna comprobación | sin evidencia | Invitado puede mover el rotor | RAD-08 |

@@ -142,6 +142,7 @@
     // After a reload the session cookie is still valid; its CSRF key comes back with the state.
     csrf = state.csrf ?? "";
     $("admin-setup").hidden = state.pinSet;
+    $("setup-file").textContent = state.setupFile ?? "";
     $("admin-login").hidden = !state.pinSet || state.loggedIn;
     $("admin-panel").hidden = !state.loggedIn;
     if (!state.loggedIn) return;
@@ -155,7 +156,7 @@
   }
 
   function bind() {
-    $("setup-go").addEventListener("click", () => run(async () => { csrf = (await api("POST", "/api/admin/pin/setup", { pin: take("setup-pin") })).csrf; await refresh(); }));
+    $("setup-go").addEventListener("click", () => run(async () => { csrf = (await api("POST", "/api/admin/pin/setup", { pin: take("setup-pin"), code: take("setup-code") })).csrf; await refresh(); }));
     $("login-go").addEventListener("click", () => run(async () => { csrf = (await api("POST", "/api/admin/login", { pin: take("login-pin") })).csrf; await refresh(); }));
     $("logout").addEventListener("click", () => run(async () => { await api("POST", "/api/admin/logout"); csrf = ""; await refresh(); }));
     $("pin-go").addEventListener("click", () => run(async () => {

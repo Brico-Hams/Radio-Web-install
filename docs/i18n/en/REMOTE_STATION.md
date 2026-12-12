@@ -573,3 +573,39 @@ stations. **In phase 1 TX is always off**, even if TX permissions are given or a
 - **Warning.** The agent only accepts connections from the subnet of the chosen LAN, but **it does not detect forwarding
   from another device on that LAN** (for example a router or a PC forwarding ports from the Internet). Do not expose the
   agent's port outside the LAN.
+
+## Multi-operator mode v2: multiple radios (phase 2a, TX still cannot be enabled)
+
+From phase 2a, a v2 station can have **multiple radios** and the PC can serve **multiple stations**. One
+central process serves the clients, and each radio runs in its own internal process, with its own `rigctld` on a free
+`127.0.0.1` port. **TX still cannot be enabled:** the central process always rejects it during normal use, even if the
+operator has transmit permission. Stops (PTT, CW, rotor, accessories) are always accepted.
+
+- **Radios.** They are declared in `remote-station.json` with `radios: [{ id, model, path, baud, setConf }]`. Without
+  that list, the configured radio with id `main` is used. Icom radios over LAN work through an external `rigctld`
+  (for example, wfview’s) at `netAddress`: the station connects to it and does not start or stop it. **FlexRadio
+  (SmartSDR) is not supported in multi-operator mode.**
+- **States of each radio.** `unknown` at startup, `rx` only after confirming reception with two fresh PTT readings,
+  `rx-only` if the PTT cannot be read reliably, `tx`, `offline` if its process or its `rigctld` does not respond, and
+  `blocked` if a stop could not be confirmed. A `blocked` radio is unlocked only by the administrator, and only after
+  confirming reception.
+- **Control.** Each radio has at most one operator in control, and each client controls at most one radio. Control is
+  kept as long as the client remains connected, even if it is only listening; with no connection for 30 s it is removed.
+  When releasing it, reception is confirmed first.
+- **Resource groups.** Radios that share an antenna, amplifier, tuner, power supply, or other resource form a group, and
+  in a group no two transmit at once. If it is not known what a radio shares, it goes into the common group. Only the
+  administrator can declare a radio isolated. An `offline`, `unknown`, `rx-only`, or `blocked` radio blocks TX for its
+  whole group.
+- **On-site use.** If someone transmits from the physical radio, the system **never cuts them off**: remote TX is blocked
+  for the whole group, any remote TX on another radio in the group is stopped, and when it ends, the group waits for each
+  radio to confirm reception. Radio protections (high SWR, `rigctld` hung) always cut off.
+- **What the administrator does** (local page, only on the station PC, with the PIN): remove control from a radio
+  (releasing PTT first), unlock a radio after confirming reception, mark or unmark a radio as «physically disconnected»
+  (memory only), and set the resources for each radio. None of this enables TX.
+- **First PIN.** To create it, a one-time code is needed; it appears in the PC console and in the `admin-setup-code.txt`
+  file in the configuration folder (only your user can read it). Five wrong codes invalidate it and a new one is
+  generated.
+- **Audio.** Each client receives only one audio stream at a time, from the radio they choose and only if they have
+  listen permission.
+- **Clients.** Desktop and Android still use one radio per station; choosing the radio from clients will come with the
+  control panel (phase 2b).

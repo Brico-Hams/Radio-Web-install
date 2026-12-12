@@ -20,6 +20,17 @@ async function waitFor(check, timeout = 3000) {
   assert.fail("waitFor timed out");
 }
 
+// A single "inside" can come from an optimistic update that an in-flight poll of the old mode then overwrites; require it to hold across several polls.
+async function waitStableInside(state, polls = 5) {
+  let streak = 0;
+  const end = Date.now() + 5000;
+  while (streak < polls) {
+    if (Date.now() > end) assert.fail("inhibit never settled inside");
+    streak = (await state()).txInhibit.state === "inside" ? streak + 1 : 0;
+    await sleep(45);
+  }
+}
+
 test("OrphanWatch: a held or idle transmitter is left alone", () => {
   const watch = new OrphanWatch();
   for (let i = 0; i < 10; i += 1) assert.equal(watch.observe(true, true), false);
@@ -210,7 +221,7 @@ test("agent with ranges refuses a key-up whose emission leaves them and allows t
     await waitFor(async () => (await state()).txInhibit.state === "outside");
     assert.equal((await cmd({ cmd: "mode", value: "LSB", passband: 2700 })).status, 200);
         rig.mode = "LSB"; // the fake rig does not apply M; mirror the radio's new mode
-        await waitFor(async () => (await state()).txInhibit.state === "inside");
+    await waitStableInside(state);
     assert.equal((await cmd({ cmd: "ptt", value: true })).status, 200);
     assert.equal(rig.ptt, 1);
     assert.equal((await cmd({ cmd: "ptt", value: false })).status, 200);
@@ -416,7 +427,7 @@ test("tune start is checked once with the operator mode; an out-of-band tune is 
     assert.equal(refused.json.code, "tx-out-of-band");
     assert.ok(!rig.log.includes("G TUNE"));
     assert.equal((await cmd({ cmd: "mode", value: "LSB", passband: 2700 })).status, 200);
-    await waitFor(async () => (await state()).txInhibit.state === "inside");
+    await waitStableInside(state);
     assert.equal((await cmd({ cmd: "tune" })).status, 200);
     assert.ok(rig.log.includes("G TUNE"));
   } finally { await cleanup(); await rig.close(); }

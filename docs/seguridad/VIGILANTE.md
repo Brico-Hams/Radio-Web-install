@@ -15,7 +15,7 @@ Fuentes vinculantes:
 - El corte de PTT lo hace **el agente** (`remote-agent.cjs`). No la interfaz.
 - La interfaz web y Android solo suelta el PTT lo antes posible. Es una primera línea, no la garantía.
 - Si falta el latido durante 1 s, el agente corta (`remote-agent.cjs:51`, `:1448`).
-- Las autorizaciones de 2 s renovadas cada 500 ms **no existen todavía**: están planificadas para la fase 2a (sección 7).
+- En la fase 2a, además, el proceso central renueva cada 500 ms una autorización de 2 s por equipo; sin una válida el agente suelta el PTT (sección 7).
 - En modo v2 la TX está cerrada por una puerta; el vigilante existe, pero la puerta impide transmitir (`remote-agent.cjs:446`).
 
 ## 2. Dónde se hace cumplir el corte
@@ -111,19 +111,24 @@ Notas:
 `stopSequence` (`rigctld-client.cjs:507`) envía, con prioridad en la cola: parada del sintonizador, `txOff` crudo y `T 0`.
 Las paradas pasan antes que cualquier otro trabajo pendiente.
 
-## 7. Fase 2a: planificado, no implementado
+## 7. Fase 2a: implementado con equipos simulados (rama `feat/phase-2a`)
+
+La TX sigue cerrada en el uso normal: el permiso de TX solo se abre en las pruebas (`tests/helpers`).
 
 | Elemento del diseño | Estado | Evidencia |
 |---|---|---|
-| Autorizaciones de 2 s renovadas cada 500 ms desde el proceso central; sin una válida el agente interno suelta el PTT | **planificado, no implementado** | Diseño §7. No existe `remote-lease.cjs`. Inventario §2.2: fase 2a «no iniciada» |
-| Paquetes SEG-01 (permiso de TX), SEG-02 (autorizaciones y corte en todos los casos), SEG-03 (prioridad presencial) | pendientes | `docs/estado/REGISTRO-TAREAS.md` |
-| «Recepción confirmada»: dos lecturas reales seguidas, cada una < 1 s, en 5 s | **planificado, no implementado** | Diseño §7. El código usa una sola lectura `readTxOff()` (`:1649`) |
-| Puerto libre de rigctld elegido por el supervisor | **planificado, no implementado** | Hoy fijo 4532/4533 |
-| Salto de reloj > 60 s libera el PTT | **planificado, no implementado** | sin evidencia en código |
-| Protección física independiente (§16.2) | decisión del propietario pendiente | sin evidencia |
+| Autorizaciones de 2 s renovadas cada 500 ms desde el proceso central, con reloj monotónico; sin una válida el agente interno suelta el PTT | implementado (simulado) | `remote-lease.cjs`; `tests/remote-lease.test.cjs`, `tests/remote-2a-e2e.test.cjs` |
+| SEG-01 (permiso de TX), SEG-02 (autorizaciones y corte en todos los casos), SEG-03 (prioridad presencial) | implementado (simulado) | `remote-txpermit.cjs`, `remote-priority.cjs`; `tests/remote-txpermit.test.cjs`, `tests/remote-priority.test.cjs`, `tests/remote-v2-txgate-open.test.cjs` |
+| «Recepción confirmada»: dos lecturas reales seguidas, cada una < 1 s, en 5 s | implementado (simulado) | `remote-rxconfirm.cjs`; `tests/remote-rxconfirm.test.cjs` |
+| Puerto libre de rigctld elegido por el supervisor | implementado | `remote-central.cjs` (`pickFreePort`); `tests/remote-central.test.cjs` |
+| Salto de reloj > 60 s | sin efecto sobre las autorizaciones (reloj monotónico); los avisos por salto quedan para la fase 2b | plan de la fase 2a, «Fase 2b» |
+| Uso en persona: nunca se corta; las protecciones del equipo (ROE alta, `rigctld` colgado) sí cortan | implementado (simulado) | `remote-agent.cjs` (`inPersonTx`, `pttOff`); `tests/remote-priority.test.cjs` |
+| Protección física independiente (§16.2) | el permiso la exige; falta el hardware y la decisión del propietario | `remote-txpermit.cjs` |
+| Antes de abrir la TX (fase 2b) | **pendiente**: guardar en disco la actividad remota y el bloqueo de cada equipo para que sobrevivan a un reinicio del central; soltar el PTT fuera de proceso antes del SIGKILL del agente colgado | `remote-central.cjs` ~`:319`, ~`:406` |
 | Cambio de operador por turno (fase 2b) | **planificado, no implementado** | Traspaso |
+| Prueba con radios reales | **NOT RUN**: necesita permiso del propietario | — |
 
-Cuando exista la fase 2a, el límite de 1 s **se mantiene**. Valen los dos a la vez (diseño §7).
+El límite de 1 s **se mantiene**. Valen los dos a la vez (diseño §7).
 
 ## 8. Contradicción de los 250 ms y regla que gana
 

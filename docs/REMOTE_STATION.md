@@ -576,3 +576,38 @@ cualquier sesión válida.
 - **Aviso.** El agente solo acepta conexiones desde la subred de la LAN elegida, pero **no detecta reenvíos desde otro
   dispositivo de esa LAN** (por ejemplo, un router o un PC que reenvíe puertos desde Internet). No expongas el puerto
   del agente fuera de la LAN.
+
+## Modo multioperador v2: varios equipos (fase 2a, la TX sigue sin poder activarse)
+
+Desde la fase 2a, una estación v2 puede tener **varios equipos** y el PC puede servir **varias estaciones**. Un proceso
+central atiende a los clientes y cada equipo funciona en su propio proceso interno, con su propio `rigctld` en un puerto
+libre de `127.0.0.1`. **La TX sigue sin poder activarse:** el central la rechaza siempre en el uso normal, aunque el
+operador tenga permiso de transmitir. Las paradas (PTT, CW, rotor, accesorios) se aceptan siempre.
+
+- **Equipos.** Se declaran en `remote-station.json` con `radios: [{ id, model, path, baud, setConf }]`. Sin esa lista se
+  usa la radio configurada con el id `main`. Las Icom por LAN funcionan a través de un `rigctld` externo (por ejemplo,
+  el de wfview) en la dirección `netAddress`: la estación se conecta a él y no lo arranca ni lo cierra. **FlexRadio
+  (SmartSDR) no se admite en el modo multioperador.**
+- **Estados de cada equipo.** `unknown` al arrancar, `rx` solo después de confirmar la recepción con dos lecturas frescas
+  del PTT, `rx-only` si el PTT no se puede leer de forma fiable, `tx`, `offline` si su proceso o su `rigctld` no
+  responde, y `blocked` si una parada no se pudo confirmar. Un equipo `blocked` solo lo desbloquea el administrador, y
+  solo después de confirmar la recepción.
+- **Control.** Cada equipo tiene como mucho un operador con el control, y cada cliente controla como mucho un equipo. El
+  control se mantiene mientras el cliente siga conectado, aunque solo escuche; sin ninguna conexión durante 30 s se
+  retira. Al soltarlo, primero se confirma la recepción.
+- **Grupos de recursos.** Los equipos que comparten antena, amplificador, acoplador, fuente u otro recurso forman un
+  grupo, y en un grupo nunca transmiten dos a la vez. Si no se sabe qué comparte un equipo, va al grupo común. Solo el
+  administrador puede declarar un equipo aislado. Un equipo `offline`, `unknown`, `rx-only` o `blocked` bloquea la TX de
+  todo su grupo.
+- **Uso en persona.** Si alguien transmite desde la propia radio, el sistema **nunca le corta**: se bloquea la TX remota
+  de todo su grupo, se detiene cualquier TX remota en otro equipo del grupo y, al terminar, el grupo espera a que cada
+  equipo confirme la recepción. Las protecciones del equipo (ROE alta, `rigctld` colgado) sí cortan siempre.
+- **Qué hace el administrador** (página local, solo en el PC de la estación, con el PIN): retirar el control de un
+  equipo (soltando antes el PTT), desbloquear un equipo tras confirmar la recepción, marcar o desmarcar un equipo como
+  «desconectado físicamente» (solo en memoria) y fijar los recursos de cada equipo. Nada de esto activa la TX.
+- **Primer PIN.** Para crearlo hace falta un código de un solo uso que aparece en la consola del PC y en el archivo
+  `admin-setup-code.txt` de la carpeta de configuración (solo lo puede leer tu usuario). Cinco códigos incorrectos lo
+  invalidan y se genera otro.
+- **Audio.** Cada cliente recibe un único audio a la vez, del equipo que elija y solo si tiene permiso de escucha.
+- **Clientes.** El escritorio y Android siguen usando un equipo por estación; elegir equipo desde los clientes llegará
+  con el cuadro de mandos (fase 2b).

@@ -863,6 +863,25 @@ test("remote CW refuses texts the radio cannot key, messages over the time cap a
   } finally { await cleanup(); await rig.close(); }
 });
 
+test("cwstop sends the radio profile's own stop even when this agent started no CW; other radios send none", async () => {
+  const rig = await fakeRigctld();
+  const { call, cleanup } = await startAgent(rig, { ...cwRadio("yaesu-ftx-1"), heartbeatTimeoutMs: 60_000 });
+  try {
+    assert.equal((await call("GET", "/api/state")).json.cw.enabled, false, "CW is off: the stop does not depend on it");
+    assert.deepEqual(keyerLines(rig), []);
+    assert.equal((await call("POST", "/api/cmd", { body: { cmd: "cwstop" }, headers: { "X-Client-Id": "client-b" } })).status, 200);
+    assert.deepEqual(keyerLines(rig), ["W KY00; 0"]);
+  } finally { await cleanup(); await rig.close(); }
+  for (const id of ["kenwood-ts-590s", "icom-ic-705", "yaesu-ft-991a"]) {
+    const other = await fakeRigctld();
+    const env = await startAgent(other, { ...cwRadio(id), heartbeatTimeoutMs: 60_000 });
+    try {
+      assert.equal((await env.call("POST", "/api/cmd", { body: { cmd: "cwstop" } })).status, 200);
+      assert.deepEqual(keyerLines(other), [], `${id} has no raw CAT stop to send`);
+    } finally { await env.cleanup(); await other.close(); }
+  }
+});
+
 test("PTT off pre-empts a running CW message", async () => {
   const rig = await fakeRigctld();
   const { call, cleanup } = await startAgent(rig, { ...cwRadio("yaesu-ftx-1"), cwEnabled: true, heartbeatTimeoutMs: 60_000 });

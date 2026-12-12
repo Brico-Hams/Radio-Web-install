@@ -22,6 +22,8 @@
     ["Solo funciona en este PC. Esta página no controla la radio ni otros equipos: para eso hace falta un cliente dado de alta.", "Works only on this PC. This page does not control the radio or other equipment: that needs an enrolled client.", "Fonctionne uniquement sur ce PC. Cette page ne commande ni la radio ni d’autres équipements : il faut pour cela un client enregistré.", "Funktioniert nur auf diesem PC. Diese Seite steuert weder das Funkgerät noch andere Geräte: Dafür ist ein angemeldeter Client nötig."],
     ["Crear el PIN de administrador", "Create the admin PIN", "Créer le code PIN d’administration", "Admin-PIN erstellen"],
     ["El PIN tiene de 8 a 64 caracteres. Solo se guarda una versión protegida.", "The PIN has 8 to 64 characters. Only a protected version is stored.", "Le code PIN comporte de 8 à 64 caractères. Seule une version protégée est enregistrée.", "Die PIN hat 8 bis 64 Zeichen. Nur eine geschützte Fassung wird gespeichert."],
+    ["Código de un solo uso", "One-time code", "Code à usage unique", "Einmalcode"],
+    ["Escribe el código de un solo uso. Lo encontrarás en la consola o en el archivo", "Enter the one-time code. You will find it on the console or in the file", "Saisissez le code à usage unique. Vous le trouverez dans la console ou dans le fichier", "Gib den Einmalcode ein. Du findest ihn in der Konsole oder in der Datei"],
     ["PIN nuevo", "New PIN", "Nouveau code PIN", "Neue PIN"],
     ["Crear PIN", "Create PIN", "Créer le code PIN", "PIN erstellen"],
     ["PIN de administrador", "Admin PIN", "Code PIN d’administration", "Admin-PIN"],

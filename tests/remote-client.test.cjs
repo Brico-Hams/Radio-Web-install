@@ -525,6 +525,66 @@ test("a slow control order to one agent ends before another agent takes control"
   assert.equal(client.controlAgent(), idB);
 });
 
+// T7-5: the agent that holds the control is remembered on disk, so a restart still releases it before another opens.
+test("after a restart the client releases the agent that held the control before another agent takes it", async t => {
+  const order = [];
+  const a = await fakeAgent(t, {
+    ...sessionRoutes(),
+    "POST /api/cmd": (request, body, response) => { order.push("A cmd"); json(response, 200, { ok: true }); },
+    "POST /api/v2/control/release": (request, body, response) => { order.push("A release"); json(response, 200, { ok: true }); }
+  });
+  const b = await fakeAgent(t, {
+    ...sessionRoutes(),
+    "POST /api/cmd": (request, body, response) => { order.push("B cmd"); json(response, 200, { ok: true }); }
+  });
+  const first = newClient(t);
+  const idA = saveActive(first.client, first.keys, first.dir, a);
+  const idB = saveActive(first.client, first.keys, first.dir, b);
+  const freq = { cmd: "freq", value: 7_100_000 };
+  const one = await localServer(t, first.client);
+  assert.equal((await one.local("POST", `/remote-client/${idA}/api/cmd`, { key: one.key, body: freq })).status, 200);
+  const file = fs.readdirSync(first.dir).filter(name => /control/.test(name));
+  assert.equal(file.length, 1, "the holder is saved in one file");
+  assert.ok(!fs.readFileSync(path.join(first.dir, file[0]), "utf8").includes("session-"), "no session in the file");
+  order.length = 0;
+  const restarted = newClient(t, { dir: first.dir, keys: first.keys });
+  assert.equal(restarted.client.controlAgent(), idA);
+  const two = await localServer(t, restarted.client);
+  assert.equal((await two.local("POST", `/remote-client/${idB}/api/cmd`, { key: two.key, body: freq })).status, 200);
+  assert.deepEqual(order, ["A release", "B cmd"]);
+  assert.equal(restarted.client.controlAgent(), idB);
+  const again = newClient(t, { dir: first.dir, keys: first.keys });
+  assert.equal(again.client.controlAgent(), idB, "the new holder is saved too");
+});
+
+test("after a restart an agent that cannot confirm its release still blocks the others, and a released one is forgotten", async t => {
+  let releaseStatus = 503;
+  const a = await fakeAgent(t, {
+    ...sessionRoutes(),
+    "POST /api/cmd": (request, body, response) => json(response, 200, { ok: true }),
+    "POST /api/v2/control/release": (request, body, response) => json(response, releaseStatus, {})
+  });
+  const b = await fakeAgent(t, { ...sessionRoutes(), "POST /api/cmd": (request, body, response) => json(response, 200, { ok: true }) });
+  const first = newClient(t);
+  const idA = saveActive(first.client, first.keys, first.dir, a);
+  const idB = saveActive(first.client, first.keys, first.dir, b);
+  const freq = { cmd: "freq", value: 7_100_000 };
+  const one = await localServer(t, first.client);
+  assert.equal((await one.local("POST", `/remote-client/${idA}/api/cmd`, { key: one.key, body: freq })).status, 200);
+  const restarted = newClient(t, { dir: first.dir, keys: first.keys });
+  const two = await localServer(t, restarted.client);
+  const refused = await two.local("POST", `/remote-client/${idB}/api/cmd`, { key: two.key, body: freq });
+  assert.deepEqual([refused.status, refused.json.code], [409, "CONTROL_HELD"]);
+  assert.equal(restarted.client.controlAgent(), idA);
+  releaseStatus = 200;
+  assert.equal((await two.local("POST", `/remote-client/${idB}/api/cmd`, { key: two.key, body: freq })).status, 200);
+  assert.equal(newClient(t, { dir: first.dir, keys: first.keys }).client.controlAgent(), idB);
+  // A damaged file never crashes the client.
+  const name = fs.readdirSync(first.dir).find(item => /control/.test(item));
+  fs.writeFileSync(path.join(first.dir, name), "{ not json");
+  assert.doesNotThrow(() => newClient(t, { dir: first.dir, keys: first.keys }));
+});
+
 // Codex review on PR 16: the page allowed names the agent refuses (over 40 characters); the client now cuts them.
 test("a long device name is cut to the agent's 40 characters instead of failing the enrolment", async t => {
   const env = await startV2({});
