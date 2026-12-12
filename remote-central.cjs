@@ -295,13 +295,14 @@ function createSupervisor({
 
   // PTT off over loopback (or the external endpoint) right before an agent is SIGKILLed; the kill happens whatever the result.
   // An unconfirmed release may leave the radio keyed, so the radio gets blocked until the administrator unlocks it.
-  async function releaseBeforeKill(radioId, port) {
+  async function releaseBeforeKill(radioId, port, { block = true } = {}) {
     const cfg = records.get(radioId)?.cfg;
     const endpoint = cfg?.external ? parseExternalEndpoint(cfg.external) : (Number.isInteger(port) ? { host: "127.0.0.1", port } : null);
     if (!endpoint) return;
     let confirmed = false;
     try { confirmed = (await releasePtt({ host: endpoint.host, port: endpoint.port })) === true; } catch { /* treated as unconfirmed */ }
     if (confirmed) { log(`PTT apagado y confirmado antes de cerrar el agente de la radio ${radioId}.`); return; }
+    if (!block) { log(`No se ha podido confirmar el PTT apagado tras la caída del agente de la radio ${radioId}.`); return; }
     log(`No se ha confirmado el PTT apagado antes de cerrar el agente de la radio ${radioId}: la radio queda bloqueada.`);
     try { onPttUnconfirmed(radioId); } catch { /* the kill must go on */ }
   }
@@ -436,6 +437,7 @@ function createSupervisor({
       done = true;
       clearInterval(record.watchdog);
       record.watchdog = null;
+      const requestedStop = stopped || record.stopping;
       if (record.child === child) { record.child = null; record.port = null; }
       usedPorts.delete(port);
       if (Number.isSafeInteger(child.pid)) dropEntry(child.pid);
@@ -443,7 +445,9 @@ function createSupervisor({
       release();
       if (stopped) return;
       if (now() - record.startedAt > 10_000) record.failures = 0;
-      retryLater(record);
+      if (requestedStop || hungLogged) { retryLater(record); return; }
+      // The agent died on its own: the PTT may still be on, so it is released out of process before the restart.
+      releaseBeforeKill(cfg.id, port, { block: false }).catch(() => {}).finally(() => retryLater(record));
     };
     child.on("message", message => { if (!done) onMessage(record, message); });
     child.once("exit", finish);
@@ -604,6 +608,7 @@ function createCentral(options = {}) {
   if (typeof configDir !== "string" || !configDir) throw new Error("Falta la carpeta de configuración.");
   let foxConfig;
   let foxProcess;
+  const importsInFlight = new Set();
   try { foxConfig = foxsdr.load(configDir); }
   catch (error) { log(`Configuración FoxSDR: ${error.message}`); }
   function foxPortFor(radioId) {
@@ -1227,19 +1232,26 @@ function createCentral(options = {}) {
     }
 
     if (url.pathname === "/api/qso" || url.pathname === "/api/qso/import" || url.pathname === "/api/qso.adif") {
-      let body;
-      if (request.method === "POST") {
-        try { body = await readJson(request, route === "POST /api/qso/import" ? IMPORT_LIMIT_BYTES : CENTRAL_BODY_LIMIT); }
-        catch (error) { send(response, error.status || 400, { error: error.message }); return; }
-        if (!still()) { expired(); return; }
+      const importing = route === "POST /api/qso/import";
+      if (importing) {
+        if (importsInFlight.has(who.operatorId)) { send(response, 429, { error: "Ya hay una importación en curso." }); return; }
+        importsInFlight.add(who.operatorId);
       }
-      const book = createQslService({ dir: path.join(configDir, "operator-logs", who.operatorId),
-        config: { callsign: store.getOperator(who.operatorId)?.callsign } });
-      const result = route === "GET /api/qso" ? book.list() :
-        route === "GET /api/qso.adif" ? await book.exportAdif() :
-        route === "POST /api/qso/import" ? await book.importAdif(body) : await book.add(body);
-      if (!still()) { expired(); return; }
-      send(response, result.status, result.body, result.headers);
+      try {
+        let body;
+        if (request.method === "POST") {
+          try { body = await readJson(request, importing ? IMPORT_LIMIT_BYTES : CENTRAL_BODY_LIMIT); }
+          catch (error) { send(response, error.status || 400, { error: error.message }); return; }
+          if (!still()) { expired(); return; }
+        }
+        const book = createQslService({ dir: path.join(configDir, "operator-logs", who.operatorId),
+          config: { callsign: store.getOperator(who.operatorId)?.callsign } });
+        const result = route === "GET /api/qso" ? book.list() :
+          route === "GET /api/qso.adif" ? await book.exportAdif() :
+          importing ? await book.importAdif(body) : await book.add(body);
+        if (!still()) { expired(); return; }
+        send(response, result.status, result.body, result.headers);
+      } finally { if (importing) importsInFlight.delete(who.operatorId); }
       return;
     }
 
@@ -1326,6 +1338,8 @@ function createCentral(options = {}) {
           }
           if (!still()) { expired(); return; }
           if (permissionOf(clientId, radioId)?.control !== true) { forbid(response); return; }
+          const holder = control.holder(radioId);
+          if (!holder || holder.clientId !== clientId) { send(response, 409, { error: "Otro operador tiene el control." }); return; }
         }
         const reply = await call({ route, body });
         if (!still()) { expired(); return; }
@@ -1588,7 +1602,7 @@ function createCentral(options = {}) {
       if (mode !== "rtl0" && mode !== "sdrpp") { reject(400); return; }
       const permitted = () => {
         const grant = permissionOf(who.clientId, target.radioId);
-        return grant?.listen === true && (mode === "rtl0" || grant.control === true);
+        return grant?.listen === true && (mode === "rtl0" || (grant.control === true && control.holder(target.radioId)?.clientId === who.clientId));
       };
       const port = iqSources.get(target.radioId)?.[mode];
       if (!permitted() || !port) { reject(404); return; }
@@ -1658,6 +1672,13 @@ function createCentral(options = {}) {
     for (const entry of iqSockets) if (entry.clientId === clientId && !entry.permitted()) entry.close();
     const radioId = control.radioOf(clientId);
     if (radioId && permissionOf(clientId, radioId)?.control !== true) dropClient(clientId, "permission").catch(() => {});
+    else if (radioId && transmitting(radioId)) {
+      // Still in control but no longer allowed to transmit here (or the frequency left its bands): the PTT goes off now.
+      const grant = permissionOf(clientId, radioId);
+      if (grant?.transmit !== true || bandName(grant, info.get(radioId)?.snapshot?.freq) === null) {
+        stopRadio(radioId).then(reply => { if (reply.status !== 200) holdUnconfirmed(radioId); }, () => holdUnconfirmed(radioId));
+      }
+    }
     for (const entry of [...audioSockets]) if (entry.clientId === clientId && !mayListen(entry)) entry.ws.fail(4401, "auth");
   };
   stopWatchingEnd = auth.onClientEnd(quietly(endClient));
@@ -1680,8 +1701,8 @@ function createCentral(options = {}) {
         setInterval(() => { for (const entry of streams) { try { entry.response.write("event: alive\ndata: 1\n\n"); } catch { /* closed */ } } }, options.aliveMs ?? 2000)
       ];
       for (const timer of timers) timer.unref?.();
-      if (foxConfig && stationOf.has(foxConfig.radio)) {
-        try { foxProcess = foxsdr.start(foxConfig, log); }
+      if (foxConfig && stationOf.has(foxConfig.radio) && options.foxsdrHosted !== true) {
+        try { foxProcess = (options.foxsdrStart ?? foxsdr.start)(foxConfig, log); }
         catch (error) { log(`FoxSDR: ${error.message}`); }
       }
       return address;
@@ -1739,7 +1760,7 @@ async function main() {
   if (unexpected.length) throw new Error("El central no admite opciones de transmisión.");
   const central = createCentral({
     ...productionOptions(argv, Object.fromEntries(CENTRAL_CONFIG_KEYS.filter(key => Object.hasOwn(stored, key)).map(key => [key, stored[key]]))),
-    configDir, log: message => console.log(`[central] ${message}`)
+    configDir, foxsdrHosted: hosted, log: message => console.log(`[central] ${message}`)
   });
   await central.start();
   let stopping = false;

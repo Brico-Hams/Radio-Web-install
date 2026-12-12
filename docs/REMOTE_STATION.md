@@ -688,7 +688,7 @@ Las entradas importadas de Hamlib muestran las capacidades declaradas por el bin
 El inventario distribuido se genera con los siguientes comandos desde la raíz del proyecto. Sustituye la ruta al binario según tu instalación. La auditoría enumera modelos y consulta sus capacidades, sin abrir el puerto CAT.
 
 ```powershell
-node scripts/audit-wsjtx-radios.cjs 'C:\HamRadio\wsjtx\bin\rigctl-wsjtx.exe' > docs/WSJTX-3.0.2-RadiCodex.csv
+node scripts/audit-wsjtx-radios.cjs 'C:\Program Files\wsjtx\bin\rigctl-wsjtx.exe' > docs/WSJTX-3.0.2-RadiCodex.csv
 node scripts/import-local-hamlib-radios.cjs
 ```
 

@@ -671,7 +671,7 @@ Les entrées importées de Hamlib affichent les capacités déclarées par le bi
 L’inventaire distribué est généré avec les commandes suivantes depuis la racine du projet. Remplacez le chemin du binaire selon votre installation. L’audit énumère les modèles et interroge leurs capacités, sans ouvrir le port CAT.
 
 ```powershell
-node scripts/audit-wsjtx-radios.cjs 'C:\HamRadio\wsjtx\bin\rigctl-wsjtx.exe' > docs/WSJTX-3.0.2-RadiCodex.csv
+node scripts/audit-wsjtx-radios.cjs 'C:\Program Files\wsjtx\bin\rigctl-wsjtx.exe' > docs/WSJTX-3.0.2-RadiCodex.csv
 node scripts/import-local-hamlib-radios.cjs
 ```
 

@@ -62,7 +62,7 @@ Rama de trabajo `fix/admin-radio-connection`. Las evidencias de catálogo, integ
 npm test
 node --test tests/remote-access.test.cjs tests/remote-access-backup.test.cjs tests/remote-radio-profiles-emulated.test.cjs tests/remote-native-cat.test.cjs tests/remote-parity.test.cjs tests/remote-txaudio.test.cjs
 powershell.exe -NoProfile -File scripts/winaudio-out.ps1 -List
-node scripts/audit-wsjtx-radios.cjs 'C:\HamRadio\wsjtx\bin\rigctl-wsjtx.exe'
+node scripts/audit-wsjtx-radios.cjs 'C:\Program Files\wsjtx\bin\rigctl-wsjtx.exe'
 git -c core.whitespace=cr-at-eol diff --check
 ```
 

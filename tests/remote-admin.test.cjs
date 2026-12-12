@@ -377,26 +377,42 @@ test("an invitation link appears only in the answer that creates it, and enrolme
 // administrator confirms it by number on the page, and the device then opens a session that can only listen.
 test("the agent serves the embedded operator client and keeps the local origin boundary", async t => {
   const env = await startAdmin(t);
+  await admin.setPin(env.configDir, PIN);
+  const { cookie } = await env.login(PIN);
   const root = await env.call("GET", "/");
   assert.match(root.headers["content-security-policy"], /frame-src 'self'/);
   assert.match(root.headers["content-security-policy"], /frame-ancestors 'none'/);
   assert.equal(root.headers["x-frame-options"], "DENY");
   const host = `localhost:${env.port}`;
   const origin = `http://${host}`;
-  const portal = await env.call("GET", "/remote-client.html", { host, origin });
+  const portal = await env.call("GET", "/remote-client.html", { host, origin, cookie });
   assert.equal(portal.status, 200);
   assert.match(portal.headers["content-security-policy"], /frame-ancestors 'self'/);
   assert.equal(portal.headers["x-frame-options"], undefined);
   const keyRoute = "/api/remote-client/key";
-  assert.equal((await env.call("POST", keyRoute, { host, origin: "https://example.net" })).status, 403);
-  const key = await env.call("POST", keyRoute, { host, origin });
+  assert.equal((await env.call("POST", keyRoute,   { host, origin: "https://example.net", cookie })).status, 403);
+    const key = await env.call("POST", keyRoute, { host, origin, cookie });
   assert.match(key.json.key, /^[A-Za-z0-9_-]{43}$/);
   assert.equal((await env.call("GET", "/api/admin/access", { host, origin })).status, 401);
   assert.equal((await env.call("GET", "/api/firmware", { host, origin })).status, 404);
-  const console = await env.call("GET", "/remote-client/agt_1234567890abcdef/", { host, origin });
+  const console = await env.call("GET", "/remote-client/agt_1234567890abcdef/", { host, origin, cookie });
   assert.equal(console.status, 200);
   assert.match(console.text, /remote-ui\.js/);
   assert.match(console.headers["content-security-policy"], /frame-ancestors 'self'/);
+});
+
+test("the embedded operator client and its key need an admin session even with a forged matching Origin", async t => {
+  const env = await startAdmin(t);
+  await admin.setPin(env.configDir, PIN);
+  const host = `localhost:${env.port}`;
+  const origin = `http://${host}`;
+  for (const [method, route] of [["POST", "/api/remote-client/key"], ["GET", "/remote-client.html"], ["GET", "/remote-client-ui.js"], ["GET", "/remote-client/agt_1234567890abcdef/"]]) {
+    const denied = await env.call(method, route, { host, origin });
+    assert.equal(denied.status, 401, route);
+    assert.equal(denied.json?.key, undefined);
+  }
+  const { cookie } = await env.login(PIN);
+  assert.match((await env.call("POST", "/api/remote-client/key", { host, origin, cookie })).json.key, /^[A-Za-z0-9_-]{43}$/);
 });
 
 test("publishing HTTPS from the panel verifies the live certificate before pairing", async t => {

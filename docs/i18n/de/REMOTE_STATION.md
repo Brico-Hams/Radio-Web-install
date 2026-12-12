@@ -691,7 +691,7 @@ Aus Hamlib importierte Einträge zeigen die vom Binärprogramm deklarierten Fäh
 Das mitgelieferte Inventar wird mit den folgenden Befehlen aus dem Projektstamm erzeugt. Ersetze den Pfad zum Binärprogramm entsprechend deiner Installation. Die Prüfung listet Modelle auf und fragt ihre Fähigkeiten ab, ohne den CAT-Port zu öffnen.
 
 ```powershell
-node scripts/audit-wsjtx-radios.cjs 'C:\HamRadio\wsjtx\bin\rigctl-wsjtx.exe' > docs/WSJTX-3.0.2-RadiCodex.csv
+node scripts/audit-wsjtx-radios.cjs 'C:\Program Files\wsjtx\bin\rigctl-wsjtx.exe' > docs/WSJTX-3.0.2-RadiCodex.csv
 node scripts/import-local-hamlib-radios.cjs
 ```
 

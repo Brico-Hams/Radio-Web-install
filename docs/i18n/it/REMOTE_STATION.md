@@ -667,7 +667,7 @@ Le voci importate da Hamlib mostrano le capacità dichiarate dal binario. I simu
 L’inventario distribuito si genera con i seguenti comandi dalla radice del progetto. Sostituisci il percorso del binario in base alla tua installazione. L’audit elenca i modelli e interroga le loro capacità, senza aprire la porta CAT.
 
 ```powershell
-node scripts/audit-wsjtx-radios.cjs 'C:\HamRadio\wsjtx\bin\rigctl-wsjtx.exe' > docs/WSJTX-3.0.2-RadiCodex.csv
+node scripts/audit-wsjtx-radios.cjs 'C:\Program Files\wsjtx\bin\rigctl-wsjtx.exe' > docs/WSJTX-3.0.2-RadiCodex.csv
 node scripts/import-local-hamlib-radios.cjs
 ```
 

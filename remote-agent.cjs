@@ -1554,6 +1554,14 @@ function createRemoteAgent(options = {}) {
     pollTimer.unref?.();
   }
 
+  // The central refreshes the permission with every call: a keyed owner that lost TX or sits outside its bands is released.
+  function ownerLostTx() {
+    const permission = owner === null ? null : radioCallers.get(owner);
+    if (!permission) return false;
+    if (permission.transmit !== true) return true;
+    return permission.bands.length > 0 && Number.isFinite(rig.freq) && !permission.bands.some(band => rig.freq >= band.minHz && rig.freq <= band.maxHz);
+  }
+
   function watchTx() {
     if (v2) reviewLive();
     if (radioRole) {
@@ -1577,6 +1585,7 @@ function createRemoteAgent(options = {}) {
     const time = now();
     if (time - lastBeat > heartbeatTimeoutMs) { accessories.standby("lease"); pttOff("sin latido"); }
     else if (ownerGuestId && !guests.isActiveId(ownerGuestId)) { accessories.standby("lease"); pttOff("invitado revocado o caducado"); }
+    else if (radioRole && ownerLostTx()) { accessories.standby("lease"); pttOff("permiso de TX retirado o frecuencia fuera de banda"); }
     else if (time - txStart >= txLimitMs) pttOff("limite de TX");
     else if (tune && time - tune.startedAt >= tuneMaxMs) pttOff(`tiempo máximo de sintonía (${Math.round(tuneMaxMs / 1000)} s)`);
     else if (tunerKind !== "atas" && tune?.hiSwrSince && time - tune.hiSwrSince > tuneHiSwrMs) pttOff("Hi-SWR de la radio");

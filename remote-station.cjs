@@ -61,7 +61,7 @@ function findHamlibBinary(name, { platform = process.platform, env = process.env
   const p = platform === "win32" ? path.win32 : path.posix;
   function findWsjtxRigctld() {
     if (name !== "rigctld" || platform !== "win32") return null;
-    const dirs = [env.RADICODEX_WSJTX_BIN, "C:/HamRadio/wsjtx/bin"];
+    const dirs = [env.RADICODEX_WSJTX_BIN, typeof env.ProgramFiles === "string" && env.ProgramFiles ? p.join(env.ProgramFiles, "wsjtx", "bin") : null];
     for (const dir of dirs.filter(value => typeof value === "string" && p.isAbsolute(value))) {
       const candidate = p.join(dir, "rigctld-wsjtx.exe");
       try { if (fsImpl.statSync(candidate).isFile()) return candidate; } catch { /* try the next installation */ }

@@ -224,6 +224,11 @@ test("perfiles CAT y cliente emparejado controlan radios emuladas sin emitir", {
     }, server, Buffer.alloc(0));
     return remote;
   }
+  assert.equal((await call("/api/v2/control/release", "")).status,200);
+  const notHolder = upgradeIq("sdrpp");
+  await until(() => notHolder.destroyed);
+  assert.equal(iqConnections.length, 0, "sdrpp is refused without holding control");
+  assert.equal((await call("/api/cmd?radio=qmx", {cmd:"freq",value:central.snapshotOf("qmx").freq})).status,200);
   const rtl = upgradeIq("rtl0");
   const chunks = [];
   rtl.on("data", chunk => chunks.push(chunk));
@@ -270,6 +275,8 @@ test("perfiles CAT y cliente emparejado controlan radios emuladas sin emitir", {
   }
   assert.deepEqual((await call("/api/v2/stations")).body.stations[0].radios, ["hf", "vhf", "qmx", "ftx1", "trusdx", "md9600"]);
   assert.equal((await call("/api/v2/control/release", "")).status,200);
+  await until(() => sdr.destroyed);
+  assert.equal(sdr.destroyed, true, "sdrpp closes when control is released");
   central.store.setPermission(operator.id,stationId,{listen:true,control:true,radios:["hf"]});
   assert.equal((await call("/api/state?radio=vhf")).status,404);
   assert.equal((await call("/api/spectrum?radio=qmx")).status,404);

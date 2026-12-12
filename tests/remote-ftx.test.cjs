@@ -8,7 +8,7 @@ const os = require("node:os");
 const path = require("node:path");
 const core = require("../ftx-core.js");
 const remoteAudio = require("../remote-audio.cjs");
-const { createFtx, SLOT_MS, SLOT_SAMPLES, SAMPLE_RATE } = require("../remote-ftx.cjs");
+const { createFtx, findDecoder, SLOT_MS, SLOT_SAMPLES, SAMPLE_RATE } = require("../remote-ftx.cjs");
 const { createRemoteAgent } = require("../remote-agent.cjs");
 const ui = require("../remote-ftx-ui.js");
 
@@ -224,6 +224,21 @@ async function withAgent(audio, run) {
   try { await run({ agent, call }); }
   finally { await agent.close(); fs.rmSync(configDir, { recursive: true, force: true }); }
 }
+
+test("the decoder is found only through RADICODEX_WSJTX_BIN, PATH or %ProgramFiles%\\wsjtx\\bin", { skip: process.platform !== "win32" }, t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ftx-pf-"));
+  const saved = { ...process.env };
+  t.after(() => { for (const key of ["ProgramFiles", "PATH", "RADICODEX_WSJTX_BIN"]) { if (saved[key] === undefined) delete process.env[key]; else process.env[key] = saved[key]; } fs.rmSync(dir, { recursive: true, force: true }); });
+  delete process.env.RADICODEX_WSJTX_BIN;
+  process.env.PATH = "";
+  process.env.ProgramFiles = dir;
+  assert.equal(findDecoder("ftx-test-tool"), null);
+  fs.mkdirSync(path.join(dir, "wsjtx", "bin"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "wsjtx", "bin", "ftx-test-tool.exe"), "");
+  assert.equal(findDecoder("ftx-test-tool"), path.join(dir, "wsjtx", "bin", "ftx-test-tool.exe"));
+  delete process.env.ProgramFiles;
+  assert.equal(findDecoder("ftx-test-tool"), null);
+});
 
 test("GET and POST /api/ftx need the token, the owner switches decoding and it is off by default", async () => {
   const audio = fakeAudio(true);

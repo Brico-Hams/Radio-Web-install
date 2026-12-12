@@ -106,6 +106,18 @@ test("a crashed radio agent goes offline, restarts unknown and others keep runni
   h.cleanup();
 });
 
+test("a crashed radio agent releases the PTT out of process before it restarts", async () => {
+  const released = [];
+  const h = harness({ releasePtt: async endpoint => { released.push({ ...endpoint, forks: h.forks.length }); return true; }, radios: [{ id: "r1", external: "127.0.0.1:4540" }] });
+  await h.sup.start();
+  h.forks[0].say({ type: "state", state: "tx" });
+  h.forks[0].emit("exit", 1, null);
+  assert.ok(await until(() => h.forks.length === 2));
+  assert.deepEqual(released, [{ host: "127.0.0.1", port: 4540, forks: 1 }], "T 0 path ran once, before the restart");
+  await h.sup.stop();
+  h.cleanup();
+});
+
 test("a hung radio agent is killed and marked offline within 1.5 s", async () => {
   const h = harness({ backoffMinMs: 300, backoffMaxMs: 300 });
   await h.sup.start();

@@ -588,6 +588,15 @@ test("TH-D75 uses installed WSJT-X rigctld while other radios keep standard Haml
   assert.equal(station.findHamlibBinary("rigctld", { ...options, model: 1020 }), "C:\\Hamlib\\bin\\rigctld.exe");
 });
 
+test("the WSJT-X rigctld search never uses a hard-coded directory, only RADICODEX_WSJTX_BIN or %ProgramFiles%", () => {
+  const seen = [];
+  const fsImpl = { readdirSync: () => [], statSync: file => { seen.push(file); return { isFile: () => file === "E:\\PF\\wsjtx\\bin\\rigctld-wsjtx.exe" }; } };
+  assert.equal(station.findHamlibBinary("rigctld", { platform: "win32", env: { ProgramFiles: "E:\\PF" }, fsImpl, model: 2059 }), "E:\\PF\\wsjtx\\bin\\rigctld-wsjtx.exe");
+  seen.length = 0;
+  assert.equal(station.findHamlibBinary("rigctld", { platform: "win32", env: {}, fsImpl, model: 2059 }), null);
+  assert.ok(seen.every(file => !/HamRadio/i.test(file)), seen.join(","));
+});
+
 test("WSJT-X rigctld is a fallback for installed radios without standalone Hamlib", () => {
   const options = { platform: "win32", env: { RADICODEX_WSJTX_BIN: "D:\\WSJT-X\\bin" },
     fsImpl: {

@@ -686,7 +686,7 @@ Entries imported from Hamlib show the capabilities declared by the binary. Simul
 The distributed inventory is generated with the following commands from the project root. Replace the path to the binary according to your installation. The audit lists models and queries their capabilities, without opening the CAT port.
 
 ```powershell
-node scripts/audit-wsjtx-radios.cjs 'C:\HamRadio\wsjtx\bin\rigctl-wsjtx.exe' > docs/WSJTX-3.0.2-RadiCodex.csv
+node scripts/audit-wsjtx-radios.cjs 'C:\Program Files\wsjtx\bin\rigctl-wsjtx.exe' > docs/WSJTX-3.0.2-RadiCodex.csv
 node scripts/import-local-hamlib-radios.cjs
 ```
 

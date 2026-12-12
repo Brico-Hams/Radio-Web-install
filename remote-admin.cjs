@@ -802,6 +802,7 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
     const consolePage = /^\/remote-client\/agt_[0-9a-f]{16}\/$/.test(url.pathname);
     if (clientPage || rawPath === "/remote-client-ui.js" ||
         request.url.startsWith("/api/remote-client/") || request.url.startsWith("/remote-client/")) {
+      if (!sessionOf(request)) { send(response, 401, { error: "Log in first", code: "ADMIN_SESSION" }); return; }
       try {
         if (clientPage || consolePage) response.removeHeader("X-Frame-Options");
         await webClient().router.listeners("request")[0](request, response);
@@ -846,6 +847,7 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
   server.on("upgrade", (request, socket, head) => {
     if (!["127.0.0.1", "::ffff:127.0.0.1"].includes(socket.remoteAddress) ||
         !hosts.has(request.headers.host) || !request.url?.startsWith("/remote-client/")) return socket.destroy();
+            if (!sessionOf(request)) return socket.destroy();
     try {
       upgraded.add(socket);
       socket.once("close", () => upgraded.delete(socket));

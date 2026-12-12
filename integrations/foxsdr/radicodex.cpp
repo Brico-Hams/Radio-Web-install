@@ -36,13 +36,27 @@ struct Agent {
         if (!CreatePipe(&read, &input, &inherit, 0)) return false;
         HANDLE log = CreateFileW(L"NUL", GENERIC_WRITE, FILE_SHARE_WRITE, &inherit, OPEN_EXISTING, 0, nullptr);
         PROCESS_INFORMATION child{};
-        STARTUPINFOW startup{};
-        startup.cb = sizeof(startup);
-        startup.dwFlags = STARTF_USESTDHANDLES;
-        startup.hStdInput = read;
-        startup.hStdOutput = startup.hStdError = log;
-        bool started = SetHandleInformation(input, HANDLE_FLAG_INHERIT, 0) && log != INVALID_HANDLE_VALUE &&
-            CreateProcessW(node, command, nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &startup, &child);
+        STARTUPINFOEXW startup{};
+        startup.StartupInfo.cb = sizeof(startup);
+        startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+        startup.StartupInfo.hStdInput = read;
+        startup.StartupInfo.hStdOutput = startup.StartupInfo.hStdError = log;
+        // Only the stdin pipe and the NUL sink are inherited; no other handle of the host leaks into the child.
+        HANDLE inherited[2] = {read, log};
+        SIZE_T listSize = 0;
+        InitializeProcThreadAttributeList(nullptr, 1, 0, &listSize);
+        LPPROC_THREAD_ATTRIBUTE_LIST attributes = nullptr;
+        if (listSize) attributes = static_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(HeapAlloc(GetProcessHeap(), 0, listSize));
+        bool listReady = attributes && log != INVALID_HANDLE_VALUE &&
+            InitializeProcThreadAttributeList(attributes, 1, 0, &listSize);
+        bool listSet = listReady &&
+            UpdateProcThreadAttribute(attributes, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inherited, sizeof(inherited), nullptr, nullptr);
+        startup.lpAttributeList = attributes;
+        bool started = listSet && SetHandleInformation(input, HANDLE_FLAG_INHERIT, 0) &&
+            CreateProcessW(node, command, nullptr, nullptr, TRUE, CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT,
+                           nullptr, nullptr, &startup.StartupInfo, &child);
+        if (listReady) DeleteProcThreadAttributeList(attributes);
+        if (attributes) HeapFree(GetProcessHeap(), 0, attributes);
         if (log != INVALID_HANDLE_VALUE) CloseHandle(log);
         CloseHandle(read);
         if (started) {
@@ -62,7 +76,18 @@ struct Agent {
     }
 
     void stop() { if (input) { CloseHandle(input); input = nullptr; } }
-    ~Agent() { stop(); if (process) CloseHandle(process); }
+    ~Agent() {
+        stop();
+        if (process) {
+            // The agent exits when its stdin closes; if it does not within 12 s it is terminated, like the POSIX branch.
+            if (WaitForSingleObject(process, 12000) == WAIT_TIMEOUT) {
+                TerminateProcess(process, 1);
+                WaitForSingleObject(process, 5000);
+            }
+            CloseHandle(process);
+            process = nullptr;
+        }
+    }
 #else
     pid_t process = -1;
     int input = -1;
