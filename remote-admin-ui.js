@@ -3,6 +3,16 @@
 (() => {
   const $ = id => document.getElementById(id);
   let csrf = "";
+  let inviteTimer;
+
+  function clearInvite() {
+    clearTimeout(inviteTimer);
+    $("invite-qr").removeAttribute("src");
+    $("invite-link").textContent = "";
+    $("invite-result").hidden = true;
+  }
+  let editingRadio = false;
+  let radioProfiles = [];
 
   // Fixed Spanish texts (translated by ui-i18n.js); the server's own messages are never shown.
   const ERRORS = {
@@ -19,6 +29,7 @@
     AGENT_RUNNING: "Detén el agente antes de seguir.",
     STOP_INVALID: "La petición de detener la estación no es válida.",
     STOP_UNAVAILABLE: "Esta versión no puede detener la estación desde la página.",
+    RADIO_CONFIG_UNAVAILABLE: "La configuraci\u00f3n de radios requiere el modo multioperador.",
     RADIO_EXISTS: "Esa radio ya está registrada.",
     RADIO_INVALID: "El identificador de la radio no es válido (letras, cifras, guion y guion bajo; hasta 64).",
     STATION_NOT_FOUND: "La estación no existe.",
@@ -40,7 +51,7 @@
     const response = await fetch(route, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), credentials: "same-origin", cache: "no-store" });
     let json = null;
     try { json = await response.json(); } catch { /* empty */ }
-    if (!response.ok) throw Object.assign(new Error(ERRORS[json?.code] || GENERIC), { code: json?.code });
+    if (!response.ok) throw Object.assign(new Error(ERRORS[json?.code] || (json?.code === "RADIO_CONNECTION_INVALID" ? json.error : GENERIC)), { code: json?.code });
     return json;
   }
 
@@ -85,28 +96,62 @@
         item.append(button("Anular", async () => { await api("POST", "/api/admin/operators/revoke", { operatorId: operator.id }); await refresh(); }));
         for (const station of access.stations) {
           const current = (operator.permissions ?? []).find(permission => permission.stationId === station.id) ?? {};
-          const listen = el("input", undefined, { type: "checkbox", id: `listen-${operator.id}-${station.id}` });
-          listen.checked = current.listen === true;
-          const control = el("input", undefined, { type: "checkbox", id: `control-${operator.id}-${station.id}` });
-          control.checked = current.control === true;
+          const group = el("fieldset", undefined, { class: "admin-radio-roles" });
+          group.append(el("legend", station.name || station.id));
+          const roles = station.radios.map(radio => {
+            const id = `role-${operator.id}-${station.id}-${radio}`;
+            const selectRole = el("select", undefined, { id });
+            selectRole.append(el("option", "Sin acceso", { value: "none" }),
+              el("option", "Escucha", { value: "listen" }),
+              el("option", "Control RX", { value: "control" }));
+            if (current.listen && current.radios?.includes(radio)) {
+              selectRole.value = (current.controlRadios?.includes(radio) ?? current.control) ? "control" : "listen";
+            }
+            const row = el("div");
+            row.append(el("label", radio, { for: id, translate: "no" }), selectRole);
+            group.append(row);
+            return { radio, selectRole };
+          });
           const save = button("Guardar permisos", async () => {
-            // Phase 1 is receive only: the page never asks for transmit.
-            await api("POST", "/api/admin/permissions", { operatorId: operator.id, stationId: station.id, permission: { listen: listen.checked, control: listen.checked && control.checked, radios: station.radios } });
+            const radios = roles.filter(({ selectRole }) => selectRole.value !== "none").map(({ radio }) => radio);
+            const controlRadios = roles.filter(({ selectRole }) => selectRole.value === "control").map(({ radio }) => radio);
+            const permission = { listen: radios.length > 0, control: controlRadios.length > 0, radios };
+            if (permission.control && controlRadios.length !== radios.length) permission.controlRadios = controlRadios;
+            await api("POST", "/api/admin/permissions", { operatorId: operator.id, stationId: station.id, permission });
             status("Permisos guardados.");
           });
-          item.append(listen, el("label", "Escuchar", { for: listen.id }), control, el("label", "Controlar", { for: control.id }), save);
+          group.append(save);
+          item.append(group);
         }
         select.append(el("option", operator.callsign, { value: operator.id, translate: "no" }));
       }
       operators.append(item);
     }
+    const config = await api("GET", "/api/admin/radio-config");
+    radioProfiles = config.profiles;
+    const baudSelect = $("radio-baud");
+    const baudValue = baudSelect.value;
+    baudSelect.replaceChildren(el("option", "Valor del perfil", { value: "" }),
+      ...config.bauds.map(baud => el("option", String(baud), { value: String(baud) })));
+    baudSelect.value = baudValue;
+    renderRadioModels($("radio-profile").value);
     const radios = $("radios");
     const stationSelect = $("radio-station");
     const chosen = stationSelect.value;
     radios.replaceChildren();
     stationSelect.replaceChildren();
     for (const station of access.stations) {
-      for (const radioId of station.radios) radios.append(el("li", radioId, { translate: "no" }));
+      for (const radioId of station.radios) {
+        const connection = config.connections.find(entry => entry.id === radioId);
+        const profile = radioProfiles.find(entry => entry.id === connection?.profile);
+        const label = [radioId, profile && profile.maker + " " + profile.model,
+          connection?.external || connection?.path || "Pendiente de configurar"].filter(Boolean).join(" / ");
+        const row = el("li");
+        const edit = el("button", "Configurar", { type: "button", "aria-label": "Configurar " + radioId });
+        edit.addEventListener("click", () => selectRadio(station.id, radioId, connection));
+        row.append(el("span", label, { translate: "no" }), edit);
+        radios.append(row);
+      }
       stationSelect.append(el("option", station.name, { value: station.id, translate: "no" }));
     }
     if (chosen && access.stations.some(station => station.id === chosen)) stationSelect.value = chosen;
@@ -163,7 +208,7 @@
     $("admin-login").hidden = !state.pinSet || state.loggedIn;
     $("admin-panel").hidden = !state.loggedIn;
     $("station-stop").hidden = !(state.loggedIn && state.canStopStation);
-    if (!state.loggedIn) return;
+    if (!state.loggedIn) { clearInvite(); return; }
     $("admin-activate").hidden = state.v2;
     if (!state.v2) {
       const lan = $("act-lan");
@@ -173,7 +218,94 @@
     await loadAccess(state.v2);
   }
 
+  function renderRadioModels(selected = "") {
+    const maker = $("radio-maker");
+    const family = $("radio-family");
+    const model = $("radio-profile");
+    const saved = radioProfiles.find(entry => entry.id === selected);
+    const choices = values => [...new Set(values)].sort((a, b) => a.localeCompare(b, "es"));
+    const options = (values, placeholder) => [el("option", placeholder, { value: "" }),
+      ...choices(values).map(value => el("option", value, { value, translate: "no" }))];
+    const makerValue = saved?.maker ?? maker.value;
+    const familyValue = saved?.family ?? family.value;
+    maker.replaceChildren(...options(radioProfiles.map(entry => entry.maker), "Todos los fabricantes"));
+    maker.value = makerValue;
+    const byMaker = radioProfiles.filter(entry => !maker.value || entry.maker === maker.value);
+    family.replaceChildren(...options(byMaker.map(entry => entry.family), "Todas las familias"));
+    if ([...family.options].some(option => option.value === familyValue)) family.value = familyValue;
+    const matches = byMaker.filter(entry => !family.value || entry.family === family.value);
+    model.replaceChildren(el("option", "Selecciona un modelo", { value: "" }),
+      ...matches.map(entry => el("option", maker.value ? entry.model : entry.maker + " " + entry.model,
+        { value: entry.id, translate: "no" })));
+    model.value = selected;
+    renderRadioTransport();
+  }
+
+  function renderRadioTransport() {
+    const profile = radioProfiles.find(entry => entry.id === $("radio-profile").value);
+    const transport = $("radio-transport");
+    transport.options[0].disabled = !profile?.usb;
+    transport.options[1].disabled = !profile?.bridge;
+    const available = Boolean(profile?.usb || profile?.bridge);
+    transport.disabled = !available;
+    if (available && (!transport.value || transport.selectedOptions[0]?.disabled)) {
+      transport.value = profile.usb ? "usb" : "bridge";
+    }
+    $("radio-usb-fields").hidden = !available || transport.value !== "usb";
+    $("radio-lan-fields").hidden = !available || transport.value !== "bridge";
+    $("radio-add").disabled = !available;
+    $("radio-profile-info").textContent = profile ? [
+      profile.source, profile.portType, profile.status,
+      profile.setFrequency === false && "Sin ajuste de frecuencia declarado",
+      profile.setMode === false && "Sin ajuste de modo declarado",
+      !available && "Necesita un adaptador específico"
+    ].filter(Boolean).join(" / ") : "";
+  }
+
+  function selectRadio(stationId, radioId, connection) {
+    editingRadio = Boolean(radioId);
+    $("radio-id").value = radioId;
+    $("radio-id").readOnly = editingRadio;
+    $("radio-new").hidden = !editingRadio;
+    $("radio-station").disabled = editingRadio;
+    if (stationId) $("radio-station").value = stationId;
+    const profile = radioProfiles.find(entry => entry.id === (connection?.profile || radioId));
+    renderRadioModels(profile?.id || "");
+    $("radio-transport").value = connection?.external ? "bridge" : "usb";
+    $("radio-port").value = connection?.path || "";
+    $("radio-detected-port").value = "";
+    const [host = "", port = ""] = (connection?.external || "").split(":");
+    $("radio-host").value = host;
+    $("radio-lan-port").value = port;
+    $("radio-baud").value = connection?.baud || profile?.baud || "";
+    $("radio-audio").value = connection?.audioInput || "";
+    renderRadioTransport();
+    (editingRadio ? $("radio-profile") : $("radio-id")).focus();
+  }
+
   function bind() {
+    $("radio-maker").addEventListener("change", () => {
+      $("radio-family").value = "";
+      renderRadioModels();
+    });
+    $("radio-family").addEventListener("change", () => renderRadioModels());
+    $("radio-detected-port").addEventListener("change", () => {
+      if ($("radio-detected-port").value) $("radio-port").value = $("radio-detected-port").value;
+    });
+    $("radio-profile").addEventListener("change", () => {
+      $("radio-baud").value = radioProfiles.find(entry => entry.id === $("radio-profile").value)?.baud || "";
+      renderRadioTransport();
+    });
+    $("radio-transport").addEventListener("change", renderRadioTransport);
+    $("radio-new").addEventListener("click", () => selectRadio("", "", null));
+    $("radio-detect").addEventListener("click", () => run(async () => {
+      const { ports } = await api("GET", "/api/admin/radio-ports");
+      const candidates = ports.filter(port => !port.nonCat);
+      $("radio-ports").replaceChildren(...candidates.map(port => el("option", port.name, { value: port.port })));
+      $("radio-detected-port").replaceChildren(el("option", "Selecciona un puerto", { value: "" }),
+        ...candidates.map(port => el("option", port.port + " / " + port.name, { value: port.port })));
+      status(candidates.length ? "Puertos detectados. Elige el que usa CAT." : "No se detectaron puertos CAT. Puedes introducir el puerto manualmente.");
+    }));
     $("setup-go").addEventListener("click", () => run(async () => { csrf = (await api("POST", "/api/admin/pin/setup", { pin: take("setup-pin"), code: take("setup-code") })).csrf; await refresh(); }));
     $("login-go").addEventListener("click", () => run(async () => { csrf = (await api("POST", "/api/admin/login", { pin: take("login-pin") })).csrf; await refresh(); }));
     $("logout").addEventListener("click", () => run(async () => { await api("POST", "/api/admin/logout"); csrf = ""; await refresh(); }));
@@ -198,16 +330,33 @@
       await refresh();
     }));
     $("radio-add").addEventListener("click", () => run(async () => {
-      await api("POST", "/api/admin/radios/add", { stationId: $("radio-station").value, radioId: take("radio-id").trim() });
-      status("Radio añadida.");
+      const transport = $("radio-transport").value;
+      const host = $("radio-host").value.trim();
+      const tcpPort = $("radio-lan-port").value;
+      const endpoint = transport === "usb" ? $("radio-port").value.trim() :
+        (host && tcpPort ? host + ":" + tcpPort : "");
+      const baud = Number($("radio-baud").value) || undefined;
+      const radioId = $("radio-id").value.trim();
+      const profile = $("radio-profile").value;
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(radioId)) throw new Error(ERRORS.RADIO_INVALID);
+      if (!profile || !endpoint) throw new Error("Selecciona el modelo e indica el puerto CAT.");
+      await api("POST", "/api/admin/radio-config", {
+        stationId: $("radio-station").value, radioId, profile, transport, endpoint,
+        ...(transport === "usb" && baud !== undefined ? { baud } : {}),
+        audioInput: $("radio-audio").value.trim()
+      });
+      selectRadio("", "", null);
       await refresh();
+      status("Radio guardada. Reinicia el agente para aplicar la conexión.");
     }));
     $("invite-go").addEventListener("click", () => run(async () => {
-      const { link } = await api("POST", "/api/admin/invites", { operatorId: $("invite-operator").value });
+      clearInvite();
+      const { link, qr } = await api("POST", "/api/admin/invites", { operatorId: $("invite-operator").value });
+      $("invite-qr").src = qr;
       $("invite-link").textContent = link;
       $("invite-result").hidden = false;
       // The secret leaves the page once the invitation has expired.
-      setTimeout(() => { $("invite-link").textContent = ""; $("invite-result").hidden = true; }, 300_000);
+      inviteTimer = setTimeout(clearInvite, 300_000);
       watchEnrolments(300_000);
     }));
     $("backup-go").addEventListener("click", () => run(async () => {

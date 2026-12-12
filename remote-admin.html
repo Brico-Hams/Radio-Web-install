@@ -57,6 +57,7 @@
 
       <section aria-labelledby="operators-title">
         <h2 id="operators-title">Operadores</h2>
+        <p>Asigna un rol a cada operador por radio. El PIN de administración local gestiona estas asignaciones.</p>
         <ul id="operators"></ul>
         <label for="op-callsign">Indicativo</label>
         <input id="op-callsign" type="text" maxlength="16" autocomplete="off">
@@ -72,6 +73,8 @@
         <button id="invite-go" type="button">Crear invitación</button>
         <div id="invite-result" hidden>
           <p><strong>Este enlace es secreto.</strong> Sirve para dar de alta un cliente durante 5 minutos. No lo compartas ni lo guardes.</p>
+          <p>Escanea el c&oacute;digo con el cliente de RadiCodex y confirma el alta en esta p&aacute;gina.</p>
+          <img id="invite-qr" alt="C&oacute;digo QR de invitaci&oacute;n privada">
           <code id="invite-link" translate="no"></code>
         </div>
         <h3>Altas pendientes</h3>
@@ -80,13 +83,45 @@
 
       <section aria-labelledby="radios-title">
         <h2 id="radios-title">Radios</h2>
-        <p>Una radio nueva no tiene permisos para nadie hasta que se los des. Después de añadirla, configúrala en la estación y reinicia.</p>
+        <p>El alta guarda el modelo y su conexi&oacute;n. Las radios nuevas requieren permisos. Los cambios se aplican al reiniciar el agente.</p>
         <ul id="radios"></ul>
         <label for="radio-id">Identificador de la radio</label>
         <input id="radio-id" type="text" maxlength="64" autocomplete="off" spellcheck="false" translate="no">
         <label id="radio-station-label" for="radio-station" hidden>Estación</label>
         <select id="radio-station" hidden></select>
-        <button id="radio-add" type="button">Añadir radio</button>
+        <label for="radio-maker">Fabricante</label>
+        <select id="radio-maker"></select>
+        <label for="radio-family">Familia</label>
+        <select id="radio-family"></select>
+        <label for="radio-profile">Modelo</label>
+        <select id="radio-profile"></select>
+        <p id="radio-profile-info" aria-live="polite"></p>
+        <label for="radio-transport">Conexión CAT</label>
+        <select id="radio-transport">
+          <option value="usb">USB / puerto serie</option>
+          <option value="bridge">LAN / puente rigctld</option>
+        </select>
+        <div id="radio-usb-fields">
+          <label for="radio-port">Puerto COM o dispositivo serie del agente</label>
+          <input id="radio-port" list="radio-ports" maxlength="200" autocomplete="off" spellcheck="false" placeholder="COM5">
+          <datalist id="radio-ports"></datalist>
+          <label for="radio-detected-port">Puertos detectados</label>
+          <select id="radio-detected-port"><option value="">Detecta los puertos para elegir uno</option></select>
+          <button id="radio-detect" type="button">Detectar puertos</button>
+          <label for="radio-baud">Velocidad CAT (baud)</label>
+          <select id="radio-baud"></select>
+        </div>
+        <div id="radio-lan-fields" hidden>
+          <label for="radio-host">Dirección IPv4 o localhost del puente CAT</label>
+          <input id="radio-host" maxlength="253" autocomplete="off" spellcheck="false" placeholder="192.168.1.25">
+          <label for="radio-lan-port">Puerto TCP del puente CAT</label>
+          <input id="radio-lan-port" type="number" min="1" max="65535" step="1" placeholder="4532">
+          <p>Introduce la direcci&oacute;n del servidor rigctld o compatible. En Icom puede ser el puente de wfview. Para un SDR, usa el puente CAT del software que lo controla.</p>
+        </div>
+        <label for="radio-audio">Entrada de audio RX del agente (opcional)</label>
+        <input id="radio-audio" maxlength="128" autocomplete="off" spellcheck="false">
+        <button id="radio-add" type="button">Guardar radio</button>
+        <button id="radio-new" type="button" hidden>Nueva radio</button>
       </section>
 
       <section aria-labelledby="clients-title">

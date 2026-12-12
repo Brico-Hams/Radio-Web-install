@@ -429,7 +429,7 @@ async function handleRigctldLine(rig, line) {
 // SPDX-FileCopyrightText: Hamlib contributors (Xiegu backend: Michael Black W9MDB, Hamlib Team)
 // SPDX-License-Identifier: LGPL-2.1-or-later
 // Per-model address, rates and limits are copied from the xiegu.c capability structs (x6100_priv_caps, g90_priv_caps, x108g_priv_caps).
-// The G106 has no Hamlib model, so it has no address here: pendiente de fuente.
+// The G106 CI-V address and speed come from the G106 user manual (CAT section).
 const CIV = Object.freeze({ PREAMBLE: 0xfe, EOM: 0xfd, CONTROLLER: 0xe0, ACK: 0xfb, NAK: 0xfa, BROADCAST: 0x00 });
 const CIV_CMD = Object.freeze({ RD_FREQ: 0x03, RD_MODE: 0x04, SET_FREQ: 0x05, SET_MODE: 0x06, SET_VFO: 0x07, SPLIT: 0x0f, SQSM: 0x15, PTT: 0x1c });
 const CIV_SUB = Object.freeze({ S_METER: 0x02, SWR: 0x12, PTT: 0x00, TUNER: 0x01, VFO_A: 0x00, VFO_B: 0x01, SPLIT_OFF: 0x00, SPLIT_ON: 0x01 });
@@ -444,6 +444,7 @@ const STR_CAL_X6100 = Object.freeze([[0, -54], [120, 0], [241, 60]]);
 const SWR_CAL = Object.freeze([[0, 1.0], [48, 1.5], [80, 2.0], [120, 3.0], [240, 6.0]]);
 
 const XIEGU_MODELS = Object.freeze({
+  "xiegu-g106": Object.freeze({ hamlibModel: null, address: 0x70, modeFilter: 1, baudMin: 19200, baudMax: 19200, strCal: null, tuner: false, split: false }),
   "xiegu-g90": Object.freeze({ hamlibModel: 3088, address: 0x88, baudMin: 19200, baudMax: 19200, strCal: STR_CAL_X108G, tuner: true, split: true, maxRitHz: 500, ids: [0x0070, 0x0090] }),
   "xiegu-x6100": Object.freeze({ hamlibModel: 3087, address: 0xa4, baudMin: 300, baudMax: 19200, strCal: STR_CAL_X6100, tuner: false, split: false, maxRitHz: 9999, ids: [0x6100, 0x00a4] }),
   "xiegu-x5105": Object.freeze({ hamlibModel: 3089, address: 0x70, baudMin: 300, baudMax: 19200, strCal: STR_CAL_X108G, tuner: false, split: true, maxRitHz: 9999, ids: [] })
@@ -558,7 +559,9 @@ class XieguCivRig {
 
   async setMode(mode) {
     if (!(mode in CIV_MODE_CODES)) throw new NativeCatError(`mode ${mode} not available`, "unsupported");
-    await this.ack([CIV_CMD.SET_MODE], [CIV_MODE_CODES[mode]]);
+    const data = [CIV_MODE_CODES[mode]];
+    if (this.model.modeFilter !== undefined) data.push(this.model.modeFilter);
+    await this.ack([CIV_CMD.SET_MODE], data);
     if ((await this.getMode()) !== mode) throw new NativeCatError("mode not confirmed", "unconfirmed");
   }
 
@@ -575,9 +578,10 @@ class XieguCivRig {
 
   // Raw 0-255 S-meter (15 02) and its dB-over-S9 value from the Hamlib calibration of the model.
   async getStrengthRaw() { return civMeterRaw((await this.query([CIV_CMD.SQSM, CIV_SUB.S_METER], [CIV_CMD.SQSM, CIV_SUB.S_METER])).subarray(1)); }
-  async getStrength() { return calInterpolate(this.model.strCal, await this.getStrengthRaw()); }
+  async getStrength() { return this.model.strCal ? calInterpolate(this.model.strCal, await this.getStrengthRaw()) : null; }
 
   async getSwr() {
+    if (this.model.hamlibModel === null) return null;
     return calInterpolate(SWR_CAL, civMeterRaw((await this.query([CIV_CMD.SQSM, CIV_SUB.SWR], [CIV_CMD.SQSM, CIV_SUB.SWR])).subarray(1)));
   }
 
@@ -590,7 +594,11 @@ class XieguCivRig {
       throw error;
     }
   }
-  async getPtt() { return (await this.query([CIV_CMD.PTT, CIV_SUB.PTT], [CIV_CMD.PTT, CIV_SUB.PTT]))[1] === 1; }
+  async getPtt() {
+    const data = await this.query([CIV_CMD.PTT, CIV_SUB.PTT], [CIV_CMD.PTT, CIV_SUB.PTT]);
+    if (data.length !== 2 || (data[1] !== 0 && data[1] !== 1)) throw new NativeCatError("invalid PTT reply");
+    return data[1] === 1;
+  }
 
   // Built-in ATU (xiegu.c G90_FUNCS RIG_FUNC_TUNER, 1C 01): G90 only. Starting a tune keys the radio, so it needs allowTx;
   // the time cap and SWR trip live in the agent, and stopping (data 00) is never gated.
@@ -605,7 +613,7 @@ class XieguCivRig {
   }
 }
 
-// nativeProtocol (data/remote-station-catalog.json) -> rig class. Xiegu CI-V needs options.radio (a sourced model); the G106 has no sourced address.
+// nativeProtocol (data/remote-station-catalog.json) -> rig class. Xiegu CI-V needs options.radio (a sourced model).
 const NATIVE_RIGS = Object.freeze({ "quansheng-cat": QuanshengRig, "yaesu-five-byte": YaesuFiveByteRig, "kenwood-th-d75": Th75Rig, "xiegu-civ": XieguCivRig });
 
 function createNativeRig(nativeProtocol, transport, options) {

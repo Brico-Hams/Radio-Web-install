@@ -369,7 +369,7 @@ La matrice `data/remote-feature-parity.json` elenca ogni radio del catalogo remo
 | Kenwood TS-590SG | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ |
 | Kenwood TS-890S | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | Kenwood TS-990S | usb | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ |
-| Kenwood TH-D75 | usb | ◐ | ✖ | ◐ | ✖ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
+| Kenwood TH-D75 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | Yaesu FT-710 | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ |
 | Yaesu FT-991A | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ |
 | Yaesu FTDX10 | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ |
@@ -386,22 +386,23 @@ La matrice `data/remote-feature-parity.json` elenca ogni radio del catalogo remo
 | Yaesu FTDX5000 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | Yaesu FTDX9000 | usb | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | Yaesu FTX-1 | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
-| Yaesu FT-817 / FT-817ND | usb | ◐ | ◐ | ◐ | ✖ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
-| Yaesu FT-818ND | usb | ◐ | ◐ | ◐ | ✖ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
-| Yaesu FT-857 / FT-857D | usb | ◐ | ◐ | ◐ | ✖ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
-| Yaesu FT-897 / FT-897D | usb | ◐ | ◐ | ◐ | ✖ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
+| Yaesu FT-817 / FT-817ND | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FT-818ND | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FT-857 / FT-857D | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FT-897 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FT-897D | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | Elecraft K3S | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | Elecraft K4 | usb/lan/wifi | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | QRP Labs QMX / QMX+ | usb | ✔ | ◐ | ✔ | ◐ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | QRP Labs QCX / QDX | usb | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ |
 | DL2MAN (tr)uSDX | usb | ✔ | ◐ | ✔ | ◐ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | Hermes Lite 2 Hermes Lite 2 | lan | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
-| Xiegu G90 / G90S | usb | ◐ | ◐ | ✖ | ◐ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
-| Xiegu X6100 | usb | ◐ | ◐ | ✖ | ◐ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
+| Xiegu G90 / G90S | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Xiegu X6100 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | Xiegu X6200 | usb | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
-| Xiegu X5105 | usb | ◐ | ◐ | ✖ | ◐ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
-| Xiegu G106 / G106C | usb | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
-| Quansheng UV-K5 / UV-K1 (BricoHams Satellite, F4HWN) | usb | ◐ | ✖ | ◐ | ✖ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
+| Xiegu X5105 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Xiegu G106 / G106C | usb | ◐ | ✖ | – | ✖ | – | – | ✔ | – | ✔ | ✔ | – | ✖ |
+| Quansheng UV-K5 / UV-K1 (BricoHams Satellite, F4HWN) | usb | ◐ | ✖ | – | ✖ | – | – | ✔ | – | ✔ | ✔ | – | ✖ |
 | `android-opengd77` | Android | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✔ | ✖ | ✖ |
 | `android-rt950` | Android | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✔ | ✖ | ✖ |
 | `android-rt950-ferrite` | Android | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✔ | ✖ | ✖ |
@@ -588,4 +589,46 @@ Dalla fase 2a, una stazione v2 può avere **più apparati** e il PC può servire
 - **Cosa fa l’amministratore** (pagina locale, solo sul PC della stazione, con il PIN): revocare il controllo di un apparato (rilasciando prima il PTT), sbloccare un apparato dopo aver confermato la ricezione, marcare o smarcare un apparato come «fisicamente disconnesso» (solo in memoria) e impostare le risorse di ogni apparato. Nulla di tutto questo attiva la TX.
 - **Primo PIN.** Per crearlo serve un codice monouso che appare nella console del PC e nel file `admin-setup-code.txt` della cartella di configurazione (può leggerlo solo il tuo utente). Cinque codici errati lo invalidano e ne viene generato un altro.
 - **Audio.** Ogni client riceve un solo audio alla volta, dall’apparato che sceglie e solo se ha il permesso di ascolto.
-- **Client.** Desktop e Android continuano a usare un apparato per stazione; la scelta dell’apparato dai client arriverà con il quadro comandi (fase 2b).
+- **Client.** Dal desktop, apri **Radio** nella stazione abbinata e scegli una delle radio assegnate.
+  Questa selezione è stata verificata con il client desktop emulato. Android richiede una verifica propria.
+- **Assegnazione.** In **Amministrazione → Operatori**, scegli per stazione e radio tra **Nessun accesso**, **Ascolto** e
+  **Controllo RX**, e salva. L’amministratore locale gestisce i ruoli con il suo PIN. Ogni operatore applica la stessa
+  politica su tutti i suoi client. Le radio aggiunte richiedono un’assegnazione esplicita. I permessi esistenti vengono
+  conservati. L’agente filtra le radio prima di mostrarle e verifica il ruolo prima di eseguire comandi CAT.
+  Consulta la [matrice QA e lo stato delle richieste](../../QA-RADICODEX-2026-12-09.md).
+
+### Ponte CAT per G106 e Quansheng
+
+Per il G106 e gli UV-K5/UV-K1 con CAT v1/v2, esegui il ponte sullo stesso computer dell’agente. Installa la dipendenza di Node con `npm install --no-save --package-lock=false serialport` se manca nella tua copia.
+
+```powershell
+node scripts/native-rigctld.cjs xiegu-g106 COM5 4542
+node scripts/native-rigctld.cjs quansheng-uv-k5 COM6 4543 --usb-cdc
+```
+
+Esegui ogni comando nella propria console se vuoi usare entrambi gli apparati contemporaneamente. Usa `--usb-cdc` con la porta USB CDC del Quansheng. Con un adattatore seriale convenzionale, ometti questa opzione.
+
+In Amministrazione → Radio, scegli l’apparato e seleziona **LAN / ponte rigctld**. Inserisci `127.0.0.1:4542` per il G106 o `127.0.0.1:4543` per il Quansheng. Salva la configurazione e riavvia l’agente. Il ponte supporta la sintonia in ricezione, la lettura del PTT e, sul G106, la selezione del modo. Il PTT remoto resta disabilitato. La variante G106C è in attesa di verifica fisica.
+
+Il profilo QMX/QMX+ interroga l’identificatore del firmware con il comando CAT di lettura `VN` alla connessione. Se l’apparato risponde, l’identificatore compare accanto al modello nella console. L’interrogazione è riportata nel [manuale CAT di QRP Labs](https://www.qrp-labs.com/images/qmx/manuals/cat_1_03_000.pdf).
+
+Per il TH-D75, verifica che `rigctl -l` elenchi il modello 2059. Hamlib 4.7.2 non lo include. Le build del ramo Hamlib-4.7 che incorporano già il driver lo elencano.
+
+### Inventario CAT di Hamlib
+
+In **Amministrazione → Radio**, filtra per produttore e famiglia e scegli il modello. In seriale, usa **Rileva porte** per scegliere la COM o scrivi il suo percorso. Regola la velocità CAT in modo che corrisponda all’apparato. Per la LAN, indica l’IPv4 e la porta TCP di un ponte compatibile con rigctld. L’IP nativo di una radio richiede un ponte che parli il suo protocollo.
+
+Le voci importate da Hamlib mostrano le capacità dichiarate dal binario. I simulatori, i dispositivi con trasporti che richiedono un adattatore aggiuntivo e i modelli senza lettura CAT confermata compaiono nell’inventario con l’inserimento disabilitato. Il permesso di trasmissione si gestisce separatamente.
+
+L’inventario distribuito si genera con i seguenti comandi dalla radice del progetto. Sostituisci il percorso del binario in base alla tua installazione. L’audit elenca i modelli e interroga le loro capacità, senza aprire la porta CAT.
+
+```powershell
+node scripts/audit-wsjtx-radios.cjs 'C:\HamRadio\wsjtx\bin\rigctl-wsjtx.exe' > docs/WSJTX-3.0.2-RadiCodex.csv
+node scripts/import-local-hamlib-radios.cjs
+```
+
+### Abbinamento privato tramite Tor
+
+Requisito della stazione remota. L’agente deve creare e supervisionare un servizio onion v3 con autorizzazione client X25519 e generare un invito QR per quell’indirizzo. Il client Android deve importare l’invito e connettersi tramite Tor. L’invito deve scadere e l’autorizzazione deve poter essere revocata per client.
+
+La prova di consegna deve essere fatta da un client fuori dalla LAN. Il QR Tor va mostrato solo quando il servizio onion è pronto. L’invito LAN attuale appartiene a un flusso diverso e non soddisfa questa prova.

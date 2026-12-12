@@ -505,7 +505,10 @@ function createRemoteAgent(options = {}) {
   const pollMs = options.pollMs ?? 250;
   const host = access ? lan.address : options.host || "127.0.0.1";
   const radioScope = SCOPES.includes(options.radioScope) ? options.radioScope : "none";
-  const cat = options.radioCat || null;
+  const canSetMode = options.radio?.setMode !== false && options.radio?.nativeProtocol !== "quansheng-cat";
+  const canReadMode = options.radio?.getMode !== false && options.radio?.nativeProtocol !== "quansheng-cat";
+  const profileCat = options.radioCat || null;
+  const cat = profileCat?.protocol === "qmx" ? null : profileCat;
   const swrLimit = options.swrLimit ?? config.swrLimit ?? 3;
   const swrRawLimit = options.swrRawLimit ?? config.swrRawLimit ?? cat?.swrRawLimit ?? 100;
   const meterMs = options.meterMs ?? 400;
@@ -602,11 +605,11 @@ function createRemoteAgent(options = {}) {
       socketFactory: options.socketFactory,
       reconnectMs: options.reconnectMs,
       timeoutMs: options.rigTimeoutMs,
-      rawAllow: catAllowList(cat),
+      rawAllow: catAllowList(profileCat),
       rawMatchers: options.radioId === "yaesu-ftx-1" && cat ? [radioSettings.EX_RAW_MATCHER] : [],
       rawIdleMs: options.rawIdleMs,
       // Last check, when each command is written: in v2, only known receive commands and stops do not need the gate.
-      authorize: v2 ? line => { if (!isReceiveLine(line, cat)) assertTx(); } : null
+      authorize: v2 ? line => { if (!isReceiveLine(line, profileCat)) assertTx(); } : null
     }));
 
   const rig = {
@@ -710,7 +713,8 @@ function createRemoteAgent(options = {}) {
       smeter: rig.smeter,
       levels: { ...rig.levels },
       funcs: { ...rig.funcs },
-      caps: capsView(),
+      caps: canSetMode ? capsView() : { ...capsView(), setMode: false },
+      ...(profileCat?.firmware ? { firmware: rig.firmware ?? null } : {}),
       txSeconds: rig.ptt ? Math.max(0, Math.floor((now() - txStart) / 1000)) : 0,
       tx: rig.ptt && tx ? { ...tx, fraction: { ...tx.fraction } } : null,
       txAlert: swrTripped ? "swr" : null,
@@ -1134,9 +1138,11 @@ function createRemoteAgent(options = {}) {
     else runStop({ tuner, guarded: false }).then(ok => { if (ok) endEmergency(); });
     unreadable.clear();
     meterOff.clear();
+    rig.firmware = undefined;
     detectCaps().finally(() => schedulePoll(0));
   });
   client.on("disconnect", () => {
+    rig.firmware = undefined;
     if (agentKeyed()) keyedBeforeDrop = true;
     if (radioRole && radioState !== "blocked") radioState = "offline";
     cwGuard.stop();
@@ -1464,9 +1470,17 @@ function createRemoteAgent(options = {}) {
     const covered = changesSent;
     try {
       rig.freq = await client.getFreq();
-      const mode = await client.getMode();
-      rig.mode = mode.mode;
-      rig.passband = mode.passband;
+      if (canReadMode) {
+        try {
+          const mode = await client.getMode();
+          rig.mode = mode.mode;
+          rig.passband = mode.passband;
+        } catch (error) {
+          if (error.code !== -11 && error.code !== -4) throw error;
+          rig.mode = null;
+          rig.passband = null;
+        }
+      }
       if (covered === changesSent) {
         changesRead = covered;
         if (wantedFreq && rig.freq !== wantedFreq.value && rig.freq === wantedFreq.before) notify("La radio no ha cambiado de frecuencia. Comprueba si está en una memoria o bloqueada.");
@@ -1491,6 +1505,11 @@ function createRemoteAgent(options = {}) {
         } catch (error) { if (typeof error.code !== "number") throw error; }
       }
       if (pollCount % 4 === 2 && !controlsBusy()) await pollControls();
+      if (profileCat?.firmware && rig.firmware === undefined && !controlsBusy()) {
+        // QRP Labs CAT manual, VN: read the reported firmware identifier once per CAT connection.
+        const reply = await client.sendRaw(profileCat.firmware, { read: true, timeoutMs: 400, abandon: true }).catch(() => null);
+        if (client.connected) rig.firmware = /^VN([0-9]+_[0-9]+_[0-9]+QMX(?:\+)?);?$/.exec(reply || "")?.[1] ?? null;
+      }
     } catch (error) {
       if (typeof error.code === "number") log(`rigctld: ${error.message}`);
     } finally {
@@ -1819,6 +1838,9 @@ function createRemoteAgent(options = {}) {
           break;
         }
         case "mode":
+          if (!canSetMode) {
+            return { status: 501, body: { error: "La radio no admite cambiar el modo mediante este perfil CAT." } };
+          }
           changesSent += 1;
           await client.setMode(command.value, command.passband);
           rig.mode = command.value;

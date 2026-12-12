@@ -58,7 +58,8 @@
   const params = new URLSearchParams(location.hash.slice(1));
   // "#v=2" with no token: the Android app hands the v2 session over with window.radicodexSession(). It is kept in
   // memory only, never in the URL or in storage, and replaced in place when Android renews it.
-  const sessionFromApp = params.get("v") === "2" && !params.has("token");
+  const desktopProxy = /^\/remote-client\/agt_[0-9a-f]{16}\/$/.test(location.pathname);
+  const sessionFromApp = params.get("v") === "2" && !params.has("token") && !desktopProxy;
   if (params.get("token")) sessionStorage.setItem(TOKEN_KEY, params.get("token"));
   // "fp" (certificate fingerprint) is only for the Android app; the browser just drops it.
   if (params.has("token") || params.has("fp")) history.replaceState(null, "", location.pathname + location.search);
@@ -128,8 +129,68 @@
   const ALIVE_LIMIT_MS = 6000;
   const LATENCY_TIMEOUT_MS = 2500; // shorter than the 3 s between probes, so they never pile up
 
+  let radioId = new URLSearchParams(location.search).get("radio");
+
+  async function bindRadioSelector() {
+    if (!sessionFromApp && !desktopProxy) return true;
+    const { stations } = await api("api/v2/stations");
+    const selector = $("console-radio");
+    for (const station of stations) {
+      const group = document.createElement("optgroup");
+      group.label = station.name;
+      for (const id of station.radios) {
+        const option = document.createElement("option");
+        option.value = id;
+        option.textContent = id;
+        group.append(option);
+      }
+      selector.append(group);
+    }
+    if (!selector.options.length) {
+      notify("No tienes radios asignadas.");
+      return false;
+    }
+    if (!radioId) {
+      radioId = selector.options[0].value;
+      history.replaceState(null, "", radioPageUrl(radioId));
+    }
+    selector.value = radioId;
+    $("console-radio-picker").hidden = false;
+    selector.addEventListener("change", async () => {
+      if (view.wantPtt || view.ptt || view.state?.tune) {
+        selector.value = radioId;
+        notify("Detén la transmisión o la sintonización antes de cambiar de radio.");
+        return;
+      }
+      const selected = selector.value;
+      selector.disabled = true;
+      try {
+        if (view.state?.operator === "me") await api("api/v2/control/release", { method: "POST" });
+        location.assign(radioPageUrl(selected));
+      } catch (error) {
+        selector.value = radioId;
+        selector.disabled = false;
+        notify(error.message);
+      }
+    });
+    return true;
+  }
+
+  function radioPageUrl(id) {
+    const url = new URL(location.href);
+    url.searchParams.set("radio", id);
+    if (sessionFromApp) url.hash = "v=2";
+    return url.href;
+  }
+  function radioRoute(path) {
+    if (!radioId || path === "api/v2/stations") return path;
+    const url = new URL(path, location.href);
+    url.searchParams.set("radio", radioId);
+    return url.href;
+  }
+
   async function api(path, options = {}) {
-    const response = await fetch(path, {
+    const response = await fetch(radioRoute(path), {
       ...options,
       headers: { Authorization: `Bearer ${token}`, "X-Client-Id": clientId, ...(options.body ? { "Content-Type": "application/json" } : {}) }
     });
@@ -260,7 +321,7 @@
   }
 
   function setFrequency(hz) {
-    if (view.locked || view.ptt) return;
+    if (view.locked || view.ptt || view.state?.controlAllowed === false) return;
     const next = Math.min(FREQ_MAX, Math.max(FREQ_MIN, hz));
     view.freqTarget = next;
     view.freqLockUntil = Date.now() + 800;
@@ -340,12 +401,12 @@
     const target = loadBand(key);
     clearTimeout(view.freqTimer);
     view.freqTarget = null;
-    if (view.state?.mode !== target.mode && !(await run({ cmd: "mode", value: target.mode, passband: 0 }))) return;
+    if (view.state?.caps?.setMode !== false && view.state?.mode !== target.mode && !(await run({ cmd: "mode", value: target.mode, passband: 0 }))) return;
     await run({ cmd: "freq", value: target.freq });
   }
 
   function pickMode(button) {
-    if (view.locked) return;
+    if (view.locked || view.state?.caps?.setMode === false) return;
     let mode = button.dataset.mode;
     if (mode === "DATA") mode = ["LSB", "PKTLSB"].includes(view.state?.mode) ? "PKTLSB" : "PKTUSB";
     run({ cmd: "mode", value: mode, passband: 0 });
@@ -353,7 +414,7 @@
 
   function pickFilter(button) {
     const widths = FILTERS[FILTER_GROUP[view.state?.mode]];
-    if (view.locked || !widths) return;
+    if (view.locked || !widths || view.state?.caps?.setMode === false) return;
     run({ cmd: "mode", value: view.state.mode, passband: widths[Number(button.dataset.filter)] });
   }
 
@@ -388,7 +449,7 @@
     const started = performance.now();
     let ms = null;
     try {
-      await fetch("api/heartbeat", {
+      await fetch(radioRoute("api/heartbeat"), {
         method: "POST", cache: "no-store", body: "{}", signal: AbortSignal.timeout(LATENCY_TIMEOUT_MS),
         headers: { Authorization: `Bearer ${token}`, "X-Client-Id": clientId, "Content-Type": "application/json" }
       });
@@ -545,15 +606,17 @@
     const state = view.state;
     const online = view.linkUp && Boolean(state?.connected);
     const other = state?.operator === "other";
-    const free = online && !other;
+    const free = online && !other && state?.controlAllowed !== false;
     const tuning = free && !view.locked && !view.ptt && !state.ptt;
     const txOff = state?.txEnabled === false;
     $("ptt").disabled = !free || view.locked || txOff;
     $("freq").classList.toggle("locked", view.locked);
     $("tuner").classList.toggle("locked", view.locked || !tuning);
-    for (const button of document.querySelectorAll("#bands button, #modes button, #step-up, #step-down")) button.disabled = !tuning;
+    for (const button of document.querySelectorAll("#bands button, #step-up, #step-down")) button.disabled = !tuning;
+    const modeReady = tuning && state?.caps?.setMode !== false;
+    for (const button of document.querySelectorAll("#modes button")) button.disabled = !modeReady;
     const widths = FILTERS[FILTER_GROUP[state?.mode]];
-    for (const button of document.querySelectorAll("#filters button")) button.disabled = !tuning || !widths;
+    for (const button of document.querySelectorAll("#filters button")) button.disabled = !modeReady || !widths;
     const levels = state?.levels || {};
     const caps = state?.caps || { level: {}, func: {} };
     for (const name of Object.keys(LEVEL_KEYS)) renderSlider(name, state || {}, free);
@@ -688,7 +751,8 @@
     $("tuner").setAttribute("aria-valuenow", String(known ? state.freq : FREQ_MIN));
     $("tuner").setAttribute("aria-valuetext", known ? `${formatHz(state.freq)} Hz` : "--");
 
-    setText($("rig-model"), state.caps?.model || "Radio");
+    const model = state.caps?.model || "Radio";
+    setText($("rig-model"), state.firmware ? `${model} · ${state.firmware}` : model);
     const tuning = Boolean(state.tune);
     setText($("rig-mode"), state.mode ? `${modeLabel(state.mode)} \u00b7 ${filterText(state.passband)}` : "-- \u00b7 --");
     $("rig-tune").hidden = !tuning;
@@ -799,7 +863,7 @@
   function pttSendOff() {
     clearInterval(view.heartbeat);
     view.heartbeat = null;
-    fetch("api/cmd", {
+    fetch(radioRoute("api/cmd"), {
       method: "POST", keepalive: true,
       headers: { Authorization: `Bearer ${token}`, "X-Client-Id": clientId, "Content-Type": "application/json" },
       body: JSON.stringify(keyed({ cmd: "ptt", value: false }))
@@ -961,7 +1025,7 @@
   }
 
   function audioSocketUrl() {
-    const url = new URL("api/audio", location.href);
+    const url = new URL(radioRoute("api/audio"), location.href);
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
     return url.href;
   }
@@ -1122,7 +1186,7 @@
 
   async function ensureMic() {
     if (audio.mic) return audio.mic;
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } });
     const source = audio.ctx.createMediaStreamSource(stream);
     const node = new AudioWorkletNode(audio.ctx, "radio-mic", { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 1, channelCountMode: "explicit" });
     node.port.onmessage = event => {
@@ -1672,7 +1736,7 @@
 
   function connectEvents() {
     view.events?.close();
-    const source = new EventSource(`api/events?token=${encodeURIComponent(token)}&cid=${encodeURIComponent(clientId)}`);
+    const source = new EventSource(radioRoute(`api/events?token=${encodeURIComponent(token)}&cid=${encodeURIComponent(clientId)}`));
     view.events = source;
     // Stays null until the agent sends a first "alive", so an older agent is never taken for a dead link.
     const alive = () => { if (view.aliveAt !== null) view.aliveAt = performance.now(); };
@@ -1870,6 +1934,12 @@
     if (!token && sessionFromApp) await new Promise(resolve => { waitingForSession = resolve; });
     if (!token) {
       notify("Falta el token. Abre la direccion completa que muestra el agente (con #token=...).");
+      return;
+    }
+    try {
+      if (!(await bindRadioSelector())) return;
+    } catch (error) {
+      notify(error.message);
       return;
     }
     $("step-up").addEventListener("click", () => changeFreq(stepSize()));

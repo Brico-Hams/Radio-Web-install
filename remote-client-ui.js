@@ -52,8 +52,8 @@
   }
 
   // The console opens in a new tab with the local key in the fragment, which is never sent to a server.
-  function openConsole(agentId) {
-    window.open(`remote-client/${agentId}/#token=${encodeURIComponent(key)}&v=2`, "_blank", "noopener");
+  function openConsole(agentId, radio) {
+    window.open(`remote-client/${agentId}/?radio=${encodeURIComponent(radio)}#token=${encodeURIComponent(key)}&v=2`, "_blank", "noopener");
   }
 
   async function refresh() {
@@ -65,7 +65,19 @@
       const item = el("li");
       const name = station.host ? `${station.host}:${station.port}` : station.agentId;
       item.append(el("span", name, { translate: "no" }), el("span", STATES[station.state] || station.state, { class: "admin-badge" }));
-      if (station.state === "active") item.append(button("Abrir", async () => openConsole(station.agentId), `Abrir ${name}`));
+      if (station.state === "active") {
+        const choices = el("div");
+        item.append(button("Radios", async () => {
+          const { stations: available } = await api("GET", `remote-client/${station.agentId}/api/v2/stations`);
+          choices.replaceChildren();
+          for (const group of available) {
+            for (const radio of group.radios) {
+              choices.append(button(`${group.name} · ${radio}`, () => openConsole(station.agentId, radio)));
+            }
+          }
+          if (!choices.childElementCount) choices.textContent = "No tienes radios asignadas.";
+        }, `Radios de ${name}`), choices);
+      }
       if (station.state === "pending") {
         item.append(el("span", station.number, { translate: "no", class: "admin-number" }),
           button("Comprobar alta", async () => {

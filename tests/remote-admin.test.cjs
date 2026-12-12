@@ -212,6 +212,11 @@ test("an invitation link appears only in the answer that creates it, and enrolme
   assert.equal(invite.status, 200);
   assert.equal(invite.headers["cache-control"], "no-store");
   assert.match(invite.json.link, /^radicodex-remote:\/\/pair\?v=2&host=127\.0\.0\.1&port=\d+#spki=[^&]+&agent=agt_[0-9a-f]{16}&invite=inv_[0-9a-f]{16}&code=[A-Za-z0-9_-]{22}$/);
+  const qr = require("../remote-qr-vendor.cjs")(0, "M");
+  qr.addData(invite.json.link);
+  qr.make();
+  assert.equal(invite.json.qr, qr.createDataURL(4, 16));
+  assert.equal(invite.headers["cache-control"], "no-store");
   const code = invite.json.link.split("code=")[1];
   for (const route of ["/api/admin/access", "/api/admin/enrollments", "/api/admin/state"]) {
     assert.ok(!(await adm.call("GET", route, { cookie })).text.includes(code), `${route} shows the code`);

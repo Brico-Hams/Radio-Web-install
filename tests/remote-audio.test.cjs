@@ -252,6 +252,7 @@ test("ffmpeg arguments: device input per platform, opus voip 24k 20 ms, single p
   assert.equal(win.filter(arg => arg === "-i").length, 1);
   assert.deepEqual(audio.playbackArgs("hw:2", "linux").slice(-3), ["-f", "alsa", "hw:2"]);
   assert.ok(audio.playbackArgs("x", "win32").join(" ").endsWith("-f s16le pipe:1"));
+  assert.ok(!audio.playbackArgs("x", "win32").includes("nobuffer"));
   assert.equal(audio.parseRmsLine("[Parsed_ametadata_2 @ 0x1] lavfi.astats.Overall.RMS_level=-42.37"), -42.4);
   assert.equal(audio.parseRmsLine("lavfi.astats.Overall.RMS_level=-inf"), -120);
   assert.equal(audio.parseRmsLine("frame=1 size=0"), null);

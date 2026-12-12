@@ -41,7 +41,7 @@ function isReceiveLine(line, cat = null) {
   const raw = /^W ([A-Z0-9]+); ([;0])$/.exec(line);
   if (!raw || !cat) return false;
   const allowed = raw[2] === ";"
-    ? [cat.txState, cat.power, cat.status, cat.tuner?.read, ...Object.values(cat.meters || {})]
+    ? [cat.txState, cat.power, cat.status, cat.firmware, cat.tuner?.read, ...Object.values(cat.meters || {})]
     : [cat.txOff, cat.tuner?.atas?.stop, cat.tuner?.internal?.stop, cat.tuner?.internal?.off];
   return allowed.includes(raw[1]);
 }

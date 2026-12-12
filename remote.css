@@ -279,6 +279,9 @@ button.ptt::before{content:none}
 .admin ul { list-style: none; padding: 0; display: grid; gap: .6rem; }
 .admin li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .admin li label { margin-top: 0; font-weight: 400; }
+.admin-radio-roles { flex: 1 1 100%; min-width: 0; display: grid; gap: .5rem; border: 1px solid currentColor; border-radius: .4rem; }
+.admin-radio-roles > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.admin-radio-roles label { overflow-wrap: anywhere; }
 .admin .admin-badge { padding: .1rem .5rem; border-radius: 1rem; font-size: .85em; background: color-mix(in srgb, currentColor 12%, transparent); }
 .admin code { overflow-wrap: anywhere; padding: .5rem; display: block; background: color-mix(in srgb, currentColor 8%, transparent); border-radius: .4rem; }
 .admin #admin-status:empty { display: none; }

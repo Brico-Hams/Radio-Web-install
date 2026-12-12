@@ -370,7 +370,7 @@ La matriz `data/remote-feature-parity.json` lista cada radio del catalogo remoto
 | Kenwood TS-590SG | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ |
 | Kenwood TS-890S | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | Kenwood TS-990S | usb | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ |
-| Kenwood TH-D75 | usb | ◐ | ✖ | ◐ | ✖ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
+| Kenwood TH-D75 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | Yaesu FT-710 | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ |
 | Yaesu FT-991A | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ |
 | Yaesu FTDX10 | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ |
@@ -387,22 +387,23 @@ La matriz `data/remote-feature-parity.json` lista cada radio del catalogo remoto
 | Yaesu FTDX5000 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | Yaesu FTDX9000 | usb | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | Yaesu FTX-1 | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
-| Yaesu FT-817 / FT-817ND | usb | ◐ | ◐ | ◐ | ✖ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
-| Yaesu FT-818ND | usb | ◐ | ◐ | ◐ | ✖ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
-| Yaesu FT-857 / FT-857D | usb | ◐ | ◐ | ◐ | ✖ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
-| Yaesu FT-897 / FT-897D | usb | ◐ | ◐ | ◐ | ✖ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
+| Yaesu FT-817 / FT-817ND | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FT-818ND | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FT-857 / FT-857D | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FT-897 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FT-897D | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | Elecraft K3S | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | Elecraft K4 | usb/lan/wifi | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | QRP Labs QMX / QMX+ | usb | ✔ | ◐ | ✔ | ◐ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | QRP Labs QCX / QDX | usb | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ |
 | DL2MAN (tr)uSDX | usb | ✔ | ◐ | ✔ | ◐ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | Hermes Lite 2 Hermes Lite 2 | lan | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
-| Xiegu G90 / G90S | usb | ◐ | ◐ | ✖ | ◐ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
-| Xiegu X6100 | usb | ◐ | ◐ | ✖ | ◐ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
+| Xiegu G90 / G90S | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Xiegu X6100 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | Xiegu X6200 | usb | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
-| Xiegu X5105 | usb | ◐ | ◐ | ✖ | ◐ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
-| Xiegu G106 / G106C | usb | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
-| Quansheng UV-K5 / UV-K1 (BricoHams Satellite, F4HWN) | usb | ◐ | ✖ | ◐ | ✖ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
+| Xiegu X5105 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Xiegu G106 / G106C | usb | ◐ | ✖ | – | ✖ | – | – | ✔ | – | ✔ | ✔ | – | ✖ |
+| Quansheng UV-K5 / UV-K1 (BricoHams Satellite, F4HWN) | usb | ◐ | ✖ | – | ✖ | – | – | ✔ | – | ✔ | ✔ | – | ✖ |
 | `android-opengd77` | Android | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✔ | ✖ | ✖ |
 | `android-rt950` | Android | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✔ | ✖ | ✖ |
 | `android-rt950-ferrite` | Android | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✔ | ✖ | ✖ |
@@ -609,5 +610,46 @@ operador tenga permiso de transmitir. Las paradas (PTT, CW, rotor, accesorios) s
   `admin-setup-code.txt` de la carpeta de configuración (solo lo puede leer tu usuario). Cinco códigos incorrectos lo
   invalidan y se genera otro.
 - **Audio.** Cada cliente recibe un único audio a la vez, del equipo que elija y solo si tiene permiso de escucha.
-- **Clientes.** El escritorio y Android siguen usando un equipo por estación; elegir equipo desde los clientes llegará
-  con el cuadro de mandos (fase 2b).
+- **Clientes.** Desde el escritorio, abre **Radios** en la estación emparejada y elige una de las radios asignadas.
+  Esta selección se comprobó con el cliente de escritorio emulado. Android requiere su propia verificación.
+- **Asignación.** En **Administración → Operadores**, elige por estación y radio entre **Sin acceso**, **Escucha** y
+  **Control RX**, y guarda. El administrador local gestiona los roles con su PIN. Cada operador aplica la misma política
+  en todos sus clientes. Las radios añadidas requieren una asignación explícita. Los permisos existentes se conservan.
+  El agente filtra las radios antes de mostrarlas y comprueba el rol antes de ejecutar órdenes CAT.
+  Consulta la [matriz de QA y el estado de las solicitudes](QA-RADICODEX-2026-12-09.md).
+
+### Puente CAT para G106 y Quansheng
+
+Para el G106 y los UV-K5/UV-K1 con CAT v1/v2, ejecuta el puente en el mismo ordenador que el agente. Instala la dependencia de Node con `npm install --no-save --package-lock=false serialport` si falta en tu copia.
+
+```powershell
+node scripts/native-rigctld.cjs xiegu-g106 COM5 4542
+node scripts/native-rigctld.cjs quansheng-uv-k5 COM6 4543 --usb-cdc
+```
+
+Ejecuta cada comando en su propia consola si quieres usar ambos equipos a la vez. Usa `--usb-cdc` con el puerto USB CDC del Quansheng. Con un adaptador serie convencional, omite esa opción.
+
+En Administración → Radios, elige el equipo y selecciona **LAN / puente rigctld**. Introduce `127.0.0.1:4542` para el G106 o `127.0.0.1:4543` para el Quansheng. Guarda la configuración y reinicia el agente. El puente admite sintonía en recepción, consulta de PTT y, en el G106, selección de modo. El PTT remoto permanece deshabilitado. La variante G106C está pendiente de comprobación física.
+
+El perfil QMX/QMX+ consulta el identificador de firmware con el comando CAT de lectura `VN` al conectar. Si el equipo responde, el identificador aparece junto al modelo en la consola. La consulta figura en el [manual CAT de QRP Labs](https://www.qrp-labs.com/images/qmx/manuals/cat_1_03_000.pdf).
+
+Para el TH-D75, comprueba que `rigctl -l` enumera el modelo 2059. Hamlib 4.7.2 no lo incluye. Las compilaciones de la rama Hamlib-4.7 que ya incorporan el controlador sí lo enumeran.
+
+### Inventario CAT de Hamlib
+
+En **Administración → Radios**, filtra por fabricante y familia y elige el modelo. En serie, usa **Detectar puertos** para elegir el COM o escribe su ruta. Ajusta la velocidad CAT para que coincida con el equipo. Para LAN, indica la IPv4 y el puerto TCP de un puente compatible con rigctld. La IP nativa de una radio requiere un puente que hable su protocolo.
+
+Las entradas importadas de Hamlib muestran las capacidades declaradas por el binario. Los simuladores, los dispositivos con transportes que requieren un adaptador adicional y los modelos sin lectura CAT confirmada aparecen en el inventario con el alta deshabilitada. El permiso de transmisión se gestiona por separado.
+
+El inventario distribuido se genera con los siguientes comandos desde la raíz del proyecto. Sustituye la ruta al binario según tu instalación. La auditoría enumera modelos y consulta sus capacidades, sin abrir el puerto CAT.
+
+```powershell
+node scripts/audit-wsjtx-radios.cjs 'C:\HamRadio\wsjtx\bin\rigctl-wsjtx.exe' > docs/WSJTX-3.0.2-RadiCodex.csv
+node scripts/import-local-hamlib-radios.cjs
+```
+
+### Emparejamiento privado por Tor
+
+Requisito de la estacion remota. El agente debe crear y supervisar un servicio onion v3 con autorizacion de cliente X25519 y generar una invitacion QR para esa direccion. El cliente Android debe importar la invitacion y conectarse por Tor. La invitacion debe caducar y la autorizacion debe poder revocarse por cliente.
+
+La prueba de entrega debe hacerse desde un cliente fuera de la LAN. Solo se debe mostrar el QR Tor cuando el servicio onion este listo. La invitacion LAN actual pertenece a un flujo distinto y no satisface esta prueba.

@@ -44,11 +44,14 @@ public static class WinAudioOut {
   [DllImport("winmm.dll")] static extern uint waveOutPrepareHeader(IntPtr handle, IntPtr header, uint size);
   [DllImport("winmm.dll")] static extern uint waveOutUnprepareHeader(IntPtr handle, IntPtr header, uint size);
   [DllImport("winmm.dll")] static extern uint waveOutWrite(IntPtr handle, IntPtr header, uint size);
+  [DllImport("winmm.dll")] static extern uint waveOutPause(IntPtr handle);
+  [DllImport("winmm.dll")] static extern uint waveOutRestart(IntPtr handle);
   [DllImport("winmm.dll")] static extern uint waveOutReset(IntPtr handle);
   [DllImport("winmm.dll")] static extern uint waveOutClose(IntPtr handle);
 
   const uint WHDR_DONE = 1;
   const int BUFFERS = 8;
+  const int START_BUFFERS = 3;
   const int BUFFER_BYTES = 1920; // 20 ms of 48 kHz mono s16
 
   public static string[] Names() {
@@ -94,7 +97,9 @@ public static class WinAudioOut {
     Stream input = Console.OpenStandardInput();
     byte[] chunk = new byte[BUFFER_BYTES];
     int next = 0;
+    int primed = 0;
     try {
+      bool paused = waveOutPause(handle) == 0;
       while (true) {
         int filled = 0;
         while (filled < BUFFER_BYTES) {
@@ -111,10 +116,15 @@ public static class WinAudioOut {
         WAVEHDR hdr = (WAVEHDR)Marshal.PtrToStructure(headers[next], typeof(WAVEHDR));
         Marshal.Copy(chunk, 0, hdr.lpData, BUFFER_BYTES);
         Marshal.WriteInt32(headers[next], flagsOffset, (int)(Marshal.ReadInt32(headers[next], flagsOffset) & ~WHDR_DONE));
-        waveOutWrite(handle, headers[next], (uint)headerSize);
+        if (waveOutWrite(handle, headers[next], (uint)headerSize) != 0) throw new InvalidOperationException("No se pudo enviar audio al dispositivo.");
+        if (paused && ++primed >= START_BUFFERS) {
+          if (waveOutRestart(handle) != 0) throw new InvalidOperationException("No se pudo iniciar el audio.");
+          paused = false;
+        }
         next = (next + 1) % BUFFERS;
         if (filled < BUFFER_BYTES) break;
       }
+      if (paused && primed > 0 && waveOutRestart(handle) != 0) throw new InvalidOperationException("No se pudo iniciar el audio.");
       // Let the queued buffers finish playing.
       for (int i = 0; i < BUFFERS; i++) {
         int waited = 0;

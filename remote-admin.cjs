@@ -5,6 +5,7 @@
 // unlock after RX is confirmed, the physical-disconnect mark and the resources. It has no route that keys a radio or
 // moves a device: nothing here opens TX.
 const crypto = require("node:crypto");
+const qrCode = require("./remote-qr-vendor.cjs");
 const fs = require("node:fs");
 const http = require("node:http");
 const os = require("node:os");
@@ -343,7 +344,11 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       const access = controller.access?.();
       if (!access) { send(response, 409, { error: "Start the agent to create an invitation", code: "AGENT_STOPPED" }); return; }
       const invite = access.auth.createInvite({ operatorId: body.operatorId });
-      send(response, 200, { inviteId: invite.id, expiresAt: invite.expiresAt, link: pairLink({ ...access, invite }) });
+      const link = pairLink({ ...access, invite });
+      const qr = qrCode(0, "M");
+      qr.addData(link);
+      qr.make();
+      send(response, 200, { inviteId: invite.id, expiresAt: invite.expiresAt, link, qr: qr.createDataURL(4, 16) });
     } },
     "GET /api/admin/enrollments": { auth: true, run: async (request, response) => {
       const access = controller.access?.();
@@ -361,6 +366,36 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       send(response, 200, { ok: true });
     } },
     // Radios of the central (phase 2a). Withdrawing control releases the PTT first; nothing here opens TX.
+    "GET /api/admin/radio-config": { auth: true, run: async (request, response) => {
+      if (!v2Mode() || !controller.adminRadioConfig) throw adminError("RADIO_CONFIG_UNAVAILABLE", 409);
+      send(response, 200, controller.adminRadioConfig());
+    } },
+    "GET /api/admin/radio-ports": { auth: true, run: async (request, response) => {
+      if (!v2Mode() || !controller.ports) throw adminError("RADIO_CONFIG_UNAVAILABLE", 409);
+      send(response, 200, { ports: await controller.ports() });
+    } },
+    "POST /api/admin/radio-config": { auth: true, run: async (request, response, session, body) => {
+      if (!v2Mode() || !controller.configureAdminRadio) throw adminError("RADIO_CONFIG_UNAVAILABLE", 409);
+      const { stationId, radioId, endpoint, baud, audioInput } = body;
+      if (Object.keys(body).some(key => !["stationId", "radioId", "profile", "transport", "endpoint", "baud", "audioInput"].includes(key))
+          || typeof stationId !== "string" || typeof radioId !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(radioId)
+          || typeof endpoint !== "string" || (baud !== undefined && !Number.isInteger(baud))
+          || (audioInput !== undefined && typeof audioInput !== "string")) throw adminError("RADIO_INVALID");
+      const access = store();
+      const stations = access.data().stations;
+      const station = stations.find(value => value.id === stationId);
+      if (!station) throw adminError("STATION_NOT_FOUND", 404);
+      if (stations.some(value => value.id !== stationId && value.radios.includes(radioId))) throw adminError("RADIO_EXISTS", 409);
+      try {
+        controller.configureAdminRadio(body, () => {
+          if (!station.radios.includes(radioId)) access.addRadio(stationId, radioId);
+        });
+      } catch (error) {
+        if (error.status === 400 || error.status === 409) error.code = "RADIO_CONNECTION_INVALID";
+        throw error;
+      }
+      send(response, 200, { ok: true, restartRequired: true });
+    } },
     "GET /api/admin/radios": { auth: true, run: async (request, response) => {
       const central = centralOf(response);
       if (central) send(response, 200, { radios: central.admin.radios() });
