@@ -29,6 +29,7 @@ const BASE_FILES = [
   "anytone.html", "anytone-core.js", "anytone-ui.js",
   "ferrite.html", "ferrite-hash.js", "ferrite-fpkg.js", "ferrite-link.js", "ferrite-aprs.js", "ferrite-remote.js", "ferrite-remote-net.js",
   "ferrite-foxhunt.js", "ferrite-ui.js", "ferrite-translations.js", "ferrite-catalog.json",
+  "dm32-backup.html", "dm32-backup.mjs", "dm32-backup-ui.mjs", "data/dm32/BricoHams-DM32-Espana.yaml",
   "md9600-backup.js", "md9600-gate.js", "md9600-ui.js", "md9600-translations.js",
   "ftx1.html", "ftx1-menu.js", "ftx1-core.js", "ftx1-ui.js",
   "icom.html", "icom-ui.js",
@@ -351,7 +352,7 @@ const server = http.createServer(async (request, response) => {
       : path.join(__dirname, name);
     const body = await fs.readFile(filename);
     const type = name.endsWith(".bin") ? "application/octet-stream" : name.endsWith(".json") ? "application/json; charset=utf-8" :
-      name.endsWith(".txt") || name.endsWith("/LICENSE") ? "text/plain; charset=utf-8" : name.endsWith(".png") ? "image/png" : name.endsWith(".jpg") ? "image/jpeg" : name.endsWith(".pdf") ? "application/pdf" : name.endsWith(".svg") ? "image/svg+xml" : `${name.endsWith(".html") ? "text/html" : name.endsWith(".css") ? "text/css" : "text/javascript"}; charset=utf-8`;
+      name.endsWith(".txt") || name.endsWith(".yaml") || name.endsWith("/LICENSE") ? "text/plain; charset=utf-8" : name.endsWith(".png") ? "image/png" : name.endsWith(".jpg") ? "image/jpeg" : name.endsWith(".pdf") ? "application/pdf" : name.endsWith(".svg") ? "image/svg+xml" : `${name.endsWith(".html") ? "text/html" : name.endsWith(".css") ? "text/css" : "text/javascript"}; charset=utf-8`;
     if (name.endsWith(".py")) response.setHeader("Content-Disposition", `attachment; filename="${path.basename(name)}"`);
     response.writeHead(200, { "Content-Type": name.endsWith(".py") ? "text/plain; charset=utf-8" : type, "Content-Length": body.length });
     response.end(request.method === "HEAD" ? undefined : body);

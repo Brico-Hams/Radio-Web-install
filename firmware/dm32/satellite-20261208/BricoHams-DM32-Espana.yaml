@@ -1,0 +1,460 @@
+---
+version: 0.15.1
+contacts:
+  - dmr: {"id": "tg214", "name": "Espana", "number": 214, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg2141", "name": "EA1", "number": 2141, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg2142", "name": "EA2", "number": 2142, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg2143", "name": "EA3", "number": 2143, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg2144", "name": "EA4", "number": 2144, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg2145", "name": "EA5", "number": 2145, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg2146", "name": "EA6", "number": 2146, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg2147", "name": "EA7", "number": 2147, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg2148", "name": "EA8", "number": 2148, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg2149", "name": "EA9", "number": 2149, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21401", "name": "TG 21401", "number": 21401, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21402", "name": "TG 21402", "number": 21402, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21403", "name": "TG 21403", "number": 21403, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21404", "name": "TG 21404", "number": 21404, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21405", "name": "TG 21405", "number": 21405, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21406", "name": "TG 21406", "number": 21406, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21407", "name": "TG 21407", "number": 21407, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21408", "name": "TG 21408", "number": 21408, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21409", "name": "TG 21409", "number": 21409, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21410", "name": "TG 21410", "number": 21410, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21411", "name": "TG 21411", "number": 21411, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21412", "name": "TG 21412", "number": 21412, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21413", "name": "TG 21413", "number": 21413, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21414", "name": "TG 21414", "number": 21414, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21415", "name": "TG 21415", "number": 21415, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21416", "name": "TG 21416", "number": 21416, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21417", "name": "TG 21417", "number": 21417, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21418", "name": "TG 21418", "number": 21418, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21419", "name": "TG 21419", "number": 21419, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21420", "name": "TG 21420", "number": 21420, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21421", "name": "TG 21421", "number": 21421, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21422", "name": "TG 21422", "number": 21422, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21423", "name": "TG 21423", "number": 21423, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21424", "name": "TG 21424", "number": 21424, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21425", "name": "TG 21425", "number": 21425, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21426", "name": "TG 21426", "number": 21426, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21427", "name": "TG 21427", "number": 21427, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21428", "name": "TG 21428", "number": 21428, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21429", "name": "TG 21429", "number": 21429, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21430", "name": "Murcia", "number": 21430, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21431", "name": "TG 21431", "number": 21431, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21432", "name": "TG 21432", "number": 21432, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21433", "name": "TG 21433", "number": 21433, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21434", "name": "TG 21434", "number": 21434, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21435", "name": "TG 21435", "number": 21435, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21436", "name": "TG 21436", "number": 21436, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21437", "name": "TG 21437", "number": 21437, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21438", "name": "TG 21438", "number": 21438, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21439", "name": "TG 21439", "number": 21439, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21440", "name": "TG 21440", "number": 21440, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21441", "name": "TG 21441", "number": 21441, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21442", "name": "TG 21442", "number": 21442, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21443", "name": "TG 21443", "number": 21443, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21444", "name": "TG 21444", "number": 21444, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21445", "name": "TG 21445", "number": 21445, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21446", "name": "TG 21446", "number": 21446, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21447", "name": "TG 21447", "number": 21447, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21448", "name": "TG 21448", "number": 21448, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21449", "name": "TG 21449", "number": 21449, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21450", "name": "TG 21450", "number": 21450, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21451", "name": "TG 21451", "number": 21451, "type": "GroupCall", "ring": false}
+  - dmr: {"id": "tg21452", "name": "TG 21452", "number": 21452, "type": "GroupCall", "ring": false}
+channels:
+  - fm: {"id": "ch1", "name": "EA5IZO", "rxFrequency": "145.33750 MHz", "txFrequency": "144.73750 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "110.9 Hz"}, "openGD77": {"location": "IM98SI"}}
+  - fm: {"id": "ch2", "name": "ED5YAC", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JM08BU"}}
+  - fm: {"id": "ch3", "name": "ED5YAF", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM98PK"}}
+  - fm: {"id": "ch4", "name": "ED5YAI", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "77.0 Hz"}, "openGD77": {"location": "IM98RP"}}
+  - fm: {"id": "ch5", "name": "ED5ZAC", "rxFrequency": "145.68750 MHz", "txFrequency": "145.08750 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JM08BU"}}
+  - fm: {"id": "ch6", "name": "EA5VJM", "rxFrequency": "145.37000 MHz", "txFrequency": "144.77000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "77 Hz"}, "openGD77": {"location": "IM99GG"}}
+  - fm: {"id": "ch7", "name": "ED5YAA", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM88TP"}}
+  - fm: {"id": "ch8", "name": "ED5YAW", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "123.0 Hz"}, "openGD77": {"location": "IM88XR"}}
+  - fm: {"id": "ch9", "name": "ED7YAG", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM86OV"}}
+  - fm: {"id": "ch10", "name": "ED7YAH", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM87SF"}}
+  - fm: {"id": "ch11", "name": "ED7YAJ", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM86SU"}}
+  - fm: {"id": "ch12", "name": "ED1YAF", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN70OM"}}
+  - fm: {"id": "ch13", "name": "ED3YAJ", "rxFrequency": "145.60000 MHz", "txFrequency": "145.00000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JN11ES"}}
+  - fm: {"id": "ch14", "name": "ED3YAK", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JN11BJ"}}
+  - fm: {"id": "ch15", "name": "ED3YAL", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JN01WU"}}
+  - fm: {"id": "ch16", "name": "ED4YAR", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM79GA"}}
+  - fm: {"id": "ch17", "name": "ED4YAS", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "88.5 Hz"}, "openGD77": {"location": "IM68PL"}}
+  - fm: {"id": "ch18", "name": "ED4YAT", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM68SU"}}
+  - fm: {"id": "ch19", "name": "ED2YAA", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN83NC"}}
+  - fm: {"id": "ch20", "name": "ED2YAC", "rxFrequency": "145.60000 MHz", "txFrequency": "145.00000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN83RF"}}
+  - fm: {"id": "ch21", "name": "ED2YAD", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN83JE"}}
+  - fm: {"id": "ch22", "name": "ED2YAN", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN83OI"}}
+  - fm: {"id": "ch23", "name": "ED1YBT", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN82JG"}}
+  - fm: {"id": "ch24", "name": "ED1YAD", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN63CO"}}
+  - fm: {"id": "ch25", "name": "ED1YAE", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN53UK"}}
+  - fm: {"id": "ch26", "name": "ED1YAW", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN53PG"}}
+  - fm: {"id": "ch27", "name": "ED7YAA", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM76DT"}}
+  - fm: {"id": "ch28", "name": "ED4YAO", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "67.0 Hz"}, "openGD77": {"location": "IN60XA"}}
+  - fm: {"id": "ch29", "name": "ED4YAP", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM69TL"}}
+  - fm: {"id": "ch30", "name": "ED7YAC", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM77OX"}}
+  - fm: {"id": "ch31", "name": "ED4YAH", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM88JO"}}
+  - fm: {"id": "ch32", "name": "ED4YAI", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM79WA"}}
+  - fm: {"id": "ch33", "name": "ED4YAM", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM78WO"}}
+  - fm: {"id": "ch34", "name": "ED5YAH", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JN00AC"}}
+  - fm: {"id": "ch35", "name": "ED4YAZ", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM89NS"}}
+  - fm: {"id": "ch36", "name": "ED4YBA", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "67.0 Hz"}, "openGD77": {"location": "IN80WC"}}
+  - fm: {"id": "ch37", "name": "EA8EE", "rxFrequency": "145.38750 MHz", "txFrequency": "145.38750 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "77.0 Hz"}, "openGD77": {"location": "IL28DC"}}
+  - fm: {"id": "ch38", "name": "ED8YAA", "rxFrequency": "145.60000 MHz", "txFrequency": "145.00000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IL39FC"}}
+  - fm: {"id": "ch39", "name": "ED8YAD", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IL28GD"}}
+  - fm: {"id": "ch40", "name": "ED8YAE", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IL27FW"}}
+  - fm: {"id": "ch41", "name": "ED8YAF", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IL38BM"}}
+  - fm: {"id": "ch42", "name": "ED3YAF", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JN12BE"}}
+  - fm: {"id": "ch43", "name": "ED3YAP", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JN12LG"}}
+  - fm: {"id": "ch44", "name": "ED3YAZ", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JN12GA"}}
+  - fm: {"id": "ch45", "name": "ED3YBA", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JN12ED"}}
+  - fm: {"id": "ch46", "name": "ED7YAN", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "88.5 Hz"}, "openGD77": {"location": "IM87HB"}}
+  - fm: {"id": "ch47", "name": "ED7YAS", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM87ON"}}
+  - fm: {"id": "ch48", "name": "ED7YAK", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM67OV"}}
+  - fm: {"id": "ch49", "name": "ED2YAK", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN92RI"}}
+  - fm: {"id": "ch50", "name": "ED2YAM", "rxFrequency": "145.60000 MHz", "txFrequency": "145.00000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "88.5 Hz"}, "openGD77": {"location": "JN01EM"}}
+  - fm: {"id": "ch51", "name": "ED7YAT", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM87CP"}}
+  - fm: {"id": "ch52", "name": "ED3YAW", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JN02JA"}}
+  - fm: {"id": "ch53", "name": "ED3YAY", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JN01HO"}}
+  - fm: {"id": "ch54", "name": "ED1YAZ", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN72EU"}}
+  - fm: {"id": "ch55", "name": "ED1YBH", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN72CX"}}
+  - fm: {"id": "ch56", "name": "ED1YBO", "rxFrequency": "145.61250 MHz", "txFrequency": "145.01250 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN62RJ"}}
+  - fm: {"id": "ch57", "name": "ED1YAC", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "77.0 Hz"}, "openGD77": {"location": "IN92AD"}}
+  - fm: {"id": "ch58", "name": "ED1YAH", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN63FK"}}
+  - fm: {"id": "ch59", "name": "ED1YAI", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN62JR"}}
+  - fm: {"id": "ch60", "name": "ED1YAO", "rxFrequency": "145.60000 MHz", "txFrequency": "145.00000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN63GO"}}
+  - fm: {"id": "ch61", "name": "ED4YAC", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN80DK"}}
+  - fm: {"id": "ch62", "name": "ED4YAD", "rxFrequency": "145.60000 MHz", "txFrequency": "145.00000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN80CI"}}
+  - fm: {"id": "ch63", "name": "ED7YAD", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM76QO"}}
+  - fm: {"id": "ch64", "name": "ED7YAF", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM76JL"}}
+  - fm: {"id": "ch65", "name": "ED7YAO", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "82.5 Hz"}, "openGD77": {"location": "IM76RW"}}
+  - fm: {"id": "ch66", "name": "ED9YAA", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM85MH"}}
+  - fm: {"id": "ch67", "name": "ED5YAB", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM97MO"}}
+  - fm: {"id": "ch68", "name": "ED5YAK", "rxFrequency": "145.60000 MHz", "txFrequency": "145.00000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM97FU"}}
+  - fm: {"id": "ch69", "name": "ED5YAR", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM97NO"}}
+  - fm: {"id": "ch70", "name": "ED2YAR", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN92FQ"}}
+  - fm: {"id": "ch71", "name": "ED1YBB", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN73BJ"}}
+  - fm: {"id": "ch72", "name": "ED1YBC", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN63TI"}}
+  - fm: {"id": "ch73", "name": "ED1YBI", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN73JK"}}
+  - fm: {"id": "ch74", "name": "EA1URO", "rxFrequency": "439.75000 MHz", "txFrequency": "439.75000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "77.0 Hz"}, "openGD77": {"location": "IN62BH"}}
+  - fm: {"id": "ch75", "name": "ED1YBK", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "77.0 Hz"}, "openGD77": {"location": "IN62CI"}}
+  - fm: {"id": "ch76", "name": "ED1YBL", "rxFrequency": "438.75000 MHz", "txFrequency": "431.15000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "77.0 Hz"}, "openGD77": {"location": "IN62EI"}}
+  - fm: {"id": "ch77", "name": "ED1YBY", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "77.0 Hz"}, "openGD77": {"location": "IN62IG"}}
+  - fm: {"id": "ch78", "name": "ED1YAN", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN71QX"}}
+  - fm: {"id": "ch79", "name": "ED1YCB", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN72SU"}}
+  - fm: {"id": "ch80", "name": "ED6YAA", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JM19HO"}}
+  - fm: {"id": "ch81", "name": "ED6YAB", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JM19KM"}}
+  - fm: {"id": "ch82", "name": "ED6YAC", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "88.5 Hz"}, "openGD77": {"location": "JM19ON"}}
+  - fm: {"id": "ch83", "name": "ED6YAD", "rxFrequency": "145.60000 MHz", "txFrequency": "145.00000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JM29BX"}}
+  - fm: {"id": "ch84", "name": "ED6YAE", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JM08PV"}}
+  - fm: {"id": "ch85", "name": "ED6YAF", "rxFrequency": "145.71250 MHz", "txFrequency": "145.11250 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JM19JR"}}
+  - fm: {"id": "ch86", "name": "ED6YAG", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "88.5 Hz"}, "openGD77": {"location": "JM19ON"}}
+  - fm: {"id": "ch87", "name": "ED6ZAC", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JM19IR"}}
+  - fm: {"id": "ch88", "name": "EA1HTW", "rxFrequency": "430.97500 MHz", "txFrequency": "430.97500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "67 Hz"}, "openGD77": {"location": "IN52SQ"}}
+  - fm: {"id": "ch89", "name": "EA1HTW", "rxFrequency": "430.92500 MHz", "txFrequency": "430.92500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "69.3 Hz"}, "openGD77": {"location": "IN52SQ"}}
+  - fm: {"id": "ch90", "name": "EA1RKE", "rxFrequency": "430.95000 MHz", "txFrequency": "430.95000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "67.0 Hz"}, "openGD77": {"location": "IN52SQ"}}
+  - fm: {"id": "ch91", "name": "ED1YAG", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN52QQ"}}
+  - fm: {"id": "ch92", "name": "ED1YBG", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "88.5 Hz"}, "openGD77": {"location": "IN52PC"}}
+  - fm: {"id": "ch93", "name": "ED1YBW", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN52PH"}}
+  - fm: {"id": "ch94", "name": "ED1YBX", "rxFrequency": "145.60000 MHz", "txFrequency": "145.00000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN52UP"}}
+  - fm: {"id": "ch95", "name": "ED1YAM", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN83BL"}}
+  - fm: {"id": "ch96", "name": "ED1YAQ", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN73TA"}}
+  - fm: {"id": "ch97", "name": "ED1YBN", "rxFrequency": "145.61250 MHz", "txFrequency": "145.01250 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN73WG"}}
+  - fm: {"id": "ch98", "name": "ED1YBZ", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN60VM"}}
+  - fm: {"id": "ch99", "name": "ED7YAP", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM77AJ"}}
+  - fm: {"id": "ch100", "name": "ED7YAQ", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM77EU"}}
+  - fm: {"id": "ch101", "name": "ED1YBJ", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN70WW"}}
+  - fm: {"id": "ch102", "name": "ED4YAE", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "97.4 Hz"}, "openGD77": {"location": "IN70WR"}}
+  - fm: {"id": "ch103", "name": "ED1YBM", "rxFrequency": "145.60000 MHz", "txFrequency": "145.00000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN81UW"}}
+  - fm: {"id": "ch104", "name": "ED2YAG", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN93AH"}}
+  - fm: {"id": "ch105", "name": "ED2ZAB", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN93CH"}}
+  - fm: {"id": "ch106", "name": "ED3YAB", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "88.5 Hz"}, "openGD77": {"location": "JN01RI"}}
+  - fm: {"id": "ch107", "name": "ED3YAH", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JN00ET"}}
+  - fm: {"id": "ch108", "name": "ED2YAL", "rxFrequency": "145.60000 MHz", "txFrequency": "145.00000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN90LC"}}
+  - fm: {"id": "ch109", "name": "ED8YAC", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IL07XR"}}
+  - fm: {"id": "ch110", "name": "ED8YAG", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IL18UM"}}
+  - fm: {"id": "ch111", "name": "ED8YAH", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IL18CP"}}
+  - fm: {"id": "ch112", "name": "ED8YAI", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IL18JC"}}
+  - fm: {"id": "ch113", "name": "ED4YAV", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN70PD"}}
+  - fm: {"id": "ch114", "name": "ED4YAY", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM79XV"}}
+  - fm: {"id": "ch115", "name": "ED5YAN", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM98WX"}}
+  - fm: {"id": "ch116", "name": "ED5YAO", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM98RX"}}
+  - fm: {"id": "ch117", "name": "ED5YAP", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM99TQ"}}
+  - fm: {"id": "ch118", "name": "ED5YAQ", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM99NJ"}}
+  - fm: {"id": "ch119", "name": "ED1YBU", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN71PP"}}
+  - fm: {"id": "ch120", "name": "ED1YAB", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "77.0 Hz"}, "openGD77": {"location": "IN82PO"}}
+  - fm: {"id": "ch121", "name": "ED2YAP", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN82QU"}}
+  - fm: {"id": "ch122", "name": "EA2BKH", "rxFrequency": "431.00000 MHz", "txFrequency": "431.00000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "88.5 Hz"}, "openGD77": {"location": "IN91NQ"}}
+  - fm: {"id": "ch123", "name": "EA2BKH", "rxFrequency": "145.33700 MHz", "txFrequency": "144.73700 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "88.5 Hz"}, "openGD77": {"location": "IN91NQ"}}
+  - fm: {"id": "ch124", "name": "ED2YAH", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN91SR"}}
+  - fm: {"id": "ch125", "name": "ED2YAI", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN91GJ"}}
+  - fm: {"id": "ch126", "name": "ED2YAJ", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN91NP"}}
+  - fm: {"id": "ch127", "name": "ED1YAL", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN71CL"}}
+  - fm: {"id": "ch128", "name": "ES-0001 TWR", "rxFrequency": "118.550000 MHz", "txFrequency": "118.550000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch129", "name": "ES-0001 APP", "rxFrequency": "128.500000 MHz", "txFrequency": "128.500000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch130", "name": "ES-0001 RDO", "rxFrequency": "123.325000 MHz", "txFrequency": "123.325000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch131", "name": "ES-0024 INFO", "rxFrequency": "130.125000 MHz", "txFrequency": "130.125000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch132", "name": "ES-0263 A/A", "rxFrequency": "123.500000 MHz", "txFrequency": "123.500000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch133", "name": "LEAM TWR", "rxFrequency": "118.350000 MHz", "txFrequency": "118.350000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch134", "name": "LEAM GND", "rxFrequency": "121.700000 MHz", "txFrequency": "121.700000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch135", "name": "LEAX CTAF", "rxFrequency": "123.500000 MHz", "txFrequency": "123.500000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch136", "name": "LEBA CTAF", "rxFrequency": "118.300000 MHz", "txFrequency": "118.300000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch137", "name": "LEBE INFO", "rxFrequency": "123.500000 MHz", "txFrequency": "123.500000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch138", "name": "LEGA TWR", "rxFrequency": "118.700000 MHz", "txFrequency": "118.700000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch139", "name": "LEGA GND", "rxFrequency": "121.825000 MHz", "txFrequency": "121.825000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch140", "name": "LEGA MIL", "rxFrequency": "122.100000 MHz", "txFrequency": "122.100000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch141", "name": "LEGR TWR", "rxFrequency": "118.850000 MHz", "txFrequency": "118.850000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch142", "name": "LEGR GND", "rxFrequency": "121.925000 MHz", "txFrequency": "121.925000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch143", "name": "LEGR ATIS", "rxFrequency": "120.625000 MHz", "txFrequency": "120.625000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch144", "name": "LEJR TWR", "rxFrequency": "118.550000 MHz", "txFrequency": "118.550000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch145", "name": "LEJR APP", "rxFrequency": "128.500000 MHz", "txFrequency": "128.500000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch146", "name": "LEJR GND", "rxFrequency": "121.600000 MHz", "txFrequency": "121.600000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch147", "name": "LEMG TWR", "rxFrequency": "118.150000 MHz", "txFrequency": "118.150000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch148", "name": "LEMG TWR 2", "rxFrequency": "118.775000 MHz", "txFrequency": "118.775000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch149", "name": "LEMG APP", "rxFrequency": "118.450000 MHz", "txFrequency": "118.450000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch150", "name": "LEMG APP 2", "rxFrequency": "123.850000 MHz", "txFrequency": "123.850000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch151", "name": "LEMG GND", "rxFrequency": "121.700000 MHz", "txFrequency": "121.700000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch152", "name": "LEMG GND 2", "rxFrequency": "121.950000 MHz", "txFrequency": "121.950000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch153", "name": "LEMG ATIS", "rxFrequency": "120.375000 MHz", "txFrequency": "120.375000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch154", "name": "LEMG CLD", "rxFrequency": "121.875000 MHz", "txFrequency": "121.875000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch155", "name": "LEMO TWR", "rxFrequency": "122.100000 MHz", "txFrequency": "122.100000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch156", "name": "LEMO APP", "rxFrequency": "120.000000 MHz", "txFrequency": "120.000000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch157", "name": "LERT TWR", "rxFrequency": "119.750000 MHz", "txFrequency": "119.750000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch158", "name": "LERT TWR 2", "rxFrequency": "122.100000 MHz", "txFrequency": "122.100000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch159", "name": "LERT TWR 3", "rxFrequency": "122.225000 MHz", "txFrequency": "122.225000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch160", "name": "LERT APP", "rxFrequency": "120.800000 MHz", "txFrequency": "120.800000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch161", "name": "LERT APP 2", "rxFrequency": "128.500000 MHz", "txFrequency": "128.500000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch162", "name": "LERT GND", "rxFrequency": "130.700000 MHz", "txFrequency": "130.700000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch163", "name": "LERT GCA", "rxFrequency": "123.300000 MHz", "txFrequency": "123.300000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch164", "name": "LERT MISC", "rxFrequency": "126.200000 MHz", "txFrequency": "126.200000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch165", "name": "LERT GCA 2", "rxFrequency": "134.100000 MHz", "txFrequency": "134.100000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch166", "name": "LEZL APP", "rxFrequency": "125.800000 MHz", "txFrequency": "125.800000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch167", "name": "LEZL GND", "rxFrequency": "121.700000 MHz", "txFrequency": "121.700000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch168", "name": "LEZL ATIS", "rxFrequency": "118.175000 MHz", "txFrequency": "118.175000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch169", "name": "ES-0054 CTAF", "rxFrequency": "130.125000 MHz", "txFrequency": "130.125000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch170", "name": "LECI INFO", "rxFrequency": "123.500000 MHz", "txFrequency": "123.500000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch171", "name": "LEHC LEZG_APP", "rxFrequency": "119.300000 MHz", "txFrequency": "119.300000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch172", "name": "LEHC LEHC_AFIS", "rxFrequency": "128.950000 MHz", "txFrequency": "128.950000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch173", "name": "LENA TWR", "rxFrequency": "122.475000 MHz", "txFrequency": "122.475000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch174", "name": "LETL VHF", "rxFrequency": "122.675000 MHz", "txFrequency": "122.675000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch175", "name": "LEZG TWR", "rxFrequency": "118.100000 MHz", "txFrequency": "118.100000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch176", "name": "LEZG APP", "rxFrequency": "119.300000 MHz", "txFrequency": "119.300000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch177", "name": "LEAS TWR", "rxFrequency": "118.150000 MHz", "txFrequency": "118.150000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch178", "name": "LEAS GND", "rxFrequency": "121.700000 MHz", "txFrequency": "121.700000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch179", "name": "LEMR TWR", "rxFrequency": "118.150000 MHz", "txFrequency": "118.150000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch180", "name": "LEMR RDO", "rxFrequency": "123.500000 MHz", "txFrequency": "123.500000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch181", "name": "LEXJ TWR", "rxFrequency": "118.100000 MHz", "txFrequency": "118.100000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch182", "name": "LEXJ APP", "rxFrequency": "118.375000 MHz", "txFrequency": "118.375000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch183", "name": "LEXJ GND", "rxFrequency": "121.700000 MHz", "txFrequency": "121.700000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch184", "name": "ES-0069 TWR", "rxFrequency": "123.500000 MHz", "txFrequency": "123.500000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch185", "name": "LEBG AFIS", "rxFrequency": "125.425000 MHz", "txFrequency": "125.425000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch186", "name": "LEBG UNIC", "rxFrequency": "122.400000 MHz", "txFrequency": "122.400000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch187", "name": "LEFM A/G", "rxFrequency": "123.400000 MHz", "txFrequency": "123.400000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch188", "name": "LELN TWR", "rxFrequency": "122.100000 MHz", "txFrequency": "122.100000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch189", "name": "LELN APP", "rxFrequency": "121.275000 MHz", "txFrequency": "121.275000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch190", "name": "LEOS INFO", "rxFrequency": "123.500000 MHz", "txFrequency": "123.500000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch191", "name": "LERP VHF", "rxFrequency": "123.450000 MHz", "txFrequency": "123.450000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch192", "name": "LESA APP", "rxFrequency": "124.400000 MHz", "txFrequency": "124.400000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch193", "name": "LESA GND", "rxFrequency": "121.850000 MHz", "txFrequency": "121.850000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch194", "name": "LEVD TWR", "rxFrequency": "122.200000 MHz", "txFrequency": "122.200000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch195", "name": "ES-0219 VFR", "rxFrequency": "129.975000 MHz", "txFrequency": "129.975000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch196", "name": "LEAB TWR", "rxFrequency": "122.100000 MHz", "txFrequency": "122.100000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch197", "name": "LEAB APP", "rxFrequency": "118.725000 MHz", "txFrequency": "118.725000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch198", "name": "LEAB GND", "rxFrequency": "121.800000 MHz", "txFrequency": "121.800000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch199", "name": "LELT CTAF", "rxFrequency": "123.375000 MHz", "txFrequency": "123.375000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch200", "name": "LEMT VHF", "rxFrequency": "123.500000 MHz", "txFrequency": "123.500000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch201", "name": "LEOC UNIC", "rxFrequency": "122.600000 MHz", "txFrequency": "122.600000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch202", "name": "LEPI RADIO", "rxFrequency": "123.500000 MHz", "txFrequency": "123.500000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch203", "name": "LERM RF", "rxFrequency": "123.325000 MHz", "txFrequency": "123.325000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch204", "name": "LETI TWR", "rxFrequency": "129.975000 MHz", "txFrequency": "129.975000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch205", "name": "GCFV TWR", "rxFrequency": "118.500000 MHz", "txFrequency": "118.500000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch206", "name": "GCFV APP", "rxFrequency": "129.300000 MHz", "txFrequency": "129.300000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch207", "name": "GCFV GND", "rxFrequency": "121.700000 MHz", "txFrequency": "121.700000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch208", "name": "GCFV ATIS", "rxFrequency": "118.650000 MHz", "txFrequency": "118.650000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch209", "name": "GCGM TWR", "rxFrequency": "118.400000 MHz", "txFrequency": "118.400000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch210", "name": "GCGM GND", "rxFrequency": "121.700000 MHz", "txFrequency": "121.700000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch211", "name": "GCHI TWR", "rxFrequency": "118.100000 MHz", "txFrequency": "118.100000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch212", "name": "GCHI GND", "rxFrequency": "121.600000 MHz", "txFrequency": "121.600000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch213", "name": "GCHI A/D", "rxFrequency": "126.100000 MHz", "txFrequency": "126.100000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch214", "name": "GCLA TWR", "rxFrequency": "118.900000 MHz", "txFrequency": "118.900000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch215", "name": "GCLA APP", "rxFrequency": "126.100000 MHz", "txFrequency": "126.100000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch216", "name": "GCLA GND", "rxFrequency": "121.800000 MHz", "txFrequency": "121.800000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch217", "name": "GCLA ATIS", "rxFrequency": "118.600000 MHz", "txFrequency": "118.600000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch218", "name": "GCLP TWR", "rxFrequency": "118.300000 MHz", "txFrequency": "118.300000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch219", "name": "GCLP APP", "rxFrequency": "120.900000 MHz", "txFrequency": "120.900000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch220", "name": "GCLP GND", "rxFrequency": "121.700000 MHz", "txFrequency": "121.700000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch221", "name": "GCLP ATIS", "rxFrequency": "118.600000 MHz", "txFrequency": "118.600000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch222", "name": "GCRR TWR", "rxFrequency": "120.700000 MHz", "txFrequency": "120.700000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch223", "name": "GCRR APP", "rxFrequency": "129.300000 MHz", "txFrequency": "129.300000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch224", "name": "GCRR GND", "rxFrequency": "121.800000 MHz", "txFrequency": "121.800000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch225", "name": "GCRR ATIS", "rxFrequency": "118.625000 MHz", "txFrequency": "118.625000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch226", "name": "GCTS TWR", "rxFrequency": "119.000000 MHz", "txFrequency": "119.000000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch227", "name": "GCTS APP", "rxFrequency": "120.300000 MHz", "txFrequency": "120.300000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch228", "name": "GCTS GND", "rxFrequency": "121.900000 MHz", "txFrequency": "121.900000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch229", "name": "GCTS ATIS", "rxFrequency": "118.675000 MHz", "txFrequency": "118.675000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch230", "name": "GCTS DLV", "rxFrequency": "121.750000 MHz", "txFrequency": "121.750000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch231", "name": "GCXO TWR", "rxFrequency": "118.700000 MHz", "txFrequency": "118.700000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch232", "name": "GCXO APP", "rxFrequency": "124.800000 MHz", "txFrequency": "124.800000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch233", "name": "GCXO APP 2", "rxFrequency": "128.850000 MHz", "txFrequency": "128.850000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch234", "name": "GCXO GND", "rxFrequency": "121.700000 MHz", "txFrequency": "121.700000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch235", "name": "GCXO ATIS", "rxFrequency": "118.575000 MHz", "txFrequency": "118.575000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch236", "name": "ES-0020 AUTOINFO", "rxFrequency": "130.125000 MHz", "txFrequency": "130.125000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch237", "name": "ES-0098 BANDA AE", "rxFrequency": "130.125000 MHz", "txFrequency": "130.125000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch238", "name": "ES-0123 AUTO INF", "rxFrequency": "130.125000 MHz", "txFrequency": "130.125000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch239", "name": "ES-0132 CTAF", "rxFrequency": "130.125000 MHz", "txFrequency": "130.125000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch240", "name": "LEBL TWR", "rxFrequency": "118.100000 MHz", "txFrequency": "118.100000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch241", "name": "LEBL APP", "rxFrequency": "119.100000 MHz", "txFrequency": "119.100000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch242", "name": "LEBL GND", "rxFrequency": "121.650000 MHz", "txFrequency": "121.650000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch243", "name": "LEBL ATIS", "rxFrequency": "118.650000 MHz", "txFrequency": "118.650000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch244", "name": "LEBL CLD", "rxFrequency": "121.800000 MHz", "txFrequency": "121.800000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch245", "name": "LECD TWR", "rxFrequency": "123.500000 MHz", "txFrequency": "123.500000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch246", "name": "LEDA TWR", "rxFrequency": "121.325000 MHz", "txFrequency": "121.325000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch247", "name": "LEDA APPROACH", "rxFrequency": "127.700000 MHz", "txFrequency": "127.700000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch248", "name": "LEDA BAA COMPANY", "rxFrequency": "131.675000 MHz", "txFrequency": "131.675000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch249", "name": "LEGE TWR", "rxFrequency": "118.500000 MHz", "txFrequency": "118.500000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch250", "name": "LEGE APP", "rxFrequency": "120.900000 MHz", "txFrequency": "120.900000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch251", "name": "LEGE GND", "rxFrequency": "121.700000 MHz", "txFrequency": "121.700000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch252", "name": "LEIG AIR/AIR", "rxFrequency": "123.175000 MHz", "txFrequency": "123.175000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch253", "name": "LELL TWR", "rxFrequency": "120.800000 MHz", "txFrequency": "120.800000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch254", "name": "LELL GMC", "rxFrequency": "121.600000 MHz", "txFrequency": "121.600000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch255", "name": "LELL ACBS", "rxFrequency": "123.500000 MHz", "txFrequency": "123.500000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch256", "name": "LERS TWR", "rxFrequency": "118.150000 MHz", "txFrequency": "118.150000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch257", "name": "LERS GND", "rxFrequency": "121.700000 MHz", "txFrequency": "121.700000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch258", "name": "LESU AFIS", "rxFrequency": "122.200000 MHz", "txFrequency": "122.200000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch259", "name": "LESU AFIS 2", "rxFrequency": "131.600000 MHz", "txFrequency": "131.600000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch260", "name": "LESU EMERG", "rxFrequency": "121.500000 MHz", "txFrequency": "121.500000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch261", "name": "LEBZ TWR", "rxFrequency": "122.100000 MHz", "txFrequency": "122.100000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch262", "name": "ES-0010 CTAF", "rxFrequency": "129.850000 MHz", "txFrequency": "129.850000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch263", "name": "ES-0012 RADIO", "rxFrequency": "130.125000 MHz", "txFrequency": "130.125000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch264", "name": "ES-0175 RADIO", "rxFrequency": "135.125000 MHz", "txFrequency": "135.125000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch265", "name": "LECO TWR", "rxFrequency": "118.300000 MHz", "txFrequency": "118.300000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch266", "name": "LECO APP", "rxFrequency": "120.200000 MHz", "txFrequency": "120.200000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch267", "name": "LECO GND", "rxFrequency": "121.700000 MHz", "txFrequency": "121.700000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch268", "name": "LEST TWR", "rxFrequency": "118.750000 MHz", "txFrequency": "118.750000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch269", "name": "LEST APP", "rxFrequency": "118.200000 MHz", "txFrequency": "118.200000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch270", "name": "LEST GND", "rxFrequency": "121.700000 MHz", "txFrequency": "121.700000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch271", "name": "LEVX TWR", "rxFrequency": "118.450000 MHz", "txFrequency": "118.450000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch272", "name": "LEVX APP", "rxFrequency": "120.200000 MHz", "txFrequency": "120.200000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch273", "name": "LEVX GND", "rxFrequency": "121.700000 MHz", "txFrequency": "121.700000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch274", "name": "LEIB TWR", "rxFrequency": "118.500000 MHz", "txFrequency": "118.500000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch275", "name": "LEIB APP", "rxFrequency": "118.125000 MHz", "txFrequency": "118.125000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch276", "name": "LEIB APP 2", "rxFrequency": "119.800000 MHz", "txFrequency": "119.800000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch277", "name": "LEIB GND", "rxFrequency": "121.800000 MHz", "txFrequency": "121.800000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch278", "name": "LEMH TWR", "rxFrequency": "118.200000 MHz", "txFrequency": "118.200000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch279", "name": "LEMH APP", "rxFrequency": "119.650000 MHz", "txFrequency": "119.650000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch280", "name": "LEMH GND", "rxFrequency": "121.750000 MHz", "txFrequency": "121.750000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch281", "name": "LEPA TWR", "rxFrequency": "118.300000 MHz", "txFrequency": "118.300000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch282", "name": "LEPA APP", "rxFrequency": "118.950000 MHz", "txFrequency": "118.950000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch283", "name": "LEPA GND", "rxFrequency": "121.700000 MHz", "txFrequency": "121.700000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch284", "name": "LEPA ATIS", "rxFrequency": "119.250000 MHz", "txFrequency": "119.250000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch285", "name": "LEPA CLD", "rxFrequency": "123.875000 MHz", "txFrequency": "123.875000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch286", "name": "LEPA OPS", "rxFrequency": "130.250000 MHz", "txFrequency": "130.250000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch287", "name": "LESB APP", "rxFrequency": "119.400000 MHz", "txFrequency": "119.400000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch288", "name": "LESB ATIS", "rxFrequency": "128.275000 MHz", "txFrequency": "128.275000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch289", "name": "LESB CTAF", "rxFrequency": "122.700000 MHz", "txFrequency": "122.700000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch290", "name": "LESB CTAF 2", "rxFrequency": "123.500000 MHz", "txFrequency": "123.500000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch291", "name": "LESB OPS", "rxFrequency": "130.250000 MHz", "txFrequency": "130.250000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch292", "name": "LESL RDO", "rxFrequency": "123.500000 MHz", "txFrequency": "123.500000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch293", "name": "LELC TWR", "rxFrequency": "130.300000 MHz", "txFrequency": "130.300000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch294", "name": "LELC GND", "rxFrequency": "121.600000 MHz", "txFrequency": "121.600000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch295", "name": "LERI TWR", "rxFrequency": "118.100000 MHz", "txFrequency": "118.100000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch296", "name": "ES-0111 VHF", "rxFrequency": "131.125000 MHz", "txFrequency": "131.125000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch297", "name": "ES-0148 VHF", "rxFrequency": "131.125000 MHz", "txFrequency": "131.125000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch298", "name": "ES-0162 INFO", "rxFrequency": "129.975000 MHz", "txFrequency": "129.975000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch299", "name": "ES-0178 VHF", "rxFrequency": "130.125000 MHz", "txFrequency": "130.125000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch300", "name": "LECU TWR", "rxFrequency": "118.700000 MHz", "txFrequency": "118.700000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch301", "name": "LECU GND", "rxFrequency": "121.800000 MHz", "txFrequency": "121.800000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch302", "name": "LEGT APP", "rxFrequency": "127.100000 MHz", "txFrequency": "127.100000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch303", "name": "LEGT GND", "rxFrequency": "121.600000 MHz", "txFrequency": "121.600000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch304", "name": "LEMD TWR", "rxFrequency": "118.150000 MHz", "txFrequency": "118.150000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch305", "name": "LEMD TWR 2", "rxFrequency": "118.975000 MHz", "txFrequency": "118.975000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch306", "name": "LEMD APP", "rxFrequency": "127.500000 MHz", "txFrequency": "127.500000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch307", "name": "LEMD GND", "rxFrequency": "121.850000 MHz", "txFrequency": "121.850000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch308", "name": "LEMD ATIS", "rxFrequency": "118.250000 MHz", "txFrequency": "118.250000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch309", "name": "LEMD EMR", "rxFrequency": "122.975000 MHz", "txFrequency": "122.975000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch310", "name": "LEMD CLD", "rxFrequency": "130.075000 MHz", "txFrequency": "130.075000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch311", "name": "LEMD CLD 2", "rxFrequency": "130.350000 MHz", "txFrequency": "130.350000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch312", "name": "LEMD ATIS DEP", "rxFrequency": "130.850000 MHz", "txFrequency": "130.850000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch313", "name": "LETO TWR", "rxFrequency": "122.100000 MHz", "txFrequency": "122.100000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch314", "name": "LETO APP", "rxFrequency": "118.400000 MHz", "txFrequency": "118.400000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch315", "name": "LETO GND", "rxFrequency": "118.300000 MHz", "txFrequency": "118.300000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch316", "name": "LETO GCA", "rxFrequency": "118.900000 MHz", "txFrequency": "118.900000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch317", "name": "GEML TWR", "rxFrequency": "118.500000 MHz", "txFrequency": "118.500000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch318", "name": "GEML GND", "rxFrequency": "121.700000 MHz", "txFrequency": "121.700000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch319", "name": "LEPP TWR", "rxFrequency": "118.200000 MHz", "txFrequency": "118.200000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch320", "name": "LEPP GND", "rxFrequency": "121.700000 MHz", "txFrequency": "121.700000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch321", "name": "LEBB TWR", "rxFrequency": "118.500000 MHz", "txFrequency": "118.500000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch322", "name": "LEBB APP", "rxFrequency": "120.700000 MHz", "txFrequency": "120.700000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch323", "name": "LEBB GND", "rxFrequency": "121.700000 MHz", "txFrequency": "121.700000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch324", "name": "LEBB ATIS", "rxFrequency": "118.825000 MHz", "txFrequency": "118.825000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch325", "name": "LESO TWR", "rxFrequency": "119.850000 MHz", "txFrequency": "119.850000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch326", "name": "LEVT TWR", "rxFrequency": "118.450000 MHz", "txFrequency": "118.450000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch327", "name": "LEVT GND", "rxFrequency": "121.800000 MHz", "txFrequency": "121.800000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch328", "name": "LELO TWR", "rxFrequency": "118.575000 MHz", "txFrequency": "118.575000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch329", "name": "LELO TWR 2", "rxFrequency": "123.225000 MHz", "txFrequency": "123.225000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch330", "name": "ES-0002 CTAF", "rxFrequency": "130.125000 MHz", "txFrequency": "130.125000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch331", "name": "ES-0158 CTAF", "rxFrequency": "130.125000 MHz", "txFrequency": "130.125000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch332", "name": "ES-0167 CTAF", "rxFrequency": "130.100000 MHz", "txFrequency": "130.100000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch333", "name": "LEAL TWR", "rxFrequency": "118.150000 MHz", "txFrequency": "118.150000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch334", "name": "LEAL APP", "rxFrequency": "118.800000 MHz", "txFrequency": "118.800000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch335", "name": "LEAL GND", "rxFrequency": "121.700000 MHz", "txFrequency": "121.700000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch336", "name": "LECH TWR", "rxFrequency": "120.675000 MHz", "txFrequency": "120.675000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch337", "name": "LECH APP", "rxFrequency": "120.100000 MHz", "txFrequency": "120.100000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch338", "name": "LECN CTAF", "rxFrequency": "123.500000 MHz", "txFrequency": "123.500000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch339", "name": "LEMU RADIO", "rxFrequency": "123.500000 MHz", "txFrequency": "123.500000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch340", "name": "LERE RADIO", "rxFrequency": "123.325000 MHz", "txFrequency": "123.325000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch341", "name": "LERE LEVC_N_TACC", "rxFrequency": "120.100000 MHz", "txFrequency": "120.100000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch342", "name": "LEVC TWR", "rxFrequency": "118.550000 MHz", "txFrequency": "118.550000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch343", "name": "LEVC APP", "rxFrequency": "120.100000 MHz", "txFrequency": "120.100000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch344", "name": "LEVC GND", "rxFrequency": "121.700000 MHz", "txFrequency": "121.700000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch345", "name": "LEVC ATIS", "rxFrequency": "121.075000 MHz", "txFrequency": "121.075000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch346", "name": "PMR 01", "rxFrequency": "446.006250 MHz", "txFrequency": "446.006250 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch347", "name": "PMR 02", "rxFrequency": "446.018750 MHz", "txFrequency": "446.018750 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch348", "name": "PMR 03", "rxFrequency": "446.031250 MHz", "txFrequency": "446.031250 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch349", "name": "PMR 04", "rxFrequency": "446.043750 MHz", "txFrequency": "446.043750 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch350", "name": "PMR 05", "rxFrequency": "446.056250 MHz", "txFrequency": "446.056250 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch351", "name": "PMR 06", "rxFrequency": "446.068750 MHz", "txFrequency": "446.068750 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch352", "name": "PMR 07", "rxFrequency": "446.081250 MHz", "txFrequency": "446.081250 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch353", "name": "PMR 08", "rxFrequency": "446.093750 MHz", "txFrequency": "446.093750 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch354", "name": "PMR 09", "rxFrequency": "446.106250 MHz", "txFrequency": "446.106250 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch355", "name": "PMR 10", "rxFrequency": "446.118750 MHz", "txFrequency": "446.118750 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch356", "name": "PMR 11", "rxFrequency": "446.131250 MHz", "txFrequency": "446.131250 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch357", "name": "PMR 12", "rxFrequency": "446.143750 MHz", "txFrequency": "446.143750 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch358", "name": "PMR 13", "rxFrequency": "446.156250 MHz", "txFrequency": "446.156250 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch359", "name": "PMR 14", "rxFrequency": "446.168750 MHz", "txFrequency": "446.168750 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch360", "name": "PMR 15", "rxFrequency": "446.181250 MHz", "txFrequency": "446.181250 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - fm: {"id": "ch361", "name": "PMR 16", "rxFrequency": "446.193750 MHz", "txFrequency": "446.193750 MHz", "rxOnly": true, "bandwidth": "Narrow"}
+  - dmr: {"id": "ch362", "name": "ED5ZAN S1", "rxFrequency": "438.250000 MHz", "txFrequency": "430.650000 MHz", "rxOnly": true, "colorCode": 1, "timeSlot": "TS1", "contact": "tg214", "openGD77": {"location": "IM97FU"}}
+  - dmr: {"id": "ch363", "name": "ED5ZAN S2", "rxFrequency": "438.250000 MHz", "txFrequency": "430.650000 MHz", "rxOnly": true, "colorCode": 1, "timeSlot": "TS2", "contact": "tg21430", "openGD77": {"location": "IM97FU"}}
+zones:
+  - {"id": "zone1", "name": "EA5 FM", "A": ["ch1", "ch2", "ch3", "ch4", "ch5", "ch6", "ch7", "ch8", "ch34", "ch67", "ch68", "ch69", "ch115", "ch116", "ch117", "ch118"], "B": []}
+  - {"id": "zone2", "name": "EA7 FM", "A": ["ch9", "ch10", "ch11", "ch27", "ch30", "ch46", "ch47", "ch48", "ch51", "ch63", "ch64", "ch65", "ch99", "ch100"], "B": []}
+  - {"id": "zone3", "name": "EA1 FM", "A": ["ch12", "ch23", "ch24", "ch25", "ch26", "ch54", "ch55", "ch56", "ch57", "ch58", "ch59", "ch60", "ch71", "ch72", "ch73", "ch74", "ch75", "ch76", "ch77", "ch78", "ch79", "ch88", "ch89", "ch90", "ch91", "ch92", "ch93", "ch94", "ch95", "ch96", "ch97", "ch98", "ch101", "ch103", "ch119", "ch120", "ch127"], "B": []}
+  - {"id": "zone4", "name": "EA3 FM", "A": ["ch13", "ch14", "ch15", "ch42", "ch43", "ch44", "ch45", "ch52", "ch53", "ch106", "ch107"], "B": []}
+  - {"id": "zone5", "name": "EA4 FM", "A": ["ch16", "ch17", "ch18", "ch28", "ch29", "ch31", "ch32", "ch33", "ch35", "ch36", "ch61", "ch62", "ch102", "ch113", "ch114"], "B": []}
+  - {"id": "zone6", "name": "EA2 FM", "A": ["ch19", "ch20", "ch21", "ch22", "ch49", "ch50", "ch70", "ch104", "ch105", "ch108", "ch121", "ch122", "ch123", "ch124", "ch125", "ch126"], "B": []}
+  - {"id": "zone7", "name": "EA8 FM", "A": ["ch37", "ch38", "ch39", "ch40", "ch41", "ch109", "ch110", "ch111", "ch112"], "B": []}
+  - {"id": "zone8", "name": "EA9 FM", "A": ["ch66"], "B": []}
+  - {"id": "zone9", "name": "EA6 FM", "A": ["ch80", "ch81", "ch82", "ch83", "ch84", "ch85", "ch86", "ch87"], "B": []}
+  - {"id": "zone10", "name": "AIR AN", "A": ["ch128", "ch129", "ch130", "ch131", "ch132", "ch133", "ch134", "ch135", "ch136", "ch137", "ch138", "ch139", "ch140", "ch141", "ch142", "ch143", "ch144", "ch145", "ch146", "ch147", "ch148", "ch149", "ch150", "ch151", "ch152", "ch153", "ch154", "ch155", "ch156", "ch157", "ch158", "ch159", "ch160", "ch161", "ch162", "ch163", "ch164", "ch165", "ch166", "ch167", "ch168"], "B": []}
+  - {"id": "zone11", "name": "AIR AR", "A": ["ch169", "ch170", "ch171", "ch172", "ch173", "ch174", "ch175", "ch176"], "B": []}
+  - {"id": "zone12", "name": "AIR AS", "A": ["ch177", "ch178", "ch179", "ch180"], "B": []}
+  - {"id": "zone13", "name": "AIR CB", "A": ["ch181", "ch182", "ch183"], "B": []}
+  - {"id": "zone14", "name": "AIR CL", "A": ["ch184", "ch185", "ch186", "ch187", "ch188", "ch189", "ch190", "ch191", "ch192", "ch193", "ch194"], "B": []}
+  - {"id": "zone15", "name": "AIR CM", "A": ["ch195", "ch196", "ch197", "ch198", "ch199", "ch200", "ch201", "ch202", "ch203", "ch204"], "B": []}
+  - {"id": "zone16", "name": "AIR CN", "A": ["ch205", "ch206", "ch207", "ch208", "ch209", "ch210", "ch211", "ch212", "ch213", "ch214", "ch215", "ch216", "ch217", "ch218", "ch219", "ch220", "ch221", "ch222", "ch223", "ch224", "ch225", "ch226", "ch227", "ch228", "ch229", "ch230", "ch231", "ch232", "ch233", "ch234", "ch235"], "B": []}
+  - {"id": "zone17", "name": "AIR CT", "A": ["ch236", "ch237", "ch238", "ch239", "ch240", "ch241", "ch242", "ch243", "ch244", "ch245", "ch246", "ch247", "ch248", "ch249", "ch250", "ch251", "ch252", "ch253", "ch254", "ch255", "ch256", "ch257", "ch258", "ch259", "ch260"], "B": []}
+  - {"id": "zone18", "name": "AIR EX", "A": ["ch261"], "B": []}
+  - {"id": "zone19", "name": "AIR GA", "A": ["ch262", "ch263", "ch264", "ch265", "ch266", "ch267", "ch268", "ch269", "ch270", "ch271", "ch272", "ch273"], "B": []}
+  - {"id": "zone20", "name": "AIR IB", "A": ["ch274", "ch275", "ch276", "ch277", "ch278", "ch279", "ch280", "ch281", "ch282", "ch283", "ch284", "ch285", "ch286", "ch287", "ch288", "ch289", "ch290", "ch291", "ch292"], "B": []}
+  - {"id": "zone21", "name": "AIR MC", "A": ["ch293", "ch294", "ch295"], "B": []}
+  - {"id": "zone22", "name": "AIR MD", "A": ["ch296", "ch297", "ch298", "ch299", "ch300", "ch301", "ch302", "ch303", "ch304", "ch305", "ch306", "ch307", "ch308", "ch309", "ch310", "ch311", "ch312", "ch313", "ch314", "ch315", "ch316"], "B": []}
+  - {"id": "zone23", "name": "AIR ML", "A": ["ch317", "ch318"], "B": []}
+  - {"id": "zone24", "name": "AIR NC", "A": ["ch319", "ch320"], "B": []}
+  - {"id": "zone25", "name": "AIR PV", "A": ["ch321", "ch322", "ch323", "ch324", "ch325", "ch326", "ch327"], "B": []}
+  - {"id": "zone26", "name": "AIR RI", "A": ["ch328", "ch329"], "B": []}
+  - {"id": "zone27", "name": "AIR VC", "A": ["ch330", "ch331", "ch332", "ch333", "ch334", "ch335", "ch336", "ch337", "ch338", "ch339", "ch340", "ch341", "ch342", "ch343", "ch344", "ch345"], "B": []}
+  - {"id": "zone28", "name": "PMR446", "A": ["ch346", "ch347", "ch348", "ch349", "ch350", "ch351", "ch352", "ch353", "ch354", "ch355", "ch356", "ch357", "ch358", "ch359", "ch360", "ch361"], "B": []}
+  - {"id": "zone29", "name": "EA5 DMR", "A": ["ch362", "ch363"], "B": []}
+...
