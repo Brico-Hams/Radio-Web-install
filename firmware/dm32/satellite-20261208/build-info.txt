@@ -1,0 +1,15 @@
+Open25-DM32: d571b2344ee7bc42a7fa3ab65135a276ebde53d5
+RadioFoundry: e89121e97a314f0ddd0475f848713ba10710d7db
+Brand: BricoHams DM-32UV
+Profile: satellite
+D-STAR: no
+Satellite TLE: yes
+FM: RX/TX
+Airband AM: RX
+Broadcast WFM: RX
+M17: no
+YSF: yes
+DMR Tier II/III: yes
+SSTV: Robot 36 RX, grayscale
+PSK: no
+Local AMBE image: no
