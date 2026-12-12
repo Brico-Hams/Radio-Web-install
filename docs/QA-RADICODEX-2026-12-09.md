@@ -80,13 +80,13 @@ La consola v2 obtiene las radios asignadas antes de consultar el estado CAT. En 
 
 El banco local cubre cuatro opciones de radio, el cambio de equipo, la liberación de control y el bloqueo de cambio con PTT solicitado. La estación en servicio y la configuración guardada de cuatro radios requieren una comprobación separada en el móvil físico.
 
-El decodificador FT8 de recepción y el importador ADIF pasaron sus comprobaciones locales por separado. La carga remota de ADIF con aislamiento por operador sigue pendiente. FT4 y FT2 no están cableados al decodificador remoto. Para aceptar el QMX+ queda comprobar Digi y la ruta USB de audio con el equipo físico.
+El decodificador FT8 de recepción y el importador ADIF pasaron sus comprobaciones locales por separado. La carga remota de ADIF con aislamiento por operador sigue pendiente. El estado del decodificador se amplía en la sección FT4 y FT2 Legacy. Para aceptar el QMX+ queda comprobar Digi y la ruta USB de audio con el equipo físico.
 
 ### Digitales y espectro en el cliente v2
 
 La consola de escritorio y la integrada en Android consultan el decodificador FT8 de la radio seleccionada. El rol Escucha puede ver las decodificaciones. El rol Control RX puede arrancar o detener el decodificador de esa radio cuando dispone de audio RX.
 
-La cascada usa el audio recibido de la radio seleccionada. Se puede ajustar la escala de audio a la banda de paso o a un máximo de 1, 2 o 3 kHz. El control de audio del espectro indica si falta configurar una entrada RX. La implementación actual sigue midiendo audio de banda de paso. Quedan pendientes el panadapter RF/IQ nativo, FT4, FT2, el ADIF por operador y Digi/USB con un QMX+ físico.
+La cascada usa el audio recibido de la radio seleccionada. Se puede ajustar la escala de audio a la banda de paso o a un máximo de 1, 2 o 3 kHz. El control de audio del espectro indica si falta configurar una entrada RX. La implementación actual sigue midiendo audio de banda de paso. La cobertura posterior de RF, FT4 y FT2 figura en sus secciones. Queda la prueba de Digi/USB con un QMX+ físico.
 
 ### ADIF por operador y banco Digi/USB
 
@@ -95,3 +95,85 @@ La consola v2 permite listar, añadir, importar y exportar el libro ADIF. La ses
 El banco físico queda pendiente. Primero se debe comprobar en recepción qué entrada presenta cada equipo, seleccionar el perfil CAT y confirmar una decodificación con audio recibido. En el FTX-1 se prueba DATA-U y el audio USB de la unidad frontal. En el QMX+ se prueba DiGi y su dispositivo de audio USB. En el (tr)uSDX se debe identificar si el equipo usa un puente de audio sobre serie y anotar su versión antes de configurar la entrada RX. Las pruebas locales no activaron PTT.
 
 Fuentes de conexión [manual avanzado FTX-1](https://www.yaesu.com/Files/4CB893D7-1018-01AF-FA97E9E9AD48B50C/FTX-1_AM_ENG_2506-B.pdf) · [manual QMX](https://www.qrp-labs.com/images/qmx/manuals/operation_1_02_000a.pdf) · [puente W5PL para (tr)uSDX](https://github.com/jwheeler188/W5PL-truSDX-Driver/releases).
+
+### Panadapter RF de SDRangel
+
+Para el banco multirradio, habilita Spectrum Server en SDRangel con escucha en 127.0.0.1. Añade el puerto en el objeto de la radio correspondiente en la configuración de estación (por ejemplo `"sdrangelSpectrumPort": 8887`). La consola v2 obtiene la FFT de ese receptor a través del agente y presenta el eje de frecuencia RF. La ruta de espectro requiere permiso Escucha en esa radio. El banco emulado verifica el encaminamiento, los límites RF y la denegación tras retirar permisos.
+
+La primera integración transporta FFT, no muestras I/Q. Quedan pendientes el cliente del protocolo SDR++ Server, el flujo I/Q, el control remoto del dispositivo SDRangel y el PTT desde el cliente SDR. El espectro nuevo usa el servidor WebSocket documentado por SDRangel [formato de la FFT](https://github.com/f4exb/sdrangel/blob/master/sdrgui/gui/spectrum.md).
+
+### FT4 y FT2 Legacy en recepción remota
+
+En la pestaña Digitales se puede escoger FT8, FT4 o FT2 Legacy. El agente usa ranuras UTC de 15, 7,5 o 3,75 segundos para la radio seleccionada. Cambiar de modo descarta las muestras y resultados del modo anterior. FT2 usa el perfil Legacy implementado en Android. En FT4 y FT2 se usa el decodificador base de una pasada. La validación reproduce una trama GFSK con ruido en el worker de recepción, comprueba el mensaje, la frecuencia y DT, y verifica el cambio de modo desde la API emulada. Queda probar señales de radio reales.
+
+### Puentes I/Q para SDRangel y SDR++
+
+En Administración, sección Radios, se puede configurar el puerto local I/Q RTL-TCP de SDRangel y el puerto de su espectro. Para SDR++ Server se activa la casilla de la radio y el agente se conecta al puerto 5259 del propio host. Los procesos de SDRangel y SDR++ Server se ejecutan por separado y deben estar ligados a loopback. RadiCodex autentica y reenvía el tráfico del receptor seleccionado.
+
+En Estaciones remotas del cliente de escritorio, abre Radios y pulsa I/Q RTL-TCP o SDR++ Server. Introduce el host y puerto local mostrados en la fuente compatible del cliente SDR. El agente exige Escucha para RTL0 y Control RX para el flujo bidireccional de SDR++ y cierra las conexiones al revocar el permiso. RTL0 solo pasa la cabecera y las muestras hacia el cliente. El modo SDR++ transporta el protocolo nativo, con una conexión por backend.
+
+El banco automatizado emula ambos orígenes, comprueba los puertos, la cabecera RTL0 fragmentada, el flujo de comandos SDR++ y el cierre por revocación. Falta validar la interoperabilidad con los dos programas instalados y con una radio física. El PTT sigue en la ruta CAT de RadiCodex y esta versión del puente no lo integra en los clientes SDR.
+
+### QO-100 con SDRangel
+
+En Administración, sección Radios, el campo Desplazamiento RF del espectro (Hz) suma un desplazamiento al eje del panadapter. Si SDRangel ya muestra la frecuencia de bajada, se deja vacío o a cero. Si entrega la frecuencia intermedia, se usa la diferencia `RF de bajada - IF del SDR` medida para la instalación. Una señal de referencia sirve para verificar la corrección. El campo solo cambia las etiquetas RF del panadapter. La sintonía CAT y el flujo I/Q conservan sus frecuencias originales. La revisión local emula una trama de IF centrada en 739,7 MHz y comprueba su representación a 10 489,7 MHz con el desplazamiento del banco.
+
+### Revisión de integración
+
+Se recuperó la validación de la cabecera RTL0 antes de entregar muestras al cliente. El puente de escritorio se cierra al eliminar la estación o cambiar su dirección. Las peticiones que exceden el límite reciben HTTP 413.
+
+Las importaciones ADIF detectan duplicados mediante un índice y publican el nuevo libro en memoria después de guardarlo correctamente. La prueba simula un fallo de escritura y verifica que el operador puede reintentar sin registros fantasma ni saltos de ID.
+
+Pasaron 106 pruebas locales, incluidas las regresiones de integración. También pasaron la comprobación estática del repositorio y la validación de sintaxis de los JavaScript modificados en la rama. El QA físico y la batería completa siguen pendientes.
+
+### Integración de radios, escritorio y Android
+
+| Equipo o plataforma | Resultado en este entorno |
+| --- | --- |
+| Yaesu FTX-1 | Backend Hamlib 1051 confirmado en el binario instalado. Alta serie, arranque del hijo, lectura de frecuencia y estado RX emulados. Falta validar USB y audio en el equipo. |
+| (tr)uSDX | Backend Hamlib 2055 confirmado. Alta serie a partir del perfil, lectura CAT y entrada de audio emuladas. Falta probar el puente de audio y COM con el equipo físico. |
+| QMX/QMX+ | Backend Hamlib 2057 confirmado. Lectura de firmware VN, decodificación y selección de entrada RX emuladas. Falta probar Digi y el audio USB real. |
+| MD-9600 | Configuración y sesión por puente rigctld emuladas. Falta medir audio y CAT del montaje en servicio. |
+| Hermes-Lite 2 | Backend Hamlib 2040 presente. Falta conectar piHPSDR, comprobar I/Q y validar el hardware. |
+| Kenwood TH-D75 | Modelo 2059 comprobado en rigctl-wsjtx.exe. La instalación independiente de Hamlib 4.7.2 usa el binario de WSJT-X para este modelo. |
+| Inventario | 329 perfiles y comprobación automatizada de las formas USB y LAN declaradas. Es una verificación del catálogo, no del hardware de todos los modelos. |
+| Agente y escritorio | 176 pruebas en las suites seleccionadas. Banco ampliado de seis radios, autenticación, permisos, CAT, audio, FT4/FT2, ADIF e I/Q emulados. La prueba TLS con sockets reales terminó en CONNECT_FAILED y una prueba TCP independiente reprodujo el bloqueo de loopback. |
+| Android | El selector WebView pasó en el banco emulado. Compilados los codecs Java de Android con JDK 21. Android y Node decodificaron las mismas tramas FT4 y FT2 Legacy. El Gradle aislado siguió bloqueado al conectar al daemon local. Sin APK nueva ni ejecución en un móvil durante esta prueba. |
+
+Hamlib 4.7.2 y rotctld están instalados. FFmpeg 9.0.2 incluye libopus. Se verificó la resolución de satellite.js. El paquete opcional serialport para los puentes nativos no está instalado. La consulta al registro npm devolvió ENOTFOUND. No se detectaron COM ni binarios SDRangel/SDR++ en PATH. Los procesos y radios en servicio no se modificaron.
+
+El descubrimiento de binarios conserva Hamlib independiente como primera opción salvo el caso TH-D75. En Windows, ahora aprovecha el rigctld instalado con WSJT-X como alternativa si no encuentra Hamlib independiente.
+
+### Hardware detectado tras conectar las radios
+
+Windows enumeró el FTX-1 en COM7 Enhanced, el puerto HRI en COM6, el QMX+ en COM26 y dos adaptadores CH340 en COM9 y COM20. La configuración de cuatro radios asigna COM20 al (tr)uSDX y un puente rigctld al MD-9600. Se validó la sintaxis de esta configuración con el agente. La configuración activa leída en station-test solo incluye el MD-9600.
+
+Se intentaron, con DTR y RTS desactivados, las consultas CAT de lectura FA en el FTX-1, VN en el QMX+ e ID en el (tr)uSDX. Windows denegó abrir COM7, COM26 y COM20 en el entorno de ejecución. La prueba TCP de lectura de frecuencia al puente MD-9600 devolvió EACCES. PnP identifica los dispositivos de audio USB, pero FFmpeg DirectShow en esta sesión no anunció entradas de audio. Quedan pendientes las lecturas CAT reales y la captura física. No se reinició la estación ni se solicitó PTT.
+
+### Repetición funcional del banco completo
+
+Sobre e105d998 se intentaron las 118 suites de npm test, con un límite inicial de 35 segundos por archivo. El barrido registró 76 aprobadas, 18 fallidas y 24 que agotaron el plazo. Entre las aprobadas figuran la integración emulada agente–escritorio, el selector Android, CAT, permisos, FT4/FT2, ADIF y el espectro. Los fallos registrados corresponden a pruebas que necesitan sockets, con errores EACCES, fallo de handshake o espera de conexión. Los timeouts se contabilizan aparte porque no establecen por sí solos la causa.
+
+Pasaron otras ocho comprobaciones seleccionadas del registro de rutas, interfaz, traducciones e inventario Hamlib. Al repetir el acceso físico, COM7, COM26 y COM20 seguían visibles pero Windows denegó abrirlos. No se emitieron órdenes CAT ni se activó el PTT desde esta sesión.
+
+La repetición de cuatro suites con menos concurrencia produjo 182 pruebas aprobadas y cuatro fallos. Tres fallos reproducen el bloqueo TCP. El cuarto detectó secciones ausentes en las traducciones de la guía de estación. Se incorporó el commit de traducciones ya disponible y pasaron las tres comprobaciones seleccionadas de paridad documental, interfaz y rutas después del cambio.
+
+### Verificación de FT2 con el audio del banco Decodium
+
+La consola remota muestra FT2. Se mantuvo la trama de recepción existente tras verificar que decodifica el WAV de 12 kHz y 3,75 s del banco BricoHams/OpenWebRX+ para Decodium (ft2_261004_120015.wav, SHA-256 2583c7771dd411ad71266e311655ffe9cfc2cb5be97ad2a05c1a470be3938309). El worker del agente recuperó CQ EA5KAO IM98 a 1234 Hz. Pasaron 14 pruebas del decodificador e integración. Esta evidencia cubre el audio de referencia y el flujo de recepción. Falta comparar distintas versiones de WSJT-X Improved y Decodium con más capturas.
+
+### Modos digitales en la consola
+
+La consola Digitales recibe BPSK31, BPSK63, BPSK125 y RTTY desde el audio de la radio. El agente decodifica FT8, FT4 y FT2. Pasaron 14 pruebas del módulo de texto, incluidas las dos velocidades PSK añadidas con ruido y desplazamiento de portadora.
+
+La matriz de referencia para ampliar cobertura incluye WSPR, FST4/FST4W, JT4/JT9/JT65, Q65 y MSK144 de WSJT-X, y QPSK, Olivia, Contestia, MFSK, DominoEX, THOR y MT63 del ecosistema fldigi. Además, deben evaluarse Packet/APRS, SSTV, FreeDV y sistemas digitales de voz y datos como integraciones separadas. Estos modos adicionales todavía no aparecen como decodificadores operativos en la consola.
+
+Referencias [WSJT-X](https://wsjt.sourceforge.io/wsjtx-main_en.html) · [tabla de modos fldigi](https://www.w1hkj.org/FldigiHelp/mode_table_page.html).
+
+### Recepción mediante los decodificadores de WSJT-X
+
+La consola Digitales ofrece WSPR, FST4, FST4W, JT4A, JT9A, JT65A, Q65A y MSK144 cuando el agente encuentra los ejecutables correspondientes. Puede encontrarlos en RADICODEX_WSJTX_BIN o en PATH. En Windows también se prueba la instalación local de WSJT-X. Las ventanas iniciales son 60 s para FST4, JT4A, JT9A, JT65A y Q65A, 120 s para WSPR y FST4W, y 15 s para MSK144. El agente usa WAV privados de una ventana y arranca jt9 o wsprd con argumentos fijos, desde el worker de recepción.
+
+Los programas instalados recuperaron los mensajes de las muestras FST4, FST4W y Q65 generadas por los simuladores de WSJT-X. Para WSPR, JT4A, JT9A, JT65A y MSK144 se verificó la ejecución con audio de silencio. Queda validar la decodificación con señales representativas de estos cinco modos. QPSK, Olivia, Contestia, MFSK, DominoEX, THOR y MT63 todavía requieren un motor de texto integrado en la consola.
+
+Referencia [guía WSJT-X](https://wsjt.sourceforge.io/wsjtx-main_en.html) · [manual wsprd](https://manpages.ubuntu.com/manpages/tenacious/man1/wsprd.1.html).
