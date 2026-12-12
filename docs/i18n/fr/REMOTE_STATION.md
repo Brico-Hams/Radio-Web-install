@@ -328,6 +328,50 @@ et signature debug v2 vérifiés. Le même bundle apparaît dans wheel/APK/Andro
 et SHA256SUMS coïncide avec les quatre paquets. ZIPAPP et l'APK RadiCodex ne changent pas.
 Aucune acceptation physique/mobile ni compilation/signature iOS n'est attribuée.
 
+## Accès à FoxSDR
+
+### FoxSDR géré par l'agent RadiCodex
+
+Installe l'exécutable officiel de FoxSDR sous Windows ou Linux et ouvre FoxSDR une fois avec le compte de l'agent. Dans **EXTEND → Web access**, active HTTP sur `127.0.0.1` et choisis son port. Ferme FoxSDR et enregistre l'exécutable depuis le dossier de RadiCodex :
+
+```sh
+node remote-foxsdr.cjs "<directorio-configuración-agente>" "<ruta-ejecutable-foxsdr>" 8080 "<id-radio>"
+```
+
+Remplace le port par celui sélectionné dans FoxSDR. L'installateur d'intégration enregistre `foxsdr-service.json` dans la configuration de l'agent. Au prochain démarrage, l'agent central lance FoxSDR si la radio appartient à la station et arrête son processus à la fermeture. La console web du réseau local et Desktop interrogent le récepteur dans **Réglages → FoxSDR** via leur session RadiCodex. Le panneau actuel affiche l'état, la fréquence, le mode et le signal.
+
+Ce mode exige une session graphique pour l'exécutable de FoxSDR. Sous Windows, lance l'agent depuis la session de l'utilisateur. Sous Linux, la session qui exécute l'agent doit avoir accès au serveur graphique et au SDR. Le module enregistre un exécutable installé séparément. [Distributions officielles de FoxSDR](https://github.com/wonderingStars/foxsdr/releases).
+
+### Héberger l'agent RadiCodex dans FoxSDR
+
+Le [module natif RadiCodex](../../../integrations/foxsdr/README.md) se charge dans FoxSDR et ajoute son propre panneau. L'agent central est démarré et arrêté depuis FoxSDR. L'agent conserve son processus Node séparé, relié au module par un tube de contrôle qui demande l'arrêt lorsque FoxSDR le décharge.
+
+### Panneau natif de réception
+
+1. Sur l'ordinateur de l'agent central multi-opérateur, lance FoxSDR et active **EXTEND → Web access** sur `127.0.0.1`. Utilise un port dédié.
+2. Définis `RADICODEX_FOXSDR_PORT` avec ce port et `RADICODEX_FOXSDR_RADIO` avec l'identifiant de la radio qui doit autoriser la lecture. Redémarre l'agent avec ces variables dans son environnement.
+3. Dans Desktop ou dans le client web de l'agent sur le réseau local, appaire la station et ouvre cette radio. Dans **Réglages → FoxSDR → Interroger FoxSDR**, l'état, la fréquence, le mode et le niveau s'affichent. L'agent interroge le point d'accès local et le client conserve le transport authentifié de RadiCodex. L'autorisation d'écoute est requise pour la radio assignée.
+
+Le panneau utilise le contrat `GET /api/status` de FoxSDR et affiche la télémétrie de réception. L'audio, le spectre, l'accord et le packaging de l'exécutable FoxSDR restent hors de cette implémentation. [Code source du point d'accès](https://github.com/wonderingStars/foxsdr/blob/f605895b3175f90659a42c088c0642efa15e253b/src/net/web_server.cpp).
+
+Dans FoxSDR, active **EXTEND → Web access** et copie l'URL affichée. Colle-la dans **FoxSDR** dans le panneau de l'agent ou du client de bureau. Les deux acceptent HTTP pour un service en loopback sur le PC où la page est ouverte, ou HTTPS pour accéder depuis un autre ordinateur. FoxSDR conserve sa propre session et présente ses commandes, son audio et son spectre dans un autre onglet. [Manuel de FoxSDR](https://github.com/wonderingStars/foxsdr/blob/main/docs/MANUAL.md).
+
+Dans OpenWebRX+, configure `foxsdrUrl` dans le plugin RadiCodex pour afficher le même accès HTTPS. OpenWebRX+ conserve sa propre source SDR. Partager l'I/Q, synchroniser l'accord et appliquer les autorisations RadiCodex aux actions internes de FoxSDR exigent une intégration supplémentaire.
+
+### Exigences pour intégrer FoxSDR
+
+L'interface web de FoxSDR publie `X-Frame-Options: DENY` et `frame-ancestors 'none'` dans son document principal. Ces en-têtes empêchent de monter l'interface d'origine dans un panneau de l'agent, du bureau ou d'OpenWebRX+. FoxSDR utilise en outre un cookie de session `SameSite=Strict` ; un panneau hébergé sur un autre site doit donc vérifier la connexion en plus du chargement du document. [Serveur web de FoxSDR, révision consultée](https://github.com/wonderingStars/foxsdr/blob/f605895b3175f90659a42c088c0642efa15e253b/src/net/web_server.cpp).
+
+| Composant | Conception de l'intégration embarquée |
+| --- | --- |
+| Agent RadiCodex | Exécuter FoxSDR sur l'ordinateur qui possède le SDR. Servir son interface sur une origine HTTPS dédiée. Pour l'intégrer, utiliser une compilation de FoxSDR avec une liste explicite d'origines parentes et n'autoriser que cette origine dans le `frame-src` de l'agent. |
+| RadiCodex Desktop | Utiliser une vue native isolée, avec FoxSDR comme document principal de cette vue et sa propre session. Le client actuel sert son interface dans le navigateur local ; cette option exige donc un conteneur de bureau. Il peut aussi consommer le FoxSDR hébergé par l'agent depuis macOS. L'amont documente des compilations de FoxSDR pour Windows et Linux. |
+| OpenWebRX+ | Monter un module du récepteur qui charge le panneau de FoxSDR lorsque les deux services sont sur le même site HTTPS, avec des origines distinctes, et que FoxSDR autorise expressément l'origine d'OpenWebRX+. Tester l'accès avec le cookie réel. Le module d'interface et la source I/Q d'OpenWebRX+ sont des composants distincts. |
+
+Pour accepter le panneau intégré, il faut tester la connexion et la déconnexion dans le panneau, l'audio après interaction de l'utilisateur, les autorisations d'accord, la reconnexion et le blocage lorsque le panneau est chargé depuis une origine étrangère. Pour le bureau, il faut vérifier ces parcours avec l'application packagée sous Windows, Linux et macOS. [Compilation de FoxSDR](https://github.com/wonderingStars/foxsdr/blob/main/docs/BUILDING.md).
+
+Pour Hermes‑Lite 2 avec carte N2ADR, le [guide du coupleur LDG AT-1000 Pro II](../../../remote-station/docs/hardware/network-radio-protocols.md#acoplador-ldg-at-1000-pro-ii-con-hl2-io-board) décrit le câblage, le pont Thetis proposé et la validation de l'accord à distance.
+
 <!-- remote-parity:start -->
 ## Parité des fonctions distantes par radio
 
@@ -642,3 +686,89 @@ Le test de livraison doit être fait depuis un client en dehors du LAN. Le QR To
 La console applique des fondus de 2 ms à la reprise de la lecture ou après suppression de l’audio en retard. Elle limite la file de l’encodeur du microphone et cesse d’ajouter des paquets au WebSocket si l’envoi est saturé. Le décodeur numérique reçoit le PCM avant les fondus.
 
 Opus sur WebSocket est le transport disponible. L’intégration de Mumble reste à faire. Pour comparer les transports, utilise la même radio, la même entrée USB et le même gain. Relève les coupures, l’audio écarté et la latence sur le réseau local et via Tor.
+
+## Console web intégrée
+
+Dans **Stations distantes enregistrées**, appuie sur **Radios** et sélectionne une radio pour ouvrir la console intégrée. Le portail utilise la même page de contrôle que le client de bureau. Les commandes visibles dépendent de la radio, de ses capacités et de tes autorisations. Tu peux aussi ouvrir la console dans un autre onglet. Ce parcours utilise le serveur local de RadiCodex et l'appairage existant.
+
+Le panneau de l'agent intègre ce portail dans **Client web → Afficher le client web**. Le portail est servi depuis le même port local que le panneau et possède son propre registre de stations dans le répertoire de configuration de l'agent. Colle une invitation dans **Ajouter une station**, confirme le numéro dans **Invitations** et sélectionne une radio. Le client ouvre une session d'opérateur et vérifie le certificat HTTPS de l'agent distant grâce à l'empreinte enregistrée dans le lien.
+
+En mode multi-opérateur, les champs **CW → F1–F8** enregistrent des modèles personnels. La console récupère les mêmes modèles depuis les radios et appareils associés à cet opérateur. Chaque modification enregistre une seule position. L'agent utilise l'indicatif de l'opérateur pour `{MYCALL}`. Ces routes modifient du texte et l'envoi du CW reste soumis aux fonctions et aux autorisations de la radio.
+
+## Publier la station en HTTPS sur le réseau local
+
+1. Configure la station pour le réseau local et active le mode multi-opérateur.
+2. Depuis l'ordinateur de l'agent, ouvre le panneau d'administration et choisis **Publication HTTPS → Publier sur le réseau local**. Si la station est déjà active, le panneau affiche son URL et l'empreinte SHA-256 de sa clé.
+3. Appuie sur **Vérifier la connexion HTTPS**. Le panneau ouvre une connexion vers l'agent, contrôle l'empreinte et affiche la version TLS et la date d'expiration du certificat servi.
+4. Crée une invitation dans **Invitations**. L'opérateur colle le lien dans **Stations distantes enregistrées → Ajouter une station**, ou importe le QR sur Android. Confirme son numéro d'inscription depuis **Invitations**.
+
+L'URL correspond à l'interface du réseau local configurée. Le panneau d'administration reste sur l'ordinateur de l'agent. Le certificat auto-signé est vérifié grâce à l'empreinte incluse dans le lien d'appairage. La vérification du panneau s'effectue depuis l'ordinateur de l'agent et la connectivité depuis un autre ordinateur se vérifie en y terminant l'inscription.
+
+## Identités administratives et audit
+
+La configuration initiale de l'agent génère `remote-agent-identity.pem`, avec une clé privée P-256 et un certificat auto-signé. L'activation du mode multi-opérateur réutilise cette identité. Renouveler le certificat ou changer l'IP conserve l'empreinte de la clé publique. Une installation multi-opérateur qui perd son identité doit la récupérer depuis sa sauvegarde protégée.
+
+Le lien et le QR de **Ajouter une station** incluent l'empreinte SHA-256 de la clé publique de l'agent. Desktop et Android enregistrent cette empreinte et authentifient la connexion TLS avec elle. Le client crée aussi sa propre clé d'appareil lors de l'inscription. Le code de l'invitation et le numéro confirmé par l'administrateur lient cet appareil à son opérateur. Le client de bureau rejette également les certificats hors période de validité.
+
+La connexion chiffrée couvre le tronçon entre l'agent et le client de bureau ou Android. La console intégrée du bureau utilise un proxy local sur le même ordinateur. Le lien contient un code d'inscription temporaire et se partage par un canal de confiance. La clé privée de l'agent reste sur l'ordinateur qui l'a générée.
+
+Dans le panneau local, connecte-toi avec le PIN de la station et ouvre **Administrateurs locaux**. Crée un compte individuel avec un nom d'utilisateur en minuscules et un mot de passe d'au moins 15 caractères. La personne peut se connecter avec son compte et administrer la station. Le PIN de récupération gère la création et la suppression des comptes locaux. Révoquer un compte ferme ses sessions actives. La console des opérateurs continue d'utiliser l'inscription des appareils et les autorisations par radio existantes.
+
+L'agent enregistre les comptes administratifs dans `remote-identities.sqlite` au sein du répertoire de configuration. Les mots de passe sont stockés sous forme de hachages scrypt avec un sel individuel. Le blocage après cinq échecs dure 15 minutes et persiste après un redémarrage. Le panneau exige une version de Node avec `node:sqlite`. Sous Windows, il protège le répertoire avec des ACL de l'utilisateur de l'agent et sous Unix avec les permissions du propriétaire. La base de données d'identités exige une sauvegarde protégée distincte des sauvegardes existantes.
+
+Les fichiers `audit/admin-AAAA-MM-DD.jsonl` consignent en UTC les écritures HTTP du panneau, le résultat et, lorsqu'il est connu, un identifiant d'acteur. Les créations et révocations de comptes locaux incluent l'identifiant du compte concerné. L'audit exclut les mots de passe, les PIN, les jetons et les corps de requêtes. Le panneau avertit si l'écriture échoue. Définis la conservation et exporte les journaux vers un stockage à accès restreint si tu as besoin de preuves protégées contre toute modification par les utilisateurs du système.
+
+Le panneau d'administration prend en charge Google et les comptes Microsoft personnels, comme Outlook.com et Hotmail, via OpenID Connect. Le compte fédéré hérite de l'autorisation de l'administrateur local auquel il est lié. Les opérateurs radio continuent d'utiliser l'inscription des appareils et les autorisations par radio. Les comptes organisationnels Microsoft Entra et l'accès fédéré depuis les clients distants sont hors de ce parcours.
+
+### Enregistrer Google
+
+1. Ouvre [Google Auth Platform](https://console.cloud.google.com/auth/overview) et sélectionne ou crée un projet.
+2. Configure **Branding** et **Audience**. Si l'application est en mode test avec une audience externe, ajoute les comptes que tu utiliseras pour vérifier l'accès comme utilisateurs de test.
+3. Dans **Clients**, crée un client OAuth de type **Desktop app**. Copie l'ID et le secret de ce client.
+4. Définis `RADICODEX_GOOGLE_CLIENT_ID` et `RADICODEX_GOOGLE_CLIENT_SECRET` dans l'environnement du processus qui exécute l'agent. Utilise un environnement protégé ou le mécanisme de secrets du service. Le panneau n'affiche que les fournisseurs activés.
+
+[Documentation OAuth de bureau de Google](https://developers.google.com/identity/protocols/oauth2/native-app)
+
+### Enregistrer Microsoft Outlook
+
+1. Ouvre [Microsoft Entra](https://entra.microsoft.com/) et va dans **Inscriptions d'applications → Nouvelle inscription**. Choisis un type de compte qui inclut les comptes Microsoft personnels.
+2. Dans **Authentification → Ajouter une plateforme**, choisis **Applications mobiles et de bureau**. Dans l'URI personnalisé, saisis `http://localhost:<PUERTO>/api/admin/oidc/callback`. Remplace `<PUERTO>` par le port réel du panneau. La page **Administrateurs locaux → Configurer Google et Microsoft** affiche l'URI exact.
+3. Copie l'**ID d'application (client)** et définis `RADICODEX_MICROSOFT_CLIENT_ID` dans l'environnement de l'agent. Ce parcours utilise l'autorité `consumers` comme client public.
+
+[Inscription d'application Microsoft](https://learn.microsoft.com/entra/identity-platform/quickstart-register-app) · [URI de redirection Microsoft](https://learn.microsoft.com/entra/identity-platform/reply-url)
+
+### Activer, lier et vérifier
+
+Les variables doivent parvenir au processus de l'agent. Dans une installation de développement, définis-les dans le terminal qui le lancera. Les exemples activent les deux fournisseurs. Omets les variables du fournisseur que tu n'utilises pas.
+
+**Windows, PowerShell**
+
+```powershell
+$env:RADICODEX_GOOGLE_CLIENT_ID = Read-Host "ID de Google"
+$env:RADICODEX_GOOGLE_CLIENT_SECRET = Read-Host "Secreto de Google" -MaskInput
+$env:RADICODEX_MICROSOFT_CLIENT_ID = Read-Host "ID de Microsoft"
+node remote-station.cjs --headless --admin
+```
+
+**Linux et macOS, Bash**
+
+```bash
+read -r -p "ID de Google: " RADICODEX_GOOGLE_CLIENT_ID
+read -r -s -p "Secreto de Google: " RADICODEX_GOOGLE_CLIENT_SECRET
+printf '\n'
+read -r -p "ID de Microsoft: " RADICODEX_MICROSOFT_CLIENT_ID
+export RADICODEX_GOOGLE_CLIENT_ID RADICODEX_GOOGLE_CLIENT_SECRET RADICODEX_MICROSOFT_CLIENT_ID
+node remote-station.cjs --headless --admin
+```
+
+Si ton démarrage habituel inclut `--config-dir`, conserve ce répertoire pour utiliser les comptes de la station existante. Pour les installations en tant que service, définis l'environnement dans le gestionnaire de services et redémarre le processus depuis là.
+
+1. Redémarre l'agent pour qu'il lise son environnement. Sur le même ordinateur, ouvre le panneau dans le navigateur du système avec `http://localhost:<PUERTO>/`.
+2. Connecte-toi avec le PIN et crée l'administrateur local dans **Administrateurs locaux**. S'il existe déjà, saisis son nom d'utilisateur dans le même champ.
+3. Appuie sur **Lier Google** ou **Lier Microsoft**. Le titulaire doit choisir son compte chez le fournisseur. RadiCodex confirme le lien au retour dans le panneau.
+4. Déconnecte-toi. Appuie sur **Se connecter avec Google** ou **Se connecter avec Microsoft** et vérifie que tu reviens dans le panneau. Une identité qui n'est pas encore liée n'obtient pas l'accès.
+5. Pour retirer l'accès de la personne, connecte-toi avec le PIN et révoque son compte local. Cela ferme les sessions et bloque à la fois le mot de passe local et les identités fédérées liées.
+
+L'agent utilise le code d'autorisation avec PKCE S256, un état et un nonce à usage unique, et valide la signature, l'émetteur, l'audience et la validité du jeton d'ID. L'audit conserve le résultat du retour et les identifiants internes des liens acceptés. Les jetons du fournisseur sont utilisés pendant la validation puis écartés.
+
+Ces contrôles fournissent des journaux et une gestion des accès pour un système de management ISO/IEC 27001. La conformité exige des processus organisationnels, une évaluation des risques et des preuves opérationnelles.
