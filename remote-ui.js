@@ -2061,13 +2061,36 @@
       token = value;
       if (!first && view.events) connectEvents();
     };
+    const BACKOFF_MIN_MS = 5000;
+    const BACKOFF_MAX_MS = 60_000;
+    let backoff = BACKOFF_MIN_MS;
+    let expiresAt = Infinity;
+    let lost = false;
+    // Console controls stay hidden after a rejection; only the reload from "forget" restores them.
+    // #signup lives inside main.console and holds the "forget" button, so hide its siblings instead of the whole container.
+    const hideConsole = () => {
+      for (const node of document.querySelector("main.console").children) if (node.id !== "signup") node.hidden = true;
+    };
     const renew = async () => {
       try {
         const session = await signup.login();
         adopt(session.token);
+        backoff = BACKOFF_MIN_MS;
+        expiresAt = Date.now() + session.expiresInMs;
+        if (lost) { lost = false; notify(""); }
         setTimeout(renew, Math.max(1000, session.expiresInMs - RENEW_MARGIN_MS));
       } catch (error) {
-        if (error.code !== "rejected") { setTimeout(renew, 5000); return; }
+        if (error.code !== "rejected") {
+          if (!lost && Date.now() > expiresAt) {
+            lost = true;
+            linkLost();
+            notify(SIGNUP_MESSAGES.network);
+          }
+          setTimeout(renew, backoff);
+          backoff = Math.min(backoff * 2, BACKOFF_MAX_MS);
+          return;
+        }
+        hideConsole();
         token = "";
         view.events?.close();
         view.events = null;
@@ -2089,9 +2112,10 @@
         parts.form.querySelector("button").disabled = true;
         notify("");
         try {
-          const { number, spki, wait } = await signup.enroll($("signup-link").value, $("signup-label").value);
-          $("signup-spki").textContent = spki;
+          const linkValue = $("signup-link").value;
           $("signup-link").value = "";
+          const { number, spki, wait } = await signup.enroll(linkValue, $("signup-label").value);
+          $("signup-spki").textContent = spki;
           $("signup-number").textContent = number;
           show(["wait"]);
           const result = await wait();
@@ -2109,6 +2133,7 @@
       try {
         const session = await signup.login();
         adopt(session.token);
+        expiresAt = Date.now() + session.expiresInMs;
         setTimeout(renew, Math.max(1000, session.expiresInMs - RENEW_MARGIN_MS));
         show([]);
         notify("");
@@ -2117,6 +2142,7 @@
         if (error.code === "none") {
           await enrolScreen();
         } else if (error.code === "rejected") {
+          hideConsole();
           notify(SIGNUP_MESSAGES.rejected);
           show(["forget"]);
           await nextEvent(parts.forget, "click");

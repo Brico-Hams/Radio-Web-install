@@ -135,10 +135,10 @@
       b64u(p1363ToDer(new Uint8Array(await subtle.sign({ name: "ECDSA", hash: "SHA-256" }, privateKey, encoder.encode(text)))));
 
     async function enroll(link, label) {
-      const invite = parseInvite(link);
-      if (!invite) throw new SignupError("invalid-link");
       const cleanLabel = typeof label === "string" ? label.trim() : "";
       if (!LABEL.test(cleanLabel)) throw new SignupError("invalid-label");
+      const invite = parseInvite(link);
+      if (!invite) throw new SignupError("invalid-link");
       const { agentId, spki, inviteId, code } = invite;
       try {
         const keyPair = await subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]);
