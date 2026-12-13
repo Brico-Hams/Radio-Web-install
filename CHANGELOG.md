@@ -5,6 +5,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Las entradas se agrupan por fecha de fusión en `main`. Solo se anota lo que consta en las fusiones de Git.
 Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
+## [Unreleased]
+
+### Añadido
+
+- Alta y acceso a la estación v2 desde un navegador.
+
 ## [2026-12-12]
 
 ### Añadido

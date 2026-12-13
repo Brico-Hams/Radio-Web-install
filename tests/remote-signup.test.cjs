@@ -48,7 +48,7 @@ test("p1363 to DER verifies with node crypto", async () => {
 });
 
 test("parseInvite trims and validates", () => {
-  const ok = S.parseInvite("  " + link + ".\n");
+  const ok = S.parseInvite("  " + link + "." + "\n");
   assert.equal(ok.agentId, f.input.agentId);
   assert.equal(ok.spki, f.input.spki);
   assert.equal(ok.inviteId, f.input.inviteId);

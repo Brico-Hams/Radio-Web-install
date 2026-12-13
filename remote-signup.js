@@ -184,7 +184,7 @@
             if (now() > until) return "expired";
           }
         }
-        return { number: shown, wait };
+        return { number: shown, spki, wait };
       } finally {
         code.fill(0);
       }

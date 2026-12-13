@@ -724,6 +724,20 @@ Im Multioperator-Modus speichern die Felder **CW → F1–F8** persönliche Vorl
 
 Die URL entspricht der konfigurierten LAN-Schnittstelle. Das Administrationspanel bleibt auf dem Rechner des Agenten. Das selbstsignierte Zertifikat wird anhand des im Kopplungslink enthaltenen Fingerabdrucks geprüft. Die Prüfung des Panels erfolgt vom Rechner des Agenten aus, und die Konnektivität von einem anderen Rechner wird überprüft, indem dort die Anmeldung abgeschlossen wird.
 
+## Zugriff über den Browser
+
+Ein Operator kann sich über einen Browser an der v2-Station anmelden und einsteigen, ohne die App.
+
+1. Öffne `https://<estación>:8788/` im Browser. Akzeptiere im LAN die Warnung zum selbstsignierten Zertifikat.
+2. Füge den Einladungslink ein, den dir der Administrator gegeben hat.
+3. Gib einen Namen für das Gerät ein und klicke auf **Registrieren**.
+4. Vergleiche mit dem Administrator die 6-stellige Zahl **und** den Fingerabdruck der Station, die die Seite anzeigt. Beide müssen übereinstimmen.
+5. Warte, bis der Administrator die Anmeldung bestätigt.
+
+Bei späteren Besuchen meldet sich der Browser selbst an. **Diesen Browser vergessen** löscht den gespeicherten Schlüssel und erzwingt eine neue Anmeldung. Der Administrator widerruft einen Browser wie jeden anderen Client.
+
+Veröffentliche die Station außerhalb des Hauses mit einem echten Zertifikat. Ein Browser kann das Zertifikat nicht wie die App festlegen (Pinning); akzeptiere die Warnung daher nur in einem vertrauenswürdigen Netzwerk.
+
 ## Administrative Identitäten und Audit
 
 Die Erstkonfiguration des Agenten erzeugt `remote-agent-identity.pem` mit einem privaten P-256-Schlüssel und einem selbstsignierten Zertifikat. Beim Aktivieren des Multioperator-Modus wird diese Identität wiederverwendet. Das Erneuern des Zertifikats oder das Ändern der IP behält den Fingerabdruck des öffentlichen Schlüssels bei. Eine Multioperator-Installation, die ihre Identität verliert, muss sie aus ihrer geschützten Sicherung wiederherstellen.

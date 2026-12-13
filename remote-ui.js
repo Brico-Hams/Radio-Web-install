@@ -2089,7 +2089,8 @@
         parts.form.querySelector("button").disabled = true;
         notify("");
         try {
-          const { number, wait } = await signup.enroll($("signup-link").value, $("signup-label").value);
+          const { number, spki, wait } = await signup.enroll($("signup-link").value, $("signup-label").value);
+          $("signup-spki").textContent = spki;
           $("signup-link").value = "";
           $("signup-number").textContent = number;
           show(["wait"]);

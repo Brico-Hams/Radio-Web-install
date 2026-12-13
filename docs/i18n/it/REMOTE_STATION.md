@@ -700,6 +700,20 @@ In modalità multioperatore, i campi **CW → F1–F8** salvano modelli personal
 
 L'URL corrisponde all'interfaccia LAN configurata. Il pannello amministrativo resta sul computer dell'agente. Il certificato autofirmato viene verificato tramite l'impronta inclusa nel link di abbinamento. Il controllo del pannello viene eseguito dal computer dell'agente e la connettività da un altro computer si verifica completando lì la registrazione.
 
+## Accesso dal browser
+
+Un operatore può registrarsi e accedere alla stazione v2 da un browser, senza l'app.
+
+1. Apri `https://<estación>:8788/` nel browser. Nella LAN, accetta l'avviso del certificato autofirmato.
+2. Incolla il link di invito che ti ha dato l'amministratore.
+3. Scrivi un nome per il dispositivo e premi **Registrati**.
+4. Confronta con l'amministratore il numero di 6 cifre **e** l'impronta della stazione mostrata dalla pagina. Devono coincidere entrambi.
+5. Attendi che l'amministratore confermi la registrazione.
+
+Nelle visite successive il browser accede da solo. **Dimentica questo browser** elimina la chiave salvata e richiede una nuova registrazione. L'amministratore revoca un browser come qualsiasi altro client.
+
+Fuori casa, pubblica la stazione con un certificato reale. Un browser non può fissare il certificato come fa l'app, quindi accetta l'avviso solo in una rete affidabile.
+
 ## Identità amministrative e audit
 
 La configurazione iniziale dell'agente genera `remote-agent-identity.pem`, con una chiave privata P-256 e un certificato autofirmato. Quando si attiva la modalità multioperatore si riutilizza quell'identità. Rinnovare il certificato o cambiare l'IP conserva l'impronta della chiave pubblica. Un'installazione multioperatore che perde la propria identità deve recuperarla dalla copia protetta.

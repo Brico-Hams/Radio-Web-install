@@ -2190,6 +2190,7 @@ Pega el enlace de invitación que te ha dado el administrador.|Paste the invitat
 Nombre de este dispositivo|Name of this device|Nom de cet appareil|Name dieses Geräts
 Dar de alta|Sign up|S’inscrire|Registrieren
 Comprueba que el administrador ve este número:|Check that the administrator sees this number:|Vérifiez que l’administrateur voit ce numéro :|Prüfe, dass der Administrator diese Nummer sieht:
+Huella de la estación:|Station fingerprint:|Empreinte de la station :|Fingerabdruck der Station:
 Esperando la confirmación del administrador…|Waiting for the administrator’s confirmation…|En attente de la confirmation de l’administrateur…|Warte auf die Bestätigung des Administrators…
 Olvidar este navegador|Forget this browser|Oublier ce navigateur|Diesen Browser vergessen
 Enlace de invitación no válido.|Invalid invitation link.|Lien d’invitation non valide.|Ungültiger Einladungslink.

@@ -62,8 +62,9 @@ async function setup(t, options = {}) {
 
 test("a browser enrols, the admin confirms the number, and it logs in", async t => {
   const { env, invite, link, signup } = await setup(t);
-  const { number, wait } = await signup.enroll(link, "Portátil");
+  const { number, spki, wait } = await signup.enroll(link, "Portátil");
   assert.match(number, /^\d{6}$/);
+  assert.equal(spki, env.spki);
   env.agent.auth.confirmEnroll(invite.id, number);
   assert.equal(await wait(), "active");
   const { token, expiresInMs } = await signup.login();
