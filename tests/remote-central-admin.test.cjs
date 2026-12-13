@@ -105,6 +105,7 @@ test("the physical-disconnect mark exempts an offline radio only when TX is open
   const open = await startCentral({ ...SHARED_TX, hung: ["s1r2"] });
   const openPage = await startPage(open);
   try {
+    await waitFor(() => open.central.stateOf("s1r2") === "offline", 15_000);
     assert.notEqual((await open.ptt(open.a, "s1r1")).status, 200, "an unmarked offline radio blocks the group");
     assert.equal((await openPage.page("POST", "/api/admin/radios/disconnected", { radioId: "s1r2", disconnected: true })).status, 200);
     assert.equal((await open.ptt(open.a, "s1r1")).status, 200, "the marked radio no longer blocks it");
