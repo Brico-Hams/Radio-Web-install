@@ -108,7 +108,14 @@ const MESSAGES = Object.freeze({
   PIN_LOCKED: "Too many wrong PINs: wait 15 minutes",
   ADMIN_DAMAGED: "The admin file is damaged and was left untouched",
   PORT_INVALID: "The admin port is not valid",
-  RECEIVE_ONLY: "This version only gives permission to listen and control, never to transmit",
+  RESERVE_REFUSED: "Esta versión no permite conceder reservas de grupo",
+  PERMISSION_INVALID: "El permiso no es válido",
+  TX_POWER_REQUIRED: "Un permiso para transmitir necesita una potencia máxima (W) entre 0 y 10000",
+  TX_INVALID: "La petición de transmisión no es válida",
+  TX_POWER_INVALID: "Indica la potencia nominal de la radio en vatios (mayor que 0 y hasta 10000)",
+  TX_CONFIRMATIONS_MISSING: "Para activar la TX hay que marcar las confirmaciones de límite de tiempo de TX y de accesos remotos",
+  TX_INTERLOCK_REQUIRED: "Esta radio comparte antena o amplificador: hay que confirmar el bloqueo físico",
+  RADIO_NOT_FOUND: "La radio no existe en esta estación",
   RADIO_INVALID: "The radio request is not valid",
   STOP_INVALID: "The stop request is not valid",
   STOP_UNAVAILABLE: "This version cannot stop the station from the page; close it from its window"
@@ -585,10 +592,12 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       send(response, 200, { ok: true });
     } },
     "POST /api/admin/permissions": { auth: true, run: async (request, response, session, body) => {
-      // Phase 1 is receive only: a permission to transmit is refused here, so none waits in the store for phase 2a.
+      // transmit, transmitRemote and maxPowerW are checked by the store; group reservation is never granted from here.
       const permission = body.permission;
-      if (!isObject(permission) || ["transmit", "reserve", "maxPowerW"].some(name => Object.hasOwn(permission, name))) {
-        throw adminError("RECEIVE_ONLY");
+      if (!isObject(permission)) throw adminError("PERMISSION_INVALID");
+      if (Object.hasOwn(permission, "reserve")) throw adminError("RESERVE_REFUSED");
+      if (permission.transmit === true && (typeof permission.maxPowerW !== "number" || !Number.isFinite(permission.maxPowerW) || permission.maxPowerW <= 0 || permission.maxPowerW > 10_000)) {
+        throw adminError("TX_POWER_REQUIRED");
       }
       store().setPermission(body.operatorId, body.stationId, permission);
       send(response, 200, { ok: true });
@@ -663,14 +672,21 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       const station = stations.find(value => value.id === stationId);
       if (!station) throw adminError("STATION_NOT_FOUND", 404);
       if (stations.some(value => value.id !== stationId && value.radios.includes(radioId))) throw adminError("RADIO_EXISTS", 409);
+      // The radio must be confirmed again after any configuration change. A failure that is not a plain refusal may have
+      // written part of the change, so it switches TX off as well.
+      const switchTxOff = () => {
+        if (access.data().stations.some(value => value.id === stationId && value.radios.includes(radioId))) access.radioConfigChanged(stationId, radioId);
+      };
       try {
         controller.configureAdminRadio(body, () => {
           if (!station.radios.includes(radioId)) access.addRadio(stationId, radioId);
         });
       } catch (error) {
         if (error.status === 400 || error.status === 409) error.code = "RADIO_CONNECTION_INVALID";
+        else switchTxOff();
         throw error;
       }
+      switchTxOff();
       send(response, 200, { ok: true, restartRequired: true });
     } },
     "GET /api/admin/radios": { auth: true, run: async (request, response) => {
@@ -688,11 +704,60 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       }
       send(response, 200, { ok: true });
     } },
+    // The only way to switch a radio's TX on or off. It exists only on this server, which listens on 127.0.0.1.
+    "GET /api/admin/radios/tx": { auth: true, run: async (request, response) => {
+      const access = store();
+      const central = controller.access?.()?.central;
+      const radios = [];
+      for (const station of access.data().stations) {
+        for (const radioId of station.radios) {
+          radios.push({ stationId: station.id, radioId, tx: access.radioTx(station.id, radioId), transmitting: central?.admin?.transmitting?.(radioId) ?? null });
+        }
+      }
+      send(response, 200, { radios });
+    } },
+    "POST /api/admin/radios/tx": { auth: true, run: async (request, response, session, body) => {
+      const allowed = ["stationId", "radioId", "enabled", "ratedPowerW", "confirmations"];
+      if (!isObject(body) || Object.keys(body).some(key => !allowed.includes(key)) || typeof body.stationId !== "string" || typeof body.radioId !== "string" || typeof body.enabled !== "boolean") {
+        throw adminError("TX_INVALID");
+      }
+      const access = store();
+      const station = access.data().stations.find(value => value.id === body.stationId);
+      if (!station) throw adminError("STATION_NOT_FOUND", 404);
+      if (!station.radios.includes(body.radioId)) throw adminError("RADIO_NOT_FOUND", 404);
+      if (!body.enabled) {
+        if (Object.keys(body).length !== 3) throw adminError("TX_INVALID");
+        access.disableRadioTx(station.id, body.radioId, "admin");
+        send(response, 200, { ok: true });
+        return;
+      }
+      const { ratedPowerW, confirmations } = body;
+      if (!isObject(confirmations) || Object.keys(confirmations).some(key => !["tot", "interlock", "noForwarding"].includes(key)) ||
+          Object.values(confirmations).some(value => typeof value !== "boolean")) throw adminError("TX_INVALID");
+      if (typeof ratedPowerW !== "number" || !Number.isFinite(ratedPowerW) || ratedPowerW <= 0 || ratedPowerW > 10_000) throw adminError("TX_POWER_INVALID");
+      if (confirmations.tot !== true || confirmations.noForwarding !== true) throw adminError("TX_CONFIRMATIONS_MISSING");
+      const stamp = new Date(now()).toISOString();
+      try {
+        access.setRadioTx(station.id, body.radioId, {
+          enabled: true, ratedPowerW,
+          confirmations: { tot: stamp, interlock: confirmations.interlock === true ? stamp : null, noForwarding: stamp }
+        });
+      } catch (error) {
+        // Everything else was checked above, so the store only refuses a grouped radio without its interlock confirmation.
+        throw error?.code === "VALUE_INVALID" ? adminError("TX_INTERLOCK_REQUIRED") : error;
+      }
+      send(response, 200, { ok: true });
+    } },
+    // Withdrawing control is the admin's emergency action on a radio, not a removal: the radio stays registered, so its TX
+    // is switched off (and must be confirmed again) rather than the radio being deleted with removeRadio.
     "POST /api/admin/radios/withdraw": { auth: true, run: async (request, response, session, body) => {
       const central = centralOf(response);
       if (!central) return;
       const radioId = radioIdOf(body, ["radioId"]);
-      send(response, 200, { withdrawn: await central.admin.withdraw(radioId) });
+      const owner = central.admin.radios().find(radio => radio.id === radioId);
+      if (owner) store().disableRadioTx(owner.stationId, radioId, "admin");
+      const withdrawn = await central.admin.withdraw(radioId);
+      send(response, 200, { withdrawn });
     } },
     // Only after the radio confirms reception; otherwise it stays locked.
     "POST /api/admin/radios/unlock": { auth: true, run: async (request, response, session, body) => {

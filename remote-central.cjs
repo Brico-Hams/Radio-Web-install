@@ -1011,6 +1011,13 @@ function createCentral(options = {}) {
       return holder ? dropClient(holder.clientId, "admin") : false;
     },
     unlock,
+    // Read-only: who is transmitting on a radio now, from the log state of keyRadio.
+    transmitting(radioId) {
+      const session = txSessions.get(radioId);
+      if (!session) return null;
+      const operator = store.data().operators.find(item => item.id === session.operatorId);
+      return { radioId, operator: operator?.callsign ?? session.operatorId, entry: session.entry, since: session.since };
+    },
     // The mark only exempts a radio that is offline; it never opens TX by itself.
     setDisconnected(radioId, on) {
       if (!stationOf.has(radioId)) return false;
@@ -1172,7 +1179,7 @@ function createCentral(options = {}) {
   }
   function beginTxLog(radioId, details) {
     if (txSessions.has(radioId)) return;
-    txSessions.set(radioId, details);
+    txSessions.set(radioId, { ...details, since: new Date().toISOString() });
     logTx("tx-start", radioId, details);
   }
   function finishTxLog(radioId) {

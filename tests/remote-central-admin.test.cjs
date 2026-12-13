@@ -70,6 +70,45 @@ test("withdrawing control releases the PTT first, is logged, and does not open T
   assert.deepEqual(lines, []);
 }));
 
+const enableStoreTx = env => {
+  const stamp = new Date().toISOString();
+  env.central.store.setRadioTx(env.stationIds.s1, "s1r1", { enabled: true, ratedPowerW: 100, confirmations: { tot: stamp, interlock: stamp, noForwarding: stamp } });
+};
+
+// Withdrawing control is the admin's emergency action on a radio: TX stays off until it is confirmed again.
+test("withdrawing control switches the radio's TX off in the store", LIMIT, withPage(SHARED_TX, async (env, page) => {
+  enableStoreTx(env);
+  assert.equal(env.central.store.radioTx(env.stationIds.s1, "s1r1").enabled, true);
+  assert.equal((await env.ptt(env.a, "s1r1")).status, 200);
+  const reply = await page.page("POST", "/api/admin/radios/withdraw", { radioId: "s1r1" });
+  assert.equal(reply.status, 200);
+  assert.equal(reply.json.withdrawn, true);
+  assert.equal(env.central.store.radioTx(env.stationIds.s1, "s1r1").enabled, false);
+  assert.ok(env.central.store.data().audit.some(entry => entry.event === "tx-disabled"));
+  // With nobody to withdraw, TX is still switched off.
+  enableStoreTx(env);
+  assert.equal((await page.page("POST", "/api/admin/radios/withdraw", { radioId: "s1r1" })).json.withdrawn, false);
+  assert.equal(env.central.store.radioTx(env.stationIds.s1, "s1r1").enabled, false);
+  assert.equal((await page.page("POST", "/api/admin/radios/withdraw", { radioId: "unknown" })).status, 200, "an unknown radio is not an error");
+}));
+
+test("the TX list shows who is transmitting now, and nobody afterwards", LIMIT, withPage(SHARED_TX, async (env, page) => {
+  const listed = async () => (await page.page("GET", "/api/admin/radios/tx")).json.radios;
+  assert.deepEqual(await listed(), (await listed()).map(radio => ({ ...radio, transmitting: null })));
+  assert.equal((await listed()).length, 3);
+  assert.equal((await env.ptt(env.a, "s1r1")).status, 200);
+  const radio = (await listed()).find(item => item.radioId === "s1r1");
+  assert.equal(radio.stationId, env.stationIds.s1);
+  assert.deepEqual(Object.keys(radio.transmitting).sort(), ["entry", "operator", "radioId", "since"]);
+  assert.equal(radio.transmitting.radioId, "s1r1");
+  assert.equal(radio.transmitting.entry, "lan");
+  assert.ok(Number.isFinite(Date.parse(radio.transmitting.since)));
+  assert.equal((await listed()).filter(item => item.transmitting !== null).length, 1);
+  await env.ptt(env.a, "s1r1", false);
+  await waitFor(() => env.central.stateOf("s1r1") === "rx", 10_000);
+  assert.equal((await listed()).filter(item => item.transmitting !== null).length, 0);
+}));
+
 test("a radio is unlocked only after RX is confirmed", LIMIT, withPage(SHARED_TX, async (env, page) => {
   const rig = env.radio("s1r1");
   assert.equal((await env.ptt(env.a, "s1r1")).status, 200);

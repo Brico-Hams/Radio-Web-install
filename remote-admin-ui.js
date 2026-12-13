@@ -25,7 +25,14 @@
     PIN_INVALID: "El PIN tiene de 8 a 64 caracteres.",
     PIN_EXISTS: "Ya existe un PIN de administrador.",
     PIN_WRONG: "PIN incorrecto.",
-    RECEIVE_ONLY: "Esta versión solo permite escuchar y controlar, nunca transmitir.",
+    RESERVE_REFUSED: "Esta versión no permite conceder reservas de grupo.",
+    PERMISSION_INVALID: "El permiso no es válido. Revisa las bandas y la potencia.",
+    TX_POWER_REQUIRED: "Un permiso para transmitir necesita una potencia máxima (W) entre 0 y 10000.",
+    TX_INVALID: "La petición de transmisión no es válida.",
+    TX_POWER_INVALID: "Indica la potencia nominal de la radio en vatios (mayor que 0 y hasta 10000).",
+    TX_CONFIRMATIONS_MISSING: "Para activar la TX hay que marcar las confirmaciones de límite de tiempo de TX y de accesos remotos.",
+    TX_INTERLOCK_REQUIRED: "Esta radio comparte antena o amplificador: hay que confirmar el bloqueo físico.",
+    RADIO_NOT_FOUND: "La radio no existe en esta estación.",
     PIN_LOCKED: "Demasiados PIN incorrectos: espera 15 minutos.",
     LOCAL_LOGIN_FAILED: "Credenciales incorrectas o cuenta bloqueada.",
     LOCAL_LOGIN_BUSY: "Hay otra comprobación en curso. Inténtalo de nuevo.",
@@ -129,11 +136,36 @@
             group.append(row);
             return { radio, selectRole };
           });
+          const transmit = el("input", undefined, { type: "checkbox", id: `tx-${operator.id}-${station.id}` });
+          transmit.checked = current.transmit === true;
+          const remote = el("input", undefined, { type: "checkbox", id: `txr-${operator.id}-${station.id}` });
+          remote.checked = current.transmitRemote === true;
+          const power = el("input", undefined, { type: "number", id: `txp-${operator.id}-${station.id}`, min: "1", max: "10000", step: "any" });
+          if (current.maxPowerW) power.value = String(current.maxPowerW);
+          const bands = el("input", undefined, { type: "text", id: `txb-${operator.id}-${station.id}`, maxlength: "200", autocomplete: "off", spellcheck: "false", translate: "no" });
+          bands.value = (current.bands ?? []).map(band => band.name).join(", ");
+          const transmitLabel = el("label");
+          transmitLabel.append(transmit, " ", "Transmitir");
+          const remoteLabel = el("label");
+          remoteLabel.append(remote, " ", "Transmitir desde fuera (relé)");
+          const powerRow = el("div");
+          powerRow.append(el("label", "Potencia máxima permitida (W)", { for: power.id }), power);
+          const bandsRow = el("div");
+          bandsRow.append(el("label", "Bandas permitidas (ej.: 20m, 40m)", { for: bands.id }), bands);
+          group.append(transmitLabel, remoteLabel, powerRow, bandsRow);
           const save = button("Guardar permisos", async () => {
             const radios = roles.filter(({ selectRole }) => selectRole.value !== "none").map(({ radio }) => radio);
             const controlRadios = roles.filter(({ selectRole }) => selectRole.value === "control").map(({ radio }) => radio);
             const permission = { listen: radios.length > 0, control: controlRadios.length > 0, radios };
-            if (permission.control && controlRadios.length !== radios.length) permission.controlRadios = controlRadios;
+            if (transmit.checked) {
+              // The store keeps TX only with full control, so every radio with access must be on Control RX.
+              if (controlRadios.length !== radios.length || !radios.length) throw new Error("Para transmitir, todas las radios con acceso deben tener el rol Control RX.");
+              permission.transmit = true;
+              permission.transmitRemote = remote.checked;
+              permission.maxPowerW = Number(power.value);
+            } else if (permission.control && controlRadios.length !== radios.length) permission.controlRadios = controlRadios;
+            const names = bands.value.split(/[\s,;]+/).filter(Boolean);
+            if (names.length) permission.bands = names;
             await api("POST", "/api/admin/permissions", { operatorId: operator.id, stationId: station.id, permission });
             status("Permisos guardados.");
           });
@@ -152,6 +184,7 @@
       ...config.bauds.map(baud => el("option", String(baud), { value: String(baud) })));
     baudSelect.value = baudValue;
     renderRadioModels($("radio-profile").value);
+    const txByRadio = new Map((await api("GET", "/api/admin/radios/tx")).radios.map(entry => [entry.radioId, entry]));
     const radios = $("radios");
     const stationSelect = $("radio-station");
     const chosen = stationSelect.value;
@@ -170,7 +203,7 @@
         state.hidden = true;
         const edit = el("button", "Configurar", { type: "button", "aria-label": "Configurar " + radioId });
         edit.addEventListener("click", () => selectRadio(station.id, radioId, connection));
-        row.append(description, state, edit);
+        row.append(description, state, edit, txPanel(station.id, radioId, txByRadio.get(radioId)));
         radios.append(row);
       }
       stationSelect.append(el("option", station.name, { value: station.id, translate: "no" }));
@@ -187,6 +220,56 @@
       clients.append(item);
     }
     renderPending((await api("GET", "/api/admin/enrollments")).pending);
+  }
+
+  function showTransmitting(node, transmitting) {
+    node.replaceChildren();
+    node.hidden = !transmitting;
+    if (!transmitting) return;
+    node.append(el("span", "Transmitiendo ahora"), ": ", el("span", `${transmitting.operator} · ${transmitting.entry}`, { translate: "no" }));
+  }
+
+  // The «Transmisión» section of a radio. Confirmations are never prefilled: each activation needs them ticked again.
+  function txPanel(stationId, radioId, entry) {
+    const panel = el("fieldset", undefined, { class: "admin-radio-roles" });
+    panel.append(el("legend", "Transmisión"));
+    const enabled = entry?.tx.enabled === true;
+    panel.append(el("p", enabled ? "TX activada." : "TX desactivada.", { "data-tx-state": radioId }));
+    const now = el("p", undefined, { role: "status", "data-tx-now": radioId });
+    showTransmitting(now, entry?.transmitting);
+    panel.append(now);
+    const powerId = `tx-power-${radioId}`;
+    const power = el("input", undefined, { type: "number", id: powerId, min: "1", max: "10000", step: "any" });
+    if (entry?.tx.ratedPowerW) power.value = String(entry.tx.ratedPowerW);
+    const powerRow = el("div");
+    powerRow.append(el("label", "Potencia nominal (W)", { for: powerId }), power);
+    panel.append(powerRow);
+    const boxes = {};
+    for (const [key, text] of [
+      ["tot", "Esta radio tiene un límite de tiempo de TX propio (TOT) o un corte físico independiente del PC."],
+      ["interlock", "Si comparte antena o amplificador con otra radio, hay un bloqueo físico que impide que transmitan a la vez"],
+      ["noForwarding", "No hay más accesos remotos a esta red que el relé de RadiCodex."]
+    ]) {
+      boxes[key] = el("input", undefined, { type: "checkbox", id: `tx-${key}-${radioId}` });
+      const label = el("label");
+      label.append(boxes[key], " ", text);
+      panel.append(label);
+    }
+    const actions = el("div", undefined, { class: "admin-radio-actions" });
+    actions.append(
+      button("Activar TX", async () => {
+        const confirmations = Object.fromEntries(Object.entries(boxes).map(([key, box]) => [key, box.checked]));
+        await api("POST", "/api/admin/radios/tx", { stationId, radioId, enabled: true, ratedPowerW: Number(power.value), confirmations });
+        await refresh();
+        status("TX activada.");
+      }),
+      button("Desactivar TX", async () => {
+        await api("POST", "/api/admin/radios/tx", { stationId, radioId, enabled: false });
+        await refresh();
+        status("TX desactivada.");
+      }));
+    panel.append(actions);
+    return panel;
   }
 
   // Numbers already typed survive a redraw, and the list is drawn again only when the requests change.
@@ -580,6 +663,17 @@
       }
     });
     bind();
+    // Live "transmitting now" line of each radio; a failed poll leaves the page as it was.
+    setInterval(async () => {
+      if ($("admin-panel").hidden || document.hidden) return;
+      try {
+        const { radios } = await api("GET", "/api/admin/radios/tx");
+        for (const entry of radios) {
+          const node = document.querySelector(`[data-tx-now="${CSS.escape(entry.radioId)}"]`);
+          if (node) showTransmitting(node, entry.transmitting);
+        }
+      } catch { /* keeps the last state */ }
+    }, 5000);
     run(async () => {
       await refresh();
       if (new URLSearchParams(location.search).get("oidc") === "linked") status("Identidad federada vinculada.");
