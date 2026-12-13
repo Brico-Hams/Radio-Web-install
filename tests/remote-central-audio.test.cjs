@@ -3,7 +3,7 @@
 // central, frames of each radio relayed from its child over IPC, and every radio filtered by permission.
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { startCentral, THREE_RADIOS_TWO_STATIONS, keyingLines, waitFor } = require("./helpers/remote-2a.cjs");
+const { startCentral, THREE_RADIOS_TWO_STATIONS, keyingLines, waitFor, sleep } = require("./helpers/remote-2a.cjs");
 
 const LIMIT = { timeout: 90_000 };
 const AUDIO = { ...THREE_RADIOS_TWO_STATIONS, testOptions: { fakeAudio: true } };
@@ -103,4 +103,72 @@ test("audio needs the first message to be auth with a window, and a bad one clos
   assert.equal(ws.status, 101);
   ws.sendJson({ type: "auth", window: "short" });
   assert.equal(await ws.waitClose(4000), 4401);
+}));
+
+// ---- voice uplink: simulated radios and fake playback sinks only ----
+const ONE_RADIO = { stations: [{ id: "s1", radios: ["s1r1"] }] };
+const CAN_TX = { transmit: true, bands: [{ name: "40m", minHz: 7_000_000, maxHz: 7_300_000 }], maxPowerW: 100 };
+const VOICE_ENV = { ...ONE_RADIO, permission: CAN_TX, audioOutputs: { s1r1: "Fake out" }, testOptions: { fakeTxSink: true } };
+const enableTx = env => {
+  const stamp = new Date().toISOString();
+  env.central.store.setRadioTx(env.stationIds.s1, "s1r1", { enabled: true, ratedPowerW: 100, confirmations: { tot: stamp, interlock: null, noForwarding: stamp } });
+};
+const uplink = (seq, text) => Buffer.concat([Buffer.from([1, 0, 0, 0, seq]), Buffer.from(text)]);
+const refused = ws => ws.next(message => message.text?.includes("tx_refused"), 4000);
+
+test("audio from a non-holder is dropped", LIMIT, withEnv(VOICE_ENV, async env => {
+  enableTx(env);
+  assert.equal((await env.ptt(env.a, "s1r1", true, { voice: true })).status, 200);
+  await waitFor(() => env.radio("s1r1").ptt === 1);
+  const other = await env.openAudio(env.b, "s1r1");
+  other.send(uplink(1, "intruder"));
+  assert.equal(JSON.parse((await refused(other)).text).type, "tx_refused");
+  const holder = await env.openAudio(env.a, "s1r1");
+  holder.send(uplink(1, "mine"));
+  await waitFor(() => env.sinkWrites.s1r1?.includes("mine"), 4000);
+  await sleep(300);
+  assert.deepEqual(env.sinkWrites.s1r1, ["mine"]);
+}));
+
+test("audio after release is dropped", LIMIT, withEnv(VOICE_ENV, async env => {
+  enableTx(env);
+  assert.equal((await env.ptt(env.a, "s1r1", true, { voice: true })).status, 200);
+  const holder = await env.openAudio(env.a, "s1r1");
+  holder.send(uplink(1, "before"));
+  await waitFor(() => env.sinkWrites.s1r1?.includes("before"), 4000);
+  assert.equal((await env.ptt(env.a, "s1r1", false)).status, 200);
+  holder.send(uplink(2, "after"));
+  assert.equal(JSON.parse((await refused(holder)).text).type, "tx_refused");
+  await sleep(300);
+  assert.deepEqual(env.sinkWrites.s1r1, ["before"]);
+}));
+
+test("holder's frames reach the playback sink in order", LIMIT, withEnv(VOICE_ENV, async env => {
+  enableTx(env);
+  assert.equal((await env.ptt(env.a, "s1r1", true, { voice: true })).status, 200);
+  const holder = await env.openAudio(env.a, "s1r1");
+  assert.equal(holder.hello.tx.allowed, true);
+  assert.equal(holder.hello.tx.codec, "opus");
+  assert.equal(holder.hello.tx.voice, true);
+  const expected = Array.from({ length: 12 }, (_, index) => `v${index}`);
+  expected.forEach((text, index) => holder.send(uplink(index, text)));
+  await waitFor(() => env.sinkWrites.s1r1?.length === expected.length, 4000);
+  assert.deepEqual(env.sinkWrites.s1r1, expected);
+}));
+
+test("radio without audioOutput refuses voice keying with a clear reason", LIMIT, withEnv({ ...VOICE_ENV, audioOutputs: {} }, async env => {
+  enableTx(env);
+  const reply = await env.ptt(env.a, "s1r1", true, { voice: true });
+  assert.equal(reply.status, 403, JSON.stringify(reply.json));
+  assert.equal(reply.json.error, "Esta radio no tiene salida de audio configurada para TX.");
+  assert.deepEqual(keyingLines(env.radio("s1r1")), []);
+  const ws = await env.openAudio(env.a, "s1r1");
+  assert.equal(ws.hello.tx.allowed, true);
+  assert.equal(ws.hello.tx.voice, false);
+  assert.equal(ws.hello.tx.voiceReason, "Esta radio no tiene salida de audio configurada para TX.");
+  // A plain PTT still keys, but its audio is never forwarded.
+  assert.equal((await env.ptt(env.a, "s1r1")).status, 200);
+  ws.send(uplink(1, "nope"));
+  assert.equal(JSON.parse((await refused(ws)).text).type, "tx_refused");
+  assert.equal(env.sinkWrites.s1r1, undefined);
 }));

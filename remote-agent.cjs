@@ -84,6 +84,10 @@ const V2_LAN_CHECK_MS = 3000;
 const RADIO_CALL_ROUTES = Object.freeze(["GET /api/ftx", "POST /api/ftx", "GET /api/state", "POST /api/heartbeat", "POST /api/cmd", "POST /api/v2/control/release"]);
 // One total deadline from the IPC loss to the process exit: stop + RX confirmation, then close, then exit no matter what.
 const RADIO_IPC_EXIT_MS = 5000;
+// Voice uplink: 20 ms Opus frames, a small jitter buffer and the longest silence tolerated while a voice PTT is keyed.
+const TX_FRAME_MS = 20;
+const TX_JITTER_MS = 60;
+const TX_AUDIO_TIMEOUT_MS = 1000;
 const RADIO_IPC_STOP_MS = 3500;
 const RADIO_IPC_CLOSE_MS = 1000;
 // Must stay well under the central's hungMs (1500 ms) so event-loop jitter never looks like a hung agent.
@@ -582,8 +586,9 @@ function createRemoteAgent(options = {}) {
     writeConfig(configDir, config);
   }
   const relayConfig = config.relay;
-  // Without an output device, v2 can never play audio into the radio (VOX could key it).
-  const audio = options.audioService || remoteAudio.createAudio({ ...options.audio, ...(v2 ? { output: "" } : {}), log });
+  // Without an output device, v2 can never play audio into the radio (VOX could key it). Only the radio agent plays voice
+  // (never from a socket of its own), and only through the output the administrator chose for that radio.
+  const audio = options.audioService || remoteAudio.createAudio({ ...options.audio, ...(v2 && !radioRole ? { output: "" } : {}), log });
   const audioSockets = new Set();
   let audioTalkerSeq = 0;
   // Receive-only FT8 decoder (remote-ftx.cjs): off until the owner enables it; it only lists decodes and never keys the radio.
@@ -695,6 +700,41 @@ function createRemoteAgent(options = {}) {
   const sseClients = new Set();
   const commandTimes = [];
 
+  // Voice uplink (radio role only). Frames come from the central over IPC and are played only while this agent's own PTT is
+  // keyed and the central said that key-down is a voice one; silence for TX_AUDIO_TIMEOUT_MS releases the PTT. This is in
+  // addition to the control-loss release and every other watchdog.
+  const txAudioClock = options.txAudioClock || monotonic;
+  const txJitterMs = Number.isFinite(options.txJitterMs) && options.txJitterMs >= 0 ? options.txJitterMs : TX_JITTER_MS;
+  const txVoice = { keyed: false, lastAt: 0, playing: false, queue: [], timer: null };
+  function voiceReset() {
+    clearTimeout(txVoice.timer);
+    Object.assign(txVoice, { keyed: false, lastAt: 0, playing: false, queue: [], timer: null });
+  }
+  function voiceFlush() {
+    clearTimeout(txVoice.timer);
+    txVoice.timer = null;
+    txVoice.playing = true;
+    const queued = txVoice.queue;
+    txVoice.queue = [];
+    for (const packet of queued) audio.txWrite(packet);
+  }
+  function voiceBegin() {
+    if (!radioRole || !(agentTx && rig.ptt) || tune || hamlibRun || cwGuard.active()) return;
+    // Without an output the voice cannot be played: the key-down is undone instead of left on with no audio.
+    if (!audio.tx) { pttOff("sin salida de audio para TX"); return; }
+    voiceReset();
+    txVoice.keyed = true;
+    txVoice.lastAt = txAudioClock();
+  }
+  function voiceFrame(packet) {
+    if (!txVoice.keyed || !(agentTx && rig.ptt)) return;
+    if (!(packet instanceof Uint8Array) || packet.length === 0 || packet.length > 1024) return;
+    txVoice.lastAt = txAudioClock();
+    if (txVoice.playing) { audio.txWrite(packet); return; }
+    txVoice.queue.push(Buffer.from(packet));
+    if (txVoice.queue.length * TX_FRAME_MS >= txJitterMs) voiceFlush();
+    else if (!txVoice.timer) { txVoice.timer = setTimeout(voiceFlush, txJitterMs); txVoice.timer.unref?.(); }
+  }
   const ownerActive = () => owner !== null && now() - ownerSeen < CONTROL_IDLE_MS;
   const isTransmitting = () => Boolean(rig.ptt || agentTx || tune);
   const stationDevices = options.stationDevices || stationDevicesLib.createStationDevices({
@@ -844,7 +884,7 @@ function createRemoteAgent(options = {}) {
       setImmediate(pollTxMeters);
     }
     rig.ptt = on;
-    if (!on) { agentTx = false; tx = null; swrSince = 0; txLocation = null; txLog.end(); audio.txRelease?.(); }
+    if (!on) { agentTx = false; tx = null; swrSince = 0; txLocation = null; txLog.end(); voiceReset(); audio.txRelease?.(); }
   }
 
   // Ordered stop (tuner stop, raw txOff, Hamlib T 0); `tuner` says a tune may be active.
@@ -1590,6 +1630,11 @@ function createRemoteAgent(options = {}) {
     else if (ownerGuestId && !guests.isActiveId(ownerGuestId)) { accessories.standby("lease"); pttOff("invitado revocado o caducado"); }
     else if (radioRole && ownerLostTx()) { accessories.standby("lease"); pttOff("permiso de TX retirado o frecuencia fuera de banda"); }
     else if (time - txStart >= txLimitMs) pttOff("limite de TX");
+    else if (txVoice.keyed && txAudioClock() - txVoice.lastAt >= TX_AUDIO_TIMEOUT_MS) {
+      log("tx-audio-timeout");
+      accessories.standby("lease");
+      pttOff("tx-audio-timeout");
+    }
     else if (tune && time - tune.startedAt >= tuneMaxMs) pttOff(`tiempo máximo de sintonía (${Math.round(tuneMaxMs / 1000)} s)`);
     else if (tunerKind !== "atas" && tune?.hiSwrSince && time - tune.hiSwrSince > tuneHiSwrMs) pttOff("Hi-SWR de la radio");
   }
@@ -3026,6 +3071,8 @@ function createRemoteAgent(options = {}) {
       if (leaseHolder.accept(message) && message.clientId !== null) leaseGen = Math.max(leaseGen, message.controlGen);
     }
     else if (message.type === "tx-permit") acceptPermit(message);
+    else if (message.type === "tx-voice" && message.radioId === radioId && message.on === true) voiceBegin();
+    else if (message.type === "tx-audio" && message.radioId === radioId) voiceFrame(message.frame);
     else if (message.type === "stop" && hasId) stopFromCentral(message).catch(() => {});
     else if (message.type === "confirm-rx" && hasId) confirmRxFromCentral(message).catch(() => {});
     else if (message.type === "call" && hasId) radioCall(message).catch(() => log("Error interno al atender una llamada del central."));

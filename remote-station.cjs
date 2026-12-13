@@ -233,7 +233,7 @@ function validateRadios(input, catalog) {
   const seen = new Set();
   return input.map(item => {
     if (!item || typeof item !== "object" || Array.isArray(item)) throw fail("Radio no valida.");
-    for (const key of Object.keys(item)) if (!["id", "external", "model", "path", "baud", "setConf", "audioInput", "profile", "sdrangelSpectrumPort", "sdrangelRfOffsetHz", "rtlIqPort", "sdrppServer"].includes(key)) throw fail(`Campo de radio no admitido: ${key}`);
+    for (const key of Object.keys(item)) if (!["id", "external", "model", "path", "baud", "setConf", "audioInput", "audioOutput", "profile", "sdrangelSpectrumPort", "sdrangelRfOffsetHz", "rtlIqPort", "sdrppServer"].includes(key)) throw fail(`Campo de radio no admitido: ${key}`);
     if (typeof item.id !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(item.id) || seen.has(item.id)) throw fail("Identificador de radio no valido o repetido.");
     seen.add(item.id);
     let radio;
@@ -281,6 +281,10 @@ function validateRadios(input, catalog) {
     if (item.audioInput !== undefined) {
       if (typeof item.audioInput !== "string" || !AUDIO_DEVICE.test(item.audioInput)) throw fail("Nombre de dispositivo de audio no valido (maximo 128 caracteres, sin comillas ni saltos de linea).");
       if (item.audioInput.trim()) radio.audioInput = item.audioInput.trim();
+    }
+    if (item.audioOutput !== undefined) {
+      if (typeof item.audioOutput !== "string" || !AUDIO_DEVICE.test(item.audioOutput)) throw fail("Nombre de dispositivo de audio no valido (maximo 128 caracteres, sin comillas ni saltos de linea).");
+      if (item.audioOutput.trim()) radio.audioOutput = item.audioOutput.trim();
     }
     return radio;
   });
@@ -836,6 +840,7 @@ function createController(options = {}) {
         entry.setConf = profile.serial.setConf;
       }
       if (input.audioInput) entry.audioInput = input.audioInput;
+      if (input.audioOutput) entry.audioOutput = input.audioOutput;
       const saved = existing.find(value => value.id === entry.id);
       for (const key of ["rtlIqPort", "sdrangelSpectrumPort", "sdrangelRfOffsetHz", "sdrppServer"]) {
         const value = Object.hasOwn(input, key) ? input[key] : saved?.[key];

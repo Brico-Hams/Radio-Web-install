@@ -11,7 +11,7 @@ const { isValidPort, findHamlibBinary } = require("./remote-station.cjs");
 const FLAGS = Object.freeze({
   "--radio-id": "radioId", "--config-dir": "configDir", "--rigctld-port": "rigctldPort", "--radio-model": "radioModel",
   "--rigctld-model": "rigModel", "--rigctld-device": "rigDevice", "--rigctld-baud": "rigBaud",   "--rigctld-set-conf": "rigSetConf",
-    "--rigctld-external": "rigExternal", "--remote-activity": "remoteActivity", "--audio-input": "audioInput"
+    "--rigctld-external": "rigExternal", "--remote-activity": "remoteActivity", "--audio-input": "audioInput", "--audio-output": "audioOutput"
 });
 
 // Only these serial/PTT keys may reach `--set-conf`; values are plain tokens, so nothing can add a flag or a second argument.
@@ -102,11 +102,13 @@ function parseRadioArgs(argv) {
   const remoteActivity = args.remoteActivity === "1";
   if (args.audioInput !== undefined && (args.audioInput.length < 1 || args.audioInput.length > 128 || /[\u0000-\u001f\u007f"'`]/.test(args.audioInput))) throw new Error("--audio-input no válido.");
   const audioInput = args.audioInput;
+  if (args.audioOutput !== undefined && (args.audioOutput.length < 1 || args.audioOutput.length > 128 || /[\u0000-\u001f\u007f"'`]/.test(args.audioOutput))) throw new Error("--audio-output no válido.");
+  const audioOutput = args.audioOutput;
   if (args.rigExternal !== undefined) {
     if (["rigctldPort", "rigModel", "rigDevice", "rigBaud", "rigSetConf"].some(key => args[key] !== undefined)) throw new Error("--rigctld-external no se combina con las opciones de rigctld propio.");
     const endpoint = parseExternalEndpoint(args.rigExternal);
     if (endpoint === null) throw new Error(externalEndpointError(args.rigExternal));
-    return { radioId: args.radioId, configDir: args.configDir, rigctldHost: endpoint.host, rigctldPort: endpoint.port, radioModel: args.radioModel, rigctld: null, remoteActivity, audioInput };
+    return { radioId: args.radioId, configDir: args.configDir, rigctldHost: endpoint.host, rigctldPort: endpoint.port, radioModel: args.radioModel, rigctld: null, remoteActivity, audioInput, audioOutput };
   }
   const port = intIn(args.rigctldPort, 1024, 65535);
   if (port === null) throw new Error("--rigctld-port no válido.");
@@ -128,7 +130,7 @@ function parseRadioArgs(argv) {
     }
     rigctld = { model, device: args.rigDevice, baud, setConf };
   }
-  return { radioId: args.radioId, configDir: args.configDir, rigctldHost: "127.0.0.1", rigctldPort: port, radioModel: args.radioModel, rigctld, remoteActivity, audioInput };
+  return { radioId: args.radioId, configDir: args.configDir, rigctldHost: "127.0.0.1", rigctldPort: port, radioModel: args.radioModel, rigctld, remoteActivity, audioInput, audioOutput };
 }
 
 // Always listens on 127.0.0.1 only.
@@ -161,9 +163,10 @@ function runRadioAgent({ argv, ipc, exit, extra = {}, spawnProcess = spawn, find
   const agent = createRemoteAgent({
     role: "radio", radioId: parsed.radioId, configDir: parsed.configDir, rigctldHost: parsed.rigctldHost, rigctldPort: parsed.rigctldPort, ipc,
     radio: entry ?? undefined, radioCat: entry?.cat, radioScope: entry?.scope, remoteActivity: parsed.remoteActivity,
-    audio: { input: parsed.audioInput || "", output: "" },
     onExit: () => { stopRigctld(); exit(0); },
-    ...extra
+    ...extra,
+    // The test entry may add hooks (a fake sink); the devices always come from the central's arguments.
+    audio: { ...extra.audio, input: parsed.audioInput || "", output: parsed.audioOutput || "" }
   });
   return { agent, stopRigctld, start: () => agent.start() };
 }

@@ -662,11 +662,12 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
     } },
     "POST /api/admin/radio-config": { auth: true, run: async (request, response, session, body) => {
       if (!v2Mode() || !controller.configureAdminRadio) throw adminError("RADIO_CONFIG_UNAVAILABLE", 409);
-      const { stationId, radioId, endpoint, baud, audioInput } = body;
-      if (Object.keys(body).some(key => !["stationId", "radioId", "profile", "transport", "endpoint", "baud", "audioInput", "rtlIqPort", "sdrangelSpectrumPort", "sdrangelRfOffsetHz", "sdrppServer"].includes(key))
+      const { stationId, radioId, endpoint, baud, audioInput, audioOutput } = body;
+      if (Object.keys(body).some(key => !["stationId", "radioId", "profile", "transport", "endpoint", "baud", "audioInput", "audioOutput", "rtlIqPort", "sdrangelSpectrumPort", "sdrangelRfOffsetHz", "sdrppServer"].includes(key))
           || typeof stationId !== "string" || typeof radioId !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(radioId)
           || typeof endpoint !== "string" || (baud !== undefined && !Number.isInteger(baud))
-          || (audioInput !== undefined && typeof audioInput !== "string")) throw adminError("RADIO_INVALID");
+          || (audioInput !== undefined && typeof audioInput !== "string")
+          || (audioOutput !== undefined && typeof audioOutput !== "string")) throw adminError("RADIO_INVALID");
       const access = store();
       const stations = access.data().stations;
       const station = stations.find(value => value.id === stationId);

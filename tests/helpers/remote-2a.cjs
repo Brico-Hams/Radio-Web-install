@@ -29,7 +29,7 @@ const BANDS = [{ name: "40m", minHz: 7_000_000, maxHz: 7_300_000 }];
 // rigctld is unreachable.
 async function startCentral({
   stations = THREE_RADIOS_TWO_STATIONS.stations, resources = {}, permission = {}, testTxPermit = false, hung = [],
-  supervisor = {}, controlIdleMs, testOptions = {}, rotorService, stationDevices, external = [], deadExternal = [], audioInputs = {}, configured = null
+  supervisor = {}, controlIdleMs, testOptions = {}, rotorService, stationDevices,   external = [], deadExternal = [], audioInputs = {}, audioOutputs = {}, configured = null
 } = {}) {
   const dir = tempDir();
   const radioIds = stations.flatMap(station => station.radios);
@@ -66,6 +66,8 @@ async function startCentral({
   const endpoints = {};
   for (const id of external) endpoints[id] = `127.0.0.1:${rigs[id].port}`;
   for (const id of deadExternal) endpoints[id] = `127.0.0.1:${await deadPort()}`;
+  // What each radio's fake playback sink received, as text, in order.
+  const sinkWrites = {};
   const fork = (agentPath, args) => {
     forks.push(args);
     const radioId = args[args.indexOf("--radio-id") + 1];
@@ -78,9 +80,11 @@ async function startCentral({
       "--radio-id", radioId, "--config-dir", args[args.indexOf("--config-dir") + 1],
       ...(args.includes("--rigctld-external") ? ["--rigctld-external", args[args.indexOf("--rigctld-external") + 1]] : ["--rigctld-port", String(rigs[radioId].port)]),
       ...(args.includes("--remote-activity") ? ["--remote-activity", "1"] : []),
+      ...(args.includes("--audio-output") ? ["--audio-output", args[args.indexOf("--audio-output") + 1]] : []),
       "--test-options", JSON.stringify({ testTxOpen: testTxPermit, rigMaxPowerW: 100, ...testOptions })
     ];
     const child = childProcess.fork(TEST_ENTRY, rebuilt, { serialization: "advanced", execArgv: [] });
+    child.on("message", message => { if (message?.type === "test-sink") (sinkWrites[radioId] ??= []).push(Buffer.from(message.frame).toString()); });
     children.add(child);
     return child;
   };
@@ -88,12 +92,12 @@ async function startCentral({
   const logs = [];
   const build = () => createCentral({
     configDir: dir, port: 0, interfaces: () => loopback(), log: text => logs.push(text), fork, controlIdleMs, rotorService, stationDevices,
-    radios: radioIds.map((id, index) => ({ id, index })).filter(({ id }) => !configured || configured.includes(id)).map(({ id, index }) => ({ ...(endpoints[id] ? { id, external: endpoints[id] } : { id, model: 1, path: `COM${index + 1}` }), ...(audioInputs[id] ? { audioInput: audioInputs[id] } : {}) })),
+    radios: radioIds.map((id, index) => ({ id, index })).filter(({ id }) => !configured || configured.includes(id)).map(({ id, index }) => ({ ...(endpoints[id] ? { id, external: endpoints[id] } : { id, model: 1, path: `COM${index + 1}` }), ...(audioInputs[id] ? { audioInput: audioInputs[id] } : {}), ...(audioOutputs[id] ? { audioOutput: audioOutputs[id] } : {}) })),
     supervisor: { backoffMinMs: 60_000, backoffMaxMs: 60_000, releasePtt: async () => true, ...supervisor },
     ...(testTxPermit ? { txPermit: () => OPEN_FIELDS } : {})
   });
   let central = build();
-  const env = { central, rigs, dir, logs, children, forks, stationIds: Object.fromEntries(real), radio: id => rigs[id], spki: central.spki };
+  const env = { central, rigs, dir, logs, children, forks, sinkWrites, stationIds: Object.fromEntries(real), radio: id => rigs[id], spki: central.spki };
   const sockets = new Set();
   const cleanup = async () => {
     try {
@@ -163,13 +167,13 @@ async function startCentral({
   env.get = (url, client) => env.call("GET", url, { token: client.token });
   let press = 0;
   // Takes control, then asks to key: what a real client does.
-  env.ptt = async (client, radio, value = true) => {
+  env.ptt = async (client, radio, value = true, extra = {}) => {
     if (value) {
       const claimed = await env.claim(client, radio);
       if (claimed.status !== 200 && claimed.status !== 409) return claimed;
     }
     press += 1;
-    return env.cmd(value ? { cmd: "ptt", value: true, window: WINDOW, press } : { cmd: "ptt", value: false }, client, { radio });
+    return env.cmd(value ? { cmd: "ptt", value: true, window: WINDOW, press, ...extra } : { cmd: "ptt", value: false }, client, { radio });
   };
   // A new central over the same folder and the same simulated radios, as after a restart.
   env.restart = async () => {

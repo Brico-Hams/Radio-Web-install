@@ -213,7 +213,7 @@ function validateRadios(radios) {
       const key = `${endpoint.host.toLowerCase()}:${endpoint.port}`;
       if (endpoints.has(key)) throw new Error(`Radio ${radio.id}: la dirección externa ya la usa otra radio.`);
       endpoints.add(key);
-      return { id: radio.id, external: `${endpoint.host}:${endpoint.port}`, ...profile, ...audioInputOf(radio) };
+      return { id: radio.id, external: `${endpoint.host}:${endpoint.port}`, ...profile, ...audioInputOf(radio), ...audioOutputOf(radio) };
     }
     let setConf = null;
     if (radio.setConf !== undefined && radio.setConf !== null) {
@@ -223,7 +223,7 @@ function validateRadios(radios) {
     if (!Number.isInteger(radio.model) || radio.model <= 0) throw new Error(`Radio ${radio.id}: modelo no válido.`);
     if (!isValidPort(radio.path)) throw new Error(`Radio ${radio.id}: puerto serie no válido.`);
     if (radio.baud !== undefined && radio.baud !== null && !SERIAL_BAUDS.has(radio.baud)) throw new Error(`Radio ${radio.id}: velocidad no válida.`);
-    return { id: radio.id, model: radio.model, path: radio.path, baud: radio.baud || null, setConf, ...profile, ...audioInputOf(radio) };
+    return { id: radio.id, model: radio.model, path: radio.path, baud: radio.baud || null, setConf, ...profile, ...audioInputOf(radio), ...audioOutputOf(radio) };
   });
 }
 
@@ -233,6 +233,14 @@ function audioInputOf(radio) {
   const device = radio.audioInput;
   if (typeof device !== "string" || device.length < 1 || device.length > 128 || /[\u0000-\u001f\u007f"'`]/.test(device)) throw new Error(`Radio ${radio.id}: dispositivo de audio no válido.`);
   return { audioInput: device };
+}
+
+// Optional TX playback device of a radio (voice and digital audio go out through it).
+function audioOutputOf(radio) {
+  if (radio.audioOutput === undefined || radio.audioOutput === null) return {};
+  const device = radio.audioOutput;
+  if (typeof device !== "string" || device.length < 1 || device.length > 128 || /[\u0000-\u001f\u007f"'`]/.test(device)) throw new Error(`Radio ${radio.id}: dispositivo de salida de audio no válido.`);
+  return { audioOutput: device };
 }
 
 function createSupervisor({
@@ -391,6 +399,7 @@ function createSupervisor({
     if (cfg.baud) args.push("--rigctld-baud", String(cfg.baud));
     if (cfg.setConf) args.push("--rigctld-set-conf", cfg.setConf);
     if (cfg.audioInput) args.push("--audio-input", cfg.audioInput);
+    if (cfg.audioOutput) args.push("--audio-output", cfg.audioOutput);
     // Tells the new child it may send the PTT stop at startup; without it a PTT that is on is taken for in-person TX.
     if (remoteActivity(cfg.id)) args.push("--remote-activity", "1");
     let child;
@@ -551,6 +560,7 @@ function createSupervisor({
 
 // ---- central process: one TLS entry for every station and one internal agent per radio ----
 const CENTRAL_BODY_LIMIT = 4096;
+const NO_AUDIO_OUTPUT = "Esta radio no tiene salida de audio configurada para TX.";
 const CALL_TIMEOUT_MS = 8000;
 const STOP_TIMEOUT_MS = 6000;
 const CONFIRM_TIMEOUT_MS = 7000;
@@ -660,6 +670,7 @@ function createCentral(options = {}) {
 
   const radioScopes = new Map(configured.map(radio => [radio.id, radio.profile ? findRadio(radio.profile)?.scope : null]));
   const rxAudio = new Set(configured.filter(radio => typeof radio.audioInput === "string" && radio.audioInput).map(radio => radio.id));
+  const txAudio = new Set(configured.filter(radio => typeof radio.audioOutput === "string" && radio.audioOutput).map(radio => radio.id));
 
   let lan;
   try { lan = selectLan((options.interfaces || os.networkInterfaces)(), stored.lanInterface, { allowLoopback: Boolean(options.interfaces) }); } catch (error) { throw new Error(`Red local no válida: ${error.code ?? "LAN"}.`); }
@@ -1190,7 +1201,11 @@ function createCentral(options = {}) {
   }
 
   // Order matters: nothing between the reservation and the permit awaits, so two requests cannot both reserve a group.
-  async function keyRadio(clientId, who, radioId, permission, body, request, still = () => true) {
+  async function keyRadio(clientId, who, radioId, permission, rawBody, request, still = () => true) {
+    // `voice` is the central's own request flag: the agent never sees it in the command.
+    const { voice: voiceFlag, ...body } = rawBody;
+    const voice = body.cmd === "ptt" && body.value === true && voiceFlag === true;
+    if (voice && !txAudio.has(radioId)) return { status: 403, body: { error: NO_AUDIO_OUTPUT } };
     const fields = reservedFields(radioId);
     const group = groupOf(radioId);
     const blockedIn = members => members.some(id => control.isBlocked(id));
@@ -1240,6 +1255,12 @@ function createCentral(options = {}) {
       if (body.cmd !== "amp" && !(body.cmd === "ptt" && body.value === false)) {
         const snapshot = info.get(radioId)?.snapshot;
         beginTxLog(radioId, { operatorId: who.operatorId, clientId, entry, band: bandName(permission, snapshot?.freq), mode: typeof snapshot?.mode === "string" ? snapshot.mode : null });
+        // Only this client's voice PTT opens the uplink; the agent is told so it accepts audio for this key-down only.
+        if (body.cmd === "ptt") {
+          const session = txSessions.get(radioId);
+          if (session?.clientId === clientId) session.voice = voice;
+          if (voice) supervisor.send(radioId, { type: "tx-voice", radioId, on: true });
+        }
       }
     }
     return reply;
@@ -1633,6 +1654,17 @@ function createCentral(options = {}) {
     }
   }
 
+  // Uplink: one Opus packet per frame, same header as the downlink (type 1, 32-bit sequence). It is forwarded only when this
+  // client holds the control and its own voice PTT is the one keyed now on that radio; everything else is dropped.
+  function forwardUplink(entry, data) {
+    const { clientId, radioId } = entry;
+    if (!Buffer.isBuffer(data) || data.length < 6 || data.length > 5 + 1024 || data[0] !== 1) return false;
+    const session = txSessions.get(radioId);
+    if (!session || session.voice !== true || session.clientId !== clientId || !txAudio.has(radioId)) return false;
+    if (closing || control.holder(radioId)?.clientId !== clientId || permissionOf(clientId, radioId)?.transmit !== true) return false;
+    return supervisor.send(radioId, { type: "tx-audio", radioId, frame: Buffer.from(data.subarray(5)) });
+  }
+
   function handleAudioSocket(ws, clientId, radioId, operatorId, connectionEntry) {
     const entry = { ws, clientId, radioId, authed: false, rxOn: true, seq: 0, lastRefusal: 0, lastSeen: monotonic() };
     audioSockets.add(entry);
@@ -1654,10 +1686,17 @@ function createCentral(options = {}) {
         clearTimeout(authTimer);
         entry.authed = true;
         const refusal = txRefusalFor(clientId, operatorId, radioId, connectionEntry);
-        sendJson({ type: "hello", rx: { ...AUDIO_FRAME }, tx: refusal === null ? { allowed: true, ...AUDIO_FRAME } : { allowed: false, ...AUDIO_FRAME, reason: refusal } });
+        const voice = txAudio.has(radioId);
+        sendJson({
+          type: "hello", rx: { ...AUDIO_FRAME },
+          tx: refusal === null
+            ? { allowed: true, ...AUDIO_FRAME, voice, ...(voice ? {} : { voiceReason: NO_AUDIO_OUTPUT }) }
+            : { allowed: false, ...AUDIO_FRAME, reason: refusal }
+        });
         return;
       }
       if (binary) {
+        if (forwardUplink(entry, data)) return;
         const time = monotonic();
         if (time - entry.lastRefusal >= 1000) { entry.lastRefusal = time; sendJson({ type: "tx_refused", reason: TX_UNAVAILABLE }); }
         return;

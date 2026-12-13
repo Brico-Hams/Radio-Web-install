@@ -24,6 +24,12 @@ function fakeAudio(radioId) {
 }
 if (test.fakeAudio === true) extra.audioService = fakeAudio(process.argv[process.argv.indexOf("--radio-id") + 1]);
 
+// Simulated playback: every packet that reaches the TX sink is reported to the test through IPC.
+if (test.fakeTxSink === true) {
+  const radioId = process.argv[process.argv.indexOf("--radio-id") + 1];
+  extra.audio = { createSink: () => ({ write: frame => process.send({ type: "test-sink", radioId, frame: Buffer.from(frame) }), end() {} }) };
+}
+
 const flags = process.argv.slice(2).filter((_, index, all) => all[index - 1] !== "--test-options" && all[index] !== "--test-options");
 // Test-only: delays the answer to the first `confirmDelayCount` confirm-rx orders, so a keying request keeps awaiting
 // (with a stale confirmation) while other requests run.
