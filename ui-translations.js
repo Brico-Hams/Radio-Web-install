@@ -2341,6 +2341,9 @@ La radio no ha iniciado la sintonía (revisa el sintonizador/ATAS en el equipo)|
 ROE alta: transmisión cortada|High SWR: transmission cut|ROS élevé : émission coupée|Hohes SWR: Sendung abgebrochen
 Búfer de audio: {0} ms, cortes: {1}, descartado: {2} ms|Audio buffer: {0} ms, gaps: {1}, dropped: {2} ms|Tampon audio : {0} ms, coupures : {1}, supprimé : {2} ms|Audiopuffer: {0} ms, Aussetzer: {1}, verworfen: {2} ms
 No se pudo acceder al micrófono.|Could not access the microphone.|Impossible d’accéder au microphone.|Zugriff auf das Mikrofon nicht möglich.
+Permitir micrófono|Allow microphone|Autoriser le microphone|Mikrofon erlauben
+Micrófono no disponible|Microphone not available|Microphone indisponible|Mikrofon nicht verfügbar
+Transmitiendo|Transmitting|En émission|Sendet
 La transmisión de audio no está permitida.|Audio transmission is not allowed.|La transmission audio n’est pas autorisée.|Audioübertragung ist nicht erlaubt.
 Activa el audio para ver el espectro de la banda de paso.|Turn on audio to see the passband spectrum.|Activez l’audio pour voir le spectre de la bande passante.|Schalte das Audio ein, um das Durchlassbereich-Spektrum zu sehen.
 Espectro de audio de la banda de paso|Passband audio spectrum|Spectre audio de la bande passante|Audiospektrum des Durchlassbereichs

@@ -844,8 +844,22 @@
     view.wantPtt = true;
     try {
       nextPress();
-      await command(keyed({ cmd: "ptt", value: true }));
+      const voice = txAllowed() && audio.txSupported;
+      if (voice) {
+        audioNote("Permitir micrófono");
+        try { await ensureMic(); } catch {
+          view.wantPtt = false;
+          audioNote("Micrófono no disponible");
+          return false;
+        }
+        audioNote("");
+        if (!view.wantPtt) return false;
+      }
+      const body = keyed({ cmd: "ptt", value: true });
+      if (voice && windowKeying && Core.voiceTx(audio.hello, windowKeying)) body.voice = true;
+      await command(body);
       if (!view.wantPtt) { pttSendOff(); return false; }
+      view.voicePtt = body.voice === true;
       setPttUi(true);
       startTx();
       notify("");
@@ -877,6 +891,7 @@
     // Any release that VOX did not ask for (blur, hidden page, link loss...) also disarms it.
     if (!view.voxRelease && (vox.isKeyed() || vox.isPending())) { vox.disarm("release"); return; }
     view.wantPtt = false;
+    view.voicePtt = false;
     setPttUi(false);
     stopTx(false);
     pttSendOff();
@@ -1201,6 +1216,8 @@
   }
 
   function stopAudio() {
+    // Losing the audio link while a voice PTT is held releases the key at once.
+    if (view.voicePtt) pttUp();
     stopTx(true);
     stopScope();
     audio.on = false;
@@ -1224,7 +1241,10 @@
     renderDigital();
   }
 
-  const txAllowed = () => Boolean(audio.on && audio.hello?.tx?.allowed && audio.ws?.readyState === WebSocket.OPEN);
+  const txAllowed = () => Boolean(audio.on && Core.voiceTx(audio.hello, windowKeying) && audio.ws?.readyState === WebSocket.OPEN);
+
+  // Created once per page; every packet passes its gate (held PTT, voice-capable hello, open socket).
+  audio.uplink = Core.createUplink({ send: frame => audio.ws.send(frame), ready: () => txAllowed(), windowKeying: () => windowKeying });
 
   function sendMicBlock(frames) {
     const encoder = audio.encoder;
@@ -1269,7 +1289,7 @@
 
   async function ensureMic() {
     if (audio.mic) return audio.mic;
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } });
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     const source = audio.ctx.createMediaStreamSource(stream);
     const node = new AudioWorkletNode(audio.ctx, "radio-mic", { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 1, channelCountMode: "explicit" });
     node.port.onmessage = event => {
@@ -1300,12 +1320,10 @@
       if (!audio.encoder || audio.encoder.state === "closed") {
         const encoder = new AudioEncoder({
           output: chunk => {
-            if (audio.encoder !== encoder || !audio.txActive || !txAllowed() ||
-                audio.ws.bufferedAmount >= TX_SOCKET_QUEUE_LIMIT || chunk.byteLength > Core.MAX_MESSAGE - (windowKeying ? 9 : 5)) return;
+            if (audio.encoder !== encoder || !audio.txActive || audio.ws.bufferedAmount >= TX_SOCKET_QUEUE_LIMIT) return;
             const packet = new Uint8Array(chunk.byteLength);
             chunk.copyTo(packet);
-            const key = keyed({});
-            audio.ws.send(windowKeying ? Core.buildPressFrame(key.press, audio.txSeq++, packet) : Core.buildFrame(Core.TYPE_TX, audio.txSeq++, packet));
+            audio.uplink.push(packet);
           },
           error: () => { if (audio.encoder === encoder) audio.encoder = null; }
         });
@@ -1316,7 +1334,9 @@
       audio.micTimestamp = 0;
       $("mic-row").hidden = false;
       mic.node.port.postMessage({ on: true });
-      audioNote("");
+      audio.uplink.start();
+      audio.txNote = Boolean(view.ptt || view.wantPtt);
+      audioNote(audio.txNote ? "Transmitiendo" : "");
     } catch {
       audio.txActive = false;
       releaseMic();
@@ -1326,7 +1346,9 @@
 
   // `release` also closes the microphone (tab hidden, page hidden, audio stopped).
   function stopTx(release) {
+    audio.uplink.stop();
     audio.txActive = false;
+    if (audio.txNote) { audio.txNote = false; audioNote(""); }
     // While VOX is armed the microphone keeps listening (for level only) between transmissions.
     if (!vox.isArmed() || release) audio.mic?.node.port.postMessage({ on: false });
     audio.micFill = 0;
@@ -1395,7 +1417,8 @@
     const state = view.state;
     return {
       guest: Boolean(audio.hello) && !audio.hello.tx?.allowed,
-      transmit: txAllowed() && audio.txSupported,
+      // Remote VOX is not part of v1 on a v2 station: voice always needs the explicit PTT.
+      transmit: !windowKeying && txAllowed() && audio.txSupported,
       linkUp: view.linkUp && Boolean(state?.connected),
       controlLost: state?.operator === "other",
       locked: view.locked,

@@ -204,3 +204,104 @@ test("task 5: la consola solo envia ventana y pulsacion con un agente v2", () =>
   // Each press (button, VOX, tune, CW) takes a new number before its request.
   assert.equal((source.match(/nextPress\(\);/g) || []).length, 3);
 });
+
+// ---- task 5: microphone uplink ----
+const helloOf = tx => ({ type: "hello", rx: {}, tx });
+const VOICE_OK = helloOf({ allowed: true, codec: "opus", sampleRate: 48000, channels: 1, frameMs: 20, voice: true });
+
+function fakeUplink(hello, { windowKeying = true, open = true } = {}) {
+  const sent = [];
+  const uplink = core.createUplink({ send: frame => sent.push(frame), ready: () => open && core.voiceTx(hello, windowKeying), windowKeying });
+  return { uplink, sent };
+}
+
+test("task 5: voiceTx needs tx.allowed and, for a v2 station, tx.voice", () => {
+  assert.equal(core.voiceTx(VOICE_OK, true), true);
+  assert.equal(core.voiceTx(helloOf({ allowed: true, voice: false, voiceReason: "no audio output" }), true), false);
+  assert.equal(core.voiceTx(helloOf({ allowed: true }), true), false, "v2 without voice");
+  assert.equal(core.voiceTx(helloOf({ allowed: false, reason: "x", voice: true }), true), false);
+  assert.equal(core.voiceTx(helloOf({ allowed: true }), false), true, "legacy hello has no voice field");
+  assert.equal(core.voiceTx(helloOf({ allowed: true, voice: false }), false), false);
+  assert.equal(core.voiceTx(null, true), false);
+  assert.equal(core.voiceTx({ type: "hello", rx: {} }, true), false);
+});
+
+test("task 5: no frames are sent before PTT, while held yes, and none after release", () => {
+  const { uplink, sent } = fakeUplink(VOICE_OK);
+  assert.equal(uplink.push(new Uint8Array([1, 2])), false);
+  assert.equal(sent.length, 0);
+  uplink.start();
+  assert.equal(uplink.push(new Uint8Array([1, 2])), true);
+  assert.equal(uplink.push(new Uint8Array([3])), true);
+  assert.equal(sent.length, 2);
+  assert.deepEqual([...sent[0]], [1, 0, 0, 0, 0, 1, 2], "v2 uplink: type 1, 32-bit sequence, Opus packet");
+  assert.deepEqual([...sent[1]], [1, 0, 0, 0, 1, 3]);
+  uplink.stop();
+  assert.equal(uplink.push(new Uint8Array([4])), false);
+  assert.equal(sent.length, 2);
+});
+
+test("task 5: nothing is sent when hello tx.allowed is false or tx.voice is false", () => {
+  for (const tx of [{ allowed: false, reason: "tx off" }, { allowed: true, voice: false }]) {
+    const { uplink, sent } = fakeUplink(helloOf(tx));
+    uplink.start();
+    assert.equal(uplink.push(new Uint8Array([1])), false);
+    assert.equal(sent.length, 0);
+  }
+});
+
+test("task 5: a closed socket stops sending at once, even with PTT held", () => {
+  let open = true;
+  const sent = [];
+  const uplink = core.createUplink({ send: frame => sent.push(frame), ready: () => open, windowKeying: true });
+  uplink.start();
+  assert.equal(uplink.push(new Uint8Array([1])), true);
+  open = false;
+  assert.equal(uplink.push(new Uint8Array([2])), false);
+  assert.equal(sent.length, 1);
+});
+
+test("task 5: a legacy agent keeps the type 2 uplink frame", () => {
+  const { uplink, sent } = fakeUplink(helloOf({ allowed: true }), { windowKeying: false });
+  uplink.start();
+  uplink.push(new Uint8Array([7]));
+  assert.deepEqual([...sent[0]], [2, 0, 0, 0, 0, 7]);
+});
+
+test("task 5: oversized packets are dropped", () => {
+  const { uplink, sent } = fakeUplink(VOICE_OK);
+  uplink.start();
+  assert.equal(uplink.push(new Uint8Array(core.MAX_MESSAGE)), false);
+  assert.equal(sent.length, 0);
+});
+
+test("task 5: the console asks for the microphone only at PTT, without processing, and flags voice PTT", () => {
+  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "remote-ui.js"), "utf8");
+  assert.match(source, /getUserMedia\(\{ audio: \{ echoCancellation: false, noiseSuppression: false, autoGainControl: false \} \}\)/);
+  assert.equal((source.match(/getUserMedia\(/g) || []).length, 1, "a single microphone request");
+  const bind = source.slice(source.indexOf("function bindAudio"), source.indexOf("// Speech processor"));
+  assert.doesNotMatch(bind, /ensureMic\(/, "no microphone request on page or audio start");
+  const down = source.slice(source.indexOf("async function pttDown"), source.indexOf("function pttSendOff"));
+  assert.ok(down.indexOf("ensureMic()") > -1 && down.indexOf("ensureMic()") < down.indexOf("await command("), "microphone before keying");
+  assert.match(down, /Core\.voiceTx\(audio\.hello, windowKeying\)/);
+  assert.match(down, /\.voice = true/);
+  assert.match(source, /audio\.uplink\.stop\(\)/);
+  for (const text of ["Permitir micrófono", "Micrófono no disponible", "Transmitiendo"]) assert.ok(source.includes(`"${text}"`), text);
+});
+
+test("task 5: microphone copy is translated and the socket close releases a voice PTT", () => {
+  const catalog = require("../ui-translations.js");
+  for (const text of ["Permitir micrófono", "Micrófono no disponible", "Transmitiendo"]) {
+    const row = catalog.find(item => item[0] === text);
+    assert.ok(row && row.length === 4 && row.slice(1).every(value => value.trim()), text);
+  }
+  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "remote-ui.js"), "utf8");
+  const stop = source.slice(source.indexOf("function stopAudio"), source.indexOf("const txAllowed"));
+  assert.match(stop, /view\.voicePtt[\s\S]*pttUp\(\)/);
+});
+
+test("remote TX v1: VOX can never be armed on a v2 station", () => {
+  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "remote-ui.js"), "utf8");
+  const context = source.slice(source.indexOf("function voxContext"), source.indexOf("function onVoxChange"));
+  assert.match(context, /transmit: !windowKeying && txAllowed\(\)/);
+});
