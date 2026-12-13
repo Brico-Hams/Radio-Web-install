@@ -21,6 +21,7 @@
   <script src="remote-tune-ui.js" defer></script>
   <script src="remote-dxcluster-ui.js" defer></script>
   <script src="remote-ftx-ui.js" defer></script>
+  <script src="remote-signup.js" defer></script>
   <script src="remote-ui.js" defer></script>
 </head>
 <body>
@@ -50,6 +51,22 @@
 
   <main class="console">
     <p id="notice" class="notice" role="alert" hidden></p>
+    <section id="signup" class="card" aria-labelledby="signup-title" hidden>
+      <h2 id="signup-title">Darme de alta en esta estación</h2>
+      <form id="signup-form">
+        <p><label for="signup-link">Pega el enlace de invitación que te ha dado el administrador.</label></p>
+        <p><input id="signup-link" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" required></p>
+        <p><label for="signup-label">Nombre de este dispositivo</label></p>
+        <p><input id="signup-label" type="text" maxlength="40" autocomplete="off" required></p>
+        <button id="signup-go" type="submit" class="primary">Dar de alta</button>
+      </form>
+      <div id="signup-wait" hidden>
+        <p>Comprueba que el administrador ve este número:</p>
+        <p id="signup-number" role="status" aria-live="polite" translate="no"></p>
+        <p>Esperando la confirmación del administrador…</p>
+      </div>
+      <button id="signup-forget" type="button" hidden>Olvidar este navegador</button>
+    </section>
     <div id="console-radio-picker" hidden>
       <label for="console-radio">Radio</label>
       <select id="console-radio" translate="no"></select>

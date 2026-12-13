@@ -137,6 +137,7 @@ const STATIC_FILES = Object.freeze({
   "/": ["remote.html", "text/html; charset=utf-8"],
   "/remote.html": ["remote.html", "text/html; charset=utf-8"],
   "/remote-ui.js": ["remote-ui.js", "text/javascript; charset=utf-8"],
+  "/remote-signup.js": ["remote-signup.js", "text/javascript; charset=utf-8"],
   "/remote-audio-core.js": ["remote-audio-core.js", "text/javascript; charset=utf-8"],
   "/remote-speech-proc.js": ["remote-speech-proc.js", "text/javascript; charset=utf-8"],
   "/remote-vox.js": ["remote-vox.js", "text/javascript; charset=utf-8"],

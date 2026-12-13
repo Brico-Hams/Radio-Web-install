@@ -2185,6 +2185,19 @@ Llegará con el audio remoto (banda de paso)|Coming with remote audio (passband)
 Este modelo no ofrece espectro|This model offers no spectrum|Ce modèle n’offre pas de spectre|Dieses Modell bietet kein Spektrum
 Token no valido.|Invalid token.|Jeton non valide.|Ungültiges Token.
 Falta el token. Abre la direccion completa que muestra el agente (con #token=...).|Token missing. Open the full address shown by the agent (with #token=...).|Jeton manquant. Ouvrez l’adresse complète affichée par l’agent (avec #token=...).|Token fehlt. Öffne die vollständige vom Agenten angezeigte Adresse (mit #token=...).
+Darme de alta en esta estación|Sign up on this station|M’inscrire sur cette station|Auf dieser Station registrieren
+Pega el enlace de invitación que te ha dado el administrador.|Paste the invitation link the administrator gave you.|Collez le lien d’invitation donné par l’administrateur.|Füge den Einladungslink ein, den du vom Administrator erhalten hast.
+Nombre de este dispositivo|Name of this device|Nom de cet appareil|Name dieses Geräts
+Dar de alta|Sign up|S’inscrire|Registrieren
+Comprueba que el administrador ve este número:|Check that the administrator sees this number:|Vérifiez que l’administrateur voit ce numéro :|Prüfe, dass der Administrator diese Nummer sieht:
+Esperando la confirmación del administrador…|Waiting for the administrator’s confirmation…|En attente de la confirmation de l’administrateur…|Warte auf die Bestätigung des Administrators…
+Olvidar este navegador|Forget this browser|Oublier ce navigateur|Diesen Browser vergessen
+Enlace de invitación no válido.|Invalid invitation link.|Lien d’invitation non valide.|Ungültiger Einladungslink.
+La invitación ha caducado.|The invitation has expired.|L’invitation a expiré.|Die Einladung ist abgelaufen.
+El administrador ha rechazado el alta.|The administrator rejected the sign-up.|L’administrateur a refusé l’inscription.|Der Administrator hat die Registrierung abgelehnt.
+Este navegador no permite guardar la clave.|This browser does not allow saving the key.|Ce navigateur ne permet pas d’enregistrer la clé.|Dieser Browser erlaubt das Speichern des Schlüssels nicht.
+Solicitud rechazada.|Request rejected.|Demande refusée.|Anfrage abgelehnt.
+El nombre debe tener entre 1 y 40 caracteres.|The name must be between 1 and 40 characters.|Le nom doit comporter entre 1 et 40 caractères.|Der Name muss zwischen 1 und 40 Zeichen lang sein.
 Latencia: --|Latency: --|Latence : --|Latenz: --
 Latencia: Baja ({0} ms)|Latency: Low ({0} ms)|Latence : faible ({0} ms)|Latenz: niedrig ({0} ms)
 Latencia: Media ({0} ms)|Latency: Medium ({0} ms)|Latence : moyenne ({0} ms)|Latenz: mittel ({0} ms)

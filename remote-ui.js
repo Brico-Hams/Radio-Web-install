@@ -66,6 +66,8 @@
   // "fp" (certificate fingerprint) is only for the Android app; the browser just drops it.
   if (params.has("token") || params.has("fp")) history.replaceState(null, "", location.pathname + location.search);
   let token = sessionFromApp || desktopProxy ? "" : sessionStorage.getItem(TOKEN_KEY) || "";
+  // A plain browser with no session signs up (or logs in with its stored key) through remote-signup.js.
+  const browserSignup = !desktopProxy && !sessionFromApp && !token && !!window.RadicodexSignup;
   let waitingForSession = null;
   window.radicodexSession = value => {
     if (!sessionFromApp || typeof value !== "string" || !/^[A-Za-z0-9_-]{16,512}$/.test(value)) return false;
@@ -134,7 +136,7 @@
   let radioId = new URLSearchParams(location.search).get("radio");
 
   async function bindRadioSelector() {
-    if (!sessionFromApp && !desktopProxy) return true;
+    if (!sessionFromApp && !desktopProxy && !browserSignup) return true;
     const { stations } = await api("api/v2/stations");
     const selector = $("console-radio");
     for (const station of stations) {
@@ -2021,6 +2023,112 @@
     return refresh();
   }
 
+  const SIGNUP_MESSAGES = Object.freeze({
+    "invalid-link": "Enlace de invitación no válido.",
+    "invalid-label": "El nombre debe tener entre 1 y 40 caracteres.",
+    expired: "La invitación ha caducado.",
+    rejected: "Solicitud rechazada.",
+    storage: "Este navegador no permite guardar la clave.",
+    network: "No se puede conectar con la estación."
+  });
+  const signupMessage = error => SIGNUP_MESSAGES[error?.code] || SIGNUP_MESSAGES.network;
+  const nextEvent = (node, type) => new Promise(resolve => node.addEventListener(type, resolve, { once: true }));
+  const RENEW_MARGIN_MS = 60_000;
+
+  // Resolves true once a session token is in memory (and renewing itself); false when the console must stay stopped.
+  async function browserSession() {
+    const lib = window.RadicodexSignup;
+    if (!crypto.subtle) { notify(SIGNUP_MESSAGES.storage); return false; }
+    const signup = lib.createSignup({
+      subtle: crypto.subtle,
+      fetchJson: async (path, body) => {
+        const reply = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        let json = null;
+        try { json = await reply.json(); } catch { /* empty body */ }
+        return { status: reply.status, json };
+      },
+      store: lib.idbStore(),
+      randomBytes: size => crypto.getRandomValues(new Uint8Array(size))
+    });
+    const parts = { form: $("signup-form"), wait: $("signup-wait"), forget: $("signup-forget") };
+    const show = visible => {
+      for (const [name, node] of Object.entries(parts)) node.hidden = !visible.includes(name);
+      $("signup").hidden = !visible.length;
+    };
+
+    const adopt = value => {
+      const first = !token;
+      token = value;
+      if (!first && view.events) connectEvents();
+    };
+    const renew = async () => {
+      try {
+        const session = await signup.login();
+        adopt(session.token);
+        setTimeout(renew, Math.max(1000, session.expiresInMs - RENEW_MARGIN_MS));
+      } catch (error) {
+        if (error.code !== "rejected") { setTimeout(renew, 5000); return; }
+        token = "";
+        view.events?.close();
+        view.events = null;
+        view.aliveAt = null;
+        linkLost();
+        notify(SIGNUP_MESSAGES.rejected);
+        show(["forget"]);
+        await nextEvent(parts.forget, "click");
+        try { await signup.forget(); } catch { /* the reload shows the storage error */ }
+        location.reload();
+      }
+    };
+
+    async function enrolScreen() {
+      show(["form"]);
+      for (;;) {
+        parts.form.querySelector("button").disabled = false;
+        await nextEvent(parts.form, "submit");
+        parts.form.querySelector("button").disabled = true;
+        notify("");
+        try {
+          const { number, wait } = await signup.enroll($("signup-link").value, $("signup-label").value);
+          $("signup-link").value = "";
+          $("signup-number").textContent = number;
+          show(["wait"]);
+          const result = await wait();
+          if (result === "active") return;
+          notify(result === "rejected" ? "El administrador ha rechazado el alta." : SIGNUP_MESSAGES.expired);
+        } catch (error) {
+          notify(signupMessage(error));
+        }
+        show(["form"]);
+      }
+    }
+    parts.form.addEventListener("submit", event => event.preventDefault());
+
+    for (;;) {
+      try {
+        const session = await signup.login();
+        adopt(session.token);
+        setTimeout(renew, Math.max(1000, session.expiresInMs - RENEW_MARGIN_MS));
+        show([]);
+        notify("");
+        return true;
+      } catch (error) {
+        if (error.code === "none") {
+          await enrolScreen();
+        } else if (error.code === "rejected") {
+          notify(SIGNUP_MESSAGES.rejected);
+          show(["forget"]);
+          await nextEvent(parts.forget, "click");
+          try { await signup.forget(); } catch (forgetError) { notify(signupMessage(forgetError)); return false; }
+          notify("");
+        } else {
+          notify(signupMessage(error));
+          return false;
+        }
+      }
+    }
+  }
+
   async function init() {
     buildFrequency();
     buildSmeterScale();
@@ -2062,6 +2170,7 @@
       }
     }
     if (!token && sessionFromApp) await new Promise(resolve => { waitingForSession = resolve; });
+    if (!token && browserSignup && !(await browserSession())) return;
     if (!token) {
       notify("Falta el token. Abre la direccion completa que muestra el agente (con #token=...).");
       return;
