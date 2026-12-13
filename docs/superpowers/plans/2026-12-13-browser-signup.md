@@ -45,7 +45,7 @@
 - Produces, as `module.exports` in Node and `window.RadicodexSignup` in the browser (same UMD pattern as the end of `ui-translations.js`):
   - `b64u(bytes: Uint8Array): string` / `fromB64u(text: string): Uint8Array | null`: RFC 4648 §5, no padding, canonical only.
   - `p1363ToDer(sig: Uint8Array /*64 bytes*/): Uint8Array`
-  - `parseInvite(text: string): { agentId, spki, inviteId, code: Uint8Array } | null`: accepts the `radicodex-remote://pair?v=2&host=…&port=…#spki=…&agent=…&invite=…&code=…` form, trims whitespace and a trailing `.`, and validates each field with the regexes `remote-client.cjs` `parseLink` uses.
+  - `parseInvite(text: string): { agentId, spki, inviteId, code: Uint8Array } | null`: accepts the `radicodex-remote://pair?v=2&host=…&port=…#spki=…&agent=…&invite=…&code=…` form, trims whitespace and a trailing `.`, and validates each field with the regexes `remote-client.cjs` `parseLink` uses. <!-- secrets-scan: allow format example, no real values -->
   - `enrollMessage({agentId, spki, inviteId, publicKey, clientNonce}): string`, `statusMessage({inviteId, agentId, spki, clientNonce, serverNonce}): string`, `sessionMessage({challenge, clientId, agentId, spki}): string`: fields joined with `\n`, with no trailing newline.
   - `async proofs(subtle, code: Uint8Array, enrollMsg: string, serverNonce?: string): { proof, serverProof? }`
   - `async compareNumber(subtle, enrollMsg: string, serverNonce: string): string /*6 digits*/`

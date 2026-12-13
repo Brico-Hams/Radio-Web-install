@@ -56,7 +56,7 @@ Hoy la estación v2 solo se puede manejar desde la app RadiCodex, ya sea la de e
 
 ### Enlace de invitación
 
-- Se acepta el formato actual: `radicodex-remote://pair?v=2&host=…&port=…#spki=…&agent=…&invite=…&code=…`.
+- Se acepta el formato actual: `radicodex-remote://pair?v=2&host=…&port=…#spki=…&agent=…&invite=…&code=…`. <!-- secrets-scan: allow format example, no real values -->
 - `agent` y `spki` de la invitación entran en `enrollMessage`. Si el enlace es de otra estación, el HMAC no coincide y la estación responde «Solicitud rechazada». Ese mensaje cubre este caso y no hace falta ninguna ruta pública nueva que revele la identidad de la estación.
 - `host` y `port` de la invitación no se usan para conectar: la página siempre habla con su propio origen.
 
