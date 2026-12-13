@@ -108,7 +108,7 @@ test("everything is denied until it is granted", t => {
   store.setPermission(op.id, sta, { listen: true, radios: ["main"] });
   const p = store.permissionOf(c.id, sta, "main");
   assert.deepEqual([p.listen, p.reserve, p.control, p.transmit], [true, false, false, false]);
-  assert.deepEqual(p, { listen: true, reserve: false, control: false, transmit: false, bands: [], maxPowerW: null, radios: ["main"] });
+  assert.deepEqual(p, { listen: true, reserve: false, control: false, transmit: false, transmitRemote: false, bands: [], maxPowerW: null, radios: ["main"] });
   assert.equal(store.permissionOf(c.id, sta, "other"), null);
   for (const id of ["__proto__", "constructor", undefined, null, {}]) {
     assert.equal(store.permissionOf(id, sta, "main"), null);
@@ -410,7 +410,7 @@ test("permissions are normalized and invalid ones change nothing", t => {
   const { store, sta, op, a } = withClients(t);
   store.setPermission(op.id, sta, { transmit: true, bands: ["20m"], maxPowerW: 10_000, radios: ["main"] });
   assert.deepEqual(store.permissionOf(a.id, sta, "main"), {
-    listen: false, reserve: false, control: false, transmit: true,
+    listen: false, reserve: false, control: false, transmit: true, transmitRemote: false,
     bands: [{ name: "20m", minHz: 14_000_000, maxHz: 14_350_000 }], maxPowerW: 10_000, radios: ["main"]
   });
   const before = store.data();
@@ -834,4 +834,130 @@ test("a hand-written file with bad radioResources is damaged, and an old file wi
     fs.writeFileSync(env.file, JSON.stringify(copy));
     assert.throws(() => env.open(), { code: "ACCESS_DAMAGED" }, JSON.stringify(radioResources));
   }
+});
+
+// ---- per-radio TX settings (remote TX, task 1) ----
+
+const CONFIRMED = Object.freeze({ tot: "2026-01-01T00:00:00.000Z", interlock: "2026-01-01T00:00:00.000Z", noForwarding: "2026-01-01T00:00:00.000Z" });
+const enableTx = (store, sta, radio = "main", extra = {}) =>
+  store.setRadioTx(sta, radio, { enabled: true, ratedPowerW: 100, confirmations: CONFIRMED, ...extra });
+
+test("tx is disabled by default and an old store loads with TX off", t => {
+  const env = setup(t);
+  const off = { enabled: false, ratedPowerW: null, confirmations: { tot: null, interlock: null, noForwarding: null } };
+  assert.deepEqual(env.store.radioTx(env.sta, "main"), off);
+  assert.equal(Object.hasOwn(env.json().stations[0], "radioTx"), false);
+  assert.deepEqual(env.open().radioTx(env.sta, "main"), off);
+  assert.throws(() => env.store.radioTx(env.sta, "nope"), { code: "VALUE_INVALID" });
+  assert.throws(() => env.store.radioTx(env.sta, "__proto__"), { code: "VALUE_INVALID" });
+});
+
+test("an old store without transmitRemote loads with it false", t => {
+  const env = withClients(t);
+  const old = env.json();
+  for (const operator of old.operators) for (const permission of operator.permissions) delete permission.transmitRemote;
+  fs.writeFileSync(env.file, JSON.stringify(old));
+  assert.equal(env.open().permissionOf(env.a.id, env.sta, "main").transmitRemote, false);
+});
+
+test("enabling needs rated power and confirmations", t => {
+  const env = setup(t);
+  const bad = [
+    { ratedPowerW: null }, { ratedPowerW: 0 }, { ratedPowerW: -1 }, { ratedPowerW: 10_001 }, { ratedPowerW: NaN },
+    { ratedPowerW: Infinity }, { ratedPowerW: "100" },
+    { confirmations: { ...CONFIRMED, tot: null } }, { confirmations: { ...CONFIRMED, noForwarding: null } },
+    { confirmations: { ...CONFIRMED, tot: "yesterday" } }, { enabled: "true" }
+  ];
+  for (const extra of bad) assert.throws(() => enableTx(env.store, env.sta, "main", extra), { code: "VALUE_INVALID" }, JSON.stringify(extra));
+  assert.equal(env.store.radioTx(env.sta, "main").enabled, false);
+  // A lone radio is not in a group, so the interlock is not needed.
+  enableTx(env.store, env.sta, "main", { confirmations: { ...CONFIRMED, interlock: null } });
+  assert.equal(env.open().radioTx(env.sta, "main").enabled, true);
+  assert.equal(env.open().radioTx(env.sta, "main").ratedPowerW, 100);
+});
+
+test("a grouped radio also needs the interlock confirmation", t => {
+  const env = setup(t);
+  env.store.addRadio(env.sta, "second");
+  assert.throws(() => enableTx(env.store, env.sta, "main", { confirmations: { ...CONFIRMED, interlock: null } }), { code: "VALUE_INVALID" });
+  enableTx(env.store, env.sta, "main");
+  env.store.setRadioResources(env.sta, "second", { resources: ["x"], isolated: true });
+  env.store.setRadioResources(env.sta, "main", { resources: ["y"], isolated: true });
+  enableTx(env.store, env.sta, "main", { confirmations: { ...CONFIRMED, interlock: null } });
+});
+
+test("config change switches TX off and leaves a tx-disabled record", t => {
+  const env = setup(t);
+  enableTx(env.store, env.sta);
+  env.store.setRadioResources(env.sta, "main", { resources: ["ant"], isolated: true });
+  assert.equal(env.store.radioTx(env.sta, "main").enabled, false);
+  assert.deepEqual(env.store.radioTx(env.sta, "main").confirmations, { tot: null, interlock: null, noForwarding: null });
+  assert.ok(env.json().audit.some(entry => entry.event === "tx-disabled" && entry.stationId === env.sta));
+  enableTx(env.store, env.sta);
+  env.store.radioConfigChanged(env.sta, "main");
+  assert.equal(env.open().radioTx(env.sta, "main").enabled, false);
+});
+
+test("a change of grouping switches off TX of the other radios of the station", t => {
+  const env = setup(t);
+  env.store.addRadio(env.sta, "second");
+  enableTx(env.store, env.sta, "main");
+  env.store.setRadioResources(env.sta, "second", { resources: ["x"], isolated: true });
+  assert.equal(env.store.radioTx(env.sta, "main").enabled, false);
+});
+
+test("disableRadioTx and disableAllTx switch TX off and record it", t => {
+  const env = setup(t);
+  env.store.addRadio(env.sta, "second");
+  enableTx(env.store, env.sta, "main");
+  enableTx(env.store, env.sta, "second");
+  env.store.disableRadioTx(env.sta, "main", "test");
+  assert.equal(env.store.radioTx(env.sta, "main").enabled, false);
+  assert.equal(env.store.radioTx(env.sta, "second").enabled, true);
+  env.store.disableAllTx("test");
+  assert.equal(env.open().radioTx(env.sta, "second").enabled, false);
+  assert.equal(env.json().audit.filter(entry => entry.event === "tx-disabled").length, 2);
+  assert.throws(() => env.store.disableRadioTx(env.sta, "main", 5), { code: "VALUE_INVALID" });
+  assert.throws(() => env.store.disableAllTx(""), { code: "VALUE_INVALID" });
+});
+
+test("a withdrawn radio loses TX when it is added back", t => {
+  const env = setup(t);
+  env.store.addRadio(env.sta, "second");
+  enableTx(env.store, env.sta, "second", { confirmations: CONFIRMED });
+  env.store.removeRadio(env.sta, "second");
+  assert.equal(env.store.data().stations[0].radios.includes("second"), false);
+  env.store.addRadio(env.sta, "second");
+  assert.equal(env.open().radioTx(env.sta, "second").enabled, false);
+  assert.throws(() => env.store.removeRadio(env.sta, "nope"), { code: "VALUE_INVALID" });
+});
+
+test("a hand-written file cannot enable TX without its confirmations", t => {
+  const env = setup(t);
+  enableTx(env.store, env.sta);
+  const good = env.json();
+  const bad = [
+    radioTx => { radioTx.main.confirmations.tot = null; },
+    radioTx => { radioTx.main.ratedPowerW = null; },
+    radioTx => { radioTx.main.extra = 1; },
+    radioTx => { radioTx.nope = radioTx.main; },
+    radioTx => { radioTx.main.enabled = "yes"; }
+  ];
+  for (const change of bad) {
+    const copy = structuredClone(good);
+    change(copy.stations[0].radioTx);
+    fs.writeFileSync(env.file, JSON.stringify(copy));
+    assert.throws(() => env.open(), { code: "ACCESS_DAMAGED" });
+  }
+});
+
+test("transmit needs maxPowerW and transmitRemote defaults to false", t => {
+  const { store, sta, op, a } = withClients(t);
+  assert.throws(() => store.setPermission(op.id, sta, { transmit: true, bands: ["20m"], radios: ["main"] }), { code: "VALUE_INVALID" });
+  assert.throws(() => store.setPermission(op.id, sta, { transmit: true, bands: ["20m"], maxPowerW: null, radios: ["main"] }), { code: "VALUE_INVALID" });
+  store.setPermission(op.id, sta, { transmit: true, bands: ["20m"], maxPowerW: 5, radios: ["main"] });
+  assert.equal(store.permissionOf(a.id, sta, "main").transmitRemote, false);
+  store.setPermission(op.id, sta, { transmit: true, transmitRemote: true, bands: ["20m"], maxPowerW: 5, radios: ["main"] });
+  assert.equal(store.permissionOf(a.id, sta, "main").transmitRemote, true);
+  assert.throws(() => store.setPermission(op.id, sta, { transmitRemote: "yes", radios: ["main"] }), { code: "VALUE_INVALID" });
 });

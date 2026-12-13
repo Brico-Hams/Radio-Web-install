@@ -224,7 +224,8 @@ async function startCentral({
     if (grant && !operatorId) {
       for (const station of stations) {
         central.store.setPermission(client.operatorId, env.stationIds[station.id], {
-          radios: station.radios, listen: true, control: true, ...(testTxPermit ? { transmit: true, bands: BANDS, maxPowerW: 100 } : {}), ...grant
+          radios: station.radios, listen: true, control: true, ...(testTxPermit ? { transmit: true, bands: BANDS, maxPowerW: 100 } : {}),
+          ...(grant?.transmit === true ? { maxPowerW: 10_000 } : {}), ...grant
         });
       }
     }

@@ -15,7 +15,9 @@ function txPermit(input) {
   if (client?.active !== true || !validId(client?.id) || !validId(client?.operatorId) || controlHolder !== client.id) {
     return refuse("Hace falta ser el cliente activo con el control.");
   }
-  if (entry !== "lan") return refuse("La TX solo se admite desde la red local.");
+  // The entry comes from the connection itself, never from client data; "relay" also needs the administrator's per-operator grant.
+  const entryAllowed = entry === "lan" || (entry === "relay" && permission?.transmitRemote === true);
+  if (!entryAllowed) return refuse("La TX solo se admite desde la red local o el relé con permiso.");
 
   if (permission?.transmit !== true) return refuse("Sin permiso para transmitir.");
   const bands = permission?.bands;
