@@ -499,8 +499,10 @@ function createRemoteAgent(options = {}) {
   const log = options.log || (() => {});
   const txLimitMs = (options.txLimitSeconds ?? config.txLimitSeconds) * 1000;
   const heartbeatTimeoutMs = options.heartbeatTimeoutMs ?? HEARTBEAT_TIMEOUT_MS;
-  // The radio role ignores the file: its config cannot open TX, and the central never passes this option.
-  const txEnabled = radioRole ? options.txEnabled === true : (options.txEnabled ?? config.txEnabled) === true;
+  // The radio role ignores the file: its config cannot open TX. It is open only while a fresh verdict from the central says so
+  // (`options.txEnabled` is the test entry's, which the central never passes).
+  const centralOpen = () => lastPermit !== null && lastPermit.verdict === null && lastPermit.central === true && monotonic() - lastPermit.at < LEASE_TTL_MS;
+  const txEnabledNow = () => (radioRole ? options.txEnabled === true || centralOpen() : (options.txEnabled ?? config.txEnabled) === true);
   const txInhibit = createTxInhibit({ ranges: options.txRanges ?? config.txRanges, log });
   const orphanWatch = new OrphanWatch();
   const pollMs = options.pollMs ?? 250;
@@ -723,7 +725,7 @@ function createRemoteAgent(options = {}) {
       cw: { enabled: cwGuard.enabled, active: Boolean(cwGuard.active()), maxSeconds: cwMaxSeconds },
       tune: activeTune ? { kind: activeTune.kind, seconds: Math.max(0, Math.floor((now() - activeTune.startedAt) / 1000)), maxSeconds: Math.round(tuneMaxMs / 1000) } : null,
       tuneResult: tuneResult ? { ...tuneResult } : null,
-      txEnabled,
+      txEnabled: txEnabledNow(),
       txInhibit: txInhibit.snapshot(),
       meters: metersView(),
       notice: notice && now() - notice.at < NOTICE_MS ? { id: notice.id, text: notice.text } : null,
@@ -1058,7 +1060,7 @@ function createRemoteAgent(options = {}) {
   function txRefusal() {
     const closed = gateRefusal();
     if (closed) return closed;
-    if (!txEnabled) {
+    if (!txEnabledNow()) {
       const error = "TX desactivada en esta estación (solo recepción). Solo se activa en el propio equipo.";
       log(error);
       return { status: 403, body: { error, code: "tx-disabled" } };
@@ -2895,15 +2897,17 @@ function createRemoteAgent(options = {}) {
     sendIpc({ type: "reply", id, status, body });
   }
 
-  // Only the test entry (tests/helpers) sets allowOpenTxPermit. The production entry never passes it, so an open permit
-  // is ignored there and the gate stays closed.
+  // An open permit is accepted in the radio role only from the central over IPC (the channel is exclusive between the two
+  // processes) and marked `from: "central"`. Other roles accept it only when a test built them with allowOpenTxPermit.
   function acceptPermit(message) {
     if (message.radioId !== radioId) return;
     const { verdict } = message;
+    let central = false;
     if (verdict === null) {
-      if (options.allowOpenTxPermit !== true) { lastPermit = null; return; }
+      central = radioRole && message.from === "central";
+      if (!central && options.allowOpenTxPermit !== true) { lastPermit = null; return; }
     } else if (typeof verdict !== "string" || !verdict) return;
-    lastPermit = { verdict, at: monotonic() };
+    lastPermit = { verdict, at: monotonic(), central };
   }
 
   // Always accepted, whoever is in control and whatever the permit says.

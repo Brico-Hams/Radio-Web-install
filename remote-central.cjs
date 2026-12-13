@@ -759,9 +759,21 @@ function createCentral(options = {}) {
   // A blocked radio is reported blocked whatever its child says, until the administrator unlocks it.
   const stateOf = radioId => (control.isBlocked(radioId) ? "blocked" : childStateOf(radioId));
   const recordOf = radioId => { if (!info.has(radioId)) info.set(radioId, { snapshot: null, ptt: false, agentTx: false, rawRx: null, rxAt: null }); return info.get(radioId); };
+  // In production the fields come only from the access store, which only the PC's admin panel can change. A test may inject them.
   const reservedFields = radioId => {
-    const fields = typeof txFields === "function" ? txFields(radioId) : CLOSED_TX_FIELDS;
-    return fields && typeof fields === "object" ? fields : CLOSED_TX_FIELDS;
+    if (typeof txFields === "function") {
+      const fields = txFields(radioId);
+      return fields && typeof fields === "object" ? fields : CLOSED_TX_FIELDS;
+    }
+    try {
+      const tx = store.radioTx(stationOf.get(radioId)?.id, radioId);
+      if (tx.enabled !== true) return CLOSED_TX_FIELDS;
+      return {
+        adminTxEnabled: true,
+        physicalProtection: { txTimeLimitOrCutoff: tx.confirmations.tot !== null, groupInterlock: tx.confirmations.interlock !== null },
+        noForwardingConfirmed: tx.confirmations.noForwarding !== null
+      };
+    } catch { return CLOSED_TX_FIELDS; }
   };
   const groupOf = radioId => groups().find(members => members.includes(radioId)) ?? [radioId];
   const states = () => new Map([...stationOf.keys()].map(radioId => [radioId, { state: stateOf(radioId), rxConfirmedAt: info.get(radioId)?.rxAt ?? null }]));
@@ -775,6 +787,7 @@ function createCentral(options = {}) {
 
   function endTx(radioId) {
     if (reserved.delete(radioId)) groupTx.end(radioId);
+    finishTxLog(radioId);
   }
 
   function failPending(radioId) {
@@ -1101,6 +1114,74 @@ function createCentral(options = {}) {
 
   const bandName = (permission, freq) => (Number.isFinite(freq) ? permission?.bands?.find(band => freq >= band.minHz && freq <= band.maxHz)?.name ?? null : null);
 
+  // The radio's rated power, set by the administrator. A test that injects the TX fields keeps the fixed rig maximum.
+  function ratedPowerOf(radioId) {
+    if (typeof txFields === "function") return rigMaxPowerW;
+    try {
+      const tx = store.radioTx(stationOf.get(radioId)?.id, radioId);
+      return tx.enabled === true && Number.isFinite(tx.ratedPowerW) && tx.ratedPowerW > 0 ? tx.ratedPowerW : null;
+    } catch { return null; }
+  }
+
+  // One evaluation of the permit for keying and for the audio hello. It reserves nothing: `groupResult` comes from the caller.
+  function permitVerdict(clientId, operatorId, radioId, permission, entry, groupResult) {
+    const snapshot = info.get(radioId)?.snapshot;
+    const rated = ratedPowerOf(radioId);
+    const level = snapshot?.levels?.rfpower;
+    return evaluateTxPermit({
+      radio: reservedFields(radioId), groupShared: groupOf(radioId).length > 1, entry,
+      client: { active: true, id: clientId, operatorId }, controlHolder: control.holder(radioId)?.clientId ?? null,
+      permission: { transmit: permission?.transmit, bands: (permission?.bands ?? []).map(band => band.name), maxPowerW: permission?.maxPowerW, transmitRemote: permission?.transmitRemote },
+      request: { band: bandName(permission, snapshot?.freq), powerW: rated === null ? null : Number.isFinite(level) ? level * rated : rated },
+      groupTx: groupResult,
+      // The internal agent applies its own guards to the command itself.
+      existingGuards: null
+    });
+  }
+
+  // Why this client could not transmit on this radio right now, or null. Used by the audio hello; it never reserves the group.
+  function txRefusalFor(clientId, operatorId, radioId, entry) {
+    const group = groupOf(radioId);
+    if (localBlocked(radioId)) return localReason(radioId);
+    if (group.some(id => control.isBlocked(id))) return "Equipo bloqueado: el administrador debe desbloquearlo.";
+    if (group.some(id => changing.has(id))) return "Hay un cambio de accesorios en curso.";
+    const permission = permissionOf(clientId, radioId);
+    const probe = groupTx.check(radioId, states());
+    return permitVerdict(clientId, operatorId, radioId, permission, entry, probe.reason === "ALREADY_TRANSMITTING" ? { ok: true } : probe);
+  }
+
+  const txSessions = new Map();
+  // Radios whose agent holds an open verdict from this central.
+  const openVerdicts = new Set();
+
+  // When the administrator switches a radio's TX off (or its configuration changes), the agent is told to close and anything it keyed is stopped.
+  function closeDisabledTx() {
+    for (const radioId of [...openVerdicts]) {
+      if (reservedFields(radioId).adminTxEnabled === true) continue;
+      openVerdicts.delete(radioId);
+      supervisor.send(radioId, { type: "tx-permit", radioId, verdict: "TX no activada por el administrador para este equipo.", from: "central" });
+      if (reserved.has(radioId) || info.get(radioId)?.agentTx === true) {
+        stopRadio(radioId).then(reply => { if (reply.status !== 200) holdUnconfirmed(radioId); }).catch(() => holdUnconfirmed(radioId));
+      }
+    }
+  }
+  // The operations log of the access store; a failed write never blocks keying or un-keying.
+  function logTx(event, radioId, details) {
+    try { store.record(event, { operatorId: details.operatorId, clientId: details.clientId, stationId: stationOf.get(radioId)?.id, radioId, entry: details.entry, ...(details.band ? { band: details.band } : {}), ...(details.mode ? { mode: details.mode } : {}) }); }
+    catch { log("No se pudo anotar la transmisión."); }
+  }
+  function beginTxLog(radioId, details) {
+    if (txSessions.has(radioId)) return;
+    txSessions.set(radioId, details);
+    logTx("tx-start", radioId, details);
+  }
+  function finishTxLog(radioId) {
+    const details = txSessions.get(radioId);
+    if (!details) return;
+    txSessions.delete(radioId);
+    logTx("tx-end", radioId, details);
+  }
+
   // Order matters: nothing between the reservation and the permit awaits, so two requests cannot both reserve a group.
   async function keyRadio(clientId, who, radioId, permission, body, request, still = () => true) {
     const fields = reservedFields(radioId);
@@ -1129,34 +1210,31 @@ function createCentral(options = {}) {
     if (control.holder(radioId)?.clientId !== clientId) return { status: 409, body: { error: "Otro operador tiene el control." } };
     const probe = groupTx.check(radioId, states());
     let began = false;
-    let verdict = null;
     let result;
     if (probe.reason === "ALREADY_TRANSMITTING") result = { ok: true };
     else { result = groupTx.tryBegin(radioId, states()); began = result.ok; }
-    const snapshot = info.get(radioId)?.snapshot;
-    const holder = control.holder(radioId);
-    verdict = evaluateTxPermit({
-      radio: fields, groupShared: current.length > 1, entry: entryOf(request.socket),
-      client: { active: true, id: clientId, operatorId: who.operatorId }, controlHolder: holder?.clientId ?? null,
-      permission: { transmit: permission?.transmit, bands: (permission?.bands ?? []).map(band => band.name), maxPowerW: permission?.maxPowerW },
-      request: { band: bandName(permission, snapshot?.freq), powerW: Number.isFinite(snapshot?.levels?.rfpower) ? snapshot.levels.rfpower * rigMaxPowerW : rigMaxPowerW },
-      groupTx: result,
-      // The internal agent applies its own guards to the command itself.
-      existingGuards: null
-    });
+    const entry = entryOf(request.socket);
+    const verdict = permitVerdict(clientId, who.operatorId, radioId, permission, entry, result);
     if (verdict !== null) {
       if (began) groupTx.end(radioId);
       return { status: 403, body: { error: verdict } };
     }
     if (began) { remoteActivity.add(radioId); reserved.set(radioId, { replied: false }); }
-    const give = supervisor.send(radioId, { type: "tx-permit", radioId, verdict: null });
+    const give = supervisor.send(radioId, { type: "tx-permit", radioId, verdict: null, from: "central" });
+    if (give) openVerdicts.add(radioId);
     if (!give) { if (began) endTx(radioId); return { status: 503, body: { error: "Equipo no disponible." } }; }
     const reply = await callRadio(radioId, { type: "call", route: "POST /api/cmd", clientId, permission: permissionView(permission), body });
     if (reply.status === 504) {
       // The agent never answered: the command may have keyed the radio. Stop it; if that is not confirmed, keep it blocked and reserved.
       if ((await stopRadio(radioId)).status !== 200) holdUnconfirmed(radioId);
     } else if (reply.status !== 200) { if (began) endTx(radioId); }
-    else if (reserved.has(radioId)) reserved.get(radioId).replied = true;
+    else {
+      if (reserved.has(radioId)) reserved.get(radioId).replied = true;
+      if (body.cmd !== "amp" && !(body.cmd === "ptt" && body.value === false)) {
+        const snapshot = info.get(radioId)?.snapshot;
+        beginTxLog(radioId, { operatorId: who.operatorId, clientId, entry, band: bandName(permission, snapshot?.freq), mode: typeof snapshot?.mode === "string" ? snapshot.mode : null });
+      }
+    }
     return reply;
   }
 
@@ -1548,7 +1626,7 @@ function createCentral(options = {}) {
     }
   }
 
-  function handleAudioSocket(ws, clientId, radioId) {
+  function handleAudioSocket(ws, clientId, radioId, operatorId, connectionEntry) {
     const entry = { ws, clientId, radioId, authed: false, rxOn: true, seq: 0, lastRefusal: 0, lastSeen: monotonic() };
     audioSockets.add(entry);
     const authTimer = setTimeout(() => ws.close(4401, "auth"), AUDIO_AUTH_MS);
@@ -1568,7 +1646,8 @@ function createCentral(options = {}) {
         if (!valid || !mayListen(entry)) { ws.fail(4401, "auth"); return; }
         clearTimeout(authTimer);
         entry.authed = true;
-        sendJson({ type: "hello", rx: { ...AUDIO_FRAME }, tx: { allowed: false, ...AUDIO_FRAME, reason: TX_UNAVAILABLE } });
+        const refusal = txRefusalFor(clientId, operatorId, radioId, connectionEntry);
+        sendJson({ type: "hello", rx: { ...AUDIO_FRAME }, tx: refusal === null ? { allowed: true, ...AUDIO_FRAME } : { allowed: false, ...AUDIO_FRAME, reason: refusal } });
         return;
       }
       if (binary) {
@@ -1656,7 +1735,7 @@ function createCentral(options = {}) {
     for (const entry of [...audioSockets]) if (entry.clientId === clientId && entry.ws.open) entry.ws.fail(4408, "replaced");
     if (audioSockets.size >= AUDIO_MAX_CLIENTS) { reject(429); return; }
     const ws = remoteWs.acceptUpgrade(request, socket, head, { maxPayload: 4096, protocol: AUDIO_PROTOCOL });
-    if (ws) handleAudioSocket(ws, clientId, target.radioId);
+    if (ws) handleAudioSocket(ws, clientId, target.radioId, who.operatorId, entryOf(request.socket));
   }
   server.on("upgrade", handleUpgrade);
 
@@ -1697,6 +1776,7 @@ function createCentral(options = {}) {
         setInterval(() => {
           for (const entry of [...streams]) pushState(entry);
           for (const entry of [...audioSockets]) if (entry.authed && !mayListen(entry)) entry.ws.fail(4401, "auth");
+          try { closeDisabledTx(); } catch { log("Error interno al cerrar la TX."); }
         }, 250),
         setInterval(() => { for (const entry of streams) { try { entry.response.write("event: alive\ndata: 1\n\n"); } catch { /* closed */ } } }, options.aliveMs ?? 2000)
       ];

@@ -57,6 +57,14 @@ const isId = (prefix, value) => matches(value, /^[a-z]+_[0-9a-f]{16}$/) && value
 const isRadioId = value => matches(value, /^[A-Za-z0-9_-]{1,64}$/) && !(value in Object.prototype);
 const isEvent = value => matches(value, /^[a-z0-9-]{1,40}$/);
 const isTime = value => Number.isSafeInteger(value) && value >= 0;
+// Extra detail a TX log entry may carry; the values come from the central, never straight from a client.
+const AUDIT_DETAIL = Object.freeze({
+  radioId: isRadioId,
+  entry: value => value === "lan" || value === "relay",
+  band: value => matches(value, /^[\w .-]{1,16}$/),
+  mode: value => matches(value, /^[\w .+-]{1,16}$/)
+});
+const AUDIT_DETAIL_KEYS = Object.keys(AUDIT_DETAIL);
 
 // Bidirectional controls, line separators and lone surrogates are refused too: labels come from remote devices.
 function normalizeText(value) {
@@ -241,7 +249,8 @@ function validate(data, validKeys) {
   check(isUnique(data.clients.map(client => client.publicKey)));
 
   for (const entry of data.audit) {
-    check(hasOnly(entry, ["event", "at", "operatorId", "clientId", "stationId"]) && isEvent(entry.event) && isTime(entry.at));
+    check(hasOnly(entry, ["event", "at", "operatorId", "clientId", "stationId", ...AUDIT_DETAIL_KEYS]) && isEvent(entry.event) && isTime(entry.at));
+    for (const key of AUDIT_DETAIL_KEYS) check(!Object.hasOwn(entry, key) || AUDIT_DETAIL[key](entry[key]));
     check(!Object.hasOwn(entry, "operatorId") || operators.has(entry.operatorId));
     check(!Object.hasOwn(entry, "clientId") || clients.has(entry.clientId));
     check(!Object.hasOwn(entry, "stationId") || stations.has(entry.stationId));
@@ -598,12 +607,17 @@ function createAccessStore({
     },
 
     record(event, fields = {}) {
-      check(isEvent(event) && hasOnly(fields, ["operatorId", "clientId", "stationId"]));
+      check(isEvent(event) && hasOnly(fields, ["operatorId", "clientId", "stationId", ...AUDIT_DETAIL_KEYS]));
       const entry = { event, at: now() };
       check(isTime(entry.at));
       const finders = { operatorId: findOperator, clientId: findClient, stationId: findStation };
       for (const [key, findItem] of Object.entries(finders)) {
         if (fields[key] !== undefined) entry[key] = findItem(state, fields[key]).id;
+      }
+      for (const key of AUDIT_DETAIL_KEYS) {
+        if (fields[key] === undefined) continue;
+        check(AUDIT_DETAIL[key](fields[key]));
+        entry[key] = fields[key];
       }
       commit(next => {
         next.audit.push(entry);
