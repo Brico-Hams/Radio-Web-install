@@ -86,7 +86,8 @@ const RADIO_CALL_ROUTES = Object.freeze(["GET /api/ftx", "POST /api/ftx", "GET /
 const RADIO_IPC_EXIT_MS = 5000;
 const RADIO_IPC_STOP_MS = 3500;
 const RADIO_IPC_CLOSE_MS = 1000;
-const RADIO_STATE_EVERY_MS = 1000;
+// Must stay well under the central's hungMs (1500 ms) so event-loop jitter never looks like a hung agent.
+const RADIO_STATE_EVERY_MS = 500;
 const RADIO_MAX_CALLERS = 256;
 const RADIO_MAX_BANDS = 64;
 // Settings a radio agent may take from remote-agent.json. Nothing else is read: no token, relay, credentials or devices.
@@ -2828,7 +2829,7 @@ function createRemoteAgent(options = {}) {
     reportState();
   }
 
-  // Sent when state, ptt, agentTx or rxConfirmedAt change, and otherwise at most once per second for the snapshot.
+  // Sent when state, ptt, agentTx or rxConfirmedAt change, and otherwise at most every RADIO_STATE_EVERY_MS (500 ms) for the snapshot.
   // `agentTx` tells the central whether the agent keyed the radio: `ptt && !agentTx` is TX in person.
   // The supervisor forks this child with serialization "advanced" so audio Buffers cross the channel intact.
   function reportState() {

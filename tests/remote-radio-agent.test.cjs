@@ -357,14 +357,15 @@ test("unknown reaches rx only after two fresh TX-off reads", { timeout: 20_000 }
   }
 });
 
-test("state reports are sent on change or once per second, not every watchdog cycle", { timeout: 20_000 }, async t => {
+test("state reports are sent on change or every 500 ms, not every watchdog cycle", { timeout: 20_000 }, async t => {
   await withKid(t, rig => startRadio({ rig }), async kid => {
     await ready(kid);
     await sleep(300);
     const before = kid.messages.filter(message => message.type === "state").length;
     await sleep(3000);
     const sent = kid.messages.filter(message => message.type === "state").length - before;
-    assert.ok(sent <= 4, `${sent} state messages in 3 s`);
+    assert.ok(sent <= 8, `${sent} state messages in 3 s`);
+    assert.ok(sent >= 4, `only ${sent} state messages in 3 s: the central's 1.5 s watchdog needs a margin`);
   });
 });
 
