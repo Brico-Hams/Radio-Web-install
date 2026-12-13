@@ -374,6 +374,15 @@
       <p id="ftx-status" class="hint" role="status" aria-live="polite">FT8 apagado.</p>
       <p class="hint"><span>Ranuras decodificadas:</span> <span id="ftx-slots">0</span> · <span>Ranuras descartadas:</span> <span id="ftx-dropped">0</span></p>
       <p id="ftx-clock-warning" class="hint" role="alert" hidden></p>
+      <div class="cw-actions">
+        <input id="ftx-tx-message" type="text" maxlength="40" autocomplete="off" spellcheck="false" aria-label="Mensaje" placeholder="CQ EA5XXX IN80">
+        <select id="ftx-tx-slot" aria-label="Ventana">
+          <option value="even">Par</option>
+          <option value="odd">Impar</option>
+        </select>
+        <input id="ftx-tx-hz" type="number" min="200" max="3000" step="1" value="1500" aria-label="Audio (Hz)">
+        <button id="ftx-tx" type="button" disabled>Transmitir en la próxima ventana</button>
+      </div>
       <div class="ftx-wrap">
         <table class="ftx-table">
           <thead><tr><th scope="col">UTC</th><th scope="col">SNR (dB)</th><th scope="col">DT (s)</th><th scope="col">Audio (Hz)</th><th scope="col">Mensaje</th></tr></thead>

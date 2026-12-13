@@ -318,7 +318,7 @@ test("killing the central releases every PTT within 2 s and the radios restart u
 }));
 
 test("route tables: the central adds claim, rotor status and receive decoding routes", () => {
-  assert.deepEqual(Object.keys(CENTRAL_ROUTES).filter(route => !(route in V2_ROUTES)), ["GET /api/rotor", "POST /api/v2/control/claim", "GET /api/spectrum", "GET /api/ftx", "POST /api/ftx", "GET /api/qso", "POST /api/qso", "POST /api/qso/import", "GET /api/qso.adif", "GET /api/cw/memories", "POST /api/cw/memories", "GET /api/foxsdr/status"]);
+  assert.deepEqual(Object.keys(CENTRAL_ROUTES).filter(route => !(route in V2_ROUTES)), ["GET /api/rotor", "POST /api/v2/control/claim", "GET /api/spectrum", "GET /api/ftx", "POST /api/ftx", "POST /api/ftx/tx", "GET /api/qso", "POST /api/qso", "POST /api/qso/import", "GET /api/qso.adif", "GET /api/cw/memories", "POST /api/cw/memories", "GET /api/foxsdr/status"]);
 });
 
 test("POST /api/ftx needs the control of the radio, not only the permission", LIMIT, withEnv(THREE_RADIOS_TWO_STATIONS, async env => {

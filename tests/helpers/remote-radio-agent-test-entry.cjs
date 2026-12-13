@@ -12,7 +12,7 @@ if (test.testTxOpen === true) {
   extra.allowOpenTxPermit = true;
   extra.txEnabled = true;
 }
-for (const key of ["rigMaxPowerW", "heartbeatTimeoutMs", "txLimitSeconds"]) if (test[key] !== undefined) extra[key] = test[key];
+for (const key of ["rigMaxPowerW", "heartbeatTimeoutMs", "txLimitSeconds", "ftxTimeScale"]) if (test[key] !== undefined) extra[key] = test[key];
 
 // Simulated receive audio: one packet every 40 ms, each carrying the radio id so a test can tell the radios apart.
 function fakeAudio(radioId) {
@@ -27,7 +27,11 @@ if (test.fakeAudio === true) extra.audioService = fakeAudio(process.argv[process
 // Simulated playback: every packet that reaches the TX sink is reported to the test through IPC.
 if (test.fakeTxSink === true) {
   const radioId = process.argv[process.argv.indexOf("--radio-id") + 1];
-  extra.audio = { createSink: () => ({ write: frame => process.send({ type: "test-sink", radioId, frame: Buffer.from(frame) }), end() {} }) };
+  extra.audio = {
+    createSink: () => ({ write: frame => process.send({ type: "test-sink", radioId, frame: Buffer.from(frame) }), end() {} }),
+    // The station's own FT8/FT4 PCM: only its size and whether the sink was ended early are reported.
+    createPcmSink: () => ({ write: frame => process.send({ type: "test-pcm", radioId, bytes: frame.length }), end(options) { process.send({ type: "test-pcm-end", radioId, kill: options?.kill === true }); } })
+  };
 }
 
 const flags = process.argv.slice(2).filter((_, index, all) => all[index - 1] !== "--test-options" && all[index] !== "--test-options");

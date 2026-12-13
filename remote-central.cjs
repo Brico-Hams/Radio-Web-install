@@ -3,6 +3,7 @@
 // rigctld on a free loopback port. The supervisor only forks, watches, restarts and relays; it never builds a rigctld
 // command line, never reads keys and has no TX path: send() relays exactly what it is given.
 const fs = require("node:fs");
+const crypto = require("node:crypto");
 const net = require("node:net");
 const path = require("node:path");
 const { Transform } = require("node:stream");
@@ -52,6 +53,7 @@ const { CENTRAL_ROUTES, V2_PUBLIC_FIELDS } = require("./remote-v2-routes.cjs");
 const { createQslService, IMPORT_LIMIT_BYTES } = require("./remote-qsl.cjs");
 const { createMemoryStore, CwError } = require("./remote-cw.cjs");
 const { isMode: isFtxMode } = require("./remote-ftx.cjs");
+const ftxTx = require("./remote-ftx-tx.cjs");
 const remoteWs = require("./remote-ws.cjs");
 const { findRadio } = require("./remote-catalog.cjs");
 const { createRotor, RotorError } = require("./remote-rotor.cjs");
@@ -946,6 +948,7 @@ function createCentral(options = {}) {
     // After an unconfirmed stop the reservation stays until the radio itself reports reception with a new confirmation.
     if (held?.unconfirmed) { if (fresh && message.state === "rx" && !record.ptt && !record.agentTx) endTx(radioId); }
     else if (held?.replied && !record.ptt && !record.agentTx) endTx(radioId);
+    if (!record.ptt && !record.agentTx) ftxFinished(radioId);
     watchLocal(radioId);
   });
 
@@ -1200,8 +1203,83 @@ function createCentral(options = {}) {
     logTx("tx-end", radioId, details);
   }
 
+  // ---- FT8/FT4 transmission synthesised at the station ----
+  // One operator request is one transmission: at most one session per radio, no queue, and the session is removed when the
+  // radio unkeys, so nothing repeats. The station clock (options.ftxClock in tests) only decides when the slot starts; the key
+  // goes through keyRadio, so the TX permit and every guard apply at that moment.
+  const ftxClock = options.ftxClock ?? { now: Date.now, setTimeout: (fn, ms) => { const timer = setTimeout(fn, ms); timer.unref?.(); return timer; }, clearTimeout };
+  const ftxSessions = new Map();
+  const FTX_BACKSTOP_MS = 3000;
+
+  function ftxClientAlive(radioId, session) {
+    const permission = permissionOf(session.clientId, radioId);
+    return control.holder(radioId)?.clientId === session.clientId && control.holder(radioId)?.controlGen === session.controlGen &&
+      permission?.control === true && permission.transmit === true && streamCount(session.clientId) > 0;
+  }
+
+  function ftxClear(radioId, session) {
+    ftxClock.clearTimeout(session.timer);
+    if (ftxSessions.get(radioId) === session) ftxSessions.delete(radioId);
+  }
+
+  // Cancels a pending request, or unkeys one in progress; the stop is confirmed like any other.
+  function ftxCancel(radioId, reason) {
+    const session = ftxSessions.get(radioId);
+    if (!session) return;
+    session.cancelled = true;
+    ftxClear(radioId, session);
+    log(`Transmisión FT8/FT4 cancelada en el equipo ${radioId} (${reason}).`);
+    if (session.phase === "keyed") stopRadio(radioId).then(reply => { if (reply.status !== 200) holdUnconfirmed(radioId); }, () => holdUnconfirmed(radioId));
+  }
+
+  // Every 250 ms: the keyed session is kept alive with the heartbeat the agent requires, but only while its client is.
+  function ftxTick() {
+    for (const [radioId, session] of [...ftxSessions]) {
+      if (!ftxClientAlive(radioId, session)) { ftxCancel(radioId, "operador desconectado o sin control"); continue; }
+      if (session.phase !== "keyed") continue;
+      if (monotonic() - session.keyedAt > ftxTx.maxKeyedMs(session.mode) + FTX_BACKSTOP_MS) { ftxCancel(radioId, "tiempo máximo"); continue; }
+      callRadio(radioId, { type: "call", route: "POST /api/heartbeat", clientId: session.clientId, permission: permissionView(permissionOf(session.clientId, radioId)), body: { window: session.window, press: session.press } }, 1000).catch(() => {});
+    }
+  }
+
+  async function ftxKey(radioId, session) {
+    if (ftxSessions.get(radioId) !== session || session.cancelled) return;
+    if (!ftxClientAlive(radioId, session)) { ftxCancel(radioId, "operador desconectado o sin control"); return; }
+    session.phase = "keying";
+    session.window = crypto.randomBytes(16).toString("hex");
+    session.press = 1;
+    const live = () => ftxSessions.get(radioId) === session && !session.cancelled;
+    let reply;
+    try {
+      reply = await keyRadio(session.clientId, session.who, radioId, permissionOf(session.clientId, radioId),
+        { cmd: "ptt", value: true, window: session.window, press: session.press }, null, live, { digital: { entry: session.entry } });
+    } catch { reply = { status: 500 }; }
+    if (reply.status !== 200) {
+      ftxClear(radioId, session);
+      log(`Transmisión FT8/FT4 no iniciada en el equipo ${radioId} (${reply.status}).`);
+      return;
+    }
+    // Cancelled while the key command was in flight: the radio is keyed now and is stopped at once.
+    if (!live()) {
+      stopRadio(radioId).then(stopped => { if (stopped.status !== 200) holdUnconfirmed(radioId); }, () => holdUnconfirmed(radioId));
+      return;
+    }
+    session.phase = "keyed";
+    session.keyedAt = monotonic();
+    supervisor.send(radioId, { type: "tx-ftx", radioId, mode: session.mode, message: session.message, slot: session.slot, audioHz: session.audioHz });
+  }
+
+  // The radio reported PTT off: the transmission is over and nothing follows it.
+  function ftxFinished(radioId) {
+    const session = ftxSessions.get(radioId);
+    if (session?.phase === "keyed") ftxClear(radioId, session);
+  }
+
+  // Losing control (released, dropped, blocked, radio gone) cancels the request: nothing transmits without its operator.
+  control.onChange(event => { if (event.radioId && ["release", "drop", "blocked"].includes(event.type)) ftxCancel(event.radioId, event.type); });
+
   // Order matters: nothing between the reservation and the permit awaits, so two requests cannot both reserve a group.
-  async function keyRadio(clientId, who, radioId, permission, rawBody, request, still = () => true) {
+  async function keyRadio(clientId, who, radioId, permission, rawBody, request, still = () => true, { digital = null } = {}) {
     // `voice` is the central's own request flag: the agent never sees it in the command.
     const { voice: voiceFlag, ...body } = rawBody;
     const voice = body.cmd === "ptt" && body.value === true && voiceFlag === true;
@@ -1231,11 +1309,13 @@ function createCentral(options = {}) {
     if (permission?.listen !== true || permission.control !== true) return { status: 403, body: { error: "Sin permiso." } };
     if (control.holder(radioId)?.clientId !== clientId) return { status: 409, body: { error: "Otro operador tiene el control." } };
     const probe = groupTx.check(radioId, states());
+    // A station-synthesised transmission never joins a key-down that is already on: that radio is in use.
+    if (digital && probe.reason === "ALREADY_TRANSMITTING") return { status: 409, body: { error: "El equipo ya está transmitiendo." } };
     let began = false;
     let result;
     if (probe.reason === "ALREADY_TRANSMITTING") result = { ok: true };
     else { result = groupTx.tryBegin(radioId, states()); began = result.ok; }
-    const entry = entryOf(request.socket);
+    const entry = digital ? digital.entry : entryOf(request.socket);
     const verdict = permitVerdict(clientId, who.operatorId, radioId, permission, entry, result);
     if (verdict !== null) {
       if (began) groupTx.end(radioId);
@@ -1452,6 +1532,30 @@ function createCentral(options = {}) {
         if (permissionOf(clientId, radioId)?.listen !== true) { hidden(); return; }
         if (reply.status === 200) reply.body = { ...reply.body, controlAllowed: permissionOf(clientId, radioId)?.control === true };
         relay(reply);
+        return;
+      }
+      case "POST /api/ftx/tx": {
+        if (permission.control !== true) { forbid(response); return; }
+        let parsed;
+        try { parsed = ftxTx.parseRequest(JSON.parse(await readBody(request))); }
+        catch (error) { send(response, 400, { error: error instanceof ftxTx.TxRequestError ? error.message : "Cuerpo no valido." }); return; }
+        if (!still()) { expired(); return; }
+        // Everything below is synchronous: two requests cannot both pass the single-session check.
+        const grant = permissionOf(clientId, radioId);
+        if (grant?.listen !== true || grant.control !== true) { forbid(response); return; }
+        const holder = control.holder(radioId);
+        if (holder?.clientId !== clientId) { send(response, 409, { error: "Otro operador tiene el control." }); return; }
+        if (!txAudio.has(radioId)) { send(response, 403, { error: NO_AUDIO_OUTPUT }); return; }
+        if (ftxSessions.has(radioId) || transmitting(radioId)) { send(response, 409, { error: "Ya hay una transmisión en curso o pendiente." }); return; }
+        if (streamCount(clientId) === 0) { send(response, 409, { error: "Sin conexión de eventos." }); return; }
+        const entry = entryOf(request.socket);
+        const verdict = txRefusalFor(clientId, who.operatorId, radioId, entry);
+        if (verdict !== null) { send(response, 403, { error: verdict }); return; }
+        const startsAt = ftxTx.nextSlotStart(ftxClock.now(), parsed.mode, parsed.slot);
+        const session = { ...parsed, clientId, who: { operatorId: who.operatorId }, entry, controlGen: holder.controlGen, phase: "pending", cancelled: false, timer: null };
+        ftxSessions.set(radioId, session);
+        session.timer = ftxClock.setTimeout(() => { ftxKey(radioId, session).catch(() => ftxClear(radioId, session)); }, Math.max(0, startsAt - ftxClock.now()));
+        send(response, 202, { ok: true, mode: parsed.mode, slot: parsed.slot, audioHz: parsed.audioHz, startsAt: new Date(startsAt).toISOString() });
         return;
       }
       case "GET /api/me":
@@ -1823,6 +1927,7 @@ function createCentral(options = {}) {
           for (const entry of [...streams]) pushState(entry);
           for (const entry of [...audioSockets]) if (entry.authed && !mayListen(entry)) entry.ws.fail(4401, "auth");
           try { closeDisabledTx(); } catch { log("Error interno al cerrar la TX."); }
+          try { ftxTick(); } catch { log("Error interno en la TX FT8/FT4."); }
         }, 250),
         setInterval(() => { for (const entry of streams) { try { entry.response.write("event: alive\ndata: 1\n\n"); } catch { /* closed */ } } }, options.aliveMs ?? 2000)
       ];
@@ -1844,6 +1949,7 @@ function createCentral(options = {}) {
     for (const timer of timers) clearInterval(timer);
     for (const timer of idleTimers.values()) clearTimeout(timer);
     idleTimers.clear();
+    for (const [radioId, session] of [...ftxSessions]) ftxClear(radioId, session);
     for (const entry of [...streams]) closeStream(entry);
     for (const entry of [...audioSockets]) entry.ws.fail(1001, "closing");
     leases.stop();

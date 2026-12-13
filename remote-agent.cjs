@@ -26,6 +26,7 @@ const remoteOps = require("./remote-ops.cjs");
 const { planCwSend, createCwGuard, createMemoryStore, CwError } = require("./remote-cw.cjs");
 const remoteQsl = require("./remote-qsl.cjs");
 const { createFtx, isMode: isFtxMode } = require("./remote-ftx.cjs");
+const ftxTxLib = require("./remote-ftx-tx.cjs");
 const { createAccessStore } = require("./remote-access.cjs");
 const accessBackup = require("./remote-access-backup.cjs");
 const { createAuth } = require("./remote-auth.cjs");
@@ -735,6 +736,29 @@ function createRemoteAgent(options = {}) {
     if (txVoice.queue.length * TX_FRAME_MS >= txJitterMs) voiceFlush();
     else if (!txVoice.timer) { txVoice.timer = setTimeout(voiceFlush, txJitterMs); txVoice.timer.unref?.(); }
   }
+  // FT8/FT4 uplink (radio role only): the central keyed this agent's PTT for one operator request and then sends the
+  // order to play it. The waveform is synthesised here, played once and the PTT is released at its end. Any PTT-off before
+  // the end discards what is still queued; nothing is ever repeated.
+  const ftxTimeScale = Number.isFinite(options.ftxTimeScale) && options.ftxTimeScale > 0 ? options.ftxTimeScale : 1;
+  const ftxTx = { active: false, finished: false, timer: null };
+  function ftxReset() {
+    clearTimeout(ftxTx.timer);
+    Object.assign(ftxTx, { active: false, finished: false, timer: null });
+  }
+  function ftxBegin(message) {
+    if (!radioRole || !(agentTx && rig.ptt) || tune || hamlibRun || cwGuard.active() || ftxTx.active || txVoice.keyed) return;
+    if (!audio.tx || typeof audio.txPcm !== "function") { pttOff("sin salida de audio para TX"); return; }
+    let rendered;
+    try {
+      const request = ftxTxLib.parseRequest({ mode: message.mode, message: message.message, slot: message.slot, audioHz: message.audioHz });
+      rendered = ftxTxLib.renderPcm(request.mode, request.message, request.audioHz);
+    } catch { pttOff("mensaje FT8 no válido"); return; }
+    ftxTx.active = true;
+    const lead = rendered.pcm.subarray(0, rendered.lead);
+    if (!audio.txPcm(lead) || !audio.txPcm(rendered.pcm.subarray(rendered.lead))) { pttOff("sin salida de audio para TX"); return; }
+    ftxTx.timer = setTimeout(() => { ftxTx.finished = true; pttOff("fin de la transmisión FT8/FT4"); }, rendered.durationMs / ftxTimeScale);
+    ftxTx.timer.unref?.();
+  }
   const ownerActive = () => owner !== null && now() - ownerSeen < CONTROL_IDLE_MS;
   const isTransmitting = () => Boolean(rig.ptt || agentTx || tune);
   const stationDevices = options.stationDevices || stationDevicesLib.createStationDevices({
@@ -884,7 +908,12 @@ function createRemoteAgent(options = {}) {
       setImmediate(pollTxMeters);
     }
     rig.ptt = on;
-    if (!on) { agentTx = false; tx = null; swrSince = 0; txLocation = null; txLog.end(); voiceReset(); audio.txRelease?.(); }
+    if (!on) {
+      // An early release discards what is still queued; the normal end lets the tail play out.
+      const abort = ftxTx.active && !ftxTx.finished;
+      agentTx = false; tx = null; swrSince = 0; txLocation = null; txLog.end(); voiceReset(); ftxReset();
+      if (abort) audio.txBegin?.(); else audio.txRelease?.();
+    }
   }
 
   // Ordered stop (tuner stop, raw txOff, Hamlib T 0); `tuner` says a tune may be active.
@@ -3073,6 +3102,7 @@ function createRemoteAgent(options = {}) {
     else if (message.type === "tx-permit") acceptPermit(message);
     else if (message.type === "tx-voice" && message.radioId === radioId && message.on === true) voiceBegin();
     else if (message.type === "tx-audio" && message.radioId === radioId) voiceFrame(message.frame);
+    else if (message.type === "tx-ftx" && message.radioId === radioId) ftxBegin(message);
     else if (message.type === "stop" && hasId) stopFromCentral(message).catch(() => {});
     else if (message.type === "confirm-rx" && hasId) confirmRxFromCentral(message).catch(() => {});
     else if (message.type === "call" && hasId) radioCall(message).catch(() => log("Error interno al atender una llamada del central."));

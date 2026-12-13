@@ -2688,6 +2688,12 @@ SNR (dB)|SNR (dB)|SNR (dB)|SNR (dB)
 DT (s)|DT (s)|DT (s)|DT (s)
 Audio (Hz)|Audio (Hz)|Audio (Hz)|Audio (Hz)
 Mensaje|Message|Message|Nachricht
+Transmitir en la próxima ventana|Transmit in the next window|Émettre dans la prochaine fenêtre|Im nächsten Zeitfenster senden
+Mensaje FT8 no válido|Invalid FT8 message|Message FT8 non valide|Ungültige FT8-Nachricht
+Ventana|Window|Fenêtre|Zeitfenster
+Par|Even|Paire|Gerade
+Impar|Odd|Impaire|Ungerade
+Transmisión programada para la próxima ventana.|Transmission scheduled for the next window.|Émission programmée pour la prochaine fenêtre.|Sendung für das nächste Zeitfenster geplant.
 Estado no valido.|Invalid state.|État non valide.|Ungültiger Zustand.
 Audio de recepcion no disponible.|Receive audio not available.|Audio de réception indisponible.|Empfangston nicht verfügbar.
 Menú|Menu|Menu|Menü

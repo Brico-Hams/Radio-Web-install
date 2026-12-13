@@ -274,9 +274,10 @@ function captureArgs(input, platform = process.platform, { pcm = false } = {}) {
   ];
 }
 
-function playbackArgs(output, platform = process.platform) {
-  // Ogg probing can consume the first Opus packet when nobuffer is enabled.
-  const input = ["-hide_banner", "-nostdin", "-loglevel", "error", "-f", "ogg", "-i", "pipe:0"];
+function playbackArgs(output, platform = process.platform, { pcm = false } = {}) {
+  // Ogg probing can consume the first Opus packet when nobuffer is enabled. The PCM input is the station's own 12 kHz mono waveform.
+  const source = pcm ? ["-f", "s16le", "-ar", String(PCM_RATE), "-ac", "1", "-i", "pipe:0"] : ["-f", "ogg", "-i", "pipe:0"];
+  const input = ["-hide_banner", "-nostdin", "-loglevel", "error", ...source];
   if (platform === "win32") return [...input, "-ac", "1", "-ar", String(SAMPLE_RATE), "-f", "s16le", "pipe:1"];
   return [...input, "-f", "alsa", output];
 }
@@ -418,11 +419,11 @@ function createCapture({ input, platform, spawn, ffmpegPath, log, onPacket, onLe
 }
 
 // ---- Playback sink (TX) ----
-function createPlaybackSink({ output, platform, spawn, ffmpegPath, log }) {
+function createPlaybackSink({ output, platform, spawn, ffmpegPath, log, pcm = false }) {
   const muxer = new OggOpusMuxer();
   const children = [];
   let ended = false;
-  const decoder = spawn(ffmpegPath, playbackArgs(output, platform), {
+  const decoder = spawn(ffmpegPath, playbackArgs(output, platform, { pcm }), {
     stdio: ["pipe", platform === "win32" ? "pipe" : "ignore", "ignore"], windowsHide: true, shell: false
   });
   children.push(decoder);
@@ -438,11 +439,11 @@ function createPlaybackSink({ output, platform, spawn, ffmpegPath, log }) {
     decoder.stdout.on("error", () => {});
     decoder.stdout.pipe(player.stdin);
   }
-  decoder.stdin.write(muxer.header());
+  if (!pcm) decoder.stdin.write(muxer.header());
   return {
-    write(opus) {
+    write(data) {
       if (ended || !decoder.stdin.writable) return;
-      decoder.stdin.write(muxer.packet(opus));
+      decoder.stdin.write(pcm ? data : muxer.packet(data));
     },
     end({ kill = false } = {}) {
       if (ended) return;
@@ -538,6 +539,21 @@ function createAudio(options = {}) {
     return true;
   }
 
+  // The station's own FT8/FT4 waveform (12 kHz mono s16le). It never goes through the doorman: the caller already holds a
+  // PTT it keyed for one operator request.
+  function txPcm(buffer) {
+    if (!tx || !(buffer instanceof Uint8Array) || buffer.length === 0) return false;
+    clearTimeout(txTimer);
+    txTimer = null;
+    if (!sink) {
+      try {
+        sink = options.createPcmSink ? options.createPcmSink() : createPlaybackSink({ output, platform, spawn, ffmpegPath, log, pcm: true });
+      } catch (error) { log(`TX: ${error.message}`); return false; }
+    }
+    sink.write(buffer);
+    return true;
+  }
+
   function endSink(options) {
     const current = sink;
     sink = null;
@@ -572,7 +588,7 @@ function createAudio(options = {}) {
   return {
     rx, tx,
     txReason: output !== "" && !txSupported ? "TX de audio no disponible en este sistema." : "",
-    subscribe, txWrite, txBegin, txRelease, close
+    subscribe, txWrite, txPcm, txBegin, txRelease, close
   };
 }
 

@@ -244,3 +244,29 @@ for (const [mode, sps, slotSize, lead] of [["ft4", 576, 90000, 0.5], ["ft2", 288
     } finally { service.close(); }
   });
 }
+
+test("encodeFtx synthesises FT8 (12.64 s) and FT4 (5.04 s) with ramped edges and rejects what it cannot carry", () => {
+  const ft8 = F.encodeFtx("FT8", "CQ EA1ABC IN80", 1500);
+  assert.equal(ft8.length, 151680);
+  assert.deepEqual(Array.from(ft8), Array.from(F.encodeFt8("CQ EA1ABC IN80", 1500)));
+  const ft4 = F.encodeFtx("FT4", "CQ EA1ABC IN80", 1500);
+  assert.equal(ft4.length, 105 * 576);
+  assert.ok(ft4.length / 12000 <= 5.04 + 1e-9);
+  for (const wave of [ft8, ft4]) {
+    assert.ok(Math.abs(wave[0]) < 0.01 && Math.abs(wave[wave.length - 1]) < 0.01);
+    assert.ok(Math.max(...wave.subarray(20000, 40000)) <= 0.5);
+  }
+  assert.throws(() => F.encodeFtx("FT4", "NOT A MESSAGE AT ALL", 1500), { code: "INVALID_MESSAGE" });
+  assert.throws(() => F.encodeFtx("FT8", "NOT A MESSAGE AT ALL", 1500), { code: "INVALID_MESSAGE" });
+  assert.throws(() => F.encodeFtx("FT2", "CQ EA1ABC IN80", 1500), RangeError);
+  assert.throws(() => F.encodeFtx("FT4", "CQ EA1ABC IN80", 4990), RangeError);
+});
+
+test("an encodeFt4 waveform decodes back as FT4", () => {
+  const wave = F.encodeFtx("FT4", "CQ EA1ABC IN80", 1500);
+  const audio = noise(90000, 0.01, 5);
+  const offset = 6000 - 576;
+  for (let i = 0; i < wave.length; i++) audio[offset + i] += wave[i];
+  const hits = F.decodeFtx("ft4", audio, { ldpc });
+  assert.ok(hits.some(hit => hit.text === "CQ EA1ABC IN80"), JSON.stringify(hits));
+});

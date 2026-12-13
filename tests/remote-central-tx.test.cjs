@@ -2,7 +2,7 @@
 // Simulated radios only: the central reads TX settings from the access store and nothing here touches real hardware.
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { startCentral, keyingLines, waitFor, WINDOW } = require("./helpers/remote-2a.cjs");
+const { startCentral, keyingLines, waitFor, sleep, WINDOW } = require("./helpers/remote-2a.cjs");
 const { productionOptions } = require("../remote-central.cjs");
 
 const LIMIT = { timeout: 90_000 };
@@ -131,3 +131,185 @@ test("production options still refuse TX keys", () => {
     assert.throws(() => productionOptions([], { [key]: true }), /transmisi/, key);
   }
 });
+
+// ---- FT8/FT4 transmission synthesised at the station: fake slot clock, fake playback sink, simulated radio ----
+// 3 s into an even 15 s slot (a multiple of 30 s plus 3 s): the next even slot starts in 27 s, the next odd one in 12 s.
+const SLOT_BASE = 1_900_000_020_000;
+const NOW = SLOT_BASE + 3000;
+const FTX_BODY = { mode: "FT8", message: "CQ EA5ABC IN80", slot: "even", audioHz: 1500 };
+function fakeClock() {
+  let now = NOW;
+  const timers = [];
+  return {
+    now: () => now,
+    setTimeout: (fn, ms) => { const timer = { fn, at: now + ms }; timers.push(timer); return timer; },
+    clearTimeout: timer => { const at = timers.indexOf(timer); if (at >= 0) timers.splice(at, 1); },
+    pending: () => timers.length,
+    advance(ms) {
+      now += ms;
+      for (const timer of timers.filter(item => item.at <= now)) { timers.splice(timers.indexOf(timer), 1); timer.fn(); }
+    }
+  };
+}
+const withFtx = (options, body) => async () => {
+  const clock = fakeClock();
+  const env = await startCentral({
+    ...ONE_RADIO, permission: CAN_TX, audioOutputs: { s1r1: "Fake out" }, centralOptions: { ftxClock: clock },
+    ...options, testOptions: { fakeTxSink: true, ftxTimeScale: 200, ...options?.testOptions }
+  });
+  try { await body(env, clock); } finally { await env.cleanup(); }
+};
+// Takes control and keeps an event stream open, as the console does.
+const arm = async env => {
+  assert.equal((await env.claim(env.a, "s1r1")).status, 200);
+  return env.openEvents(env.a, "s1r1");
+};
+const sendFtx = (env, body = FTX_BODY, client = env.a) => env.call("POST", "/api/ftx/tx?radio=s1r1", { token: client.token, body });
+const keyedCount = env => keyingLines(env.radio("s1r1")).filter(line => /^T 1/.test(line)).length;
+// keyingLines hides the plain unkey, so count the unkeys that follow the first key in the raw log.
+const unkeyedCount = env => {
+  const log = env.radio("s1r1").log;
+  const first = log.indexOf("T 1");
+  return first < 0 ? 0 : log.slice(first).filter(line => line === "T 0").length;
+};
+
+test("FT8 request with an invalid message is a 400 and arms nothing", LIMIT, withFtx({}, async (env, clock) => {
+  enableTx(env);
+  await arm(env);
+  const reply = await sendFtx(env, { ...FTX_BODY, message: "THIS IS NOT A VALID FT8 MESSAGE" });
+  assert.equal(reply.status, 400, reply.text);
+  assert.equal(reply.json.error, "Mensaje FT8 no válido");
+  assert.equal((await sendFtx(env, { ...FTX_BODY, audioHz: 100 })).status, 400);
+  assert.equal((await sendFtx(env, { ...FTX_BODY, slot: "later" })).status, 400);
+  assert.equal((await sendFtx(env, { ...FTX_BODY, extra: 1 })).status, 400);
+  assert.equal(clock.pending(), 0);
+  assert.deepEqual(keyingLines(env.radio("s1r1")), []);
+}));
+
+test("valid FT8 request: one key/unkey pair at the next even slot, a 12.64 s waveform at most, and nothing repeats", LIMIT, withFtx({}, async (env, clock) => {
+  enableTx(env);
+  await arm(env);
+  const reply = await sendFtx(env);
+  assert.equal(reply.status, 202, reply.text);
+  assert.equal(reply.json.startsAt, new Date(SLOT_BASE + 30_000).toISOString());
+  assert.equal(clock.pending(), 1);
+  clock.advance(26_999);
+  await sleep(400);
+  assert.deepEqual(keyingLines(env.radio("s1r1")), []);
+  clock.advance(1);
+  await waitFor(() => keyedCount(env) === 1, 8000);
+  await waitFor(() => unkeyedCount(env) >= 1 && env.radio("s1r1").ptt === 0, 8000);
+  // Lead-in silence first, then exactly one waveform of 151680 samples (12.64 s) with its edge ramp inside.
+  assert.deepEqual(env.pcmWrites.s1r1, [6000 * 2, 151_680 * 2]);
+  assert.ok(env.pcmWrites.s1r1[1] / 2 / 12000 <= 12.64);
+  clock.advance(120_000);
+  await sleep(1200);
+  assert.equal(keyedCount(env), 1);
+  assert.equal(unkeyedCount(env), 1);
+  assert.equal(env.pcmWrites.s1r1.length, 2);
+  assert.equal(clock.pending(), 0);
+}));
+
+test("FT4 request waits for the next odd slot and its waveform is at most 5.04 s", LIMIT, withFtx({}, async (env, clock) => {
+  enableTx(env);
+  await arm(env);
+  // FT4 slots are 7.5 s: 3 s into slot 0 (even), the odd one starts at +4.5 s.
+  const reply = await sendFtx(env, { ...FTX_BODY, mode: "FT4", slot: "odd" });
+  assert.equal(reply.status, 202, reply.text);
+  assert.equal(reply.json.startsAt, new Date(SLOT_BASE + 7500).toISOString());
+  clock.advance(4499);
+  await sleep(400);
+  assert.equal(keyedCount(env), 0);
+  clock.advance(1);
+  await waitFor(() => keyedCount(env) === 1, 8000);
+  await waitFor(() => env.radio("s1r1").ptt === 0 && unkeyedCount(env) === 1, 8000);
+  assert.equal(env.pcmWrites.s1r1[1] / 2, 60_480);
+  assert.ok(env.pcmWrites.s1r1[1] / 2 / 12000 <= 5.04 + 1e-9);
+}));
+
+test("FT8/FT4 transmission is refused like any TX: TX disabled, no transmit permission, band outside, no audio output", LIMIT, async () => {
+  const cases = [
+    ["TX disabled for the radio", {}, false, "TX no activada por el administrador para este equipo."],
+    ["operator without transmit", { permission: {} }, true, null],
+    ["band outside the permission", { permission: { ...CAN_TX, bands: [{ name: "20m", minHz: 14_000_000, maxHz: 14_350_000 }] } }, true, null],
+    ["radio without audioOutput", { audioOutputs: {} }, true, "Esta radio no tiene salida de audio configurada para TX."]
+  ];
+  for (const [label, options, enabled, text] of cases) {
+    await withFtx(options, async (env, clock) => {
+      if (enabled) enableTx(env);
+      await arm(env);
+      const reply = await sendFtx(env);
+      assert.equal(reply.status, 403, `${label}: ${reply.text}`);
+      if (text) assert.equal(reply.json.error, text, label);
+      assert.equal(clock.pending(), 0, label);
+      assert.deepEqual(keyingLines(env.radio("s1r1")), [], label);
+      assert.equal(env.pcmWrites.s1r1, undefined, label);
+    })();
+  }
+});
+
+test("a second request while one is pending is refused: no queue, one transmission", LIMIT, withFtx({}, async (env, clock) => {
+  enableTx(env);
+  await arm(env);
+  assert.equal((await sendFtx(env)).status, 202);
+  const second = await sendFtx(env, { ...FTX_BODY, message: "CQ EA5ABC IN81" });
+  assert.equal(second.status, 409, second.text);
+  assert.equal(clock.pending(), 1);
+  clock.advance(27_000);
+  await waitFor(() => keyedCount(env) === 1 && env.radio("s1r1").ptt === 0 && unkeyedCount(env) === 1, 8000);
+  clock.advance(60_000);
+  await sleep(800);
+  assert.equal(keyedCount(env), 1);
+  assert.equal(env.pcmWrites.s1r1.length, 2);
+}));
+
+test("a client that is not the holder, or has no event stream, cannot request a transmission", LIMIT, withFtx({}, async (env, clock) => {
+  enableTx(env);
+  assert.equal((await env.claim(env.a, "s1r1")).status, 200);
+  assert.equal((await sendFtx(env)).status, 409);
+  const events = await env.openEvents(env.a, "s1r1");
+  assert.equal((await sendFtx(env, FTX_BODY, env.b)).status, 409);
+  assert.equal((await env.call("POST", "/api/ftx/tx?radio=s1r1", { body: FTX_BODY })).status, 401);
+  assert.equal(clock.pending(), 0);
+  events.request.destroy();
+}));
+
+test("disconnecting the client before the slot cancels the pending transmission", LIMIT, withFtx({}, async (env, clock) => {
+  enableTx(env);
+  const events = await arm(env);
+  assert.equal((await sendFtx(env)).status, 202);
+  events.request.destroy();
+  await events.closed;
+  await waitFor(() => clock.pending() === 0, 5000);
+  clock.advance(60_000);
+  await sleep(500);
+  assert.deepEqual(keyingLines(env.radio("s1r1")), []);
+  assert.equal(env.pcmWrites.s1r1, undefined);
+}));
+
+test("losing control before the slot cancels the pending transmission", LIMIT, withFtx({}, async (env, clock) => {
+  enableTx(env);
+  await arm(env);
+  assert.equal((await sendFtx(env)).status, 202);
+  assert.equal((await env.release(env.a, "s1r1")).status, 200);
+  await waitFor(() => clock.pending() === 0, 5000);
+  clock.advance(60_000);
+  await sleep(500);
+  assert.deepEqual(keyingLines(env.radio("s1r1")), []);
+  assert.equal(env.pcmWrites.s1r1, undefined);
+}));
+
+test("a keyed transmission is kept alive by the central and is released at once when the client disconnects", LIMIT, withFtx({ testOptions: { ftxTimeScale: 0.01 } }, async (env, clock) => {
+  enableTx(env);
+  const events = await arm(env);
+  assert.equal((await sendFtx(env)).status, 202);
+  clock.advance(27_000);
+  await waitFor(() => env.radio("s1r1").ptt === 1, 8000);
+  // Past the agent's 1 s heartbeat limit: the central's own heartbeat keeps the key down while the operator is there.
+  await sleep(2500);
+  assert.equal(env.radio("s1r1").ptt, 1);
+  events.request.destroy();
+  await waitFor(() => env.radio("s1r1").ptt === 0, 5000);
+  assert.equal(keyedCount(env), 1);
+  assert.deepEqual(env.pcmEnds.s1r1.at(-1), true);
+}));

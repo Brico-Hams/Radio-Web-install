@@ -29,7 +29,7 @@ const BANDS = [{ name: "40m", minHz: 7_000_000, maxHz: 7_300_000 }];
 // rigctld is unreachable.
 async function startCentral({
   stations = THREE_RADIOS_TWO_STATIONS.stations, resources = {}, permission = {}, testTxPermit = false, hung = [],
-  supervisor = {}, controlIdleMs, testOptions = {}, rotorService, stationDevices,   external = [], deadExternal = [], audioInputs = {}, audioOutputs = {}, configured = null
+  supervisor = {}, controlIdleMs, testOptions = {}, rotorService, stationDevices,   external = [], deadExternal = [], audioInputs = {},   audioOutputs = {}, configured = null, centralOptions = {}
 } = {}) {
   const dir = tempDir();
   const radioIds = stations.flatMap(station => station.radios);
@@ -68,6 +68,9 @@ async function startCentral({
   for (const id of deadExternal) endpoints[id] = `127.0.0.1:${await deadPort()}`;
   // What each radio's fake playback sink received, as text, in order.
   const sinkWrites = {};
+  // Byte sizes of the FT8/FT4 PCM chunks each fake sink got, and how each of its pipelines ended (true = killed).
+  const pcmWrites = {};
+  const pcmEnds = {};
   const fork = (agentPath, args) => {
     forks.push(args);
     const radioId = args[args.indexOf("--radio-id") + 1];
@@ -84,7 +87,11 @@ async function startCentral({
       "--test-options", JSON.stringify({ testTxOpen: testTxPermit, rigMaxPowerW: 100, ...testOptions })
     ];
     const child = childProcess.fork(TEST_ENTRY, rebuilt, { serialization: "advanced", execArgv: [] });
-    child.on("message", message => { if (message?.type === "test-sink") (sinkWrites[radioId] ??= []).push(Buffer.from(message.frame).toString()); });
+    child.on("message", message => {
+      if (message?.type === "test-sink") (sinkWrites[radioId] ??= []).push(Buffer.from(message.frame).toString());
+      else if (message?.type === "test-pcm") (pcmWrites[radioId] ??= []).push(message.bytes);
+      else if (message?.type === "test-pcm-end") (pcmEnds[radioId] ??= []).push(message.kill);
+    });
     children.add(child);
     return child;
   };
@@ -94,10 +101,10 @@ async function startCentral({
     configDir: dir, port: 0, interfaces: () => loopback(), log: text => logs.push(text), fork, controlIdleMs, rotorService, stationDevices,
     radios: radioIds.map((id, index) => ({ id, index })).filter(({ id }) => !configured || configured.includes(id)).map(({ id, index }) => ({ ...(endpoints[id] ? { id, external: endpoints[id] } : { id, model: 1, path: `COM${index + 1}` }), ...(audioInputs[id] ? { audioInput: audioInputs[id] } : {}), ...(audioOutputs[id] ? { audioOutput: audioOutputs[id] } : {}) })),
     supervisor: { backoffMinMs: 60_000, backoffMaxMs: 60_000, releasePtt: async () => true, ...supervisor },
-    ...(testTxPermit ? { txPermit: () => OPEN_FIELDS } : {})
+    ...(testTxPermit ? { txPermit: () => OPEN_FIELDS } : {}), ...centralOptions
   });
   let central = build();
-  const env = { central, rigs, dir, logs, children, forks, sinkWrites, stationIds: Object.fromEntries(real), radio: id => rigs[id], spki: central.spki };
+  const env = { central, rigs, dir, logs, children, forks, sinkWrites, pcmWrites, pcmEnds, stationIds: Object.fromEntries(real), radio: id => rigs[id], spki: central.spki };
   const sockets = new Set();
   const cleanup = async () => {
     try {
