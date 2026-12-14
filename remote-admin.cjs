@@ -21,6 +21,7 @@ const MAX_MEM = 256 * 1024 * 1024;
 const MAX_FAILURES = 5;
 const LOCK_MS = 15 * 60_000;
 const SESSION_MS = 10 * 60_000;
+const SESSION_MAX_MS = 60 * 60_000;
 const MAX_SESSIONS = 4;
 const MAX_BODY = 16 * 1024;
 const ACCOUNT_LOGIN = /^[a-z0-9][a-z0-9_.-]{2,63}$/;
@@ -376,12 +377,22 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
     return session;
   }
 
+  // Slides the idle expiry on a request the user triggered, never past the absolute maximum since login. The cookie is
+  // reissued with the remaining time, and the page learns it from a header.
+  function renewSession(request, response, session) {
+    const expiresAt = Math.min(now() + SESSION_MS, session.startedAt + SESSION_MAX_MS);
+    session.expiresAt = expiresAt;
+    const left = Math.max(0, Math.floor((expiresAt - now()) / 1000));
+    response.appendHeader("Set-Cookie", `${COOKIE}=${cookieOf(request)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${left}`);
+    response.setHeader("X-Admin-Session-Expires", String(left));
+  }
+
   function openSession(response, actor = "local-pin") {
     for (const [token, session] of sessions) if (!(now() < session.expiresAt)) sessions.delete(token);
     while (sessions.size >= MAX_SESSIONS) sessions.delete(sessions.keys().next().value);
     const token = randomBytes(32).toString("base64url");
     const csrf = randomBytes(32).toString("base64url");
-    sessions.set(token, { csrf, expiresAt: now() + SESSION_MS, actor });
+    sessions.set(token, { csrf, expiresAt: now() + SESSION_MS, startedAt: now(), actor });
     response[auditActor] = actor;
     response.appendHeader("Set-Cookie", `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_MS / 1000}`);
     return { csrf, expiresInS: SESSION_MS / 1000 };
@@ -710,9 +721,14 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       const access = store();
       const central = controller.access?.()?.central;
       const radios = [];
+      const known = central?.admin?.radios?.() ?? [];
       for (const station of access.data().stations) {
         for (const radioId of station.radios) {
-          radios.push({ stationId: station.id, radioId, tx: access.radioTx(station.id, radioId), transmitting: central?.admin?.transmitting?.(radioId) ?? null });
+          const { resources, isolated } = access.radioResources(station.id, radioId);
+          radios.push({
+            stationId: station.id, radioId, tx: access.radioTx(station.id, radioId), transmitting: central?.admin?.transmitting?.(radioId) ?? null,
+            blocked: known.some(radio => radio.id === radioId && radio.blocked === true), resources, isolated
+          });
         }
       }
       send(response, 200, { radios });
@@ -901,6 +917,8 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       if (!session) { send(response, 401, { error: "Log in first", code: "ADMIN_SESSION" }); return; }
       if (request.method !== "GET" && !sameText(request.headers["x-csrf-token"], session.csrf)) { send(response, 403, { error: "Forbidden", code: "CSRF" }); return; }
     }
+    // Only what the user triggers renews the session: actions and the explicit state refresh, not background polls.
+    if (session && key !== "POST /api/admin/logout" && (route.auth ? request.method === "POST" : key === "GET /api/admin/state")) renewSession(request, response, session);
     try {
       const body = request.method === "GET" ? {} : await readBody(request);
       await route.run(request, response, session, body);

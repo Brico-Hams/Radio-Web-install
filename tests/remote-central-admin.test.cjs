@@ -176,6 +176,35 @@ test("resources are set from the page, refused while the group transmits, and ne
   assert.deepEqual(keyingLines(env.radio("s2r1")), []);
 }));
 
+test("changing resources from the page switches the TX of the radios whose group changed off", LIMIT, withPage(SHARED_TX, async (env, page) => {
+  enableStoreTx(env);
+  assert.equal(env.central.store.radioTx(env.stationIds.s1, "s1r1").enabled, true);
+  const set = (radioId, resources, isolated) => page.page("POST", "/api/admin/radios/resources", { radioId, resources, isolated });
+  assert.equal((await set("s1r1", ["ant-a"], true)).status, 200);
+  assert.equal(env.central.store.radioTx(env.stationIds.s1, "s1r1").enabled, false);
+  const listed = (await page.page("GET", "/api/admin/radios/tx")).json.radios.find(radio => radio.radioId === "s1r1");
+  assert.deepEqual([listed.resources, listed.isolated, listed.blocked], [["ant-a"], true, false]);
+  assert.equal((await set("s1r1", [], false)).status, 200);
+  assert.equal((await set("s1r1", [], true)).status, 200, "isolated with no names is valid");
+  assert.equal((await set("s1r1", null, true)).status, 400, "isolated needs a list");
+}));
+
+test("a blocked radio is flagged in the TX list until it is unlocked", LIMIT, withPage(SHARED_TX, async (env, page) => {
+  const rig = env.radio("s1r1");
+  assert.equal((await env.ptt(env.a, "s1r1")).status, 200);
+  rig.stuckPtt = true;
+  assert.equal((await env.release(env.a, "s1r1")).status, 503);
+  await waitFor(() => env.central.control.isBlocked("s1r1"), 10_000);
+  const blockedOf = async () => (await page.page("GET", "/api/admin/radios/tx")).json.radios.find(radio => radio.radioId === "s1r1").blocked;
+  assert.equal(await blockedOf(), true);
+  const refused = await page.page("POST", "/api/admin/radios/unlock", { radioId: "s1r1" });
+  assert.deepEqual([refused.status, refused.json.code], [409, "RX_NOT_CONFIRMED"]);
+  rig.stuckPtt = false;
+  rig.ptt = 0;
+  assert.equal((await page.page("POST", "/api/admin/radios/unlock", { radioId: "s1r1" })).status, 200);
+  assert.equal(await blockedOf(), false);
+}));
+
 test("a client that loses TX or its band while keyed has the PTT released within one watchdog tick, keeping control", LIMIT, async () => {
   const env = await startCentral(SHARED_TX);
   try {

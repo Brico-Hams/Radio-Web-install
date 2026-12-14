@@ -635,10 +635,60 @@ test("the TX list gives each radio's settings, with nobody transmitting when the
   assert.equal((await adm.call("GET", TX_ROUTE)).status, 401);
   const idle = await send("GET", TX_ROUTE);
   assert.equal(idle.status, 200);
-  assert.deepEqual(idle.json.radios, [{ stationId, radioId: "main", tx: store.radioTx(stationId, "main"), transmitting: null }]);
+  assert.deepEqual(idle.json.radios, [{ stationId, radioId: "main", tx: store.radioTx(stationId, "main"), transmitting: null, blocked: false, resources: null, isolated: false }]);
   await send("POST", TX_ROUTE, { stationId, radioId: "main", enabled: true, ratedPowerW: 100, confirmations: { tot: true, interlock: true, noForwarding: true } });
   const enabled = (await send("GET", TX_ROUTE)).json.radios[0];
   assert.deepEqual([enabled.tx.enabled, enabled.tx.ratedPowerW], [true, 100]);
+});
+
+test("the TX list reports a blocked radio and its resources so the card can offer unlock and isolation", async t => {
+  const central = { admin: { radios: () => [{ id: "main", blocked: true }], transmitting: () => null } };
+  const env = await startV2({});
+  t.after(() => env.cleanup());
+  await admin.setPin(env.configDir, PIN);
+  const controller = { status: () => ({ running: true }), stop: async () => {}, access: () => ({ auth: env.agent.auth, store: env.agent.store, spki: env.spki, agentId: env.agentId, address: env.agent.server.address(), central }) };
+  const adm = await startAdmin(t, { configDir: env.configDir, controller });
+  const session = await adm.login(PIN);
+  env.agent.store.setRadioResources(env.station.id, "main", { resources: ["ant-1"], isolated: true });
+  const radio = (await adm.call("GET", TX_ROUTE, { cookie: session.cookie, csrf: session.csrf })).json.radios[0];
+  assert.deepEqual([radio.blocked, radio.resources, radio.isolated], [true, ["ant-1"], true]);
+});
+
+test("user actions slide the session up to an absolute maximum, background polls do not", async t => {
+  let time = 5_000_000;
+  const configDir = temp(t);
+  await admin.setPin(configDir, PIN);
+  const env = await startAdmin(t, { configDir, now: () => time });
+  const { cookie, csrf } = await env.login(PIN);
+  const alive = async () => (await env.call("GET", "/api/admin/state", { cookie })).json.loggedIn;
+  // A poll (GET of a data route) 9 minutes in leaves the original expiry, so the session ends at 10 minutes.
+  time += 9 * 60_000;
+  const poll = await env.call("GET", "/api/admin/radios", { cookie });
+  assert.equal(poll.status, 409, "authenticated, no agent running");
+  assert.equal(poll.headers["x-admin-session-expires"], undefined);
+  assert.equal(poll.headers["set-cookie"], undefined);
+  time += 61_000;
+  assert.equal(await alive(), false, "the poll did not extend it");
+
+  const second = await env.login(PIN);
+  time += 9 * 60_000;
+  const action = await env.call("POST", "/api/admin/operators", { cookie: second.cookie, csrf: second.csrf, body: { callsign: "EA5OPR" } });
+  assert.ok(![401, 403].includes(action.status), "authenticated and CSRF-checked");
+  assert.equal(action.headers["x-admin-session-expires"], String(admin.SESSION_MS / 1000));
+  assert.match(action.headers["set-cookie"][0], new RegExp(`^radicodex_admin=${second.cookie.split("=")[1]}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${admin.SESSION_MS / 1000}$`));
+  time += 9 * 60_000;
+  assert.equal((await env.call("GET", "/api/admin/state", { cookie: second.cookie })).json.loggedIn, true, "the action renewed it");
+
+  // Renewing by explicit refresh never goes beyond 60 minutes after login.
+  const start = time - 18 * 60_000;
+  for (let i = 0; i < 4; i++) { time += 8 * 60_000; assert.equal((await env.call("GET", "/api/admin/state", { cookie: second.cookie })).json.loggedIn, true); }
+  time = start + 60 * 60_000 - 1000;
+  const last = await env.call("GET", "/api/admin/state", { cookie: second.cookie });
+  assert.equal(last.json.loggedIn, true);
+  assert.equal(last.headers["x-admin-session-expires"], "1");
+  time = start + 60 * 60_000 + 1;
+  assert.equal((await env.call("GET", "/api/admin/state", { cookie: second.cookie })).json.loggedIn, false, "the PIN is needed again");
+  assert.equal((await env.call("POST", "/api/admin/operators", { cookie: second.cookie, csrf: second.csrf, body: { callsign: "EA5OP2" } })).status, 401);
 });
 
 test("the TX list reads who transmits from the central", async t => {
