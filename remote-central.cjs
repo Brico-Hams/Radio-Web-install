@@ -616,7 +616,7 @@ function productionOptions(argv, stored = {}) {
 function createCentral(options = {}) {
   const {
     configDir, log = () => {}, fork, txPermit: txFields, controlIdleMs = CONTROL_IDLE_MS, rigMaxPowerW = DEFAULT_RIG_MAX_W,
-    supervisor: supervisorOptions = {}, authNow = () => performance.now()
+    supervisor: supervisorOptions = {}, authNow = () => performance.now(), monotonic = () => performance.now()
   } = options;
   if (typeof configDir !== "string" || !configDir) throw new Error("Falta la carpeta de configuración.");
   let foxConfig;
@@ -631,7 +631,6 @@ function createCentral(options = {}) {
   }
   if (fork !== undefined && typeof fork !== "function") throw new Error("fork no válido.");
   if (txFields !== undefined && typeof txFields !== "function") throw new Error("txPermit no válido.");
-  const monotonic = () => performance.now();
 
   let stored;
   try { stored = JSON.parse(fs.readFileSync(path.join(configDir, "remote-agent.json"), "utf8")); } catch { stored = null; }
@@ -1178,7 +1177,10 @@ function createCentral(options = {}) {
     if (group.some(id => control.isBlocked(id))) return "Equipo bloqueado: el administrador debe desbloquearlo.";
     if (group.some(id => changing.has(id))) return "Hay un cambio de accesorios en curso.";
     const permission = permissionOf(clientId, radioId);
-    const probe = groupTx.check(radioId, states());
+    // State reports only: keyRadio refreshes stale RX reads before keying, so the age of the confirmation must not
+    // disable the console. Members that are currently "rx" count as freshly confirmed; any other state still refuses.
+    const reported = wouldClaim ? new Map([...states()].map(([id, entry]) => [id, entry.state === "rx" ? { ...entry, rxConfirmedAt: monotonic() } : entry])) : states();
+    const probe = groupTx.check(radioId, reported);
     return permitVerdict(clientId, operatorId, radioId, permission, entry, probe.reason === "ALREADY_TRANSMITTING" ? { ok: true } : probe, wouldClaim);
   }
 

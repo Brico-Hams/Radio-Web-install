@@ -16,7 +16,6 @@ const models = Object.entries(caps.radios).map(([id, entry]) => {
 });
 // The access store holds at most 32 stations: one station per radio, so the models run in chunks.
 const CHUNK = 30;
-const STALE_RX = "Recurso del grupo no disponible para transmitir.";
 const chunks = Array.from({ length: Math.ceil(models.length / CHUNK) }, (_, at) => models.slice(at * CHUNK, (at + 1) * CHUNK));
 
 // Operator maxPowerW is 10. `rfpower` undefined makes the simulated radio refuse the RFPOWER read, like a backend that cannot read it.
@@ -50,15 +49,9 @@ chunks.forEach((chunk, at) => test(`TX verdict per model, models ${at * CHUNK + 
         const level = env.central.snapshotOf(id)?.levels?.rfpower;
         return rfpower === undefined ? !Number.isFinite(level) : Math.abs(level - rfpower) < 1e-6;
       }, 20_000);
-      // Many agents share the event loop: the RX confirmation can be momentarily stale, which reads as "group resource".
-      let state;
-      await waitFor(async () => {
-        const reply = await env.get(`/api/state?radio=${id}`, env.a);
-        assert.equal(reply.status, 200, reply.text);
-        state = reply.json;
-        return state.txReason !== STALE_RX;
-      }, 20_000);
-      return state;
+      const reply = await env.get(`/api/state?radio=${id}`, env.a);
+      assert.equal(reply.status, 200, reply.text);
+      return reply.json;
     };
     for (const step of [0, 1]) {
       const states = await Promise.all(chunk.map((model, index) => verdict(ids[index], SCENARIOS[model.cls][step])));

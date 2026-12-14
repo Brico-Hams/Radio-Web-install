@@ -173,6 +173,68 @@ test("reporting txEnabled never sends a tx-permit to the agent nor reserves the 
   assert.equal(permits.length > 0, true);
 }));
 
+// A central-only clock: advancing its offset ages RX confirmations without touching the supervisor's clock.
+const agingClock = () => {
+  let offset = 0;
+  return { monotonic: () => performance.now() + offset, age: ms => { offset += ms; } };
+};
+const watchConfirms = env => {
+  const sent = [];
+  for (const child of env.children) {
+    const original = child.send.bind(child);
+    child.send = (message, ...rest) => { if (message?.type === "confirm-rx") sent.push(message); return original(message, ...rest); };
+  }
+  return sent;
+};
+
+const stateClock = agingClock();
+test("state reports stay txEnabled once the RX confirmation is old, and keying still re-reads the radio", LIMIT, withEnv({ permission: CAN_TX, centralOptions: { monotonic: stateClock.monotonic } }, async env => {
+  enableTx(env);
+  assert.equal((await env.claim(env.a, "s1r1")).status, 200);
+  await waitFor(() => env.central.stateOf("s1r1") === "rx" && Number.isFinite(env.central.snapshotOf("s1r1")?.freq), 30_000);
+  stateClock.age(60_000);
+  const state = await env.get("/api/state?radio=s1r1", env.a);
+  assert.equal(state.json.txEnabled, true, state.text);
+  assert.equal(state.json.txReason, null);
+  assert.equal((await firstEvent(env, env.a)).txEnabled, true);
+  const confirms = watchConfirms(env);
+  assert.equal((await env.ptt(env.a, "s1r1")).status, 200);
+  assert.ok(confirms.length > 0, "keying must refresh the old read before keying");
+  await waitFor(() => env.radio("s1r1").ptt === 1);
+}));
+
+const sharedGroup = options => withEnv({ stations: [{ id: "s1", radios: ["s1r1", "s1r2"] }], permission: CAN_TX, ...options }, async env => {
+  const stamp = new Date().toISOString();
+  for (const id of ["s1r1", "s1r2"]) env.central.store.setRadioTx(env.stationIds.s1, id, { enabled: true, ratedPowerW: 100, confirmations: { tot: stamp, interlock: stamp, noForwarding: stamp } });
+  await options.body(env);
+});
+
+const txClock = agingClock();
+test("old RX confirmation does not hide a group member that is transmitting", LIMIT, sharedGroup({ centralOptions: { monotonic: txClock.monotonic }, body: async env => {
+  await waitFor(() => env.central.stateOf("s1r2") === "rx" && Number.isFinite(env.central.snapshotOf("s1r2")?.freq), 30_000);
+  assert.equal((await env.ptt(env.b, "s1r2")).status, 200);
+  await waitFor(() => env.central.stateOf("s1r2") === "tx");
+  txClock.age(60_000);
+  const state = await env.get("/api/state?radio=s1r1", env.a);
+  assert.equal(state.json.txEnabled, false, state.text);
+} }));
+
+const offlineClock = agingClock();
+test("old RX confirmation does not hide an unmarked offline group member", LIMIT, sharedGroup({ hung: ["s1r2"], centralOptions: { monotonic: offlineClock.monotonic }, body: async env => {
+  await waitFor(() => env.central.stateOf("s1r2") === "offline", 15_000);
+  offlineClock.age(60_000);
+  const state = await env.get("/api/state?radio=s1r1", env.a);
+  assert.equal(state.json.txEnabled, false, state.text);
+  assert.equal(state.json.txReason, "Recurso del grupo no disponible para transmitir.");
+} }));
+
+test("a blocked group member keeps txEnabled false", LIMIT, sharedGroup({ body: async env => {
+  await waitFor(() => env.central.stateOf("s1r2") === "rx", 30_000);
+  env.central.control.restoreBlocked("s1r2");
+  const state = await env.get("/api/state?radio=s1r1", env.a);
+  assert.equal(state.json.txEnabled, false, state.text);
+} }));
+
 test("TX settings survive a central restart", { timeout: 120_000 }, withEnv({ permission: CAN_TX }, async env => {
   enableTx(env);
   await env.central.close();
