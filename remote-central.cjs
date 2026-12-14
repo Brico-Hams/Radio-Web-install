@@ -1145,13 +1145,13 @@ function createCentral(options = {}) {
   }
 
   // One evaluation of the permit for keying and for the audio hello. It reserves nothing: `groupResult` comes from the caller.
-  function permitVerdict(clientId, operatorId, radioId, permission, entry, groupResult) {
+  function permitVerdict(clientId, operatorId, radioId, permission, entry, groupResult, wouldClaim = false) {
     const snapshot = info.get(radioId)?.snapshot;
     const rated = ratedPowerOf(radioId);
     const level = snapshot?.levels?.rfpower;
     return evaluateTxPermit({
       radio: reservedFields(radioId), groupShared: groupOf(radioId).length > 1, entry,
-      client: { active: true, id: clientId, operatorId }, controlHolder: control.holder(radioId)?.clientId ?? null,
+      client: { active: true, id: clientId, operatorId }, controlHolder: control.holder(radioId)?.clientId ?? (wouldClaim ? clientId : null),
       permission: { transmit: permission?.transmit, bands: (permission?.bands ?? []).map(band => band.name), maxPowerW: permission?.maxPowerW, transmitRemote: permission?.transmitRemote },
       request: { band: bandName(permission, snapshot?.freq), powerW: rated === null ? null : Number.isFinite(level) ? level * rated : rated },
       groupTx: groupResult,
@@ -1161,14 +1161,15 @@ function createCentral(options = {}) {
   }
 
   // Why this client could not transmit on this radio right now, or null. Used by the audio hello; it never reserves the group.
-  function txRefusalFor(clientId, operatorId, radioId, entry) {
+  // `wouldClaim`: a free radio is taken by the first command, so a client without a holder is judged as the future holder (state reports only).
+  function txRefusalFor(clientId, operatorId, radioId, entry, wouldClaim = false) {
     const group = groupOf(radioId);
     if (localBlocked(radioId)) return localReason(radioId);
     if (group.some(id => control.isBlocked(id))) return "Equipo bloqueado: el administrador debe desbloquearlo.";
     if (group.some(id => changing.has(id))) return "Hay un cambio de accesorios en curso.";
     const permission = permissionOf(clientId, radioId);
     const probe = groupTx.check(radioId, states());
-    return permitVerdict(clientId, operatorId, radioId, permission, entry, probe.reason === "ALREADY_TRANSMITTING" ? { ok: true } : probe);
+    return permitVerdict(clientId, operatorId, radioId, permission, entry, probe.reason === "ALREADY_TRANSMITTING" ? { ok: true } : probe, wouldClaim);
   }
 
   const txSessions = new Map();
@@ -1346,12 +1347,12 @@ function createCentral(options = {}) {
     return reply;
   }
 
-  function startStream(response, clientId, radioId) {
+  function startStream(response, clientId, radioId, operatorId, network) {
     const own = [...streams].filter(entry => entry.clientId === clientId);
     for (const entry of own.slice(0, Math.max(0, own.length - STREAMS_PER_CLIENT + 1))) closeStream(entry);
     if (streams.size >= MAX_STREAMS) { send(response, 429, { error: "Demasiadas conexiones." }); return; }
     response.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", Connection: "keep-alive", "X-Accel-Buffering": "no" });
-    const entry = { response, clientId, radioId, last: "" };
+    const entry = { response, clientId, radioId, operatorId, network, last: "" };
     streams.add(entry);
     clearIdle(clientId);
     response.on("close", () => { streams.delete(entry); armIdle(clientId); });
@@ -1367,7 +1368,8 @@ function createCentral(options = {}) {
   function viewFor(entry) {
     const holder = control.holder(entry.radioId);
     const base = info.get(entry.radioId)?.snapshot ?? {};
-    return { ...base, controlAllowed: permissionOf(entry.clientId, entry.radioId)?.control === true, connected: stateOf(entry.radioId) !== "offline" && base.connected !== false, state: stateOf(entry.radioId), operator: !holder ? null : holder.clientId === entry.clientId ? "me" : "other", ...(localBlocked(entry.radioId) ? { inPerson: true } : {}) };
+    const txReason = txRefusalFor(entry.clientId, entry.operatorId, entry.radioId, entry.network, true);
+    return { ...base, txEnabled: txReason === null, txReason, controlAllowed: permissionOf(entry.clientId, entry.radioId)?.control === true, connected: stateOf(entry.radioId) !== "offline" && base.connected !== false, state: stateOf(entry.radioId), operator: !holder ? null : holder.clientId === entry.clientId ? "me" : "other", ...(localBlocked(entry.radioId) ? { inPerson: true } : {}) };
   }
 
   function pushState(entry, force = false) {
@@ -1497,7 +1499,10 @@ function createCentral(options = {}) {
       }
       case "GET /api/state": {
         const reply = await call({ route });
-        if (reply.status === 200) reply.body = { ...reply.body, controlAllowed: permission.control === true };
+        if (reply.status === 200) {
+          const txReason = txRefusalFor(clientId, who.operatorId, radioId, entryOf(request.socket), true);
+          reply.body = { ...reply.body, txEnabled: txReason === null, txReason, controlAllowed: permission.control === true };
+        }
         relay(reply);
         return;
       }
@@ -1578,7 +1583,7 @@ function createCentral(options = {}) {
         }
         return;
       }
-      case "GET /api/events": startStream(response, clientId, radioId); return;
+      case "GET /api/events": startStream(response, clientId, radioId, who.operatorId, entryOf(request.socket)); return;
       case "POST /api/heartbeat": {
         let body;
         try { const text = await readBody(request); body = text === "" ? undefined : JSON.parse(text); } catch { send(response, 400, { error: "Cuerpo no valido." }); return; }

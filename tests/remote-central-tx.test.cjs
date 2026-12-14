@@ -113,6 +113,66 @@ test("hello reports tx.allowed", LIMIT, withEnv({ permission: CAN_TX }, async en
   assert.equal((await env.ptt(env.a, "s1r1")).status, 200);
 }));
 
+const firstEvent = async (env, client) => {
+  const events = await env.openEvents(client, "s1r1");
+  try {
+    await waitFor(() => events.text.includes("\n\ndata: ") || events.text.includes("data: "), 5000);
+    const line = events.text.split("\n").find(row => row.startsWith("data: "));
+    return JSON.parse(line.slice(6));
+  } finally { events.request.destroy(); }
+};
+
+test("client state reports txEnabled true when TX is enabled in the store and the operator may transmit on that band", LIMIT, withEnv({ permission: CAN_TX }, async env => {
+  enableTx(env);
+  assert.equal((await env.claim(env.a, "s1r1")).status, 200);
+  await waitFor(() => env.central.stateOf("s1r1") === "rx" && Number.isFinite(env.central.snapshotOf("s1r1")?.freq), 30_000);
+  const state = await env.get("/api/state?radio=s1r1", env.a);
+  assert.equal(state.status, 200, state.text);
+  assert.equal(state.json.txEnabled, true, state.text);
+  assert.equal(state.json.txReason, null);
+  const streamed = await firstEvent(env, env.a);
+  assert.equal(streamed.txEnabled, true);
+  assert.equal(streamed.txReason, null);
+}));
+
+test("client state reports txEnabled false with a reason when the operator lacks transmit permission", LIMIT, withEnv({ permission: { transmit: false, bands: BANDS, maxPowerW: 100 } }, async env => {
+  enableTx(env);
+  assert.equal((await env.claim(env.a, "s1r1")).status, 200);
+  await waitFor(() => env.central.stateOf("s1r1") === "rx" && Number.isFinite(env.central.snapshotOf("s1r1")?.freq), 30_000);
+  const state = await env.get("/api/state?radio=s1r1", env.a);
+  assert.equal(state.json.txEnabled, false, state.text);
+  assert.equal(typeof state.json.txReason, "string");
+  assert.ok(state.json.txReason.length > 0);
+  const streamed = await firstEvent(env, env.a);
+  assert.equal(streamed.txEnabled, false);
+  assert.equal(streamed.txReason, state.json.txReason);
+
+  env.central.store.disableRadioTx(env.stationIds.s1, "s1r1", "test");
+  const off = await env.get("/api/state?radio=s1r1", env.a);
+  assert.equal(off.json.txEnabled, false);
+  assert.equal(off.json.txReason, "TX no activada por el administrador para este equipo.");
+}));
+
+test("reporting txEnabled never sends a tx-permit to the agent nor reserves the group", LIMIT, withEnv({ permission: CAN_TX }, async env => {
+  enableTx(env);
+  assert.equal((await env.claim(env.a, "s1r1")).status, 200);
+  await waitFor(() => env.central.stateOf("s1r1") === "rx" && Number.isFinite(env.central.snapshotOf("s1r1")?.freq), 30_000);
+  const permits = [];
+  for (const child of env.children) {
+    const original = child.send.bind(child);
+    child.send = (message, ...rest) => { if (message?.type === "tx-permit") permits.push(message); return original(message, ...rest); };
+  }
+  const state = await env.get("/api/state?radio=s1r1", env.a);
+  assert.equal(state.json.txEnabled, true, state.text);
+  await firstEvent(env, env.a);
+  assert.deepEqual(permits, []);
+  assert.deepEqual(keyingLines(env.radio("s1r1")), []);
+  assert.equal(env.central.stateOf("s1r1"), "rx");
+  // The group is still free: a real keying order is accepted.
+  assert.equal((await env.ptt(env.a, "s1r1")).status, 200);
+  assert.equal(permits.length > 0, true);
+}));
+
 test("TX settings survive a central restart", { timeout: 120_000 }, withEnv({ permission: CAN_TX }, async env => {
   enableTx(env);
   await env.central.close();

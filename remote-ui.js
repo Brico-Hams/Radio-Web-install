@@ -821,7 +821,7 @@
     setPressed(button, tx);
     button.classList.toggle("tx", tx);
     setText($("ptt-label"), !known ? "Sin datos de la radio" : tuning ? "Sintonizando..." : tx ? "Transmitiendo..."
-      : view.state?.txEnabled === false ? "Solo recepción: TX desactivada" : "Mantener para hablar");
+      : view.state?.txEnabled === false ? (typeof view.state.txReason === "string" && view.state.txReason ? view.state.txReason : "Solo recepción: TX desactivada") : "Mantener para hablar");
     $("tune-stop").hidden = !tuning;
     if (known && tuning && view.state.operator === "me") startTuneBeat();
     else if (!tuning && !view.tuneBusy) stopTuneBeat();
