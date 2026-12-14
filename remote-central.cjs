@@ -793,9 +793,9 @@ function createCentral(options = {}) {
   const permissionOf = (clientId, radioId) => {
     try { return store.permissionOf(clientId, stationOf.get(radioId)?.id, radioId); } catch { return null; }
   };
-  const permissionView = permission => (permission ? {
+  const permissionView = (permission, radioId) => (permission ? {
     listen: permission.listen === true, control: permission.control === true, transmit: permission.transmit === true,
-    bands: permission.bands, maxPowerW: permission.maxPowerW
+    bands: permission.bands, maxPowerW: permission.maxPowerW, ratedPowerW: ratedPowerOf(radioId)
   } : NO_PERMISSION);
 
   function endTx(radioId) {
@@ -1251,7 +1251,7 @@ function createCentral(options = {}) {
       if (!ftxClientAlive(radioId, session)) { ftxCancel(radioId, "operador desconectado o sin control"); continue; }
       if (session.phase !== "keyed") continue;
       if (monotonic() - session.keyedAt > ftxTx.maxKeyedMs(session.mode) + FTX_BACKSTOP_MS) { ftxCancel(radioId, "tiempo máximo"); continue; }
-      callRadio(radioId, { type: "call", route: "POST /api/heartbeat", clientId: session.clientId, permission: permissionView(permissionOf(session.clientId, radioId)), body: { window: session.window, press: session.press } }, 1000).catch(() => {});
+      callRadio(radioId, { type: "call", route: "POST /api/heartbeat", clientId: session.clientId, permission: permissionView(permissionOf(session.clientId, radioId), radioId), body: { window: session.window, press: session.press } }, 1000).catch(() => {});
     }
   }
 
@@ -1338,7 +1338,7 @@ function createCentral(options = {}) {
     const give = supervisor.send(radioId, { type: "tx-permit", radioId, verdict: null, from: "central" });
     if (give) openVerdicts.add(radioId);
     if (!give) { if (began) endTx(radioId); return { status: 503, body: { error: "Equipo no disponible." } }; }
-    const reply = await callRadio(radioId, { type: "call", route: "POST /api/cmd", clientId, permission: permissionView(permission), body });
+    const reply = await callRadio(radioId, { type: "call", route: "POST /api/cmd", clientId, permission: permissionView(permission, radioId), body });
     if (reply.status === 504) {
       // The agent never answered: the command may have keyed the radio. Stop it; if that is not confirmed, keep it blocked and reserved.
       if ((await stopRadio(radioId)).status !== 200) holdUnconfirmed(radioId);
@@ -1487,7 +1487,7 @@ function createCentral(options = {}) {
     const stopRoutes = ["POST /api/cmd", "POST /api/rotor", "POST /api/devices/cmd"];
     if (explicit && permission?.listen !== true && !stopRoutes.includes(route)) { hidden(); return; }
     if (need === "listen" && permission?.listen !== true) { forbid(response); return; }
-    const call = (extra = {}) => callRadio(radioId, { type: "call", clientId, permission: permissionView(permission), ...extra });
+    const call = (extra = {}) => callRadio(radioId, { type: "call", clientId, permission: permissionView(permission, radioId), ...extra });
     const relay = reply => (still() ? send(response, reply.status, reply.body ?? {}) : expired());
 
     switch (route) {

@@ -54,6 +54,26 @@ test("power over the permission is refused", LIMIT, withEnv({ permission: { ...C
   assert.deepEqual(keyingLines(env.radio("s1r1")), []);
 }));
 
+// A production-like agent has no rig maximum of its own: the administrator's rated power is the only one.
+const NO_RIG_MAX = { testOptions: { rigMaxPowerW: undefined } };
+
+test("keys through a production-like agent without its own rig maximum, using the administrator's rated power", LIMIT, withEnv({ permission: { ...CAN_TX, maxPowerW: 10 }, ...NO_RIG_MAX }, async env => {
+  enableTx(env, 10);
+  const reply = await env.ptt(env.a, "s1r1");
+  assert.equal(reply.status, 200, JSON.stringify(reply.json));
+  await waitFor(() => env.radio("s1r1").ptt === 1);
+  assert.equal((await env.ptt(env.a, "s1r1", false)).status, 200);
+  await waitFor(() => env.radio("s1r1").ptt === 0);
+}));
+
+test("without its own rig maximum the operator's lower power limit still refuses at the central", LIMIT, withEnv({ permission: { ...CAN_TX, maxPowerW: 3 }, ...NO_RIG_MAX }, async env => {
+  enableTx(env, 10);
+  const reply = await env.ptt(env.a, "s1r1");
+  assert.equal(reply.status, 403, JSON.stringify(reply.json));
+  assert.equal(reply.json.error, "Potencia fuera del permiso.");
+  assert.deepEqual(keyingLines(env.radio("s1r1")), []);
+}));
+
 test("switching TX off in the store stops a keyed radio and closes the agent", LIMIT, withEnv({ permission: CAN_TX }, async env => {
   enableTx(env);
   assert.equal((await env.ptt(env.a, "s1r1")).status, 200);

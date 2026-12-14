@@ -568,6 +568,8 @@ function createRemoteAgent(options = {}) {
   const useTls = access ? true : radioRole ? false : options.tls ?? !isLoopbackHost(host);
   const identity = access ? access.identity : useTls ? remoteTls.ensure(configDir) : null;
   const radioId = options.radioId ?? config.radioId;
+  // In the radio role the radio's rated power is the administrator's value sent by the central; unknown stays the rig maximum.
+  const txRatedW = perm => (radioRole && Number.isFinite(perm?.ratedPowerW) && perm.ratedPowerW > 0 ? perm.ratedPowerW : rigMaxW);
   const rigMaxW = options.rigMaxPowerW ?? config.rigMaxPowerW;
   const guests = v2 ? null : options.guestStore || remoteOps.createGuestStore({ dir: configDir, now });
   const cwMemories = options.cwMemories || createMemoryStore({ dir: configDir });
@@ -1907,11 +1909,12 @@ function createRemoteAgent(options = {}) {
     }
     if (who?.guest) {
       const perm = guestPerm(who);
+      const ratedW = txRatedW(perm);
       const keys = (command.cmd === "ptt" && command.value === true) || command.cmd === "tune" || command.cmd === "cw";
       let refusal = remoteOps.guestCommandRefusal(perm, command);
-      if (!refusal && keys) refusal = remoteOps.guestTxRefusal(perm, { freq: txFreq(), rfpower: rig.levels.rfpower, rigMaxW });
+      if (!refusal && keys) refusal = remoteOps.guestTxRefusal(perm, { freq: txFreq(), rfpower: rig.levels.rfpower, rigMaxW: ratedW });
       if (!refusal && command.cmd === "level" && command.name === "RFPOWER") {
-        const cap = remoteOps.powerCapFraction(perm, rigMaxW);
+        const cap = remoteOps.powerCapFraction(perm, ratedW);
         if (cap === null || command.value > cap + 1e-9) refusal = "Potencia por encima del limite del invitado.";
       }
       if (refusal) return { status: 403, body: { error: refusal } };
@@ -2220,9 +2223,14 @@ function createRemoteAgent(options = {}) {
     if (closed) { send(response, closed.status, closed.body); return; }
     if (command.error) { send(response, command.status || 400, { error: command.error }); return; }
     const refusal = keys
-      ? remoteOps.guestTxRefusal(permissionOf(clientId), { freq: txFreq(), rfpower: rig.levels.rfpower, rigMaxW })
+      ? remoteOps.guestTxRefusal(permissionOf(clientId), { freq: txFreq(), rfpower: rig.levels.rfpower, rigMaxW: txRatedW(permissionOf(clientId)) })
       : remoteOps.guestCommandRefusal({ transmit: false }, command);
-    if (refusal) { forbidden(); return; }
+    if (refusal) {
+      // A keying refusal says why in the radio role; other refusals stay generic.
+      if (keys && radioRole) send(response, 403, { error: refusal });
+      else forbidden();
+      return;
+    }
     if (!commandAllowed()) { send(response, 429, { error: "Demasiados comandos." }); return; }
     // Each key-down reserves one press of one window; a closed, older or foreign press is refused. This comes before
     // claimControl, so a refused key-down never takes the control from anyone (same rule as legacy guests).
@@ -3015,7 +3023,8 @@ function createRemoteAgent(options = {}) {
     radioCallers.delete(clientId);
     radioCallers.set(clientId, {
       listen: permission.listen === true, control: permission.control === true, transmit: permission.transmit === true,
-      bands, maxPowerW: Number.isFinite(permission.maxPowerW) && permission.maxPowerW > 0 ? permission.maxPowerW : null
+      bands, maxPowerW: Number.isFinite(permission.maxPowerW) && permission.maxPowerW > 0 ? permission.maxPowerW : null,
+      ratedPowerW: Number.isFinite(permission.ratedPowerW) && permission.ratedPowerW > 0 ? permission.ratedPowerW : null
     });
     if (radioCallers.size > RADIO_MAX_CALLERS) radioCallers.delete(radioCallers.keys().next().value);
   }
