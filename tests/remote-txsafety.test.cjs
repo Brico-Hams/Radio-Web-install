@@ -317,6 +317,24 @@ test("close() right after a heartbeat cut lets the in-flight stop finish: no 'cl
   } finally { await cleanup(); await rig.close(); }
 });
 
+test("the operations log stamps the end of a key-down when the stop is confirmed, not before", async () => {
+  const rig = await fakeRigctld();
+  const clock = { t: Date.now() };
+  const { agent, cmd, cleanup } = await startAgent(rig, { now: () => clock.t, heartbeatTimeoutMs: 3_600_000, txLimitSeconds: 3600 });
+  try {
+    assert.equal((await cmd({ cmd: "ptt", value: true })).status, 200);
+    await sleep(350);
+    rig.delays.T = 400;
+    clock.t += 31_000;
+    await waitFor(() => rig.ptt === 0);
+    assert.equal(agent.txLog.entries().length, 0, "still open while the stop is unconfirmed");
+    clock.t += 5_000;
+    const confirmedAt = clock.t;
+    await waitFor(() => agent.txLog.entries().length === 1);
+    assert.ok(Date.parse(agent.txLog.entries()[0].end) >= confirmedAt);
+  } finally { await cleanup(); await rig.close(); }
+});
+
 test("close() with a hanging stop step finishes within its bound, retries the stop once and then stops the client", async () => {
   const rig = await fakeRigctld();
   const clock = { t: Date.now() };

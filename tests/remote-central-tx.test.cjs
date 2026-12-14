@@ -46,6 +46,48 @@ test("enabled radio keys on the LAN and the operations log records it", LIMIT, w
   assert.equal(typeof start.mode, "string");
 }));
 
+// Lets the real agent key the radio, then rewrites (status) or swallows (null) its reply to the ptt-on command.
+const spoilPttReply = (env, status) => {
+  for (const child of env.children) {
+    const ids = new Set();
+    const send = child.send.bind(child);
+    child.send = (message, ...rest) => { if (message?.type === "call" && message.body?.cmd === "ptt" && message.body.value === true) ids.add(message.id); return send(message, ...rest); };
+    const emit = child.emit.bind(child);
+    child.emit = (name, message, ...rest) => {
+      if (name === "message" && message?.type === "reply" && ids.has(message.id)) {
+        if (status === null) return true;
+        return emit(name, { ...message, status, body: { error: "late refusal" } }, ...rest);
+      }
+      return emit(name, message, ...rest);
+    };
+  }
+};
+
+test("a key-down the agent refuses after keying (409) still leaves one tx-start and one tx-end", LIMIT, withEnv({ permission: CAN_TX }, async env => {
+  enableTx(env);
+  spoilPttReply(env, 409);
+  const reply = await env.ptt(env.a, "s1r1");
+  assert.equal(reply.status, 409, JSON.stringify(reply.json));
+  await waitFor(() => env.radio("s1r1").ptt === 1);
+  await waitFor(() => txEvents(env).length === 2);
+  const [start, end] = txEvents(env);
+  assert.equal(start.event, "tx-start");
+  assert.equal(end.event, "tx-end");
+  await sleep(300);
+  assert.equal(txEvents(env).length, 2);
+}));
+
+test("a key-down the agent never answers (504) is stopped and still leaves one tx-start and one tx-end", { timeout: 120_000 }, withEnv({ permission: CAN_TX }, async env => {
+  enableTx(env);
+  spoilPttReply(env, null);
+  const reply = await env.ptt(env.a, "s1r1");
+  assert.equal(reply.status, 504, JSON.stringify(reply.json));
+  await waitFor(() => txEvents(env).length === 2, 15_000);
+  const [start, end] = txEvents(env);
+  assert.deepEqual([start.event, end.event], ["tx-start", "tx-end"]);
+  assert.equal(env.radio("s1r1").ptt, 0);
+}));
+
 test("power over the permission is refused", LIMIT, withEnv({ permission: { ...CAN_TX, maxPowerW: 10 } }, async env => {
   enableTx(env, 100);
   const reply = await env.ptt(env.a, "s1r1");

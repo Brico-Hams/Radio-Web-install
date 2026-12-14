@@ -892,7 +892,8 @@ function createRemoteAgent(options = {}) {
     return null;
   }
 
-  function setRigPtt(on) {
+  let txBegins = 0;
+  function setRigPtt(on, { keepLog = false } = {}) {
     // Any PTT edge starts a fresh meter generation so a read left over from the previous transmission cannot block or pollute this one.
     if (on !== rig.ptt) { pttEpoch += 1; meterGen += 1; meterBusy = false; for (const key of Object.keys(extraMeters)) delete extraMeters[key]; }
     if (on && !rig.ptt) {
@@ -902,6 +903,7 @@ function createRemoteAgent(options = {}) {
       swrSince = 0;
       meterCycle = 0;
       const pct = rig.levels.rfpower;
+      txBegins += 1;
       txLog.begin({
         operator: ownerActive() ? ownerLabel : "local", radio: radioId, freq: rig.freq,
         powerPct: Number.isFinite(pct) ? pct : null, powerW: Number.isFinite(pct) && rigMaxW ? Math.round(pct * rigMaxW * 10) / 10 : null,
@@ -913,7 +915,7 @@ function createRemoteAgent(options = {}) {
     if (!on) {
       // An early release discards what is still queued; the normal end lets the tail play out.
       const abort = ftxTx.active && !ftxTx.finished;
-      agentTx = false; tx = null; swrSince = 0; txLocation = null; txLog.end(); voiceReset(); ftxReset();
+      agentTx = false; tx = null; swrSince = 0; txLocation = null; if (!keepLog) txLog.end(); voiceReset(); ftxReset();
       if (abort) audio.txBegin?.(); else audio.txRelease?.();
     }
   }
@@ -1176,8 +1178,11 @@ function createRemoteAgent(options = {}) {
       if (hamlibRun === run) hamlibRun = null;
       return;
     }
-    setRigPtt(false);
-    if (await runStop({ tuner: false })) endEmergency();
+    // The operations log entry is stamped once the stop is confirmed, so its duration covers the real RF time.
+    const began = txBegins;
+    setRigPtt(false, { keepLog: true });
+    try { if (await runStop({ tuner: false })) endEmergency(); }
+    finally { if (txBegins === began) txLog.end(); }
   }
 
   // Radios with a raw-CAT tuner override are driven through it, whatever Hamlib reports.

@@ -1205,9 +1205,10 @@ function createCentral(options = {}) {
     catch { log("No se pudo anotar la transmisión."); }
   }
   function beginTxLog(radioId, details) {
-    if (txSessions.has(radioId)) return;
+    if (txSessions.has(radioId)) return false;
     txSessions.set(radioId, { ...details, since: new Date().toISOString() });
     logTx("tx-start", radioId, details);
+    return true;
   }
   function finishTxLog(radioId) {
     const details = txSessions.get(radioId);
@@ -1338,16 +1339,25 @@ function createCentral(options = {}) {
     const give = supervisor.send(radioId, { type: "tx-permit", radioId, verdict: null, from: "central" });
     if (give) openVerdicts.add(radioId);
     if (!give) { if (began) endTx(radioId); return { status: 503, body: { error: "Equipo no disponible." } }; }
+    // A key-down is audited from the moment the command is sent: the agent may key the radio and still reply 409/502/504.
+    const keysDown = body.cmd !== "amp" && !(body.cmd === "ptt" && body.value === false);
+    let logged = false;
+    if (keysDown) {
+      const snapshot = info.get(radioId)?.snapshot;
+      logged = beginTxLog(radioId, { operatorId: who.operatorId, clientId, entry, band: bandName(permission, snapshot?.freq), mode: typeof snapshot?.mode === "string" ? snapshot.mode : null });
+    }
     const reply = await callRadio(radioId, { type: "call", route: "POST /api/cmd", clientId, permission: permissionView(permission, radioId), body });
     if (reply.status === 504) {
       // The agent never answered: the command may have keyed the radio. Stop it; if that is not confirmed, keep it blocked and reserved.
-      if ((await stopRadio(radioId)).status !== 200) holdUnconfirmed(radioId);
-    } else if (reply.status !== 200) { if (began) endTx(radioId); }
+      // A confirmed stop closes the log through endTx; an unconfirmed one keeps the reservation and the log open until the hold ends (endTx).
+      if ((await stopRadio(radioId)).status !== 200) { holdUnconfirmed(radioId); if (logged && !began) finishTxLog(radioId); }
+    } else if (reply.status !== 200) {
+      if (began) endTx(radioId);
+      else if (logged) finishTxLog(radioId);
+    }
     else {
       if (reserved.has(radioId)) reserved.get(radioId).replied = true;
-      if (body.cmd !== "amp" && !(body.cmd === "ptt" && body.value === false)) {
-        const snapshot = info.get(radioId)?.snapshot;
-        beginTxLog(radioId, { operatorId: who.operatorId, clientId, entry, band: bandName(permission, snapshot?.freq), mode: typeof snapshot?.mode === "string" ? snapshot.mode : null });
+      if (keysDown) {
         // Only this client's voice PTT opens the uplink; the agent is told so it accepts audio for this key-down only.
         if (body.cmd === "ptt") {
           const session = txSessions.get(radioId);
