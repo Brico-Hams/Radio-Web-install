@@ -5,6 +5,23 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Las entradas se agrupan por fecha de fusión en `main`. Solo se anota lo que consta en las fusiones de Git.
 Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
+## [Unreleased]
+
+### Añadido
+
+- **TX remota real en estaciones v2.** El titular activa la TX por radio en el panel («Transmisión»): potencia nominal y tres declaraciones (TOT propio o corte físico, bloqueo físico si hay grupo, «no más accesos remotos»); cambiar relé, grupos o configuración de la radio la desactiva. Los operadores necesitan permiso de transmitir, bandas y potencia máxima, y «Transmitir desde fuera (relé)» para entradas no LAN.
+- **Voz y modos digitales.** TX de voz desde el micrófono de la consola (si se pierde, se suelta el PTT) y FT8/FT4 generados en la estación. La potencia de la FTX-1 se lee con la orden CAT `PC` (con SPA-1) para el permiso y el registro de TX; nunca se cambia a distancia.
+- **Relé propio** (`remote-relay.cjs`) como entrada v2 para estaciones tras CG-NAT: se despliega en un VPS con TLS, solo mueve bytes (TLS de punta a punta con huella fijada) y su secreto se guarda cifrado. Las invitaciones y el QR incluyen `relay=`. El cliente de escritorio y Android prueban la LAN 1,5 s y luego el relé; Android usa un puente local en la app. Los navegadores no usan el relé.
+- **Panel de administración.** Recursos compartidos y radio aislada por radio, botón **Desbloquear** tras un PTT sin confirmar, errores en la tarjeta y sesión deslizante (10 min, máximo 60 min).
+
+### Cambiado
+
+- La consola informa con precisión del estado de TX y guía al cliente retirado a pedir una invitación nueva.
+
+### Corregido
+
+- Un micrófono perdido suelta el PTT; cada puesta en TX permitida deja un par `tx-start`/`tx-end` en el registro.
+
 ## [2026-12-12]
 
 ### Añadido

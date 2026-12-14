@@ -305,7 +305,7 @@ L'agent Node (`remote-agent.cjs` + `remote-ops.cjs`) ajoute des invités avec le
 et des permissions par radio (bandes et puissance maximale appliquées dans l'agent), un journal TX avec
 export CSV, l'extinction à distance uniquement là où elle est sourcée (FTX-1 `PS0`, avec confirmation),
 l'écoute publique optionnelle (désactivée par défaut), des notifications de mise à jour signées
-(sans installation sans consentement) et une PWA installable. Ne jamais émettre sans charge ou antenne adaptée.
+(sans installation sans consentement) et une PWA installable. Ne jamais émettre sans charge ou antenne adaptée.
 
 ## Langues sans interrompre les contrôles actifs
 
@@ -624,6 +624,8 @@ toujours acceptés depuis n’importe quelle session valide.
 
 ## Mode multiopérateur v2 : plusieurs équipements (phase 2a, la TX ne peut toujours pas être activée)
 
+> Remarque : cette section décrit la phase 2a. La TX peut désormais être activée par équipement depuis le panneau ; voir « Émission à distance (v2) ».
+
 Depuis la phase 2a, une station v2 peut avoir **plusieurs équipements** et le PC peut servir **plusieurs stations**. Un processus central gère les clients et chaque équipement fonctionne dans son propre processus interne, avec son propre `rigctld` sur un port libre de `127.0.0.1`. **La TX ne peut toujours pas être activée :** le central la refuse toujours en usage normal, même si l’opérateur est autorisé à émettre. Les arrêts (PTT, CW, rotor, accessoires) sont toujours acceptés.
 
 - **Équipements.** Ils se déclarent dans `remote-station.json` avec `radios: [{ id, model, path, baud, setConf }]`. Sans cette liste, on utilise la radio configurée avec l’id `main`. Les Icom par LAN fonctionnent via un `rigctld` externe (par exemple, celui de wfview) à l’adresse `netAddress` : la station s’y connecte et ne le démarre ni ne le ferme. **FlexRadio (SmartSDR) n’est pas pris en charge en mode multiopérateur.**
@@ -678,6 +680,101 @@ node scripts/import-local-hamlib-radios.cjs
 Exigence de la station distante. L’agent doit créer et superviser un service onion v3 avec autorisation client X25519 et générer une invitation QR pour cette adresse. Le client Android doit importer l’invitation et se connecter par Tor. L’invitation doit expirer et l’autorisation doit pouvoir être révoquée par client.
 
 Le test de livraison doit être fait depuis un client en dehors du LAN. Le QR Tor ne doit être affiché que lorsque le service onion est prêt. L’invitation LAN actuelle relève d’un flux différent et ne satisfait pas ce test.
+
+## Émission à distance (v2)
+
+Depuis cette version, le titulaire peut activer la TX par équipement sur une station v2, et les opérateurs autorisés peuvent émettre depuis le LAN ou via le relais propre. La TX reste désactivée par défaut et seul le titulaire l'ouvre, depuis le panneau du PC de la station. Les arrêts (PTT, rotor, accessoires) sont toujours acceptés. Les protections logicielles ne remplacent ni une limite de durée ni une coupure physique dans l'équipement lui-même.
+
+### Activer la TX sur un équipement (pas à pas)
+
+1. Sur le PC de la station, ouvrez le panneau d'administration local (`http://127.0.0.1:8789`) et connectez-vous avec votre PIN d'administrateur. La session expire après 10 minutes d'inactivité (elle se renouvelle tant que vous utilisez le panneau) et, au total, après 60 minutes ; il faut ensuite se reconnecter.
+2. Dans la liste des équipements, repérez la section **Transmisión** (Émission) de l'équipement.
+3. Indiquez la **Puissance nominale (W)** (de 1 à 10000). C'est la puissance maximale réelle de l'équipement, pas celle que vous voulez autoriser à chaque opérateur.
+4. Cochez les confirmations qui vous concernent (voir le tableau ci-dessous). Elles ne sont jamais précochées : il faut les cocher à chaque activation.
+5. Cliquez sur **Activar TX** (Activer la TX). La section passe à « TX activée. » et montre qui émet à chaque instant.
+6. Dans **Administration → Opérateurs**, donnez à chaque opérateur la permission d'émettre (voir « Permissions des opérateurs » plus bas).
+
+**Desactivar TX** (Désactiver la TX) l'éteint immédiatement. La TX s'éteint d'elle-même, et doit être reconfirmée, si la configuration de l'équipement change (modèle, port, groupe de ressources ou accessoires), si une sauvegarde est restaurée, si l'équipement est supprimé ou si le relais est modifié ou retiré (cela concerne tous les équipements). Modifier les ressources partagées d'un équipement avec **Guardar recursos** (Enregistrer les ressources) désactive la TX des équipements dont le groupe change. Les réglages de TX sont stockés chiffrés dans le magasin d'accès, jamais dans `remote-agent.json`, et aucune option de fichier ou de ligne de commande ne peut les ouvrir.
+
+### Confirmations et signification de chacune
+
+| Confirmation | Quand elle est obligatoire | Ce que vous déclarez |
+| --- | --- | --- |
+| Limite de durée (TOT) | Toujours | L'équipement a sa propre limite de durée d'émission ou une coupure physique indépendante du PC. Si le PC ou le réseau tombe, l'équipement doit cesser d'émettre seul. |
+| Verrouillage physique (interlock) | Seulement si l'équipement partage une antenne ou un amplificateur avec un autre | Un verrouillage physique empêche deux équipements du groupe d'émettre en même temps. Sans cette confirmation, le panneau refuse d'activer la TX d'un équipement appartenant à un groupe. |
+| Pas d'autres accès à distance | Toujours | Il n'existe pas d'autre accès à distance à ce réseau que le relais de RadiCodex (**« pas d'autres accès à distance »**). Sans cette déclaration, la TX n'est pas activée. |
+
+Chaque confirmation est enregistrée avec sa date et figure dans le journal d'audit. Ce sont vos déclarations : RadiCodex ne peut pas les vérifier.
+
+### Limite de durée (TOT) par équipement
+
+Réglez le TOT dans chaque équipement, dans son menu, ou installez une coupure physique indépendante du PC. C'est la protection qui agit si le PC se bloque. En outre, l'agent de chaque équipement coupe toute émission à 180 s par défaut (`txLimitSeconds`) et relâche le PTT si le contrôle est perdu. Réglez le TOT de l'équipement en dessous de la durée maximale d'émission que vous voulez autoriser.
+
+### Permissions des opérateurs
+
+Dans **Administration → Opérateurs**, par station et équipement :
+
+- Pour émettre, l'opérateur a besoin de la permission d'émettre, des **bandes** autorisées (par exemple `20m, 40m`) et de la **puissance maximale autorisée (W)** (`maxPowerW`). La permission ne peut pas être enregistrée sans puissance maximale.
+- Depuis le LAN, cette permission suffit. Via le relais, il faut aussi **Émettre depuis l'extérieur (relais)** (`transmitRemote`), désactivé par défaut.
+- Si l'opérateur perd la permission ou si le titulaire désactive la TX de l'équipement, la commande TX suivante est rejetée.
+
+### Puissance, voix et modes numériques
+
+- **Puissance.** Sur le FTX-1, la puissance réglée est lue avec la commande CAT `PC` (en tenant compte de l'amplificateur SPA-1) et comparée à la permission de l'opérateur et à la puissance nominale ; elle est aussi consignée dans le journal de TX. **La puissance n'est jamais modifiée à distance.**
+- **Voix.** L'opérateur émet avec le microphone de la console et le PTT. Si le microphone est perdu, ou si aucun audio n'arrive pendant 1 s avec le PTT enfoncé, le PTT est relâché.
+- **FT8 et FT4.** Les tons sont générés à la station, avec sa propre horloge, pas dans le client.
+- Chaque émission est consignée dans le journal des opérations : opérateur, entrée (`lan` ou `relay`), équipement, bande, mode, début et fin. Les coupures (par exemple pour perte d'audio ou de contrôle) sont aussi consignées avec leur motif.
+
+### Déployer son propre relais sur un VPS
+
+Le relais est un petit programme Node (`remote-relay.cjs`) pour les stations derrière CG-NAT ou sans ports ouverts. **Il ne fait que transporter des octets** : il ne termine pas le TLS. Le client et la station réalisent le TLS de la v2 de bout en bout avec l'empreinte épinglée, de sorte que le relais ne voit pas le trafic et ne peut pas usurper la station.
+
+1. Sur un VPS avec Node.js, copiez le projet et enregistrez la station avec l'identifiant de son agent (`agt_…`, la valeur `agent=` d'un lien d'invitation). La commande affiche un secret **une seule fois** ; le relais ne conserve que son hachage :
+
+   ```bash
+   node remote-relay.cjs add-station agt_example
+   node remote-relay.cjs list-stations
+   node remote-relay.cjs remove-station agt_example
+   ```
+
+   Les données sont par défaut dans `~/.radicodex/relay.json` ; changez-le avec `--data relay.json`.
+2. Démarrez le relais derrière TLS. Avec votre propre certificat :
+
+   ```bash
+   node remote-relay.cjs serve --port 8443 --listen 0.0.0.0 --cert fullchain.pem --key privkey.pem
+   ```
+
+   Ou derrière un reverse proxy (Caddy ou nginx) qui termine déjà le TLS pour `relay.example.org` ; dans ce cas le relais n'écoute que sur `127.0.0.1` :
+
+   ```bash
+   node remote-relay.cjs serve --port 8443 --behind-proxy
+   ```
+
+   Exécutez-le comme service (par exemple avec systemd) et n'ouvrez dans le pare-feu que le port du proxy ou du relais.
+3. Dans le panneau du PC, section **Relé** (Relais), saisissez l'adresse (`relay.example.org:443`) et le secret de la station, puis cliquez sur **Guardar relé** (Enregistrer le relais). Le secret est stocké chiffré dans le magasin. Le panneau affiche « Relais connecté. » lorsque la station maintient sa connexion sortante. Enregistrer ou retirer le relais désactive la TX de tous les équipements : réactivez-la.
+
+### Inscription depuis l'extérieur avec le QR
+
+- Avec le relais configuré, le lien d'invitation et le QR incluent `relay=` en plus de l'empreinte et de l'identifiant de l'agent. Ils n'ajoutent aucun secret : le code à usage unique (5 minutes) et l'empreinte continuent de protéger l'inscription.
+- Le client de bureau et Android enregistrent l'adresse du LAN et celle du relais. À la connexion, ils essaient d'abord le LAN pendant 1,5 s puis, s'ils ne voient pas la station, utilisent le relais.
+- Vous pouvez inscrire un client depuis l'extérieur avec ce QR ; l'administrateur confirme sur le PC le numéro à 6 chiffres comme d'habitude.
+- La console Android utilise un pont local, interne à l'application, pour joindre la station via le relais.
+
+### Limite du navigateur
+
+Les navigateurs (la page `remote-client.html` servie par la station) **n'utilisent pas le relais** : ils ne peuvent pas épingler l'empreinte de la station à travers lui. De l'extérieur, seuls le client de bureau et Android peuvent se connecter. Sur le LAN, le navigateur fonctionne comme d'habitude.
+
+### Essais sur banc
+
+Testez la TX uniquement sur **charge fictive**, en présence du titulaire et pendant **2 s au maximum** par essai.
+
+### Dépannage
+
+- **Équipement bloqué.** Si le relâchement du PTT n'a pas pu être confirmé, l'équipement passe à `blocked` et sa TX, ainsi que celle de son groupe, ne fonctionne pas. Vérifiez physiquement qu'il est en réception et cliquez sur **Desbloquear** (Débloquer) dans sa section du panneau.
+- **« La session a expiré ».** La session du panneau expire après 10 minutes d'inactivité et, dans tous les cas, après 60 minutes. Reconnectez-vous avec votre PIN.
+- **« Cet appareil a été retiré par le titulaire de la station » (« equipo retirado »).** Le titulaire a révoqué ce client. Demandez une nouvelle invitation et inscrivez à nouveau l'appareil.
+- **« Aucun relais configuré » ou « Relais configuré, sans connexion ».** Vérifiez que le relais fonctionne, l'adresse, le secret et que l'identifiant de la station est enregistré avec `add-station`.
+- **Je ne peux pas émettre depuis l'extérieur.** Vérifiez que l'opérateur a **Émettre depuis l'extérieur (relais)**, des bandes et une puissance maximale, et que la TX de l'équipement est toujours activée après toute modification.
 
 ## Stabilité de l’audio vocal
 

@@ -304,7 +304,7 @@ Der Node-Agent (`remote-agent.cjs` + `remote-ops.cjs`) ergänzt Gäste mit eigen
 und Berechtigungen pro Funkgerät (Bänder und Maximalleistung im Agenten erzwungen), ein TX-Protokoll mit
 CSV-Export, Fern-Ausschalten nur mit Quelle (FTX-1 `PS0`, mit Bestätigung),
 optionales öffentliches Mithören (standardmäßig aus), signierte Update-Hinweise
-(keine Installation ohne Zustimmung) und eine installierbare PWA. Niemals ohne angepasste Last oder Antenne senden.
+(keine Installation ohne Zustimmung) und eine installierbare PWA. Niemals ohne angepasste Last oder Antenne senden.
 
 ## Sprachen, ohne aktive Steuerelemente zu unterbrechen
 
@@ -623,6 +623,8 @@ Sitzung angenommen.
 
 ## Multioperator-Modus v2: mehrere Geräte (Phase 2a, TX kann weiterhin nicht aktiviert werden)
 
+> Hinweis: Dieser Abschnitt beschreibt Phase 2a. Die TX lässt sich inzwischen pro Gerät im Panel aktivieren; siehe «Fernsendebetrieb (v2)».
+
 Ab Phase 2a kann eine v2-Station **mehrere Geräte** haben und der PC kann **mehrere Stationen** bedienen. Ein
 zentraler Prozess bedient die Clients, und jedes Gerät läuft in seinem eigenen internen Prozess, mit seinem eigenen
 `rigctld` auf einem freien Port von `127.0.0.1`. **TX kann weiterhin nicht aktiviert werden:** die Zentrale lehnt sie im
@@ -699,6 +701,101 @@ node scripts/import-local-hamlib-radios.cjs
 Anforderung an die Fernstation. Der Agent muss einen Onion-v3-Dienst mit X25519-Clientautorisierung erstellen und überwachen und eine QR-Einladung für diese Adresse erzeugen. Der Android-Client muss die Einladung importieren und sich über Tor verbinden. Die Einladung muss ablaufen, und die Autorisierung muss pro Client widerrufbar sein.
 
 Der Zustellungstest muss von einem Client außerhalb des LAN durchgeführt werden. Der Tor-QR darf nur angezeigt werden, wenn der Onion-Dienst bereit ist. Die aktuelle LAN-Einladung gehört zu einem anderen Ablauf und erfüllt diesen Test nicht.
+
+## Fernsendebetrieb (v2)
+
+Ab dieser Version kann der Eigentümer das Senden (TX) pro Funkgerät an einer v2-Station freigeben, und Operatoren mit Berechtigung können über das LAN oder über das eigene Relay senden. TX bleibt standardmäßig aus und nur der Eigentümer gibt sie über das Panel am Stations-PC frei. Stopps (PTT, Rotor, Zubehör) werden immer akzeptiert. Softwareschutz ersetzt weder ein Zeitlimit noch eine physische Abschaltung im Funkgerät selbst.
+
+### TX an einem Funkgerät aktivieren (Schritt für Schritt)
+
+1. Öffne am Stations-PC das lokale Administrationspanel (`http://127.0.0.1:8789`) und melde dich mit deiner Administrator-PIN an. Die Sitzung läuft nach 10 Minuten Inaktivität ab (sie verlängert sich, solange du das Panel benutzt) und insgesamt nach 60 Minuten; danach musst du dich neu anmelden.
+2. Suche in der Funkgeräteliste den Abschnitt **Transmisión** (Übertragung) des Geräts.
+3. Gib die **Nennleistung (W)** an (1 bis 10000). Das ist die tatsächliche Maximalleistung des Funkgeräts, nicht die Leistung, die du jedem Operator erlauben willst.
+4. Hake die für dich zutreffenden Bestätigungen an (siehe Tabelle). Sie sind nie vorausgewählt: Du musst sie bei jeder Aktivierung neu anhaken.
+5. Klicke auf **Activar TX** (TX aktivieren). Der Abschnitt zeigt «TX aktiviert.» und wer gerade sendet.
+6. Gib unter **Verwaltung → Operatoren** jedem Operator die Sendeberechtigung (siehe «Berechtigungen der Operatoren» unten).
+
+**Desactivar TX** (TX deaktivieren) schaltet sie sofort aus. Die TX schaltet sich von selbst aus und muss neu bestätigt werden, wenn sich die Konfiguration des Geräts ändert (Modell, Port, Ressourcengruppe oder Zubehör), wenn eine Sicherung wiederhergestellt wird, wenn das Gerät gelöscht wird oder wenn das Relay geändert oder entfernt wird (betrifft alle Geräte). Wenn du die gemeinsamen Ressourcen eines Geräts mit **Guardar recursos** (Ressourcen speichern) änderst, wird die TX der Geräte ausgeschaltet, deren Gruppe sich ändert. Die TX-Einstellungen liegen verschlüsselt im Zugriffsspeicher, nie in `remote-agent.json`, und keine Datei- oder Kommandozeilenoption kann sie öffnen.
+
+### Bestätigungen und ihre Bedeutung
+
+| Bestätigung | Wann Pflicht | Was du erklärst |
+| --- | --- | --- |
+| Zeitlimit (TOT) | Immer | Das Funkgerät hat ein eigenes TX-Zeitlimit oder eine vom PC unabhängige physische Abschaltung. Fallen PC oder Netz aus, muss das Gerät von selbst aufhören zu senden. |
+| Physische Verriegelung (Interlock) | Nur wenn das Gerät Antenne oder Verstärker mit einem anderen teilt | Eine physische Verriegelung verhindert, dass zwei Geräte der Gruppe gleichzeitig senden. Ohne diese Bestätigung lehnt das Panel die TX-Aktivierung eines Geräts in einer Gruppe ab. |
+| Keine weiteren Fernzugänge | Immer | Zu diesem Netz gibt es keinen anderen Fernzugang als das RadiCodex-Relay (**«keine weiteren Fernzugänge»**). Ohne diese Erklärung wird die TX nicht aktiviert. |
+
+Jede Bestätigung wird mit Datum gespeichert und erscheint im Audit-Protokoll. Es sind deine Erklärungen: RadiCodex kann sie nicht prüfen.
+
+### Zeitlimit (TOT) pro Funkgerät
+
+Stelle das TOT in jedem Funkgerät in dessen Menü ein oder installiere eine vom PC unabhängige physische Abschaltung. Das ist der Schutz, der greift, wenn der PC hängt. Zusätzlich beendet der Agent jedes Geräts jede Aussendung standardmäßig nach 180 s (`txLimitSeconds`) und gibt die PTT frei, wenn die Steuerung verloren geht. Stelle das TOT des Geräts unter die maximale Sendedauer, die du erlauben willst.
+
+### Berechtigungen der Operatoren
+
+Unter **Verwaltung → Operatoren**, pro Station und Gerät:
+
+- Zum Senden braucht der Operator die Sendeberechtigung, die erlaubten **Bänder** (zum Beispiel `20m, 40m`) und die **maximal erlaubte Leistung (W)** (`maxPowerW`). Ohne Maximalleistung lässt sich die Berechtigung nicht speichern.
+- Im LAN genügt diese Berechtigung. Über das Relay wird zusätzlich **Von außerhalb senden (Relay)** (`transmitRemote`) benötigt; standardmäßig aus.
+- Verliert der Operator die Berechtigung oder deaktiviert der Eigentümer die TX des Geräts, wird der nächste TX-Befehl abgelehnt.
+
+### Leistung, Sprache und Digitalmodi
+
+- **Leistung.** Beim FTX-1 wird die eingestellte Leistung mit dem CAT-Befehl `PC` gelesen (unter Berücksichtigung des Verstärkers SPA-1) und mit der Berechtigung des Operators und der Nennleistung verglichen; sie wird auch im TX-Protokoll vermerkt. **Die Leistung wird nie aus der Ferne geändert.**
+- **Sprache.** Der Operator sendet mit dem Mikrofon der Konsole und der PTT. Geht das Mikrofon verloren oder kommt bei gedrückter PTT 1 s lang kein Audio an, wird die PTT freigegeben.
+- **FT8 und FT4.** Die Töne werden an der Station mit deren eigener Uhr erzeugt, nicht im Client.
+- Jede Aussendung steht im Betriebsprotokoll: Operator, Zugang (`lan` oder `relay`), Gerät, Band, Modus, Beginn und Ende. Auch Abbrüche (etwa bei Audio- oder Steuerungsverlust) werden mit Grund vermerkt.
+
+### Eigenes Relay auf einem VPS bereitstellen
+
+Das Relay ist ein kleines Node-Programm (`remote-relay.cjs`) für Stationen hinter CG-NAT oder ohne offene Ports. **Es bewegt nur Bytes**: Es beendet kein TLS. Client und Station führen das TLS der v2 Ende zu Ende mit festgelegtem Fingerabdruck aus, daher sieht das Relay den Verkehr nicht und kann die Station nicht vortäuschen.
+
+1. Kopiere auf einem VPS mit Node.js das Projekt und registriere die Station mit der Kennung ihres Agenten (`agt_…`, der Wert `agent=` eines Einladungslinks). Der Befehl gibt ein Geheimnis **nur einmal** aus; das Relay speichert nur dessen Hash:
+
+   ```bash
+   node remote-relay.cjs add-station agt_example
+   node remote-relay.cjs list-stations
+   node remote-relay.cjs remove-station agt_example
+   ```
+
+   Die Daten liegen standardmäßig in `~/.radicodex/relay.json`; ändere das mit `--data relay.json`.
+2. Starte das Relay hinter TLS. Mit eigenem Zertifikat:
+
+   ```bash
+   node remote-relay.cjs serve --port 8443 --listen 0.0.0.0 --cert fullchain.pem --key privkey.pem
+   ```
+
+   Oder hinter einem Reverse-Proxy (Caddy oder nginx), der das TLS für `relay.example.org` bereits beendet; dann lauscht das Relay nur auf `127.0.0.1`:
+
+   ```bash
+   node remote-relay.cjs serve --port 8443 --behind-proxy
+   ```
+
+   Betreibe es als Dienst (zum Beispiel mit systemd) und öffne in der Firewall nur den Port des Proxys oder des Relays.
+3. Gib im PC-Panel im Abschnitt **Relé** (Relay) die Adresse (`relay.example.org:443`) und das Geheimnis der Station ein und klicke auf **Guardar relé** (Relay speichern). Das Geheimnis wird verschlüsselt im Speicher abgelegt. Das Panel zeigt «Relay verbunden.», wenn die Station ihre ausgehende Verbindung hält. Speichern oder Entfernen des Relays schaltet die TX aller Geräte aus: Aktiviere sie neu.
+
+### Anmeldung von außerhalb mit dem QR-Code
+
+- Ist das Relay konfiguriert, enthalten Einladungslink und QR-Code zusätzlich zu Fingerabdruck und Agentenkennung `relay=`. Sie enthalten kein neues Geheimnis: Der Einmalcode (5 Minuten) und der Fingerabdruck schützen die Anmeldung weiterhin.
+- Desktop-Client und Android speichern die LAN-Adresse und die Relay-Adresse. Beim Verbinden versuchen sie zuerst 1,5 s lang das LAN und nutzen, wenn sie die Station nicht sehen, das Relay.
+- Mit diesem QR-Code kannst du einen Client von unterwegs anmelden; der Administrator bestätigt wie gewohnt die 6-stellige Nummer am PC.
+- Die Android-Konsole erreicht die Station über das Relay mit einer lokalen Brücke innerhalb der App.
+
+### Einschränkung des Browsers
+
+Browser (die von der Station ausgelieferte Seite `remote-client.html`) **nutzen das Relay nicht**: Sie können den Fingerabdruck der Station darüber nicht festlegen. Von außerhalb kommen nur der Desktop-Client und Android hinein. Im LAN funktioniert der Browser wie gewohnt.
+
+### Bench-Tests
+
+Teste TX nur mit **Dummy-Load**, in Anwesenheit des Eigentümers und höchstens **2 s** pro Test.
+
+### Fehlerbehebung
+
+- **Gesperrtes Funkgerät.** Konnte die PTT-Freigabe nicht bestätigt werden, wird das Gerät `blocked`, und seine TX sowie die seiner Gruppe funktioniert nicht. Prüfe physisch, dass es empfängt, und klicke in seinem Panelabschnitt auf **Desbloquear** (Entsperren).
+- **«Die Sitzung ist abgelaufen».** Die Panel-Sitzung läuft nach 10 Minuten Inaktivität und auf jeden Fall nach 60 Minuten ab. Melde dich mit deiner PIN neu an.
+- **«Dieses Gerät wurde vom Stationseigentümer entfernt» («equipo retirado»).** Der Eigentümer hat diesen Client widerrufen. Fordere eine neue Einladung an und melde das Gerät erneut an.
+- **«Kein Relay konfiguriert» oder «Relay konfiguriert, nicht verbunden».** Prüfe, ob das Relay läuft, sowie Adresse, Geheimnis und ob die Stationskennung mit `add-station` registriert ist.
+- **Ich kann von außerhalb nicht senden.** Prüfe, ob der Operator **Von außerhalb senden (Relay)**, Bänder und Maximalleistung hat und ob die TX des Geräts nach jeder Änderung noch aktiv ist.
 
 ## Stabilität der Sprachübertragung
 

@@ -304,7 +304,7 @@ L'agente Node (`remote-agent.cjs` + `remote-ops.cjs`) aggiunge ospiti con token 
 e permessi per radio (bande e potenza massima applicate nell'agente), un registro TX con
 esportazione CSV, spegnimento remoto solo dove c'è una fonte (FTX-1 `PS0`, con conferma),
 ascolto pubblico opzionale (disattivato di default), notifiche di aggiornamento firmate
-(nessuna installazione senza consenso) e una PWA installabile. Non trasmettere mai senza carico o antenna adattati.
+(nessuna installazione senza consenso) e una PWA installabile. Non trasmettere mai senza carico o antenna adattati.
 
 ## Lingue senza interrompere i controlli attivi
 
@@ -622,6 +622,8 @@ qualsiasi sessione valida.
 
 ## Modo multioperatore v2: più apparati (fase 2a, la TX resta non attivabile)
 
+> Nota: questa sezione descrive la fase 2a. La TX ora si può attivare per apparato dal pannello; vedi «Trasmissione remota (v2)».
+
 Dalla fase 2a, una stazione v2 può avere **più apparati** e il PC può servire **più stazioni**. Un processo centrale gestisce i client e ogni apparato funziona in un proprio processo interno, con il proprio `rigctld` su una porta libera di `127.0.0.1`. **La TX resta non attivabile:** il centrale la rifiuta sempre nell’uso normale, anche se l’operatore ha il permesso di trasmettere. Le fermate (PTT, CW, rotore, accessori) sono sempre accettate.
 
 - **Apparati.** Si dichiarano in `remote-station.json` con `radios: [{ id, model, path, baud, setConf }]`. Senza questo elenco si usa la radio configurata con id `main`. Le Icom via LAN funzionano tramite un `rigctld` esterno (ad esempio quello di wfview) all’indirizzo `netAddress`: la stazione si connette a esso e non lo avvia né lo chiude. **FlexRadio (SmartSDR) non è supportato in modalità multioperatore.**
@@ -675,6 +677,101 @@ node scripts/import-local-hamlib-radios.cjs
 Requisito della stazione remota. L’agente deve creare e supervisionare un servizio onion v3 con autorizzazione client X25519 e generare un invito QR per quell’indirizzo. Il client Android deve importare l’invito e connettersi tramite Tor. L’invito deve scadere e l’autorizzazione deve poter essere revocata per client.
 
 La prova di consegna deve essere fatta da un client fuori dalla LAN. Il QR Tor va mostrato solo quando il servizio onion è pronto. L’invito LAN attuale appartiene a un flusso diverso e non soddisfa questa prova.
+
+## Trasmissione remota (v2)
+
+Da questa versione il titolare può attivare la TX per apparato in una stazione v2 e gli operatori con permesso possono trasmettere dalla LAN o tramite il relay proprio. La TX resta spenta per impostazione predefinita e solo il titolare la apre, dal pannello del PC della stazione. Gli stop (PTT, rotore, accessori) sono sempre accettati. Le protezioni software non sostituiscono un limite di tempo né un taglio fisico nell'apparato stesso.
+
+### Attivare la TX su un apparato (passo per passo)
+
+1. Sul PC della stazione apri il pannello di amministrazione locale (`http://127.0.0.1:8789`) e accedi con il PIN di amministratore. La sessione scade dopo 10 minuti di inattività (si rinnova mentre usi il pannello) e, in totale, dopo 60 minuti; poi occorre accedere di nuovo.
+2. Nell'elenco degli apparati trova la sezione **Transmisión** (Trasmissione) dell'apparato.
+3. Indica la **Potenza nominale (W)** (da 1 a 10000). È la potenza massima reale dell'apparato, non quella che vuoi consentire a ogni operatore.
+4. Spunta le conferme che ti riguardano (vedi la tabella seguente). Non sono mai preselezionate: vanno spuntate a ogni attivazione.
+5. Premi **Activar TX** (Attiva TX). La sezione passa a «TX attivata.» e mostra chi sta trasmettendo in ogni momento.
+6. In **Amministrazione → Operatori** dai a ogni operatore il permesso di trasmettere (vedi «Permessi degli operatori» più sotto).
+
+**Desactivar TX** (Disattiva TX) la spegne subito. La TX si spegne da sola, e va riconfermata, se cambia la configurazione dell'apparato (modello, porta, gruppo di risorse o accessori), se si ripristina una copia, se l'apparato viene eliminato o se il relay viene cambiato o rimosso (riguarda tutti gli apparati). Cambiare le risorse condivise di un apparato con **Guardar recursos** (Salva risorse) spegne la TX degli apparati il cui gruppo cambia. Le impostazioni TX sono salvate cifrate nell'archivio di accesso, mai in `remote-agent.json`, e nessuna opzione di file o riga di comando può aprirle.
+
+### Conferme e cosa significa ciascuna
+
+| Conferma | Quando è obbligatoria | Cosa dichiari |
+| --- | --- | --- |
+| Limite di tempo (TOT) | Sempre | L'apparato ha un proprio limite di tempo di TX o un taglio fisico indipendente dal PC. Se il PC o la rete cadono, l'apparato deve smettere di trasmettere da solo. |
+| Blocco fisico (interlock) | Solo se l'apparato condivide antenna o amplificatore con un altro | Un blocco fisico impedisce a due apparati del gruppo di trasmettere insieme. Senza questa conferma il pannello rifiuta di attivare la TX di un apparato di un gruppo. |
+| Nessun altro accesso remoto | Sempre | Non ci sono altri accessi remoti a quella rete oltre al relay di RadiCodex (**«nessun altro accesso remoto»**). Senza questa dichiarazione la TX non si attiva. |
+
+Ogni conferma è salvata con la data e compare nel registro di audit. Sono dichiarazioni tue: RadiCodex non può verificarle.
+
+### Limite di tempo (TOT) per apparato
+
+Imposta il TOT in ogni apparato, nel suo menu, oppure installa un taglio fisico indipendente dal PC. È la protezione che interviene se il PC si blocca. Inoltre l'agente di ogni apparato interrompe qualsiasi emissione dopo 180 s per impostazione predefinita (`txLimitSeconds`) e rilascia il PTT se si perde il controllo. Imposta il TOT dell'apparato sotto il tempo massimo di trasmissione che vuoi consentire.
+
+### Permessi degli operatori
+
+In **Amministrazione → Operatori**, per stazione e apparato:
+
+- Per trasmettere servono il permesso di trasmettere, le **bande** consentite (ad esempio `20m, 40m`) e la **potenza massima consentita (W)** (`maxPowerW`). Senza potenza massima il permesso non si può salvare.
+- Dalla LAN basta quel permesso. Tramite il relay serve anche **Trasmettere da fuori (relay)** (`transmitRemote`), spento per impostazione predefinita.
+- Se l'operatore perde il permesso o il titolare disattiva la TX dell'apparato, il comando TX successivo viene rifiutato.
+
+### Potenza, voce e modi digitali
+
+- **Potenza.** Sulla FTX-1 la potenza impostata viene letta con il comando CAT `PC` (tenendo conto dell'amplificatore SPA-1) e confrontata con il permesso dell'operatore e con la potenza nominale; viene anche annotata nel registro TX. **La potenza non viene mai cambiata a distanza.**
+- **Voce.** L'operatore trasmette con il microfono della console e il PTT. Se il microfono si perde o per 1 s non arriva audio con il PTT premuto, il PTT viene rilasciato.
+- **FT8 e FT4.** I toni sono generati nella stazione, con il suo orologio, non nel client.
+- Ogni trasmissione resta nel registro delle operazioni: operatore, ingresso (`lan` o `relay`), apparato, banda, modo, inizio e fine. Anche le interruzioni (ad esempio per perdita di audio o di controllo) sono registrate con il motivo.
+
+### Distribuire il relay proprio su un VPS
+
+Il relay è un piccolo programma Node (`remote-relay.cjs`) per stazioni dietro CG-NAT o senza porte aperte. **Sposta solo byte**: non termina il TLS. Client e stazione eseguono il TLS della v2 da un capo all'altro con l'impronta fissata, quindi il relay non vede il traffico né può impersonare la stazione.
+
+1. Su un VPS con Node.js copia il progetto e registra la stazione con l'identificatore del suo agente (`agt_…`, il valore `agent=` di un link di invito). Il comando stampa un segreto **una sola volta**; il relay conserva solo il suo hash:
+
+   ```bash
+   node remote-relay.cjs add-station agt_example
+   node remote-relay.cjs list-stations
+   node remote-relay.cjs remove-station agt_example
+   ```
+
+   I dati sono in `~/.radicodex/relay.json` per impostazione predefinita; cambiali con `--data relay.json`.
+2. Avvia il relay dietro TLS. Con un certificato proprio:
+
+   ```bash
+   node remote-relay.cjs serve --port 8443 --listen 0.0.0.0 --cert fullchain.pem --key privkey.pem
+   ```
+
+   Oppure dietro un reverse proxy (Caddy o nginx) che termina già il TLS per `relay.example.org`; in tal caso il relay ascolta solo su `127.0.0.1`:
+
+   ```bash
+   node remote-relay.cjs serve --port 8443 --behind-proxy
+   ```
+
+   Eseguilo come servizio (ad esempio con systemd) e apri nel firewall solo la porta del proxy o del relay.
+3. Nel pannello del PC, sezione **Relé** (Relay), scrivi l'indirizzo (`relay.example.org:443`) e il segreto della stazione e premi **Guardar relé** (Salva relay). Il segreto è salvato cifrato nell'archivio. Il pannello mostra «Relay connesso.» quando la stazione mantiene la sua connessione in uscita. Salvare o rimuovere il relay spegne la TX di tutti gli apparati: riattivala.
+
+### Registrazione da fuori con il QR
+
+- Con il relay configurato, il link di invito e il QR includono `relay=` oltre all'impronta e all'identificatore dell'agente. Non aggiungono alcun segreto: il codice monouso (5 minuti) e l'impronta continuano a proteggere la registrazione.
+- Il client desktop e Android salvano l'indirizzo della LAN e quello del relay. Nel connettersi provano prima la LAN per 1,5 s e, se non vedono la stazione, usano il relay.
+- Puoi registrare un client da fuori casa con quel QR; l'amministratore conferma sul PC il numero di 6 cifre come sempre.
+- La console Android usa un ponte locale dentro l'app stessa per raggiungere la stazione tramite il relay.
+
+### Limite del browser
+
+I browser (la pagina `remote-client.html` servita dalla stazione) **non usano il relay**: non possono fissare l'impronta della stazione attraverso di esso. Fuori casa entrano solo il client desktop e Android. Nella LAN il browser funziona come sempre.
+
+### Prove da banco
+
+Prova la TX solo con **carico fittizio**, con il titolare presente e per **2 s al massimo** per prova.
+
+### Risoluzione dei problemi
+
+- **Apparato bloccato.** Se non si è potuto confermare il rilascio del PTT, l'apparato passa a `blocked` e la sua TX, e quella del suo gruppo, non funziona. Verifica fisicamente che sia in ricezione e premi **Desbloquear** (Sblocca) nella sua sezione del pannello.
+- **«La sessione è scaduta».** La sessione del pannello scade dopo 10 minuti di inattività e comunque dopo 60 minuti. Accedi di nuovo con il PIN.
+- **«Questo dispositivo è stato ritirato dal titolare della stazione» («equipo retirado»).** Il titolare ha revocato quel client. Chiedi un nuovo invito e registra di nuovo il dispositivo.
+- **«Nessun relay configurato» o «Relay configurato, senza connessione».** Verifica che il relay sia attivo, l'indirizzo, il segreto e che l'identificatore della stazione sia registrato con `add-station`.
+- **Non riesco a trasmettere da fuori.** Verifica che l'operatore abbia **Trasmettere da fuori (relay)**, bande e potenza massima, e che la TX dell'apparato sia ancora attiva dopo ogni modifica.
 
 ## Stabilità dell’audio vocale
 

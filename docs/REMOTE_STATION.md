@@ -305,7 +305,7 @@ El agente Node (`remote-agent.cjs` + `remote-ops.cjs`) añade invitados con toke
 y permisos por radio (bandas y potencia máxima aplicadas en el agente), historial TX con
 exportación CSV, apagado remoto solo donde hay fuente (FTX-1 `PS0`, con confirmación),
 escucha pública opcional (desactivada por defecto), aviso de actualizaciones firmadas
-(nunca instala sin consentimiento) y PWA instalable. No transmita sin carga o antena adaptada.
+(nunca instala sin consentimiento) y PWA instalable. No transmita sin carga o antena adaptada.
 
 ## Idiomas sin interrumpir controles activos
 
@@ -623,6 +623,8 @@ cualquier sesión válida.
 
 ## Modo multioperador v2: varios equipos (fase 2a, la TX sigue sin poder activarse)
 
+> Nota: este apartado describe la fase 2a. La TX ya puede activarse por radio desde el panel; consulta «Transmisión remota (v2)».
+
 Desde la fase 2a, una estación v2 puede tener **varios equipos** y el PC puede servir **varias estaciones**. Un proceso
 central atiende a los clientes y cada equipo funciona en su propio proceso interno, con su propio `rigctld` en un puerto
 libre de `127.0.0.1`. **La TX sigue sin poder activarse:** el central la rechaza siempre en el uso normal, aunque el
@@ -696,6 +698,101 @@ node scripts/import-local-hamlib-radios.cjs
 Requisito de la estacion remota. El agente debe crear y supervisar un servicio onion v3 con autorizacion de cliente X25519 y generar una invitacion QR para esa direccion. El cliente Android debe importar la invitacion y conectarse por Tor. La invitacion debe caducar y la autorizacion debe poder revocarse por cliente.
 
 La prueba de entrega debe hacerse desde un cliente fuera de la LAN. Solo se debe mostrar el QR Tor cuando el servicio onion este listo. La invitacion LAN actual pertenece a un flujo distinto y no satisface esta prueba.
+
+## Transmisión remota (v2)
+
+Desde esta versión, el titular puede activar la TX por radio en una estación v2, y los operadores con permiso pueden transmitir desde la LAN o a través del relé propio. La TX sigue apagada por defecto y solo la abre el titular desde el panel del PC de la estación. Las paradas (PTT, rotor, accesorios) se aceptan siempre. Las guardas por software no sustituyen a un límite de tiempo ni a un corte físico en la propia radio.
+
+### Activar la TX en una radio (paso a paso)
+
+1. En el PC de la estación, abre el panel de administración local (`http://127.0.0.1:8789`) y entra con tu PIN de administrador. La sesión caduca a los 10 minutos sin actividad (se renueva al usar el panel) y, en total, a los 60 minutos; después hay que volver a entrar.
+2. En la lista de radios, localiza la sección **Transmisión** de la radio.
+3. Indica la **Potencia nominal (W)** (de 1 a 10000). Es la potencia máxima real de la radio, no la que quieras permitir a cada operador.
+4. Marca las confirmaciones que te correspondan (ver la tabla siguiente). Nunca vienen marcadas: hay que marcarlas en cada activación.
+5. Pulsa **Activar TX**. La sección pasa a «TX activada.» y muestra quién transmite en cada momento.
+6. En **Administración → Operadores**, da a cada operador el permiso de transmitir (ver «Permisos de los operadores» más abajo).
+
+**Desactivar TX** la apaga al instante. La TX se apaga sola, y hay que volver a confirmarla, si cambia la configuración de la radio (modelo, puerto, grupo de recursos o accesorios), si se restaura una copia, si la radio se borra o si se cambia o se quita el relé (esto afecta a todas las radios). Cambiar los recursos compartidos de una radio con **Guardar recursos** apaga la TX de las radios cuyo grupo cambia. Los ajustes de TX se guardan cifrados en el almacén de acceso, nunca en `remote-agent.json`, y ninguna opción de archivo o de línea de órdenes puede abrirlos.
+
+### Confirmaciones y qué significa cada una
+
+| Confirmación | Cuándo es obligatoria | Qué declaras |
+| --- | --- | --- |
+| Límite de tiempo (TOT) | Siempre | La radio tiene su propio límite de tiempo de TX o un corte físico independiente del PC. Si el PC o la red caen, la radio debe dejar de transmitir sola. |
+| Bloqueo físico (interlock) | Solo si la radio comparte antena o amplificador con otra | Hay un bloqueo físico que impide que dos radios del grupo transmitan a la vez. Sin esta confirmación, el panel rechaza activar la TX de una radio de un grupo. |
+| No más accesos remotos | Siempre | No hay más accesos remotos a esa red que el relé de RadiCodex (**«no más accesos remotos»**). Sin esta declaración no se activa la TX. |
+
+Cada confirmación se guarda con la fecha y queda en el registro de auditoría. Son declaraciones tuyas: RadiCodex no puede comprobarlas.
+
+### Límite de tiempo (TOT) por radio
+
+Configura el TOT en cada radio, en su menú, o instala un corte físico independiente del PC. Es la protección que actúa si el PC se cuelga. Además, el agente de cada radio corta cualquier emisión a los 180 s por defecto (`txLimitSeconds`) y suelta el PTT si se pierde el control. Ajusta el TOT de la radio por debajo del tiempo máximo de transmisión que quieras permitir.
+
+### Permisos de los operadores
+
+En **Administración → Operadores**, por estación y radio:
+
+- Para transmitir hace falta el permiso de transmitir, las **bandas** permitidas (por ejemplo, `20m, 40m`) y la **potencia máxima permitida (W)** (`maxPowerW`). Sin potencia máxima no se puede guardar el permiso.
+- Desde la LAN basta con ese permiso. Por el relé hace falta además **Transmitir desde fuera (relé)** (`transmitRemote`), apagado por defecto.
+- Si el operador pierde el permiso o el titular desactiva la TX de la radio, la siguiente orden de TX se rechaza.
+
+### Potencia, voz y modos digitales
+
+- **Potencia.** En la FTX-1 se lee la potencia ajustada con la orden CAT `PC` (teniendo en cuenta el amplificador SPA-1) y se compara con el permiso del operador y con la potencia nominal; también se anota en el registro de TX. **La potencia nunca se cambia a distancia.**
+- **Voz.** El operador transmite con el micrófono de la consola y el PTT. Si se pierde el micrófono o deja de llegar audio durante 1 s con el PTT pulsado, se suelta el PTT.
+- **FT8 y FT4.** Los tonos se generan en la estación, con su propio reloj, no en el cliente.
+- Cada transmisión queda en el registro de operaciones: operador, entrada (`lan` o `relay`), radio, banda, modo, inicio y fin. Los cortes (por ejemplo, por pérdida de audio o de control) también constan con su motivo.
+
+### Desplegar el relé propio en un VPS
+
+El relé es un programa Node pequeño (`remote-relay.cjs`) para estaciones tras CG-NAT o sin puertos abiertos. **Solo mueve bytes**: no termina el TLS. El cliente y la estación hacen el TLS de la v2 de punta a punta con la huella fijada, de modo que el relé no ve el tráfico ni puede suplantar la estación.
+
+1. En un VPS con Node.js, copia el proyecto y registra la estación con el identificador de su agente (`agt_…`, el valor `agent=` de un enlace de invitación). El comando imprime un secreto **una sola vez**; el relé solo guarda su hash:
+
+   ```bash
+   node remote-relay.cjs add-station agt_example
+   node remote-relay.cjs list-stations
+   node remote-relay.cjs remove-station agt_example
+   ```
+
+   Por defecto los datos están en `~/.radicodex/relay.json`; cámbialo con `--data relay.json`.
+2. Arranca el relé detrás de TLS. Con certificado propio:
+
+   ```bash
+   node remote-relay.cjs serve --port 8443 --listen 0.0.0.0 --cert fullchain.pem --key privkey.pem
+   ```
+
+   O detrás de un proxy inverso (Caddy o nginx) que ya termina el TLS para `relay.example.org`; en ese caso el relé solo escucha en `127.0.0.1`:
+
+   ```bash
+   node remote-relay.cjs serve --port 8443 --behind-proxy
+   ```
+
+   Ejecútalo como servicio (por ejemplo, con systemd) y abre en el cortafuegos solo el puerto del proxy o del relé.
+3. En el panel del PC, sección **Relé**, escribe la dirección (`relay.example.org:443`) y el secreto de la estación, y pulsa **Guardar relé**. El secreto se guarda cifrado en el almacén. El panel muestra «Relé conectado.» cuando la estación mantiene su conexión saliente. Guardar o quitar el relé apaga la TX de todas las radios: vuelve a activarla.
+
+### Alta desde fuera con el QR
+
+- Con el relé configurado, el enlace de invitación y el QR incluyen `relay=` además de la huella y el identificador del agente. No añaden ningún secreto: el código de un solo uso (5 minutos) y la huella siguen protegiendo el alta.
+- El cliente de escritorio y Android guardan la dirección de la LAN y la del relé. Al conectar prueban primero la LAN durante 1,5 s y, si no ven la estación, usan el relé.
+- Puedes dar de alta un cliente desde fuera de casa con ese QR; el administrador confirma el número de 6 cifras en el PC como siempre.
+- La consola de Android usa un puente local dentro de la propia app para llegar a la estación por el relé.
+
+### Limitación del navegador
+
+Los navegadores (la página `remote-client.html` que sirve la estación) **no usan el relé**: no pueden fijar la huella de la estación a través de él. Fuera de casa solo entran el cliente de escritorio y Android. En la LAN, el navegador funciona como siempre.
+
+### Pruebas de banco
+
+Prueba la TX solo con **carga ficticia**, con el titular presente y durante **2 s como máximo** por prueba.
+
+### Solución de problemas
+
+- **Radio bloqueada.** Si el PTT no se pudo confirmar como soltado, la radio queda en `blocked` y su TX, y la de su grupo, no funciona. Comprueba físicamente que está en recepción y pulsa **Desbloquear** en su sección del panel.
+- **«La sesión ha caducado».** La sesión del panel caduca a los 10 minutos sin actividad y siempre a los 60 minutos. Vuelve a entrar con tu PIN.
+- **«Este equipo ha sido retirado por el titular de la estación».** El titular anuló ese cliente. Pide una invitación nueva y da de alta el equipo otra vez.
+- **«No hay relé configurado» o «Relé configurado, sin conexión».** Revisa que el relé esté en marcha, la dirección, el secreto y que el identificador de la estación esté registrado con `add-station`.
+- **No puedo transmitir desde fuera.** Comprueba que el operador tiene **Transmitir desde fuera (relé)**, bandas y potencia máxima, y que la TX de la radio sigue activada tras cualquier cambio.
 
 ## Estabilidad del audio de voz
 
