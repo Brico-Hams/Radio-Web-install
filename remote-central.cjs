@@ -253,7 +253,7 @@ function createSupervisor({
   isAlive: alive = isAlive, describeProcess: describe = describeProcess, killPid: kill = killPid,
   releasePtt = releasePttDirect, onPttUnconfirmed = () => {},
   agentPath = path.join(__dirname, "remote-radio-agent.cjs"), backoffMinMs = 1000, backoffMaxMs = 30_000,
-  hungMs = 1500, startupMs = 5000, stopGraceMs = 6000, stopExitMs = 2000, leftoverGraceMs = 3000, leftoverWaitMs = 5000, now = () => performance.now()
+  hungMs = 1500, idleHungMs = 5000, startupMs = 5000, stopGraceMs = 6000, stopExitMs = 2000, leftoverGraceMs = 3000, leftoverWaitMs = 5000, now = () => performance.now()
 }) {
   if (typeof configDir !== "string" || !configDir) throw new Error("Falta la carpeta de configuración.");
   const configs = validateRadios(radios);
@@ -384,6 +384,7 @@ function createSupervisor({
     if (!message || typeof message !== "object") return;
     record.lastMsgAt = now();
     record.seen = true;
+    if (message.type === "state") record.idleRx = message.state === "rx" && message.ptt === false && message.agentTx === false;
     if (message.type === "rigctld") {
       if (!record.cfg.external && Number.isSafeInteger(message.pid) && message.pid > 1) {
         entries = entries.filter(entry => !(entry.kind === "rigctld" && entry.radioId === record.cfg.id));
@@ -432,6 +433,7 @@ function createSupervisor({
     record.startedAt = now();
     record.lastMsgAt = record.startedAt;
     record.seen = false;
+    record.idleRx = false;
     record.stopping = false;
     if (port !== null) usedPorts.add(port);
     let release;
@@ -442,8 +444,16 @@ function createSupervisor({
     let hungLogged = false;
     let releasingHung = false;
     const tick = Math.max(10, Math.min(50, Math.floor(hungMs / 20)));
+    let lastTick = now();
     record.watchdog = setInterval(() => {
-      if (record.stopping || releasingHung || now() - record.lastMsgAt <= (record.seen ? hungMs : startupMs)) return;
+      const time = now();
+      const stalled = time - lastTick > tick * 4;
+      lastTick = time;
+      // Timers run before the IPC messages queued meanwhile: after a stall of this very process the silence is not the child's, so it is judged again at the next tick.
+      if (stalled && !hungLogged) return;
+      // Only an idle radio in RX gets the longer silence; keyed, unknown or stopping radios keep hungMs.
+      const limit = !record.seen ? startupMs : record.idleRx ? Math.max(hungMs, idleHungMs) : hungMs;
+      if (record.stopping || releasingHung || time - record.lastMsgAt <= limit) return;
       if (hungLogged) { try { child.kill("SIGKILL"); } catch { /* already gone */ } return; }
       log(`El agente de la radio ${cfg.id} no responde: se cierra y se reinicia.`);
       hungLogged = true;
@@ -564,6 +574,8 @@ function createSupervisor({
 
   function send(radioId, message) {    const record = records.get(radioId);
     if (!record?.child || record.state === "offline" || record.child.connected === false) return false;
+    // Any order may key the radio: the idle-RX allowance is dropped until the child's next state message.
+    if (message?.type !== "stop") record.idleRx = false;
     try { record.child.send(message); return true; } catch { return false; }
   }
 
@@ -1172,11 +1184,14 @@ function createCentral(options = {}) {
     const snapshot = info.get(radioId)?.snapshot;
     const rated = ratedPowerOf(radioId);
     const level = snapshot?.levels?.rfpower;
+    // The measured watts (FTX-1 PC read) are what the radio is set to whatever the head; the Hamlib fraction saturates with an SPA-1.
+    const setW = snapshot?.levels?.rfpowerW;
+    const known = rated !== null && Number.isFinite(setW) && setW >= 0;
     return evaluateTxPermit({
       radio: reservedFields(radioId), groupShared: groupOf(radioId).length > 1, entry,
       client: { active: true, id: clientId, operatorId }, controlHolder: control.holder(radioId)?.clientId ?? (wouldClaim ? clientId : null),
       permission: { transmit: permission?.transmit, bands: (permission?.bands ?? []).map(band => band.name), maxPowerW: permission?.maxPowerW, transmitRemote: permission?.transmitRemote },
-      request: { band: bandName(permission, snapshot?.freq), powerW: rated === null ? null : Number.isFinite(level) ? level * rated : rated, ...(rated !== null && !Number.isFinite(level) ? { powerUnknown: true } : {}) },
+      request: { band: bandName(permission, snapshot?.freq), powerW: rated === null ? null : known ? setW : Number.isFinite(level) ? level * rated : rated, ...(rated !== null && !known && !Number.isFinite(level) ? { powerUnknown: true } : {}) },
       groupTx: groupResult,
       // The internal agent applies its own guards to the command itself.
       existingGuards: null

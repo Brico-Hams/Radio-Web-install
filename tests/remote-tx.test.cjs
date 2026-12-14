@@ -844,3 +844,74 @@ test("supervisor kills and restarts a hung rigctld, then sends the stop sequence
     assert.ok(tail.indexOf("W AC120; 0") >= 0 && tail.indexOf("W AC120; 0") < tail.indexOf("W TX0; 0") && tail.indexOf("W TX0; 0") < tail.indexOf("T 0"));
   } finally { await sup.stop(); fs.rmSync(dir, { recursive: true, force: true }); await rig.close(); }
 });
+
+test("FTX-1 set power is read from PC (read only), published in watts and logged at TX begin", async () => {
+  const cases = [["PC2010;", 10, "spa1", 0.1], ["PC2100;", 100, "spa1", 1], ["PC1010;", 10, "field", 0.1]];
+  for (const [reply, watts, head, pct] of cases) {
+    const rig = await fakeRigctld();
+    Object.assign(rig.raw, { PC: reply });
+    rig.levels.RFPOWER = 1;
+    const begins = [];
+    const txLog = { begin: entry => begins.push(entry), end() {}, entries: () => [], toCsv: () => "" };
+    const { cmd, state, cleanup } = await startAgent(rig, { radioCat: ftx1(), rawIdleMs: 60, rigMaxPowerW: 100, txLog });
+    try {
+      await waitFor(async () => (await state()).levels.rfpowerW === watts);
+      assert.equal((await state()).powerHead, head);
+      await cmd({ cmd: "ptt", value: true });
+      await waitFor(() => begins.length === 1);
+      assert.deepEqual([begins[0].powerW, begins[0].powerPct], [watts, pct]);
+      await cmd({ cmd: "ptt", value: false });
+      assert.ok(rig.log.some(line => line === "W PC; ;"));
+      assert.ok(!rig.log.some(line => /^W PC\d/.test(line)));
+    } finally { await cleanup(); await rig.close(); }
+  }
+});
+
+test("FTX-1 cached PC watts are dropped by an RFPOWER set, a changed Hamlib level and a reconnect, and re-read at the next idle poll", async () => {
+  const rig = await fakeRigctld();
+  rig.raw.PC = "PC2010;";
+  rig.levels.RFPOWER = 0.1;
+  const { cmd, state, cleanup } = await startAgent(rig, { radioCat: ftx1(), rawIdleMs: 60, rigMaxPowerW: 100 });
+  const watts = async () => (await state()).levels.rfpowerW;
+  try {
+    await waitFor(async () => (await watts()) === 10, 10_000);
+    // A new PC read that cannot be parsed keeps the watts unknown, so each drop is observable.
+    rig.raw.PC = "garbage;";
+    assert.equal((await cmd({ cmd: "level", name: "RFPOWER", value: 0.5 })).status, 200);
+    assert.equal(await watts(), undefined);
+    rig.levels.RFPOWER = 0.5;
+    rig.raw.PC = "PC2050;";
+    await waitFor(async () => (await watts()) === 50, 10_000);
+    rig.raw.PC = "garbage;";
+    rig.levels.RFPOWER = 0.2;
+    await waitFor(async () => (await watts()) === undefined, 10_000);
+    rig.raw.PC = "PC2020;";
+    await waitFor(async () => (await watts()) === 20, 10_000);
+    rig.raw.PC = "garbage;";
+    for (const socket of rig.sockets) socket.destroy();
+    await waitFor(async () => (await watts()) === undefined, 10_000);
+    rig.raw.PC = "PC2020;";
+    await waitFor(async () => (await watts()) === 20, 10_000);
+  } finally { await cleanup(); await rig.close(); }
+});
+
+test("an unreadable PC answer leaves the power unknown, is logged once and keeps the fraction path", async () => {
+  const rig = await fakeRigctld();
+  Object.assign(rig.raw, { PC: "garbage;" });
+  rig.levels.RFPOWER = 0.5;
+  const begins = [];
+  const logs = [];
+  const txLog = { begin: entry => begins.push(entry), end() {}, entries: () => [], toCsv: () => "" };
+  const { cmd, state, cleanup } = await startAgent(rig, { radioCat: ftx1(), rawIdleMs: 60, rigMaxPowerW: 100, txLog, log: message => logs.push(message) });
+  try {
+    await waitFor(() => rig.log.filter(line => line === "W PC; ;").length >= 2, 10_000);
+    const snap = await state();
+    assert.equal(snap.levels.rfpowerW, undefined);
+    assert.equal(snap.powerHead, undefined);
+    assert.equal(logs.filter(message => /PC legible/.test(message)).length, 1);
+    await cmd({ cmd: "ptt", value: true });
+    await waitFor(() => begins.length === 1);
+    assert.deepEqual([begins[0].powerW, begins[0].powerPct], [50, 0.5]);
+    await cmd({ cmd: "ptt", value: false });
+  } finally { await cleanup(); await rig.close(); }
+});

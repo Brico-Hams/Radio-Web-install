@@ -564,3 +564,23 @@ test("a key-down already written is followed by the un-key as the very next radi
   await waitFor(() => txEvents(env).length === 2);
   pairOnly(env);
 }));
+
+// The FTX-1 raw-CAT path publishes the PC watts: with an SPA-1 the Hamlib fraction saturates at 1.0, so the permit uses the watts.
+const FTX1 = { profiles: { s1r1: "yaesu-ftx-1" } };
+const withPc = (pc, permission, expected, reason) => withEnv({ permission, ...FTX1, ...NO_RIG_MAX }, async env => {
+  env.radio("s1r1").raw.PC = pc;
+  env.radio("s1r1").levels.RFPOWER = 1;
+  enableTx(env, 100);
+  await waitFor(() => env.radio("s1r1").log.includes("W PC; ;"), 10_000);
+  await sleep(700);
+  const reply = await env.ptt(env.a, "s1r1");
+  assert.equal(reply.status, expected, JSON.stringify(reply.json));
+  if (reason) assert.equal(reply.json.error, reason);
+  if (expected === 200) assert.equal((await env.ptt(env.a, "s1r1", false)).status, 200);
+  assert.ok(!env.radio("s1r1").log.some(line => /^W PC\d/.test(line)));
+});
+
+test("SPA-1 set to 10 W (PC2010) passes a 10 W permit although the Hamlib fraction is 1.0", LIMIT, withPc("PC2010;", { ...CAN_TX, maxPowerW: 10 }, 200));
+test("field head at 10 W (PC1010) passes a 10 W permit", LIMIT, withPc("PC1010;", { ...CAN_TX, maxPowerW: 10 }, 200));
+test("SPA-1 set to 100 W (PC2100) is refused by a 10 W permit", LIMIT, withPc("PC2100;", { ...CAN_TX, maxPowerW: 10 }, 403, "Potencia fuera del permiso."));
+test("an unreadable PC answer keeps the old fraction path: 100 W rated is refused by a 10 W permit", LIMIT, withPc("garbage;", { ...CAN_TX, maxPowerW: 10 }, 403, "Potencia fuera del permiso."));

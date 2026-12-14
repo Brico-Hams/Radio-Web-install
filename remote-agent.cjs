@@ -570,6 +570,8 @@ function createRemoteAgent(options = {}) {
   const radioId = options.radioId ?? config.radioId;
   // In the radio role the radio's rated power is the administrator's value sent by the central; unknown stays the rig maximum.
   const txRatedW = perm => (radioRole && Number.isFinite(perm?.ratedPowerW) && perm.ratedPowerW > 0 ? perm.ratedPowerW : rigMaxW);
+  // The measured watts (PC read) over the rated power; without them, the Hamlib fraction as before.
+  const txPowerFraction = ratedW => (Number.isFinite(rfpowerW) && Number.isFinite(ratedW) && ratedW > 0 ? rfpowerW / ratedW : rig.levels.rfpower);
   const rigMaxW = options.rigMaxPowerW ?? config.rigMaxPowerW;
   const guests = v2 ? null : options.guestStore || remoteOps.createGuestStore({ dir: configDir, now });
   const cwMemories = options.cwMemories || createMemoryStore({ dir: configDir });
@@ -649,6 +651,12 @@ function createRemoteAgent(options = {}) {
   let hamlibRun = null;
   let tuneSeq = 0;
   let powerHead = null;
+  // Set power in watts from the raw PC read; undefined while unknown or unparsable (callers keep their conservative path).
+  let rfpowerW;
+  // Hamlib rfpower level at the time of the PC read: a different polled level means the watts are stale.
+  let rfpowerLevel;
+  const dropPowerW = () => { rfpowerW = undefined; rfpowerLevel = undefined; };
+  let powerLogged = false;
   const extraMeters = {};
   let tuneWasActive = false;
   let keyedBeforeDrop = false;
@@ -781,7 +789,8 @@ function createRemoteAgent(options = {}) {
       vfo: rig.vfo,
       split: rig.split,
       smeter: rig.smeter,
-      levels: { ...rig.levels },
+      levels: { ...rig.levels, ...(Number.isFinite(rfpowerW) ? { rfpowerW } : {}) },
+      ...(Number.isFinite(rfpowerW) && powerHead ? { powerHead: powerHead === 2 ? "spa1" : "field" } : {}),
       funcs: { ...rig.funcs },
       caps: canSetMode ? capsView() : { ...capsView(), setMode: false },
       ...(profileCat?.firmware ? { firmware: rig.firmware ?? null } : {}),
@@ -903,10 +912,12 @@ function createRemoteAgent(options = {}) {
       swrSince = 0;
       meterCycle = 0;
       const pct = rig.levels.rfpower;
+      const setW = Number.isFinite(rfpowerW) ? rfpowerW : null;
       txBegins += 1;
       txLog.begin({
         operator: ownerActive() ? ownerLabel : "local", radio: radioId, freq: rig.freq,
-        powerPct: Number.isFinite(pct) ? pct : null, powerW: Number.isFinite(pct) && rigMaxW ? Math.round(pct * rigMaxW * 10) / 10 : null,
+        powerPct: setW !== null && rigMaxW > 0 ? round3(setW / rigMaxW) : Number.isFinite(pct) ? pct : null,
+        powerW: setW !== null ? setW : Number.isFinite(pct) && rigMaxW ? Math.round(pct * rigMaxW * 10) / 10 : null,
         location: ownerActive() ? txLocation : null
       });
       setImmediate(pollTxMeters);
@@ -1243,12 +1254,14 @@ function createRemoteAgent(options = {}) {
     unreadable.clear();
     meterOff.clear();
     rig.firmware = undefined;
+    dropPowerW();
     detectCaps().finally(() => schedulePoll(0));
   });
   client.on("disconnect", () => {
     nativeFrame = null;
     nativeFrameAt = nativeScopeAttemptAt = -Infinity;
     rig.firmware = undefined;
+    dropPowerW();
     if (agentKeyed()) keyedBeforeDrop = true;
     if (radioRole && radioState !== "blocked") radioState = "offline";
     cwGuard.stop();
@@ -1282,12 +1295,28 @@ function createRemoteAgent(options = {}) {
     if (value === null) unreadable.add(id);
   }
 
+  // Read-only PC query: PC P1 nnn; (P1 1 field head, 2 SPA-1). An answer that does not parse leaves the power unknown.
+  async function readSetPower() {
+    try {
+      const reply = await client.sendRaw(cat.power, { read: true, timeoutMs: meterReadMs, abandon: true });
+      const frame = parsePowerFrame(reply);
+      if (!client.connected) return;
+      if (frame) { rfpowerW = frame.watts; rfpowerLevel = rig.levels.rfpower; powerHead = frame.head; return; }
+      dropPowerW();
+      if (!powerLogged) { powerLogged = true; log("La radio no ha dado una potencia PC legible: se usa la potencia nominal."); }
+    } catch (error) {
+      if (error.code !== "rejected") throw error;
+      dropPowerW();
+    }
+  }
+
   async function pollControls() {
     for (const [name, spec] of Object.entries(LEVELS)) {
       if (controlsBusy()) return;
       if (!caps.level[name]?.get || unreadable.has(name)) continue;
       await readControl(name, () => client.getLevel(name), value => {
         rig.levels[spec.key] = value === null ? null : spec.kind === "unit" ? Math.round(value * 1000) / 1000 : Math.round(value);
+        if (spec.key === "rfpower" && Number.isFinite(rfpowerW) && rig.levels.rfpower !== rfpowerLevel) dropPowerW();
       });
     }
     for (const [name, key] of Object.entries(FUNCS)) {
@@ -1611,6 +1640,8 @@ function createRemoteAgent(options = {}) {
         } catch (error) { if (typeof error.code !== "number") throw error; }
       }
       if (pollCount % 4 === 2 && !controlsBusy()) await pollControls();
+      // Read-only and only while idle: never adds CAT traffic during a transmission or a tune.
+      if (cat?.power && (rfpowerW === undefined || pollCount % 8 === 3) && !controlsBusy() && !rig.ptt && !tune && stopping === 0 && !releasing) await readSetPower();
       if (profileCat?.firmware && rig.firmware === undefined && !controlsBusy()) {
         // QRP Labs CAT manual, VN: read the reported firmware identifier once per CAT connection.
         const reply = await client.sendRaw(profileCat.firmware, { read: true, timeoutMs: 400, abandon: true }).catch(() => null);
@@ -1917,7 +1948,7 @@ function createRemoteAgent(options = {}) {
       const ratedW = txRatedW(perm);
       const keys = (command.cmd === "ptt" && command.value === true) || command.cmd === "tune" || command.cmd === "cw";
       let refusal = remoteOps.guestCommandRefusal(perm, command);
-      if (!refusal && keys) refusal = remoteOps.guestTxRefusal(perm, { freq: txFreq(), rfpower: rig.levels.rfpower, rigMaxW: ratedW });
+      if (!refusal && keys) refusal = remoteOps.guestTxRefusal(perm, { freq: txFreq(), rfpower: txPowerFraction(ratedW), rigMaxW: ratedW });
       if (!refusal && command.cmd === "level" && command.name === "RFPOWER") {
         const cap = remoteOps.powerCapFraction(perm, ratedW);
         if (cap === null || command.value > cap + 1e-9) refusal = "Potencia por encima del limite del invitado.";
@@ -1973,6 +2004,7 @@ function createRemoteAgent(options = {}) {
           if (LEVELS[command.name].kind === "steps" && command.value !== 0 && !cap.values?.includes(command.value)) {
             return { status: 400, body: { error: "Valor no admitido por la radio." } };
           }
+          if (command.name === "RFPOWER") dropPowerW();
           await client.setLevel(command.name, command.value);
           rig.levels[LEVELS[command.name].key] = command.value;
           break;
@@ -2228,7 +2260,7 @@ function createRemoteAgent(options = {}) {
     if (closed) { send(response, closed.status, closed.body); return; }
     if (command.error) { send(response, command.status || 400, { error: command.error }); return; }
     const refusal = keys
-      ? remoteOps.guestTxRefusal(permissionOf(clientId), { freq: txFreq(), rfpower: rig.levels.rfpower, rigMaxW: txRatedW(permissionOf(clientId)) })
+      ? remoteOps.guestTxRefusal(permissionOf(clientId), { freq: txFreq(), rfpower: txPowerFraction(txRatedW(permissionOf(clientId))), rigMaxW: txRatedW(permissionOf(clientId)) })
       : remoteOps.guestCommandRefusal({ transmit: false }, command);
     if (refusal) {
       // A keying refusal says why in the radio role; other refusals stay generic.

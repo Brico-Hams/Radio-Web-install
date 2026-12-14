@@ -628,3 +628,41 @@ test("agent release reasons reach the station log and lines that look like secre
   await h.sup.stop();
   h.cleanup();
 });
+
+test("an idle agent in RX may stay silent for 3 s without being restarted", async () => {
+  const h = harness();
+  await h.sup.start();
+  h.forks[0].say({ type: "state", state: "rx", ptt: false, agentTx: false });
+  await new Promise(resolve => setTimeout(resolve, 3000));
+  assert.equal(h.sup.stateOf("r1"), "rx");
+  assert.deepEqual(h.forks[0].killed, []);
+  assert.equal(h.forks.length, 1);
+  await h.sup.stop();
+  h.cleanup();
+});
+
+test("any order sent to a child drops idleRx at once: silent after a ptt order, killed after hungMs with the PTT released", async () => {
+  const released = [];
+  const h = harness({ hungMs: 300, idleHungMs: 5000, backoffMinMs: 5000, backoffMaxMs: 5000, releasePtt: async () => { released.push(true); return true; }, radios: [{ id: "r1", external: "127.0.0.1:4540" }] });
+  await h.sup.start();
+  h.forks[0].say({ type: "state", state: "rx", ptt: false, agentTx: false });
+  assert.ok(h.sup.send("r1", { type: "cmd", id: "c1", cmd: "ptt", value: true }));
+  assert.ok(await until(() => h.forks[0].killed.length === 1, 2000));
+  assert.deepEqual(h.forks[0].killed, ["SIGKILL"]);
+  assert.equal(released.length, 1);
+  await h.sup.stop();
+  h.cleanup();
+});
+
+test("a keyed agent silent past hungMs is still killed, after the PTT release", async () => {
+  const released = [];
+  const h = harness({ hungMs: 300, idleHungMs: 5000, backoffMinMs: 5000, backoffMaxMs: 5000, releasePtt: async () => { released.push(true); return true; }, radios: [{ id: "r1", external: "127.0.0.1:4540" }] });
+  await h.sup.start();
+  h.forks[0].say({ type: "state", state: "tx", ptt: true, agentTx: true });
+  assert.ok(await until(() => h.sup.stateOf("r1") === "offline", 2000));
+  assert.ok(await until(() => h.forks[0].killed.length === 1, 2000));
+  assert.deepEqual(h.forks[0].killed, ["SIGKILL"]);
+  assert.equal(released.length, 1);
+  await h.sup.stop();
+  h.cleanup();
+});
