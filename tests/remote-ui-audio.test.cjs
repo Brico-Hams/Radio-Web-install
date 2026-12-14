@@ -305,3 +305,101 @@ test("remote TX v1: VOX can never be armed on a v2 station", () => {
   const context = source.slice(source.indexOf("function voxContext"), source.indexOf("function onVoxChange"));
   assert.match(context, /transmit: !windowKeying && txAllowed\(\)/);
 });
+
+// Runs the real microphone / PTT functions of remote-ui.js against stubs; nothing here touches a browser or a radio.
+function micHarness({ txActive = false, voicePtt = false } = {}) {
+  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "remote-ui.js"), "utf8");
+  const take = name => {
+    const found = source.indexOf(`${name}(`);
+    assert.ok(found >= 0, name);
+    const start = source.slice(found - 6, found) === "async " ? found - 6 : found;
+    const end = /\r?\n  }\r?\n/.exec(source.slice(start));
+    return source.slice(start, start + end.index + end[0].length);
+  };
+  const body = ["function ensureMic", "function micLost", "function releaseMic", "function stopTx", "function noteTxWithdrawn"].map(take).join("\n");
+  const calls = [];
+  const notes = [];
+  const notices = [];
+  const tracks = [];
+  const audio = { mic: null, txActive, uplink: { stop: () => calls.push("uplink-stop") }, ctx: { createMediaStreamSource: () => ({ connect() {}, disconnect() {} }) }, encoder: null, micFill: 0 };
+  const view = { voicePtt, wantPtt: voicePtt, ptt: voicePtt, state: null };
+  const nodes = [];
+  const stubs = {
+    audio, view, MIC_MUTE_GRACE_MS: 20, calls,
+    navigator: { mediaDevices: { getUserMedia: async () => {
+      calls.push("getUserMedia");
+      const listeners = {};
+      const track = { listeners, addEventListener: (type, fn) => { listeners[type] = fn; }, stop: () => calls.push("track-stop") };
+      tracks.push(track);
+      return { getAudioTracks: () => [track], getTracks: () => [track] };
+    } } },
+    AudioWorkletNode: function () { this.port = { postMessage: message => calls.push(`worklet:${JSON.stringify(message)}`) }; nodes.push(this); },
+    vox: { isArmed: () => false, isKeyed: () => false, isPending: () => false },
+    voxFeed() {}, sendMicBlock() {},
+    audioNote: text => notes.push(text), notify: text => notices.push(text),
+    pttUp: () => { calls.push("pttUp"); view.wantPtt = false; view.voicePtt = false; view.ptt = false; },
+    $: () => ({ hidden: false }), renderGainReduction() {}, setMeter() {}
+  };
+  const names = Object.keys(stubs);
+  const api = new Function(...names, `${body}\nreturn { ensureMic, micLost, stopTx, noteTxWithdrawn };`)(...names.map(name => stubs[name]));
+  return { api, audio, view, calls, notes, notices, tracks };
+}
+
+test("a microphone track that ends during voice TX stops the frames, keys up and tells the operator", async () => {
+  const h = micHarness({ txActive: true, voicePtt: true });
+  await h.api.ensureMic();
+  h.tracks[0].listeners.ended();
+  assert.equal(h.audio.txActive, false, "frames stop at once");
+  assert.equal(h.view.wantPtt, false);
+  assert.ok(h.calls.indexOf("pttUp") >= 0, "released through the normal key-up path");
+  assert.equal(h.audio.mic, null, "dead stream dropped");
+  assert.equal(h.notes.at(-1), "Micrófono desconectado: transmisión detenida.");
+  await h.api.ensureMic();
+  assert.equal(h.calls.filter(call => call === "getUserMedia").length, 2, "next press asks for the microphone again");
+});
+
+test("a microphone mute that lasts during voice TX releases the PTT; a short one does not", async () => {
+  const h = micHarness({ txActive: true, voicePtt: true });
+  await h.api.ensureMic();
+  h.tracks[0].listeners.mute();
+  h.tracks[0].listeners.unmute();
+  await new Promise(resolve => setTimeout(resolve, 50));
+  assert.equal(h.calls.includes("pttUp"), false);
+  h.tracks[0].listeners.mute();
+  await new Promise(resolve => setTimeout(resolve, 50));
+  assert.equal(h.calls.includes("pttUp"), true);
+  assert.equal(h.notes.at(-1), "Micrófono desconectado: transmisión detenida.");
+});
+
+test("a microphone track that ends while not transmitting only drops the stream", async () => {
+  const h = micHarness();
+  await h.api.ensureMic();
+  h.tracks[0].listeners.ended();
+  assert.equal(h.audio.mic, null);
+  assert.equal(h.calls.includes("pttUp"), false);
+  assert.equal(h.calls.includes("uplink-stop"), false);
+  assert.deepEqual(h.notes, []);
+});
+
+test("TX withdrawn while keyed shows the notice once per transition, with the station reason when given", () => {
+  const h = micHarness({ voicePtt: true });
+  h.view.state = { txEnabled: true, ptt: true };
+  h.api.noteTxWithdrawn({ txEnabled: false });
+  h.view.state = { txEnabled: false };
+  h.api.noteTxWithdrawn({ txEnabled: false });
+  h.api.noteTxWithdrawn({ txEnabled: false });
+  assert.deepEqual(h.notices, ["La estación ha desactivado la transmisión."]);
+  h.view.state = { txEnabled: true, ptt: true };
+  h.api.noteTxWithdrawn({ txEnabled: false, txReason: "Mantenimiento" });
+  assert.equal(h.notices.at(-1), "Mantenimiento");
+  const idle = micHarness();
+  idle.view.state = { txEnabled: true, ptt: false };
+  idle.api.noteTxWithdrawn({ txEnabled: false });
+  assert.deepEqual(idle.notices, []);
+});
+
+test("the console announces the notices through live regions", () => {
+  const html = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "remote.html"), "utf8");
+  assert.match(html, /id="notice"[^>]*role="alert"/);
+  assert.match(html, /id="audio-note"[^>]*role="status"/);
+});

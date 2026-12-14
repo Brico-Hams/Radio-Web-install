@@ -614,3 +614,17 @@ test("real child process: a hung child is killed and a crashed one is restarted"
   await crash.sup.stop();
   crash.cleanup();
 });
+
+test("agent release reasons reach the station log and lines that look like secrets do not", async () => {
+  const lines = [];
+  const h = harness({ log: line => lines.push(line) });
+  await h.sup.start();
+  h.forks[0].say({ type: "log", line: "tx-audio-timeout" });
+  h.forks[0].say({ type: "log", line: "PTT off: sin latido" });
+  h.forks[0].say({ type: "log", line: "Authorization: Bearer abc123" });
+  h.forks[0].say({ type: "log", line: "invitation token=xyz" });
+  h.forks[0].say({ type: "log", line: { token: "xyz" } });
+  assert.deepEqual(lines, ["[agent r1] tx-audio-timeout", "[agent r1] PTT off: sin latido"]);
+  await h.sup.stop();
+  h.cleanup();
+});

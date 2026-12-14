@@ -50,6 +50,7 @@
   const MIC_GAIN_KEY = "bricohams.remote.micgain";
   const MIC_GAIN_DEFAULT = 50;
   const TX_ENCODE_QUEUE_LIMIT = 5;
+  const MIC_MUTE_GRACE_MS = 500; // a mute this long while transmitting counts as a lost microphone
   const TX_SOCKET_QUEUE_LIMIT = 2048;
   const TABS = Object.freeze(["band", "levels", "digital", "cw", "dx", "log", "qso", "settings"]);
   const CW_KEY = "bricohams.remote.cwmemories";
@@ -739,8 +740,16 @@
     $("rx-meters").hidden = false;
   }
 
+  // Shown once per transition: only the render where txEnabled turns false while this console is keyed.
+  function noteTxWithdrawn(state) {
+    const keyed = Boolean(view.wantPtt || view.ptt || view.state?.ptt);
+    if (!keyed || view.state?.txEnabled === false || state.txEnabled !== false) return;
+    notify(typeof state.txReason === "string" && state.txReason ? state.txReason : "La estación ha desactivado la transmisión.");
+  }
+
   // live: this state came through the event stream. The answer to a command does not prove that stream works.
   function render(state, live = false) {
+    noteTxWithdrawn(state);
     view.state = state;
     if (live) view.linkUp = true;
     if (radioKnown()) view.seenAt = new Date();
@@ -1297,14 +1306,37 @@
       if (audio.txActive) sendMicBlock(event.data);
     };
     source.connect(node);
-    audio.mic = { stream, source, node };
-    return audio.mic;
+    const mic = { stream, source, node };
+    audio.mic = mic;
+    for (const track of stream.getAudioTracks()) {
+      track.addEventListener("ended", () => micLost(mic));
+      track.addEventListener("mute", () => {
+        clearTimeout(mic.muteTimer);
+        mic.muteTimer = setTimeout(() => micLost(mic), MIC_MUTE_GRACE_MS);
+      });
+      track.addEventListener("unmute", () => clearTimeout(mic.muteTimer));
+    }
+    return mic;
+  }
+
+  // A dead or persistently muted microphone must never keep the line keyed: key up through the normal path.
+  function micLost(mic) {
+    clearTimeout(mic.muteTimer);
+    if (audio.mic !== mic) return;
+    const transmitting = audio.txActive || view.voicePtt;
+    if (transmitting) {
+      pttUp();
+      stopTx(false);
+    }
+    releaseMic();
+    if (transmitting) audioNote("Micrófono desconectado: transmisión detenida.");
   }
 
   function releaseMic() {
     const mic = audio.mic;
     audio.mic = null;
     if (!mic) return;
+    clearTimeout(mic.muteTimer);
     try { mic.node.port.postMessage({ on: false }); mic.source.disconnect(); } catch { /* gone */ }
     for (const track of mic.stream.getTracks()) track.stop();
   }

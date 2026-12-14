@@ -97,6 +97,8 @@ class ChangeSet extends Set {
 const LEGACY_PORTS = Object.freeze([4532, 4533]);
 const RADIO_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const STATE_NAME = /^[a-z][a-z-]{0,19}$/;
+const AGENT_LOG_PER_SECOND = 20;
+const AGENT_LOG_SECRET = /token|secret|\bpin\b|passw|clave|\bkey\b|bearer|authorization|invit|c[oó]digo|credential/i;
 const PORT_ATTEMPTS = 5;
 const AUDIO_AUTH_MS = 5000;
 const AUDIO_MAX_CLIENTS = 64;
@@ -367,6 +369,17 @@ function createSupervisor({
     record.timer.unref?.();
   }
 
+  // One line per event from a radio agent; anything that looks like a secret is dropped and the flow is capped.
+  function forwardAgentLog(record, line) {
+    if (typeof line !== "string") return;
+    const time = now();
+    if (!record.logWindow || time - record.logWindow >= 1000) { record.logWindow = time; record.logCount = 0; }
+    if (++record.logCount > AGENT_LOG_PER_SECOND) return;
+    const text = line.replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, 300);
+    if (!text || AGENT_LOG_SECRET.test(text)) return;
+    log(`[agent ${record.cfg.id}] ${text}`);
+  }
+
   function onMessage(record, message) {
     if (!message || typeof message !== "object") return;
     record.lastMsgAt = now();
@@ -379,6 +392,7 @@ function createSupervisor({
       }
       return;
     }
+    if (message.type === "log") { forwardAgentLog(record, message.line); return; }
     if (message.type === "state" && typeof message.state === "string" && STATE_NAME.test(message.state)) setState(record, message.state, message);
     for (const listener of [...messageListeners]) { try { listener(record.cfg.id, message); } catch { /* ignore */ } }
   }

@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { fork } = require("node:child_process");
 const { createRemoteAgent } = require("../remote-agent.cjs");
-const { runRadioAgent } = require("../remote-radio-agent.cjs");
+const { runRadioAgent, createLogLimiter } = require("../remote-radio-agent.cjs");
 const { fakeRigctld, keyingLines, tempDir, waitFor, sleep, WINDOW } = require("./helpers/remote-v2.cjs");
 
 const TEST_ENTRY = path.join(__dirname, "helpers", "remote-radio-agent-test-entry.cjs");
@@ -613,4 +613,48 @@ test("an external rigctld is accepted only on this machine or the local network"
     assert.equal(parseExternalEndpoint(bad), null, bad);
     assert.throws(() => parseRadioArgs(["--radio-id", "main", "--config-dir", "C:\\cfg", "--rigctld-external", bad]), /localhost|red local|no válido/, bad);
   }
+});
+
+function limiter() {
+  const sent = [];
+  const clock = { t: 1_000_000 };
+  return { sent, clock, log: createLogLimiter(text => sent.push(text), () => clock.t) };
+}
+
+test("log limiter: an identical line is sent once, then summarised when it changes", () => {
+  const { sent, clock, log } = limiter();
+  for (let index = 0; index < 50; index += 1) { log("rigctld: timeout"); clock.t += 100; }
+  assert.deepEqual(sent, ["rigctld: timeout"]);
+  log("rigctld: ok");
+  assert.deepEqual(sent, ["rigctld: timeout", "(repetido 49 veces) rigctld: timeout", "rigctld: ok"]);
+});
+
+test("log limiter: a repeated line is summarised after 60 s", () => {
+  const { sent, clock, log } = limiter();
+  log("meter unavailable");
+  log("meter unavailable");
+  clock.t += 60_000;
+  log("meter unavailable");
+  assert.deepEqual(sent, ["meter unavailable", "(repetido 2 veces) meter unavailable"]);
+});
+
+test("log limiter: at most 5 lines per second, the dropped count goes with the next sent line", () => {
+  const { sent, clock, log } = limiter();
+  for (let index = 0; index < 20; index += 1) log(`line ${index}`);
+  assert.equal(sent.length, 5);
+  clock.t += 1000;
+  log("after");
+  assert.equal(sent.length, 6);
+  assert.equal(sent[5], "(15 líneas omitidas) after");
+});
+
+test("log limiter: release reasons are never collapsed nor capped, and it never throws", () => {
+  const { sent, log } = limiter();
+  for (let index = 0; index < 20; index += 1) log(`noise ${index}`);
+  const reasons = ["PTT off: canal interno perdido", "PTT off: canal interno perdido", "tx-audio-timeout", "rigctld no responde (900 ms) con TX activo: parada de emergencia", "close: final stop sequence failed"];
+  for (const reason of reasons) log(reason);
+  for (const reason of reasons) assert.ok(sent.some(line => line.endsWith(reason)), reason);
+  assert.equal(sent.filter(line => line.endsWith("PTT off: canal interno perdido")).length, 2);
+  const broken = createLogLimiter(() => { throw new Error("closed"); });
+  assert.doesNotThrow(() => { broken("a"); broken(new Error("b")); broken(undefined); broken("PTT off: x"); });
 });
