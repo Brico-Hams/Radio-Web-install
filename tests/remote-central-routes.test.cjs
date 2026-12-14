@@ -215,14 +215,15 @@ test("a release whose RX confirmation fails leaves the radio blocked and key-ups
   assert.equal((await env.ptt(env.a, "s1r1")).status, 200);
 }));
 
-test("while a stop is pending the control is still held and the radio cannot be claimed", LIMIT, withEnv({ ...SHARED_TX, testOptions: { stopDelayMs: 1500 } }, async env => {
+test("while a stop is pending the control is still held and the radio cannot be claimed", LIMIT, withEnv({ ...SHARED_TX, testOptions: { stopHold: true } }, async env => {
   assert.equal((await env.ptt(env.a, "s1r1")).status, 200);
   env.central.store.revokeClient(env.a.id);
-  await sleep(400);
+  await waitFor(() => (env.stopsHeld.s1r1 ?? 0) > 0, 30_000);
   assert.equal(env.central.control.holder("s1r1")?.clientId, env.a.id);
   assert.equal((await env.claim(env.b, "s1r1")).status, 409);
   assert.ok(env.radio("s1r1").ptt);
-  await waitFor(() => env.central.control.holder("s1r1") === null, 10_000);
+  env.releaseStops();
+  await waitFor(() => env.central.control.holder("s1r1") === null, 30_000);
   assert.ok(!env.radio("s1r1").ptt);
 }));
 

@@ -14,13 +14,14 @@ const { initAccessStore } = require("../../remote-access.cjs");
 const { sessionMessage } = require("../../remote-auth.cjs");
 const { ensureStable, spkiPin } = require("../../remote-tls.cjs");
 const { connectWs } = require("../ws-client.cjs");
+const { scaled } = require("./time-scale.cjs");
 
 const LAN_NAME = "test-lan";
 const WINDOW = "0123456789abcdef0123456789abcdef";
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function waitFor(check, timeout = 5000) {
-  const end = Date.now() + timeout;
+  const end = Date.now() + scaled(timeout);
   while (Date.now() < end) {
     if (await check()) return;
     await sleep(5);

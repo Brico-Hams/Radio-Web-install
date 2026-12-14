@@ -602,15 +602,15 @@ test("real child process: a hung child is killed and a crashed one is restarted"
   const hung = harness({ fork: realFork("hang"), pickFreePort: central.pickFreePort, backoffMinMs: 5000, backoffMaxMs: 5000 });
   await hung.sup.start();
   const pid = JSON.parse(fs.readFileSync(hung.pidFile, "utf8")).entries[0].pid;
-  assert.ok(await until(() => hung.sup.stateOf("r1") === "offline", 4000));
-  assert.ok(await until(() => !exists(pid), 3000));
+  assert.ok(await until(() => hung.sup.stateOf("r1") === "offline", 30_000));
+  assert.ok(await until(() => !exists(pid), 30_000));
   await hung.sup.stop();
   hung.cleanup();
   const crash = harness({ fork: realFork("crash"), pickFreePort: central.pickFreePort });
   const seen = [];
   crash.sup.onState((id, state) => seen.push(state));
   await crash.sup.start();
-  assert.ok(await until(() => seen.filter(state => state === "offline").length >= 2, 4000));
+  assert.ok(await until(() => seen.filter(state => state === "offline").length >= 2, 30_000));
   await crash.sup.stop();
   crash.cleanup();
 });

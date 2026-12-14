@@ -195,6 +195,7 @@ test("a client that loses TX or its band while keyed has the PTT released within
       assert.ok(offLines() > before, "T 0 was sent");
       assert.equal(env.central.control.holder("s1r1")?.clientId, env.a.id, "control is kept");
       await env.ptt(env.a, "s1r1", false);
+      await waitFor(() => env.central.stateOf("s1r1") === "rx", 30_000);
     }
   } finally { await env.cleanup(); }
 });

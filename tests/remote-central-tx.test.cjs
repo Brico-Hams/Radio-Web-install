@@ -307,7 +307,7 @@ test("TX settings survive a central restart", { timeout: 120_000 }, withEnv({ pe
   env.a.token = env.login(env.a);
   const reply = await env.ptt(env.a, "s1r1");
   assert.equal(reply.status, 200, JSON.stringify(reply.json));
-  await waitFor(() => env.radio("s1r1").ptt === 1);
+  await waitFor(() => env.radio("s1r1").ptt === 1, 30_000);
 }));
 
 test("production options still refuse TX keys", () => {

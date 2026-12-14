@@ -39,15 +39,25 @@ const flags = process.argv.slice(2).filter((_, index, all) => all[index - 1] !==
 // (with a stale confirmation) while other requests run.
 let delayLeft = Number.isFinite(test.confirmDelayMs) && test.confirmDelayMs > 0 ? (test.confirmDelayCount ?? Infinity) : 0;
 const stopDelayMs = Number.isFinite(test.stopDelayMs) && test.stopDelayMs > 0 ? test.stopDelayMs : 0;
+// Test-only: `stopHold` keeps every "stop" order pending, announcing it with "test-stop-held", until the test sends "test-release-stop".
+const stopHold = test.stopHold === true;
+const heldStops = [];
+let stopsReleased = false;
 const wrapped = new Map();
-const ipc = delayLeft > 0 || stopDelayMs > 0 ? {
+const ipc = delayLeft > 0 || stopDelayMs > 0 || stopHold ? {
   get connected() { return process.connected; },
   send: (message, callback) => process.send(message, callback),
   on(event, listener) {
     if (event !== "message") { process.on(event, listener); return; }
     const delayed = message => {
       if (message?.type === "confirm-rx" && delayLeft > 0) { delayLeft -= 1; setTimeout(() => listener(message), test.confirmDelayMs); }
-      else if (message?.type === "stop" && stopDelayMs > 0) setTimeout(() => listener(message), stopDelayMs);
+      else if (message?.type === "stop" && stopHold && !stopsReleased) {
+        heldStops.push(() => listener(message));
+        process.send({ type: "test-stop-held" });
+      } else if (message?.type === "test-release-stop") {
+        stopsReleased = true;
+        for (const release of heldStops.splice(0)) release();
+      } else if (message?.type === "stop" && stopDelayMs > 0) setTimeout(() => listener(message), stopDelayMs);
       else listener(message);
     };
     wrapped.set(listener, delayed);

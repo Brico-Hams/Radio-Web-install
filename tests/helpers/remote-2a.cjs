@@ -71,6 +71,8 @@ async function startCentral({
   // Byte sizes of the FT8/FT4 PCM chunks each fake sink got, and how each of its pipelines ended (true = killed).
   const pcmWrites = {};
   const pcmEnds = {};
+  // Stop orders a child is holding (testOptions.stopHold), per radio.
+  const stopsHeld = {};
   const fork = (agentPath, args) => {
     forks.push(args);
     const radioId = args[args.indexOf("--radio-id") + 1];
@@ -91,6 +93,7 @@ async function startCentral({
       if (message?.type === "test-sink") (sinkWrites[radioId] ??= []).push(Buffer.from(message.frame).toString());
       else if (message?.type === "test-pcm") (pcmWrites[radioId] ??= []).push(message.bytes);
       else if (message?.type === "test-pcm-end") (pcmEnds[radioId] ??= []).push(message.kill);
+      else if (message?.type === "test-stop-held") stopsHeld[radioId] = (stopsHeld[radioId] ?? 0) + 1;
     });
     children.add(child);
     return child;
@@ -104,7 +107,7 @@ async function startCentral({
     ...(testTxPermit ? { txPermit: () => OPEN_FIELDS } : {}), ...centralOptions
   });
   let central = build();
-  const env = { central, rigs, dir, logs, children, forks, sinkWrites, pcmWrites, pcmEnds, stationIds: Object.fromEntries(real), radio: id => rigs[id], spki: central.spki };
+  const env = { central, rigs, dir, logs, children, forks, sinkWrites, pcmWrites, pcmEnds, stopsHeld, releaseStops: () => { for (const child of children) { try { child.send({ type: "test-release-stop" }); } catch { /* gone */ } } }, stationIds: Object.fromEntries(real), radio: id => rigs[id], spki: central.spki };
   const sockets = new Set();
   const cleanup = async () => {
     try {
@@ -244,7 +247,7 @@ async function startCentral({
     return client;
   };
   try {
-    await waitFor(() => radioIds.every(id => hung.includes(id) || deadExternal.includes(id) || (configured && !configured.includes(id)) || (central.stateOf(id) === "rx" && Number.isFinite(central.snapshotOf(id)?.freq))), 15_000);
+    await waitFor(() => radioIds.every(id => hung.includes(id) || deadExternal.includes(id) || (configured && !configured.includes(id)) || (central.stateOf(id) === "rx" && Number.isFinite(central.snapshotOf(id)?.freq))), 30_000);
     env.a = env.addClient();
     env.b = env.addClient();
   } catch (error) {

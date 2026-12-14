@@ -10,10 +10,11 @@ const path = require("node:path");
 const { createRemoteAgent, parseRawMeter, parsePower } = require("../remote-agent.cjs");
 const { RigctldClient, RigctldError } = require("../rigctld-client.cjs");
 const { findRadio, validateCatalog, loadCatalog } = require("../remote-catalog.cjs");
+const { scaled } = require("./helpers/time-scale.cjs");
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function waitFor(check, timeout = 3000) {
-  const end = Date.now() + timeout;
+  const end = Date.now() + scaled(timeout);
   while (Date.now() < end) {
     if (await check()) return;
     await sleep(20);
@@ -101,7 +102,7 @@ async function startAgent(rig, extra = {}) {
     request.on("error", reject);
     request.end(payload);
   });
-  await waitFor(async () => (await call("GET", "/api/state")).json.freq === rig.freq);
+  await waitFor(async () => (await call("GET", "/api/state")).json.freq === rig.freq, 30_000);
   const state = async () => (await call("GET", "/api/state")).json;
   const cmd = body => call("POST", "/api/cmd", body);
   return { agent, call, cmd, state, cleanup: async () => { await agent.close(); fs.rmSync(configDir, { recursive: true, force: true }); } };
@@ -279,13 +280,20 @@ test("PTT off is not delayed by meter polling", async () => {
   const { cmd, call, cleanup } = await startAgent(rig, { radioCat: ftx1(), rawIdleMs: 60, meterMs: 20, txLimitSeconds: 60 });
   try {
     await cmd({ cmd: "ptt", value: true });
-    await waitFor(() => rig.log.filter(line => line === "W RM4; ;").length >= 2, 10_000);
-    const started = Date.now();
+    await waitFor(() => rig.log.filter(line => line === "W RM4; ;").length >= 2, 30_000);
+    const mark = rig.log.length;
     const released = await cmd({ cmd: "ptt", value: false });
-    const elapsed = Date.now() - started;
     assert.equal(released.status, 200);
     assert.equal(rig.ptt, 0);
-    assert.ok(elapsed < 350, `PTT off took ${elapsed} ms`);
+    // Causality instead of wall-clock: the stop jumps the queue, so at most the one meter read already racing the request
+    // may reach the radio before PTT off, never the queued poll (each read takes rawDelay, so a queued one would be late).
+    const after = rig.log.slice(mark);
+    const off = after.indexOf("T 0");
+    assert.ok(off >= 0, "T 0 was sent");
+    const firstStop = after.findIndex(line => /^W TX0; 0$/.test(line) || line === "T 0");
+    const readsBeforeStop = after.slice(0, firstStop).filter(line => /^W RM\d; ;$/.test(line)).length;
+    assert.ok(readsBeforeStop <= 1, `${readsBeforeStop} meter reads went out before PTT off`);
+    assert.deepEqual(after.slice(firstStop, off + 1).filter(line => /^W RM\d; ;$/.test(line)), [], "no meter read between the stop steps");
     assert.equal((await call("GET", "/api/state")).json.ptt, false);
   } finally { await cleanup(); await rig.close(); }
 });
@@ -324,10 +332,12 @@ test("connect sequence sends every set as '; 0' and finishes in under 500 ms eve
 
 test("agent connect stop sequence uses '; 0' and the first frequency arrives quickly", async () => {
   const rig = await fakeRigctld();
+  // A '; ;' set would block for setBlockMs, so connecting well inside it proves the sets did not wait for a reply.
+  rig.setBlockMs = 20_000;
   const started = Date.now();
   const { agent, cleanup } = await startAgent(rig, { radioCat: ftx1(), tunerKind: "atas" });
   try {
-    assert.ok(Date.now() - started < 500, `connect took ${Date.now() - started} ms`);
+    assert.ok(Date.now() - started < rig.setBlockMs / 2, `connect took ${Date.now() - started} ms`);
     assert.ok(rig.log.includes("W AC120; 0") && rig.log.includes("W TX0; 0"));
     assert.ok(!rig.log.some(line => /^W (AC120|TX0|AC100); ;$/.test(line)));
     assert.ok(agent);

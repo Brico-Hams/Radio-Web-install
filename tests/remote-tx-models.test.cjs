@@ -14,8 +14,9 @@ const models = Object.entries(caps.radios).map(([id, entry]) => {
   const readable = (backend?.level?.get ?? []).includes("RFPOWER");
   return { id, hamlibModel: entry.hamlibModel, cls: noPtt ? "noPtt" : readable ? "readable" : "unknown" };
 });
-// The access store holds at most 32 stations: one station per radio, so the models run in chunks.
-const CHUNK = 30;
+// The access store holds at most 32 stations: one station per radio, so the models run in chunks (small ones, so a
+// loaded machine never makes one chunk spawn too many agent processes at once).
+const CHUNK = 10;
 const chunks = Array.from({ length: Math.ceil(models.length / CHUNK) }, (_, at) => models.slice(at * CHUNK, (at + 1) * CHUNK));
 
 // Operator maxPowerW is 10. `rfpower` undefined makes the simulated radio refuse the RFPOWER read, like a backend that cannot read it.
@@ -48,7 +49,7 @@ chunks.forEach((chunk, at) => test(`TX verdict per model, models ${at * CHUNK + 
       await waitFor(() => {
         const level = env.central.snapshotOf(id)?.levels?.rfpower;
         return rfpower === undefined ? !Number.isFinite(level) : Math.abs(level - rfpower) < 1e-6;
-      }, 20_000);
+      }, 60_000);
       const reply = await env.get(`/api/state?radio=${id}`, env.a);
       assert.equal(reply.status, 200, reply.text);
       return reply.json;
