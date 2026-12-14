@@ -497,3 +497,70 @@ test("a keyed transmission is kept alive by the central and is released at once 
   assert.equal(keyedCount(env), 1);
   assert.deepEqual(env.pcmEnds.s1r1.at(-1), true);
 }));
+
+// ---- release racing a key-down that is still on its way ----
+const readyToKey = async env => {
+  enableTx(env);
+  assert.equal((await env.claim(env.a, "s1r1")).status, 200);
+  await waitFor(() => env.central.stateOf("s1r1") === "rx" && Number.isFinite(env.central.snapshotOf("s1r1")?.freq), 30_000);
+};
+const keyLog = env => env.radio("s1r1").log.filter(line => line === "T 1" || line === "T 0");
+const pairOnly = env => {
+  const events = txEvents(env).map(entry => entry.event);
+  assert.deepEqual(events, ["tx-start", "tx-end"]);
+};
+
+test("a release sent while the key-down waits behind a slow read never keys the radio", LIMIT, withEnv({ permission: CAN_TX }, async env => {
+  await readyToKey(env);
+  const rig = env.radio("s1r1");
+  const slow = rig.hold(/^[fmt]$/);
+  await slow.seen;
+  const on = env.ptt(env.a, "s1r1");
+  await sleep(300);
+  const off = await env.ptt(env.a, "s1r1", false);
+  assert.equal(off.status, 200, JSON.stringify(off.json));
+  slow.release();
+  await on;
+  await sleep(800);
+  assert.ok(!rig.log.includes("T 1"), `radio keyed after the release: ${JSON.stringify(rig.log)}`);
+  assert.equal(rig.ptt, 0);
+  await waitFor(() => txEvents(env).length === 2);
+  pairOnly(env);
+}));
+
+test("a release that reaches the central while the key-down awaits the RX re-read never keys the radio", LIMIT, withEnv({ permission: CAN_TX, centralOptions: { monotonic: stateClock.monotonic }, testOptions: { confirmDelayMs: 600 } }, async env => {
+  await readyToKey(env);
+  stateClock.age(60_000);
+  const rig = env.radio("s1r1");
+  const on = env.ptt(env.a, "s1r1");
+  await sleep(200);
+  const off = await env.ptt(env.a, "s1r1", false);
+  assert.equal(off.status, 200, JSON.stringify(off.json));
+  await on;
+  await sleep(1200);
+  assert.ok(!rig.log.includes("T 1"), `radio keyed after the release: ${JSON.stringify(rig.log)}`);
+  assert.equal(rig.ptt, 0);
+  assert.equal(env.central.stateOf("s1r1"), "rx");
+  await sleep(300);
+  assert.ok(txEvents(env).length === 0 || txEvents(env).length === 2, JSON.stringify(txEvents(env)));
+}));
+
+test("a key-down already written is followed by the un-key as the very next radio command", LIMIT, withEnv({ permission: CAN_TX }, async env => {
+  await readyToKey(env);
+  const rig = env.radio("s1r1");
+  const slowKey = rig.hold(/^T 1$/);
+  const on = env.ptt(env.a, "s1r1");
+  await slowKey.seen;
+  // Meter and poll reads pile up behind the key-down; the un-key must still jump ahead of them.
+  const reads = rig.log.length;
+  const off = env.ptt(env.a, "s1r1", false);
+  await sleep(300);
+  slowKey.release();
+  assert.equal((await off).status, 200);
+  await on;
+  await waitFor(() => rig.ptt === 0, 5000);
+  const after = rig.log.slice(rig.log.indexOf("T 1") + 1);
+  assert.equal(after[0], "T 0", JSON.stringify(rig.log.slice(reads - 1)));
+  await waitFor(() => txEvents(env).length === 2);
+  pairOnly(env);
+}));

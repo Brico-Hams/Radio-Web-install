@@ -1292,8 +1292,27 @@ function createCentral(options = {}) {
   // Losing control (released, dropped, blocked, radio gone) cancels the request: nothing transmits without its operator.
   control.onChange(event => { if (event.radioId && ["release", "drop", "blocked"].includes(event.type)) ftxCancel(event.radioId, event.type); });
 
+  // Key-downs that are still on their way to the agent, per radio. A PTT off or CW stop that reaches the central meanwhile
+  // cancels them: the stop is sent at once and goes ahead, so a key-down sent later would key a radio nobody holds.
+  const keyAttempts = new Map();
+  function cancelKeyAttempts(radioId) {
+    for (const attempt of keyAttempts.get(radioId) ?? []) attempt.cancelled = true;
+  }
+
+  async function keyRadio(clientId, who, radioId, permission, rawBody, request, still = () => true, options = {}) {
+    const attempt = { cancelled: false };
+    if (!keyAttempts.has(radioId)) keyAttempts.set(radioId, new Set());
+    keyAttempts.get(radioId).add(attempt);
+    try { return await keyRadioNow(attempt, clientId, who, radioId, permission, rawBody, request, still, options); }
+    finally {
+      const open = keyAttempts.get(radioId);
+      open.delete(attempt);
+      if (open.size === 0) keyAttempts.delete(radioId);
+    }
+  }
+
   // Order matters: nothing between the reservation and the permit awaits, so two requests cannot both reserve a group.
-  async function keyRadio(clientId, who, radioId, permission, rawBody, request, still = () => true, { digital = null } = {}) {
+  async function keyRadioNow(attempt, clientId, who, radioId, permission, rawBody, request, still, { digital = null } = {}) {
     // `voice` is the central's own request flag: the agent never sees it in the command.
     const { voice: voiceFlag, ...body } = rawBody;
     const voice = body.cmd === "ptt" && body.value === true && voiceFlag === true;
@@ -1315,6 +1334,7 @@ function createCentral(options = {}) {
     }
     // Everything below runs in one synchronous block: what was true before the awaits is checked again here.
     if (!still()) return { status: 401, body: { error: "Sesión no válida." } };
+    if (attempt.cancelled) return { status: 409, body: { error: "Transmisión cancelada." } };
     const current = groupOf(radioId);
     if (current.some(id => changing.has(id))) return { status: 409, body: { error: "Hay un cambio de accesorios en curso." } };
     if (localBlocked(radioId)) return { status: 403, body: { error: localReason(radioId) } };
@@ -1700,6 +1720,7 @@ function createCentral(options = {}) {
     if (!failure && plain && isStop(body)) {
       // A stop is accepted, but the in-person radio is never given a PTT-off, and its amplifier is not put in standby.
       if (isLocal(radioId) && (body.cmd === "ptt" || body.cmd === "cwstop" || body.cmd === "amp")) { if (still()) send(response, 200, { ok: true, sent: false, inPerson: true }); else expired(); return; }
+      if (body.cmd !== "amp") cancelKeyAttempts(radioId);
       const reply = await call({ route: "POST /api/cmd", body });
       if (reply.status === 200 && body.cmd !== "amp") endTx(radioId);
       if (still()) send(response, reply.status, reply.body ?? {}); else expired();
