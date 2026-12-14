@@ -5,4 +5,8 @@
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="false">192.168.4.1</domain>
     </domain-config>
+    <!-- Loopback only: the in-app relay bridge (RemoteLoopbackBridgeV2); traffic leaves the phone inside pinned TLS. -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+    </domain-config>
 </network-security-config>

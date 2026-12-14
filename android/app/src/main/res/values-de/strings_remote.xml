@@ -27,7 +27,7 @@
     <string name="remote_stations">Stationen</string>
     <string name="remote_station_direct">Direkt · %1$s:%2$d</string>
     <string name="remote_station_relay">Relais · %1$s · %2$s</string>
-    <string name="remote_station_v2">v2-Station, nur Empfang · %1$s</string>
+    <string name="remote_station_v2">v2-Station · %1$s</string>
     <string name="remote_station_v2_pending">v2-Station · %1$s · wartet auf Freigabe</string>
     <string name="remote_station_remove">Entfernen</string>
     <string name="remote_station_remove_named">%1$s entfernen</string>
@@ -36,7 +36,7 @@
     <string name="remote_address_hint">Private IP oder .local-Name und Port</string>
     <string name="remote_address_save">Speichern</string>
     <string name="remote_address_invalid">Ungültige Adresse: Verwende eine private IP oder einen .local-Namen und einen Port.</string>
-    <string name="remote_detected_v2">Erkannter Modus: v2-Station, nur Empfang (lokales Netz)\nZiel: %1$s:%2$d</string>
+    <string name="remote_detected_v2">Erkannter Modus: v2-Station (lokales Netz oder Relais)\nZiel: %1$s:%2$d</string>
     <string name="remote_enrol">Station beitreten</string>
     <string name="remote_enrol_working">Verbindung zum Agenten…</string>
     <string name="remote_enrol_number">Prüfnummer: %1$s\nPrüfe, dass der Agent dieselbe Nummer zeigt, und gib sie dort frei. Tippe dann auf „Freigabe prüfen“.</string>

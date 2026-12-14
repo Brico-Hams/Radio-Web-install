@@ -21,8 +21,8 @@ import javax.net.ssl.SSLContext
 import javax.net.ssl.X509TrustManager
 
 /**
- * Multi-operator v2 stations (phase 1, receive only). The phone keeps one P-256 key per agent, made in the Android
- * Keystore, and opens short sessions signed with it. Nothing here ever keys the radio: the agent refuses it anyway.
+ * Multi-operator v2 stations. The phone keeps one P-256 key per agent, made in the Android Keystore, and opens short
+ * sessions signed with it. What a client may do (listen, transmit) is decided by the agent's grants, never by the phone.
  */
 
 /** What the agent still needs to approve an enrolment. None of it is secret; the invitation code is never stored. */
@@ -364,12 +364,34 @@ class PinnedRelayHttpsV2(private val allowLoopback: Boolean = false) : RemoteRel
     }
 
     override fun post(relay: String, agentId: String, spki: String, path: String, body: JSONObject?, bearer: String?): RemoteReplyV2 {
+        val tls = open(relay, agentId, spki)
+        try {
+            val host = relay.substringBefore(':')
+            val port = relay.substringAfter(':').toInt()
+            val bytes = (body?.toString() ?: "").toByteArray(Charsets.UTF_8)
+            val request = StringBuilder("POST $path HTTP/1.1\r\nHost: $host:$port\r\nAccept: application/json\r\nConnection: close\r\n")
+            if (body != null) request.append("Content-Type: application/json\r\n")
+            if (bearer != null) request.append("Authorization: Bearer $bearer\r\n")
+            request.append("Content-Length: ${bytes.size}\r\n\r\n")
+            tls.outputStream.apply { write(request.toString().toByteArray(Charsets.US_ASCII)); write(bytes); flush() }
+            return parse(readAll(tls.inputStream))
+        } finally {
+            try { tls.close() } catch (error: IOException) { }
+        }
+    }
+
+    /**
+     * A relay pipe to the station with pinned TLS already completed inside it: a key other than [spki] fails the handshake
+     * (RemotePinMismatch) before any byte of the caller goes out. The caller closes the socket.
+     */
+    fun open(relay: String, agentId: String, spki: String): javax.net.ssl.SSLSocket {
         val parsed = RemoteAuthV2.parseRelay(relay)?.takeIf { it == relay } ?: throw IOException("relay")
         require(RemoteAuthV2.AGENT_ID.matches(agentId))
         val host = parsed.substringBefore(':')
         val port = parsed.substringAfter(':').toInt()
         val plain = allowLoopback && (host == "localhost" || host.startsWith("127."))
         val raw: java.net.Socket = if (plain) java.net.Socket() else javax.net.ssl.SSLSocketFactory.getDefault().createSocket() as javax.net.ssl.SSLSocket
+        var done = false
         try {
             raw.connect(java.net.InetSocketAddress(host, port), TIMEOUT_MS)
             raw.soTimeout = TIMEOUT_MS
@@ -399,15 +421,10 @@ class PinnedRelayHttpsV2(private val allowLoopback: Boolean = false) : RemoteRel
                 if (trust.mismatch) throw RemotePinMismatch()
                 throw error
             }
-            val bytes = (body?.toString() ?: "").toByteArray(Charsets.UTF_8)
-            val request = StringBuilder("POST $path HTTP/1.1\r\nHost: $host:$port\r\nAccept: application/json\r\nConnection: close\r\n")
-            if (body != null) request.append("Content-Type: application/json\r\n")
-            if (bearer != null) request.append("Authorization: Bearer $bearer\r\n")
-            request.append("Content-Length: ${bytes.size}\r\n\r\n")
-            tls.outputStream.apply { write(request.toString().toByteArray(Charsets.US_ASCII)); write(bytes); flush() }
-            return parse(readAll(tls.inputStream))
+            done = true
+            return tls
         } finally {
-            try { raw.close() } catch (error: IOException) { }
+            if (!done) try { raw.close() } catch (error: IOException) { }
         }
     }
 

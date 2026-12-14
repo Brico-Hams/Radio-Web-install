@@ -33,6 +33,7 @@ import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
+import java.io.IOException
 import java.security.MessageDigest
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
@@ -40,8 +41,9 @@ import java.util.concurrent.Executors
 
 /**
  * Controls a radio through the desktop RadiCodex remote agent: list of saved stations, then the web console of one of
- * them in a locked-down WebView. v2 stations (receive only) sign in with a key from the Android Keystore; their session
- * is handed to the page with window.radicodexSession() and never goes in a URL.
+ * them in a locked-down WebView. v2 stations sign in with a key from the Android Keystore; their session
+ * is handed to the page with window.radicodexSession() and never goes in a URL. A v2 station that is only reachable
+ * through its relay is shown through a loopback bridge (RemoteLoopbackBridgeV2) that lives while this screen is open.
  */
 class RemoteShackActivity : LocalizedActivity() {
     private var pairing: RemoteTarget? = null
@@ -57,6 +59,9 @@ class RemoteShackActivity : LocalizedActivity() {
     private var heldUntil = 0L
     private var busy = false
     private var pageLoaded = false
+    /** The console is open through the loopback bridge (LAN host unreachable); [bridge] is only alive while the screen is in front. */
+    private var viaRelay = false
+    private var bridge: RemoteLoopbackBridgeV2? = null
     private val gate = RemoteSessionGate()
     private val hold = RemoteControlHold { SystemClock.elapsedRealtime() }
     private val handler = Handler(Looper.getMainLooper())
@@ -69,6 +74,7 @@ class RemoteShackActivity : LocalizedActivity() {
         private const val MIC_REQUEST = 72
         private const val RENEW_BEFORE_MS = 120_000L
         private const val RETRY_MS = 15_000L
+        private const val LAN_PROBE_MS = 1_500
         private const val CONTROL_EXPIRY_MS = RemoteControlHold.CONTROL_EXPIRY_MS
         /** Tests only. */
         internal var keysForTest: DeviceKeys? = null
@@ -239,6 +245,7 @@ class RemoteShackActivity : LocalizedActivity() {
 
     private fun render() {
         stopRenewing()
+        closeBridge()
         pageLoaded = false
         web?.let { it.stopLoading(); it.destroy() }
         web = null
@@ -396,7 +403,41 @@ class RemoteShackActivity : LocalizedActivity() {
         layout.addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
         web = view
         setContentView(layout)
-        view.loadUrl(current.consoleUrl)
+        loadConsole(view, current)
+    }
+
+    private fun closeBridge() {
+        bridge?.close()
+        bridge = null
+    }
+
+    /** True unless the LAN host definitely cannot be reached (nothing connected, no request byte sent). */
+    private fun lanReachable(agent: RemoteAgentV2): Boolean = try {
+        java.net.Socket().use { it.connect(java.net.InetSocketAddress(agent.host, agent.port), LAN_PROBE_MS) }
+        true
+    } catch (error: IOException) {
+        !(error is java.net.ConnectException || error is java.net.NoRouteToHostException || error is java.net.UnknownHostException ||
+            error is java.net.SocketTimeoutException)
+    }
+
+    /** A v2 station with a relay whose LAN host is out of reach is opened through the in-app loopback bridge. */
+    private fun loadConsole(view: WebView, current: RemoteTarget) {
+        if (current !is RemoteAgentV2 || current.relay == null) { viaRelay = false; view.loadUrl(current.consoleUrl); return }
+        background({ lanReachable(current) }) { result ->
+            if (web !== view || pairing != current) return@background
+            if (result.getOrDefault(true)) { viaRelay = false; pageLoaded = false; view.loadUrl(current.consoleUrl); return@background }
+            closeBridge()
+            val relay = current.relay ?: return@background
+            try {
+                val started = RemoteLoopbackBridgeV2(current) { PinnedRelayHttpsV2().open(relay, current.agentId, current.spki) }.start()
+                bridge = started
+                viaRelay = true
+                pageLoaded = false
+                view.loadUrl(started.entryUrl)
+            } catch (error: IOException) {
+                showStatus(getString(R.string.remote_session_failed))
+            }
+        }
     }
 
     private fun showMore() {
@@ -461,7 +502,10 @@ class RemoteShackActivity : LocalizedActivity() {
                 return@background
             }
             val cert = view.certificate?.let { x509(it) }
-            if (!RemoteAuthV2.mayReceiveSession(agent, view.url, cert)) { showStatus(getString(R.string.remote_cert_mismatch)); return@background }
+            val bridged = bridge
+            val trusted = if (bridged != null) agent.active && RemoteLoopbackBridgeV2.sameOrigin(bridged.origin, view.url)
+                else RemoteAuthV2.mayReceiveSession(agent, view.url, cert)
+            if (!trusted) { showStatus(getString(R.string.remote_cert_mismatch)); return@background }
             view.evaluateJavascript("window.radicodexSession && window.radicodexSession(${JSONObject.quote(session.token)})", null)
             renewLater(view, agent, maxOf(session.expiresInMs - RENEW_BEFORE_MS, RETRY_MS))
         }
@@ -531,7 +575,7 @@ class RemoteShackActivity : LocalizedActivity() {
         view.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) {
                 val wantsMic = PermissionRequest.RESOURCE_AUDIO_CAPTURE in request.resources
-                if (!wantsMic || !RemoteShack.originMatches(current, request.origin?.toString())) { request.deny(); return }
+                if (!wantsMic || !originAllowed(current, request.origin?.toString())) { request.deny(); return }
                 if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                     request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
                     return
@@ -557,7 +601,7 @@ class RemoteShackActivity : LocalizedActivity() {
         pendingMic = null
         val target = pairing
         if (target != null && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED &&
-            RemoteShack.originMatches(target, request.origin?.toString())) {
+            originAllowed(target, request.origin?.toString())) {
             request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
         } else {
             request.deny()
@@ -565,8 +609,15 @@ class RemoteShackActivity : LocalizedActivity() {
         }
     }
 
+    /** The microphone goes to the console's own origin only: the bridge origin while bridged, the station's https origin otherwise. */
+    private fun originAllowed(target: RemoteTarget, origin: String?): Boolean {
+        val bridged = bridge
+        if (bridged != null) return origin == bridged.origin || origin == bridged.origin + "/"
+        return RemoteShack.originMatches(target, origin)
+    }
+
     private fun allowed(url: String?, current: RemoteTarget): Boolean = when (current) {
-        is RemoteAgentV2 -> RemoteAuthV2.sameOrigin(current, url)
+        is RemoteAgentV2 -> bridge?.let { RemoteLoopbackBridgeV2.sameOrigin(it.origin, url) } ?: RemoteAuthV2.sameOrigin(current, url)
         is RemotePairing -> sameHost(url, current)
         is RemoteRelay -> {
             val uri = try { Uri.parse(url ?: "") } catch (error: RuntimeException) { null }
@@ -600,6 +651,7 @@ class RemoteShackActivity : LocalizedActivity() {
         // The session may have run out while paused: ask for a fresh one.
         val view = web
         val agent = pairing
+        if (view != null && agent is RemoteAgentV2 && viaRelay && bridge == null) { loadConsole(view, agent); return }
         if (view != null && pageLoaded && agent is RemoteAgentV2 && renewTask == null) deliverSession(view, agent)
     }
 
@@ -610,6 +662,7 @@ class RemoteShackActivity : LocalizedActivity() {
         web?.evaluateJavascript("window.dispatchEvent(new Event('pagehide'))", null)
         web?.onPause()
         stopRenewing()
+        closeBridge()
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         super.onPause()
     }
@@ -622,6 +675,7 @@ class RemoteShackActivity : LocalizedActivity() {
 
     override fun onDestroy() {
         stopRenewing()
+        closeBridge()
         worker.shutdown()
         web?.destroy()
         web = null
