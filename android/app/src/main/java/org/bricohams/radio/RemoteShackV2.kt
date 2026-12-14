@@ -36,7 +36,9 @@ data class RemoteAgentV2(
     val port: Int,
     val spki: String,
     val clientId: String? = null,
-    val enrolment: RemoteEnrolmentV2? = null
+    val enrolment: RemoteEnrolmentV2? = null,
+    /** "host:port" of our relay, used only as a relay after the LAN host cannot be reached; never as a station address. */
+    val relay: String? = null
 ) : RemoteTarget {
     val active: Boolean get() = clientId != null
     val hostPort: String get() = "$host:$port"
@@ -54,6 +56,7 @@ class RemoteLinkV2 private constructor(
     val spki: String,
     val agentId: String,
     val inviteId: String,
+    val relay: String?,
     private val code: String
 ) {
     /** The 16 bytes of the invitation code: the HMAC key of the enrolment proofs. */
@@ -70,10 +73,11 @@ class RemoteLinkV2 private constructor(
             "spki" to RemoteAuthV2.SPKI,
             "agent" to RemoteAuthV2.AGENT_ID,
             "invite" to RemoteAuthV2.INVITE_ID,
-            "code" to Regex("^[A-Za-z0-9_-]{22}$")
+            "code" to Regex("^[A-Za-z0-9_-]{22}$"),
+            "relay" to Regex("^[A-Za-z0-9.:-]{1,260}$")
         )
 
-        /** Same rules as the desktop client: exact fields, private IPv4 or .local only, no VPN name, no relay. */
+        /** Same rules as the desktop client: exact fields, private IPv4 or .local only, no VPN name; an optional relay in the fragment. */
         fun parse(text: String): RemoteLinkV2? {
             val input = text.trim()
             if (input.length > 1024 || !input.startsWith(PREFIX)) return null
@@ -81,27 +85,28 @@ class RemoteLinkV2 private constructor(
             val hash = rest.indexOf('#')
             if (hash < 0 || rest.indexOf('#', hash + 1) >= 0) return null
             val query = pairs(rest.substring(0, hash), listOf("v", "host", "port")) ?: return null
-            val secret = pairs(rest.substring(hash + 1), listOf("spki", "agent", "invite", "code")) ?: return null
+            val secret = pairs(rest.substring(hash + 1), listOf("spki", "agent", "invite", "code"), listOf("relay")) ?: return null
+            val relay = secret["relay"]?.let { RemoteAuthV2.parseRelay(it) ?: return null }
             val host = query.getValue("host").lowercase(Locale.ROOT)
             val port = query.getValue("port").toIntOrNull() ?: return null
             if (!RemoteAuthV2.validHost(host) || !RemoteAuthV2.validPort(port)) return null
             if (RemoteAuthV2.decode(secret.getValue("code"))?.size != 16) return null
-            return RemoteLinkV2(host, port, secret.getValue("spki"), secret.getValue("agent"), secret.getValue("invite"),
+            return RemoteLinkV2(host, port, secret.getValue("spki"), secret.getValue("agent"), secret.getValue("invite"), relay,
                 secret.getValue("code"))
         }
 
-        private fun pairs(text: String, keys: List<String>): Map<String, String>? {
+        private fun pairs(text: String, keys: List<String>, optional: List<String> = emptyList()): Map<String, String>? {
             val result = LinkedHashMap<String, String>()
             for (part in text.split('&')) {
                 val at = part.indexOf('=')
                 if (at <= 0) return null
                 val key = part.substring(0, at)
-                if (key !in keys || result.containsKey(key)) return null
+                if ((key !in keys && key !in optional) || result.containsKey(key)) return null
                 val value = part.substring(at + 1)
                 if (PATTERNS.getValue(key).matches(value).not()) return null
                 result[key] = value
             }
-            return result.takeIf { it.size == keys.size }
+            return result.takeIf { keys.all { key -> result.containsKey(key) } }
         }
     }
 }
@@ -196,12 +201,32 @@ object RemoteAuthV2 {
     /** rigctld ports are never a station address. */
     fun validPort(port: Int) = port in 1..65535 && port != 4532 && port != 4533
 
+    private val RELAY_HOST = Regex("^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$")
+    private val RELAY_ADDRESS = Regex("^([^:\\s]+)(?::(0|[1-9][0-9]{0,4}))?$")
+
+    private fun isIPv4(host: String): Boolean {
+        val parts = host.split('.')
+        return parts.size == 4 && parts.all { it.isNotEmpty() && it.length <= 3 && it.all { c -> c in '0'..'9' } &&
+            (it.length == 1 || it[0] != '0') && it.toInt() <= 255 }
+    }
+
+    /** Hostname or IPv4 with an optional port (default 443), as "host:port"; anything else is null. Same rules as the desktop client. */
+    fun parseRelay(value: String): String? {
+        val match = RELAY_ADDRESS.matchEntire(value.lowercase(Locale.ROOT)) ?: return null
+        val host = match.groupValues[1]
+        val port = match.groupValues[2].ifEmpty { "443" }.toInt()
+        val numeric = host.all { it == '.' || it in '0'..'9' }
+        if (!(if (numeric) isIPv4(host) else RELAY_HOST.matches(host)) || port !in 1..65535) return null
+        return "$host:$port"
+    }
+
     fun valid(agent: RemoteAgentV2): Boolean {
         val enrolment = agent.enrolment
         val enrolmentOk = enrolment == null || (INVITE_ID.matches(enrolment.inviteId) && decode(enrolment.clientNonce)?.size == 32 &&
             decode(enrolment.serverNonce)?.size == 32 && Regex("^[0-9]{6}$").matches(enrolment.number))
         return AGENT_ID.matches(agent.agentId) && agent.name.isNotBlank() && agent.name.length <= 64 &&
             validHost(agent.host) && validPort(agent.port) && SPKI.matches(agent.spki) &&
+            (agent.relay == null || parseRelay(agent.relay) == agent.relay) &&
             (agent.clientId == null || CLIENT_ID.matches(agent.clientId)) && (agent.clientId != null || enrolment != null) && enrolmentOk
     }
 
@@ -245,6 +270,15 @@ class RemoteV2Exception(val code: String) : Exception(code)
 
 fun interface RemoteTransportV2 {
     fun post(host: String, port: Int, spki: String, path: String, body: JSONObject?, bearer: String?): RemoteReplyV2
+
+    /** Same request with a shorter wait to connect: used for the LAN attempt when a relay is saved. */
+    fun postWithin(host: String, port: Int, spki: String, path: String, body: JSONObject?, bearer: String?, connectTimeoutMs: Int): RemoteReplyV2 =
+        post(host, port, spki, path, body, bearer)
+}
+
+/** Reaches a station through its relay: `GET /connect/<agentId>` upgrade, then the same pinned TLS inside the tunnel. */
+fun interface RemoteRelayTransportV2 {
+    fun post(relay: String, agentId: String, spki: String, path: String, body: JSONObject?, bearer: String?): RemoteReplyV2
 }
 
 /** HTTPS with a trust manager for this connection only: the pin is checked during the handshake, before sending. */
@@ -252,7 +286,7 @@ object PinnedHttpsV2 : RemoteTransportV2 {
     const val TIMEOUT_MS = 10_000
     private const val RESPONSE_LIMIT = 64 * 1024
 
-    private class PinTrust(private val spki: String) : X509TrustManager {
+    internal class PinTrust(private val spki: String) : X509TrustManager {
         var mismatch = false
         override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = throw CertificateException("client")
         override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
@@ -263,7 +297,10 @@ object PinnedHttpsV2 : RemoteTransportV2 {
         override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
     }
 
-    override fun post(host: String, port: Int, spki: String, path: String, body: JSONObject?, bearer: String?): RemoteReplyV2 {
+    override fun post(host: String, port: Int, spki: String, path: String, body: JSONObject?, bearer: String?): RemoteReplyV2 =
+        postWithin(host, port, spki, path, body, bearer, TIMEOUT_MS)
+
+    override fun postWithin(host: String, port: Int, spki: String, path: String, body: JSONObject?, bearer: String?, connectTimeoutMs: Int): RemoteReplyV2 {
         val trust = PinTrust(spki)
         val tls = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), SecureRandom()) }
         val connection = URL("https", host, port, path).openConnection() as HttpsURLConnection
@@ -275,7 +312,7 @@ object PinnedHttpsV2 : RemoteTransportV2 {
                 leaf != null && MessageDigest.isEqual(RemoteAuthV2.spkiPin(leaf).toByteArray(Charsets.US_ASCII), spki.toByteArray(Charsets.US_ASCII))
             }
             connection.instanceFollowRedirects = false
-            connection.connectTimeout = TIMEOUT_MS
+            connection.connectTimeout = connectTimeoutMs
             connection.readTimeout = TIMEOUT_MS
             connection.useCaches = false
             connection.requestMethod = "POST"
@@ -314,6 +351,109 @@ object PinnedHttpsV2 : RemoteTransportV2 {
     }
 }
 
+/**
+ * The relay is only a relay: it is asked for the station by id, and the TLS to the station, with its pin, runs inside the
+ * tunnel it opens. A relay that forwards to another key fails the handshake before any request byte is sent.
+ * Plain TCP is only for a loopback relay in tests; any other relay is reached over verified TLS.
+ */
+class PinnedRelayHttpsV2(private val allowLoopback: Boolean = false) : RemoteRelayTransportV2 {
+    private companion object {
+        const val TIMEOUT_MS = 10_000
+        const val LIMIT = 64 * 1024
+        const val UPGRADE = "radicodex-tunnel/1"
+    }
+
+    override fun post(relay: String, agentId: String, spki: String, path: String, body: JSONObject?, bearer: String?): RemoteReplyV2 {
+        val parsed = RemoteAuthV2.parseRelay(relay)?.takeIf { it == relay } ?: throw IOException("relay")
+        require(RemoteAuthV2.AGENT_ID.matches(agentId))
+        val host = parsed.substringBefore(':')
+        val port = parsed.substringAfter(':').toInt()
+        val plain = allowLoopback && (host == "localhost" || host.startsWith("127."))
+        val raw: java.net.Socket = if (plain) java.net.Socket() else javax.net.ssl.SSLSocketFactory.getDefault().createSocket() as javax.net.ssl.SSLSocket
+        try {
+            raw.connect(java.net.InetSocketAddress(host, port), TIMEOUT_MS)
+            raw.soTimeout = TIMEOUT_MS
+            if (raw is javax.net.ssl.SSLSocket) {
+                raw.sslParameters = raw.sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
+                raw.startHandshake()
+            }
+            raw.getOutputStream().apply {
+                write("GET /connect/$agentId HTTP/1.1\r\nHost: $host:$port\r\nConnection: Upgrade\r\nUpgrade: $UPGRADE\r\n\r\n".toByteArray(Charsets.US_ASCII))
+                flush()
+            }
+            // Byte by byte, so not one byte of the station's TLS is consumed here.
+            val head = StringBuilder()
+            val input = raw.getInputStream()
+            while (!head.endsWith("\r\n\r\n")) {
+                val b = input.read()
+                if (b < 0 || head.length > 8192) throw IOException("relay")
+                head.append(b.toChar())
+            }
+            if (!head.startsWith("HTTP/1.1 101") || !Regex("(?im)^upgrade: *radicodex-tunnel/1\r?$").containsMatchIn(head)) throw IOException("relay")
+            val trust = PinnedHttpsV2.PinTrust(spki)
+            val context = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), SecureRandom()) }
+            val tls = context.socketFactory.createSocket(raw, host, port, true) as javax.net.ssl.SSLSocket
+            try {
+                tls.startHandshake()
+            } catch (error: IOException) {
+                if (trust.mismatch) throw RemotePinMismatch()
+                throw error
+            }
+            val bytes = (body?.toString() ?: "").toByteArray(Charsets.UTF_8)
+            val request = StringBuilder("POST $path HTTP/1.1\r\nHost: $host:$port\r\nAccept: application/json\r\nConnection: close\r\n")
+            if (body != null) request.append("Content-Type: application/json\r\n")
+            if (bearer != null) request.append("Authorization: Bearer $bearer\r\n")
+            request.append("Content-Length: ${bytes.size}\r\n\r\n")
+            tls.outputStream.apply { write(request.toString().toByteArray(Charsets.US_ASCII)); write(bytes); flush() }
+            return parse(readAll(tls.inputStream))
+        } finally {
+            try { raw.close() } catch (error: IOException) { }
+        }
+    }
+
+    private fun readAll(stream: InputStream): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        while (true) {
+            val count = stream.read(buffer)
+            if (count < 0) break
+            out.write(buffer, 0, count)
+            if (out.size() > LIMIT) throw IOException("too long")
+        }
+        return out.toByteArray()
+    }
+
+    private fun parse(reply: ByteArray): RemoteReplyV2 {
+        val text = String(reply, Charsets.ISO_8859_1)
+        val end = text.indexOf("\r\n\r\n")
+        if (end < 0) throw IOException("reply")
+        val lines = text.substring(0, end).split("\r\n")
+        val status = Regex("^HTTP/1\\.1 (\\d{3})").find(lines[0])?.groupValues?.get(1)?.toInt() ?: throw IOException("reply")
+        val chunked = lines.any { it.lowercase(Locale.ROOT).replace(" ", "") == "transfer-encoding:chunked" }
+        var rest = reply.copyOfRange(end + 4, reply.size)
+        if (chunked) rest = unchunk(rest)
+        val content = String(rest, Charsets.UTF_8)
+        val json = try { if (content.isEmpty()) null else JSONObject(content) } catch (error: JSONException) { null }
+        return RemoteReplyV2(status, json)
+    }
+
+    private fun unchunk(data: ByteArray): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        var at = 0
+        while (true) {
+            var eol = at
+            while (eol + 1 < data.size && !(data[eol] == '\r'.code.toByte() && data[eol + 1] == '\n'.code.toByte())) eol++
+            if (eol + 1 >= data.size) throw IOException("chunk")
+            val size = String(data, at, eol - at, Charsets.US_ASCII).substringBefore(';').trim().toIntOrNull(16) ?: throw IOException("chunk")
+            if (size == 0) return out.toByteArray()
+            at = eol + 2
+            if (at + size > data.size) throw IOException("chunk")
+            out.write(data, at, size)
+            at += size + 2
+        }
+    }
+}
+
 data class RemoteSessionV2(val token: String, val expiresInMs: Long)
 
 sealed interface RemoteEnrolStateV2 {
@@ -327,10 +467,27 @@ sealed interface RemoteEnrolStateV2 {
 class RemoteClientV2(
     private val keys: DeviceKeys,
     private val transport: RemoteTransportV2 = PinnedHttpsV2,
-    private val random: SecureRandom = SecureRandom()
+    private val random: SecureRandom = SecureRandom(),
+    private val relayTransport: RemoteRelayTransportV2 = PinnedRelayHttpsV2()
 ) {
     private val token = Regex("^[A-Za-z0-9_-]{16,512}$")
 
+    private companion object { const val LAN_TIMEOUT_MS = 1_500 }
+
+    /** Only a connection that never opened (before any request byte) falls back to the relay; a wrong key never does. */
+    private fun notReached(error: IOException): Boolean = error is java.net.ConnectException || error is java.net.NoRouteToHostException ||
+        error is java.net.UnknownHostException || (error is java.net.SocketTimeoutException && error.message?.contains("connect", ignoreCase = true) == true)
+
+    /** LAN host first, with a short wait when a relay is saved; then the relay. The relay host is never used as a station address. */
+    private fun send(host: String, port: Int, relay: String?, agentId: String, spki: String, path: String, body: JSONObject?, bearer: String?): RemoteReplyV2 {
+        if (relay == null) return transport.post(host, port, spki, path, body, bearer)
+        try {
+            return transport.postWithin(host, port, spki, path, body, bearer, LAN_TIMEOUT_MS)
+        } catch (error: IOException) {
+            if (error is RemotePinMismatch || !notReached(error)) throw error
+        }
+        return relayTransport.post(relay, agentId, spki, path, body, bearer)
+    }
     private fun nonce(): String = ByteArray(32).also { random.nextBytes(it) }.let { RemoteAuthV2.encode(it) }
 
     private fun text(json: JSONObject?, key: String): String? = json?.opt(key) as? String
@@ -353,7 +510,7 @@ class RemoteClientV2(
                 .put("proof", RemoteAuthV2.proof(key, message))
                 .put("signature", RemoteAuthV2.encode(keys.sign(agentId, message.toByteArray(Charsets.UTF_8))))
                 .put("label", RemoteAuthV2.fitLabel(label).ifEmpty { "RadiCodex Android" })
-            val reply = transport.post(link.host, link.port, link.spki, "/api/v2/enroll/start", body, null)
+            val reply = send(link.host, link.port, link.relay, agentId, link.spki, "/api/v2/enroll/start", body, null)
             if (reply.status != 200) throw RemoteV2Exception("AGENT_REFUSED")
             val serverNonce = text(reply.json, "serverNonce")
             val serverProof = text(reply.json, "serverProof")
@@ -362,7 +519,7 @@ class RemoteClientV2(
             val number = RemoteAuthV2.compareNumber(message, serverNonce)
             if (text(reply.json, "number") != number) throw RemoteV2Exception("SERVER_PROOF_INVALID")
             return RemoteAgentV2(agentId, link.host, link.host, link.port, link.spki, null,
-                RemoteEnrolmentV2(link.inviteId, clientNonce, serverNonce, number))
+                RemoteEnrolmentV2(link.inviteId, clientNonce, serverNonce, number), link.relay)
         } catch (error: Exception) {
             keys.remove(agentId)
             throw error
@@ -375,7 +532,7 @@ class RemoteClientV2(
         val message = RemoteAuthV2.statusMessage(enrolment.inviteId, agent.agentId, agent.spki, enrolment.clientNonce, enrolment.serverNonce)
         val body = JSONObject().put("inviteId", enrolment.inviteId)
             .put("signature", RemoteAuthV2.encode(keys.sign(agent.agentId, message.toByteArray(Charsets.UTF_8))))
-        val reply = transport.post(agent.host, agent.port, agent.spki, "/api/v2/enroll/status", body, null)
+        val reply = send(agent.host, agent.port, agent.relay, agent.agentId, agent.spki, "/api/v2/enroll/status", body, null)
         if (reply.status == 403) return RemoteEnrolStateV2.Rejected
         if (reply.status != 200) return RemoteEnrolStateV2.Pending
         val clientId = text(reply.json, "clientId")
@@ -392,14 +549,14 @@ class RemoteClientV2(
 
     fun openSession(agent: RemoteAgentV2): RemoteSessionV2 {
         val clientId = agent.clientId ?: throw RemoteV2Exception("STATION_NOT_ACTIVE")
-        val challenged = transport.post(agent.host, agent.port, agent.spki, "/api/v2/session/challenge",
+        val challenged = send(agent.host, agent.port, agent.relay, agent.agentId, agent.spki, "/api/v2/session/challenge",
             JSONObject().put("clientId", clientId), null)
         val challenge = text(challenged.json, "challenge")
         if (challenged.status != 200 || !bytes32(challenge)) throw RemoteV2Exception("SESSION_FAILED")
         val message = RemoteAuthV2.sessionMessage(challenge!!, clientId, agent.agentId, agent.spki)
         val body = JSONObject().put("challenge", challenge).put("clientId", clientId)
             .put("signature", RemoteAuthV2.encode(keys.sign(agent.agentId, message.toByteArray(Charsets.UTF_8))))
-        val opened = transport.post(agent.host, agent.port, agent.spki, "/api/v2/session", body, null)
+        val opened = send(agent.host, agent.port, agent.relay, agent.agentId, agent.spki, "/api/v2/session", body, null)
         val session = text(opened.json, "token")
         val expires = (opened.json?.opt("expiresInMs") as? Number)?.toLong()
         if (opened.status != 200 || session == null || !token.matches(session) || expires == null || expires <= 0)
@@ -413,7 +570,7 @@ class RemoteClientV2(
     /** Tells a refusal (the agent answered) from an agent that cannot be reached at all. */
     fun releaseOutcome(agent: RemoteAgentV2): ReleaseOutcome = try {
         val session = openSession(agent)
-        val status = transport.post(agent.host, agent.port, agent.spki, "/api/v2/control/release", null, session.token).status
+        val status = send(agent.host, agent.port, agent.relay, agent.agentId, agent.spki, "/api/v2/control/release", null, session.token).status
         if (status == 200) ReleaseOutcome.RELEASED else ReleaseOutcome.REFUSED
     } catch (error: RemoteV2Exception) { ReleaseOutcome.REFUSED
     } catch (error: Exception) { ReleaseOutcome.UNREACHABLE }

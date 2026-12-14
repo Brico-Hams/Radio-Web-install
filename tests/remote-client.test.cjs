@@ -238,6 +238,25 @@ test("parseLink takes only v=2, local addresses and the known fields, and never 
   assert.equal(parseLink(good.replace("192.168.1.20", "127.0.0.1"), { allowLoopback: true }).host, "127.0.0.1");
 });
 
+test("parseLink reads the optional relay (hostname or IPv4, port default 443) and rejects anything else", () => {
+  const spki = Array(32).fill("AB").join(":");
+  const good = `radicodex-remote://pair?v=2&host=192.168.1.20&port=4600#spki=${spki}&agent=agt_0123456789abcdef&invite=inv_0123456789abcdef&code=${"Q".repeat(22)}`;
+  assert.equal(parseLink(good).relay, undefined);
+  const withRelay = value => parseLink(`${good}&relay=${value}`).relay;
+  assert.equal(withRelay("relay.example.org"), "relay.example.org:443");
+  assert.equal(withRelay("Relay.Example.org:8443"), "relay.example.org:8443");
+  assert.equal(withRelay("203.0.113.9:65535"), "203.0.113.9:65535");
+  assert.equal(parseLink(good.replace("#spki", "#relay=r.example.org&spki")).relay, "r.example.org:443");
+  for (const bad of ["", "a:0", "a:65536", "a:08080", "a:1:2", "1.2.3", "999.1.1.1", "bad_host", "https%3A%2F%2Fr.example", "a/b", "-a.example", "x".repeat(254)]) {
+    assert.throws(() => parseLink(`${good}&relay=${bad}`), error => error.code === "LINK_INVALID" && !error.message.includes("Q".repeat(22)), bad);
+  }
+  assert.throws(() => parseLink(`${good}&relay=a.example&relay=b.example`), { code: "LINK_INVALID" });
+  assert.throws(() => parseLink(good.replace("&port=4600", "&port=4600&relay=a.example")), { code: "LINK_INVALID" });
+  const text = pairLink({ address: { address: "192.168.1.20", port: 4600 }, spki, agentId: "agt_0123456789abcdef", invite: { id: "inv_0123456789abcdef", code: "Q".repeat(22) }, relay: "relay.example.org:8443" });
+  assert.equal(parseLink(text).relay, "relay.example.org:8443");
+  assert.ok(!pairLink({ address: { address: "192.168.1.20", port: 4600 }, spki, agentId: "agt_0123456789abcdef", invite: { id: "inv_0123456789abcdef", code: "Q".repeat(22) } }).includes("relay"));
+});
+
 // ---- saved stations ----
 
 test("a new address keeps the identity, and a different key is refused", async t => {

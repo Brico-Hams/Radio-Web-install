@@ -150,9 +150,81 @@ test("dropping the relay releases the PTT", LIMIT, withRelayEnv({ permission: { 
   await waitFor(() => env.radio("s1r1").ptt === 0, 5000);
 }));
 
+const freePort = () => new Promise(resolve => { const probe = net.createServer().listen(0, "127.0.0.1", () => { const { port } = probe.address(); probe.close(() => resolve(port)); }); });
+
+test("the LAN host is unreachable, so the client enrols and logs in through the relay", LIMIT, async () => {
+  const env = await startCentral(ONE_RADIO);
+  const link = await withRelay(env);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "radicodex-relay2-client-"));
+  try {
+    const client = createRemoteClient({ dir, keys: createKeyStore({ dir: path.join(dir, "keys") }), allowLoopback: true });
+    const operatorId = env.central.store.addOperator({ callsign: "EA5REL" }).id;
+    const invite = env.central.auth.createInvite({ operatorId });
+    const text = admin.pairLink({ address: { address: "127.0.0.1", port: await freePort() }, spki: env.spki, agentId: link.agentId, invite, relay: `127.0.0.1:${link.port}` });
+    const { agentId, number } = await client.enroll(text, { label: "Portatil" });
+    assert.equal(client.list()[0].relay, `127.0.0.1:${link.port}`);
+    env.central.auth.confirmEnroll(invite.id, number);
+    assert.deepEqual(await client.enrollState(agentId), { state: "active" });
+    assert.ok(await client.session(agentId));
+    assert.equal(client.list()[0].host, "127.0.0.1", "the relay never replaces the LAN host");
+    assert.equal(client.list()[0].port === link.port, false);
+  } finally { await link.close(); await env.cleanup(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("relay impersonation is refused: another spki fails before any number is shown", LIMIT, async () => {
+  const env = await startCentral(ONE_RADIO);
+  const other = await startCentral(ONE_RADIO);
+  const link = await withRelay(env);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "radicodex-relay2-client-"));
+  try {
+    assert.notEqual(env.spki, other.spki);
+    const keys = createKeyStore({ dir: path.join(dir, "keys") });
+    const client = createRemoteClient({ dir, keys, allowLoopback: true });
+    const invite = env.central.auth.createInvite({ operatorId: env.central.store.addOperator({ callsign: "EA5REL" }).id });
+    // The link pins the key of `other`, but the relay forwards to `env`.
+    const text = admin.pairLink({ address: { address: "127.0.0.1", port: await freePort() }, spki: other.spki, agentId: link.agentId, invite, relay: `127.0.0.1:${link.port}` });
+    await assert.rejects(client.enroll(text), error => error.code === "PIN_MISMATCH" && !/\d{6}/.test(error.message));
+    assert.deepEqual(client.list(), []);
+    assert.equal(keys.has(link.agentId), false);
+    assert.deepEqual(env.central.auth.pending(), [], "no request reached the station");
+  } finally { await link.close(); await other.cleanup(); await env.cleanup(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("a relay that is not a tunnel, or sends bytes before the handshake, is refused", LIMIT, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "radicodex-relay2-client-"));
+  const servers = [];
+  try {
+    const { connectViaRelay } = require("../remote-client.cjs");
+    for (const reply of ["HTTP/1.1 404 Not Found\r\n\r\n", "HTTP/1.1 101 Switching Protocols\r\nUpgrade: radicodex-tunnel/1\r\n\r\nEARLY"]) {
+      const server = net.createServer(socket => { socket.on("error", () => {}); socket.once("data", () => socket.write(reply)); });
+      servers.push(server);
+      await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+      await assert.rejects(connectViaRelay({ relay: `127.0.0.1:${server.address().port}`, agentId: "agt_0123456789abcdef", spki: "00", allowLoopback: true, timeoutMs: 2000 }), { code: "CONNECT_FAILED" });
+    }
+  } finally { for (const server of servers) server.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("the invitation link carries the configured relay and the relay address stays out of the logs", LIMIT, async () => {
+  const env = await startCentral(ONE_RADIO);
+  const page = await startPage(env);
+  try {
+    const secret = "S".repeat(43);
+    const operatorId = env.central.store.addOperator({ callsign: "EA5REL" }).id;
+    const plain = await page.page("POST", "/api/admin/invites", { operatorId });
+    assert.equal(plain.status, 200, JSON.stringify(plain.json));
+    assert.ok(!plain.json.link.includes("relay="));
+    assert.equal((await page.page("POST", "/api/admin/relay", { address: "Relay.Example.org:8443", secret })).status, 200);
+    const reply = await page.page("POST", "/api/admin/invites", { operatorId });
+    assert.equal(reply.status, 200, JSON.stringify(reply.json));
+    assert.ok(reply.json.link.endsWith("&relay=relay.example.org:8443"));
+    assert.equal(require("../remote-client.cjs").parseLink(reply.json.link, { allowLoopback: true }).relay, "relay.example.org:8443");
+    assert.ok(!env.logs.join("\n").includes(reply.json.link.split("code=")[1].split("&")[0]), "the invitation code is never logged");
+  } finally { await page.close(); await env.cleanup(); }
+});
+
 async function startPage(env) {
   await admin.setPin(env.dir, PIN);
-  const access = () => ({ auth: env.central.auth, store: env.central.store, spki: env.central.spki, agentId: env.central.store.data().agentId, address: "127.0.0.1", central: env.central });
+  const access = () => ({ auth: env.central.auth, store: env.central.store, spki: env.central.spki, agentId: env.central.store.data().agentId, address: { address: "127.0.0.1", port: env.port }, central: env.central });
   const controller = { status: () => ({ running: true }), stop: async () => {}, access };
   let port = 0;
   await new Promise(resolve => { const probe = http.createServer().listen(0, "127.0.0.1", () => { port = probe.address().port; probe.close(resolve); }); });

@@ -230,9 +230,9 @@ function lanInterfaces(networkInterfaces = os.networkInterfaces) {
     .map(([name]) => name);
 }
 
-function pairLink({ address, spki, agentId, invite }) {
+function pairLink({ address, spki, agentId, invite, relay }) {
   const host = address.address;
-  return `radicodex-remote://pair?v=2&host=${host}&port=${address.port}#spki=${spki}&agent=${agentId}&invite=${invite.id}&code=${invite.code}`;
+  return `radicodex-remote://pair?v=2&host=${host}&port=${address.port}#spki=${spki}&agent=${agentId}&invite=${invite.id}&code=${invite.code}${relay ? `&relay=${relay}` : ""}`;
 }
 
 function createAdminServer({ configDir, controller, port, now = Date.now, networkInterfaces, randomBytes = crypto.randomBytes, setupCode: fixedCode, onSetupCode, onStopStation,
@@ -629,7 +629,7 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       const access = controller.access?.();
       if (!access) { send(response, 409, { error: "Start the agent to create an invitation", code: "AGENT_STOPPED" }); return; }
       const invite = access.auth.createInvite({ operatorId: body.operatorId });
-      const link = pairLink({ ...access, invite });
+      const link = pairLink({ ...access, invite, relay: store().relay()?.address });
       const qr = qrCode(0, "M");
       qr.addData(link);
       qr.make();
