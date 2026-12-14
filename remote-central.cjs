@@ -11,6 +11,8 @@ const childProcess = require("node:child_process");
 const { performance } = require("node:perf_hooks");
 const { normalizeSetConf, parseExternalEndpoint, externalEndpointError } = require("./remote-radio-agent.cjs");
 const https = require("node:https");
+const tls = require("node:tls");
+const { createRelayLink } = require("./remote-relay-link.cjs");
 const http = require("node:http");
 const foxsdr = require("./remote-foxsdr.cjs");
 
@@ -1037,6 +1039,8 @@ function createCentral(options = {}) {
   const groupTransmits = members => members.some(transmitting);
 
   const admin = {
+    applyRelay: () => applyRelay(),
+    relayConnected: () => relayLink?.connected() === true,
     radios: () => [...stationOf].map(([radioId, station]) => {
       const holder = control.holder(radioId);
       const { resources, isolated } = store.radioResources(station.id, radioId);
@@ -1125,11 +1129,45 @@ function createCentral(options = {}) {
     return auth.authenticate(token);
   }
 
-  // Decided by the socket that received the request, never by anything the client sends.
-  const entryOf = socket => (inSubnet(socket.remoteAddress, lan.cidr) ? "lan" : "other");
+  // Decided by the socket that received the request, never by anything the client sends. Relayed sockets are the ones
+  // this central itself wrapped in TLS (see acceptRelayed); no client byte can mark a socket.
+  const relayed = new WeakSet();
+  const entryOf = socket => (relayed.has(socket) ? "relay" : inSubnet(socket.remoteAddress, lan.cidr) ? "lan" : "other");
+  const RELAYED_MAX = 64;
+  const relayedOpen = new Set();
+  let relayLink = null;
+
+  // The client's TLS runs end to end through the relay: this central finishes the handshake with its own key,
+  // in memory, so the bytes never reach a local port and the LAN-only connection guard is not involved.
+  function acceptRelayed(raw) {
+    if (closing || relayedOpen.size >= RELAYED_MAX) { raw.destroy(); return; }
+    const secureContext = tls.createSecureContext({ key: identity.key, cert: identity.cert, minVersion: "TLSv1.2" });
+    const socket = new tls.TLSSocket(raw, { isServer: true, secureContext });
+    relayed.add(socket);
+    relayedOpen.add(socket);
+    socket.once("close", () => relayedOpen.delete(socket));
+    socket.on("error", () => socket.destroy());
+    const timer = setTimeout(() => socket.destroy(), netTimeoutMs);
+    timer.unref?.();
+    socket.once("secure", () => { clearTimeout(timer); server.emit("secureConnection", socket); });
+    socket.once("close", () => clearTimeout(timer));
+  }
+
+  function applyRelay() {
+    relayLink?.close();
+    relayLink = null;
+    const credentials = closing ? null : store.relayCredentials();
+    for (const socket of [...relayedOpen]) socket.destroy();
+    if (!credentials) return;
+    relayLink = createRelayLink({
+      address: credentials.address, secret: credentials.secret, stationId: store.data().agentId,
+      onChannel: acceptRelayed, log: message => log(message), backoff: options.relayBackoff
+    });
+    relayLink.start();
+  }
 
   async function handlePublic(request, response, route) {
-    if (!publicLimiter.allow(request.socket.remoteAddress)) { send(response, 429, { error: "Demasiadas peticiones." }); return; }
+    if (!publicLimiter.allow(relayed.has(request.socket) ? "0.0.0.0" : request.socket.remoteAddress)) { send(response, 429, { error: "Demasiadas peticiones." }); return; }
     let body;
     try { body = await readJson(request); } catch (error) { send(response, error.status || 400, { error: error.status ? error.message : "Cuerpo no valido." }); return; }
     const fields = V2_PUBLIC_FIELDS[route];
@@ -2009,6 +2047,7 @@ function createCentral(options = {}) {
         setInterval(() => { for (const entry of streams) { try { entry.response.write("event: alive\ndata: 1\n\n"); } catch { /* closed */ } } }, options.aliveMs ?? 2000)
       ];
       for (const timer of timers) timer.unref?.();
+      applyRelay();
       if (foxConfig && stationOf.has(foxConfig.radio) && options.foxsdrHosted !== true) {
         try { foxProcess = (options.foxsdrStart ?? foxsdr.start)(foxConfig, log); }
         catch (error) { log(`FoxSDR: ${error.message}`); }
@@ -2029,6 +2068,9 @@ function createCentral(options = {}) {
     for (const [radioId, session] of [...ftxSessions]) ftxClear(radioId, session);
     for (const entry of [...streams]) closeStream(entry);
     for (const entry of [...audioSockets]) entry.ws.fail(1001, "closing");
+    relayLink?.close();
+    relayLink = null;
+    for (const socket of [...relayedOpen]) socket.destroy();
     leases.stop();
     stopWatchingStore?.();
     stopWatchingEnd?.();

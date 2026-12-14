@@ -60,6 +60,7 @@
         <a href="#operators-title">Operadores</a>
         <a href="#invite-title">Invitaciones</a>
         <a href="#https-title">Publicación HTTPS</a>
+        <a href="#relay-title">Relé</a>
         <a href="#web-client-title">Cliente web</a>
         <a href="#clients-title">Clientes</a>
         <a href="#backup-title">Copia y PIN</a>
@@ -79,6 +80,20 @@
           <button id="https-start" type="button" hidden>Publicar en la red local</button>
           <button id="https-check" type="button" hidden>Verificar conexión HTTPS</button>
         </div>
+      </section>
+      <section id="admin-relay" aria-labelledby="relay-title" hidden>
+        <h2 id="relay-title">Relé</h2>
+        <p>Un relé permite a los clientes llegar a la estación desde fuera de la red local sin ver su tráfico: la conexión cifrada y la clave del agente se comprueban de extremo a extremo. Cambiar o quitar el relé apaga la TX de todas las radios.</p>
+        <p id="relay-state" role="status"></p>
+        <label for="relay-address">Dirección del relé (nombre o IPv4, con puerto opcional)</label>
+        <input id="relay-address" type="text" maxlength="260" autocomplete="off" spellcheck="false" placeholder="rele.ejemplo.org:443" aria-describedby="relay-error" translate="no">
+        <label for="relay-secret">Secreto de la estación en el relé</label>
+        <input id="relay-secret" type="password" maxlength="128" autocomplete="off" aria-describedby="relay-error">
+        <div class="admin-radio-actions">
+          <button id="relay-save" type="button">Guardar relé</button>
+          <button id="relay-remove" type="button" hidden>Quitar relé</button>
+        </div>
+        <p id="relay-error" role="alert" aria-live="assertive" hidden></p>
       </section>
       <section id="admin-web-client" aria-labelledby="web-client-title" hidden>
         <h2 id="web-client-title">Cliente web</h2>

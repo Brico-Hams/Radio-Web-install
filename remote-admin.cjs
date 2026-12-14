@@ -11,7 +11,7 @@ const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 const { writeAtomic, publishExclusive } = require("./remote-files.cjs");
-const { createAccessStore } = require("./remote-access.cjs");
+const { createAccessStore, normalizeRelayAddress } = require("./remote-access.cjs");
 const accessBackup = require("./remote-access-backup.cjs");
 
 const ADMIN_FILE = "remote-admin.json";
@@ -118,6 +118,9 @@ const MESSAGES = Object.freeze({
   TX_INTERLOCK_REQUIRED: "Esta radio comparte antena o amplificador: hay que confirmar el bloqueo físico",
   RADIO_NOT_FOUND: "La radio no existe en esta estación",
   RADIO_INVALID: "The radio request is not valid",
+  RELAY_INVALID: "The relay request is not valid",
+  RELAY_ADDRESS_INVALID: "The relay address must be a host name or IPv4 address, with an optional port from 1 to 65535",
+  RELAY_SECRET_INVALID: "The relay secret must have 16 to 128 characters (letters, digits and . _ ~ + / = -)",
   STOP_INVALID: "The stop request is not valid",
   STOP_UNAVAILABLE: "This version cannot stop the station from the page; close it from its window"
 });
@@ -714,6 +717,30 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
         else if (error?.code === "STATION_NOT_FOUND") error.status = 404;
         throw error;
       }
+      send(response, 200, { ok: true });
+    } },
+    // The relay entry. TX is switched off first, so no radio keeps transmitting through a relay that is being replaced.
+    // The secret is never returned: the page only shows the address and whether the link is up.
+    "GET /api/admin/relay": { auth: true, run: async (request, response) => {
+      const relay = store().relay();
+      send(response, 200, { configured: relay !== null, address: relay?.address ?? null, connected: controller.access?.()?.central?.admin?.relayConnected?.() === true });
+    } },
+    "POST /api/admin/relay": { auth: true, run: async (request, response, session, body) => {
+      if (!isObject(body) || Object.keys(body).length !== 2 || typeof body.address !== "string" || typeof body.secret !== "string") throw adminError("RELAY_INVALID");
+      try { normalizeRelayAddress(body.address); } catch { throw adminError("RELAY_ADDRESS_INVALID"); }
+      if (!/^[A-Za-z0-9._~+/=-]{16,128}$/.test(body.secret)) throw adminError("RELAY_SECRET_INVALID");
+      const access = store();
+      access.disableAllTx("relay-changed");
+      access.setRelay({ address: body.address, secret: body.secret });
+      controller.access?.()?.central?.admin?.applyRelay?.();
+      send(response, 200, { ok: true });
+    } },
+    "POST /api/admin/relay/remove": { auth: true, run: async (request, response, session, body) => {
+      if (!isObject(body) || Object.keys(body).length !== 0) throw adminError("RELAY_INVALID");
+      const access = store();
+      access.disableAllTx("relay-changed");
+      access.clearRelay();
+      controller.access?.()?.central?.admin?.applyRelay?.();
       send(response, 200, { ok: true });
     } },
     // The only way to switch a radio's TX on or off. It exists only on this server, which listens on 127.0.0.1.

@@ -4,6 +4,7 @@
 // shortcut: one store instance per folder (changes made by another one are not seen), reload before saving if that changes.
 const crypto = require("node:crypto");
 const fs = require("node:fs");
+const net = require("node:net");
 const path = require("node:path");
 const { isDeepStrictEqual } = require("node:util");
 const { writeAtomic, publishExclusive } = require("./remote-files.cjs");
@@ -183,8 +184,28 @@ function normalizePublicKey(text) {
 
 // Deleted operators keep only { id, status, deleted } and their clients lose the label.
 // `validKeys` holds keys that were already checked: parsing every key again on each save would block the agent.
+const ACCESS_KEYS = ["version", "active", "agentId", "agentName", "stations", "operators", "clients", "audit"];
+const RELAY_SECRET = /^[A-Za-z0-9._~+/=-]{16,128}$/;
+const HOSTNAME = /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/;
+
+// Relay address: IPv4 or hostname, with an optional port 1-65535. Returns the lower-case form, or throws.
+function normalizeRelayAddress(value) {
+  check(typeof value === "string");
+  const match = /^([^:\s]+)(?::(0|[1-9][0-9]{0,4}))?$/.exec(value.trim().toLowerCase());
+  check(match, "RELAY_ADDRESS_INVALID");
+  const [, host, port] = match;
+  const numeric = /^[0-9.]+$/.test(host);
+  check(numeric ? net.isIPv4(host) : HOSTNAME.test(host), "RELAY_ADDRESS_INVALID");
+  check(port === undefined || (Number(port) >= 1 && Number(port) <= 65535), "RELAY_ADDRESS_INVALID");
+  return port === undefined ? host : `${host}:${port}`;
+}
+
 function validate(data, validKeys) {
-  check(hasExactly(data, ["version", "active", "agentId", "agentName", "stations", "operators", "clients", "audit"]));
+  check(hasOnly(data, [...ACCESS_KEYS, "relay"]) && ACCESS_KEYS.every(key => Object.hasOwn(data, key)));
+  if (Object.hasOwn(data, "relay")) {
+    check(hasExactly(data.relay, ["address", "sealed"]) && normalizeRelayAddress(data.relay.address) === data.relay.address);
+    check(typeof data.relay.sealed === "string" && /^v1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{1,400}$/.test(data.relay.sealed));
+  }
   check(data.version === 2 && data.active === true && isId("agt", data.agentId));
   check(normalizeText(data.agentName) === data.agentName);
   for (const name of ["stations", "operators", "clients", "audit"]) check(isList(data[name], LIMITS[name]));
@@ -379,8 +400,68 @@ function createAccessStore({
     if (errors.length) throw errors[0];
   }
 
+  // The relay secret is sealed with AES-256-GCM under a key file kept next to the store; the store only holds the seal.
+  const keyFile = path.join(dir, "relay.key");
+  function sealKey(create) {
+    try {
+      const key = fsImpl.readFileSync(keyFile);
+      return key.length === 32 ? key : null;
+    } catch (error) {
+      if (error?.code !== "ENOENT" || !create) return null;
+    }
+    const key = randomBytes(32);
+    fsImpl.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    fsImpl.writeFileSync(keyFile, key, { mode: 0o600, flag: "wx" });
+    return key;
+  }
+  function seal(secret) {
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv("aes-256-gcm", sealKey(true), iv);
+    cipher.setAAD(Buffer.from("relay-secret"));
+    const body = Buffer.concat([cipher.update(secret, "utf8"), cipher.final()]);
+    return ["v1", iv.toString("base64url"), cipher.getAuthTag().toString("base64url"), body.toString("base64url")].join(".");
+  }
+  function unseal(sealed) {
+    try {
+      const key = sealKey(false);
+      const [, iv, tag, body] = sealed.split(".");
+      const decipher = crypto.createDecipheriv("aes-256-gcm", key, Buffer.from(iv, "base64url"));
+      decipher.setAAD(Buffer.from("relay-secret"));
+      decipher.setAuthTag(Buffer.from(tag, "base64url"));
+      return Buffer.concat([decipher.update(Buffer.from(body, "base64url")), decipher.final()]).toString("utf8");
+    } catch {
+      return null;
+    }
+  }
+
   return {
     data: () => structuredClone(state),
+
+    relay: () => (state.relay ? { address: state.relay.address } : null),
+
+    // For in-process use by the relay link only. Null when no relay is set or the seal cannot be opened.
+    relayCredentials() {
+      if (!state.relay) return null;
+      const secret = unseal(state.relay.sealed);
+      return secret === null ? null : { address: state.relay.address, secret };
+    },
+
+    setRelay({ address, secret } = {}) {
+      const normalized = normalizeRelayAddress(address);
+      check(typeof secret === "string" && RELAY_SECRET.test(secret), "RELAY_SECRET_INVALID");
+      const relay = { address: normalized, sealed: seal(secret) };
+      commit(next => {
+        next.relay = relay;
+        return [];
+      });
+    },
+
+    clearRelay() {
+      commit(next => {
+        delete next.relay;
+        return [];
+      });
+    },
 
     // Cheap reads of the current state for frequent checks. Both return null for unknown IDs, and their callers must
     // check the status. A linear search is enough for the limits above and needs no index to keep up to date.
@@ -637,4 +718,4 @@ function createAccessStore({
 // Checks bytes with the same rules as when loading, for files that are prepared before they are written (restore).
 const parseAccessBytes = bytes => parse(bytes, "ACCESS_DAMAGED");
 
-module.exports = { createAccessStore, initAccessStore, normalizePublicKey, normalizeText, normalizeTimeZone, parseAccessBytes, LIMITS, FILE_NAME };
+module.exports = { createAccessStore, initAccessStore, normalizePublicKey, normalizeText, normalizeTimeZone, normalizeRelayAddress, parseAccessBytes, LIMITS, FILE_NAME };

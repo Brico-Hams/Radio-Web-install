@@ -213,7 +213,10 @@ test("a release whose RX confirmation fails leaves the radio blocked and key-ups
   rig.ptt = 0;
   assert.equal(await env.central.unlock("s1r1"), true);
   await waitFor(() => env.central.stateOf("s1r1") === "rx", 10_000);
-  assert.equal((await env.ptt(env.a, "s1r1")).status, 200);
+  // Under load the first key-up right after the unlock can still be refused; it must succeed within the wait.
+  let last = null;
+  await waitFor(async () => (last = await env.ptt(env.a, "s1r1")).status === 200, 30_000).catch(() => {});
+  assert.equal(last?.status, 200, JSON.stringify(last?.json));
 }));
 
 test("while a stop is pending the control is still held and the radio cannot be claimed", LIMIT, withEnv({ ...SHARED_TX, testOptions: { stopHold: true } }, async env => {

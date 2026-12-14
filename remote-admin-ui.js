@@ -60,7 +60,10 @@
     LIMIT_REACHED: "La estación ha alcanzado el máximo de radios.",
     RX_NOT_CONFIRMED: "No se ha confirmado que la radio esté en recepción. Sigue bloqueada: comprueba que el PTT está apagado e inténtalo de nuevo.",
     GROUP_TRANSMITTING: "No se pueden cambiar los recursos mientras el grupo transmite.",
-    VALUE_INVALID: "Valor no válido. Los recursos usan letras minúsculas, cifras y guiones (hasta 32 caracteres, máximo 16)."
+    VALUE_INVALID: "Valor no válido. Los recursos usan letras minúsculas, cifras y guiones (hasta 32 caracteres, máximo 16).",
+    RELAY_INVALID: "La petición del relé no es válida.",
+    RELAY_ADDRESS_INVALID: "La dirección del relé debe ser un nombre de host o una IPv4, con un puerto opcional de 1 a 65535.",
+    RELAY_SECRET_INVALID: "El secreto del relé necesita de 16 a 128 caracteres (letras, cifras y . _ ~ + / = -)."
   };
   const GENERIC = "No se ha podido completar la acción.";
   let sessionEnd = null;
@@ -433,6 +436,17 @@
       if (!$("act-zone").value) $("act-zone").value = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
     }
     await loadAccess(state.v2);
+    await loadRelay(state.v2);
+  }
+
+  async function loadRelay(v2) {
+    $("admin-relay").hidden = !v2;
+    if (!v2) return;
+    const relay = await api("GET", "/api/admin/relay");
+    $("relay-address").value = relay.address || "";
+    $("relay-remove").hidden = !relay.configured;
+    $("relay-state").textContent = !relay.configured ? "No hay relé configurado."
+      : relay.connected ? "Relé conectado." : "Relé configurado, sin conexión.";
   }
 
   function renderRadioModels(selected = "") {
@@ -699,6 +713,16 @@
       const { file } = await api("POST", "/api/admin/backup", { password: take("backup-password") });
       status("Copia guardada junto a la configuración:", file);
     }));
+    $("relay-save").addEventListener("click", () => run(async () => {
+      await api("POST", "/api/admin/relay", { address: $("relay-address").value.trim(), secret: take("relay-secret") });
+      status("Relé guardado. La TX de todas las radios queda apagada.");
+      await loadRelay(true);
+    }, $("relay-error")));
+    $("relay-remove").addEventListener("click", () => run(async () => {
+      await api("POST", "/api/admin/relay/remove", {});
+      status("Relé quitado. La TX de todas las radios queda apagada.");
+      await loadRelay(true);
+    }, $("relay-error")));
     $("act-go").addEventListener("click", () => run(async () => {
       const { backupFile } = await api("POST", "/api/admin/activate", {
         agentName: $("act-agent").value, callsign: $("act-callsign").value, stationName: $("act-station").value,

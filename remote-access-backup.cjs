@@ -389,6 +389,8 @@ function restore({ dir, file, password, alive }) {
     }
   }
   for (const station of merged.stations) delete station.radioTx;
+  // The sealed relay secret is useless without this PC's key file: the relay is set again by the administrator.
+  delete merged.relay;
   const accessBytes = jsonBytes(merged);
   parseAccessBytes(accessBytes);
   let config;
