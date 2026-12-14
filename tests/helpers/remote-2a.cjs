@@ -29,7 +29,7 @@ const BANDS = [{ name: "40m", minHz: 7_000_000, maxHz: 7_300_000 }];
 // rigctld is unreachable.
 async function startCentral({
   stations = THREE_RADIOS_TWO_STATIONS.stations, resources = {}, permission = {}, testTxPermit = false, hung = [],
-  supervisor = {}, controlIdleMs, testOptions = {}, rotorService, stationDevices,   external = [], deadExternal = [], audioInputs = {},   audioOutputs = {}, configured = null, centralOptions = {}
+  supervisor = {}, controlIdleMs, testOptions = {}, rotorService, stationDevices,   external = [], deadExternal = [], audioInputs = {},   audioOutputs = {}, configured = null, centralOptions = {}, models = {}
 } = {}) {
   const dir = tempDir();
   const radioIds = stations.flatMap(station => station.radios);
@@ -99,7 +99,7 @@ async function startCentral({
   const logs = [];
   const build = () => createCentral({
     configDir: dir, port: 0, interfaces: () => loopback(), log: text => logs.push(text), fork, controlIdleMs, rotorService, stationDevices,
-    radios: radioIds.map((id, index) => ({ id, index })).filter(({ id }) => !configured || configured.includes(id)).map(({ id, index }) => ({ ...(endpoints[id] ? { id, external: endpoints[id] } : { id, model: 1, path: `COM${index + 1}` }), ...(audioInputs[id] ? { audioInput: audioInputs[id] } : {}), ...(audioOutputs[id] ? { audioOutput: audioOutputs[id] } : {}) })),
+    radios: radioIds.map((id, index) => ({ id, index })).filter(({ id }) => !configured || configured.includes(id)).map(({ id, index }) => ({ ...(endpoints[id] ? { id, external: endpoints[id] } : { id, model: models[id] ?? 1, path: `COM${index + 1}` }), ...(audioInputs[id] ? { audioInput: audioInputs[id] } : {}), ...(audioOutputs[id] ? { audioOutput: audioOutputs[id] } : {}) })),
     supervisor: { backoffMinMs: 60_000, backoffMaxMs: 60_000, releasePtt: async () => true, ...supervisor },
     ...(testTxPermit ? { txPermit: () => OPEN_FIELDS } : {}), ...centralOptions
   });

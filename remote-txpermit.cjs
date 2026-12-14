@@ -24,6 +24,10 @@ function txPermit(input) {
   if (!Array.isArray(bands) || !bands.every(band => typeof band === "string") || !bands.includes(request?.band)) return refuse("Banda fuera del permiso.");
   const power = request?.powerW;
   if (!Number.isFinite(power) || power < 0 || !Number.isFinite(permission?.maxPowerW) || power > permission.maxPowerW) {
+    // RFPOWER could not be read, so the rated power is counted: say so instead of the generic text.
+    if (request?.powerUnknown === true && Number.isFinite(power) && power >= 0 && Number.isFinite(permission?.maxPowerW)) {
+      return refuse(`Potencia desconocida: se cuenta la nominal (${power} W), por encima del permiso (${permission.maxPowerW} W).`);
+    }
     return refuse("Potencia fuera del permiso.");
   }
 

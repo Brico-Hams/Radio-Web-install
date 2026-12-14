@@ -48,6 +48,7 @@ const { createLeaseIssuer } = require("./remote-lease.cjs");
 const { createControlTable } = require("./remote-control.cjs");
 const { groupsOf, createGroupTx } = require("./remote-resources.cjs");
 const { txPermit: evaluateTxPermit } = require("./remote-txpermit.cjs");
+const { loadCaps } = require("./remote-hamlib-caps.cjs");
 const { onLocalTx } = require("./remote-priority.cjs");
 const { CENTRAL_ROUTES, V2_PUBLIC_FIELDS } = require("./remote-v2-routes.cjs");
 const { createQslService, IMPORT_LIMIT_BYTES } = require("./remote-qsl.cjs");
@@ -1144,8 +1145,17 @@ function createCentral(options = {}) {
     } catch { return null; }
   }
 
+  // A receive-only backend (Hamlib declares no set_ptt) can never be keyed over CAT, whatever the administrator enabled.
+  // A model missing from the capabilities file is not blocked by this rule.
+  const hamlibCaps = (() => { try { return loadCaps(); } catch { return null; } })();
+  function noCatPtt(radioId) {
+    const model = configured.find(radio => radio.id === radioId)?.model;
+    return Number.isInteger(model) && hamlibCaps?.backends?.[String(model)]?.handlers?.set_ptt === false;
+  }
+
   // One evaluation of the permit for keying and for the audio hello. It reserves nothing: `groupResult` comes from the caller.
   function permitVerdict(clientId, operatorId, radioId, permission, entry, groupResult, wouldClaim = false) {
+    if (noCatPtt(radioId)) return "Este equipo no admite PTT por CAT.";
     const snapshot = info.get(radioId)?.snapshot;
     const rated = ratedPowerOf(radioId);
     const level = snapshot?.levels?.rfpower;
@@ -1153,7 +1163,7 @@ function createCentral(options = {}) {
       radio: reservedFields(radioId), groupShared: groupOf(radioId).length > 1, entry,
       client: { active: true, id: clientId, operatorId }, controlHolder: control.holder(radioId)?.clientId ?? (wouldClaim ? clientId : null),
       permission: { transmit: permission?.transmit, bands: (permission?.bands ?? []).map(band => band.name), maxPowerW: permission?.maxPowerW, transmitRemote: permission?.transmitRemote },
-      request: { band: bandName(permission, snapshot?.freq), powerW: rated === null ? null : Number.isFinite(level) ? level * rated : rated },
+      request: { band: bandName(permission, snapshot?.freq), powerW: rated === null ? null : Number.isFinite(level) ? level * rated : rated, ...(rated !== null && !Number.isFinite(level) ? { powerUnknown: true } : {}) },
       groupTx: groupResult,
       // The internal agent applies its own guards to the command itself.
       existingGuards: null
