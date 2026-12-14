@@ -80,7 +80,7 @@ function sessionRoutes(state = {}) {
   return {
     "POST /api/v2/session/challenge": (request, body, response) => json(response, 200, { challenge: "c".repeat(43), expiresInMs: 30_000 }),
     "POST /api/v2/session": (request, body, response) => {
-      if (state.failLogin) { json(response, 403, { error: "no" }); return; }
+      if (state.failLogin) { json(response, state.failStatus ?? 503, { error: "no" }); return; }
       state.logins += 1;
       json(response, 200, { token: state.token(), expiresInMs: state.expiresInMs ?? 600_000 });
     }
@@ -316,6 +316,23 @@ test("the session is renewed 2 minutes before it ends, once for parallel request
   clock += RETRY_AFTER_MS;
   state.failLogin = false;
   assert.notEqual(await client.session(id), parallel[0]);
+});
+
+test("a login refused with 403 is reported as a revoked client and is not retried in a loop", async t => {
+  const state = { failLogin: true, failStatus: 403 };
+  const agent = await fakeAgent(t, sessionRoutes(state));
+  let clock = 1_000_000;
+  const { client, keys, dir } = newClient(t, { now: () => clock });
+  const id = saveActive(client, keys, dir, agent);
+  const challenges = () => agent.seen.filter(item => item.route === "POST /api/v2/session/challenge").length;
+  await assert.rejects(client.session(id), { code: "CLIENT_REVOKED" });
+  assert.equal(challenges(), 1);
+  await assert.rejects(client.session(id), { code: "CLIENT_REVOKED" });
+  await assert.rejects(client.session(id), { code: "CLIENT_REVOKED" });
+  assert.equal(challenges(), 1, "no new attempt inside the waiting time");
+  clock += RETRY_AFTER_MS;
+  state.failLogin = false;
+  assert.ok(await client.session(id));
 });
 
 // ---- local server and proxy ----

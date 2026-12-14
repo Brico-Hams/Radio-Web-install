@@ -132,7 +132,8 @@
         if (!position && state.info.position === undefined) delete state.info.position;
         render();
       } catch (error) {
-        if (error?.status === 503 && error.message === "rotor_not_configured") { state.info = null; render(); return; }
+        // No rotor: the station says so (503) or the route is not offered at all (404, e.g. through a saved-station proxy).
+        if (error?.status === 404 || (error?.status === 503 && error.message === "rotor_not_configured")) { state.info = null; render(); return; }
         fail(error);
       }
     }

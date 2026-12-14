@@ -596,8 +596,7 @@ Softwareschutz ersetzt keine physischen Verriegelungen. Prüfe RX immer am Funkg
 ## Mehrbenutzer-Modus v2 (Phase 1, nur Empfang)
 
 Im Modus v2 können mehrere Operatoren, jeder mit eigenen Clients (Browser, Desktop oder Android), eine oder mehrere
-Stationen hören. **In Phase 1 ist TX immer aus**, auch wenn TX-Rechte vergeben oder eine Option eingeschaltet wird: Der
-Agent lehnt sie ab („TX no disponible en este modo.“). Stopps (PTT, Rotor, Zubehör) werden immer von jeder gültigen
+Stationen hören. **TX ist standardmäßig aus**: Sie funktioniert nur, wenn der Stationsinhaber sie für dieses Funkgerät aktiviert und dem Operator die Sendeerlaubnis erteilt hat; sonst lehnt der Agent sie ab („TX no disponible en este modo.“). Stopps (PTT, Rotor, Zubehör) werden immer von jeder gültigen
 Sitzung angenommen.
 
 - **Aktivierung.** Erfolgt am Stations-PC auf der lokalen Verwaltungsseite mit einer Administrator-PIN. Dabei wird eine

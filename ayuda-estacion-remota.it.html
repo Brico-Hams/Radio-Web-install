@@ -291,7 +291,7 @@ npm run build:station</code></pre>
 <tr><td>KISS TNC</td><td>rete · <code>Profile.kt</code></td><td>fonte in sospeso</td><td>nessun percorso audio</td><td>no</td></tr>
 </tbody></table></div>
 <h2 id="modo-multioperador-v2-fase-1-solo-recepcion">Modalità multioperatore v2 (fase 1, solo ricezione)</h2>
-<p>La modalità v2 permette a più operatori, ciascuno con i propri client (browser, desktop o Android), di ascoltare una o più stazioni. <strong>Nella fase 1 la TX è sempre spenta</strong>, anche se si danno permessi di TX o si attiva un’opzione: l’agente la rifiuta («TX no disponible en este modo.»). Gli arresti (PTT, rotore, accessori) sono sempre accettati da qualsiasi sessione valida.</p>
+<p>La modalità v2 permette a più operatori, ciascuno con i propri client (browser, desktop o Android), di ascoltare una o più stazioni. <strong>La TX è spenta per impostazione predefinita</strong>: funziona solo se il titolare della stazione l’ha attivata su quella radio e ha dato all’operatore il permesso di trasmettere; altrimenti l’agente la rifiuta («TX no disponible en este modo.»). Gli arresti (PTT, rotore, accessori) sono sempre accettati da qualsiasi sessione valida.</p>
 <ul>
 <li><strong>Attivazione.</strong> Si fa sul PC della stazione, nella pagina di amministrazione locale, con un PIN di amministratore. L’attivazione salva una copia, crea la stazione con l’apparato attuale e lascia la TX spenta.</li>
 <li><strong>I client attuali perdono l’accesso.</strong> Il token del proprietario e i link ospite della modalità precedente smettono di funzionare. Ogni client si registra di nuovo con un link monouso (scade in 5 minuti) e l’amministratore verifica sul PC che il numero di 6 cifre coincida con quello del client.</li>

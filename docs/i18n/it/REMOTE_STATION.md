@@ -596,8 +596,7 @@ Le protezioni software non sostituiscono gli interblocchi fisici. Verifica sempr
 ## Modalità multioperatore v2 (fase 1, solo ricezione)
 
 La modalità v2 permette a più operatori, ciascuno con i propri client (browser, desktop o Android), di ascoltare una o
-più stazioni. **Nella fase 1 la TX è sempre spenta**, anche se si danno permessi di TX o si attiva un’opzione: l’agente
-la rifiuta («TX no disponible en este modo.»). Gli arresti (PTT, rotore, accessori) sono sempre accettati da
+più stazioni. **La TX è spenta per impostazione predefinita**: funziona solo se il titolare della stazione l’ha attivata su quella radio e ha dato all’operatore il permesso di trasmettere; altrimenti l’agente la rifiuta («TX no disponible en este modo.»). Gli arresti (PTT, rotore, accessori) sono sempre accettati da
 qualsiasi sessione valida.
 
 - **Attivazione.** Si fa sul PC della stazione, nella pagina di amministrazione locale, con un PIN di amministratore.

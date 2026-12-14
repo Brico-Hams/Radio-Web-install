@@ -291,7 +291,7 @@ npm run build:station</code></pre>
 <tr><td>KISS TNC</td><td>red · <code>Profile.kt</code></td><td>pendiente de fuente</td><td>sin ruta de audio</td><td>no</td></tr>
 </tbody></table></div>
 <h2 id="modo-multioperador-v2-fase-1-solo-recepcion">Modo multioperador v2 (fase 1, solo recepción)</h2>
-<p>El modo v2 permite que varios operadores, cada uno con sus propios clientes (navegador, escritorio o Android), escuchen una o varias estaciones. <strong>En la fase 1 la TX está siempre apagada</strong>, aunque se den permisos de TX o se active una opción: el agente responde «TX no disponible en este modo». Las paradas (PTT, rotor, accesorios) se aceptan siempre desde cualquier sesión válida.</p>
+<p>El modo v2 permite que varios operadores, cada uno con sus propios clientes (navegador, escritorio o Android), escuchen una o varias estaciones. <strong>La TX está apagada por defecto</strong>: solo funciona si el titular de la estación la ha activado en esa radio y ha dado permiso de transmitir al operador; si no, el agente la rechaza («TX no disponible en este modo»). Las paradas (PTT, rotor, accesorios) se aceptan siempre desde cualquier sesión válida.</p>
 <ul>
 <li><strong>Activación.</strong> Se hace en el PC de la estación, en la página de administración local, con un PIN de administrador. Al activar se guarda una copia, se crea la estación con el equipo actual y la TX queda apagada.</li>
 <li><strong>Los clientes actuales pierden el acceso.</strong> El token del propietario y los enlaces de invitado del modo antiguo dejan de funcionar. Cada cliente se da de alta otra vez con un enlace de un solo uso (caduca en 5 minutos) y el administrador comprueba en el PC que el número de 6 cifras coincide con el del cliente.</li>

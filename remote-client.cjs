@@ -54,6 +54,7 @@ const MESSAGES = Object.freeze({
   STATION_NOT_ACTIVE: "This station is not active yet",
   ADDRESS_INVALID: "The address is not valid",
   SESSION_FAILED: "Could not open a session with the agent; try again in a few seconds",
+  CLIENT_REVOKED: "This client was removed by the station owner",
   CONTROL_HELD: "Another agent could not confirm the release of its radio"
 });
 const clientError = code => Object.assign(new Error(MESSAGES[code]), { code });
@@ -332,6 +333,8 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
     const message = sessionMessage({ challenge, clientId: station.clientId, agentId: station.agentId, spki: station.spki });
     const opened = await call(station, "POST", "/api/v2/session", { body: { challenge, clientId: station.clientId, signature: keys.sign(station.agentId, message) } });
     const { token, expiresInMs } = opened.json ?? {};
+    // The agent answers the same 403 to every refused login; for a saved, active station that means this client was removed.
+    if (opened.status === 403) throw clientError("CLIENT_REVOKED");
     if (opened.status !== 200 || typeof token !== "string" || !Number.isFinite(expiresInMs)) throw clientError("SESSION_FAILED");
     return { token, expiresAt: now() + expiresInMs };
   }
@@ -348,21 +351,22 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
     if (valid && time < entry.expiresAt - RENEW_BEFORE_MS) return entry.token;
     if (!entry.renewing && time - entry.failedAt < RETRY_AFTER_MS) {
       if (valid) return entry.token;
-      throw clientError("SESSION_FAILED");
+      throw clientError(entry.failedCode ?? "SESSION_FAILED");
     }
     if (!entry.renewing) {
       entry.renewing = openSession(station).then(fresh => {
-        Object.assign(entry, fresh, { failedAt: -Infinity });
+        Object.assign(entry, fresh, { failedAt: -Infinity, failedCode: undefined });
         return fresh.token;
       }, error => {
         entry.failedAt = now();
-        throw ["PIN_MISMATCH", "CERT_INVALID"].includes(error?.code) ? error : clientError("SESSION_FAILED");
+        entry.failedCode = error?.code === "CLIENT_REVOKED" ? "CLIENT_REVOKED" : undefined;
+        throw ["PIN_MISMATCH", "CERT_INVALID", "CLIENT_REVOKED"].includes(error?.code) ? error : clientError("SESSION_FAILED");
       }).finally(() => { entry.renewing = null; });
     }
     try {
       return await entry.renewing;
     } catch (error) {
-      if (valid && now() < entry.expiresAt && !["PIN_MISMATCH", "CERT_INVALID"].includes(error.code)) return entry.token;
+      if (valid && now() < entry.expiresAt && !["PIN_MISMATCH", "CERT_INVALID", "CLIENT_REVOKED"].includes(error.code)) return entry.token;
       throw error;
     }
   }

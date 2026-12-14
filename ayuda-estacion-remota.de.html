@@ -291,7 +291,7 @@ npm run build:station</code></pre>
 <tr><td>KISS TNC</td><td>Netzwerk · <code>Profile.kt</code></td><td>Quelle ausstehend</td><td>kein Audiopfad</td><td>nein</td></tr>
 </tbody></table></div>
 <h2 id="modo-multioperador-v2-fase-1-solo-recepcion">Mehrbenutzer-Modus v2 (Phase 1, nur Empfang)</h2>
-<p>Im Modus v2 können mehrere Operatoren, jeder mit eigenen Clients (Browser, Desktop oder Android), eine oder mehrere Stationen hören. <strong>In Phase 1 ist TX immer aus</strong>, auch wenn TX-Rechte vergeben oder eine Option eingeschaltet wird: Der Agent lehnt sie ab („TX no disponible en este modo.“). Stopps (PTT, Rotor, Zubehör) werden immer von jeder gültigen Sitzung angenommen.</p>
+<p>Im Modus v2 können mehrere Operatoren, jeder mit eigenen Clients (Browser, Desktop oder Android), eine oder mehrere Stationen hören. <strong>TX ist standardmäßig aus</strong>: Sie funktioniert nur, wenn der Stationsinhaber sie für dieses Funkgerät aktiviert und dem Operator die Sendeerlaubnis erteilt hat; sonst lehnt der Agent sie ab („TX no disponible en este modo.“). Stopps (PTT, Rotor, Zubehör) werden immer von jeder gültigen Sitzung angenommen.</p>
 <ul>
 <li><strong>Aktivierung.</strong> Erfolgt am Stations-PC auf der lokalen Verwaltungsseite mit einer Administrator-PIN. Dabei wird eine Sicherung gespeichert, die Station mit dem aktuellen Gerät angelegt und TX bleibt aus.</li>
 <li><strong>Bisherige Clients verlieren den Zugang.</strong> Das Besitzer-Token und die Gastlinks des alten Modus funktionieren nicht mehr. Jeder Client meldet sich mit einem Einmal-Link neu an (er läuft nach 5 Minuten ab), und der Administrator prüft am PC, dass die 6-stellige Nummer mit der des Clients übereinstimmt.</li>

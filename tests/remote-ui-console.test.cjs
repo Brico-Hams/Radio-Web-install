@@ -1,0 +1,72 @@
+"use strict";
+// Operator console copy and the revoked-client path of remote-ui.js, run against stubs (no browser, no station).
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const read = name => fs.readFileSync(path.join(__dirname, "..", name), "utf8");
+const catalog = require("../ui-translations.js");
+
+const OLD_TX_TEXT = "En el modo multioperador la transmisión no está disponible: solo se puede escuchar y controlar la radio.";
+const TX_TEXT = "La transmisión solo está disponible si el titular de la estación la ha activado en esa radio y te ha dado permiso de transmitir.";
+const REVOKED_TEXT = "Este equipo ha sido retirado por el titular de la estación. Para volver a conectarte pide una invitación nueva y vuelve a darte de alta.";
+
+test("the saved-stations page no longer says transmitting is impossible, and the new text is translated", () => {
+  const html = read("remote-client.html");
+  assert.ok(html.includes(TX_TEXT));
+  assert.ok(!html.includes(OLD_TX_TEXT));
+  assert.equal(catalog.find(row => row[0] === OLD_TX_TEXT), undefined);
+  const row = catalog.find(item => item[0] === TX_TEXT);
+  assert.ok(row && row.length === 4 && row.slice(1).every(value => value.trim()));
+});
+
+test("the multi-operator help no longer claims TX is impossible, and keeps the section anchor", () => {
+  for (const name of ["ayuda-estacion-remota.html", "ayuda-estacion-remota.en.html", "ayuda-estacion-remota.fr.html", "ayuda-estacion-remota.de.html", "ayuda-estacion-remota.it.html"]) {
+    const html = read(name);
+    assert.doesNotMatch(html, /TX está siempre apagada|TX is always off|TX est toujours coupée|TX immer aus|TX è sempre spenta/, name);
+    assert.match(html, /id="modo-multioperador-v2-fase-1-solo-recepcion"/, name);
+  }
+});
+
+test("a revoked client gets the instructions in the card and in the translations, never the raw code", () => {
+  const ui = read("remote-client-ui.js");
+  assert.ok(ui.includes(`CLIENT_REVOKED: "${REVOKED_TEXT}"`));
+  const row = catalog.find(item => item[0] === REVOKED_TEXT);
+  assert.ok(row && row.length === 4 && row.slice(1).every(value => value.trim()));
+});
+
+// The real api() / markRevoked() of the console.
+function consoleHarness(reply) {
+  const source = read("remote-ui.js");
+  const body = source.slice(source.indexOf("async function api("), source.indexOf("const command = body"));
+  const notices = [];
+  const view = { events: { closed: false, close() { this.closed = true; } }, revoked: false };
+  const stubs = {
+    fetch: async () => reply, radioRoute: route => route, token: "t", clientId: "c", view,
+    notify: text => notices.push(text), linkLost: () => notices.push("link-lost")
+  };
+  const names = Object.keys(stubs);
+  const parts = new Function(...names, `${body}\nreturn { api, markRevoked, REVOKED_TEXT };`)(...names.map(name => stubs[name]));
+  return { ...parts, notices, view };
+}
+
+test("the console shows the revoked text once, closes the event stream and stops its polls", async () => {
+  const reply = { ok: false, status: 502, json: async () => ({ error: "The client is revoked", code: "CLIENT_REVOKED" }) };
+  const h = consoleHarness(reply);
+  await assert.rejects(h.api("api/state"), error => error.message === REVOKED_TEXT && error.code === "CLIENT_REVOKED");
+  await assert.rejects(h.api("api/state"), { message: REVOKED_TEXT });
+  assert.equal(h.view.revoked, true);
+  assert.equal(h.view.events.closed, true, "no event stream reconnect");
+  assert.deepEqual(h.notices, ["link-lost", REVOKED_TEXT], "announced once");
+  const source = read("remote-ui.js");
+  assert.match(source.slice(source.indexOf("async function measureLatency")), /view\.revoked/);
+  assert.match(source.slice(source.indexOf("function watchLink")), /!view\.revoked/);
+});
+
+test("other errors keep their own message and do not mark the client revoked", async () => {
+  const h = consoleHarness({ ok: false, status: 502, json: async () => ({ error: "Could not connect to the agent", code: "CONNECT_FAILED" }) });
+  await assert.rejects(h.api("api/state"), { message: "Could not connect to the agent" });
+  assert.equal(h.view.revoked, false);
+  assert.deepEqual(h.notices, []);
+});

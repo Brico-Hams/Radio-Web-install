@@ -199,8 +199,24 @@
     });
     let body = null;
     try { body = await response.json(); } catch { /* empty body */ }
-    if (!response.ok) throw Object.assign(new Error(body?.error || `Error ${response.status}`), { status: response.status });
+    if (!response.ok) {
+      if (body?.code === "CLIENT_REVOKED") {
+        markRevoked();
+        throw Object.assign(new Error(REVOKED_TEXT), { status: response.status, code: body.code });
+      }
+      throw Object.assign(new Error(body?.error || `Error ${response.status}`), { status: response.status });
+    }
     return body;
+  }
+
+  // A revoked client must not keep retrying: the event stream is closed and the polls stop. The operator needs a new invitation.
+  const REVOKED_TEXT = "Este equipo ha sido retirado por el titular de la estación. Para volver a conectarte pide una invitación nueva y vuelve a darte de alta.";
+  function markRevoked() {
+    if (view.revoked) return;
+    view.revoked = true;
+    view.events?.close();
+    linkLost();
+    notify(REVOKED_TEXT);
   }
 
   const command = body => api("api/cmd", { method: "POST", body: JSON.stringify(body) });
@@ -448,14 +464,15 @@
 
   // Round trip of the heartbeat endpoint; any HTTP answer counts, only a network failure shows "--".
   async function measureLatency() {
-    if (!token || document.hidden) return;
+    if (!token || document.hidden || view.revoked) return;
     const started = performance.now();
     let ms = null;
     try {
-      await fetch(radioRoute("api/heartbeat"), {
+      const reply = await fetch(radioRoute("api/heartbeat"), {
         method: "POST", cache: "no-store", body: "{}", signal: AbortSignal.timeout(LATENCY_TIMEOUT_MS),
         headers: { Authorization: `Bearer ${token}`, "X-Client-Id": clientId, "Content-Type": "application/json" }
       });
+      if (reply.status === 502 && (await reply.json().catch(() => null))?.code === "CLIENT_REVOKED") { markRevoked(); return; }
       ms = Math.max(1, Math.round(performance.now() - started));
     } catch { /* link down: the event stream shows it */ }
     showLatency(view.linkUp ? ms : null);
@@ -856,9 +873,9 @@
       const voice = txAllowed() && audio.txSupported;
       if (voice) {
         audioNote("Permitir micrófono");
-        try { await ensureMic(); } catch {
+        try { await ensureMic(); } catch (error) {
           view.wantPtt = false;
-          audioNote("Micrófono no disponible");
+          audioNote(error?.name === "NotFoundError" ? "No se ha encontrado ningún micrófono." : "Para transmitir en voz hace falta un micrófono: permite el acceso al micrófono en el navegador.");
           return false;
         }
         audioNote("");
@@ -1892,7 +1909,7 @@
 
   // A blocked network can leave the stream open and silent with no error: drop it and open it again.
   function watchLink() {
-    if (view.aliveAt !== null && performance.now() - view.aliveAt > ALIVE_LIMIT_MS) { linkLost(); connectEvents(); }
+    if (!view.revoked && view.aliveAt !== null && performance.now() - view.aliveAt > ALIVE_LIMIT_MS) { linkLost(); connectEvents(); }
   }
 
   // CW goes through the radio's own keyer; the agent refuses it unless the operator enabled it there.

@@ -597,8 +597,7 @@ Software guards do not replace physical interlocks. Always check RX on the radio
 ## Multi-operator v2 mode (phase 1, receive only)
 
 v2 mode lets several operators, each with their own clients (browser, desktop or Android), listen to one or more
-stations. **In phase 1 TX is always off**, even if TX permissions are given or an option is turned on: the agent refuses it
-("TX no disponible en este modo."). Stops (PTT, rotor, accessories) are always accepted from any valid session.
+stations. **TX is off by default**: it only works if the station owner has enabled it on that radio and has given the operator permission to transmit; otherwise the agent refuses it ("TX no disponible en este modo."). Stops (PTT, rotor, accessories) are always accepted from any valid session.
 
 - **Activation.** Done on the station PC, on the local admin page, with an administrator PIN. Activation saves a backup,
   creates the station with the current radio and leaves TX off.

@@ -16,6 +16,7 @@
     ALREADY_ENROLLED: "Esta estación ya está guardada.",
     ADDRESS_INVALID: "La dirección no es válida. Usa una dirección de red local o un nombre .local.",
     SESSION_FAILED: "No se ha podido abrir la sesión con la estación.",
+    CLIENT_REVOKED: "Este equipo ha sido retirado por el titular de la estación. Para volver a conectarte pide una invitación nueva y vuelve a darte de alta.",
     STATION_NOT_ACTIVE: "La estación todavía no está activa."
   };
   const GENERIC = "No se ha podido completar la acción.";

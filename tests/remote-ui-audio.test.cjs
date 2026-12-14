@@ -286,12 +286,12 @@ test("task 5: the console asks for the microphone only at PTT, without processin
   assert.match(down, /Core\.voiceTx\(audio\.hello, windowKeying\)/);
   assert.match(down, /\.voice = true/);
   assert.match(source, /audio\.uplink\.stop\(\)/);
-  for (const text of ["Permitir micrófono", "Micrófono no disponible", "Transmitiendo"]) assert.ok(source.includes(`"${text}"`), text);
+  for (const text of ["Permitir micrófono", "Para transmitir en voz hace falta un micrófono: permite el acceso al micrófono en el navegador.", "No se ha encontrado ningún micrófono.", "Transmitiendo"]) assert.ok(source.includes(`"${text}"`), text);
 });
 
 test("task 5: microphone copy is translated and the socket close releases a voice PTT", () => {
   const catalog = require("../ui-translations.js");
-  for (const text of ["Permitir micrófono", "Micrófono no disponible", "Transmitiendo"]) {
+  for (const text of ["Permitir micrófono", "Para transmitir en voz hace falta un micrófono: permite el acceso al micrófono en el navegador.", "No se ha encontrado ningún micrófono.", "Transmitiendo"]) {
     const row = catalog.find(item => item[0] === text);
     assert.ok(row && row.length === 4 && row.slice(1).every(value => value.trim()), text);
   }
@@ -402,4 +402,37 @@ test("the console announces the notices through live regions", () => {
   const html = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "remote.html"), "utf8");
   assert.match(html, /id="notice"[^>]*role="alert"/);
   assert.match(html, /id="audio-note"[^>]*role="status"/);
+});
+
+// Real pttDown against stubs: a microphone that cannot be opened must tell the operator why and never key the radio.
+async function pttWithMicError(error) {
+  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "remote-ui.js"), "utf8");
+  const start = source.indexOf("async function pttDown");
+  const body = source.slice(start, source.indexOf("function pttSendOff"));
+  const sent = [];
+  const notes = [];
+  const view = { wantPtt: false, ptt: false, locked: false };
+  const stubs = {
+    view, vox: { isArmed: () => false, buttonPressed: () => false }, $: () => ({ disabled: false }), nextPress() {},
+    txAllowed: () => true, audio: { txSupported: true }, audioNote: text => notes.push(text),
+    ensureMic: async () => { throw error; }, command: async request => { sent.push(request); }, notify() {}
+  };
+  const names = Object.keys(stubs);
+  const pttDown = new Function(...names, `${body}\nreturn pttDown;`)(...names.map(name => stubs[name]));
+  const keyed = await pttDown();
+  return { keyed, view, sent, notes };
+}
+
+test("voice PTT without microphone access explains what to do and stays released", async () => {
+  const denied = await pttWithMicError(Object.assign(new Error("denied"), { name: "NotAllowedError" }));
+  assert.equal(denied.keyed, false);
+  assert.equal(denied.view.wantPtt, false);
+  assert.deepEqual(denied.sent, [], "no ptt order is sent");
+  assert.equal(denied.notes.at(-1), "Para transmitir en voz hace falta un micrófono: permite el acceso al micrófono en el navegador.");
+  const missing = await pttWithMicError(Object.assign(new Error("none"), { name: "NotFoundError" }));
+  assert.equal(missing.notes.at(-1), "No se ha encontrado ningún micrófono.");
+  assert.deepEqual(missing.sent, []);
+  const other = await pttWithMicError(new TypeError("no mediaDevices"));
+  assert.equal(other.notes.at(-1), "Para transmitir en voz hace falta un micrófono: permite el acceso al micrófono en el navegador.");
+  assert.equal(other.view.wantPtt, false);
 });

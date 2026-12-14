@@ -597,9 +597,7 @@ Les gardes logicielles ne remplacent pas des verrouillages physiques. Vérifiez 
 ## Mode multi-opérateur v2 (phase 1, réception seule)
 
 Le mode v2 permet à plusieurs opérateurs, chacun avec ses propres clients (navigateur, ordinateur ou Android), d’écouter
-une ou plusieurs stations. **En phase 1, la TX est toujours coupée**, même si des permissions de TX sont données ou si
-une option est activée : l’agent la refuse
-(« TX no disponible en este modo. »). Les arrêts (PTT, rotor, accessoires) sont
+une ou plusieurs stations. **La TX est coupée par défaut** : elle ne fonctionne que si le titulaire de la station l’a activée sur cette radio et a donné à l’opérateur l’autorisation d’émettre ; sinon l’agent la refuse (« TX no disponible en este modo. »). Les arrêts (PTT, rotor, accessoires) sont
 toujours acceptés depuis n’importe quelle session valide.
 
 - **Activation.** Elle se fait sur le PC de la station, dans la page d’administration locale, avec un PIN

@@ -599,8 +599,7 @@ Las guardas por software no sustituyen enclavamientos fisicos. Comprueba siempre
 ## Modo multioperador v2 (fase 1, solo recepción)
 
 El modo v2 permite que varios operadores, cada uno con sus propios clientes (navegador, escritorio o Android), escuchen
-una o varias estaciones. **En la fase 1 la TX está siempre apagada**, aunque se den permisos de TX o se active una
-opción: el agente responde «TX no disponible en este modo». Las paradas (PTT, rotor, accesorios) se aceptan siempre desde
+una o varias estaciones. **La TX está apagada por defecto**: solo funciona si el titular de la estación la ha activado en esa radio y ha dado permiso de transmitir al operador; si no, el agente la rechaza («TX no disponible en este modo»). Las paradas (PTT, rotor, accesorios) se aceptan siempre desde
 cualquier sesión válida.
 
 - **Activación.** Se hace en el PC de la estación, en la página de administración local, con un PIN de administrador. Al

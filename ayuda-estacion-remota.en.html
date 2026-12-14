@@ -291,7 +291,7 @@ npm run build:station</code></pre>
 <tr><td>KISS TNC</td><td>network · <code>Profile.kt</code></td><td>pending a source</td><td>no audio path</td><td>no</td></tr>
 </tbody></table></div>
 <h2 id="modo-multioperador-v2-fase-1-solo-recepcion">Multi-operator v2 mode (phase 1, receive only)</h2>
-<p>v2 mode lets several operators, each with their own clients (browser, desktop or Android), listen to one or more stations. <strong>In phase 1 TX is always off</strong>, even if TX permissions are given or an option is turned on: the agent refuses it (&quot;TX no disponible en este modo.&quot;). Stops (PTT, rotor, accessories) are always accepted from any valid session.</p>
+<p>v2 mode lets several operators, each with their own clients (browser, desktop or Android), listen to one or more stations. <strong>TX is off by default</strong>: it only works if the station owner has enabled it on that radio and has given the operator permission to transmit; otherwise the agent refuses it (&quot;TX no disponible en este modo.&quot;). Stops (PTT, rotor, accessories) are always accepted from any valid session.</p>
 <ul>
 <li><strong>Activation.</strong> Done on the station PC, on the local admin page, with an administrator PIN. Activation saves a backup, creates the station with the current radio and leaves TX off.</li>
 <li><strong>Current clients lose access.</strong> The owner token and the guest links of the old mode stop working. Each client enrolls again with a one-time link (it expires in 5 minutes) and the administrator checks on the PC that the 6-digit number matches the client&#39;s.</li>
