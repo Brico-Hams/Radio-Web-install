@@ -195,7 +195,8 @@ test("in normal use no request can ever key a radio", LIMIT, withEnv({ ...THREE_
   for (const id of ["s1r1", "s1r2", "s2r1"]) assert.deepEqual(keyingLines(env.radio(id)), []);
 }));
 
-test("a release whose RX confirmation fails leaves the radio blocked and key-ups are refused until the administrator unlocks it", LIMIT, withEnv(SHARED_TX, async env => {
+// No client sends heartbeats here: the child's own 1 s heartbeat cut-off would release the PTT before the release under test.
+test("a release whose RX confirmation fails leaves the radio blocked and key-ups are refused until the administrator unlocks it", LIMIT, withEnv({ ...SHARED_TX, testOptions: { heartbeatTimeoutMs: 60_000 } }, async env => {
   const rig = env.radio("s1r1");
   assert.equal((await env.ptt(env.a, "s1r1")).status, 200);
   rig.stuckPtt = true;

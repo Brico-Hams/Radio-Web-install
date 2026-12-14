@@ -278,8 +278,11 @@ test("PTT off is not delayed by meter polling", async () => {
   const rig = await fakeRigctld();
   rig.rawDelay = 120;
   const { cmd, call, cleanup } = await startAgent(rig, { radioCat: ftx1(), rawIdleMs: 60, meterMs: 20, txLimitSeconds: 60 });
+  let stopBeat = () => {};
   try {
     await cmd({ cmd: "ptt", value: true });
+    // Without a heartbeat the agent itself releases the PTT after HEARTBEAT_TIMEOUT_MS (1 s) and the meter reads stop: that is what timed out under load.
+    stopBeat = keepAlive(call);
     await waitFor(() => rig.log.filter(line => line === "W RM4; ;").length >= 2, 30_000);
     const mark = rig.log.length;
     const released = await cmd({ cmd: "ptt", value: false });
@@ -295,7 +298,7 @@ test("PTT off is not delayed by meter polling", async () => {
     assert.ok(readsBeforeStop <= 1, `${readsBeforeStop} meter reads went out before PTT off`);
     assert.deepEqual(after.slice(firstStop, off + 1).filter(line => /^W RM\d; ;$/.test(line)), [], "no meter read between the stop steps");
     assert.equal((await call("GET", "/api/state")).json.ptt, false);
-  } finally { await cleanup(); await rig.close(); }
+  } finally { stopBeat(); await cleanup(); await rig.close(); }
 });
 
 test("radios without a cat override expose Hamlib meters as they come, and SWR protection uses swrLimit", async () => {
@@ -590,14 +593,17 @@ test("a meter read stuck during the tune never blocks the TX meters of the next 
 
 test("the tune notice reports the last raw SWR read while transmitting, not the one after RX", async () => {
   const rig = await atasRig();
-  rig.raw.RM6 = () => (rig.tuning ? "RM6070000;" : "RM6000000;");
+  // Count what the radio answered while still tuning: a second answer proves the agent processed the first one.
+  const served = { swr: 0, tuning: 0 };
+  rig.raw.RM6 = () => { if (rig.tuning) served.swr += 1; return rig.tuning ? "RM6070000;" : "RM6000000;"; };
+  rig.raw.RI0 = () => { if (rig.tuning) served.tuning += 1; return rig.tuning ? "RI00000100;" : "RI00000000;"; };
   const { cmd, call, state, cleanup } = await startAgent(rig, atasOptions({ meterMs: 50 }));
   let stopBeat = () => {};
   try {
     stopBeat = keepAlive(call);
     assert.equal((await cmd({ cmd: "tune" })).status, 200);
     await waitFor(async () => typeof (await state()).tx?.swr === "number", 3000);
-    await sleep(150);
+    await waitFor(() => served.swr >= 2 && served.tuning >= 2, 5000);
     rig.tuning = false;
     await waitFor(async () => (await state()).notice?.text.includes("Sintonía terminada"));
     assert.match((await state()).notice.text, /ROE bruta 70\/255/);

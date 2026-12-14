@@ -19,6 +19,7 @@ const BANDS = [{ name: "40m", minHz: 7_000_000, maxHz: 7_300_000 }];
 let central = null;
 let port = 0;
 const pids = {};
+const exits = {};
 const stationIds = {};
 
 // Creates the access file with both stations on the first start; a restart reuses the folder as it is.
@@ -57,6 +58,8 @@ const commands = {
       // they do on Linux and macOS: the lost IPC channel is the thing under test.
       const child = childProcess.fork(TEST_ENTRY, rebuilt, { serialization: "advanced", execArgv: [], detached: true });
       pids[radioId] = child.pid;
+      // Stamped before the central's own exit handler runs: when the central learns a child died is what starts its release.
+      child.once("exit", () => { exits[radioId] = Date.now(); });
       return child;
     };
     central = createCentral({
@@ -86,6 +89,7 @@ const commands = {
   states: () => Object.fromEntries(STATIONS.flatMap(station => station.radios).map(id => [id, central.stateOf(id)])),
   freqs: () => Object.fromEntries(STATIONS.flatMap(station => station.radios).map(id => [id, central.snapshotOf(id)?.freq ?? null])),
   pids: () => ({ ...pids }),
+  exits: () => ({ ...exits }),
   exit: async () => { try { await central?.close(); } finally { setImmediate(() => process.exit(0)); } return true; }
 };
 

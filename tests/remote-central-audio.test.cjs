@@ -12,7 +12,9 @@ const withEnv = (options, body) => async () => {
   try { await body(env); } finally { await env.cleanup(); }
 };
 const frameText = message => message.binary.subarray(5).toString();
-const nextFrame = ws => ws.next(message => message.binary !== undefined, 4000);
+// Waits for an event to happen (a frame, a close); a loaded machine only makes it later, so the limit is generous.
+const EVENT_WAIT_MS = 30_000;
+const nextFrame = ws => ws.next(message => message.binary !== undefined, EVENT_WAIT_MS);
 // A client that may listen to one radio of the first station only.
 const limitedClient = env => {
   const client = env.addClient(null);
@@ -41,10 +43,10 @@ test("a client has one audio stream in the whole central: a new one replaces the
   const first = await env.openAudio(env.a, "s1r1");
   await nextFrame(first);
   const second = await env.openAudio(env.a, "s2r1");
-  assert.equal(await first.waitClose(4000), 4408);
+  assert.equal(await first.waitClose(EVENT_WAIT_MS), 4408);
   assert.match(frameText(await nextFrame(second)), /^s2r1:/);
   const again = await env.openAudio(env.a, "s2r1");
-  assert.equal(await second.waitClose(4000), 4408);
+  assert.equal(await second.waitClose(EVENT_WAIT_MS), 4408);
   assert.equal(again.status, 101);
   // Another client is not affected.
   const other = await env.openAudio(env.b, "s1r1");
@@ -125,7 +127,7 @@ test("audio from a non-holder is dropped", LIMIT, withEnv(VOICE_ENV, async env =
   assert.equal(JSON.parse((await refused(other)).text).type, "tx_refused");
   const holder = await env.openAudio(env.a, "s1r1");
   holder.send(uplink(1, "mine"));
-  await waitFor(() => env.sinkWrites.s1r1?.includes("mine"), 4000);
+  await waitFor(() => env.sinkWrites.s1r1?.includes("mine"), EVENT_WAIT_MS);
   await sleep(300);
   assert.deepEqual(env.sinkWrites.s1r1, ["mine"]);
 }));
@@ -135,7 +137,7 @@ test("audio after release is dropped", LIMIT, withEnv(VOICE_ENV, async env => {
   assert.equal((await env.ptt(env.a, "s1r1", true, { voice: true })).status, 200);
   const holder = await env.openAudio(env.a, "s1r1");
   holder.send(uplink(1, "before"));
-  await waitFor(() => env.sinkWrites.s1r1?.includes("before"), 4000);
+  await waitFor(() => env.sinkWrites.s1r1?.includes("before"), EVENT_WAIT_MS);
   assert.equal((await env.ptt(env.a, "s1r1", false)).status, 200);
   holder.send(uplink(2, "after"));
   assert.equal(JSON.parse((await refused(holder)).text).type, "tx_refused");
@@ -152,7 +154,7 @@ test("holder's frames reach the playback sink in order", LIMIT, withEnv(VOICE_EN
   assert.equal(holder.hello.tx.voice, true);
   const expected = Array.from({ length: 12 }, (_, index) => `v${index}`);
   expected.forEach((text, index) => holder.send(uplink(index, text)));
-  await waitFor(() => env.sinkWrites.s1r1?.length === expected.length, 4000);
+  await waitFor(() => env.sinkWrites.s1r1?.length === expected.length, EVENT_WAIT_MS);
   assert.deepEqual(env.sinkWrites.s1r1, expected);
 }));
 
