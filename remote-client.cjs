@@ -40,7 +40,8 @@ const PROXY_ROUTES = Object.freeze(new Set([
   "GET /api/state", "GET /api/events", "GET /api/config", "GET /api/me", "GET /api/radios", "POST /api/heartbeat", "GET /api/foxsdr/status",
   "GET /api/qso", "POST /api/qso", "POST /api/qso/import", "GET /api/qso.adif",
   "GET /api/cw/memories", "POST /api/cw/memories",
-  "GET /api/spectrum", "GET /api/ftx", "POST /api/ftx", "POST /api/ftx/tx", "GET /api/rotor", "POST /api/cmd", "POST /api/rotor", "POST /api/devices/cmd", "GET /api/v2/stations", "POST /api/v2/control/release"
+  "GET /api/spectrum", "GET /api/ftx", "POST /api/ftx", "POST /api/ftx/tx", "GET /api/rotor", "POST /api/cmd", "POST /api/rotor", "POST /api/devices/cmd", "GET /api/v2/stations", "POST /api/v2/control/release",
+  "GET /api/settings", "GET /api/settings/value", "POST /api/settings"
 ]));
 // Orders that take a radio: before one goes to another agent, the previous agent must confirm the release.
 const CONTROL_ROUTES = Object.freeze(new Set(["POST /api/cmd", "POST /api/rotor", "POST /api/devices/cmd", "POST /api/ftx/tx"]));
@@ -576,7 +577,12 @@ function createRemoteClient({ dir, keys, connect = connectPinned, connectRelay =
     if (isEvents && request.headers.authorization === undefined && params.getAll("token").length === 1) supplied = params.get("token");
     if (!localKey(supplied)) { send(response, 403, { error: "Not allowed" }); return; }
 
-    const upstreamPath = radioPath(parts, params);
+    let upstreamPath = radioPath(parts, params);
+    // A settings read names its item; only that parameter, checked, goes along with the radio.
+    if (upstreamPath && route === "GET /api/settings/value") {
+      const id = params.get("id") || "";
+      upstreamPath = /^[A-Za-z0-9:_.-]{1,80}$/.test(id) ? `${upstreamPath}${upstreamPath.includes("?") ? "&" : "?"}id=${encodeURIComponent(id)}` : null;
+    }
     if (!upstreamPath) { send(response, 400, { error: "Invalid radio" }); return; }
 
     let body = Buffer.alloc(0);

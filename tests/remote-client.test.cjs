@@ -465,6 +465,31 @@ test("the proxy forwards the FT8 send and the rotor read, and the FT8 send takes
   assert.equal(rotor.json.error, "rotor_not_configured");
 });
 
+test("the proxy forwards the Radio tab settings routes, keeps only a checked item id, and a settings write does not take control", async t => {
+  const agent = await fakeAgent(t, {
+    ...sessionRoutes(),
+    "GET /api/settings": (request, body, response) => json(response, 200, { settings: [] }),
+    "GET /api/settings/value": (request, body, response) => json(response, 200, { ok: true, url: request.url }),
+    "POST /api/settings": (request, body, response) => json(response, 403, { error: "Toma el control del equipo para cambiar ajustes." })
+  });
+  const { client, keys, dir } = newClient(t);
+  const id = saveActive(client, keys, dir, agent);
+  const { local, key } = await localServer(t, client);
+  assert.equal((await local("GET", `/remote-client/${id}/api/settings?radio=ftx-1`, { key })).status, 200);
+  const value = await local("GET", `/remote-client/${id}/api/settings/value?id=hl%3AL%3AAF&radio=ftx-1`, { key });
+  assert.equal(value.status, 200);
+  assert.match(value.json.url, /radio=ftx-1/);
+  assert.match(value.json.url, /id=hl%3AL%3AAF/);
+  assert.equal((await local("GET", `/remote-client/${id}/api/settings/value?id=bad%20id&radio=ftx-1`, { key })).status, 400);
+  const write = await local("POST", `/remote-client/${id}/api/settings?radio=ftx-1`, { key, body: { id: "hl:L:AF", value: "0.5" } });
+  assert.equal(write.status, 403);
+  assert.equal(write.json.error, "Toma el control del equipo para cambiar ajustes.");
+  // Not a control order: a command to another agent is not blocked by it.
+  const other = await fakeAgent(t, { ...sessionRoutes(), "POST /api/cmd": (request, body, response) => json(response, 200, { ok: true }) });
+  const idOther = saveActive(client, keys, dir, other);
+  assert.equal((await local("POST", `/remote-client/${idOther}/api/cmd`, { key, body: { cmd: "freq", value: 7_100_000 } })).status, 200);
+});
+
 test("an events stream through the proxy stays open for a minute with its keep-alives", { timeout: 120_000 }, async t => {
   const agent = await fakeAgent(t, {
     ...sessionRoutes(),
