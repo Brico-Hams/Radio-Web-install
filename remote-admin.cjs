@@ -113,7 +113,8 @@ const MESSAGES = Object.freeze({
   PERMISSION_INVALID: "El permiso no es válido",
   TX_POWER_REQUIRED: "Un permiso para transmitir necesita una potencia máxima (W) entre 0 y 10000",
   TX_INVALID: "La petición de transmisión no es válida",
-  TX_POWER_INVALID: "Indica la potencia nominal de la radio en vatios (mayor que 0 y hasta 10000)",
+  TX_POWER_INVALID: "Indica la potencia máxima de salida de la radio en vatios (mayor que 0 y hasta 10000)",
+  TX_POWER_BELOW_MAX: "La potencia indicada es menor que la máxima conocida de este modelo: indica la potencia máxima de la radio, no un límite (los límites se fijan por operador)",
   TX_CONFIRMATIONS_MISSING: "Para activar la TX hay que marcar las confirmaciones de límite de tiempo de TX y de accesos remotos",
   TX_INTERLOCK_REQUIRED: "Esta radio comparte antena o amplificador: hay que confirmar el bloqueo físico",
   RADIO_NOT_FOUND: "La radio no existe en esta estación",
@@ -779,6 +780,8 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       if (!isObject(confirmations) || Object.keys(confirmations).some(key => !["tot", "interlock", "noForwarding"].includes(key)) ||
           Object.values(confirmations).some(value => typeof value !== "boolean")) throw adminError("TX_INVALID");
       if (typeof ratedPowerW !== "number" || !Number.isFinite(ratedPowerW) || ratedPowerW <= 0 || ratedPowerW > 10_000) throw adminError("TX_POWER_INVALID");
+      const knownMax = controller.access?.()?.central?.admin?.knownMaxPowerW?.(body.radioId);
+      if (Number.isFinite(knownMax) && ratedPowerW < knownMax) throw adminError("TX_POWER_BELOW_MAX");
       if (confirmations.tot !== true || confirmations.noForwarding !== true) throw adminError("TX_CONFIRMATIONS_MISSING");
       const stamp = new Date(now()).toISOString();
       try {

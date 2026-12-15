@@ -262,7 +262,8 @@
     const power = el("input", undefined, { type: "number", id: powerId, min: "1", max: "10000", step: "any" });
     if (entry?.tx.ratedPowerW) power.value = String(entry.tx.ratedPowerW);
     const powerRow = el("div");
-    powerRow.append(el("label", "Potencia nominal (W)", { for: powerId }), power);
+    powerRow.append(el("label", "Potencia máxima de la radio (W)", { for: powerId }), power,
+      el("p", "Es la potencia máxima de salida de la radio, no un límite. Los límites se fijan por operador."));
     panel.append(powerRow);
     const boxes = {};
     for (const [key, text] of [

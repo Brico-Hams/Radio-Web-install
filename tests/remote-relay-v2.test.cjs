@@ -45,7 +45,7 @@ async function recordingProxy(port) {
 async function withRelay(env, { tap = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "radicodex-relay2-"));
   const dataFile = path.join(dir, "relay.json");
-  const relay = createRelay({ dataFile, port: 0, listen: "127.0.0.1" });
+  const relay = createRelay({ dataFile, port: 0, listen: "127.0.0.1", maxConnectionsPerIp: 1000, maxSessions: 1000 });
   const { port: relayPort } = await relay.start();
   const agentId = env.central.store.data().agentId;
   const secret = addStation(dataFile, agentId);
@@ -151,6 +151,52 @@ test("dropping the relay releases the PTT", LIMIT, withRelayEnv({ permission: { 
 }));
 
 const freePort = () => new Promise(resolve => { const probe = net.createServer().listen(0, "127.0.0.1", () => { const { port } = probe.address(); probe.close(() => resolve(port)); }); });
+
+test("removing transmitRemote while keyed through the relay stops the transmission", LIMIT, withRelayEnv({ permission: { ...CAN_TX, transmitRemote: true } }, async (env, link) => {
+  enableTx(env);
+  assert.equal((await env.claim(env.a, "s1r1")).status, 200);
+  assert.equal((await env.cmd({ cmd: "ptt", value: true, window: WINDOW, press: 1 }, env.a, { radio: "s1r1" })).status, 200);
+  await waitFor(() => env.radio("s1r1").ptt === 1);
+  const beat = setInterval(() => { env.call("POST", "/api/heartbeat?radio=s1r1", { token: env.a.token, body: { window: WINDOW, press: 1 } }).catch(() => {}); }, 300);
+  try {
+    await sleep(1500);
+    assert.equal(env.radio("s1r1").ptt, 1, "still keyed while the permit holds");
+    env.central.store.setPermission(env.a.operatorId, env.stationIds.s1, { radios: ["s1r1"], listen: true, control: true, ...CAN_TX, transmitRemote: false });
+    await waitFor(() => env.radio("s1r1").ptt === 0, 4000);
+  } finally { clearInterval(beat); }
+}));
+
+test("flooding the public routes through the relay from one source does not lock out a registered relayed client", LIMIT, withRelayEnv({}, async (env, link) => {
+  const challenge = clientId => env.call("POST", "/api/v2/session/challenge", { body: { clientId } });
+  let limited = 0;
+  for (let i = 0; i < 45; i += 1) { try { if ((await challenge(`unknown-${i}`)).status === 429) limited += 1; } catch (error) { if (/429/.test(error.message)) limited += 1; else throw error; } }
+  assert.ok(limited > 0, "the anonymous relay bucket does limit the flood");
+  const reply = await challenge(env.a.id);
+  assert.equal(reply.status, 200, reply.text);
+  assert.equal(typeof reply.json.challenge, "string");
+}));
+
+test("the relay link caps data requests that were not upgraded", LIMIT, async () => {
+  const { createRelayLink } = require("../remote-relay-link.cjs");
+  const dataRequests = [];
+  let control = null;
+  const server = http.createServer();
+  server.on("upgrade", (request, socket) => {
+    if (request.url.endsWith("/data/") || request.url.includes("/data/")) { dataRequests.push(request.url); return; }
+    socket.write("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: radicodex-tunnel/1\r\n\r\n");
+    control = socket;
+  });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  const link = createRelayLink({ address: `127.0.0.1:${server.address().port}`, secret: "s".repeat(32), stationId: "st1", onChannel: socket => socket.destroy() });
+  link.start();
+  try {
+    await waitFor(() => control !== null, 5000);
+    control.write(Array.from({ length: 200 }, (_, i) => `OPEN sess${i}\n`).join(""));
+    await waitFor(() => dataRequests.length >= 64, 5000);
+    await sleep(500);
+    assert.equal(dataRequests.length, 64);
+  } finally { link.close(); control?.destroy(); server.closeAllConnections?.(); server.close(); }
+});
 
 test("the LAN host is unreachable, so the client enrols and logs in through the relay", LIMIT, async () => {
   const env = await startCentral(ONE_RADIO);
@@ -290,3 +336,4 @@ test("changing or removing the relay switches TX off; bad input and missing auth
     assert.equal(env.central.admin.relayConnected(), false);
   } finally { await page.close(); await env.cleanup(); }
 });
+

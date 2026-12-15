@@ -560,11 +560,11 @@ test("the add-radio route needs a session and CSRF, rejects bad bodies and dupli
 
 const TX_ROUTE = "/api/admin/radios/tx";
 
-async function txPage(t, extra = {}) {
+async function txPage(t, extra = {}, central = undefined) {
   const env = await startV2({});
   t.after(() => env.cleanup());
   await admin.setPin(env.configDir, PIN);
-  const controller = { status: () => ({ running: true }), stop: async () => {}, access: () => ({ auth: env.agent.auth, store: env.agent.store, spki: env.spki, agentId: env.agentId, address: env.agent.server.address() }), ...extra };
+  const controller = { status: () => ({ running: true }), stop: async () => {}, access: () => ({ auth: env.agent.auth, store: env.agent.store, spki: env.spki, agentId: env.agentId, address: env.agent.server.address(), ...(central ? { central } : {}) }), ...extra };
   const adm = await startAdmin(t, { configDir: env.configDir, controller });
   const session = await adm.login(PIN);
   const send = (method, route, body) => adm.call(method, route, { body, cookie: session.cookie, csrf: session.csrf });
@@ -612,6 +612,20 @@ test("the TX route needs the admin session and CSRF, validates the body in Spani
   assert.equal(tx.confirmations.interlock, null, "an unchecked box stays unconfirmed");
   for (const key of ["tot", "noForwarding"]) assert.ok(Date.parse(tx.confirmations[key]) >= before - 1000 && Date.parse(tx.confirmations[key]) <= Date.now() + 1000, key);
   assert.equal(env.agent.store.data().audit.some(entry => entry.event === "radio-tx"), true);
+});
+
+test("a radio with a known maximum output refuses a lower typed power; an unknown model accepts it", async t => {
+  const known = { value: 100 };
+  const { send, store, stationId } = await txPage(t, {}, { admin: { knownMaxPowerW: () => known.value } });
+  const body = { stationId, radioId: "main", enabled: true, ratedPowerW: 10, confirmations: { tot: true, interlock: false, noForwarding: true } };
+  const refused = await send("POST", TX_ROUTE, body);
+  assert.deepEqual([refused.status, refused.json.code], [400, "TX_POWER_BELOW_MAX"]);
+  assert.match(refused.json.error, /máxima/);
+  assert.equal(store.radioTx(stationId, "main").enabled, false);
+  assert.equal((await send("POST", TX_ROUTE, { ...body, ratedPowerW: 100 })).status, 200);
+  assert.equal((await send("POST", TX_ROUTE, { stationId, radioId: "main", enabled: false })).status, 200);
+  known.value = null;
+  assert.equal((await send("POST", TX_ROUTE, body)).status, 200, "unknown maximum keeps today's behaviour");
 });
 
 test("a grouped radio needs the interlock confirmation, and disabling switches TX off for the admin", async t => {

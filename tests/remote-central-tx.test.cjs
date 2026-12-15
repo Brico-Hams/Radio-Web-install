@@ -112,8 +112,39 @@ test("without its own rig maximum the operator's lower power limit still refuses
   enableTx(env, 10);
   const reply = await env.ptt(env.a, "s1r1");
   assert.equal(reply.status, 403, JSON.stringify(reply.json));
-  assert.equal(reply.json.error, "Potencia fuera del permiso.");
+  // Before the first power read the rated power counts (unknown power); after it, the read value: both refuse.
+  assert.match(reply.json.error, /^Potencia (fuera del permiso\.|desconocida: se cuenta la nominal \(\d+ W\), por encima del permiso \(\d+ W\)\.)$/);
   assert.deepEqual(keyingLines(env.radio("s1r1")), []);
+}));
+
+// The catalog knows the model's maximum output: an owner-typed rated power below it cannot make the same fraction look like fewer watts.
+test("a catalog model's known maximum is the floor of the rated power: 10 W typed on a 100 W rig does not let a 10 W permit key", LIMIT, withEnv({ permission: { ...CAN_TX, maxPowerW: 10 }, profiles: { s1r1: "icom-ic-7300" }, ...NO_RIG_MAX }, async env => {
+  enableTx(env, 10);
+  const reply = await env.ptt(env.a, "s1r1");
+  assert.equal(reply.status, 403, JSON.stringify(reply.json));
+  assert.match(reply.json.error, /^Potencia (fuera del permiso\.|desconocida: se cuenta la nominal \(\d+ W\), por encima del permiso \(\d+ W\)\.)$/);
+  assert.deepEqual(keyingLines(env.radio("s1r1")), []);
+  assert.equal(env.central.admin.knownMaxPowerW("s1r1"), 100);
+}));
+
+test("a model with no known maximum (no profile) keeps the typed rated power", LIMIT, withEnv({ permission: { ...CAN_TX, maxPowerW: 10 }, ...NO_RIG_MAX }, async env => {
+  assert.equal(env.central.admin.knownMaxPowerW("s1r1"), null);
+  enableTx(env, 10);
+  assert.equal((await env.ptt(env.a, "s1r1")).status, 200);
+  assert.equal((await env.ptt(env.a, "s1r1", false)).status, 200);
+}));
+
+test("lowering the operator's maxPowerW while keyed stops the transmission within the 250 ms loop", LIMIT, withEnv({ permission: CAN_TX }, async env => {
+  enableTx(env);
+  assert.equal((await env.ptt(env.a, "s1r1")).status, 200);
+  await waitFor(() => env.radio("s1r1").ptt === 1);
+  const beat = setInterval(() => { env.call("POST", "/api/heartbeat?radio=s1r1", { token: env.a.token, body: { window: WINDOW, press: 1 } }).catch(() => {}); }, 300);
+  try {
+    await sleep(1500);
+    assert.equal(env.radio("s1r1").ptt, 1, "still keyed while the permit holds");
+    env.central.store.setPermission(env.a.operatorId, env.stationIds.s1, { radios: ["s1r1"], listen: true, control: true, ...CAN_TX, maxPowerW: 10 });
+    await waitFor(() => env.radio("s1r1").ptt === 0, 4000);
+  } finally { clearInterval(beat); }
 }));
 
 test("switching TX off in the store stops a keyed radio and closes the agent", LIMIT, withEnv({ permission: CAN_TX }, async env => {
@@ -341,12 +372,14 @@ const withFtx = (options, body) => async () => {
     ...ONE_RADIO, permission: CAN_TX, audioOutputs: { s1r1: "Fake out" }, centralOptions: { ftxClock: clock },
     ...options, testOptions: { fakeTxSink: true, ftxTimeScale: 200, ...options?.testOptions }
   });
-  try { await body(env, clock); } finally { await env.cleanup(); }
+  try { await body(env, clock); } finally { clearInterval(env.beatTimer); await env.cleanup(); }
 };
-// Takes control and keeps an event stream open, as the console does.
+// Takes control, keeps an event stream open and the client heartbeat going, as the console does.
 const arm = async env => {
   assert.equal((await env.claim(env.a, "s1r1")).status, 200);
-  return env.openEvents(env.a, "s1r1");
+  const events = await env.openEvents(env.a, "s1r1");
+  env.beatTimer = setInterval(() => { env.call("POST", "/api/heartbeat?radio=s1r1", { token: env.a.token }).catch(() => {}); }, 300);
+  return events;
 };
 const sendFtx = (env, body = FTX_BODY, client = env.a) => env.call("POST", "/api/ftx/tx?radio=s1r1", { token: client.token, body });
 const keyedCount = env => keyingLines(env.radio("s1r1")).filter(line => /^T 1/.test(line)).length;
@@ -496,6 +529,31 @@ test("a keyed transmission is kept alive by the central and is released at once 
   await waitFor(() => env.radio("s1r1").ptt === 0, 5000);
   assert.equal(keyedCount(env), 1);
   assert.deepEqual(env.pcmEnds.s1r1.at(-1), true);
+}));
+
+test("a keyed transmission stops within about 2 s when the client stops heartbeating, with its event stream still open", LIMIT, withFtx({ testOptions: { ftxTimeScale: 0.01 } }, async (env, clock) => {
+  enableTx(env);
+  await arm(env);
+  assert.equal((await sendFtx(env)).status, 202);
+  clock.advance(27_000);
+  await waitFor(() => env.radio("s1r1").ptt === 1, 8000);
+  clearInterval(env.beatTimer);
+  const lapsed = Date.now();
+  await waitFor(() => env.radio("s1r1").ptt === 0, 5000);
+  assert.ok(Date.now() - lapsed < 3500, `stopped after ${Date.now() - lapsed} ms`);
+  assert.equal(keyedCount(env), 1);
+}));
+
+test("a pending transmission is never keyed when the client was not heartbeating", LIMIT, withFtx({}, async (env, clock) => {
+  enableTx(env);
+  await arm(env);
+  assert.equal((await sendFtx(env)).status, 202);
+  clearInterval(env.beatTimer);
+  await sleep(2000);
+  clock.advance(27_000);
+  await sleep(600);
+  assert.deepEqual(keyingLines(env.radio("s1r1")), []);
+  assert.equal(env.radio("s1r1").ptt, 0);
 }));
 
 // ---- release racing a key-down that is still on its way ----

@@ -569,7 +569,8 @@ function createRemoteAgent(options = {}) {
   const identity = access ? access.identity : useTls ? remoteTls.ensure(configDir) : null;
   const radioId = options.radioId ?? config.radioId;
   // In the radio role the radio's rated power is the administrator's value sent by the central; unknown stays the rig maximum.
-  const txRatedW = perm => (radioRole && Number.isFinite(perm?.ratedPowerW) && perm.ratedPowerW > 0 ? perm.ratedPowerW : rigMaxW);
+  // Never below the declared rig maximum: a smaller rated power would make the same RFPOWER fraction look like fewer watts.
+  const txRatedW = perm => (radioRole && Number.isFinite(perm?.ratedPowerW) && perm.ratedPowerW > 0 ? Math.max(perm.ratedPowerW, Number.isFinite(rigMaxW) ? rigMaxW : 0) : rigMaxW);
   // The measured watts (PC read) over the rated power; without them, the Hamlib fraction as before.
   const txPowerFraction = ratedW => (Number.isFinite(rfpowerW) && Number.isFinite(ratedW) && ratedW > 0 ? rfpowerW / ratedW : rig.levels.rfpower);
   const rigMaxW = options.rigMaxPowerW ?? config.rigMaxPowerW;
@@ -1669,6 +1670,10 @@ function createRemoteAgent(options = {}) {
     const permission = owner === null ? null : radioCallers.get(owner);
     if (!permission) return false;
     if (permission.transmit !== true) return true;
+    // A lowered power limit also takes effect during the transmission (unreadable power is left to the key-time check).
+    const ratedW = txRatedW(permission);
+    const fraction = txPowerFraction(ratedW);
+    if (Number.isFinite(permission.maxPowerW) && Number.isFinite(ratedW) && ratedW > 0 && Number.isFinite(fraction) && fraction > Math.min(1, permission.maxPowerW / ratedW) + 1e-9) return true;
     return permission.bands.length > 0 && Number.isFinite(rig.freq) && !permission.bands.some(band => rig.freq >= band.minHz && rig.freq <= band.maxHz);
   }
 

@@ -26,6 +26,8 @@ function validateRadio(radio, where) {
     if (!isText(radio.nativeProtocol)) fail("hamlibModel null exige nativeProtocol");
   } else if (!isModel(radio.hamlibModel)) fail("hamlibModel debe ser un entero");
   for (const key of ["nativeProtocol", "hamlibNote"]) if (radio[key] !== undefined && !isText(radio[key])) fail(`${key} no valido`);
+  // maxPowerW: the model's rated maximum output, used as a floor for the owner-typed rated power.
+  if (radio.maxPowerW !== undefined && (!Number.isFinite(radio.maxPowerW) || radio.maxPowerW <= 0 || radio.maxPowerW > 10_000)) fail("maxPowerW no valido");
   if (radio.civAddress !== undefined && !CIV_ADDRESS.test(radio.civAddress)) fail("civAddress no valido");
   if (!Array.isArray(radio.links) || !radio.links.length || radio.links.some(link => !LINKS.includes(link))) fail("links no validos");
   if (!Array.isArray(radio.bands) || !radio.bands.length || radio.bands.some(band => !isText(band))) fail("bands no validas");

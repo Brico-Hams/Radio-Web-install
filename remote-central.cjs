@@ -386,7 +386,8 @@ function createSupervisor({
     if (!message || typeof message !== "object") return;
     record.lastMsgAt = now();
     record.seen = true;
-    if (message.type === "state") record.idleRx = message.state === "rx" && message.ptt === false && message.agentTx === false;
+    // An idle-RX state can have been composed before the child handled the latest order, so one arriving within hungMs of an order is not trusted.
+    if (message.type === "state") record.idleRx = message.state === "rx" && message.ptt === false && message.agentTx === false && !(record.lastOrderAt !== undefined && record.lastMsgAt - record.lastOrderAt < hungMs);
     if (message.type === "rigctld") {
       if (!record.cfg.external && Number.isSafeInteger(message.pid) && message.pid > 1) {
         entries = entries.filter(entry => !(entry.kind === "rigctld" && entry.radioId === record.cfg.id));
@@ -577,7 +578,7 @@ function createSupervisor({
   function send(radioId, message) {    const record = records.get(radioId);
     if (!record?.child || record.state === "offline" || record.child.connected === false) return false;
     // Any order may key the radio: the idle-RX allowance is dropped until the child's next state message.
-    if (message?.type !== "stop") record.idleRx = false;
+    if (message?.type !== "stop") { record.idleRx = false; record.lastOrderAt = now(); }
     try { record.child.send(message); return true; } catch { return false; }
   }
 
@@ -1041,6 +1042,7 @@ function createCentral(options = {}) {
   const admin = {
     applyRelay: () => applyRelay(),
     relayConnected: () => relayLink?.connected() === true,
+    knownMaxPowerW: radioId => knownMaxPowerOf(radioId),
     radios: () => [...stationOf].map(([radioId, station]) => {
       const holder = control.holder(radioId);
       const { resources, isolated } = store.radioResources(station.id, radioId);
@@ -1166,12 +1168,38 @@ function createCentral(options = {}) {
     relayLink.start();
   }
 
+  // Relayed clients all arrive from the relay, so they cannot share an address bucket: a registered client has its own
+  // bucket, and everything else (unknown ids, enrolments, junk) shares one that can never starve a registered client.
+  const relayBuckets = new Map();
+  const RELAY_LIMIT = 30;
+  const RELAY_WINDOW_MS = 60_000;
+  const RELAY_MAX_BUCKETS = 1024;
+  function relayAllow(key) {
+    const time = authNow();
+    const recent = list => list.filter(at => !(time - at >= RELAY_WINDOW_MS));
+    if (!relayBuckets.has(key) && relayBuckets.size >= RELAY_MAX_BUCKETS) {
+      for (const [name, list] of relayBuckets) if (!recent(list).length) relayBuckets.delete(name);
+      if (relayBuckets.size >= RELAY_MAX_BUCKETS) key = "anonymous";
+    }
+    const list = recent(relayBuckets.get(key) ?? []);
+    const allowed = list.length < RELAY_LIMIT;
+    if (allowed) list.push(time);
+    relayBuckets.set(key, list);
+    return allowed;
+  }
+
   async function handlePublic(request, response, route) {
-    if (!publicLimiter.allow(relayed.has(request.socket) ? "0.0.0.0" : request.socket.remoteAddress)) { send(response, 429, { error: "Demasiadas peticiones." }); return; }
+    const isRelayed = relayed.has(request.socket);
+    if (!isRelayed && !publicLimiter.allow(request.socket.remoteAddress)) { send(response, 429, { error: "Demasiadas peticiones." }); return; }
     let body;
     try { body = await readJson(request); } catch (error) { send(response, error.status || 400, { error: error.status ? error.message : "Cuerpo no valido." }); return; }
     const fields = V2_PUBLIC_FIELDS[route];
     if (!hasExactly(body, fields) || fields.some(field => typeof body[field] !== "string")) { send(response, 400, { error: "Cuerpo no valido." }); return; }
+    if (isRelayed) {
+      let known = false;
+      try { known = typeof body.clientId === "string" && !!store.getClient(body.clientId); } catch { /* unknown */ }
+      if (!relayAllow(known ? `client:${body.clientId}` : "anonymous")) { send(response, 429, { error: "Demasiadas peticiones." }); return; }
+    }
     try {
       let result;
       if (route === "POST /api/v2/enroll/start") result = auth.startEnroll(body);
@@ -1200,11 +1228,18 @@ function createCentral(options = {}) {
   const bandName = (permission, freq) => (Number.isFinite(freq) ? permission?.bands?.find(band => freq >= band.minHz && freq <= band.maxHz)?.name ?? null : null);
 
   // The radio's rated power, set by the administrator. A test that injects the TX fields keeps the fixed rig maximum.
+  // The catalog's maximum output for the radio's profile is a floor: an owner who types less cannot make the watts look smaller.
+  function knownMaxPowerOf(radioId) {
+    const profile = configured.find(radio => radio.id === radioId)?.profile;
+    const value = profile ? findRadio(profile)?.maxPowerW : undefined;
+    return Number.isFinite(value) && value > 0 ? value : null;
+  }
   function ratedPowerOf(radioId) {
     if (typeof txFields === "function") return rigMaxPowerW;
     try {
       const tx = store.radioTx(stationOf.get(radioId)?.id, radioId);
-      return tx.enabled === true && Number.isFinite(tx.ratedPowerW) && tx.ratedPowerW > 0 ? tx.ratedPowerW : null;
+      if (tx.enabled !== true || !Number.isFinite(tx.ratedPowerW) || tx.ratedPowerW <= 0) return null;
+      return Math.max(tx.ratedPowerW, knownMaxPowerOf(radioId) ?? 0);
     } catch { return null; }
   }
 
@@ -1255,8 +1290,21 @@ function createCentral(options = {}) {
   // Radios whose agent holds an open verdict from this central.
   const openVerdicts = new Set();
 
+  // Radios already being stopped because the permit no longer holds, so the 250 ms loop does not stack stops.
+  const permitStops = new Set();
   // When the administrator switches a radio's TX off (or its configuration changes), the agent is told to close and anything it keyed is stopped.
+  // A keyed radio is also judged again with the full permit every cycle: a lowered maxPowerW or a removed transmitRemote stops it.
   function closeDisabledTx() {
+    for (const [radioId, session] of [...txSessions]) {
+      if (permitStops.has(radioId) || reservedFields(radioId).adminTxEnabled !== true) continue;
+      if (!reserved.has(radioId) && info.get(radioId)?.agentTx !== true) continue;
+      let refusal;
+      try { refusal = txRefusalFor(session.clientId, session.operatorId, radioId, session.entry); } catch { refusal = "error"; }
+      if (refusal === null) continue;
+      log(`Transmisión detenida en el equipo ${radioId}: el permiso ya no la autoriza.`);
+      permitStops.add(radioId);
+      stopRadio(radioId).then(reply => { if (reply.status !== 200) holdUnconfirmed(radioId); }).catch(() => holdUnconfirmed(radioId)).finally(() => permitStops.delete(radioId));
+    }
     for (const radioId of [...openVerdicts]) {
       if (reservedFields(radioId).adminTxEnabled === true) continue;
       openVerdicts.delete(radioId);
@@ -1291,11 +1339,15 @@ function createCentral(options = {}) {
   const ftxClock = options.ftxClock ?? { now: Date.now, setTimeout: (fn, ms) => { const timer = setTimeout(fn, ms); timer.unref?.(); return timer; }, clearTimeout };
   const ftxSessions = new Map();
   const FTX_BACKSTOP_MS = 3000;
+  // The client's own heartbeat (1 s) must keep arriving: the central's heartbeats to the agent say nothing about the operator.
+  const FTX_CLIENT_BEAT_MS = 1500;
+  const clientBeatAt = new Map();
 
   function ftxClientAlive(radioId, session) {
     const permission = permissionOf(session.clientId, radioId);
     return control.holder(radioId)?.clientId === session.clientId && control.holder(radioId)?.controlGen === session.controlGen &&
-      permission?.control === true && permission.transmit === true && streamCount(session.clientId) > 0;
+      permission?.control === true && permission.transmit === true && streamCount(session.clientId) > 0 &&
+      monotonic() - (clientBeatAt.get(session.clientId) ?? -Infinity) < FTX_CLIENT_BEAT_MS;
   }
 
   function ftxClear(radioId, session) {
@@ -1668,6 +1720,7 @@ function createCentral(options = {}) {
         const startsAt = ftxTx.nextSlotStart(ftxClock.now(), parsed.mode, parsed.slot);
         const session = { ...parsed, clientId, who: { operatorId: who.operatorId }, entry, controlGen: holder.controlGen, phase: "pending", cancelled: false, timer: null };
         ftxSessions.set(radioId, session);
+        clientBeatAt.set(clientId, monotonic());
         session.timer = ftxClock.setTimeout(() => { ftxKey(radioId, session).catch(() => ftxClear(radioId, session)); }, Math.max(0, startsAt - ftxClock.now()));
         send(response, 202, { ok: true, mode: parsed.mode, slot: parsed.slot, audioHz: parsed.audioHz, startsAt: new Date(startsAt).toISOString() });
         return;
@@ -1698,6 +1751,7 @@ function createCentral(options = {}) {
         try { const text = await readBody(request); body = text === "" ? undefined : JSON.parse(text); } catch { send(response, 400, { error: "Cuerpo no valido." }); return; }
         const holder = control.holder(radioId);
         if (holder && holder.clientId !== clientId) { send(response, 409, { error: "Otro operador tiene el control." }); return; }
+        clientBeatAt.set(clientId, monotonic());
         relay(await call({ route, body }));
         return;
       }

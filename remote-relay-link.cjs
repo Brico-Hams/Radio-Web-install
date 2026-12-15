@@ -36,13 +36,22 @@ function createRelayLink({ address, secret, stationId, onChannel, log = () => {}
     return request;
   }
 
+  // Data requests still waiting for the relay to upgrade them; a flood of OPEN lines cannot open unbounded requests.
+  const MAX_PENDING_DATA = 64;
+  let pendingData = 0;
+
   function openData(sessionId) {
-    if (closed || !SESSION_ID.test(sessionId)) return;
+    if (closed || !SESSION_ID.test(sessionId) || pendingData >= MAX_PENDING_DATA) return;
+    pendingData += 1;
+    let waiting = true;
+    const settle = () => { if (waiting) { waiting = false; pendingData -= 1; } };
     const request = open(`/data/${sessionId}`);
     request.setTimeout(10_000, () => request.destroy());
     request.on("error", () => {});
+    request.on("close", settle);
     request.on("response", reply => reply.resume());
     request.on("upgrade", (reply, socket, head) => {
+      settle();
       request.setTimeout(0);
       socket.setTimeout(0);
       socket.setNoDelay(true);

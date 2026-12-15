@@ -654,6 +654,19 @@ test("any order sent to a child drops idleRx at once: silent after a ptt order, 
   h.cleanup();
 });
 
+test("a stale idle-RX state arriving right after an order does not restore the idle allowance", async () => {
+  const released = [];
+  const h = harness({ hungMs: 300, idleHungMs: 5000, backoffMinMs: 5000, backoffMaxMs: 5000, releasePtt: async () => { released.push(true); return true; }, radios: [{ id: "r1", external: "127.0.0.1:4540" }] });
+  await h.sup.start();
+  h.forks[0].say({ type: "state", state: "rx", ptt: false, agentTx: false });
+  assert.ok(h.sup.send("r1", { type: "cmd", id: "c1", cmd: "ptt", value: true }));
+  h.forks[0].say({ type: "state", state: "rx", ptt: false, agentTx: false });
+  assert.ok(await until(() => h.forks[0].killed.length === 1, 2000), "still judged with hungMs, not the idle limit");
+  assert.equal(released.length, 1);
+  await h.sup.stop();
+  h.cleanup();
+});
+
 test("a keyed agent silent past hungMs is still killed, after the PTT release", async () => {
   const released = [];
   const h = harness({ hungMs: 300, idleHungMs: 5000, backoffMinMs: 5000, backoffMaxMs: 5000, releasePtt: async () => { released.push(true); return true; }, radios: [{ id: "r1", external: "127.0.0.1:4540" }] });

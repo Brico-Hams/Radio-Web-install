@@ -76,6 +76,9 @@ class RemoteShackActivity : LocalizedActivity() {
         private const val RETRY_MS = 15_000L
         private const val LAN_PROBE_MS = 1_500
         private const val CONTROL_EXPIRY_MS = RemoteControlHold.CONTROL_EXPIRY_MS
+        internal const val BLANK_PAGE = "about:blank"
+        /** While bridged, the page is replaced before the loopback port is freed; direct stations keep their page. */
+        internal fun pageToLoadOnPause(bridged: Boolean): String? = if (bridged) BLANK_PAGE else null
         /** Tests only. */
         internal var keysForTest: DeviceKeys? = null
         internal var transportForTest: RemoteTransportV2? = null
@@ -560,6 +563,8 @@ class RemoteShackActivity : LocalizedActivity() {
 
             override fun onPageFinished(view: WebView, url: String?) {
                 if (view !== web) return
+                // The blank page loaded on pause never receives a session.
+                if (url == BLANK_PAGE) return
                 pageLoaded = true
                 if (current is RemoteAgentV2) deliverSession(view, current)
             }
@@ -660,6 +665,8 @@ class RemoteShackActivity : LocalizedActivity() {
         web?.evaluateJavascript("window.dispatchEvent(new Event('radicodex-release'))", null)
         // The console stops any rotor motion on pagehide; a paused WebView may not fire it, so ask for it explicitly.
         web?.evaluateJavascript("window.dispatchEvent(new Event('pagehide'))", null)
+        // The bridge port is about to be freed: the page must not keep reconnecting to it with the session token.
+        pageToLoadOnPause(bridge != null)?.let { blank -> pageLoaded = false; web?.loadUrl(blank) }
         web?.onPause()
         stopRenewing()
         closeBridge()
