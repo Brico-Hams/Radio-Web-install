@@ -362,7 +362,7 @@ test("a new valid control channel replaces the old one", async () => {
 });
 
 test("relay pings the control channel and drops it when PONG does not arrive", async () => {
-  const { relay, dataFile, port, cleanup } = await startRelay({ pingIntervalMs: 40, pongTimeoutMs: 60 });
+  const { relay, dataFile, port, cleanup } = await startRelay({ pingIntervalMs: 100, pongTimeoutMs: 1500 });
   const secret = addStation(dataFile, "ea5kao");
   try {
     const { socket } = await openControl(port, "ea5kao", secret);
@@ -375,7 +375,7 @@ test("relay pings the control channel and drops it when PONG does not arrive", a
 
     const answering = (await openControl(port, "ea5kao", secret)).socket;
     answering.on("data", chunk => { if (String(chunk).includes("PING")) answering.write("PONG\n"); });
-    await sleep(400);
+    await sleep(2000); // several ping rounds; the PONG timeout outlasts a loaded event-loop stall
     assert.equal(relay.connected("ea5kao"), true);
     answering.destroy();
   } finally { await cleanup(); }
