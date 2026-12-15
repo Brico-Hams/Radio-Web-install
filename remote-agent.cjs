@@ -810,17 +810,24 @@ function createRemoteAgent(options = {}) {
       relay: { configured: Boolean(relayConfig), connected: relayState.connected }
     };
     if (!v2) return view;
-    // Receive only, whatever the local settings or the permissions say.
     const readOnly = (list, name) => (list[name] ? { ...list, [name]: { ...list[name], set: false } } : list);
+    const amplifier = { ...view.accessories.amplifier, operateAllowed: false };
+    // A v2 agent without a central stays receive only.
+    if (!radioRole) {
+      return {
+        ...view,
+        txEnabled: false,
+        cw: { ...view.cw, enabled: false },
+        caps: { ...view.caps, tune: false, level: readOnly(view.caps.level, "RFPOWER"), func: readOnly(view.caps.func, "TUNER") },
+        accessories: { amplifier, tuner: { ...view.accessories.tuner, supported: false } }
+      };
+    }
+    // Behind the central, power is never changed remotely. Tune, the tuner function and CW are shown as the radio supports them:
+    // the central's per-client verdict (txEnabled/txReason) decides whether they can be used, and CW keeps the agent's own switch.
     return {
       ...view,
-      txEnabled: false,
-      cw: { ...view.cw, enabled: false },
-      caps: { ...view.caps, tune: false, level: readOnly(view.caps.level, "RFPOWER"), func: readOnly(view.caps.func, "TUNER") },
-      accessories: {
-        amplifier: { ...view.accessories.amplifier, operateAllowed: false },
-        tuner: { ...view.accessories.tuner, supported: false }
-      }
+      caps: { ...view.caps, level: readOnly(view.caps.level, "RFPOWER") },
+      accessories: { amplifier, tuner: view.accessories.tuner }
     };
   }
 
@@ -903,6 +910,7 @@ function createRemoteAgent(options = {}) {
   }
 
   let txBegins = 0;
+  let permitRatedW = null;
   function setRigPtt(on, { keepLog = false } = {}) {
     // Any PTT edge starts a fresh meter generation so a read left over from the previous transmission cannot block or pollute this one.
     if (on !== rig.ptt) { pttEpoch += 1; meterGen += 1; meterBusy = false; for (const key of Object.keys(extraMeters)) delete extraMeters[key]; }
@@ -914,11 +922,13 @@ function createRemoteAgent(options = {}) {
       meterCycle = 0;
       const pct = rig.levels.rfpower;
       const setW = Number.isFinite(rfpowerW) ? rfpowerW : null;
+      // The permit's rated power (the administrator's, behind the central) is what the central used for the watts.
+      const loggedRatedW = Number.isFinite(permitRatedW) && permitRatedW > 0 ? permitRatedW : rigMaxW;
       txBegins += 1;
       txLog.begin({
         operator: ownerActive() ? ownerLabel : "local", radio: radioId, freq: rig.freq,
-        powerPct: setW !== null && rigMaxW > 0 ? round3(setW / rigMaxW) : Number.isFinite(pct) ? pct : null,
-        powerW: setW !== null ? setW : Number.isFinite(pct) && rigMaxW ? Math.round(pct * rigMaxW * 10) / 10 : null,
+        powerPct: setW !== null && loggedRatedW > 0 ? round3(setW / loggedRatedW) : Number.isFinite(pct) ? pct : null,
+        powerW: setW !== null ? setW : Number.isFinite(pct) && loggedRatedW ? Math.round(pct * loggedRatedW * 10) / 10 : null,
         location: ownerActive() ? txLocation : null
       });
       setImmediate(pollTxMeters);
@@ -2264,6 +2274,7 @@ function createRemoteAgent(options = {}) {
     const closed = keys ? gateRefusal() : null;
     if (closed) { send(response, closed.status, closed.body); return; }
     if (command.error) { send(response, command.status || 400, { error: command.error }); return; }
+    if (keys) permitRatedW = txRatedW(permissionOf(clientId)) ?? null;
     const refusal = keys
       ? remoteOps.guestTxRefusal(permissionOf(clientId), { freq: txFreq(), rfpower: txPowerFraction(txRatedW(permissionOf(clientId))), rigMaxW: txRatedW(permissionOf(clientId)) })
       : remoteOps.guestCommandRefusal({ transmit: false }, command);

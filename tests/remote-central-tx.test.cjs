@@ -321,6 +321,93 @@ test("old RX confirmation does not hide an unmarked offline group member", LIMIT
   assert.equal(state.json.txReason, "Recurso del grupo no disponible para transmitir.");
 } }));
 
+let keyPress = 9000;
+const keyCmd = (env, body, client = env.a) => env.cmd({ ...body, window: WINDOW, press: ++keyPress }, client, { radio: "s1r1" });
+
+test("tune and CW go through the TX permit: refused with TX disabled or without transmit permission, nothing keyed", LIMIT, withEnv({ permission: { ...CAN_TX, transmit: false }, testOptions: { cwEnabled: true } }, async env => {
+  assert.equal((await env.claim(env.a, "s1r1")).status, 200);
+  for (const body of [{ cmd: "tune" }, { cmd: "cw", text: "CQ", wpm: 20, slot: 5 }]) {
+    const closed = await keyCmd(env, body);
+    assert.equal(closed.status, 403, JSON.stringify(closed.json));
+    assert.equal(closed.json.error, "TX no activada por el administrador para este equipo.");
+  }
+  enableTx(env);
+  for (const body of [{ cmd: "tune" }, { cmd: "cw", text: "CQ", wpm: 20, slot: 5 }]) {
+    const noPermit = await keyCmd(env, body);
+    assert.equal(noPermit.status, 403, JSON.stringify(noPermit.json));
+  }
+  assert.deepEqual(keyingLines(env.radio("s1r1")), []);
+  assert.deepEqual(txEvents(env), []);
+}));
+
+test("tune and CW with TX enabled and a permit are keyed and logged like PTT", LIMIT, withEnv({ permission: CAN_TX, testOptions: { cwEnabled: true } }, async env => {
+  enableTx(env);
+  assert.equal((await env.claim(env.a, "s1r1")).status, 200);
+  await waitFor(() => env.central.stateOf("s1r1") === "rx" && Number.isFinite(env.central.snapshotOf("s1r1")?.freq), 30_000);
+  const snapshot = env.central.snapshotOf("s1r1");
+  assert.equal(snapshot.caps.tune, true, "the published caps keep tune");
+  assert.equal(snapshot.cw.enabled, true, "CW keeps the agent's own switch");
+  assert.equal(snapshot.caps.level.RFPOWER.set, false, "power stays read only");
+  const cw = await keyCmd(env, { cmd: "cw", text: "CQ", wpm: 20, slot: 5 });
+  assert.notEqual(cw.status, 403, JSON.stringify(cw.json));
+  await waitFor(() => txEvents(env).some(entry => entry.event === "tx-start"));
+  await env.cmd({ cmd: "cwstop" }, env.a, { radio: "s1r1" });
+  await env.ptt(env.a, "s1r1", false);
+  await waitFor(() => txEvents(env).filter(entry => entry.event === "tx-end").length >= 1);
+  const tune = await keyCmd(env, { cmd: "tune" });
+  assert.notEqual(tune.status, 403, JSON.stringify(tune.json));
+  assert.ok(txEvents(env).filter(entry => entry.event === "tx-start").length >= 1);
+}));
+
+const helloClock = agingClock();
+test("audio hello allows an idle isolated radio whose RX confirmation is old, and a later tx message follows the verdict", LIMIT, withEnv({ permission: CAN_TX, centralOptions: { monotonic: helloClock.monotonic } }, async env => {
+  enableTx(env);
+  await waitFor(() => env.central.stateOf("s1r1") === "rx" && Number.isFinite(env.central.snapshotOf("s1r1")?.freq), 30_000);
+  // Connected before taking control: refused until the client holds it, then told without reconnecting.
+  const early = await env.openAudio(env.a, "s1r1");
+  assert.equal(early.hello.tx.allowed, false);
+  assert.equal(early.hello.tx.reason, "Hace falta ser el cliente activo con el control.");
+  assert.equal((await env.claim(env.a, "s1r1")).status, 200);
+  const granted = JSON.parse((await early.next(message => message.text?.includes('"type":"tx"'))).text);
+  assert.equal(granted.tx.allowed, true, JSON.stringify(granted));
+  early.close?.();
+
+  helloClock.age(60_000);
+  const ws = await env.openAudio(env.a, "s1r1");
+  assert.equal(ws.hello.tx.allowed, true, JSON.stringify(ws.hello));
+  assert.deepEqual(keyingLines(env.radio("s1r1")), []);
+  // The owner switching TX off reaches the connected client too.
+  env.central.store.disableRadioTx(env.stationIds.s1, "s1r1", "test");
+  const off = JSON.parse((await ws.next(message => message.text?.includes('"type":"tx"'))).text);
+  assert.equal(off.tx.allowed, false);
+  assert.equal(off.tx.reason, "TX no activada por el administrador para este equipo.");
+  ws.close?.();
+}));
+
+const helloGroupClock = agingClock();
+test("audio hello still refuses when a group member is transmitting", LIMIT, sharedGroup({ centralOptions: { monotonic: helloGroupClock.monotonic }, body: async env => {
+  await waitFor(() => env.central.stateOf("s1r2") === "rx" && Number.isFinite(env.central.snapshotOf("s1r2")?.freq), 30_000);
+  assert.equal((await env.claim(env.a, "s1r1")).status, 200);
+  assert.equal((await env.ptt(env.b, "s1r2")).status, 200);
+  await waitFor(() => env.central.stateOf("s1r2") === "tx");
+  helloGroupClock.age(60_000);
+  const ws = await env.openAudio(env.a, "s1r1");
+  assert.equal(ws.hello.tx.allowed, false);
+  assert.equal(ws.hello.tx.reason, "Recurso del grupo no disponible para transmitir.");
+  ws.close?.();
+} }));
+
+const helloOfflineClock = agingClock();
+test("audio hello still refuses when a group member's state is unknown", LIMIT, sharedGroup({ hung: ["s1r2"], centralOptions: { monotonic: helloOfflineClock.monotonic }, body: async env => {
+  await waitFor(() => env.central.stateOf("s1r2") === "offline", 15_000);
+  assert.equal((await env.claim(env.a, "s1r1")).status, 200);
+  helloOfflineClock.age(60_000);
+  const ws = await env.openAudio(env.a, "s1r1");
+  assert.equal(ws.hello.tx.allowed, false);
+  assert.equal(ws.hello.tx.reason, "Recurso del grupo no disponible para transmitir.");
+  ws.close?.();
+} }));
+
 test("a blocked group member keeps txEnabled false", LIMIT, sharedGroup({ body: async env => {
   await waitFor(() => env.central.stateOf("s1r2") === "rx", 30_000);
   env.central.control.restoreBlocked("s1r2");
@@ -625,6 +712,33 @@ test("a key-down already written is followed by the un-key as the very next radi
 
 // The FTX-1 raw-CAT path publishes the PC watts: with an SPA-1 the Hamlib fraction saturates at 1.0, so the permit uses the watts.
 const FTX1 = { profiles: { s1r1: "yaesu-ftx-1" } };
+test("the agent's TX log records the watts the permit used when the PC read is unavailable (no rig maximum of its own)", LIMIT, withEnv({ permission: CAN_TX, ...FTX1, ...NO_RIG_MAX }, async env => {
+  env.radio("s1r1").raw.PC = "garbage;";
+  env.radio("s1r1").levels.RFPOWER = 0.1;
+  enableTx(env, 100);
+  await waitFor(() => env.radio("s1r1").log.includes("W PC; ;") && env.central.snapshotOf("s1r1")?.levels?.rfpower === 0.1, 10_000);
+  assert.equal((await env.ptt(env.a, "s1r1")).status, 200);
+  assert.equal((await env.ptt(env.a, "s1r1", false)).status, 200);
+  const file = require("node:path").join(env.dir, "remote-txlog.jsonl");
+  await waitFor(() => require("node:fs").existsSync(file) && require("node:fs").readFileSync(file, "utf8").trim() !== "");
+  const entry = JSON.parse(require("node:fs").readFileSync(file, "utf8").trim().split("\n")[0]);
+  assert.deepEqual([entry.powerW, entry.powerPct], [10, 0.1]);
+}));
+
+test("an idle, polled FTX-1 never looks stale to the console", LIMIT, withEnv({ permission: CAN_TX, ...FTX1, ...NO_RIG_MAX }, async env => {
+  env.radio("s1r1").levels.RFPOWER = 0.1;
+  env.radio("s1r1").raw.PC = null;
+  enableTx(env, 100);
+  await waitFor(() => env.radio("s1r1").log.includes("W PC; ;"), 10_000);
+  const events = await env.openEvents(env.a, "s1r1");
+  await sleep(12000);
+  const frames = events.text.split("\n\n").filter(chunk => chunk.startsWith("data: ")).map(chunk => JSON.parse(chunk.slice(6)));
+  assert.ok(frames.length > 0);
+  const bad = frames.filter(frame => frame.connected !== true);
+  assert.deepEqual(bad.map(frame => [frame.state, frame.connected]), []);
+  events.request.destroy();
+}));
+
 const withPc = (pc, permission, expected, reason) => withEnv({ permission, ...FTX1, ...NO_RIG_MAX }, async env => {
   env.radio("s1r1").raw.PC = pc;
   env.radio("s1r1").levels.RFPOWER = 1;

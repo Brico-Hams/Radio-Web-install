@@ -794,6 +794,19 @@ test("an SWR trip during an internal tune keeps its alert and reason", async () 
   } finally { stopBeat(); await cleanup(); await rig.close(); }
 });
 
+test("an idle radio in RX never shows an SWR alert, whatever a stale SWR reading says", async () => {
+  const rig = await fakeRigctld();
+  Object.assign(rig.raw, { RM6: "RM6200000;" });
+  const { state, cleanup } = await startAgent(rig, { radioCat: ftx1(), rawIdleMs: 60, meterMs: 50 });
+  try {
+    await waitFor(async () => (await state()).connected === true, 5000);
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    const snap = await state();
+    assert.deepEqual([snap.ptt, snap.txAlert, snap.notice], [false, null, null]);
+    assert.ok(!rig.log.some(line => line === "W RM6; ;"), "SWR is only read while keyed");
+  } finally { await cleanup(); await rig.close(); }
+});
+
 test("normalized meters follow the FTX-1 bench frames during TX (PC2100 head 2: PO pending)", async () => {
   const rig = await fakeRigctld();
   Object.assign(rig.raw, { RM5: "RM5128000;", RM6: "RM6020000;", RM4: "RM4126000;", PC: "PC2100;" });

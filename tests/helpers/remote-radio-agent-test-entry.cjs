@@ -12,7 +12,7 @@ if (test.testTxOpen === true) {
   extra.allowOpenTxPermit = true;
   extra.txEnabled = true;
 }
-for (const key of ["rigMaxPowerW", "heartbeatTimeoutMs", "txLimitSeconds", "ftxTimeScale"]) if (test[key] !== undefined) extra[key] = test[key];
+for (const key of ["rigMaxPowerW", "heartbeatTimeoutMs", "txLimitSeconds", "ftxTimeScale", "cwEnabled"]) if (test[key] !== undefined) extra[key] = test[key];
 
 // Simulated receive audio: one packet every 40 ms, each carrying the radio id so a test can tell the radios apart.
 function fakeAudio(radioId) {

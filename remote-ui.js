@@ -1175,6 +1175,8 @@
     return decoder;
   }
 
+  let ftxUi = null;
+
   function onAudioMessage(event) {
     if (typeof event.data !== "string") { onRxPacket(event.data); return; }
     let message;
@@ -1185,6 +1187,13 @@
       audioNote("");
       updateScopeVisibility();
       if (!audio.txSupported) audioNote("Este navegador no permite audio de transmisión");
+    } else if (message.type === "tx") {
+      // The station re-judges this client when control, the TX switch or the permit change.
+      if (audio.hello && message.tx && typeof message.tx === "object") {
+        audio.hello = { ...audio.hello, tx: message.tx };
+        updatePttUi();
+        ftxUi?.render?.(ftxUi.state?.info);
+      }
     } else if (message.type === "level") {
       setMeter("rx", Core.rmsToPercent(Number(message.rms)));
     } else if (message.type === "tx_refused") {
@@ -2188,7 +2197,7 @@
     if (globalThis.RemoteRotorUI) globalThis.RemoteRotorUI.mount({ doc: document, api, token: () => token, clientId, notify });
     // Click-to-tune uses the same freq command as the frequency display; the panel can never key the radio.
     if (globalThis.RemoteDxUI) globalThis.RemoteDxUI.mount({ doc: document, api, notify, tune: hz => run({ cmd: "freq", value: hz }) });
-    if (globalThis.RemoteFtxUI) globalThis.RemoteFtxUI.mount({ doc: document, api, notify, canTransmit: () => txAllowed() });
+    if (globalThis.RemoteFtxUI) ftxUi = globalThis.RemoteFtxUI.mount({ doc: document, api, notify, canTransmit: () => txAllowed() });
     measureLatency();
     setInterval(measureLatency, 3000);
     setInterval(watchLink, 1000);

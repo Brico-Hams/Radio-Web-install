@@ -96,6 +96,15 @@ test("a station without a rotor keeps the panel hidden and shows no error, howev
   }
 });
 
+test("Parar on a station without a rotor warns about nothing and calls no API", async () => {
+  for (const rejection of [{ status: 503, message: "rotor_not_configured" }, { status: 404, message: "Not found" }]) {
+    const { panel, notices, rotor } = await mountRotor(rejection);
+    await rotor.stop();
+    assert.equal(panel.hidden, true, rejection.message);
+    assert.deepEqual(notices, [], rejection.message);
+  }
+});
+
 test("a real rotor error still shows its message and the generic text stays for unknown codes", async () => {
   const known = await mountRotor({ status: 502, message: "rotor_transport_failed" });
   assert.deepEqual(known.notices, ["No se puede hablar con rotctld."]);

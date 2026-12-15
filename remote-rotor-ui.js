@@ -185,9 +185,14 @@
 
     async function stop() {
       endSession();
+      // Without a rotor there is nothing to stop and nothing to warn about.
+      if (!state.info) return;
       try {
         state.info = { ...state.info, ...(await api("api/rotor", { method: "POST", body: JSON.stringify({ operation: "stop" }) })) };
-      } catch (error) { notify("La parada del rotor no esta confirmada: pulsa Parar."); }
+      } catch (error) {
+        if (error?.status === 404 || error?.message === "rotor_not_configured") { state.info = null; render(); return; }
+        notify("La parada del rotor no esta confirmada: pulsa Parar.");
+      }
       render();
     }
 

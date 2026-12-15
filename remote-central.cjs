@@ -1273,7 +1273,8 @@ function createCentral(options = {}) {
 
   // Why this client could not transmit on this radio right now, or null. Used by the audio hello; it never reserves the group.
   // `wouldClaim`: a free radio is taken by the first command, so a client without a holder is judged as the future holder (state reports only).
-  function txRefusalFor(clientId, operatorId, radioId, entry, wouldClaim = false) {
+  // `report`: the answer is only shown (state, audio hello), so a member currently in "rx" counts as freshly confirmed. Keying paths leave it off.
+  function txRefusalFor(clientId, operatorId, radioId, entry, wouldClaim = false, report = wouldClaim) {
     const group = groupOf(radioId);
     if (localBlocked(radioId)) return localReason(radioId);
     if (group.some(id => control.isBlocked(id))) return "Equipo bloqueado: el administrador debe desbloquearlo.";
@@ -1281,7 +1282,7 @@ function createCentral(options = {}) {
     const permission = permissionOf(clientId, radioId);
     // State reports only: keyRadio refreshes stale RX reads before keying, so the age of the confirmation must not
     // disable the console. Members that are currently "rx" count as freshly confirmed; any other state still refuses.
-    const reported = wouldClaim ? new Map([...states()].map(([id, entry]) => [id, entry.state === "rx" ? { ...entry, rxConfirmedAt: monotonic() } : entry])) : states();
+    const reported = report ? new Map([...states()].map(([id, entry]) => [id, entry.state === "rx" ? { ...entry, rxConfirmedAt: monotonic() } : entry])) : states();
     const probe = groupTx.check(radioId, reported);
     return permitVerdict(clientId, operatorId, radioId, permission, entry, probe.reason === "ALREADY_TRANSMITTING" ? { ok: true } : probe, wouldClaim);
   }
@@ -1938,6 +1939,27 @@ function createCentral(options = {}) {
     return supervisor.send(radioId, { type: "tx-audio", radioId, frame: Buffer.from(data.subarray(5)) });
   }
 
+  // The tx part of the audio hello. It is a report: it reserves nothing and members in "rx" count as confirmed.
+  function audioTxStatus(clientId, operatorId, radioId, connectionEntry) {
+    const refusal = txRefusalFor(clientId, operatorId, radioId, connectionEntry, false, true);
+    const voice = txAudio.has(radioId);
+    return refusal === null
+      ? { allowed: true, ...AUDIO_FRAME, voice, ...(voice ? {} : { voiceReason: NO_AUDIO_OUTPUT }) }
+      : { allowed: false, ...AUDIO_FRAME, reason: refusal };
+  }
+
+  // The hello is sent once at auth; when the verdict later changes (control, TX switch, permit) the client gets the new one.
+  function pushAudioTx() {
+    for (const entry of [...audioSockets]) {
+      if (!entry.authed || entry.txJson === undefined) continue;
+      let text;
+      try { text = JSON.stringify(audioTxStatus(entry.clientId, entry.operatorId, entry.radioId, entry.connectionEntry)); } catch { continue; }
+      if (text === entry.txJson) continue;
+      entry.txJson = text;
+      try { entry.ws.send(JSON.stringify({ type: "tx", tx: JSON.parse(text) })); } catch { /* closed */ }
+    }
+  }
+
   function handleAudioSocket(ws, clientId, radioId, operatorId, connectionEntry) {
     const entry = { ws, clientId, radioId, authed: false, rxOn: true, seq: 0, lastRefusal: 0, lastSeen: monotonic() };
     audioSockets.add(entry);
@@ -1958,14 +1980,10 @@ function createCentral(options = {}) {
         if (!valid || !mayListen(entry)) { ws.fail(4401, "auth"); return; }
         clearTimeout(authTimer);
         entry.authed = true;
-        const refusal = txRefusalFor(clientId, operatorId, radioId, connectionEntry);
-        const voice = txAudio.has(radioId);
-        sendJson({
-          type: "hello", rx: { ...AUDIO_FRAME },
-          tx: refusal === null
-            ? { allowed: true, ...AUDIO_FRAME, voice, ...(voice ? {} : { voiceReason: NO_AUDIO_OUTPUT }) }
-            : { allowed: false, ...AUDIO_FRAME, reason: refusal }
-        });
+        entry.txJson = JSON.stringify(audioTxStatus(clientId, operatorId, radioId, connectionEntry));
+        sendJson({ type: "hello", rx: { ...AUDIO_FRAME }, tx: JSON.parse(entry.txJson) });
+        entry.operatorId = operatorId;
+        entry.connectionEntry = connectionEntry;
         return;
       }
       if (binary) {
@@ -2096,6 +2114,7 @@ function createCentral(options = {}) {
           for (const entry of [...streams]) pushState(entry);
           for (const entry of [...audioSockets]) if (entry.authed && !mayListen(entry)) entry.ws.fail(4401, "auth");
           try { closeDisabledTx(); } catch { log("Error interno al cerrar la TX."); }
+          try { pushAudioTx(); } catch { log("Error interno al informar del estado TX de audio."); }
           try { ftxTick(); } catch { log("Error interno en la TX FT8/FT4."); }
         }, 250),
         setInterval(() => { for (const entry of streams) { try { entry.response.write("event: alive\ndata: 1\n\n"); } catch { /* closed */ } } }, options.aliveMs ?? 2000)
