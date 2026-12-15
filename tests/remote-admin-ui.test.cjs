@@ -1,0 +1,190 @@
+"use strict";
+// The admin page script run against a minimal fake DOM and fetch: errors next to the pressed button, the unlock and
+// resources controls of a radio card, the session countdown and the TX poll stopping when the session is gone.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const source = fs.readFileSync(path.join(__dirname, "..", "remote-admin-ui.js"), "utf8");
+
+class El {
+  constructor(tag) {
+    this.tag = tag;
+    this.attrs = {};
+    this.children = [];
+    this.listeners = {};
+    this.hidden = false;
+    this.value = "";
+    this.checked = false;
+    this.options = [{}, {}, {}];
+    this.selectedOptions = [];
+    this._text = "";
+  }
+  get textContent() { return this._text + this.children.map(child => (typeof child === "string" ? child : child.textContent)).join(""); }
+  set textContent(value) { this._text = String(value); this.children = []; }
+  append(...nodes) { this.children.push(...nodes); }
+  replaceChildren(...nodes) { this._text = ""; this.children = nodes; }
+  setAttribute(name, value) { this.attrs[name] = String(value); }
+  getAttribute(name) { return this.attrs[name] ?? null; }
+  removeAttribute(name) { delete this.attrs[name]; }
+  addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); }
+  closest() { return new El("section"); }
+  focus() {}
+  querySelectorAll() { return []; }
+  click() { return Promise.all((this.listeners.click ?? []).map(fn => fn())); }
+  descendants() { return this.children.flatMap(child => (typeof child === "string" ? [] : [child, ...child.descendants()])); }
+}
+
+async function flush() { for (let i = 0; i < 20; i++) await new Promise(resolve => setImmediate(resolve)); }
+
+async function boot(handlers) {
+  const ids = new Map();
+  const all = [];
+  const intervals = [];
+  const calls = [];
+  const clock = { t: 1_000_000 };
+  const document = {
+    hidden: false,
+    getElementById: id => { if (!ids.has(id)) ids.set(id, new El("div")); return ids.get(id); },
+    createElement: tag => { const node = new El(tag); all.push(node); return node; },
+    querySelector: selector => {
+      const [, name, value] = /^\[([\w-]+)="(.*)"\]$/.exec(selector);
+      return all.find(node => node.attrs[name] === value) ?? null;
+    },
+    addEventListener: (type, fn) => { if (type === "DOMContentLoaded") document.start = fn; }
+  };
+  class FakeDate extends Date { static now() { return clock.t; } }
+  const fetch = async (route, options = {}) => {
+    const key = `${options.method ?? "GET"} ${route}`;
+    calls.push({ key, body: options.body ? JSON.parse(options.body) : undefined });
+    const [status, body, headers = {}] = await handlers[key]();
+    return { ok: status < 400, status, json: async () => body, headers: { get: name => headers[name] ?? null } };
+  };
+  const context = vm.createContext({
+    document, fetch, CSS: { escape: value => value }, Date: FakeDate, console,
+    location: { search: "", hostname: "localhost" }, URLSearchParams, Intl,
+    setInterval: (fn, delay) => { intervals.push({ fn, delay }); return intervals.length; }, clearInterval() {},
+    setTimeout: () => 0, clearTimeout() {}
+  });
+  vm.runInContext(source, context);
+  document.start();
+  await flush();
+  return { document, calls, clock, ids, all, intervals, interval: delay => intervals.find(item => item.delay === delay).fn };
+}
+
+const STATE = { pinSet: true, loggedIn: true, v2: true, csrf: "csrf" };
+const ACCESS = { operators: [], clients: [], stations: [{ id: "sta_1", name: "S1", radios: ["main", "second"] }] };
+function pageHandlers(radios, extra = {}) {
+  return {
+    "GET /api/admin/state": async () => [200, STATE],
+    "GET /api/admin/access": async () => [200, ACCESS],
+    "GET /api/admin/radio-config": async () => [200, { profiles: [], bauds: [], connections: [] }],
+    "GET /api/admin/radios/tx": async () => [200, { radios }],
+    "GET /api/admin/enrollments": async () => [200, { pending: [] }],
+    ...extra
+  };
+}
+const txEntry = (radioId, more = {}) => ({ stationId: "sta_1", radioId, tx: { enabled: false, ratedPowerW: null }, transmitting: null, blocked: false, resources: null, isolated: false, ...more });
+const byText = (page, text) => page.all.find(node => node.tag === "button" && node.textContent === text);
+const alertOf = (page, radioId) => page.all.find(node => node.attrs["data-radio-alert"] === radioId);
+
+test("a failed TX activation shows its reason in the radio card as well as in the page status", async () => {
+  const page = await boot(pageHandlers([txEntry("main"), txEntry("second")], {
+    "POST /api/admin/radios/tx": async () => [400, { code: "TX_CONFIRMATIONS_MISSING", error: "x" }]
+  }));
+  const alert = alertOf(page, "main");
+  assert.equal(alert.attrs.role, "alert");
+  assert.equal(alert.hidden, true);
+  const enable = page.all.filter(node => node.tag === "button" && node.textContent === "Activar TX")[0];
+  await enable.click();
+  await flush();
+  assert.match(alert.textContent, /confirmaciones de límite de tiempo de TX y de accesos remotos/);
+  assert.equal(alert.hidden, false);
+  assert.equal(alertOf(page, "second").hidden, true, "the other card is untouched");
+  assert.match(page.ids.get("admin-status").textContent, /confirmaciones/);
+});
+
+test("the unlock button shows only on a blocked radio, and an unconfirmed RX gives a clear message", async () => {
+  const page = await boot(pageHandlers([txEntry("main", { blocked: true }), txEntry("second")], {
+    "POST /api/admin/radios/unlock": async () => [409, { code: "RX_NOT_CONFIRMED", error: "x" }]
+  }));
+  const unlocks = page.all.filter(node => node.attrs["data-unlock"]);
+  assert.deepEqual(unlocks.map(node => [node.attrs["data-unlock"], node.hidden]), [["main", false], ["second", true]]);
+  await unlocks[0].click();
+  await flush();
+  assert.deepEqual(page.calls.find(call => call.key === "POST /api/admin/radios/unlock").body, { radioId: "main" });
+  assert.match(alertOf(page, "main").textContent, /No se ha confirmado que la radio esté en recepción/);
+  assert.equal(alertOf(page, "main").hidden, false);
+});
+
+test("the resources fields send the names and the isolated flag, and show the saved values", async () => {
+  const page = await boot(pageHandlers([txEntry("main", { resources: ["ant-1", "amp-2"], isolated: true }), txEntry("second")], {
+    "POST /api/admin/radios/resources": async () => [200, { ok: true }]
+  }));
+  const field = id => page.all.find(node => node.attrs.id === id);
+  assert.equal(field("tx-resources-main").value, "ant-1, amp-2");
+  assert.equal(field("tx-isolated-main").checked, true);
+  assert.equal(page.all.some(node => node.tag === "label" && node.attrs.for === "tx-resources-main"), true, "labelled field");
+  const saves = page.all.filter(node => node.tag === "button" && node.textContent === "Guardar recursos");
+  field("tx-resources-main").value = " ant-1 , amp-2,, ";
+  await saves[0].click();
+  await flush();
+  const posts = () => page.calls.filter(call => call.key === "POST /api/admin/radios/resources");
+  assert.deepEqual(posts()[0].body, { radioId: "main", resources: ["ant-1", "amp-2"], isolated: true });
+  await saves[1].click();
+  await flush();
+  assert.deepEqual(posts()[1].body, { radioId: "second", resources: null, isolated: false }, "no names and not isolated: shares with everyone");
+});
+
+test("the session warning appears under 2 minutes and a background poll never renews it", async () => {
+  const page = await boot(pageHandlers([txEntry("main")], {
+    "GET /api/admin/state": async () => [200, STATE, { "X-Admin-Session-Expires": "100" }]
+  }));
+  const box = page.document.getElementById("admin-session");
+  page.interval(1000)();
+  assert.equal(box.hidden, false);
+  assert.match(page.ids.get("admin-session-left").textContent, /1 min 40 s/);
+  page.clock.t += 50_000;
+  page.interval(1000)();
+  assert.match(page.ids.get("admin-session-left").textContent, /0 min 50 s/);
+  const polls = page.calls.length;
+  await page.interval(5000)();
+  assert.equal(page.calls.length, polls + 1);
+  assert.equal(page.calls.at(-1).key, "GET /api/admin/radios/tx");
+  page.clock.t += 60_000;
+  page.interval(1000)();
+  assert.equal(box.hidden, true, "expired: the login view takes over");
+});
+
+test("the TX poll stops on an expired session and the login view is shown, until the next login", async () => {
+  let expired = false;
+  let loggedIn = true;
+  const page = await boot(pageHandlers([], {
+    "POST /api/admin/login": async () => [200, { csrf: "csrf" }],
+    "GET /api/admin/state": async () => [200, { ...STATE, loggedIn }],
+    "GET /api/admin/radios/tx": async () => (expired ? [401, { code: "ADMIN_SESSION" }] : [200, { radios: [txEntry("main")] }])
+  }));
+  const count = key => page.calls.filter(call => call.key === key).length;
+  const poll = page.interval(5000);
+  expired = true;
+  loggedIn = false;
+  const states = count("GET /api/admin/state");
+  await poll();
+  assert.equal(count("GET /api/admin/radios/tx"), 2, "initial load plus the one rejected poll");
+  assert.equal(count("GET /api/admin/state"), states + 1, "the refresh path shows the login view");
+  assert.equal(page.document.getElementById("admin-panel").hidden, true);
+  // Even with the panel shown again, nothing polls until a login refreshes the page.
+  page.document.getElementById("admin-panel").hidden = false;
+  await poll();
+  await poll();
+  assert.equal(count("GET /api/admin/radios/tx"), 2, "no more 401s");
+  loggedIn = true;
+  expired = false;
+  await page.document.getElementById("login-go").click();
+  await flush();
+  await poll();
+  assert.equal(count("GET /api/admin/radios/tx"), 4, "a login refreshes the page (one load) and polling resumes");
+});
+

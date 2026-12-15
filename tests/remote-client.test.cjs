@@ -80,7 +80,7 @@ function sessionRoutes(state = {}) {
   return {
     "POST /api/v2/session/challenge": (request, body, response) => json(response, 200, { challenge: "c".repeat(43), expiresInMs: 30_000 }),
     "POST /api/v2/session": (request, body, response) => {
-      if (state.failLogin) { json(response, 403, { error: "no" }); return; }
+      if (state.failLogin) { json(response, state.failStatus ?? 503, { error: "no" }); return; }
       state.logins += 1;
       json(response, 200, { token: state.token(), expiresInMs: state.expiresInMs ?? 600_000 });
     }
@@ -238,6 +238,25 @@ test("parseLink takes only v=2, local addresses and the known fields, and never 
   assert.equal(parseLink(good.replace("192.168.1.20", "127.0.0.1"), { allowLoopback: true }).host, "127.0.0.1");
 });
 
+test("parseLink reads the optional relay (hostname or IPv4, port default 443) and rejects anything else", () => {
+  const spki = Array(32).fill("AB").join(":");
+  const good = `radicodex-remote://pair?v=2&host=192.168.1.20&port=4600#spki=${spki}&agent=agt_0123456789abcdef&invite=inv_0123456789abcdef&code=${"Q".repeat(22)}`;
+  assert.equal(parseLink(good).relay, undefined);
+  const withRelay = value => parseLink(`${good}&relay=${value}`).relay;
+  assert.equal(withRelay("relay.example.org"), "relay.example.org:443");
+  assert.equal(withRelay("Relay.Example.org:8443"), "relay.example.org:8443");
+  assert.equal(withRelay("203.0.113.9:65535"), "203.0.113.9:65535");
+  assert.equal(parseLink(good.replace("#spki", "#relay=r.example.org&spki")).relay, "r.example.org:443");
+  for (const bad of ["", "a:0", "a:65536", "a:08080", "a:1:2", "1.2.3", "999.1.1.1", "bad_host", "https%3A%2F%2Fr.example", "a/b", "-a.example", "x".repeat(254)]) {
+    assert.throws(() => parseLink(`${good}&relay=${bad}`), error => error.code === "LINK_INVALID" && !error.message.includes("Q".repeat(22)), bad);
+  }
+  assert.throws(() => parseLink(`${good}&relay=a.example&relay=b.example`), { code: "LINK_INVALID" });
+  assert.throws(() => parseLink(good.replace("&port=4600", "&port=4600&relay=a.example")), { code: "LINK_INVALID" });
+  const text = pairLink({ address: { address: "192.168.1.20", port: 4600 }, spki, agentId: "agt_0123456789abcdef", invite: { id: "inv_0123456789abcdef", code: "Q".repeat(22) }, relay: "relay.example.org:8443" });
+  assert.equal(parseLink(text).relay, "relay.example.org:8443");
+  assert.ok(!pairLink({ address: { address: "192.168.1.20", port: 4600 }, spki, agentId: "agt_0123456789abcdef", invite: { id: "inv_0123456789abcdef", code: "Q".repeat(22) } }).includes("relay"));
+});
+
 // ---- saved stations ----
 
 test("a new address keeps the identity, and a different key is refused", async t => {
@@ -316,6 +335,23 @@ test("the session is renewed 2 minutes before it ends, once for parallel request
   clock += RETRY_AFTER_MS;
   state.failLogin = false;
   assert.notEqual(await client.session(id), parallel[0]);
+});
+
+test("a login refused with 403 is reported as a revoked client and is not retried in a loop", async t => {
+  const state = { failLogin: true, failStatus: 403 };
+  const agent = await fakeAgent(t, sessionRoutes(state));
+  let clock = 1_000_000;
+  const { client, keys, dir } = newClient(t, { now: () => clock });
+  const id = saveActive(client, keys, dir, agent);
+  const challenges = () => agent.seen.filter(item => item.route === "POST /api/v2/session/challenge").length;
+  await assert.rejects(client.session(id), { code: "CLIENT_REVOKED" });
+  assert.equal(challenges(), 1);
+  await assert.rejects(client.session(id), { code: "CLIENT_REVOKED" });
+  await assert.rejects(client.session(id), { code: "CLIENT_REVOKED" });
+  assert.equal(challenges(), 1, "no new attempt inside the waiting time");
+  clock += RETRY_AFTER_MS;
+  state.failLogin = false;
+  assert.ok(await client.session(id));
 });
 
 // ---- local server and proxy ----
@@ -406,6 +442,82 @@ test("the proxy only takes agent routes, sends no cookies and never follows a re
   assert.match(page.headers["content-type"], /text\/html/);
   assert.equal((await local("GET", `/remote-client/${id}/sw.js`)).status, 404);
   assert.ok(!agent.seen.some(item => item.route.startsWith("GET / ") || item.route === "GET /"));
+});
+
+test("the proxy forwards the FT8 send and the rotor read, and the FT8 send takes control first", async t => {
+  const agent = await fakeAgent(t, {
+    ...sessionRoutes(),
+    "POST /api/ftx/tx": (request, body, response) => json(response, 202, { ok: true }),
+    "GET /api/rotor": (request, body, response) => json(response, 503, { error: "rotor_not_configured" })
+  });
+  const { client, keys, dir } = newClient(t);
+  const id = saveActive(client, keys, dir, agent);
+  const { local, key } = await localServer(t, client);
+  const sent = await local("POST", `/remote-client/${id}/api/ftx/tx`, { key, body: { mode: "FT8", message: "CQ EA1ABC IN80", slot: "even", audioHz: 1500 } });
+  assert.equal(sent.status, 202);
+  const other = await fakeAgent(t, { ...sessionRoutes(), "POST /api/cmd": (request, body, response) => json(response, 200, { ok: true }) });
+  const idOther = saveActive(client, keys, dir, other);
+  // The FT8 send took the radio on the first agent, which has not confirmed a release: a command to the other agent is refused.
+  const refused = await local("POST", `/remote-client/${idOther}/api/cmd`, { key, body: { cmd: "freq", value: 7_100_000 } });
+  assert.equal(refused.status, 409);
+  const rotor = await local("GET", `/remote-client/${id}/api/rotor?command=position`, { key });
+  assert.equal(rotor.status, 503);
+  assert.equal(rotor.json.error, "rotor_not_configured");
+});
+
+test("the proxy forwards the Radio tab settings routes, keeps only a checked item id, and a settings write takes control like a command", async t => {
+  const agent = await fakeAgent(t, {
+    ...sessionRoutes(),
+    "GET /api/settings": (request, body, response) => json(response, 200, { settings: [] }),
+    "GET /api/settings/value": (request, body, response) => json(response, 200, { ok: true, url: request.url }),
+    "POST /api/settings": (request, body, response) => json(response, 403, { error: "Toma el control del equipo para cambiar ajustes." })
+  });
+  const { client, keys, dir } = newClient(t);
+  const id = saveActive(client, keys, dir, agent);
+  const { local, key } = await localServer(t, client);
+  assert.equal((await local("GET", `/remote-client/${id}/api/settings?radio=ftx-1`, { key })).status, 200);
+  const value = await local("GET", `/remote-client/${id}/api/settings/value?id=hl%3AL%3AAF&radio=ftx-1`, { key });
+  assert.equal(value.status, 200);
+  assert.match(value.json.url, /radio=ftx-1/);
+  assert.match(value.json.url, /id=hl%3AL%3AAF/);
+  assert.equal((await local("GET", `/remote-client/${id}/api/settings/value?id=bad%20id&radio=ftx-1`, { key })).status, 400);
+  // QMX menu ids carry the index path: "|" and a band column "[n]".
+  const qmxValue = await local("GET", `/remote-client/${id}/api/settings/value?id=${encodeURIComponent("mm-3|0[2]")}&radio=ftx-1`, { key });
+  assert.equal(qmxValue.status, 200);
+  assert.match(qmxValue.json.url, /id=mm-3%7C0%5B2%5D/);
+  const write = await local("POST", `/remote-client/${id}/api/settings?radio=ftx-1`, { key, body: { id: "hl:L:AF", value: "0.5" } });
+  assert.equal(write.status, 403);
+  assert.equal(write.json.error, "Toma el control del equipo para cambiar ajustes.");
+  // A control order: the first agent has not confirmed a release, so a command to another agent is refused.
+  const other = await fakeAgent(t, { ...sessionRoutes(), "POST /api/cmd": (request, body, response) => json(response, 200, { ok: true }) });
+  const idOther = saveActive(client, keys, dir, other);
+  assert.equal((await local("POST", `/remote-client/${idOther}/api/cmd`, { key, body: { cmd: "freq", value: 7_100_000 } })).status, 409);
+});
+
+test("an events stream through the proxy stays open for a minute with its keep-alives", { timeout: 120_000 }, async t => {
+  const agent = await fakeAgent(t, {
+    ...sessionRoutes(),
+    "GET /api/events": (request, body, response) => {
+      response.writeHead(200, { "Content-Type": "text/event-stream" });
+      const timer = setInterval(() => response.write("event: alive\ndata: 1\n\n"), 2000);
+      request.socket.on("close", () => clearInterval(timer));
+    }
+  });
+  const { client, keys, dir } = newClient(t);
+  const id = saveActive(client, keys, dir, agent);
+  const { port, key } = await localServer(t, client);
+  let alive = 0;
+  let closedAt = null;
+  const started = Date.now();
+  const request = http.get({ host: "127.0.0.1", port, path: `/remote-client/${id}/api/events?token=${key}`, headers: { Host: `127.0.0.1:${port}` } }, response => {
+    response.on("data", chunk => { alive += chunk.toString().split("event: alive").length - 1; });
+    response.on("close", () => { closedAt ??= Date.now() - started; });
+  });
+  request.on("error", () => { closedAt ??= Date.now() - started; });
+  await sleep(61_000);
+  request.destroy();
+  assert.equal(closedAt, null, "closed after " + closedAt);
+  assert.ok(alive >= 28, `keep-alives received: ${alive}`);
 });
 
 test("the proxy never creates or repeats a ptt, and a closed browser closes the agent's connection", async t => {

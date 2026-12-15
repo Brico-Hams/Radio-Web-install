@@ -46,6 +46,22 @@ function isReceiveLine(line, cat = null) {
   return allowed.includes(raw[1]);
 }
 
+// RF power set (radio-settings.cjs powerCommand): FTX-1 PC<head><www> or Hamlib L RFPOWER <fraction>. Only via sendPower.
+const POWER_SHAPE = /^(?:PC[12]\d{3}|L RFPOWER (?:0(?:\.\d{1,2})?|1(?:\.0{1,2})?))$/;
+
+// Keying mnemonics never allowed on the settings path, with or without the `W ` prefix and trailing `;`:
+// PTT/TX/MX/VX/BI/KY/AC/PS0 CAT writes, radio VOX/MOX/BK-IN/QSK/tuner/tune switches, RF power (Task 5) and tune.
+const KEYING_DENY = /^(?:T [^0]|G |L RFPOWER|U (?:VOX|MOX|TUNER|TUNE|FBKIN|SBKIN|BKIN|QSK|TUNER) [^0]|(?:W )?(?:TX[0-9]|MX\d|VX\d|BI\d|KY\d|AC\d{2}\d|PC\d|PS\d|VOX|MOX|QSK|TUNE|TUNER)(?:[;\d+-]|$))/i;
+// QMX menu set (qmx-menu.cjs): MM<index path>=<value>, no spaces and no ";".
+const SETTING_SHAPE = /^(?:L [A-Z0-9_]+ -?\d+(?:\.\d+)?|U [A-Z0-9_]+ [01]|EX\d{6}(?:[+-]?\d{1,5})?|MM\d{1,2}(?:\|\d{1,2}){0,3}=[!-:<-~]{1,16})$/;
+
+// True only for the exact command the codec built for an authorised item, and never for a keying line.
+function isSettingsLine(line, approved) {
+  if (typeof line !== "string" || typeof approved !== "string" || line !== approved) return false;
+  if (!SETTING_SHAPE.test(line) || KEYING_DENY.test(line.trim())) return false;
+  return true;
+}
+
 function splitTokens(text) {
   return text.trim().split(/\s+(?![^(]*\))/).filter(Boolean);
 }
@@ -104,6 +120,8 @@ class RigctldClient extends EventEmitter {
     this.rawIdleMs = options.rawIdleMs ?? RAW_IDLE_MS;
     // Called with each line right before it is written. It refuses the line by throwing.
     this.authorize = options.authorize || null;
+    // Agent's TX state: true/false, or null when unknown. The settings path needs a confirmed false.
+    this.isTransmitting = options.isTransmitting || null;
     this.socketFactory = options.socketFactory || ((port, host) => net.connect({ port, host }));
     this.connected = false;
     this.socket = null;
@@ -197,13 +215,13 @@ class RigctldClient extends EventEmitter {
   // Queue one rigctld command. `priority` jumps ahead of waiting commands (used for PTT off);
   // `block` collects a variable-length reply (`\dump_caps`).
   // `guard` runs right before the command is written, after any wait in the queue. It refuses the command by throwing.
-  send(line, { priority = false, block = false, raw = false, read = false, idleMs = 0, timeoutMs = 0, abandon = false, guard = null, fresh = false } = {}) {
+  send(line, { priority = false, block = false, raw = false, read = false, idleMs = 0, timeoutMs = 0, abandon = false, guard = null, fresh = false, settings = false } = {}) {
     return new Promise((resolve, reject) => {
       if (!this.connected) {
         reject(new RigctldError("rigctld not connected", "disconnected"));
         return;
       }
-      const item = { line, block, raw, read, idleMs, timeoutMs, abandon, guard, fresh, cmd: raw ? line.split(" ")[1].replace(";", "") : "", queuedAt: Date.now(), expected: GET_LINES[line.split(" ")[0]] || 0, resolve, reject, timer: null, idle: null };
+      const item = { line, block, raw, read, idleMs, timeoutMs, abandon, guard, fresh, settings, cmd: raw ? line.split(" ")[1].replace(";", "") : "", queuedAt: Date.now(), expected: GET_LINES[line.split(" ")[0]] || 0, resolve, reject,       timer: null, idle: null };
       if (priority) this.queue.unshift(item); else this.queue.push(item);
       this.pump();
     });
@@ -226,11 +244,11 @@ class RigctldClient extends EventEmitter {
     const item = this.queue.shift();
     this.current = item;
     this.lines = [];
-    if (this.authorize || item.guard) {
+    if ((this.authorize && !item.settings) || item.guard) {
       let allowed = false;
       let refusal = null;
       try {
-        this.authorize?.(item.line);
+        if (!item.settings) this.authorize?.(item.line);
         item.guard?.();
         allowed = true;
       } catch (error) { refusal = error; }
@@ -488,6 +506,28 @@ class RigctldClient extends EventEmitter {
     return this.send(read ? `W ${cmd}; ;` : `W ${cmd}; 0`, { priority, raw: true, read, idleMs, timeoutMs, abandon, guard, fresh });
   }
 
+  // Settings write that never opens the TX gate: only the exact `approved` command built by the catalog codec,
+  // never a keying line, and only while the agent confirms RX. TX state is checked again when the line is written.
+  sendSetting(line, { approved, timeoutMs = 0, idleMs = 0 } = {}) {
+    const refused = () => new RigctldError("settings-path-refused", "refused");
+    if (!isSettingsLine(line, approved) || !this.isTransmitting || this.isTransmitting() !== false) return Promise.reject(refused());
+    const guard = () => { if (this.isTransmitting() !== false) throw refused(); };
+    if (/^(?:EX|MM)/.test(line)) {
+      if (!this.rawMatchers.some(matcher => matcher.test(line))) return Promise.reject(refused());
+      return this.send(`W ${line}; 0`, { raw: true, timeoutMs, idleMs, guard, settings: true });
+    }
+    return this.send(line, { timeoutMs, guard, settings: true });
+  }
+
+  // RF power write: only the exact line the power codec built, only while the agent confirms RX (checked again on write).
+  sendPower(line, { approved, timeoutMs = 0 } = {}) {
+    const refused = () => new RigctldError("power-path-refused", "refused");
+    if (typeof line !== "string" || line !== approved || !POWER_SHAPE.test(line) || !this.isTransmitting || this.isTransmitting() !== false) return Promise.reject(refused());
+    const guard = () => { if (this.isTransmitting() !== false) throw refused(); };
+    if (line.startsWith("PC")) return this.send(`W ${line}; 0`, { raw: true, timeoutMs, guard, settings: true });
+    return this.send(line, { timeoutMs, guard, settings: true });
+  }
+
   // CW keyer commands built by remote-cw.cjs: FTX-1 `KM<slot><text>;` / `KY0<slot>;` / `KY00;` as raw CAT (docs/FTX1-KNOWLEDGE.md).
   sendKeyer(cmd, { priority = false, guard = null } = {}) {
     if (typeof cmd !== "string" || !KEYER_FORMAT.test(cmd)) return Promise.reject(new RigctldError("keyer command not allowed", "invalid"));
@@ -543,4 +583,4 @@ async function stopSequence(client, { cat = null, tunerKind = "internal", tuner 
   return ok;
 }
 
-module.exports = { RigctldClient, RigctldError, parseCaps, stopSequence, isReceiveLine, LEVEL_NAMES, FUNC_NAMES, VFO_NAMES, METER_NAMES };
+module.exports = { RigctldClient, RigctldError, parseCaps, stopSequence, isReceiveLine, isSettingsLine, KEYING_DENY, RECEIVE_LINE, LEVEL_NAMES, FUNC_NAMES, VFO_NAMES, METER_NAMES };

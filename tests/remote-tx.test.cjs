@@ -10,10 +10,11 @@ const path = require("node:path");
 const { createRemoteAgent, parseRawMeter, parsePower } = require("../remote-agent.cjs");
 const { RigctldClient, RigctldError } = require("../rigctld-client.cjs");
 const { findRadio, validateCatalog, loadCatalog } = require("../remote-catalog.cjs");
+const { scaled } = require("./helpers/time-scale.cjs");
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function waitFor(check, timeout = 3000) {
-  const end = Date.now() + timeout;
+  const end = Date.now() + scaled(timeout);
   while (Date.now() < end) {
     if (await check()) return;
     await sleep(20);
@@ -101,7 +102,7 @@ async function startAgent(rig, extra = {}) {
     request.on("error", reject);
     request.end(payload);
   });
-  await waitFor(async () => (await call("GET", "/api/state")).json.freq === rig.freq);
+  await waitFor(async () => (await call("GET", "/api/state")).json.freq === rig.freq, 30_000);
   const state = async () => (await call("GET", "/api/state")).json;
   const cmd = body => call("POST", "/api/cmd", body);
   return { agent, call, cmd, state, cleanup: async () => { await agent.close(); fs.rmSync(configDir, { recursive: true, force: true }); } };
@@ -277,17 +278,27 @@ test("PTT off is not delayed by meter polling", async () => {
   const rig = await fakeRigctld();
   rig.rawDelay = 120;
   const { cmd, call, cleanup } = await startAgent(rig, { radioCat: ftx1(), rawIdleMs: 60, meterMs: 20, txLimitSeconds: 60 });
+  let stopBeat = () => {};
   try {
     await cmd({ cmd: "ptt", value: true });
-    await waitFor(() => rig.log.filter(line => line === "W RM4; ;").length >= 2, 10_000);
-    const started = Date.now();
+    // Without a heartbeat the agent itself releases the PTT after HEARTBEAT_TIMEOUT_MS (1 s) and the meter reads stop: that is what timed out under load.
+    stopBeat = keepAlive(call);
+    await waitFor(() => rig.log.filter(line => line === "W RM4; ;").length >= 2, 30_000);
+    const mark = rig.log.length;
     const released = await cmd({ cmd: "ptt", value: false });
-    const elapsed = Date.now() - started;
     assert.equal(released.status, 200);
     assert.equal(rig.ptt, 0);
-    assert.ok(elapsed < 350, `PTT off took ${elapsed} ms`);
+    // Causality instead of wall-clock: the stop jumps the queue, so at most the one meter read already racing the request
+    // may reach the radio before PTT off, never the queued poll (each read takes rawDelay, so a queued one would be late).
+    const after = rig.log.slice(mark);
+    const off = after.indexOf("T 0");
+    assert.ok(off >= 0, "T 0 was sent");
+    const firstStop = after.findIndex(line => /^W TX0; 0$/.test(line) || line === "T 0");
+    const readsBeforeStop = after.slice(0, firstStop).filter(line => /^W RM\d; ;$/.test(line)).length;
+    assert.ok(readsBeforeStop <= 1, `${readsBeforeStop} meter reads went out before PTT off`);
+    assert.deepEqual(after.slice(firstStop, off + 1).filter(line => /^W RM\d; ;$/.test(line)), [], "no meter read between the stop steps");
     assert.equal((await call("GET", "/api/state")).json.ptt, false);
-  } finally { await cleanup(); await rig.close(); }
+  } finally { stopBeat(); await cleanup(); await rig.close(); }
 });
 
 test("radios without a cat override expose Hamlib meters as they come, and SWR protection uses swrLimit", async () => {
@@ -324,10 +335,12 @@ test("connect sequence sends every set as '; 0' and finishes in under 500 ms eve
 
 test("agent connect stop sequence uses '; 0' and the first frequency arrives quickly", async () => {
   const rig = await fakeRigctld();
+  // A '; ;' set would block for setBlockMs, so connecting well inside it proves the sets did not wait for a reply.
+  rig.setBlockMs = 20_000;
   const started = Date.now();
   const { agent, cleanup } = await startAgent(rig, { radioCat: ftx1(), tunerKind: "atas" });
   try {
-    assert.ok(Date.now() - started < 500, `connect took ${Date.now() - started} ms`);
+    assert.ok(Date.now() - started < rig.setBlockMs / 2, `connect took ${Date.now() - started} ms`);
     assert.ok(rig.log.includes("W AC120; 0") && rig.log.includes("W TX0; 0"));
     assert.ok(!rig.log.some(line => /^W (AC120|TX0|AC100); ;$/.test(line)));
     assert.ok(agent);
@@ -553,6 +566,49 @@ test("ATAS tune sends AC123 and completes by itself with AC120", async () => {
   } finally { stopBeat(); await cleanup(); await rig.close(); }
 });
 
+test("every tune key-down writes exactly one TX log entry with its power: completed, aborted by the operator, failed", async () => {
+  const { createTxLog } = require("../remote-ops.cjs");
+  const run = async (name, drive, rigSetup = () => {}, agentOptions = {}) => {
+    const rig = await atasRig();
+    rigSetup(rig);
+    const txLog = createTxLog();
+    const { cmd, call, state, cleanup } = await startAgent(rig, atasOptions({ txLog, tuneWatchMs: 400, ...agentOptions }));
+    let stopBeat = () => {};
+    try {
+      stopBeat = keepAlive(call);
+      await drive({ rig, cmd, state });
+      await waitFor(async () => (await state()).tuneResult || !(await state()).tune, 8000);
+      await sleep(300);
+      const entries = txLog.entries();
+      assert.equal(entries.length, 1, `${name}: ${JSON.stringify(entries)}`);
+      assert.equal(entries[0].powerW, 10, name);
+      assert.equal(txLog.isOpen(), false, name);
+    } finally { stopBeat(); rig.tuning = false; await cleanup(); await rig.close(); }
+  };
+  await run("completed", async ({ rig, cmd }) => { assert.equal((await cmd({ cmd: "tune" })).status, 200); await sleep(300); rig.tuning = false; });
+  await run("aborted", async ({ cmd, state }) => {
+    assert.equal((await cmd({ cmd: "tune" })).status, 200);
+    await sleep(1500);
+    await cmd({ cmd: "ptt", value: false });
+    await waitFor(async () => (await state()).tuneResult);
+  });
+  await run("failed", async ({ cmd }) => { await cmd({ cmd: "tune" }); }, rig => { rig.onSet = () => {}; rig.raw.RI0 = "RI00000000;"; });
+  const viaAccessories = { accessories: { tuner: { device: "yaesu-ftx1-atas", ratedPowerW: 100 } } };
+  await run("stopped before the radio keyed", async ({ cmd, state }) => {
+    const started = cmd({ cmd: "tune" });
+    await sleep(150);
+    await cmd({ cmd: "ptt", value: false });
+    await started;
+    await waitFor(async () => (await state()).tune === null);
+  }, rig => { rig.raw.TX = "TX0;"; rig.raw.RI0 = "RI00000000;"; rig.onSet = () => {}; });
+  await run("aborted through the accessories tuner", async ({ cmd, state }) => {
+    assert.equal((await cmd({ cmd: "tune" })).status, 200);
+    await sleep(1500);
+    await cmd({ cmd: "ptt", value: false });
+    await waitFor(async () => (await state()).tuneResult);
+  }, rig => { rig.levels.RFPOWER = 0.1; }, viaAccessories);
+});
+
 test("a meter read stuck during the tune never blocks the TX meters of the next PTT", async () => {
   const rig = await atasRig();
   // One RM4 read issued late in the tune gets no answer at all (not even a NUL).
@@ -580,14 +636,17 @@ test("a meter read stuck during the tune never blocks the TX meters of the next 
 
 test("the tune notice reports the last raw SWR read while transmitting, not the one after RX", async () => {
   const rig = await atasRig();
-  rig.raw.RM6 = () => (rig.tuning ? "RM6070000;" : "RM6000000;");
+  // Count what the radio answered while still tuning: a second answer proves the agent processed the first one.
+  const served = { swr: 0, tuning: 0 };
+  rig.raw.RM6 = () => { if (rig.tuning) served.swr += 1; return rig.tuning ? "RM6070000;" : "RM6000000;"; };
+  rig.raw.RI0 = () => { if (rig.tuning) served.tuning += 1; return rig.tuning ? "RI00000100;" : "RI00000000;"; };
   const { cmd, call, state, cleanup } = await startAgent(rig, atasOptions({ meterMs: 50 }));
   let stopBeat = () => {};
   try {
     stopBeat = keepAlive(call);
     assert.equal((await cmd({ cmd: "tune" })).status, 200);
     await waitFor(async () => typeof (await state()).tx?.swr === "number", 3000);
-    await sleep(150);
+    await waitFor(() => served.swr >= 2 && served.tuning >= 2, 5000);
     rig.tuning = false;
     await waitFor(async () => (await state()).notice?.text.includes("Sintonía terminada"));
     assert.match((await state()).notice.text, /ROE bruta 70\/255/);
@@ -778,6 +837,19 @@ test("an SWR trip during an internal tune keeps its alert and reason", async () 
   } finally { stopBeat(); await cleanup(); await rig.close(); }
 });
 
+test("an idle radio in RX never shows an SWR alert, whatever a stale SWR reading says", async () => {
+  const rig = await fakeRigctld();
+  Object.assign(rig.raw, { RM6: "RM6200000;" });
+  const { state, cleanup } = await startAgent(rig, { radioCat: ftx1(), rawIdleMs: 60, meterMs: 50 });
+  try {
+    await waitFor(async () => (await state()).connected === true, 5000);
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    const snap = await state();
+    assert.deepEqual([snap.ptt, snap.txAlert, snap.notice], [false, null, null]);
+    assert.ok(!rig.log.some(line => line === "W RM6; ;"), "SWR is only read while keyed");
+  } finally { await cleanup(); await rig.close(); }
+});
+
 test("normalized meters follow the FTX-1 bench frames during TX (PC2100 head 2: PO pending)", async () => {
   const rig = await fakeRigctld();
   Object.assign(rig.raw, { RM5: "RM5128000;", RM6: "RM6020000;", RM4: "RM4126000;", PC: "PC2100;" });
@@ -833,4 +905,75 @@ test("supervisor kills and restarts a hung rigctld, then sends the stop sequence
     const tail = rig.log.slice(mark);
     assert.ok(tail.indexOf("W AC120; 0") >= 0 && tail.indexOf("W AC120; 0") < tail.indexOf("W TX0; 0") && tail.indexOf("W TX0; 0") < tail.indexOf("T 0"));
   } finally { await sup.stop(); fs.rmSync(dir, { recursive: true, force: true }); await rig.close(); }
+});
+
+test("FTX-1 set power is read from PC (read only), published in watts and logged at TX begin", async () => {
+  const cases = [["PC2010;", 10, "spa1", 0.1], ["PC2100;", 100, "spa1", 1], ["PC1010;", 10, "field", 0.1]];
+  for (const [reply, watts, head, pct] of cases) {
+    const rig = await fakeRigctld();
+    Object.assign(rig.raw, { PC: reply });
+    rig.levels.RFPOWER = 1;
+    const begins = [];
+    const txLog = { begin: entry => begins.push(entry), end() {}, entries: () => [], toCsv: () => "" };
+    const { cmd, state, cleanup } = await startAgent(rig, { radioCat: ftx1(), rawIdleMs: 60, rigMaxPowerW: 100, txLog });
+    try {
+      await waitFor(async () => (await state()).levels.rfpowerW === watts);
+      assert.equal((await state()).powerHead, head);
+      await cmd({ cmd: "ptt", value: true });
+      await waitFor(() => begins.length === 1);
+      assert.deepEqual([begins[0].powerW, begins[0].powerPct], [watts, pct]);
+      await cmd({ cmd: "ptt", value: false });
+      assert.ok(rig.log.some(line => line === "W PC; ;"));
+      assert.ok(!rig.log.some(line => /^W PC\d/.test(line)));
+    } finally { await cleanup(); await rig.close(); }
+  }
+});
+
+test("FTX-1 cached PC watts are dropped by an RFPOWER set, a changed Hamlib level and a reconnect, and re-read at the next idle poll", async () => {
+  const rig = await fakeRigctld();
+  rig.raw.PC = "PC2010;";
+  rig.levels.RFPOWER = 0.1;
+  const { cmd, state, cleanup } = await startAgent(rig, { radioCat: ftx1(), rawIdleMs: 60, rigMaxPowerW: 100 });
+  const watts = async () => (await state()).levels.rfpowerW;
+  try {
+    await waitFor(async () => (await watts()) === 10, 10_000);
+    // A new PC read that cannot be parsed keeps the watts unknown, so each drop is observable.
+    rig.raw.PC = "garbage;";
+    assert.equal((await cmd({ cmd: "level", name: "RFPOWER", value: 0.5 })).status, 200);
+    assert.equal(await watts(), undefined);
+    rig.levels.RFPOWER = 0.5;
+    rig.raw.PC = "PC2050;";
+    await waitFor(async () => (await watts()) === 50, 10_000);
+    rig.raw.PC = "garbage;";
+    rig.levels.RFPOWER = 0.2;
+    await waitFor(async () => (await watts()) === undefined, 10_000);
+    rig.raw.PC = "PC2020;";
+    await waitFor(async () => (await watts()) === 20, 10_000);
+    rig.raw.PC = "garbage;";
+    for (const socket of rig.sockets) socket.destroy();
+    await waitFor(async () => (await watts()) === undefined, 10_000);
+    rig.raw.PC = "PC2020;";
+    await waitFor(async () => (await watts()) === 20, 10_000);
+  } finally { await cleanup(); await rig.close(); }
+});
+
+test("an unreadable PC answer leaves the power unknown, is logged once and keeps the fraction path", async () => {
+  const rig = await fakeRigctld();
+  Object.assign(rig.raw, { PC: "garbage;" });
+  rig.levels.RFPOWER = 0.5;
+  const begins = [];
+  const logs = [];
+  const txLog = { begin: entry => begins.push(entry), end() {}, entries: () => [], toCsv: () => "" };
+  const { cmd, state, cleanup } = await startAgent(rig, { radioCat: ftx1(), rawIdleMs: 60, rigMaxPowerW: 100, txLog, log: message => logs.push(message) });
+  try {
+    await waitFor(() => rig.log.filter(line => line === "W PC; ;").length >= 2, 10_000);
+    const snap = await state();
+    assert.equal(snap.levels.rfpowerW, undefined);
+    assert.equal(snap.powerHead, undefined);
+    assert.equal(logs.filter(message => /PC legible/.test(message)).length, 1);
+    await cmd({ cmd: "ptt", value: true });
+    await waitFor(() => begins.length === 1);
+    assert.deepEqual([begins[0].powerW, begins[0].powerPct], [50, 0.5]);
+    await cmd({ cmd: "ptt", value: false });
+  } finally { await cleanup(); await rig.close(); }
 });

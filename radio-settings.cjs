@@ -19,6 +19,127 @@ function loadRules() {
   return cachedRules;
 }
 
+const SETTING_CLASSES = ["rx", "tx", "power", "never"];
+
+// Explicit remote class of a setting. Missing, invalid or excluded items are never writable remotely.
+function settingClass(setting) {
+  if (!setting || setting.exclusion || !SETTING_CLASSES.includes(setting.class)) return "never";
+  return setting.class;
+}
+
+// Who may write a setting of each class, judged by the central before it reaches the agent. Returns the refusal or null.
+function settingsRefusal({ holder, permission, txEnabled, cls, requestedW = null, currentW = null, limitW = null }) {
+  if (!SETTING_CLASSES.includes(cls) || cls === "never") return "Este ajuste no se cambia en remoto.";
+  if (permission?.listen !== true || permission.control !== true) return "Sin permiso de control.";
+  if (holder !== true) return "Toma el control del equipo para cambiar ajustes.";
+  if (cls === "rx") return null;
+  if (permission.transmit !== true) return "Sin permiso de transmisión.";
+  if (txEnabled !== true) return "La transmisión de este equipo está desactivada.";
+  if (cls === "tx") return null;
+  if (!Number.isFinite(requestedW) || requestedW < 0) return "Potencia no válida.";
+  // Lowering the power is always allowed, even from above the limit.
+  if (Number.isFinite(currentW) && requestedW <= currentW) return null;
+  if (!Number.isFinite(limitW) || requestedW > limitW) return `Potencia por encima del límite permitido (${Number.isFinite(limitW) ? limitW : "?"} W).`;
+  return null;
+}
+
+const FRONT_CLASS = Object.freeze({
+  AF: "rx", RF: "rx", SQL: "rx", PREAMP: "rx", ATT: "rx", AGC: "rx", NR: "rx", NB: "rx", NOTCHF: "rx", ANF: "rx", APF: "rx", IF: "rx",
+  PBT_IN: "rx", PBT_OUT: "rx", CWPITCH: "tx", KEYSPD: "tx", MICGAIN: "tx", COMP: "tx", VOXGAIN: "tx", VOXDELAY: "tx", MONITOR_GAIN: "rx",
+  RFPOWER: "power", VOX: "never", COMP_FUNC: "tx", TUNER: "never", MOX: "never"
+});
+// Hamlib levels that are plain 0..1 fractions; any other level needs a range from the caps or stays read-only.
+const UNIT_LEVELS = new Set(["AF", "RF", "SQL", "NR", "NB", "APF", "MICGAIN", "COMP", "VOXGAIN", "MONITOR_GAIN", "RFPOWER"]);
+const HAMLIB_NAME = /^[A-Z0-9_]{1,16}$/;
+
+// Layer 1: controls the radio's Hamlib backend declares in dump_caps. Names outside FRONT_CLASS are listed read-only as "never".
+function frontPanelSettings(caps) {
+  const out = [];
+  const add = (kind, name, entry) => {
+    if (!HAMLIB_NAME.test(name) || !(entry?.get || entry?.set)) return;
+    const level = kind === "level";
+    const mapKey = !level && FRONT_CLASS[`${name}_FUNC`] ? `${name}_FUNC` : name;
+    const cls = Object.hasOwn(FRONT_CLASS, mapKey) ? FRONT_CLASS[mapKey] : "never";
+    const letter = level ? "L" : "U";
+    const base = {
+      id: `hl:${letter}:${name}`, label: name, group: "Front panel", kind, hamlib: true, class: cls, risk: "low",
+      source: "Hamlib dump_caps", read: `${level ? "l" : "u"} ${name}`, write: `${letter} ${name} <value>`, writable: false, readOnlyReason: null
+    };
+    let typed;
+    if (!level) typed = { type: "enum", options: [{ value: "0", label: "OFF" }, { value: "1", label: "ON" }] };
+    else if (entry.values?.length) typed = { type: "enum", options: [0, ...entry.values].map(value => ({ value: String(value), label: String(value) })) };
+    else if (Number.isFinite(entry.min) && Number.isFinite(entry.max)) typed = { type: "level", min: entry.min, max: entry.max, ...(entry.step ? { step: entry.step } : {}) };
+    else if (UNIT_LEVELS.has(name)) typed = { type: "level", min: 0, max: 1 };
+    const item = { ...base, ...(typed || { type: "level" }) };
+    if (!entry.set) out.push({ ...item, readOnlyReason: "The radio's Hamlib backend cannot set this control." });
+    else if (cls === "never") out.push({ ...item, readOnlyReason: Object.hasOwn(FRONT_CLASS, mapKey) ? "Not changed remotely." : "Unknown control: read-only remotely." });
+    else if (name === "RFPOWER") out.push({ ...item, readOnlyReason: "RF power is set in watts with the RF power item." });
+    else if (!typed) out.push({ ...item, pending: true, readOnlyReason: `${PENDING}: no range in the Hamlib caps.` });
+    else out.push({ ...item, writable: true });
+  };
+  for (const [name, entry] of Object.entries(caps?.level || {})) add("level", name, entry);
+  for (const [name, entry] of Object.entries(caps?.func || {})) add("func", name, entry);
+  return out;
+}
+
+// Wire codec for Hamlib rigctld lines (`l NAME`, `U NAME 1`). Values are normalised so read-back compares as text.
+const hamlibCodec = {
+  readCommand: setting => setting.read,
+  writeCommand: (setting, value) => setting.write.replace("<value>", value),
+  parse(setting, reply) {
+    const number = Number(String(Array.isArray(reply) ? reply[0] : reply).replace(/[\0\r\n]/g, "").trim());
+    if (!Number.isFinite(number)) throw new Error("Unexpected Hamlib reply.");
+    return setting.kind === "func" ? (number > 0 ? "1" : "0") : String(number);
+  },
+  checkAck: null
+};
+
+// RF power in whole watts. FTX-1 PC (docs/FTX1-KNOWLEDGE.md, PC row): head 1 = field head 1..10 W, head 2 = SPA-1/Optima 5..100 W.
+// Other Hamlib radios: L RFPOWER as the fraction of the rated watts declared by the administrator, two decimals.
+const PC_RANGE = Object.freeze({ 1: [1, 10], 2: [5, 100] });
+function powerCommand({ pc = false, head = null, ratedW = null } = {}, watts) {
+  if (!Number.isInteger(watts)) throw new RangeError("Whole watts only.");
+  if (pc) {
+    const range = PC_RANGE[head];
+    if (!range) throw new RangeError("Power head unknown: the radio's PC reading is needed first.");
+    if (watts < range[0] || watts > range[1]) throw new RangeError(`Value outside the range ${range[0]}..${range[1]} W.`);
+    return `PC${head}${String(watts).padStart(3, "0")}`;
+  }
+  if (!Number.isFinite(ratedW) || ratedW <= 0) throw new RangeError("Rated power unknown: declare it in the admin.");
+  if (watts < 0 || watts > ratedW) throw new RangeError(`Value outside the range 0..${ratedW} W.`);
+  return `L RFPOWER ${Math.round((watts / ratedW) * 100) / 100}`;
+}
+
+// The one RF power item. `context()` gives { pc, head, ratedW } at the moment of each read or write.
+function powerSetting(context) {
+  const ctx = context();
+  const range = ctx.pc ? PC_RANGE[ctx.head] : Number.isFinite(ctx.ratedW) && ctx.ratedW > 0 ? [0, ctx.ratedW] : null;
+  const codec = {
+    readCommand: () => (context().pc ? "PC" : "l RFPOWER"),
+    writeCommand: (setting, value) => powerCommand(context(), Number(value)),
+    parse(setting, reply) {
+      const now = context();
+      const text = String(Array.isArray(reply) ? reply[0] : reply).replace(/[\0\r\n]/g, "").trim();
+      if (now.pc) {
+        const frame = /^PC([12])(\d{3});?$/.exec(text);
+        if (!frame) throw new Error("Unexpected PC reply.");
+        return String(Number(frame[2]));
+      }
+      const fraction = Number(text);
+      if (!Number.isFinite(fraction) || !(now.ratedW > 0)) throw new Error("Unexpected RFPOWER reply.");
+      return String(Math.round(fraction * now.ratedW));
+    },
+    checkAck: null
+  };
+  const base = {
+    id: "power-w", label: "RF power", group: "Front panel", class: "power", type: "number", unit: "W", step: 1, power: true, risk: "low",
+    source: ctx.pc ? "FTX-1 CAT PC (docs/FTX1-KNOWLEDGE.md)" : "Hamlib RFPOWER x rated watts", read: ctx.pc ? "PC" : "l RFPOWER", write: "<value>",
+    codec, writable: false, readOnlyReason: null
+  };
+  if (!range) return { ...base, readOnlyReason: ctx.pc ? "Power head not read yet." : "Rated power unknown: declare it in the admin." };
+  return { ...base, min: range[0], max: range[1], writable: true };
+}
+
 function loadFtx1Menu() {
   globalThis.RadioWorkspace = globalThis.RadioWorkspace || {};
   return require("./ftx1-menu.js").FTX1_MENU;
@@ -49,6 +170,28 @@ function parseRange(item) {
   return null;
 }
 
+// Label-based class rules (catalog "classes"): exclusion -> keying -> power -> tx -> rx -> else never.
+const compiledClasses = new WeakMap();
+function classifyLabel(label, rules = loadRules(), { exclusion = false } = {}) {
+  if (exclusion) return "never";
+  let compiled = compiledClasses.get(rules);
+  if (!compiled) {
+    compiled = {};
+    for (const name of ["keying", "power", "tx", "rx"]) {
+      if (!Array.isArray(rules.classes && rules.classes[name])) throw new Error(`catalog "classes.${name}" is missing`);
+      compiled[name] = rules.classes[name].map(source => new RegExp(source, "i"));
+    }
+    compiledClasses.set(rules, compiled);
+  }
+  const text = String(label || "");
+  const hit = list => list.some(rx => rx.test(text));
+  if (hit(compiled.keying)) return "never";
+  if (hit(compiled.power)) return "power";
+  if (hit(compiled.tx)) return "tx";
+  if (hit(compiled.rx)) return "rx";
+  return "never";
+}
+
 function isPendingName(name, rules) {
   return rules.pendingNames.some(entry => name === entry || name.startsWith(`${entry} `));
 }
@@ -59,7 +202,7 @@ function ftx1Settings(rules = loadRules()) {
     const base = {
       id: `ex-${item.p1}${item.p2}${item.p3}`, label: item.name, group: item.group, type: item.options ? "enum" : item.kind,
       digits: item.digits, read: `${key};`, write: `${key}<value>;`, source: "ftx1-menu.js; docs/FTX1-KNOWLEDGE.md", risk: "low",
-      writable: false, readOnlyReason: null
+      writable: false, readOnlyReason: null, ...(rules.ftx1Classes && rules.ftx1Classes[key] ? { class: rules.ftx1Classes[key] } : {})
     };
     const range = parseRange(item);
     if (range) Object.assign(base, range);
@@ -73,8 +216,12 @@ function ftx1Settings(rules = loadRules()) {
   });
 }
 
+// v2 stations name the FTX-1 "ftx-1"; the catalog rules use the maker-prefixed id.
+const RADIO_ID_ALIASES = Object.freeze({ "ftx-1": "yaesu-ftx-1" });
+
 function familyOf(radioId, rules = loadRules()) {
-  for (const rule of rules.rules) if (new RegExp(rule.match).test(radioId)) return rule.family;
+  const id = RADIO_ID_ALIASES[radioId] || radioId;
+  for (const rule of rules.rules) if (new RegExp(rule.match).test(id)) return rule.family;
   return "none";
 }
 
@@ -90,7 +237,8 @@ function civSettings(def, rules) {
   return def.civSettings.map(entry => {
     const base = {
       id: `ic705-1a05-${entry.sub}`, label: entry.label, group: entry.group, civ: true, read: `1A05${entry.sub}`, write: `1A05${entry.sub}<value>`,
-      source: `IC-705 CI-V Reference Guide rev. 6, printed p.${entry.page}`, risk: "low", writable: false, readOnlyReason: null
+      source: `IC-705 CI-V Reference Guide rev. 6,       printed p.${entry.page}`, risk: "low", writable: false, readOnlyReason: null,
+            ...(entry.class ? { class: entry.class } : {})
     };
     if (entry.kind === "composite") return { ...base, type: "composite", pending: true, readOnlyReason: `${PENDING}: ${entry.pending}.` };
     const typed = entry.kind === "enum" || entry.kind === "bool"
@@ -103,9 +251,19 @@ function civSettings(def, rules) {
   });
 }
 
+// Class never (keying, power limits, unknown) is never written remotely, whatever the source map says.
+const neverWritable = setting => (setting.class === "never" && setting.writable
+  ? { ...setting, writable: false, readOnlyReason: "Not changed remotely." }
+  : setting);
+
 function familySettings(family, rules = loadRules()) {
+  return familySettingsRaw(family, rules).map(neverWritable);
+}
+
+function familySettingsRaw(family, rules) {
   if (family === "ftx1-menu") return ftx1Settings(rules);
   const def = rules.families[family];
+  if (!def) return [];
   if (def.civSettings) return civSettings(def, rules);
   return (def.settings || []).map(entry => ({
     risk: "low", source: def.source, writable: false, readOnlyReason: entry.readOnlyReason || `${PENDING}: write command or range not in the repo sources.`,
@@ -129,6 +287,7 @@ function describeRadio(radio, rules = loadRules()) {
   const pending = settings.filter(setting => setting.pending).length;
   let status = "pendiente de fuente";
   if (def.mode === "codeplug-local") status = "codeplug local only";
+  else if (def.discovered) status = "menu read from the radio";
   else if (writable > 0) status = pending || excluded ? "partial" : "ok";
   else if (settings.length > 0) status = "partial";
   return {
@@ -155,6 +314,12 @@ function encodeValue(setting, input) {
     text = text ?? String(input);
     if (!setting.options.some(option => option.value === text)) throw new RangeError("Value outside the sourced options.");
     return text;
+  }
+  if (setting.type === "level") {
+    const level = typeof input === "number" ? input : Number(text);
+    if (!Number.isFinite(level) || (typeof input === "string" && !/^[+-]?\d+(?:\.\d+)?$/.test(text))) throw new RangeError("Numeric value required.");
+    if (level < setting.min || level > setting.max) throw new RangeError(`Value outside the range ${setting.min}..${setting.max}.`);
+    return String(level);
   }
   const signed = setting.type === "signed";
   const number = typeof input === "number" ? input : Number(text);
@@ -221,9 +386,11 @@ function civCodec({ address = 0xA4, controller = 0xE0 } = {}) {
 // Safe write protocol: operator only, refuse while transmitting, one write at a time, rate limited,
 // backup read -> validate -> write -> read back -> restore on mismatch, everything audited.
 function createSettingsService(options) {
-  const settings = options.settings;
-  const byId = new Map(settings.map(setting => [setting.id, setting]));
-  const codec = options.codec || EX_CODEC;
+  // `options.settings` may be a function: the front-panel list depends on caps detected after start-up.
+  const currentSettings = () => (typeof options.settings === "function" ? options.settings() : options.settings);
+  const findSetting = id => currentSettings().find(setting => setting.id === id);
+  const defaultCodec = options.codec || EX_CODEC;
+  const codecOf = setting => (setting.hamlib ? hamlibCodec : setting.codec || defaultCodec);
   const now = options.now || Date.now;
   const log = options.log || (() => {});
   const minIntervalMs = options.minIntervalMs ?? 1000;
@@ -238,17 +405,19 @@ function createSettingsService(options) {
     log(`settings ${JSON.stringify(entry)}`);
   };
   const fail = (status, error, extra = {}) => ({ status, body: { ok: false, error, ...extra } });
-  const readValue = async setting => codec.parse(setting, await options.send(codec.readCommand(setting), { read: true, timeoutMs: options.timeoutMs }));
+  const readValue = async setting => codecOf(setting).parse(setting, await options.send(codecOf(setting).readCommand(setting), { read: true, timeoutMs: options.timeoutMs }));
   const writeValue = async (setting, value) => {
-    const reply = await options.send(codec.writeCommand(setting, value), { read: false, ack: Boolean(codec.checkAck), timeoutMs: options.timeoutMs });
+    const codec = codecOf(setting);
+    const reply = await options.send(codec.writeCommand(setting, value), { read: false, ack: Boolean(codec.checkAck), power: setting.power === true, timeoutMs: options.timeoutMs });
     if (codec.checkAck) codec.checkAck(reply);
   };
 
   return {
     audit: () => audit.slice(),
-    list: () => settings.map(setting => ({ ...setting })),
+    // The codec stays inside the service: lists cross the IPC, which cannot clone functions.
+    list: () => currentSettings().map(({ codec, ...setting }) => setting),
     async read(id) {
-      const setting = byId.get(id);
+      const setting = findSetting(id);
       if (!setting) return fail(404, "Unknown setting.");
       try {
         const value = await readValue(setting);
@@ -258,10 +427,10 @@ function createSettingsService(options) {
     },
     async write(id, input, { role } = {}) {
       if (role !== OPERATOR_ROLE) { record("denied", { id, reason: "role" }); return fail(403, "Operator role required."); }
-      const setting = byId.get(id);
+      const setting = findSetting(id);
       if (!setting) return fail(404, "Unknown setting.");
       // Defence in depth: a hard-excluded item is refused even if a catalog bug marked it writable.
-      if (!setting.writable || setting.exclusion || (!setting.civ && classifyExclusion(setting.label || "", loadRules(), setting.read ? setting.read.slice(0, 8) : ""))) { record("refused", { id, reason: "read-only" }); return fail(403, setting.readOnlyReason || "Read-only setting.", { id }); }
+      if (!setting.writable || setting.class === "never" || setting.exclusion || (!setting.civ && !setting.hamlib && classifyExclusion(setting.label || "", loadRules(), setting.read ? setting.read.slice(0, 8) : ""))) { record("refused", { id, reason: "read-only" }); return fail(403, setting.readOnlyReason || "Read-only setting.", { id }); }
       if (busy) return fail(409, "Another settings write is in progress.");
       const time = now();
       if (time - lastWriteAt < minIntervalMs) return fail(429, "Settings writes are rate limited.");
@@ -300,6 +469,6 @@ function createSettingsService(options) {
 }
 
 module.exports = {
-  OPERATOR_ROLE, PENDING, EX_RAW_MATCHER, loadRules, ftx1Settings, familySettings, familyOf, parseRange, classifyExclusion,
-  supportMatrix, describeRadio, loadCatalogRadios, encodeValue, parseReply, civCodec, EX_CODEC, createSettingsService
+  OPERATOR_ROLE, PENDING, EX_RAW_MATCHER, loadRules, ftx1Settings, familySettings, familyOf, parseRange, classifyExclusion, settingClass, settingsRefusal, SETTING_CLASSES, FRONT_CLASS, frontPanelSettings, hamlibCodec,
+  classifyLabel, powerCommand, powerSetting, PC_RANGE, supportMatrix, describeRadio, loadCatalogRadios, encodeValue, parseReply, civCodec, EX_CODEC, createSettingsService
 };

@@ -506,21 +506,31 @@ test("an invitation made on the page enrols a device with the running agent, con
   for (const secretPart of [code, first.code, opened.json.token]) assert.ok(!env.logs.join("\n").includes(secretPart));
 });
 
-// Review H2: phase 1 is receive only, so the API refuses any permission to transmit, not only the page.
-test("the permissions route refuses transmit, reserve and power in phase 1", async t => {
+// The page grants transmit, transmitRemote and maxPowerW; `reserve` is still refused, as is anything else the store rejects.
+test("the permissions route grants transmit with maxPowerW and still refuses reserve", async t => {
   const env = await startV2({});
   t.after(() => env.cleanup());
   await admin.setPin(env.configDir, PIN);
   const controller = { status: () => ({ running: true }), stop: async () => {}, access: () => ({ auth: env.agent.auth, store: env.agent.store, spki: env.spki, agentId: env.agentId, address: env.agent.server.address() }) };
   const adm = await startAdmin(t, { configDir: env.configDir, controller });
   const { cookie, csrf } = await adm.login(PIN);
-  const before = JSON.stringify(env.agent.store.data());
-  for (const extra of [{ transmit: true }, { transmit: false }, { reserve: true }, { maxPowerW: 5 }]) {
-    const reply = await adm.call("POST", "/api/admin/permissions", { body: { operatorId: env.a.operatorId, stationId: env.station.id, permission: { listen: true, radios: ["main"], ...extra } }, cookie, csrf });
-    assert.deepEqual([reply.status, reply.json.code], [400, "RECEIVE_ONLY"]);
+  const operator = env.agent.store.addOperator({ callsign: "EA5TXX" }).id;
+  const save = permission => adm.call("POST", "/api/admin/permissions", { body: { operatorId: operator, stationId: env.station.id, permission }, cookie, csrf });
+  const stored = () => env.agent.store.data().operators.find(item => item.id === operator).permissions;
+  const before = JSON.stringify(stored());
+  for (const extra of [{ reserve: true }, { reserve: false }]) {
+    const reply = await save({ listen: true, control: true, radios: ["main"], ...extra });
+    assert.deepEqual([reply.status, reply.json.code], [400, "RESERVE_REFUSED"]);
   }
-  assert.equal((await adm.call("POST", "/api/admin/permissions", { body: { operatorId: env.a.operatorId, stationId: env.station.id, permission: null }, cookie, csrf })).status, 400);
-  assert.equal(JSON.stringify(env.agent.store.data()), before);
+  assert.equal((await save({ listen: true, control: true, radios: ["main"], transmit: true, bands: ["40m"] })).status, 400, "transmit needs maxPowerW");
+  assert.equal((await save({ listen: true, control: true, radios: ["main"], transmit: true, maxPowerW: 0, bands: ["40m"] })).status, 400);
+  assert.equal((await save(null)).status, 400);
+  assert.equal(JSON.stringify(stored()), before);
+  const granted = await save({ listen: true, control: true, radios: ["main"], transmit: true, transmitRemote: true, maxPowerW: 5, bands: ["40m"] });
+  assert.equal(granted.status, 200, granted.text);
+  assert.deepEqual([stored()[0].transmit, stored()[0].transmitRemote, stored()[0].maxPowerW], [true, true, 5]);
+  assert.equal((await save({ listen: true, control: true, radios: ["main"], transmit: true, maxPowerW: 5, bands: ["40m"] })).status, 200);
+  assert.equal(stored()[0].transmitRemote, false, "transmitRemote is off unless granted");
 });
 
 // Phase 2b: the admin registers a new radio id; it has no permissions until the admin grants them.
@@ -546,6 +556,239 @@ test("the add-radio route needs a session and CSRF, rejects bad bodies and dupli
   assert.deepEqual([again.status, again.json.code], [409, "RADIO_EXISTS"]);
   assert.deepEqual((await adm.call("GET", "/api/admin/access", { cookie })).json.stations[0].radios, ["main", "md9600"]);
   assert.equal(env.agent.store.permissionOf(env.a.id, env.station.id, "md9600"), null);
+});
+
+const TX_ROUTE = "/api/admin/radios/tx";
+
+async function txPage(t, extra = {}, central = undefined) {
+  const env = await startV2({});
+  t.after(() => env.cleanup());
+  await admin.setPin(env.configDir, PIN);
+  const controller = { status: () => ({ running: true }), stop: async () => {}, access: () => ({ auth: env.agent.auth, store: env.agent.store, spki: env.spki, agentId: env.agentId, address: env.agent.server.address(), ...(central ? { central } : {}) }), ...extra };
+  const adm = await startAdmin(t, { configDir: env.configDir, controller });
+  const session = await adm.login(PIN);
+  const send = (method, route, body) => adm.call(method, route, { body, cookie: session.cookie, csrf: session.csrf });
+  return { env, adm, session, send, store: env.agent.store, stationId: env.station.id };
+}
+
+const allBoxes = { tot: true, interlock: true, noForwarding: true };
+
+test("the TX route needs the admin session and CSRF, validates the body in Spanish, and enables TX with dated confirmations", async t => {
+  const { env, adm, session, send, store, stationId } = await txPage(t);
+  const body = { stationId, radioId: "main", enabled: true, ratedPowerW: 100, confirmations: { tot: true, interlock: false, noForwarding: true } };
+  assert.equal((await adm.call("POST", TX_ROUTE, { body, csrf: session.csrf })).status, 401, "no cookie");
+  assert.equal((await adm.call("POST", TX_ROUTE, { body, cookie: session.cookie })).status, 403, "no CSRF key");
+  assert.equal((await adm.call("GET", TX_ROUTE)).status, 401);
+  assert.equal(store.radioTx(stationId, "main").enabled, false);
+  const refused = [
+    [{ ...body, confirmations: { ...body.confirmations, tot: false } }, "TX_CONFIRMATIONS_MISSING"],
+    [{ ...body, confirmations: { ...body.confirmations, noForwarding: false } }, "TX_CONFIRMATIONS_MISSING"],
+    [{ ...body, ratedPowerW: undefined }, "TX_POWER_INVALID"],
+    [{ ...body, ratedPowerW: 0 }, "TX_POWER_INVALID"],
+    [{ ...body, ratedPowerW: 10_001 }, "TX_POWER_INVALID"],
+    [{ ...body, ratedPowerW: "100" }, "TX_POWER_INVALID"],
+    [{ ...body, confirmations: { tot: "yes", interlock: false, noForwarding: true } }, "TX_INVALID"],
+    [{ ...body, confirmations: undefined }, "TX_INVALID"],
+    [{ ...body, enabled: "yes" }, "TX_INVALID"],
+    [{ ...body, extra: 1 }, "TX_INVALID"],
+    [{ ...body, radioId: 5 }, "TX_INVALID"]
+  ];
+  for (const [bad, code] of refused) {
+    const reply = await send("POST", TX_ROUTE, bad);
+    assert.deepEqual([reply.status, reply.json.code], [400, code], JSON.stringify(bad));
+    assert.match(reply.json.error, /[áéíóúñ¿.]|TX|potencia/i, "Spanish text");
+    assert.doesNotMatch(reply.json.error, /^[A-Z_]+$/);
+  }
+  assert.equal((await send("POST", TX_ROUTE, { ...body, stationId: "sta_0000000000000000" })).status, 404);
+  assert.equal((await send("POST", TX_ROUTE, { ...body, radioId: "nope" })).status, 404);
+  assert.equal(store.radioTx(stationId, "main").enabled, false, "nothing was enabled by a refused request");
+
+  const before = Date.now();
+  const ok = await send("POST", TX_ROUTE, body);
+  assert.deepEqual([ok.status, ok.json], [200, { ok: true }]);
+  const tx = store.radioTx(stationId, "main");
+  assert.equal(tx.enabled, true);
+  assert.equal(tx.ratedPowerW, 100);
+  assert.equal(tx.confirmations.interlock, null, "an unchecked box stays unconfirmed");
+  for (const key of ["tot", "noForwarding"]) assert.ok(Date.parse(tx.confirmations[key]) >= before - 1000 && Date.parse(tx.confirmations[key]) <= Date.now() + 1000, key);
+  assert.equal(env.agent.store.data().audit.some(entry => entry.event === "radio-tx"), true);
+});
+
+test("a radio with a known maximum output refuses a lower typed power; an unknown model accepts it", async t => {
+  const known = { value: 100 };
+  const { send, store, stationId } = await txPage(t, {}, { admin: { knownMaxPowerW: () => known.value } });
+  const body = { stationId, radioId: "main", enabled: true, ratedPowerW: 10, confirmations: { tot: true, interlock: false, noForwarding: true } };
+  const refused = await send("POST", TX_ROUTE, body);
+  assert.deepEqual([refused.status, refused.json.code], [400, "TX_POWER_BELOW_MAX"]);
+  assert.match(refused.json.error, /máxima/);
+  assert.equal(store.radioTx(stationId, "main").enabled, false);
+  assert.equal((await send("POST", TX_ROUTE, { ...body, ratedPowerW: 100 })).status, 200);
+  assert.equal((await send("POST", TX_ROUTE, { stationId, radioId: "main", enabled: false })).status, 200);
+  known.value = null;
+  assert.equal((await send("POST", TX_ROUTE, body)).status, 200, "unknown maximum keeps today's behaviour");
+});
+
+test("a grouped radio needs the interlock confirmation, and disabling switches TX off for the admin", async t => {
+  const { send, store, stationId } = await txPage(t);
+  assert.equal((await send("POST", "/api/admin/radios/add", { stationId, radioId: "second" })).status, 200);
+  const body = { stationId, radioId: "main", enabled: true, ratedPowerW: 50, confirmations: { tot: true, interlock: false, noForwarding: true } };
+  const refused = await send("POST", TX_ROUTE, body);
+  assert.deepEqual([refused.status, refused.json.code], [400, "TX_INTERLOCK_REQUIRED"]);
+  assert.equal(store.radioTx(stationId, "main").enabled, false);
+  assert.equal((await send("POST", TX_ROUTE, { ...body, confirmations: allBoxes })).status, 200);
+  assert.equal(store.radioTx(stationId, "main").enabled, true);
+  const off = await send("POST", TX_ROUTE, { stationId, radioId: "main", enabled: false });
+  assert.deepEqual([off.status, off.json], [200, { ok: true }]);
+  assert.deepEqual(store.radioTx(stationId, "main"), { enabled: false, ratedPowerW: null, confirmations: { tot: null, interlock: null, noForwarding: null } });
+  assert.ok(store.data().audit.some(entry => entry.event === "tx-disabled"));
+  assert.equal((await send("POST", TX_ROUTE, { stationId, radioId: "main", enabled: false, confirmations: allBoxes })).status, 400, "a disable request carries nothing else");
+});
+
+test("the TX list gives each radio's settings, with nobody transmitting when there is no central", async t => {
+  const { adm, send, store, stationId } = await txPage(t);
+  assert.equal((await adm.call("GET", TX_ROUTE)).status, 401);
+  const idle = await send("GET", TX_ROUTE);
+  assert.equal(idle.status, 200);
+  assert.deepEqual(idle.json.radios, [{ stationId, radioId: "main", tx: store.radioTx(stationId, "main"), transmitting: null, blocked: false, resources: null, isolated: false }]);
+  await send("POST", TX_ROUTE, { stationId, radioId: "main", enabled: true, ratedPowerW: 100, confirmations: { tot: true, interlock: true, noForwarding: true } });
+  const enabled = (await send("GET", TX_ROUTE)).json.radios[0];
+  assert.deepEqual([enabled.tx.enabled, enabled.tx.ratedPowerW], [true, 100]);
+});
+
+test("the TX list reports a blocked radio and its resources so the card can offer unlock and isolation", async t => {
+  const central = { admin: { radios: () => [{ id: "main", blocked: true }], transmitting: () => null } };
+  const env = await startV2({});
+  t.after(() => env.cleanup());
+  await admin.setPin(env.configDir, PIN);
+  const controller = { status: () => ({ running: true }), stop: async () => {}, access: () => ({ auth: env.agent.auth, store: env.agent.store, spki: env.spki, agentId: env.agentId, address: env.agent.server.address(), central }) };
+  const adm = await startAdmin(t, { configDir: env.configDir, controller });
+  const session = await adm.login(PIN);
+  env.agent.store.setRadioResources(env.station.id, "main", { resources: ["ant-1"], isolated: true });
+  const radio = (await adm.call("GET", TX_ROUTE, { cookie: session.cookie, csrf: session.csrf })).json.radios[0];
+  assert.deepEqual([radio.blocked, radio.resources, radio.isolated], [true, ["ant-1"], true]);
+});
+
+test("user actions slide the session up to an absolute maximum, background polls do not", async t => {
+  let time = 5_000_000;
+  const configDir = temp(t);
+  await admin.setPin(configDir, PIN);
+  const env = await startAdmin(t, { configDir, now: () => time });
+  const { cookie, csrf } = await env.login(PIN);
+  const alive = async () => (await env.call("GET", "/api/admin/state", { cookie })).json.loggedIn;
+  // A poll (GET of a data route) 9 minutes in leaves the original expiry, so the session ends at 10 minutes.
+  time += 9 * 60_000;
+  const poll = await env.call("GET", "/api/admin/radios", { cookie });
+  assert.equal(poll.status, 409, "authenticated, no agent running");
+  assert.equal(poll.headers["x-admin-session-expires"], undefined);
+  assert.equal(poll.headers["set-cookie"], undefined);
+  time += 61_000;
+  assert.equal(await alive(), false, "the poll did not extend it");
+
+  const second = await env.login(PIN);
+  time += 9 * 60_000;
+  const action = await env.call("POST", "/api/admin/operators", { cookie: second.cookie, csrf: second.csrf, body: { callsign: "EA5OPR" } });
+  assert.ok(![401, 403].includes(action.status), "authenticated and CSRF-checked");
+  assert.equal(action.headers["x-admin-session-expires"], String(admin.SESSION_MS / 1000));
+  assert.match(action.headers["set-cookie"][0], new RegExp(`^radicodex_admin=${second.cookie.split("=")[1]}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${admin.SESSION_MS / 1000}$`));
+  time += 9 * 60_000;
+  assert.equal((await env.call("GET", "/api/admin/state", { cookie: second.cookie })).json.loggedIn, true, "the action renewed it");
+
+  // Renewing by explicit refresh never goes beyond 60 minutes after login.
+  const start = time - 18 * 60_000;
+  for (let i = 0; i < 4; i++) { time += 8 * 60_000; assert.equal((await env.call("GET", "/api/admin/state", { cookie: second.cookie })).json.loggedIn, true); }
+  time = start + 60 * 60_000 - 1000;
+  const last = await env.call("GET", "/api/admin/state", { cookie: second.cookie });
+  assert.equal(last.json.loggedIn, true);
+  assert.equal(last.headers["x-admin-session-expires"], "1");
+  time = start + 60 * 60_000 + 1;
+  assert.equal((await env.call("GET", "/api/admin/state", { cookie: second.cookie })).json.loggedIn, false, "the PIN is needed again");
+  assert.equal((await env.call("POST", "/api/admin/operators", { cookie: second.cookie, csrf: second.csrf, body: { callsign: "EA5OP2" } })).status, 401);
+});
+
+test("embedded-client requests slide the admin session, never past the absolute maximum", async t => {
+  let time = 5_000_000;
+  const configDir = temp(t);
+  await admin.setPin(configDir, PIN);
+  const env = await startAdmin(t, { configDir, now: () => time });
+  const { cookie } = await env.login(PIN);
+  const start = time;
+  const host = "127.0.0.1:" + env.port;
+  const alive = async () => (await env.call("GET", "/api/admin/state", { cookie })).json.loggedIn;
+  // A heartbeat every 30 s through the embedded client keeps the session valid past 15 minutes.
+  while (time < start + 15 * 60_000) {
+    time += 30_000;
+    const beat = await env.call("POST", "/remote-client/agt_1234567890abcdef/api/heartbeat", { cookie, host, origin: `http://${host}`, body: {} });
+    assert.notEqual(beat.status, 401, "still logged in at " + (time - start));
+  }
+  assert.equal(await alive(), true);
+  // ...and it ends at the absolute maximum regardless.
+  while (time < start + 60 * 60_000 - 30_000) {
+    time += 30_000;
+    assert.notEqual((await env.call("POST", "/remote-client/agt_1234567890abcdef/api/heartbeat", { cookie, host, origin: `http://${host}`, body: {} })).status, 401);
+  }
+  time = start + 60 * 60_000 + 1;
+  assert.equal((await env.call("POST", "/remote-client/agt_1234567890abcdef/api/heartbeat", { cookie, host, origin: `http://${host}`, body: {} })).status, 401);
+});
+
+test("the TX list reads who transmits from the central", async t => {
+  const central = { admin: { radios: () => [], transmitting: radioId => (radioId === "main" ? { radioId: "main", operator: "EA5TST", entry: "relay", since: "2026-12-13T10:00:00.000Z" } : null) } };
+  const env = await startV2({});
+  t.after(() => env.cleanup());
+  await admin.setPin(env.configDir, PIN);
+  const controller = { status: () => ({ running: true }), stop: async () => {}, access: () => ({ auth: env.agent.auth, store: env.agent.store, spki: env.spki, agentId: env.agentId, address: env.agent.server.address(), central }) };
+  const adm = await startAdmin(t, { configDir: env.configDir, controller });
+  const session = await adm.login(PIN);
+  const listed = await adm.call("GET", TX_ROUTE, { cookie: session.cookie, csrf: session.csrf });
+  assert.deepEqual(listed.json.radios[0].transmitting, { radioId: "main", operator: "EA5TST", entry: "relay", since: "2026-12-13T10:00:00.000Z" });
+});
+
+test("changing a radio's configuration through the page switches its TX off", async t => {
+  const configured = [];
+  const { send, store, stationId } = await txPage(t, { configureAdminRadio: (body, commit) => { configured.push(body.radioId); commit(); } });
+  await send("POST", TX_ROUTE, { stationId, radioId: "main", enabled: true, ratedPowerW: 100, confirmations: { tot: true, interlock: true, noForwarding: true } });
+  assert.equal(store.radioTx(stationId, "main").enabled, true);
+  const reply = await send("POST", "/api/admin/radio-config", { stationId, radioId: "main", endpoint: "COM7", baud: 38400 });
+  assert.equal(reply.status, 200, reply.text);
+  assert.deepEqual(configured, ["main"]);
+  assert.equal(store.radioTx(stationId, "main").enabled, false);
+  assert.ok(store.data().audit.some(entry => entry.event === "tx-disabled"));
+});
+
+test("editing a radio's accessories switches its TX off", async t => {
+  const configured = [];
+  const { send, store, stationId } = await txPage(t, { configureAdminRadio: (body, commit) => { configured.push(body.accessories); commit(); } });
+  await send("POST", TX_ROUTE, { stationId, radioId: "main", enabled: true, ratedPowerW: 100, confirmations: { tot: true, interlock: true, noForwarding: true } });
+  const accessories = { antenna: { kind: "dynamic" }, tuner: { device: "yaesu-ftx1-atas" } };
+  const reply = await send("POST", "/api/admin/radio-config", { stationId, radioId: "main", endpoint: "COM7", accessories });
+  assert.equal(reply.status, 200, reply.text);
+  assert.deepEqual(configured, [accessories]);
+  assert.equal(store.radioTx(stationId, "main").enabled, false);
+});
+
+test("a refused radio configuration leaves TX as it was", async t => {
+  const { send, store, stationId } = await txPage(t, { configureAdminRadio: () => { throw Object.assign(new Error("bad"), { status: 400 }); } });
+  await send("POST", TX_ROUTE, { stationId, radioId: "main", enabled: true, ratedPowerW: 100, confirmations: { tot: true, interlock: true, noForwarding: true } });
+  assert.equal((await send("POST", "/api/admin/radio-config", { stationId, radioId: "main", endpoint: "COM7" })).status, 400);
+  assert.equal(store.radioTx(stationId, "main").enabled, true);
+});
+
+test("the TX route does not exist on the console server", async t => {
+  const { env, store, stationId } = await txPage(t);
+  const client = env.addClient({});
+  const body = { stationId, radioId: "main", enabled: true, ratedPowerW: 100, confirmations: allBoxes };
+  // Whatever the console answers for a route it does not have, this one gets the same answer and changes nothing.
+  const missing = await env.call("POST", "/api/admin/radios/nothing", { token: client.token, body });
+  assert.ok([403, 404].includes(missing.status), String(missing.status));
+  for (const method of ["POST", "GET", "PUT"]) {
+    const reply = await env.call(method, TX_ROUTE, { token: client.token, body: method === "GET" ? undefined : body });
+    assert.equal(reply.status, method === "POST" ? missing.status : reply.status, method);
+    assert.ok(reply.status === 403 || reply.status === 404, `${method} ${reply.status}`);
+    assert.equal(reply.json?.ok, undefined, method);
+  }
+  assert.equal((await env.call("POST", TX_ROUTE, { token: null, body })).status === 200, false);
+  assert.equal(store.radioTx(stationId, "main").enabled, false);
+  const source = fs.readFileSync(path.join(__dirname, "..", "remote-agent.cjs"), "utf8") + fs.readFileSync(path.join(__dirname, "..", "remote-central.cjs"), "utf8");
+  assert.doesNotMatch(source, /radios\/tx/);
 });
 
 // Review H3: a reloaded page keeps working with the session it already has.

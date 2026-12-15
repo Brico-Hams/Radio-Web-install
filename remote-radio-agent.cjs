@@ -11,7 +11,7 @@ const { isValidPort, findHamlibBinary } = require("./remote-station.cjs");
 const FLAGS = Object.freeze({
   "--radio-id": "radioId", "--config-dir": "configDir", "--rigctld-port": "rigctldPort", "--radio-model": "radioModel",
   "--rigctld-model": "rigModel", "--rigctld-device": "rigDevice", "--rigctld-baud": "rigBaud",   "--rigctld-set-conf": "rigSetConf",
-    "--rigctld-external": "rigExternal", "--remote-activity": "remoteActivity", "--audio-input": "audioInput"
+    "--rigctld-external": "rigExternal", "--remote-activity": "remoteActivity", "--audio-input": "audioInput", "--audio-output": "audioOutput", "--accessories": "accessories"
 });
 
 // Only these serial/PTT keys may reach `--set-conf`; values are plain tokens, so nothing can add a flag or a second argument.
@@ -102,11 +102,19 @@ function parseRadioArgs(argv) {
   const remoteActivity = args.remoteActivity === "1";
   if (args.audioInput !== undefined && (args.audioInput.length < 1 || args.audioInput.length > 128 || /[\u0000-\u001f\u007f"'`]/.test(args.audioInput))) throw new Error("--audio-input no válido.");
   const audioInput = args.audioInput;
+  if (args.audioOutput !== undefined && (args.audioOutput.length < 1 || args.audioOutput.length > 128 || /[\u0000-\u001f\u007f"'`]/.test(args.audioOutput))) throw new Error("--audio-output no válido.");
+  const audioOutput = args.audioOutput;
+  // The central passes the radio's accessories as JSON; the agent normalizes them again, so a bad field is only dropped.
+  let accessories;
+  if (args.accessories !== undefined) {
+    try { accessories = args.accessories.length <= 2048 ? JSON.parse(args.accessories) : null; } catch { accessories = null; }
+    if (!accessories || typeof accessories !== "object" || Array.isArray(accessories)) throw new Error("--accessories no válido.");
+  }
   if (args.rigExternal !== undefined) {
     if (["rigctldPort", "rigModel", "rigDevice", "rigBaud", "rigSetConf"].some(key => args[key] !== undefined)) throw new Error("--rigctld-external no se combina con las opciones de rigctld propio.");
     const endpoint = parseExternalEndpoint(args.rigExternal);
     if (endpoint === null) throw new Error(externalEndpointError(args.rigExternal));
-    return { radioId: args.radioId, configDir: args.configDir, rigctldHost: endpoint.host, rigctldPort: endpoint.port, radioModel: args.radioModel, rigctld: null, remoteActivity, audioInput };
+    return { radioId: args.radioId, configDir: args.configDir, rigctldHost: endpoint.host, rigctldPort: endpoint.port, radioModel: args.radioModel, rigctld: null, remoteActivity, audioInput, audioOutput, accessories };
   }
   const port = intIn(args.rigctldPort, 1024, 65535);
   if (port === null) throw new Error("--rigctld-port no válido.");
@@ -128,7 +136,7 @@ function parseRadioArgs(argv) {
     }
     rigctld = { model, device: args.rigDevice, baud, setConf };
   }
-  return { radioId: args.radioId, configDir: args.configDir, rigctldHost: "127.0.0.1", rigctldPort: port, radioModel: args.radioModel, rigctld, remoteActivity, audioInput };
+  return { radioId: args.radioId, configDir: args.configDir, rigctldHost: "127.0.0.1", rigctldPort: port, radioModel: args.radioModel, rigctld, remoteActivity, audioInput, audioOutput, accessories };
 }
 
 // Always listens on 127.0.0.1 only.
@@ -142,6 +150,48 @@ function rigctldArgs({ model, device, baud, setConf }, port) {
 
 function catalogEntry(parsed) {
   try { return findStationRadio(parsed.radioModel || parsed.radioId) ?? null; } catch { return null; }
+}
+
+const LOG_MAX_PER_SECOND = 5;
+const LOG_REPEAT_MS = 60_000;
+// Release reasons are rare and must always reach the station log.
+const RELEASE_REASON = /^(PTT off|tx-audio-timeout|rigctld no responde|close:)/;
+
+// Wraps `send(text)`: an identical line is sent once and then counted; a change (or 60 s) sends "(repetido N veces) <line>".
+// At most 5 lines per second go out; the dropped count rides on the next sent line. Never throws, never waits.
+function createLogLimiter(send, now = Date.now) {
+  let last = null, lastAt = 0, repeats = 0, dropped = 0, windowStart = 0, windowCount = 0;
+  const emit = (text, counted) => {
+    const at = now();
+    if (counted) {
+      if (at - windowStart >= 1000) { windowStart = at; windowCount = 0; }
+      if (windowCount >= LOG_MAX_PER_SECOND) { dropped += 1; return false; }
+      windowCount += 1;
+    }
+    const prefix = dropped > 0 ? `(${dropped} líneas omitidas) ` : "";
+    try { send(`${prefix}${text}`.slice(0, 300)); } catch { /* channel closed */ }
+    dropped = 0;
+    return true;
+  };
+  const flushRepeats = () => {
+    if (repeats > 0 && last !== null) emit(`(repetido ${repeats} veces) ${last}`, true);
+    repeats = 0;
+  };
+  return line => {
+    try {
+      const text = typeof line === "string" ? line : line instanceof Error ? line.message : "";
+      if (!text) return;
+      if (RELEASE_REASON.test(text)) { flushRepeats(); emit(text, false); last = null; return; }
+      const at = now();
+      if (text === last) {
+        repeats += 1;
+        if (at - lastAt >= LOG_REPEAT_MS && emit(`(repetido ${repeats} veces) ${text}`, true)) { repeats = 0; lastAt = at; }
+        return;
+      }
+      flushRepeats();
+      if (emit(text, true)) { last = text; lastAt = at; repeats = 0; } else last = null;
+    } catch { /* never throw from logging */ }
+  };
 }
 
 // `extra` is for the test entry only; the production main() never passes it.
@@ -160,10 +210,13 @@ function runRadioAgent({ argv, ipc, exit, extra = {}, spawnProcess = spawn, find
   const stopRigctld = () => { try { rigctld?.kill(); } catch { /* already gone */ } };
   const agent = createRemoteAgent({
     role: "radio", radioId: parsed.radioId, configDir: parsed.configDir, rigctldHost: parsed.rigctldHost, rigctldPort: parsed.rigctldPort, ipc,
-    radio: entry ?? undefined, radioCat: entry?.cat, radioScope: entry?.scope, remoteActivity: parsed.remoteActivity,
-    audio: { input: parsed.audioInput || "", output: "" },
+    radio: entry ?? undefined, radioCat: entry?.cat, radioScope: entry?.scope, remoteActivity: parsed.remoteActivity, accessories: parsed.accessories,
     onExit: () => { stopRigctld(); exit(0); },
-    ...extra
+    // Release reasons and errors reach the station log through the central; only text travels, never objects.
+    log: createLogLimiter(text => { if (ipc.connected !== false) ipc.send({ type: "log", line: text }, () => {}); }),
+    ...extra,
+    // The test entry may add hooks (a fake sink); the devices always come from the central's arguments.
+    audio: { ...extra.audio, input: parsed.audioInput || "", output: parsed.audioOutput || "" }
   });
   return { agent, stopRigctld, start: () => agent.start() };
 }
@@ -183,4 +236,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { runRadioAgent, parseRadioArgs, normalizeSetConf, parseExternalEndpoint, externalEndpointError };
+module.exports = { runRadioAgent, createLogLimiter, parseRadioArgs, normalizeSetConf, parseExternalEndpoint, externalEndpointError };

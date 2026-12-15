@@ -280,7 +280,8 @@ test("the decoder and its list have no path to PTT, no reply button and no auto-
   }
   const html = read("remote.html");
   const section = html.slice(html.lastIndexOf("<button", html.indexOf('id="ftx-toggle"')), html.indexOf('id="panel-dx"'));
-  assert.equal((section.match(/<button/g) || []).length, 1);
+  // The toggle and the single operator-driven transmit button; there is no reply or answer control.
+  assert.deepEqual(section.match(/<button[^>]*>/g).map(tag => /id="([^"]+)"/.exec(tag)[1]), ["ftx-toggle", "ftx-tx"]);
 });
 
 test("console helper: status texts and mounted list rendering", async () => {
@@ -338,6 +339,99 @@ test("clock warning: shown only when the median |DT| of recent decodes is above 
   assert.match(read("remote.html"), /id="ftx-clock-warning"/);
   const row = require("../ui-translations.js").find(item => item[0] === ui.CLOCK_WARNING);
   assert.ok(row && row.length === 4 && row.every(text => text.length > 20));
+});
+
+test("transmit request: exact body, uppercase message validated by the encoder, one slot of the requested parity", () => {
+  const tx = require("../remote-ftx-tx.cjs");
+  const good = { mode: "FT8", message: "cq  ea1abc in80", slot: "odd", audioHz: 1500 };
+  assert.deepEqual(tx.parseRequest(good), { mode: "FT8", message: "CQ EA1ABC IN80", slot: "odd", audioHz: 1500 });
+  assert.throws(() => tx.parseRequest({ ...good, message: "hello there general" }), { message: "Mensaje FT8 no válido", status: 400 });
+  for (const bad of [null, [], { ...good, extra: 1 }, { ...good, mode: "FT2" }, { ...good, slot: "now" }, { ...good, audioHz: 199 }, { ...good, audioHz: 3001 }, { ...good, audioHz: "1500" }]) {
+    assert.throws(() => tx.parseRequest(bad), { status: 400 });
+  }
+  const base = 1_900_000_020_000; // multiple of 30 s: an even FT8 slot starts here
+  assert.equal(tx.nextSlotStart(base + 3000, "FT8", "even"), base + 30_000);
+  assert.equal(tx.nextSlotStart(base + 3000, "FT8", "odd"), base + 15_000);
+  assert.equal(tx.nextSlotStart(base + 15_000, "FT8", "odd"), base + 45_000);
+  assert.equal(tx.nextSlotStart(base + 3000, "FT4", "odd"), base + 7500);
+  const out = tx.renderPcm("FT4", "CQ EA1ABC IN80", 1500);
+  assert.equal(out.pcm.length - out.lead, 60_480 * 2);
+});
+
+test("console transmit button: one POST per click, enabled only with tx.allowed and tx.voice, 400 text shown", async () => {
+  const make = () => ({ textContent: "", value: "", disabled: false, attrs: {}, listeners: {}, children: [], setAttribute(name, value) { this.attrs[name] = value; }, addEventListener(type, fn) { this.listeners[type] = fn; }, replaceChildren(...items) { this.children = items; }, options: [], selectedOptions: [] });
+  const nodes = Object.fromEntries(["ftx-toggle", "ftx-status", "ftx-list", "ftx-mode", "ftx-tx", "ftx-tx-message", "ftx-tx-slot", "ftx-tx-hz"].map(id => [id, make()]));
+  nodes["ftx-mode"].value = "ft8";
+  nodes["ftx-tx-message"].value = "CQ EA1ABC IN80";
+  nodes["ftx-tx-slot"].value = "odd";
+  nodes["ftx-tx-hz"].value = "1200";
+  const doc = { getElementById: id => nodes[id], createElement: () => ({ textContent: "", children: [], append(...items) { this.children.push(...items); } }) };
+  const calls = [];
+  const notes = [];
+  let fail = null;
+  let allowed = false;
+  const api = async (route, options) => {
+    if (route === "api/ftx/tx") { calls.push([route, options.method, JSON.parse(options.body)]); if (fail) throw fail; return { ok: true }; }
+    return { enabled: false, available: true, stats: {}, decodes: [] };
+  };
+  const mounted = ui.mount({ doc, api, notify: text => notes.push(text), canTransmit: () => allowed });
+  try {
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(nodes["ftx-tx"].disabled, true);
+    await mounted.transmit();
+    assert.equal(calls.length, 0);
+    allowed = true;
+    mounted.render(mounted.state.info);
+    assert.equal(nodes["ftx-tx"].disabled, false);
+    nodes["ftx-mode"].value = "wspr";
+    mounted.render(mounted.state.info);
+    assert.equal(nodes["ftx-tx"].disabled, true);
+    nodes["ftx-mode"].value = "ft8";
+    mounted.render(mounted.state.info);
+    await mounted.transmit();
+    assert.deepEqual(calls, [["api/ftx/tx", "POST", { mode: "FT8", message: "CQ EA1ABC IN80", slot: "odd", audioHz: 1200 }]]);
+    fail = Object.assign(new Error("Mensaje FT8 no válido"), { status: 400 });
+    await mounted.transmit();
+    assert.equal(notes.at(-1), "Mensaje FT8 no válido");
+    nodes["ftx-tx-message"].value = "  ";
+    await mounted.transmit();
+    assert.equal(calls.length, 2);
+    assert.equal(notes.at(-1), ui.TX_INVALID);
+  } finally { clearInterval(mounted.state.timer); }
+  const rows = require("../ui-translations.js");
+  for (const key of ["Transmitir en la próxima ventana", "Mensaje FT8 no válido"]) assert.ok(rows.find(item => item[0] === key && item.length === 4), key);
+  assert.match(read("remote-ui.js"), /RemoteFtxUI\.mount\(\{[^}]*canTransmit: \(\) => txAllowed\(\)/);
+});
+
+test("console transmit button: without control it stays clickable (the send claims it) and any other refusal is shown next to it", async () => {
+  const make = () => ({ textContent: "", value: "", disabled: false, hidden: true, attrs: {}, listeners: {}, children: [], setAttribute(name, value) { this.attrs[name] = value; }, addEventListener(type, fn) { this.listeners[type] = fn; }, replaceChildren(...items) { this.children = items; }, options: [], selectedOptions: [] });
+  const nodes = Object.fromEntries(["ftx-toggle", "ftx-status", "ftx-list", "ftx-mode", "ftx-tx", "ftx-tx-message", "ftx-tx-slot", "ftx-tx-hz", "ftx-tx-reason"].map(id => [id, make()]));
+  nodes["ftx-mode"].value = "ft8";
+  nodes["ftx-tx-message"].value = "CQ EA1ABC IN80";
+  const doc = { getElementById: id => nodes[id], createElement: () => ({ textContent: "", children: [], append(...items) { this.children.push(...items); } }) };
+  const calls = [];
+  const api = async (route, options) => {
+    if (route === "api/ftx/tx") { calls.push(route); return { ok: true }; }
+    return { enabled: false, available: true, stats: {}, decodes: [] };
+  };
+  let reason = "Hace falta ser el cliente activo con el control.";
+  const mounted = ui.mount({ doc, api, notify() {}, canTransmit: () => false, txReason: () => reason });
+  try {
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(nodes["ftx-tx"].disabled, false, "no control yet: the click takes it");
+    assert.equal(nodes["ftx-tx-reason"].hidden, true);
+    await mounted.transmit();
+    assert.deepEqual(calls, ["api/ftx/tx"]);
+    reason = "Sin permiso para transmitir.";
+    mounted.render(mounted.state.info);
+    assert.equal(nodes["ftx-tx"].disabled, true);
+    assert.equal(nodes["ftx-tx-reason"].textContent, "Sin permiso para transmitir.");
+    assert.equal(nodes["ftx-tx-reason"].hidden, false);
+    await mounted.transmit();
+    assert.equal(calls.length, 1);
+  } finally { clearInterval(mounted.state.timer); }
+  assert.match(read("remote-ui.js"), /RemoteFtxUI\.mount\(\{[^}]*txReason: \(\) =>/);
+  assert.match(read("remote.html"), /id="ftx-tx-reason"/);
 });
 
 test("registration: static route, service worker, page, translations and build lists", () => {

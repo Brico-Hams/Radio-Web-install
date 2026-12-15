@@ -81,6 +81,21 @@ test("TX over any entry other than the LAN is refused", () => {
   for (const entry of ["tor", "relay", "unknown", "", null, undefined]) assert.notEqual(txPermit({ ...ALL_OK, entry }), null);
 });
 
+test("txPermit entries: the relay needs transmitRemote, nothing else passes", () => {
+  const REFUSAL = "La TX solo se admite desde la red local o el relé con permiso.";
+  const withRemote = value => ({ ...ALL_OK, permission: { ...ALL_OK.permission, transmitRemote: value } });
+  assert.equal(txPermit({ ...ALL_OK, entry: "lan" }), null);
+  assert.equal(txPermit({ ...withRemote(false), entry: "lan" }), null);
+  assert.equal(txPermit({ ...withRemote(true), entry: "relay" }), null);
+  for (const value of [false, undefined, "true", 1, null]) assert.equal(txPermit({ ...withRemote(value), entry: "relay" }), REFUSAL);
+  for (const entry of ["other", "tor", "", null, undefined, "LAN", "Relay"]) {
+    assert.equal(txPermit({ ...withRemote(true), entry }), REFUSAL, String(entry));
+  }
+  // The relay entry still has to pass every other condition.
+  assert.notEqual(txPermit({ ...withRemote(true), entry: "relay", request: { band: "20m", powerW: 51 } }), null);
+  assert.notEqual(txPermit({ ...withRemote(true), entry: "relay", controlHolder: "x" }), null);
+});
+
 test("a booking or a permission never widens band or power limits", () => {
   assert.notEqual(txPermit({ ...ALL_OK, request: { band: "20m", powerW: 51 } }), null);
   assert.notEqual(txPermit({ ...ALL_OK, permission: { ...ALL_OK.permission, bands: [] } }), null);

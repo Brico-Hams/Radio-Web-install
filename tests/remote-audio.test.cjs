@@ -6,6 +6,7 @@ const { acceptKey, acceptUpgrade } = require("../remote-ws.cjs");
 const audio = require("../remote-audio.cjs");
 const station = require("../remote-station.cjs");
 const { connectWs } = require("./ws-client.cjs");
+const { scaled } = require("./helpers/time-scale.cjs");
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -341,9 +342,11 @@ test("USRP capture writes only valid frames from the radio, feeds silence, never
   sockets[0].emit("message", usrpFrame(9, { magic: "XSRP" }), radio);
   assert.equal(writes.length, before);
   assert.equal(capture.usrpDropped, 3);
-  // Silence between transmissions keeps the Opus stream alive.
-  await new Promise(resolve => setTimeout(resolve, 200));
-  const silence = writes.slice(before).filter(chunk => chunk.length === 320 && chunk.every(byte => byte === 0));
+  // Silence between transmissions keeps the Opus stream alive: wait for the blocks to appear instead of a fixed sleep.
+  const silenceOf = () => writes.slice(before).filter(chunk => chunk.length === 320 && chunk.every(byte => byte === 0));
+  const deadline = Date.now() + scaled(15_000);
+  while (silenceOf().length < 4 && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 20));
+  const silence = silenceOf();
   assert.ok(silence.length >= 4, `silence blocks: ${silence.length}`);
   capture.stop();
   assert.equal(sockets[0].closed, true);

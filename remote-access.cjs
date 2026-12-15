@@ -4,16 +4,18 @@
 // shortcut: one store instance per folder (changes made by another one are not seen), reload before saving if that changes.
 const crypto = require("node:crypto");
 const fs = require("node:fs");
+const net = require("node:net");
 const path = require("node:path");
 const { isDeepStrictEqual } = require("node:util");
 const { writeAtomic, publishExclusive } = require("./remote-files.cjs");
 const { normalizeBands } = require("./remote-ops.cjs");
+const { groupsOf } = require("./remote-resources.cjs");
 
 const FILE_NAME = "remote-access.json";
 const AUDIT_RETENTION_MS = 365 * 86_400_000;
 // Revoked clients and deleted operators count too, because their keys and IDs stay reserved.
 const LIMITS = Object.freeze({ stations: 32, radios: 32, operators: 500, clients: 1000, audit: 10_000, radioResources: 16 });
-const FLAGS = Object.freeze(["listen", "reserve", "control", "transmit"]);
+const FLAGS = Object.freeze(["listen", "reserve", "control", "transmit", "transmitRemote"]);
 const PERMISSION_KEYS = Object.freeze([...FLAGS, "bands", "maxPowerW", "radios", "controlRadios"]);
 // 91 bytes of DER as base64url.
 const P256_SPKI_TEXT = /^[A-Za-z0-9_-]{122}$/;
@@ -56,6 +58,14 @@ const isId = (prefix, value) => matches(value, /^[a-z]+_[0-9a-f]{16}$/) && value
 const isRadioId = value => matches(value, /^[A-Za-z0-9_-]{1,64}$/) && !(value in Object.prototype);
 const isEvent = value => matches(value, /^[a-z0-9-]{1,40}$/);
 const isTime = value => Number.isSafeInteger(value) && value >= 0;
+// Extra detail a TX log entry may carry; the values come from the central, never straight from a client.
+const AUDIT_DETAIL = Object.freeze({
+  radioId: isRadioId,
+  entry: value => value === "lan" || value === "relay",
+  band: value => matches(value, /^[\w .-]{1,16}$/),
+  mode: value => matches(value, /^[\w .+-]{1,16}$/)
+});
+const AUDIT_DETAIL_KEYS = Object.keys(AUDIT_DETAIL);
 
 // Bidirectional controls, line separators and lone surrogates are refused too: labels come from remote devices.
 function normalizeText(value) {
@@ -103,7 +113,7 @@ function normalizePermission(value, station) {
     check(isList(value.controlRadios, LIMITS.radios));
     const controlRadios = [...value.controlRadios];
     check(isUnique(controlRadios) && controlRadios.every(id => radios.includes(id)));
-    check(permission.listen && permission.control && !permission.transmit && !permission.reserve);
+    check(permission.listen && permission.control && !permission.transmit && !permission.transmitRemote && !permission.reserve);
     return { ...permission, bands, maxPowerW, radios, controlRadios };
   }
   return { ...permission, bands, maxPowerW, radios };
@@ -126,6 +136,39 @@ function normalizeRadioResources(value) {
   return { resources: [...value.resources], isolated: value.isolated };
 }
 
+const TX_CONFIRMATIONS = Object.freeze(["tot", "interlock", "noForwarding"]);
+const NO_TX = Object.freeze({ enabled: false, ratedPowerW: null, confirmations: Object.freeze({ tot: null, interlock: null, noForwarding: null }) });
+const isIsoTime = value => matches(value, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
+
+// Enabled TX always carries its rated power and the confirmations that do not depend on the group. The interlock
+// confirmation depends on the radio's group, so setRadioTx checks it.
+function normalizeRadioTx(value) {
+  check(isObject(value) && hasOnly(value, ["enabled", "ratedPowerW", "confirmations"]) && typeof value.enabled === "boolean");
+  const ratedPowerW = value.ratedPowerW ?? null;
+  check(ratedPowerW === null || (Number.isFinite(ratedPowerW) && ratedPowerW > 0 && ratedPowerW <= 10_000));
+  const given = value.confirmations ?? {};
+  check(hasOnly(given, TX_CONFIRMATIONS));
+  const confirmations = {};
+  for (const key of TX_CONFIRMATIONS) {
+    const stamp = given[key] ?? null;
+    check(stamp === null || isIsoTime(stamp));
+    confirmations[key] = stamp;
+  }
+  if (value.enabled) check(ratedPowerW !== null && confirmations.tot !== null && confirmations.noForwarding !== null);
+  return { enabled: value.enabled, ratedPowerW, confirmations };
+}
+
+// Files written before remote TX have no transmitRemote: they load as "not granted".
+function migrate(data) {
+  if (!isObject(data) || !Array.isArray(data.operators)) return;
+  for (const operator of data.operators) {
+    if (!isObject(operator) || !Array.isArray(operator.permissions)) continue;
+    for (const permission of operator.permissions) {
+      if (isObject(permission) && !Object.hasOwn(permission, "transmitRemote")) permission.transmitRemote = false;
+    }
+  }
+}
+
 function normalizePublicKey(text) {
   if (!matches(text, P256_SPKI_TEXT)) throw accessError("KEY_INVALID");
   try {
@@ -141,15 +184,35 @@ function normalizePublicKey(text) {
 
 // Deleted operators keep only { id, status, deleted } and their clients lose the label.
 // `validKeys` holds keys that were already checked: parsing every key again on each save would block the agent.
+const ACCESS_KEYS = ["version", "active", "agentId", "agentName", "stations", "operators", "clients", "audit"];
+const RELAY_SECRET = /^[A-Za-z0-9._~+/=-]{16,128}$/;
+const HOSTNAME = /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/;
+
+// Relay address: IPv4 or hostname, with an optional port 1-65535. Returns the lower-case form, or throws.
+function normalizeRelayAddress(value) {
+  check(typeof value === "string");
+  const match = /^([^:\s]+)(?::(0|[1-9][0-9]{0,4}))?$/.exec(value.trim().toLowerCase());
+  check(match, "RELAY_ADDRESS_INVALID");
+  const [, host, port] = match;
+  const numeric = /^[0-9.]+$/.test(host);
+  check(numeric ? net.isIPv4(host) : HOSTNAME.test(host), "RELAY_ADDRESS_INVALID");
+  check(port === undefined || (Number(port) >= 1 && Number(port) <= 65535), "RELAY_ADDRESS_INVALID");
+  return port === undefined ? host : `${host}:${port}`;
+}
+
 function validate(data, validKeys) {
-  check(hasExactly(data, ["version", "active", "agentId", "agentName", "stations", "operators", "clients", "audit"]));
+  check(hasOnly(data, [...ACCESS_KEYS, "relay"]) && ACCESS_KEYS.every(key => Object.hasOwn(data, key)));
+  if (Object.hasOwn(data, "relay")) {
+    check(hasExactly(data.relay, ["address", "sealed"]) && normalizeRelayAddress(data.relay.address) === data.relay.address);
+    check(typeof data.relay.sealed === "string" && /^v1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{1,400}$/.test(data.relay.sealed));
+  }
   check(data.version === 2 && data.active === true && isId("agt", data.agentId));
   check(normalizeText(data.agentName) === data.agentName);
   for (const name of ["stations", "operators", "clients", "audit"]) check(isList(data[name], LIMITS[name]));
 
   const stations = new Map();
   for (const station of data.stations) {
-    check(hasOnly(station, ["id", "name", "timeZone", "radios", "radioResources"]));
+    check(hasOnly(station, ["id", "name", "timeZone", "radios", "radioResources", "radioTx"]));
     check(["id", "name", "timeZone", "radios"].every(key => Object.hasOwn(station, key)));
     check(isId("sta", station.id) && !stations.has(station.id));
     check(normalizeText(station.name) === station.name);
@@ -159,6 +222,12 @@ function validate(data, validKeys) {
       check(isObject(station.radioResources));
       for (const [radioId, value] of Object.entries(station.radioResources)) {
         check(isResourceKey(radioId) && station.radios.includes(radioId) && isDeepStrictEqual(normalizeRadioResources(value), value));
+      }
+    }
+    if (Object.hasOwn(station, "radioTx")) {
+      check(isObject(station.radioTx));
+      for (const [radioId, value] of Object.entries(station.radioTx)) {
+        check(isResourceKey(radioId) && station.radios.includes(radioId) && isDeepStrictEqual(normalizeRadioTx(value), value));
       }
     }
     stations.set(station.id, station);
@@ -201,7 +270,8 @@ function validate(data, validKeys) {
   check(isUnique(data.clients.map(client => client.publicKey)));
 
   for (const entry of data.audit) {
-    check(hasOnly(entry, ["event", "at", "operatorId", "clientId", "stationId"]) && isEvent(entry.event) && isTime(entry.at));
+    check(hasOnly(entry, ["event", "at", "operatorId", "clientId", "stationId", ...AUDIT_DETAIL_KEYS]) && isEvent(entry.event) && isTime(entry.at));
+    for (const key of AUDIT_DETAIL_KEYS) check(!Object.hasOwn(entry, key) || AUDIT_DETAIL[key](entry[key]));
     check(!Object.hasOwn(entry, "operatorId") || operators.has(entry.operatorId));
     check(!Object.hasOwn(entry, "clientId") || clients.has(entry.clientId));
     check(!Object.hasOwn(entry, "stationId") || stations.has(entry.stationId));
@@ -211,6 +281,7 @@ function validate(data, validKeys) {
 function parse(bytes, code, validKeys = new Set()) {
   try {
     const data = JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes));
+    migrate(data);
     validate(data, validKeys);
     return data;
   } catch {
@@ -284,6 +355,28 @@ function createAccessStore({
   const findStation = (data, id) => find(data.stations, id, "STATION_NOT_FOUND");
   const clientsOf = (data, operatorId) => data.clients.filter(client => client.operatorId === operatorId);
 
+  const resourcesOf = (station, radioId) =>
+    (Object.hasOwn(station.radioResources ?? {}, radioId) ? station.radioResources[radioId] : { resources: null, isolated: false });
+  // Groups as sorted keys per radio: a radio's key changes when its group gains or loses a member.
+  function groupKeys(station) {
+    const groups = groupsOf(station.radios.map(radioId => ({ radioId, ...resourcesOf(station, radioId) })));
+    const keys = new Map();
+    for (const members of groups) for (const id of members) keys.set(id, [...members].sort().join("\n"));
+    return keys;
+  }
+  const isGrouped = (station, radioId) => groupKeys(station).get(radioId).includes("\n");
+  const txOf = (station, radioId) => (Object.hasOwn(station.radioTx ?? {}, radioId) ? station.radioTx[radioId] : NO_TX);
+
+  // Edits a copy: switches TX off and drops its confirmations, so enabling again needs a fresh confirmation.
+  function switchTxOff(next, station, radioIds) {
+    for (const radioId of radioIds) {
+      if (!Object.hasOwn(station.radioTx ?? {}, radioId)) continue;
+      const wasEnabled = station.radioTx[radioId].enabled;
+      delete station.radioTx[radioId];
+      if (wasEnabled) next.audit.push({ event: "tx-disabled", at: now(), stationId: station.id });
+    }
+    if (station.radioTx && Object.keys(station.radioTx).length === 0) delete station.radioTx;
+  }
   // `change` edits a copy and returns the affected clients. The copy must pass the load checks before it is saved, and
   // memory changes only after that.
   function commit(change) {
@@ -307,8 +400,68 @@ function createAccessStore({
     if (errors.length) throw errors[0];
   }
 
+  // The relay secret is sealed with AES-256-GCM under a key file kept next to the store; the store only holds the seal.
+  const keyFile = path.join(dir, "relay.key");
+  function sealKey(create) {
+    try {
+      const key = fsImpl.readFileSync(keyFile);
+      return key.length === 32 ? key : null;
+    } catch (error) {
+      if (error?.code !== "ENOENT" || !create) return null;
+    }
+    const key = randomBytes(32);
+    fsImpl.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    fsImpl.writeFileSync(keyFile, key, { mode: 0o600, flag: "wx" });
+    return key;
+  }
+  function seal(secret) {
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv("aes-256-gcm", sealKey(true), iv);
+    cipher.setAAD(Buffer.from("relay-secret"));
+    const body = Buffer.concat([cipher.update(secret, "utf8"), cipher.final()]);
+    return ["v1", iv.toString("base64url"), cipher.getAuthTag().toString("base64url"), body.toString("base64url")].join(".");
+  }
+  function unseal(sealed) {
+    try {
+      const key = sealKey(false);
+      const [, iv, tag, body] = sealed.split(".");
+      const decipher = crypto.createDecipheriv("aes-256-gcm", key, Buffer.from(iv, "base64url"));
+      decipher.setAAD(Buffer.from("relay-secret"));
+      decipher.setAuthTag(Buffer.from(tag, "base64url"));
+      return Buffer.concat([decipher.update(Buffer.from(body, "base64url")), decipher.final()]).toString("utf8");
+    } catch {
+      return null;
+    }
+  }
+
   return {
     data: () => structuredClone(state),
+
+    relay: () => (state.relay ? { address: state.relay.address } : null),
+
+    // For in-process use by the relay link only. Null when no relay is set or the seal cannot be opened.
+    relayCredentials() {
+      if (!state.relay) return null;
+      const secret = unseal(state.relay.sealed);
+      return secret === null ? null : { address: state.relay.address, secret };
+    },
+
+    setRelay({ address, secret } = {}) {
+      const normalized = normalizeRelayAddress(address);
+      check(typeof secret === "string" && RELAY_SECRET.test(secret), "RELAY_SECRET_INVALID");
+      const relay = { address: normalized, sealed: seal(secret) };
+      commit(next => {
+        next.relay = relay;
+        return [];
+      });
+    },
+
+    clearRelay() {
+      commit(next => {
+        delete next.relay;
+        return [];
+      });
+    },
 
     // Cheap reads of the current state for frequent checks. Both return null for unknown IDs, and their callers must
     // check the status. A linear search is enough for the limits above and needs no index to keep up to date.
@@ -358,6 +511,8 @@ function createAccessStore({
         const operator = findOperator(next, operatorId);
         check(operator.status === "active", "OPERATOR_REVOKED");
         const normalized = normalizePermission(permission, findStation(next, stationId));
+        // Checked here and not in normalizePermission, so a store saved before this rule still loads.
+        check(!normalized.transmit || normalized.maxPowerW !== null);
         operator.permissions = operator.permissions.filter(item => item.stationId !== stationId);
         operator.permissions.push({ stationId, ...normalized });
         return clientsOf(next, operatorId);
@@ -390,9 +545,83 @@ function createAccessStore({
       commit(next => {
         const station = findStation(next, stationId);
         check(isResourceKey(radioId) && station.radios.includes(radioId));
+        const before = groupKeys(station);
         station.radioResources = { ...(station.radioResources ?? {}), [radioId]: normalized };
+        // The group, and with it the confirmations that were given, may have changed for this radio and for others.
+        const after = groupKeys(station);
+        switchTxOff(next, station, station.radios.filter(id => id === radioId || before.get(id) !== after.get(id)));
         next.audit.push({ event: "radio-resources", at: now(), stationId: station.id });
         return [];
+      });
+    },
+
+    radioTx(stationId, radioId) {
+      const station = findStation(state, stationId);
+      check(isResourceKey(radioId) && station.radios.includes(radioId));
+      return structuredClone(txOf(station, radioId));
+    },
+
+    // Admin-only: nothing but the PC's admin code calls this.
+    setRadioTx(stationId, radioId, value) {
+      const normalized = normalizeRadioTx(value);
+      commit(next => {
+        const station = findStation(next, stationId);
+        check(isResourceKey(radioId) && station.radios.includes(radioId));
+        if (normalized.enabled) check(normalized.confirmations.interlock !== null || !isGrouped(station, radioId));
+        station.radioTx = { ...(station.radioTx ?? {}), [radioId]: normalized };
+        next.audit.push({ event: "radio-tx", at: now(), stationId: station.id });
+        return [];
+      });
+    },
+
+    disableRadioTx(stationId, radioId, reason) {
+      check(typeof reason === "string" && reason.length > 0);
+      commit(next => {
+        const station = findStation(next, stationId);
+        check(isResourceKey(radioId) && station.radios.includes(radioId));
+        switchTxOff(next, station, [radioId]);
+        return [];
+      });
+    },
+
+    disableAllTx(reason) {
+      check(typeof reason === "string" && reason.length > 0);
+      commit(next => {
+        for (const station of next.stations) switchTxOff(next, station, station.radios);
+        return [];
+      });
+    },
+
+    // For every change of a radio's port or model: it must be confirmed again before it can transmit.
+    radioConfigChanged(stationId, radioId) {
+      commit(next => {
+        const station = findStation(next, stationId);
+        check(isResourceKey(radioId) && station.radios.includes(radioId));
+        switchTxOff(next, station, [radioId]);
+        return [];
+      });
+    },
+
+    // Admin-only: the radio and everything configured for it are removed, so adding it back starts with TX off.
+    removeRadio(stationId, radioId) {
+      commit(next => {
+        const station = findStation(next, stationId);
+        check(isResourceKey(radioId) && station.radios.includes(radioId));
+        switchTxOff(next, station, [radioId]);
+        station.radios = station.radios.filter(id => id !== radioId);
+        if (station.radioResources) {
+          delete station.radioResources[radioId];
+          if (Object.keys(station.radioResources).length === 0) delete station.radioResources;
+        }
+        for (const operator of next.operators) {
+          for (const permission of operator.permissions ?? []) {
+            if (permission.stationId !== station.id) continue;
+            permission.radios = permission.radios.filter(id => id !== radioId);
+            if (permission.controlRadios) permission.controlRadios = permission.controlRadios.filter(id => id !== radioId);
+          }
+        }
+        next.audit.push({ event: "radio-removed", at: now(), stationId: station.id });
+        return next.clients;
       });
     },
 
@@ -459,12 +688,17 @@ function createAccessStore({
     },
 
     record(event, fields = {}) {
-      check(isEvent(event) && hasOnly(fields, ["operatorId", "clientId", "stationId"]));
+      check(isEvent(event) && hasOnly(fields, ["operatorId", "clientId", "stationId", ...AUDIT_DETAIL_KEYS]));
       const entry = { event, at: now() };
       check(isTime(entry.at));
       const finders = { operatorId: findOperator, clientId: findClient, stationId: findStation };
       for (const [key, findItem] of Object.entries(finders)) {
         if (fields[key] !== undefined) entry[key] = findItem(state, fields[key]).id;
+      }
+      for (const key of AUDIT_DETAIL_KEYS) {
+        if (fields[key] === undefined) continue;
+        check(AUDIT_DETAIL[key](fields[key]));
+        entry[key] = fields[key];
       }
       commit(next => {
         next.audit.push(entry);
@@ -484,4 +718,4 @@ function createAccessStore({
 // Checks bytes with the same rules as when loading, for files that are prepared before they are written (restore).
 const parseAccessBytes = bytes => parse(bytes, "ACCESS_DAMAGED");
 
-module.exports = { createAccessStore, initAccessStore, normalizePublicKey, normalizeText, normalizeTimeZone, parseAccessBytes, LIMITS, FILE_NAME };
+module.exports = { createAccessStore, initAccessStore, normalizePublicKey, normalizeText, normalizeTimeZone, normalizeRelayAddress, parseAccessBytes, LIMITS, FILE_NAME };

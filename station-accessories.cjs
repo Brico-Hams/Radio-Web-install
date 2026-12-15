@@ -25,6 +25,64 @@ function findDevice(catalog, id) {
   return catalog.devices.find(device => device.id === id) || null;
 }
 
+// A device without `fits` is external and suits any radio; one with `fits` only the radio profiles it names.
+function devicesFor(catalog, kind, profileId) {
+  return catalog.devices.filter(device => device.kind === kind && (!device.fits || device.fits.includes(profileId)));
+}
+
+const ANTENNA_KINDS = Object.freeze(["fixed", "dynamic"]);
+const deviceId = item => (typeof item?.device === "string" && /^[a-z0-9-]{1,48}$/.test(item.device) ? item.device : undefined);
+const positiveInt = (value, max) => (Number.isInteger(value) && value > 0 && value <= max ? value : undefined);
+
+// Lenient: what a stored file holds. Bad fields are dropped; amplifier operate stays off unless the owner set it true.
+// The amplifier link (host/port, serial-to-network or Gemini network port) and the ACOM model are local-only settings.
+function normalizeAccessories(value) {
+  const amp = value?.amplifier;
+  return {
+    antenna: { kind: ANTENNA_KINDS.includes(value?.antenna?.kind) ? value.antenna.kind : "fixed" },
+    amplifier: {
+      device: deviceId(amp),
+      operateAllowed: amp?.operateAllowed === true,
+      host: typeof amp?.host === "string" && /^[\w.:-]{1,253}$/.test(amp.host) ? amp.host : undefined,
+      port: positiveInt(amp?.port, 65535),
+      model: typeof amp?.model === "string" && /^[A-Za-z0-9-]{1,16}$/.test(amp.model) ? amp.model : undefined,
+      outputW: positiveInt(amp?.outputW, 2000)
+    },
+    // ratedPowerW converts the radio RFPOWER fraction to watts so a tune can be refused above the 10 W cap.
+    tuner: { device: deviceId(value?.tuner), ratedPowerW: Number(value?.tuner?.ratedPowerW) > 0 ? Number(value.tuner.ratedPowerW) : undefined }
+  };
+}
+
+// Strict: what the admin sends for one radio. Anything unknown or out of range is refused, never silently dropped.
+function validateAccessories(input, catalog, profileId) {
+  const fail = message => Object.assign(new Error(message), { status: 400 });
+  const plain = value => value !== null && typeof value === "object" && !Array.isArray(value);
+  const only = (value, keys) => plain(value) && Object.keys(value).every(key => keys.includes(key));
+  if (!only(input, ["antenna", "tuner", "amplifier"])) throw fail("Accesorios no validos.");
+  const { antenna = { kind: "fixed" }, tuner = {}, amplifier = {} } = input;
+  if (!only(antenna, ["kind"]) || !ANTENNA_KINDS.includes(antenna.kind)) throw fail("Tipo de antena no valido.");
+  if (!only(tuner, ["device", "ratedPowerW"]) || !only(amplifier, ["device", "operateAllowed", "host", "port", "model", "outputW"])) throw fail("Accesorios no validos.");
+  for (const [kind, item] of [["tuner", tuner], ["amplifier", amplifier]]) {
+    if (item.device === undefined) continue;
+    const device = findDevice(catalog, item.device);
+    if (!device || device.kind !== kind) throw fail(`El equipo ${String(item.device).slice(0, 48)} no es de tipo ${kind}.`);
+    if (!devicesFor(catalog, kind, profileId).includes(device)) throw fail(`${device.model} no encaja con esta radio.`);
+  }
+  if (tuner.ratedPowerW !== undefined && positiveInt(tuner.ratedPowerW, 2000) === undefined) throw fail("Potencia nominal no valida.");
+  if (amplifier.outputW !== undefined && positiveInt(amplifier.outputW, 2000) === undefined) throw fail("Potencia de salida no valida.");
+  if (amplifier.operateAllowed !== undefined && typeof amplifier.operateAllowed !== "boolean") throw fail("Accesorios no validos.");
+  const value = normalizeAccessories(input);
+  for (const key of ["host", "port", "model"]) if (amplifier[key] !== undefined && value.amplifier[key] === undefined) throw fail("Enlace del amplificador no valido.");
+  return value;
+}
+
+// Before v2 the accessories and the ATAS choice lived in the agent's file for its one radio.
+function legacyAccessories(agentConfig) {
+  const value = normalizeAccessories(agentConfig?.accessories);
+  if (agentConfig?.tunerKind === "atas") return { ...value, antenna: { kind: "dynamic" }, tuner: { ...value.tuner, device: "yaesu-ftx1-atas" } };
+  return value;
+}
+
 // Devices without a driver are listed but can never be enabled.
 function supportMatrix(catalog = loadCatalog()) {
   return catalog.devices.map(device => ({
@@ -200,4 +258,4 @@ function createAccessories(options = {}) {
   return { operate, standby, followBand, poll, startTune, stopTune, tick, emergencyStop, snapshot };
 }
 
-module.exports = { createAccessories, loadCatalog, findDevice, supportMatrix, TUNE_POWER_MAX_W, STANDBY_REASONS, PENDING };
+module.exports = { createAccessories, loadCatalog, findDevice, devicesFor, normalizeAccessories, validateAccessories, legacyAccessories, ANTENNA_KINDS, supportMatrix, TUNE_POWER_MAX_W, STANDBY_REASONS, PENDING };

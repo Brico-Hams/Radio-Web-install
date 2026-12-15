@@ -307,3 +307,125 @@ test("support matrix has one row per catalog, Android and codeplug radio", () =>
   assert.ok(ic705Row.writable > 0 && ic705Row.excluded > 0);
   assert.ok(rows.some(row => row.id === "android-kiss-tnc"));
 });
+
+const CLASSES = ["rx", "tx", "power", "never"];
+const FAMILIES = ["ftx1-menu", "ic705-civ", "ic7300-civ", "yaesu-newcat-read"];
+const labelsOf = (family, wanted) => settings.familySettings(family).filter(item => wanted.includes(item.label));
+
+test("every FTX-1 menu item has an explicit class", () => {
+  const items = settings.familySettings("ftx1-menu");
+  assert.ok(items.length > 300);
+  for (const item of items) assert.ok(CLASSES.includes(item.class), `${item.id} ${item.label} lacks a class`);
+});
+
+test("items with an exclusion are never", () => {
+  for (const family of FAMILIES) {
+    const excluded = settings.familySettings(family).filter(item => item.exclusion);
+    for (const item of excluded) assert.equal(settings.settingClass(item), "never", `${family} ${item.label}`);
+  }
+  assert.equal(settings.settingClass({ class: "rx", exclusion: "tx-safety" }), "never");
+  assert.ok(settings.familySettings("ftx1-menu").some(item => item.exclusion));
+});
+
+test("VOX on/off, BK-IN, QSK items are never", () => {
+  const ftx1 = ["VOX SELECT", "CW BK-IN TYPE", "QSK DELAY TIME", "PC KEYING", "TUNER SELECT", "TUNER TYPE SEL ANT1", "TUNER TYPE SEL ANT2"];
+  const found = labelsOf("ftx1-menu", ftx1);
+  assert.deepEqual([...new Set(found.map(item => item.label))].sort(), [...ftx1].sort());
+  for (const item of found) assert.equal(settings.settingClass(item), "never", item.label);
+  const yaesu = labelsOf("yaesu-newcat-read", ["Break-in", "Tuner"]);
+  assert.equal(yaesu.length, 2);
+  for (const item of yaesu) assert.equal(settings.settingClass(item), "never", item.label);
+  // No VOX / break-in / QSK label anywhere may be anything but never, except pure level/delay timings listed as tx elsewhere.
+  for (const family of FAMILIES) {
+    for (const item of settings.familySettings(family).filter(entry => /^(VOX( SELECT)?|BK-IN|QSK|BREAK-IN)$/i.test(entry.label))) {
+      assert.equal(settings.settingClass(item), "never", item.label);
+    }
+  }
+});
+
+test("TX audio, keyer and EQ items present in the catalogs are tx", () => {
+  // The FTX-1 EX menu has no MIC GAIN / PROC LEVEL / VOX GAIN / VOX DELAY / KEYER SPEED entries (those are CAT commands, layer 1).
+  // The equivalent TX-shaping items that do exist in the catalogs must be tx.
+  const ftx1 = ["AMC RELEASE TIME", "PRMTRC EQ1 LEVEL", "PRMTRC EQ2 BWTH", "P PRMTRC EQ3 LEVEL", "TX BPF SEL", "KEYER TYPE", "KEYER DOT/DASH", "CW WEIGHT"];
+  for (const label of ftx1) {
+    const found = labelsOf("ftx1-menu", [label]);
+    assert.ok(found.length > 0, `${label} not found`);
+    for (const item of found) assert.equal(settings.settingClass(item), "tx", `${item.label}`);
+  }
+  for (const label of ["Keyer speed", "Key pitch"]) {
+    const found = labelsOf("yaesu-newcat-read", [label]);
+    assert.equal(found.length, 1, `${label} not found`);
+    assert.equal(settings.settingClass(found[0]), "tx", label);
+  }
+});
+
+test("settingClass defaults to never for missing or invalid classes", () => {
+  assert.equal(settings.settingClass({}), "never");
+  assert.equal(settings.settingClass({ class: "bogus" }), "never");
+  assert.equal(settings.settingClass(null), "never");
+  assert.equal(settings.settingClass({ class: "rx" }), "rx");
+});
+
+test("ic705-civ writable items all have a class", () => {
+  const writable = settings.familySettings("ic705-civ").filter(item => item.writable);
+  assert.ok(writable.length > 0);
+  for (const item of writable) assert.ok(CLASSES.includes(item.class), `${item.id} lacks a class`);
+  for (const family of ["ic705-civ", "ic7300-civ", "yaesu-newcat-read"]) {
+    for (const item of settings.familySettings(family)) assert.ok(CLASSES.includes(item.class), `${family} ${item.label} lacks a class`);
+  }
+});
+
+test("frontPanelSettings maps AF to rx with caps range", () => {
+  const list = settings.frontPanelSettings({ level: { AF: { get: true, set: true, min: 0, max: 2 } }, func: { NB: { get: true, set: true } } });
+  const af = list.find(item => item.id === "hl:L:AF");
+  assert.deepEqual([af.class, af.kind, af.min, af.max, af.writable], ["rx", "level", 0, 2, true]);
+  assert.equal(list.find(item => item.id === "hl:U:NB").class, "rx");
+  assert.equal(settings.settingClass(af), "rx");
+  assert.deepEqual([settings.hamlibCodec.readCommand(af), settings.hamlibCodec.writeCommand(af, "0.5"), settings.hamlibCodec.parse(af, "0.500000\n")], ["l AF", "L AF 0.5", "0.5"]);
+  assert.equal(settings.hamlibCodec.writeCommand(list.find(item => item.id === "hl:U:NB"), "1"), "U NB 1");
+});
+
+test("unknown ext level is never and not writable", async () => {
+  const list = settings.frontPanelSettings({ level: { NEWFW_EXT: { get: true, set: true }, VOX: { get: true, set: true }, RFPOWER: { get: true, set: true } }, func: { MOX: { get: true, set: true } } });
+  for (const item of list.filter(entry => entry.id !== "hl:L:RFPOWER")) assert.equal(settings.settingClass(item), "never", item.id);
+  assert.equal(list.every(item => !item.writable), true);
+  const sent = [];
+  const service = settings.createSettingsService({ settings: () => list, send: async command => { sent.push(command); return "0\n"; }, isTransmitting: () => false, minIntervalMs: 0 });
+  assert.equal(service.list().find(item => item.id === "hl:L:NEWFW_EXT").writable, false);
+  assert.equal((await service.write("hl:L:NEWFW_EXT", 1, { role: settings.OPERATOR_ROLE })).status, 403);
+  assert.deepEqual(sent, []);
+});
+
+test("familyOf resolves both FTX-1 ids", () => {
+  assert.equal(settings.familyOf("ftx-1"), "ftx1-menu");
+  assert.equal(settings.familyOf("yaesu-ftx-1"), "ftx1-menu");
+});
+
+test("hamlib level write: backup, write, read back through the Hamlib codec", async () => {
+  const [af] = settings.frontPanelSettings({ level: { AF: { get: true, set: true } } });
+  const sent = [];
+  let value = "0.2";
+  const service = settings.createSettingsService({
+    settings: () => [af], isTransmitting: () => false, minIntervalMs: 0,
+    send: async (command, opts) => { sent.push(command); if (command.startsWith("L ")) value = command.split(" ")[2]; return opts.read ? `${Number(value).toFixed(6)}\n` : null; }
+  });
+  const result = await service.write("hl:L:AF", 0.7, { role: settings.OPERATOR_ROLE });
+  assert.deepEqual([result.status, result.body.backup, result.body.value], [200, "0.2", "0.7"]);
+  assert.deepEqual(sent, ["l AF", "L AF 0.7", "l AF"]);
+});
+
+test("no catalog item of class never is writable, and the service refuses a never item even if marked writable", async () => {
+  for (const family of ["ftx1-menu", "ic705-civ", "ic7300-civ", "yaesu-newcat-read"]) {
+    const bad = settings.familySettings(family).filter(item => item.class === "never" && item.writable);
+    assert.deepEqual(bad.map(item => item.label), [], family);
+  }
+  const sent = [];
+  const service = settings.createSettingsService({
+    settings: [{ id: "x", label: "CW AUTO MODE", class: "never", writable: true, type: "enum", options: [{ value: "1", label: "ON" }], read: "EX010101;", write: "EX010101<value>;" }],
+    send: async command => { sent.push(command); return "EX0101011;"; },
+    isTransmitting: () => false
+  });
+  const result = await service.write("x", "1", { role: settings.OPERATOR_ROLE });
+  assert.equal(result.status, 403);
+  assert.deepEqual(sent, []);
+});

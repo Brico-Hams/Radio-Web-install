@@ -11,7 +11,7 @@ const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 const { writeAtomic, publishExclusive } = require("./remote-files.cjs");
-const { createAccessStore } = require("./remote-access.cjs");
+const { createAccessStore, normalizeRelayAddress } = require("./remote-access.cjs");
 const accessBackup = require("./remote-access-backup.cjs");
 
 const ADMIN_FILE = "remote-admin.json";
@@ -21,6 +21,7 @@ const MAX_MEM = 256 * 1024 * 1024;
 const MAX_FAILURES = 5;
 const LOCK_MS = 15 * 60_000;
 const SESSION_MS = 10 * 60_000;
+const SESSION_MAX_MS = 60 * 60_000;
 const MAX_SESSIONS = 4;
 const MAX_BODY = 16 * 1024;
 const ACCOUNT_LOGIN = /^[a-z0-9][a-z0-9_.-]{2,63}$/;
@@ -108,8 +109,19 @@ const MESSAGES = Object.freeze({
   PIN_LOCKED: "Too many wrong PINs: wait 15 minutes",
   ADMIN_DAMAGED: "The admin file is damaged and was left untouched",
   PORT_INVALID: "The admin port is not valid",
-  RECEIVE_ONLY: "This version only gives permission to listen and control, never to transmit",
+  RESERVE_REFUSED: "Esta versión no permite conceder reservas de grupo",
+  PERMISSION_INVALID: "El permiso no es válido",
+  TX_POWER_REQUIRED: "Un permiso para transmitir necesita una potencia máxima (W) entre 0 y 10000",
+  TX_INVALID: "La petición de transmisión no es válida",
+  TX_POWER_INVALID: "Indica la potencia máxima de salida de la radio en vatios (mayor que 0 y hasta 10000)",
+  TX_POWER_BELOW_MAX: "La potencia indicada es menor que la máxima conocida de este modelo: indica la potencia máxima de la radio, no un límite (los límites se fijan por operador)",
+  TX_CONFIRMATIONS_MISSING: "Para activar la TX hay que marcar las confirmaciones de límite de tiempo de TX y de accesos remotos",
+  TX_INTERLOCK_REQUIRED: "Esta radio comparte antena o amplificador: hay que confirmar el bloqueo físico",
+  RADIO_NOT_FOUND: "La radio no existe en esta estación",
   RADIO_INVALID: "The radio request is not valid",
+  RELAY_INVALID: "The relay request is not valid",
+  RELAY_ADDRESS_INVALID: "The relay address must be a host name or IPv4 address, with an optional port from 1 to 65535",
+  RELAY_SECRET_INVALID: "The relay secret must have 16 to 128 characters (letters, digits and . _ ~ + / = -)",
   STOP_INVALID: "The stop request is not valid",
   STOP_UNAVAILABLE: "This version cannot stop the station from the page; close it from its window"
 });
@@ -219,9 +231,9 @@ function lanInterfaces(networkInterfaces = os.networkInterfaces) {
     .map(([name]) => name);
 }
 
-function pairLink({ address, spki, agentId, invite }) {
+function pairLink({ address, spki, agentId, invite, relay }) {
   const host = address.address;
-  return `radicodex-remote://pair?v=2&host=${host}&port=${address.port}#spki=${spki}&agent=${agentId}&invite=${invite.id}&code=${invite.code}`;
+  return `radicodex-remote://pair?v=2&host=${host}&port=${address.port}#spki=${spki}&agent=${agentId}&invite=${invite.id}&code=${invite.code}${relay ? `&relay=${relay}` : ""}`;
 }
 
 function createAdminServer({ configDir, controller, port, now = Date.now, networkInterfaces, randomBytes = crypto.randomBytes, setupCode: fixedCode, onSetupCode, onStopStation,
@@ -369,12 +381,22 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
     return session;
   }
 
+  // Slides the idle expiry on a request the user triggered, never past the absolute maximum since login. The cookie is
+  // reissued with the remaining time, and the page learns it from a header.
+  function renewSession(request, response, session) {
+    const expiresAt = Math.min(now() + SESSION_MS, session.startedAt + SESSION_MAX_MS);
+    session.expiresAt = expiresAt;
+    const left = Math.max(0, Math.floor((expiresAt - now()) / 1000));
+    response.appendHeader("Set-Cookie", `${COOKIE}=${cookieOf(request)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${left}`);
+    response.setHeader("X-Admin-Session-Expires", String(left));
+  }
+
   function openSession(response, actor = "local-pin") {
     for (const [token, session] of sessions) if (!(now() < session.expiresAt)) sessions.delete(token);
     while (sessions.size >= MAX_SESSIONS) sessions.delete(sessions.keys().next().value);
     const token = randomBytes(32).toString("base64url");
     const csrf = randomBytes(32).toString("base64url");
-    sessions.set(token, { csrf, expiresAt: now() + SESSION_MS, actor });
+    sessions.set(token, { csrf, expiresAt: now() + SESSION_MS, startedAt: now(), actor });
     response[auditActor] = actor;
     response.appendHeader("Set-Cookie", `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_MS / 1000}`);
     return { csrf, expiresInS: SESSION_MS / 1000 };
@@ -585,10 +607,12 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       send(response, 200, { ok: true });
     } },
     "POST /api/admin/permissions": { auth: true, run: async (request, response, session, body) => {
-      // Phase 1 is receive only: a permission to transmit is refused here, so none waits in the store for phase 2a.
+      // transmit, transmitRemote and maxPowerW are checked by the store; group reservation is never granted from here.
       const permission = body.permission;
-      if (!isObject(permission) || ["transmit", "reserve", "maxPowerW"].some(name => Object.hasOwn(permission, name))) {
-        throw adminError("RECEIVE_ONLY");
+      if (!isObject(permission)) throw adminError("PERMISSION_INVALID");
+      if (Object.hasOwn(permission, "reserve")) throw adminError("RESERVE_REFUSED");
+      if (permission.transmit === true && (typeof permission.maxPowerW !== "number" || !Number.isFinite(permission.maxPowerW) || permission.maxPowerW <= 0 || permission.maxPowerW > 10_000)) {
+        throw adminError("TX_POWER_REQUIRED");
       }
       store().setPermission(body.operatorId, body.stationId, permission);
       send(response, 200, { ok: true });
@@ -606,7 +630,7 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       const access = controller.access?.();
       if (!access) { send(response, 409, { error: "Start the agent to create an invitation", code: "AGENT_STOPPED" }); return; }
       const invite = access.auth.createInvite({ operatorId: body.operatorId });
-      const link = pairLink({ ...access, invite });
+      const link = pairLink({ ...access, invite, relay: store().relay()?.address });
       const qr = qrCode(0, "M");
       qr.addData(link);
       qr.make();
@@ -653,24 +677,32 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
     } },
     "POST /api/admin/radio-config": { auth: true, run: async (request, response, session, body) => {
       if (!v2Mode() || !controller.configureAdminRadio) throw adminError("RADIO_CONFIG_UNAVAILABLE", 409);
-      const { stationId, radioId, endpoint, baud, audioInput } = body;
-      if (Object.keys(body).some(key => !["stationId", "radioId", "profile", "transport", "endpoint", "baud", "audioInput", "rtlIqPort", "sdrangelSpectrumPort", "sdrangelRfOffsetHz", "sdrppServer"].includes(key))
+      const { stationId, radioId, endpoint, baud, audioInput, audioOutput } = body;
+      if (Object.keys(body).some(key => !["stationId", "radioId", "profile", "transport", "endpoint", "baud", "audioInput", "audioOutput", "rtlIqPort", "sdrangelSpectrumPort", "sdrangelRfOffsetHz", "sdrppServer", "accessories"].includes(key))
           || typeof stationId !== "string" || typeof radioId !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(radioId)
           || typeof endpoint !== "string" || (baud !== undefined && !Number.isInteger(baud))
-          || (audioInput !== undefined && typeof audioInput !== "string")) throw adminError("RADIO_INVALID");
+          || (audioInput !== undefined && typeof audioInput !== "string")
+          || (audioOutput !== undefined && typeof audioOutput !== "string")) throw adminError("RADIO_INVALID");
       const access = store();
       const stations = access.data().stations;
       const station = stations.find(value => value.id === stationId);
       if (!station) throw adminError("STATION_NOT_FOUND", 404);
       if (stations.some(value => value.id !== stationId && value.radios.includes(radioId))) throw adminError("RADIO_EXISTS", 409);
+      // The radio must be confirmed again after any configuration change. A failure that is not a plain refusal may have
+      // written part of the change, so it switches TX off as well.
+      const switchTxOff = () => {
+        if (access.data().stations.some(value => value.id === stationId && value.radios.includes(radioId))) access.radioConfigChanged(stationId, radioId);
+      };
       try {
         controller.configureAdminRadio(body, () => {
           if (!station.radios.includes(radioId)) access.addRadio(stationId, radioId);
         });
       } catch (error) {
         if (error.status === 400 || error.status === 409) error.code = "RADIO_CONNECTION_INVALID";
+        else switchTxOff();
         throw error;
       }
+      switchTxOff();
       send(response, 200, { ok: true, restartRequired: true });
     } },
     "GET /api/admin/radios": { auth: true, run: async (request, response) => {
@@ -688,11 +720,91 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       }
       send(response, 200, { ok: true });
     } },
+    // The relay entry. TX is switched off first, so no radio keeps transmitting through a relay that is being replaced.
+    // The secret is never returned: the page only shows the address and whether the link is up.
+    "GET /api/admin/relay": { auth: true, run: async (request, response) => {
+      const relay = store().relay();
+      send(response, 200, { configured: relay !== null, address: relay?.address ?? null, connected: controller.access?.()?.central?.admin?.relayConnected?.() === true });
+    } },
+    "POST /api/admin/relay": { auth: true, run: async (request, response, session, body) => {
+      if (!isObject(body) || Object.keys(body).length !== 2 || typeof body.address !== "string" || typeof body.secret !== "string") throw adminError("RELAY_INVALID");
+      try { normalizeRelayAddress(body.address); } catch { throw adminError("RELAY_ADDRESS_INVALID"); }
+      if (!/^[A-Za-z0-9._~+/=-]{16,128}$/.test(body.secret)) throw adminError("RELAY_SECRET_INVALID");
+      const access = store();
+      access.disableAllTx("relay-changed");
+      access.setRelay({ address: body.address, secret: body.secret });
+      controller.access?.()?.central?.admin?.applyRelay?.();
+      send(response, 200, { ok: true });
+    } },
+    "POST /api/admin/relay/remove": { auth: true, run: async (request, response, session, body) => {
+      if (!isObject(body) || Object.keys(body).length !== 0) throw adminError("RELAY_INVALID");
+      const access = store();
+      access.disableAllTx("relay-changed");
+      access.clearRelay();
+      controller.access?.()?.central?.admin?.applyRelay?.();
+      send(response, 200, { ok: true });
+    } },
+    // The only way to switch a radio's TX on or off. It exists only on this server, which listens on 127.0.0.1.
+    "GET /api/admin/radios/tx": { auth: true, run: async (request, response) => {
+      const access = store();
+      const central = controller.access?.()?.central;
+      const radios = [];
+      const known = central?.admin?.radios?.() ?? [];
+      for (const station of access.data().stations) {
+        for (const radioId of station.radios) {
+          const { resources, isolated } = access.radioResources(station.id, radioId);
+          radios.push({
+            stationId: station.id, radioId, tx: access.radioTx(station.id, radioId), transmitting: central?.admin?.transmitting?.(radioId) ?? null,
+            blocked: known.some(radio => radio.id === radioId && radio.blocked === true), resources, isolated
+          });
+        }
+      }
+      send(response, 200, { radios });
+    } },
+    "POST /api/admin/radios/tx": { auth: true, run: async (request, response, session, body) => {
+      const allowed = ["stationId", "radioId", "enabled", "ratedPowerW", "confirmations"];
+      if (!isObject(body) || Object.keys(body).some(key => !allowed.includes(key)) || typeof body.stationId !== "string" || typeof body.radioId !== "string" || typeof body.enabled !== "boolean") {
+        throw adminError("TX_INVALID");
+      }
+      const access = store();
+      const station = access.data().stations.find(value => value.id === body.stationId);
+      if (!station) throw adminError("STATION_NOT_FOUND", 404);
+      if (!station.radios.includes(body.radioId)) throw adminError("RADIO_NOT_FOUND", 404);
+      if (!body.enabled) {
+        if (Object.keys(body).length !== 3) throw adminError("TX_INVALID");
+        access.disableRadioTx(station.id, body.radioId, "admin");
+        send(response, 200, { ok: true });
+        return;
+      }
+      const { ratedPowerW, confirmations } = body;
+      if (!isObject(confirmations) || Object.keys(confirmations).some(key => !["tot", "interlock", "noForwarding"].includes(key)) ||
+          Object.values(confirmations).some(value => typeof value !== "boolean")) throw adminError("TX_INVALID");
+      if (typeof ratedPowerW !== "number" || !Number.isFinite(ratedPowerW) || ratedPowerW <= 0 || ratedPowerW > 10_000) throw adminError("TX_POWER_INVALID");
+      const knownMax = controller.access?.()?.central?.admin?.knownMaxPowerW?.(body.radioId);
+      if (Number.isFinite(knownMax) && ratedPowerW < knownMax) throw adminError("TX_POWER_BELOW_MAX");
+      if (confirmations.tot !== true || confirmations.noForwarding !== true) throw adminError("TX_CONFIRMATIONS_MISSING");
+      const stamp = new Date(now()).toISOString();
+      try {
+        access.setRadioTx(station.id, body.radioId, {
+          enabled: true, ratedPowerW,
+          confirmations: { tot: stamp, interlock: confirmations.interlock === true ? stamp : null, noForwarding: stamp }
+        });
+      } catch (error) {
+        // Everything else was checked above, so the store only refuses a grouped radio without its interlock confirmation.
+        throw error?.code === "VALUE_INVALID" ? adminError("TX_INTERLOCK_REQUIRED") : error;
+      }
+      send(response, 200, { ok: true });
+    } },
+    // Withdrawing control is the admin's emergency action on a radio, not a removal: the radio stays registered, so its TX
+    // is switched off (and must be confirmed again) rather than the radio being deleted with removeRadio.
     "POST /api/admin/radios/withdraw": { auth: true, run: async (request, response, session, body) => {
       const central = centralOf(response);
       if (!central) return;
       const radioId = radioIdOf(body, ["radioId"]);
-      send(response, 200, { withdrawn: await central.admin.withdraw(radioId) });
+      const owner = central.admin.radios().find(radio => radio.id === radioId);
+      if (owner) store().disableRadioTx(owner.stationId, radioId, "admin");
+      const withdrawn = await central.admin.withdraw(radioId);
+      send(response, 200, { withdrawn });
     } },
     // Only after the radio confirms reception; otherwise it stays locked.
     "POST /api/admin/radios/unlock": { auth: true, run: async (request, response, session, body) => {
@@ -802,7 +914,10 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
     const consolePage = /^\/remote-client\/agt_[0-9a-f]{16}\/$/.test(url.pathname);
     if (clientPage || rawPath === "/remote-client-ui.js" ||
         request.url.startsWith("/api/remote-client/") || request.url.startsWith("/remote-client/")) {
-      if (!sessionOf(request)) { send(response, 401, { error: "Log in first", code: "ADMIN_SESSION" }); return; }
+      const session = sessionOf(request);
+      if (!session) { send(response, 401, { error: "Log in first", code: "ADMIN_SESSION" }); return; }
+      // An open console is the user at work: its heartbeats and event stream keep the session alive (up to the maximum).
+      renewSession(request, response, session);
       try {
         if (clientPage || consolePage) response.removeHeader("X-Frame-Options");
         await webClient().router.listeners("request")[0](request, response);
@@ -835,6 +950,8 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       if (!session) { send(response, 401, { error: "Log in first", code: "ADMIN_SESSION" }); return; }
       if (request.method !== "GET" && !sameText(request.headers["x-csrf-token"], session.csrf)) { send(response, 403, { error: "Forbidden", code: "CSRF" }); return; }
     }
+    // Only what the user triggers renews the session: actions and the explicit state refresh, not background polls.
+    if (session && key !== "POST /api/admin/logout" && (route.auth ? request.method === "POST" : key === "GET /api/admin/state")) renewSession(request, response, session);
     try {
       const body = request.method === "GET" ? {} : await readBody(request);
       await route.run(request, response, session, body);

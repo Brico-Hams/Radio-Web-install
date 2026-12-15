@@ -379,12 +379,18 @@ function restore({ dir, file, password, alive }) {
   const currentBytes = readOptional(dir, ACCESS_FILE);
   // A damaged current store cannot say who was revoked; every client of the backup is suspended anyway.
   if (currentBytes !== null) { try { current = parseAccessBytes(currentBytes); } catch { current = null; } }
-  // No backup can bring a permission to transmit: phase 2a opens TX only through its own checks, never from a file.
+  // No backup can bring a permission to transmit or an enabled radio: TX is opened only by the administrator on this PC.
   const merged = mergeRevocations(restored, current);
   for (const operator of merged.operators) {
     if (operator.deleted === true) continue;
-    for (const permission of operator.permissions) permission.transmit = false;
+    for (const permission of operator.permissions) {
+      permission.transmit = false;
+      permission.transmitRemote = false;
+    }
   }
+  for (const station of merged.stations) delete station.radioTx;
+  // The sealed relay secret is useless without this PC's key file: the relay is set again by the administrator.
+  delete merged.relay;
   const accessBytes = jsonBytes(merged);
   parseAccessBytes(accessBytes);
   let config;

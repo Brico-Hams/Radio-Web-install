@@ -15,13 +15,19 @@ function txPermit(input) {
   if (client?.active !== true || !validId(client?.id) || !validId(client?.operatorId) || controlHolder !== client.id) {
     return refuse("Hace falta ser el cliente activo con el control.");
   }
-  if (entry !== "lan") return refuse("La TX solo se admite desde la red local.");
+  // The entry comes from the connection itself, never from client data; "relay" also needs the administrator's per-operator grant.
+  const entryAllowed = entry === "lan" || (entry === "relay" && permission?.transmitRemote === true);
+  if (!entryAllowed) return refuse("La TX solo se admite desde la red local o el relé con permiso.");
 
   if (permission?.transmit !== true) return refuse("Sin permiso para transmitir.");
   const bands = permission?.bands;
   if (!Array.isArray(bands) || !bands.every(band => typeof band === "string") || !bands.includes(request?.band)) return refuse("Banda fuera del permiso.");
   const power = request?.powerW;
   if (!Number.isFinite(power) || power < 0 || !Number.isFinite(permission?.maxPowerW) || power > permission.maxPowerW) {
+    // RFPOWER could not be read, so the rated power is counted: say so instead of the generic text.
+    if (request?.powerUnknown === true && Number.isFinite(power) && power >= 0 && Number.isFinite(permission?.maxPowerW)) {
+      return refuse(`Potencia desconocida: se cuenta la nominal (${power} W), por encima del permiso (${permission.maxPowerW} W).`);
+    }
     return refuse("Potencia fuera del permiso.");
   }
 

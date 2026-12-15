@@ -68,3 +68,54 @@ test("the console serves the rotor panel from relative URLs only", () => {
   assert.match(html, /id="rotor-stop"/);
   assert.match(fs.readFileSync(path.join(__dirname, "..", "remote-agent.cjs"), "utf8"), /"\/remote-rotor-ui\.js"/);
 });
+
+// Mounts the real panel on a stub document; refresh(true) runs on mount.
+async function mountRotor(rejection) {
+  const nodes = new Map();
+  const node = () => ({ textContent: "", hidden: false, disabled: false, value: "", addEventListener() {} });
+  const doc = { getElementById: id => nodes.get(id) ?? nodes.set(id, node()).get(id), addEventListener() {} };
+  const notices = [];
+  const saved = globalThis.addEventListener;
+  globalThis.addEventListener = () => {};
+  try {
+    const { mount } = require("../remote-rotor-ui.js");
+    const rotor = mount({
+      doc, token: "t", clientId: "c", notify: text => notices.push(text),
+      api: async () => { throw Object.assign(new Error(rejection.message), { status: rejection.status }); }
+    });
+    await new Promise(resolve => setImmediate(resolve));
+    return { panel: doc.getElementById("rotor"), notices, rotor };
+  } finally { globalThis.addEventListener = saved; }
+}
+
+test("a station without a rotor keeps the panel hidden and shows no error, however it says so", async () => {
+  for (const rejection of [{ status: 503, message: "rotor_not_configured" }, { status: 404, message: "Not found" }]) {
+    const { panel, notices } = await mountRotor(rejection);
+    assert.equal(panel.hidden, true, rejection.message);
+    assert.deepEqual(notices, [], rejection.message);
+  }
+});
+
+test("a station that does not offer the rotor route at all (403 from a multi-operator agent) shows no rotor and no warning", async () => {
+  const { panel, notices, rotor } = await mountRotor({ status: 403, message: "Sin permiso." });
+  assert.equal(panel.hidden, true);
+  assert.deepEqual(notices, []);
+  await rotor.stop();
+  assert.deepEqual(notices, []);
+});
+
+test("Parar on a station without a rotor warns about nothing and calls no API", async () => {
+  for (const rejection of [{ status: 503, message: "rotor_not_configured" }, { status: 404, message: "Not found" }]) {
+    const { panel, notices, rotor } = await mountRotor(rejection);
+    await rotor.stop();
+    assert.equal(panel.hidden, true, rejection.message);
+    assert.deepEqual(notices, [], rejection.message);
+  }
+});
+
+test("a real rotor error still shows its message and the generic text stays for unknown codes", async () => {
+  const known = await mountRotor({ status: 502, message: "rotor_transport_failed" });
+  assert.deepEqual(known.notices, ["No se puede hablar con rotctld."]);
+  const unknown = await mountRotor({ status: 500, message: "boom" });
+  assert.deepEqual(unknown.notices, ["Error del rotor."]);
+});

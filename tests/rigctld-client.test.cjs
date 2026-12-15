@@ -1,0 +1,92 @@
+"use strict";
+// Narrow settings path of the rigctld client: exact approved line, never keying, only while RX is confirmed.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const net = require("node:net");
+const { RigctldClient, isSettingsLine, RECEIVE_LINE } = require("../rigctld-client.cjs");
+const { EX_RAW_MATCHER } = require("../radio-settings.cjs");
+
+async function fakeRig() {
+  const rig = { log: [], sockets: new Set() };
+  const server = net.createServer(socket => {
+    rig.sockets.add(socket);
+    socket.on("error", () => {});
+    let buffer = "";
+    socket.on("data", chunk => {
+      buffer += chunk.toString();
+      let index;
+      while ((index = buffer.indexOf("\n")) >= 0) {
+        const line = buffer.slice(0, index);
+        buffer = buffer.slice(index + 1);
+        rig.log.push(line);
+        socket.write(line.startsWith("W ") ? "\0" : "RPRT 0\n");
+      }
+    });
+  });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  rig.port = server.address().port;
+  rig.close = () => new Promise(resolve => { for (const socket of rig.sockets) socket.destroy(); server.close(() => resolve()); });
+  return rig;
+}
+
+async function setup(t, { tx = false } = {}) {
+  const rig = await fakeRig();
+  const state = { tx };
+  const client = new RigctldClient({
+    port: rig.port, reconnectMs: 50, rawMatchers: [EX_RAW_MATCHER], isTransmitting: () => state.tx,
+    authorize: line => { if (!RECEIVE_LINE.test(line)) throw new Error("gate closed"); }
+  });
+  const connected = new Promise(resolve => client.once("connect", resolve));
+  client.start();
+  await connected;
+  t.after(async () => { client.stop(); await rig.close(); });
+  return { rig, client, state };
+}
+
+const refused = promise => assert.rejects(promise, /settings-path-refused/);
+
+test("settings path accepts the approved EX write and hamlib level without the gate", async t => {
+  const { rig, client } = await setup(t);
+  await client.sendSetting("EX010101+1", { approved: "EX010101+1" });
+  await client.sendSetting("L AF 0.3", { approved: "L AF 0.3" });
+  await client.sendSetting("U NR 1", { approved: "U NR 1" });
+  assert.deepEqual(rig.log, ["W EX010101+1; 0", "L AF 0.3", "U NR 1"]);
+});
+
+test("settings path refuses any line other than the approved one", async t => {
+  const { rig, client } = await setup(t);
+  await refused(client.sendSetting("EX010101+1", { approved: "EX010101+2" }));
+  await refused(client.sendSetting("L AF 0.3", { approved: undefined }));
+  await refused(client.sendSetting("F 7100000", { approved: "F 7100000" }));
+  await refused(client.sendSetting("W PC050; 0", { approved: "W PC050; 0" }));
+  assert.deepEqual(rig.log, []);
+});
+
+test("settings path refuses TX1;, MX1;, VX1;, BI1;, U VOX 1, U TUNER 1 even if approved", async t => {
+  const { rig, client } = await setup(t);
+  for (const line of ["TX1;", "TX2;", "MX1;", "VX1;", "BI1;", "KY1;", "AC101;", "PC050;", "U VOX 1", "U MOX 1", "U TUNER 1", "U FBKIN 1", "T 1", "T 2", "G TUNE", "L RFPOWER 0.5", "W TX1; 0", "W MX1; 0"]) {
+    assert.equal(isSettingsLine(line, line), false, line);
+    await refused(client.sendSetting(line, { approved: line }));
+  }
+  assert.deepEqual(rig.log, []);
+});
+
+test("settings path refuses while TX or unknown, and when TX starts before the write", async t => {
+  const { rig, client, state } = await setup(t, { tx: true });
+  await refused(client.sendSetting("L AF 0.3", { approved: "L AF 0.3" }));
+  state.tx = null;
+  await refused(client.sendSetting("L AF 0.3", { approved: "L AF 0.3" }));
+  state.tx = false;
+  const queued = client.send("f");
+  const write = client.sendSetting("L AF 0.3", { approved: "L AF 0.3" });
+  state.tx = true;
+  await queued;
+  await refused(write);
+  assert.equal(rig.log.includes("L AF 0.3"), false);
+});
+
+test("normal sends still go through authorize; RECEIVE_LINE unchanged", async t => {
+  const { client } = await setup(t);
+  await assert.rejects(client.send("L MICGAIN 0.3"), /gate closed/);
+  assert.equal(RECEIVE_LINE.source, "^(?:[fmtvs]|\\\\dump_caps|[lu] [A-Z_]+|F \\d+|M [A-Z]+ \\d+|V [A-Za-z]+|S [01] [A-Za-z]+|T 0|L (?:AF|RF|PREAMP|ATT|AGC) \\d+(?:\\.\\d+)?|U (?:NB|NR) [01]|U TUNER 0|W KY00; 0)$");
+});

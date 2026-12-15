@@ -268,6 +268,7 @@ object RemoteShackStore {
     private fun encode(order: Long, agent: RemoteAgentV2): String {
         val json = JSONObject().put("order", order).put("name", agent.name).put("host", agent.host).put("port", agent.port)
             .put("spki", agent.spki)
+        agent.relay?.let { json.put("relay", it) }
         agent.clientId?.let { json.put("clientId", it) }
         agent.enrolment?.let {
             json.put("inviteId", it.inviteId).put("clientNonce", it.clientNonce).put("serverNonce", it.serverNonce).put("number", it.number)
@@ -282,7 +283,7 @@ object RemoteShackStore {
             RemoteEnrolmentV2(invite, field("clientNonce") ?: "", field("serverNonce") ?: "", field("number") ?: "")
         }
         val agent = RemoteAgentV2(agentId, field("name") ?: "", field("host") ?: "", (json.opt("port") as? Int) ?: 0,
-            field("spki") ?: "", field("clientId"), enrolment)
+            field("spki") ?: "", field("clientId"), enrolment, field("relay"))
         val order = (json.opt("order") as? Number)?.toLong() ?: -1
         if (order >= 0 && RemoteAuthV2.valid(agent)) order to agent else null
     } catch (error: JSONException) { null }

@@ -17,6 +17,20 @@
     ["Mostrar cliente web", "Show web client", "Afficher le client web", "Web-Client anzeigen"],
     ["Cerrar cliente web", "Close web client", "Fermer le client web", "Web-Client schließen"],
     ["Publicación HTTPS", "HTTPS publishing", "Publication HTTPS", "HTTPS-Bereitstellung"],
+    ["Relé", "Relay", "Relais", "Relay"],
+    ["Un relé permite a los clientes llegar a la estación desde fuera de la red local sin ver su tráfico: la conexión cifrada y la clave del agente se comprueban de extremo a extremo. Cambiar o quitar el relé apaga la TX de todas las radios.", "A relay lets clients reach the station from outside the local network without seeing its traffic: the encrypted connection and the agent key are checked end to end. Changing or removing the relay switches TX off on every radio.", "Un relais permet aux clients d’atteindre la station depuis l’extérieur du réseau local sans voir son trafic : la connexion chiffrée et la clé de l’agent sont vérifiées de bout en bout. Modifier ou retirer le relais coupe l’émission de toutes les radios.", "Ein Relay lässt Clients die Station von außerhalb des lokalen Netzes erreichen, ohne den Datenverkehr zu sehen: Die verschlüsselte Verbindung und der Agentenschlüssel werden Ende zu Ende geprüft. Ändern oder Entfernen des Relays schaltet das Senden aller Funkgeräte aus."],
+    ["Dirección del relé (nombre o IPv4, con puerto opcional)", "Relay address (name or IPv4, optional port)", "Adresse du relais (nom ou IPv4, port facultatif)", "Relay-Adresse (Name oder IPv4, Port optional)"],
+    ["Secreto de la estación en el relé", "Station secret at the relay", "Secret de la station sur le relais", "Stationsgeheimnis am Relay"],
+    ["Guardar relé", "Save relay", "Enregistrer le relais", "Relay speichern"],
+    ["Quitar relé", "Remove relay", "Retirer le relais", "Relay entfernen"],
+    ["No hay relé configurado.", "No relay is configured.", "Aucun relais n’est configuré.", "Es ist kein Relay konfiguriert."],
+    ["Relé conectado.", "Relay connected.", "Relais connecté.", "Relay verbunden."],
+    ["Relé configurado, sin conexión.", "Relay configured, not connected.", "Relais configuré, non connecté.", "Relay konfiguriert, nicht verbunden."],
+    ["Relé guardado. La TX de todas las radios queda apagada.", "Relay saved. TX is off on every radio.", "Relais enregistré. L’émission de toutes les radios est coupée.", "Relay gespeichert. Das Senden aller Funkgeräte ist aus."],
+    ["Relé quitado. La TX de todas las radios queda apagada.", "Relay removed. TX is off on every radio.", "Relais retiré. L’émission de toutes les radios est coupée.", "Relay entfernt. Das Senden aller Funkgeräte ist aus."],
+    ["La petición del relé no es válida.", "The relay request is not valid.", "La requête du relais n’est pas valide.", "Die Relay-Anfrage ist ungültig."],
+    ["La dirección del relé debe ser un nombre de host o una IPv4, con un puerto opcional de 1 a 65535.", "The relay address must be a host name or an IPv4 address, with an optional port from 1 to 65535.", "L’adresse du relais doit être un nom d’hôte ou une IPv4, avec un port facultatif de 1 à 65535.", "Die Relay-Adresse muss ein Hostname oder eine IPv4-Adresse sein, optional mit Port von 1 bis 65535."],
+    ["El secreto del relé necesita de 16 a 128 caracteres (letras, cifras y . _ ~ + / = -).", "The relay secret needs 16 to 128 characters (letters, digits and . _ ~ + / = -).", "Le secret du relais doit comporter de 16 à 128 caractères (lettres, chiffres et . _ ~ + / = -).", "Das Relay-Geheimnis braucht 16 bis 128 Zeichen (Buchstaben, Ziffern und . _ ~ + / = -)."],
     ["URL de la estación", "Station URL", "URL de la station", "Stations-URL"],
     ["Publicar en la red local", "Publish on the local network", "Publier sur le réseau local", "Im lokalen Netz bereitstellen"],
     ["Verificar conexión HTTPS", "Verify HTTPS connection", "Vérifier la connexion HTTPS", "HTTPS-Verbindung prüfen"],
@@ -163,11 +177,45 @@
     ["anulado", "revoked", "révoqué", "widerrufen"],
     ["Abrir la administración", "Open administration", "Ouvrir l’administration", "Verwaltung öffnen"],
     ["Administración abierta en otra pestaña.", "Administration opened in another tab.", "Administration ouverte dans un autre onglet.", "Verwaltung in einem anderen Tab geöffnet."],
-    ["Esta versión solo permite escuchar y controlar, nunca transmitir.", "This version only allows listening and control, never transmitting.", "Cette version permet seulement d’écouter et de contrôler, jamais d’émettre.", "Diese Version erlaubt nur Hören und Steuern, niemals Senden."],
+    ["Transmisión", "Transmission", "Émission", "Senden"],
+    ["Potencia máxima de la radio (W)", "Radio maximum output (W)", "Puissance maximale de la radio (W)", "Maximale Ausgangsleistung des Funkgeräts (W)"],
+    ["Es la potencia máxima de salida de la radio, no un límite. Los límites se fijan por operador.", "This is the radio's maximum output power, not a limit. Limits are set per operator.", "C’est la puissance de sortie maximale de la radio, pas une limite. Les limites se fixent par opérateur.", "Dies ist die maximale Ausgangsleistung des Funkgeräts, kein Limit. Limits werden pro Operator festgelegt."],
+    ["Esta radio tiene un límite de tiempo de TX propio (TOT) o un corte físico independiente del PC.", "This radio has its own TX time limit (TOT) or a physical cut-off independent of the PC.", "Cette radio a sa propre limite de durée d’émission (TOT) ou une coupure physique indépendante du PC.", "Dieses Funkgerät hat ein eigenes Sendezeitlimit (TOT) oder eine vom PC unabhängige physische Abschaltung."],
+    ["Si comparte antena o amplificador con otra radio, hay un bloqueo físico que impide que transmitan a la vez", "If it shares an antenna or amplifier with another radio, a physical interlock prevents them from transmitting at the same time", "S’il partage une antenne ou un amplificateur avec une autre radio, un verrouillage physique les empêche d’émettre en même temps", "Wenn es sich Antenne oder Verstärker mit einem anderen Funkgerät teilt, verhindert eine physische Sperre, dass beide gleichzeitig senden"],
+    ["No hay más accesos remotos a esta red que el relé de RadiCodex.", "There is no remote access to this network other than the RadiCodex relay.", "Il n’y a pas d’autre accès distant à ce réseau que le relais RadiCodex.", "Es gibt keinen anderen Fernzugang zu diesem Netzwerk als das RadiCodex-Relais."],
+    ["Activar TX", "Enable TX", "Activer l’émission", "Senden aktivieren"],
+    ["Desactivar TX", "Disable TX", "Désactiver l’émission", "Senden deaktivieren"],
+    ["TX activada.", "TX enabled.", "Émission activée.", "Senden aktiviert."],
+    ["TX desactivada.", "TX disabled.", "Émission désactivée.", "Senden deaktiviert."],
+    ["Transmitiendo ahora", "Transmitting now", "En émission maintenant", "Sendet gerade"],
+    ["Transmitir", "Transmit", "Émettre", "Senden"],
+    ["Transmitir desde fuera (relé)", "Transmit from outside (relay)", "Émettre depuis l’extérieur (relais)", "Von außen senden (Relais)"],
+    ["Potencia máxima permitida (W)", "Maximum allowed power (W)", "Puissance maximale autorisée (W)", "Maximal erlaubte Leistung (W)"],
+    ["Bandas permitidas (ej.: 20m, 40m)", "Allowed bands (e.g. 20m, 40m)", "Bandes autorisées (ex. : 20m, 40m)", "Erlaubte Bänder (z. B. 20m, 40m)"],
+    ["Para transmitir, todas las radios con acceso deben tener el rol Control RX.", "To transmit, every radio with access must have the RX control role.", "Pour émettre, toutes les radios avec accès doivent avoir le rôle de commande RX.", "Zum Senden muss jedes Funkgerät mit Zugriff die Rolle RX-Steuerung haben."],
+    ["Esta versión no permite conceder reservas de grupo.", "This version cannot grant group reservations.", "Cette version ne permet pas d’accorder des réservations de groupe.", "Diese Version kann keine Gruppenreservierungen vergeben."],
+    ["El permiso no es válido. Revisa las bandas y la potencia.", "The permission is not valid. Check the bands and the power.", "L’autorisation n’est pas valide. Vérifiez les bandes et la puissance.", "Die Berechtigung ist ungültig. Prüfe Bänder und Leistung."],
+    ["Un permiso para transmitir necesita una potencia máxima (W) entre 0 y 10000.", "A permission to transmit needs a maximum power (W) between 0 and 10000.", "Une autorisation d’émettre nécessite une puissance maximale (W) entre 0 et 10000.", "Eine Sendeberechtigung braucht eine maximale Leistung (W) zwischen 0 und 10000."],
+    ["La petición de transmisión no es válida.", "The transmission request is not valid.", "La demande d’émission n’est pas valide.", "Die Sendeanfrage ist ungültig."],
+    ["Desbloquear", "Unlock", "Débloquer", "Entsperren"],
+    ["Radio desbloqueada.", "Radio unlocked.", "Radio débloquée.", "Funkgerät entsperrt."],
+    ["Recursos compartidos (antena, amplificador; separados por comas)", "Shared resources (antenna, amplifier; comma-separated)", "Ressources partagées (antenne, amplificateur ; séparées par des virgules)", "Gemeinsame Ressourcen (Antenne, Verstärker; durch Kommas getrennt)"],
+    ["Radio aislada: no comparte nada con otras radios", "Isolated radio: shares nothing with other radios", "Radio isolée : ne partage rien avec les autres radios", "Isoliertes Funkgerät: teilt nichts mit anderen Funkgeräten"],
+    ["Guardar recursos", "Save resources", "Enregistrer les ressources", "Ressourcen speichern"],
+    ["Recursos guardados. La TX de las radios cuyo grupo ha cambiado queda desactivada: confírmala de nuevo.", "Resources saved. TX is disabled on radios whose group changed: confirm it again.", "Ressources enregistrées. L’émission est désactivée sur les radios dont le groupe a changé : confirmez-la à nouveau.", "Ressourcen gespeichert. Das Senden ist bei Funkgeräten mit geänderter Gruppe deaktiviert: bestätige es erneut."],
+    ["Mantener la sesión", "Keep the session", "Maintenir la session", "Sitzung verlängern"],
+    ["No se ha confirmado que la radio esté en recepción. Sigue bloqueada: comprueba que el PTT está apagado e inténtalo de nuevo.", "Reception was not confirmed. The radio stays locked: check that PTT is off and try again.", "La réception n’a pas été confirmée. La radio reste bloquée : vérifiez que le PTT est coupé et réessayez.", "Der Empfang wurde nicht bestätigt. Das Funkgerät bleibt gesperrt: Prüfe, dass PTT aus ist, und versuche es erneut."],
+    ["No se pueden cambiar los recursos mientras el grupo transmite.", "Resources cannot be changed while the group is transmitting.", "Les ressources ne peuvent pas être modifiées pendant que le groupe émet.", "Die Ressourcen können nicht geändert werden, solange die Gruppe sendet."],
+    ["Valor no válido. Los recursos usan letras minúsculas, cifras y guiones (hasta 32 caracteres, máximo 16).", "Invalid value. Resources use lowercase letters, digits and hyphens (up to 32 characters, at most 16).", "Valeur non valide. Les ressources utilisent des minuscules, chiffres et tirets (32 caractères max., 16 au plus).", "Ungültiger Wert. Ressourcen bestehen aus Kleinbuchstaben, Ziffern und Bindestrichen (bis 32 Zeichen, höchstens 16)."],
+    ["Indica la potencia máxima de salida de la radio en vatios (mayor que 0 y hasta 10000).", "Enter the radio's maximum output power in watts (above 0 and up to 10000).", "Indiquez la puissance de sortie maximale de la radio en watts (supérieure à 0 et jusqu’à 10000).", "Gib die maximale Ausgangsleistung des Funkgeräts in Watt an (über 0 und bis 10000)."],
+    ["La potencia indicada es menor que la máxima conocida de este modelo: indica la potencia máxima de la radio, no un límite (los límites se fijan por operador).", "The power entered is below this model's known maximum: enter the radio's maximum output, not a limit (limits are set per operator).", "La puissance indiquée est inférieure au maximum connu de ce modèle : indiquez la puissance maximale de la radio, pas une limite (les limites se fixent par opérateur).", "Die angegebene Leistung liegt unter dem bekannten Maximum dieses Modells: Gib die maximale Ausgangsleistung des Funkgeräts an, kein Limit (Limits werden pro Operator festgelegt)."],
+    ["Para activar la TX hay que marcar las confirmaciones de límite de tiempo de TX y de accesos remotos.", "To enable TX, tick the confirmations for the TX time limit and for remote access.", "Pour activer l’émission, cochez les confirmations de limite de durée d’émission et d’accès distants.", "Zum Aktivieren des Sendens müssen die Bestätigungen für Sendezeitlimit und Fernzugriffe angekreuzt werden."],
+    ["Esta radio comparte antena o amplificador: hay que confirmar el bloqueo físico.", "This radio shares an antenna or amplifier: the physical interlock must be confirmed.", "Cette radio partage une antenne ou un amplificateur : le verrouillage physique doit être confirmé.", "Dieses Funkgerät teilt sich Antenne oder Verstärker: Die physische Sperre muss bestätigt werden."],
+    ["La radio no existe en esta estación.", "The radio does not exist in this station.", "La radio n’existe pas dans cette station.", "Das Funkgerät existiert in dieser Station nicht."],
   ["RadiCodex - Estaciones remotas guardadas", "RadiCodex - Saved remote stations", "RadiCodex - Stations distantes enregistrées", "RadiCodex - Gespeicherte Fernstationen"],
   ["Estaciones remotas guardadas", "Saved remote stations", "Stations distantes enregistrées", "Gespeicherte Fernstationen"],
   ["Este PC guarda una clave distinta para cada estación. En Windows la clave se protege con DPAPI para tu usuario; en Linux y macOS, en un archivo que solo puede leer tu usuario.", "This PC keeps a different key for each station. On Windows the key is protected with DPAPI for your user; on Linux and macOS, in a file only your user can read.", "Ce PC garde une clé différente pour chaque station. Sous Windows, la clé est protégée par DPAPI pour votre utilisateur ; sous Linux et macOS, dans un fichier que seul votre utilisateur peut lire.", "Dieser PC speichert für jede Station einen eigenen Schlüssel. Unter Windows wird er mit DPAPI für Ihren Benutzer geschützt, unter Linux und macOS in einer Datei, die nur Ihr Benutzer lesen kann."],
-  ["En el modo multioperador la transmisión no está disponible: solo se puede escuchar y controlar la radio.", "In multi-operator mode transmitting is not available: you can only listen and control the radio.", "En mode multi-opérateur, l’émission n’est pas disponible : on peut seulement écouter et contrôler la radio.", "Im Mehrbenutzermodus ist Senden nicht verfügbar: Sie können das Funkgerät nur hören und steuern."],
+  ["La transmisión solo está disponible si el titular de la estación la ha activado en esa radio y te ha dado permiso de transmitir.", "Transmitting is only available if the station owner has enabled it on that radio and has given you permission to transmit.", "L’émission n’est disponible que si le titulaire de la station l’a activée sur cette radio et vous a donné l’autorisation d’émettre.", "Senden ist nur möglich, wenn der Stationsinhaber es für dieses Funkgerät aktiviert und dir die Sendeerlaubnis erteilt hat."],
   ["Añadir una estación", "Add a station", "Ajouter une station", "Station hinzufügen"],
   ["Pega el enlace de invitación que te ha dado el administrador de la estación. El enlace es secreto y caduca a los pocos minutos.", "Paste the invitation link the station administrator gave you. The link is secret and expires after a few minutes.", "Collez le lien d’invitation donné par l’administrateur de la station. Le lien est secret et expire après quelques minutes.", "Fügen Sie den Einladungslink ein, den Ihnen der Stationsadministrator gegeben hat. Der Link ist geheim und läuft nach wenigen Minuten ab."],
   ["Enlace de invitación", "Invitation link", "Lien d’invitation", "Einladungslink"],
@@ -370,6 +418,7 @@
     ["Provisional", "Tentative", "Provisoire", "Vorläufig"],
     ["Prevision orientativa, no operativa. Solo dias restantes del mes UTC. Mas de 7 dias desde el TLE: provisional. Recalcula con tu posicion y TLE reciente antes de usar.", "Planning forecast, not operational. Remaining days of the UTC month only. Beyond 7 days from the TLE: tentative. Recalculate with your location and fresh TLE before use.", "Prévision indicative, non opérationnelle. Jours restants du mois UTC uniquement. Au-delà de 7 jours depuis le TLE : provisoire. Recalculez avec votre position et un TLE récent avant utilisation.", "Unverbindliche, nicht operative Prognose. Nur verbleibende Tage des UTC-Monats. Mehr als 7 Tage nach TLE: vorläufig. Vor Nutzung mit eigenem Standort und aktuellem TLE neu berechnen."],
     ["Cargando plantilla...", "Loading template...", "Chargement du modèle...", "Vorlage wird geladen..."],
+    ["{0} ajustes · {1} editables", "{0} settings · {1} editable", "{0} réglages · {1} modifiables", "{0} Einstellungen · {1} änderbar"],
     ["{0} seleccionados / {1} resultados.", "{0} selected / {1} results.", "{0} sélectionnés / {1} résultats.", "{0} ausgewählt / {1} Ergebnisse."],
     ["{0} repetidores FM disponibles. HearHam.com · {1}. Cobertura parcial; no es un registro nacional completo.", "{0} FM repeaters available. HearHam.com · {1}. Partial coverage; not a complete national register.", "{0} relais FM disponibles. HearHam.com · {1}. Couverture partielle ; ce n'est pas un registre national complet.", "{0} FM-Repeater verfügbar. HearHam.com · {1}. Teilabdeckung; kein vollständiges nationales Verzeichnis."],
     ["Sin plantilla de repetidores para este pais (sin fuente verificada): no hay repetidores FM.", "No repeater template for this country (no verified source): there are no FM repeaters.", "Pas de modèle de relais pour ce pays (aucune source vérifiée) : aucun relais FM.", "Keine Repeater-Vorlage für dieses Land (keine geprüfte Quelle): keine FM-Repeater."],
@@ -2261,6 +2310,9 @@ Audio|Audio|Audio|Audio
 Próximamente|Coming soon|Bientôt disponible|Demnächst
 Bloquear|Lock|Verrouiller|Sperren
 Bloqueado|Locked|Verrouillé|Gesperrt
+Recepción|Receive|Réception|Empfang
+Leer valor|Read value|Lire la valeur|Wert lesen
+Ajuste no aplicado.|Setting not applied.|Réglage non appliqué.|Einstellung nicht übernommen.
 Ajustes de la radio|Radio settings|Réglages de la radio|Funkgeräte-Einstellungen
 Nunca transmitas sin una carga o antena adaptada. Los ajustes se rechazan mientras se transmite.|Never transmit without a matched load or antenna. Settings are refused while transmitting.|Ne transmettez jamais sans charge ou antenne adaptée. Les réglages sont refusés pendant l’émission.|Niemals ohne angepasste Last oder Antenne senden. Einstellungen werden während des Sendens abgelehnt.
 Leer ajustes|Read settings|Lire les réglages|Einstellungen lesen
@@ -2333,6 +2385,10 @@ La radio no ha iniciado la sintonía (revisa el sintonizador/ATAS en el equipo)|
 ROE alta: transmisión cortada|High SWR: transmission cut|ROS élevé : émission coupée|Hohes SWR: Sendung abgebrochen
 Búfer de audio: {0} ms, cortes: {1}, descartado: {2} ms|Audio buffer: {0} ms, gaps: {1}, dropped: {2} ms|Tampon audio : {0} ms, coupures : {1}, supprimé : {2} ms|Audiopuffer: {0} ms, Aussetzer: {1}, verworfen: {2} ms
 No se pudo acceder al micrófono.|Could not access the microphone.|Impossible d’accéder au microphone.|Zugriff auf das Mikrofon nicht möglich.
+Permitir micrófono|Allow microphone|Autoriser le microphone|Mikrofon erlauben
+No se ha encontrado ningún micrófono.|No microphone was found.|Aucun microphone n’a été trouvé.|Es wurde kein Mikrofon gefunden.
+Para transmitir en voz hace falta un micrófono: permite el acceso al micrófono en el navegador.|A microphone is needed to transmit voice: allow microphone access in the browser.|Un microphone est nécessaire pour émettre en phonie : autorisez l’accès au microphone dans le navigateur.|Zum Senden von Sprache ist ein Mikrofon nötig: Erlaube dem Browser den Zugriff auf das Mikrofon.
+Transmitiendo|Transmitting|En émission|Sendet
 La transmisión de audio no está permitida.|Audio transmission is not allowed.|La transmission audio n’est pas autorisée.|Audioübertragung ist nicht erlaubt.
 Activa el audio para ver el espectro de la banda de paso.|Turn on audio to see the passband spectrum.|Activez l’audio pour voir le spectre de la bande passante.|Schalte das Audio ein, um das Durchlassbereich-Spektrum zu sehen.
 Espectro de audio de la banda de paso|Passband audio spectrum|Spectre audio de la bande passante|Audiospektrum des Durchlassbereichs
@@ -2509,6 +2565,7 @@ No hay posicion de aparcado configurada.|No park position is configured.|Aucune 
 Orden repetida o cancelada.|Repeated or cancelled command.|Commande répétée ou annulée.|Wiederholter oder abgebrochener Befehl.
 El rotor esta cerrado.|The rotator is closed.|Le rotor est fermé.|Der Rotor ist geschlossen.
 Error del rotor.|Rotator error.|Erreur du rotor.|Rotorfehler.
+Este equipo ha sido retirado por el titular de la estación. Para volver a conectarte pide una invitación nueva y vuelve a darte de alta.|This device was removed by the station owner. To connect again, ask for a new invitation and enrol again.|Cet appareil a été retiré par le titulaire de la station. Pour vous reconnecter, demandez une nouvelle invitation et inscrivez-vous de nouveau.|Dieses Gerät wurde vom Stationsinhaber entfernt. Um dich wieder zu verbinden, fordere eine neue Einladung an und melde dich erneut an.
 Archivo de pase no valido.|Invalid pass file.|Fichier de passage non valide.|Ungültige Passdatei.
 El pase dura mas de 30 minutos.|The pass lasts more than 30 minutes.|Le passage dure plus de 30 minutes.|Der Überflug dauert mehr als 30 Minuten.
 Pase terminado.|Pass finished.|Passage terminé.|Überflug beendet.
@@ -2519,6 +2576,10 @@ Archivo de pase para el rotor generado.|Rotator pass file generated.|Fichier de 
 No hay ningun pase seleccionado.|No pass is selected.|Aucun passage n’est sélectionné.|Es ist kein Überflug ausgewählt.
 Permitir mover el rotor|Allow moving the rotator|Autoriser le mouvement du rotor|Rotorbewegung erlauben
 Desactivado por defecto: sin esto el rotor solo se lee.|Off by default: without it the rotator is read-only.|Désactivé par défaut : sans cela le rotor est en lecture seule.|Standardmäßig aus: ohne dies wird der Rotor nur gelesen.
+Evidencia del perfil: documentada|Profile evidence: documented|Preuve du profil : documentée|Profilnachweis: dokumentiert
+Evidencia del perfil: probada en banco|Profile evidence: bench-tested|Preuve du profil : testée sur banc|Profilnachweis: am Prüfstand getestet
+Evidencia del perfil: validada en hardware|Profile evidence: validated on hardware|Preuve du profil : validée sur matériel|Profilnachweis: an Hardware validiert
+Movimiento deshabilitado: el perfil solo esta documentado.|Motion disabled: the profile is only documented.|Mouvement désactivé : le profil est seulement documenté.|Bewegung deaktiviert: das Profil ist nur dokumentiert.
 Aparcado: azimut|Park: azimuth|Parcage : azimut|Parken: Azimut
 Aparcado: elevacion|Park: elevation|Parcage : élévation|Parken: Elevation
 Calibracion: azimut|Calibration: azimuth|Étalonnage : azimut|Kalibrierung: Azimut
@@ -2677,6 +2738,12 @@ SNR (dB)|SNR (dB)|SNR (dB)|SNR (dB)
 DT (s)|DT (s)|DT (s)|DT (s)
 Audio (Hz)|Audio (Hz)|Audio (Hz)|Audio (Hz)
 Mensaje|Message|Message|Nachricht
+Transmitir en la próxima ventana|Transmit in the next window|Émettre dans la prochaine fenêtre|Im nächsten Zeitfenster senden
+Mensaje FT8 no válido|Invalid FT8 message|Message FT8 non valide|Ungültige FT8-Nachricht
+Ventana|Window|Fenêtre|Zeitfenster
+Par|Even|Paire|Gerade
+Impar|Odd|Impaire|Ungerade
+Transmisión programada para la próxima ventana.|Transmission scheduled for the next window.|Émission programmée pour la prochaine fenêtre.|Sendung für das nächste Zeitfenster geplant.
 Estado no valido.|Invalid state.|État non valide.|Ungültiger Zustand.
 Audio de recepcion no disponible.|Receive audio not available.|Audio de réception indisponible.|Empfangston nicht verfügbar.
 Menú|Menu|Menu|Menü

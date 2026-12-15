@@ -9,7 +9,7 @@ const os = require("node:os");
 const path = require("node:path");
 const childProcess = require("node:child_process");
 const { once } = require("node:events");
-const { loadCatalog, findRotor, catAllowList, TUNER_KINDS } = require("./remote-catalog.cjs");
+const { loadCatalog, findRotor, rotorMotionAllowed, loadRotorProfiles, catAllowList, TUNER_KINDS } = require("./remote-catalog.cjs");
 const { findStationRadio, adminProfiles } = require("./remote-hamlib-inventory.cjs");
 const { writeAtomic } = require("./remote-files.cjs");
 const { loadParity } = require("./remote-parity.cjs");
@@ -233,7 +233,7 @@ function validateRadios(input, catalog) {
   const seen = new Set();
   return input.map(item => {
     if (!item || typeof item !== "object" || Array.isArray(item)) throw fail("Radio no valida.");
-    for (const key of Object.keys(item)) if (!["id", "external", "model", "path", "baud", "setConf", "audioInput", "profile", "sdrangelSpectrumPort", "sdrangelRfOffsetHz", "rtlIqPort", "sdrppServer"].includes(key)) throw fail(`Campo de radio no admitido: ${key}`);
+    for (const key of Object.keys(item)) if (!["id", "external", "model", "path", "baud", "setConf", "audioInput", "audioOutput", "profile", "sdrangelSpectrumPort", "sdrangelRfOffsetHz", "rtlIqPort", "sdrppServer", "accessories"].includes(key)) throw fail(`Campo de radio no admitido: ${key}`);
     if (typeof item.id !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(item.id) || seen.has(item.id)) throw fail("Identificador de radio no valido o repetido.");
     seen.add(item.id);
     let radio;
@@ -260,6 +260,11 @@ function validateRadios(input, catalog) {
       if (!profile || (radio.external ? profile.bridge === false : profile.hamlibModel !== radio.model || profile.usb === false)) throw fail("Perfil de radio no valido.");
       radio.profile = profile.id;
     }
+    if (item.accessories !== undefined) {
+      const accessoriesModule = require("./station-accessories.cjs");
+      try { radio.accessories = accessoriesModule.validateAccessories(item.accessories, accessoriesModule.loadCatalog(), radio.profile); }
+      catch (error) { throw fail(error.message); }
+    }
     if (item.rtlIqPort !== undefined) {
       if (!Number.isInteger(item.rtlIqPort) || item.rtlIqPort < 1024 || item.rtlIqPort > 65535) throw fail("Puerto I/Q no valido.");
       radio.rtlIqPort = item.rtlIqPort;
@@ -281,6 +286,10 @@ function validateRadios(input, catalog) {
     if (item.audioInput !== undefined) {
       if (typeof item.audioInput !== "string" || !AUDIO_DEVICE.test(item.audioInput)) throw fail("Nombre de dispositivo de audio no valido (maximo 128 caracteres, sin comillas ni saltos de linea).");
       if (item.audioInput.trim()) radio.audioInput = item.audioInput.trim();
+    }
+    if (item.audioOutput !== undefined) {
+      if (typeof item.audioOutput !== "string" || !AUDIO_DEVICE.test(item.audioOutput)) throw fail("Nombre de dispositivo de audio no valido (maximo 128 caracteres, sin comillas ni saltos de linea).");
+      if (item.audioOutput.trim()) radio.audioOutput = item.audioOutput.trim();
     }
     return radio;
   });
@@ -314,12 +323,15 @@ function validateConfig(input, catalog = loadCatalog()) {
     const rotor = input.rotor;
     if (typeof rotor !== "object" || Array.isArray(rotor)) throw fail("Rotor no valido.");
     for (const key of Object.keys(rotor)) if (!["id", "port", "baud", "motion", "park", "azimuthOffset", "elevationOffset"].includes(key)) throw fail(`Campo de rotor no admitido: ${key}`);
-    if (typeof rotor.id !== "string" || !findRotor(rotor.id, catalog)) throw fail("Rotor desconocido.");
+    const rotorEntry = typeof rotor.id === "string" ? findRotor(rotor.id, catalog) : null;
+    if (!rotorEntry) throw fail("Rotor desconocido.");
+    if (rotorEntry.link && rotorEntry.link !== "serial") throw fail("Este perfil de rotor no usa puerto serie y aun no se admite.");
     if (!isValidPort(rotor.port)) throw fail("Puerto del rotor no valido.");
     config.rotor = { id: rotor.id, port: rotor.port };
     if (rotor.motion !== undefined) {
       if (typeof rotor.motion !== "boolean") throw fail("Movimiento del rotor no valido.");
-      config.rotor.motion = rotor.motion;
+      // Profiles that are only documented never move: the flag is stored as false until bench evidence exists.
+      config.rotor.motion = rotor.motion && rotorMotionAllowed(rotorEntry);
     }
     if (rotor.park !== undefined && rotor.park !== null) {
       const park = rotor.park;
@@ -389,7 +401,16 @@ function rigctldArgs({ model, path: rigPath, baud, setConf, port = RIGCTLD_PORT 
   return args;
 }
 
-function rotctldArgs({ model, path: rotorPath, baud, port = ROTCTLD_PORT }) {
+// Profiles offered by the picker, each with whether motion may be enabled.
+function rotorPickerList() {
+  return loadRotorProfiles().profiles.map(profile => ({
+    id: profile.id, maker: profile.maker, model: profile.model, variant: profile.variant, kind: profile.kind, link: profile.link, axes: profile.axes,
+    protocol: profile.protocol, evidence: profile.evidence, sensor: profile.sensor, drive: profile.drive, hamlibModel: profile.hamlibModel,
+    pending: profile.pending || [], notes_es: profile.notes_es, motionAllowed: rotorMotionAllowed(profile)
+  }));
+}
+
+function rotctldArgs({ profile, model = profile?.hamlibModel, path: rotorPath, baud = profile?.serial?.baud, port = ROTCTLD_PORT }) {
   const args = ["-m", String(model), "-r", rotorPath];
   if (baud) args.push("-s", String(baud));
   args.push("-T", "127.0.0.1", "-t", String(port));
@@ -400,7 +421,7 @@ function rotctldArgs({ model, path: rotorPath, baud, port = ROTCTLD_PORT }) {
 function rotorAgentConfig(rotor, catalog = loadCatalog(), port = ROTCTLD_PORT) {
   const entry = findRotor(rotor.id, catalog);
   return {
-    port, label: `${entry.maker} ${entry.model}`, motionEnabled: rotor.motion === true,
+    port, label: `${entry.maker} ${entry.model}`, motionEnabled: rotor.motion === true && rotorMotionAllowed(entry),
     park: rotor.park || null, azimuthOffset: rotor.azimuthOffset || 0, elevationOffset: rotor.elevationOffset || 0
   };
 }
@@ -443,7 +464,7 @@ function buildPlan(config, { catalog = loadCatalog(), find = findHamlibBinary, v
     const rotor = findRotor(config.rotor.id, catalog);
     const command = find("rotctld");
     if (!command) throw fail("No se encuentra rotctld. Instala Hamlib 4.x.", 409);
-    plan.rotor = { name: "rotctld", command, args: rotctldArgs({ model: rotor.hamlibModel, path: config.rotor.port, baud: config.rotor.baud || rotor.serial?.baud, ...(v2 ? { port: rotorPort } : {}) }) };
+    plan.rotor = { name: "rotctld", command, args: rotctldArgs({ profile: rotor, path: config.rotor.port, baud: config.rotor.baud || rotor.serial?.baud, ...(v2 ? { port: rotorPort } : {}) }) };
   }
   return plan;
 }
@@ -790,7 +811,7 @@ function createController(options = {}) {
   return {
     mode, configDir,
     hasConfig() { try { return readConfig() !== null; } catch { return false; } },
-    catalog: () => ({ radios: catalog.radios, rotors: catalog.rotors, amplifiers: catalog.amplifiers, hamlibVersion: catalog.hamlibVersion, parity: loadParity() }),
+    catalog: () => ({ radios: catalog.radios, rotors: catalog.rotors, rotorProfiles: rotorPickerList(), rotorAliases: Object.fromEntries(catalog.rotors.filter(item => item.profile).map(item => [item.id, item.profile])), amplifiers: catalog.amplifiers, hamlibVersion: catalog.hamlibVersion, parity: loadParity() }),
     ports: () => detect(),
     devices: () => listDevices(),
     async probeLocalCat(port) {
@@ -836,8 +857,9 @@ function createController(options = {}) {
         entry.setConf = profile.serial.setConf;
       }
       if (input.audioInput) entry.audioInput = input.audioInput;
+      if (input.audioOutput) entry.audioOutput = input.audioOutput;
       const saved = existing.find(value => value.id === entry.id);
-      for (const key of ["rtlIqPort", "sdrangelSpectrumPort", "sdrangelRfOffsetHz", "sdrppServer"]) {
+      for (const key of ["rtlIqPort", "sdrangelSpectrumPort", "sdrangelRfOffsetHz", "sdrppServer", "accessories"]) {
         const value = Object.hasOwn(input, key) ? input[key] : saved?.[key];
         if (value !== undefined && value !== null) entry[key] = value;
       }
@@ -1111,7 +1133,7 @@ async function runHeadless(argv = process.argv.slice(2)) {
 
 module.exports = {
   isValidPort, isValidNetAddress, SERIAL_BAUDS, findHamlibBinary, parseWindowsPnp, parseByIdLinks, parseByIdListing, readSysfsIds, listLinuxPorts,
-  annotatePorts, detectPorts, validateConfig, loadStationConfig, writeStationConfig, redactConfig, rigctldArgs, rotctldArgs, buildPlan,
+  annotatePorts, detectPorts, validateConfig, loadStationConfig, writeStationConfig, redactConfig, rigctldArgs, rotctldArgs, rotorAgentConfig, buildPlan,
   createManaged, createStation, createController, handleRemoteApi, createSetupServer, pinAuthorizer, generatePin, parseHeadlessArgs,
   runHeadless, WINDOWS_PNP_COMMAND, SETUP_PORT, DEFAULT_AGENT_PORT, CONFIG_FILE
 };

@@ -29,7 +29,7 @@ const BANDS = [{ name: "40m", minHz: 7_000_000, maxHz: 7_300_000 }];
 // rigctld is unreachable.
 async function startCentral({
   stations = THREE_RADIOS_TWO_STATIONS.stations, resources = {}, permission = {}, testTxPermit = false, hung = [],
-  supervisor = {}, controlIdleMs, testOptions = {}, rotorService, stationDevices, external = [], deadExternal = [], audioInputs = {}, configured = null
+  supervisor = {}, controlIdleMs, testOptions = {}, rotorService, stationDevices,   external = [], deadExternal = [], audioInputs = {},   audioOutputs = {}, configured = null, centralOptions = {}, models = {}, profiles = {}
 } = {}) {
   const dir = tempDir();
   const radioIds = stations.flatMap(station => station.radios);
@@ -66,6 +66,13 @@ async function startCentral({
   const endpoints = {};
   for (const id of external) endpoints[id] = `127.0.0.1:${rigs[id].port}`;
   for (const id of deadExternal) endpoints[id] = `127.0.0.1:${await deadPort()}`;
+  // What each radio's fake playback sink received, as text, in order.
+  const sinkWrites = {};
+  // Byte sizes of the FT8/FT4 PCM chunks each fake sink got, and how each of its pipelines ended (true = killed).
+  const pcmWrites = {};
+  const pcmEnds = {};
+  // Stop orders a child is holding (testOptions.stopHold), per radio.
+  const stopsHeld = {};
   const fork = (agentPath, args) => {
     forks.push(args);
     const radioId = args[args.indexOf("--radio-id") + 1];
@@ -78,9 +85,17 @@ async function startCentral({
       "--radio-id", radioId, "--config-dir", args[args.indexOf("--config-dir") + 1],
       ...(args.includes("--rigctld-external") ? ["--rigctld-external", args[args.indexOf("--rigctld-external") + 1]] : ["--rigctld-port", String(rigs[radioId].port)]),
       ...(args.includes("--remote-activity") ? ["--remote-activity", "1"] : []),
+      ...(args.includes("--radio-model") ? ["--radio-model", args[args.indexOf("--radio-model") + 1]] : []),
+      ...(args.includes("--audio-output") ? ["--audio-output", args[args.indexOf("--audio-output") + 1]] : []),
       "--test-options", JSON.stringify({ testTxOpen: testTxPermit, rigMaxPowerW: 100, ...testOptions })
     ];
     const child = childProcess.fork(TEST_ENTRY, rebuilt, { serialization: "advanced", execArgv: [] });
+    child.on("message", message => {
+      if (message?.type === "test-sink") (sinkWrites[radioId] ??= []).push(Buffer.from(message.frame).toString());
+      else if (message?.type === "test-pcm") (pcmWrites[radioId] ??= []).push(message.bytes);
+      else if (message?.type === "test-pcm-end") (pcmEnds[radioId] ??= []).push(message.kill);
+      else if (message?.type === "test-stop-held") stopsHeld[radioId] = (stopsHeld[radioId] ?? 0) + 1;
+    });
     children.add(child);
     return child;
   };
@@ -88,12 +103,12 @@ async function startCentral({
   const logs = [];
   const build = () => createCentral({
     configDir: dir, port: 0, interfaces: () => loopback(), log: text => logs.push(text), fork, controlIdleMs, rotorService, stationDevices,
-    radios: radioIds.map((id, index) => ({ id, index })).filter(({ id }) => !configured || configured.includes(id)).map(({ id, index }) => ({ ...(endpoints[id] ? { id, external: endpoints[id] } : { id, model: 1, path: `COM${index + 1}` }), ...(audioInputs[id] ? { audioInput: audioInputs[id] } : {}) })),
+    radios: radioIds.map((id, index) => ({ id, index })).filter(({ id }) => !configured || configured.includes(id)).map(({ id, index }) => ({ ...(endpoints[id] ? { id, external: endpoints[id] } : { id, model: models[id] ?? 1, path: `COM${index + 1}`, ...(profiles[id] ? { profile: profiles[id] } : {}) }), ...(audioInputs[id] ? { audioInput: audioInputs[id] } : {}), ...(audioOutputs[id] ? { audioOutput: audioOutputs[id] } : {}) })),
     supervisor: { backoffMinMs: 60_000, backoffMaxMs: 60_000, releasePtt: async () => true, ...supervisor },
-    ...(testTxPermit ? { txPermit: () => OPEN_FIELDS } : {})
+    ...(testTxPermit ? { txPermit: () => OPEN_FIELDS } : {}), ...centralOptions
   });
   let central = build();
-  const env = { central, rigs, dir, logs, children, forks, stationIds: Object.fromEntries(real), radio: id => rigs[id], spki: central.spki };
+  const env = { central, rigs, dir, logs, children, forks, sinkWrites, pcmWrites, pcmEnds, stopsHeld, releaseStops: () => { for (const child of children) { try { child.send({ type: "test-release-stop" }); } catch { /* gone */ } } }, stationIds: Object.fromEntries(real), radio: id => rigs[id], spki: central.spki };
   const sockets = new Set();
   const cleanup = async () => {
     try {
@@ -163,13 +178,13 @@ async function startCentral({
   env.get = (url, client) => env.call("GET", url, { token: client.token });
   let press = 0;
   // Takes control, then asks to key: what a real client does.
-  env.ptt = async (client, radio, value = true) => {
+  env.ptt = async (client, radio, value = true, extra = {}) => {
     if (value) {
       const claimed = await env.claim(client, radio);
       if (claimed.status !== 200 && claimed.status !== 409) return claimed;
     }
     press += 1;
-    return env.cmd(value ? { cmd: "ptt", value: true, window: WINDOW, press } : { cmd: "ptt", value: false }, client, { radio });
+    return env.cmd(value ? { cmd: "ptt", value: true, window: WINDOW, press, ...extra } : { cmd: "ptt", value: false }, client, { radio });
   };
   // A new central over the same folder and the same simulated radios, as after a restart.
   env.restart = async () => {
@@ -224,7 +239,8 @@ async function startCentral({
     if (grant && !operatorId) {
       for (const station of stations) {
         central.store.setPermission(client.operatorId, env.stationIds[station.id], {
-          radios: station.radios, listen: true, control: true, ...(testTxPermit ? { transmit: true, bands: BANDS, maxPowerW: 100 } : {}), ...grant
+          radios: station.radios, listen: true, control: true, ...(testTxPermit ? { transmit: true, bands: BANDS, maxPowerW: 100 } : {}),
+          ...(grant?.transmit === true ? { maxPowerW: 10_000 } : {}), ...grant
         });
       }
     }
@@ -232,7 +248,7 @@ async function startCentral({
     return client;
   };
   try {
-    await waitFor(() => radioIds.every(id => hung.includes(id) || deadExternal.includes(id) || (configured && !configured.includes(id)) || (central.stateOf(id) === "rx" && Number.isFinite(central.snapshotOf(id)?.freq))), 15_000);
+    await waitFor(() => radioIds.every(id => hung.includes(id) || deadExternal.includes(id) || (configured && !configured.includes(id)) || (central.stateOf(id) === "rx" && Number.isFinite(central.snapshotOf(id)?.freq))), 30_000);
     env.a = env.addClient();
     env.b = env.addClient();
   } catch (error) {

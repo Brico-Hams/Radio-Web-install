@@ -14,13 +14,14 @@ const { initAccessStore } = require("../../remote-access.cjs");
 const { sessionMessage } = require("../../remote-auth.cjs");
 const { ensureStable, spkiPin } = require("../../remote-tls.cjs");
 const { connectWs } = require("../ws-client.cjs");
+const { scaled } = require("./time-scale.cjs");
 
 const LAN_NAME = "test-lan";
 const WINDOW = "0123456789abcdef0123456789abcdef";
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function waitFor(check, timeout = 5000) {
-  const end = Date.now() + timeout;
+  const end = Date.now() + scaled(timeout);
   while (Date.now() < end) {
     if (await check()) return;
     await sleep(5);
@@ -153,7 +154,8 @@ async function startV2({ permission = {}, config, dir, rig: givenRig, ...options
   try {
     agent = createRemoteAgent({
       configDir, port: 0, rigctldPort: rig.port, reconnectMs: 50, pollMs: 20, interfaces: () => loopback(),
-      log: text => logs.push(text), ...options
+      // Permissions with transmit carry maxPowerW, and the agent then needs the rig maximum to convert RFPOWER.
+      log: text => logs.push(text), rigMaxPowerW: 100, ...options
     });
     assert.ok(agent.store, "the agent did not start in v2 mode");
     ({ port } = await agent.start());
@@ -225,8 +227,9 @@ async function startV2({ permission = {}, config, dir, rig: givenRig, ...options
   env.cmd = (body, client = env.a, options = {}) => env.call("POST", "/api/cmd", { token: client.token, body, ...options });
   env.freq = (client = env.a, { headers = {}, value = 7_100_000 } = {}) => env.cmd({ cmd: "freq", value }, client, { headers });
 
+  // A permission with transmit needs maxPowerW; the maximum keeps tests that predate the rule unlimited.
   env.setPermission = (client, permission) => agent.store.setPermission(client.operatorId, station.id, {
-    radios: [radioId], listen: true, control: true, ...permission
+    radios: [radioId], listen: true, control: true, ...(permission?.transmit === true ? { maxPowerW: 10_000 } : {}), ...permission
   });
 
   env.sign = (client, challenge) => crypto.sign("sha256", Buffer.from(sessionMessage({
@@ -298,6 +301,10 @@ async function startV2({ permission = {}, config, dir, rig: givenRig, ...options
   try {
     env.a = env.addClient(permission);
     await waitFor(() => agent.snapshot("").freq === rig.freq && agent.snapshot("").caps.detected);
+    // A transmit permission now carries a watt limit, so keying needs the RFPOWER level to be known.
+    if (permission?.transmit === true && agent.snapshot("").caps.level?.RFPOWER?.get) {
+      await waitFor(() => Number.isFinite(agent.snapshot("").levels.rfpower));
+    }
   } catch (error) {
     await env.cleanup();
     throw error;

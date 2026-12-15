@@ -304,7 +304,7 @@ The Node agent (`remote-agent.cjs` + `remote-ops.cjs`) adds guests with their ow
 and per-radio permissions (bands and maximum power enforced in the agent), a TX log with
 CSV export, remote power-off only where sourced (FTX-1 `PS0`, with confirmation),
 optional public listening (off by default), signed update notifications
-(never installs without consent) and an installable PWA. Never transmit without a matched load or antenna.
+(never installs without consent) and an installable PWA. Never transmit without a matched load or antenna.
 
 ## Languages without interrupting active controls
 
@@ -597,8 +597,7 @@ Software guards do not replace physical interlocks. Always check RX on the radio
 ## Multi-operator v2 mode (phase 1, receive only)
 
 v2 mode lets several operators, each with their own clients (browser, desktop or Android), listen to one or more
-stations. **In phase 1 TX is always off**, even if TX permissions are given or an option is turned on: the agent refuses it
-("TX no disponible en este modo."). Stops (PTT, rotor, accessories) are always accepted from any valid session.
+stations. **TX is off by default**: it only works if the station owner has enabled it on that radio and has given the operator permission to transmit; otherwise the agent refuses it ("TX no disponible en este modo."). Stops (PTT, rotor, accessories) are always accepted from any valid session.
 
 - **Activation.** Done on the station PC, on the local admin page, with an administrator PIN. Activation saves a backup,
   creates the station with the current radio and leaves TX off.
@@ -620,6 +619,8 @@ stations. **In phase 1 TX is always off**, even if TX permissions are given or a
   agent's port outside the LAN.
 
 ## Multi-operator mode v2: multiple radios (phase 2a, TX still cannot be enabled)
+
+> Note: this section describes phase 2a. TX can now be enabled per radio from the panel; see "Remote TX (v2)".
 
 From phase 2a, a v2 station can have **multiple radios** and the PC can serve **multiple stations**. One
 central process serves the clients, and each radio runs in its own internal process, with its own `rigctld` on a free
@@ -695,6 +696,101 @@ node scripts/import-local-hamlib-radios.cjs
 Requirement of the remote station. The agent must create and supervise a v3 onion service with X25519 client authorization and generate a QR invitation for that address. The Android client must import the invitation and connect over Tor. The invitation must expire and the authorization must be revocable per client.
 
 The delivery test must be done from a client outside the LAN. The Tor QR must only be shown when the onion service is ready. The current LAN invitation belongs to a different flow and does not satisfy this test.
+
+## Remote TX (v2)
+
+From this version, the owner can enable TX per radio on a v2 station, and operators with permission can transmit from the LAN or through the own relay. TX stays off by default and only the owner opens it, from the panel on the station PC. Stops (PTT, rotator, accessories) are always accepted. Software guards do not replace a time limit or a physical cut-off in the radio itself.
+
+### Enabling TX on a radio (step by step)
+
+1. On the station PC, open the local administration panel (`http://127.0.0.1:8789`) and sign in with your administrator PIN. The session expires after 10 minutes of inactivity (it renews while you use the panel) and, in total, after 60 minutes; then you must sign in again.
+2. In the radio list, find the radio's **Transmisión** (Transmission) section.
+3. Enter the **Rated power (W)** (1 to 10000). This is the radio's real maximum power, not what you want to allow each operator.
+4. Tick the confirmations that apply to you (see the table below). They are never pre-ticked: you must tick them at every activation.
+5. Press **Activate TX**. The section changes to "TX enabled." and shows who is transmitting at any moment.
+6. In **Administration → Operators**, give each operator the transmit permission (see "Operator permissions" below).
+
+**Deactivate TX** turns it off immediately. TX turns itself off, and must be confirmed again, if the radio's configuration changes (model, port, resource group or accessories), if a backup is restored, if the radio is deleted, or if the relay is changed or removed (this affects all radios). Changing a radio's shared resources with **Save resources** turns off TX on the radios whose group changes. TX settings are stored encrypted in the access store, never in `remote-agent.json`, and no file or command-line option can open them.
+
+### Confirmations and what each one means
+
+| Confirmation | When required | What you declare |
+| --- | --- | --- |
+| Time limit (TOT) | Always | The radio has its own TX time limit or a physical cut-off independent of the PC. If the PC or the network fails, the radio must stop transmitting by itself. |
+| Physical interlock | Only if the radio shares an antenna or amplifier with another | A physical interlock prevents two radios of the group from transmitting at the same time. Without it, the panel refuses to enable TX on a grouped radio. |
+| No more remote access | Always | There is no remote access to that network other than the RadiCodex relay (**"no more remote access"**). Without this declaration TX is not enabled. |
+
+Each confirmation is saved with its date and appears in the audit log. They are your declarations: RadiCodex cannot verify them.
+
+### Time limit (TOT) per radio
+
+Set the TOT in each radio, in its menu, or install a physical cut-off independent of the PC. This is the protection that acts if the PC hangs. In addition, each radio's agent cuts any transmission at 180 s by default (`txLimitSeconds`) and releases PTT if control is lost. Set the radio's TOT below the maximum transmission time you want to allow.
+
+### Operator permissions
+
+In **Administration → Operators**, per station and radio:
+
+- To transmit, the operator needs the transmit permission, the allowed **bands** (for example, `20m, 40m`) and the **maximum allowed power (W)** (`maxPowerW`). The permission cannot be saved without a maximum power.
+- From the LAN, that permission is enough. Through the relay, **Transmit from outside (relay)** (`transmitRemote`) is also needed; it is off by default.
+- If the operator loses the permission or the owner deactivates the radio's TX, the next TX command is rejected.
+
+### Power, voice and digital modes
+
+- **Power.** On the FTX-1 the set power is read with the CAT command `PC` (taking the SPA-1 amplifier into account) and compared with the operator's permission and the rated power; it is also written to the TX log. **Power is never changed remotely.**
+- **Voice.** The operator transmits with the console microphone and the PTT. If the microphone is lost, or no audio arrives for 1 s with PTT pressed, PTT is released.
+- **FT8 and FT4.** The tones are generated at the station, with its own clock, not in the client.
+- Each transmission is recorded in the operations log: operator, entry (`lan` or `relay`), radio, band, mode, start and end. Cuts (for example, due to loss of audio or control) are recorded with their reason.
+
+### Deploying your own relay on a VPS
+
+The relay is a small Node program (`remote-relay.cjs`) for stations behind CG-NAT or without open ports. **It only moves bytes**: it does not terminate TLS. The client and the station do the v2 TLS end to end with the pinned fingerprint, so the relay cannot see the traffic or impersonate the station.
+
+1. On a VPS with Node.js, copy the project and register the station with its agent identifier (`agt_…`, the `agent=` value of an invitation link). The command prints a secret **only once**; the relay stores only its hash:
+
+   ```bash
+   node remote-relay.cjs add-station agt_example
+   node remote-relay.cjs list-stations
+   node remote-relay.cjs remove-station agt_example
+   ```
+
+   Data is kept in `~/.radicodex/relay.json` by default; change it with `--data relay.json`.
+2. Start the relay behind TLS. With your own certificate:
+
+   ```bash
+   node remote-relay.cjs serve --port 8443 --listen 0.0.0.0 --cert fullchain.pem --key privkey.pem
+   ```
+
+   Or behind a reverse proxy (Caddy or nginx) that already terminates TLS for `relay.example.org`; in that case the relay only listens on `127.0.0.1`:
+
+   ```bash
+   node remote-relay.cjs serve --port 8443 --behind-proxy
+   ```
+
+   Run it as a service (for example, with systemd) and open only the proxy or relay port in the firewall.
+3. In the PC panel, **Relé** (Relay) section, enter the address (`relay.example.org:443`) and the station secret, and press **Save relay**. The secret is stored encrypted in the store. The panel shows "Relay connected." when the station keeps its outgoing connection. Saving or removing the relay turns off TX on all radios: enable it again.
+
+### Signing up from outside with the QR
+
+- With the relay configured, the invitation link and QR include `relay=` in addition to the fingerprint and the agent identifier. They add no secret: the one-time code (5 minutes) and the fingerprint still protect the sign-up.
+- The desktop client and Android store the LAN address and the relay address. When connecting, they try the LAN first for 1.5 s and, if they do not see the station, use the relay.
+- You can sign up a client away from home with that QR; the administrator confirms the 6-digit number on the PC as usual.
+- The Android console uses a local bridge inside the app itself to reach the station through the relay.
+
+### Browser limitation
+
+Browsers (the `remote-client.html` page served by the station) **do not use the relay**: they cannot pin the station's fingerprint through it. Away from home only the desktop client and Android connect. On the LAN, the browser works as usual.
+
+### Bench tests
+
+Test TX only with a **dummy load**, with the owner present and for **2 s at most** per test.
+
+### Troubleshooting
+
+- **Blocked radio.** If PTT release could not be confirmed, the radio becomes `blocked` and its TX, and its group's, does not work. Check physically that it is receiving and press **Desbloquear** (Unlock) in its panel section.
+- **"The session has expired".** The panel session expires after 10 minutes of inactivity and always after 60 minutes. Sign in again with your PIN.
+- **"This device has been removed by the station owner" ("equipo retirado").** The owner revoked that client. Ask for a new invitation and sign the device up again.
+- **"No relay configured" or "Relay configured, not connected".** Check that the relay is running, the address, the secret, and that the station identifier is registered with `add-station`.
+- **I cannot transmit from outside.** Check that the operator has **Transmit from outside (relay)**, bands and maximum power, and that the radio's TX is still enabled after any change.
 
 ## Voice audio stability
 

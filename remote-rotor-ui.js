@@ -132,7 +132,8 @@
         if (!position && state.info.position === undefined) delete state.info.position;
         render();
       } catch (error) {
-        if (error?.status === 503 && error.message === "rotor_not_configured") { state.info = null; render(); return; }
+        // No rotor: the station says so (503) or the route is not offered at all (404, e.g. through a saved-station proxy).
+        if (error?.status === 404 || error?.status === 403 || (error?.status === 503 && error.message === "rotor_not_configured")) { state.info = null; render(); return; }
         fail(error);
       }
     }
@@ -184,9 +185,14 @@
 
     async function stop() {
       endSession();
+      // Without a rotor there is nothing to stop and nothing to warn about.
+      if (!state.info) return;
       try {
         state.info = { ...state.info, ...(await api("api/rotor", { method: "POST", body: JSON.stringify({ operation: "stop" }) })) };
-      } catch (error) { notify("La parada del rotor no esta confirmada: pulsa Parar."); }
+      } catch (error) {
+        if (error?.status === 404 || error?.message === "rotor_not_configured") { state.info = null; render(); return; }
+        notify("La parada del rotor no esta confirmada: pulsa Parar.");
+      }
       render();
     }
 

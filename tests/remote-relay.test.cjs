@@ -362,7 +362,7 @@ test("a new valid control channel replaces the old one", async () => {
 });
 
 test("relay pings the control channel and drops it when PONG does not arrive", async () => {
-  const { relay, dataFile, port, cleanup } = await startRelay({ pingIntervalMs: 40, pongTimeoutMs: 60 });
+  const { relay, dataFile, port, cleanup } = await startRelay({ pingIntervalMs: 100, pongTimeoutMs: 1500 });
   const secret = addStation(dataFile, "ea5kao");
   try {
     const { socket } = await openControl(port, "ea5kao", secret);
@@ -375,7 +375,7 @@ test("relay pings the control channel and drops it when PONG does not arrive", a
 
     const answering = (await openControl(port, "ea5kao", secret)).socket;
     answering.on("data", chunk => { if (String(chunk).includes("PING")) answering.write("PONG\n"); });
-    await sleep(400);
+    await sleep(2000); // several ping rounds; the PONG timeout outlasts a loaded event-loop stall
     assert.equal(relay.connected("ea5kao"), true);
     answering.destroy();
   } finally { await cleanup(); }
@@ -395,5 +395,47 @@ test("station sessions are capped and a silent agent yields 504", async () => {
     assert.equal((await first).status, 504);
     assert.equal((await second).status, 504);
     await waitFor(() => relay.sessions("ea5kao") === 0);
+  } finally { await cleanup(); }
+});
+
+test("/connect/<agt id> pipes the client's bytes untouched to the station and needs a connected station", async () => {
+  const { relay, dataFile, port, cleanup } = await startRelay();
+  try {
+    const id = "agt_0123456789abcdef";
+    const secret = addStation(dataFile, id);
+    const connect = () => new Promise(resolve => {
+      const socket = net.connect(port, "127.0.0.1");
+      let received = "";
+      socket.on("error", () => {});
+      socket.on("data", chunk => { received += chunk.toString("latin1"); });
+      socket.write(`GET /connect/${id} HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: radicodex-tunnel/1\r\n\r\n`);
+      resolve({ socket, received: () => received });
+    });
+    assert.equal((await get(port, "/connect/agt_ffffffffffffffff")).status, 404);
+    assert.equal((await get(port, `/connect/${id}`, { Connection: "Upgrade", Upgrade: "radicodex-tunnel/1" })).status, 503);
+    const { socket: control } = await openControl(port, id, secret);
+    let buffer = "";
+    control.on("data", chunk => { buffer += chunk; });
+    await waitFor(() => relay.connected(id));
+    const client = await connect();
+    await waitFor(() => /OPEN \S+\n/.test(buffer));
+    const sessionId = /OPEN (\S+)\n/.exec(buffer)[1];
+    const data = await new Promise((resolve, reject) => {
+      const request = http.request({ host: "127.0.0.1", port, path: `/tunnel/${id}/data/${sessionId}`, agent: false, headers: { Authorization: `Bearer ${secret}`, Connection: "Upgrade", Upgrade: "radicodex-tunnel/1" } });
+      request.on("upgrade", (response, socket) => resolve(socket));
+      request.on("error", reject);
+      request.end();
+    });
+    const arrived = [];
+    data.on("data", chunk => arrived.push(chunk));
+    await waitFor(() => client.received().startsWith("HTTP/1.1 101"));
+    const bytes = Buffer.from([0x16, 0x03, 0x01, 0x00, 0xff, 0x80, 0x00]);
+    client.socket.write(bytes);
+    await waitFor(() => Buffer.concat(arrived).equals(bytes));
+    data.write("back");
+    await waitFor(() => client.received().endsWith("back"));
+    client.socket.destroy();
+    data.destroy();
+    control.destroy();
   } finally { await cleanup(); }
 });

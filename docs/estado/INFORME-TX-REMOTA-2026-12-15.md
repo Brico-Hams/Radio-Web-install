@@ -1,0 +1,105 @@
+# Informe: TX remota v2 y relé (2026-12-15)
+
+Rama `feat/remote-tx` (worktree `C:\HamRadio\_copilot_runs\remote-tx`). Todo en commits **locales**; nada subido a GitHub.
+
+## Estado
+
+| Parte | Estado | Commit |
+|---|---|---|
+| Micrófono perdido suelta el PTT; avisos de corte de TX | Hecho | 1f808e78 |
+| Panel: errores en la tarjeta, Desbloquear, recursos/aislamiento, sesión 10→60 min, fin de la avalancha de 401 | Hecho | 23a9922b |
+| Consola: texto de TX correcto, equipo retirado, avisos de micrófono, sin «Error del rotor.» sin rotor | Hecho | 531335f3 |
+| FTX-1: potencia leída con la orden CAT `PC` (cabezal / SPA-1) para el permiso y el registro; vigilante robusto con carga | Hecho | 1f473756 |
+| Relé propio como entrada v2 (Tarea 7) | Hecho | 6ab4f565 |
+| Clientes por el relé; el QR lo lleva (Tarea 8) | Hecho | c4a3fd51 |
+| Consola Android por el relé (puente local en la app) | Hecho | da024a33 |
+| Documentación 5 idiomas + CHANGELOG (Tarea 9, paso 1) | Hecho | eb1b909f |
+| Revisión de seguridad independiente + arreglos | Hecho | 2ac4e2b1 |
+| Pruebas inestables con carga | Arregladas | e4d356d0, 24c28d72, aadc281f |
+| Pruebas de banco (Tarea 9, paso 3) | **Pendiente: necesita al titular** | — |
+| PR / push / etiqueta v1.0.0 | **Pendiente de tu decisión** | — |
+
+## Verificación
+
+- `npm test` completo: 1878 pasan, 0 fallan, 3 omitidas.
+- Android `:app:testGithubDebugUnitTest`: 785 pruebas, 0 fallos; lint en verde.
+- `check-secrets`: limpio en cada commit.
+
+## Revisión de seguridad
+
+Sin hallazgos críticos ni altos: todo camino de TX pasa por el permiso y falla cerrado.
+Arreglados: potencia nominal por debajo del máximo del modelo (medio), límite de peticiones compartido por el relé (medio),
+token del puente Android al pausar, carrera del vigilante, FT8/FT4 sin latido del cliente, permiso completo revisado cada 250 ms
+en TX, canales pendientes del relé limitados.
+
+**Queda para tu decisión (bajo):** cada pulsación de PTT se anota en la misma lista de auditoría (10 000 entradas) que los
+eventos de seguridad; unas 5000 pulsaciones desplazan los registros antiguos de activaciones y altas.
+Opción: registro de TX en un archivo propio rotativo.
+
+## Lo que necesita al titular
+
+1. **Pruebas de banco** con carga ficticia, ≤ 2 s, 14.200.700: repetir la 3 (voz), 4 (CW y sintonía), 5 (FT8) y QMX+/truSDX.
+   La TX está desactivada en todas las radios: hay que activarla en el panel (las declaraciones son tuyas).
+   La estación de prueba sigue con el código anterior: reiníciala para probar lo nuevo.
+2. **Restaurar EA5KAO a 10 W** en el panel (quedó en 100 W; inofensivo mientras la TX esté desactivada).
+3. **Cambiar el PIN del agente de prueba** (se pegó en la conversación).
+4. Al terminar el banco: parar la estación y el vigilante de PTT, restaurar `remote-station.json` desde
+   `remote-station.before-bench-tx.json` y comprobar que no queda ningún rigctld.
+5. Decidir push de `feat/remote-tx` y el PR.
+
+## Notas
+
+- El catálogo añade `maxPowerW` solo para 9 modelos (IC-705 10 W; IC-7100, IC-7300, IC-7610, IC-9700, TS-590SG, FT-710,
+  FT-991A y FT-891 100 W). Con un modelo desconocido se usa la potencia nominal que escribas: escribe el máximo real de la radio.
+- Al regenerar la ayuda quedaron ~200 archivos `ayuda-*.html` y `F4HWN-PRESETS.md` marcados como modificados solo por finales
+  de línea (sin cambios de contenido); no se han incluido en ningún commit.
+- `android/local.properties` (ignorado por git) apunta al SDK local para poder compilar.
+
+## Menús de radio en remoto (15-12, tarde)
+
+Encargo del propietario: «Activar los menús de todas las radios soportadas».
+
+- **Perfiles asignados** en `station-test/remote-station.json` (copia previa en `remote-station.json.bak-before-profiles`):
+  `ftx-1` → Yaesu FTX-1, `qrplabs-qmx` → QMX, `trusdx` → (tr)uSDX. Con el perfil, el FTX-1 usa los comandos CAT del
+  catálogo (también la sintonía ATAS por `AC`).
+- **FTX-1:** menú EX activo en banco. Hay 414 ajustes, 161 editables (157 del menú EX y 4 del panel frontal), y las lecturas
+  en vivo funcionan.
+- **QMX / QMX+:** el menú se lee de la propia radio con `MM`/`ML` (manual CAT QMX fw 1_04_003).
+  - En banco: 541 ajustes, 61 editables (recepción y manipulador). «System config», calibración, textos, máscaras y la
+    tabla de bandas son de solo lectura.
+  - Escritura real: «Mute at min. vol.» NO → YES → NO, con copia previa, relectura y auditoría.
+  - Rechazos comprobados: un ajuste «never» y uno de TX con la TX del QMX desactivada.
+- **(tr)uSDX:** su CAT (subconjunto TS-480) no tiene menú; solo el panel frontal de Hamlib.
+- **MD9600:** radio de codeplug, no CAT, y sigue inalcanzable en la red.
+- **Resto del catálogo** (Yaesu newCAT, Kenwood, Elecraft, Flex; Icom pendiente de aceptar las condiciones):
+  - es la tarea 9 del plan;
+  - hace falta un catálogo por familia sacado del manual CAT, y el texto de las tablas sale desordenado del PDF;
+  - sin una radio de cada familia no se puede verificar la dirección de cada ajuste, así que siguen en solo lectura.
+- Ninguna transmisión. Ningún push.
+
+## Potencia, Android y accesorios (15-12, última parte)
+
+- **Potencia RF (tarea 5, solo código y pruebas):**
+  - ajuste «RF power» en vatios enteros;
+  - FTX-1 con `PC<cabezal><www>`: cabezal de campo 1–10 W, SPA-1/Optima 5–100 W;
+  - el resto de radios con `L RFPOWER` como fracción de la potencia nominal declarada;
+  - el central y el agente rechazan subir por encima del límite del operador o de la nominal; bajar siempre se permite;
+  - **no se ha probado en las radios reales** (regla: nunca cambiar potencia en remoto sin el propietario).
+- **Android (Galaxy S20 FE, app `.debug`, depuración inalámbrica):**
+  - alta por invitación con número de comprobación igual en móvil y agente;
+  - consola conectada al QMX (fw 1_04_010, 7.074 MHz, RX, latencia 7–31 ms);
+  - la pestaña Radio carga los 541 ajustes del QMX;
+  - escritura real desde el móvil de «Mute at min. vol.» NO → YES → NO, auditada con el cliente del móvil;
+  - corregido en la consola: valores duplicados («YES · YES») y contador sin etiqueta («541 · 61»).
+- **Accesorios por radio (tarea 7):**
+  - cada radio de `remote-station.json` lleva sus `accessories`:
+    - antena `fixed`/`dynamic`;
+    - sintonizador con potencia nominal;
+    - amplificador con potencia de salida y enlace local;
+  - el catálogo marca con `fits` los equipos propios de una radio (ATU y ATAS del FTX-1, SPA-1, ATU del IC-7300/IC-705); un equipo que no encaja se rechaza;
+  - el central pasa los accesorios a cada agente de radio, y el antiguo `remote-agent.json` solo vale para la radio que nombra:
+    - `tunerKind: atas` pasa a sintonizador ATAS con antena dinámica;
+  - cambiar los accesorios desde el administrador desactiva la TX de esa radio hasta que el propietario la vuelva a activar.
+  - **Pendiente:** formulario en la página de administración (hoy solo por la API) y mover el rotor de la estación al recurso de antena.
+- **Tarea 9 (menús Yaesu newCAT, Kenwood, Elecraft…):** queda para después de la entrega, como fija el plan («Fase 2»).
+  Ninguna de las radios del banco es de esas familias.

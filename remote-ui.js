@@ -50,6 +50,7 @@
   const MIC_GAIN_KEY = "bricohams.remote.micgain";
   const MIC_GAIN_DEFAULT = 50;
   const TX_ENCODE_QUEUE_LIMIT = 5;
+  const MIC_MUTE_GRACE_MS = 500; // a mute this long while transmitting counts as a lost microphone
   const TX_SOCKET_QUEUE_LIMIT = 2048;
   const TABS = Object.freeze(["band", "levels", "digital", "cw", "dx", "log", "qso", "settings"]);
   const CW_KEY = "bricohams.remote.cwmemories";
@@ -200,8 +201,24 @@
     });
     let body = null;
     try { body = await response.json(); } catch { /* empty body */ }
-    if (!response.ok) throw Object.assign(new Error(body?.error || `Error ${response.status}`), { status: response.status });
+    if (!response.ok) {
+      if (body?.code === "CLIENT_REVOKED") {
+        markRevoked();
+        throw Object.assign(new Error(REVOKED_TEXT), { status: response.status, code: body.code });
+      }
+      throw Object.assign(new Error(body?.error || `Error ${response.status}`), { status: response.status });
+    }
     return body;
+  }
+
+  // A revoked client must not keep retrying: the event stream is closed and the polls stop. The operator needs a new invitation.
+  const REVOKED_TEXT = "Este equipo ha sido retirado por el titular de la estación. Para volver a conectarte pide una invitación nueva y vuelve a darte de alta.";
+  function markRevoked() {
+    if (view.revoked) return;
+    view.revoked = true;
+    view.events?.close();
+    linkLost();
+    notify(REVOKED_TEXT);
   }
 
   const command = body => api("api/cmd", { method: "POST", body: JSON.stringify(body) });
@@ -449,14 +466,15 @@
 
   // Round trip of the heartbeat endpoint; any HTTP answer counts, only a network failure shows "--".
   async function measureLatency() {
-    if (!token || document.hidden) return;
+    if (!token || document.hidden || view.revoked) return;
     const started = performance.now();
     let ms = null;
     try {
-      await fetch(radioRoute("api/heartbeat"), {
+      const reply = await fetch(radioRoute("api/heartbeat"), {
         method: "POST", cache: "no-store", body: "{}", signal: AbortSignal.timeout(LATENCY_TIMEOUT_MS),
         headers: { Authorization: `Bearer ${token}`, "X-Client-Id": clientId, "Content-Type": "application/json" }
       });
+      if (reply.status === 502 && (await reply.json().catch(() => null))?.code === "CLIENT_REVOKED") { markRevoked(); return; }
       ms = Math.max(1, Math.round(performance.now() - started));
     } catch { /* link down: the event stream shows it */ }
     showLatency(view.linkUp ? ms : null);
@@ -741,8 +759,16 @@
     $("rx-meters").hidden = false;
   }
 
+  // Shown once per transition: only the render where txEnabled turns false while this console is keyed.
+  function noteTxWithdrawn(state) {
+    const keyed = Boolean(view.wantPtt || view.ptt || view.state?.ptt);
+    if (!keyed || view.state?.txEnabled === false || state.txEnabled !== false) return;
+    notify(typeof state.txReason === "string" && state.txReason ? state.txReason : "La estación ha desactivado la transmisión.");
+  }
+
   // live: this state came through the event stream. The answer to a command does not prove that stream works.
   function render(state, live = false) {
+    noteTxWithdrawn(state);
     view.state = state;
     if (live) view.linkUp = true;
     if (radioKnown()) view.seenAt = new Date();
@@ -823,7 +849,7 @@
     setPressed(button, tx);
     button.classList.toggle("tx", tx);
     setText($("ptt-label"), !known ? "Sin datos de la radio" : tuning ? "Sintonizando..." : tx ? "Transmitiendo..."
-      : view.state?.txEnabled === false ? "Solo recepción: TX desactivada" : "Mantener para hablar");
+      : view.state?.txEnabled === false ? (typeof view.state.txReason === "string" && view.state.txReason ? view.state.txReason : "Solo recepción: TX desactivada") : "Mantener para hablar");
     $("tune-stop").hidden = !tuning;
     if (known && tuning && view.state.operator === "me") startTuneBeat();
     else if (!tuning && !view.tuneBusy) stopTuneBeat();
@@ -846,8 +872,22 @@
     view.wantPtt = true;
     try {
       nextPress();
-      await command(keyed({ cmd: "ptt", value: true }));
+      const voice = txAllowed() && audio.txSupported;
+      if (voice) {
+        audioNote("Permitir micrófono");
+        try { await ensureMic(); } catch (error) {
+          view.wantPtt = false;
+          audioNote(error?.name === "NotFoundError" ? "No se ha encontrado ningún micrófono." : "Para transmitir en voz hace falta un micrófono: permite el acceso al micrófono en el navegador.");
+          return false;
+        }
+        audioNote("");
+        if (!view.wantPtt) return false;
+      }
+      const body = keyed({ cmd: "ptt", value: true });
+      if (voice && windowKeying && Core.voiceTx(audio.hello, windowKeying)) body.voice = true;
+      await command(body);
       if (!view.wantPtt) { pttSendOff(); return false; }
+      view.voicePtt = body.voice === true;
       setPttUi(true);
       startTx();
       notify("");
@@ -879,6 +919,7 @@
     // Any release that VOX did not ask for (blur, hidden page, link loss...) also disarms it.
     if (!view.voxRelease && (vox.isKeyed() || vox.isPending())) { vox.disarm("release"); return; }
     view.wantPtt = false;
+    view.voicePtt = false;
     setPttUi(false);
     stopTx(false);
     pttSendOff();
@@ -1136,6 +1177,8 @@
     return decoder;
   }
 
+  let ftxUi = null;
+
   function onAudioMessage(event) {
     if (typeof event.data !== "string") { onRxPacket(event.data); return; }
     let message;
@@ -1146,6 +1189,13 @@
       audioNote("");
       updateScopeVisibility();
       if (!audio.txSupported) audioNote("Este navegador no permite audio de transmisión");
+    } else if (message.type === "tx") {
+      // The station re-judges this client when control, the TX switch or the permit change.
+      if (audio.hello && message.tx && typeof message.tx === "object") {
+        audio.hello = { ...audio.hello, tx: message.tx };
+        updatePttUi();
+        ftxUi?.render?.(ftxUi.state?.info);
+      }
     } else if (message.type === "level") {
       setMeter("rx", Core.rmsToPercent(Number(message.rms)));
     } else if (message.type === "tx_refused") {
@@ -1203,6 +1253,8 @@
   }
 
   function stopAudio() {
+    // Losing the audio link while a voice PTT is held releases the key at once.
+    if (view.voicePtt) pttUp();
     stopTx(true);
     stopScope();
     audio.on = false;
@@ -1226,7 +1278,10 @@
     renderDigital();
   }
 
-  const txAllowed = () => Boolean(audio.on && audio.hello?.tx?.allowed && audio.ws?.readyState === WebSocket.OPEN);
+  const txAllowed = () => Boolean(audio.on && Core.voiceTx(audio.hello, windowKeying) && audio.ws?.readyState === WebSocket.OPEN);
+
+  // Created once per page; every packet passes its gate (held PTT, voice-capable hello, open socket).
+  audio.uplink = Core.createUplink({ send: frame => audio.ws.send(frame), ready: () => txAllowed(), windowKeying: () => windowKeying });
 
   function sendMicBlock(frames) {
     const encoder = audio.encoder;
@@ -1271,7 +1326,7 @@
 
   async function ensureMic() {
     if (audio.mic) return audio.mic;
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } });
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     const source = audio.ctx.createMediaStreamSource(stream);
     const node = new AudioWorkletNode(audio.ctx, "radio-mic", { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 1, channelCountMode: "explicit" });
     node.port.onmessage = event => {
@@ -1279,14 +1334,37 @@
       if (audio.txActive) sendMicBlock(event.data);
     };
     source.connect(node);
-    audio.mic = { stream, source, node };
-    return audio.mic;
+    const mic = { stream, source, node };
+    audio.mic = mic;
+    for (const track of stream.getAudioTracks()) {
+      track.addEventListener("ended", () => micLost(mic));
+      track.addEventListener("mute", () => {
+        clearTimeout(mic.muteTimer);
+        mic.muteTimer = setTimeout(() => micLost(mic), MIC_MUTE_GRACE_MS);
+      });
+      track.addEventListener("unmute", () => clearTimeout(mic.muteTimer));
+    }
+    return mic;
+  }
+
+  // A dead or persistently muted microphone must never keep the line keyed: key up through the normal path.
+  function micLost(mic) {
+    clearTimeout(mic.muteTimer);
+    if (audio.mic !== mic) return;
+    const transmitting = audio.txActive || view.voicePtt;
+    if (transmitting) {
+      pttUp();
+      stopTx(false);
+    }
+    releaseMic();
+    if (transmitting) audioNote("Micrófono desconectado: transmisión detenida.");
   }
 
   function releaseMic() {
     const mic = audio.mic;
     audio.mic = null;
     if (!mic) return;
+    clearTimeout(mic.muteTimer);
     try { mic.node.port.postMessage({ on: false }); mic.source.disconnect(); } catch { /* gone */ }
     for (const track of mic.stream.getTracks()) track.stop();
   }
@@ -1302,12 +1380,10 @@
       if (!audio.encoder || audio.encoder.state === "closed") {
         const encoder = new AudioEncoder({
           output: chunk => {
-            if (audio.encoder !== encoder || !audio.txActive || !txAllowed() ||
-                audio.ws.bufferedAmount >= TX_SOCKET_QUEUE_LIMIT || chunk.byteLength > Core.MAX_MESSAGE - (windowKeying ? 9 : 5)) return;
+            if (audio.encoder !== encoder || !audio.txActive || audio.ws.bufferedAmount >= TX_SOCKET_QUEUE_LIMIT) return;
             const packet = new Uint8Array(chunk.byteLength);
             chunk.copyTo(packet);
-            const key = keyed({});
-            audio.ws.send(windowKeying ? Core.buildPressFrame(key.press, audio.txSeq++, packet) : Core.buildFrame(Core.TYPE_TX, audio.txSeq++, packet));
+            audio.uplink.push(packet);
           },
           error: () => { if (audio.encoder === encoder) audio.encoder = null; }
         });
@@ -1318,7 +1394,9 @@
       audio.micTimestamp = 0;
       $("mic-row").hidden = false;
       mic.node.port.postMessage({ on: true });
-      audioNote("");
+      audio.uplink.start();
+      audio.txNote = Boolean(view.ptt || view.wantPtt);
+      audioNote(audio.txNote ? "Transmitiendo" : "");
     } catch {
       audio.txActive = false;
       releaseMic();
@@ -1328,7 +1406,9 @@
 
   // `release` also closes the microphone (tab hidden, page hidden, audio stopped).
   function stopTx(release) {
+    audio.uplink.stop();
     audio.txActive = false;
+    if (audio.txNote) { audio.txNote = false; audioNote(""); }
     // While VOX is armed the microphone keeps listening (for level only) between transmissions.
     if (!vox.isArmed() || release) audio.mic?.node.port.postMessage({ on: false });
     audio.micFill = 0;
@@ -1397,7 +1477,8 @@
     const state = view.state;
     return {
       guest: Boolean(audio.hello) && !audio.hello.tx?.allowed,
-      transmit: txAllowed() && audio.txSupported,
+      // Remote VOX is not part of v1 on a v2 station: voice always needs the explicit PTT.
+      transmit: !windowKeying && txAllowed() && audio.txSupported,
       linkUp: view.linkUp && Boolean(state?.connected),
       controlLost: state?.operator === "other",
       locked: view.locked,
@@ -1599,13 +1680,15 @@
   }
 
   // Remote radio settings (GET/POST api/settings): the agent validates, backs up, writes, reads back and audits; this view only lists and sends.
-  const settingsView = { list: [], loaded: false };
+  const settingsView = { list: [], loaded: false, outputs: new Map(), refreshing: false };
   const SETTINGS_ROWS = 60;
+  const SETTINGS_REFRESH_MS = 2000;
+  const CLASS_LABEL = Object.freeze({ rx: "Recepción", tx: "Transmisión", power: "Potencia", never: "Bloqueado" });
 
   function settingValueText(setting, value) {
     if (value === null || value === undefined) return "";
     const option = setting.options?.find(item => item.value === value);
-    return option ? `${value} (${option.label})` : value;
+    return option && option.label !== value ? `${value} (${option.label})` : value;
   }
 
   function settingRange(setting) {
@@ -1623,15 +1706,17 @@
     title.textContent = setting.label;
     const group = document.createElement("span");
     group.className = "hint";
-    group.textContent = [setting.group, setting.read].filter(Boolean).join(" · ");
+    group.textContent = [setting.group, CLASS_LABEL[setting.class], setting.read].filter(Boolean).join(" · ");
     const current = document.createElement("output");
     current.className = "setting-value";
     current.setAttribute("aria-live", "polite");
     current.textContent = "--";
+    if (setting.hamlib) settingsView.outputs.set(setting.id, { setting, output: current });
     const readButton = document.createElement("button");
     readButton.type = "button";
     readButton.id = `sr-${setting.id}`;
-    readButton.textContent = "Leer";
+    // "Leer" alone is also German for "empty" and the page translator turned it into "Vacia".
+    readButton.textContent = "Leer valor";
     readButton.setAttribute("aria-labelledby", `${readButton.id} ${title.id}`);
     readButton.addEventListener("click", () => readSetting(setting, current));
     item.append(title, group, current, readButton);
@@ -1639,11 +1724,11 @@
       let input;
       if (setting.options) {
         input = document.createElement("select");
-        for (const option of setting.options) input.append(new Option(`${option.value} · ${option.label}`, option.value));
+        for (const option of setting.options) input.append(new Option(option.label === option.value ? option.value : `${option.value} · ${option.label}`, option.value));
       } else {
         input = document.createElement("input");
         input.type = "number";
-        input.step = String(setting.step || 1);
+        input.step = String(setting.step || (setting.max - setting.min <= 1 ? 0.01 : 1));
         input.min = String(setting.min);
         input.max = String(setting.max);
         input.placeholder = settingRange(setting);
@@ -1672,9 +1757,10 @@
     const filter = $("settings-filter").value.trim().toLowerCase();
     const matches = settingsView.list.filter(setting => !filter || `${setting.label} ${setting.group || ""} ${setting.read || ""}`.toLowerCase().includes(filter));
     const list = $("settings-list");
+    settingsView.outputs.clear();
     list.replaceChildren(...matches.slice(0, SETTINGS_ROWS).map(settingRow));
     const writable = settingsView.list.filter(setting => setting.writable).length;
-    setText($("settings-summary"), settingsView.list.length ? `${settingsView.list.length} · ${writable}` : "");
+    setText($("settings-summary"), settingsView.list.length ? `${settingsView.list.length} ajustes · ${writable} editables` : "");
     setText($("settings-note"), matches.length > SETTINGS_ROWS ? `${SETTINGS_ROWS} / ${matches.length}` : "");
   }
 
@@ -1705,13 +1791,32 @@
       addLog(`${setting.label}: ${result.backup} → ${result.value}`);
       notify("");
     } catch (error) {
-      notify(error.status === 403 ? "Solo el operador con el control puede cambiar ajustes." : error.message);
+      // The central says why (control, transmit permission, TX off, blocked item); the shown value stays as it was.
+      notify(error.message || "Ajuste no aplicado.");
     }
+  }
+
+  // Live front-panel values: every 2 s while the Radio tab is open, never while transmitting. Only the read-outs change;
+  // the inputs the operator is editing are never touched.
+  async function refreshSettings() {
+    if (settingsView.refreshing || !settingsView.loaded || $("panel-settings").dataset.active !== "true" || document.hidden) return;
+    if (view.state?.ptt || view.state?.tune) return;
+    settingsView.refreshing = true;
+    try {
+      for (const { setting, output } of [...settingsView.outputs.values()]) {
+        if (view.state?.ptt || view.state?.tune) break;
+        try {
+          const result = await api(`api/settings/value?id=${encodeURIComponent(setting.id)}`);
+          if (result.available !== false) output.textContent = settingValueText(setting, result.value);
+        } catch { break; }
+      }
+    } finally { settingsView.refreshing = false; }
   }
 
   function bindSettings() {
     $("settings-load").addEventListener("click", loadSettings);
     $("settings-filter").addEventListener("input", renderSettings);
+    setInterval(() => { refreshSettings().catch(() => {}); }, SETTINGS_REFRESH_MS);
   }
 
   function setLocked(on) {
@@ -1839,7 +1944,7 @@
 
   // A blocked network can leave the stream open and silent with no error: drop it and open it again.
   function watchLink() {
-    if (view.aliveAt !== null && performance.now() - view.aliveAt > ALIVE_LIMIT_MS) { linkLost(); connectEvents(); }
+    if (!view.revoked && view.aliveAt !== null && performance.now() - view.aliveAt > ALIVE_LIMIT_MS) { linkLost(); connectEvents(); }
   }
 
   // CW goes through the radio's own keyer; the agent refuses it unless the operator enabled it there.
@@ -2252,7 +2357,7 @@
     if (globalThis.RemoteRotorUI) globalThis.RemoteRotorUI.mount({ doc: document, api, token: () => token, clientId, notify });
     // Click-to-tune uses the same freq command as the frequency display; the panel can never key the radio.
     if (globalThis.RemoteDxUI) globalThis.RemoteDxUI.mount({ doc: document, api, notify, tune: hz => run({ cmd: "freq", value: hz }) });
-    if (globalThis.RemoteFtxUI) globalThis.RemoteFtxUI.mount({ doc: document, api, notify });
+    if (globalThis.RemoteFtxUI) ftxUi = globalThis.RemoteFtxUI.mount({ doc: document, api, notify, canTransmit: () => txAllowed(), txReason: () => audio.hello?.tx?.reason || "" });
     measureLatency();
     setInterval(measureLatency, 3000);
     setInterval(watchLink, 1000);

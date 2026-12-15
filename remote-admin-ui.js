@@ -25,7 +25,14 @@
     PIN_INVALID: "El PIN tiene de 8 a 64 caracteres.",
     PIN_EXISTS: "Ya existe un PIN de administrador.",
     PIN_WRONG: "PIN incorrecto.",
-    RECEIVE_ONLY: "Esta versión solo permite escuchar y controlar, nunca transmitir.",
+    RESERVE_REFUSED: "Esta versión no permite conceder reservas de grupo.",
+    PERMISSION_INVALID: "El permiso no es válido. Revisa las bandas y la potencia.",
+    TX_POWER_REQUIRED: "Un permiso para transmitir necesita una potencia máxima (W) entre 0 y 10000.",
+    TX_INVALID: "La petición de transmisión no es válida.",
+    TX_POWER_INVALID: "Indica la potencia nominal de la radio en vatios (mayor que 0 y hasta 10000).",
+    TX_CONFIRMATIONS_MISSING: "Para activar la TX hay que marcar las confirmaciones de límite de tiempo de TX y de accesos remotos.",
+    TX_INTERLOCK_REQUIRED: "Esta radio comparte antena o amplificador: hay que confirmar el bloqueo físico.",
+    RADIO_NOT_FOUND: "La radio no existe en esta estación.",
     PIN_LOCKED: "Demasiados PIN incorrectos: espera 15 minutos.",
     LOCAL_LOGIN_FAILED: "Credenciales incorrectas o cuenta bloqueada.",
     LOCAL_LOGIN_BUSY: "Hay otra comprobación en curso. Inténtalo de nuevo.",
@@ -50,9 +57,17 @@
     RADIO_EXISTS: "Esa radio ya está registrada.",
     RADIO_INVALID: "El identificador de la radio no es válido (letras, cifras, guion y guion bajo; hasta 64).",
     STATION_NOT_FOUND: "La estación no existe.",
-    LIMIT_REACHED: "La estación ha alcanzado el máximo de radios."
+    LIMIT_REACHED: "La estación ha alcanzado el máximo de radios.",
+    RX_NOT_CONFIRMED: "No se ha confirmado que la radio esté en recepción. Sigue bloqueada: comprueba que el PTT está apagado e inténtalo de nuevo.",
+    GROUP_TRANSMITTING: "No se pueden cambiar los recursos mientras el grupo transmite.",
+    VALUE_INVALID: "Valor no válido. Los recursos usan letras minúsculas, cifras y guiones (hasta 32 caracteres, máximo 16).",
+    RELAY_INVALID: "La petición del relé no es válida.",
+    RELAY_ADDRESS_INVALID: "La dirección del relé debe ser un nombre de host o una IPv4, con un puerto opcional de 1 a 65535.",
+    RELAY_SECRET_INVALID: "El secreto del relé necesita de 16 a 128 caracteres (letras, cifras y . _ ~ + / = -)."
   };
   const GENERIC = "No se ha podido completar la acción.";
+  let sessionEnd = null;
+  let pollStopped = false;
 
   // `detail` (a file name) is shown as it is, outside the translated sentence.
   function status(text, detail) {
@@ -66,8 +81,11 @@
     const headers = {};
     if (method !== "GET") { headers["Content-Type"] = "application/json"; headers["X-CSRF-Token"] = csrf; }
     const response = await fetch(route, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), credentials: "same-origin", cache: "no-store" });
+    const expires = response.headers?.get("X-Admin-Session-Expires");
+    if (expires !== null && expires !== undefined && Number.isFinite(Number(expires))) sessionEnd = Date.now() + Number(expires) * 1000;
     let json = null;
     try { json = await response.json(); } catch { /* empty */ }
+    if (json?.code === "ADMIN_SESSION") sessionEnd = null;
     if (!response.ok) throw Object.assign(new Error(ERRORS[json?.code] || (json?.code === "RADIO_CONNECTION_INVALID" ? json.error : GENERIC)), { code: json?.code });
     return json;
   }
@@ -79,17 +97,26 @@
     return node;
   }
 
-  function button(text, action, label) {
+  function button(text, action, label, alert) {
     const node = el("button", text, { type: "button" });
     if (label) node.setAttribute("aria-label", label);
-    node.addEventListener("click", () => run(action));
+    node.addEventListener("click", () => run(action, alert));
     return node;
   }
 
-  async function run(action) {
+  // `alert` is the role="alert" node of the card whose button was pressed, so the reason shows next to the action.
+  function showAlert(alert, text) {
+    if (!alert) return;
+    alert.textContent = text;
+    alert.hidden = !text;
+  }
+
+  async function run(action, alert) {
     status("");
+    showAlert(alert, "");
     try { await action(); } catch (error) {
       status(error.message);
+      showAlert(alert, error.message);
       if (error.code === "ADMIN_SESSION") await refresh();
     }
   }
@@ -129,11 +156,36 @@
             group.append(row);
             return { radio, selectRole };
           });
+          const transmit = el("input", undefined, { type: "checkbox", id: `tx-${operator.id}-${station.id}` });
+          transmit.checked = current.transmit === true;
+          const remote = el("input", undefined, { type: "checkbox", id: `txr-${operator.id}-${station.id}` });
+          remote.checked = current.transmitRemote === true;
+          const power = el("input", undefined, { type: "number", id: `txp-${operator.id}-${station.id}`, min: "1", max: "10000", step: "any" });
+          if (current.maxPowerW) power.value = String(current.maxPowerW);
+          const bands = el("input", undefined, { type: "text", id: `txb-${operator.id}-${station.id}`, maxlength: "200", autocomplete: "off", spellcheck: "false", translate: "no" });
+          bands.value = (current.bands ?? []).map(band => band.name).join(", ");
+          const transmitLabel = el("label");
+          transmitLabel.append(transmit, " ", "Transmitir");
+          const remoteLabel = el("label");
+          remoteLabel.append(remote, " ", "Transmitir desde fuera (relé)");
+          const powerRow = el("div");
+          powerRow.append(el("label", "Potencia máxima permitida (W)", { for: power.id }), power);
+          const bandsRow = el("div");
+          bandsRow.append(el("label", "Bandas permitidas (ej.: 20m, 40m)", { for: bands.id }), bands);
+          group.append(transmitLabel, remoteLabel, powerRow, bandsRow);
           const save = button("Guardar permisos", async () => {
             const radios = roles.filter(({ selectRole }) => selectRole.value !== "none").map(({ radio }) => radio);
             const controlRadios = roles.filter(({ selectRole }) => selectRole.value === "control").map(({ radio }) => radio);
             const permission = { listen: radios.length > 0, control: controlRadios.length > 0, radios };
-            if (permission.control && controlRadios.length !== radios.length) permission.controlRadios = controlRadios;
+            if (transmit.checked) {
+              // The store keeps TX only with full control, so every radio with access must be on Control RX.
+              if (controlRadios.length !== radios.length || !radios.length) throw new Error("Para transmitir, todas las radios con acceso deben tener el rol Control RX.");
+              permission.transmit = true;
+              permission.transmitRemote = remote.checked;
+              permission.maxPowerW = Number(power.value);
+            } else if (permission.control && controlRadios.length !== radios.length) permission.controlRadios = controlRadios;
+            const names = bands.value.split(/[\s,;]+/).filter(Boolean);
+            if (names.length) permission.bands = names;
             await api("POST", "/api/admin/permissions", { operatorId: operator.id, stationId: station.id, permission });
             status("Permisos guardados.");
           });
@@ -152,6 +204,7 @@
       ...config.bauds.map(baud => el("option", String(baud), { value: String(baud) })));
     baudSelect.value = baudValue;
     renderRadioModels($("radio-profile").value);
+    const txByRadio = new Map((await api("GET", "/api/admin/radios/tx")).radios.map(entry => [entry.radioId, entry]));
     const radios = $("radios");
     const stationSelect = $("radio-station");
     const chosen = stationSelect.value;
@@ -170,7 +223,7 @@
         state.hidden = true;
         const edit = el("button", "Configurar", { type: "button", "aria-label": "Configurar " + radioId });
         edit.addEventListener("click", () => selectRadio(station.id, radioId, connection));
-        row.append(description, state, edit);
+        row.append(description, state, edit, txPanel(station.id, radioId, txByRadio.get(radioId)));
         radios.append(row);
       }
       stationSelect.append(el("option", station.name, { value: station.id, translate: "no" }));
@@ -187,6 +240,84 @@
       clients.append(item);
     }
     renderPending((await api("GET", "/api/admin/enrollments")).pending);
+  }
+
+  function showTransmitting(node, transmitting) {
+    node.replaceChildren();
+    node.hidden = !transmitting;
+    if (!transmitting) return;
+    node.append(el("span", "Transmitiendo ahora"), ": ", el("span", `${transmitting.operator} · ${transmitting.entry}`, { translate: "no" }));
+  }
+
+  // The «Transmisión» section of a radio. Confirmations are never prefilled: each activation needs them ticked again.
+  function txPanel(stationId, radioId, entry) {
+    const panel = el("fieldset", undefined, { class: "admin-radio-roles" });
+    panel.append(el("legend", "Transmisión"));
+    const enabled = entry?.tx.enabled === true;
+    panel.append(el("p", enabled ? "TX activada." : "TX desactivada.", { "data-tx-state": radioId }));
+    const now = el("p", undefined, { role: "status", "data-tx-now": radioId });
+    showTransmitting(now, entry?.transmitting);
+    panel.append(now);
+    const powerId = `tx-power-${radioId}`;
+    const power = el("input", undefined, { type: "number", id: powerId, min: "1", max: "10000", step: "any" });
+    if (entry?.tx.ratedPowerW) power.value = String(entry.tx.ratedPowerW);
+    const powerRow = el("div");
+    powerRow.append(el("label", "Potencia máxima de la radio (W)", { for: powerId }), power,
+      el("p", "Es la potencia máxima de salida de la radio, no un límite. Los límites se fijan por operador."));
+    panel.append(powerRow);
+    const boxes = {};
+    for (const [key, text] of [
+      ["tot", "Esta radio tiene un límite de tiempo de TX propio (TOT) o un corte físico independiente del PC."],
+      ["interlock", "Si comparte antena o amplificador con otra radio, hay un bloqueo físico que impide que transmitan a la vez"],
+      ["noForwarding", "No hay más accesos remotos a esta red que el relé de RadiCodex."]
+    ]) {
+      boxes[key] = el("input", undefined, { type: "checkbox", id: `tx-${key}-${radioId}` });
+      const label = el("label");
+      label.append(boxes[key], " ", text);
+      panel.append(label);
+    }
+    const alert = el("p", undefined, { role: "alert", "data-radio-alert": radioId });
+    alert.hidden = true;
+    const actions = el("div", undefined, { class: "admin-radio-actions" });
+    actions.append(
+      button("Activar TX", async () => {
+        const confirmations = Object.fromEntries(Object.entries(boxes).map(([key, box]) => [key, box.checked]));
+        await api("POST", "/api/admin/radios/tx", { stationId, radioId, enabled: true, ratedPowerW: Number(power.value), confirmations });
+        await refresh();
+        status("TX activada.");
+      }, undefined, alert),
+      button("Desactivar TX", async () => {
+        await api("POST", "/api/admin/radios/tx", { stationId, radioId, enabled: false });
+        await refresh();
+        status("TX desactivada.");
+      }, undefined, alert));
+    const unlock = button("Desbloquear", async () => {
+      await api("POST", "/api/admin/radios/unlock", { radioId });
+      await refresh();
+      status("Radio desbloqueada.");
+    }, "Desbloquear " + radioId, alert);
+    unlock.setAttribute("data-unlock", radioId);
+    unlock.hidden = entry?.blocked !== true;
+    actions.append(unlock);
+    panel.append(actions);
+
+    const resourcesId = `tx-resources-${radioId}`;
+    const resources = el("input", undefined, { type: "text", id: resourcesId, maxlength: "600", autocomplete: "off", spellcheck: "false" });
+    resources.value = (entry?.resources ?? []).join(", ");
+    const isolated = el("input", undefined, { type: "checkbox", id: `tx-isolated-${radioId}` });
+    isolated.checked = entry?.isolated === true;
+    const resourcesRow = el("div");
+    resourcesRow.append(el("label", "Recursos compartidos (antena, amplificador; separados por comas)", { for: resourcesId }), resources);
+    const isolatedLabel = el("label");
+    isolatedLabel.append(isolated, " ", "Radio aislada: no comparte nada con otras radios");
+    panel.append(resourcesRow, isolatedLabel, button("Guardar recursos", async () => {
+      const names = resources.value.split(",").map(name => name.trim()).filter(Boolean);
+      // Without names and not isolated the radio shares with everyone, which the store stores as null.
+      await api("POST", "/api/admin/radios/resources", { radioId, resources: names.length || isolated.checked ? names : null, isolated: isolated.checked });
+      await refresh();
+      status("Recursos guardados. La TX de las radios cuyo grupo ha cambiado queda desactivada: confírmala de nuevo.");
+    }, undefined, alert), alert);
+    return panel;
   }
 
   // Numbers already typed survive a redraw, and the list is drawn again only when the requests change.
@@ -248,10 +379,28 @@
     toggle.textContent = open ? "Cerrar cliente web" : "Mostrar cliente web";
   }
 
+  // Warns when the session is about to end; it only reads the clock, so it never renews anything.
+  function showSessionLeft() {
+    const box = $("admin-session");
+    const left = sessionEnd === null || $("admin-panel").hidden ? null : sessionEnd - Date.now();
+    if (left !== null && left <= 0) {
+      sessionEnd = null;
+      box.hidden = true;
+      run(refresh);
+      return;
+    }
+    box.hidden = left === null || left >= 120_000;
+    if (box.hidden) return;
+    const seconds = Math.ceil(left / 1000);
+    $("admin-session-left").textContent = `La sesión caduca en ${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, "0")} s.`;
+  }
+
   async function refresh() {
     const state = await api("GET", "/api/admin/state");
     // After a reload the session cookie is still valid; its CSRF key comes back with the state.
     csrf = state.csrf ?? "";
+    pollStopped = !state.loggedIn;
+    if (!state.loggedIn) sessionEnd = null;
     $("admin-setup").hidden = state.pinSet;
     $("setup-file").textContent = state.setupFile ?? "";
     $("admin-login").hidden = !state.pinSet || state.loggedIn;
@@ -288,6 +437,17 @@
       if (!$("act-zone").value) $("act-zone").value = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
     }
     await loadAccess(state.v2);
+    await loadRelay(state.v2);
+  }
+
+  async function loadRelay(v2) {
+    $("admin-relay").hidden = !v2;
+    if (!v2) return;
+    const relay = await api("GET", "/api/admin/relay");
+    $("relay-address").value = relay.address || "";
+    $("relay-remove").hidden = !relay.configured;
+    $("relay-state").textContent = !relay.configured ? "No hay relé configurado."
+      : relay.connected ? "Relé conectado." : "Relé configurado, sin conexión.";
   }
 
   function renderRadioModels(selected = "") {
@@ -554,6 +714,16 @@
       const { file } = await api("POST", "/api/admin/backup", { password: take("backup-password") });
       status("Copia guardada junto a la configuración:", file);
     }));
+    $("relay-save").addEventListener("click", () => run(async () => {
+      await api("POST", "/api/admin/relay", { address: $("relay-address").value.trim(), secret: take("relay-secret") });
+      status("Relé guardado. La TX de todas las radios queda apagada.");
+      await loadRelay(true);
+    }, $("relay-error")));
+    $("relay-remove").addEventListener("click", () => run(async () => {
+      await api("POST", "/api/admin/relay/remove", {});
+      status("Relé quitado. La TX de todas las radios queda apagada.");
+      await loadRelay(true);
+    }, $("relay-error")));
     $("act-go").addEventListener("click", () => run(async () => {
       const { backupFile } = await api("POST", "/api/admin/activate", {
         agentName: $("act-agent").value, callsign: $("act-callsign").value, stationName: $("act-station").value,
@@ -580,6 +750,26 @@
       }
     });
     bind();
+    // Live "transmitting now" line of each radio; a failed poll leaves the page as it was. It is a background request, so
+    // it never renews the session; once the session is gone it stops and the login view takes over.
+    setInterval(async () => {
+      if ($("admin-panel").hidden || document.hidden || pollStopped) return;
+      try {
+        const { radios } = await api("GET", "/api/admin/radios/tx");
+        for (const entry of radios) {
+          const node = document.querySelector(`[data-tx-now="${CSS.escape(entry.radioId)}"]`);
+          if (node) showTransmitting(node, entry.transmitting);
+          const unlock = document.querySelector(`[data-unlock="${CSS.escape(entry.radioId)}"]`);
+          if (unlock) unlock.hidden = entry.blocked !== true;
+        }
+      } catch (error) {
+        if (error.code !== "ADMIN_SESSION") return;
+        pollStopped = true;
+        try { await refresh(); } catch { /* the next login refreshes the page */ }
+      }
+    }, 5000);
+    setInterval(showSessionLeft, 1000);
+    $("admin-session-renew").addEventListener("click", () => run(refresh));
     run(async () => {
       await refresh();
       if (new URLSearchParams(location.search).get("oidc") === "linked") status("Identidad federada vinculada.");

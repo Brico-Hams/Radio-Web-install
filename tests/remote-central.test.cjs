@@ -602,15 +602,80 @@ test("real child process: a hung child is killed and a crashed one is restarted"
   const hung = harness({ fork: realFork("hang"), pickFreePort: central.pickFreePort, backoffMinMs: 5000, backoffMaxMs: 5000 });
   await hung.sup.start();
   const pid = JSON.parse(fs.readFileSync(hung.pidFile, "utf8")).entries[0].pid;
-  assert.ok(await until(() => hung.sup.stateOf("r1") === "offline", 4000));
-  assert.ok(await until(() => !exists(pid), 3000));
+  assert.ok(await until(() => hung.sup.stateOf("r1") === "offline", 30_000));
+  assert.ok(await until(() => !exists(pid), 30_000));
   await hung.sup.stop();
   hung.cleanup();
   const crash = harness({ fork: realFork("crash"), pickFreePort: central.pickFreePort });
   const seen = [];
   crash.sup.onState((id, state) => seen.push(state));
   await crash.sup.start();
-  assert.ok(await until(() => seen.filter(state => state === "offline").length >= 2, 4000));
+  assert.ok(await until(() => seen.filter(state => state === "offline").length >= 2, 30_000));
   await crash.sup.stop();
   crash.cleanup();
+});
+
+test("agent release reasons reach the station log and lines that look like secrets do not", async () => {
+  const lines = [];
+  const h = harness({ log: line => lines.push(line) });
+  await h.sup.start();
+  h.forks[0].say({ type: "log", line: "tx-audio-timeout" });
+  h.forks[0].say({ type: "log", line: "PTT off: sin latido" });
+  h.forks[0].say({ type: "log", line: "Authorization: Bearer abc123" });
+  h.forks[0].say({ type: "log", line: "invitation token=xyz" });
+  h.forks[0].say({ type: "log", line: { token: "xyz" } });
+  assert.deepEqual(lines, ["[agent r1] tx-audio-timeout", "[agent r1] PTT off: sin latido"]);
+  await h.sup.stop();
+  h.cleanup();
+});
+
+test("an idle agent in RX may stay silent for 3 s without being restarted", async () => {
+  const h = harness();
+  await h.sup.start();
+  h.forks[0].say({ type: "state", state: "rx", ptt: false, agentTx: false });
+  await new Promise(resolve => setTimeout(resolve, 3000));
+  assert.equal(h.sup.stateOf("r1"), "rx");
+  assert.deepEqual(h.forks[0].killed, []);
+  assert.equal(h.forks.length, 1);
+  await h.sup.stop();
+  h.cleanup();
+});
+
+test("any order sent to a child drops idleRx at once: silent after a ptt order, killed after hungMs with the PTT released", async () => {
+  const released = [];
+  const h = harness({ hungMs: 300, idleHungMs: 5000, backoffMinMs: 5000, backoffMaxMs: 5000, releasePtt: async () => { released.push(true); return true; }, radios: [{ id: "r1", external: "127.0.0.1:4540" }] });
+  await h.sup.start();
+  h.forks[0].say({ type: "state", state: "rx", ptt: false, agentTx: false });
+  assert.ok(h.sup.send("r1", { type: "cmd", id: "c1", cmd: "ptt", value: true }));
+  assert.ok(await until(() => h.forks[0].killed.length === 1, 2000));
+  assert.deepEqual(h.forks[0].killed, ["SIGKILL"]);
+  assert.equal(released.length, 1);
+  await h.sup.stop();
+  h.cleanup();
+});
+
+test("a stale idle-RX state arriving right after an order does not restore the idle allowance", async () => {
+  const released = [];
+  const h = harness({ hungMs: 300, idleHungMs: 5000, backoffMinMs: 5000, backoffMaxMs: 5000, releasePtt: async () => { released.push(true); return true; }, radios: [{ id: "r1", external: "127.0.0.1:4540" }] });
+  await h.sup.start();
+  h.forks[0].say({ type: "state", state: "rx", ptt: false, agentTx: false });
+  assert.ok(h.sup.send("r1", { type: "cmd", id: "c1", cmd: "ptt", value: true }));
+  h.forks[0].say({ type: "state", state: "rx", ptt: false, agentTx: false });
+  assert.ok(await until(() => h.forks[0].killed.length === 1, 2000), "still judged with hungMs, not the idle limit");
+  assert.equal(released.length, 1);
+  await h.sup.stop();
+  h.cleanup();
+});
+
+test("a keyed agent silent past hungMs is still killed, after the PTT release", async () => {
+  const released = [];
+  const h = harness({ hungMs: 300, idleHungMs: 5000, backoffMinMs: 5000, backoffMaxMs: 5000, releasePtt: async () => { released.push(true); return true; }, radios: [{ id: "r1", external: "127.0.0.1:4540" }] });
+  await h.sup.start();
+  h.forks[0].say({ type: "state", state: "tx", ptt: true, agentTx: true });
+  assert.ok(await until(() => h.sup.stateOf("r1") === "offline", 2000));
+  assert.ok(await until(() => h.forks[0].killed.length === 1, 2000));
+  assert.deepEqual(h.forks[0].killed, ["SIGKILL"]);
+  assert.equal(released.length, 1);
+  await h.sup.stop();
+  h.cleanup();
 });

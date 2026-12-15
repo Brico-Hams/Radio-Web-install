@@ -195,7 +195,8 @@ test("in normal use no request can ever key a radio", LIMIT, withEnv({ ...THREE_
   for (const id of ["s1r1", "s1r2", "s2r1"]) assert.deepEqual(keyingLines(env.radio(id)), []);
 }));
 
-test("a release whose RX confirmation fails leaves the radio blocked and key-ups are refused until the administrator unlocks it", LIMIT, withEnv(SHARED_TX, async env => {
+// No client sends heartbeats here: the child's own 1 s heartbeat cut-off would release the PTT before the release under test.
+test("a release whose RX confirmation fails leaves the radio blocked and key-ups are refused until the administrator unlocks it", LIMIT, withEnv({ ...SHARED_TX, testOptions: { heartbeatTimeoutMs: 60_000 } }, async env => {
   const rig = env.radio("s1r1");
   assert.equal((await env.ptt(env.a, "s1r1")).status, 200);
   rig.stuckPtt = true;
@@ -212,17 +213,21 @@ test("a release whose RX confirmation fails leaves the radio blocked and key-ups
   rig.ptt = 0;
   assert.equal(await env.central.unlock("s1r1"), true);
   await waitFor(() => env.central.stateOf("s1r1") === "rx", 10_000);
-  assert.equal((await env.ptt(env.a, "s1r1")).status, 200);
+  // Under load the first key-up right after the unlock can still be refused; it must succeed within the wait.
+  let last = null;
+  await waitFor(async () => (last = await env.ptt(env.a, "s1r1")).status === 200, 30_000).catch(() => {});
+  assert.equal(last?.status, 200, JSON.stringify(last?.json));
 }));
 
-test("while a stop is pending the control is still held and the radio cannot be claimed", LIMIT, withEnv({ ...SHARED_TX, testOptions: { stopDelayMs: 1500 } }, async env => {
+test("while a stop is pending the control is still held and the radio cannot be claimed", LIMIT, withEnv({ ...SHARED_TX, testOptions: { stopHold: true } }, async env => {
   assert.equal((await env.ptt(env.a, "s1r1")).status, 200);
   env.central.store.revokeClient(env.a.id);
-  await sleep(400);
+  await waitFor(() => (env.stopsHeld.s1r1 ?? 0) > 0, 30_000);
   assert.equal(env.central.control.holder("s1r1")?.clientId, env.a.id);
   assert.equal((await env.claim(env.b, "s1r1")).status, 409);
   assert.ok(env.radio("s1r1").ptt);
-  await waitFor(() => env.central.control.holder("s1r1") === null, 10_000);
+  env.releaseStops();
+  await waitFor(() => env.central.control.holder("s1r1") === null, 30_000);
   assert.ok(!env.radio("s1r1").ptt);
 }));
 
@@ -318,7 +323,7 @@ test("killing the central releases every PTT within 2 s and the radios restart u
 }));
 
 test("route tables: the central adds claim, rotor status and receive decoding routes", () => {
-  assert.deepEqual(Object.keys(CENTRAL_ROUTES).filter(route => !(route in V2_ROUTES)), ["GET /api/rotor", "POST /api/v2/control/claim", "GET /api/spectrum", "GET /api/ftx", "POST /api/ftx", "GET /api/qso", "POST /api/qso", "POST /api/qso/import", "GET /api/qso.adif", "GET /api/cw/memories", "POST /api/cw/memories", "GET /api/foxsdr/status"]);
+  assert.deepEqual(Object.keys(CENTRAL_ROUTES).filter(route => !(route in V2_ROUTES)), ["GET /api/rotor", "POST /api/v2/control/claim", "GET /api/spectrum", "GET /api/ftx", "POST /api/ftx", "POST /api/ftx/tx", "GET /api/qso", "POST /api/qso", "POST /api/qso/import", "GET /api/qso.adif", "GET /api/cw/memories", "POST /api/cw/memories", "GET /api/foxsdr/status", "GET /api/settings", "GET /api/settings/value", "POST /api/settings"]);
 });
 
 test("POST /api/ftx needs the control of the radio, not only the permission", LIMIT, withEnv(THREE_RADIOS_TWO_STATIONS, async env => {

@@ -27,7 +27,7 @@
     <string name="remote_stations">Estaciones</string>
     <string name="remote_station_direct">Directo · %1$s:%2$d</string>
     <string name="remote_station_relay">Relé · %1$s · %2$s</string>
-    <string name="remote_station_v2">Estación v2, solo recepción · %1$s</string>
+    <string name="remote_station_v2">Estación v2 · %1$s</string>
     <string name="remote_station_v2_pending">Estación v2 · %1$s · esperando aprobación</string>
     <string name="remote_station_remove">Quitar</string>
     <string name="remote_station_remove_named">Quitar %1$s</string>
@@ -36,7 +36,7 @@
     <string name="remote_address_hint">IP privada o nombre .local y puerto</string>
     <string name="remote_address_save">Guardar</string>
     <string name="remote_address_invalid">Dirección no válida: usa una IP privada o un nombre .local y un puerto.</string>
-    <string name="remote_detected_v2">Modo detectado: estación v2, solo recepción (red local)\nDestino: %1$s:%2$d</string>
+    <string name="remote_detected_v2">Modo detectado: estación v2 (red local o relé)\nDestino: %1$s:%2$d</string>
     <string name="remote_enrol">Unirse a la estación</string>
     <string name="remote_enrol_working">Conectando con el agente…</string>
     <string name="remote_enrol_number">Número de comprobación: %1$s\nComprueba que el agente muestra el mismo número y apruébalo allí. Después pulsa «Comprobar aprobación».</string>

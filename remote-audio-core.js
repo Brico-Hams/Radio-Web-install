@@ -65,6 +65,31 @@
     };
   }
 
+  // Voice TX is possible only when the station says so. A v2 station must also report tx.voice; a legacy hello has no such field.
+  function voiceTx(hello, windowKeying) {
+    const tx = hello && hello.tx;
+    if (!tx || tx.allowed !== true) return false;
+    return windowKeying ? tx.voice === true : tx.voice !== false;
+  }
+
+  // Microphone uplink gate: packets leave only between start() and stop() and only while `ready()` holds.
+  // A v2 station takes the downlink header (type 1); a legacy agent takes type 2.
+  function createUplink({ send, ready, windowKeying }) {
+    let held = false;
+    let seq = 0;
+    return {
+      get held() { return held; },
+      start() { held = true; },
+      stop() { held = false; },
+      push(packet) {
+        if (!held || !ready() || packet.length < 1 || packet.length > MAX_MESSAGE - 5) return false;
+        send(buildFrame((typeof windowKeying === "function" ? windowKeying() : windowKeying) ? TYPE_RX : TYPE_TX, seq, packet));
+        seq = (seq + 1) >>> 0;
+        return true;
+      }
+    };
+  }
+
   // Receive passband shown by the audio waterfall: 0-6 kHz for AM/FM, 0-4 kHz otherwise.
   function passbandHz(mode) {
     return /^(AM|FM|WFM|PKTFM)$/i.test(String(mode || "")) ? 6000 : 4000;
@@ -79,7 +104,7 @@
     return Number.isFinite(hz) ? `${(hz / 1000).toFixed(3).replace(".", ",")} kHz` : "--";
   }
 
-  const api = { TYPE_RX, TYPE_TX, TYPE_TX_PRESS, MAX_MESSAGE, MAX_PRESS, buildFrame, parseFrame, buildPressFrame, parsePressFrame, createPressWindow, passbandHz, rmsToPercent, formatKhz };
+  const api = { TYPE_RX, TYPE_TX, TYPE_TX_PRESS, MAX_MESSAGE, MAX_PRESS, buildFrame, parseFrame, buildPressFrame, parsePressFrame, createPressWindow, voiceTx, createUplink, passbandHz, rmsToPercent, formatKhz };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.RemoteAudioCore = api;
 })(typeof self !== "undefined" ? self : globalThis);

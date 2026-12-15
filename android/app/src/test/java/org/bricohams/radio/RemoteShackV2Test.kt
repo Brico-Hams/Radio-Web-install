@@ -81,8 +81,9 @@ private val agentTwo = RemoteAgentV2("agt_1111111111111111", "Portable", "radio.
 private const val AGENT_ONE_URL = "https://192.168.1.20:8443/"
 
 private fun v2Link(host: String = "192.168.1.20", port: String = "8443", spki: String = Certs.pinA,
-                   agent: String = Vectors.input("agentId"), invite: String = Vectors.input("inviteId"), code: String = Vectors.text("code")) =
-    "radicodex-remote://pair?v=2&host=$host&port=$port#spki=$spki&agent=$agent&invite=$invite&code=$code"
+                   agent: String = Vectors.input("agentId"), invite: String = Vectors.input("inviteId"), code: String = Vectors.text("code"),
+                   relay: String? = null) =
+    "radicodex-remote://pair?v=2&host=$host&port=$port#spki=$spki&agent=$agent&invite=$invite&code=$code" + (relay?.let { "&relay=$it" } ?: "")
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
@@ -186,6 +187,19 @@ class RemoteLinkV2Test {
         for (host in listOf("100.64.0.5", "shack.ts.net", "8.8.8.8", "relay.example.org", "127.0.0.1", "172.32.0.1", "010.0.0.1", ".local"))
             assertNull(host, RemoteLinkV2.parse(v2Link(host = host)))
         assertNull(RemoteLinkV2.parse("radicodex-remote://pair?v=2&relay=https%3A%2F%2Frelay.example.org&station=abc#spki=${Certs.pinA}"))
+    }
+
+    @Test fun parsesTheOptionalRelayLikeTheDesktopClient() {
+        assertNull(RemoteLinkV2.parse(v2Link())!!.relay)
+        assertEquals("relay.example.org:443", RemoteLinkV2.parse(v2Link(relay = "relay.example.org"))!!.relay)
+        assertEquals("relay.example.org:8443", RemoteLinkV2.parse(v2Link(relay = "Relay.Example.org:8443"))!!.relay)
+        assertEquals("203.0.113.9:65535", RemoteLinkV2.parse(v2Link(relay = "203.0.113.9:65535"))!!.relay)
+        assertEquals("r.example.org:443", RemoteLinkV2.parse(v2Link().replace("#spki", "#relay=r.example.org&spki"))!!.relay)
+        for (bad in listOf("", "a:0", "a:65536", "a:08080", "a:1:2", "1.2.3", "999.1.1.1", "bad_host", "https%3A%2F%2Fr.example", "a/b", "-a.example", "x".repeat(254)))
+            assertNull(bad, RemoteLinkV2.parse(v2Link(relay = bad)))
+        assertNull(RemoteLinkV2.parse(v2Link(relay = "a.example") + "&relay=b.example"))
+        assertNull(RemoteLinkV2.parse(v2Link().replace("&port=8443", "&port=8443&relay=a.example")))
+        assertFalse(RemoteLinkV2.parse(v2Link(relay = "relay.example.org"))!!.toString().contains(Vectors.text("code")))
     }
 
     @Test fun refusesMalformedInvitations() {
@@ -349,6 +363,56 @@ class RemoteClientV2Test {
         gate.cancel()
         assertFalse(gate.accept(renewal, agentOne))
     }
+    @Test fun aLanHostThatCannotBeReachedFallsBackToTheRelay() {
+        val keys = FakeKeys()
+        val agent = FakeAgent(code)
+        val lan = mutableListOf<Int>()
+        val relayCalls = mutableListOf<String>()
+        val down = object : RemoteTransportV2 {
+            override fun post(host: String, port: Int, spki: String, path: String, body: JSONObject?, bearer: String?): RemoteReplyV2 = throw java.net.ConnectException("no route")
+            override fun postWithin(host: String, port: Int, spki: String, path: String, body: JSONObject?, bearer: String?, connectTimeoutMs: Int): RemoteReplyV2 {
+                lan += connectTimeoutMs
+                throw java.net.SocketTimeoutException("failed to connect to /192.168.1.20 (port 8443) after $connectTimeoutMs ms")
+            }
+        }
+        val relay = RemoteRelayTransportV2 { address, agentId, spki, path, body, bearer ->
+            relayCalls += "$address $agentId"
+            agent.post("relay", 443, spki, path, body, bearer)
+        }
+        val client = RemoteClientV2(keys, down, relayTransport = relay)
+        val pending = client.enroll(RemoteLinkV2.parse(v2Link(relay = "relay.example.org"))!!, "Phone")
+        assertEquals("relay.example.org:443", pending.relay)
+        assertEquals("192.168.1.20", pending.host)
+        val active = (client.enrollState(pending) as RemoteEnrolStateV2.Active).agent
+        assertEquals("relay.example.org:443", active.relay)
+        assertEquals(600_000L, client.openSession(active).expiresInMs)
+        assertTrue(lan.isNotEmpty() && lan.all { it == 1_500 })
+        assertEquals(setOf("relay.example.org:443 ${link.agentId}"), relayCalls.toSet())
+        assertFalse(relayCalls.joinToString().contains(Vectors.text("code")))
+    }
+
+    @Test fun aWrongKeyOnTheLanOrNoSavedRelayNeverUsesTheRelay() {
+        var relayCalls = 0
+        val relay = RemoteRelayTransportV2 { _, _, _, _, _, _ -> relayCalls += 1; RemoteReplyV2(200, null) }
+        try { RemoteClientV2(FakeKeys(), FakeAgent(code, "pin"), relayTransport = relay).enroll(RemoteLinkV2.parse(v2Link(relay = "relay.example.org"))!!, "Phone"); fail() }
+        catch (expected: RemotePinMismatch) { }
+        val offline = RemoteTransportV2 { _, _, _, _, _, _ -> throw java.net.ConnectException("down") }
+        try { RemoteClientV2(FakeKeys(), offline, relayTransport = relay).enroll(link, "Phone"); fail() } catch (expected: java.net.ConnectException) { }
+        // A refused handshake or a lost answer is not a connection that never opened.
+        val lost = RemoteTransportV2 { _, _, _, _, _, _ -> throw java.net.SocketTimeoutException("Read timed out") }
+        try { RemoteClientV2(FakeKeys(), lost, relayTransport = relay).enroll(RemoteLinkV2.parse(v2Link(relay = "relay.example.org"))!!, "Phone"); fail() }
+        catch (expected: java.net.SocketTimeoutException) { }
+        assertEquals(0, relayCalls)
+    }
+
+    @Test fun aRelayThatAnswersWithAnotherKeyFailsBeforeAnyNumberIsShown() {
+        val keys = FakeKeys()
+        val down = RemoteTransportV2 { _, _, _, _, _, _ -> throw java.net.ConnectException("down") }
+        val impostor = RemoteRelayTransportV2 { _, _, _, _, _, _ -> throw RemotePinMismatch() }
+        try { RemoteClientV2(keys, down, relayTransport = impostor).enroll(RemoteLinkV2.parse(v2Link(relay = "relay.example.org"))!!, "Phone"); fail() }
+        catch (expected: RemotePinMismatch) { }
+        assertTrue(keys.pairs.isEmpty())
+    }
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -362,6 +426,16 @@ class RemoteShackStoreV2Test {
     @Before fun clean() {
         RemoteShackStore.clear(context)
         stations().edit().clear().commit()
+    }
+
+    @Test fun theRelayIsKeptWithTheStationAndNeverReplacesItsHost() {
+        val viaRelay = agentOne.copy(relay = "relay.example.org:443")
+        RemoteShackStore.put(context, viaRelay)
+        assertEquals(listOf(viaRelay), RemoteShackStore.agents(context))
+        assertEquals("192.168.1.20", RemoteShackStore.agents(context)[0].host)
+        assertEquals("https://192.168.1.20:8443/#v=2", viaRelay.consoleUrl)
+        assertFalse(RemoteAuthV2.valid(agentOne.copy(relay = "bad host")))
+        assertFalse(RemoteAuthV2.valid(agentOne.copy(relay = "Relay.example.org")))
     }
 
     @Test fun theAgentHoldingTheControlSurvivesARestartUntilItIsReleased() {
@@ -524,6 +598,78 @@ class PinnedHttpsV2Test {
         TlsTestServer(302, "Location: https://example.org/\r\n").use { server ->
             assertEquals(server.errors.toString(), 302, PinnedHttpsV2.post("127.0.0.1", server.port, TlsTestServer.pin, "/api/v2/session", null, null).status)
             assertEquals(1, server.received.size)
+        }
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28])
+@org.robolectric.annotation.ConscryptMode(org.robolectric.annotation.ConscryptMode.Mode.OFF)
+class PinnedRelayHttpsV2Test {
+    /** A relay on 127.0.0.1: answers the tunnel upgrade, then copies bytes to `target` without looking at them. */
+    private class TestRelay(private val target: Int, private val reply: String = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: radicodex-tunnel/1\r\nConnection: Upgrade\r\n\r\n") : AutoCloseable {
+        private val server = java.net.ServerSocket(0, 5, java.net.InetAddress.getByName("127.0.0.1"))
+        val port: Int get() = server.localPort
+        val heads = java.util.Collections.synchronizedList(mutableListOf<String>())
+        init {
+            Thread {
+                while (!server.isClosed) {
+                    val client = try { server.accept() } catch (error: IOException) { break }
+                    Thread {
+                        try {
+                            val head = StringBuilder()
+                            while (!head.endsWith("\r\n\r\n")) { val b = client.getInputStream().read(); if (b < 0) break; head.append(b.toChar()) }
+                            heads += head.toString()
+                            client.getOutputStream().write(reply.toByteArray()); client.getOutputStream().flush()
+                            if (!reply.startsWith("HTTP/1.1 101")) return@Thread
+                            val upstream = java.net.Socket("127.0.0.1", target)
+                            Thread { try { client.getInputStream().copyTo(upstream.getOutputStream()) } catch (error: IOException) { } finally { upstream.close() } }.apply { isDaemon = true; start() }
+                            upstream.getInputStream().copyTo(client.getOutputStream())
+                        } catch (error: IOException) { } finally { try { client.close() } catch (error: IOException) { } }
+                    }.apply { isDaemon = true; start() }
+                }
+            }.apply { isDaemon = true; start() }
+        }
+        override fun close() = server.close()
+    }
+
+    private val agentId = "agt_0123456789abcdef"
+
+    @Test fun talksToThePinnedStationInsideTheTunnel() {
+        TlsTestServer().use { station -> TestRelay(station.port).use { relay ->
+            val reply = PinnedRelayHttpsV2(allowLoopback = true).post("127.0.0.1:${relay.port}", agentId, TlsTestServer.pin, "/api/v2/session", JSONObject().put("a", 1), "s".repeat(43))
+            assertEquals(station.errors.toString(), 200, reply.status)
+            assertEquals(true, reply.json!!.getBoolean("ok"))
+            assertTrue(relay.heads[0].startsWith("GET /connect/$agentId HTTP/1.1"))
+            assertFalse(relay.heads[0].contains("s".repeat(43)))
+            assertTrue(station.received[0].startsWith("POST /api/v2/session HTTP/1.1"))
+        } }
+    }
+
+    @Test fun aRelayForwardingToAnotherKeyGetsNotOneRequestByte() {
+        TlsTestServer().use { station -> TestRelay(station.port).use { relay ->
+            try {
+                PinnedRelayHttpsV2(allowLoopback = true).post("127.0.0.1:${relay.port}", agentId, Certs.pinA, "/api/v2/enroll/start", JSONObject().put("secret", "x"), null)
+                fail()
+            } catch (expected: RemotePinMismatch) { }
+            Thread.sleep(200)
+            assertTrue(station.received.isEmpty())
+        } }
+    }
+
+    @Test fun aRelayThatDoesNotUpgradeIsRefused() {
+        TlsTestServer().use { station -> TestRelay(station.port, "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n").use { relay ->
+            try {
+                PinnedRelayHttpsV2(allowLoopback = true).post("127.0.0.1:${relay.port}", agentId, TlsTestServer.pin, "/api/v2/session", null, null)
+                fail()
+            } catch (expected: IOException) { }
+            assertTrue(station.received.isEmpty())
+        } }
+    }
+
+    @Test fun aLoopbackRelayNeedsTheTestSwitchAndTheAddressIsStrict() {
+        for (bad in listOf("Relay.example.org:443", "relay.example.org:0", "relay.example.org:443:1", "")) {
+            try { PinnedRelayHttpsV2(allowLoopback = true).post(bad, agentId, TlsTestServer.pin, "/x", null, null); fail(bad) } catch (expected: IOException) { }
         }
     }
 }

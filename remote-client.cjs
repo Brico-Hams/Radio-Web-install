@@ -14,6 +14,7 @@ const { enrollMessage, statusMessage, sessionMessage, compareNumber } = require(
 const { spkiPin } = require("./remote-tls.cjs");
 const { writeAtomic } = require("./remote-files.cjs");
 const { AGENT_ID } = require("./remote-client-keys.cjs");
+const { normalizeRelayAddress } = require("./remote-access.cjs");
 
 const RENEW_BEFORE_MS = 2 * 60_000;
 const RETRY_AFTER_MS = 15_000;
@@ -22,6 +23,9 @@ const CONTROL_EXPIRY_MS = 35_000;
 // How long one control order may hold the hand-off queue while it waits for the agent's answer.
 const COMMAND_HOLD_MS = 15_000;
 const CONNECT_TIMEOUT_MS = 10_000;
+// With a relay saved, the LAN host gets this long before the relay is tried.
+const LAN_TIMEOUT_MS = 1_500;
+const RELAY_UPGRADE = "radicodex-tunnel/1";
 const RESPONSE_LIMIT = 64 * 1024;
 const { IMPORT_LIMIT_BYTES } = require("./remote-qsl.cjs");
 const REQUEST_LIMIT = 16 * 1024;
@@ -36,10 +40,11 @@ const PROXY_ROUTES = Object.freeze(new Set([
   "GET /api/state", "GET /api/events", "GET /api/config", "GET /api/me", "GET /api/radios", "POST /api/heartbeat", "GET /api/foxsdr/status",
   "GET /api/qso", "POST /api/qso", "POST /api/qso/import", "GET /api/qso.adif",
   "GET /api/cw/memories", "POST /api/cw/memories",
-  "GET /api/spectrum", "GET /api/ftx", "POST /api/ftx", "POST /api/cmd", "POST /api/rotor", "POST /api/devices/cmd", "GET /api/v2/stations", "POST /api/v2/control/release"
+  "GET /api/spectrum", "GET /api/ftx", "POST /api/ftx", "POST /api/ftx/tx", "GET /api/rotor", "POST /api/cmd", "POST /api/rotor", "POST /api/devices/cmd", "GET /api/v2/stations", "POST /api/v2/control/release",
+  "GET /api/settings", "GET /api/settings/value", "POST /api/settings"
 ]));
 // Orders that take a radio: before one goes to another agent, the previous agent must confirm the release.
-const CONTROL_ROUTES = Object.freeze(new Set(["POST /api/cmd", "POST /api/rotor", "POST /api/devices/cmd"]));
+const CONTROL_ROUTES = Object.freeze(new Set(["POST /api/cmd", "POST /api/rotor", "POST /api/devices/cmd", "POST /api/ftx/tx", "POST /api/settings"]));
 
 const MESSAGES = Object.freeze({
   LINK_INVALID: "The pairing link is not valid",
@@ -54,6 +59,7 @@ const MESSAGES = Object.freeze({
   STATION_NOT_ACTIVE: "This station is not active yet",
   ADDRESS_INVALID: "The address is not valid",
   SESSION_FAILED: "Could not open a session with the agent; try again in a few seconds",
+  CLIENT_REVOKED: "This client was removed by the station owner",
   CONTROL_HELD: "Another agent could not confirm the release of its radio"
 });
 const clientError = code => Object.assign(new Error(MESSAGES[code]), { code });
@@ -78,20 +84,28 @@ const validPort = port => Number.isInteger(port) && port >= 1 && port <= 65535 &
 
 const FIELD_PATTERNS = Object.freeze({
   v: /^2$/, host: /^[A-Za-z0-9.-]{1,253}$/, port: /^[1-9][0-9]{0,4}$/,
-  spki: /^(?:[0-9A-F]{2}:){31}[0-9A-F]{2}$/, agent: AGENT_ID, invite: /^inv_[0-9a-f]{16}$/, code: /^[A-Za-z0-9_-]{22}$/
+  spki: /^(?:[0-9A-F]{2}:){31}[0-9A-F]{2}$/, agent: AGENT_ID, invite: /^inv_[0-9a-f]{16}$/,   code: /^[A-Za-z0-9_-]{22}$/, relay: /^[A-Za-z0-9.:-]{1,260}$/
 });
 
-function pairs(text, keys) {
+  // Relay address of a link: hostname or IPv4, optional :port (default 443). Returns "host:port", or null.
+  function parseRelay(value) {
+    try {
+      const [host, port = "443"] = normalizeRelayAddress(value).split(":");
+      return `${host}:${port}`;
+    } catch { return null; }
+  }
+
+  function pairs(text, keys, optional = []) {
   const result = {};
   for (const part of text.split("&")) {
     const at = part.indexOf("=");
     const key = at > 0 ? part.slice(0, at) : null;
-    if (!key || !keys.includes(key) || Object.hasOwn(result, key)) throw clientError("LINK_INVALID");
+    if (!key ||     !(keys.includes(key) || optional.includes(key)) || Object.hasOwn(result, key)) throw clientError("LINK_INVALID");
     const value = part.slice(at + 1);
     if (!FIELD_PATTERNS[key].test(value)) throw clientError("LINK_INVALID");
     result[key] = value;
   }
-  if (Object.keys(result).length !== keys.length) throw clientError("LINK_INVALID");
+      if (!keys.every(key => Object.hasOwn(result, key))) throw clientError("LINK_INVALID");
   return result;
 }
 
@@ -103,17 +117,19 @@ function parseLink(text, { allowLoopback = false } = {}) {
   const hash = rest.indexOf("#");
   if (hash < 0 || rest.indexOf("#", hash + 1) >= 0) throw clientError("LINK_INVALID");
   const query = pairs(rest.slice(0, hash), ["v", "host", "port"]);
-  const secret = pairs(rest.slice(hash + 1), ["spki", "agent", "invite", "code"]);
+  const secret = pairs(rest.slice(hash + 1),   ["spki", "agent", "invite", "code"], ["relay"]);
+    const relay = Object.hasOwn(secret, "relay") ? parseRelay(secret.relay) : undefined;
+    if (relay === null) throw clientError("LINK_INVALID");
   const port = Number(query.port);
   if (!validHost(query.host, allowLoopback) || !validPort(port)) throw clientError("LINK_INVALID");
-  return { host: query.host, port, spki: secret.spki, agentId: secret.agent, inviteId: secret.invite, code: secret.code };
+  return { host: query.host, port, spki: secret.spki, agentId: secret.agent, inviteId: secret.invite, code: secret.code, ...(relay ? { relay } : {}) };
 }
 
 // ---- pinned TLS ----
 
 // Certificate checks are replaced by the pin: the connection is only handed out after `secureConnect` compared the
 // agent's public key, so not one byte of a request reaches a different agent.
-function connectPinned({ host, port, spki, timeoutMs = CONNECT_TIMEOUT_MS }) {
+function connectPinned({ host, port, spki, timeoutMs = CONNECT_TIMEOUT_MS, socket: carrier }) {
   return new Promise((resolve, reject) => {
     let done = false;
     const finish = (error, value) => {
@@ -122,8 +138,9 @@ function connectPinned({ host, port, spki, timeoutMs = CONNECT_TIMEOUT_MS }) {
       clearTimeout(timer);
       if (error) { socket.destroy(); reject(error); } else resolve(value);
     };
+    // `carrier` is an already open relay tunnel: the same TLS and the same pin run inside it.
     const socket = tls.connect({
-      host, port, rejectUnauthorized: false, minVersion: "TLSv1.2", ...(net.isIP(host) ? {} : { servername: host })
+      ...(carrier ? { socket: carrier } : { host, port }), rejectUnauthorized: false, minVersion: "TLSv1.2", ...(net.isIP(host) ? {} : { servername: host })
     });
     const timer = setTimeout(() => finish(clientError("CONNECT_FAILED")), timeoutMs);
     socket.once("secureConnect", () => {
@@ -149,6 +166,44 @@ function connectPinned({ host, port, spki, timeoutMs = CONNECT_TIMEOUT_MS }) {
   });
 }
 
+// The relay only forwards bytes: it is asked for the station by id and never answers for it. The pinned TLS to the
+// station runs inside the tunnel, so a relay that forwards to another key fails here before any request is sent.
+function connectViaRelay({ relay, agentId, spki, timeoutMs = CONNECT_TIMEOUT_MS, allowLoopback = false }) {
+  const [host, portText] = relay.split(":");
+  const port = Number(portText);
+  const plain = allowLoopback && (host === "localhost" || host.startsWith("127."));
+  return new Promise((resolve, reject) => {
+    let done = false;
+    const finish = (error, value) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (error) { raw.destroy(); reject(error); } else resolve(value);
+    };
+    const raw = plain ? net.connect({ host, port }) : tls.connect({ host, port, minVersion: "TLSv1.2", ...(net.isIP(host) ? {} : { servername: host }) });
+    const timer = setTimeout(() => finish(clientError("CONNECT_FAILED")), timeoutMs);
+    raw.on("error", () => finish(clientError("CONNECT_FAILED")));
+    raw.once(plain ? "connect" : "secureConnect", () => {
+      let head = Buffer.alloc(0);
+      const onData = chunk => {
+        head = Buffer.concat([head, chunk]);
+        const end = head.indexOf("\r\n\r\n");
+        if (end < 0) { if (head.length > 8192) finish(clientError("CONNECT_FAILED")); return; }
+        raw.off("data", onData);
+        const lines = head.subarray(0, end).toString("latin1").split("\r\n");
+        const upgraded = lines[0].startsWith("HTTP/1.1 101") && lines.some(line => /^upgrade:\s*radicodex-tunnel\/1$/i.test(line));
+        // Nothing may follow the head: the station speaks only after our ClientHello.
+        if (!upgraded || head.length > end + 4) { finish(clientError("CONNECT_FAILED")); return; }
+        clearTimeout(timer);
+        done = true;
+        connectPinned({ host, port, spki, timeoutMs, socket: raw }).then(resolve, reject);
+      };
+      raw.on("data", onData);
+      raw.write(`GET /connect/${agentId} HTTP/1.1\r\nHost: ${host}:${port}\r\nConnection: Upgrade\r\nUpgrade: ${RELAY_UPGRADE}\r\n\r\n`);
+    });
+  });
+}
+
 const hmac = (key, text) => crypto.createHmac("sha256", Buffer.from(key, "base64url")).update(text).digest();
 function sameText(a, b) {
   if (typeof a !== "string" || typeof b !== "string") return false;
@@ -159,7 +214,7 @@ function sameText(a, b) {
 
 // ---- the client ----
 
-function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now, allowLoopback = false, allowLocalhostOrigin = false, label = DEFAULT_LABEL }) {
+function createRemoteClient({ dir, keys, connect = connectPinned, connectRelay = args => connectViaRelay({ ...args, allowLoopback }), now = Date.now, allowLoopback = false, allowLocalhostOrigin = false, label = DEFAULT_LABEL }) {
   const stationsDir = path.join(dir, "stations");
   const sessions = new Map();
   let controlAgent = null;
@@ -185,6 +240,17 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
     }
   } catch { /* no file, or a damaged one */ }
 
+  // LAN first, with a short wait when a relay is saved; the relay only when the LAN host cannot be reached at all.
+  // A wrong key on the LAN is never retried through the relay.
+  async function reach(station) {
+    try {
+      return await connect({ host: station.host, port: station.port, spki: station.spki, ...(station.relay ? { timeoutMs: LAN_TIMEOUT_MS } : {}) });
+    } catch (error) {
+      if (!station.relay || error?.code !== "CONNECT_FAILED") throw error;
+    }
+    return connectRelay({ relay: station.relay, agentId: station.agentId, spki: station.spki });
+  }
+
   const fileOf = agentId => {
     if (typeof agentId !== "string" || !AGENT_ID.test(agentId)) throw clientError("STATION_MISSING");
     return path.join(stationsDir, `${agentId}.json`);
@@ -198,7 +264,7 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
     }
     const data = JSON.parse(text);
     if (data?.version !== 1 || data.agentId !== agentId || !validHost(data.host, allowLoopback) || !validPort(data.port) ||
-      !FIELD_PATTERNS.spki.test(data.spki)) throw new Error("damaged");
+      !FIELD_PATTERNS.spki.test(data.spki) || (data.relay !== undefined && parseRelay(data.relay) !== data.relay)) throw new Error("damaged");
     return data;
   }
 
@@ -209,7 +275,7 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
 
   // One request on a new pinned connection; the reply is read whole (JSON, bounded).
   async function call(station, method, route, { body, token } = {}) {
-    const socket = await connect({ host: station.host, port: station.port, spki: station.spki });
+    const socket = await reach(station);
     const text = body === undefined ? "" : JSON.stringify(body);
     const headers = { Host: `${station.host}:${station.port}`, Accept: "application/json", Connection: "close" };
     if (body !== undefined) { headers["Content-Type"] = "application/json"; headers["Content-Length"] = Buffer.byteLength(text); }
@@ -264,7 +330,7 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
       const shown = compareNumber(message, serverNonce);
       if (number !== shown) throw clientError("SERVER_PROOF_INVALID");
       saveStation({
-        version: 1, agentId, host: parsed.host, port: parsed.port, spki: parsed.spki, state: "pending",
+        version: 1, agentId, host: parsed.host, port: parsed.port, ...(parsed.relay ? { relay: parsed.relay } : {}), spki: parsed.spki, state: "pending",
         inviteId: parsed.inviteId, clientNonce, serverNonce, number: shown, addedAt: now()
       });
       return { agentId, number: shown };
@@ -308,6 +374,7 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
         const station = readStation(match[1]);
         result.push({
           agentId: station.agentId, host: station.host, port: station.port, state: station.state, addedAt: station.addedAt ?? 0, spki: station.spki,
+                    ...(station.relay ? { relay: station.relay } : {}),
           ...(station.state === "pending" ? { number: station.number } : {})
         });
       } catch {
@@ -332,6 +399,8 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
     const message = sessionMessage({ challenge, clientId: station.clientId, agentId: station.agentId, spki: station.spki });
     const opened = await call(station, "POST", "/api/v2/session", { body: { challenge, clientId: station.clientId, signature: keys.sign(station.agentId, message) } });
     const { token, expiresInMs } = opened.json ?? {};
+    // The agent answers the same 403 to every refused login; for a saved, active station that means this client was removed.
+    if (opened.status === 403) throw clientError("CLIENT_REVOKED");
     if (opened.status !== 200 || typeof token !== "string" || !Number.isFinite(expiresInMs)) throw clientError("SESSION_FAILED");
     return { token, expiresAt: now() + expiresInMs };
   }
@@ -348,21 +417,22 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
     if (valid && time < entry.expiresAt - RENEW_BEFORE_MS) return entry.token;
     if (!entry.renewing && time - entry.failedAt < RETRY_AFTER_MS) {
       if (valid) return entry.token;
-      throw clientError("SESSION_FAILED");
+      throw clientError(entry.failedCode ?? "SESSION_FAILED");
     }
     if (!entry.renewing) {
       entry.renewing = openSession(station).then(fresh => {
-        Object.assign(entry, fresh, { failedAt: -Infinity });
+        Object.assign(entry, fresh, { failedAt: -Infinity, failedCode: undefined });
         return fresh.token;
       }, error => {
         entry.failedAt = now();
-        throw ["PIN_MISMATCH", "CERT_INVALID"].includes(error?.code) ? error : clientError("SESSION_FAILED");
+        entry.failedCode = error?.code === "CLIENT_REVOKED" ? "CLIENT_REVOKED" : undefined;
+        throw ["PIN_MISMATCH", "CERT_INVALID", "CLIENT_REVOKED"].includes(error?.code) ? error : clientError("SESSION_FAILED");
       }).finally(() => { entry.renewing = null; });
     }
     try {
       return await entry.renewing;
     } catch (error) {
-      if (valid && now() < entry.expiresAt && !["PIN_MISMATCH", "CERT_INVALID"].includes(error.code)) return entry.token;
+      if (valid && now() < entry.expiresAt && !["PIN_MISMATCH", "CERT_INVALID", "CLIENT_REVOKED"].includes(error.code)) return entry.token;
       throw error;
     }
   }
@@ -376,7 +446,7 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
 
   async function open(agentId) {
     const station = readStation(agentId);
-    const socket = await connect({ host: station.host, port: station.port, spki: station.spki });
+    const socket = await reach(station);
     socket.destroy();
     await session(agentId);
     return { agentId };
@@ -389,7 +459,7 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
       return error?.code === "STATION_MISSING" && now() >= controlHeldUntil;
     }
     const token = await session(agentId);
-    const socket = await connect({ host: station.host, port: station.port, spki: station.spki });
+    const socket = await reach(station);
     return new Promise(resolve => {
       const request = http.request({
         method: "POST", path: "/api/v2/control/release", createConnection: () => socket,
@@ -507,7 +577,12 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
     if (isEvents && request.headers.authorization === undefined && params.getAll("token").length === 1) supplied = params.get("token");
     if (!localKey(supplied)) { send(response, 403, { error: "Not allowed" }); return; }
 
-    const upstreamPath = radioPath(parts, params);
+    let upstreamPath = radioPath(parts, params);
+    // A settings read names its item; only that parameter, checked, goes along with the radio.
+    if (upstreamPath && route === "GET /api/settings/value") {
+      const id = params.get("id") || "";
+      upstreamPath = /^[A-Za-z0-9:_.|[\]-]{1,80}$/.test(id) ? `${upstreamPath}${upstreamPath.includes("?") ? "&" : "?"}id=${encodeURIComponent(id)}` : null;
+    }
     if (!upstreamPath) { send(response, 400, { error: "Invalid radio" }); return; }
 
     let body = Buffer.alloc(0);
@@ -531,7 +606,7 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
     }
 
     let socket;
-    try { socket = await connect({ host: station.host, port: station.port, spki: station.spki }); } catch (error) {
+    try { socket = await reach(station); } catch (error) {
       send(response, 502, { error: MESSAGES[error.code] ?? "Agent not available", code: error.code });
       return;
     }
@@ -580,7 +655,7 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
     try {
       station = readStation(parts.agentId);
       token = await session(parts.agentId);
-      agent = await connect({ host: station.host, port: station.port, spki: station.spki });
+      agent = await reach(station);
     } catch { refuse(502); return; }
     // The browser may have gone while the session or the connection was opening: nothing is sent for it then.
     if (socket.destroyed) { agent.destroy(); return; }
@@ -639,7 +714,7 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
       local.once("close", () => { bridge.local = null; upstream?.destroy(); remote?.destroy(); });
       try {
         const token = await session(agentId);
-        remote = await connect({ host: station.host, port: station.port, spki: station.spki });
+        remote = await reach(station);
         if (local.destroyed) { remote.destroy(); return; }
         upstream = http.request({
           path: `/api/iq?radio=${encodeURIComponent(radio)}&mode=${mode}`,
@@ -675,4 +750,4 @@ function createRemoteClient({ dir, keys, connect = connectPinned, now = Date.now
   return { startIqBridge, stopIqBridge, parseLink: text => parseLink(text, { allowLoopback }), enroll, enrollState, list, updateAddress, remove, open, session, release, proxy, proxyUpgrade, controlAgent: () => controlAgent };
 }
 
-module.exports = { createRemoteClient, connectPinned, parseLink, validHost, PROXY_ROUTES, RENEW_BEFORE_MS, RETRY_AFTER_MS };
+module.exports = { createRemoteClient, connectPinned, connectViaRelay, parseLink, parseRelay, validHost, PROXY_ROUTES, RENEW_BEFORE_MS, RETRY_AFTER_MS };
