@@ -3196,8 +3196,8 @@ function createRemoteAgent(options = {}) {
           else send(captured, 503, { error: "No se ha confirmado la recepción. Se mantiene el control." });
         }
       } else await handleV2Command(request, captured, clientId, { stillValid, unauthorized, forbidden });
-    } catch {
-      log("Error interno al atender una llamada del central.");
+    } catch (error) {
+      log(`Error interno al atender una llamada del central (${error?.message || "sin detalle"}).`);
       send(captured, 500, { error: "Error interno." });
     }
     if (!finished) send(captured, 500, { error: "Error interno." });
@@ -3240,7 +3240,7 @@ function createRemoteAgent(options = {}) {
     else if (message.type === "tx-ftx" && message.radioId === radioId) ftxBegin(message);
     else if (message.type === "stop" && hasId) stopFromCentral(message).catch(() => {});
     else if (message.type === "confirm-rx" && hasId) confirmRxFromCentral(message).catch(() => {});
-    else if (message.type === "call" && hasId) radioCall(message).catch(() => log("Error interno al atender una llamada del central."));
+    else if (message.type === "call" && hasId) radioCall(message).catch(error => log(`Error interno al atender una llamada del central (${error?.message || "sin detalle"}).`));
   }
 
   // The central is gone: release what the agent keyed, send the stop, accept nothing more and leave. One 5 s deadline
