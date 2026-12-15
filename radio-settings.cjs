@@ -197,18 +197,36 @@ function isPendingName(name, rules) {
 }
 
 function ftx1Settings(rules = loadRules()) {
-  return loadFtx1Menu().map(item => {
+  return exMenuSettings(loadFtx1Menu(), rules, { source: "ftx1-menu.js; docs/FTX1-KNOWLEDGE.md", verified: true });
+}
+
+// Yaesu newCAT EX menus generated from each radio's CAT manual (scripts/build-yaesu-ex-menus.cjs).
+const exMenus = new Map();
+function loadExMenu(file) {
+  if (!exMenus.has(file)) {
+    const data = JSON.parse(fs.readFileSync(path.join(__dirname, file), "utf8"));
+    if (data.format !== "radicodex-yaesu-ex-menu" || data.version !== 1 || !Array.isArray(data.items)) throw new Error(`EX menu ${file} not recognized`);
+    exMenus.set(file, data);
+  }
+  return exMenus.get(file);
+}
+
+// One EX menu map to settings. `verified: false` (no bench check on that radio yet) keeps every item read-only.
+function exMenuSettings(menu, rules, { source, verified }) {
+  return menu.map(item => {
     const key = `EX${item.p1}${item.p2}${item.p3}`;
     const base = {
       id: `ex-${item.p1}${item.p2}${item.p3}`, label: item.name, group: item.group, type: item.options ? "enum" : item.kind,
-      digits: item.digits, read: `${key};`, write: `${key}<value>;`, source: "ftx1-menu.js; docs/FTX1-KNOWLEDGE.md", risk: "low",
-      writable: false, readOnlyReason: null, ...(rules.ftx1Classes && rules.ftx1Classes[key] ? { class: rules.ftx1Classes[key] } : {})
+      digits: item.digits, read: `${key};`, write: `${key}<value>;`, source, risk: "low", writable: false, readOnlyReason: null,
+      ...(verified && rules.ftx1Classes && rules.ftx1Classes[key] ? { class: rules.ftx1Classes[key] }
+        : verified ? {} : { class: classifyLabel(item.name, rules, { exclusion: Boolean(classifyExclusion(item.name, rules, key)) }) })
     };
     const range = parseRange(item);
     if (range) Object.assign(base, range);
     const excluded = classifyExclusion(item.name, rules, key);
     if (excluded) return { ...base, risk: excluded.scope, exclusion: excluded.id, readOnlyReason: excluded.reason };
     if (item.readOnly) return { ...base, readOnlyReason: "Read-only in the FTX-1 menu map." };
+    if (!verified) return { ...base, readOnlyReason: "Read-only until this menu map is checked on the radio." };
     if (item.kind === "text") return { ...base, readOnlyReason: "Text items are not written remotely." };
     if (isPendingName(item.name, rules) || rules.pendingKeys.includes(key)) return { ...base, pending: true, readOnlyReason: rules.pendingReason };
     if (!range) return { ...base, pending: true, readOnlyReason: `${PENDING}: no sourced range in the manual text.` };
@@ -224,6 +242,9 @@ function familyOf(radioId, rules = loadRules()) {
   for (const rule of rules.rules) if (new RegExp(rule.match).test(id)) return rule.family;
   return "none";
 }
+
+// Families whose settings are a Yaesu EX menu map, read with "EX<p1p2p3>;".
+const isExMenuFamily = (family, rules = loadRules()) => family === "ftx1-menu" || Boolean(rules.families[family]?.exMenu);
 
 function parseOpts(text) {
   return text.split("|").map(part => {
@@ -264,6 +285,10 @@ function familySettingsRaw(family, rules) {
   if (family === "ftx1-menu") return ftx1Settings(rules);
   const def = rules.families[family];
   if (!def) return [];
+  if (def.exMenu) {
+    const menu = loadExMenu(def.exMenu);
+    return [...exMenuSettings(menu.items, rules, { source: menu.source, verified: false }), ...(def.extends ? familySettingsRaw(def.extends, rules) : [])];
+  }
   if (def.civSettings) return civSettings(def, rules);
   return (def.settings || []).map(entry => ({
     risk: "low", source: def.source, writable: false, readOnlyReason: entry.readOnlyReason || `${PENDING}: write command or range not in the repo sources.`,
@@ -470,5 +495,5 @@ function createSettingsService(options) {
 
 module.exports = {
   OPERATOR_ROLE, PENDING, EX_RAW_MATCHER, loadRules, ftx1Settings, familySettings, familyOf, parseRange, classifyExclusion, settingClass, settingsRefusal, SETTING_CLASSES, FRONT_CLASS, frontPanelSettings, hamlibCodec,
-  classifyLabel, powerCommand, powerSetting, PC_RANGE, supportMatrix, describeRadio, loadCatalogRadios, encodeValue, parseReply, civCodec, EX_CODEC, createSettingsService
+  classifyLabel, isExMenuFamily, powerCommand, powerSetting, PC_RANGE, supportMatrix, describeRadio, loadCatalogRadios, encodeValue, parseReply, civCodec, EX_CODEC, createSettingsService
 };

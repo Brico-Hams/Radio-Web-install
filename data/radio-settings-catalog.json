@@ -429,6 +429,9 @@
     "ftx1-menu": {"mode": "cat-menu", "live": ["node", "python"], "link": "CAT Yaesu newCAT (EX menu) 38400 8N1", "source": "ftx1-menu.js (CAT Operation Reference Manual, Table 3); ftx1-core.js menuReadCommand/menuWriteCommand; docs/FTX1-KNOWLEDGE.md"},
     "ic7300-civ": {"mode": "cat-dedicated", "link": "CI-V USB 19200 (addr 0x94)", "source": "remote-station/bricoham_remote_station/drivers/icom_civ.py (14 0A RF power, 1C 01 tuner)",
       "settings": [{"id": "ic7300.rf-power", "label": "RF power", "type": "number", "min": 0, "max": 255, "unit": "CAT position", "read": "14 0A", "readOnlyReason": "Dedicated config-gated control (--radio-settings-config).", "class": "power"}]},
+    "ft710-menu": {"mode": "cat-menu", "live": ["node"], "exMenu": "data/yaesu-ex-menus/ft-710.json", "extends": "yaesu-newcat-read", "link": "CAT Yaesu newCAT (EX menu) USB 38400", "source": "data/yaesu-ex-menus/ft-710.json (FT-710 CAT manual, Table 2); read-only until checked on the radio"},
+    "ftdx10-menu": {"mode": "cat-menu", "live": ["node"], "exMenu": "data/yaesu-ex-menus/ftdx10.json", "extends": "yaesu-newcat-read", "link": "CAT Yaesu newCAT (EX menu) USB 38400", "source": "data/yaesu-ex-menus/ftdx10.json (FTDX10 CAT manual, Table 2); read-only until checked on the radio"},
+    "ftdx101-menu": {"mode": "cat-menu", "live": ["node"], "exMenu": "data/yaesu-ex-menus/ftdx101.json", "extends": "yaesu-newcat-read", "link": "CAT Yaesu newCAT (EX menu) USB 38400", "source": "data/yaesu-ex-menus/ftdx101.json (FTDX101MP/D CAT manual, Table 2); read-only until checked on the radio"},
     "yaesu-newcat-read": {"mode": "cat-read", "link": "CAT Yaesu newCAT USB 38400", "source": "remote-station/bricoham_remote_station/drivers/yaesu_cat.py",
       "settings": [
         {"id": "yaesu.power", "label": "Power", "type": "number", "read": "PC;", "class": "power"},
@@ -523,7 +526,9 @@
     {"match": "^qrplabs-qmx$", "family": "qmx-mm"},
     {"match": "^icom-ic-7300$", "family": "ic7300-civ"},
     {"match": "^icom-ic-705$", "family": "ic705-civ"},
-    {"match": "^yaesu-(ft-710|ftdx10|ftdx101d|ftdx101mp)$", "family": "yaesu-newcat-read"},
+    {"match": "^yaesu-ft-710$", "family": "ft710-menu"},
+    {"match": "^yaesu-ftdx10$", "family": "ftdx10-menu"},
+    {"match": "^yaesu-ftdx101(d|mp)$", "family": "ftdx101-menu"},
     {"match": ".*", "family": "none"}
   ],
   "extraRadios": [
