@@ -581,7 +581,7 @@ function createRemoteClient({ dir, keys, connect = connectPinned, connectRelay =
     // A settings read names its item; only that parameter, checked, goes along with the radio.
     if (upstreamPath && route === "GET /api/settings/value") {
       const id = params.get("id") || "";
-      upstreamPath = /^[A-Za-z0-9:_.-]{1,80}$/.test(id) ? `${upstreamPath}${upstreamPath.includes("?") ? "&" : "?"}id=${encodeURIComponent(id)}` : null;
+      upstreamPath = /^[A-Za-z0-9:_.|[\]-]{1,80}$/.test(id) ? `${upstreamPath}${upstreamPath.includes("?") ? "&" : "?"}id=${encodeURIComponent(id)}` : null;
     }
     if (!upstreamPath) { send(response, 400, { error: "Invalid radio" }); return; }
 

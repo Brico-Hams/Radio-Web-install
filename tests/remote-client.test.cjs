@@ -481,6 +481,10 @@ test("the proxy forwards the Radio tab settings routes, keeps only a checked ite
   assert.match(value.json.url, /radio=ftx-1/);
   assert.match(value.json.url, /id=hl%3AL%3AAF/);
   assert.equal((await local("GET", `/remote-client/${id}/api/settings/value?id=bad%20id&radio=ftx-1`, { key })).status, 400);
+  // QMX menu ids carry the index path: "|" and a band column "[n]".
+  const qmxValue = await local("GET", `/remote-client/${id}/api/settings/value?id=${encodeURIComponent("mm-3|0[2]")}&radio=ftx-1`, { key });
+  assert.equal(qmxValue.status, 200);
+  assert.match(qmxValue.json.url, /id=mm-3%7C0%5B2%5D/);
   const write = await local("POST", `/remote-client/${id}/api/settings?radio=ftx-1`, { key, body: { id: "hl:L:AF", value: "0.5" } });
   assert.equal(write.status, 403);
   assert.equal(write.json.error, "Toma el control del equipo para cambiar ajustes.");
