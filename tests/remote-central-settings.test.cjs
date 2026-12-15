@@ -34,10 +34,11 @@ test("settings list is proxied for listen permission; writes are refused without
     const listed = await env.get("/api/settings?radio=s1r1", env.a);
     assert.equal(listed.status, 200, JSON.stringify(listed.json));
     assert.ok(Array.isArray(listed.json.settings));
-    // Not holding the radio: refused before the agent writes anything.
+    // Another client holds the radio: refused before the agent writes anything.
+    assert.equal((await env.claim(env.b, "s1r1")).status, 200);
     const anyId = listed.json.settings[0]?.id ?? "hl:L:AF";
     const refused = await write(env, env.a, { id: anyId, value: "0.5" });
-    assert.ok([403, 404].includes(refused.status), JSON.stringify(refused.json));
+    assert.ok([403, 409].includes(refused.status), JSON.stringify(refused.json));
     assert.equal((await write(env, env.a, { id: anyId })).status, 400);
     assert.equal((await write(env, env.a, { id: anyId, value: "1", extra: 1 })).status, 400);
     const dir = path.join(env.dir, "audit");
@@ -48,14 +49,14 @@ test("settings list is proxied for listen permission; writes are refused without
   } finally { await env.cleanup(); }
 });
 
-test("the holder writes an rx item; never items and writes while the radio transmits are refused with nothing written", LIMIT, async () => {
+test("a write takes a free radio's control; never items and writes while the radio transmits are refused with nothing written", LIMIT, async () => {
   const env = await startCentral({ permission: CAN });
   try {
-    assert.equal((await env.claim(env.a, "s1r1")).status, 200);
     const ok = await write(env, env.a, { id: "hl:L:AF", value: "0.5" });
     assert.equal(ok.status, 200, JSON.stringify(ok.json));
     assert.ok(env.radio("s1r1").log.includes("L AF 0.5"));
-    assert.equal((await write(env, env.b, { id: "hl:L:AF", value: "0.4" })).status, 403);
+    assert.equal(env.central.control.holder("s1r1")?.clientId, env.a.id);
+    assert.equal((await write(env, env.b, { id: "hl:L:AF", value: "0.4" })).status, 409);
     assert.equal((await write(env, env.a, { id: "hl:U:TUNER", value: "1" })).status, 403);
     assert.equal((await write(env, env.a, { id: "hl:L:RFPOWER", value: "0.1" })).status, 403);
     assert.ok(!env.radio("s1r1").log.some(line => /^U TUNER|^L RFPOWER|^L AF 0\.4/.test(line)));

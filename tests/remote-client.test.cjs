@@ -465,7 +465,7 @@ test("the proxy forwards the FT8 send and the rotor read, and the FT8 send takes
   assert.equal(rotor.json.error, "rotor_not_configured");
 });
 
-test("the proxy forwards the Radio tab settings routes, keeps only a checked item id, and a settings write does not take control", async t => {
+test("the proxy forwards the Radio tab settings routes, keeps only a checked item id, and a settings write takes control like a command", async t => {
   const agent = await fakeAgent(t, {
     ...sessionRoutes(),
     "GET /api/settings": (request, body, response) => json(response, 200, { settings: [] }),
@@ -484,10 +484,10 @@ test("the proxy forwards the Radio tab settings routes, keeps only a checked ite
   const write = await local("POST", `/remote-client/${id}/api/settings?radio=ftx-1`, { key, body: { id: "hl:L:AF", value: "0.5" } });
   assert.equal(write.status, 403);
   assert.equal(write.json.error, "Toma el control del equipo para cambiar ajustes.");
-  // Not a control order: a command to another agent is not blocked by it.
+  // A control order: the first agent has not confirmed a release, so a command to another agent is refused.
   const other = await fakeAgent(t, { ...sessionRoutes(), "POST /api/cmd": (request, body, response) => json(response, 200, { ok: true }) });
   const idOther = saveActive(client, keys, dir, other);
-  assert.equal((await local("POST", `/remote-client/${idOther}/api/cmd`, { key, body: { cmd: "freq", value: 7_100_000 } })).status, 200);
+  assert.equal((await local("POST", `/remote-client/${idOther}/api/cmd`, { key, body: { cmd: "freq", value: 7_100_000 } })).status, 409);
 });
 
 test("an events stream through the proxy stays open for a minute with its keep-alives", { timeout: 120_000 }, async t => {

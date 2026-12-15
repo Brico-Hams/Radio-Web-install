@@ -1865,6 +1865,10 @@ function createCentral(options = {}) {
     if (!item) { audit("refused", { reason: "unknown" }); send(response, 404, { error: "Ajuste no encontrado." }); return; }
     const cls = radioSettings.settingClass(item);
     const permission = permissionOf(clientId, radioId);
+    // Like a command or an FT8 send, a settings change is the operator's order: it takes the control when nobody holds it.
+    if (cls !== "never" && permission?.listen === true && permission.control === true && control.holder(radioId)?.clientId !== clientId && !claimFor(clientId, radioId).ok) {
+      audit("refused", { class: cls, reason: "held" }); send(response, 409, { error: "Otro operador tiene el control." }); return;
+    }
     const limits = [permission?.maxPowerW, ratedPowerOf(radioId)].filter(Number.isFinite);
     const refusal = radioSettings.settingsRefusal({
       holder: control.holder(radioId)?.clientId === clientId, permission, txEnabled: reservedFields(radioId).adminTxEnabled === true, cls,

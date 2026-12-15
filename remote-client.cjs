@@ -44,7 +44,7 @@ const PROXY_ROUTES = Object.freeze(new Set([
   "GET /api/settings", "GET /api/settings/value", "POST /api/settings"
 ]));
 // Orders that take a radio: before one goes to another agent, the previous agent must confirm the release.
-const CONTROL_ROUTES = Object.freeze(new Set(["POST /api/cmd", "POST /api/rotor", "POST /api/devices/cmd", "POST /api/ftx/tx"]));
+const CONTROL_ROUTES = Object.freeze(new Set(["POST /api/cmd", "POST /api/rotor", "POST /api/devices/cmd", "POST /api/ftx/tx", "POST /api/settings"]));
 
 const MESSAGES = Object.freeze({
   LINK_INVALID: "The pairing link is not valid",
