@@ -54,3 +54,25 @@ Opción: registro de TX en un archivo propio rotativo.
 - Al regenerar la ayuda quedaron ~200 archivos `ayuda-*.html` y `F4HWN-PRESETS.md` marcados como modificados solo por finales
   de línea (sin cambios de contenido); no se han incluido en ningún commit.
 - `android/local.properties` (ignorado por git) apunta al SDK local para poder compilar.
+
+## Menús de radio en remoto (15-12, tarde)
+
+Encargo del propietario: «Activar los menús de todas las radios soportadas».
+
+- **Perfiles asignados** en `station-test/remote-station.json` (copia previa en `remote-station.json.bak-before-profiles`):
+  `ftx-1` → Yaesu FTX-1, `qrplabs-qmx` → QMX, `trusdx` → (tr)uSDX. Con el perfil, el FTX-1 usa los comandos CAT del
+  catálogo (también la sintonía ATAS por `AC`).
+- **FTX-1:** menú EX activo en banco. Hay 414 ajustes, 161 editables (157 del menú EX y 4 del panel frontal), y las lecturas
+  en vivo funcionan.
+- **QMX / QMX+:** el menú se lee de la propia radio con `MM`/`ML` (manual CAT QMX fw 1_04_003).
+  - En banco: 541 ajustes, 61 editables (recepción y manipulador). «System config», calibración, textos, máscaras y la
+    tabla de bandas son de solo lectura.
+  - Escritura real: «Mute at min. vol.» NO → YES → NO, con copia previa, relectura y auditoría.
+  - Rechazos comprobados: un ajuste «never» y uno de TX con la TX del QMX desactivada.
+- **(tr)uSDX:** su CAT (subconjunto TS-480) no tiene menú; solo el panel frontal de Hamlib.
+- **MD9600:** radio de codeplug, no CAT, y sigue inalcanzable en la red.
+- **Resto del catálogo** (Yaesu newCAT, Kenwood, Elecraft, Flex; Icom pendiente de aceptar las condiciones):
+  - es la tarea 9 del plan;
+  - hace falta un catálogo por familia sacado del manual CAT, y el texto de las tablas sale desordenado del PDF;
+  - sin una radio de cada familia no se puede verificar la dirección de cada ajuste, así que siguen en solo lectura.
+- Ninguna transmisión. Ningún push.
