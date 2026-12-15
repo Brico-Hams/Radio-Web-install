@@ -167,7 +167,16 @@ function civSettings(def, rules) {
   });
 }
 
+// Class never (keying, power limits, unknown) is never written remotely, whatever the source map says.
+const neverWritable = setting => (setting.class === "never" && setting.writable
+  ? { ...setting, writable: false, readOnlyReason: "Not changed remotely." }
+  : setting);
+
 function familySettings(family, rules = loadRules()) {
+  return familySettingsRaw(family, rules).map(neverWritable);
+}
+
+function familySettingsRaw(family, rules) {
   if (family === "ftx1-menu") return ftx1Settings(rules);
   const def = rules.families[family];
   if (def.civSettings) return civSettings(def, rules);
@@ -334,7 +343,7 @@ function createSettingsService(options) {
       const setting = findSetting(id);
       if (!setting) return fail(404, "Unknown setting.");
       // Defence in depth: a hard-excluded item is refused even if a catalog bug marked it writable.
-      if (!setting.writable || setting.exclusion || (!setting.civ && !setting.hamlib && classifyExclusion(setting.label || "", loadRules(), setting.read ? setting.read.slice(0, 8) : ""))) { record("refused", { id, reason: "read-only" }); return fail(403, setting.readOnlyReason || "Read-only setting.", { id }); }
+      if (!setting.writable || setting.class === "never" || setting.exclusion || (!setting.civ && !setting.hamlib && classifyExclusion(setting.label || "", loadRules(), setting.read ? setting.read.slice(0, 8) : ""))) { record("refused", { id, reason: "read-only" }); return fail(403, setting.readOnlyReason || "Read-only setting.", { id }); }
       if (busy) return fail(409, "Another settings write is in progress.");
       const time = now();
       if (time - lastWriteAt < minIntervalMs) return fail(429, "Settings writes are rate limited.");

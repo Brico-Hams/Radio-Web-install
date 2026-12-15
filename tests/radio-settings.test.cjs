@@ -413,3 +413,19 @@ test("hamlib level write: backup, write, read back through the Hamlib codec", as
   assert.deepEqual([result.status, result.body.backup, result.body.value], [200, "0.2", "0.7"]);
   assert.deepEqual(sent, ["l AF", "L AF 0.7", "l AF"]);
 });
+
+test("no catalog item of class never is writable, and the service refuses a never item even if marked writable", async () => {
+  for (const family of ["ftx1-menu", "ic705-civ", "ic7300-civ", "yaesu-newcat-read"]) {
+    const bad = settings.familySettings(family).filter(item => item.class === "never" && item.writable);
+    assert.deepEqual(bad.map(item => item.label), [], family);
+  }
+  const sent = [];
+  const service = settings.createSettingsService({
+    settings: [{ id: "x", label: "CW AUTO MODE", class: "never", writable: true, type: "enum", options: [{ value: "1", label: "ON" }], read: "EX010101;", write: "EX010101<value>;" }],
+    send: async command => { sent.push(command); return "EX0101011;"; },
+    isTransmitting: () => false
+  });
+  const result = await service.write("x", "1", { role: settings.OPERATOR_ROLE });
+  assert.equal(result.status, 403);
+  assert.deepEqual(sent, []);
+});

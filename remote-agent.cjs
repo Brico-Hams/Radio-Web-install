@@ -626,6 +626,7 @@ function createRemoteAgent(options = {}) {
       rawAllow: catAllowList(profileCat),
       rawMatchers: radioSettings.familyOf(options.radioId || "") === "ftx1-menu" && cat ? [radioSettings.EX_RAW_MATCHER] : [],
       rawIdleMs: options.rawIdleMs,
+      isTransmitting: () => (client.connected ? Boolean(rig.ptt || agentTx || tune || swrTripped) : null),
       // Last check, when each command is written: in v2, only known receive commands and stops do not need the gate.
       authorize: v2 ? line => { if (!isReceiveLine(line, profileCat) && !isFtx1MenuRead(line)) assertTx(); } : null
     }));
@@ -676,13 +677,13 @@ function createRemoteAgent(options = {}) {
         : radioSettings.familySettings(settingsFamily).map(setting => ({ ...setting, writable: false })))
     ],
     send: async (command, opts) => {
-      // Menu settings can change VOX or keying, so in v2 writing them needs the gate too.
-      if (!opts.read) assertTx();
-      if (/^[lLuU] [A-Z0-9_]+/.test(command)) {
-        const reply = await client.send(command, { read: Boolean(opts.read), timeoutMs: opts.timeoutMs || 2000 });
-        return opts.read ? reply : null;
+      // Writes use the narrow settings path: it never opens the TX gate and refuses keying lines and TX.
+      if (opts.read) {
+        if (/^[lLuU] [A-Z0-9_]+/.test(command)) return client.send(command, { read: true, timeoutMs: opts.timeoutMs || 2000 });
+        return client.sendRaw(command, { ...opts, timeoutMs: opts.timeoutMs || 2000, abandon: true });
       }
-      return client.sendRaw(command, { ...opts, timeoutMs: opts.timeoutMs || 2000, abandon: Boolean(opts.read) });
+      await client.sendSetting(command, { approved: command, timeoutMs: opts.timeoutMs || 2000 });
+      return null;
     },
     isTransmitting: () => (client.connected ? Boolean(rig.ptt || agentTx || tune || swrTripped) : null),
     now, log

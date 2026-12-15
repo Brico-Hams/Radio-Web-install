@@ -856,3 +856,21 @@ test("v2 agent with radioId \"ftx-1\" serves live menu reads", async t => {
   assert.equal((await env.agent.settings.read("hl:L:RFPOWER")).status, 200);
   assert.equal(env.agent.settings.list().find(entry => entry.id === "hl:L:RFPOWER").writable, false);
 });
+
+test("settings write goes through the narrow path: no TX gate, refused while transmitting, RF power refused", async t => {
+  const ftx = ftx1();
+  const env = await setup(t, { radioId: "ftx-1", radio: ftx, radioCat: ftx.cat, radioScope: ftx.scope });
+  const operator = { role: require("../radio-settings.cjs").OPERATOR_ROLE };
+  const written = await env.agent.settings.write("hl:L:AF", 0.3, operator);
+  assert.equal(written.status, 200, JSON.stringify(written.body));
+  assert.equal(env.rig.levels.AF, 0.3);
+  assert.deepEqual(keyingLines(env.rig), []);
+  await sleep(1100);
+  assert.equal((await env.agent.settings.write("hl:L:RFPOWER", 0.2, operator)).status, 403);
+  assert.equal(env.rig.levels.RFPOWER, 0.4);
+  env.rig.ptt = 1;
+  await waitFor(() => env.agent.snapshot("").ptt === true);
+  const before = env.rig.log.length;
+  assert.equal((await env.agent.settings.write("hl:L:AF", 0.6, operator)).status, 409);
+  assert.equal(env.rig.log.slice(before).some(line => /^L AF/.test(line)), false);
+});
