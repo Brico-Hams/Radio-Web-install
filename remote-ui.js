@@ -1686,7 +1686,7 @@
   function settingValueText(setting, value) {
     if (value === null || value === undefined) return "";
     const option = setting.options?.find(item => item.value === value);
-    return option ? `${value} (${option.label})` : value;
+    return option && option.label !== value ? `${value} (${option.label})` : value;
   }
 
   function settingRange(setting) {
@@ -1722,7 +1722,7 @@
       let input;
       if (setting.options) {
         input = document.createElement("select");
-        for (const option of setting.options) input.append(new Option(`${option.value} · ${option.label}`, option.value));
+        for (const option of setting.options) input.append(new Option(option.label === option.value ? option.value : `${option.value} · ${option.label}`, option.value));
       } else {
         input = document.createElement("input");
         input.type = "number";
@@ -1758,7 +1758,7 @@
     settingsView.outputs.clear();
     list.replaceChildren(...matches.slice(0, SETTINGS_ROWS).map(settingRow));
     const writable = settingsView.list.filter(setting => setting.writable).length;
-    setText($("settings-summary"), settingsView.list.length ? `${settingsView.list.length} · ${writable}` : "");
+    setText($("settings-summary"), settingsView.list.length ? `${settingsView.list.length} ajustes · ${writable} editables` : "");
     setText($("settings-note"), matches.length > SETTINGS_ROWS ? `${SETTINGS_ROWS} / ${matches.length}` : "");
   }
 
