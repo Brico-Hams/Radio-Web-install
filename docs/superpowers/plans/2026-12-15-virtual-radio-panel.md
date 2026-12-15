@@ -143,6 +143,25 @@
 - [ ] **Step 2: Run** → FAIL. **Step 3: Implement.** **Step 4: Run** → PASS; `npm test` → 0 fail.
 - [ ] **Step 5: Commit** `feat(admin): per-radio accessories with migration`.
 
+
+### Task 7b: Rotor profile catalog (owner request 2026-12-15)
+
+**Files:**
+- Create: `data/rotor-profiles-catalog.json`; Modify: `data/remote-station-catalog.json` (`rotors` keeps working, now generated from / pointing to profiles), `remote-station.cjs` (`findRotor` reads profiles), `remote-admin-ui.js` (rotor picker per antenna resource), `ui-translations.js`
+- Test: `tests/rotor-profiles.test.cjs` (new), `tests/remote-station.test.cjs`
+- Spec: `docs/rotors/FUENTES-ROTORES.md`; model list `docs/rotors/hamlib-4.7.2-rotctld-list.txt`
+
+**Interfaces:**
+- Produces: profile `{ id, maker, model, variant, axes: "az"|"el"|"azel", controller, interface, protocol: "gs232a"|"gs232b"|"easycomm1|2|3"|"dcu1"|"rt21"|"rotorez"|"spid-rot1prog"|"spid-rot2prog"|"prosistel"|…, hamlibModel, serial: { baud }, sensor: "pot"|"encoder"|"pulse"|"compass"|"none", ranges: { azMin, azMax, elMin, elMax, overlapDeg }, drive: "ac"|"dc"|"stepper"|"unknown", capabilities: { goto, stop, park, position }, evidence: "documented"|"bench"|"validated", sources: [..], notes_es }`.
+- Rules: `sensor: "none"` → `capabilities.goto=false, park=false`; every Hamlib rotor model in the list gets one generic profile (evidence `documented`, status from Hamlib Stable/Untested); owner's rotors (G-250, G-450 variant unknown, HAM IV, KR-500A) get profiles with `motionEnabled` forced false until `evidence` is `bench` or better; no profile is `validated` without a bench record.
+
+- [ ] Tests: `every Hamlib rotctld model has a profile with its hamlibModel`; `no profile without sensor allows goto`; `owner rotors default to motion disabled`; `legacy rotor ids still resolve`; `rotctld args built from a profile`.
+- [ ] Implement, run, `npm test` 0 fail, commit `feat(rotors): rotor profile catalog with evidence levels`.
+
+### Task 9: Layer-2 menu catalogs for every supported family
+
+Per family, a catalog section in `data/radio-settings-catalog.json` built from the official reference text in `.local/cat-refs-text/` (local, git-excluded; never copy prose, only mnemonics, ranges, labels and the document/section cited), each item with explicit `class` (Task 1 rules), plus codec support in `radio-settings.cjs`. Families in this order: Yaesu newCAT `EX` (FT-710, FT-991/A, FTDX10, FTDX101, FT-891, FTDX3000/1200/5000/9000, FT-950, FT-2000, FT-450/D); Kenwood (TS-890S, TS-990S); Elecraft (K3S/K3/KX3/KX2, K4); QRP Labs (QMX/QMX+, QDX, QCX); (tr)uSDX; FlexRadio (CAT guide). Icom CI-V waits for the owner's acceptance of Icom's download terms; Kenwood TS-590/TH-D74/D75 and Xiegu wait for a reference. One Copilot task per family; tests: `every <family> item has class`, `keying/power-output items are never`, `codec round-trips a sample from the reference`.
+
 ### Task 8: Bench verification (Claude, owner's radios)
 
 - [ ] FTX-1: read 10 menu items and front panel; write one `rx` item (AGC) and restore; power 10 W → 5 W → 10 W with `PC` read-back; check refused write above limit. QMX+/truSDX: front panel read + one `rx` write.
