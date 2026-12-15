@@ -100,6 +100,14 @@ Encargo del propietario: «Activar los menús de todas las radios soportadas».
   - el central pasa los accesorios a cada agente de radio, y el antiguo `remote-agent.json` solo vale para la radio que nombra:
     - `tunerKind: atas` pasa a sintonizador ATAS con antena dinámica;
   - cambiar los accesorios desde el administrador desactiva la TX de esa radio hasta que el propietario la vuelva a activar.
-  - **Pendiente:** formulario en la página de administración (hoy solo por la API) y mover el rotor de la estación al recurso de antena.
-- **Tarea 9 (menús Yaesu newCAT, Kenwood, Elecraft…):** queda para después de la entrega, como fija el plan («Fase 2»).
-  Ninguna de las radios del banco es de esas familias.
+  - el formulario de cada radio en la página de administración tiene ya la sección «Accesorios»: solo ofrece los equipos que encajan con el modelo y conserva los datos de enlace del amplificador (commit f08b387a).
+  - **Pendiente:** mover el rotor de la estación al recurso de antena.
+- **Tarea 9 (menús EX de Yaesu newCAT, solo lectura):**
+  - FT-710 (296 ajustes), FTDX10 (197) y FTDX101MP/D (193), sacados de la tabla «MENU Chart» de cada manual CAT con `scripts/build-yaesu-ex-menus.cjs`;
+  - el generador rechaza huecos, duplicados y filas sin número de dígitos; los manuales siguen fuera de git y el catálogo solo guarda números de menú, etiquetas, rangos y dígitos;
+  - todos los ajustes son de solo lectura hasta comprobar el mapa en una radio de cada modelo; potencia máxima, TX INHIBIT y EMERGENCY quedan siempre en «never»;
+  - el agente lee en vivo los menús EX de esas familias (solo lectura);
+  - Kenwood, Elecraft y el resto de Yaesu siguen para la fase 2. Ninguna radio del banco es de estas familias, así que esto no se ha probado en una radio real.
+- **Tarea 8 (banco):**
+  - hecho: lectura de menús del FTX-1, ajustes del QMX/QMX+ y escritura `rx` desde Android;
+  - pendiente con el titular presente: potencia 10 W → 5 W → 10 W en el FTX-1 con lectura `PC`, rechazo por encima del límite, y escritura de un ajuste `rx` (AGC) en el FTX-1 y en el truSDX. La estación de pruebas está parada a petición del titular.

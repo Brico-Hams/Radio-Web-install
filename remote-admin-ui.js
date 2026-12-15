@@ -18,6 +18,8 @@
   let editingRadio = false;
   let savingRadio = false;
   let radioProfiles = [];
+  let accessoryDevices = [];
+  let savedAccessories = null;
   const radioStateLabels = { rx: "CAT en recepción", tx: "En transmisión", offline: "Sin conexión", blocked: "Bloqueada", unknown: "Estado sin confirmar" };
 
   // Fixed Spanish texts (translated by ui-i18n.js); the server's own messages are never shown.
@@ -198,6 +200,7 @@
     }
     const config = await api("GET", "/api/admin/radio-config");
     radioProfiles = config.profiles;
+    accessoryDevices = config.accessoryDevices || [];
     const baudSelect = $("radio-baud");
     const baudValue = baudSelect.value;
     baudSelect.replaceChildren(el("option", "Valor del perfil", { value: "" }),
@@ -494,6 +497,32 @@
     ].filter(Boolean).join(" / ") : "";
   }
 
+  // Only the devices that fit the chosen model; an unknown saved device stays listed so it is never dropped silently.
+  function renderAccessories(profileId) {
+    for (const [kind, id] of [["tuner", "radio-tuner"], ["amplifier", "radio-amplifier"]]) {
+      const saved = savedAccessories?.[kind]?.device || "";
+      const fitting = accessoryDevices.filter(device => device.kind === kind && (!device.fits || device.fits.includes(profileId)));
+      const options = [el("option", "Ninguno", { value: "" }),
+        ...fitting.map(device => el("option", device.maker + " " + device.model + (device.driver ? "" : " (sin control remoto)"), { value: device.id, translate: "no" }))];
+      if (saved && !fitting.some(device => device.id === saved)) options.push(el("option", saved, { value: saved, translate: "no" }));
+      $(id).replaceChildren(...options);
+      $(id).value = saved;
+    }
+  }
+
+  function accessoriesInput() {
+    const watts = id => ($(id).value ? Number($(id).value) : undefined);
+    const keep = savedAccessories?.amplifier || {};
+    const amplifier = { ...(keep.operateAllowed ? { operateAllowed: true } : {}) };
+    for (const key of ["host", "port", "model"]) if (keep[key] !== undefined) amplifier[key] = keep[key];
+    if ($("radio-amplifier").value) amplifier.device = $("radio-amplifier").value;
+    if (watts("radio-amplifier-watts") !== undefined) amplifier.outputW = watts("radio-amplifier-watts");
+    const tuner = {};
+    if ($("radio-tuner").value) tuner.device = $("radio-tuner").value;
+    if (watts("radio-tuner-watts") !== undefined) tuner.ratedPowerW = watts("radio-tuner-watts");
+    return { antenna: { kind: $("radio-antenna").value || "fixed" }, tuner, amplifier };
+  }
+
   function selectRadio(stationId, radioId, connection) {
     editingRadio = Boolean(radioId);
     $("radio-probe-result").textContent = "";
@@ -517,6 +546,11 @@
     $("radio-spectrum-port").value = connection?.sdrangelSpectrumPort || "";
     $("radio-spectrum-offset").value = connection?.sdrangelRfOffsetHz ?? "";
     $("radio-sdrpp").checked = connection?.sdrppServer === true;
+    savedAccessories = connection?.accessories || null;
+    $("radio-antenna").value = savedAccessories?.antenna?.kind || "fixed";
+    $("radio-tuner-watts").value = savedAccessories?.tuner?.ratedPowerW ?? "";
+    $("radio-amplifier-watts").value = savedAccessories?.amplifier?.outputW ?? "";
+    renderAccessories(profile?.id || "");
     renderRadioTransport();
     (editingRadio ? $("radio-profile") : $("radio-id")).focus();
   }
@@ -589,6 +623,7 @@
     });
     $("radio-profile").addEventListener("change", () => {
       $("radio-baud").value = radioProfiles.find(entry => entry.id === $("radio-profile").value)?.baud || "";
+      renderAccessories($("radio-profile").value);
       renderRadioTransport();
     });
     $("radio-transport").addEventListener("change", renderRadioTransport);
@@ -674,7 +709,8 @@
           rtlIqPort: $("radio-iq-port").value ? Number($("radio-iq-port").value) : null,
           sdrangelSpectrumPort: $("radio-spectrum-port").value ? Number($("radio-spectrum-port").value) : null,
           sdrangelRfOffsetHz: $("radio-spectrum-offset").value ? Number($("radio-spectrum-offset").value) : null,
-          sdrppServer: $("radio-sdrpp").checked
+          sdrppServer: $("radio-sdrpp").checked,
+          accessories: accessoriesInput()
         });
         selectRadio("", "", null);
         await refresh();

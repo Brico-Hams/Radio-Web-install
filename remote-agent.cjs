@@ -600,7 +600,11 @@ function createRemoteAgent(options = {}) {
   const relayBackoff = { min: options.relayBackoffMinMs ?? 1000, max: options.relayBackoffMaxMs ?? 30_000 };
 
   // A pure EX menu read (no value) cannot key the radio; menu writes still go through the gate.
-  const isFtx1MenuRead = line => Boolean(cat) && radioSettings.familyOf(options.radioId || "") === "ftx1-menu" && /^W EX\d{6}; ;$/.test(line);
+  // The menu family comes from the catalog profile when there is one, else from the radio's name (v1 / tests).
+  const menuFamily = radioSettings.familyOf(options.radio?.id || options.radioId || "");
+  // EX menu reads: the FTX-1 through its catalog CAT block; FT-710/FTDX10/FTDX101 read-only maps need none.
+  const exMenuLive = () => radioSettings.isExMenuFamily(menuFamily) && (menuFamily !== "ftx1-menu" || Boolean(cat));
+  const isFtx1MenuRead = line => exMenuLive() && /^W EX\d{6}; ;$/.test(line);
   // QMX menu manager reads (MM<path>?, MM<path>, ML<n>) only read the configuration menu.
   const qmxLive = () => profileCat?.protocol === "qmx";
   const isMenuRead = line => isFtx1MenuRead(line) || (qmxLive() && qmxMenu.MM_READ_LINE.test(line));
@@ -620,7 +624,7 @@ function createRemoteAgent(options = {}) {
       reconnectMs: options.reconnectMs,
       timeoutMs: options.rigTimeoutMs,
       rawAllow: catAllowList(profileCat),
-      rawMatchers: [...(radioSettings.familyOf(options.radioId || "") === "ftx1-menu" && cat ? [radioSettings.EX_RAW_MATCHER] : []), ...(qmxLive() ? [qmxMenu.MM_RAW_MATCHER] : [])],
+      rawMatchers: [...(exMenuLive() ? [radioSettings.EX_RAW_MATCHER] : []), ...(qmxLive() ? [qmxMenu.MM_RAW_MATCHER] : [])],
       rawIdleMs: options.rawIdleMs,
       isTransmitting: () => (client.connected ? Boolean(rig.ptt || agentTx || tune || swrTripped) : null),
       // Last check, when each command is written: in v2, only known receive commands and stops do not need the gate.
@@ -663,8 +667,8 @@ function createRemoteAgent(options = {}) {
   let keyedBeforeDrop = false;
   let startupRemoteActivity = options.remoteActivity === true;
   // Remote menu settings: only radios with a sourced CAT menu map (FTX-1) get a live service; others get the read-only model.
-  const settingsFamily = qmxLive() ? "qmx-mm" : radioSettings.familyOf(options.radioId || ""); // qmx-mm items come from the radio
-  const ftx1Live = () => radioSettings.familyOf(options.radioId || "") === "ftx1-menu" && Boolean(cat);
+  const settingsFamily = qmxLive() ? "qmx-mm" : menuFamily; // qmx-mm items come from the radio
+  const ftx1Live = exMenuLive;
   // QMX: the menu is read from the radio once per CAT connection (qmx-menu.cjs); null until discovered.
   let qmxItems = null;
   let qmxDiscovering = false;
