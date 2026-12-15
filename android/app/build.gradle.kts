@@ -49,6 +49,10 @@ android {
         }
     }
     buildTypes {
+        // Debug builds install beside the signed release app instead of clashing with its signature.
+        getByName("debug") {
+            applicationIdSuffix = ".debug"
+        }
         getByName("release") {
             // TODO: enable isMinifyEnabled once keep rules exist for the reflection/serialization paths (none in the project yet).
             vcsInfo.include = false
