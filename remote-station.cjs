@@ -837,7 +837,11 @@ function createController(options = {}) {
       }
     },
     adminRadioConfig() {
-      return { profiles: adminProfiles(catalog), bauds: [...SERIAL_BAUDS], connections: configuredRadios(readConfig()) };
+      // Tuners and amplifiers the admin may pick; `fits` limits a device to the radio profiles it names.
+      const accessoryDevices = require("./station-accessories.cjs").loadCatalog().devices
+        .filter(device => device.kind === "tuner" || device.kind === "amplifier")
+        .map(({ id, kind, maker, model, fits, driver, status }) => ({ id, kind, maker, model, fits: fits ?? null, driver: driver ?? null, status }));
+      return { profiles: adminProfiles(catalog), bauds: [...SERIAL_BAUDS], connections: configuredRadios(readConfig()), accessoryDevices };
     },
     configureAdminRadio(input, register) {
       const profile = typeof input.profile === "string" && findStationRadio(input.profile, catalog);

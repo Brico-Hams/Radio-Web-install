@@ -188,3 +188,39 @@ test("the TX poll stops on an expired session and the login view is shown, until
   assert.equal(count("GET /api/admin/radios/tx"), 4, "a login refreshes the page (one load) and polling resumes");
 });
 
+
+test("the accessories offer only devices that fit the model and saving keeps the file-only amplifier link", async () => {
+  const devices = [
+    { id: "yaesu-ftx1-atas", kind: "tuner", maker: "Yaesu", model: "ATAS-120", fits: ["yaesu-ftx-1"], driver: "ftx1-atas" },
+    { id: "ldg-autotuners", kind: "tuner", maker: "LDG", model: "autotuners", fits: null, driver: null },
+    { id: "gemini-dx1200-hf1k", kind: "amplifier", maker: "Gemini", model: "DX1200", fits: null, driver: "gemini" }
+  ];
+  const connection = { id: "main", profile: "yaesu-ftx-1", model: 1051, path: "COM7",
+    accessories: { antenna: { kind: "dynamic" }, tuner: { device: "yaesu-ftx1-atas" }, amplifier: { device: "gemini-dx1200-hf1k", operateAllowed: true, host: "10.0.0.9", port: 4001, outputW: 1000 } } };
+  const profiles = [{ id: "yaesu-ftx-1", maker: "Yaesu", model: "FTX-1", usb: true }, { id: "qrplabs-qmx", maker: "QRP Labs", model: "QMX", usb: true }];
+  const page = await boot(pageHandlers([txEntry("main"), txEntry("second")], {
+    "GET /api/admin/radio-config": async () => [200, { profiles, bauds: [], connections: [connection], accessoryDevices: devices }],
+    "POST /api/admin/radio-config": async () => [200, { ok: true, restartRequired: true }]
+  }));
+  await page.all.find(node => node.attrs["aria-label"] === "Configurar main").click();
+  const optionIds = id => page.ids.get(id).children.map(option => option.attrs.value);
+  assert.deepEqual(optionIds("radio-tuner"), ["", "yaesu-ftx1-atas", "ldg-autotuners"]);
+  assert.equal(page.ids.get("radio-tuner").value, "yaesu-ftx1-atas");
+  assert.equal(page.ids.get("radio-antenna").value, "dynamic");
+  assert.equal(page.ids.get("radio-amplifier-watts").value, 1000);
+  // Another model drops the FTX-1's own tuner from the list.
+  page.ids.get("radio-profile").value = "qrplabs-qmx";
+  await Promise.all(page.ids.get("radio-profile").listeners.change.map(fn => fn()));
+  assert.deepEqual(optionIds("radio-tuner"), ["", "ldg-autotuners", "yaesu-ftx1-atas"], "the saved device stays listed, never dropped silently");
+  page.ids.get("radio-profile").value = "yaesu-ftx-1";
+  page.ids.get("radio-tuner").value = "";
+  page.ids.get("radio-port").value = "COM7";
+  page.ids.get("radio-transport").value = "usb";
+  await Promise.all(page.ids.get("radio-editor").listeners.submit.map(fn => fn({ preventDefault() {} })));
+  await flush();
+  const body = page.calls.find(call => call.key === "POST /api/admin/radio-config").body;
+  assert.deepEqual(body.accessories, {
+    antenna: { kind: "dynamic" }, tuner: {},
+    amplifier: { operateAllowed: true, host: "10.0.0.9", port: 4001, device: "gemini-dx1200-hf1k", outputW: 1000 }
+  });
+});

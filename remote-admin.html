@@ -193,6 +193,23 @@
             <input id="radio-spectrum-offset" type="number" min="-100000000000" max="100000000000" step="1" placeholder="0">
             <label><input id="radio-sdrpp" type="checkbox"> SDR++ Server local (puerto 5259)</label>
           </fieldset>
+          <fieldset>
+            <legend>Accesorios</legend>
+            <label for="radio-antenna">Tipo de antena</label>
+            <select id="radio-antenna">
+              <option value="fixed">Fija</option>
+              <option value="dynamic">Dinámica (sintonía por motor, como ATAS)</option>
+            </select>
+            <label for="radio-tuner">Acoplador de antena</label>
+            <select id="radio-tuner"></select>
+            <label for="radio-tuner-watts">Potencia nominal de la radio para la sintonía (W)</label>
+            <input id="radio-tuner-watts" type="number" min="1" max="2000" step="1">
+            <label for="radio-amplifier">Amplificador lineal</label>
+            <select id="radio-amplifier"></select>
+            <label for="radio-amplifier-watts">Potencia de salida del amplificador (W)</label>
+            <input id="radio-amplifier-watts" type="number" min="1" max="2000" step="1">
+            <p>Solo se ofrecen los equipos que encajan con el modelo elegido. Cambiar los accesorios desactiva la TX de esta radio hasta que la vuelvas a activar. El enlace del amplificador y su permiso de OPERATE solo se cambian en el archivo local.</p>
+          </fieldset>
           <div class="admin-radio-actions">
             <button id="radio-add" type="submit">Guardar radio</button>
             <button id="radio-new" type="button" hidden>Nueva radio</button>
