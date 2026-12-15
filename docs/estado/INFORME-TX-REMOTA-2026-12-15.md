@@ -76,3 +76,30 @@ Encargo del propietario: «Activar los menús de todas las radios soportadas».
   - hace falta un catálogo por familia sacado del manual CAT, y el texto de las tablas sale desordenado del PDF;
   - sin una radio de cada familia no se puede verificar la dirección de cada ajuste, así que siguen en solo lectura.
 - Ninguna transmisión. Ningún push.
+
+## Potencia, Android y accesorios (15-12, última parte)
+
+- **Potencia RF (tarea 5, solo código y pruebas):**
+  - ajuste «RF power» en vatios enteros;
+  - FTX-1 con `PC<cabezal><www>`: cabezal de campo 1–10 W, SPA-1/Optima 5–100 W;
+  - el resto de radios con `L RFPOWER` como fracción de la potencia nominal declarada;
+  - el central y el agente rechazan subir por encima del límite del operador o de la nominal; bajar siempre se permite;
+  - **no se ha probado en las radios reales** (regla: nunca cambiar potencia en remoto sin el propietario).
+- **Android (Galaxy S20 FE, app `.debug`, depuración inalámbrica):**
+  - alta por invitación con número de comprobación igual en móvil y agente;
+  - consola conectada al QMX (fw 1_04_010, 7.074 MHz, RX, latencia 7–31 ms);
+  - la pestaña Radio carga los 541 ajustes del QMX;
+  - escritura real desde el móvil de «Mute at min. vol.» NO → YES → NO, auditada con el cliente del móvil;
+  - corregido en la consola: valores duplicados («YES · YES») y contador sin etiqueta («541 · 61»).
+- **Accesorios por radio (tarea 7):**
+  - cada radio de `remote-station.json` lleva sus `accessories`:
+    - antena `fixed`/`dynamic`;
+    - sintonizador con potencia nominal;
+    - amplificador con potencia de salida y enlace local;
+  - el catálogo marca con `fits` los equipos propios de una radio (ATU y ATAS del FTX-1, SPA-1, ATU del IC-7300/IC-705); un equipo que no encaja se rechaza;
+  - el central pasa los accesorios a cada agente de radio, y el antiguo `remote-agent.json` solo vale para la radio que nombra:
+    - `tunerKind: atas` pasa a sintonizador ATAS con antena dinámica;
+  - cambiar los accesorios desde el administrador desactiva la TX de esa radio hasta que el propietario la vuelva a activar.
+  - **Pendiente:** formulario en la página de administración (hoy solo por la API) y mover el rotor de la estación al recurso de antena.
+- **Tarea 9 (menús Yaesu newCAT, Kenwood, Elecraft…):** queda para después de la entrega, como fija el plan («Fase 2»).
+  Ninguna de las radios del banco es de esas familias.
