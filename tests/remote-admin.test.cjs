@@ -754,6 +754,17 @@ test("changing a radio's configuration through the page switches its TX off", as
   assert.ok(store.data().audit.some(entry => entry.event === "tx-disabled"));
 });
 
+test("editing a radio's accessories switches its TX off", async t => {
+  const configured = [];
+  const { send, store, stationId } = await txPage(t, { configureAdminRadio: (body, commit) => { configured.push(body.accessories); commit(); } });
+  await send("POST", TX_ROUTE, { stationId, radioId: "main", enabled: true, ratedPowerW: 100, confirmations: { tot: true, interlock: true, noForwarding: true } });
+  const accessories = { antenna: { kind: "dynamic" }, tuner: { device: "yaesu-ftx1-atas" } };
+  const reply = await send("POST", "/api/admin/radio-config", { stationId, radioId: "main", endpoint: "COM7", accessories });
+  assert.equal(reply.status, 200, reply.text);
+  assert.deepEqual(configured, [accessories]);
+  assert.equal(store.radioTx(stationId, "main").enabled, false);
+});
+
 test("a refused radio configuration leaves TX as it was", async t => {
   const { send, store, stationId } = await txPage(t, { configureAdminRadio: () => { throw Object.assign(new Error("bad"), { status: 400 }); } });
   await send("POST", TX_ROUTE, { stationId, radioId: "main", enabled: true, ratedPowerW: 100, confirmations: { tot: true, interlock: true, noForwarding: true } });

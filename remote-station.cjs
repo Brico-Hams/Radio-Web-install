@@ -233,7 +233,7 @@ function validateRadios(input, catalog) {
   const seen = new Set();
   return input.map(item => {
     if (!item || typeof item !== "object" || Array.isArray(item)) throw fail("Radio no valida.");
-    for (const key of Object.keys(item)) if (!["id", "external", "model", "path", "baud", "setConf", "audioInput", "audioOutput", "profile", "sdrangelSpectrumPort", "sdrangelRfOffsetHz", "rtlIqPort", "sdrppServer"].includes(key)) throw fail(`Campo de radio no admitido: ${key}`);
+    for (const key of Object.keys(item)) if (!["id", "external", "model", "path", "baud", "setConf", "audioInput", "audioOutput", "profile", "sdrangelSpectrumPort", "sdrangelRfOffsetHz", "rtlIqPort", "sdrppServer", "accessories"].includes(key)) throw fail(`Campo de radio no admitido: ${key}`);
     if (typeof item.id !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(item.id) || seen.has(item.id)) throw fail("Identificador de radio no valido o repetido.");
     seen.add(item.id);
     let radio;
@@ -259,6 +259,11 @@ function validateRadios(input, catalog) {
       const profile = findStationRadio(item.profile, catalog);
       if (!profile || (radio.external ? profile.bridge === false : profile.hamlibModel !== radio.model || profile.usb === false)) throw fail("Perfil de radio no valido.");
       radio.profile = profile.id;
+    }
+    if (item.accessories !== undefined) {
+      const accessoriesModule = require("./station-accessories.cjs");
+      try { radio.accessories = accessoriesModule.validateAccessories(item.accessories, accessoriesModule.loadCatalog(), radio.profile); }
+      catch (error) { throw fail(error.message); }
     }
     if (item.rtlIqPort !== undefined) {
       if (!Number.isInteger(item.rtlIqPort) || item.rtlIqPort < 1024 || item.rtlIqPort > 65535) throw fail("Puerto I/Q no valido.");
@@ -854,7 +859,7 @@ function createController(options = {}) {
       if (input.audioInput) entry.audioInput = input.audioInput;
       if (input.audioOutput) entry.audioOutput = input.audioOutput;
       const saved = existing.find(value => value.id === entry.id);
-      for (const key of ["rtlIqPort", "sdrangelSpectrumPort", "sdrangelRfOffsetHz", "sdrppServer"]) {
+      for (const key of ["rtlIqPort", "sdrangelSpectrumPort", "sdrangelRfOffsetHz", "sdrppServer", "accessories"]) {
         const value = Object.hasOwn(input, key) ? input[key] : saved?.[key];
         if (value !== undefined && value !== null) entry[key] = value;
       }

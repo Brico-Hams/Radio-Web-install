@@ -18,7 +18,7 @@ const remoteWs = require("./remote-ws.cjs");
 const remoteAudio = require("./remote-audio.cjs");
 const { TuneCheck, swrFromRaw, normalizeMeter, normalizeLevel, parsePowerFrame, tunePowerCheck } = require("./remote-meters.cjs");
 const { OrphanWatch, parseTxRanges, createTxInhibit } = require("./remote-txsafety.cjs");
-const { createAccessories, loadCatalog: loadAccessoryCatalog, findDevice: findAccessoryDevice } = require("./station-accessories.cjs");
+const { createAccessories, loadCatalog: loadAccessoryCatalog, findDevice: findAccessoryDevice, normalizeAccessories, legacyAccessories } = require("./station-accessories.cjs");
 const { createAmplifierDriver, createTcpTransport } = require("./station-amplifier-drivers.cjs");
 const stationDevicesLib = require("./station-devices.cjs");
 const { createRotor, RotorError } = require("./remote-rotor.cjs");
@@ -288,24 +288,6 @@ function loadConfig(dir, stored) {
   return config;
 }
 
-// Amplifier operate stays off unless the owner sets operateAllowed true in the local config file.
-// The amplifier link (host/port, serial-to-network or Gemini network port) and the ACOM model are local-only settings.
-function normalizeAccessories(value) {
-  const id = item => (typeof item?.device === "string" && /^[a-z0-9-]{1,48}$/.test(item.device) ? item.device : undefined);
-  const amp = value?.amplifier;
-  return {
-    amplifier: {
-      device: id(amp),
-      operateAllowed: amp?.operateAllowed === true,
-      host: typeof amp?.host === "string" && /^[\w.:-]{1,253}$/.test(amp.host) ? amp.host : undefined,
-      port: Number.isInteger(amp?.port) && amp.port > 0 && amp.port < 65536 ? amp.port : undefined,
-      model: typeof amp?.model === "string" && /^[A-Za-z0-9-]{1,16}$/.test(amp.model) ? amp.model : undefined
-    },
-    // ratedPowerW converts the radio RFPOWER fraction to watts so a tune can be refused above the 10 W cap.
-    tuner: { device: id(value?.tuner), ratedPowerW: Number(value?.tuner?.ratedPowerW) > 0 ? Number(value.tuner.ratedPowerW) : undefined }
-  };
-}
-
 function writeConfig(dir, config) {
   const file = path.join(dir, "remote-agent.json");
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -464,7 +446,13 @@ function createRemoteAgent(options = {}) {
     throw new Error("El agente de radio necesita un canal IPC.");
   }
   if (radioRole && !Number.isInteger(options.rigctldPort)) throw new Error("El agente de radio necesita el puerto de su rigctld.");
-  if (radioRole) config.relay = null;
+  if (radioRole) {
+    config.relay = null;
+    // v2: each radio's accessories come from its entry in remote-station.json; the old one-radio file only still
+    // speaks for the radio it named.
+    config.accessories = options.accessories !== undefined ? normalizeAccessories(options.accessories)
+      : config.radioId === options.radioId ? legacyAccessories(config) : normalizeAccessories(undefined);
+  }
   const ipc = radioRole ? options.ipc : null;
   const monotonic = options.monotonic || (() => performance.now());
   const leaseHolder = radioRole ? createLeaseHolder({ radioId: options.radioId ?? config.radioId, now: monotonic }) : null;
@@ -534,7 +522,9 @@ function createRemoteAgent(options = {}) {
   const stepMs = options.stopStepMs ?? 1000;
   const meterReadMs = options.meterReadMs ?? 1000;
   const meterPollMs = options.meterPollMs ?? 4000;
-  const wantedKind = TUNER_KINDS.includes(options.tunerKind) ? options.tunerKind : config.tunerKind || "internal";
+  const tunerDriver = config.accessories?.tuner?.device ? findAccessoryDevice(loadAccessoryCatalog(), config.accessories.tuner.device)?.driver : null;
+  const accessoryKind = tunerDriver === "ftx1-atas" ? "atas" : tunerDriver === "ftx1-atu" ? "internal" : undefined;
+  const wantedKind = TUNER_KINDS.includes(options.tunerKind) ? options.tunerKind : accessoryKind || (radioRole ? null : config.tunerKind) || "internal";
   const tunerKind = cat?.tuner?.[wantedKind] ? wantedKind : cat?.tuner?.internal ? "internal" : "atas";
   const tunerSpec = cat?.tuner?.[tunerKind] || null;
   const tuneLimits = TUNE_MAX_SECONDS[tunerKind];

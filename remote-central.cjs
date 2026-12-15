@@ -422,6 +422,7 @@ function createSupervisor({
     if (cfg.setConf) args.push("--rigctld-set-conf", cfg.setConf);
     if (cfg.audioInput) args.push("--audio-input", cfg.audioInput);
     if (cfg.audioOutput) args.push("--audio-output", cfg.audioOutput);
+    if (cfg.accessories) args.push("--accessories", JSON.stringify(cfg.accessories));
     // Tells the new child it may send the PTT stop at startup; without it a PTT that is on is taken for in-person TX.
     if (remoteActivity(cfg.id)) args.push("--remote-activity", "1");
     let child;
