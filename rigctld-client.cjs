@@ -46,6 +46,9 @@ function isReceiveLine(line, cat = null) {
   return allowed.includes(raw[1]);
 }
 
+// RF power set (radio-settings.cjs powerCommand): FTX-1 PC<head><www> or Hamlib L RFPOWER <fraction>. Only via sendPower.
+const POWER_SHAPE = /^(?:PC[12]\d{3}|L RFPOWER (?:0(?:\.\d{1,2})?|1(?:\.0{1,2})?))$/;
+
 // Keying mnemonics never allowed on the settings path, with or without the `W ` prefix and trailing `;`:
 // PTT/TX/MX/VX/BI/KY/AC/PS0 CAT writes, radio VOX/MOX/BK-IN/QSK/tuner/tune switches, RF power (Task 5) and tune.
 const KEYING_DENY = /^(?:T [^0]|G |L RFPOWER|U (?:VOX|MOX|TUNER|TUNE|FBKIN|SBKIN|BKIN|QSK|TUNER) [^0]|(?:W )?(?:TX[0-9]|MX\d|VX\d|BI\d|KY\d|AC\d{2}\d|PC\d|PS\d|VOX|MOX|QSK|TUNE|TUNER)(?:[;\d+-]|$))/i;
@@ -513,6 +516,15 @@ class RigctldClient extends EventEmitter {
       if (!this.rawMatchers.some(matcher => matcher.test(line))) return Promise.reject(refused());
       return this.send(`W ${line}; 0`, { raw: true, timeoutMs, idleMs, guard, settings: true });
     }
+    return this.send(line, { timeoutMs, guard, settings: true });
+  }
+
+  // RF power write: only the exact line the power codec built, only while the agent confirms RX (checked again on write).
+  sendPower(line, { approved, timeoutMs = 0 } = {}) {
+    const refused = () => new RigctldError("power-path-refused", "refused");
+    if (typeof line !== "string" || line !== approved || !POWER_SHAPE.test(line) || !this.isTransmitting || this.isTransmitting() !== false) return Promise.reject(refused());
+    const guard = () => { if (this.isTransmitting() !== false) throw refused(); };
+    if (line.startsWith("PC")) return this.send(`W ${line}; 0`, { raw: true, timeoutMs, guard, settings: true });
     return this.send(line, { timeoutMs, guard, settings: true });
   }
 

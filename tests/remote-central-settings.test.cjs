@@ -68,3 +68,26 @@ test("a write takes a free radio's control; never items and writes while the rad
     assert.ok(!env.radio("s1r1").log.includes("L AF 0.3"));
   } finally { await env.cleanup(); }
 });
+
+test("RF power is written in watts within the operator's limit; lowering is always allowed", LIMIT, async () => {
+  const env = await startCentral({ testTxPermit: true, permission: { ...CAN, maxPowerW: 50 } });
+  try {
+    await waitFor(async () => (await env.get("/api/settings?radio=s1r1", env.a)).json?.settings?.some(item => item.id === "power-w" && item.writable), 10_000);
+    const item = (await env.get("/api/settings?radio=s1r1", env.a)).json.settings.find(setting => setting.id === "power-w");
+    assert.deepEqual([item.class, item.unit, item.min, item.max], ["power", "W", 0, 100]);
+    // The simulated radio is at RFPOWER 0.4 of 100 W: 30 W lowers it.
+    const lower = await write(env, env.a, { id: "power-w", value: "30" });
+    assert.equal(lower.status, 200, JSON.stringify(lower.json));
+    assert.equal(lower.json.backup, "40");
+    assert.ok(env.radio("s1r1").log.includes("L RFPOWER 0.3"));
+    const over = await write(env, env.a, { id: "power-w", value: "60" });
+    assert.equal(over.status, 403, JSON.stringify(over.json));
+    assert.ok(!env.radio("s1r1").log.includes("L RFPOWER 0.6"));
+    await new Promise(resolve => setTimeout(resolve, 1100)); // one settings write per second
+    const within = await write(env, env.a, { id: "power-w", value: "45" });
+    assert.equal(within.status, 200, JSON.stringify(within.json));
+    assert.ok(env.radio("s1r1").log.includes("L RFPOWER 0.45"));
+    await new Promise(resolve => setTimeout(resolve, 1100));
+    assert.equal((await write(env, env.a, { id: "power-w", value: "12.5" })).status, 400, "whole watts only");
+  } finally { await env.cleanup(); }
+});

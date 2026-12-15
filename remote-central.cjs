@@ -1850,6 +1850,14 @@ function createCentral(options = {}) {
     } catch (error) { log(`Auditoría de ajustes: ${error.message}`); }
   }
 
+  // Set power the radio reports: the FTX-1 PC watts, else the Hamlib fraction over the rated watts; null while unknown.
+  function currentPowerOf(radioId) {
+    const levels = info.get(radioId)?.snapshot?.levels;
+    if (Number.isFinite(levels?.rfpowerW)) return levels.rfpowerW;
+    const rated = ratedPowerOf(radioId);
+    return Number.isFinite(levels?.rfpower) && Number.isFinite(rated) ? levels.rfpower * rated : null;
+  }
+
   // Settings writes: the central judges the permit by the item's class, then the agent checks class, holder and TX again.
   async function handleSettingWrite(request, response, { clientId, who, radioId, call, still, expired, relay }) {
     let body = null;
@@ -1872,7 +1880,7 @@ function createCentral(options = {}) {
     const limits = [permission?.maxPowerW, ratedPowerOf(radioId)].filter(Number.isFinite);
     const refusal = radioSettings.settingsRefusal({
       holder: control.holder(radioId)?.clientId === clientId, permission, txEnabled: reservedFields(radioId).adminTxEnabled === true, cls,
-      requestedW: Number(value), currentW: null, limitW: limits.length ? Math.min(...limits) : null
+      requestedW: Number(value), currentW: currentPowerOf(radioId), limitW: limits.length ? Math.min(...limits) : null
     });
     if (refusal) { audit("refused", { class: cls, reason: refusal }); send(response, 403, { error: refusal }); return; }
     const group = groupOf(radioId);

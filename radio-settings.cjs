@@ -73,7 +73,7 @@ function frontPanelSettings(caps) {
     const item = { ...base, ...(typed || { type: "level" }) };
     if (!entry.set) out.push({ ...item, readOnlyReason: "The radio's Hamlib backend cannot set this control." });
     else if (cls === "never") out.push({ ...item, readOnlyReason: Object.hasOwn(FRONT_CLASS, mapKey) ? "Not changed remotely." : "Unknown control: read-only remotely." });
-    else if (name === "RFPOWER") out.push({ ...item, readOnlyReason: "RF power is not written from the settings panel yet." });
+    else if (name === "RFPOWER") out.push({ ...item, readOnlyReason: "RF power is set in watts with the RF power item." });
     else if (!typed) out.push({ ...item, pending: true, readOnlyReason: `${PENDING}: no range in the Hamlib caps.` });
     else out.push({ ...item, writable: true });
   };
@@ -93,6 +93,52 @@ const hamlibCodec = {
   },
   checkAck: null
 };
+
+// RF power in whole watts. FTX-1 PC (docs/FTX1-KNOWLEDGE.md, PC row): head 1 = field head 1..10 W, head 2 = SPA-1/Optima 5..100 W.
+// Other Hamlib radios: L RFPOWER as the fraction of the rated watts declared by the administrator, two decimals.
+const PC_RANGE = Object.freeze({ 1: [1, 10], 2: [5, 100] });
+function powerCommand({ pc = false, head = null, ratedW = null } = {}, watts) {
+  if (!Number.isInteger(watts)) throw new RangeError("Whole watts only.");
+  if (pc) {
+    const range = PC_RANGE[head];
+    if (!range) throw new RangeError("Power head unknown: the radio's PC reading is needed first.");
+    if (watts < range[0] || watts > range[1]) throw new RangeError(`Value outside the range ${range[0]}..${range[1]} W.`);
+    return `PC${head}${String(watts).padStart(3, "0")}`;
+  }
+  if (!Number.isFinite(ratedW) || ratedW <= 0) throw new RangeError("Rated power unknown: declare it in the admin.");
+  if (watts < 0 || watts > ratedW) throw new RangeError(`Value outside the range 0..${ratedW} W.`);
+  return `L RFPOWER ${Math.round((watts / ratedW) * 100) / 100}`;
+}
+
+// The one RF power item. `context()` gives { pc, head, ratedW } at the moment of each read or write.
+function powerSetting(context) {
+  const ctx = context();
+  const range = ctx.pc ? PC_RANGE[ctx.head] : Number.isFinite(ctx.ratedW) && ctx.ratedW > 0 ? [0, ctx.ratedW] : null;
+  const codec = {
+    readCommand: () => (context().pc ? "PC" : "l RFPOWER"),
+    writeCommand: (setting, value) => powerCommand(context(), Number(value)),
+    parse(setting, reply) {
+      const now = context();
+      const text = String(Array.isArray(reply) ? reply[0] : reply).replace(/[\0\r\n]/g, "").trim();
+      if (now.pc) {
+        const frame = /^PC([12])(\d{3});?$/.exec(text);
+        if (!frame) throw new Error("Unexpected PC reply.");
+        return String(Number(frame[2]));
+      }
+      const fraction = Number(text);
+      if (!Number.isFinite(fraction) || !(now.ratedW > 0)) throw new Error("Unexpected RFPOWER reply.");
+      return String(Math.round(fraction * now.ratedW));
+    },
+    checkAck: null
+  };
+  const base = {
+    id: "power-w", label: "RF power", group: "Front panel", class: "power", type: "number", unit: "W", step: 1, power: true, risk: "low",
+    source: ctx.pc ? "FTX-1 CAT PC (docs/FTX1-KNOWLEDGE.md)" : "Hamlib RFPOWER x rated watts", read: ctx.pc ? "PC" : "l RFPOWER", write: "<value>",
+    codec, writable: false, readOnlyReason: null
+  };
+  if (!range) return { ...base, readOnlyReason: ctx.pc ? "Power head not read yet." : "Rated power unknown: declare it in the admin." };
+  return { ...base, min: range[0], max: range[1], writable: true };
+}
 
 function loadFtx1Menu() {
   globalThis.RadioWorkspace = globalThis.RadioWorkspace || {};
@@ -362,7 +408,7 @@ function createSettingsService(options) {
   const readValue = async setting => codecOf(setting).parse(setting, await options.send(codecOf(setting).readCommand(setting), { read: true, timeoutMs: options.timeoutMs }));
   const writeValue = async (setting, value) => {
     const codec = codecOf(setting);
-    const reply = await options.send(codec.writeCommand(setting, value), { read: false, ack: Boolean(codec.checkAck), timeoutMs: options.timeoutMs });
+    const reply = await options.send(codec.writeCommand(setting, value), { read: false, ack: Boolean(codec.checkAck), power: setting.power === true, timeoutMs: options.timeoutMs });
     if (codec.checkAck) codec.checkAck(reply);
   };
 
@@ -424,5 +470,5 @@ function createSettingsService(options) {
 
 module.exports = {
   OPERATOR_ROLE, PENDING, EX_RAW_MATCHER, loadRules, ftx1Settings, familySettings, familyOf, parseRange, classifyExclusion, settingClass, settingsRefusal, SETTING_CLASSES, FRONT_CLASS, frontPanelSettings, hamlibCodec,
-  classifyLabel, supportMatrix, describeRadio, loadCatalogRadios, encodeValue, parseReply, civCodec, EX_CODEC, createSettingsService
+  classifyLabel, powerCommand, powerSetting, PC_RANGE, supportMatrix, describeRadio, loadCatalogRadios, encodeValue, parseReply, civCodec, EX_CODEC, createSettingsService
 };

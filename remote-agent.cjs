@@ -677,10 +677,15 @@ function createRemoteAgent(options = {}) {
   // QMX: the menu is read from the radio once per CAT connection (qmx-menu.cjs); null until discovered.
   let qmxItems = null;
   let qmxDiscovering = false;
-  const liveFor = id => (id.startsWith("hl:") ? caps.detected : id.startsWith("mm-") ? qmxLive() && Array.isArray(qmxItems) : ftx1Live());
+  const liveFor = id => (id === "power-w" ? Boolean(powerItem()) : id.startsWith("hl:") ? caps.detected : id.startsWith("mm-") ? qmxLive() && Array.isArray(qmxItems) : ftx1Live());
+  // RF power in watts: FTX-1 PC with the head the radio reports; other radios L RFPOWER over the declared rated watts.
+  let powerRatedW = null;
+  const powerContext = () => ({ pc: cat?.power === "PC", head: powerHead, ratedW: powerRatedW ?? (Number.isFinite(rigMaxW) && rigMaxW > 0 ? rigMaxW : null) });
+  const powerItem = () => (cat?.power === "PC" || caps.level?.RFPOWER?.set ? radioSettings.powerSetting(powerContext) : null);
   const settingsService = radioSettings.createSettingsService({
     settings: () => [
       ...radioSettings.frontPanelSettings(caps),
+      ...[powerItem()].filter(Boolean),
       ...(qmxItems || []),
       ...(ftx1Live()
         ? radioSettings.familySettings(settingsFamily)
@@ -692,7 +697,8 @@ function createRemoteAgent(options = {}) {
         if (/^[lLuU] [A-Z0-9_]+/.test(command)) return client.send(command, { read: true, timeoutMs: opts.timeoutMs || 2000 });
         return client.sendRaw(command, { ...opts, timeoutMs: opts.timeoutMs || 2000, abandon: true });
       }
-      await client.sendSetting(command, { approved: command, timeoutMs: opts.timeoutMs || 2000 });
+      if (opts.power) await client.sendPower(command, { approved: command, timeoutMs: opts.timeoutMs || 2000 });
+      else await client.sendSetting(command, { approved: command, timeoutMs: opts.timeoutMs || 2000 });
       return null;
     },
     isTransmitting: () => (client.connected ? Boolean(rig.ptt || agentTx || tune || swrTripped) : null),
@@ -3208,6 +3214,7 @@ function createRemoteAgent(options = {}) {
   // Settings behind the central. The central already judged the permit; here the class, the holder and the TX state are checked again.
   async function settingsCall(route, clientId, permission, body, out) {
     if (permission.listen !== true) { send(out, 403, { error: "Sin permiso." }); return; }
+    powerRatedW = txRatedW(permission) ?? null;
     if (route === "GET /api/settings") {
       send(out, 200, { radioId: options.radioId || null, family: settingsFamily, settings: settingsService.list(), warning: "Settings are refused while transmitting." });
       return;
@@ -3220,11 +3227,19 @@ function createRemoteAgent(options = {}) {
     }
     const setting = settingsService.list().find(item => item.id === id);
     const cls = radioSettings.settingClass(setting);
-    // Power writes come with Task 5; until then only rx and tx items are written.
-    if (!setting || body?.class !== cls || !["rx", "tx"].includes(cls)) { send(out, 403, { error: "Ajuste no permitido." }); return; }
+    if (!setting || body?.class !== cls || !["rx", "tx", "power"].includes(cls)) { send(out, 403, { error: "Ajuste no permitido." }); return; }
     if (permission.control !== true || leaseHolder?.valid()?.clientId !== clientId) { send(out, 403, { error: "Sin control del equipo." }); return; }
-    if (cls === "tx" && permission.transmit !== true) { send(out, 403, { error: "Sin permiso de transmisión." }); return; }
+    if (cls !== "rx" && permission.transmit !== true) { send(out, 403, { error: "Sin permiso de transmisión." }); return; }
+    if (cls === "power") {
+      // Checked again here: raising the power needs a known current value and stays within the operator's limit and the rated watts.
+      const requested = Number(body.value);
+      const current = Number.isFinite(rfpowerW) ? rfpowerW : Number.isFinite(rig.levels.rfpower) && powerRatedW > 0 ? rig.levels.rfpower * powerRatedW : null;
+      const limits = [permission.maxPowerW, powerRatedW].filter(value => Number.isFinite(value) && value > 0);
+      const lowering = Number.isFinite(current) && requested <= current;
+      if (!Number.isFinite(requested) || (!lowering && (!limits.length || requested > Math.min(...limits)))) { send(out, 403, { error: "Potencia por encima del límite permitido." }); return; }
+    }
     const result = await settingsService.write(id, body.value, { role: radioSettings.OPERATOR_ROLE });
+    if (cls === "power" && result.status === 200) dropPowerW();
     send(out, result.status, result.body);
   }
 
