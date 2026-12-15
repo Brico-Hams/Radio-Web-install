@@ -1713,7 +1713,8 @@
     const readButton = document.createElement("button");
     readButton.type = "button";
     readButton.id = `sr-${setting.id}`;
-    readButton.textContent = "Leer";
+    // "Leer" alone is also German for "empty" and the page translator turned it into "Vacia".
+    readButton.textContent = "Leer valor";
     readButton.setAttribute("aria-labelledby", `${readButton.id} ${title.id}`);
     readButton.addEventListener("click", () => readSetting(setting, current));
     item.append(title, group, current, readButton);
@@ -1725,7 +1726,7 @@
       } else {
         input = document.createElement("input");
         input.type = "number";
-        input.step = String(setting.step || 1);
+        input.step = String(setting.step || (setting.max - setting.min <= 1 ? 0.01 : 1));
         input.min = String(setting.min);
         input.max = String(setting.max);
         input.placeholder = settingRange(setting);

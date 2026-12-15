@@ -2296,6 +2296,7 @@ Próximamente|Coming soon|Bientôt disponible|Demnächst
 Bloquear|Lock|Verrouiller|Sperren
 Bloqueado|Locked|Verrouillé|Gesperrt
 Recepción|Receive|Réception|Empfang
+Leer valor|Read value|Lire la valeur|Wert lesen
 Ajuste no aplicado.|Setting not applied.|Réglage non appliqué.|Einstellung nicht übernommen.
 Ajustes de la radio|Radio settings|Réglages de la radio|Funkgeräte-Einstellungen
 Nunca transmitas sin una carga o antena adaptada. Los ajustes se rechazan mientras se transmite.|Never transmit without a matched load or antenna. Settings are refused while transmitting.|Ne transmettez jamais sans charge ou antenne adaptée. Les réglages sont refusés pendant l’émission.|Niemals ohne angepasste Last oder Antenne senden. Einstellungen werden während des Sendens abgelehnt.

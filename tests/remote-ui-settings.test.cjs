@@ -39,3 +39,10 @@ test("live refresh never touches the control being edited: it only writes the re
 test("a refused write shows the central's reason instead of a generic text", () => {
   assert.match(read("remote-ui.js"), /notify\(error\.message \|\| "Ajuste no aplicado\."\)/);
 });
+
+test("the read button does not say just 'Leer' (German 'empty'), and fractional levels accept decimals", () => {
+  const ui = read("remote-ui.js");
+  assert.match(ui, /readButton\.textContent = "Leer valor";/);
+  assert.ok(read("ui-translations.js").includes("\nLeer valor|Read value|"));
+  assert.match(ui, /setting\.max - setting\.min <= 1 \? 0\.01 : 1/);
+});
