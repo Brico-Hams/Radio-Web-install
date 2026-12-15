@@ -799,6 +799,20 @@ En mode multi-opérateur, les champs **CW → F1–F8** enregistrent des modèle
 
 L'URL correspond à l'interface du réseau local configurée. Le panneau d'administration reste sur l'ordinateur de l'agent. Le certificat auto-signé est vérifié grâce à l'empreinte incluse dans le lien d'appairage. La vérification du panneau s'effectue depuis l'ordinateur de l'agent et la connectivité depuis un autre ordinateur se vérifie en y terminant l'inscription.
 
+## Accès depuis le navigateur
+
+Un opérateur peut s'inscrire et se connecter à la station v2 depuis un navigateur, sans l'application.
+
+1. Ouvrez `https://<estación>:8788/` dans le navigateur. Sur le réseau local, acceptez l'avertissement du certificat autosigné.
+2. Collez le lien d'invitation que l'administrateur vous a donné.
+3. Saisissez un nom pour l'appareil et appuyez sur **S’inscrire**.
+4. Comparez avec l'administrateur le nombre à 6 chiffres **et** l'empreinte de la station affichée par la page. Les deux doivent correspondre.
+5. Attendez que l'administrateur confirme l'inscription.
+
+Lors des visites suivantes, le navigateur se connecte seul. **Oublier ce navigateur** supprime la clé enregistrée et impose une nouvelle inscription. L'administrateur révoque un navigateur comme n'importe quel autre client.
+
+En dehors de chez vous, publiez la station avec un vrai certificat. Un navigateur ne peut pas épingler le certificat comme le fait l'application ; n'acceptez donc l'avertissement que sur un réseau de confiance.
+
 ## Identités administratives et audit
 
 La configuration initiale de l'agent génère `remote-agent-identity.pem`, avec une clé privée P-256 et un certificat auto-signé. L'activation du mode multi-opérateur réutilise cette identité. Renouveler le certificat ou changer l'IP conserve l'empreinte de la clé publique. Une installation multi-opérateur qui perd son identité doit la récupérer depuis sa sauvegarde protégée.

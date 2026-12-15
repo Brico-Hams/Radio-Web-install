@@ -817,6 +817,20 @@ En modo multioperador, los campos **CW → F1–F8** guardan plantillas personal
 
 La URL corresponde a la interfaz LAN configurada. El panel administrativo sigue en el ordenador del agente. El certificado autofirmado se comprueba mediante la huella incluida en el enlace de emparejamiento. La comprobación del panel se realiza desde el ordenador del agente y la conectividad desde otro equipo se verifica completando el alta allí.
 
+## Acceso desde el navegador
+
+Un operador puede darse de alta y entrar en la estación v2 desde un navegador, sin la app.
+
+1. Abre `https://<estación>:8788/` en el navegador. En la LAN, acepta el aviso del certificado autofirmado.
+2. Pega el enlace de invitación que te ha dado el administrador.
+3. Escribe un nombre para el dispositivo y pulsa **Dar de alta**.
+4. Compara con el administrador el número de 6 dígitos **y** la huella de la estación que muestra la página. Ambos deben coincidir.
+5. Espera a que el administrador confirme el alta.
+
+En las visitas siguientes el navegador entra solo. **Olvidar este navegador** borra la clave guardada y obliga a un alta nueva. El administrador revoca un navegador como cualquier otro cliente.
+
+Fuera de casa, publica la estación con un certificado real. Un navegador no puede fijar el certificado como la app, así que acepta el aviso solo en una red de confianza.
+
 ## Identidades administrativas y auditoría
 
 La configuración inicial del agente genera `remote-agent-identity.pem`, con una clave privada P-256 y un certificado autofirmado. Al activar el modo multioperador se reutiliza esa identidad. Renovar el certificado o cambiar la IP conserva la huella de la clave pública. Una instalación multioperador que pierde su identidad debe recuperarla desde su copia protegida.

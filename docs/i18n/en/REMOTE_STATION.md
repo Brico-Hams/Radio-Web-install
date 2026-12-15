@@ -815,6 +815,20 @@ In multi-operator mode, the **CW → F1–F8** fields store personal templates. 
 
 The URL corresponds to the configured LAN interface. The administration panel remains on the agent's computer. The self-signed certificate is checked using the fingerprint included in the pairing link. The panel's check is performed from the agent's computer, and connectivity from another computer is verified by completing the enrollment there.
 
+## Access from the browser
+
+An operator can enroll and sign in to the v2 station from a browser, without the app.
+
+1. Open `https://<estación>:8788/` in the browser. On the LAN, accept the self-signed certificate warning.
+2. Paste the invitation link the administrator gave you.
+3. Enter a name for the device and click **Sign up**.
+4. Compare the 6-digit number **and** the station fingerprint shown on the page with the administrator. Both must match.
+5. Wait for the administrator to confirm the enrollment.
+
+On later visits the browser signs in on its own. **Forget this browser** deletes the stored key and requires a new enrollment. The administrator revokes a browser like any other client.
+
+Away from home, publish the station with a real certificate. A browser cannot pin the certificate the way the app does, so accept the warning only on a trusted network.
+
 ## Administrative identities and audit
 
 The agent's initial configuration generates `remote-agent-identity.pem`, with a P-256 private key and a self-signed certificate. Enabling multi-operator mode reuses that identity. Renewing the certificate or changing the IP keeps the public key fingerprint. A multi-operator installation that loses its identity must recover it from its protected backup.
