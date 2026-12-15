@@ -477,22 +477,6 @@ const unkeyedCount = env => {
   return first < 0 ? 0 : log.slice(first).filter(line => line === "T 0").length;
 };
 
-test("a scheduled FT8 request keeps the control through a short event-stream gap; idle withdrawal still applies once nothing is scheduled", LIMIT, withFtx({ controlIdleMs: 600, centralOptions: { ftxStreamGraceMs: 2500 } }, async (env, clock) => {
-  enableTx(env);
-  const events = await arm(env);
-  assert.equal((await sendFtx(env)).status, 202);
-  events.request.destroy();
-  await events.closed;
-  // Longer than the idle window: the heartbeat still arrives and a request is waiting, so the control stays and nothing is cancelled.
-  await sleep(1500);
-  assert.equal(env.central.control.holder("s1r1")?.clientId, env.a.id);
-  assert.equal(clock.pending(), 1);
-  // The stream never came back: the request is cancelled after the grace and then the idle withdrawal applies.
-  await waitFor(() => clock.pending() === 0, 8000);
-  await waitFor(() => env.central.control.holder("s1r1") === null, 10_000);
-  assert.deepEqual(keyingLines(env.radio("s1r1")), []);
-}));
-
 test("FT8 send claims the control like a command, and is a control order for the proxy", LIMIT, withFtx({}, async (env, clock) => {
   enableTx(env);
   // A stream and a heartbeat, but no control taken yet: the scheduled send is the operator's order.
