@@ -124,6 +124,28 @@ function parseRange(item) {
   return null;
 }
 
+// Label-based class rules (catalog "classes"): exclusion -> keying -> power -> tx -> rx -> else never.
+const compiledClasses = new WeakMap();
+function classifyLabel(label, rules = loadRules(), { exclusion = false } = {}) {
+  if (exclusion) return "never";
+  let compiled = compiledClasses.get(rules);
+  if (!compiled) {
+    compiled = {};
+    for (const name of ["keying", "power", "tx", "rx"]) {
+      if (!Array.isArray(rules.classes && rules.classes[name])) throw new Error(`catalog "classes.${name}" is missing`);
+      compiled[name] = rules.classes[name].map(source => new RegExp(source, "i"));
+    }
+    compiledClasses.set(rules, compiled);
+  }
+  const text = String(label || "");
+  const hit = list => list.some(rx => rx.test(text));
+  if (hit(compiled.keying)) return "never";
+  if (hit(compiled.power)) return "power";
+  if (hit(compiled.tx)) return "tx";
+  if (hit(compiled.rx)) return "rx";
+  return "never";
+}
+
 function isPendingName(name, rules) {
   return rules.pendingNames.some(entry => name === entry || name.startsWith(`${entry} `));
 }
@@ -320,7 +342,7 @@ function createSettingsService(options) {
   const currentSettings = () => (typeof options.settings === "function" ? options.settings() : options.settings);
   const findSetting = id => currentSettings().find(setting => setting.id === id);
   const defaultCodec = options.codec || EX_CODEC;
-  const codecOf = setting => (setting.hamlib ? hamlibCodec : defaultCodec);
+  const codecOf = setting => (setting.hamlib ? hamlibCodec : setting.codec || defaultCodec);
   const now = options.now || Date.now;
   const log = options.log || (() => {});
   const minIntervalMs = options.minIntervalMs ?? 1000;
@@ -399,5 +421,5 @@ function createSettingsService(options) {
 
 module.exports = {
   OPERATOR_ROLE, PENDING, EX_RAW_MATCHER, loadRules, ftx1Settings, familySettings, familyOf, parseRange, classifyExclusion, settingClass, settingsRefusal, SETTING_CLASSES, FRONT_CLASS, frontPanelSettings, hamlibCodec,
-  supportMatrix, describeRadio, loadCatalogRadios, encodeValue, parseReply, civCodec, EX_CODEC, createSettingsService
+  classifyLabel, supportMatrix, describeRadio, loadCatalogRadios, encodeValue, parseReply, civCodec, EX_CODEC, createSettingsService
 };

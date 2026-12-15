@@ -10,36 +10,18 @@ const radioSettings = require("../radio-settings.cjs");
 const FILE = path.join(__dirname, "..", "data", "radio-settings-catalog.json");
 const CIV_FAMILIES = ["ic705-civ", "ic7300-civ", "yaesu-newcat-read"];
 
-function compile(rules) {
-  const out = {};
-  for (const name of ["keying", "power", "tx", "rx"]) {
-    if (!Array.isArray(rules.classes && rules.classes[name])) throw new Error(`catalog "classes.${name}" is missing`);
-    out[name] = rules.classes[name].map(source => new RegExp(source, "i"));
-  }
-  return out;
-}
-
-function classify(item, compiled) {
-  if (item.exclusion) return "never";
-  const label = String(item.label || "");
-  const hit = list => list.some(rx => rx.test(label));
-  if (hit(compiled.keying)) return "never";
-  if (hit(compiled.power)) return "power";
-  if (hit(compiled.tx)) return "tx";
-  if (hit(compiled.rx)) return "rx";
-  return "never";
-}
+// Rules live in radio-settings.cjs (classifyLabel) so discovered menus (QMX) classify the same way at runtime.
+const classify = (item, rules) => radioSettings.classifyLabel(item.label, rules, { exclusion: Boolean(item.exclusion) });
 
 function generate(text) {
   const eol = text.includes("\r\n") ? "\r\n" : "\n";
   const rules = JSON.parse(text);
-  const compiled = compile(rules);
   const counts = {};
   const bump = (family, cls) => { counts[family] = counts[family] || { rx: 0, tx: 0, power: 0, never: 0 }; counts[family][cls]++; };
 
   const ftx1 = radioSettings.ftx1Settings({ ...rules, ftx1Classes: {} });
   const ftx1Lines = ftx1.map(item => {
-    const cls = classify(item, compiled);
+    const cls = classify(item, rules);
     bump("ftx1-menu", cls);
     return `    "${item.read.slice(0, 8)}": "${cls}"`;
   });
@@ -55,7 +37,7 @@ function generate(text) {
   const stamp = (family, id, object) => {
     const found = byId.get(id);
     if (!found) throw new Error(`unknown setting ${id}`);
-    const cls = classify(found.item, compiled);
+    const cls = classify(found.item, rules);
     bump(family, cls);
     return `${object.replace(/, "class": "[a-z]+"(?=\})/, "").replace(/\}$/, `, "class": "${cls}"}`)}`;
   };

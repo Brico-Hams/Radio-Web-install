@@ -12,6 +12,7 @@ const { RigctldClient, VFO_NAMES, stopSequence, isReceiveLine } = require("./rig
 const { SmartSdrRigClient } = require("./smartsdr-core.cjs");
 const { catAllowList, TUNER_KINDS } = require("./remote-catalog.cjs");
 const radioSettings = require("./radio-settings.cjs");
+const qmxMenu = require("./qmx-menu.cjs");
 const remoteTls = require("./remote-tls.cjs");
 const remoteWs = require("./remote-ws.cjs");
 const remoteAudio = require("./remote-audio.cjs");
@@ -609,6 +610,9 @@ function createRemoteAgent(options = {}) {
 
   // A pure EX menu read (no value) cannot key the radio; menu writes still go through the gate.
   const isFtx1MenuRead = line => Boolean(cat) && radioSettings.familyOf(options.radioId || "") === "ftx1-menu" && /^W EX\d{6}; ;$/.test(line);
+  // QMX menu manager reads (MM<path>?, MM<path>, ML<n>) only read the configuration menu.
+  const qmxLive = () => profileCat?.protocol === "qmx";
+  const isMenuRead = line => isFtx1MenuRead(line) || (qmxLive() && qmxMenu.MM_READ_LINE.test(line));
 
   const client = options.rigClient || (radioScope === "smartsdr" && options.smartsdr
     ? new SmartSdrRigClient({
@@ -625,11 +629,11 @@ function createRemoteAgent(options = {}) {
       reconnectMs: options.reconnectMs,
       timeoutMs: options.rigTimeoutMs,
       rawAllow: catAllowList(profileCat),
-      rawMatchers: radioSettings.familyOf(options.radioId || "") === "ftx1-menu" && cat ? [radioSettings.EX_RAW_MATCHER] : [],
+      rawMatchers: [...(radioSettings.familyOf(options.radioId || "") === "ftx1-menu" && cat ? [radioSettings.EX_RAW_MATCHER] : []), ...(qmxLive() ? [qmxMenu.MM_RAW_MATCHER] : [])],
       rawIdleMs: options.rawIdleMs,
       isTransmitting: () => (client.connected ? Boolean(rig.ptt || agentTx || tune || swrTripped) : null),
       // Last check, when each command is written: in v2, only known receive commands and stops do not need the gate.
-      authorize: v2 ? line => { if (!isReceiveLine(line, profileCat) && !isFtx1MenuRead(line)) assertTx(); } : null
+      authorize: v2 ? line => { if (!isReceiveLine(line, profileCat) && !isMenuRead(line)) assertTx(); } : null
     }));
 
   const rig = {
@@ -668,11 +672,16 @@ function createRemoteAgent(options = {}) {
   let keyedBeforeDrop = false;
   let startupRemoteActivity = options.remoteActivity === true;
   // Remote menu settings: only radios with a sourced CAT menu map (FTX-1) get a live service; others get the read-only model.
-  const settingsFamily = radioSettings.familyOf(options.radioId || "");
+  const settingsFamily = qmxLive() ? "qmx-mm" : radioSettings.familyOf(options.radioId || "");
   const ftx1Live = () => radioSettings.familyOf(options.radioId || "") === "ftx1-menu" && Boolean(cat);
+  // QMX: the menu is read from the radio once per CAT connection (qmx-menu.cjs); null until discovered.
+  let qmxItems = null;
+  let qmxDiscovering = false;
+  const liveFor = id => (id.startsWith("hl:") ? caps.detected : id.startsWith("mm-") ? qmxLive() && Array.isArray(qmxItems) : ftx1Live());
   const settingsService = radioSettings.createSettingsService({
     settings: () => [
       ...radioSettings.frontPanelSettings(caps),
+      ...(qmxItems || []),
       ...(ftx1Live()
         ? radioSettings.familySettings(settingsFamily)
         : radioSettings.familySettings(settingsFamily).map(setting => ({ ...setting, writable: false })))
@@ -1305,6 +1314,30 @@ function createRemoteAgent(options = {}) {
   // Skipped while transmitting or when a client command is waiting, so it never delays PTT or user actions.
   const controlsBusy = () => rig.ptt || agentTx || client.pending > 0 || closing || !client.connected;
 
+  // Reads the QMX menu in the background; stops at the first sign of TX and tries again later (max once a minute).
+  let qmxRetryAt = 0;
+  async function discoverQmx() {
+    if (now() < qmxRetryAt) return;
+    qmxDiscovering = true;
+    try {
+      const query = command => {
+        if (rig.ptt || agentTx || tune || closing) throw new Error("TX or shutdown during QMX menu discovery.");
+        return client.sendRaw(command, { read: true, timeoutMs: 800, abandon: true }).catch(error => {
+          if (error.code === "rejected") return null;
+          throw error;
+        });
+      };
+      const items = await qmxMenu.discoverQmxMenu(query);
+      qmxItems = items;
+      log(`QMX: menu leido, ${items.length} ajustes (${items.filter(item => item.writable).length} editables).`);
+    } catch (error) {
+      qmxRetryAt = now() + 60000;
+      log(`QMX: no se ha podido leer el menu (${error.message}); se reintenta.`);
+    } finally {
+      qmxDiscovering = false;
+    }
+  }
+
   // Reads one control. An RPRT error (null) disables it for the session; a slow reply twice in a row
   // throttles it to SLOW_POLL_MS (and disables it when it also failed).
   async function readControl(id, read, store) {
@@ -1671,6 +1704,7 @@ function createRemoteAgent(options = {}) {
         const reply = await client.sendRaw(profileCat.firmware, { read: true, timeoutMs: 400, abandon: true }).catch(() => null);
         if (client.connected) rig.firmware = /^VN([0-9]+_[0-9]+_[0-9]+QMX(?:\+)?);?$/.exec(reply || "")?.[1] ?? null;
       }
+      if (qmxLive() && qmxItems === null && !qmxDiscovering && !controlsBusy() && !rig.ptt && !tune && stopping === 0) discoverQmx();
     } catch (error) {
       if (typeof error.code === "number") log(`rigctld: ${error.message}`);
     } finally {
@@ -2536,7 +2570,7 @@ function createRemoteAgent(options = {}) {
     }
     if (route === "GET /api/settings/value") {
       const settingId = url.searchParams.get("id") || "";
-      if (!(settingId.startsWith("hl:") ? caps.detected : ftx1Live())) { send(response, 501, { ok: false, error: "Live settings reads are not wired for this radio on the Node shack (model is read-only)." }); return; }
+      if (!liveFor(settingId)) { send(response, 501, { ok: false, error: "Live settings reads are not wired for this radio on the Node shack (model is read-only)." }); return; }
       send(response, ...Object.values(await settingsService.read(settingId)));
       return;
     }
@@ -3180,7 +3214,7 @@ function createRemoteAgent(options = {}) {
     }
     const id = typeof body?.id === "string" ? body.id : "";
     if (route === "GET /api/settings/value") {
-      if (!(id.startsWith("hl:") ? caps.detected : ftx1Live())) { send(out, 501, { ok: false, error: "Live settings reads are not wired for this radio." }); return; }
+      if (!liveFor(id)) { send(out, 501, { ok: false, error: "Live settings reads are not wired for this radio." }); return; }
       send(out, ...Object.values(await settingsService.read(id)));
       return;
     }
