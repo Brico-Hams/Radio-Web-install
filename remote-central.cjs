@@ -992,7 +992,7 @@ function createCentral(options = {}) {
   // Control lasts while the client has a live event stream, even if it only listens; 30 s without one withdraws it.
   function armIdle(clientId) {
     clearIdle(clientId);
-    if (closing || !control.radioOf(clientId) || streamCount(clientId) > 0) return;
+    if (closing || !control.radioOf(clientId) || streamCount(clientId) > 0 || (ftxHolds(clientId))) return;
     const timer = setTimeout(() => { idleTimers.delete(clientId); dropClient(clientId, "idle").catch(() => {}); }, controlIdleMs);
     timer.unref?.();
     idleTimers.set(clientId, timer);
@@ -1340,20 +1340,26 @@ function createCentral(options = {}) {
   const ftxClock = options.ftxClock ?? { now: Date.now, setTimeout: (fn, ms) => { const timer = setTimeout(fn, ms); timer.unref?.(); return timer; }, clearTimeout };
   const ftxSessions = new Map();
   const FTX_BACKSTOP_MS = 3000;
+  // An event stream that reconnects must not cancel a request whose operator keeps sending its heartbeat.
+  const FTX_STREAM_GRACE_MS = options.ftxStreamGraceMs ?? 5000;
+  const streamGoneAt = new Map();
   // The client's own heartbeat (1 s) must keep arriving: the central's heartbeats to the agent say nothing about the operator.
   const FTX_CLIENT_BEAT_MS = 1500;
   const clientBeatAt = new Map();
 
+  function ftxHolds(clientId) { return [...ftxSessions.values()].some(session => session.clientId === clientId); }
+
   function ftxClientAlive(radioId, session) {
     const permission = permissionOf(session.clientId, radioId);
     return control.holder(radioId)?.clientId === session.clientId && control.holder(radioId)?.controlGen === session.controlGen &&
-      permission?.control === true && permission.transmit === true && streamCount(session.clientId) > 0 &&
+      permission?.control === true && permission.transmit === true &&
+      (streamCount(session.clientId) > 0 || monotonic() - (streamGoneAt.get(session.clientId) ?? -Infinity) < FTX_STREAM_GRACE_MS) &&
       monotonic() - (clientBeatAt.get(session.clientId) ?? -Infinity) < FTX_CLIENT_BEAT_MS;
   }
 
   function ftxClear(radioId, session) {
     ftxClock.clearTimeout(session.timer);
-    if (ftxSessions.get(radioId) === session) ftxSessions.delete(radioId);
+    if (ftxSessions.get(radioId) === session) { ftxSessions.delete(radioId); armIdle(session.clientId); }
   }
 
   // Cancels a pending request, or unkeys one in progress; the stop is confirmed like any other.
@@ -1517,7 +1523,7 @@ function createCentral(options = {}) {
     const entry = { response, clientId, radioId, operatorId, network, last: "" };
     streams.add(entry);
     clearIdle(clientId);
-    response.on("close", () => { streams.delete(entry); armIdle(clientId); });
+    response.on("close", () => { streams.delete(entry); streamGoneAt.set(clientId, monotonic()); armIdle(clientId); });
     response.write("retry: 1000\n\n");
     pushState(entry, true);
   }
@@ -1710,8 +1716,9 @@ function createCentral(options = {}) {
         // Everything below is synchronous: two requests cannot both pass the single-session check.
         const grant = permissionOf(clientId, radioId);
         if (grant?.listen !== true || grant.control !== true) { forbid(response); return; }
+        // The scheduled send is an order from the operator: like a command, it takes the control when nobody holds it.
+        if (control.holder(radioId)?.clientId !== clientId && !claimFor(clientId, radioId).ok) { send(response, 409, { error: "Otro operador tiene el control." }); return; }
         const holder = control.holder(radioId);
-        if (holder?.clientId !== clientId) { send(response, 409, { error: "Otro operador tiene el control." }); return; }
         if (!txAudio.has(radioId)) { send(response, 403, { error: NO_AUDIO_OUTPUT }); return; }
         if (ftxSessions.has(radioId) || transmitting(radioId)) { send(response, 409, { error: "Ya hay una transmisión en curso o pendiente." }); return; }
         if (streamCount(clientId) === 0) { send(response, 409, { error: "Sin conexión de eventos." }); return; }

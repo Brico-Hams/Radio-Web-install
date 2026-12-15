@@ -566,6 +566,49 @@ test("ATAS tune sends AC123 and completes by itself with AC120", async () => {
   } finally { stopBeat(); await cleanup(); await rig.close(); }
 });
 
+test("every tune key-down writes exactly one TX log entry with its power: completed, aborted by the operator, failed", async () => {
+  const { createTxLog } = require("../remote-ops.cjs");
+  const run = async (name, drive, rigSetup = () => {}, agentOptions = {}) => {
+    const rig = await atasRig();
+    rigSetup(rig);
+    const txLog = createTxLog();
+    const { cmd, call, state, cleanup } = await startAgent(rig, atasOptions({ txLog, tuneWatchMs: 400, ...agentOptions }));
+    let stopBeat = () => {};
+    try {
+      stopBeat = keepAlive(call);
+      await drive({ rig, cmd, state });
+      await waitFor(async () => (await state()).tuneResult || !(await state()).tune, 8000);
+      await sleep(300);
+      const entries = txLog.entries();
+      assert.equal(entries.length, 1, `${name}: ${JSON.stringify(entries)}`);
+      assert.equal(entries[0].powerW, 10, name);
+      assert.equal(txLog.isOpen(), false, name);
+    } finally { stopBeat(); rig.tuning = false; await cleanup(); await rig.close(); }
+  };
+  await run("completed", async ({ rig, cmd }) => { assert.equal((await cmd({ cmd: "tune" })).status, 200); await sleep(300); rig.tuning = false; });
+  await run("aborted", async ({ cmd, state }) => {
+    assert.equal((await cmd({ cmd: "tune" })).status, 200);
+    await sleep(1500);
+    await cmd({ cmd: "ptt", value: false });
+    await waitFor(async () => (await state()).tuneResult);
+  });
+  await run("failed", async ({ cmd }) => { await cmd({ cmd: "tune" }); }, rig => { rig.onSet = () => {}; rig.raw.RI0 = "RI00000000;"; });
+  const viaAccessories = { accessories: { tuner: { device: "yaesu-ftx1-atas", ratedPowerW: 100 } } };
+  await run("stopped before the radio keyed", async ({ cmd, state }) => {
+    const started = cmd({ cmd: "tune" });
+    await sleep(150);
+    await cmd({ cmd: "ptt", value: false });
+    await started;
+    await waitFor(async () => (await state()).tune === null);
+  }, rig => { rig.raw.TX = "TX0;"; rig.raw.RI0 = "RI00000000;"; rig.onSet = () => {}; });
+  await run("aborted through the accessories tuner", async ({ cmd, state }) => {
+    assert.equal((await cmd({ cmd: "tune" })).status, 200);
+    await sleep(1500);
+    await cmd({ cmd: "ptt", value: false });
+    await waitFor(async () => (await state()).tuneResult);
+  }, rig => { rig.levels.RFPOWER = 0.1; }, viaAccessories);
+});
+
 test("a meter read stuck during the tune never blocks the TX meters of the next PTT", async () => {
   const rig = await atasRig();
   // One RM4 read issued late in the tune gets no answer at all (not even a NUL).

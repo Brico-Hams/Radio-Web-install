@@ -403,6 +403,37 @@ test("console transmit button: one POST per click, enabled only with tx.allowed 
   assert.match(read("remote-ui.js"), /RemoteFtxUI\.mount\(\{[^}]*canTransmit: \(\) => txAllowed\(\)/);
 });
 
+test("console transmit button: without control it stays clickable (the send claims it) and any other refusal is shown next to it", async () => {
+  const make = () => ({ textContent: "", value: "", disabled: false, hidden: true, attrs: {}, listeners: {}, children: [], setAttribute(name, value) { this.attrs[name] = value; }, addEventListener(type, fn) { this.listeners[type] = fn; }, replaceChildren(...items) { this.children = items; }, options: [], selectedOptions: [] });
+  const nodes = Object.fromEntries(["ftx-toggle", "ftx-status", "ftx-list", "ftx-mode", "ftx-tx", "ftx-tx-message", "ftx-tx-slot", "ftx-tx-hz", "ftx-tx-reason"].map(id => [id, make()]));
+  nodes["ftx-mode"].value = "ft8";
+  nodes["ftx-tx-message"].value = "CQ EA1ABC IN80";
+  const doc = { getElementById: id => nodes[id], createElement: () => ({ textContent: "", children: [], append(...items) { this.children.push(...items); } }) };
+  const calls = [];
+  const api = async (route, options) => {
+    if (route === "api/ftx/tx") { calls.push(route); return { ok: true }; }
+    return { enabled: false, available: true, stats: {}, decodes: [] };
+  };
+  let reason = "Hace falta ser el cliente activo con el control.";
+  const mounted = ui.mount({ doc, api, notify() {}, canTransmit: () => false, txReason: () => reason });
+  try {
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(nodes["ftx-tx"].disabled, false, "no control yet: the click takes it");
+    assert.equal(nodes["ftx-tx-reason"].hidden, true);
+    await mounted.transmit();
+    assert.deepEqual(calls, ["api/ftx/tx"]);
+    reason = "Sin permiso para transmitir.";
+    mounted.render(mounted.state.info);
+    assert.equal(nodes["ftx-tx"].disabled, true);
+    assert.equal(nodes["ftx-tx-reason"].textContent, "Sin permiso para transmitir.");
+    assert.equal(nodes["ftx-tx-reason"].hidden, false);
+    await mounted.transmit();
+    assert.equal(calls.length, 1);
+  } finally { clearInterval(mounted.state.timer); }
+  assert.match(read("remote-ui.js"), /RemoteFtxUI\.mount\(\{[^}]*txReason: \(\) =>/);
+  assert.match(read("remote.html"), /id="ftx-tx-reason"/);
+});
+
 test("registration: static route, service worker, page, translations and build lists", () => {
   assert.match(read("remote-agent.cjs"), /"\/remote-ftx-ui\.js"/);
   assert.match(read("remote-agent.cjs"), /GET \/api\/ftx/);

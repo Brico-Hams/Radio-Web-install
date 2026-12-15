@@ -6,6 +6,7 @@
   const POLL_MS = 3000;
   const TX_INVALID = "Mensaje FT8 no válido";
   const TX_SCHEDULED = "Transmisión programada para la próxima ventana.";
+  const NEEDS_CONTROL = "Hace falta ser el cliente activo con el control.";
   // Recent decodes judged for the clock warning, and the least number of them needed to trust the median.
   const RECENT_DECODES = 20;
   const MIN_DECODES = 3;
@@ -37,7 +38,7 @@
     return info.stats && info.stats.slots > 0 ? mode + " activo: escuchando." : mode + " activo: esperando la primera ranura completa de " + (info.slotSeconds || 15) + " s.";
   }
 
-  function mount({ doc, api, notify, canTransmit }) {
+  function mount({ doc, api, notify, canTransmit, txReason }) {
     const toggle = doc.getElementById("ftx-toggle");
     const status = doc.getElementById("ftx-status");
     const modeSelect = doc.getElementById("ftx-mode");
@@ -50,13 +51,23 @@
     const sendMessage = doc.getElementById("ftx-tx-message");
     const sendSlot = doc.getElementById("ftx-tx-slot");
     const sendHz = doc.getElementById("ftx-tx-hz");
+    const sendReason = doc.getElementById("ftx-tx-reason");
     const state = { info: null, timer: null, sending: false };
 
-    // Enabled only while the audio link says this operator may transmit and the radio has an audio output (tx.allowed and tx.voice).
+    // Enabled while the audio link says this operator may transmit and the radio has an audio output (tx.allowed and tx.voice).
+    // Without the control it stays enabled too: the send is an order and the central gives the control to its sender. Any other refusal is shown.
     function renderSend() {
       if (!sendButton) return;
       const mode = (modeSelect ? modeSelect.value : "ft8");
-      sendButton.disabled = state.sending || !(typeof canTransmit === "function" && canTransmit()) || (mode !== "ft8" && mode !== "ft4");
+      const allowed = typeof canTransmit === "function" && canTransmit();
+      const reason = !allowed && typeof txReason === "function" ? String(txReason() || "") : "";
+      const needsControl = reason === NEEDS_CONTROL;
+      sendButton.disabled = state.sending || !(allowed || needsControl) || (mode !== "ft8" && mode !== "ft4");
+      if (sendReason) {
+        const shown = sendButton.disabled && !state.sending && reason !== "" ? reason : "";
+        sendReason.textContent = shown;
+        sendReason.hidden = shown === "";
+      }
     }
 
     async function transmit() {

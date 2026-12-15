@@ -705,6 +705,31 @@ test("user actions slide the session up to an absolute maximum, background polls
   assert.equal((await env.call("POST", "/api/admin/operators", { cookie: second.cookie, csrf: second.csrf, body: { callsign: "EA5OP2" } })).status, 401);
 });
 
+test("embedded-client requests slide the admin session, never past the absolute maximum", async t => {
+  let time = 5_000_000;
+  const configDir = temp(t);
+  await admin.setPin(configDir, PIN);
+  const env = await startAdmin(t, { configDir, now: () => time });
+  const { cookie } = await env.login(PIN);
+  const start = time;
+  const host = "127.0.0.1:" + env.port;
+  const alive = async () => (await env.call("GET", "/api/admin/state", { cookie })).json.loggedIn;
+  // A heartbeat every 30 s through the embedded client keeps the session valid past 15 minutes.
+  while (time < start + 15 * 60_000) {
+    time += 30_000;
+    const beat = await env.call("POST", "/remote-client/agt_1234567890abcdef/api/heartbeat", { cookie, host, origin: `http://${host}`, body: {} });
+    assert.notEqual(beat.status, 401, "still logged in at " + (time - start));
+  }
+  assert.equal(await alive(), true);
+  // ...and it ends at the absolute maximum regardless.
+  while (time < start + 60 * 60_000 - 30_000) {
+    time += 30_000;
+    assert.notEqual((await env.call("POST", "/remote-client/agt_1234567890abcdef/api/heartbeat", { cookie, host, origin: `http://${host}`, body: {} })).status, 401);
+  }
+  time = start + 60 * 60_000 + 1;
+  assert.equal((await env.call("POST", "/remote-client/agt_1234567890abcdef/api/heartbeat", { cookie, host, origin: `http://${host}`, body: {} })).status, 401);
+});
+
 test("the TX list reads who transmits from the central", async t => {
   const central = { admin: { radios: () => [], transmitting: radioId => (radioId === "main" ? { radioId: "main", operator: "EA5TST", entry: "relay", since: "2026-12-13T10:00:00.000Z" } : null) } };
   const env = await startV2({});

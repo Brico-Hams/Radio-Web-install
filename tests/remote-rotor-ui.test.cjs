@@ -96,6 +96,14 @@ test("a station without a rotor keeps the panel hidden and shows no error, howev
   }
 });
 
+test("a station that does not offer the rotor route at all (403 from a multi-operator agent) shows no rotor and no warning", async () => {
+  const { panel, notices, rotor } = await mountRotor({ status: 403, message: "Sin permiso." });
+  assert.equal(panel.hidden, true);
+  assert.deepEqual(notices, []);
+  await rotor.stop();
+  assert.deepEqual(notices, []);
+});
+
 test("Parar on a station without a rotor warns about nothing and calls no API", async () => {
   for (const rejection of [{ status: 503, message: "rotor_not_configured" }, { status: 404, message: "Not found" }]) {
     const { panel, notices, rotor } = await mountRotor(rejection);

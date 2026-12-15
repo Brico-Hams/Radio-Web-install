@@ -1523,7 +1523,7 @@ function createRemoteAgent(options = {}) {
       const reply = await client.sendRaw(cat.power, { read: true, timeoutMs: meterReadMs });
       watts = parsePower(reply);
       const frame = parsePowerFrame(reply);
-      if (frame) powerHead = frame.head;
+      if (frame) { powerHead = frame.head; rfpowerW = frame.watts; rfpowerLevel = rig.levels.rfpower; }
     } catch { watts = null; }
     const verdict = tunePowerCheck(watts);
     if (verdict.ok) return null;

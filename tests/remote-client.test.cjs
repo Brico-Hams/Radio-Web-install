@@ -444,6 +444,53 @@ test("the proxy only takes agent routes, sends no cookies and never follows a re
   assert.ok(!agent.seen.some(item => item.route.startsWith("GET / ") || item.route === "GET /"));
 });
 
+test("the proxy forwards the FT8 send and the rotor read, and the FT8 send takes control first", async t => {
+  const agent = await fakeAgent(t, {
+    ...sessionRoutes(),
+    "POST /api/ftx/tx": (request, body, response) => json(response, 202, { ok: true }),
+    "GET /api/rotor": (request, body, response) => json(response, 503, { error: "rotor_not_configured" })
+  });
+  const { client, keys, dir } = newClient(t);
+  const id = saveActive(client, keys, dir, agent);
+  const { local, key } = await localServer(t, client);
+  const sent = await local("POST", `/remote-client/${id}/api/ftx/tx`, { key, body: { mode: "FT8", message: "CQ EA1ABC IN80", slot: "even", audioHz: 1500 } });
+  assert.equal(sent.status, 202);
+  const other = await fakeAgent(t, { ...sessionRoutes(), "POST /api/cmd": (request, body, response) => json(response, 200, { ok: true }) });
+  const idOther = saveActive(client, keys, dir, other);
+  // The FT8 send took the radio on the first agent, which has not confirmed a release: a command to the other agent is refused.
+  const refused = await local("POST", `/remote-client/${idOther}/api/cmd`, { key, body: { cmd: "freq", value: 7_100_000 } });
+  assert.equal(refused.status, 409);
+  const rotor = await local("GET", `/remote-client/${id}/api/rotor?command=position`, { key });
+  assert.equal(rotor.status, 503);
+  assert.equal(rotor.json.error, "rotor_not_configured");
+});
+
+test("an events stream through the proxy stays open for a minute with its keep-alives", { timeout: 120_000 }, async t => {
+  const agent = await fakeAgent(t, {
+    ...sessionRoutes(),
+    "GET /api/events": (request, body, response) => {
+      response.writeHead(200, { "Content-Type": "text/event-stream" });
+      const timer = setInterval(() => response.write("event: alive\ndata: 1\n\n"), 2000);
+      request.socket.on("close", () => clearInterval(timer));
+    }
+  });
+  const { client, keys, dir } = newClient(t);
+  const id = saveActive(client, keys, dir, agent);
+  const { port, key } = await localServer(t, client);
+  let alive = 0;
+  let closedAt = null;
+  const started = Date.now();
+  const request = http.get({ host: "127.0.0.1", port, path: `/remote-client/${id}/api/events?token=${key}`, headers: { Host: `127.0.0.1:${port}` } }, response => {
+    response.on("data", chunk => { alive += chunk.toString().split("event: alive").length - 1; });
+    response.on("close", () => { closedAt ??= Date.now() - started; });
+  });
+  request.on("error", () => { closedAt ??= Date.now() - started; });
+  await sleep(61_000);
+  request.destroy();
+  assert.equal(closedAt, null, "closed after " + closedAt);
+  assert.ok(alive >= 28, `keep-alives received: ${alive}`);
+});
+
 test("the proxy never creates or repeats a ptt, and a closed browser closes the agent's connection", async t => {
   let release;
   const held = new Promise(resolve => { release = resolve; });

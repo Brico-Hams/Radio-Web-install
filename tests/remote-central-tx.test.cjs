@@ -456,8 +456,8 @@ function fakeClock() {
 const withFtx = (options, body) => async () => {
   const clock = fakeClock();
   const env = await startCentral({
-    ...ONE_RADIO, permission: CAN_TX, audioOutputs: { s1r1: "Fake out" }, centralOptions: { ftxClock: clock },
-    ...options, testOptions: { fakeTxSink: true, ftxTimeScale: 200, ...options?.testOptions }
+    ...ONE_RADIO, permission: CAN_TX, audioOutputs: { s1r1: "Fake out" },
+    ...options, centralOptions: { ...options?.centralOptions, ftxClock: clock }, testOptions: { fakeTxSink: true, ftxTimeScale: 200, ...options?.testOptions }
   });
   try { await body(env, clock); } finally { clearInterval(env.beatTimer); await env.cleanup(); }
 };
@@ -476,6 +476,35 @@ const unkeyedCount = env => {
   const first = log.indexOf("T 1");
   return first < 0 ? 0 : log.slice(first).filter(line => line === "T 0").length;
 };
+
+test("a scheduled FT8 request keeps the control through a short event-stream gap; idle withdrawal still applies once nothing is scheduled", LIMIT, withFtx({ controlIdleMs: 600, centralOptions: { ftxStreamGraceMs: 2500 } }, async (env, clock) => {
+  enableTx(env);
+  const events = await arm(env);
+  assert.equal((await sendFtx(env)).status, 202);
+  events.request.destroy();
+  await events.closed;
+  // Longer than the idle window: the heartbeat still arrives and a request is waiting, so the control stays and nothing is cancelled.
+  await sleep(1500);
+  assert.equal(env.central.control.holder("s1r1")?.clientId, env.a.id);
+  assert.equal(clock.pending(), 1);
+  // The stream never came back: the request is cancelled after the grace and then the idle withdrawal applies.
+  await waitFor(() => clock.pending() === 0, 8000);
+  await waitFor(() => env.central.control.holder("s1r1") === null, 10_000);
+  assert.deepEqual(keyingLines(env.radio("s1r1")), []);
+}));
+
+test("FT8 send claims the control like a command, and is a control order for the proxy", LIMIT, withFtx({}, async (env, clock) => {
+  enableTx(env);
+  // A stream and a heartbeat, but no control taken yet: the scheduled send is the operator's order.
+  const events = await env.openEvents(env.a, "s1r1");
+  env.beatTimer = setInterval(() => { env.call("POST", "/api/heartbeat?radio=s1r1", { token: env.a.token }).catch(() => {}); }, 300);
+  assert.equal(env.central.control.holder("s1r1"), null);
+  const reply = await sendFtx(env);
+  assert.equal(reply.status, 202, reply.text);
+  assert.equal(env.central.control.holder("s1r1")?.clientId, env.a.id);
+  assert.equal(clock.pending(), 1);
+  events.request.destroy();
+}));
 
 test("FT8 request with an invalid message is a 400 and arms nothing", LIMIT, withFtx({}, async (env, clock) => {
   enableTx(env);
