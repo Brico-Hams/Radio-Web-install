@@ -322,7 +322,7 @@ function validateConfig(input, catalog = loadCatalog()) {
   if (input.rotor !== undefined && input.rotor !== null) {
     const rotor = input.rotor;
     if (typeof rotor !== "object" || Array.isArray(rotor)) throw fail("Rotor no valido.");
-    for (const key of Object.keys(rotor)) if (!["id", "port", "baud", "motion", "park", "azimuthOffset", "elevationOffset"].includes(key)) throw fail(`Campo de rotor no admitido: ${key}`);
+    for (const key of Object.keys(rotor)) if (!["id", "port", "baud", "motion", "park", "azimuthOffset", "elevationOffset", "resource"].includes(key)) throw fail(`Campo de rotor no admitido: ${key}`);
     const rotorEntry = typeof rotor.id === "string" ? findRotor(rotor.id, catalog) : null;
     if (!rotorEntry) throw fail("Rotor desconocido.");
     if (rotorEntry.link && rotorEntry.link !== "serial") throw fail("Este perfil de rotor no usa puerto serie y aun no se admite.");
@@ -342,6 +342,10 @@ function validateConfig(input, catalog = loadCatalog()) {
       if (rotor[key] === undefined) continue;
       if (!Number.isFinite(rotor[key]) || Math.abs(rotor[key]) > 180) throw fail("Calibracion del rotor no valida.");
       config.rotor[key] = rotor[key];
+    }
+    if (rotor.resource !== undefined && rotor.resource !== null && rotor.resource !== "") {
+      if (typeof rotor.resource !== "string" || !/^[a-z0-9-]{1,32}$/.test(rotor.resource)) throw fail("Recurso de antena del rotor no valido.");
+      config.rotor.resource = rotor.resource;
     }
     if (rotor.baud !== undefined) {
       if (!Number.isInteger(rotor.baud) || rotor.baud < 300 || rotor.baud > 115200) throw fail("Velocidad del rotor no valida.");
@@ -422,7 +426,8 @@ function rotorAgentConfig(rotor, catalog = loadCatalog(), port = ROTCTLD_PORT) {
   const entry = findRotor(rotor.id, catalog);
   return {
     port, label: `${entry.maker} ${entry.model}`, motionEnabled: rotor.motion === true && rotorMotionAllowed(entry),
-    park: rotor.park || null, azimuthOffset: rotor.azimuthOffset || 0, elevationOffset: rotor.elevationOffset || 0
+    park: rotor.park || null, azimuthOffset: rotor.azimuthOffset || 0, elevationOffset: rotor.elevationOffset || 0,
+    resource: rotor.resource || null
   };
 }
 

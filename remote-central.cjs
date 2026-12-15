@@ -820,6 +820,18 @@ function createCentral(options = {}) {
     } catch { return CLOSED_TX_FIELDS; }
   };
   const groupOf = radioId => groups().find(members => members.includes(radioId)) ?? [radioId];
+  // The rotor belongs to an antenna resource (virtual panel spec, decision 7). A station rotor saved before that field
+  // migrates to the only resource in use; with none or several it keeps the group rule of the radio asked for.
+  const rotorResource = () => {
+    const given = options.rotorResource ?? options.rotor?.resource ?? null;
+    if (given) return given;
+    const used = new Set([...stationOf].flatMap(([id, station]) => store.radioResources(station.id, id).resources ?? []));
+    return used.size === 1 ? [...used][0] : null;
+  };
+  const rotorUsers = () => {
+    const resource = rotorResource();
+    return resource ? [...stationOf].filter(([id, station]) => store.radioResources(station.id, id).resources?.includes(resource)).map(([id]) => id) : null;
+  };
   const states = () => new Map([...stationOf.keys()].map(radioId => [radioId, { state: stateOf(radioId), rxConfirmedAt: info.get(radioId)?.rxAt ?? null }]));
   const permissionOf = (clientId, radioId) => {
     try { return store.permissionOf(clientId, stationOf.get(radioId)?.id, radioId); } catch { return null; }
@@ -1739,7 +1751,7 @@ function createCentral(options = {}) {
         return;
       }
       case "GET /api/rotor": {
-        if (!rotorBackend) { send(response, 503, { error: "rotor_not_configured" }); return; }
+        if (!rotorBackend || rotorUsers()?.includes(radioId) === false) { send(response, 503, { error: "rotor_not_configured" }); return; }
         if (permission?.listen !== true) { forbid(response); return; }
         try {
           const snapshot = await rotorBackend.snapshot({ readPositionNow: url.searchParams.get("command") === "position", clientId });
@@ -1813,9 +1825,11 @@ function createCentral(options = {}) {
         }
         // Denied by default; only a client holding a radio of the group moves it, and never while the group transmits.
         const held = control.radioOf(clientId);
-        const group = groupOf(radioId);
+        const users = isRotor ? rotorUsers() : null;
+        const group = users ? [...new Set(users.flatMap(groupOf))] : groupOf(radioId);
+        const drives = users ? users.includes(held) && users.includes(radioId) : group.includes(held);
         if (!backend || !plain || (isRotor ? typeof body.operation !== "string" : !deviceShape) || permission?.listen !== true || permission.control !== true ||
-          !held || !group.includes(held)) { if (explicit && permission?.listen !== true) hidden(); else forbid(response); return; }
+          !held || !drives) { if (explicit && permission?.listen !== true) hidden(); else forbid(response); return; }
         if (groupTransmits(group) || group.some(id => changing.has(id))) { send(response, 409, { error: "Hay una transmisión en curso." }); return; }
         for (const id of group) changing.set(id, (changing.get(id) ?? 0) + 1);
         try {

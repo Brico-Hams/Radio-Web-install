@@ -101,7 +101,7 @@ Encargo del propietario: «Activar los menús de todas las radios soportadas».
     - `tunerKind: atas` pasa a sintonizador ATAS con antena dinámica;
   - cambiar los accesorios desde el administrador desactiva la TX de esa radio hasta que el propietario la vuelva a activar.
   - el formulario de cada radio en la página de administración tiene ya la sección «Accesorios»: solo ofrece los equipos que encajan con el modelo y conserva los datos de enlace del amplificador (commit f08b387a).
-  - **Pendiente:** mover el rotor de la estación al recurso de antena.
+  - **Hecho:** el rotor de la estación pertenece a un recurso de antena (`rotor.resource`); solo lo mueven quienes controlan un equipo de esa antena, y una estación antigua sin el campo usa el único recurso que tenga.
 - **Tarea 9 (menús EX de Yaesu newCAT, solo lectura):**
   - FT-710 (296 ajustes), FTDX10 (197) y FTDX101MP/D (193), sacados de la tabla «MENU Chart» de cada manual CAT con `scripts/build-yaesu-ex-menus.cjs`;
   - el generador rechaza huecos, duplicados y filas sin número de dígitos; los manuales siguen fuera de git y el catálogo solo guarda números de menú, etiquetas, rangos y dígitos;

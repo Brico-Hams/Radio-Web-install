@@ -223,6 +223,7 @@
       if ($.rotorParkAz.value.trim() && $.rotorParkEl.value.trim()) config.rotor.park = { azimuth: Number($.rotorParkAz.value), elevation: Number($.rotorParkEl.value) };
       if ($.rotorOffAz.value.trim()) config.rotor.azimuthOffset = Number($.rotorOffAz.value);
       if ($.rotorOffEl.value.trim()) config.rotor.elevationOffset = Number($.rotorOffEl.value);
+      if ($.rotorResource.value.trim()) config.rotor.resource = $.rotorResource.value.trim();
     }
     if ($.relayUrl.value.trim()) {
       config.relay = { url: $.relayUrl.value.trim(), station: $.relayStation.value.trim() };
@@ -274,6 +275,7 @@
     $.rotorParkEl.value = config.rotor?.park ? String(config.rotor.park.elevation) : "";
     $.rotorOffAz.value = config.rotor?.azimuthOffset !== undefined ? String(config.rotor.azimuthOffset) : "";
     $.rotorOffEl.value = config.rotor?.elevationOffset !== undefined ? String(config.rotor.elevationOffset) : "";
+    $.rotorResource.value = config.rotor?.resource || "";
     syncRotor();
     $.relayUrl.value = config.relay ? config.relay.url : "";
     $.relayStation.value = config.relay ? config.relay.station : "";
@@ -353,6 +355,7 @@
     $.rotor = el("select", { id: "rm-rotor", on: { change: syncRotor } });
     $.rotorEvidence = el("p", { class: "rm-hint", hidden: true });
     $.rotorPort = el("input", { id: "rm-rotor-port", type: "text", autocomplete: "off", spellcheck: "false" });
+    $.rotorResource = el("input", { id: "rm-rotor-resource", type: "text", autocomplete: "off", spellcheck: "false", pattern: "[a-z0-9-]{1,32}", maxlength: 32 });
     $.relayUrl = el("input", { id: "rm-relay-url", type: "url", autocomplete: "off" });
     $.relayStation = el("input", { id: "rm-relay-station", type: "text", autocomplete: "off" });
     $.relaySecret = el("input", { id: "rm-relay-secret", type: "password", autocomplete: "new-password" });
@@ -389,7 +392,8 @@
         el("div", { class: "rm-grid" }, field("rm-rotor", "Rotor", $.rotor, null), $.rotorEvidence, field("rm-rotor-port", "Puerto del rotor", $.rotorPort),
           field("rm-rotor-motion", "Permitir mover el rotor", $.rotorMotion, "Desactivado por defecto: sin esto el rotor solo se lee."),
           field("rm-rotor-park-az", "Aparcado: azimut", $.rotorParkAz), field("rm-rotor-park-el", "Aparcado: elevacion", $.rotorParkEl),
-          field("rm-rotor-off-az", "Calibracion: azimut", $.rotorOffAz), field("rm-rotor-off-el", "Calibracion: elevacion", $.rotorOffEl))),
+          field("rm-rotor-off-az", "Calibracion: azimut", $.rotorOffAz), field("rm-rotor-off-el", "Calibracion: elevacion", $.rotorOffEl),
+          field("rm-rotor-resource", "Antena del rotor (recurso)", $.rotorResource, "El mismo nombre de recurso que tienen en Administracion los equipos de esa antena; solo ellos mueven el rotor. Vacio: se usa el unico recurso de la estacion, si solo hay uno."))),
       el("section", { class: "rm-card" }, el("h2", { text: "Rele (opcional)" }),
         el("div", { class: "rm-grid" }, field("rm-relay-url", "URL del rele", $.relayUrl), field("rm-relay-station", "Nombre de la estacion", $.relayStation),
           field("rm-relay-secret", "Secreto del rele", $.relaySecret, "Deja vacio para conservar el secreto guardado."))),
@@ -403,7 +407,7 @@
       el("section", { class: "rm-card" }, el("h2", { text: "Estado" }), $.status));
     for (const id of ["port", "baud", "net", "tuner"]) $[`f${id[0].toUpperCase()}${id.slice(1)}`] = document.getElementById(`f-rm-${id}`);
     $.fRotorPort = document.getElementById("f-rm-rotor-port");
-    $.fRotorExtra = ["motion", "park-az", "park-el", "off-az", "off-el"].map(id => document.getElementById(`f-rm-rotor-${id}`));
+    $.fRotorExtra = ["motion", "park-az", "park-el", "off-az", "off-el", "resource"].map(id => document.getElementById(`f-rm-rotor-${id}`));
   }
 
   function syncRotor() {
