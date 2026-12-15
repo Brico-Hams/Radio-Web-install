@@ -21,7 +21,9 @@ const TREE = [
   { name: "System config", type: 0, children: [
     { name: "Reference freq", type: 3, param: 9, value: "25000000" },
     { name: "Callsign", type: 2, param: 10, value: "EA5KAO" },
-    { name: "Diagnostics", type: 1, param: 0 }
+    { name: "Diagnostics", type: 1, param: 0 },
+    { name: "RX outside band", type: 5, param: 1, value: "OFF" },
+    { name: "Advanced config!", type: 0, children: [{ name: "CAUTION! Danger! Proceed anyway?", type: 0, children: [{ name: "Mod. high in RX", type: 5, param: 1, value: "OFF" }] }] }
   ] },
   { name: "Band config.[2]", type: 0, children: [{ name: "RF gain (db)", type: 3, param: 2, value: "54" }] }
 ];
@@ -80,6 +82,8 @@ test("QMX classes: receive items write, keying and calibration never do", async 
   assert.equal(byLabel("PTT delay").writable, false);
   assert.equal(byLabel("Reference freq").writable, false);
   assert.equal(byLabel("Callsign").writable, false, "text is never written");
+  assert.equal(byLabel("RX outside band").writable, false, "System config is read-only remotely");
+  assert.equal(byLabel("Mod. high in RX").class, "never", "advanced/danger items are never written");
   assert.equal(byLabel("Keyer mode").writable, false, "values with spaces cannot cross rigctld");
   for (const item of items.filter(entry => entry.label.startsWith("RF gain"))) assert.equal(item.writable, false);
 });

@@ -11,7 +11,8 @@ const MM_RAW_MATCHER = new RegExp(String.raw`^(?:MM${MM_PATH}(?:\?|=[!-:<-~]{1,1
 const MM_READ_LINE = new RegExp(String.raw`^W (?:MM${MM_PATH}\??|ML\d{1,3}); ;$`);
 const TYPES = { 0: "submenu", 1: "application", 2: "string", 3: "number", 4: "byte", 5: "list", 6: "info", 7: "mask" };
 // Hardware calibration and protection items: never written remotely, whatever the label rules say.
-const QMX_NEVER = /BIAS|REFERENCE|CALIB|PROTECT|PASSWORD|SI5351|TCXO|XTAL|FACTORY|RESET|BOOT|FIRMWARE/i;
+// "System config" holds the hardware set-up (advanced, experimental, CAT, GPS): the whole branch stays read-only.
+const QMX_NEVER = /^SYSTEM CONFIG|ADVANCED|CAUTION|DANGER|EXPERIMENTAL|BIAS|REFERENCE|CALIB|PROTECT|PASSWORD|SI5351|TCXO|XTAL|FACTORY|RESET|BOOT|FIRMWARE/i;
 const MAX_QUERIES = 1500;
 
 const strip = reply => String(reply ?? "").replace(/[\0\r\n]/g, "").trim();
