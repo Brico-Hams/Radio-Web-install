@@ -217,6 +217,7 @@ function familySettings(family, rules = loadRules()) {
 function familySettingsRaw(family, rules) {
   if (family === "ftx1-menu") return ftx1Settings(rules);
   const def = rules.families[family];
+  if (!def) return [];
   if (def.civSettings) return civSettings(def, rules);
   return (def.settings || []).map(entry => ({
     risk: "low", source: def.source, writable: false, readOnlyReason: entry.readOnlyReason || `${PENDING}: write command or range not in the repo sources.`,
@@ -240,6 +241,7 @@ function describeRadio(radio, rules = loadRules()) {
   const pending = settings.filter(setting => setting.pending).length;
   let status = "pendiente de fuente";
   if (def.mode === "codeplug-local") status = "codeplug local only";
+  else if (def.discovered) status = "menu read from the radio";
   else if (writable > 0) status = pending || excluded ? "partial" : "ok";
   else if (settings.length > 0) status = "partial";
   return {

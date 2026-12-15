@@ -122,3 +122,10 @@ test("MM command shapes: reads exempt from the TX gate, writes only in exact for
 test("discovery stops at the query cap", async () => {
   await assert.rejects(qmx.discoverQmxMenu(command => fakeQmx().query(command), { maxQueries: 3 }), /too many queries/);
 });
+
+test("the QMX profile maps to the discovered-menu family", () => {
+  assert.equal(settings.familyOf("qrplabs-qmx"), "qmx-mm");
+  assert.deepEqual(settings.familySettings("qmx-mm"), [], "items come from the radio, not the catalog");
+  const row = settings.supportMatrix(settings.loadCatalogRadios()).find(radio => radio.id === "qrplabs-qmx");
+  assert.equal(row.status, "menu read from the radio");
+});

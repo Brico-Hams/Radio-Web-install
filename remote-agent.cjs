@@ -672,7 +672,7 @@ function createRemoteAgent(options = {}) {
   let keyedBeforeDrop = false;
   let startupRemoteActivity = options.remoteActivity === true;
   // Remote menu settings: only radios with a sourced CAT menu map (FTX-1) get a live service; others get the read-only model.
-  const settingsFamily = qmxLive() ? "qmx-mm" : radioSettings.familyOf(options.radioId || "");
+  const settingsFamily = qmxLive() ? "qmx-mm" : radioSettings.familyOf(options.radioId || ""); // qmx-mm items come from the radio
   const ftx1Live = () => radioSettings.familyOf(options.radioId || "") === "ftx1-menu" && Boolean(cat);
   // QMX: the menu is read from the radio once per CAT connection (qmx-menu.cjs); null until discovered.
   let qmxItems = null;

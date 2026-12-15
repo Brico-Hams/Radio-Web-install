@@ -425,6 +425,7 @@
     "EX110104": "never"
   },
   "families": {
+    "qmx-mm": {"mode": "cat-menu", "discovered": true, "live": ["node"], "link": "CAT QRP Labs MM/ML menu manager (USB serial)", "source": "QMX CAT programming manual fw 1_04_003, Menu manager MM/ML; items discovered from the radio (qmx-menu.cjs)"},
     "ftx1-menu": {"mode": "cat-menu", "live": ["node", "python"], "link": "CAT Yaesu newCAT (EX menu) 38400 8N1", "source": "ftx1-menu.js (CAT Operation Reference Manual, Table 3); ftx1-core.js menuReadCommand/menuWriteCommand; docs/FTX1-KNOWLEDGE.md"},
     "ic7300-civ": {"mode": "cat-dedicated", "link": "CI-V USB 19200 (addr 0x94)", "source": "remote-station/bricoham_remote_station/drivers/icom_civ.py (14 0A RF power, 1C 01 tuner)",
       "settings": [{"id": "ic7300.rf-power", "label": "RF power", "type": "number", "min": 0, "max": 255, "unit": "CAT position", "read": "14 0A", "readOnlyReason": "Dedicated config-gated control (--radio-settings-config).", "class": "power"}]},
@@ -519,6 +520,7 @@
   },
   "rules": [
     {"match": "^yaesu-ftx-1$", "family": "ftx1-menu"},
+    {"match": "^qrplabs-qmx$", "family": "qmx-mm"},
     {"match": "^icom-ic-7300$", "family": "ic7300-civ"},
     {"match": "^icom-ic-705$", "family": "ic705-civ"},
     {"match": "^yaesu-(ft-710|ftdx10|ftdx101d|ftdx101mp)$", "family": "yaesu-newcat-read"},
