@@ -635,3 +635,26 @@ test("every inventory profile has a valid configuration or an explicit unsupport
     }
   }
 });
+
+test("legacy rotor ids resolve to their profile and rotctld args are built from a profile", () => {
+  const find = name => `/usr/bin/${name}`;
+  for (const [legacy, profile, model, baud] of [["hygain-dcu-1", "hamlib-403-dcu-1-dcu-1x", 403, 4800], ["greenheron-rt-21", "hamlib-405-rt-21", 405, 4800], ["hygain-dcu2-dcu3-yrc1", "hamlib-406-dcu2-dcu3-yrc-1", 406, 9600]]) {
+    const config = station.validateConfig({ radio: "yaesu-ftx-1", port: "COM7", rotor: { id: legacy, port: "COM8" } }, catalog);
+    assert.equal(config.rotor.id, legacy);
+    const plan = station.buildPlan(config, { catalog, find });
+    assert.deepEqual(plan.rotor.args.slice(0, 6), ["-m", String(model), "-r", "COM8", "-s", String(baud)]);
+    const direct = station.buildPlan(station.validateConfig({ radio: "yaesu-ftx-1", port: "COM7", rotor: { id: profile, port: "COM8" } }, catalog), { catalog, find });
+    assert.deepEqual(direct.rotor.args, plan.rotor.args);
+  }
+  const { findRotorProfile } = require("../remote-catalog.cjs");
+  assert.deepEqual(station.rotctldArgs({ profile: findRotorProfile("hamlib-405-rt-21"), path: "COM8", port: 4540 }), ["-m", "405", "-r", "COM8", "-s", "4800", "-T", "127.0.0.1", "-t", "4540"]);
+});
+
+test("a rotor profile with only documented evidence never enables motion", () => {
+  for (const id of ["hygain-dcu-1", "owner-yaesu-g450-ars-usb"]) {
+    const config = station.validateConfig({ radio: "yaesu-ftx-1", port: "COM7", rotor: { id, port: "COM8", motion: true } }, catalog);
+    assert.equal(config.rotor.motion, false, id);
+    assert.equal(station.rotorAgentConfig({ id, port: "COM8", motion: true }, catalog).motionEnabled, false, id);
+  }
+  assert.throws(() => station.validateConfig({ radio: "yaesu-ftx-1", port: "COM7", rotor: { id: "hamlib-3-pstrotator", port: "COM8" } }, catalog), /puerto serie/);
+});

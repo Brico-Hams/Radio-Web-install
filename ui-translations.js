@@ -2558,6 +2558,10 @@ Archivo de pase para el rotor generado.|Rotator pass file generated.|Fichier de 
 No hay ningun pase seleccionado.|No pass is selected.|Aucun passage n’est sélectionné.|Es ist kein Überflug ausgewählt.
 Permitir mover el rotor|Allow moving the rotator|Autoriser le mouvement du rotor|Rotorbewegung erlauben
 Desactivado por defecto: sin esto el rotor solo se lee.|Off by default: without it the rotator is read-only.|Désactivé par défaut : sans cela le rotor est en lecture seule.|Standardmäßig aus: ohne dies wird der Rotor nur gelesen.
+Evidencia del perfil: documentada|Profile evidence: documented|Preuve du profil : documentée|Profilnachweis: dokumentiert
+Evidencia del perfil: probada en banco|Profile evidence: bench-tested|Preuve du profil : testée sur banc|Profilnachweis: am Prüfstand getestet
+Evidencia del perfil: validada en hardware|Profile evidence: validated on hardware|Preuve du profil : validée sur matériel|Profilnachweis: an Hardware validiert
+Movimiento deshabilitado: el perfil solo esta documentado.|Motion disabled: the profile is only documented.|Mouvement désactivé : le profil est seulement documenté.|Bewegung deaktiviert: das Profil ist nur dokumentiert.
 Aparcado: azimut|Park: azimuth|Parcage : azimut|Parken: Azimut
 Aparcado: elevacion|Park: elevation|Parcage : élévation|Parken: Elevation
 Calibracion: azimut|Calibration: azimuth|Étalonnage : azimut|Kalibrierung: Azimut

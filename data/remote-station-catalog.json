@@ -80,9 +80,9 @@
     {"id":"quansheng-uv-k5","maker":"Quansheng","model":"UV-K5 / UV-K1 (BricoHams Satellite, F4HWN)","hamlibModel":null,"nativeProtocol":"quansheng-cat","links":["usb"],"bands":["136-174 MHz","400-470 MHz"],"listen":true,"transmit":false,"scope":"audio","remotePowerOn":"unknown","status":"beta","serial":{"baud":38400,"usb":[{"vid":"36B7","pid":"FFFF"}]},"notes_es":"Puente local por COM a 38400 baud. Requiere firmware BricoHams Satellite o F4HWN con CAT v1/v2 activo; frecuencia y estado PTT. PTT remoto deshabilitado.","hamlibNote":"Puente CAT BricoHams compatible con rigctld para firmware con CAT v1/v2."}
   ],
   "rotors": [
-    {"id":"hygain-dcu-1","maker":"Hy-Gain","model":"DCU-1 / DCU-1X","hamlibModel":403,"serial":{"baud":4800},"notes_es":"Controlador por puerto serie."},
-    {"id":"greenheron-rt-21","maker":"Green Heron","model":"RT-21","hamlibModel":405,"serial":{"baud":4800},"notes_es":"Controlador por puerto serie."},
-    {"id":"hygain-dcu2-dcu3-yrc1","maker":"Hy-Gain","model":"DCU2 / DCU3 / YRC-1","hamlibModel":406,"serial":{"baud":9600},"notes_es":"Mismo modelo Hamlib para los tres."}
+    {"id":"hygain-dcu-1","profile":"hamlib-403-dcu-1-dcu-1x","maker":"Hy-Gain","model":"DCU-1 / DCU-1X","hamlibModel":403,"serial":{"baud":4800},"notes_es":"Controlador por puerto serie."},
+    {"id":"greenheron-rt-21","profile":"hamlib-405-rt-21","maker":"Green Heron","model":"RT-21","hamlibModel":405,"serial":{"baud":4800},"notes_es":"Controlador por puerto serie."},
+    {"id":"hygain-dcu2-dcu3-yrc1","profile":"hamlib-406-dcu2-dcu3-yrc-1","maker":"Hy-Gain","model":"DCU2 / DCU3 / YRC-1","hamlibModel":406,"serial":{"baud":9600},"notes_es":"Mismo modelo Hamlib para los tres."}
   ],
   "amplifiers": [
     {"id":"elecraft-kpa1500","maker":"Elecraft","model":"KPA1500","hamlibModel":201,"notes_es":"Para ampctld de Hamlib."},

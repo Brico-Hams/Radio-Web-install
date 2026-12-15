@@ -192,9 +192,21 @@
 
   function fillRotors() {
     $.rotor.replaceChildren(el("option", { value: "", text: "Sin rotor" }));
-    for (const rotor of state.catalog.rotors) $.rotor.append(el("option", { value: rotor.id, text: `${rotor.maker} ${rotor.model}` }));
+    const profiles = state.catalog.rotorProfiles || state.catalog.rotors;
+    const groups = new Map();
+    for (const rotor of profiles) {
+      if (!groups.has(rotor.maker)) groups.set(rotor.maker, el("optgroup", { label: rotor.maker }));
+      groups.get(rotor.maker).append(el("option", { value: rotor.id, text: rotor.model, disabled: rotor.link && rotor.link !== "serial" }));
+    }
+    for (const group of [...groups.values()].sort((a, b) => a.label.localeCompare(b.label))) $.rotor.append(group);
     syncRotor();
   }
+
+  function selectedRotorProfile() {
+    return (state.catalog?.rotorProfiles || []).find(item => item.id === $.rotor.value) || null;
+  }
+
+  const EVIDENCE_TEXT = { documented: "Evidencia del perfil: documentada", bench: "Evidencia del perfil: probada en banco", validated: "Evidencia del perfil: validada en hardware" };
 
   function collect() {
     const radio = selectedRadio();
@@ -253,9 +265,11 @@
     $.port.value = config.port || "";
     $.baud.value = config.baud ? String(config.baud) : $.baud.value;
     $.net.value = config.netAddress || "";
-    $.rotor.value = config.rotor ? config.rotor.id : "";
+    const aliases = state.catalog?.rotorAliases || {};
+    $.rotor.value = config.rotor ? (aliases[config.rotor.id] || config.rotor.id) : "";
     $.rotorPort.value = config.rotor ? config.rotor.port : "";
     $.rotorMotion.checked = config.rotor?.motion === true;
+    syncRotor();
     $.rotorParkAz.value = config.rotor?.park ? String(config.rotor.park.azimuth) : "";
     $.rotorParkEl.value = config.rotor?.park ? String(config.rotor.park.elevation) : "";
     $.rotorOffAz.value = config.rotor?.azimuthOffset !== undefined ? String(config.rotor.azimuthOffset) : "";
@@ -337,6 +351,7 @@
     $.rotorOffAz = el("input", { id: "rm-rotor-off-az", type: "number", step: "any", min: -180, max: 180 });
     $.rotorOffEl = el("input", { id: "rm-rotor-off-el", type: "number", step: "any", min: -180, max: 180 });
     $.rotor = el("select", { id: "rm-rotor", on: { change: syncRotor } });
+    $.rotorEvidence = el("p", { class: "rm-hint", hidden: true });
     $.rotorPort = el("input", { id: "rm-rotor-port", type: "text", autocomplete: "off", spellcheck: "false" });
     $.relayUrl = el("input", { id: "rm-relay-url", type: "url", autocomplete: "off" });
     $.relayStation = el("input", { id: "rm-relay-station", type: "text", autocomplete: "off" });
@@ -371,7 +386,7 @@
         el("p", { class: "rm-hint", text: "Advertencia: no transmitas sin carga adaptada o antena. PTT, tune y amplificador son siempre acciones explicitas del operador." })),
       el("section", { class: "rm-card" }, el("h2", { text: "Radios USB detectadas" }), $.ports, el("div", { class: "rm-row" }, refresh)),
       el("section", { class: "rm-card" }, el("h2", { text: "Rotor (opcional)" }),
-        el("div", { class: "rm-grid" }, field("rm-rotor", "Rotor", $.rotor), field("rm-rotor-port", "Puerto del rotor", $.rotorPort),
+        el("div", { class: "rm-grid" }, field("rm-rotor", "Rotor", $.rotor, null), $.rotorEvidence, field("rm-rotor-port", "Puerto del rotor", $.rotorPort),
           field("rm-rotor-motion", "Permitir mover el rotor", $.rotorMotion, "Desactivado por defecto: sin esto el rotor solo se lee."),
           field("rm-rotor-park-az", "Aparcado: azimut", $.rotorParkAz), field("rm-rotor-park-el", "Aparcado: elevacion", $.rotorParkEl),
           field("rm-rotor-off-az", "Calibracion: azimut", $.rotorOffAz), field("rm-rotor-off-el", "Calibracion: elevacion", $.rotorOffEl))),
@@ -394,6 +409,16 @@
   function syncRotor() {
     $.fRotorPort.hidden = !$.rotor.value;
     for (const node of $.fRotorExtra) node.hidden = !$.rotor.value;
+    const profile = selectedRotorProfile();
+    $.rotorEvidence.hidden = !profile;
+    $.rotorEvidence.replaceChildren();
+    if (!profile) return;
+    $.rotorEvidence.append(el("span", { text: EVIDENCE_TEXT[profile.evidence] || EVIDENCE_TEXT.documented }));
+    if (!profile.motionAllowed) {
+      $.rotorMotion.checked = false;
+      $.rotorEvidence.append(" ", el("strong", { text: "Movimiento deshabilitado: el perfil solo esta documentado." }));
+    }
+    $.rotorMotion.disabled = !profile.motionAllowed;
   }
 
   async function loadPorts() {

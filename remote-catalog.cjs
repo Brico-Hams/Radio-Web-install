@@ -98,6 +98,7 @@ function validateAccessory(item, where) {
   if (!item || typeof item.id !== "string" || !ID.test(item.id)) fail("id no valido");
   for (const key of ["maker", "model", "notes_es"]) if (!isText(item[key])) fail(`${key} obligatorio`);
   if (!isModel(item.hamlibModel)) fail("hamlibModel debe ser un entero");
+  if (item.profile !== undefined && !isText(item.profile)) fail("profile no valido");
   if (item.serial !== undefined && (!item.serial || !Number.isInteger(item.serial.baud) || item.serial.baud <= 0)) fail("serial.baud no valido");
   return item;
 }
@@ -128,6 +129,68 @@ function loadCatalog(file = FILE) {
 }
 
 const findRadio = (id, catalog = loadCatalog()) => catalog.radios.find(radio => radio.id === id) || null;
-const findRotor = (id, catalog = loadCatalog()) => catalog.rotors.find(rotor => rotor.id === id) || null;
 
-module.exports = { loadCatalog, validateCatalog, findRadio, findRotor, catAllowList, TUNER_KINDS, FILE };
+// Rotor profiles (data/rotor-profiles-catalog.json): one generic profile per Hamlib rotor model plus controller and owner profiles.
+const ROTOR_PROFILES_FILE = path.join(__dirname, "data", "rotor-profiles-catalog.json");
+const EVIDENCE = Object.freeze(["documented", "bench", "validated"]);
+const ROTOR_AXES = Object.freeze(["az", "el", "azel"]);
+const ROTOR_SENSORS = Object.freeze(["pot", "encoder", "pulse", "compass", "none", "unknown"]);
+const ROTOR_DRIVES = Object.freeze(["ac", "dc", "stepper", "unknown"]);
+const ROTOR_KINDS = Object.freeze(["generic", "controller", "diy", "owner", "software"]);
+const ROTOR_LINKS = Object.freeze(["serial", "network", "software"]);
+
+function validateRotorProfile(profile, where) {
+  const fail = message => { throw new Error(`${where}: ${message}`); };
+  if (!profile || typeof profile.id !== "string" || !ID.test(profile.id)) fail("id no valido");
+  for (const key of ["maker", "model", "protocol", "notes_es"]) if (!isText(profile[key])) fail(`${key} obligatorio`);
+  if (!ROTOR_AXES.includes(profile.axes)) fail("axes no valido");
+  if (!ROTOR_KINDS.includes(profile.kind)) fail("kind no valido");
+  if (!ROTOR_LINKS.includes(profile.link)) fail("link no valido");
+  if (!EVIDENCE.includes(profile.evidence)) fail("evidence debe ser documented, bench o validated");
+  if (profile.evidence === "validated" && !isText(profile.benchRecord)) fail("un perfil validated exige benchRecord");
+  if (profile.hamlibModel !== null && !isModel(profile.hamlibModel)) fail("hamlibModel debe ser un entero o null");
+  if (!ROTOR_SENSORS.includes(profile.sensor)) fail("sensor no valido");
+  if (!ROTOR_DRIVES.includes(profile.drive)) fail("drive no valido");
+  const caps = profile.capabilities;
+  if (!caps || ["goto", "stop", "park", "position"].some(key => typeof caps[key] !== "boolean")) fail("capabilities incompletas");
+  if (profile.sensor === "none" && (caps.goto || caps.park)) fail("sensor none no admite goto ni park");
+  if (profile.motionDefault !== false) fail("motionDefault debe ser false");
+  if (!profile.ranges || typeof profile.ranges !== "object") fail("ranges obligatorio");
+  if (profile.link === "serial") {
+    if (!profile.serial || (profile.serial.baud !== null && !(Number.isInteger(profile.serial.baud) && profile.serial.baud > 0))) fail("serial.baud no valido");
+  } else if (profile.serial !== null) fail("un perfil sin serie no lleva serial");
+  if (profile.kind === "software" && profile.link !== "software") fail("kind software exige link software");
+  if (!Array.isArray(profile.sources) || !profile.sources.length) fail("sources obligatorio");
+  if (profile.pending !== undefined && (!Array.isArray(profile.pending) || !profile.pending.every(isText))) fail("pending no valido");
+  return profile;
+}
+
+let cachedProfiles = null;
+function loadRotorProfiles(file = ROTOR_PROFILES_FILE) {
+  if (file === ROTOR_PROFILES_FILE && cachedProfiles) return cachedProfiles;
+  const data = JSON.parse(fs.readFileSync(file, "utf8"));
+  if (!data || data.format !== "radicodex-rotor-profiles" || data.version !== 1 || !Array.isArray(data.profiles)) throw new Error("Catalogo de perfiles de rotor no reconocido.");
+  const ids = new Set();
+  data.profiles.forEach((profile, index) => {
+    validateRotorProfile(profile, `profiles[${index}]`);
+    if (ids.has(profile.id)) throw new Error(`profiles[${index}]: id duplicado ${profile.id}`);
+    ids.add(profile.id);
+  });
+  if (file === ROTOR_PROFILES_FILE) cachedProfiles = data;
+  return data;
+}
+
+const findRotorProfile = (id, profiles = loadRotorProfiles()) => profiles.profiles.find(profile => profile.id === id) || null;
+// Motion can only be enabled once a profile has bench evidence or better.
+const rotorMotionAllowed = profile => Boolean(profile) && profile.evidence !== "documented";
+
+// Station rotor ids: a profile id, or a legacy id in catalog.rotors whose "profile" field points at a profile.
+function findRotor(id, catalog = loadCatalog()) {
+  const legacy = catalog.rotors.find(rotor => rotor.id === id) || null;
+  return findRotorProfile(legacy?.profile || id) || legacy;
+}
+
+module.exports = {
+  loadCatalog, validateCatalog, findRadio, findRotor, catAllowList, TUNER_KINDS, FILE,
+  loadRotorProfiles, validateRotorProfile, findRotorProfile, rotorMotionAllowed, ROTOR_PROFILES_FILE
+};
