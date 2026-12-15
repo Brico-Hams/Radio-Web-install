@@ -98,6 +98,8 @@ test("QMX setting round-trips through the settings service with backup and read-
       return null;
     }
   });
+  assert.doesNotThrow(() => structuredClone(service.list()), "the list crosses the agent IPC");
+  assert.ok(service.list().every(item => !("codec" in item)));
   const result = await service.write(agc.id, "SLOW", { role: settings.OPERATOR_ROLE });
   assert.equal(result.status, 200, JSON.stringify(result.body));
   assert.equal(result.body.backup, "FAST");

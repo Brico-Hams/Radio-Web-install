@@ -366,7 +366,8 @@ function createSettingsService(options) {
 
   return {
     audit: () => audit.slice(),
-    list: () => currentSettings().map(setting => ({ ...setting })),
+    // The codec stays inside the service: lists cross the IPC, which cannot clone functions.
+    list: () => currentSettings().map(({ codec, ...setting }) => setting),
     async read(id) {
       const setting = findSetting(id);
       if (!setting) return fail(404, "Unknown setting.");
