@@ -82,7 +82,8 @@ const V2_MAX_HEADERS = 64;
 const V2_NET_TIMEOUT_MS = 10_000;
 const V2_LAN_CHECK_MS = 3000;
 // ---- radio role (one internal agent process per radio, driven over IPC by the central process) ----
-const RADIO_CALL_ROUTES = Object.freeze(["GET /api/ftx", "POST /api/ftx", "GET /api/state", "POST /api/heartbeat", "POST /api/cmd", "POST /api/v2/control/release"]);
+const RADIO_CALL_ROUTES = Object.freeze(["GET /api/ftx", "POST /api/ftx", "GET /api/state", "POST /api/heartbeat", "POST /api/cmd", "POST /api/v2/control/release",
+  "GET /api/settings", "GET /api/settings/value", "POST /api/settings"]);
 // One total deadline from the IPC loss to the process exit: stop + RX confirmation, then close, then exit no matter what.
 const RADIO_IPC_EXIT_MS = 5000;
 // Voice uplink: 20 ms Opus frames, a small jitter buffer and the longest silence tolerated while a voice PTT is keyed.
@@ -3139,6 +3140,8 @@ function createRemoteAgent(options = {}) {
           if (route === "POST /api/ftx" && !body.enabled) ftx.enable(false, body.mode);
           send(captured, 200, ftx.snapshot());
         }
+      } else if (route === "GET /api/settings" || route === "GET /api/settings/value" || route === "POST /api/settings") {
+        await settingsCall(route, clientId, permission, body, captured);
       } else if (route.startsWith("GET") || route === "POST /api/heartbeat") {
         if (!allows(clientId, "listen")) forbidden();
         else if (route === "GET /api/state") send(captured, 200, snapshot(clientId));
@@ -3166,6 +3169,29 @@ function createRemoteAgent(options = {}) {
     if (!finished) send(captured, 500, { error: "Error interno." });
     const { status, body: replyBody } = await reply;
     replyIpc(id, status, replyBody);
+  }
+
+  // Settings behind the central. The central already judged the permit; here the class, the holder and the TX state are checked again.
+  async function settingsCall(route, clientId, permission, body, out) {
+    if (permission.listen !== true) { send(out, 403, { error: "Sin permiso." }); return; }
+    if (route === "GET /api/settings") {
+      send(out, 200, { radioId: options.radioId || null, family: settingsFamily, settings: settingsService.list(), warning: "Settings are refused while transmitting." });
+      return;
+    }
+    const id = typeof body?.id === "string" ? body.id : "";
+    if (route === "GET /api/settings/value") {
+      if (!(id.startsWith("hl:") ? caps.detected : ftx1Live())) { send(out, 501, { ok: false, error: "Live settings reads are not wired for this radio." }); return; }
+      send(out, ...Object.values(await settingsService.read(id)));
+      return;
+    }
+    const setting = settingsService.list().find(item => item.id === id);
+    const cls = radioSettings.settingClass(setting);
+    // Power writes come with Task 5; until then only rx and tx items are written.
+    if (!setting || body?.class !== cls || !["rx", "tx"].includes(cls)) { send(out, 403, { error: "Ajuste no permitido." }); return; }
+    if (permission.control !== true || leaseHolder?.valid()?.clientId !== clientId) { send(out, 403, { error: "Sin control del equipo." }); return; }
+    if (cls === "tx" && permission.transmit !== true) { send(out, 403, { error: "Sin permiso de transmisión." }); return; }
+    const result = await settingsService.write(id, body.value, { role: radioSettings.OPERATOR_ROLE });
+    send(out, result.status, result.body);
   }
 
   function handleIpcMessage(message) {

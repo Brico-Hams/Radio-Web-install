@@ -1,0 +1,69 @@
+"use strict";
+// Virtual panel task 4: settings go through the central, which judges the permit by the item's class; the agent checks again.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { settingsRefusal } = require("../radio-settings.cjs");
+const { startCentral, waitFor } = require("./helpers/remote-2a.cjs");
+
+const LIMIT = { timeout: 90_000 };
+const CAN = { listen: true, control: true, transmit: true };
+
+test("settingsRefusal judges each class", () => {
+  const base = { holder: true, permission: CAN, txEnabled: true };
+  assert.equal(settingsRefusal({ ...base, cls: "rx", permission: { listen: true, control: true } }), null);
+  assert.match(settingsRefusal({ ...base, cls: "rx", holder: false }), /control/);
+  assert.match(settingsRefusal({ ...base, cls: "rx", permission: { listen: true } }), /control/);
+  assert.match(settingsRefusal({ ...base, cls: "tx", permission: { listen: true, control: true } }), /transmisión/);
+  assert.match(settingsRefusal({ ...base, cls: "tx", txEnabled: false }), /desactivada/);
+  assert.equal(settingsRefusal({ ...base, cls: "tx" }), null);
+  assert.match(settingsRefusal({ ...base, cls: "never" }), /no se cambia/);
+  assert.match(settingsRefusal({ ...base, cls: "bogus" }), /no se cambia/);
+  assert.match(settingsRefusal({ ...base, cls: "power", requestedW: 50, limitW: 10 }), /límite/);
+  assert.equal(settingsRefusal({ ...base, cls: "power", requestedW: 10, limitW: 10 }), null);
+  assert.equal(settingsRefusal({ ...base, cls: "power", requestedW: 40, currentW: 80, limitW: 10 }), null);
+  assert.match(settingsRefusal({ ...base, cls: "power", requestedW: NaN, limitW: 10 }), /no válida/);
+});
+
+const write = (env, client, body) => env.call("POST", "/api/settings?radio=s1r1", { token: client.token, body });
+
+test("settings list is proxied for listen permission; writes are refused without control, and every attempt is audited", LIMIT, async () => {
+  const env = await startCentral();
+  try {
+    const listed = await env.get("/api/settings?radio=s1r1", env.a);
+    assert.equal(listed.status, 200, JSON.stringify(listed.json));
+    assert.ok(Array.isArray(listed.json.settings));
+    // Not holding the radio: refused before the agent writes anything.
+    const anyId = listed.json.settings[0]?.id ?? "hl:L:AF";
+    const refused = await write(env, env.a, { id: anyId, value: "0.5" });
+    assert.ok([403, 404].includes(refused.status), JSON.stringify(refused.json));
+    assert.equal((await write(env, env.a, { id: anyId })).status, 400);
+    assert.equal((await write(env, env.a, { id: anyId, value: "1", extra: 1 })).status, 400);
+    const dir = path.join(env.dir, "audit");
+    await waitFor(() => fs.existsSync(dir) && fs.readdirSync(dir).some(name => /^settings-\d{4}-\d{2}-\d{2}\.jsonl$/.test(name)), 5000);
+    const lines = fs.readdirSync(dir).flatMap(name => fs.readFileSync(path.join(dir, name), "utf8").trim().split("\n")).map(JSON.parse);
+    assert.ok(lines.some(line => line.result === "refused" && line.id === anyId && line.radioId === "s1r1"));
+    assert.ok(lines.every(line => !/token|pin|secret/i.test(Object.keys(line).join(" "))));
+  } finally { await env.cleanup(); }
+});
+
+test("the holder writes an rx item; never items and writes while the radio transmits are refused with nothing written", LIMIT, async () => {
+  const env = await startCentral({ permission: CAN });
+  try {
+    assert.equal((await env.claim(env.a, "s1r1")).status, 200);
+    const ok = await write(env, env.a, { id: "hl:L:AF", value: "0.5" });
+    assert.equal(ok.status, 200, JSON.stringify(ok.json));
+    assert.ok(env.radio("s1r1").log.includes("L AF 0.5"));
+    assert.equal((await write(env, env.b, { id: "hl:L:AF", value: "0.4" })).status, 403);
+    assert.equal((await write(env, env.a, { id: "hl:U:TUNER", value: "1" })).status, 403);
+    assert.equal((await write(env, env.a, { id: "hl:L:RFPOWER", value: "0.1" })).status, 403);
+    assert.ok(!env.radio("s1r1").log.some(line => /^U TUNER|^L RFPOWER|^L AF 0\.4/.test(line)));
+    // The radio reports PTT (operator keying at the station): the central refuses before the agent writes.
+    env.radio("s1r1").ptt = 1;
+    await waitFor(() => env.central.snapshotOf("s1r1")?.ptt === true || env.central.stateOf("s1r1") !== "rx", 10_000);
+    const busy = await write(env, env.a, { id: "hl:L:AF", value: "0.3" });
+    assert.ok([403, 409].includes(busy.status), JSON.stringify(busy.json));
+    assert.ok(!env.radio("s1r1").log.includes("L AF 0.3"));
+  } finally { await env.cleanup(); }
+});

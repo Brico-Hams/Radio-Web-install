@@ -53,6 +53,7 @@ const { txPermit: evaluateTxPermit } = require("./remote-txpermit.cjs");
 const { loadCaps } = require("./remote-hamlib-caps.cjs");
 const { onLocalTx } = require("./remote-priority.cjs");
 const { CENTRAL_ROUTES, V2_PUBLIC_FIELDS } = require("./remote-v2-routes.cjs");
+const radioSettings = require("./radio-settings.cjs");
 const { createQslService, IMPORT_LIMIT_BYTES } = require("./remote-qsl.cjs");
 const { createMemoryStore, CwError } = require("./remote-cw.cjs");
 const { isMode: isFtxMode } = require("./remote-ftx.cjs");
@@ -1827,9 +1828,58 @@ function createCentral(options = {}) {
         }
         return;
       }
+      case "GET /api/settings":
+      case "GET /api/settings/value": {
+        if (permission?.listen !== true) { forbid(response); return; }
+        relay(await call({ route, body: route === "GET /api/settings/value" ? { id: String(url.searchParams.get("id") || "").slice(0, 80) } : undefined }));
+        return;
+      }
+      case "POST /api/settings": await handleSettingWrite(request, response, { clientId, who, radioId, call, still, expired, relay }); return;
       case "POST /api/cmd": await handleCommand(request, response, { clientId, who, radioId, permission, call, still, expired, hidden: explicit ? hidden : null }); return;
       default: forbid(response);
     }
+  }
+
+  // One JSON line per settings write attempt; never a secret, token or PIN.
+  function auditSetting(entry) {
+    try {
+      const dir = path.join(configDir, "audit");
+      fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+      const day = new Date().toISOString().slice(0, 10);
+      fs.appendFileSync(path.join(dir, `settings-${day}.jsonl`), `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`, { mode: 0o600 });
+    } catch (error) { log(`Auditoría de ajustes: ${error.message}`); }
+  }
+
+  // Settings writes: the central judges the permit by the item's class, then the agent checks class, holder and TX again.
+  async function handleSettingWrite(request, response, { clientId, who, radioId, call, still, expired, relay }) {
+    let body = null;
+    try { body = await readJson(request); } catch { /* refused below */ }
+    if (!still()) { expired(); return; }
+    const id = typeof body?.id === "string" && body.id.length <= 80 ? body.id : null;
+    const value = body?.value;
+    if (!id || !hasExactly(body, ["id", "value"]) || !["string", "number"].includes(typeof value)) { send(response, 400, { error: "Ajuste no valido." }); return; }
+    const audit = (result, extra = {}) => auditSetting({ clientId, operatorId: who.operatorId ?? null, radioId, id, value, result, ...extra });
+    const listed = await call({ route: "GET /api/settings" });
+    if (!still()) { expired(); return; }
+    const item = listed.status === 200 && Array.isArray(listed.body?.settings) ? listed.body.settings.find(setting => setting?.id === id) : null;
+    if (!item) { audit("refused", { reason: "unknown" }); send(response, 404, { error: "Ajuste no encontrado." }); return; }
+    const cls = radioSettings.settingClass(item);
+    const permission = permissionOf(clientId, radioId);
+    const limits = [permission?.maxPowerW, ratedPowerOf(radioId)].filter(Number.isFinite);
+    const refusal = radioSettings.settingsRefusal({
+      holder: control.holder(radioId)?.clientId === clientId, permission, txEnabled: reservedFields(radioId).adminTxEnabled === true, cls,
+      requestedW: Number(value), currentW: null, limitW: limits.length ? Math.min(...limits) : null
+    });
+    if (refusal) { audit("refused", { class: cls, reason: refusal }); send(response, 403, { error: refusal }); return; }
+    const group = groupOf(radioId);
+    if (groupTransmits(group) || group.some(member => changing.has(member))) { audit("refused", { class: cls, reason: "busy" }); send(response, 409, { error: "Hay una transmisión o un cambio en curso." }); return; }
+    // Counted as a change in progress, so a key-down cannot start while the radio is being written.
+    for (const member of group) changing.set(member, (changing.get(member) ?? 0) + 1);
+    let reply;
+    try { reply = await call({ route: "POST /api/settings", body: { id, value, class: cls } }); }
+    finally { for (const member of group) { const left = (changing.get(member) ?? 1) - 1; if (left > 0) changing.set(member, left); else changing.delete(member); } }
+    audit(reply.status === 200 ? "ok" : "refused", { class: cls, status: reply.status, ...(reply.status === 200 ? { previous: reply.body?.backup ?? null } : { reason: reply.body?.error ?? null }) });
+    relay(reply);
   }
 
   const isStop = body => body?.cmd === "cwstop" || (body?.cmd === "ptt" && body.value === false) || (body?.cmd === "amp" && body.value === "standby");

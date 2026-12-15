@@ -27,6 +27,22 @@ function settingClass(setting) {
   return setting.class;
 }
 
+// Who may write a setting of each class, judged by the central before it reaches the agent. Returns the refusal or null.
+function settingsRefusal({ holder, permission, txEnabled, cls, requestedW = null, currentW = null, limitW = null }) {
+  if (!SETTING_CLASSES.includes(cls) || cls === "never") return "Este ajuste no se cambia en remoto.";
+  if (permission?.listen !== true || permission.control !== true) return "Sin permiso de control.";
+  if (holder !== true) return "Toma el control del equipo para cambiar ajustes.";
+  if (cls === "rx") return null;
+  if (permission.transmit !== true) return "Sin permiso de transmisión.";
+  if (txEnabled !== true) return "La transmisión de este equipo está desactivada.";
+  if (cls === "tx") return null;
+  if (!Number.isFinite(requestedW) || requestedW < 0) return "Potencia no válida.";
+  // Lowering the power is always allowed, even from above the limit.
+  if (Number.isFinite(currentW) && requestedW <= currentW) return null;
+  if (!Number.isFinite(limitW) || requestedW > limitW) return `Potencia por encima del límite permitido (${Number.isFinite(limitW) ? limitW : "?"} W).`;
+  return null;
+}
+
 const FRONT_CLASS = Object.freeze({
   AF: "rx", RF: "rx", SQL: "rx", PREAMP: "rx", ATT: "rx", AGC: "rx", NR: "rx", NB: "rx", NOTCHF: "rx", ANF: "rx", APF: "rx", IF: "rx",
   PBT_IN: "rx", PBT_OUT: "rx", CWPITCH: "tx", KEYSPD: "tx", MICGAIN: "tx", COMP: "tx", VOXGAIN: "tx", VOXDELAY: "tx", MONITOR_GAIN: "rx",
@@ -382,6 +398,6 @@ function createSettingsService(options) {
 }
 
 module.exports = {
-  OPERATOR_ROLE, PENDING, EX_RAW_MATCHER, loadRules, ftx1Settings, familySettings, familyOf, parseRange, classifyExclusion, settingClass, SETTING_CLASSES, FRONT_CLASS, frontPanelSettings, hamlibCodec,
+  OPERATOR_ROLE, PENDING, EX_RAW_MATCHER, loadRules, ftx1Settings, familySettings, familyOf, parseRange, classifyExclusion, settingClass, settingsRefusal, SETTING_CLASSES, FRONT_CLASS, frontPanelSettings, hamlibCodec,
   supportMatrix, describeRadio, loadCatalogRadios, encodeValue, parseReply, civCodec, EX_CODEC, createSettingsService
 };
