@@ -27,6 +27,57 @@ function settingClass(setting) {
   return setting.class;
 }
 
+const FRONT_CLASS = Object.freeze({
+  AF: "rx", RF: "rx", SQL: "rx", PREAMP: "rx", ATT: "rx", AGC: "rx", NR: "rx", NB: "rx", NOTCHF: "rx", ANF: "rx", APF: "rx", IF: "rx",
+  PBT_IN: "rx", PBT_OUT: "rx", CWPITCH: "tx", KEYSPD: "tx", MICGAIN: "tx", COMP: "tx", VOXGAIN: "tx", VOXDELAY: "tx", MONITOR_GAIN: "rx",
+  RFPOWER: "power", VOX: "never", COMP_FUNC: "tx", TUNER: "never", MOX: "never"
+});
+// Hamlib levels that are plain 0..1 fractions; any other level needs a range from the caps or stays read-only.
+const UNIT_LEVELS = new Set(["AF", "RF", "SQL", "NR", "NB", "APF", "MICGAIN", "COMP", "VOXGAIN", "MONITOR_GAIN", "RFPOWER"]);
+const HAMLIB_NAME = /^[A-Z0-9_]{1,16}$/;
+
+// Layer 1: controls the radio's Hamlib backend declares in dump_caps. Names outside FRONT_CLASS are listed read-only as "never".
+function frontPanelSettings(caps) {
+  const out = [];
+  const add = (kind, name, entry) => {
+    if (!HAMLIB_NAME.test(name) || !(entry?.get || entry?.set)) return;
+    const level = kind === "level";
+    const mapKey = !level && FRONT_CLASS[`${name}_FUNC`] ? `${name}_FUNC` : name;
+    const cls = Object.hasOwn(FRONT_CLASS, mapKey) ? FRONT_CLASS[mapKey] : "never";
+    const letter = level ? "L" : "U";
+    const base = {
+      id: `hl:${letter}:${name}`, label: name, group: "Front panel", kind, hamlib: true, class: cls, risk: "low",
+      source: "Hamlib dump_caps", read: `${level ? "l" : "u"} ${name}`, write: `${letter} ${name} <value>`, writable: false, readOnlyReason: null
+    };
+    let typed;
+    if (!level) typed = { type: "enum", options: [{ value: "0", label: "OFF" }, { value: "1", label: "ON" }] };
+    else if (entry.values?.length) typed = { type: "enum", options: [0, ...entry.values].map(value => ({ value: String(value), label: String(value) })) };
+    else if (Number.isFinite(entry.min) && Number.isFinite(entry.max)) typed = { type: "level", min: entry.min, max: entry.max, ...(entry.step ? { step: entry.step } : {}) };
+    else if (UNIT_LEVELS.has(name)) typed = { type: "level", min: 0, max: 1 };
+    const item = { ...base, ...(typed || { type: "level" }) };
+    if (!entry.set) out.push({ ...item, readOnlyReason: "The radio's Hamlib backend cannot set this control." });
+    else if (cls === "never") out.push({ ...item, readOnlyReason: Object.hasOwn(FRONT_CLASS, mapKey) ? "Not changed remotely." : "Unknown control: read-only remotely." });
+    else if (name === "RFPOWER") out.push({ ...item, readOnlyReason: "RF power is not written from the settings panel yet." });
+    else if (!typed) out.push({ ...item, pending: true, readOnlyReason: `${PENDING}: no range in the Hamlib caps.` });
+    else out.push({ ...item, writable: true });
+  };
+  for (const [name, entry] of Object.entries(caps?.level || {})) add("level", name, entry);
+  for (const [name, entry] of Object.entries(caps?.func || {})) add("func", name, entry);
+  return out;
+}
+
+// Wire codec for Hamlib rigctld lines (`l NAME`, `U NAME 1`). Values are normalised so read-back compares as text.
+const hamlibCodec = {
+  readCommand: setting => setting.read,
+  writeCommand: (setting, value) => setting.write.replace("<value>", value),
+  parse(setting, reply) {
+    const number = Number(String(Array.isArray(reply) ? reply[0] : reply).replace(/[\0\r\n]/g, "").trim());
+    if (!Number.isFinite(number)) throw new Error("Unexpected Hamlib reply.");
+    return setting.kind === "func" ? (number > 0 ? "1" : "0") : String(number);
+  },
+  checkAck: null
+};
+
 function loadFtx1Menu() {
   globalThis.RadioWorkspace = globalThis.RadioWorkspace || {};
   return require("./ftx1-menu.js").FTX1_MENU;
@@ -81,8 +132,12 @@ function ftx1Settings(rules = loadRules()) {
   });
 }
 
+// v2 stations name the FTX-1 "ftx-1"; the catalog rules use the maker-prefixed id.
+const RADIO_ID_ALIASES = Object.freeze({ "ftx-1": "yaesu-ftx-1" });
+
 function familyOf(radioId, rules = loadRules()) {
-  for (const rule of rules.rules) if (new RegExp(rule.match).test(radioId)) return rule.family;
+  const id = RADIO_ID_ALIASES[radioId] || radioId;
+  for (const rule of rules.rules) if (new RegExp(rule.match).test(id)) return rule.family;
   return "none";
 }
 
@@ -165,6 +220,12 @@ function encodeValue(setting, input) {
     if (!setting.options.some(option => option.value === text)) throw new RangeError("Value outside the sourced options.");
     return text;
   }
+  if (setting.type === "level") {
+    const level = typeof input === "number" ? input : Number(text);
+    if (!Number.isFinite(level) || (typeof input === "string" && !/^[+-]?\d+(?:\.\d+)?$/.test(text))) throw new RangeError("Numeric value required.");
+    if (level < setting.min || level > setting.max) throw new RangeError(`Value outside the range ${setting.min}..${setting.max}.`);
+    return String(level);
+  }
   const signed = setting.type === "signed";
   const number = typeof input === "number" ? input : Number(text);
   if (!Number.isInteger(number) || (typeof input === "string" && !/^[+-]?\d+$/.test(text))) throw new RangeError("Integer value required.");
@@ -230,9 +291,11 @@ function civCodec({ address = 0xA4, controller = 0xE0 } = {}) {
 // Safe write protocol: operator only, refuse while transmitting, one write at a time, rate limited,
 // backup read -> validate -> write -> read back -> restore on mismatch, everything audited.
 function createSettingsService(options) {
-  const settings = options.settings;
-  const byId = new Map(settings.map(setting => [setting.id, setting]));
-  const codec = options.codec || EX_CODEC;
+  // `options.settings` may be a function: the front-panel list depends on caps detected after start-up.
+  const currentSettings = () => (typeof options.settings === "function" ? options.settings() : options.settings);
+  const findSetting = id => currentSettings().find(setting => setting.id === id);
+  const defaultCodec = options.codec || EX_CODEC;
+  const codecOf = setting => (setting.hamlib ? hamlibCodec : defaultCodec);
   const now = options.now || Date.now;
   const log = options.log || (() => {});
   const minIntervalMs = options.minIntervalMs ?? 1000;
@@ -247,17 +310,18 @@ function createSettingsService(options) {
     log(`settings ${JSON.stringify(entry)}`);
   };
   const fail = (status, error, extra = {}) => ({ status, body: { ok: false, error, ...extra } });
-  const readValue = async setting => codec.parse(setting, await options.send(codec.readCommand(setting), { read: true, timeoutMs: options.timeoutMs }));
+  const readValue = async setting => codecOf(setting).parse(setting, await options.send(codecOf(setting).readCommand(setting), { read: true, timeoutMs: options.timeoutMs }));
   const writeValue = async (setting, value) => {
+    const codec = codecOf(setting);
     const reply = await options.send(codec.writeCommand(setting, value), { read: false, ack: Boolean(codec.checkAck), timeoutMs: options.timeoutMs });
     if (codec.checkAck) codec.checkAck(reply);
   };
 
   return {
     audit: () => audit.slice(),
-    list: () => settings.map(setting => ({ ...setting })),
+    list: () => currentSettings().map(setting => ({ ...setting })),
     async read(id) {
-      const setting = byId.get(id);
+      const setting = findSetting(id);
       if (!setting) return fail(404, "Unknown setting.");
       try {
         const value = await readValue(setting);
@@ -267,10 +331,10 @@ function createSettingsService(options) {
     },
     async write(id, input, { role } = {}) {
       if (role !== OPERATOR_ROLE) { record("denied", { id, reason: "role" }); return fail(403, "Operator role required."); }
-      const setting = byId.get(id);
+      const setting = findSetting(id);
       if (!setting) return fail(404, "Unknown setting.");
       // Defence in depth: a hard-excluded item is refused even if a catalog bug marked it writable.
-      if (!setting.writable || setting.exclusion || (!setting.civ && classifyExclusion(setting.label || "", loadRules(), setting.read ? setting.read.slice(0, 8) : ""))) { record("refused", { id, reason: "read-only" }); return fail(403, setting.readOnlyReason || "Read-only setting.", { id }); }
+      if (!setting.writable || setting.exclusion || (!setting.civ && !setting.hamlib && classifyExclusion(setting.label || "", loadRules(), setting.read ? setting.read.slice(0, 8) : ""))) { record("refused", { id, reason: "read-only" }); return fail(403, setting.readOnlyReason || "Read-only setting.", { id }); }
       if (busy) return fail(409, "Another settings write is in progress.");
       const time = now();
       if (time - lastWriteAt < minIntervalMs) return fail(429, "Settings writes are rate limited.");
@@ -309,6 +373,6 @@ function createSettingsService(options) {
 }
 
 module.exports = {
-  OPERATOR_ROLE, PENDING, EX_RAW_MATCHER, loadRules, ftx1Settings, familySettings, familyOf, parseRange, classifyExclusion, settingClass, SETTING_CLASSES,
+  OPERATOR_ROLE, PENDING, EX_RAW_MATCHER, loadRules, ftx1Settings, familySettings, familyOf, parseRange, classifyExclusion, settingClass, SETTING_CLASSES, FRONT_CLASS, frontPanelSettings, hamlibCodec,
   supportMatrix, describeRadio, loadCatalogRadios, encodeValue, parseReply, civCodec, EX_CODEC, createSettingsService
 };

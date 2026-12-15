@@ -374,3 +374,42 @@ test("ic705-civ writable items all have a class", () => {
     for (const item of settings.familySettings(family)) assert.ok(CLASSES.includes(item.class), `${family} ${item.label} lacks a class`);
   }
 });
+
+test("frontPanelSettings maps AF to rx with caps range", () => {
+  const list = settings.frontPanelSettings({ level: { AF: { get: true, set: true, min: 0, max: 2 } }, func: { NB: { get: true, set: true } } });
+  const af = list.find(item => item.id === "hl:L:AF");
+  assert.deepEqual([af.class, af.kind, af.min, af.max, af.writable], ["rx", "level", 0, 2, true]);
+  assert.equal(list.find(item => item.id === "hl:U:NB").class, "rx");
+  assert.equal(settings.settingClass(af), "rx");
+  assert.deepEqual([settings.hamlibCodec.readCommand(af), settings.hamlibCodec.writeCommand(af, "0.5"), settings.hamlibCodec.parse(af, "0.500000\n")], ["l AF", "L AF 0.5", "0.5"]);
+  assert.equal(settings.hamlibCodec.writeCommand(list.find(item => item.id === "hl:U:NB"), "1"), "U NB 1");
+});
+
+test("unknown ext level is never and not writable", async () => {
+  const list = settings.frontPanelSettings({ level: { NEWFW_EXT: { get: true, set: true }, VOX: { get: true, set: true }, RFPOWER: { get: true, set: true } }, func: { MOX: { get: true, set: true } } });
+  for (const item of list.filter(entry => entry.id !== "hl:L:RFPOWER")) assert.equal(settings.settingClass(item), "never", item.id);
+  assert.equal(list.every(item => !item.writable), true);
+  const sent = [];
+  const service = settings.createSettingsService({ settings: () => list, send: async command => { sent.push(command); return "0\n"; }, isTransmitting: () => false, minIntervalMs: 0 });
+  assert.equal(service.list().find(item => item.id === "hl:L:NEWFW_EXT").writable, false);
+  assert.equal((await service.write("hl:L:NEWFW_EXT", 1, { role: settings.OPERATOR_ROLE })).status, 403);
+  assert.deepEqual(sent, []);
+});
+
+test("familyOf resolves both FTX-1 ids", () => {
+  assert.equal(settings.familyOf("ftx-1"), "ftx1-menu");
+  assert.equal(settings.familyOf("yaesu-ftx-1"), "ftx1-menu");
+});
+
+test("hamlib level write: backup, write, read back through the Hamlib codec", async () => {
+  const [af] = settings.frontPanelSettings({ level: { AF: { get: true, set: true } } });
+  const sent = [];
+  let value = "0.2";
+  const service = settings.createSettingsService({
+    settings: () => [af], isTransmitting: () => false, minIntervalMs: 0,
+    send: async (command, opts) => { sent.push(command); if (command.startsWith("L ")) value = command.split(" ")[2]; return opts.read ? `${Number(value).toFixed(6)}\n` : null; }
+  });
+  const result = await service.write("hl:L:AF", 0.7, { role: settings.OPERATOR_ROLE });
+  assert.deepEqual([result.status, result.body.backup, result.body.value], [200, "0.2", "0.7"]);
+  assert.deepEqual(sent, ["l AF", "L AF 0.7", "l AF"]);
+});

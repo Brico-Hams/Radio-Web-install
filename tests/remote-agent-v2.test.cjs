@@ -839,3 +839,20 @@ test("task 5: the server never creates presses, and legacy mode keeps rejecting 
   assert.equal(reply.status, 400, "only key-downs carry a press");
   assert.equal(remoteAgent.validateCommand({ cmd: "ptt", value: true, window: WINDOW, press: 1 }, {}).error, "Cuerpo no valido.");
 });
+
+test("v2 agent with radioId \"ftx-1\" serves live menu reads", async t => {
+  const ftx = ftx1();
+  const env = await setup(t, { radioId: "ftx-1", radio: ftx, radioCat: ftx.cat, radioScope: ftx.scope });
+  const list = env.agent.settings.list();
+  const item = list.find(entry => entry.id.startsWith("ex-") && entry.writable);
+  assert.ok(item, "the FTX-1 menu items are live, not the read-only model");
+  const key = item.read.replace(";", "");
+  env.rig.raw[key] = `${key}${"0".repeat(item.digits)};`;
+  const read = await env.agent.settings.read(item.id);
+  assert.equal(read.status, 200, JSON.stringify(read.body));
+  assert.equal(list.find(entry => entry.id === "hl:L:AF").class, "rx");
+  const af = await env.agent.settings.read("hl:L:AF");
+  assert.deepEqual([af.status, af.body.value], [200, "0.5"]);
+  assert.equal((await env.agent.settings.read("hl:L:RFPOWER")).status, 200);
+  assert.equal(env.agent.settings.list().find(entry => entry.id === "hl:L:RFPOWER").writable, false);
+});

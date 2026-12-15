@@ -606,6 +606,9 @@ function createRemoteAgent(options = {}) {
   const relayState = { connected: false };
   const relayBackoff = { min: options.relayBackoffMinMs ?? 1000, max: options.relayBackoffMaxMs ?? 30_000 };
 
+  // A pure EX menu read (no value) cannot key the radio; menu writes still go through the gate.
+  const isFtx1MenuRead = line => Boolean(cat) && radioSettings.familyOf(options.radioId || "") === "ftx1-menu" && /^W EX\d{6}; ;$/.test(line);
+
   const client = options.rigClient || (radioScope === "smartsdr" && options.smartsdr
     ? new SmartSdrRigClient({
       host: options.smartsdr.host, port: options.smartsdr.port, udpPort: options.smartsdr.udpPort,
@@ -621,10 +624,10 @@ function createRemoteAgent(options = {}) {
       reconnectMs: options.reconnectMs,
       timeoutMs: options.rigTimeoutMs,
       rawAllow: catAllowList(profileCat),
-      rawMatchers: options.radioId === "yaesu-ftx-1" && cat ? [radioSettings.EX_RAW_MATCHER] : [],
+      rawMatchers: radioSettings.familyOf(options.radioId || "") === "ftx1-menu" && cat ? [radioSettings.EX_RAW_MATCHER] : [],
       rawIdleMs: options.rawIdleMs,
       // Last check, when each command is written: in v2, only known receive commands and stops do not need the gate.
-      authorize: v2 ? line => { if (!isReceiveLine(line, profileCat)) assertTx(); } : null
+      authorize: v2 ? line => { if (!isReceiveLine(line, profileCat) && !isFtx1MenuRead(line)) assertTx(); } : null
     }));
 
   const rig = {
@@ -664,13 +667,21 @@ function createRemoteAgent(options = {}) {
   let startupRemoteActivity = options.remoteActivity === true;
   // Remote menu settings: only radios with a sourced CAT menu map (FTX-1) get a live service; others get the read-only model.
   const settingsFamily = radioSettings.familyOf(options.radioId || "");
+  const ftx1Live = () => radioSettings.familyOf(options.radioId || "") === "ftx1-menu" && Boolean(cat);
   const settingsService = radioSettings.createSettingsService({
-    settings: options.radioId === "yaesu-ftx-1" && cat
-      ? radioSettings.familySettings(settingsFamily)
-      : radioSettings.familySettings(settingsFamily).map(setting => ({ ...setting, writable: false })),
+    settings: () => [
+      ...radioSettings.frontPanelSettings(caps),
+      ...(ftx1Live()
+        ? radioSettings.familySettings(settingsFamily)
+        : radioSettings.familySettings(settingsFamily).map(setting => ({ ...setting, writable: false })))
+    ],
     send: async (command, opts) => {
       // Menu settings can change VOX or keying, so in v2 writing them needs the gate too.
       if (!opts.read) assertTx();
+      if (/^[lLuU] [A-Z0-9_]+/.test(command)) {
+        const reply = await client.send(command, { read: Boolean(opts.read), timeoutMs: opts.timeoutMs || 2000 });
+        return opts.read ? reply : null;
+      }
       return client.sendRaw(command, { ...opts, timeoutMs: opts.timeoutMs || 2000, abandon: Boolean(opts.read) });
     },
     isTransmitting: () => (client.connected ? Boolean(rig.ptt || agentTx || tune || swrTripped) : null),
@@ -2522,8 +2533,9 @@ function createRemoteAgent(options = {}) {
       return;
     }
     if (route === "GET /api/settings/value") {
-      if (!(options.radioId === "yaesu-ftx-1" && cat)) { send(response, 501, { ok: false, error: "Live settings reads are not wired for this radio on the Node shack (model is read-only)." }); return; }
-      send(response, ...Object.values(await settingsService.read(url.searchParams.get("id") || "")));
+      const settingId = url.searchParams.get("id") || "";
+      if (!(settingId.startsWith("hl:") ? caps.detected : ftx1Live())) { send(response, 501, { ok: false, error: "Live settings reads are not wired for this radio on the Node shack (model is read-only)." }); return; }
+      send(response, ...Object.values(await settingsService.read(settingId)));
       return;
     }
     if (route === "POST /api/settings") {
@@ -3339,7 +3351,7 @@ function createRemoteAgent(options = {}) {
   return {
     auth, store: access ? access.store : null, spki: access ? access.identity.spki : null,
     server, client, token: config.token, config, start, close, snapshot, relayLinks, notify, guests, txLog, runUpdateCheck,
-    tls: useTls, fingerprint: identity?.fingerprint || "",
+    tls: useTls, fingerprint: identity?.fingerprint || "", settings: settingsService,
     // Read-only, for diagnostics and tests: which client and press hold the v2 key, never the window id.
     pressHolder: () => { const held = keying.current(); return held ? { clientId: held.clientId, press: held.press } : null; }
   };
