@@ -307,3 +307,70 @@ test("support matrix has one row per catalog, Android and codeplug radio", () =>
   assert.ok(ic705Row.writable > 0 && ic705Row.excluded > 0);
   assert.ok(rows.some(row => row.id === "android-kiss-tnc"));
 });
+
+const CLASSES = ["rx", "tx", "power", "never"];
+const FAMILIES = ["ftx1-menu", "ic705-civ", "ic7300-civ", "yaesu-newcat-read"];
+const labelsOf = (family, wanted) => settings.familySettings(family).filter(item => wanted.includes(item.label));
+
+test("every FTX-1 menu item has an explicit class", () => {
+  const items = settings.familySettings("ftx1-menu");
+  assert.ok(items.length > 300);
+  for (const item of items) assert.ok(CLASSES.includes(item.class), `${item.id} ${item.label} lacks a class`);
+});
+
+test("items with an exclusion are never", () => {
+  for (const family of FAMILIES) {
+    const excluded = settings.familySettings(family).filter(item => item.exclusion);
+    for (const item of excluded) assert.equal(settings.settingClass(item), "never", `${family} ${item.label}`);
+  }
+  assert.equal(settings.settingClass({ class: "rx", exclusion: "tx-safety" }), "never");
+  assert.ok(settings.familySettings("ftx1-menu").some(item => item.exclusion));
+});
+
+test("VOX on/off, BK-IN, QSK items are never", () => {
+  const ftx1 = ["VOX SELECT", "CW BK-IN TYPE", "QSK DELAY TIME", "PC KEYING", "TUNER SELECT", "TUNER TYPE SEL ANT1", "TUNER TYPE SEL ANT2"];
+  const found = labelsOf("ftx1-menu", ftx1);
+  assert.deepEqual([...new Set(found.map(item => item.label))].sort(), [...ftx1].sort());
+  for (const item of found) assert.equal(settings.settingClass(item), "never", item.label);
+  const yaesu = labelsOf("yaesu-newcat-read", ["Break-in", "Tuner"]);
+  assert.equal(yaesu.length, 2);
+  for (const item of yaesu) assert.equal(settings.settingClass(item), "never", item.label);
+  // No VOX / break-in / QSK label anywhere may be anything but never, except pure level/delay timings listed as tx elsewhere.
+  for (const family of FAMILIES) {
+    for (const item of settings.familySettings(family).filter(entry => /^(VOX( SELECT)?|BK-IN|QSK|BREAK-IN)$/i.test(entry.label))) {
+      assert.equal(settings.settingClass(item), "never", item.label);
+    }
+  }
+});
+
+test("TX audio, keyer and EQ items present in the catalogs are tx", () => {
+  // The FTX-1 EX menu has no MIC GAIN / PROC LEVEL / VOX GAIN / VOX DELAY / KEYER SPEED entries (those are CAT commands, layer 1).
+  // The equivalent TX-shaping items that do exist in the catalogs must be tx.
+  const ftx1 = ["AMC RELEASE TIME", "PRMTRC EQ1 LEVEL", "PRMTRC EQ2 BWTH", "P PRMTRC EQ3 LEVEL", "TX BPF SEL", "KEYER TYPE", "KEYER DOT/DASH", "CW WEIGHT"];
+  for (const label of ftx1) {
+    const found = labelsOf("ftx1-menu", [label]);
+    assert.ok(found.length > 0, `${label} not found`);
+    for (const item of found) assert.equal(settings.settingClass(item), "tx", `${item.label}`);
+  }
+  for (const label of ["Keyer speed", "Key pitch"]) {
+    const found = labelsOf("yaesu-newcat-read", [label]);
+    assert.equal(found.length, 1, `${label} not found`);
+    assert.equal(settings.settingClass(found[0]), "tx", label);
+  }
+});
+
+test("settingClass defaults to never for missing or invalid classes", () => {
+  assert.equal(settings.settingClass({}), "never");
+  assert.equal(settings.settingClass({ class: "bogus" }), "never");
+  assert.equal(settings.settingClass(null), "never");
+  assert.equal(settings.settingClass({ class: "rx" }), "rx");
+});
+
+test("ic705-civ writable items all have a class", () => {
+  const writable = settings.familySettings("ic705-civ").filter(item => item.writable);
+  assert.ok(writable.length > 0);
+  for (const item of writable) assert.ok(CLASSES.includes(item.class), `${item.id} lacks a class`);
+  for (const family of ["ic705-civ", "ic7300-civ", "yaesu-newcat-read"]) {
+    for (const item of settings.familySettings(family)) assert.ok(CLASSES.includes(item.class), `${family} ${item.label} lacks a class`);
+  }
+});

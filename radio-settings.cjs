@@ -19,6 +19,14 @@ function loadRules() {
   return cachedRules;
 }
 
+const SETTING_CLASSES = ["rx", "tx", "power", "never"];
+
+// Explicit remote class of a setting. Missing, invalid or excluded items are never writable remotely.
+function settingClass(setting) {
+  if (!setting || setting.exclusion || !SETTING_CLASSES.includes(setting.class)) return "never";
+  return setting.class;
+}
+
 function loadFtx1Menu() {
   globalThis.RadioWorkspace = globalThis.RadioWorkspace || {};
   return require("./ftx1-menu.js").FTX1_MENU;
@@ -59,7 +67,7 @@ function ftx1Settings(rules = loadRules()) {
     const base = {
       id: `ex-${item.p1}${item.p2}${item.p3}`, label: item.name, group: item.group, type: item.options ? "enum" : item.kind,
       digits: item.digits, read: `${key};`, write: `${key}<value>;`, source: "ftx1-menu.js; docs/FTX1-KNOWLEDGE.md", risk: "low",
-      writable: false, readOnlyReason: null
+      writable: false, readOnlyReason: null, ...(rules.ftx1Classes && rules.ftx1Classes[key] ? { class: rules.ftx1Classes[key] } : {})
     };
     const range = parseRange(item);
     if (range) Object.assign(base, range);
@@ -90,7 +98,8 @@ function civSettings(def, rules) {
   return def.civSettings.map(entry => {
     const base = {
       id: `ic705-1a05-${entry.sub}`, label: entry.label, group: entry.group, civ: true, read: `1A05${entry.sub}`, write: `1A05${entry.sub}<value>`,
-      source: `IC-705 CI-V Reference Guide rev. 6, printed p.${entry.page}`, risk: "low", writable: false, readOnlyReason: null
+      source: `IC-705 CI-V Reference Guide rev. 6,       printed p.${entry.page}`, risk: "low", writable: false, readOnlyReason: null,
+            ...(entry.class ? { class: entry.class } : {})
     };
     if (entry.kind === "composite") return { ...base, type: "composite", pending: true, readOnlyReason: `${PENDING}: ${entry.pending}.` };
     const typed = entry.kind === "enum" || entry.kind === "bool"
@@ -300,6 +309,6 @@ function createSettingsService(options) {
 }
 
 module.exports = {
-  OPERATOR_ROLE, PENDING, EX_RAW_MATCHER, loadRules, ftx1Settings, familySettings, familyOf, parseRange, classifyExclusion,
+  OPERATOR_ROLE, PENDING, EX_RAW_MATCHER, loadRules, ftx1Settings, familySettings, familyOf, parseRange, classifyExclusion, settingClass, SETTING_CLASSES,
   supportMatrix, describeRadio, loadCatalogRadios, encodeValue, parseReply, civCodec, EX_CODEC, createSettingsService
 };
