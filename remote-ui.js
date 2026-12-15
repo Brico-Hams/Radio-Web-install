@@ -1678,8 +1678,10 @@
   }
 
   // Remote radio settings (GET/POST api/settings): the agent validates, backs up, writes, reads back and audits; this view only lists and sends.
-  const settingsView = { list: [], loaded: false };
+  const settingsView = { list: [], loaded: false, outputs: new Map(), refreshing: false };
   const SETTINGS_ROWS = 60;
+  const SETTINGS_REFRESH_MS = 2000;
+  const CLASS_LABEL = Object.freeze({ rx: "Recepción", tx: "Transmisión", power: "Potencia", never: "Bloqueado" });
 
   function settingValueText(setting, value) {
     if (value === null || value === undefined) return "";
@@ -1702,11 +1704,12 @@
     title.textContent = setting.label;
     const group = document.createElement("span");
     group.className = "hint";
-    group.textContent = [setting.group, setting.read].filter(Boolean).join(" · ");
+    group.textContent = [setting.group, CLASS_LABEL[setting.class], setting.read].filter(Boolean).join(" · ");
     const current = document.createElement("output");
     current.className = "setting-value";
     current.setAttribute("aria-live", "polite");
     current.textContent = "--";
+    if (setting.hamlib) settingsView.outputs.set(setting.id, { setting, output: current });
     const readButton = document.createElement("button");
     readButton.type = "button";
     readButton.id = `sr-${setting.id}`;
@@ -1751,6 +1754,7 @@
     const filter = $("settings-filter").value.trim().toLowerCase();
     const matches = settingsView.list.filter(setting => !filter || `${setting.label} ${setting.group || ""} ${setting.read || ""}`.toLowerCase().includes(filter));
     const list = $("settings-list");
+    settingsView.outputs.clear();
     list.replaceChildren(...matches.slice(0, SETTINGS_ROWS).map(settingRow));
     const writable = settingsView.list.filter(setting => setting.writable).length;
     setText($("settings-summary"), settingsView.list.length ? `${settingsView.list.length} · ${writable}` : "");
@@ -1784,13 +1788,32 @@
       addLog(`${setting.label}: ${result.backup} → ${result.value}`);
       notify("");
     } catch (error) {
-      notify(error.status === 403 ? "Solo el operador con el control puede cambiar ajustes." : error.message);
+      // The central says why (control, transmit permission, TX off, blocked item); the shown value stays as it was.
+      notify(error.message || "Ajuste no aplicado.");
     }
+  }
+
+  // Live front-panel values: every 2 s while the Radio tab is open, never while transmitting. Only the read-outs change;
+  // the inputs the operator is editing are never touched.
+  async function refreshSettings() {
+    if (settingsView.refreshing || !settingsView.loaded || $("panel-settings").dataset.active !== "true" || document.hidden) return;
+    if (view.state?.ptt || view.state?.tune) return;
+    settingsView.refreshing = true;
+    try {
+      for (const { setting, output } of [...settingsView.outputs.values()]) {
+        if (view.state?.ptt || view.state?.tune) break;
+        try {
+          const result = await api(`api/settings/value?id=${encodeURIComponent(setting.id)}`);
+          if (result.available !== false) output.textContent = settingValueText(setting, result.value);
+        } catch { break; }
+      }
+    } finally { settingsView.refreshing = false; }
   }
 
   function bindSettings() {
     $("settings-load").addEventListener("click", loadSettings);
     $("settings-filter").addEventListener("input", renderSettings);
+    setInterval(() => { refreshSettings().catch(() => {}); }, SETTINGS_REFRESH_MS);
   }
 
   function setLocked(on) {
