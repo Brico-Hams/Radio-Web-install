@@ -390,6 +390,26 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
 
   // Slides the idle expiry on a request the user triggered, never past the absolute maximum since login. The cookie is
   // reissued with the remaining time, and the page learns it from a header.
+  // A preflight transmits only while the owner who started it stays logged in: when that session ends (logout, expiry,
+  // PIN change) the run is stopped. radioId -> session token.
+  const preflightOwners = new Map();
+  let preflightWatch = null;
+  function checkPreflightOwners() {
+    const central = controller.access?.()?.central;
+    for (const [radioId, token] of preflightOwners) {
+      const running = central?.admin?.preflight?.state(radioId)?.running === true;
+      const live = sessions.get(token);
+      if (running && live && now() < live.expiresAt) continue;
+      preflightOwners.delete(radioId);
+      if (running) central.admin.preflight.stop(radioId);
+    }
+    if (!preflightOwners.size) { clearInterval(preflightWatch); preflightWatch = null; }
+  }
+  function watchPreflight(radioId, token) {
+    preflightOwners.set(radioId, token);
+    if (!preflightWatch) { preflightWatch = setInterval(checkPreflightOwners, 500); preflightWatch.unref?.(); }
+  }
+
   function renewSession(request, response, session) {
     const expiresAt = Math.min(now() + SESSION_MS, session.startedAt + SESSION_MAX_MS);
     session.expiresAt = expiresAt;
@@ -829,6 +849,7 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       if (!central) return;
       const result = central.admin.preflight.start(body);
       if (!result.ok) throw adminError(`PREFLIGHT_${result.code}`, result.code === "RADIO_UNKNOWN" ? 404 : result.code === "RUN_INVALID" ? 400 : 409);
+      watchPreflight(body.radioId, cookieOf(request));
       send(response, 202, { ok: true });
     } },
     "POST /api/admin/preflight/stop": { auth: true, run: async (request, response, session, body) => {
@@ -1044,6 +1065,7 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
     }),
     close: () => new Promise(resolve => {
       sessions.clear();
+      checkPreflightOwners();
       oidcFlows.clear();
       embedded?.client.stopIqBridge();
       for (const socket of upgraded) socket.destroy();

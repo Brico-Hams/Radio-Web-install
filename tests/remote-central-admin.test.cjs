@@ -10,13 +10,13 @@ const { startCentral, THREE_RADIOS_TWO_STATIONS, keyingLines, waitFor } = requir
 const PIN = "correct horse battery";
 const LIMIT = { timeout: 90_000 };
 
-async function startPage(env) {
+async function startPage(env, { now } = {}) {
   await admin.setPin(env.dir, PIN);
   const access = () => ({ auth: env.central.auth, store: env.central.store, spki: env.central.spki, agentId: env.central.store.data().agentId, address: "127.0.0.1", central: env.central });
   const controller = { status: () => ({ running: true }), stop: async () => {}, access };
   let port = 0;
   await new Promise(resolve => { const probe = http.createServer().listen(0, "127.0.0.1", () => { port = probe.address().port; probe.close(resolve); }); });
-  const server = admin.createAdminServer({ configDir: env.dir, controller, port });
+  const server = admin.createAdminServer({ configDir: env.dir, controller, port, ...(now ? { now } : {}) });
   await server.start();
   const call = (method, route, { body, cookie, csrf } = {}) => new Promise((resolve, reject) => {
     const text = body === undefined ? "" : JSON.stringify(body);
@@ -282,3 +282,21 @@ test("logout stops a running preflight", LIMIT, withPage({ ...ONE_RADIO, audioOu
   const id = env.central.admin.preflight.state("s1r1").reportId;
   assert.equal(env.central.admin.preflight.get("s1r1", id).outcome, "cancelled");
 }));
+
+test("an admin session that expires stops a running preflight", LIMIT, async () => {
+  const env = await startCentral({ ...ONE_RADIO, audioOutputs: { s1r1: "Fake out" }, testOptions: { fakeTxSink: true } });
+  let shift = 0;
+  const page = await startPage(env, { now: () => Date.now() + shift });
+  try {
+    const stamp = new Date().toISOString();
+    env.central.store.setRadioTx(env.stationIds.s1, "s1r1", { enabled: true, ratedPowerW: 100, confirmations: { tot: stamp, interlock: null, noForwarding: stamp } });
+    await waitFor(() => env.central.stateOf("s1r1") === "rx", 30_000);
+    assert.equal((await page.page("POST", "/api/admin/preflight/start", PREFLIGHT_RUN)).status, 202);
+    await waitFor(() => env.rigs.s1r1.ptt === 1, 20_000);
+    shift = 11 * 60_000; // past the 10-minute idle limit
+    await waitFor(() => !env.central.admin.preflight.state("s1r1").running, 10_000);
+    assert.equal(env.rigs.s1r1.ptt, 0);
+    const id = env.central.admin.preflight.state("s1r1").reportId;
+    assert.equal(env.central.admin.preflight.get("s1r1", id).outcome, "cancelled");
+  } finally { await page.close(); await env.cleanup(); }
+});

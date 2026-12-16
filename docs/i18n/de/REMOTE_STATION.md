@@ -842,7 +842,7 @@ Bevor ein Funkgerät remote angeboten wird, prüft sein Inhaber es vollständig 
 2. Schließe eine Dummy-Load oder eine geeignete Antenne an und stelle die Leistung **am Funkgerät selbst** ein: Der Preflight liest die Leistung nur, er ändert sie nie.
 3. Gib die Frequenz (innerhalb eines Bandes), die Leistungsgrenze des Tests (W), das maximale SWR (1,5 bis 3; Standard 2) und die Betriebsarten an. FT8 und FT4 senden „DE &lt;Rufzeichen&gt;“ und fragen deshalb nach deinem Rufzeichen.
 4. Hake „Ich bin an der Station“ und die Erklärung zur Last an. Sie sind nie vorbelegt und werden nach jedem Test geleert.
-5. Drücke **Preflight starten**. Der Reihe nach werden geprüft: Kennung, RX-Frequenz und -Betriebsart, RX-Audio, Lesen der Menüs und jede TX-Betriebsart (Sprache: 1-kHz-Ton für 3 s, höchstens 5 s; CW: „TEST“, höchstens 10 s; FT8/FT4: ein Zeitfenster). Nach jedem TX muss das Gerät innerhalb von 2 s wieder auf RX sein. Überschreitet ein TX die Leistungs- oder SWR-Grenze, wird er abgebrochen und die übrigen entfallen. **Stopp** (oder das Abmelden vom Panel) bricht den Test sofort ab.
+5. Drücke **Preflight starten**. Der Reihe nach werden geprüft: Kennung, RX-Frequenz und -Betriebsart, RX-Audio, Lesen der Menüs und jede TX-Betriebsart (Sprache: 1-kHz-Ton für 3 s, höchstens 5 s; CW: „TEST“, höchstens 10 s; FT8/FT4: ein Zeitfenster). Nach jedem TX muss das Gerät innerhalb von 2 s wieder auf RX sein. Überschreitet ein TX die Leistungs- oder SWR-Grenze, wird er abgebrochen und die übrigen entfallen. **Stopp** oder das Ende bzw. Ablaufen der Panel-Sitzung bricht den Test sofort ab.
 6. Mit einem **vollständigen** Bericht ohne Fehler drückst du **Bestätigen**. Nur die bestätigten Betriebsarten stehen remote zur Verfügung.
 
 Zustände der Karte:

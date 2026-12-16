@@ -123,6 +123,8 @@ test("toMarkdown names every step and the outcome; fingerprint is order independ
   const md = pf.toMarkdown(report);
   assert.match(md, /tx-voice/);
   assert.match(md, /complete/);
+  assert.match(md, /Indicativo: EA5KAO/);
+  assert.doesNotMatch(pf.toMarkdown({ ...report, run: { ...report.run, callsign: "" } }), /Indicativo/);
   assert.equal(pf.fingerprint({ a: 1, b: { c: 2, d: 3 } }), pf.fingerprint({ b: { d: 3, c: 2 }, a: 1 }));
   assert.notEqual(pf.fingerprint({ a: 1 }), pf.fingerprint({ a: 2 }));
 });

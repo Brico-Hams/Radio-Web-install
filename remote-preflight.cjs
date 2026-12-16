@@ -128,6 +128,7 @@ function toMarkdown(report) {
     `- Software: ${report.version} · Radio: ${report.model ?? "?"}${report.firmware ? ` (firmware ${report.firmware})` : ""}`,
     `- Frecuencia: ${run.freqHz} Hz (${run.band ?? "?"}) · Límite: ${run.powerLimitW} W · ROE máx.: ${run.swrLimit}`,
     `- Modos: ${(run.modes || []).join(", ")} · Titular presente: ${run.ownerPresent ? "sí" : "no"} · Carga ficticia: ${run.dummyLoad ? "sí" : "no"}`,
+    ...(run.callsign ? [`- Indicativo: ${run.callsign}`] : []),
     "", "| Paso | Estado | Valores | Motivo |", "|---|---|---|---|"
   ];
   const cell = value => String(value ?? "").replace(/[|\r\n]/g, " ");

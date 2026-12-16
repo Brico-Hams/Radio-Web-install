@@ -839,7 +839,7 @@ Antes de ofrecer una radio en remoto, su titular la prueba entera desde el panel
 2. Conecta una carga ficticia o una antena adecuada y ajusta la potencia **en la propia radio**: el preflight solo lee la potencia, nunca la cambia.
 3. Indica la frecuencia (dentro de una banda), el límite de potencia de la prueba (W), la ROE máxima (1,5 a 3; 2 por defecto) y los modos. FT8 y FT4 transmiten «DE &lt;indicativo&gt;», así que piden tu indicativo.
 4. Marca «Estoy delante de la estación» y la declaración de la carga. No vienen marcadas y se desmarcan tras cada prueba.
-5. Pulsa **Iniciar preflight**. Se comprueban, por orden: identificación, frecuencia y modo de RX, audio de RX, lectura de menús y cada modo de TX (voz: tono de 1 kHz durante 3 s, como máximo 5 s; CW: «TEST», como máximo 10 s; FT8/FT4: un periodo). Tras cada TX se exige volver a RX en 2 s. Si una TX supera la potencia o la ROE límite, se corta y las demás no se hacen. **Parar** (o cerrar la sesión del panel) corta la prueba al momento.
+5. Pulsa **Iniciar preflight**. Se comprueban, por orden: identificación, frecuencia y modo de RX, audio de RX, lectura de menús y cada modo de TX (voz: tono de 1 kHz durante 3 s, como máximo 5 s; CW: «TEST», como máximo 10 s; FT8/FT4: un periodo). Tras cada TX se exige volver a RX en 2 s. Si una TX supera la potencia o la ROE límite, se corta y las demás no se hacen. **Parar**, o que la sesión del panel se cierre o caduque, corta la prueba al momento.
 6. Con un informe **completo** y sin fallos, pulsa **Validar**. Solo los modos validados quedan disponibles en remoto.
 
 Estados de la tarjeta:
