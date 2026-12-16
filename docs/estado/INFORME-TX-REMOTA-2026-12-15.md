@@ -119,3 +119,22 @@ Encargo del propietario: «Activar los menús de todas las radios soportadas».
 - **Tarea 8 (banco):**
   - hecho: lectura de menús del FTX-1, ajustes del QMX/QMX+ y escritura `rx` desde Android;
   - pendiente con el titular presente: potencia 10 W → 5 W → 10 W en el FTX-1 con lectura `PC`, rechazo por encima del límite, y escritura de un ajuste `rx` (AGC) en el FTX-1 y en el truSDX. La estación de pruebas está parada a petición del titular.
+
+## 16-12: menús abiertos a escritura (petición del propietario)
+
+- Los ajustes de menú cuya etiqueta no tiene clase ya no quedan en «never»: pasan a la clase `tx`, que exige control, permiso de transmisión y TX activada en el equipo. Las clases `rx` siguen igual. Escribibles en los menús CAT: de 768 a 1367 (FTX-1 203, FT-710 184, FTDX10 94, FTDX101 120, FT-991A 107, FT-991 107, FT-891 80, FTDX1200 155, FT-2000 80, FTDX5000 140, FT-450D 32, TS-890S 37, TS-990S 28).
+- Siguen cerrados, por seguridad:
+  - manipulación o TX automática (VOX SELECT/OPERATION, BK-IN, PTT, PKS/PSQ, TX-GND, ATAS, sintonizador, TX HOLD tras sintonizar, balizas);
+  - potencia (cualquier ítem de potencia, incluido QRP MODE: la potencia solo cambia con su control y su límite);
+  - límites de TX y región;
+  - enlace (velocidad CAT, RTS, 232C, LAN, USB, apagado automático, standby);
+  - calibración y reinicio (FREQ ADJ, referencia de frecuencia).
+- Siguen en solo lectura por falta de formato:
+  - ítems de texto;
+  - ítems sin rango en el manual;
+  - FT-950 y FTDX3000 (sin número de cifras);
+  - K4 (sin tipos ni rangos);
+  - filas Kenwood con tabla ambigua.
+- Las reglas de exclusión ahora comparan sin distinguir mayúsculas (el TS-890/TS-990 escribe «Baud Rate», «Automatic Power Off»).
+- La consola web pide confirmación antes de escribir un ajuste marcado «sin comprobar en esta radio». Cada escritura sigue con copia previa, relectura y restauración si no coincide, y se rechaza durante la TX.
+- Pendiente: la app Android no muestra todavía esa confirmación, y nada de esto se ha probado en una radio real.

@@ -149,7 +149,7 @@ function loadFtx1Menu() {
 function classifyExclusion(name, rules = loadRules(), key = "") {
   const forced = rules.excludedKeys && rules.excludedKeys[key];
   if (forced) return rules.exclusions.find(rule => rule.id === forced) || null;
-  for (const rule of rules.exclusions) if (new RegExp(rule.match).test(name)) return rule;
+  for (const rule of rules.exclusions) if (new RegExp(rule.match, "i").test(name)) return rule;
   return null;
 }
 
@@ -177,7 +177,7 @@ function parseRange(item) {
 
 // Label-based class rules (catalog "classes"): exclusion -> keying -> power -> tx -> rx -> else never.
 const compiledClasses = new WeakMap();
-function classifyLabel(label, rules = loadRules(), { exclusion = false } = {}) {
+function classifyLabel(label, rules = loadRules(), { exclusion = false, fallback = "never" } = {}) {
   if (exclusion) return "never";
   let compiled = compiledClasses.get(rules);
   if (!compiled) {
@@ -194,7 +194,7 @@ function classifyLabel(label, rules = loadRules(), { exclusion = false } = {}) {
   if (hit(compiled.power)) return "power";
   if (hit(compiled.tx)) return "tx";
   if (hit(compiled.rx)) return "rx";
-  return "never";
+  return fallback;
 }
 
 function isPendingName(name, rules) {
@@ -228,14 +228,16 @@ function exMenuSettings(menu, rules, { source, verified, separator = "", prefix 
     const base = {
       id: `${prefix.toLowerCase()}-${item.p1}${item.p2}${item.p3}`, label: item.name, group: item.group, type: item.options ? "enum" : item.kind,
       digits: item.digits, read: `${key};`, write: `${key}${separator}<value>;`, source, risk: "low", writable: false, readOnlyReason: null,
-      ...(verified && rules.ftx1Classes && rules.ftx1Classes[key] ? { class: rules.ftx1Classes[key] }
-        : verified ? {} : { class: classifyLabel(item.name, rules, { exclusion: Boolean(classifyExclusion(item.name, rules, key)) }) })
+      ...(verified && rules.ftx1Classes && rules.ftx1Classes[key] ? { class: ftx1Class(rules.ftx1Classes[key], item.name, rules, key) }
+        : verified ? {} : { class: classifyLabel(item.name, rules, { exclusion: Boolean(classifyExclusion(item.name, rules, key)), fallback: menuFallback(rules) }) })
     };
     const range = parseRange(item);
     if (range) Object.assign(base, range);
     const excluded = classifyExclusion(item.name, rules, key);
     if (excluded) return { ...base, risk: excluded.scope, exclusion: excluded.id, readOnlyReason: excluded.reason };
     if (item.readOnly) return { ...base, readOnlyReason: verified ? "Read-only in the FTX-1 menu map." : "Read-only in this menu map." };
+    // Output power is never changed through a menu item, only through the power control and its limit.
+    if (base.class === "power") return { ...base, readOnlyReason: "Power is changed only with the power control." };
     if (!verified) {
       if (item.kind === "text") return { ...base, readOnlyReason: "Text items are not written remotely." };
       if (!range) return { ...base, pending: true, readOnlyReason: `${PENDING}: no sourced range in the manual text.` };
@@ -249,6 +251,16 @@ function exMenuSettings(menu, rules, { source, verified, separator = "", prefix 
     return { ...base, writable: true };
   });
 }
+
+// FTX-1 curated "never" items open like every other menu unless their label is keying, power or an exclusion.
+function ftx1Class(curated, name, rules, key) {
+  if (curated !== "never") return curated;
+  return classifyLabel(name, rules, { exclusion: Boolean(classifyExclusion(name, rules, key)), fallback: menuFallback(rules) });
+}
+
+// CAT menu items whose label no class names: written under the TX permission (control + transmit + TX enabled),
+// never under RX only. Keying, power and exclusions are matched first and stay closed.
+const menuFallback = rules => (rules.unclassifiedClass === "tx" ? "tx" : "never");
 
 // The wire value of every allowed input has exactly `digits` characters (sign included for signed items).
 function fitsDigits(setting) {

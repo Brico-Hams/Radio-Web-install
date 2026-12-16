@@ -1785,6 +1785,8 @@
   }
 
   async function writeSetting(setting, value, output) {
+    // Items taken from a CAT manual and never checked on this radio: the operator confirms each write.
+    if (setting.unverified && !window.confirm(`Aviso: «${setting.label}» sale del manual CAT y no se ha comprobado en esta radio. Se guarda el valor actual y se restaura si la relectura no coincide. ¿Aplicar ${settingValueText(setting, value)}?`)) return;
     try {
       const result = await api("api/settings", { method: "POST", body: JSON.stringify({ id: setting.id, value }) });
       output.textContent = settingValueText(setting, result.value);

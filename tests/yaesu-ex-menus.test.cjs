@@ -279,3 +279,18 @@ test("FT-450D split P2 column: cells taken in row order, digit count from the va
   assert.deepEqual(items[0].options, [["0", "OFF"], ["1", "ON"]]);
   assert.throws(() => parseSplitColumn(text.replace(pad("") + "005 ~ 100", "")), /4 rows but 3 P2 cells/);
 });
+
+test("unclassified menu items write under the TX permission; keying, power, link and calibration stay closed", () => {
+  const find = (family, label) => radioSettings.familySettings(family).find(setting => setting.label === label);
+  for (const [family, label] of [["ft991a-menu", "MEM GROUP"], ["ts990-menu", "External Display"], ["ft450d-menu", "LOCK MODE"], ["ftx1-menu", "GPS"]]) {
+    const setting = find(family, label);
+    assert.deepEqual([setting.class, setting.writable], ["tx", true], `${family} ${label}`);
+    assert.equal(radioSettings.settingsRefusal({ holder: true, permission: { listen: true, control: true, transmit: false }, txEnabled: true, cls: setting.class }), "Sin permiso de transmisión.");
+  }
+  for (const [family, label] of [
+    ["ftx1-menu", "QRP MODE"], ["ftdx5000-menu", "EXT AMP TUNING PWR"], ["ft2000-menu", "RF PWR KNOB FUNCTION"],
+    ["ftdx1200-menu", "TX GNRL VOX SELECT"], ["ftdx5000-menu", "EXT AMP TX-GND"], ["ft891-menu", "ATAS SETTING"], ["ftdx1200-menu", "KEYER BEACON TIME"],
+    ["ts890-menu", "TX Hold After Antenna Tuning"], ["ft450d-menu", "CATRATE"], ["ft710-menu", "SCU-LAN10"], ["ftdx1200-menu", "GENERAL CAT RTS"],
+    ["ft991a-menu", "GPS/232C SELECT"], ["ftdx5000-menu", "FREQ ADJ"], ["ts990-menu", "Standby State Low Power Consumption"], ["ts890-menu", "Automatic Power Off"]
+  ]) assert.equal(find(family, label).writable, false, `${family} ${label}`);
+});
