@@ -155,3 +155,10 @@ Encargo del propietario: «Activar los menús de todas las radios soportadas».
 - El lanzador guarda la salida del servidor en `~/.radicodex/launcher.log`, y el servidor ahora incluye el error real cuando no arranca.
 - Problema visto y resuelto en la prueba: un archivo de diagnóstico creado antes desde una consola de administrador (integridad alta y sin permiso del usuario) impedía arrancar con `EPERM`. Se corrigió ese archivo. El riesgo existe para cualquier usuario que haya ejecutado el servidor como administrador.
 - CI: la publicación sigue generando solo el ZIP. El MSIX no se añade al flujo hasta tener un certificado de firma, porque un MSIX sin firmar no se instala.
+
+## 16-12: agente integrado en el cliente instalado
+
+- El cliente de escritorio ya permite activar el agente desde «Herramientas de estación → Remote shack» (`remoto.html`: guardar configuración e iniciar).
+- Los instaladores (ZIP, deb, Arch, FreeBSD, MSIX) no incluían `qmx-menu.cjs` (que `remote-agent.cjs` carga al arrancar), `remote-relay-link.cjs` y `remote-ptt-release.cjs` (del agente multirradio), ni `remote-signup.js` (registro en la consola remota). Por eso el agente instalado no podía arrancar. Tampoco incluían `ferrite-backup*.js` ni `package.json`.
+- Corregido. Una prueba nueva exige que todo módulo local que cargue un archivo empaquetado vaya también en el paquete.
+- Comprobado en el MSIX instalado: los módulos del agente cargan, y «Remote shack» y `api/remote/status` responden HTTP 200. No se arrancó la estación porque abriría la radio y sus puertos.

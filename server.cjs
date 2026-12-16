@@ -28,7 +28,7 @@ const BASE_FILES = [
   ...generatedTemplateFiles(),
   "anytone.html", "anytone-core.js", "anytone-ui.js",
   "ferrite.html", "ferrite-hash.js", "ferrite-fpkg.js", "ferrite-link.js", "ferrite-aprs.js", "ferrite-remote.js", "ferrite-remote-net.js",
-  "ferrite-foxhunt.js", "ferrite-ui.js", "ferrite-translations.js", "ferrite-catalog.json",
+  "ferrite-foxhunt.js", "ferrite-ui.js", "ferrite-translations.js", "ferrite-catalog.json", "ferrite-backup.js", "ferrite-backup-ui.js",
   "dm32-backup.html", "dm32-backup.mjs", "dm32-backup-ui.mjs", "data/dm32/BricoHams-DM32-Espana.yaml",
   "md9600-backup.js", "md9600-gate.js", "md9600-ui.js", "md9600-translations.js",
   "ftx1.html", "ftx1-menu.js", "ftx1-core.js", "ftx1-ui.js",

@@ -224,3 +224,20 @@ test("el servidor local sirve Studio solo si coincide con el lock y con una CSP 
   fs.writeFileSync(file, Buffer.concat([html, Buffer.from("<script>steal()</script>")]));
   assert.equal((await fetch(url)).status, 500);
 });
+
+test("every local module or script a packaged file loads is packaged too", () => {
+  const stage = read("scripts/stage-app.sh");
+  const start = stage.indexOf("app_files=(");
+  const packaged = new Set(stage.slice(start, stage.indexOf("\n)", start)).split(/\s+/));
+  packaged.add("satellite.min.js"); // stage_app copies it from node_modules/satellite.js
+  const reference = /require\(\s*["`]\.\/([\w.-]+)["`]\s*\)|<script[^>]*\ssrc="([\w.-]+\.m?js)"|from\s+"\.\/([\w.-]+)"|import\(\s*"\.\/([\w.-]+)"/g;
+  const missing = [];
+  for (const file of packaged) {
+    if (!/\.(c?js|mjs|html)$/.test(file) || !fs.existsSync(path.join(root, file))) continue;
+    for (const match of read(file).matchAll(reference)) {
+      const name = match.slice(1).find(Boolean);
+      if (!packaged.has(name)) missing.push(`${name} <- ${file}`);
+    }
+  }
+  assert.deepEqual(missing, []);
+});
