@@ -100,7 +100,7 @@
 {"p1":"099","p2":"","p3":"","group":"EX MENU","name":"RTTY POLARITY-RX","desc":"0: NORNAL 1: REVERSE","digits":1,"kind":"enum","options":[["0","NORNAL"],["1","REVERSE"]]},
 {"p1":"100","p2":"","p3":"","group":"EX MENU","name":"RTTY POLARITY-TX","desc":"0: NORNAL 1: REVERSE","digits":1,"kind":"enum","options":[["0","NORNAL"],["1","REVERSE"]]},
 {"p1":"101","p2":"","p3":"","group":"EX MENU","name":"RTTY OUT LEVEL","desc":"0 ~ 100 (P2 = 000 ~ 100)","digits":3,"kind":"number"},
-{"p1":"102","p2":"","p3":"","group":"EX MENU","name":"RTTY SHIFT FREQ","desc":"1: 170 Hz 1: 200 Hz 2: 425 Hz 3: 850 Hz","digits":1,"kind":"enum","options":[["1","170 Hz"],["1","200 Hz"],["2","425 Hz"],["3","850 Hz"]]},
+{"p1":"102","p2":"","p3":"","group":"EX MENU","name":"RTTY SHIFT FREQ","desc":"1: 170 Hz 1: 200 Hz 2: 425 Hz 3: 850 Hz","digits":1,"kind":"text"},
 {"p1":"103","p2":"","p3":"","group":"EX MENU","name":"RTTY MARK FREQ","desc":"1: 1275 Hz 2: 2125 Hz","digits":1,"kind":"enum","options":[["1","1275 Hz"],["2","2125 Hz"]]},
 {"p1":"104","p2":"","p3":"","group":"EX MENU","name":"SSB LCUT FREQ","desc":"00: OFF 01: 100 Hz ~ 19: 1000 Hz (50 Hz steps)","digits":2,"kind":"text"},
 {"p1":"105","p2":"","p3":"","group":"EX MENU","name":"SSB LCUT SLOPE","desc":"0: 6 dB/oct 1: 18 dB/oct","digits":1,"kind":"enum","options":[["0","6 dB/oct"],["1","18 dB/oct"]]},

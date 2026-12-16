@@ -92,9 +92,9 @@ function parseMenuChart(text) {
 
 // Older newCAT manuals (FT-991/FT-991A, FT-891) list one row per line under "P1 Function P2 Digits": "EX<P1><P2>;" with
 // a 3-digit P1, or 4 digits (menu group + item) in the FT-891. Wrapped rows end with the digit count on its own line.
-const FLAT_HEADER = /^P1 Function P2 Digits$/;
-const FLAT_FOOTER = /CAT Operation (?:Reference Book|Manual)$/;
-const NAME_UNIT = /^\d+MHz$/; // RPT SHIFT 28MHz: a band in the label, not a value
+const FLAT_HEADER = /^P1 Function P2 ?Digits$/i; // "P2DIGITS" in the FTDX1200
+const FLAT_FOOTER = /CAT Operation (?:Reference Book|Manual)$/i;
+const NAME_UNIT = /^\d+(?:\.\d+)?MHz$/; // RPT SHIFT 28MHz: a band in the label, not a value
 
 function flatRow(number, rest) {
   const words = rest.split(" ");
@@ -111,14 +111,22 @@ function parseFlatMenu(text) {
   let inTable = false;
   let afterFooter = false;
   let open = null;
+  let last = null; // "P1 : 001-196 (MENU Number)": the chart may be split around other commands until this item
+  let aside = false; // a command printed beside the chart, up to the page footer (EN ENCODE in the FTDX1200)
   for (const line of lines) {
+    const range = /P1 :? ?\d{3,4} ?- ?(\d{3,4}) \(MENU Number\)$/.exec(line);
+    if (range && !inTable) last = Number(range[1]);
     if (FLAT_HEADER.test(line)) { inTable = true; continue; }
     if (!inTable || !line) continue;
-    if (FLAT_FOOTER.test(line)) { afterFooter = true; continue; }
+    if (FLAT_FOOTER.test(line)) { afterFooter = true; aside = false; continue; }
+    if (aside || /^Table \d+$/.test(line)) continue;
     if (afterFooter && /^\d+$/.test(line)) { afterFooter = false; continue; }
     afterFooter = false;
     if (/^CAT \(Computer Aided Transceiver\) Operation$/.test(line)) continue;
-    if (CHART_END.test(line) && items.length) break;
+    if ((CHART_END.test(line) || /^EN [A-Z]/.test(line)) && items.length) {
+      if (last && Number(items.at(-1).p1) < last && !open) { aside = true; continue; }
+      break;
+    }
     if (open && /^\d{1,2}$/.test(line)) { items.push({ ...open, digits: Number(line) }); open = null; continue; }
     const row = /^(\d{3,4}) ([A-Z0-9].*)$/.exec(line);
     if (row) {
@@ -142,7 +150,9 @@ function classify(item) {
   const options = [...item.desc.matchAll(/(?:^|\s)(\d{1,3}): (.+?)(?=\s+\d{1,3}: |$)/g)].map(match => [match[1], match[2].trim()]);
   // "01: 700 Hz ~ 67: 4000 Hz" is a range whose ends are labelled, not a list of choices.
   const range = options.some(([, label]) => /\s[~-]$/.test(label));
-  if (options.length >= 2 && !range && options.every(([value]) => value.length === options[0][0].length)) return { ...item, kind: "enum", options };
+  // A value listed twice (RTTY SHIFT "1: 170 Hz 1: 200 Hz" in the FTDX1200 manual) cannot be decoded: kept as text.
+  const unique = new Set(options.map(([value]) => value)).size === options.length;
+  if (options.length >= 2 && !range && unique && options.every(([value]) => value.length === options[0][0].length)) return { ...item, kind: "enum", options };
   if (/^-\d+ [-~] -00 \(or \+00\) [-~] \+\d+/.test(item.desc) || /P[24]\s*=\s*-\d+/.test(item.desc)) return { ...item, kind: "signed" };
   if (/P[24]\s*=\s*\d+\s*[-~]\s*\d+/.test(item.desc) || /^\d+ [-~] \d+(?: \w+)?$/.test(item.desc)) return { ...item, kind: "number" };
   return { ...item, kind: "text" };

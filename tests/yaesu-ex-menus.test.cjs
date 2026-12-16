@@ -103,6 +103,34 @@ test("the flat generator reads one-line rows, wrapped rows, page breaks and the 
   assert.equal(check(parseFlatMenu("P1 Function P2 Digits\n0101 A 0 ~ 9 1\n0102 B 0 ~ 9 1\n0201 C 0 ~ 9 1\nFA FREQUENCY X\n")).length, 3);
 });
 
+// FTDX1200 layout: "P2DIGITS" header, "Table N" labels and another command (EN ENCODE) printed beside the chart.
+const SPLIT = `P1 : 001-004 (MENU Number)
+P1 FUNCTION P2DIGITS
+001 AGC SLOPE 0: NORMAL 1: SLOPE 1
+002 RTTY SHIFT 1: 170 Hz 1: 200 Hz 2: 425 Hz 1
+Table 2
+EN ENCODE
+Set 1 2 3 4 5 6 7 8 9 10
+P1 0: RTTY
+FTDX1200 CAT Operation Manual
+8
+CAT (Computer Aided Transceiver) Operation
+P1 FUNCTION P2 DIGITS
+003 SCOPE FIX 5.0MHz 5.250 MHz ~ 5.499 MHz (P2 = 05250 ~ 05499) 5
+004 VOX GAIN 000 ~ 100 3
+FA FREQUENCY VFO-A
+Set 1 2 3 4 5 6 7 8 9 10
+`;
+
+test("the flat generator skips a command printed beside a split chart and stops after the last menu number", () => {
+  const items = check(parseFlatMenu(SPLIT));
+  assert.deepEqual(items.map(item => item.p1), ["001", "002", "003", "004"]);
+  assert.equal(items[1].kind, "text", "a value listed twice in the manual cannot be decoded");
+  assert.deepEqual([items[2].name, items[2].kind, items[2].digits], ["SCOPE FIX 5.0MHz", "number", 5]);
+  // Without the declared last number a command inside the chart still ends it.
+  assert.equal(parseFlatMenu(SPLIT.replace("P1 : 001-004 (MENU Number)\n", "")).length, 2);
+});
+
 test("EX replies are read for 6, 4 and 3 digit menu numbers", () => {
   const setting = read => ({ read });
   assert.equal(radioSettings.parseReply(setting("EX010101;"), "EX010101+05;"), "+05");
@@ -113,7 +141,7 @@ test("EX replies are read for 6, 4 and 3 digit menu numbers", () => {
 });
 
 test("every shipped EX menu is complete and has no gaps", () => {
-  for (const [file, count] of [["ft-710", 296], ["ftdx10", 197], ["ftdx101", 193], ["ft-991a", 153], ["ft-991", 151], ["ft-891", 159]]) {
+  for (const [file, count] of [["ft-710", 296], ["ftdx10", 197], ["ftdx101", 193], ["ft-991a", 153], ["ft-991", 151], ["ft-891", 159], ["ftdx1200", 196]]) {
     const data = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "yaesu-ex-menus", `${file}.json`), "utf8"));
     assert.equal(data.format, "radicodex-yaesu-ex-menu");
     assert.equal(check(data.items).length, count, file);
@@ -134,7 +162,7 @@ test("FT-710, FTDX10 and FTDX101 menus are read-only with a class on every item 
     assert.ok(menu.filter(setting => /MAX POWER|TX INHIBIT|EMERGENCY/.test(setting.label)).every(setting => setting.class === "never"), family);
   }
   assert.ok(!radioSettings.isExMenuFamily("qmx-mm"));
-  for (const [radio, family, digits] of [["yaesu-ft-991a", "ft991a-menu", 3], ["yaesu-ft-991", "ft991-menu", 3], ["yaesu-ft-891", "ft891-menu", 4]]) {
+  for (const [radio, family, digits] of [["yaesu-ft-991a", "ft991a-menu", 3], ["yaesu-ft-991", "ft991-menu", 3], ["yaesu-ft-891", "ft891-menu", 4], ["yaesu-ftdx1200", "ftdx1200-menu", 3]]) {
     assert.equal(radioSettings.familyOf(radio), family);
     assert.equal(radioSettings.exMenuKeyDigits(family), digits);
     const settings = radioSettings.familySettings(family);

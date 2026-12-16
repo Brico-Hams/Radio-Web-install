@@ -434,6 +434,7 @@
     "ft991a-menu": {"mode": "cat-menu", "live": ["node"], "exMenu": "data/yaesu-ex-menus/ft-991a.json", "extends": "yaesu-newcat-read", "link": "CAT Yaesu newCAT (EX menu) USB 38400", "source": "data/yaesu-ex-menus/ft-991a.json (FT-991A CAT manual, EX MENU table); read-only until checked on the radio"},
     "ft991-menu": {"mode": "cat-menu", "live": ["node"], "exMenu": "data/yaesu-ex-menus/ft-991.json", "extends": "yaesu-newcat-read", "link": "CAT Yaesu newCAT (EX menu) USB 38400", "source": "data/yaesu-ex-menus/ft-991.json (FT-991 CAT manual, EX MENU table); read-only until checked on the radio"},
     "ft891-menu": {"mode": "cat-menu", "live": ["node"], "exMenu": "data/yaesu-ex-menus/ft-891.json", "extends": "yaesu-newcat-read", "link": "CAT Yaesu newCAT (EX menu) USB 38400", "source": "data/yaesu-ex-menus/ft-891.json (FT-891 CAT manual, EX MENU table); read-only until checked on the radio"},
+    "ftdx1200-menu": {"mode": "cat-menu", "live": ["node"], "exMenu": "data/yaesu-ex-menus/ftdx1200.json", "extends": "yaesu-newcat-read", "link": "CAT Yaesu newCAT (EX menu) 38400", "source": "data/yaesu-ex-menus/ftdx1200.json (FTDX1200 CAT manual, EX MENU table); read-only until checked on the radio"},
     "ftdx101-menu": {"mode": "cat-menu", "live": ["node"], "exMenu": "data/yaesu-ex-menus/ftdx101.json", "extends": "yaesu-newcat-read", "link": "CAT Yaesu newCAT (EX menu) USB 38400", "source": "data/yaesu-ex-menus/ftdx101.json (FTDX101MP/D CAT manual, Table 2); read-only until checked on the radio"},
     "yaesu-newcat-read": {"mode": "cat-read", "link": "CAT Yaesu newCAT USB 38400", "source": "remote-station/bricoham_remote_station/drivers/yaesu_cat.py",
       "settings": [
@@ -535,6 +536,7 @@
     {"match": "^yaesu-ft-991a$", "family": "ft991a-menu"},
     {"match": "^yaesu-ft-991$", "family": "ft991-menu"},
     {"match": "^yaesu-ft-891$", "family": "ft891-menu"},
+    {"match": "^yaesu-ftdx1200$", "family": "ftdx1200-menu"},
     {"match": ".*", "family": "none"}
   ],
   "extraRadios": [
