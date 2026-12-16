@@ -1,0 +1,171 @@
+"use strict";
+// Simulated radios only: the preflight gate and run on the central. Nothing here touches real hardware.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { startCentral, waitFor, sleep } = require("./helpers/remote-2a.cjs");
+const { createPreflightStore } = require("../remote-preflight-store.cjs");
+
+const LIMIT = { timeout: 90_000 };
+const ONE_RADIO = Object.freeze({ stations: [{ id: "s1", radios: ["s1r1"] }] });
+const BANDS = [{ name: "40m", minHz: 7_000_000, maxHz: 7_300_000 }];
+const CAN_TX = { transmit: true, bands: BANDS, maxPowerW: 100 };
+const PENDING = "Pendiente de preflight del titular.";
+const withEnv = (options, body) => async () => {
+  const env = await startCentral({ ...ONE_RADIO, ...options });
+  try { await body(env); } finally { await env.cleanup(); }
+};
+const enableTx = (env, ratedPowerW = 100) => {
+  const stamp = new Date().toISOString();
+  env.central.store.setRadioTx(env.stationIds.s1, "s1r1", { enabled: true, ratedPowerW, confirmations: { tot: stamp, interlock: null, noForwarding: stamp } });
+};
+const storeOf = env => createPreflightStore({ dir: path.join(env.dir, "preflight") });
+// The central keeps a radio's preflight status for 1 s.
+const STATUS_CACHE_MS = 1100;
+// As if the radio had been added after the first start with the preflight.
+const makePending = async env => { storeOf(env).dropLegacy("s1r1"); await sleep(STATUS_CACHE_MS); };
+const seedReport = (env, steps) => {
+  const report = { id: "2026-12-16T10-00-00Z", radioId: "s1r1", startedAt: "x", endedAt: "y", version: "0", run: {}, outcome: "complete", steps };
+  storeOf(env).save(report);
+  return report.id;
+};
+
+test("a radio configured before the update is legacy: claims and PTT work as today", LIMIT, withEnv({ permission: CAN_TX }, async env => {
+  enableTx(env);
+  assert.equal(env.central.admin.preflight.status("s1r1").state, "legacy");
+  const reply = await env.ptt(env.a, "s1r1");
+  assert.equal(reply.status, 200, JSON.stringify(reply.json));
+  await env.ptt(env.a, "s1r1", false);
+}));
+
+test("a radio added after the first start is pending: claim refused 403", LIMIT, withEnv({ permission: CAN_TX }, async env => {
+  enableTx(env);
+  await makePending(env);
+  assert.equal(env.central.admin.preflight.status("s1r1").state, "pending");
+  const claim = await env.claim(env.a, "s1r1");
+  assert.equal(claim.status, 403);
+  assert.equal(claim.json.error, PENDING);
+  const ptt = await env.ptt(env.a, "s1r1");
+  assert.equal(ptt.status, 403);
+  assert.equal(env.rigs.s1r1.ptt, 0);
+}));
+
+test("listening is never blocked and the state reports the preflight", LIMIT, withEnv({ permission: CAN_TX }, async env => {
+  await makePending(env);
+  const state = await env.get("/api/state", env.a);
+  assert.equal(state.status, 200, JSON.stringify(state.json));
+  assert.equal(state.json.preflight?.state, "pending", JSON.stringify(state.json).slice(0, 300));
+  assert.equal(state.json.txReason, PENDING);
+}));
+
+test("validated radio: voice allowed, cw refused for an unsupported mode", LIMIT, withEnv({ permission: CAN_TX }, async env => {
+  enableTx(env);
+  await makePending(env);
+  const id = seedReport(env, [{ id: "tx-voice", status: "ok" }, { id: "tx-cw", status: "unsupported" }]);
+  assert.throws(() => env.central.admin.preflight.validate("s1r1", "2026-12-16T09-00-00Z"), error => error.code === "NOT_VALIDATABLE");
+  assert.deepEqual(env.central.admin.preflight.validate("s1r1", id), { state: "validated", modes: ["voice"] });
+  const cw = await env.cmd({ cmd: "cw", text: "TEST" }, env.a, { radio: "s1r1" });
+  assert.equal(cw.status, 403, JSON.stringify(cw.json));
+  assert.equal(cw.json.error, "Modo no validado en el preflight.");
+  const ptt = await env.ptt(env.a, "s1r1");
+  assert.equal(ptt.status, 200, JSON.stringify(ptt.json));
+  await waitFor(() => env.rigs.s1r1.ptt === 1);
+  await env.ptt(env.a, "s1r1", false);
+}));
+
+test("changing the radio's resources after validation makes it stale and refuses the claim", LIMIT, withEnv({ permission: CAN_TX }, async env => {
+  await makePending(env);
+  env.central.admin.preflight.validate("s1r1", seedReport(env, [{ id: "tx-voice", status: "ok" }]));
+  assert.equal(env.central.admin.setResources("s1r1", { resources: ["ant-a"], isolated: false }).ok, true);
+  await sleep(STATUS_CACHE_MS);
+  assert.equal(env.central.admin.preflight.status("s1r1").state, "stale");
+  const claim = await env.claim(env.a, "s1r1");
+  assert.equal(claim.status, 403);
+  assert.equal(claim.json.error, PENDING);
+}));
+
+// ---- the run (Task 4) ----
+const ftxClockFake = () => {
+  let now = Date.UTC(2026, 11, 16, 10, 0, 3);
+  const timers = [];
+  return {
+    now: () => now,
+    setTimeout: (fn, ms) => { const timer = { fn, at: now + ms }; timers.push(timer); return timer; },
+    clearTimeout: timer => { const at = timers.indexOf(timer); if (at >= 0) timers.splice(at, 1); },
+    advance(ms) { now += ms; for (const timer of timers.filter(item => item.at <= now)) { timers.splice(timers.indexOf(timer), 1); timer.fn(); } }
+  };
+};
+const withRun = (options, body) => async () => {
+  const clock = ftxClockFake();
+  const env = await startCentral({
+    ...ONE_RADIO, permission: CAN_TX, audioOutputs: { s1r1: "Fake out" }, ...options,
+    centralOptions: { ftxClock: clock }, testOptions: { fakeTxSink: true, ftxTimeScale: 200 }
+  });
+  const ticker = setInterval(() => clock.advance(1000), 50);
+  try {
+    await waitFor(() => env.central.stateOf("s1r1") === "rx", 30_000);
+    await body(env, clock);
+  } finally { clearInterval(ticker); await env.cleanup(); }
+};
+const RUN = { radioId: "s1r1", freqHz: 7_074_000, powerLimitW: 10, swrLimit: 2, modes: ["voice", "ft8"], callsign: "EA5KAO", ownerPresent: true, dummyLoad: true };
+// The simulated radio is set to 40 % of a 100 W rig maximum (40 W): this run allows it.
+const RUN_40W = { ...RUN, powerLimitW: 50 };
+const finished = async env => {
+  await waitFor(() => !env.central.admin.preflight.state("s1r1").running, 60_000);
+  const id = env.central.admin.preflight.state("s1r1").reportId;
+  assert.ok(id, "a report is saved");
+  return env.central.admin.preflight.get("s1r1", id);
+};
+const txEvents = env => env.central.store.data().audit.filter(entry => /^(?:preflight-)?tx-(?:start|end)$/.test(entry.event));
+
+test("preflight refuses when TX is off and when another client holds control", LIMIT, withRun({}, async env => {
+  assert.equal(env.central.admin.preflight.start(RUN).code, "TX_NOT_ENABLED");
+  enableTx(env, 10);
+  assert.equal(env.central.admin.preflight.start({ ...RUN, dummyLoad: false }).code, "RUN_INVALID");
+  assert.equal(env.central.admin.preflight.start({ ...RUN, freqHz: 7_250_000 }).code, "RUN_INVALID", "outside the IARU band plan");
+  assert.equal((await env.claim(env.a, "s1r1")).status, 200);
+  assert.equal(env.central.admin.preflight.start(RUN).code, "BUSY");
+  assert.equal(env.rigs.s1r1.ptt, 0);
+}));
+
+test("full run on a simulated radio: voice and ft8 key and release, report complete, logged as the owner's preflight", LIMIT, withRun({}, async env => {
+  enableTx(env, 100);
+  env.rigs.s1r1.freq = 7_100_000;
+  assert.deepEqual(env.central.admin.preflight.start(RUN_40W), { ok: true });
+  assert.equal(env.central.admin.preflight.start(RUN_40W).code, "RUNNING");
+  const report = await finished(env);
+  assert.equal(report.outcome, "complete", JSON.stringify(report.steps));
+  assert.deepEqual(report.steps.filter(step => step.id.startsWith("tx-")).map(step => [step.id, step.status]), [["tx-voice", "ok"], ["tx-ft8", "ok"]]);
+  assert.equal(env.rigs.s1r1.ptt, 0);
+  await waitFor(() => env.rigs.s1r1.freq === 7_100_000, 5000);
+  await waitFor(() => txEvents(env).length === 4, 10_000).catch(() => assert.fail(JSON.stringify({ audit: env.central.store.data().audit.map(entry => entry.event), logs: env.logs.filter(line => /transmis|preflight|anotar/i.test(line)) })));
+  const events = txEvents(env);
+  assert.equal(events.filter(entry => entry.event === "preflight-tx-start").length, 2, JSON.stringify(events));
+  assert.ok(events.every(entry => entry.event.startsWith("preflight-") && entry.operatorId === undefined && entry.radioId === "s1r1"), JSON.stringify(events));
+  assert.equal(env.central.control.holder("s1r1"), null, "the control is given back");
+  assert.deepEqual(env.central.admin.preflight.validate("s1r1", report.id), { state: "validated", modes: ["voice", "ft8"] });
+}));
+
+test("stop during TX releases PTT and the report is cancelled", LIMIT, withRun({}, async env => {
+  enableTx(env, 100);
+  assert.equal(env.central.admin.preflight.start(RUN_40W).ok, true);
+  await waitFor(() => env.rigs.s1r1.ptt === 1, 20_000);
+  assert.equal(env.central.admin.preflight.stop("s1r1"), true);
+  const report = await finished(env);
+  assert.equal(report.outcome, "cancelled");
+  assert.equal(env.rigs.s1r1.ptt, 0);
+  assert.equal(report.steps.some(step => step.id === "tx-ft8"), false, "nothing keys after the stop");
+}));
+
+test("power above the run limit refuses the key-down, fails tx-voice and skips the rest", LIMIT, withRun({}, async env => {
+  enableTx(env, 100);
+  assert.equal(env.central.admin.preflight.start(RUN).ok, true);
+  const report = await finished(env);
+  const voice = report.steps.find(step => step.id === "tx-voice");
+  assert.equal(voice.status, "fail");
+  assert.match(voice.reason, /TX rechazada/);
+  assert.equal(report.steps.find(step => step.id === "tx-ft8").status, "skipped");
+  assert.equal(report.outcome, "failed");
+  assert.equal(env.rigs.s1r1.ptt, 0);
+  assert.throws(() => env.central.admin.preflight.validate("s1r1", report.id), error => error.code === "NOT_VALIDATABLE");
+}));

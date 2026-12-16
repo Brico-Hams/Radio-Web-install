@@ -7,7 +7,9 @@ const { version } = require("./package.json");
 
 const MODES = Object.freeze(["voice", "cw", "ft8", "ft4"]);
 const LIMITS = Object.freeze({ swrDefault: 2.0, swrMin: 1.5, swrMax: 3.0, voiceMs: 5000, cwMs: 10000, rxConfirmMs: 2000, history: 20 });
-const RUN_KEYS = Object.freeze(["radioId", "freqHz", "powerLimitW", "swrLimit", "modes", "ownerPresent", "dummyLoad"]);
+const RUN_KEYS = Object.freeze(["radioId", "freqHz", "powerLimitW", "swrLimit", "modes", "callsign", "ownerPresent", "dummyLoad"]);
+// FT8/FT4 only encode standard messages: the test sends "DE <owner's callsign>", so it is needed when a digital mode is tested.
+const CALLSIGN = /^[A-Z0-9]{1,3}[0-9][A-Z0-9]{0,4}(?:\/[A-Z0-9]{1,4})?$/;
 
 class PreflightError extends Error {
   constructor(code, message = code) { super(message); this.code = code; }
@@ -19,7 +21,7 @@ function validateRun(body, { bandsOf, supported }) {
   if (!body || typeof body !== "object" || Array.isArray(body)) fail("Petición no válida.");
   const keys = Object.keys(body);
   if (keys.length !== RUN_KEYS.length || !RUN_KEYS.every(key => keys.includes(key))) fail("Petición no válida.");
-  const { radioId, freqHz, powerLimitW, swrLimit, modes, ownerPresent, dummyLoad } = body;
+  const { radioId, freqHz, powerLimitW, swrLimit, modes, callsign, ownerPresent, dummyLoad } = body;
   if (ownerPresent !== true || dummyLoad !== true) fail("Faltan las declaraciones del titular (presente y carga ficticia).");
   if (typeof radioId !== "string" || !radioId) fail("Radio no válida.");
   if (!Number.isSafeInteger(freqHz) || freqHz <= 0 || !bandsOf(freqHz)) fail("Frecuencia fuera de las bandas permitidas.");
@@ -27,7 +29,10 @@ function validateRun(body, { bandsOf, supported }) {
   if (typeof swrLimit !== "number" || !(swrLimit >= LIMITS.swrMin && swrLimit <= LIMITS.swrMax)) fail("Límite de ROE no válido (1,5 a 3,0).");
   if (!Array.isArray(modes) || modes.length === 0 || new Set(modes).size !== modes.length ||
       modes.some(mode => !MODES.includes(mode) || !supported.includes(mode))) fail("Modos no válidos para esta radio.");
-  return { radioId, freqHz, band: bandsOf(freqHz), powerLimitW, swrLimit, modes: MODES.filter(mode => modes.includes(mode)), ownerPresent, dummyLoad };
+  const call = typeof callsign === "string" ? callsign.trim().toUpperCase() : null;
+  if (call === null || (call !== "" && !CALLSIGN.test(call))) fail("Indicativo no válido.");
+  if (!call && modes.some(mode => mode === "ft8" || mode === "ft4")) fail("FT8/FT4 necesitan el indicativo del titular.");
+  return { radioId, freqHz, band: bandsOf(freqHz), powerLimitW, swrLimit, modes: MODES.filter(mode => modes.includes(mode)), callsign: call, ownerPresent, dummyLoad };
 }
 
 const maxOf = (samples, key) => samples.reduce((max, sample) => (Number.isFinite(sample?.[key]) && (max === null || sample[key] > max) ? sample[key] : max), null);
@@ -91,7 +96,7 @@ async function runPreflight(io, run, { signal } = {}) {
       const verdict = evaluateTxSamples(samples, run);
       const values = { maxPowerW: verdict.maxPowerW, maxSwr: verdict.maxSwr, maxAlc: verdict.maxAlc, rxConfirmedMs: result.rxConfirmedMs ?? null };
       let reason = verdict.reason;
-      if (!reason && !result.keyed) reason = "La radio no entró en TX.";
+      if (!reason && !result.keyed) reason = result.error ? `TX rechazada: ${result.error}` : "La radio no entró en TX.";
       if (!reason && !result.released) reason = "El PTT no se soltó.";
       if (!reason && !(result.rxConfirmedMs <= LIMITS.rxConfirmMs)) reason = "RX no confirmada en 2 s.";
       if (step(`tx-${mode}`, reason ? "fail" : "ok", values, reason) === "fail") stopTx = true;

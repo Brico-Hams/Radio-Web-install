@@ -61,6 +61,11 @@ const ftxTx = require("./remote-ftx-tx.cjs");
 const remoteWs = require("./remote-ws.cjs");
 const { findRadio } = require("./remote-catalog.cjs");
 const { createRotor, RotorError } = require("./remote-rotor.cjs");
+const preflight = require("./remote-preflight.cjs");
+const { createPreflightStore } = require("./remote-preflight-store.cjs");
+const { opusTone } = require("./remote-preflight-tone.cjs");
+const { BAND_PLAN, bandOf } = require("./remote-ops.cjs");
+const { NATIVE: cwNative } = require("./remote-cw.cjs");
 
 // SDRangel Spectrum Server, 36-byte little-endian header followed by Float32 power bins.
 function parseSdrangelSpectrum(bytes, offsetHz = 0) {
@@ -681,6 +686,46 @@ function createCentral(options = {}) {
   }
   const configured = (Array.isArray(options.radios) ? options.radios : stored.radios ?? []).filter(radio => radio && stationOf.has(radio.id));
   const supervised = new Set(configured.map(radio => radio.id));
+
+  // ---- preflight (docs/superpowers/specs/2026-12-16-radio-preflight-design.md) ----
+  // A radio is offered to remote operators only once the owner validated a preflight for its current configuration, or
+  // while it is "legacy" (configured before the preflight existed and unchanged since). Listening is never gated.
+  const PREFLIGHT_CLIENT = "preflight:";
+  const PREFLIGHT_PENDING = "Pendiente de preflight del titular.";
+  const PREFLIGHT_MODE = "Modo no validado en el preflight.";
+  const preflightStore = createPreflightStore({ dir: path.join(configDir, "preflight") });
+  // The rated power is left out on purpose: switching TX off and on again must not invalidate a validation.
+  const printOf = radioId => {
+    const station = stationOf.get(radioId);
+    let resources = { resources: [], isolated: false };
+    try { resources = store.radioResources(station.id, radioId); } catch { /* unknown radio: empty resources */ }
+    return preflight.fingerprint({ radio: configured.find(radio => radio.id === radioId) ?? null, resources: resources.resources, isolated: resources.isolated });
+  };
+  const preflightCache = new Map();
+  // radioId -> the running preflight; radioId -> RX audio packet counter while the preflight listens; radioId -> last report id.
+  const preflightRuns = new Map();
+  const preflightAudio = new Map();
+  const preflightLast = new Map();
+  const preflightStatusOf = radioId => {
+    const cached = preflightCache.get(radioId);
+    if (cached && monotonic() - cached.at < 1000) return cached.status;
+    let status;
+    try { status = preflightStore.status(radioId, printOf(radioId)); } catch { status = { state: "pending", modes: [] }; }
+    preflightCache.set(radioId, { at: monotonic(), status });
+    return status;
+  };
+  function preflightGate(clientId, radioId, mode) {
+    if (clientId === PREFLIGHT_CLIENT + radioId) return null;
+    const status = preflightStatusOf(radioId);
+    if (status.state !== "validated" && status.state !== "legacy") return PREFLIGHT_PENDING;
+    if (mode && !status.modes.includes(String(mode).toLowerCase())) return PREFLIGHT_MODE; // FT modes arrive as "FT8"/"FT4"
+    return null;
+  }
+  try {
+    if (preflightStore.markLegacyOnce(Object.fromEntries([...stationOf.keys()].map(radioId => [radioId, printOf(radioId)])))) {
+      log("Preflight: los equipos ya configurados siguen disponibles con aviso hasta pasar su preflight.");
+    }
+  } catch (error) { log(`Preflight: no se ha podido registrar los equipos existentes (${error.message}).`); }
   const spectrumFeeds = new Map(configured.filter(radio => radio.sdrangelSpectrumPort)
     .map(radio => [radio.id, { port: radio.sdrangelSpectrumPort, offsetHz: radio.sdrangelRfOffsetHz, socket: null, frame: null, at: 0 }]));
 
@@ -834,6 +879,8 @@ function createCentral(options = {}) {
   };
   const states = () => new Map([...stationOf.keys()].map(radioId => [radioId, { state: stateOf(radioId), rxConfirmedAt: info.get(radioId)?.rxAt ?? null }]));
   const permissionOf = (clientId, radioId) => {
+    // The owner's preflight session: the permission of this run only (its band, its power limit, LAN only).
+    if (clientId === PREFLIGHT_CLIENT + radioId) return preflightRuns.get(radioId)?.permission ?? null;
     try { return store.permissionOf(clientId, stationOf.get(radioId)?.id, radioId); } catch { return null; }
   };
   const permissionView = (permission, radioId) => (permission ? {
@@ -996,7 +1043,8 @@ function createCentral(options = {}) {
   });
 
   // ---- control and connections ----
-  const streamCount = clientId => [...streams].filter(entry => entry.clientId === clientId).length;
+  const streamCount = clientId => (clientId.startsWith(PREFLIGHT_CLIENT) && preflightRuns.has(clientId.slice(PREFLIGHT_CLIENT.length))
+    ? 1 : [...streams].filter(entry => entry.clientId === clientId).length);
 
   function clearIdle(clientId) {
     clearTimeout(idleTimers.get(clientId));
@@ -1033,6 +1081,7 @@ function createCentral(options = {}) {
   function claimFor(clientId, radioId) {
     // A control change in a group that had in-person TX waits for the RX confirmation.
     if (control.holder(radioId)?.clientId !== clientId && localBlocked(radioId)) return { ok: false, reason: "not-controllable" };
+    if (control.holder(radioId)?.clientId !== clientId && preflightGate(clientId, radioId, null)) return { ok: false, reason: "preflight" };
     const result = control.claim(clientId, radioId, { stateOf });
     if (result.ok) { leases.grant(radioId, { clientId, controlGen: result.controlGen }); armIdle(clientId); }
     return result;
@@ -1071,6 +1120,32 @@ function createCentral(options = {}) {
       return holder ? dropClient(holder.clientId, "admin") : false;
     },
     unlock,
+    // Preflight reports and the owner's validation; the run itself is added by startPreflight below.
+    preflight: {
+      status: radioId => (stationOf.has(radioId) ? preflightStatusOf(radioId) : null),
+      list: radioId => (stationOf.has(radioId) ? preflightStore.list(radioId) : []),
+      get: (radioId, id) => (stationOf.has(radioId) ? preflightStore.get(radioId, id) : null),
+      start: body => startPreflight(body),
+      stop(radioId) {
+        const running = preflightRuns.get(radioId);
+        if (!running) return false;
+        running.controller.abort();
+        return true;
+      },
+      stopAll() { for (const running of preflightRuns.values()) running.controller.abort(); },
+      state(radioId) {
+        const running = preflightRuns.get(radioId);
+        return { running: Boolean(running), step: running?.step ?? null, reportId: running ? null : preflightLast.get(radioId) ?? null, supported: stationOf.has(radioId) ? preflightSupported(radioId) : [] };
+      },
+      validate(radioId, id) {
+        if (!stationOf.has(radioId)) throw new preflight.PreflightError("RADIO_UNKNOWN");
+        preflightStore.validate(radioId, id, printOf(radioId));
+        preflightStore.dropLegacy(radioId);
+        preflightCache.delete(radioId);
+        log(`Equipo ${radioId}: preflight ${id} validado por el titular.`);
+        return preflightStatusOf(radioId);
+      }
+    },
     // Read-only: who is transmitting on a radio now, from the log state of keyRadio.
     transmitting(radioId) {
       const session = txSessions.get(radioId);
@@ -1100,6 +1175,187 @@ function createCentral(options = {}) {
       return { ok: true };
     }
   };
+
+  // ---- preflight run (Task 4): the owner's own session, keyed through keyRadio/ftxKey like any remote operator ----
+  const PREFLIGHT_WHO = Object.freeze({ operatorId: "owner-preflight" });
+  const pause = ms => new Promise(resolve => { const timer = setTimeout(resolve, ms); timer.unref?.(); });
+  const preflightClientOf = radioId => PREFLIGHT_CLIENT + radioId;
+  const preflightSupported = radioId => {
+    const profile = configured.find(radio => radio.id === radioId)?.profile;
+    return [
+      ...(txAudio.has(radioId) ? ["voice"] : []),
+      ...(profile && cwNative[profile] ? ["cw"] : []),
+      ...(txAudio.has(radioId) ? ["ft8", "ft4"] : [])
+    ];
+  };
+  // Samples of the agent's normalized TX meters (remote-meters.cjs): po in W, swr as a ratio, alc in % of full scale.
+  const preflightSample = radioId => {
+    const meters = info.get(radioId)?.snapshot?.meters ?? {};
+    const num = (meter, unit) => (meter && meter.unit === unit && Number.isFinite(meter.value) ? meter.value : null);
+    const alc = num(meters.alc, "%");
+    return { powerW: num(meters.po, "W"), swr: num(meters.swr, ""), alc: alc === null ? null : alc / 100 };
+  };
+  const callAs = (radioId, route, body) => callRadio(radioId, {
+    type: "call", route, clientId: preflightClientOf(radioId), permission: permissionView(permissionOf(preflightClientOf(radioId), radioId), radioId), body
+  });
+
+  function preflightIo(radioId, runState) {
+    const clientId = preflightClientOf(radioId);
+    const snapshot = () => info.get(radioId)?.snapshot ?? {};
+    const beat = () => clientBeatAt.set(clientId, monotonic());
+    const cmd = async body => {
+      const reply = await callAs(radioId, "POST /api/cmd", body);
+      if (reply.status !== 200) throw new Error(`orden ${body.cmd} rechazada (${reply.status})`);
+    };
+    const waitUntil = async (check, ms) => { const end = monotonic() + ms; while (!check() && monotonic() < end) await pause(100); return check(); };
+    async function confirmAfter(startedAt) {
+      const stopped = await stopRadio(radioId);
+      if (stopped.status !== 200) { holdUnconfirmed(radioId); return { released: false, rxConfirmedMs: null }; }
+      const reply = await callRadio(radioId, { type: "confirm-rx" }, CONFIRM_TIMEOUT_MS);
+      if (reply.status === 200) recordOf(radioId).rxAt = monotonic();
+      return { released: true, rxConfirmedMs: reply.status === 200 ? monotonic() - startedAt : null };
+    }
+    // Keeps the session alive, samples the meters every 500 ms and stops when asked, aborted or out of time.
+    async function hold({ until, maxMs, onSample, signal, heartbeat, isKeyed = () => true }) {
+      const started = monotonic();
+      let sawTx = false;
+      let lastSample = -Infinity;
+      while (monotonic() - started < maxMs) {
+        beat();
+        if (heartbeat) await heartbeat();
+        const keyed = isKeyed() && (info.get(radioId)?.ptt === true || childStateOf(radioId) === "tx");
+        sawTx ||= keyed;
+        if (keyed && monotonic() - lastSample >= 500) {
+          lastSample = monotonic();
+          if (onSample(preflightSample(radioId)) === false) break;
+        }
+        if (signal?.aborted || until(sawTx, keyed)) break;
+        await pause(100);
+      }
+      return sawTx;
+    }
+    return {
+      now: () => Date.now(),
+      async identify() {
+        const snap = snapshot();
+        return { profile: configured.find(radio => radio.id === radioId)?.profile ?? null, model: snap.caps?.model ?? null, firmware: snap.firmware ?? null };
+      },
+      async readRx() {
+        const snap = snapshot();
+        return { freqHz: snap.freq ?? null, mode: snap.mode ?? null, smeter: Number.isFinite(snap.meters?.smeter?.value) ? snap.meters.smeter.value : null };
+      },
+      async setFreq(hz) { await cmd({ cmd: "freq", value: hz }); await waitUntil(() => snapshot().freq === hz, 3000); },
+      async setMode(mode) { await cmd({ cmd: "mode", value: mode }); },
+      async rxAudio(ms) {
+        if (!rxAudio.has(radioId)) return { configured: false, packets: 0 };
+        const counter = { packets: 0 };
+        preflightAudio.set(radioId, counter);
+        try { await pause(ms); } finally { preflightAudio.delete(radioId); }
+        return { configured: true, packets: counter.packets };
+      },
+      async menuCount() {
+        const reply = await callAs(radioId, "GET /api/settings", {}).catch(() => null);
+        return reply?.status === 200 && Array.isArray(reply.body?.settings) ? reply.body.settings.length : null;
+      },
+      async transmit(mode, { onSample, signal }) {
+        runState.step = `tx-${mode}`;
+        // The power the radio is set to, read before keying: above the run's limit nothing is keyed.
+        const setW = snapshot().levels?.rfpowerW;
+        if (Number.isFinite(setW) && onSample({ powerW: setW, swr: null, alc: null }) === false) return { keyed: false, released: true, rxConfirmedMs: 0 };
+        const live = () => preflightRuns.get(radioId) === runState && !signal?.aborted;
+        const permission = permissionOf(clientId, radioId);
+        if (mode === "ft8" || mode === "ft4") {
+          const holder = control.holder(radioId);
+          const parsed = ftxTx.parseRequest({ mode: mode.toUpperCase(), message: `DE ${runState.run.callsign}`, slot: "even", audioHz: 1500 });
+          const session = { ...parsed, clientId, who: PREFLIGHT_WHO, entry: "lan", controlGen: holder?.controlGen, phase: "pending", cancelled: false, timer: null };
+          beat();
+          ftxSessions.set(radioId, session);
+          const startsAt = ftxTx.nextSlotStart(ftxClock.now(), parsed.mode, parsed.slot);
+          session.timer = ftxClock.setTimeout(() => { ftxKey(radioId, session).catch(() => ftxClear(radioId, session)); }, Math.max(0, startsAt - ftxClock.now()));
+          const maxMs = Math.max(0, startsAt - ftxClock.now()) + ftxTx.maxKeyedMs(parsed.mode) + 5000;
+          let stopAt = null;
+          // Only this session's own key-down counts: the previous test's TX state may still be on the snapshot.
+          const own = () => session.keyedAt !== undefined;
+          await hold({
+            maxMs, signal, isKeyed: own, onSample: sample => { const go = onSample(sample); if (go === false) stopAt = monotonic(); return go; },
+            until: (sawTx, now) => ftxSessions.get(radioId) !== session || (own() && !now)
+          });
+          const startedAt = stopAt ?? monotonic();
+          if (ftxSessions.get(radioId) === session) ftxCancel(radioId, "preflight");
+          return { keyed: own(), ...(await confirmAfter(startedAt)) };
+        }
+        const window = crypto.randomBytes(16).toString("hex");
+        const body = mode === "voice" ? { cmd: "ptt", value: true, voice: true, window, press: 1 } : { cmd: "cw", text: "TEST", wpm: 20, slot: 1, window, press: 1 };
+        const tone = mode === "voice" ? await opusTone() : null;
+        beat();
+        const reply = await keyRadio(clientId, PREFLIGHT_WHO, radioId, permission, body, null, live, { digital: { entry: "lan", mode } });
+        if (reply.status !== 200) { const after = await confirmAfter(monotonic()); return { keyed: false, ...after, error: reply.body?.error ?? null }; }
+        let sent = 0;
+        const heartbeat = () => callAs(radioId, "POST /api/heartbeat", { window, press: 1 }).catch(() => {});
+        const pump = tone ? setInterval(() => {
+          if (sent >= tone.length) return;
+          const frame = Buffer.alloc(5 + tone[sent].length);
+          frame[0] = 1;
+          frame.writeUInt32BE(sent, 1);
+          tone[sent].copy(frame, 5);
+          forwardUplink({ clientId, radioId }, frame);
+          sent += 1;
+        }, 20) : null;
+        const keyed = await hold({
+          maxMs: mode === "voice" ? preflight.LIMITS.voiceMs : preflight.LIMITS.cwMs, signal, onSample, heartbeat,
+          until: (sawTx, now) => (mode === "voice" ? sent >= (tone?.length ?? 0) : sawTx && !now)
+        });
+        if (pump) clearInterval(pump);
+        return { keyed, ...(await confirmAfter(monotonic())) };
+      },
+      async restore(previous) {
+        runState.step = "restore";
+        if (Number.isSafeInteger(previous.freqHz)) await cmd({ cmd: "freq", value: previous.freqHz });
+        if (typeof previous.mode === "string" && previous.mode) await cmd({ cmd: "mode", value: previous.mode });
+      },
+      async release() { await dropClient(clientId, "preflight"); clearIdle(clientId); clientBeatAt.delete(clientId); }
+    };
+  }
+
+  function startPreflight(body) {
+    const radioId = body?.radioId;
+    if (typeof radioId !== "string" || !stationOf.has(radioId)) return { ok: false, code: "RADIO_UNKNOWN" };
+    if (preflightRuns.has(radioId)) return { ok: false, code: "RUNNING" };
+    if (reservedFields(radioId).adminTxEnabled !== true) return { ok: false, code: "TX_NOT_ENABLED" };
+    let run;
+    try { run = preflight.validateRun(body, { bandsOf: hz => bandOf(hz), supported: preflightSupported(radioId) }); }
+    catch (error) { return { ok: false, code: "RUN_INVALID", message: error.message }; }
+    if (run.modes.some(mode => mode === "ft8" || mode === "ft4")) {
+      try { ftxTx.parseRequest({ mode: "FT8", message: `DE ${run.callsign}`, slot: "even", audioHz: 1500 }); }
+      catch { return { ok: false, code: "RUN_INVALID", message: "El indicativo no se puede codificar en FT8." }; }
+    }
+    const clientId = preflightClientOf(radioId);
+    const holder = control.holder(radioId);
+    if ((holder && holder.clientId !== clientId) || transmitting(radioId) || stateOf(radioId) !== "rx") return { ok: false, code: "BUSY" };
+    const plan = BAND_PLAN[run.band];
+    const runState = {
+      run, step: "start", reportId: null, controller: new AbortController(),
+      permission: { listen: true, control: true, transmit: true, bands: [{ name: run.band, minHz: plan[0], maxHz: plan[1] }], maxPowerW: run.powerLimitW, transmitRemote: false }
+    };
+    preflightRuns.set(radioId, runState);
+    if (!claimFor(clientId, radioId).ok) { preflightRuns.delete(radioId); return { ok: false, code: "BUSY" }; }
+    log(`Equipo ${radioId}: preflight iniciado por el titular (${run.modes.join(", ")}).`);
+    (async () => {
+      let report = null;
+      try { report = await preflight.runPreflight(preflightIo(radioId, runState), run, { signal: runState.controller.signal }); }
+      catch (error) { log(`Equipo ${radioId}: preflight interrumpido (${error.message}).`); }
+      try {
+        if (report) {
+          if (closing && report.outcome === "cancelled") report.outcome = "interrupted";
+          preflightStore.save(report);
+          runState.reportId = report.id;
+          log(`Equipo ${radioId}: preflight ${report.id} terminado (${report.outcome}).`);
+        }
+      } catch (error) { log(`Equipo ${radioId}: no se ha podido guardar el preflight (${error.message}).`); }
+      finally { preflightRuns.delete(radioId); preflightLast.set(radioId, report?.id ?? null); }
+    })();
+    return { ok: true };
+  }
 
   // ---- HTTP ----
   const send = (response, status, body, headers = {}) => {
@@ -1289,6 +1545,8 @@ function createCentral(options = {}) {
   // `wouldClaim`: a free radio is taken by the first command, so a client without a holder is judged as the future holder (state reports only).
   // `report`: the answer is only shown (state, audio hello), so a member currently in "rx" counts as freshly confirmed. Keying paths leave it off.
   function txRefusalFor(clientId, operatorId, radioId, entry, wouldClaim = false, report = wouldClaim) {
+    const gate = preflightGate(clientId, radioId, null);
+    if (gate) return gate;
     const group = groupOf(radioId);
     if (localBlocked(radioId)) return localReason(radioId);
     if (group.some(id => control.isBlocked(id))) return "Equipo bloqueado: el administrador debe desbloquearlo.";
@@ -1331,7 +1589,10 @@ function createCentral(options = {}) {
   }
   // The operations log of the access store; a failed write never blocks keying or un-keying.
   function logTx(event, radioId, details) {
-    try { store.record(event, { operatorId: details.operatorId, clientId: details.clientId, stationId: stationOf.get(radioId)?.id, radioId, entry: details.entry, ...(details.band ? { band: details.band } : {}), ...(details.mode ? { mode: details.mode } : {}) }); }
+    // The owner's preflight is no enrolled operator or client: it is logged under its own event names, without them.
+    const own = typeof details.clientId === "string" && details.clientId.startsWith(PREFLIGHT_CLIENT);
+    const who = own ? {} : { operatorId: details.operatorId, clientId: details.clientId };
+    try { store.record(own ? `preflight-${event}` : event, { ...who, stationId: stationOf.get(radioId)?.id, radioId, entry: details.entry, ...(details.band ? { band: details.band } : {}), ...(details.mode ? { mode: details.mode } : {}) }); }
     catch { log("No se pudo anotar la transmisión."); }
   }
   function beginTxLog(radioId, details) {
@@ -1401,7 +1662,7 @@ function createCentral(options = {}) {
     let reply;
     try {
       reply = await keyRadio(session.clientId, session.who, radioId, permissionOf(session.clientId, radioId),
-        { cmd: "ptt", value: true, window: session.window, press: session.press }, null, live, { digital: { entry: session.entry } });
+        { cmd: "ptt", value: true, window: session.window, press: session.press }, null, live, { digital: { entry: session.entry, mode: session.mode } });
     } catch { reply = { status: 500 }; }
     if (reply.status !== 200) {
       ftxClear(radioId, session);
@@ -1452,6 +1713,10 @@ function createCentral(options = {}) {
     const { voice: voiceFlag, ...body } = rawBody;
     const voice = body.cmd === "ptt" && body.value === true && voiceFlag === true;
     if (voice && !txAudio.has(radioId)) return { status: 403, body: { error: NO_AUDIO_OUTPUT } };
+    // Modes the owner's validated preflight did not pass stay closed: a station-synthesised send carries its own mode.
+    const gateMode = digital ? digital.mode ?? null : body.cmd === "cw" ? "cw" : body.cmd === "ptt" && body.value === true ? "voice" : null;
+    const gate = preflightGate(clientId, radioId, gateMode);
+    if (gate) return { status: 403, body: { error: gate } };
     const fields = reservedFields(radioId);
     const group = groupOf(radioId);
     const blockedIn = members => members.some(id => control.isBlocked(id));
@@ -1546,7 +1811,7 @@ function createCentral(options = {}) {
     const holder = control.holder(entry.radioId);
     const base = info.get(entry.radioId)?.snapshot ?? {};
     const txReason = txRefusalFor(entry.clientId, entry.operatorId, entry.radioId, entry.network, true);
-    return { ...base, txEnabled: txReason === null, txReason, controlAllowed: permissionOf(entry.clientId, entry.radioId)?.control === true, connected: stateOf(entry.radioId) !== "offline" && base.connected !== false, state: stateOf(entry.radioId), operator: !holder ? null : holder.clientId === entry.clientId ? "me" : "other", ...(localBlocked(entry.radioId) ? { inPerson: true } : {}) };
+    return { ...base, preflight: preflightStatusOf(entry.radioId), txEnabled: txReason === null, txReason, controlAllowed: permissionOf(entry.clientId, entry.radioId)?.control === true, connected: stateOf(entry.radioId) !== "offline" && base.connected !== false, state: stateOf(entry.radioId), operator: !holder ? null : holder.clientId === entry.clientId ? "me" : "other", ...(localBlocked(entry.radioId) ? { inPerson: true } : {}) };
   }
 
   function pushState(entry, force = false) {
@@ -1678,7 +1943,7 @@ function createCentral(options = {}) {
         const reply = await call({ route });
         if (reply.status === 200) {
           const txReason = txRefusalFor(clientId, who.operatorId, radioId, entryOf(request.socket), true);
-          reply.body = { ...reply.body, txEnabled: txReason === null, txReason, controlAllowed: permission.control === true };
+          reply.body = { ...reply.body, preflight: preflightStatusOf(radioId), txEnabled: txReason === null, txReason, controlAllowed: permission.control === true };
         }
         relay(reply);
         return;
@@ -1726,6 +1991,8 @@ function createCentral(options = {}) {
         const grant = permissionOf(clientId, radioId);
         if (grant?.listen !== true || grant.control !== true) { forbid(response); return; }
         // The scheduled send is an order from the operator: like a command, it takes the control when nobody holds it.
+        const ftxGate = preflightGate(clientId, radioId, parsed.mode);
+        if (ftxGate) { send(response, 403, { error: ftxGate }); return; }
         if (control.holder(radioId)?.clientId !== clientId && !claimFor(clientId, radioId).ok) { send(response, 409, { error: "Otro operador tiene el control." }); return; }
         const holder = control.holder(radioId);
         if (!txAudio.has(radioId)) { send(response, 403, { error: NO_AUDIO_OUTPUT }); return; }
@@ -1778,6 +2045,7 @@ function createCentral(options = {}) {
         const result = claimFor(clientId, radioId);
         if (!still()) { expired(); return; }
         if (result.ok) send(response, 200, { ok: true, radio: radioId, controlGen: result.controlGen });
+        else if (result.reason === "preflight") send(response, 403, { error: PREFLIGHT_PENDING });
         else send(response, 409, { error: result.reason === "not-controllable" ? "El equipo no se puede controlar ahora." : "Otro operador tiene el control o ya controlas otro equipo." });
         return;
       }
@@ -1889,8 +2157,10 @@ function createCentral(options = {}) {
     const cls = radioSettings.settingClass(item);
     const permission = permissionOf(clientId, radioId);
     // Like a command or an FT8 send, a settings change is the operator's order: it takes the control when nobody holds it.
-    if (cls !== "never" && permission?.listen === true && permission.control === true && control.holder(radioId)?.clientId !== clientId && !claimFor(clientId, radioId).ok) {
-      audit("refused", { class: cls, reason: "held" }); send(response, 409, { error: "Otro operador tiene el control." }); return;
+    if (cls !== "never" && permission?.listen === true && permission.control === true && control.holder(radioId)?.clientId !== clientId) {
+      const claimed = claimFor(clientId, radioId);
+      if (claimed.reason === "preflight") { audit("refused", { class: cls, reason: "preflight" }); send(response, 403, { error: PREFLIGHT_PENDING }); return; }
+      if (!claimed.ok) { audit("refused", { class: cls, reason: "held" }); send(response, 409, { error: "Otro operador tiene el control." }); return; }
     }
     const limits = [permission?.maxPowerW, ratedPowerOf(radioId)].filter(Number.isFinite);
     const refusal = radioSettings.settingsRefusal({
@@ -1933,7 +2203,11 @@ function createCentral(options = {}) {
     const keys = plain && KEYING_COMMANDS.includes(body.cmd);
     if (!keys && !(plain && PLAIN_COMMANDS.includes(body.cmd))) { forbid(response); return; }
     // Phase 1 clients never claim: the first command takes control, as in the single-radio agent.
-    if (control.holder(radioId)?.clientId !== clientId && !claimFor(clientId, radioId).ok) { send(response, 409, { error: "Otro operador tiene el control." }); return; }
+    if (control.holder(radioId)?.clientId !== clientId) {
+      const claimed = claimFor(clientId, radioId);
+      if (claimed.reason === "preflight") { send(response, 403, { error: PREFLIGHT_PENDING }); return; }
+      if (!claimed.ok) { send(response, 409, { error: "Otro operador tiene el control." }); return; }
+    }
     const reply = keys ? await keyRadio(clientId, who, radioId, permission, body, request, still) : await call({ route: "POST /api/cmd", body });
     if (still()) send(response, reply.status, reply.body ?? {}); else expired();
   }
@@ -1993,6 +2267,8 @@ function createCentral(options = {}) {
 
   function relayAudio(radioId, packet) {
     if (!(packet instanceof Uint8Array) || packet.length === 0 || packet.length > 1024) return;
+    const counter = preflightAudio.get(radioId);
+    if (counter) counter.packets += 1;
     for (const entry of audioSockets) {
       const { ws } = entry;
       if (entry.radioId !== radioId || !entry.authed || !entry.rxOn || !ws.open) continue;
@@ -2217,6 +2493,7 @@ function createCentral(options = {}) {
     for (const timer of timers) clearInterval(timer);
     for (const timer of idleTimers.values()) clearTimeout(timer);
     idleTimers.clear();
+    for (const running of preflightRuns.values()) running.controller.abort();
     for (const [radioId, session] of [...ftxSessions]) ftxClear(radioId, session);
     for (const entry of [...streams]) closeStream(entry);
     for (const entry of [...audioSockets]) entry.ws.fail(1001, "closing");

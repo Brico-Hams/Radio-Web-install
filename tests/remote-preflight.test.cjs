@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const pf = require("../remote-preflight.cjs");
 
 const CTX = { bandsOf: hz => (hz >= 7e6 && hz <= 7.3e6 ? "40m" : null), supported: ["voice", "ft8"] };
-const RUN = { radioId: "r1", freqHz: 7074000, powerLimitW: 10, swrLimit: 2, modes: ["voice", "ft8"], ownerPresent: true, dummyLoad: true };
+const RUN = { radioId: "r1", freqHz: 7074000, powerLimitW: 10, swrLimit: 2, modes: ["voice", "ft8"], callsign: "ea5kao", ownerPresent: true, dummyLoad: true };
 
 function fakeIo(overrides = {}) {
   const calls = [];
@@ -35,9 +35,11 @@ const stepOf = (report, id) => report.steps.find(step => step.id === id);
 test("validateRun refuses without the owner's marks or outside the bands", () => {
   assert.equal(pf.validateRun(RUN, CTX).swrLimit, 2);
   for (const bad of [{ ownerPresent: false }, { dummyLoad: false }, { freqHz: 14074000 }, { swrLimit: 3.5 }, { swrLimit: 1.2 }, { modes: ["cw"] }, { modes: [] },
-    { modes: ["voice", "voice"] }, { powerLimitW: 0 }, { powerLimitW: 20_000 }, { extra: 1 }])
+    { modes: ["voice", "voice"] }, { powerLimitW: 0 }, { powerLimitW: 20_000 }, { extra: 1 }, { callsign: "" }, { callsign: "NOT A CALL" }, { callsign: null }])
     assert.throws(() => pf.validateRun({ ...RUN, ...bad }, CTX), pf.PreflightError, JSON.stringify(bad));
   assert.throws(() => pf.validateRun(null, CTX), pf.PreflightError);
+  assert.equal(pf.validateRun(RUN, CTX).callsign, "EA5KAO");
+  assert.equal(pf.validateRun({ ...RUN, modes: ["voice"], callsign: "" }, CTX).callsign, "", "voice alone needs no callsign");
 });
 
 test("evaluateTxSamples fails on the first sample over a limit", () => {
