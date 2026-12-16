@@ -435,6 +435,10 @@
     "ft991-menu": {"mode": "cat-menu", "live": ["node"], "exMenu": "data/yaesu-ex-menus/ft-991.json", "extends": "yaesu-newcat-read", "link": "CAT Yaesu newCAT (EX menu) USB 38400", "source": "data/yaesu-ex-menus/ft-991.json (FT-991 CAT manual, EX MENU table); rx/tx writes from the manual, not yet checked on the radio"},
     "ft891-menu": {"mode": "cat-menu", "live": ["node"], "exMenu": "data/yaesu-ex-menus/ft-891.json", "extends": "yaesu-newcat-read", "link": "CAT Yaesu newCAT (EX menu) USB 38400", "source": "data/yaesu-ex-menus/ft-891.json (FT-891 CAT manual, EX MENU table); rx/tx writes from the manual, not yet checked on the radio"},
     "ftdx1200-menu": {"mode": "cat-menu", "live": ["node"], "exMenu": "data/yaesu-ex-menus/ftdx1200.json", "extends": "yaesu-newcat-read", "link": "CAT Yaesu newCAT (EX menu) 38400", "source": "data/yaesu-ex-menus/ftdx1200.json (FTDX1200 CAT manual, EX MENU table); rx/tx writes from the manual, not yet checked on the radio"},
+    "ft2000-menu": {"mode": "cat-menu", "live": ["node"], "exMenu": "data/yaesu-ex-menus/ft-2000.json", "extends": "yaesu-newcat-read", "link": "CAT Yaesu newCAT (EX menu)", "source": "data/yaesu-ex-menus/ft-2000.json (FT-2000 CAT manual, EX MENU table); rx/tx writes from the manual, not yet checked on the radio"},
+    "ftdx5000-menu": {"mode": "cat-menu", "live": ["node"], "exMenu": "data/yaesu-ex-menus/ftdx5000.json", "extends": "yaesu-newcat-read", "link": "CAT Yaesu newCAT (EX menu)", "source": "data/yaesu-ex-menus/ftdx5000.json (FTDX5000 CAT manual, EX MENU table); rx/tx writes from the manual, not yet checked on the radio"},
+    "ft950-menu": {"mode": "cat-menu", "live": ["node"], "exMenu": "data/yaesu-ex-menus/ft-950.json", "extends": "yaesu-newcat-read", "link": "CAT Yaesu newCAT (EX menu)", "source": "data/yaesu-ex-menus/ft-950.json (FT-950 CAT manual, EX MENU table); read-only: the manual gives no digit count"},
+    "ftdx3000-menu": {"mode": "cat-menu", "live": ["node"], "exMenu": "data/yaesu-ex-menus/ftdx3000.json", "extends": "yaesu-newcat-read", "link": "CAT Yaesu newCAT (EX menu)", "source": "data/yaesu-ex-menus/ftdx3000.json (FTDX3000 CAT manual, EX MENU table); read-only: the manual gives no digit count"},
     "ftdx101-menu": {"mode": "cat-menu", "live": ["node"], "exMenu": "data/yaesu-ex-menus/ftdx101.json", "extends": "yaesu-newcat-read", "link": "CAT Yaesu newCAT (EX menu) USB 38400", "source": "data/yaesu-ex-menus/ftdx101.json (FTDX101MP/D CAT manual, Table 2); rx/tx writes from the manual, not yet checked on the radio"},
     "yaesu-newcat-read": {"mode": "cat-read", "link": "CAT Yaesu newCAT USB 38400", "source": "remote-station/bricoham_remote_station/drivers/yaesu_cat.py",
       "settings": [
@@ -537,6 +541,10 @@
     {"match": "^yaesu-ft-991$", "family": "ft991-menu"},
     {"match": "^yaesu-ft-891$", "family": "ft891-menu"},
     {"match": "^yaesu-ftdx1200$", "family": "ftdx1200-menu"},
+    {"match": "^yaesu-ft-2000$", "family": "ft2000-menu"},
+    {"match": "^yaesu-ftdx5000$", "family": "ftdx5000-menu"},
+    {"match": "^yaesu-ft-950$", "family": "ft950-menu"},
+    {"match": "^yaesu-ftdx3000$", "family": "ftdx3000-menu"},
     {"match": ".*", "family": "none"}
   ],
   "extraRadios": [

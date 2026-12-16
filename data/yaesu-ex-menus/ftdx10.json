@@ -86,7 +86,7 @@
 {"p1":"01","p2":"05","p3":"13","group":"RADIO SETTING / MODE RTTY","name":"RTTY OUT LEVEL","desc":"0 ~ 100 (P4 = 000 ~ 100)","digits":3,"kind":"number"},
 {"p1":"01","p2":"05","p3":"14","group":"RADIO SETTING / MODE RTTY","name":"SHIFT PORT","desc":"0: SHIFT 1: DTR 2: RTS","digits":1,"kind":"enum","options":[["0","SHIFT"],["1","DTR"],["2","RTS"]]},
 {"p1":"01","p2":"05","p3":"15","group":"RADIO SETTING / MODE RTTY","name":"MARK FREQUENCY","desc":"1: 1275 Hz 2: 2125 Hz","digits":1,"kind":"enum","options":[["1","1275 Hz"],["2","2125 Hz"]]},
-{"p1":"01","p2":"05","p3":"16","group":"RADIO SETTING / MODE RTTY","name":"SHIFT FREQUENCY","desc":"1: 170 Hz 1: 200 Hz 2: 425 Hz 3: 850 Hz","digits":1,"kind":"enum","options":[["1","170 Hz"],["1","200 Hz"],["2","425 Hz"],["3","850 Hz"]]},
+{"p1":"01","p2":"05","p3":"16","group":"RADIO SETTING / MODE RTTY","name":"SHIFT FREQUENCY","desc":"1: 170 Hz 1: 200 Hz 2: 425 Hz 3: 850 Hz","digits":1,"kind":"text"},
 {"p1":"01","p2":"06","p3":"01","group":"RADIO SETTING / ENC/DEC PSK","name":"PSK MODE","desc":"0: BPSK 1: QPSK","digits":1,"kind":"enum","options":[["0","BPSK"],["1","QPSK"]]},
 {"p1":"01","p2":"06","p3":"02","group":"RADIO SETTING / ENC/DEC PSK","name":"DECODE AFC RANGE","desc":"0: 8 1: 1.5 2: 30 Hz","digits":1,"kind":"enum","options":[["0","8"],["1","1.5"],["2","30 Hz"]]},
 {"p1":"01","p2":"06","p3":"03","group":"RADIO SETTING / ENC/DEC PSK","name":"QPSK POLARITY RX","desc":"0: NOR 1: REV","digits":1,"kind":"enum","options":[["0","NOR"],["1","REV"]]},

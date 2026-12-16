@@ -7,6 +7,13 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const P1_GROUP = /SETTING$/;
+// Misprints in the manuals, fixed by exact line. FT-2000: the high-range equalizer bandwidth is printed as a second
+// "138"; the low/mid/high groups run BANDWIDTH, FREQUENCY, GAIN, BANDWIDTH, so it is 139.
+// Rows whose values differ by model variant (FT-2000 / FT-2000D): only the raw value is shown, never written.
+const VARIANT_ROWS = { "ft-2000": ["143", "144", "147"] };
+const ERRATA = {
+  "ft-2000": [["\n138 SPEECH PROCESSOR EQUAQLIZER BANDWIDTH 01 ~ 10 2\n", "\n139 SPEECH PROCESSOR EQUAQLIZER BANDWIDTH 01 ~ 10 2\n"]]
+};
 // Commands of the CAT table that follow the menu chart: the chart ends at the first one.
 const CHART_END = /^(?:FA|FB|FN|FR|FS|FT|GT|ID|IF|IS|KM|KP|KR|KS|KY|LK|LM|MA|MB|MC|MD|MG|ML|MR|MS|MT|MW|MX|MZ|NA|NB|NL|NR|OI|OS|PA|PB|PC|PL|PR|PS|QI|QR|QS|RA|RC|RD|RF|RG|RI|RL|RM|RS|RT|RU|SC|SD|SF|SH|SM|SQ|SS|ST|SV|TS|TX|UL|UP|VD|VF|VG|VM|VR|VS|VX|XT|ZI)\s+[A-Z]/;
 
@@ -92,62 +99,90 @@ function parseMenuChart(text) {
 
 // Older newCAT manuals (FT-991/FT-991A, FT-891) list one row per line under "P1 Function P2 Digits": "EX<P1><P2>;" with
 // a 3-digit P1, or 4 digits (menu group + item) in the FT-891. Wrapped rows end with the digit count on its own line.
-const FLAT_HEADER = /^P1 Function P2 ?Digits$/i; // "P2DIGITS" in the FTDX1200
+const FLAT_HEADER = /^P1 Function P2(?: ?(Digits|BYTE))?$/i; // "P2DIGITS" in the FTDX1200, "P2 BYTE" in the FT-2000
+// Without the digit column (FTDX3000/5000, FT-950) every row is one line and the item is read-only: a read needs no
+// digit count, a write does.
 const FLAT_FOOTER = /CAT Operation (?:Reference Book|Manual)$/i;
 const NAME_UNIT = /^\d+(?:\.\d+)?MHz$/; // RPT SHIFT 28MHz: a band in the label, not a value
 
+// "(VFO-B)", "(MID RANGE)", "(SSB)": an upper-case group in brackets is part of the name, not a value.
+const nameGroup = (words, i) => {
+  const end = words.findIndex((word, k) => k >= i && word.endsWith(")"));
+  return end !== -1 && /^\([A-Z][A-Z0-9 -]*\)$/.test(words.slice(i, end + 1).join(" "));
+};
+
 function flatRow(number, rest) {
-  const words = rest.split(" ");
+  // FTDX5000 spacing: "00~15", "OFF,01: 1500".
+  const words = rest.replace(/\s*~\s*/g, " ~ ").replace(/,(?=\d{1,3}: )/g, ", ").split(" ");
+  // Band words belong to the name: "28 MHz REPEATER SHIFT", "RPT SHIFT(28MHz)", "SCOPE FIX 1.8MHz" (not "1.800MHz ~").
+  const bandWord = i => (NAME_UNIT.test(words[i]) && words[i + 1] !== "~" && i + 1 < words.length) ||
+    /^[A-Z]+\(\d+(?:\.\d+)?MHz\)$/.test(words[i]) || (i === 1 && /^\d+(?:\.\d+)?$/.test(words[0]) && words[1] === "MHz");
   // "OFF / 1 ~ 690 sec" and "OFF/1 - 690 sec" start a value even though OFF is upper case.
   let cut = words.findIndex((word, i) => i > 0 && /^OFF(?:\/|$)/.test(word) && (word !== "OFF" || words[i + 1]?.startsWith("/")) ||
-    isValueWord(word) && !(i > 0 && NAME_UNIT.test(word) && i + 1 < words.length));
+    i > 0 && isValueWord(word) && !bandWord(i) && !(word.startsWith("(") && nameGroup(words, i)));
   if (cut === -1) cut = words.length;
   return { p1: number, p2: "", p3: "", group: "EX MENU", name: words.slice(0, cut).join(" "), desc: words.slice(cut).join(" ") };
 }
 
-function parseFlatMenu(text) {
+// `onStray(line)`: called for a line after a complete row that belongs to no row. The FT-2000 manual prints the end of
+// long option lists that way, out of order; they cannot be attributed, so those items keep only their first-line options.
+function parseFlatMenu(text, { onStray = null } = {}) {
   const lines = text.split(/\r?\n/).map(line => line.trim());
   const items = [];
   let inTable = false;
   let afterFooter = false;
   let open = null;
   let last = null; // "P1 : 001-196 (MENU Number)": the chart may be split around other commands until this item
+  let noDigits = false;
   let aside = false; // a command printed beside the chart, up to the page footer (EN ENCODE in the FTDX1200)
+  // A row whose digit count never comes is an error, or with onStray a read-only item (FT-2000 BIAS LEVEL by model).
+  const unfinished = () => {
+    if (!onStray) throw new Error(`no digit count for ${open.name}`);
+    onStray(`no digit count: ${open.p1} ${open.name}`);
+    items.push({ ...open, digits: null, readOnly: true });
+    open = null;
+  };
   for (const line of lines) {
     const range = /P1 :? ?\d{3,4} ?- ?(\d{3,4}) \(MENU Number\)$/.exec(line);
     if (range && !inTable) last = Number(range[1]);
-    if (FLAT_HEADER.test(line)) { inTable = true; continue; }
+    const header = FLAT_HEADER.exec(line);
+    if (header && !inTable) noDigits = !header[1];
+    if (header) { inTable = true; aside = false; continue; } // the chart goes on after a command printed beside it
     if (!inTable || !line) continue;
     if (FLAT_FOOTER.test(line)) { afterFooter = true; aside = false; continue; }
-    if (aside || /^Table \d+$/.test(line)) continue;
+    if (aside || /^Table \d+$/i.test(line)) continue;
     if (afterFooter && /^\d+$/.test(line)) { afterFooter = false; continue; }
     afterFooter = false;
-    if (/^CAT \(Computer Aided Transceiver\) Operation$/.test(line)) continue;
+    if (/^CAT \(Computer Aided Transceiver\) Operation$/i.test(line)) continue;
+    if (last && items.length && !open && Number(items.at(-1).p1) >= last) break; // charts after the last item
     if ((CHART_END.test(line) || /^EN [A-Z]/.test(line)) && items.length) {
       if (last && Number(items.at(-1).p1) < last && !open) { aside = true; continue; }
       break;
     }
     if (open && /^\d{1,2}$/.test(line)) { items.push({ ...open, digits: Number(line) }); open = null; continue; }
-    const row = /^(\d{3,4}) ([A-Z0-9].*)$/.exec(line);
+    // "-TUNE DIAL": the manual's "µ-TUNE" loses its µ in the text extraction.
+    const row = /^(\d{3,4}) ((?:u?[A-Z0-9]|-[A-Z]).*)$/.exec(line); // "uTUNE" is the manual's µTUNE
     if (row) {
-      if (open) throw new Error(`no digit count for ${open.name}`);
+      if (open) unfinished();
       // A row of dashes (RADIO ID) is shown by the radio but has no settable value.
       if (/(?: -){3,}$/.test(row[2])) { items.push({ ...flatRow(row[1], row[2].replace(/(?: -)+$/, "")), digits: null, readOnly: true }); continue; }
+      if (noDigits) { items.push({ ...flatRow(row[1], row[2]), digits: null, readOnly: true }); continue; }
       const done = /^(.*) (\d{1,2})$/.exec(row[2]);
       if (done) items.push({ ...flatRow(row[1], done[1]), digits: Number(done[2]) });
       else open = flatRow(row[1], row[2]);
       continue;
     }
     if (open) { open.desc = `${open.desc} ${line}`.trim(); continue; }
+    if (onStray && items.length) { onStray(line); continue; }
     throw new Error(`unexpected line in the EX table: "${line.slice(0, 40)}"`);
   }
-  if (open) throw new Error(`no digit count for ${open.name}`);
+  if (open) unfinished();
   return items.map(classify);
 }
 
 // Same item kinds as ftx1-menu.js: options ("0: OFF 1: ON"), signed, number or text.
 function classify(item) {
-  const options = [...item.desc.matchAll(/(?:^|\s)(\d{1,3}): (.+?)(?=\s+\d{1,3}: |$)/g)].map(match => [match[1], match[2].trim()]);
+  const options = [...item.desc.matchAll(/(?:^|\s)(\d{1,3}): (.+?)(?=\s+\d{1,3}: |$)/g)].map(match => [match[1], match[2].trim().replace(/,$/, "")]);
   // "01: 700 Hz ~ 67: 4000 Hz" is a range whose ends are labelled, not a list of choices.
   const range = options.some(([, label]) => /\s[~-]$/.test(label));
   // A value listed twice (RTTY SHIFT "1: 170 Hz 1: 200 Hz" in the FTDX1200 manual) cannot be decoded: kept as text.
@@ -187,8 +222,19 @@ function check(items) {
 if (require.main === module) {
   const [model, file, source] = process.argv.slice(2);
   if (!/^[a-z0-9-]+$/.test(model || "") || !file || !source) throw new Error("usage: build-yaesu-ex-menus.cjs <model-id> <raw.txt> <source>");
-  const text = fs.readFileSync(file, "utf8");
-  const items = check(/^Table 2 \(MENU Chart\)$/m.test(text) ? parseMenuChart(text) : parseFlatMenu(text));
+  let text = fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
+  for (const [wrong, right] of ERRATA[model] || []) {
+    if (!text.includes(wrong)) throw new Error(`erratum not found in ${file}: ${wrong}`);
+    text = text.replace(wrong, right);
+  }
+  const stray = [];
+  const items = check(/^Table 2 \(MENU Chart\)$/m.test(text) ? parseMenuChart(text) : parseFlatMenu(text, { onStray: line => stray.push(line) }));
+  for (const [i, item] of items.entries()) {
+    if (!(VARIANT_ROWS[model] || []).includes(item.p1)) continue;
+    const { options, ...rest } = item;
+    items[i] = { ...rest, kind: "text", readOnly: true };
+  }
+  if (stray.length) console.warn(`${model}: ${stray.length} wrapped option lines not attributed (items keep their first-line options)`);
   const out = path.join(__dirname, "..", "data", "yaesu-ex-menus", `${model}.json`);
   fs.mkdirSync(path.dirname(out), { recursive: true });
   const head = JSON.stringify({ format: "radicodex-yaesu-ex-menu", version: 1, model, source }).slice(0, -1);

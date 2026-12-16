@@ -161,7 +161,7 @@ function parseRange(item) {
   const unit = /\b(msec|min|sec|Hz|kHz|dB|%)\b/.exec(desc);
   const common = { ...(step ? { step: Number(step[1]) } : {}), ...(unit ? { unit: unit[1] } : {}) };
   if (item.kind === "signed") {
-    const match = /^-(\d+) - -00 \(or \+00\) - \+(\d+)/.exec(desc) || /P2\s*=\s*-(\d+)\s*~\s*[+-]00 or [+-]00\s*~\s*\+(\d+)/.exec(desc) ||
+    const match = /^-(\d+) - -00 \(or \+00\) - \+(\d+)/.exec(desc) || /P2\s*=\s*-(\d+)\s*~\s*[+-]0+(?: or [+-]0+)?\s*~\s*\+(\d+)/.exec(desc) ||
       /^-(\d+)(?: \w+)? ~ \+00 \(or -00\) ~ \+(\d+)(?: \w+)?$/.exec(desc.trim());
     return match ? { min: -Number(match[1]), max: Number(match[2]), ...common } : null;
   }
