@@ -1,0 +1,126 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const pf = require("../remote-preflight.cjs");
+
+const CTX = { bandsOf: hz => (hz >= 7e6 && hz <= 7.3e6 ? "40m" : null), supported: ["voice", "ft8"] };
+const RUN = { radioId: "r1", freqHz: 7074000, powerLimitW: 10, swrLimit: 2, modes: ["voice", "ft8"], ownerPresent: true, dummyLoad: true };
+
+function fakeIo(overrides = {}) {
+  const calls = [];
+  let t = 0;
+  const io = {
+    calls,
+    now: () => (t += 10),
+    async identify() { calls.push("identify"); return { model: "FTX-1", firmware: "1.0" }; },
+    async readRx() { calls.push("readRx"); return { freqHz: calls.includes("setFreq") ? RUN.freqHz : 14074000, mode: "USB", smeter: 3 }; },
+    async setFreq(hz) { calls.push("setFreq"); },
+    async setMode() { calls.push("setMode"); },
+    async rxAudio() { calls.push("rxAudio"); return { configured: true, packets: 50 }; },
+    async menuCount() { calls.push("menuCount"); return 12; },
+    async transmit(mode, { onSample }) {
+      calls.push(`tx:${mode}`);
+      onSample({ powerW: 8, swr: 1.3, alc: 0.1 });
+      onSample({ powerW: 9, swr: 1.4, alc: 0.2 });
+      return { keyed: true, released: true, rxConfirmedMs: 300 };
+    },
+    async restore(previous) { calls.push(["restore", previous]); },
+    async release() { calls.push("release"); },
+    ...overrides
+  };
+  return io;
+}
+const stepOf = (report, id) => report.steps.find(step => step.id === id);
+
+test("validateRun refuses without the owner's marks or outside the bands", () => {
+  assert.equal(pf.validateRun(RUN, CTX).swrLimit, 2);
+  for (const bad of [{ ownerPresent: false }, { dummyLoad: false }, { freqHz: 14074000 }, { swrLimit: 3.5 }, { swrLimit: 1.2 }, { modes: ["cw"] }, { modes: [] },
+    { modes: ["voice", "voice"] }, { powerLimitW: 0 }, { powerLimitW: 20_000 }, { extra: 1 }])
+    assert.throws(() => pf.validateRun({ ...RUN, ...bad }, CTX), pf.PreflightError, JSON.stringify(bad));
+  assert.throws(() => pf.validateRun(null, CTX), pf.PreflightError);
+});
+
+test("evaluateTxSamples fails on the first sample over a limit", () => {
+  const limits = { powerLimitW: 10, swrLimit: 2 };
+  const ok = pf.evaluateTxSamples([{ powerW: 9, swr: 1.4, alc: 0.2 }], limits);
+  assert.equal(ok.status, "ok");
+  assert.equal(ok.maxPowerW, 9);
+  assert.match(pf.evaluateTxSamples([{ powerW: 12, swr: 1.2, alc: null }], limits).reason, /potencia/i);
+  assert.match(pf.evaluateTxSamples([{ powerW: 5, swr: 2.4, alc: null }], limits).reason, /ROE/);
+  assert.equal(pf.evaluateTxSamples([{ powerW: null, swr: null, alc: null }], limits).status, "ok", "no meters is not a failure");
+});
+
+test("runPreflight: all modes pass, restores and releases", async () => {
+  const io = fakeIo();
+  const report = await pf.runPreflight(io, pf.validateRun(RUN, CTX));
+  assert.equal(report.outcome, "complete");
+  assert.deepEqual(report.steps.map(step => step.id), ["identify", "rx-freq", "rx-audio", "menu", "tx-voice", "tx-ft8", "restore"]);
+  assert.ok(report.steps.every(step => step.status === "ok"), JSON.stringify(report.steps));
+  assert.deepEqual(io.calls.find(call => Array.isArray(call)), ["restore", { freqHz: 14074000, mode: "USB" }]);
+  assert.equal(io.calls.filter(call => call === "release").length, 1);
+  assert.equal(stepOf(report, "tx-voice").values.maxPowerW, 9);
+});
+
+test("runPreflight: a TX failure stops the remaining TX steps", async () => {
+  let stopped = null;
+  const io = fakeIo({
+    async transmit(mode, { onSample }) {
+      io.calls.push(`tx:${mode}`);
+      stopped = onSample({ powerW: 15, swr: 1.2, alc: null });
+      return { keyed: true, released: true, rxConfirmedMs: 200 };
+    }
+  });
+  const report = await pf.runPreflight(io, pf.validateRun(RUN, CTX));
+  assert.equal(stopped, false, "onSample asks to stop");
+  assert.equal(stepOf(report, "tx-voice").status, "fail");
+  assert.equal(stepOf(report, "tx-ft8").status, "skipped");
+  assert.ok(!io.calls.includes("tx:ft8"));
+  assert.equal(report.outcome, "failed");
+  assert.ok(io.calls.includes("release") && io.calls.some(call => Array.isArray(call)));
+});
+
+test("runPreflight: abort while keyed gives cancelled and still restores", async () => {
+  const controller = new AbortController();
+  const io = fakeIo({
+    async transmit(mode) { io.calls.push(`tx:${mode}`); controller.abort(); return { keyed: true, released: true, rxConfirmedMs: 100 }; }
+  });
+  const report = await pf.runPreflight(io, pf.validateRun(RUN, CTX), { signal: controller.signal });
+  assert.equal(report.outcome, "cancelled");
+  assert.ok(!io.calls.includes("tx:ft8"));
+  assert.ok(io.calls.includes("release"));
+});
+
+test("runPreflight: an io error gives interrupted and still releases", async () => {
+  const io = fakeIo({ async menuCount() { throw new Error("link lost"); } });
+  const report = await pf.runPreflight(io, pf.validateRun(RUN, CTX));
+  assert.equal(report.outcome, "interrupted");
+  assert.ok(io.calls.includes("release"));
+});
+
+test("runPreflight: RX not confirmed within 2 s fails the mode", async () => {
+  const io = fakeIo({ async transmit(mode, { onSample }) { onSample({ powerW: 5, swr: 1.1, alc: null }); return { keyed: true, released: true, rxConfirmedMs: 2500 }; } });
+  const report = await pf.runPreflight(io, pf.validateRun(RUN, CTX));
+  assert.equal(stepOf(report, "tx-voice").status, "fail");
+  assert.match(stepOf(report, "tx-voice").reason, /RX/);
+});
+
+test("runPreflight: no RX audio device and no menu are n/a, a radio that never keys fails", async () => {
+  const io = fakeIo({
+    async rxAudio() { return { configured: false, packets: 0 }; },
+    async menuCount() { return null; },
+    async transmit() { return { keyed: false, released: true, rxConfirmedMs: 100 }; }
+  });
+  const report = await pf.runPreflight(io, pf.validateRun(RUN, CTX));
+  assert.equal(stepOf(report, "rx-audio").status, "n/a");
+  assert.equal(stepOf(report, "menu").status, "n/a");
+  assert.equal(stepOf(report, "tx-voice").status, "fail");
+});
+
+test("toMarkdown names every step and the outcome; fingerprint is order independent", async () => {
+  const report = await pf.runPreflight(fakeIo(), pf.validateRun(RUN, CTX));
+  const md = pf.toMarkdown(report);
+  assert.match(md, /tx-voice/);
+  assert.match(md, /complete/);
+  assert.equal(pf.fingerprint({ a: 1, b: { c: 2, d: 3 } }), pf.fingerprint({ b: { d: 3, c: 2 }, a: 1 }));
+  assert.notEqual(pf.fingerprint({ a: 1 }), pf.fingerprint({ a: 2 }));
+});
