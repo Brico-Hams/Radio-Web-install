@@ -10,7 +10,8 @@ const OPERATOR_ROLE = "operator";
 const PENDING = "pendiente de fuente";
 // Matches the exact EX read/write command shape (no ";"): EXppqqrr[value]. Used by RigctldClient.rawMatchers.
 const EX_RAW_MATCHER = /^EX\d{6}(?:[+-]?\d{1,5})?$/;
-const EX_ANSWER = /^EX(\d{2})(\d{2})(\d{2})([\x20-\x7e]*);$/;
+// EX<menu number><value>; the menu number is 6 digits (FTX-1, FT-710, FTDX10/101), 3 (FT-991/A) or 4 (FT-891).
+const EX_ANSWER = /^EX(\d+?)([\x20-\x7e]*);$/;
 const AUDIT_LIMIT = 500;
 
 let cachedRules = null;
@@ -225,7 +226,7 @@ function exMenuSettings(menu, rules, { source, verified }) {
     if (range) Object.assign(base, range);
     const excluded = classifyExclusion(item.name, rules, key);
     if (excluded) return { ...base, risk: excluded.scope, exclusion: excluded.id, readOnlyReason: excluded.reason };
-    if (item.readOnly) return { ...base, readOnlyReason: "Read-only in the FTX-1 menu map." };
+    if (item.readOnly) return { ...base, readOnlyReason: verified ? "Read-only in the FTX-1 menu map." : "Read-only in this menu map." };
     if (!verified) return { ...base, readOnlyReason: "Read-only until this menu map is checked on the radio." };
     if (item.kind === "text") return { ...base, readOnlyReason: "Text items are not written remotely." };
     if (isPendingName(item.name, rules) || rules.pendingKeys.includes(key)) return { ...base, pending: true, readOnlyReason: rules.pendingReason };
@@ -245,6 +246,25 @@ function familyOf(radioId, rules = loadRules()) {
 
 // Families whose settings are a Yaesu EX menu map, read with "EX<p1p2p3>;".
 const isExMenuFamily = (family, rules = loadRules()) => family === "ftx1-menu" || Boolean(rules.families[family]?.exMenu);
+
+// Digits of the menu number in "EX<number>;" for an EX family (null otherwise). The agent only lets reads of exactly
+// this length through: on a 3-digit radio (FT-991A) "EX0010" would already be a write of item 001.
+function exMenuKeyDigits(family, rules = loadRules()) {
+  if (family === "ftx1-menu") return 6;
+  const file = rules.families[family]?.exMenu;
+  if (!file) return null;
+  const lengths = new Set(loadExMenu(file).items.map(item => `${item.p1}${item.p2}${item.p3}`.length));
+  if (lengths.size !== 1) throw new Error(`EX menu ${file} mixes menu number lengths`);
+  return [...lengths][0];
+}
+
+// What the agent lets through for an EX family: the gate-free read line and the raw command shape. Writes exist only in
+// 6-digit maps (FTX-1); 3/4-digit maps (FT-991/A, FT-891) are read-only, so only a bare read of the exact length passes.
+function exMenuMatchers(family, rules = loadRules()) {
+  const digits = isExMenuFamily(family, rules) ? exMenuKeyDigits(family, rules) : null;
+  if (!digits) return null;
+  return { readLine: new RegExp(`^W EX\\d{${digits}}; ;$`), raw: digits === 6 ? EX_RAW_MATCHER : new RegExp(`^EX\\d{${digits}}$`) };
+}
 
 function parseOpts(text) {
   return text.split("|").map(part => {
@@ -359,10 +379,9 @@ function encodeValue(setting, input) {
 function parseReply(setting, reply) {
   const text = String(reply).replace(/[\0\r\n]/g, "").trim();
   if (text === "?;" || text === "?") return null;
-  const match = EX_ANSWER.exec(text);
-  const key = setting.read.slice(2, 8);
-  if (!match || `${match[1]}${match[2]}${match[3]}` !== key) throw new Error("Unexpected EX reply.");
-  return match[4];
+  const key = setting.read.slice(2, -1);
+  if (!EX_ANSWER.test(text) || !/^\d+$/.test(key) || !text.startsWith(`EX${key}`)) throw new Error("Unexpected EX reply.");
+  return text.slice(2 + key.length, -1);
 }
 
 const EX_CODEC = {
@@ -494,6 +513,6 @@ function createSettingsService(options) {
 }
 
 module.exports = {
-  OPERATOR_ROLE, PENDING, EX_RAW_MATCHER, loadRules, ftx1Settings, familySettings, familyOf, parseRange, classifyExclusion, settingClass, settingsRefusal, SETTING_CLASSES, FRONT_CLASS, frontPanelSettings, hamlibCodec,
+  OPERATOR_ROLE, PENDING, EX_RAW_MATCHER, exMenuKeyDigits, exMenuMatchers, loadRules, ftx1Settings, familySettings, familyOf, parseRange, classifyExclusion, settingClass, settingsRefusal, SETTING_CLASSES, FRONT_CLASS, frontPanelSettings, hamlibCodec,
   classifyLabel, isExMenuFamily, powerCommand, powerSetting, PC_RANGE, supportMatrix, describeRadio, loadCatalogRadios, encodeValue, parseReply, civCodec, EX_CODEC, createSettingsService
 };

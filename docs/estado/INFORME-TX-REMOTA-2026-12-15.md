@@ -107,7 +107,8 @@ Encargo del propietario: «Activar los menús de todas las radios soportadas».
   - el generador rechaza huecos, duplicados y filas sin número de dígitos; los manuales siguen fuera de git y el catálogo solo guarda números de menú, etiquetas, rangos y dígitos;
   - todos los ajustes son de solo lectura hasta comprobar el mapa en una radio de cada modelo; potencia máxima, TX INHIBIT y EMERGENCY quedan siempre en «never»;
   - el agente lee en vivo los menús EX de esas familias (solo lectura);
-  - Kenwood, Elecraft y el resto de Yaesu siguen para la fase 2. Ninguna radio del banco es de estas familias, así que esto no se ha probado en una radio real.
+  - FT-991A (153), FT-991 (151) y FT-891 (159) añadidos el 16-12 desde la tabla «EX MENU» de una fila por línea; el agente solo deja pasar la lectura con la longitud exacta del número (3 o 4 cifras), porque en esas radios `EX0010` ya sería una escritura. El arreglo del generador también corrige rangos que salían como listas de 2–3 opciones falsas en FT-710/FTDX10/FTDX101.
+  - Kenwood, Elecraft y los Yaesu sin columna de cifras (FTDX3000/5000/1200, FT-950, FT-2000, FT-450D) siguen para la fase 2. Ninguna radio del banco es de estas familias, así que esto no se ha probado en una radio real.
 - **Tarea 8 (banco):**
   - hecho: lectura de menús del FTX-1, ajustes del QMX/QMX+ y escritura `rx` desde Android;
   - pendiente con el titular presente: potencia 10 W → 5 W → 10 W en el FTX-1 con lectura `PC`, rechazo por encima del límite, y escritura de un ajuste `rx` (AGC) en el FTX-1 y en el truSDX. La estación de pruebas está parada a petición del titular.

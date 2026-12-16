@@ -3,7 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { parseMenuChart, check } = require("../scripts/build-yaesu-ex-menus.cjs");
+const { parseMenuChart, parseFlatMenu, check } = require("../scripts/build-yaesu-ex-menus.cjs");
 const radioSettings = require("../radio-settings.cjs");
 
 // A made-up chart with the layouts pdftotext -raw gives: groups, merged cells, shared preset pages, wrapped and
@@ -68,8 +68,52 @@ test("the generator refuses a chart it cannot read whole", () => {
   assert.throws(() => parseMenuChart(CHART.replace("02 LCUT SLOPE 0: 6 dB/oct 1: 18 dB/oct 1", "02 LCUT SLOPE 0: 6 dB/oct 1: 18 dB/oct")), /digit count/);
 });
 
+// Older newCAT manuals: one row per line, 3-digit numbers (FT-991/A) or 4 digits = group + item (FT-891).
+const FLAT = `EX MENU
+P1 Function P2 Digits
+001 AGC FAST DELAY 20 ~ 4000 msec (P2= 0020 ~ 4000, 20 msec/step) 4
+002 BEACON INTERVAL OFF / 1 ~ 690 sec (P2 = 000 ~ 690, 000: OFF) 3
+003 RPT SHIFT 28MHz 0 ~ 1000 kHz (P2 = 0000 ~ 1000, 10 kHz/step) 4
+FT-991 CAT Operation Reference Book
+8
+CAT (Computer Aided Transceiver) Operation
+P1 Function P2 Digits
+004 RADIO ID - - - - - - - - - - -
+005 EQ2 FREQ
+00: OFF 01: 700 Hz 02: 800 Hz
+03: 900 Hz
+2
+006 CW HCUT FREQ 00: OFF 01: 700 Hz ~ 67: 4000 Hz (50 Hz steps) 2
+FA FREQUENCY VFO-A
+`;
+
+test("the flat generator reads one-line rows, wrapped rows, page breaks and the RADIO ID row", () => {
+  const items = check(parseFlatMenu(FLAT));
+  const by = number => items.find(item => item.p1 === number);
+  assert.equal(items.length, 6);
+  assert.deepEqual([by("001").name, by("001").digits, by("001").kind], ["AGC FAST DELAY", 4, "number"]);
+  assert.equal(by("002").name, "BEACON INTERVAL");
+  assert.equal(by("003").name, "RPT SHIFT 28MHz");
+  assert.deepEqual([by("004").readOnly, by("004").digits], [true, null]);
+  assert.deepEqual([by("005").digits, by("005").options.length], [2, 4]);
+  assert.equal(by("006").kind, "text", "a labelled range is not a list of choices");
+  assert.throws(() => check(parseFlatMenu(FLAT.replace("003 RPT", "007 RPT"))), /gap/);
+  assert.throws(() => parseFlatMenu(FLAT.replace("03: 900 Hz\n2\n", "03: 900 Hz\n")), /digit count/);
+  assert.throws(() => check([]), /no EX menu items/);
+  assert.equal(check(parseFlatMenu("P1 Function P2 Digits\n0101 A 0 ~ 9 1\n0102 B 0 ~ 9 1\n0201 C 0 ~ 9 1\nFA FREQUENCY X\n")).length, 3);
+});
+
+test("EX replies are read for 6, 4 and 3 digit menu numbers", () => {
+  const setting = read => ({ read });
+  assert.equal(radioSettings.parseReply(setting("EX010101;"), "EX010101+05;"), "+05");
+  assert.equal(radioSettings.parseReply(setting("EX001;"), "EX0010020;"), "0020");
+  assert.equal(radioSettings.parseReply(setting("EX0403;"), "EX040330;"), "30");
+  assert.equal(radioSettings.parseReply(setting("EX001;"), "?;"), null);
+  assert.throws(() => radioSettings.parseReply(setting("EX001;"), "EX0020020;"), /Unexpected/);
+});
+
 test("every shipped EX menu is complete and has no gaps", () => {
-  for (const [file, count] of [["ft-710", 296], ["ftdx10", 197], ["ftdx101", 193]]) {
+  for (const [file, count] of [["ft-710", 296], ["ftdx10", 197], ["ftdx101", 193], ["ft-991a", 153], ["ft-991", 151], ["ft-891", 159]]) {
     const data = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "yaesu-ex-menus", `${file}.json`), "utf8"));
     assert.equal(data.format, "radicodex-yaesu-ex-menu");
     assert.equal(check(data.items).length, count, file);
@@ -90,5 +134,22 @@ test("FT-710, FTDX10 and FTDX101 menus are read-only with a class on every item 
     assert.ok(menu.filter(setting => /MAX POWER|TX INHIBIT|EMERGENCY/.test(setting.label)).every(setting => setting.class === "never"), family);
   }
   assert.ok(!radioSettings.isExMenuFamily("qmx-mm"));
+  for (const [radio, family, digits] of [["yaesu-ft-991a", "ft991a-menu", 3], ["yaesu-ft-991", "ft991-menu", 3], ["yaesu-ft-891", "ft891-menu", 4]]) {
+    assert.equal(radioSettings.familyOf(radio), family);
+    assert.equal(radioSettings.exMenuKeyDigits(family), digits);
+    const settings = radioSettings.familySettings(family);
+    assert.ok(settings.every(setting => !setting.writable && setting.readOnlyReason && ["rx", "tx", "power", "never"].includes(setting.class)), family);
+    assert.ok(settings.filter(setting => setting.id.startsWith("ex-")).every(setting => new RegExp(`^EX\\d{${digits}};$`).test(setting.read)), family);
+  }
+  assert.equal(radioSettings.exMenuKeyDigits("ftx1-menu"), 6);
+  // On a 3-digit radio "EX0010" is item 001 set to 0: only the bare read of the exact length gets through.
+  const flat = radioSettings.exMenuMatchers("ft991a-menu");
+  assert.ok(flat.raw.test("EX001") && flat.readLine.test("W EX001; ;"));
+  for (const line of ["EX0010", "EX00100", "EX01", "EX010101"]) assert.ok(!flat.raw.test(line), line);
+  assert.ok(!flat.readLine.test("W EX0010; ;") && !flat.readLine.test("W EX001; 0"));
+  assert.ok(radioSettings.exMenuMatchers("ft891-menu").raw.test("EX0403") && !radioSettings.exMenuMatchers("ft891-menu").raw.test("EX04031"));
+  assert.equal(radioSettings.exMenuMatchers("ftx1-menu").raw, radioSettings.EX_RAW_MATCHER);
+  assert.equal(radioSettings.exMenuMatchers("qmx-mm"), null);
+  assert.equal(radioSettings.exMenuKeyDigits("qmx-mm"), null);
   assert.ok(radioSettings.familySettings("ftx1-menu").some(setting => setting.writable), "the FTX-1 map stays writable");
 });

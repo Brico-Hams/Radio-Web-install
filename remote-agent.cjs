@@ -604,7 +604,8 @@ function createRemoteAgent(options = {}) {
   const menuFamily = radioSettings.familyOf(options.radio?.id || options.radioId || "");
   // EX menu reads: the FTX-1 through its catalog CAT block; FT-710/FTDX10/FTDX101 read-only maps need none.
   const exMenuLive = () => radioSettings.isExMenuFamily(menuFamily) && (menuFamily !== "ftx1-menu" || Boolean(cat));
-  const isFtx1MenuRead = line => exMenuLive() && /^W EX\d{6}; ;$/.test(line);
+  const exMatchers = radioSettings.exMenuMatchers(menuFamily);
+  const isFtx1MenuRead = line => exMenuLive() && exMatchers.readLine.test(line);
   // QMX menu manager reads (MM<path>?, MM<path>, ML<n>) only read the configuration menu.
   const qmxLive = () => profileCat?.protocol === "qmx";
   const isMenuRead = line => isFtx1MenuRead(line) || (qmxLive() && qmxMenu.MM_READ_LINE.test(line));
@@ -624,7 +625,7 @@ function createRemoteAgent(options = {}) {
       reconnectMs: options.reconnectMs,
       timeoutMs: options.rigTimeoutMs,
       rawAllow: catAllowList(profileCat),
-      rawMatchers: [...(exMenuLive() ? [radioSettings.EX_RAW_MATCHER] : []), ...(qmxLive() ? [qmxMenu.MM_RAW_MATCHER] : [])],
+      rawMatchers: [...(exMenuLive() ? [exMatchers.raw] : []), ...(qmxLive() ? [qmxMenu.MM_RAW_MATCHER] : [])],
       rawIdleMs: options.rawIdleMs,
       isTransmitting: () => (client.connected ? Boolean(rig.ptt || agentTx || tune || swrTripped) : null),
       // Last check, when each command is written: in v2, only known receive commands and stops do not need the gate.

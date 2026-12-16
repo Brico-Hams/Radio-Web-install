@@ -90,22 +90,82 @@ function parseMenuChart(text) {
   return items.map(classify);
 }
 
+// Older newCAT manuals (FT-991/FT-991A, FT-891) list one row per line under "P1 Function P2 Digits": "EX<P1><P2>;" with
+// a 3-digit P1, or 4 digits (menu group + item) in the FT-891. Wrapped rows end with the digit count on its own line.
+const FLAT_HEADER = /^P1 Function P2 Digits$/;
+const FLAT_FOOTER = /CAT Operation (?:Reference Book|Manual)$/;
+const NAME_UNIT = /^\d+MHz$/; // RPT SHIFT 28MHz: a band in the label, not a value
+
+function flatRow(number, rest) {
+  const words = rest.split(" ");
+  // "OFF / 1 ~ 690 sec" and "OFF/1 - 690 sec" start a value even though OFF is upper case.
+  let cut = words.findIndex((word, i) => i > 0 && /^OFF(?:\/|$)/.test(word) && (word !== "OFF" || words[i + 1]?.startsWith("/")) ||
+    isValueWord(word) && !(i > 0 && NAME_UNIT.test(word) && i + 1 < words.length));
+  if (cut === -1) cut = words.length;
+  return { p1: number, p2: "", p3: "", group: "EX MENU", name: words.slice(0, cut).join(" "), desc: words.slice(cut).join(" ") };
+}
+
+function parseFlatMenu(text) {
+  const lines = text.split(/\r?\n/).map(line => line.trim());
+  const items = [];
+  let inTable = false;
+  let afterFooter = false;
+  let open = null;
+  for (const line of lines) {
+    if (FLAT_HEADER.test(line)) { inTable = true; continue; }
+    if (!inTable || !line) continue;
+    if (FLAT_FOOTER.test(line)) { afterFooter = true; continue; }
+    if (afterFooter && /^\d+$/.test(line)) { afterFooter = false; continue; }
+    afterFooter = false;
+    if (/^CAT \(Computer Aided Transceiver\) Operation$/.test(line)) continue;
+    if (CHART_END.test(line) && items.length) break;
+    if (open && /^\d{1,2}$/.test(line)) { items.push({ ...open, digits: Number(line) }); open = null; continue; }
+    const row = /^(\d{3,4}) ([A-Z0-9].*)$/.exec(line);
+    if (row) {
+      if (open) throw new Error(`no digit count for ${open.name}`);
+      // A row of dashes (RADIO ID) is shown by the radio but has no settable value.
+      if (/(?: -){3,}$/.test(row[2])) { items.push({ ...flatRow(row[1], row[2].replace(/(?: -)+$/, "")), digits: null, readOnly: true }); continue; }
+      const done = /^(.*) (\d{1,2})$/.exec(row[2]);
+      if (done) items.push({ ...flatRow(row[1], done[1]), digits: Number(done[2]) });
+      else open = flatRow(row[1], row[2]);
+      continue;
+    }
+    if (open) { open.desc = `${open.desc} ${line}`.trim(); continue; }
+    throw new Error(`unexpected line in the EX table: "${line.slice(0, 40)}"`);
+  }
+  if (open) throw new Error(`no digit count for ${open.name}`);
+  return items.map(classify);
+}
+
 // Same item kinds as ftx1-menu.js: options ("0: OFF 1: ON"), signed, number or text.
 function classify(item) {
   const options = [...item.desc.matchAll(/(?:^|\s)(\d{1,3}): (.+?)(?=\s+\d{1,3}: |$)/g)].map(match => [match[1], match[2].trim()]);
-  if (options.length >= 2 && options.every(([value]) => value.length === options[0][0].length)) return { ...item, kind: "enum", options };
-  if (/^-\d+ [-~] -00 \(or \+00\) [-~] \+\d+/.test(item.desc) || /P4\s*=\s*-\d+/.test(item.desc)) return { ...item, kind: "signed" };
-  if (/P4\s*=\s*\d+\s*[-~]\s*\d+/.test(item.desc) || /^\d+ [-~] \d+(?: \w+)?$/.test(item.desc)) return { ...item, kind: "number" };
+  // "01: 700 Hz ~ 67: 4000 Hz" is a range whose ends are labelled, not a list of choices.
+  const range = options.some(([, label]) => /\s[~-]$/.test(label));
+  if (options.length >= 2 && !range && options.every(([value]) => value.length === options[0][0].length)) return { ...item, kind: "enum", options };
+  if (/^-\d+ [-~] -00 \(or \+00\) [-~] \+\d+/.test(item.desc) || /P[24]\s*=\s*-\d+/.test(item.desc)) return { ...item, kind: "signed" };
+  if (/P[24]\s*=\s*\d+\s*[-~]\s*\d+/.test(item.desc) || /^\d+ [-~] \d+(?: \w+)?$/.test(item.desc)) return { ...item, kind: "number" };
   return { ...item, kind: "text" };
 }
 
 function check(items) {
+  if (!items.length) throw new Error("no EX menu items found");
   const seen = new Set();
   for (const item of items) {
     const key = item.p1 + item.p2 + item.p3;
     if (seen.has(key)) throw new Error(`duplicate EX${key}`);
     seen.add(key);
-    if (!item.name || !Number.isInteger(item.digits)) throw new Error(`incomplete EX${key}`);
+    if (!item.name || !(Number.isInteger(item.digits) || item.readOnly && item.digits === null)) throw new Error(`incomplete EX${key}`);
+  }
+  if (items.every(item => item.p2 === "")) {
+    // Flat menus: 3-digit numbers run 001, 002, ...; 4-digit ones run 01, 02, ... inside each 2-digit group.
+    const pages = new Map();
+    for (const item of items) {
+      const page = item.p1.length === 4 ? item.p1.slice(0, 2) : "";
+      pages.set(page, [...(pages.get(page) || []), Number(item.p1.length === 4 ? item.p1.slice(2) : item.p1)]);
+    }
+    for (const [page, numbers] of pages) numbers.forEach((n, i) => { if (n !== i + 1) throw new Error(`gap in EX${page}: ${numbers.join(",")}`); });
+    return items;
   }
   // Within one P1/P2 page the P3 numbers run 01, 02, ... with no gap.
   const pages = new Map();
@@ -117,7 +177,8 @@ function check(items) {
 if (require.main === module) {
   const [model, file, source] = process.argv.slice(2);
   if (!/^[a-z0-9-]+$/.test(model || "") || !file || !source) throw new Error("usage: build-yaesu-ex-menus.cjs <model-id> <raw.txt> <source>");
-  const items = check(parseMenuChart(fs.readFileSync(file, "utf8")));
+  const text = fs.readFileSync(file, "utf8");
+  const items = check(/^Table 2 \(MENU Chart\)$/m.test(text) ? parseMenuChart(text) : parseFlatMenu(text));
   const out = path.join(__dirname, "..", "data", "yaesu-ex-menus", `${model}.json`);
   fs.mkdirSync(path.dirname(out), { recursive: true });
   const head = JSON.stringify({ format: "radicodex-yaesu-ex-menu", version: 1, model, source }).slice(0, -1);
@@ -125,4 +186,4 @@ if (require.main === module) {
   console.log(`${model}: ${items.length} items`);
 }
 
-module.exports = { parseMenuChart, check };
+module.exports = { parseMenuChart, parseFlatMenu, check };
