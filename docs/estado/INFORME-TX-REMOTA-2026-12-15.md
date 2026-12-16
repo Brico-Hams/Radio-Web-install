@@ -194,7 +194,6 @@ Diseño aprobado: `docs/superpowers/specs/2026-12-16-desktop-agent-packages-ota-
 - La entrada del MSIX de Station, desempaquetada y con un perfil vacío, arranca el modo de configuración (puerto 8073, PIN y huella TLS) sin tocar la radio.
 
 **Sin comprobar**
-- El build completo de Linux, Arch, FreeBSD y macOS: en este equipo no hay `dpkg-deb`. Se comprobará en CI.
-- La instalación en Debian, FreeBSD y macOS reales.
+- La instalación en Debian, FreeBSD y macOS reales (sí se comprobó en WSL, Kali: build completo de 19 artefactos con `SHA256SUMS` correcto; `.deb` de estación con `Conflicts: radicodex`, `postinst` y `prerm`; y el lanzador del `.deb` arrancando la versión OTA pendiente y volviendo a la instalada tras 3 arranques fallidos).
 - Una actualización OTA de extremo a extremo con una publicación real firmada.
 - La instalación del MSIX de Station en este PC: no se hizo para no arrancar el agente con la configuración real del FTX-1.
