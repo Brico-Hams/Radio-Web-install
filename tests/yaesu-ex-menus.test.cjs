@@ -3,7 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { parseMenuChart, parseFlatMenu, check } = require("../scripts/build-yaesu-ex-menus.cjs");
+const { parseMenuChart, parseFlatMenu, parseSplitColumn, check } = require("../scripts/build-yaesu-ex-menus.cjs");
 const radioSettings = require("../radio-settings.cjs");
 
 // A made-up chart with the layouts pdftotext -raw gives: groups, merged cells, shared preset pages, wrapped and
@@ -165,7 +165,7 @@ test("EX replies are read for 6, 4 and 3 digit menu numbers", () => {
 });
 
 test("every shipped EX menu is complete and has no gaps", () => {
-  for (const [file, count] of [["ft-710", 296], ["ftdx10", 197], ["ftdx101", 193], ["ft-991a", 153], ["ft-991", 151], ["ft-891", 159], ["ftdx1200", 196], ["ft-2000", 149], ["ftdx5000", 176], ["ft-950", 118], ["ftdx3000", 196]]) {
+  for (const [file, count] of [["ft-710", 296], ["ftdx10", 197], ["ftdx101", 193], ["ft-991a", 153], ["ft-991", 151], ["ft-891", 159], ["ftdx1200", 196], ["ft-2000", 149], ["ftdx5000", 176], ["ft-950", 118], ["ftdx3000", 196], ["ft-450d", 64]]) {
     const data = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "yaesu-ex-menus", `${file}.json`), "utf8"));
     assert.equal(data.format, "radicodex-yaesu-ex-menu");
     assert.equal(check(data.items).length, count, file);
@@ -199,7 +199,7 @@ test("generated menus have a class on every item and write only rx/tx items with
     assert.ok(menu.filter(setting => /MAX POWER|TX INHIBIT|EMERGENCY/.test(setting.label)).every(setting => setting.class === "never"), family);
   }
   assert.ok(!radioSettings.isExMenuFamily("qmx-mm"));
-  for (const [radio, family, digits] of [["yaesu-ft-991a", "ft991a-menu", 3], ["yaesu-ft-991", "ft991-menu", 3], ["yaesu-ft-891", "ft891-menu", 4], ["yaesu-ftdx1200", "ftdx1200-menu", 3], ["yaesu-ft-2000", "ft2000-menu", 3], ["yaesu-ftdx5000", "ftdx5000-menu", 3], ["yaesu-ft-950", "ft950-menu", 3], ["yaesu-ftdx3000", "ftdx3000-menu", 3]]) {
+  for (const [radio, family, digits] of [["yaesu-ft-991a", "ft991a-menu", 3], ["yaesu-ft-991", "ft991-menu", 3], ["yaesu-ft-891", "ft891-menu", 4], ["yaesu-ftdx1200", "ftdx1200-menu", 3], ["yaesu-ft-2000", "ft2000-menu", 3], ["yaesu-ftdx5000", "ftdx5000-menu", 3], ["yaesu-ft-950", "ft950-menu", 3], ["yaesu-ftdx3000", "ftdx3000-menu", 3], ["yaesu-ft-450d", "ft450d-menu", 3]]) {
     assert.equal(radioSettings.familyOf(radio), family);
     assert.equal(radioSettings.exMenuKeyDigits(family), digits);
     const settings = radioSettings.familySettings(family);
@@ -211,11 +211,14 @@ test("generated menus have a class on every item and write only rx/tx items with
   const ft2000 = radioSettings.familySettings("ft2000-menu");
   for (const id of ["ex-143", "ex-144", "ex-147"]) assert.equal(ft2000.find(setting => setting.id === id).writable, false, `${id} differs by model variant`);
   // RTTY SHIFT lists value 1 twice in several manuals: no shipped list may hold a value twice.
-  for (const family of ["ft710-menu", "ftdx10-menu", "ftdx101-menu", "ft991a-menu", "ft991-menu", "ft891-menu", "ftdx1200-menu", "ft2000-menu", "ftdx5000-menu", "ft950-menu", "ftdx3000-menu"]) {
+  for (const family of ["ft710-menu", "ftdx10-menu", "ftdx101-menu", "ft991a-menu", "ft991-menu", "ft891-menu", "ftdx1200-menu", "ft2000-menu", "ftdx5000-menu", "ft950-menu", "ftdx3000-menu", "ft450d-menu"]) {
     for (const setting of radioSettings.familySettings(family).filter(entry => entry.options)) {
       assert.equal(new Set(setting.options.map(option => option.value)).size, setting.options.length, `${family} ${setting.id}`);
     }
   }
+  const ft450d = radioSettings.familySettings("ft450d-menu");
+  for (const id of ["ex-048", "ex-062", "ex-020", "ex-016"]) assert.equal(ft450d.find(setting => setting.id === id).writable, false, id);
+  assert.equal(ft450d.find(setting => setting.id === "ex-029").write, "EX029<value>;");
   assert.equal(radioSettings.exMenuKeyDigits("ftx1-menu"), 6);
   // On a 3-digit radio "EX0010" is item 001 set to 0: only the bare read of the exact length gets through.
   const flat = radioSettings.exMenuMatchers("ft991a-menu");
@@ -256,4 +259,23 @@ test("a 3-digit menu write is backed up, sent once with the exact key and read b
   assert.equal(bad.value(), "05");
   assert.equal((await radioSettings.createSettingsService({ settings: [setting], send: async () => "EX01005;", isTransmitting: () => true, minIntervalMs: 0 })
     .write("ex-010", 9, { role: radioSettings.OPERATOR_ROLE })).status, 409, "never while transmitting");
+});
+
+test("FT-450D split P2 column: cells taken in row order, digit count from the value width", () => {
+  const pad = text => text.padEnd(30);
+  const text = [
+    "                                       TABLE 2",
+    "P1 FUNCTION                   P2",
+    "001 EXT MNU",
+    pad("002 BEEP TONE") + "0: OFF       1: ON",
+    pad("003 CW PITCH") + "0: 440 Hz 1: 880 Hz",
+    pad("004 RF POWER SET") + "00 - 02: 400 Hz 03 - 04: 500 Hz",
+    "",
+    pad("") + "005 ~ 100",
+    "Page 7      FT-450D CAT OPERATION REFERENCE BOOK"
+  ].join("\n");
+  const items = parseSplitColumn(text);
+  assert.deepEqual(items.map(item => [item.p1, item.kind, item.digits]), [["001", "enum", 1], ["002", "enum", 1], ["003", "text", null], ["004", "number", 3]]);
+  assert.deepEqual(items[0].options, [["0", "OFF"], ["1", "ON"]]);
+  assert.throws(() => parseSplitColumn(text.replace(pad("") + "005 ~ 100", "")), /4 rows but 3 P2 cells/);
 });

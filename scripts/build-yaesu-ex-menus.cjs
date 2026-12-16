@@ -180,6 +180,42 @@ function parseFlatMenu(text, { onStray = null } = {}) {
   return items.map(classify);
 }
 
+// FT-450D "TABLE 2" (`pdftotext -layout`): the P2 column is printed out of step with the rows (first beside every
+// other row, then the rest below the table), but in row order. The P2 cells are taken in order and must number exactly
+// as many as the rows. The manual gives no digit column: the digit count is the width of the zero-padded values
+// ("0: OFF" 1, "00 ~ 12" 2); a cell with tables, dashes or mixed widths stays read-only text.
+const SPLIT_HEADER = /^P1 FUNCTION\s+P2$/;
+function parseSplitColumn(text) {
+  const lines = text.split(/\r?\n/);
+  const start = lines.findIndex(line => SPLIT_HEADER.test(line.trim()));
+  if (start === -1) throw new Error("FT-450D TABLE 2 header not found");
+  const column = lines[start].indexOf("P2");
+  const rows = [];
+  const cells = [];
+  for (const line of lines.slice(start + 1)) {
+    if (/^\s*Page \d+\s/.test(line)) break;
+    if (!line.trim()) continue;
+    const row = /^(\d{3}) (\S.*)$/.exec(line.slice(0, column).trimEnd());
+    if (row) rows.push({ p1: row[1], name: row[2].trim() });
+    else if (line.slice(0, column).trim()) throw new Error(`unexpected line in TABLE 2: "${line.trim().slice(0, 40)}"`);
+    const cell = line.slice(column).trim();
+    if (cell) cells.push(cell.replace(/\s+/g, " "));
+  }
+  if (rows.length !== cells.length) throw new Error(`TABLE 2: ${rows.length} rows but ${cells.length} P2 cells`);
+  return rows.map((row, i) => {
+    const item = classify({ p1: row.p1, p2: "", p3: "", group: "EX MENU", name: row.name, desc: cells[i] });
+    const widths = new Set(item.kind === "enum" ? item.options.map(([value]) => value.length)
+      : [...cells[i].replace(/\([^)]*\)/g, "").matchAll(/[+-]?\d+/g)].map(match => match[0].length));
+    // "00 - 02: 400 Hz 03 - 04: 500 Hz" (CW PITCH) groups values per label: not a list of choices.
+    const grouped = /\d+ - \d+:/.test(cells[i]);
+    if (/^Not Used$/i.test(row.name) || grouped || item.kind === "text" || widths.size !== 1) {
+      const { options, ...rest } = item;
+      return { ...rest, kind: "text", digits: null, readOnly: true };
+    }
+    return { ...item, digits: [...widths][0] };
+  });
+}
+
 // Same item kinds as ftx1-menu.js: options ("0: OFF 1: ON"), signed, number or text.
 function classify(item) {
   const options = [...item.desc.matchAll(/(?:^|\s)(\d{1,3}): (.+?)(?=\s+\d{1,3}: |$)/g)].map(match => [match[1], match[2].trim().replace(/,$/, "")]);
@@ -228,7 +264,8 @@ if (require.main === module) {
     text = text.replace(wrong, right);
   }
   const stray = [];
-  const items = check(/^Table 2 \(MENU Chart\)$/m.test(text) ? parseMenuChart(text) : parseFlatMenu(text, { onStray: line => stray.push(line) }));
+  const items = check(/^Table 2 \(MENU Chart\)$/m.test(text) ? parseMenuChart(text)
+    : /^\s*P1 FUNCTION\s+P2\s*$/m.test(text) ? parseSplitColumn(text) : parseFlatMenu(text, { onStray: line => stray.push(line) }));
   for (const [i, item] of items.entries()) {
     if (!(VARIANT_ROWS[model] || []).includes(item.p1)) continue;
     const { options, ...rest } = item;
@@ -242,4 +279,4 @@ if (require.main === module) {
   console.log(`${model}: ${items.length} items`);
 }
 
-module.exports = { parseMenuChart, parseFlatMenu, check };
+module.exports = { parseMenuChart, parseFlatMenu, parseSplitColumn, check };
