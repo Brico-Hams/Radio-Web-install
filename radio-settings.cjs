@@ -11,7 +11,7 @@ const PENDING = "pendiente de fuente";
 // Matches the exact EX read/write command shape (no ";"): EXppqqrr[value]. Used by RigctldClient.rawMatchers.
 const EX_RAW_MATCHER = /^EX\d{6}(?:[+-]?\d{1,5})?$/;
 // EX<menu number><value>; the menu number is 6 digits (FTX-1, FT-710, FTDX10/101), 3 (FT-991/A) or 4 (FT-891).
-const EX_ANSWER = /^EX(\d+?)([\x20-\x7e]*);$/;
+const EX_ANSWER = /^(?:EX|ME)(\d+?)([\x20-\x7e]*);$/;
 const AUDIT_LIMIT = 500;
 
 let cachedRules = null;
@@ -211,7 +211,9 @@ function loadExMenu(file) {
   if (!exMenus.has(file)) {
     const data = JSON.parse(fs.readFileSync(path.join(__dirname, file), "utf8"));
     // Kenwood maps (TS-890S/TS-990S) answer and set "EX<P1P2P3> <P5>": their file names the space as valueSeparator.
-    const known = data.format === "radicodex-yaesu-ex-menu" || (data.format === "radicodex-kenwood-ex-menu" && data.valueSeparator === " ");
+    // Elecraft K4 maps read "ME<id>;" and answer "ME<id>.<value>;" (read-only: no write ranges in the reference).
+    const known = data.format === "radicodex-yaesu-ex-menu" || (data.format === "radicodex-kenwood-ex-menu" && data.valueSeparator === " ")
+      || (data.format === "radicodex-elecraft-k4-menu" && data.prefix === "ME" && data.valueSeparator === "." && data.items.every(item => item.readOnly));
     if (!known || data.version !== 1 || !Array.isArray(data.items)) throw new Error(`EX menu ${file} not recognized`);
     exMenus.set(file, data);
   }
@@ -220,11 +222,11 @@ function loadExMenu(file) {
 
 // One EX menu map to settings. `verified: false` (maps generated from a CAT manual, no bench check yet) writes only
 // rx/tx items whose sourced range fits the digit count; every write is still backed up, read back and restored.
-function exMenuSettings(menu, rules, { source, verified, separator = "" }) {
+function exMenuSettings(menu, rules, { source, verified, separator = "", prefix = "EX" }) {
   return menu.map(item => {
-    const key = `EX${item.p1}${item.p2}${item.p3}`;
+    const key = `${prefix}${item.p1}${item.p2}${item.p3}`;
     const base = {
-      id: `ex-${item.p1}${item.p2}${item.p3}`, label: item.name, group: item.group, type: item.options ? "enum" : item.kind,
+      id: `${prefix.toLowerCase()}-${item.p1}${item.p2}${item.p3}`, label: item.name, group: item.group, type: item.options ? "enum" : item.kind,
       digits: item.digits, read: `${key};`, write: `${key}${separator}<value>;`, source, risk: "low", writable: false, readOnlyReason: null,
       ...(verified && rules.ftx1Classes && rules.ftx1Classes[key] ? { class: rules.ftx1Classes[key] }
         : verified ? {} : { class: classifyLabel(item.name, rules, { exclusion: Boolean(classifyExclusion(item.name, rules, key)) }) })
@@ -265,7 +267,7 @@ function familyOf(radioId, rules = loadRules()) {
   return "none";
 }
 
-// Families whose settings are a Yaesu EX menu map, read with "EX<p1p2p3>;".
+// Families whose settings are a menu map, read with "EX<p1p2p3>;" (Yaesu, Kenwood) or "ME<id>;" (Elecraft K4).
 const isExMenuFamily = (family, rules = loadRules()) => family === "ftx1-menu" || Boolean(rules.families[family]?.exMenu);
 
 // Digits of the menu number in "EX<number>;" for an EX family (null otherwise). The agent only lets reads of exactly
@@ -285,7 +287,10 @@ function exMenuMatchers(family, rules = loadRules()) {
   const digits = isExMenuFamily(family, rules) ? exMenuKeyDigits(family, rules) : null;
   if (!digits) return null;
   const file = rules.families[family]?.exMenu;
-  const kenwood = file && loadExMenu(file).valueSeparator === " ";
+  const menu = file ? loadExMenu(file) : {};
+  // K4 "ME" maps are read-only: the raw matcher takes reads only.
+  if (menu.prefix === "ME") return { readLine: new RegExp(`^W ME\\d{${digits}}; ;$`), raw: new RegExp(`^ME\\d{${digits}}$`) };
+  const kenwood = menu.valueSeparator === " ";
   const raw = digits === 6 ? EX_RAW_MATCHER : kenwood ? new RegExp(`^EX\\d{${digits}}(?: \\d{3})?$`) : new RegExp(`^EX\\d{${digits}}(?:[+-]?\\d{1,5})?$`);
   return { readLine: new RegExp(`^W EX\\d{${digits}}; ;$`), raw };
 }
@@ -331,7 +336,7 @@ function familySettingsRaw(family, rules) {
   if (!def) return [];
   if (def.exMenu) {
     const menu = loadExMenu(def.exMenu);
-    return [...exMenuSettings(menu.items, rules, { source: menu.source, verified: false, separator: menu.valueSeparator || "" }), ...(def.extends ? familySettingsRaw(def.extends, rules) : [])];
+    return [...exMenuSettings(menu.items, rules, { source: menu.source, verified: false, separator: menu.valueSeparator || "", prefix: menu.prefix || "EX" }), ...(def.extends ? familySettingsRaw(def.extends, rules) : [])];
   }
   if (def.civSettings) return civSettings(def, rules);
   return (def.settings || []).map(entry => ({
@@ -403,11 +408,13 @@ function encodeValue(setting, input) {
 function parseReply(setting, reply) {
   const text = String(reply).replace(/[\0\r\n]/g, "").trim();
   if (text === "?;" || text === "?") return null;
+  const prefix = setting.read.slice(0, 2);
   const key = setting.read.slice(2, -1);
-  if (!EX_ANSWER.test(text) || !/^\d+$/.test(key) || !text.startsWith(`EX${key}`)) throw new Error("Unexpected EX reply.");
+  if (!EX_ANSWER.test(text) || !/^\d+$/.test(key) || !text.startsWith(`${prefix}${key}`)) throw new Error("Unexpected EX reply.");
   const value = text.slice(2 + key.length, -1);
-  // Kenwood: "EX00008 001;" (P4 is always a space in the answer).
-  return setting.write && setting.write.startsWith(`EX${key} `) ? value.replace(/^ /, "") : value;
+  // Kenwood: "EX00008 001;" (P4 is always a space in the answer); K4: "ME0039.0001;".
+  const separator = setting.write && setting.write.charAt(setting.read.length - 1);
+  return separator === " " || separator === "." ? value.replace(/^[ .]/, "") : value;
 }
 
 const EX_CODEC = {
