@@ -148,14 +148,27 @@ test("every shipped EX menu is complete and has no gaps", () => {
   }
 });
 
-test("FT-710, FTDX10 and FTDX101 menus are read-only with a class on every item until checked on the radio", () => {
+// Generated maps write only rx/tx items with a sourced range that fits the digit count; every write is flagged unverified.
+const generatedWriteRules = (settings, family) => {
+  for (const setting of settings.filter(entry => entry.writable && entry.id.startsWith("ex-"))) {
+    assert.ok(["rx", "tx"].includes(setting.class) && setting.unverified, `${family} ${setting.id}`);
+    assert.ok(setting.options ? setting.options.every(option => option.value.length === setting.digits) : String(Math.max(-setting.min, setting.max)).length <= setting.digits, `${family} ${setting.id} digits`);
+    assert.ok(!/MAX POWER|TX INHIBIT|EMERGENCY|\bMOX\b|VOX SELECT|TUNER|TIME OUT/.test(setting.label), `${family} ${setting.label}`);
+  }
+  assert.ok(settings.filter(entry => entry.type === "text").every(entry => !entry.writable), family);
+  assert.ok(settings.filter(entry => entry.class === "never" || entry.class === "power").every(entry => !entry.writable), family);
+};
+
+test("generated menus have a class on every item and write only rx/tx items with a sourced range", () => {
   for (const [radio, family] of [["yaesu-ft-710", "ft710-menu"], ["yaesu-ftdx10", "ftdx10-menu"], ["yaesu-ftdx101mp", "ftdx101-menu"], ["yaesu-ftdx101d", "ftdx101-menu"]]) {
     assert.equal(radioSettings.familyOf(radio), family);
     assert.ok(radioSettings.isExMenuFamily(family));
     const settings = radioSettings.familySettings(family);
     assert.ok(settings.length > 190);
-    assert.ok(settings.every(setting => !setting.writable && setting.readOnlyReason), family);
+    assert.ok(settings.every(setting => setting.writable || setting.readOnlyReason), family);
     assert.ok(settings.every(setting => ["rx", "tx", "power", "never"].includes(setting.class)), family);
+    generatedWriteRules(settings, family);
+    assert.ok(settings.some(setting => setting.writable), family);
     const menu = settings.filter(setting => setting.id.startsWith("ex-"));
     assert.ok(menu.every(setting => /^EX\d{6};$/.test(setting.read) && radioSettings.EX_RAW_MATCHER.test(setting.read.slice(0, -1))));
     // Keying and power-limit items stay "never" whatever later rule changes do to the read-only flag.
@@ -166,18 +179,48 @@ test("FT-710, FTDX10 and FTDX101 menus are read-only with a class on every item 
     assert.equal(radioSettings.familyOf(radio), family);
     assert.equal(radioSettings.exMenuKeyDigits(family), digits);
     const settings = radioSettings.familySettings(family);
-    assert.ok(settings.every(setting => !setting.writable && setting.readOnlyReason && ["rx", "tx", "power", "never"].includes(setting.class)), family);
+    assert.ok(settings.every(setting => (setting.writable || setting.readOnlyReason) && ["rx", "tx", "power", "never"].includes(setting.class)), family);
+    generatedWriteRules(settings, family);
     assert.ok(settings.filter(setting => setting.id.startsWith("ex-")).every(setting => new RegExp(`^EX\\d{${digits}};$`).test(setting.read)), family);
   }
   assert.equal(radioSettings.exMenuKeyDigits("ftx1-menu"), 6);
   // On a 3-digit radio "EX0010" is item 001 set to 0: only the bare read of the exact length gets through.
   const flat = radioSettings.exMenuMatchers("ft991a-menu");
   assert.ok(flat.raw.test("EX001") && flat.readLine.test("W EX001; ;"));
-  for (const line of ["EX0010", "EX00100", "EX01", "EX010101"]) assert.ok(!flat.raw.test(line), line);
+  assert.ok(flat.raw.test("EX0010") && flat.raw.test("EX169-05"), "a write has the exact menu number and a value");
+  for (const line of ["EX01", "EX0010000000", "EX001a"]) assert.ok(!flat.raw.test(line), line);
   assert.ok(!flat.readLine.test("W EX0010; ;") && !flat.readLine.test("W EX001; 0"));
-  assert.ok(radioSettings.exMenuMatchers("ft891-menu").raw.test("EX0403") && !radioSettings.exMenuMatchers("ft891-menu").raw.test("EX04031"));
+  assert.ok(radioSettings.exMenuMatchers("ft891-menu").raw.test("EX0403") && !radioSettings.exMenuMatchers("ft891-menu").readLine.test("W EX04031; ;"));
   assert.equal(radioSettings.exMenuMatchers("ftx1-menu").raw, radioSettings.EX_RAW_MATCHER);
   assert.equal(radioSettings.exMenuMatchers("qmx-mm"), null);
   assert.equal(radioSettings.exMenuKeyDigits("qmx-mm"), null);
   assert.ok(radioSettings.familySettings("ftx1-menu").some(setting => setting.writable), "the FTX-1 map stays writable");
+});
+
+test("a 3-digit menu write is backed up, sent once with the exact key and read back; a wrong answer is restored", async () => {
+  const setting = radioSettings.familySettings("ftdx1200-menu").find(entry => entry.id === "ex-010");
+  assert.deepEqual([setting.writable, setting.class, setting.min, setting.max, setting.digits], [true, "rx", 0, 15, 2]);
+  const run = async answer => {
+    let value = "05";
+    const sent = [];
+    const service = radioSettings.createSettingsService({
+      settings: [setting], minIntervalMs: 0, isTransmitting: () => false,
+      send: async (command, opts) => {
+        sent.push(command);
+        if (opts.read) return `EX010${value};`;
+        value = answer(command.slice(5));
+        return null;
+      }
+    });
+    return { result: await service.write("ex-010", 9, { role: radioSettings.OPERATOR_ROLE }), sent, value: () => value };
+  };
+  const ok = await run(written => written);
+  assert.equal(ok.result.status, 200);
+  assert.deepEqual(ok.sent, ["EX010", "EX01009", "EX010"]);
+  const bad = await run(written => (written === "09" ? "11" : written)); // the radio stored something else
+  assert.equal(bad.result.status, 502);
+  assert.equal(bad.result.body.restored, true);
+  assert.equal(bad.value(), "05");
+  assert.equal((await radioSettings.createSettingsService({ settings: [setting], send: async () => "EX01005;", isTransmitting: () => true, minIntervalMs: 0 })
+    .write("ex-010", 9, { role: radioSettings.OPERATOR_ROLE })).status, 409, "never while transmitting");
 });

@@ -1706,7 +1706,7 @@
     title.textContent = setting.label;
     const group = document.createElement("span");
     group.className = "hint";
-    group.textContent = [setting.group, CLASS_LABEL[setting.class], setting.read].filter(Boolean).join(" · ");
+    group.textContent = [setting.group, CLASS_LABEL[setting.class], setting.read, setting.unverified ? "sin comprobar en esta radio" : ""].filter(Boolean).join(" · ");
     const current = document.createElement("output");
     current.className = "setting-value";
     current.setAttribute("aria-live", "polite");

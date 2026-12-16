@@ -53,7 +53,7 @@ const POWER_SHAPE = /^(?:PC[12]\d{3}|L RFPOWER (?:0(?:\.\d{1,2})?|1(?:\.0{1,2})?
 // PTT/TX/MX/VX/BI/KY/AC/PS0 CAT writes, radio VOX/MOX/BK-IN/QSK/tuner/tune switches, RF power (Task 5) and tune.
 const KEYING_DENY = /^(?:T [^0]|G |L RFPOWER|U (?:VOX|MOX|TUNER|TUNE|FBKIN|SBKIN|BKIN|QSK|TUNER) [^0]|(?:W )?(?:TX[0-9]|MX\d|VX\d|BI\d|KY\d|AC\d{2}\d|PC\d|PS\d|VOX|MOX|QSK|TUNE|TUNER)(?:[;\d+-]|$))/i;
 // QMX menu set (qmx-menu.cjs): MM<index path>=<value>, no spaces and no ";".
-const SETTING_SHAPE = /^(?:L [A-Z0-9_]+ -?\d+(?:\.\d+)?|U [A-Z0-9_]+ [01]|EX\d{6}(?:[+-]?\d{1,5})?|MM\d{1,2}(?:\|\d{1,2}){0,3}=[!-:<-~]{1,16})$/;
+const SETTING_SHAPE = /^(?:L [A-Z0-9_]+ -?\d+(?:\.\d+)?|U [A-Z0-9_]+ [01]|EX\d{3,6}(?:[+-]?\d{1,5})?|MM\d{1,2}(?:\|\d{1,2}){0,3}=[!-:<-~]{1,16})$/;
 
 // True only for the exact command the codec built for an authorised item, and never for a keying line.
 function isSettingsLine(line, approved) {

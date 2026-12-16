@@ -59,6 +59,9 @@ test("settings path refuses any line other than the approved one", async t => {
   await refused(client.sendSetting("L AF 0.3", { approved: undefined }));
   await refused(client.sendSetting("F 7100000", { approved: "F 7100000" }));
   await refused(client.sendSetting("W PC050; 0", { approved: "W PC050; 0" }));
+  // A 3-digit menu write has the settings shape, but only a client built with that radio's EX matcher sends it.
+  assert.equal(isSettingsLine("EX01009", "EX01009"), true);
+  await refused(client.sendSetting("EX01009", { approved: "EX01009" }));
   assert.deepEqual(rig.log, []);
 });
 
