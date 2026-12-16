@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-# Shared launcher: Debian/Arch install under /opt, FreeBSD under /usr/local/libexec.
+# Shared launcher: Debian/Arch install under /opt, FreeBSD and macOS under /usr/local/libexec.
 install_root=${RADICODEX_INSTALL_ROOT:-${BRICOHAMS_INSTALL_ROOT:-}}
 if [ -z "$install_root" ]; then
   for candidate in /opt/radicodex /usr/local/libexec/radicodex; do
@@ -25,6 +25,10 @@ fi
 
 state_dir=${XDG_STATE_HOME:-"$HOME/.local/state"}/radicodex
 mkdir -p "$state_dir"
+# Signed OTA updates live in the user's state folder (ota-updater.cjs); the installed package stays untouched.
+RADICODEX_OTA_STATE=$state_dir/ota
+export RADICODEX_OTA_STATE
+app_dir=$("$node_bin" "$app_dir/ota-updater.cjs" choose "$RADICODEX_OTA_STATE" "$app_dir" 2>/dev/null || printf '%s' "$app_dir")
 
 server_is_running() {
   "$node_bin" -e 'const net=require("node:net");const s=net.connect(8787,"127.0.0.1",()=>{s.destroy();process.exit(0)});s.setTimeout(500,()=>{s.destroy();process.exit(1)});s.on("error",()=>process.exit(1))' >/dev/null 2>&1
@@ -47,6 +51,8 @@ if command -v xdg-open >/dev/null 2>&1; then
   if ! xdg-open http://127.0.0.1:8787; then
     printf '%s\n' "No se pudo abrir el navegador. Visita http://127.0.0.1:8787" >&2
   fi
+elif command -v open >/dev/null 2>&1; then
+  open http://127.0.0.1:8787
 else
   printf '%s\n' "Abre http://127.0.0.1:8787 en Chrome, Chromium o Edge."
 fi

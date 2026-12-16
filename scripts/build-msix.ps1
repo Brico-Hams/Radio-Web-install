@@ -1,6 +1,8 @@
-# Builds the RadiCodex desktop client as an MSIX package (Windows, needs the Windows SDK and Git Bash).
-#   pwsh scripts/build-msix.ps1 -Version v0.10.0 -NodeVersion 22.21.1 [-Output dist/installers]
-#        [-CertThumbprint <SHA1 of a code-signing cert in Cert:\CurrentUser\My> | -DevCert]
+# Builds RadiCodex (desktop client) or RadiCodex Station (remote station agent only) as an MSIX package
+# (Windows, needs the Windows SDK and Git Bash), plus the .appinstaller that lets Windows update it (OTA):
+#   pwsh scripts/build-msix.ps1 -Version v0.10.0 -NodeVersion 22.21.1 [-Flavor client|station] [-Output dist/installers]
+#        [-CertThumbprint <SHA1 of a code-signing cert in Cert:\CurrentUser\My> | -DevCert] [-UpdateBase <https URL/>]
+# Fixed file names (radicodex[-station]-windows-x64.msix) so the .appinstaller can point at releases/latest/download/.
 # Same app files as the ZIP (scripts/stage-app.sh) and the same Node.js runtime, checked against nodejs.org SHA256SUMS.
 # -DevCert creates (or reuses) a self-signed test certificate in the current user's store and exports its .cer next to
 # the package; Windows installs the MSIX only after that .cer is trusted. Without a certificate the MSIX is unsigned.
@@ -9,6 +11,8 @@ param(
   [Parameter(Mandatory)] [string] $Version,
   [Parameter(Mandatory)] [string] $NodeVersion,
   [string] $Output = (Join-Path $PSScriptRoot "..\dist\installers"),
+  [ValidateSet("client", "station")] [string] $Flavor = "client",
+  [string] $UpdateBase = "https://github.com/Brico-Hams/Radio-Web-install/releases/latest/download/",
   [string] $CertThumbprint,
   [switch] $DevCert
 )
@@ -18,6 +22,9 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 if ($Version -notmatch '^v?(\d+)\.(\d+)\.(\d+)$') { throw "Version must be vX.Y.Z (got $Version)." }
 $msixVersion = "$($Matches[1]).$($Matches[2]).$($Matches[3]).0"
 if ($NodeVersion -notmatch '^\d+\.\d+\.\d+$') { throw "NodeVersion must be X.Y.Z (got $NodeVersion)." }
+if ($UpdateBase -notmatch '^https://[^\s"<>]+/$') { throw "UpdateBase must be an https URL ending in /." }
+$product = if ($Flavor -eq "station") { @{ File = "radicodex-station"; Manifest = "AppxManifest.station.xml"; Entry = "station-launch.cjs" } }
+           else { @{ File = "radicodex"; Manifest = "AppxManifest.xml"; Entry = "launch.cjs" } }
 
 $kit = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" -ErrorAction SilentlyContinue |
   Sort-Object FullName | Select-Object -Last 1
@@ -41,6 +48,7 @@ try {
       & node (Join-Path "scripts" $script)
       if ($LASTEXITCODE -ne 0) { throw "scripts/$script failed." }
     }
+    $env:RADICODEX_VERSION = $Version  # stamped into package.json, as in build-installers.sh
     & $bash scripts/stage-app.sh ($package + "\app").Replace("\", "/")
     if ($LASTEXITCODE -ne 0) { throw "scripts/stage-app.sh failed." }
   } finally { Pop-Location }
@@ -57,7 +65,7 @@ try {
   Copy-Item (Join-Path $work "$base\node.exe") (Join-Path $package "runtime\node.exe")
   Copy-Item (Join-Path $work "$base\LICENSE") (Join-Path $package "runtime\LICENSE")
 
-  Copy-Item (Join-Path $root "installers\windows\msix\launch.cjs") (Join-Path $package "launch.cjs")
+  Copy-Item (Join-Path $root "installers\windows\msix\$($product.Entry)") (Join-Path $package $product.Entry)
 
   # Tile and store logos from the BricoHams logo, centred on a transparent square.
   Add-Type -AssemblyName System.Drawing
@@ -92,11 +100,11 @@ try {
   }
   $publisher = if ($cert) { $cert.Subject } else { "CN=BricoHams" }
 
-  $manifest = Get-Content (Join-Path $root "installers\windows\msix\AppxManifest.xml") -Raw -Encoding UTF8
+  $manifest = Get-Content (Join-Path $root "installers\windows\msix\$($product.Manifest)") -Raw -Encoding UTF8
   $manifest = $manifest.Replace("__VERSION__", $msixVersion).Replace("__PUBLISHER__", [Security.SecurityElement]::Escape($publisher))
   [IO.File]::WriteAllText((Join-Path $package "AppxManifest.xml"), $manifest, (New-Object System.Text.UTF8Encoding $false))
 
-  $msix = Join-Path $Output "radicodex-$Version-windows-x64.msix"
+  $msix = Join-Path $Output "$($product.File)-windows-x64.msix"
   & $makeappx pack /o /h SHA256 /d $package /p $msix | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "makeappx pack failed." }
 
@@ -111,6 +119,19 @@ try {
   } else {
     Write-Warning "Unsigned MSIX: sign it (-CertThumbprint or -DevCert) before installing."
   }
+  # Windows checks this file at every launch (and daily in the background) and installs a newer MSIX from the same URL.
+  $identity = ([xml]$manifest).Package.Identity
+  $appInstaller = @"
+<?xml version="1.0" encoding="utf-8"?>
+<AppInstaller xmlns="http://schemas.microsoft.com/appx/appinstaller/2018" Version="$msixVersion" Uri="$UpdateBase$($product.File).appinstaller">
+  <MainPackage Name="$($identity.Name)" Publisher="$([Security.SecurityElement]::Escape($publisher))" Version="$msixVersion" ProcessorArchitecture="x64" Uri="$UpdateBase$($product.File)-windows-x64.msix" />
+  <UpdateSettings>
+    <OnLaunch HoursBetweenUpdateChecks="0" />
+    <AutomaticBackgroundTask />
+  </UpdateSettings>
+</AppInstaller>
+"@
+  [IO.File]::WriteAllText((Join-Path $Output "$($product.File).appinstaller"), $appInstaller, (New-Object System.Text.UTF8Encoding $false))
   Write-Output "MSIX: $msix ($msixVersion, publisher $publisher)"
 } finally {
   Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue

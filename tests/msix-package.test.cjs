@@ -27,3 +27,27 @@ test("MSIX launcher parses and serves the same loopback URL as Start.ps1", () =>
   assert.match(launcher, /http:\/\/127\.0\.0\.1:\$\{PORT\}/);
   assert.match(fs.readFileSync(path.join(__dirname, "..", "installers", "windows", "Start.ps1"), "utf8"), /http:\/\/127\.0\.0\.1:8787/);
 });
+
+test("RadiCodex Station MSIX: agent entry, starts at sign-in, updated by Windows through its .appinstaller", () => {
+  const manifest = fs.readFileSync(path.join(dir, "AppxManifest.station.xml"), "utf8");
+  assert.match(manifest, /<Identity Name="BricoHams\.RadiCodexStation" Publisher="__PUBLISHER__" Version="__VERSION__"/);
+  assert.match(manifest, /'station-launch\.cjs'/);
+  assert.match(manifest, /Category="windows\.startupTask"[\s\S]*<desktop:StartupTask TaskId="RadiCodexStation" Enabled="true"/);
+  assert.match(fs.readFileSync(path.join(dir, "station-launch.cjs"), "utf8"), /require\("\.\/app\/remote-station\.cjs"\)\.runHeadless\(\["--headless"\]\)/);
+  const script = fs.readFileSync(path.join(__dirname, "..", "scripts", "build-msix.ps1"), "utf8");
+  for (const needle of ["AppxManifest.station.xml", "station-launch.cjs", "radicodex-station", "appinstaller/2018", "<OnLaunch HoursBetweenUpdateChecks=\"0\" />", "releases/latest/download/"]) {
+    assert.ok(script.includes(needle), needle);
+  }
+});
+
+test("agent-only Linux package enables its service; the client package never does", () => {
+  const read = name => fs.readFileSync(path.join(__dirname, "..", name), "utf8");
+  assert.match(read("installers/linux/radicodex-station-only.postinst"), /systemctl enable radicodex-station\.service/);
+  assert.match(read("installers/linux/radicodex-station-only.prerm"), /systemctl disable --now radicodex-station\.service/);
+  assert.doesNotMatch(read("installers/linux/radicodex-station.postinst"), /systemctl/);
+  const build = read("scripts/build-installers.sh");
+  assert.match(build, /Package: radicodex-station\r?\n[\s\S]*Conflicts: radicodex\r?\n/);
+  assert.match(build, /radicodex-app\.tar\.gz/);
+  assert.match(read("installers/unix/radicodex-station"), /ota-updater\.cjs" choose/);
+  assert.match(read("installers/unix/radicodex"), /ota-updater\.cjs" choose/);
+});

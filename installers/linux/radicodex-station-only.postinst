@@ -1,0 +1,19 @@
+#!/bin/sh
+set -e
+
+# RadiCodex Station (agent-only package): prepare the service account, then enable and start the service.
+if [ "$1" = "configure" ]; then
+  if ! getent passwd radicodex >/dev/null 2>&1; then
+    adduser --system --group --home /var/lib/radicodex --no-create-home --shell /usr/sbin/nologin radicodex >/dev/null 2>&1 || true
+  fi
+  for group in dialout plugdev; do
+    if getent group "$group" >/dev/null 2>&1; then adduser radicodex "$group" >/dev/null 2>&1 || true; fi
+  done
+  if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload >/dev/null 2>&1 || true
+    systemctl enable radicodex-station.service >/dev/null 2>&1 || true
+    systemctl restart radicodex-station.service >/dev/null 2>&1 || true
+    echo "RadiCodex Station en marcha. PIN y direccion de configuracion: journalctl -u radicodex-station"
+  fi
+fi
+exit 0

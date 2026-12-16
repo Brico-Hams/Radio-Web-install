@@ -1121,6 +1121,10 @@ async function runHeadless(argv = process.argv.slice(2)) {
   };
   process.on("SIGINT", shutdown);
   process.on("SIGTERM", shutdown);
+  // Packaged service only (the launcher sets it): signed OTA, applied by restarting while the radio is not transmitting.
+  if (process.env.RADICODEX_OTA_STATE) require("./ota-updater.cjs").startOta({
+    stateDir: process.env.RADICODEX_OTA_STATE, appDir: __dirname, log, isIdle: () => !controller.swrSample().ptt, restart: () => { void shutdown(); }
+  });
   if (controller.hasConfig()) {
     printLinks(await controller.start());
     // Old mode: only with --admin. In v2 it already started with the station. Without a screen, use an SSH tunnel.

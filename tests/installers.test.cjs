@@ -126,9 +126,13 @@ test("el .deb incluye la estacion remota con el servicio systemd opcional y sin 
   assert.match(read("installers/unix/radicodex-station"), /remote-station\.cjs" --headless/);
 });
 
-test("Linux y FreeBSD comparten un unico lanzador y Windows reemplaza la app al actualizar", () => {
+test("Linux, FreeBSD y macOS comparten lanzadores (cliente y estacion) y Windows reemplaza la app al actualizar", () => {
   const build = (read("scripts/build-installers.sh") + read("scripts/stage-app.sh"));
-  assert.equal(build.match(/installers\/unix\/radicodex"/g).length, 3);
+  assert.equal(build.match(/installers\/unix\/radicodex"/g).length, 4, "client: deb, Arch, FreeBSD, macOS");
+  assert.equal(build.match(/installers\/unix\/radicodex-station"/g).length, 4, "station: deb, Arch, FreeBSD, macOS");
+  for (const file of ["installers/macos/install.sh", "installers/macos/install-station.sh", "installers/freebsd/install-station.sh"]) {
+    assert.ok(read(file).includes("/usr/local/libexec/radicodex"), file);
+  }
   assert.ok(!fs.existsSync(path.join(root, "installers/freebsd/radicodex")));
   const launcher = read("installers/unix/radicodex");
   for (const dir of ["/opt/radicodex", "/usr/local/libexec/radicodex"]) {

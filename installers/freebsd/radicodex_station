@@ -1,0 +1,22 @@
+#!/bin/sh
+
+# PROVIDE: radicodex_station
+# REQUIRE: NETWORKING
+# KEYWORD: shutdown
+#
+# RadiCodex Station (rigctld supervisor and remote agent). daemon(8) restarts it after it exits,
+# which is also how a signed OTA update is applied.
+
+. /etc/rc.subr
+
+name=radicodex_station
+rcvar=radicodex_station_enable
+load_rc_config $name
+: ${radicodex_station_enable:=NO}
+: ${radicodex_station_user:=radicodex}
+
+pidfile=/var/run/${name}.pid
+command=/usr/sbin/daemon
+command_args="-r -R 10 -P ${pidfile} -u ${radicodex_station_user} -o /var/log/radicodex-station.log /usr/bin/env HOME=/var/db/radicodex PATH=/usr/local/bin:/usr/bin:/bin /usr/local/bin/radicodex-station"
+
+run_rc_command "$1"

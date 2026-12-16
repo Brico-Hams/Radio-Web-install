@@ -162,3 +162,39 @@ Encargo del propietario: «Activar los menús de todas las radios soportadas».
 - Los instaladores (ZIP, deb, Arch, FreeBSD, MSIX) no incluían `qmx-menu.cjs` (que `remote-agent.cjs` carga al arrancar), `remote-relay-link.cjs` y `remote-ptt-release.cjs` (del agente multirradio), ni `remote-signup.js` (registro en la consola remota). Por eso el agente instalado no podía arrancar. Tampoco incluían `ferrite-backup*.js` ni `package.json`.
 - Corregido. Una prueba nueva exige que todo módulo local que cargue un archivo empaquetado vaya también en el paquete.
 - Comprobado en el MSIX instalado: los módulos del agente cargan, y «Remote shack» y `api/remote/status` responden HTTP 200. No se arrancó la estación porque abriría la radio y sus puertos.
+
+## 16-12: RadiCodex y RadiCodex Station para cada sistema operativo, con OTA
+
+Diseño aprobado: `docs/superpowers/specs/2026-12-16-desktop-agent-packages-ota-design.md`. Android sigue siendo una sola app.
+
+| Sistema | RadiCodex | RadiCodex Station (solo agente) |
+|---|---|---|
+| Windows x64 | `radicodex-windows-x64.msix` + `radicodex.appinstaller` | `radicodex-station-windows-x64.msix` + `radicodex-station.appinstaller` (arranca al iniciar sesión) |
+| Debian / Raspberry Pi | `radicodex-<v>-{amd64,arm64,armhf}.deb` | `radicodex-station-<v>-….deb` (servicio activado; incompatible con el paquete del cliente, que ya trae el servicio desactivado) |
+| Arch | `radicodex-<v>-arch.tar.gz` | `radicodex-station-<v>-arch.tar.gz` |
+| FreeBSD | `radicodex-<v>-freebsd-amd64.tar.gz` | `radicodex-station-<v>-freebsd-amd64.tar.gz` (rc.d con `daemon -r`) |
+| macOS x64 / arm64 | `radicodex-<v>-macos-*.tar.gz` (nuevo) | `radicodex-station-<v>-macos-*.tar.gz` (LaunchDaemon, sin necesidad de iniciar sesión) |
+
+**OTA**
+- **Linux, FreeBSD y macOS:** `ota-updater.cjs` descarga `radicodex-app.tar.gz` de `releases/latest`.
+  - Verifica `SHA256SUMS`, su firma y la firma del archivo con la clave OTA de `ota.js`.
+  - Descomprime la versión en el directorio de estado; el paquete instalado no se toca.
+  - El lanzador arranca la versión pendiente. Pasa a actual tras 60 s funcionando; si falla 3 arranques, se vuelve a la anterior.
+  - Station reinicia el servicio solo cuando la radio no está en TX. El cliente aplica la versión en el siguiente arranque.
+- **Windows:** la OTA la hace Windows mediante el `.appinstaller`, que comprueba al abrir la app y en segundo plano.
+- **Publicación:** `scripts/sign-release.cjs` firma con el secreto `RADICODEX_OTA_PRIVATE_KEY`. Los MSIX se construyen en `windows-latest` y se firman con los secretos `MSIX_PFX` y `MSIX_PFX_PASSWORD`. Si falta algún secreto, el flujo avisa y no publica nada que no se pueda verificar.
+
+**Comprobado el 16-12**
+- Pruebas de `ota-updater` con un `tar` real:
+  - elegir la versión, confirmarla y volver atrás;
+  - instalar una versión firmada;
+  - rechazar bytes que no coinciden con la firma;
+  - formato de `sign-release`.
+- Los dos MSIX se construyen con su `.appinstaller`.
+- La entrada del MSIX de Station, desempaquetada y con un perfil vacío, arranca el modo de configuración (puerto 8073, PIN y huella TLS) sin tocar la radio.
+
+**Sin comprobar**
+- El build completo de Linux, Arch, FreeBSD y macOS: en este equipo no hay `dpkg-deb`. Se comprobará en CI.
+- La instalación en Debian, FreeBSD y macOS reales.
+- Una actualización OTA de extremo a extremo con una publicación real firmada.
+- La instalación del MSIX de Station en este PC: no se hizo para no arrancar el agente con la configuración real del FTX-1.

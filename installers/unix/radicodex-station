@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-# Headless "Super Station" launcher (Raspberry Pi): rigctld supervisor + remote agent, no browser.
+# Headless "Super Station" launcher (Linux, Raspberry Pi, FreeBSD, macOS): rigctld supervisor + remote agent, no browser.
 install_root=${RADICODEX_INSTALL_ROOT:-}
 if [ -z "$install_root" ]; then
   for candidate in /opt/radicodex /usr/local/libexec/radicodex; do
@@ -20,4 +20,8 @@ if [ -z "$node_bin" ] || ! "$node_bin" -e 'process.exit(Number(process.versions.
   printf '%s\n' "RadiCodex requiere Node.js 22 o superior." >&2
   exit 1
 fi
-exec "$node_bin" "$install_root/app/remote-station.cjs" --headless "$@"
+# Signed OTA updates go to the service's state folder (ota-updater.cjs); a version that fails three starts is rolled back.
+RADICODEX_OTA_STATE=${RADICODEX_STATE_DIR:-$HOME}/ota
+export RADICODEX_OTA_STATE
+app_dir=$("$node_bin" "$install_root/app/ota-updater.cjs" choose "$RADICODEX_OTA_STATE" "$install_root/app" 2>/dev/null || printf '%s' "$install_root/app")
+exec "$node_bin" "$app_dir/remote-station.cjs" --headless "$@"
