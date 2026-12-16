@@ -442,6 +442,7 @@
     "ts990-menu": {"mode": "cat-menu", "live": ["node"], "exMenu": "data/kenwood-ex-menus/ts-990s.json", "link": "CAT Kenwood (EX menu)", "source": "data/kenwood-ex-menus/ts-990s.json (TS-990S PC command reference, EX tables); choice lists only where the table is unambiguous; not yet checked on the radio"},
     "ft2000-menu": {"mode": "cat-menu", "live": ["node"], "exMenu": "data/yaesu-ex-menus/ft-2000.json", "extends": "yaesu-newcat-read", "link": "CAT Yaesu newCAT (EX menu)", "source": "data/yaesu-ex-menus/ft-2000.json (FT-2000 CAT manual, EX MENU table); rx/tx writes from the manual, not yet checked on the radio"},
     "ftdx5000-menu": {"mode": "cat-menu", "live": ["node"], "exMenu": "data/yaesu-ex-menus/ftdx5000.json", "extends": "yaesu-newcat-read", "link": "CAT Yaesu newCAT (EX menu)", "source": "data/yaesu-ex-menus/ftdx5000.json (FTDX5000 CAT manual, EX MENU table); rx/tx writes from the manual, not yet checked on the radio"},
+    "ftdx9000-menu": {"mode": "cat-menu", "live": ["node"], "exMenu": "data/yaesu-ex-menus/ftdx9000.json", "extends": "yaesu-newcat-read", "link": "CAT Yaesu newCAT (EX menu)", "source": "data/yaesu-ex-menus/ftdx9000.json (FTDX9000 series CAT reference EH010H121, Table 1); rx/tx writes from the manual, not yet checked on the radio"},
     "ft950-menu": {"mode": "cat-menu", "live": ["node"], "exMenu": "data/yaesu-ex-menus/ft-950.json", "extends": "yaesu-newcat-read", "link": "CAT Yaesu newCAT (EX menu)", "source": "data/yaesu-ex-menus/ft-950.json (FT-950 CAT manual, EX MENU table); read-only: the manual gives no digit count"},
     "ftdx3000-menu": {"mode": "cat-menu", "live": ["node"], "exMenu": "data/yaesu-ex-menus/ftdx3000.json", "extends": "yaesu-newcat-read", "link": "CAT Yaesu newCAT (EX menu)", "source": "data/yaesu-ex-menus/ftdx3000.json (FTDX3000 CAT manual, EX MENU table); read-only: the manual gives no digit count"},
     "ftdx101-menu": {"mode": "cat-menu", "live": ["node"], "exMenu": "data/yaesu-ex-menus/ftdx101.json", "extends": "yaesu-newcat-read", "link": "CAT Yaesu newCAT (EX menu) USB 38400", "source": "data/yaesu-ex-menus/ftdx101.json (FTDX101MP/D CAT manual, Table 2); rx/tx writes from the manual, not yet checked on the radio"},
@@ -554,6 +555,7 @@
     {"match": "^yaesu-ftdx5000$", "family": "ftdx5000-menu"},
     {"match": "^yaesu-ft-950$", "family": "ft950-menu"},
     {"match": "^yaesu-ftdx3000$", "family": "ftdx3000-menu"},
+    {"match": "^yaesu-ftdx9000$", "family": "ftdx9000-menu"},
     {"match": ".*", "family": "none"}
   ],
   "extraRadios": [

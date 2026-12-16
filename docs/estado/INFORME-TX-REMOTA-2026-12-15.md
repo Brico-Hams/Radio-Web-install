@@ -115,6 +115,10 @@ Encargo del propietario: «Activar los menús de todas las radios soportadas».
   - Elecraft K4 añadido el 16-12, solo lectura: 89 ajustes de la lista «ME (Menu Parameter)» del Programmer's Reference rev. D12, leídos con `ME<id>;` (respuesta `ME<id>.<valor>;`). No se escribe nada: el manual no da tipos ni rangos (salen de `MEDF` en la radio, con un formato sin documentar), y el comparador solo deja pasar lecturas `ME<id>`.
   - K3/K3S/KX3/KX2 no se añaden: su menú se lee con `MN<nnn>;` + `MP;` + `MN255;`, que abre y cierra el menú en la pantalla de la radio, y el manual no da rangos. Haría falta una secuencia de varios pasos y una prueba en banco.
   - FT-450D añadido el 16-12 (64 ítems) desde la TABLE 2 en `pdftotext -layout`: la columna P2 sale desfasada de las filas pero en su orden, así que se asigna por orden y el generador exige tantas celdas como filas (cotejado a mano ítem por ítem). El manual no da columna de dígitos: se toman del ancho de los valores con ceros («0: OFF» 1, «005 ~ 100» 3). Escribibles: 6 rx/tx (BEEP TONE, DIAL STEP, MIC GAIN, METER PEAK HOLD, RTTY SHIFT, STBY BEEP); RF POWER SET, TUNER/ATAS y las tablas 3-6 siguen en solo lectura. El FT-450 (sin D) no se añade: su manual es otro.
+  - FTDX9000 (176) añadido el 16-12 desde la «TABLE 1» de la referencia CAT EH010H121 (`pdftotext -raw`, una fila por línea), con 92 ajustes escribibles rx/tx. Se muestran pero no se escriben:
+    - 170 MAXIMUM OUTPUT POWER LIMIT y 173 TUNER DRIVEING POWER, porque sus valores cambian entre la versión D/Contest y la MP;
+    - 021 MY SCREEN y 022 LEVEL INDICATOR, porque son campos de 7 bytes;
+    - 075 RTTY MARK FREQUENCY, porque su numeración (1/2) es dudosa: la fila anterior del mismo manual tiene una errata y el FTDX5000 usa 0/1.
   - Pendiente: TS-590S/SG (sin manual local). Ninguna radio del banco es de estas familias, así que esto no se ha probado en una radio real.
 - **Tarea 8 (banco):**
   - hecho: lectura de menús del FTX-1, ajustes del QMX/QMX+ y escritura `rx` desde Android;

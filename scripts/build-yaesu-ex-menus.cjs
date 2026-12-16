@@ -9,10 +9,16 @@ const path = require("node:path");
 const P1_GROUP = /SETTING$/;
 // Misprints in the manuals, fixed by exact line. FT-2000: the high-range equalizer bandwidth is printed as a second
 // "138"; the low/mid/high groups run BANDWIDTH, FREQUENCY, GAIN, BANDWIDTH, so it is 139.
-// Rows whose values differ by model variant (FT-2000 / FT-2000D): only the raw value is shown, never written.
-const VARIANT_ROWS = { "ft-2000": ["143", "144", "147"] };
+// Rows shown as their raw value only, never written: values that differ by model variant (FT-2000 / FT-2000D,
+// FTDX9000D-Contest / FTDX9000MP), that pack seven on/off bytes (FTDX9000 MY SCREEN, LEVEL INDICATOR), or whose
+// numbering is doubtful (FTDX9000 RTTY MARK FREQUENCY "1: 1275 Hz 2: 2125 Hz" next to a misprinted row; FTDX5000: 0/1).
+const RAW_ONLY_ROWS = { "ft-2000": ["143", "144", "147"], "ftdx9000": ["021", "022", "075", "170", "173"] };
 const ERRATA = {
-  "ft-2000": [["\n138 SPEECH PROCESSOR EQUAQLIZER BANDWIDTH 01 ~ 10 2\n", "\n139 SPEECH PROCESSOR EQUAQLIZER BANDWIDTH 01 ~ 10 2\n"]]
+  "ft-2000": [["\n138 SPEECH PROCESSOR EQUAQLIZER BANDWIDTH 01 ~ 10 2\n", "\n139 SPEECH PROCESSOR EQUAQLIZER BANDWIDTH 01 ~ 10 2\n"]],
+  // FTDX9000 (`pdftotext -raw`): the MP watts are printed on a line of their own that reads like a command ("FT DX"),
+  // joined here to their row.
+  "ftdx9000": [["\n170 MAXIMUM OUTPUT POWER LIMIT FT DX 9000D/Contest 0: 10 W 1: 50 W 2: 100 W 3: 200 W 1\nFT DX 9000MP 0: 50 W 1: 100 W 2: 200 W 3: 400 W\n", "\n170 MAXIMUM OUTPUT POWER LIMIT 9000D/Contest 0: 10 W 1: 50 W 2: 100 W 3: 200 W; 9000MP 0: 50 W 1: 100 W 2: 200 W 3: 400 W 1\n"],
+    ["\n173 TUNER DRIVEING POWER FT DX 9000D/Contest 0: 10 W 1: 50 W 2: 100 W 3: 200 W 1\nFT DX 9000MP 0: 50 W 1: 100 W 2: 200 W 3: 400 W\n", "\n173 TUNER DRIVEING POWER 9000D/Contest 0: 10 W 1: 50 W 2: 100 W 3: 200 W; 9000MP 0: 50 W 1: 100 W 2: 200 W 3: 400 W 1\n"]]
 };
 // Commands of the CAT table that follow the menu chart: the chart ends at the first one.
 const CHART_END = /^(?:FA|FB|FN|FR|FS|FT|GT|ID|IF|IS|KM|KP|KR|KS|KY|LK|LM|MA|MB|MC|MD|MG|ML|MR|MS|MT|MW|MX|MZ|NA|NB|NL|NR|OI|OS|PA|PB|PC|PL|PR|PS|QI|QR|QS|RA|RC|RD|RF|RG|RI|RL|RM|RS|RT|RU|SC|SD|SF|SH|SM|SQ|SS|ST|SV|TS|TX|UL|UP|VD|VF|VG|VM|VR|VS|VX|XT|ZI)\s+[A-Z]/;
@@ -267,7 +273,7 @@ if (require.main === module) {
   const items = check(/^Table 2 \(MENU Chart\)$/m.test(text) ? parseMenuChart(text)
     : /^\s*P1 FUNCTION\s+P2\s*$/m.test(text) ? parseSplitColumn(text) : parseFlatMenu(text, { onStray: line => stray.push(line) }));
   for (const [i, item] of items.entries()) {
-    if (!(VARIANT_ROWS[model] || []).includes(item.p1)) continue;
+    if (!(RAW_ONLY_ROWS[model] || []).includes(item.p1)) continue;
     const { options, ...rest } = item;
     items[i] = { ...rest, kind: "text", readOnly: true };
   }

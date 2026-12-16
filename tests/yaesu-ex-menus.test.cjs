@@ -165,7 +165,7 @@ test("EX replies are read for 6, 4 and 3 digit menu numbers", () => {
 });
 
 test("every shipped EX menu is complete and has no gaps", () => {
-  for (const [file, count] of [["ft-710", 296], ["ftdx10", 197], ["ftdx101", 193], ["ft-991a", 153], ["ft-991", 151], ["ft-891", 159], ["ftdx1200", 196], ["ft-2000", 149], ["ftdx5000", 176], ["ft-950", 118], ["ftdx3000", 196], ["ft-450d", 64]]) {
+  for (const [file, count] of [["ft-710", 296], ["ftdx10", 197], ["ftdx101", 193], ["ft-991a", 153], ["ft-991", 151], ["ft-891", 159], ["ftdx1200", 196], ["ft-2000", 149], ["ftdx5000", 176], ["ft-950", 118], ["ftdx3000", 196], ["ft-450d", 64], ["ftdx9000", 176]]) {
     const data = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "yaesu-ex-menus", `${file}.json`), "utf8"));
     assert.equal(data.format, "radicodex-yaesu-ex-menu");
     assert.equal(check(data.items).length, count, file);
@@ -199,7 +199,7 @@ test("generated menus have a class on every item and write only rx/tx items with
     assert.ok(menu.filter(setting => /MAX POWER|TX INHIBIT|EMERGENCY/.test(setting.label)).every(setting => setting.class === "never"), family);
   }
   assert.ok(!radioSettings.isExMenuFamily("qmx-mm"));
-  for (const [radio, family, digits] of [["yaesu-ft-991a", "ft991a-menu", 3], ["yaesu-ft-991", "ft991-menu", 3], ["yaesu-ft-891", "ft891-menu", 4], ["yaesu-ftdx1200", "ftdx1200-menu", 3], ["yaesu-ft-2000", "ft2000-menu", 3], ["yaesu-ftdx5000", "ftdx5000-menu", 3], ["yaesu-ft-950", "ft950-menu", 3], ["yaesu-ftdx3000", "ftdx3000-menu", 3], ["yaesu-ft-450d", "ft450d-menu", 3]]) {
+  for (const [radio, family, digits] of [["yaesu-ft-991a", "ft991a-menu", 3], ["yaesu-ft-991", "ft991-menu", 3], ["yaesu-ft-891", "ft891-menu", 4], ["yaesu-ftdx1200", "ftdx1200-menu", 3], ["yaesu-ft-2000", "ft2000-menu", 3], ["yaesu-ftdx5000", "ftdx5000-menu", 3], ["yaesu-ft-950", "ft950-menu", 3], ["yaesu-ftdx3000", "ftdx3000-menu", 3], ["yaesu-ft-450d", "ft450d-menu", 3], ["yaesu-ftdx9000", "ftdx9000-menu", 3]]) {
     assert.equal(radioSettings.familyOf(radio), family);
     assert.equal(radioSettings.exMenuKeyDigits(family), digits);
     const settings = radioSettings.familySettings(family);
@@ -211,11 +211,17 @@ test("generated menus have a class on every item and write only rx/tx items with
   const ft2000 = radioSettings.familySettings("ft2000-menu");
   for (const id of ["ex-143", "ex-144", "ex-147"]) assert.equal(ft2000.find(setting => setting.id === id).writable, false, `${id} differs by model variant`);
   // RTTY SHIFT lists value 1 twice in several manuals: no shipped list may hold a value twice.
-  for (const family of ["ft710-menu", "ftdx10-menu", "ftdx101-menu", "ft991a-menu", "ft991-menu", "ft891-menu", "ftdx1200-menu", "ft2000-menu", "ftdx5000-menu", "ft950-menu", "ftdx3000-menu", "ft450d-menu"]) {
+  for (const family of ["ft710-menu", "ftdx10-menu", "ftdx101-menu", "ft991a-menu", "ft991-menu", "ft891-menu", "ftdx1200-menu", "ft2000-menu", "ftdx5000-menu", "ft950-menu", "ftdx3000-menu", "ft450d-menu", "ftdx9000-menu"]) {
     for (const setting of radioSettings.familySettings(family).filter(entry => entry.options)) {
       assert.equal(new Set(setting.options.map(option => option.value)).size, setting.options.length, `${family} ${setting.id}`);
     }
   }
+  // FTDX9000: 170/173 list different watts for the D/Contest and MP variants; 021/022 pack seven on/off bytes.
+  const ftdx9000 = radioSettings.familySettings("ftdx9000-menu");
+  for (const id of ["ex-021", "ex-022", "ex-075", "ex-170", "ex-173"]) assert.equal(ftdx9000.find(setting => setting.id === id).writable, false, id);
+  assert.equal(ftdx9000.find(setting => setting.id === "ex-170").label, "MAXIMUM OUTPUT POWER LIMIT");
+  assert.equal(ftdx9000.find(setting => setting.id === "ex-176").class, "never");
+  assert.equal(ftdx9000.find(setting => setting.id === "ex-043").write, "EX043<value>;");
   const ft450d = radioSettings.familySettings("ft450d-menu");
   for (const id of ["ex-048", "ex-062", "ex-020", "ex-016"]) assert.equal(ft450d.find(setting => setting.id === id).writable, false, id);
   assert.equal(ft450d.find(setting => setting.id === "ex-029").write, "EX029<value>;");
