@@ -14,6 +14,7 @@ const { catAllowList, TUNER_KINDS } = require("./remote-catalog.cjs");
 const radioSettings = require("./radio-settings.cjs");
 const qmxMenu = require("./qmx-menu.cjs");
 const qcxMenu = require("./qcx-menu.cjs");
+const k3Menu = require("./k3-menu.cjs");
 const remoteTls = require("./remote-tls.cjs");
 const remoteWs = require("./remote-ws.cjs");
 const remoteAudio = require("./remote-audio.cjs");
@@ -615,7 +616,9 @@ function createRemoteAgent(options = {}) {
       ? { family: "qcx-qm", prefix: "qm-", name: "QCX", readLine: qcxMenu.QM_READ_LINE, raw: qcxMenu.QM_RAW_MATCHER, discover: qcxMenu.discoverQcxMenu }
       : null;
   const qmxLive = () => discovered !== null;
-  const isMenuRead = line => isFtx1MenuRead(line) || (qmxLive() && discovered.readLine.test(line));
+  // Elecraft K3/K3S: MN (menu entry) and MP (its value) reads, read-only; MN also selects and leaves an entry.
+  const k3Live = () => menuFamily === "k3-menu";
+  const isMenuRead = line => isFtx1MenuRead(line) || (qmxLive() && discovered.readLine.test(line)) || (k3Live() && k3Menu.MN_READ_LINE.test(line));
 
   const client = options.rigClient || (radioScope === "smartsdr" && options.smartsdr
     ? new SmartSdrRigClient({
@@ -632,7 +635,7 @@ function createRemoteAgent(options = {}) {
       reconnectMs: options.reconnectMs,
       timeoutMs: options.rigTimeoutMs,
       rawAllow: catAllowList(profileCat),
-      rawMatchers: [...(exMenuLive() ? [exMatchers.raw] : []), ...(qmxLive() ? [discovered.raw] : [])],
+      rawMatchers: [...(exMenuLive() ? [exMatchers.raw] : []), ...(qmxLive() ? [discovered.raw] : []), ...(k3Live() ? [k3Menu.MN_RAW_MATCHER] : [])],
       rawIdleMs: options.rawIdleMs,
       isTransmitting: () => (client.connected ? Boolean(rig.ptt || agentTx || tune || swrTripped) : null),
       // Last check, when each command is written: in v2, only known receive commands and stops do not need the gate.
@@ -680,7 +683,7 @@ function createRemoteAgent(options = {}) {
   // QMX / QCX: the menu is read from the radio once per CAT connection; null until discovered.
   let qmxItems = null;
   let qmxDiscovering = false;
-  const liveFor = id => (id === "power-w" ? Boolean(powerItem()) : id.startsWith("hl:") ? caps.detected : qmxLive() && id.startsWith(discovered.prefix) ? Array.isArray(qmxItems) : ftx1Live());
+  const liveFor = id => (id === "power-w" ? Boolean(powerItem()) : id.startsWith("hl:") ? caps.detected : qmxLive() && id.startsWith(discovered.prefix) ? Array.isArray(qmxItems) : k3Live() && id.startsWith("mn-") ? true : ftx1Live());
   // RF power in watts: FTX-1 PC with the head the radio reports; other radios L RFPOWER over the declared rated watts.
   let powerRatedW = null;
   const powerContext = () => ({ pc: cat?.power === "PC", head: powerHead, ratedW: powerRatedW ?? (Number.isFinite(rigMaxW) && rigMaxW > 0 ? rigMaxW : null) });
@@ -699,6 +702,11 @@ function createRemoteAgent(options = {}) {
       if (opts.read) {
         if (/^[lLuU] [A-Z0-9_]+/.test(command)) return client.send(command, { read: true, timeoutMs: opts.timeoutMs || 2000 });
         return client.sendRaw(command, { ...opts, timeoutMs: opts.timeoutMs || 2000, abandon: true });
+      }
+      // K3 menu selection (MNnnn / MN255): no reply and no value, so it takes the read path, not the settings write path.
+      if (opts.menuSelect) {
+        if (!k3Live() || !/^MN\d{3}$/.test(command)) throw new Error("menu selection not allowed");
+        return client.sendRaw(command, { read: false, timeoutMs: opts.timeoutMs || 2000 });
       }
       if (opts.power) await client.sendPower(command, { approved: command, timeoutMs: opts.timeoutMs || 2000 });
       else await client.sendSetting(command, { approved: command, timeoutMs: opts.timeoutMs || 2000 });

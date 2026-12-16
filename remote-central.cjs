@@ -1178,6 +1178,8 @@ function createCentral(options = {}) {
 
   // ---- preflight run (Task 4): the owner's own session, keyed through keyRadio/ftxKey like any remote operator ----
   const PREFLIGHT_WHO = Object.freeze({ operatorId: "owner-preflight" });
+  // Menu values read by the preflight: enough to prove the menu path, short enough for a slow CAT link.
+  const PREFLIGHT_MENU_SAMPLE = 20;
   const pause = ms => new Promise(resolve => { const timer = setTimeout(resolve, ms); timer.unref?.(); });
   const preflightClientOf = radioId => PREFLIGHT_CLIENT + radioId;
   const preflightSupported = radioId => {
@@ -1253,9 +1255,24 @@ function createCentral(options = {}) {
         try { await pause(ms); } finally { preflightAudio.delete(radioId); }
         return { configured: true, packets: counter.packets };
       },
-      async menuCount() {
+      // Reads real values: up to PREFLIGHT_MENU_SAMPLE menu items (the radio's own menu first, else the front panel).
+      // Items the agent cannot read live (501, read-only models) are left out rather than counted as failures.
+      async menuRead() {
+        runState.step = "menu";
         const reply = await callAs(radioId, "GET /api/settings", {}).catch(() => null);
-        return reply?.status === 200 && Array.isArray(reply.body?.settings) ? reply.body.settings.length : null;
+        if (reply?.status !== 200 || !Array.isArray(reply.body?.settings)) return null;
+        const all = reply.body.settings.filter(item => typeof item?.id === "string");
+        const menu = all.filter(item => !item.id.startsWith("hl:") && item.id !== "power-w");
+        const result = { listed: 0, read: 0, unavailable: 0, failed: 0 };
+        for (const item of (menu.length ? menu : all).slice(0, PREFLIGHT_MENU_SAMPLE)) {
+          const value = await callAs(radioId, "GET /api/settings/value", { id: item.id }).catch(() => null);
+          if (value?.status === 501) continue;
+          result.listed += 1;
+          if (value?.status === 200 && value.body?.available === false) result.unavailable += 1;
+          else if (value?.status === 200) result.read += 1;
+          else result.failed += 1;
+        }
+        return result;
       },
       async transmit(mode, { onSample, signal }) {
         runState.step = `tx-${mode}`;

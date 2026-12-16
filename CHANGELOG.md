@@ -9,6 +9,8 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
 ### Añadido
 
+- Menú del Elecraft K3/K3S en la estación v2: lectura en vivo de las 15 entradas que el manual marca para MP (cada lectura comprueba que nadie tenga el menú abierto en la radio y siempre sale de él). Solo lectura: Elecraft no documenta los rangos y la radio no los comprueba.
+- El paso de menú del preflight lee valores reales (hasta 20 ajustes) en lugar de contarlos.
 - Preflight de cada radio en la estación v2: el titular, presente y con carga, prueba la RX, los menús y cada modo de TX (voz, CW, FT8, FT4) por el camino remoto, valida el informe y solo los modos validados quedan en remoto. Las radios ya instaladas siguen con aviso; las nuevas esperan al preflight. Los informes quedan en el PC (exportación JSON/Markdown).
 - Alta y acceso a la estación v2 desde un navegador.
 - **TX remota real en estaciones v2.** El titular activa la TX por radio en el panel («Transmisión»): potencia nominal y tres declaraciones (TOT propio o corte físico, bloqueo físico si hay grupo, «no más accesos remotos»); cambiar relé, grupos o configuración de la radio la desactiva. Los operadores necesitan permiso de transmitir, bandas y potencia máxima, y «Transmitir desde fuera (relé)» para entradas no LAN.
@@ -23,6 +25,8 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
 ### Corregido
 
+- El paquete de la estación incluye los mapas de menú de Kenwood, Yaesu y Elecraft: sin ellos, un agente instalado con esas radios no arrancaba. El empaquetado comprueba ahora que todas las familias de ajustes cargan.
+- El preflight se detiene también cuando la sesión del panel caduca, no solo al cerrarla.
 - Un micrófono perdido suelta el PTT; cada puesta en TX permitida deja un par `tx-start`/`tx-end` en el registro.
 
 ## [2026-12-12]

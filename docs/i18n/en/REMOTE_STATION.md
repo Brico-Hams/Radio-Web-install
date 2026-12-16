@@ -837,7 +837,7 @@ Before a radio is offered remotely, its owner tests all of it from the local pan
 2. Connect a dummy load or a suitable antenna and set the power **on the radio itself**: the preflight only reads power, it never changes it.
 3. Enter the frequency (inside a band), the test power limit (W), the maximum SWR (1.5 to 3; 2 by default) and the modes. FT8 and FT4 transmit "DE &lt;callsign&gt;", so they ask for your callsign.
 4. Tick "I am at the station" and the load declaration. They start unticked and are cleared after each test.
-5. Press **Start preflight**. In order, it checks: identification, RX frequency and mode, RX audio, menu reading and each TX mode (voice: 1 kHz tone for 3 s, 5 s at most; CW: "TEST", 10 s at most; FT8/FT4: one slot). After each TX the radio must be back in RX within 2 s. If a TX exceeds the power or SWR limit, it is cut and the remaining ones are skipped. **Stop**, or the panel session ending or expiring, cuts the test at once.
+5. Press **Start preflight**. In order, it checks: identification, RX frequency and mode, RX audio, a real read of up to 20 menu settings (if none can be read that step fails, but the TX tests go on) and each TX mode (voice: 1 kHz tone for 3 s, 5 s at most; CW: "TEST", 10 s at most; FT8/FT4: one slot). After each TX the radio must be back in RX within 2 s. If a TX exceeds the power or SWR limit, it is cut and the remaining ones are skipped. **Stop**, or the panel session ending or expiring, cuts the test at once.
 6. With a **complete** report without failures, press **Validate**. Only the validated modes become available remotely.
 
 Card states:

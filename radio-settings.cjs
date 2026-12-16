@@ -351,6 +351,8 @@ function familySettingsRaw(family, rules) {
     return [...exMenuSettings(menu.items, rules, { source: menu.source, verified: false, separator: menu.valueSeparator || "", prefix: menu.prefix || "EX" }), ...(def.extends ? familySettingsRaw(def.extends, rules) : [])];
   }
   if (def.civSettings) return civSettings(def, rules);
+  // Lazy: k3-menu.cjs is a leaf, but loading it only for this family keeps other radios free of its data.
+  if (def.k3Menu) return require("./k3-menu.cjs").k3Settings();
   return (def.settings || []).map(entry => ({
     risk: "low", source: def.source, writable: false, readOnlyReason: entry.readOnlyReason || `${PENDING}: write command or range not in the repo sources.`,
     pending: !entry.readOnlyReason, ...entry
@@ -494,7 +496,12 @@ function createSettingsService(options) {
     log(`settings ${JSON.stringify(entry)}`);
   };
   const fail = (status, error, extra = {}) => ({ status, body: { ok: false, error, ...extra } });
-  const readValue = async setting => codecOf(setting).parse(setting, await options.send(codecOf(setting).readCommand(setting), { read: true, timeoutMs: options.timeoutMs }));
+  // A codec with its own read runs a command sequence (Elecraft K3: select the menu entry, read it, leave the menu).
+  const readValue = async setting => {
+    const codec = codecOf(setting);
+    if (codec.read) return codec.read(setting, options.send, options.timeoutMs);
+    return codec.parse(setting, await options.send(codec.readCommand(setting), { read: true, timeoutMs: options.timeoutMs }));
+  };
   const writeValue = async (setting, value) => {
     const codec = codecOf(setting);
     const reply = await options.send(codec.writeCommand(setting, value), { read: false, ack: Boolean(codec.checkAck), power: setting.power === true, timeoutMs: options.timeoutMs });

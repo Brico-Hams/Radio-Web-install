@@ -77,11 +77,13 @@ async function runPreflight(io, run, { signal } = {}) {
     if (!audio.configured) step("rx-audio", "n/a", {}, "Sin audio de RX configurado.");
     else step("rx-audio", audio.packets > 0 ? "ok" : "fail", { packets: audio.packets }, audio.packets > 0 ? null : "No llega audio de RX.");
 
-    const menu = await io.menuCount();
-    if (menu === null) step("menu", "n/a", {}, "Sin menú legible.");
-    else step("menu", "ok", { readable: menu });
+    // Real reads of the radio's menu values (a sample, see the io). A broken menu path does not stop the TX tests.
+    const menu = await io.menuRead();
+    if (!menu || !menu.listed) step("menu", "n/a", {}, "Sin menú legible.");
+    else if (menu.read === 0 && menu.failed > 0) step("menu", "fail", menu, "No se pudo leer ningún ajuste del menú.");
+    else step("menu", "ok", menu);
 
-    let stopTx = report.steps.some(entry => entry.status === "fail");
+    let stopTx = report.steps.some(entry => entry.status === "fail" && entry.id !== "menu");
     for (const mode of run.modes) {
       if (aborted()) throw new PreflightError("CANCELLED");
       if (stopTx) { step(`tx-${mode}`, "skipped", {}, "Detenido por un fallo anterior."); continue; }

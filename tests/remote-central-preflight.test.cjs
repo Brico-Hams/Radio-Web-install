@@ -146,6 +146,16 @@ test("full run on a simulated radio: voice and ft8 key and release, report compl
   assert.deepEqual(env.central.admin.preflight.validate("s1r1", report.id), { state: "validated", modes: ["voice", "ft8"] });
 }));
 
+test("the menu step reads real values: an Elecraft K3S answers its 15 MN/MP entries", LIMIT, withRun({ profiles: { s1r1: "elecraft-k3s" } }, async env => {
+  Object.assign(env.rigs.s1r1.raw, { MN: "MN255;", MP: "MP005;" });
+  enableTx(env, 100);
+  assert.deepEqual(env.central.admin.preflight.start({ ...RUN_40W, modes: ["voice"], callsign: "" }), { ok: true });
+  const report = await finished(env);
+  const menu = report.steps.find(step => step.id === "menu");
+  assert.deepEqual(menu, { id: "menu", status: "ok", values: { listed: 15, read: 15, unavailable: 0, failed: 0 }, reason: null }, JSON.stringify(report.steps));
+  assert.equal(env.rigs.s1r1.log.filter(line => line === "W MN255; 0").length, 15, "every read leaves the menu");
+}));
+
 test("stop during TX releases PTT and the report is cancelled", LIMIT, withRun({}, async env => {
   enableTx(env, 100);
   assert.equal(env.central.admin.preflight.start(RUN_40W).ok, true);

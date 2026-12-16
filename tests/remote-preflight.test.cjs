@@ -17,7 +17,7 @@ function fakeIo(overrides = {}) {
     async setFreq(hz) { calls.push("setFreq"); },
     async setMode() { calls.push("setMode"); },
     async rxAudio() { calls.push("rxAudio"); return { configured: true, packets: 50 }; },
-    async menuCount() { calls.push("menuCount"); return 12; },
+    async menuRead() { calls.push("menuRead"); return { listed: 12, read: 12, unavailable: 0, failed: 0 }; },
     async transmit(mode, { onSample }) {
       calls.push(`tx:${mode}`);
       onSample({ powerW: 8, swr: 1.3, alc: 0.1 });
@@ -93,10 +93,22 @@ test("runPreflight: abort while keyed gives cancelled and still restores", async
 });
 
 test("runPreflight: an io error gives interrupted and still releases", async () => {
-  const io = fakeIo({ async menuCount() { throw new Error("link lost"); } });
+  const io = fakeIo({ async menuRead() { throw new Error("link lost"); } });
   const report = await pf.runPreflight(io, pf.validateRun(RUN, CTX));
   assert.equal(report.outcome, "interrupted");
   assert.ok(io.calls.includes("release"));
+});
+
+test("runPreflight: the menu step reads real values; none readable fails it without stopping TX", async () => {
+  const ok = await pf.runPreflight(fakeIo(), pf.validateRun(RUN, CTX));
+  assert.deepEqual(stepOf(ok, "menu"), { id: "menu", status: "ok", values: { listed: 12, read: 12, unavailable: 0, failed: 0 }, reason: null });
+  const broken = await pf.runPreflight(fakeIo({ async menuRead() { return { listed: 15, read: 0, unavailable: 0, failed: 15 }; } }), pf.validateRun(RUN, CTX));
+  assert.equal(stepOf(broken, "menu").status, "fail");
+  assert.match(stepOf(broken, "menu").reason, /menú/);
+  assert.equal(stepOf(broken, "tx-voice").status, "ok", "a menu read failure does not stop the TX tests");
+  assert.equal(broken.outcome, "failed");
+  const empty = await pf.runPreflight(fakeIo({ async menuRead() { return { listed: 0, read: 0, unavailable: 0, failed: 0 }; } }), pf.validateRun(RUN, CTX));
+  assert.equal(stepOf(empty, "menu").status, "n/a");
 });
 
 test("runPreflight: RX not confirmed within 2 s fails the mode", async () => {
@@ -109,7 +121,7 @@ test("runPreflight: RX not confirmed within 2 s fails the mode", async () => {
 test("runPreflight: no RX audio device and no menu are n/a, a radio that never keys fails", async () => {
   const io = fakeIo({
     async rxAudio() { return { configured: false, packets: 0 }; },
-    async menuCount() { return null; },
+    async menuRead() { return null; },
     async transmit() { return { keyed: false, released: true, rxConfirmedMs: 100 }; }
   });
   const report = await pf.runPreflight(io, pf.validateRun(RUN, CTX));
