@@ -25,7 +25,7 @@ async function startPage(env) {
     const request = http.request({ host: "127.0.0.1", port, method, path: route, headers }, response => {
       let data = "";
       response.on("data", chunk => { data += chunk; });
-      response.on("end", () => { let json = null; try { json = JSON.parse(data); } catch { /* not JSON */ } resolve({ status: response.statusCode, headers: response.headers, json }); });
+      response.on("end", () => { let json = null; try { json = JSON.parse(data); } catch { /* not JSON */ } resolve({ status: response.statusCode, headers: response.headers, json, text: data }); });
     });
     request.on("error", reject);
     request.end(text);
@@ -228,3 +228,57 @@ test("a client that loses TX or its band while keyed has the PTT released within
     }
   } finally { await env.cleanup(); }
 });
+
+// ---- preflight per radio (docs/superpowers/specs/2026-12-16-radio-preflight-design.md) ----
+const ONE_RADIO = { stations: [{ id: "s1", radios: ["s1r1"] }], permission: { transmit: true, bands: [{ name: "40m", minHz: 7_000_000, maxHz: 7_300_000 }], maxPowerW: 100 } };
+const PREFLIGHT_RUN = { radioId: "s1r1", freqHz: 7_074_000, powerLimitW: 50, swrLimit: 2, modes: ["voice"], callsign: "", ownerPresent: true, dummyLoad: true };
+
+test("preflight routes need the admin session and refuse a run without TX or the owner's marks", LIMIT, withPage(ONE_RADIO, async (env, page) => {
+  assert.equal((await page.call("GET", "/api/admin/preflight?radioId=s1r1")).status, 401);
+  assert.equal((await page.call("POST", "/api/admin/preflight/start", { body: PREFLIGHT_RUN })).status, 401);
+  const view = await page.page("GET", "/api/admin/preflight?radioId=s1r1");
+  assert.equal(view.status, 200);
+  assert.equal(view.json.status.state, "legacy");
+  assert.equal(view.json.state.running, false);
+  assert.deepEqual(view.json.reports, []);
+  assert.equal((await page.page("GET", "/api/admin/preflight?radioId=nope")).status, 404);
+  assert.equal((await page.page("POST", "/api/admin/preflight/start", PREFLIGHT_RUN)).json.code, "PREFLIGHT_TX_NOT_ENABLED");
+  const stamp = new Date().toISOString();
+  env.central.store.setRadioTx(env.stationIds.s1, "s1r1", { enabled: true, ratedPowerW: 100, confirmations: { tot: stamp, interlock: null, noForwarding: stamp } });
+  const unmarked = await page.page("POST", "/api/admin/preflight/start", { ...PREFLIGHT_RUN, dummyLoad: false });
+  assert.equal(unmarked.status, 400);
+  assert.equal(unmarked.json.code, "PREFLIGHT_RUN_INVALID");
+  assert.equal(env.rigs.s1r1.ptt, 0);
+}));
+
+test("export md is an attachment and holds no secret fields; validate needs a clean report", LIMIT, withPage(ONE_RADIO, async (env, page) => {
+  const { createPreflightStore } = require("../remote-preflight-store.cjs");
+  const path = require("node:path");
+  const report = { id: "2026-12-16T10-00-00Z", radioId: "s1r1", startedAt: "a", endedAt: "b", version: "0", model: "FTX-1", firmware: null,
+    run: { freqHz: 7_074_000, band: "40m", powerLimitW: 10, swrLimit: 2, modes: ["voice"], ownerPresent: true, dummyLoad: true }, outcome: "failed",
+    steps: [{ id: "tx-voice", status: "fail", values: { maxPowerW: 12 }, reason: "Potencia" }] };
+  createPreflightStore({ dir: path.join(env.dir, "preflight") }).save(report);
+  const md = await page.page("GET", `/api/admin/preflight/export?radioId=s1r1&reportId=${report.id}&format=md`);
+  assert.equal(md.status, 200);
+  assert.match(md.headers["content-disposition"], /^attachment; filename="preflight-s1r1-2026-12-16T10-00-00Z\.md"$/);
+  assert.match(md.text, /tx-voice/);
+  assert.doesNotMatch(md.text, /pin|token|clave|secret/i);
+  assert.equal((await page.page("GET", `/api/admin/preflight/export?radioId=s1r1&reportId=../x&format=md`)).status, 404);
+  assert.equal((await page.page("GET", `/api/admin/preflight/export?radioId=s1r1&reportId=${report.id}&format=html`)).status, 400);
+  const validate = await page.page("POST", "/api/admin/preflight/validate", { radioId: "s1r1", reportId: report.id });
+  assert.equal(validate.status, 409);
+  assert.equal(validate.json.code, "PREFLIGHT_NOT_VALIDATABLE");
+}));
+
+test("logout stops a running preflight", LIMIT, withPage({ ...ONE_RADIO, audioOutputs: { s1r1: "Fake out" }, testOptions: { fakeTxSink: true } }, async (env, page) => {
+  const stamp = new Date().toISOString();
+  env.central.store.setRadioTx(env.stationIds.s1, "s1r1", { enabled: true, ratedPowerW: 100, confirmations: { tot: stamp, interlock: null, noForwarding: stamp } });
+  await waitFor(() => env.central.stateOf("s1r1") === "rx", 30_000);
+  assert.equal((await page.page("POST", "/api/admin/preflight/start", PREFLIGHT_RUN)).status, 202);
+  await waitFor(() => env.rigs.s1r1.ptt === 1, 20_000);
+  assert.equal((await page.page("POST", "/api/admin/logout")).status, 200);
+  await waitFor(() => !env.central.admin.preflight.state("s1r1").running, 20_000);
+  assert.equal(env.rigs.s1r1.ptt, 0);
+  const id = env.central.admin.preflight.state("s1r1").reportId;
+  assert.equal(env.central.admin.preflight.get("s1r1", id).outcome, "cancelled");
+}));

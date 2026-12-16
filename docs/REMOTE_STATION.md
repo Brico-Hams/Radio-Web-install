@@ -831,6 +831,28 @@ En las visitas siguientes el navegador entra solo. **Olvidar este navegador** bo
 
 Fuera de casa, publica la estación con un certificado real. Un navegador no puede fijar el certificado como la app, así que acepta el aviso solo en una red de confianza.
 
+## Preflight de cada radio (titular presente)
+
+Antes de ofrecer una radio en remoto, su titular la prueba entera desde el panel local (`http://127.0.0.1:8789`), en la tarjeta **Preflight** de cada radio. La prueba pasa por el mismo camino que usan los operadores remotos (permiso, banda, potencia, PTT y confirmación de RX), así que valida lo que luego se usará.
+
+1. Activa antes la TX de la radio (sección **Transmisión**).
+2. Conecta una carga ficticia o una antena adecuada y ajusta la potencia **en la propia radio**: el preflight solo lee la potencia, nunca la cambia.
+3. Indica la frecuencia (dentro de una banda), el límite de potencia de la prueba (W), la ROE máxima (1,5 a 3; 2 por defecto) y los modos. FT8 y FT4 transmiten «DE &lt;indicativo&gt;», así que piden tu indicativo.
+4. Marca «Estoy delante de la estación» y la declaración de la carga. No vienen marcadas y se desmarcan tras cada prueba.
+5. Pulsa **Iniciar preflight**. Se comprueban, por orden: identificación, frecuencia y modo de RX, audio de RX, lectura de menús y cada modo de TX (voz: tono de 1 kHz durante 3 s, como máximo 5 s; CW: «TEST», como máximo 10 s; FT8/FT4: un periodo). Tras cada TX se exige volver a RX en 2 s. Si una TX supera la potencia o la ROE límite, se corta y las demás no se hacen. **Parar** (o cerrar la sesión del panel) corta la prueba al momento.
+6. Con un informe **completo** y sin fallos, pulsa **Validar**. Solo los modos validados quedan disponibles en remoto.
+
+Estados de la tarjeta:
+
+| Estado | Qué significa |
+|---|---|
+| Validada | Hay un preflight validado y la configuración no ha cambiado. Solo se permiten los modos que pasaron. |
+| Sin preflight (aviso) | Radio que ya existía al instalar esta versión: sigue disponible, con aviso, hasta que la valides o cambies su configuración. |
+| Pendiente | Radio nueva: no se ofrece en remoto hasta validar un preflight. |
+| Configuración cambiada | Cambió la conexión, el modelo o los recursos compartidos: vuelve a pasar el preflight. Cambiar la potencia nominal no invalida. |
+
+Los informes (los 20 últimos por radio) se guardan solo en este PC, en `preflight/` dentro de la configuración del agente. **JSON** y **Markdown** los descargan a tu navegador; nada se envía fuera. Las transmisiones del preflight se anotan en el registro como `preflight-tx-start`/`preflight-tx-end`, sin operador.
+
 ## Identidades administrativas y auditoría
 
 La configuración inicial del agente genera `remote-agent-identity.pem`, con una clave privada P-256 y un certificado autofirmado. Al activar el modo multioperador se reutiliza esa identidad. Renovar el certificado o cambiar la IP conserva la huella de la clave pública. Una instalación multioperador que pierde su identidad debe recuperarla desde su copia protegida.

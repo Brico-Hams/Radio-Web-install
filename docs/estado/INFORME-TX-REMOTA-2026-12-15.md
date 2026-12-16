@@ -209,3 +209,14 @@ Diseño aprobado: `docs/superpowers/specs/2026-12-16-desktop-agent-packages-ota-
 - La instalación en Debian, FreeBSD y macOS reales (sí se comprobó en WSL, Kali: build completo de 19 artefactos con `SHA256SUMS` correcto; `.deb` de estación con `Conflicts: radicodex`, `postinst` y `prerm`; y el lanzador del `.deb` arrancando la versión OTA pendiente y volviendo a la instalada tras 3 arranques fallidos).
 - Una actualización OTA de extremo a extremo con una publicación real firmada.
 - La instalación del MSIX de Station en este PC: no se hizo para no arrancar el agente con la configuración real del FTX-1.
+
+## Preflight de cada radio (16-12)
+
+- **Qué hace:** el titular, delante de la estación y con carga, prueba cada radio desde la tarjeta **Preflight** del panel local: identificación, RX (frecuencia, modo y audio), lectura de menús y cada modo de TX (voz, CW, FT8, FT4) por el mismo camino que los operadores remotos. Valida el informe y solo los modos validados quedan en remoto.
+- **Sin bloquear lo instalado:** las radios que ya existían al arrancar esta versión siguen disponibles con aviso hasta validarse o cambiar su configuración. Las radios nuevas esperan al preflight.
+- **Límites:** la potencia solo se lee (nunca se cambia); la prueba se corta si supera el límite de potencia o de ROE; voz 5 s y CW 10 s como máximo; vuelta a RX en 2 s. Parar o cerrar la sesión del panel corta la prueba.
+- **Datos:** los informes se quedan en el PC (20 por radio), con exportación JSON/Markdown al navegador del titular.
+
+**Comprobado el 16-12** (radio simulada): ejecución completa de voz y FT8, parada a mitad de TX (PTT liberado, informe «cancelado»), corte por potencia, cierre de sesión que para la prueba, bloqueo por radio y modo, y estado «configuración cambiada».
+
+**Sin comprobar:** el primer preflight real, en el FTX-1 a 10 W como máximo y con carga ficticia, con el titular presente.

@@ -13,6 +13,7 @@ const path = require("node:path");
 const { writeAtomic, publishExclusive } = require("./remote-files.cjs");
 const { createAccessStore, normalizeRelayAddress } = require("./remote-access.cjs");
 const accessBackup = require("./remote-access-backup.cjs");
+const { toMarkdown: preflightMarkdown } = require("./remote-preflight.cjs");
 
 const ADMIN_FILE = "remote-admin.json";
 const SETUP_CODE_FILE = "admin-setup-code.txt";
@@ -101,6 +102,12 @@ const STATIC = Object.freeze({
 });
 
 const MESSAGES = Object.freeze({
+  PREFLIGHT_TX_NOT_ENABLED: "Switch TX on for this radio first",
+  PREFLIGHT_BUSY: "The radio is in use, transmitting or not in confirmed RX",
+  PREFLIGHT_RUNNING: "A preflight is already running on this radio",
+  PREFLIGHT_RUN_INVALID: "Check the frequency, limits, modes, callsign and both declarations",
+  PREFLIGHT_RADIO_UNKNOWN: "Unknown radio",
+  PREFLIGHT_NOT_VALIDATABLE: "Only a complete report without failures can be validated",
   PIN_INVALID: "The PIN needs 8 to 64 characters",
   PIN_EXISTS: "An admin PIN already exists",
   SETUP_CODE: "The one-time code shown on the PC console is missing or wrong",
@@ -590,6 +597,8 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
     } },
     "POST /api/admin/logout": { auth: true, run: async (request, response) => {
       sessions.delete(cookieOf(request));
+      // The owner leaves: a preflight they started must not keep transmitting without them.
+      controller.access?.()?.central?.admin?.preflight?.stopAll?.();
       send(response, 200, { ok: true }, { "Set-Cookie": `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0` });
     } },
     "POST /api/admin/pin/change": { auth: true, run: async (request, response, session, body) => {
@@ -805,6 +814,54 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       if (owner) store().disableRadioTx(owner.stationId, radioId, "admin");
       const withdrawn = await central.admin.withdraw(radioId);
       send(response, 200, { withdrawn });
+    } },
+    // ---- preflight per radio: the owner's check of RX and of every TX mode before the radio is offered remotely ----
+    "GET /api/admin/preflight": { auth: true, run: async (request, response) => {
+      const central = centralOf(response);
+      if (!central) return;
+      const radioId = new URL(request.url, "http://local").searchParams.get("radioId") ?? "";
+      if (!central.admin.radios().some(radio => radio.id === radioId)) throw adminError("RADIO_NOT_FOUND", 404);
+      const { preflight } = central.admin;
+      send(response, 200, { status: preflight.status(radioId), state: preflight.state(radioId), reports: preflight.list(radioId) });
+    } },
+    "POST /api/admin/preflight/start": { auth: true, run: async (request, response, session, body) => {
+      const central = centralOf(response);
+      if (!central) return;
+      const result = central.admin.preflight.start(body);
+      if (!result.ok) throw adminError(`PREFLIGHT_${result.code}`, result.code === "RADIO_UNKNOWN" ? 404 : result.code === "RUN_INVALID" ? 400 : 409);
+      send(response, 202, { ok: true });
+    } },
+    "POST /api/admin/preflight/stop": { auth: true, run: async (request, response, session, body) => {
+      const central = centralOf(response);
+      if (!central) return;
+      send(response, 200, { stopped: central.admin.preflight.stop(radioIdOf(body, ["radioId"])) });
+    } },
+    "POST /api/admin/preflight/validate": { auth: true, run: async (request, response, session, body) => {
+      const central = centralOf(response);
+      if (!central) return;
+      const radioId = radioIdOf(body, ["radioId", "reportId"]);
+      if (typeof body.reportId !== "string") throw adminError("RADIO_INVALID");
+      try { send(response, 200, { status: central.admin.preflight.validate(radioId, body.reportId) }); }
+      catch (error) { throw error?.code === "NOT_VALIDATABLE" ? adminError("PREFLIGHT_NOT_VALIDATABLE", 409) : error?.code === "RADIO_UNKNOWN" ? adminError("RADIO_NOT_FOUND", 404) : adminError("RADIO_INVALID"); }
+    } },
+    // The report stays on this PC: it is only handed to the owner's own browser as a download.
+    "GET /api/admin/preflight/export": { auth: true, run: async (request, response) => {
+      const central = centralOf(response);
+      if (!central) return;
+      const query = new URL(request.url, "http://local").searchParams;
+      const radioId = query.get("radioId") ?? "";
+      const format = query.get("format");
+      if (format !== "json" && format !== "md") throw adminError("RADIO_INVALID");
+      let report = null;
+      try { report = central.admin.preflight.get(radioId, query.get("reportId") ?? ""); } catch { report = null; }
+      if (!report) { send(response, 404, { error: "Not found" }); return; }
+      const body = format === "json" ? JSON.stringify(report, null, 2) : preflightMarkdown(report);
+      response.writeHead(200, {
+        "Content-Type": format === "json" ? "application/json; charset=utf-8" : "text/markdown; charset=utf-8",
+        "Content-Disposition": `attachment; filename="preflight-${radioId}-${report.id}.${format}"`,
+        "Cache-Control": "no-store"
+      });
+      response.end(body);
     } },
     // Only after the radio confirms reception; otherwise it stays locked.
     "POST /api/admin/radios/unlock": { auth: true, run: async (request, response, session, body) => {

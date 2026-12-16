@@ -834,6 +834,28 @@ Bei späteren Besuchen meldet sich der Browser selbst an. **Diesen Browser verge
 
 Veröffentliche die Station außerhalb des Hauses mit einem echten Zertifikat. Ein Browser kann das Zertifikat nicht wie die App festlegen (Pinning); akzeptiere die Warnung daher nur in einem vertrauenswürdigen Netzwerk.
 
+## Preflight jedes Funkgeräts (Inhaber anwesend)
+
+Bevor ein Funkgerät remote angeboten wird, prüft sein Inhaber es vollständig im lokalen Panel (`http://127.0.0.1:8789`), in der Karte **Preflight** jedes Funkgeräts. Der Test läuft über denselben Weg wie die Remote-Operatoren (Berechtigung, Band, Leistung, PTT und RX-Bestätigung) und prüft so, was später genutzt wird.
+
+1. Schalte zuerst TX für das Funkgerät ein (Abschnitt **Senden**).
+2. Schließe eine Dummy-Load oder eine geeignete Antenne an und stelle die Leistung **am Funkgerät selbst** ein: Der Preflight liest die Leistung nur, er ändert sie nie.
+3. Gib die Frequenz (innerhalb eines Bandes), die Leistungsgrenze des Tests (W), das maximale SWR (1,5 bis 3; Standard 2) und die Betriebsarten an. FT8 und FT4 senden „DE &lt;Rufzeichen&gt;“ und fragen deshalb nach deinem Rufzeichen.
+4. Hake „Ich bin an der Station“ und die Erklärung zur Last an. Sie sind nie vorbelegt und werden nach jedem Test geleert.
+5. Drücke **Preflight starten**. Der Reihe nach werden geprüft: Kennung, RX-Frequenz und -Betriebsart, RX-Audio, Lesen der Menüs und jede TX-Betriebsart (Sprache: 1-kHz-Ton für 3 s, höchstens 5 s; CW: „TEST“, höchstens 10 s; FT8/FT4: ein Zeitfenster). Nach jedem TX muss das Gerät innerhalb von 2 s wieder auf RX sein. Überschreitet ein TX die Leistungs- oder SWR-Grenze, wird er abgebrochen und die übrigen entfallen. **Stopp** (oder das Abmelden vom Panel) bricht den Test sofort ab.
+6. Mit einem **vollständigen** Bericht ohne Fehler drückst du **Bestätigen**. Nur die bestätigten Betriebsarten stehen remote zur Verfügung.
+
+Zustände der Karte:
+
+| Zustand | Bedeutung |
+|---|---|
+| Bestätigt | Es gibt einen bestätigten Preflight und die Konfiguration hat sich nicht geändert. Nur die bestandenen Betriebsarten sind erlaubt. |
+| Ohne Preflight (Warnung) | Ein Funkgerät, das bei der Installation dieser Version schon existierte: Es bleibt mit Warnung verfügbar, bis du es bestätigst oder seine Konfiguration änderst. |
+| Ausstehend | Ein neues Funkgerät: Es wird remote erst nach einem bestätigten Preflight angeboten. |
+| Konfiguration geändert | Verbindung, Modell oder gemeinsame Ressourcen haben sich geändert: Führe den Preflight erneut aus. Eine geänderte Nennleistung macht ihn nicht ungültig. |
+
+Die Berichte (die letzten 20 je Funkgerät) bleiben nur auf diesem PC, in `preflight/` in der Konfiguration des Agenten. **JSON** und **Markdown** laden sie in deinen Browser herunter; nichts wird nach außen gesendet. Preflight-Sendungen werden als `preflight-tx-start`/`preflight-tx-end` ohne Operator protokolliert.
+
 ## Administrative Identitäten und Audit
 
 Die Erstkonfiguration des Agenten erzeugt `remote-agent-identity.pem` mit einem privaten P-256-Schlüssel und einem selbstsignierten Zertifikat. Beim Aktivieren des Multioperator-Modus wird diese Identität wiederverwendet. Das Erneuern des Zertifikats oder das Ändern der IP behält den Fingerabdruck des öffentlichen Schlüssels bei. Eine Multioperator-Installation, die ihre Identität verliert, muss sie aus ihrer geschützten Sicherung wiederherstellen.

@@ -35,6 +35,11 @@
     TX_CONFIRMATIONS_MISSING: "Para activar la TX hay que marcar las confirmaciones de límite de tiempo de TX y de accesos remotos.",
     TX_INTERLOCK_REQUIRED: "Esta radio comparte antena o amplificador: hay que confirmar el bloqueo físico.",
     RADIO_NOT_FOUND: "La radio no existe en esta estación.",
+    PREFLIGHT_TX_NOT_ENABLED: "Activa antes la TX de esta radio.",
+    PREFLIGHT_BUSY: "La radio está en uso, transmitiendo o sin recepción confirmada.",
+    PREFLIGHT_RUNNING: "Ya hay un preflight en marcha en esta radio.",
+    PREFLIGHT_RUN_INVALID: "Revisa la frecuencia (dentro de banda), los límites, los modos, el indicativo y las dos declaraciones.",
+    PREFLIGHT_NOT_VALIDATABLE: "Solo se valida un informe completo y sin fallos.",
     PIN_LOCKED: "Demasiados PIN incorrectos: espera 15 minutos.",
     LOCAL_LOGIN_FAILED: "Credenciales incorrectas o cuenta bloqueada.",
     LOCAL_LOGIN_BUSY: "Hay otra comprobación en curso. Inténtalo de nuevo.",
@@ -226,7 +231,7 @@
         state.hidden = true;
         const edit = el("button", "Configurar", { type: "button", "aria-label": "Configurar " + radioId });
         edit.addEventListener("click", () => selectRadio(station.id, radioId, connection));
-        row.append(description, state, edit, txPanel(station.id, radioId, txByRadio.get(radioId)));
+        row.append(description, state, edit, txPanel(station.id, radioId, txByRadio.get(radioId)), preflightPanel(radioId));
         radios.append(row);
       }
       stationSelect.append(el("option", station.name, { value: station.id, translate: "no" }));
@@ -320,6 +325,102 @@
       await refresh();
       status("Recursos guardados. La TX de las radios cuyo grupo ha cambiado queda desactivada: confírmala de nuevo.");
     }, undefined, alert), alert);
+    return panel;
+  }
+
+  // The «Preflight» of a radio: RX and every TX mode tested through the remote path, with the owner present. Both
+  // declarations start unticked on every run. Reports stay on this PC; JSON/Markdown are downloads for the owner only.
+  const PREFLIGHT_STATES = {
+    validated: "Validada", legacy: "Sin preflight (aviso): sigue disponible hasta que la valides",
+    pending: "Pendiente: no se ofrece en remoto hasta validar un preflight", stale: "Configuración cambiada: vuelve a pasar el preflight"
+  };
+  const PREFLIGHT_MODES = { voice: "Voz (tono 1 kHz, 3 s)", cw: "CW (TEST)", ft8: "FT8 (DE indicativo)", ft4: "FT4 (DE indicativo)" };
+  const OUTCOMES = { complete: "completo", failed: "con fallos", cancelled: "cancelado", interrupted: "interrumpido" };
+  function preflightPanel(radioId) {
+    const panel = el("fieldset", undefined, { class: "admin-radio-roles" });
+    panel.append(el("legend", "Preflight"));
+    const state = el("p", "Cargando…", { role: "status" });
+    const progress = el("p", undefined, { role: "status", "aria-live": "polite" });
+    const alert = el("p", undefined, { role: "alert" });
+    alert.hidden = true;
+    const field = (label, attrs) => {
+      const id = `pf-${attrs.name}-${radioId}`;
+      const input = el("input", undefined, { id, ...attrs });
+      const row = el("div");
+      row.append(el("label", label, { for: id }), input);
+      return { row, input };
+    };
+    const freq = field("Frecuencia de la prueba (kHz)", { name: "freq", type: "number", min: "1800", max: "450000", step: "0.1" });
+    const limit = field("Límite de potencia de la prueba (W); ajusta la potencia en la propia radio", { name: "limit", type: "number", min: "0.1", max: "10000", step: "any" });
+    const swr = field("ROE máxima", { name: "swr", type: "number", min: "1.5", max: "3", step: "0.1" });
+    swr.input.value = "2";
+    const call = field("Indicativo del titular (para FT8/FT4)", { name: "call", type: "text", maxlength: "12", autocomplete: "off", spellcheck: "false" });
+    const modes = {};
+    const modeRow = el("div");
+    for (const [mode, text] of Object.entries(PREFLIGHT_MODES)) {
+      modes[mode] = el("input", undefined, { type: "checkbox", id: `pf-mode-${mode}-${radioId}` });
+      const label = el("label");
+      label.append(modes[mode], " ", text);
+      modeRow.append(label);
+    }
+    const marks = {};
+    for (const [key, text] of [["ownerPresent", "Estoy delante de la estación."], ["dummyLoad", "Hay una carga ficticia o una antena adecuada conectada a esta radio."]]) {
+      marks[key] = el("input", undefined, { type: "checkbox", id: `pf-${key}-${radioId}` });
+      const label = el("label");
+      label.append(marks[key], " ", text);
+      modeRow.append(label);
+    }
+    const reports = el("ul");
+    const start = button("Iniciar preflight", async () => {
+      await api("POST", "/api/admin/preflight/start", {
+        radioId, freqHz: Math.round(Number(freq.input.value) * 1000), powerLimitW: Number(limit.input.value), swrLimit: Number(swr.input.value),
+        modes: Object.keys(modes).filter(mode => modes[mode].checked), callsign: call.input.value.trim(),
+        ownerPresent: marks.ownerPresent.checked, dummyLoad: marks.dummyLoad.checked
+      });
+      for (const box of Object.values(marks)) box.checked = false;
+      status("Preflight en marcha.");
+      await load();
+    }, "Iniciar preflight de " + radioId, alert);
+    const stop = button("Parar", async () => { await api("POST", "/api/admin/preflight/stop", { radioId }); await load(); }, "Parar preflight de " + radioId, alert);
+    let timer = null;
+    async function load() {
+      clearTimeout(timer);
+      const view = await api("GET", "/api/admin/preflight?radioId=" + encodeURIComponent(radioId));
+      state.textContent = PREFLIGHT_STATES[view.status?.state] ?? "";
+      if (view.status?.state === "validated") state.textContent += ` · modos: ${view.status.modes.join(", ") || "ninguno"}`;
+      for (const [mode, box] of Object.entries(modes)) {
+        box.disabled = !view.state.supported.includes(mode);
+        box.title = box.disabled ? "Esta radio no admite este modo por el camino remoto (sin salida de audio o sin orden CW)." : "";
+        if (box.disabled) box.checked = false;
+      }
+      start.disabled = view.state.running;
+      stop.hidden = !view.state.running;
+      progress.textContent = view.state.running ? `En marcha: ${view.state.step ?? ""}` : "";
+      reports.replaceChildren();
+      for (const report of view.reports) {
+        const item = el("li");
+        item.append(el("span", `${report.startedAt} · ${OUTCOMES[report.outcome] ?? report.outcome}`, { translate: "no" }));
+        const base = `/api/admin/preflight/export?radioId=${encodeURIComponent(radioId)}&reportId=${encodeURIComponent(report.id)}`;
+        item.append(" ", el("a", "JSON", { href: base + "&format=json", download: "" }), " ", el("a", "Markdown", { href: base + "&format=md", download: "" }));
+        if (report.outcome === "complete") {
+          item.append(" ", button("Validar", async () => {
+            await api("POST", "/api/admin/preflight/validate", { radioId, reportId: report.id });
+            status("Radio validada para el acceso remoto con los modos que pasaron.");
+            await load();
+          }, "Validar informe " + report.startedAt, alert));
+        }
+        reports.append(item);
+      }
+      if (view.state.running) timer = setTimeout(quietLoad, 1000);
+    }
+    panel.append(state, el("p", "Prueba la recepción y cada modo de TX por el mismo camino que los operadores remotos. La potencia solo se lee: nunca se cambia desde aquí."),
+      freq.row, limit.row, swr.row, call.row, modeRow, progress, alert);
+    const actions = el("div", undefined, { class: "admin-radio-actions" });
+    actions.append(start, stop);
+    panel.append(actions, el("h4", "Informes (solo en este PC)"), reports);
+    // Background refreshes never clear the page's status line, unlike a button press.
+    function quietLoad() { load().catch(error => showAlert(alert, error.message)); }
+    quietLoad();
     return panel;
   }
 

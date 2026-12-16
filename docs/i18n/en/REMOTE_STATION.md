@@ -829,6 +829,28 @@ On later visits the browser signs in on its own. **Forget this browser** deletes
 
 Away from home, publish the station with a real certificate. A browser cannot pin the certificate the way the app does, so accept the warning only on a trusted network.
 
+## Preflight of each radio (owner present)
+
+Before a radio is offered remotely, its owner tests all of it from the local panel (`http://127.0.0.1:8789`), in the **Preflight** card of each radio. The test goes through the same path remote operators use (permission, band, power, PTT and RX confirmation), so it validates what will be used later.
+
+1. First switch on TX for the radio (**Transmission** section).
+2. Connect a dummy load or a suitable antenna and set the power **on the radio itself**: the preflight only reads power, it never changes it.
+3. Enter the frequency (inside a band), the test power limit (W), the maximum SWR (1.5 to 3; 2 by default) and the modes. FT8 and FT4 transmit "DE &lt;callsign&gt;", so they ask for your callsign.
+4. Tick "I am at the station" and the load declaration. They start unticked and are cleared after each test.
+5. Press **Start preflight**. In order, it checks: identification, RX frequency and mode, RX audio, menu reading and each TX mode (voice: 1 kHz tone for 3 s, 5 s at most; CW: "TEST", 10 s at most; FT8/FT4: one slot). After each TX the radio must be back in RX within 2 s. If a TX exceeds the power or SWR limit, it is cut and the remaining ones are skipped. **Stop** (or logging out of the panel) cuts the test at once.
+6. With a **complete** report without failures, press **Validate**. Only the validated modes become available remotely.
+
+Card states:
+
+| State | Meaning |
+|---|---|
+| Validated | There is a validated preflight and the configuration has not changed. Only the modes that passed are allowed. |
+| No preflight (warning) | A radio that already existed when this version was installed: it stays available, with a warning, until you validate it or change its configuration. |
+| Pending | A new radio: it is not offered remotely until a preflight is validated. |
+| Configuration changed | The connection, the model or the shared resources changed: run the preflight again. Changing the rated power does not invalidate it. |
+
+Reports (the last 20 per radio) are kept only on this PC, in `preflight/` inside the agent configuration. **JSON** and **Markdown** download them to your browser; nothing is sent out. Preflight transmissions are logged as `preflight-tx-start`/`preflight-tx-end`, without an operator.
+
 ## Administrative identities and audit
 
 The agent's initial configuration generates `remote-agent-identity.pem`, with a P-256 private key and a self-signed certificate. Enabling multi-operator mode reuses that identity. Renewing the certificate or changing the IP keeps the public key fingerprint. A multi-operator installation that loses its identity must recover it from its protected backup.

@@ -813,6 +813,28 @@ Lors des visites suivantes, le navigateur se connecte seul. **Oublier ce navigat
 
 En dehors de chez vous, publiez la station avec un vrai certificat. Un navigateur ne peut pas épingler le certificat comme le fait l'application ; n'acceptez donc l'avertissement que sur un réseau de confiance.
 
+## Preflight de chaque radio (titulaire présent)
+
+Avant de proposer une radio à distance, son titulaire la teste entièrement depuis le panneau local (`http://127.0.0.1:8789`), dans la carte **Preflight** de chaque radio. Le test passe par le même chemin que les opérateurs distants (permission, bande, puissance, PTT et confirmation de RX) : il valide donc ce qui servira ensuite.
+
+1. Active d'abord la TX de la radio (section **Émission**).
+2. Branche une charge fictive ou une antenne adaptée et règle la puissance **sur la radio elle-même** : le preflight lit seulement la puissance, il ne la change jamais.
+3. Indique la fréquence (dans une bande), la limite de puissance du test (W), le ROS maximal (1,5 à 3 ; 2 par défaut) et les modes. FT8 et FT4 émettent « DE &lt;indicatif&gt; » et demandent donc ton indicatif.
+4. Coche « Je suis devant la station » et la déclaration de la charge. Elles ne sont jamais pré-cochées et se décochent après chaque test.
+5. Appuie sur **Lancer le preflight**. Dans l'ordre, il vérifie : identification, fréquence et mode de RX, audio de RX, lecture des menus et chaque mode de TX (voix : tonalité de 1 kHz pendant 3 s, 5 s au plus ; CW : « TEST », 10 s au plus ; FT8/FT4 : une période). Après chaque TX, la radio doit revenir en RX en 2 s. Si une TX dépasse la limite de puissance ou de ROS, elle est coupée et les autres ne sont pas faites. **Arrêter** (ou se déconnecter du panneau) coupe le test immédiatement.
+6. Avec un rapport **complet** et sans échec, appuie sur **Valider**. Seuls les modes validés sont disponibles à distance.
+
+États de la carte :
+
+| État | Signification |
+|---|---|
+| Validée | Il existe un preflight validé et la configuration n'a pas changé. Seuls les modes réussis sont permis. |
+| Sans preflight (avertissement) | Radio qui existait déjà à l'installation de cette version : elle reste disponible, avec un avertissement, jusqu'à ce que tu la valides ou changes sa configuration. |
+| En attente | Radio nouvelle : elle n'est pas proposée à distance avant la validation d'un preflight. |
+| Configuration modifiée | La connexion, le modèle ou les ressources partagées ont changé : refais le preflight. Changer la puissance nominale ne l'invalide pas. |
+
+Les rapports (les 20 derniers par radio) restent uniquement sur ce PC, dans `preflight/` dans la configuration de l'agent. **JSON** et **Markdown** les téléchargent dans ton navigateur ; rien n'est envoyé à l'extérieur. Les émissions du preflight sont journalisées comme `preflight-tx-start`/`preflight-tx-end`, sans opérateur.
+
 ## Identités administratives et audit
 
 La configuration initiale de l'agent génère `remote-agent-identity.pem`, avec une clé privée P-256 et un certificat auto-signé. L'activation du mode multi-opérateur réutilise cette identité. Renouveler le certificat ou changer l'IP conserve l'empreinte de la clé publique. Une installation multi-opérateur qui perd son identité doit la récupérer depuis sa sauvegarde protégée.
