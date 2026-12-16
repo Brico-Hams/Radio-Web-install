@@ -20,6 +20,7 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.webkit.GeolocationPermissions
+import android.webkit.JsResult
 import android.webkit.PermissionRequest
 import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
@@ -596,6 +597,9 @@ class RemoteShackActivity : LocalizedActivity() {
 
             override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) =
                 callback.invoke(origin, false, false)
+
+            override fun onJsConfirm(view: WebView, url: String?, message: String?, result: JsResult) =
+                WebConfirm.show(this@RemoteShackActivity, message, result)
         }
     }
 

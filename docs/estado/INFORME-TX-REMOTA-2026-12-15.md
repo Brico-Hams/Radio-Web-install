@@ -137,4 +137,5 @@ Encargo del propietario: «Activar los menús de todas las radios soportadas».
   - filas Kenwood con tabla ambigua.
 - Las reglas de exclusión ahora comparan sin distinguir mayúsculas (el TS-890/TS-990 escribe «Baud Rate», «Automatic Power Off»).
 - La consola web pide confirmación antes de escribir un ajuste marcado «sin comprobar en esta radio». Cada escritura sigue con copia previa, relectura y restauración si no coincide, y se rechaza durante la TX.
-- Pendiente: la app Android no muestra todavía esa confirmación, y nada de esto se ha probado en una radio real.
+- La app Android muestra la consola en un WebView: `WebConfirm` convierte esa confirmación en un diálogo nativo (Aceptar escribe; Cancelar, atrás o la actividad cerrada no escriben), en la consola remota y en la estación remota.
+- Pendiente: nada de esto se ha probado en una radio real.
