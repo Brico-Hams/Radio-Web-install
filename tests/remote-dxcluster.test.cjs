@@ -256,6 +256,6 @@ test("console wiring: tab, script, static route, freq-only tuning and registrati
   assert.doesNotMatch(read("remote-dxcluster-ui.js"), /(?:fetch|api)\(\s*[`"']\//);
   for (const name of ["package.json", ".github/workflows/remote-station.yml"]) assert.match(read(name), /tests\/remote-dxcluster\.test\.cjs/, name);
   assert.match(read("package.json"), /node --check remote-dxcluster\.cjs && node --check remote-dxcluster-ui\.js/);
-  assert.match(read("scripts/build-installers.sh"), /remote-dxcluster\.cjs/);
-  assert.match(read("scripts/build-installers.sh"), /remote-dxcluster-ui\.js/);
+  assert.match((read("scripts/build-installers.sh") + read("scripts/stage-app.sh")), /remote-dxcluster\.cjs/);
+  assert.match((read("scripts/build-installers.sh") + read("scripts/stage-app.sh")), /remote-dxcluster-ui\.js/);
 });

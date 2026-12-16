@@ -84,7 +84,7 @@ test("appearance is delivered on all application and generated help surfaces", (
   for (const file of ALLOWED_FILES.filter(name => /^ayuda-.+\.html$/.test(name))) {
     assert(read(file).includes('<script src="appearance.js" defer></script>'), file);
   }
-  assert(read("scripts/build-installers.sh").includes("app.js appearance.js ui-i18n.js"));
+  assert((read("scripts/build-installers.sh") + read("scripts/stage-app.sh")).includes("app.js appearance.js ui-i18n.js"));
 });
 
 test("documentacion auxiliar actual ofrece cuatro idiomas y referencias locales existentes", () => {
@@ -253,7 +253,7 @@ test("el logotipo conserva exactamente el PNG original de Bricohams Studio", () 
     "0e1bec16953129cfc9c946d24e56347ddfb38878137ba43c7e84729acf811c87");
   assert.match(read("app.js"), /class="brand-logo" src="bricohams-logo\.png" alt="Bricohams" width="1200" height="446"/);
   assert.match(read("styles.css"), /\.brand-logo\{[^}]*max-width:100%;height:auto/);
-  assert.match(read("scripts/build-installers.sh"), /bricohams-logo\.png/);
+  assert.match((read("scripts/build-installers.sh") + read("scripts/stage-app.sh")), /bricohams-logo\.png/);
   assert.match(read("installers/linux/radicodex.desktop"), /Icon=.*bricohams-logo\.png/);
   assert.equal(fs.existsSync(path.join(root, "bricohams-logo.svg")), false);
 });

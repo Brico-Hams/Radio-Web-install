@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- RadiCodex desktop client as MSIX. scripts/build-msix.ps1 fills __VERSION__ and __PUBLISHER__ (the signing
+     certificate's subject). node.exe runs launch.cjs; the working directory of a packaged app is not the package
+     folder, so the launcher is found from node.exe's own path. -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap uap10 rescap">
+  <Identity Name="BricoHams.RadiCodex" Publisher="__PUBLISHER__" Version="__VERSION__" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>RadiCodex</DisplayName>
+    <PublisherDisplayName>BricoHams</PublisherDisplayName>
+    <Logo>assets\StoreLogo.png</Logo>
+    <Description>RadiCodex de BricoHams: programación de radios y cliente de estación remota.</Description>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="es-es" />
+  </Resources>
+  <Applications>
+    <Application Id="RadiCodex" Executable="runtime\node.exe" EntryPoint="Windows.FullTrustApplication"
+                 uap10:Parameters="-e &quot;require(require('path').join(require('path').dirname(process.execPath),'..','launch.cjs'))&quot;">
+      <uap:VisualElements DisplayName="RadiCodex" Description="RadiCodex de BricoHams - RADIOAFICIÓN · HAZLO TÚ MISMO"
+                          BackgroundColor="transparent" Square150x150Logo="assets\Square150x150Logo.png"
+                          Square44x44Logo="assets\Square44x44Logo.png" />
+    </Application>
+  </Applications>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

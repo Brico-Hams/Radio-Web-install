@@ -140,7 +140,7 @@ test("el generador escapa HTML y codigo, renderiza tablas y rechaza enlaces ejec
 test("las imagenes de las guias son locales y llegan a servidor, Pages e instaladores", async () => {
   const images = helpImages();
   assert.ok(images.length >= 12, images.join());
-  const installer = read("scripts/build-installers.sh");
+  const installer = (read("scripts/build-installers.sh") + read("scripts/stage-app.sh"));
   assert.ok(installer.includes('cp "$root"/docs/atlas/*.jpg "$root"/docs/atlas/*.svg'));
   for (const image of images) {
     assert.ok(ALLOWED_FILES.includes(image), `no servida: ${image}`);
@@ -306,7 +306,7 @@ test("Android documenta las funciones reales, permisos y limites de la APK", () 
       assert(value.includes(marker), `${name}: ${marker}`);
     }
   }
-  assert(read("scripts/build-installers.sh").includes("ayuda-android.html"));
+  assert((read("scripts/build-installers.sh") + read("scripts/stage-app.sh")).includes("ayuda-android.html"));
 });
 
 test("la auditoria conserva limites fisicos, snapshots distintos y presupuesto RAM real", () => {
@@ -350,7 +350,7 @@ test("la revision de entrega mantiene cada peticion y distingue objetivos de cap
 
 test("ayuda, instaladores y paginas estaticas incluyen todas las guias sin exponer fuentes arbitrarias", async () => {
   const help = read("ayuda.html");
-  const installer = read("scripts/build-installers.sh");
+  const installer = (read("scripts/build-installers.sh") + read("scripts/stage-app.sh"));
   for (const file of Object.values(pages)) {
     assert.ok(help.includes(`href="${file}"`), `entrada ausente: ${file}`);
     assert.ok(installer.includes(file), `instalador omite ${file}`);
@@ -502,7 +502,7 @@ test("los centros de ayuda y los indices conservan idioma, consultas y anclas si
 });
 
 test("el servidor y todos los instaladores sirven los cuatro centros completos de ayuda", async () => {
-  const installer = read("scripts/build-installers.sh");
+  const installer = (read("scripts/build-installers.sh") + read("scripts/stage-app.sh"));
   const server = createServer({}, {});
   server.listen(0, "127.0.0.1");
   await once(server, "listening");

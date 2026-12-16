@@ -199,8 +199,8 @@ test("registration: the module, tables and tests are listed where the repo lists
   const pkg = read("package.json");
   assert.match(pkg, /tests\/remote-digital\.test\.cjs/);
   assert.match(pkg, /node --check remote-digital\.js/);
-  assert.match(read("scripts/build-installers.sh"), /remote-digital\.js/);
-  assert.match(read("scripts/build-installers.sh"), /digital-code-tables\.json/);
+  assert.match((read("scripts/build-installers.sh") + read("scripts/stage-app.sh")), /remote-digital\.js/);
+  assert.match((read("scripts/build-installers.sh") + read("scripts/stage-app.sh")), /digital-code-tables\.json/);
   assert.match(read("scripts/export-project.cjs"), /digital-code-tables/);
   assert.match(read(".github/workflows/remote-station.yml"), /digital-code-tables\.json/);
   assert.match(read(".github/workflows/remote-station.yml"), /remote-digital\.test\.cjs/);

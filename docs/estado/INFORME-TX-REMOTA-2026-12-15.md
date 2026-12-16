@@ -139,3 +139,17 @@ Encargo del propietario: «Activar los menús de todas las radios soportadas».
 - La consola web pide confirmación antes de escribir un ajuste marcado «sin comprobar en esta radio». Cada escritura sigue con copia previa, relectura y restauración si no coincide, y se rechaza durante la TX.
 - La app Android muestra la consola en un WebView: `WebConfirm` convierte esa confirmación en un diálogo nativo (Aceptar escribe; Cancelar, atrás o la actividad cerrada no escriben), en la consola remota y en la estación remota.
 - Pendiente: nada de esto se ha probado en una radio real.
+
+## 16-12: cliente de Windows en MSIX
+
+- `scripts/build-msix.ps1` empaqueta el cliente de escritorio, es decir, el mismo contenido que el ZIP de Windows: la app montada por `scripts/stage-app.sh` (ahora compartido con `build-installers.sh`) y Node.js comprobado con `SHASUMS256.txt` de nodejs.org.
+- Requisitos: Windows SDK (`makeappx`, `signtool`) y Git Bash.
+- Uso: `pwsh scripts/build-msix.ps1 -Version v0.10.0 -NodeVersion 22.24.0 [-CertThumbprint <huella> | -DevCert]`.
+- Funcionamiento: el menú Inicio abre `runtime\node.exe`, que ejecuta `launch.cjs`. El lanzador arranca el servidor local oculto en 127.0.0.1:8787 (si no estaba ya en marcha) y abre el navegador, igual que `Start.ps1`.
+- Firma:
+  - `-DevCert` crea (o reutiliza) un certificado de prueba «CN=BricoHams RadiCodex Dev» en el almacén del usuario y exporta su parte pública `.cer`.
+  - Windows solo instala el MSIX si ese `.cer` está en «Personas de confianza» del equipo, lo que requiere administrador.
+  - Para publicar hace falta un certificado de firma de código real; su sujeto pasa a ser el Publisher del paquete.
+- Comprobado el 16-12 (Node 22.24.0, 41,7 MB): el paquete se desempaqueta con todos los archivos y lleva la firma de prueba. El lanzador, ejecutado desde `C:\Windows\System32` con los mismos parámetros que el manifiesto, levanta el servidor (HTTP 200).
+- Sin comprobar: la instalación real del MSIX.
+- CI: la publicación sigue generando solo el ZIP. El MSIX no se añade al flujo hasta tener un certificado de firma, porque un MSIX sin firmar no se instala.

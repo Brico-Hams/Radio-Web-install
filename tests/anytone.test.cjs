@@ -114,7 +114,7 @@ test("AnyTone se incluye en sitio e instaladores sin habilitar protocolos USB in
   const read = name => fs.readFileSync(path.join(__dirname, "..", name), "utf8");
   for (const file of ["anytone.html", "anytone-core.js", "anytone-ui.js", "ayuda-anytone.html"]) {
     assert.ok(ALLOWED_FILES.includes(file));
-    assert.ok(read("scripts/build-installers.sh").includes(file));
+    assert.ok((read("scripts/build-installers.sh") + read("scripts/stage-app.sh")).includes(file));
   }
   assert.match(read("app.js"), /nav\("anytone"/);
   assert.match(read("anytone.html"), /NO son un archivo RDT/);
