@@ -210,7 +210,9 @@ const exMenus = new Map();
 function loadExMenu(file) {
   if (!exMenus.has(file)) {
     const data = JSON.parse(fs.readFileSync(path.join(__dirname, file), "utf8"));
-    if (data.format !== "radicodex-yaesu-ex-menu" || data.version !== 1 || !Array.isArray(data.items)) throw new Error(`EX menu ${file} not recognized`);
+    // Kenwood maps (TS-890S/TS-990S) answer and set "EX<P1P2P3> <P5>": their file names the space as valueSeparator.
+    const known = data.format === "radicodex-yaesu-ex-menu" || (data.format === "radicodex-kenwood-ex-menu" && data.valueSeparator === " ");
+    if (!known || data.version !== 1 || !Array.isArray(data.items)) throw new Error(`EX menu ${file} not recognized`);
     exMenus.set(file, data);
   }
   return exMenus.get(file);
@@ -218,12 +220,12 @@ function loadExMenu(file) {
 
 // One EX menu map to settings. `verified: false` (maps generated from a CAT manual, no bench check yet) writes only
 // rx/tx items whose sourced range fits the digit count; every write is still backed up, read back and restored.
-function exMenuSettings(menu, rules, { source, verified }) {
+function exMenuSettings(menu, rules, { source, verified, separator = "" }) {
   return menu.map(item => {
     const key = `EX${item.p1}${item.p2}${item.p3}`;
     const base = {
       id: `ex-${item.p1}${item.p2}${item.p3}`, label: item.name, group: item.group, type: item.options ? "enum" : item.kind,
-      digits: item.digits, read: `${key};`, write: `${key}<value>;`, source, risk: "low", writable: false, readOnlyReason: null,
+      digits: item.digits, read: `${key};`, write: `${key}${separator}<value>;`, source, risk: "low", writable: false, readOnlyReason: null,
       ...(verified && rules.ftx1Classes && rules.ftx1Classes[key] ? { class: rules.ftx1Classes[key] }
         : verified ? {} : { class: classifyLabel(item.name, rules, { exclusion: Boolean(classifyExclusion(item.name, rules, key)) }) })
     };
@@ -282,7 +284,10 @@ function exMenuKeyDigits(family, rules = loadRules()) {
 function exMenuMatchers(family, rules = loadRules()) {
   const digits = isExMenuFamily(family, rules) ? exMenuKeyDigits(family, rules) : null;
   if (!digits) return null;
-  return { readLine: new RegExp(`^W EX\\d{${digits}}; ;$`), raw: digits === 6 ? EX_RAW_MATCHER : new RegExp(`^EX\\d{${digits}}(?:[+-]?\\d{1,5})?$`) };
+  const file = rules.families[family]?.exMenu;
+  const kenwood = file && loadExMenu(file).valueSeparator === " ";
+  const raw = digits === 6 ? EX_RAW_MATCHER : kenwood ? new RegExp(`^EX\\d{${digits}}(?: \\d{3})?$`) : new RegExp(`^EX\\d{${digits}}(?:[+-]?\\d{1,5})?$`);
+  return { readLine: new RegExp(`^W EX\\d{${digits}}; ;$`), raw };
 }
 
 function parseOpts(text) {
@@ -326,7 +331,7 @@ function familySettingsRaw(family, rules) {
   if (!def) return [];
   if (def.exMenu) {
     const menu = loadExMenu(def.exMenu);
-    return [...exMenuSettings(menu.items, rules, { source: menu.source, verified: false }), ...(def.extends ? familySettingsRaw(def.extends, rules) : [])];
+    return [...exMenuSettings(menu.items, rules, { source: menu.source, verified: false, separator: menu.valueSeparator || "" }), ...(def.extends ? familySettingsRaw(def.extends, rules) : [])];
   }
   if (def.civSettings) return civSettings(def, rules);
   return (def.settings || []).map(entry => ({
@@ -400,7 +405,9 @@ function parseReply(setting, reply) {
   if (text === "?;" || text === "?") return null;
   const key = setting.read.slice(2, -1);
   if (!EX_ANSWER.test(text) || !/^\d+$/.test(key) || !text.startsWith(`EX${key}`)) throw new Error("Unexpected EX reply.");
-  return text.slice(2 + key.length, -1);
+  const value = text.slice(2 + key.length, -1);
+  // Kenwood: "EX00008 001;" (P4 is always a space in the answer).
+  return setting.write && setting.write.startsWith(`EX${key} `) ? value.replace(/^ /, "") : value;
 }
 
 const EX_CODEC = {

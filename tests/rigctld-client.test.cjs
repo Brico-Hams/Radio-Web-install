@@ -29,11 +29,11 @@ async function fakeRig() {
   return rig;
 }
 
-async function setup(t, { tx = false } = {}) {
+async function setup(t, { tx = false, matchers = [EX_RAW_MATCHER] } = {}) {
   const rig = await fakeRig();
   const state = { tx };
   const client = new RigctldClient({
-    port: rig.port, reconnectMs: 50, rawMatchers: [EX_RAW_MATCHER], isTransmitting: () => state.tx,
+    port: rig.port, reconnectMs: 50, rawMatchers: matchers, isTransmitting: () => state.tx,
     authorize: line => { if (!RECEIVE_LINE.test(line)) throw new Error("gate closed"); }
   });
   const connected = new Promise(resolve => client.once("connect", resolve));
@@ -51,6 +51,16 @@ test("settings path accepts the approved EX write and hamlib level without the g
   await client.sendSetting("L AF 0.3", { approved: "L AF 0.3" });
   await client.sendSetting("U NR 1", { approved: "U NR 1" });
   assert.deepEqual(rig.log, ["W EX010101+1; 0", "L AF 0.3", "U NR 1"]);
+});
+
+test("a Kenwood EX set (with a space) goes to rigctld as \\0x bytes; rigctld would split the plain form", async t => {
+  const { rig, client } = await setup(t, { matchers: [/^EX\d{5}(?: \d{3})?$/] });
+  await client.sendSetting("EX00404 001", { approved: "EX00404 001" });
+  assert.deepEqual(rig.log, ["W \\0x45\\0x58\\0x30\\0x30\\0x34\\0x30\\0x34\\0x20\\0x30\\0x30\\0x31\\0x3b 0"]);
+  // P4 = 9 resets the item to its default: the Kenwood matcher never lets it through.
+  await refused(client.sendSetting("EX004049", { approved: "EX004049" }));
+  assert.equal(isSettingsLine("EX00404 01", "EX00404 01"), false);
+  assert.equal(rig.log.length, 1);
 });
 
 test("settings path refuses any line other than the approved one", async t => {

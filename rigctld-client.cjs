@@ -53,9 +53,16 @@ const POWER_SHAPE = /^(?:PC[12]\d{3}|L RFPOWER (?:0(?:\.\d{1,2})?|1(?:\.0{1,2})?
 // PTT/TX/MX/VX/BI/KY/AC/PS0 CAT writes, radio VOX/MOX/BK-IN/QSK/tuner/tune switches, RF power (Task 5) and tune.
 const KEYING_DENY = /^(?:T [^0]|G |L RFPOWER|U (?:VOX|MOX|TUNER|TUNE|FBKIN|SBKIN|BKIN|QSK|TUNER) [^0]|(?:W )?(?:TX[0-9]|MX\d|VX\d|BI\d|KY\d|AC\d{2}\d|PC\d|PS\d|VOX|MOX|QSK|TUNE|TUNER)(?:[;\d+-]|$))/i;
 // QMX menu set (qmx-menu.cjs): MM<index path>=<value>, no spaces and no ";".
-const SETTING_SHAPE = /^(?:L [A-Z0-9_]+ -?\d+(?:\.\d+)?|U [A-Z0-9_]+ [01]|EX\d{3,6}(?:[+-]?\d{1,5})?|MM\d{1,2}(?:\|\d{1,2}){0,3}=[!-:<-~]{1,16})$/;
+const SETTING_SHAPE = /^(?:L [A-Z0-9_]+ -?\d+(?:\.\d+)?|U [A-Z0-9_]+ [01]|EX\d{3,6}(?:[+-]?\d{1,5})?|EX\d{5} \d{3}|MM\d{1,2}(?:\|\d{1,2}){0,3}=[!-:<-~]{1,16})$/;
 
 // True only for the exact command the codec built for an authorised item, and never for a keying line.
+// rigctld splits "W" arguments on spaces: "W EX00001 002; 0" would send "EX00001" with no ";" (checked with Hamlib
+// 4.7.2). A line with a space (Kenwood EX set) goes as "\0xNN" bytes, which rigctld sends exactly.
+function rawArgument(line) {
+  if (!line.includes(" ")) return `${line};`;
+  return [...`${line};`].map(char => `\\0x${char.charCodeAt(0).toString(16).padStart(2, "0")}`).join("");
+}
+
 function isSettingsLine(line, approved) {
   if (typeof line !== "string" || typeof approved !== "string" || line !== approved) return false;
   if (!SETTING_SHAPE.test(line) || KEYING_DENY.test(line.trim())) return false;
@@ -514,7 +521,7 @@ class RigctldClient extends EventEmitter {
     const guard = () => { if (this.isTransmitting() !== false) throw refused(); };
     if (/^(?:EX|MM)/.test(line)) {
       if (!this.rawMatchers.some(matcher => matcher.test(line))) return Promise.reject(refused());
-      return this.send(`W ${line}; 0`, { raw: true, timeoutMs, idleMs, guard, settings: true });
+      return this.send(`W ${rawArgument(line)} 0`, { raw: true, timeoutMs, idleMs, guard, settings: true });
     }
     return this.send(line, { timeoutMs, guard, settings: true });
   }
