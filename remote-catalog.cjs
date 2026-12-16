@@ -56,6 +56,11 @@ function validateCat(cat, fail) {
     if (cat.firmware !== "VN" || Object.keys(cat).length !== 2) fail("cat QMX solo admite la consulta VN");
     return;
   }
+  // QCX: only the QM menu (qcx-menu.cjs); the QDX shares the profile and answers "?;" to it.
+  if (cat.protocol === "qcx") {
+    if (Object.keys(cat).length !== 1) fail("cat QCX solo admite el protocolo");
+    return;
+  }
   if (cat.protocol !== "yaesu") fail("cat.protocol debe ser \"yaesu\"");
   const command = (value, name) => { if (typeof value !== "string" || !CAT_COMMAND.test(value)) fail(`cat.${name} no valido`); };
   if (cat.tuner !== undefined) {

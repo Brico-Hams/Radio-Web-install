@@ -52,8 +52,8 @@ const POWER_SHAPE = /^(?:PC[12]\d{3}|L RFPOWER (?:0(?:\.\d{1,2})?|1(?:\.0{1,2})?
 // Keying mnemonics never allowed on the settings path, with or without the `W ` prefix and trailing `;`:
 // PTT/TX/MX/VX/BI/KY/AC/PS0 CAT writes, radio VOX/MOX/BK-IN/QSK/tuner/tune switches, RF power (Task 5) and tune.
 const KEYING_DENY = /^(?:T [^0]|G |L RFPOWER|U (?:VOX|MOX|TUNER|TUNE|FBKIN|SBKIN|BKIN|QSK|TUNER) [^0]|(?:W )?(?:TX[0-9]|MX\d|VX\d|BI\d|KY\d|AC\d{2}\d|PC\d|PS\d|VOX|MOX|QSK|TUNE|TUNER)(?:[;\d+-]|$))/i;
-// QMX menu set (qmx-menu.cjs): MM<index path>=<value>, no spaces and no ";".
-const SETTING_SHAPE = /^(?:L [A-Z0-9_]+ -?\d+(?:\.\d+)?|U [A-Z0-9_]+ [01]|EX\d{3,6}(?:[+-]?\d{1,5})?|EX\d{5} \d{3}|MM\d{1,2}(?:\|\d{1,2}){0,3}=[!-:<-~]{1,16})$/;
+// QMX menu set (qmx-menu.cjs): MM<index path>=<value>, no spaces and no ";". QCX menu set (qcx-menu.cjs): QMm.ss<list index>.
+const SETTING_SHAPE = /^(?:L [A-Z0-9_]+ -?\d+(?:\.\d+)?|U [A-Z0-9_]+ [01]|EX\d{3,6}(?:[+-]?\d{1,5})?|EX\d{5} \d{3}|MM\d{1,2}(?:\|\d{1,2}){0,3}=[!-:<-~]{1,16}|QM\d\.\d{2}\d{1,2})$/;
 
 // True only for the exact command the codec built for an authorised item, and never for a keying line.
 // rigctld splits "W" arguments on spaces: "W EX00001 002; 0" would send "EX00001" with no ";" (checked with Hamlib

@@ -13,6 +13,7 @@ const { SmartSdrRigClient } = require("./smartsdr-core.cjs");
 const { catAllowList, TUNER_KINDS } = require("./remote-catalog.cjs");
 const radioSettings = require("./radio-settings.cjs");
 const qmxMenu = require("./qmx-menu.cjs");
+const qcxMenu = require("./qcx-menu.cjs");
 const remoteTls = require("./remote-tls.cjs");
 const remoteWs = require("./remote-ws.cjs");
 const remoteAudio = require("./remote-audio.cjs");
@@ -507,7 +508,7 @@ function createRemoteAgent(options = {}) {
   const canSetMode = options.radio?.setMode !== false && options.radio?.nativeProtocol !== "quansheng-cat";
   const canReadMode = options.radio?.getMode !== false && options.radio?.nativeProtocol !== "quansheng-cat";
   const profileCat = options.radioCat || null;
-  const cat = profileCat?.protocol === "qmx" ? null : profileCat;
+  const cat = ["qmx", "qcx"].includes(profileCat?.protocol) ? null : profileCat;
   const swrLimit = options.swrLimit ?? config.swrLimit ?? 3;
   const swrRawLimit = options.swrRawLimit ?? config.swrRawLimit ?? cat?.swrRawLimit ?? 100;
   const meterMs = options.meterMs ?? 400;
@@ -606,9 +607,15 @@ function createRemoteAgent(options = {}) {
   const exMenuLive = () => radioSettings.isExMenuFamily(menuFamily) && (menuFamily !== "ftx1-menu" || Boolean(cat));
   const exMatchers = radioSettings.exMenuMatchers(menuFamily);
   const isFtx1MenuRead = line => exMenuLive() && exMatchers.readLine.test(line);
-  // QMX menu manager reads (MM<path>?, MM<path>, ML<n>) only read the configuration menu.
-  const qmxLive = () => profileCat?.protocol === "qmx";
-  const isMenuRead = line => isFtx1MenuRead(line) || (qmxLive() && qmxMenu.MM_READ_LINE.test(line));
+  // Menus read from the radio itself: QMX menu manager (MM<path>?, MM<path>, ML<n>) or QCX QM (QMm?ss, QMm.ss).
+  // These reads only read the configuration menu.
+  const discovered = profileCat?.protocol === "qmx"
+    ? { family: "qmx-mm", prefix: "mm-", name: "QMX", readLine: qmxMenu.MM_READ_LINE, raw: qmxMenu.MM_RAW_MATCHER, discover: qmxMenu.discoverQmxMenu }
+    : profileCat?.protocol === "qcx"
+      ? { family: "qcx-qm", prefix: "qm-", name: "QCX", readLine: qcxMenu.QM_READ_LINE, raw: qcxMenu.QM_RAW_MATCHER, discover: qcxMenu.discoverQcxMenu }
+      : null;
+  const qmxLive = () => discovered !== null;
+  const isMenuRead = line => isFtx1MenuRead(line) || (qmxLive() && discovered.readLine.test(line));
 
   const client = options.rigClient || (radioScope === "smartsdr" && options.smartsdr
     ? new SmartSdrRigClient({
@@ -625,7 +632,7 @@ function createRemoteAgent(options = {}) {
       reconnectMs: options.reconnectMs,
       timeoutMs: options.rigTimeoutMs,
       rawAllow: catAllowList(profileCat),
-      rawMatchers: [...(exMenuLive() ? [exMatchers.raw] : []), ...(qmxLive() ? [qmxMenu.MM_RAW_MATCHER] : [])],
+      rawMatchers: [...(exMenuLive() ? [exMatchers.raw] : []), ...(qmxLive() ? [discovered.raw] : [])],
       rawIdleMs: options.rawIdleMs,
       isTransmitting: () => (client.connected ? Boolean(rig.ptt || agentTx || tune || swrTripped) : null),
       // Last check, when each command is written: in v2, only known receive commands and stops do not need the gate.
@@ -668,12 +675,12 @@ function createRemoteAgent(options = {}) {
   let keyedBeforeDrop = false;
   let startupRemoteActivity = options.remoteActivity === true;
   // Remote menu settings: only radios with a sourced CAT menu map (FTX-1) get a live service; others get the read-only model.
-  const settingsFamily = qmxLive() ? "qmx-mm" : menuFamily; // qmx-mm items come from the radio
+  const settingsFamily = qmxLive() ? discovered.family : menuFamily; // qmx-mm / qcx-qm items come from the radio
   const ftx1Live = exMenuLive;
-  // QMX: the menu is read from the radio once per CAT connection (qmx-menu.cjs); null until discovered.
+  // QMX / QCX: the menu is read from the radio once per CAT connection; null until discovered.
   let qmxItems = null;
   let qmxDiscovering = false;
-  const liveFor = id => (id === "power-w" ? Boolean(powerItem()) : id.startsWith("hl:") ? caps.detected : id.startsWith("mm-") ? qmxLive() && Array.isArray(qmxItems) : ftx1Live());
+  const liveFor = id => (id === "power-w" ? Boolean(powerItem()) : id.startsWith("hl:") ? caps.detected : qmxLive() && id.startsWith(discovered.prefix) ? Array.isArray(qmxItems) : ftx1Live());
   // RF power in watts: FTX-1 PC with the head the radio reports; other radios L RFPOWER over the declared rated watts.
   let powerRatedW = null;
   const powerContext = () => ({ pc: cat?.power === "PC", head: powerHead, ratedW: powerRatedW ?? (Number.isFinite(rigMaxW) && rigMaxW > 0 ? rigMaxW : null) });
@@ -1323,18 +1330,18 @@ function createRemoteAgent(options = {}) {
     qmxDiscovering = true;
     try {
       const query = command => {
-        if (rig.ptt || agentTx || tune || closing) throw new Error("TX or shutdown during QMX menu discovery.");
+        if (rig.ptt || agentTx || tune || closing) throw new Error(`TX or shutdown during ${discovered.name} menu discovery.`);
         return client.sendRaw(command, { read: true, timeoutMs: 800, abandon: true }).catch(error => {
           if (error.code === "rejected") return null;
           throw error;
         });
       };
-      const items = await qmxMenu.discoverQmxMenu(query);
+      const items = await discovered.discover(query);
       qmxItems = items;
-      log(`QMX: menu leido, ${items.length} ajustes (${items.filter(item => item.writable).length} editables).`);
+      log(`${discovered.name}: menu leido, ${items.length} ajustes (${items.filter(item => item.writable).length} editables).`);
     } catch (error) {
       qmxRetryAt = now() + 60000;
-      log(`QMX: no se ha podido leer el menu (${error.message}); se reintenta.`);
+      log(`${discovered.name}: no se ha podido leer el menu (${error.message}); se reintenta.`);
     } finally {
       qmxDiscovering = false;
     }

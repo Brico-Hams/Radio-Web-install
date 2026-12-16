@@ -119,6 +119,14 @@ Encargo del propietario: «Activar los menús de todas las radios soportadas».
     - 170 MAXIMUM OUTPUT POWER LIMIT y 173 TUNER DRIVEING POWER, porque sus valores cambian entre la versión D/Contest y la MP;
     - 021 MY SCREEN y 022 LEVEL INDICATOR, porque son campos de 7 bytes;
     - 075 RTTY MARK FREQUENCY, porque su numeración (1/2) es dudosa: la fila anterior del mismo manual tiene una errata y el FTDX5000 usa 0/1.
+  - QRP Labs y truSDX (16-12):
+    - **QCX/QCX+:** menú leído de la propia radio con `QM` (manual de operación fw 1.08/1.09), en `qcx-menu.cjs`.
+      - Solo se escriben elementos de lista, por índice (`QMm.ssv`). Los números no se escriben, porque la radio no da su rango.
+      - Siempre cerrados: Mensajes (2), Baliza (6), Alineación (8), Equipo de prueba (9), Semi QSK, y todo lo que caiga en las reglas generales; «RATE» incluye RIT rate.
+      - El QDX comparte el perfil `qrplabs-qcx-qdx`, no tiene `QM` (responde «?;») y su menú queda vacío.
+    - **QDX:** sus órdenes Q0–QJ (manual fw 1_10) solo duran la sesión y casi ninguna trae rango, así que no se añaden.
+    - **truSDX:** según la referencia de DL2MAN no tiene menú por CAT; solo frecuencia, modo, TX/RX y su flujo de audio. Por la misma razón, la escritura de AGC pendiente en el banco no se puede hacer por CAT.
+    - Nada de esto se ha probado en una radio real; en el banco no hay QCX ni QDX.
   - Pendiente: TS-590S/SG (sin manual local). Ninguna radio del banco es de estas familias, así que esto no se ha probado en una radio real.
 - **Tarea 8 (banco):**
   - hecho: lectura de menús del FTX-1, ajustes del QMX/QMX+ y escritura `rx` desde Android;
