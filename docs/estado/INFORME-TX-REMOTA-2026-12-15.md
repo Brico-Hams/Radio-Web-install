@@ -151,5 +151,7 @@ Encargo del propietario: «Activar los menús de todas las radios soportadas».
   - Windows solo instala el MSIX si ese `.cer` está en «Personas de confianza» del equipo, lo que requiere administrador.
   - Para publicar hace falta un certificado de firma de código real; su sujeto pasa a ser el Publisher del paquete.
 - Comprobado el 16-12 (Node 22.24.0, 41,7 MB): el paquete se desempaqueta con todos los archivos y lleva la firma de prueba. El lanzador, ejecutado desde `C:\Windows\System32` con los mismos parámetros que el manifiesto, levanta el servidor (HTTP 200).
-- Sin comprobar: la instalación real del MSIX.
+- Instalado el 16-12 con `Add-AppxPackage` (tras confiar el `.cer` en «Personas de confianza») y abierto desde el menú Inicio: servidor en 127.0.0.1:8787, HTTP 200.
+- El lanzador guarda la salida del servidor en `~/.radicodex/launcher.log`, y el servidor ahora incluye el error real cuando no arranca.
+- Problema visto y resuelto en la prueba: un archivo de diagnóstico creado antes desde una consola de administrador (integridad alta y sin permiso del usuario) impedía arrancar con `EPERM`. Se corrigió ese archivo. El riesgo existe para cualquier usuario que haya ejecutado el servidor como administrador.
 - CI: la publicación sigue generando solo el ZIP. El MSIX no se añade al flujo hasta tener un certificado de firma, porque un MSIX sin firmar no se instala.

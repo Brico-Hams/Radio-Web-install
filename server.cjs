@@ -413,6 +413,6 @@ void (async () => {
   const requestedPort = Number(portArg > 0 ? process.argv[portArg + 1] : process.env.PORT);
   const port = Number.isInteger(requestedPort) && requestedPort >= 0 && requestedPort <= 65535 && (portArg > 0 || process.env.PORT) ? requestedPort : 8787;
   server.listen(port, "127.0.0.1", () => console.log(`RadiCodex (BricoHams): http://127.0.0.1:${server.address().port} (solo equipo local)`));
-})().catch(() => { console.error("No se pudo iniciar el servidor o su diagnostico configurado."); process.exitCode = 1; });
+})().catch(error => { console.error(`No se pudo iniciar el servidor o su diagnostico configurado: ${error && error.message}`); process.exitCode = 1; });
 }
 module.exports = { createServer, ALLOWED_FILES, DESKTOP_ONLY_FILES };
