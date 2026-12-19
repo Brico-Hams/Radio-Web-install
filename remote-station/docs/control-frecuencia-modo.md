@@ -26,6 +26,23 @@ y selectores de su manual, descritos al final. IC-7300 y otros modelos rechazan
 estos flags activados. No cambia la allowlist de lectura
 de `GET /api/v1/cat`.
 
+## Perfil de escritura autorizado para FTX-1
+
+El perfil versionado [radio-settings-ftx1-write.json](../examples/radio-settings-ftx1-write.json)
+habilita frecuencia, modo y los ajustes de menú documentados (`menu_write_enabled`), sin
+habilitar ajuste de potencia ni conmutación del acoplador. Seleccionarlo en el agente instalado:
+
+```text
+--radio-settings-config remote-station/examples/radio-settings-ftx1-write.json
+````
+
+La ruta debe ser accesible desde el proceso del agente (usar ruta absoluta si se inicia
+como servicio). Reiniciar el agente tras cambiar su configuración local. No sustituir
+la configuración de otra radio con este perfil: el menú explícito es para FTX-1.
+El perfil no concede roles, no habilita PTT y no elimina los límites del catálogo,
+la validación previa ni los bloqueos durante TX. Sin seleccionar este fichero o
+establecer sus flags explícitamente, la política anterior permanece igual.
+
 ## API y consola compartida
 
 Agente y host exponen `POST /api/v1/radio-settings`, solo admin/operador:
