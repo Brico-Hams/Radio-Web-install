@@ -39,6 +39,9 @@ habilitar ajuste de potencia ni conmutación del acoplador. Seleccionarlo en el 
 La ruta debe ser accesible desde el proceso del agente (usar ruta absoluta si se inicia
 como servicio). Reiniciar el agente tras cambiar su configuración local. No sustituir
 la configuración de otra radio con este perfil: el menú explícito es para FTX-1.
+Para FT-710, FT-991A, FTDX10, FTDX101D/MP y FTDX3000 seleccionar el perfil
+[radio-settings-yaesu-write.json](../examples/radio-settings-yaesu-write.json),
+que activa frecuencia y modo según el modelo, pero no el menú específico del FTX-1.
 El perfil no concede roles, no habilita PTT y no elimina los límites del catálogo,
 la validación previa ni los bloqueos durante TX. Sin seleccionar este fichero o
 establecer sus flags explícitamente, la política anterior permanece igual.
