@@ -70,6 +70,8 @@ The app never keys the radio: you transmit, and the meter is read only while the
 | Kenwood TS-990S | pendiente de fuente | no SWR read command in the repository |
 | Kenwood TH-D75 | pendiente de fuente | no SWR read command in the repository |
 | Elecraft K3S | pendiente de fuente | no SWR read command in the repository |
+| Elecraft KX3 | pendiente de fuente | no SWR read command in the repository |
+| Elecraft KX2 | pendiente de fuente | no SWR read command in the repository |
 | Elecraft K4 | pendiente de fuente | no SWR read command in the repository |
 | FlexRadio FLEX-6400 | pendiente de fuente | no SWR read command in the repository |
 | FlexRadio FLEX-6400M | pendiente de fuente | no SWR read command in the repository |

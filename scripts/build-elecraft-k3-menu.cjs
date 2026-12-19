@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 "use strict";
-// Builds data/elecraft-k3-menu.json from Table 5 (K3 MN values) of the K3S/K3/KX3/KX2 Programmer's Reference (the PDF
+// Builds data/elecraft-{k3,kx3,kx2}-menu.json from Tables 5, 6 and 6A (MN values) of the K3S/K3/KX3/KX2 Programmer's Reference (the PDF
 // stays local, outside git). pdftotext drops the mark that flags entries readable with MP: in the content stream it is
 // the byte 0xE0 of the table font right after the entry name, so this script reads the page streams directly.
 // The reference gives no value ranges for MP and the radio does not check them, so the map is read-only.
@@ -39,37 +39,59 @@ function lines(runs) {
   return rows.map(row => row.runs.sort((a, b) => a.x - b.x).map(run => run.t).join("").replace(/\s+/g, " ").trim());
 }
 
-function parseK3Menu(pdf) {
-  const pages = pageRuns(pdf);
-  const first = pages.findIndex(runs => runs.some(run => run.t === "ALARM") && runs.some(run => run.t === "000"));
-  if (first < 0) throw new Error("Table 5 (K3 MN values) not found");
-  const items = new Map();
-  // Table 5 runs from ALARM to "Exit Menu 255" on one page (000-118; the next page is Table 6, KX3).
-  const text = lines(pages[first]);
-  const begin = text.findIndex(line => line.startsWith("ALARM"));
-  const finish = text.findIndex((line, index) => index > begin && /Exit Menu\s*255/.test(line));
-  if (begin < 0 || finish < 0) throw new Error("Table 5 bounds not found");
-  for (const line of text.slice(begin, finish + 1)) {
-    for (const [, raw, nnn] of line.matchAll(/(.+?)\s(\d{3})(?=\s|$)/g)) {
-      if (nnn === "255" || items.has(nnn)) continue;
+// Tables 5 (K3), 6 (KX3) and 6A (KX2) of the Programmer's Reference. A number with no name is unused on that radio.
+// "*" means "removed" in Table 5 but "new KX2 entry" in Table 6A.
+const TABLES = {
+  k3: { title: /^Table 5 K3 MN values/, file: "elecraft-k3-menu.json", removedMark: true },
+  kx3: { title: /^Table 6 KX3 MN values/, file: "elecraft-kx3-menu.json", removedMark: false },
+  kx2: { title: /^Table 6A KX2 MN values/, file: "elecraft-kx2-menu.json", removedMark: false }
+};
+
+function parseElecraftMenu(pdf, model = "k3") {
+  const table = TABLES[model];
+  if (!table) throw new Error(`Unknown Elecraft menu table ${model}`);
+  const page = pageRuns(pdf).map(lines).find(text => text.some(line => table.title.test(line)));
+  if (!page) throw new Error(`${model} MN table not found`);
+  const begin = page.findIndex(line => table.title.test(line));
+  const header = page.findIndex((line, index) => index > begin && /^Entry nnn/.test(line));
+  const finish = page.findIndex((line, index) => index > header && /Exit Menu\s*255/.test(line));
+  if (header < 0 || finish < 0) throw new Error(`${model} MN table bounds not found`);
+  const seen = new Set();
+  const items = [];
+  for (const line of page.slice(header + 1, finish + 1)) {
+    let last = 0;
+    for (const match of line.matchAll(/(?:^|\s)(\d{3})(?=\s|$)/g)) {
+      const raw = line.slice(last, match.index);
+      last = match.index + match[0].length;
+      const nnn = match[1];
+      if (nnn === "255") continue;
+      if (seen.has(nnn)) throw new Error(`${model}: entry ${nnn} twice`);
+      seen.add(nnn);
       const name = raw.replace(/\u00e0|\*/g, "").replace(/\s+/g, " ").trim();
-      if (!name) continue;
-      items.set(nnn, { mn: nnn, name, mp: raw.includes("\u00e0"), removed: raw.includes("*") });
+      if (name) items.push({ mn: nnn, name, mp: raw.includes("\u00e0"), removed: table.removedMark && raw.includes("*") });
     }
   }
-  const list = [...items.values()].sort((a, b) => Number(a.mn) - Number(b.mn));
-  for (let n = 0; n < list.length; n += 1) if (Number(list[n].mn) !== n) throw new Error(`Menu entry ${String(n).padStart(3, "0")} missing`);
-  return list;
+  const numbers = [...seen].map(Number).sort((a, b) => a - b);
+  numbers.forEach((n, index) => { if (n !== index) throw new Error(`${model}: entry ${String(index).padStart(3, "0")} missing`); });
+  return items.sort((a, b) => Number(a.mn) - Number(b.mn));
 }
+
+const parseK3Menu = pdf => parseElecraftMenu(pdf, "k3");
 
 if (require.main === module) {
   const [file, source] = process.argv.slice(2);
   if (!file || !source) throw new Error("usage: build-elecraft-k3-menu.cjs <reference.pdf> <source>");
-  const items = parseK3Menu(fs.readFileSync(file));
-  const out = path.join(__dirname, "..", "data", "elecraft-k3-menu.json");
-  const body = items.map(item => JSON.stringify(item)).join(",\n");
-  fs.writeFileSync(out, `{"format":"radicodex-elecraft-k3-menu","version":1,"source":${JSON.stringify(source)},"items":[\n${body}\n]}\n`);
-  console.log(`${items.length} entries, ${items.filter(item => item.mp).length} readable with MP -> ${path.relative(process.cwd(), out)}`);
+  const pdf = fs.readFileSync(file);
+  const labels = { k3: "Table 5 (K3 MN values)", kx3: "Table 6 (KX3 MN values)", kx2: "Table 6A (KX2 MN values)" };
+  for (const [model, table] of Object.entries(TABLES)) {
+    const items = parseElecraftMenu(pdf, model);
+    const out = path.join(__dirname, "..", "data", table.file);
+    const body = items.map(item => JSON.stringify(item)).join(",\n");
+    const format = model === "k3" ? "radicodex-elecraft-k3-menu" : `radicodex-elecraft-${model}-menu`;
+    const label = model === "k3" ? source : source.replace(/Table 5 \(K3 MN values\)/, labels[model]);
+    fs.writeFileSync(out, `{"format":"${format}","version":1,"source":${JSON.stringify(label)},"items":[\n${body}\n]}\n`);
+    console.log(`${model}: ${items.length} entries, ${items.filter(item => item.mp).length} readable with MP -> ${path.relative(process.cwd(), out)}`);
+  }
 }
 
-module.exports = { parseK3Menu };
+module.exports = { parseK3Menu, parseElecraftMenu, pageRuns, lines };

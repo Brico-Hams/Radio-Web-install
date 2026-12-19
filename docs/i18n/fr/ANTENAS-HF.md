@@ -70,6 +70,8 @@ L’application ne met jamais la radio en émission : c’est vous qui émettez,
 | Kenwood TS-990S | pendiente de fuente | aucune commande de lecture du ROS dans le dépôt |
 | Kenwood TH-D75 | pendiente de fuente | aucune commande de lecture du ROS dans le dépôt |
 | Elecraft K3S | pendiente de fuente | aucune commande de lecture du ROS dans le dépôt |
+| Elecraft KX3 | pendiente de fuente | aucune commande de lecture du ROS dans le dépôt |
+| Elecraft KX2 | pendiente de fuente | aucune commande de lecture du ROS dans le dépôt |
 | Elecraft K4 | pendiente de fuente | aucune commande de lecture du ROS dans le dépôt |
 | FlexRadio FLEX-6400 | pendiente de fuente | aucune commande de lecture du ROS dans le dépôt |
 | FlexRadio FLEX-6400M | pendiente de fuente | aucune commande de lecture du ROS dans le dépôt |

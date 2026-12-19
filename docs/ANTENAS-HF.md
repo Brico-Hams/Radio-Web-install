@@ -70,6 +70,8 @@ La app nunca pone la radio en transmisión: transmites tú, y solo se lee el med
 | Kenwood TS-990S | pendiente de fuente | sin comando de lectura de SWR en el repositorio |
 | Kenwood TH-D75 | pendiente de fuente | sin comando de lectura de SWR en el repositorio |
 | Elecraft K3S | pendiente de fuente | sin comando de lectura de SWR en el repositorio |
+| Elecraft KX3 | pendiente de fuente | sin comando de lectura de SWR en el repositorio |
+| Elecraft KX2 | pendiente de fuente | sin comando de lectura de SWR en el repositorio |
 | Elecraft K4 | pendiente de fuente | sin comando de lectura de SWR en el repositorio |
 | FlexRadio FLEX-6400 | pendiente de fuente | sin comando de lectura de SWR en el repositorio |
 | FlexRadio FLEX-6400M | pendiente de fuente | sin comando de lectura de SWR en el repositorio |

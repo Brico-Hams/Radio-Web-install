@@ -83,7 +83,7 @@ stage_app() {
   mkdir -p "$destination/data/kenwood-ex-menus" "$destination/data/yaesu-ex-menus"
   cp "$root"/data/kenwood-ex-menus/*.json "$destination/data/kenwood-ex-menus/"
   cp "$root"/data/yaesu-ex-menus/*.json "$destination/data/yaesu-ex-menus/"
-  cp "$root/data/elecraft-k4-menu.json" "$root/data/elecraft-k3-menu.json" "$destination/data/"
+  cp "$root/data/elecraft-k4-menu.json" "$root/data/elecraft-k3-menu.json" "$root/data/elecraft-kx3-menu.json" "$root/data/elecraft-kx2-menu.json" "$destination/data/"
   cp "$root/data/ftx-ldpc174.json" "$destination/data/ftx-ldpc174.json"
   mkdir -p "$destination/scripts"
   # Windows audio helper spawned by remote-audio.cjs.

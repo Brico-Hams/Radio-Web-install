@@ -26,11 +26,32 @@ test("K3 map: the 15 entries marked for MP, every one read-only with a reason", 
   assert.equal(list.length, 15);
   assert.deepEqual(list.slice(0, 3).map(item => [item.id, item.label]), [["mn-002", "LCD ADJ"], ["mn-003", "LCD BRT"], ["mn-004", "LED BRT"]]);
   assert.ok(list.every(item => item.writable === false && /range/.test(item.readOnlyReason)));
+  assert.equal(list[0].group, "Elecraft menu");
   assert.equal(settings.familyOf("elecraft-k3s"), "k3-menu");
   assert.deepEqual(settings.familySettings("k3-menu").map(item => item.id), list.map(item => item.id));
   const row = settings.supportMatrix(settings.loadCatalogRadios()).find(entry => entry.id === "elecraft-k3s");
   assert.equal(row.readable, 15);
   assert.equal(row.writable, 0);
+});
+
+test("KX3 and KX2 maps: Tables 6 and 6A, read-only, same MN/MP reads as the K3", async () => {
+  const kx3 = k3.k3Settings("kx3");
+  const kx2 = k3.k3Settings("kx2");
+  assert.equal(kx3.length, 55);
+  assert.equal(kx2.length, 40);
+  assert.deepEqual([kx3[0].label, kx3.at(-1).label, kx2.at(-1).label], ["ALARM", "2M MODE", "RF GAIN"]);
+  assert.ok(kx2.some(item => item.id === "mn-148" && item.label === "PITCH"), "KX2-only entries are kept");
+  assert.ok([...kx3, ...kx2].every(item => item.writable === false && item.group === "Elecraft menu"));
+  assert.throws(() => k3.k3Settings("kx1"), /Unknown/);
+  assert.equal(settings.familyOf("elecraft-kx3"), "kx3-menu");
+  assert.equal(settings.familyOf("elecraft-kx2"), "kx2-menu");
+  assert.deepEqual(settings.familySettings("kx2-menu").map(item => item.id), kx2.map(item => item.id));
+  for (const family of ["k3-menu", "kx3-menu", "kx2-menu"]) assert.ok(k3.isElecraftMenuFamily(family), family);
+  assert.ok(!k3.isElecraftMenuFamily("k4-menu"));
+  const radio = fakeK3({ values: { "148": 60 } });
+  const service = settings.createSettingsService({ settings: kx2, send: radio.send, isTransmitting: () => false });
+  assert.equal((await service.read("mn-148")).body.value, "060");
+  assert.deepEqual(radio.sent, ["MN", "MN148", "MP", "MN255"]);
 });
 
 test("a read selects the entry, reads MP and always leaves the menu", async () => {
@@ -97,8 +118,8 @@ test("through the station: a K3S profile lists the 15 entries and reads one with
 
 // The manual stays out of git (third-party material): when it is on this machine, the committed map must match it.
 const PDF = "C:/HamRadio/_copilot_runs/cat-refs/elecraft-k3s__K3S&K3&KX3&KX2_Pgmrs_Ref,_G5.pdf";
-test("the committed K3 map matches Table 5 of the Programmer's Reference", { skip: !require("node:fs").existsSync(PDF) && "manual not on this machine" }, () => {
-  const { parseK3Menu } = require("../scripts/build-elecraft-k3-menu.cjs");
-  const items = parseK3Menu(require("node:fs").readFileSync(PDF));
-  assert.deepEqual(items, require("../data/elecraft-k3-menu.json").items);
+test("the committed K3, KX3 and KX2 maps match Tables 5, 6 and 6A of the Programmer's Reference", { skip: !require("node:fs").existsSync(PDF) && "manual not on this machine" }, () => {
+  const { parseElecraftMenu } = require("../scripts/build-elecraft-k3-menu.cjs");
+  const pdf = require("node:fs").readFileSync(PDF);
+  for (const model of ["k3", "kx3", "kx2"]) assert.deepEqual(parseElecraftMenu(pdf, model), require(`../data/elecraft-${model}-menu.json`).items, model);
 });

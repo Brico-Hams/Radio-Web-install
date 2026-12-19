@@ -616,8 +616,8 @@ function createRemoteAgent(options = {}) {
       ? { family: "qcx-qm", prefix: "qm-", name: "QCX", readLine: qcxMenu.QM_READ_LINE, raw: qcxMenu.QM_RAW_MATCHER, discover: qcxMenu.discoverQcxMenu }
       : null;
   const qmxLive = () => discovered !== null;
-  // Elecraft K3/K3S: MN (menu entry) and MP (its value) reads, read-only; MN also selects and leaves an entry.
-  const k3Live = () => menuFamily === "k3-menu";
+  // Elecraft K3/K3S, KX3, KX2: MN (menu entry) and MP (its value) reads, read-only; MN also selects and leaves an entry.
+  const k3Live = () => k3Menu.isElecraftMenuFamily(menuFamily);
   const isMenuRead = line => isFtx1MenuRead(line) || (qmxLive() && discovered.readLine.test(line)) || (k3Live() && k3Menu.MN_READ_LINE.test(line));
 
   const client = options.rigClient || (radioScope === "smartsdr" && options.smartsdr

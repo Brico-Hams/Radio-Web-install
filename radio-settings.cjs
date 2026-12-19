@@ -352,7 +352,7 @@ function familySettingsRaw(family, rules) {
   }
   if (def.civSettings) return civSettings(def, rules);
   // Lazy: k3-menu.cjs is a leaf, but loading it only for this family keeps other radios free of its data.
-  if (def.k3Menu) return require("./k3-menu.cjs").k3Settings();
+  if (def.k3Menu) return require("./k3-menu.cjs").k3Settings(def.k3Menu === true ? "k3" : def.k3Menu);
   return (def.settings || []).map(entry => ({
     risk: "low", source: def.source, writable: false, readOnlyReason: entry.readOnlyReason || `${PENDING}: write command or range not in the repo sources.`,
     pending: !entry.readOnlyReason, ...entry

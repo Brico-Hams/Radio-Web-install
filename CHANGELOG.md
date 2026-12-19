@@ -9,6 +9,7 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
 ### Añadido
 
+- Elecraft KX3 y KX2 en el catálogo de la estación (Hamlib 2045 y 2044), con su menú en lectura en vivo: 55 entradas del KX3 y 40 del KX2 (tablas 6 y 6A del manual de programación). Solo lectura, como el K3S; algunos valores son campos de bits y se muestran tal como los da la radio.
 - Menú del Elecraft K3/K3S en la estación v2: lectura en vivo de las 15 entradas que el manual marca para MP (cada lectura comprueba que nadie tenga el menú abierto en la radio y siempre sale de él). Solo lectura: Elecraft no documenta los rangos y la radio no los comprueba.
 - El paso de menú del preflight lee valores reales (hasta 20 ajustes) en lugar de contarlos.
 - Preflight de cada radio en la estación v2: el titular, presente y con carga, prueba la RX, los menús y cada modo de TX (voz, CW, FT8, FT4) por el camino remoto, valida el informe y solo los modos validados quedan en remoto. Las radios ya instaladas siguen con aviso; las nuevas esperan al preflight. Los informes quedan en el PC (exportación JSON/Markdown).
