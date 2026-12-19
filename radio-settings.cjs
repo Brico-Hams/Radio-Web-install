@@ -21,6 +21,21 @@ function loadRules() {
 }
 
 const SETTING_CLASSES = ["rx", "tx", "power", "never"];
+// Locked groups the station owner alone can open, in the station's local config ("menuUnlocks"); no API changes it.
+// They are the catalog exclusions plus the power and keying classes. Every opened item is written under the TX permission.
+const MENU_UNLOCKS = Object.freeze(["tx-region", "tx-safety", "link-serial", "auto-off", "calibration-reset", "power", "keying"]);
+function normalizeMenuUnlocks(list) {
+  if (list === undefined || list === null) return [];
+  if (!Array.isArray(list)) throw new Error("menuUnlocks must be a list.");
+  for (const id of list) if (!MENU_UNLOCKS.includes(id)) throw new Error(`Unknown menu unlock ${id}.`);
+  return [...new Set(list)];
+}
+// A value the radio already holds sets the shape of a write without a sourced range: same length, digits stay digits.
+// Printable ASCII without ";" (would end the CAT command) or "\" (rigctld reads "\0xNN" as raw bytes).
+const FREEFORM_VALUE = /^[ -:<-[\]-~]{1,32}$/;
+const sameShape = (current, next) => current.length === next.length && (!/^\d+$/.test(current) || /^\d+$/.test(next));
+const lockedReason = (reason, lock) => `${reason} Locked: the station owner can open it with menuUnlocks: ["${lock}"] in the station config.`;
+const FREEFORM = Object.freeze({ type: "raw", writable: true, unverified: true, freeform: true });
 
 // Explicit remote class of a setting. Missing, invalid or excluded items are never writable remotely.
 function settingClass(setting) {
@@ -235,22 +250,28 @@ function exMenuSettings(menu, rules, { source, verified, separator = "", prefix 
     };
     const range = parseRange(item);
     if (range) Object.assign(base, range);
+    // How the item is written once open: its sourced range, or else a value shaped like the one the radio holds.
+    const typed = range && item.kind !== "text" && !item.readOnly && (verified || fitsDigits({ ...base, ...range }))
+      && !(verified && (isPendingName(item.name, rules) || rules.pendingKeys.includes(key)));
+    const open = typed ? { writable: true, ...(verified ? {} : { unverified: true }) } : { ...FREEFORM, digits: null };
+    // Rows the radio shows but cannot set (unused numbers, the RADIO ID dashes).
+    if (/^(?:Not Used|RADIO ID)$/i.test(item.name)) return { ...base, readOnlyReason: "No settable value." };
     const excluded = classifyExclusion(item.name, rules, key);
-    if (excluded) return { ...base, risk: excluded.scope, exclusion: excluded.id, readOnlyReason: excluded.reason };
-    if (item.readOnly) return { ...base, readOnlyReason: verified ? "Read-only in the FTX-1 menu map." : "Read-only in this menu map." };
-    // Output power is never changed through a menu item, only through the power control and its limit.
-    if (base.class === "power") return { ...base, readOnlyReason: "Power is changed only with the power control." };
-    if (!verified) {
-      if (item.kind === "text") return { ...base, readOnlyReason: "Text items are not written remotely." };
-      if (!range) return { ...base, pending: true, readOnlyReason: `${PENDING}: no sourced range in the manual text.` };
-      if (!["rx", "tx"].includes(base.class)) return { ...base, readOnlyReason: "Not changed remotely." };
-      if (!fitsDigits({ ...base, ...range })) return { ...base, readOnlyReason: "The manual range does not match the digit count." };
-      return { ...base, writable: true, unverified: true };
-    }
-    if (item.kind === "text") return { ...base, readOnlyReason: "Text items are not written remotely." };
-    if (isPendingName(item.name, rules) || rules.pendingKeys.includes(key)) return { ...base, pending: true, readOnlyReason: rules.pendingReason };
-    if (!range) return { ...base, pending: true, readOnlyReason: `${PENDING}: no sourced range in the manual text.` };
-    return { ...base, writable: true };
+    if (excluded) return { ...base, ...open, writable: false, risk: excluded.scope, exclusion: excluded.id, lock: excluded.id, readOnlyReason: lockedReason(excluded.reason, excluded.id) };
+    // Output power goes through the power control and its limit unless the owner opens the power group.
+    if (base.class === "power") return { ...base, ...open, writable: false, lock: "power", readOnlyReason: lockedReason("Power is changed only with the power control.", "power") };
+    if ((!verified || base.class) && !["rx", "tx"].includes(base.class)) return { ...base, ...open, writable: false, lock: "keying", readOnlyReason: lockedReason("Keying, VOX, break-in or tuner item.", "keying") };
+    return { ...base, ...open };
+  });
+}
+
+// The owner's unlocks, applied last: an opened item keeps its write shape and needs the TX permission.
+function applyMenuUnlocks(settings, unlocks) {
+  if (!unlocks.length) return settings;
+  return settings.map(setting => {
+    if (!setting.lock || !unlocks.includes(setting.lock)) return setting;
+    const { exclusion, readOnlyReason, ...rest } = setting;
+    return { ...rest, class: "tx", writable: true, unverified: true, unlocked: setting.lock, readOnlyReason: null };
   });
 }
 
@@ -302,13 +323,16 @@ function exMenuMatchers(family, rules = loadRules()) {
   if (!digits) return null;
   const file = rules.families[family]?.exMenu;
   const menu = file ? loadExMenu(file) : {};
-  // K4 "ME" maps are read-only: the raw matcher takes reads only.
-  if (menu.prefix === "ME") return { readLine: new RegExp(`^W ME\\d{${digits}}; ;$`), raw: new RegExp(`^ME\\d{${digits}}$`) };
-  // A map with no writable item (TS-590S/SG) lets reads through and nothing else.
-  if (menu.items?.every(item => item.readOnly)) return { readLine: new RegExp(`^W EX\\d{${digits}}; ;$`), raw: new RegExp(`^EX\\d{${digits}}$`) };
+  // Settings-service writes (sendSetting only): the menu number of this radio, then a typed or same-shape value.
+  const free = "[ -:<-[\\]-~]";
+  // K4 "ME" and the TS-590S/SG maps have no sourced write form: the raw route takes reads only.
+  if (menu.prefix === "ME") return { readLine: new RegExp(`^W ME\\d{${digits}}; ;$`), raw: new RegExp(`^ME\\d{${digits}}$`), write: new RegExp(`^ME\\d{${digits}}\\.${free}{1,32}$`) };
+  // Kenwood TS-890S/TS-990S: the value follows a space; "EX<n>9" (P4 = 9) would reset the item to its default.
+  const write = new RegExp(`^EX\\d{${digits}}${menu.valueSeparator === " " ? " " : ""}${free}{1,32}$`);
+  if (menu.items?.every(item => item.readOnly)) return { readLine: new RegExp(`^W EX\\d{${digits}}; ;$`), raw: new RegExp(`^EX\\d{${digits}}$`), write };
   const kenwood = menu.valueSeparator === " ";
   const raw = digits === 6 ? EX_RAW_MATCHER : kenwood ? new RegExp(`^EX\\d{${digits}}(?: \\d{3})?$`) : new RegExp(`^EX\\d{${digits}}(?:[+-]?\\d{1,5})?$`);
-  return { readLine: new RegExp(`^W EX\\d{${digits}}; ;$`), raw };
+  return { readLine: new RegExp(`^W EX\\d{${digits}}; ;$`), raw, write };
 }
 
 function parseOpts(text) {
@@ -332,9 +356,19 @@ function civSettings(def, rules) {
       : { type: "number", digits: entry.kind === "level" ? 4 : 2, min: entry.min, max: entry.max };
     const merged = { ...base, ...typed };
     const excluded = entry.exclusion && rules.exclusions.find(rule => rule.id === entry.exclusion);
-    if (excluded) return { ...merged, risk: excluded.scope, exclusion: excluded.id, readOnlyReason: excluded.reason };
+    if (excluded) return { ...merged, risk: excluded.scope, exclusion: excluded.id, lock: excluded.id, readOnlyReason: lockedReason(excluded.reason, excluded.id) };
     return { ...merged, writable: true };
   });
+}
+
+// Elecraft MP values: same 0..255 form for every entry, so locks come from the label like the EX menus.
+function elecraftLock(setting, rules) {
+  const excluded = classifyExclusion(setting.label, rules);
+  const cls = classifyLabel(setting.label, rules, { exclusion: Boolean(excluded), fallback: menuFallback(rules) });
+  if (excluded) return { ...setting, class: cls, writable: false, risk: excluded.scope, exclusion: excluded.id, lock: excluded.id, readOnlyReason: lockedReason(excluded.reason, excluded.id) };
+  if (cls === "power") return { ...setting, class: cls, writable: false, lock: "power", readOnlyReason: lockedReason("Power is changed only with the power control.", "power") };
+  if (cls === "never") return { ...setting, class: cls, writable: false, lock: "keying", readOnlyReason: lockedReason("Keying, VOX, break-in or tuner item.", "keying") };
+  return { ...setting, class: cls };
 }
 
 // Class never (keying, power limits, unknown) is never written remotely, whatever the source map says.
@@ -342,8 +376,8 @@ const neverWritable = setting => (setting.class === "never" && setting.writable
   ? { ...setting, writable: false, readOnlyReason: "Not changed remotely." }
   : setting);
 
-function familySettings(family, rules = loadRules()) {
-  return familySettingsRaw(family, rules).map(neverWritable);
+function familySettings(family, rules = loadRules(), { unlocks = [] } = {}) {
+  return applyMenuUnlocks(familySettingsRaw(family, rules).map(neverWritable), normalizeMenuUnlocks(unlocks));
 }
 
 function familySettingsRaw(family, rules) {
@@ -356,7 +390,7 @@ function familySettingsRaw(family, rules) {
   }
   if (def.civSettings) return civSettings(def, rules);
   // Lazy: k3-menu.cjs is a leaf, but loading it only for this family keeps other radios free of its data.
-  if (def.k3Menu) return require("./k3-menu.cjs").k3Settings(def.k3Menu === true ? "k3" : def.k3Menu);
+  if (def.k3Menu) return require("./k3-menu.cjs").k3Settings(def.k3Menu === true ? "k3" : def.k3Menu).map(setting => elecraftLock(setting, rules));
   return (def.settings || []).map(entry => ({
     risk: "low", source: def.source, writable: false, readOnlyReason: entry.readOnlyReason || `${PENDING}: write command or range not in the repo sources.`,
     pending: !entry.readOnlyReason, ...entry
@@ -402,6 +436,11 @@ function pad(value, length) { return String(Math.abs(value)).padStart(length, "0
 // Turns an operator-supplied value into the exact wire string, or throws RangeError with a reason.
 function encodeValue(setting, input) {
   let text = typeof input === "number" ? null : String(input);
+  if (setting.freeform) {
+    text = String(input);
+    if (!FREEFORM_VALUE.test(text)) throw new RangeError("Printable value without ';' or '\\' required (up to 32 characters).");
+    return text;
+  }
   if (setting.type === "enum") {
     text = text ?? String(input);
     if (!setting.options.some(option => option.value === text)) throw new RangeError("Value outside the sourced options.");
@@ -485,6 +524,7 @@ function createSettingsService(options) {
   const currentSettings = () => (typeof options.settings === "function" ? options.settings() : options.settings);
   const findSetting = id => currentSettings().find(setting => setting.id === id);
   const defaultCodec = options.codec || EX_CODEC;
+  const menuUnlocks = normalizeMenuUnlocks(options.menuUnlocks);
   const codecOf = setting => (setting.hamlib ? hamlibCodec : setting.codec || defaultCodec);
   const now = options.now || Date.now;
   const log = options.log || (() => {});
@@ -508,6 +548,7 @@ function createSettingsService(options) {
   };
   const writeValue = async (setting, value) => {
     const codec = codecOf(setting);
+    if (codec.write) return codec.write(setting, value, options.send, options.timeoutMs);
     const reply = await options.send(codec.writeCommand(setting, value), { read: false, ack: Boolean(codec.checkAck), power: setting.power === true, timeoutMs: options.timeoutMs });
     if (codec.checkAck) codec.checkAck(reply);
   };
@@ -530,7 +571,10 @@ function createSettingsService(options) {
       const setting = findSetting(id);
       if (!setting) return fail(404, "Unknown setting.");
       // Defence in depth: a hard-excluded item is refused even if a catalog bug marked it writable.
-      if (!setting.writable || setting.class === "never" || setting.exclusion || (!setting.civ && !setting.hamlib && classifyExclusion(setting.label || "", loadRules(), setting.read ? setting.read.slice(0, 8) : ""))) { record("refused", { id, reason: "read-only" }); return fail(403, setting.readOnlyReason || "Read-only setting.", { id }); }
+      // An opened item must match the unlocks this service was started with, whatever the list says.
+      const unlocked = Boolean(setting.unlocked) && menuUnlocks.includes(setting.unlocked);
+      if (setting.unlocked && !unlocked) { record("refused", { id, reason: "not-unlocked" }); return fail(403, lockedReason("Locked item.", setting.unlocked), { id }); }
+      if (!setting.writable || setting.class === "never" || setting.exclusion || (!unlocked && !setting.civ && !setting.hamlib && classifyExclusion(setting.label || "", loadRules(), setting.read ? setting.read.slice(0, 8) : ""))) { record("refused", { id, reason: "read-only" }); return fail(403, setting.readOnlyReason || "Read-only setting.", { id }); }
       if (busy) return fail(409, "Another settings write is in progress.");
       const time = now();
       if (time - lastWriteAt < minIntervalMs) return fail(429, "Settings writes are rate limited.");
@@ -546,6 +590,10 @@ function createSettingsService(options) {
       try {
         backup = await readValue(setting);
         if (backup === null) throw new Error("Current value not available (radio answered ?;): write refused, no backup possible.");
+        if (setting.freeform && !sameShape(backup, value)) {
+          record("rejected", { id, reason: "shape", backup, target: value });
+          return fail(400, `The value must have the same form as the current one (${backup.length} characters${/^\d+$/.test(backup) ? ", digits" : ""}).`, { id, backup });
+        }
         record("backup", { id, backup, target: value });
         if (options.isTransmitting() !== false) throw new Error("TX started during the settings transaction.");
         written = true;
@@ -569,6 +617,6 @@ function createSettingsService(options) {
 }
 
 module.exports = {
-  OPERATOR_ROLE, PENDING, EX_RAW_MATCHER, exMenuKeyDigits, exMenuMatchers, loadRules, ftx1Settings, familySettings, familyOf, parseRange, classifyExclusion, settingClass, settingsRefusal, SETTING_CLASSES, FRONT_CLASS, frontPanelSettings, hamlibCodec,
+  OPERATOR_ROLE, PENDING, MENU_UNLOCKS, normalizeMenuUnlocks, EX_RAW_MATCHER, exMenuKeyDigits, exMenuMatchers, loadRules, ftx1Settings, familySettings, familyOf, parseRange, classifyExclusion, settingClass, settingsRefusal, SETTING_CLASSES, FRONT_CLASS, frontPanelSettings, hamlibCodec,
   classifyLabel, isExMenuFamily, powerCommand, powerSetting, PC_RANGE, supportMatrix, describeRadio, loadCatalogRadios, encodeValue, parseReply, civCodec, EX_CODEC, createSettingsService
 };

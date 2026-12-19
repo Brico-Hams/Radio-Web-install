@@ -67,6 +67,7 @@ async function fakeRigctld() {
   };
   function answer(line) {
     const raw = /^W (\w+); (;|0)$/.exec(line);
+    if (raw && raw[2] === "0" && rig.onWrite) rig.onWrite(raw[1]);
     if (raw) return raw[2] === "0" ? "\0" : `${rig.raw[raw[1]] ?? "?;"}\0`;
     const [command, ...args] = line.split(" ");
     if (command === "f") return `${rig.freq}\n`;

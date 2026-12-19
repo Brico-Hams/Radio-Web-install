@@ -1706,7 +1706,7 @@
     title.textContent = setting.label;
     const group = document.createElement("span");
     group.className = "hint";
-    group.textContent = [setting.group, CLASS_LABEL[setting.class], setting.read, setting.unverified ? "sin comprobar en esta radio" : ""].filter(Boolean).join(" · ");
+    group.textContent = [setting.group, CLASS_LABEL[setting.class], setting.read, setting.unverified ? "sin comprobar en esta radio" : "", setting.freeform ? "sin rango en el manual" : "", setting.unlocked ? `desbloqueado por el titular (${setting.unlocked})` : ""].filter(Boolean).join(" · ");
     const current = document.createElement("output");
     current.className = "setting-value";
     current.setAttribute("aria-live", "polite");
@@ -1722,7 +1722,14 @@
     item.append(title, group, current, readButton);
     if (setting.writable) {
       let input;
-      if (setting.options) {
+      if (setting.freeform) {
+        // No range in the manual: the value must have the same form (length, digits) as the one the radio holds.
+        input = document.createElement("input");
+        input.type = "text";
+        input.maxLength = 32;
+        input.spellcheck = false;
+        input.placeholder = "misma forma que el valor leído";
+      } else if (setting.options) {
         input = document.createElement("select");
         for (const option of setting.options) input.append(new Option(option.label === option.value ? option.value : `${option.value} · ${option.label}`, option.value));
       } else {

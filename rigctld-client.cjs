@@ -53,7 +53,8 @@ const POWER_SHAPE = /^(?:PC[12]\d{3}|L RFPOWER (?:0(?:\.\d{1,2})?|1(?:\.0{1,2})?
 // PTT/TX/MX/VX/BI/KY/AC/PS0 CAT writes, radio VOX/MOX/BK-IN/QSK/tuner/tune switches, RF power (Task 5) and tune.
 const KEYING_DENY = /^(?:T [^0]|G |L RFPOWER|U (?:VOX|MOX|TUNER|TUNE|FBKIN|SBKIN|BKIN|QSK|TUNER) [^0]|(?:W )?(?:TX[0-9]|MX\d|VX\d|BI\d|KY\d|AC\d{2}\d|PC\d|PS\d|VOX|MOX|QSK|TUNE|TUNER)(?:[;\d+-]|$))/i;
 // QMX menu set (qmx-menu.cjs): MM<index path>=<value>, no spaces and no ";". QCX menu set (qcx-menu.cjs): QMm.ss<list index>.
-const SETTING_SHAPE = /^(?:L [A-Z0-9_]+ -?\d+(?:\.\d+)?|U [A-Z0-9_]+ [01]|EX\d{3,6}(?:[+-]?\d{1,5})?|EX\d{5} \d{3}|MM\d{1,2}(?:\|\d{1,2}){0,3}=[!-:<-~]{1,16}|QM\d\.\d{2}\d{1,2})$/;
+// Menu values without a sourced range: printable ASCII without ";" or "\\" (the radio-settings same-shape writes).
+const SETTING_SHAPE = /^(?:L [A-Z0-9_]+ -?\d+(?:\.\d+)?|U [A-Z0-9_]+ [01]|EX\d{3,7}[ -:<-[\]-~]{0,32}|ME\d{4}\.[ -:<-[\]-~]{1,32}|MP\d{3}|MM\d{1,2}(?:\|\d{1,2}){0,3}=[!-:<-~]{1,16}|QM\d\.\d{2}\d{1,2})$/;
 
 // True only for the exact command the codec built for an authorised item, and never for a keying line.
 // rigctld splits "W" arguments on spaces: "W EX00001 002; 0" would send "EX00001" with no ";" (checked with Hamlib
@@ -124,6 +125,8 @@ class RigctldClient extends EventEmitter {
     this.rawAllow = new Set(options.rawAllow || []);
     // Exact-shape matchers for sourced commands longer than RAW_FORMAT (FTX-1 EX menu, see radio-settings.cjs).
     this.rawMatchers = (options.rawMatchers || []).filter(matcher => matcher instanceof RegExp);
+    // Menu write shapes for sendSetting only (the exact line the settings service built); never used by sendRaw.
+    this.settingMatchers = (options.settingMatchers || []).filter(matcher => matcher instanceof RegExp);
     this.rawIdleMs = options.rawIdleMs ?? RAW_IDLE_MS;
     // Called with each line right before it is written. It refuses the line by throwing.
     this.authorize = options.authorize || null;
@@ -519,8 +522,8 @@ class RigctldClient extends EventEmitter {
     const refused = () => new RigctldError("settings-path-refused", "refused");
     if (!isSettingsLine(line, approved) || !this.isTransmitting || this.isTransmitting() !== false) return Promise.reject(refused());
     const guard = () => { if (this.isTransmitting() !== false) throw refused(); };
-    if (/^(?:EX|MM)/.test(line)) {
-      if (!this.rawMatchers.some(matcher => matcher.test(line))) return Promise.reject(refused());
+    if (/^(?:EX|MM|ME|MP)/.test(line)) {
+      if (![...this.rawMatchers, ...this.settingMatchers].some(matcher => matcher.test(line))) return Promise.reject(refused());
       return this.send(`W ${rawArgument(line)} 0`, { raw: true, timeoutMs, idleMs, guard, settings: true });
     }
     return this.send(line, { timeoutMs, guard, settings: true });

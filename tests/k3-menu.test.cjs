@@ -21,27 +21,33 @@ function fakeK3({ open = 255, values = { "003": 5, "117": 1 } } = {}) {
   return radio;
 }
 
-test("K3 map: the 15 entries marked for MP, every one read-only with a reason", () => {
+test("K3 map: the 15 entries marked for MP, written as unverified 000..255 values, locked groups closed", () => {
   const list = k3.k3Settings();
   assert.equal(list.length, 15);
   assert.deepEqual(list.slice(0, 3).map(item => [item.id, item.label]), [["mn-002", "LCD ADJ"], ["mn-003", "LCD BRT"], ["mn-004", "LED BRT"]]);
-  assert.ok(list.every(item => item.writable === false && /range/.test(item.readOnlyReason)));
+  assert.ok(list.every(item => item.min === 0 && item.max === 255 && item.digits === 3 && item.unverified && item.write === "MP<value>;"));
+  const family = settings.familySettings("k3-menu");
+  // Calibration, options, the line-out/DIGOUT keying route and tune power stay locked for the station owner.
+  assert.deepEqual(family.filter(item => item.lock).map(item => [item.id, item.lock]), [["mn-002", "calibration-reset"], ["mn-019", "tx-safety"], ["mn-023", "calibration-reset"], ["mn-055", "calibration-reset"], ["mn-058", "power"], ["mn-083", "calibration-reset"]]);
+  assert.ok(family.filter(item => item.lock).every(item => !item.writable && /menuUnlocks/.test(item.readOnlyReason)));
   assert.equal(list[0].group, "Elecraft menu");
   assert.equal(settings.familyOf("elecraft-k3s"), "k3-menu");
   assert.deepEqual(settings.familySettings("k3-menu").map(item => item.id), list.map(item => item.id));
   const row = settings.supportMatrix(settings.loadCatalogRadios()).find(entry => entry.id === "elecraft-k3s");
   assert.equal(row.readable, 15);
-  assert.equal(row.writable, 0);
+  assert.equal(row.writable, 9);
 });
 
-test("KX3 and KX2 maps: Tables 6 and 6A, read-only, same MN/MP reads as the K3", async () => {
+test("KX3 and KX2 maps: Tables 6 and 6A, same MN/MP reads and writes as the K3", async () => {
   const kx3 = k3.k3Settings("kx3");
   const kx2 = k3.k3Settings("kx2");
   assert.equal(kx3.length, 55);
   assert.equal(kx2.length, 40);
   assert.deepEqual([kx3[0].label, kx3.at(-1).label, kx2.at(-1).label], ["ALARM", "2M MODE", "RF GAIN"]);
   assert.ok(kx2.some(item => item.id === "mn-148" && item.label === "PITCH"), "KX2-only entries are kept");
-  assert.ok([...kx3, ...kx2].every(item => item.writable === false && item.group === "Elecraft menu"));
+  assert.ok([...kx3, ...kx2].every(item => item.unverified && item.max === 255 && item.group === "Elecraft menu"));
+  const locked = settings.familySettings("kx3-menu").filter(item => item.lock).map(item => item.label);
+  for (const label of ["AUTOOFF", "WATTMTR", "TXSBNUL", "PA MODE", "TUN PWR", "TECH MD"]) assert.ok(locked.includes(label), label);
   assert.throws(() => k3.k3Settings("kx1"), /Unknown/);
   assert.equal(settings.familyOf("elecraft-kx3"), "kx3-menu");
   assert.equal(settings.familyOf("elecraft-kx2"), "kx2-menu");
@@ -65,7 +71,8 @@ test("a read selects the entry, reads MP and always leaves the menu", async () =
   const missing = await service.read("mn-002");
   assert.equal(missing.body.available, false, "?; means not available");
   assert.equal(radio.sent.at(-1), "MN255");
-  assert.equal((await service.write("mn-003", 4, { role: settings.OPERATOR_ROLE })).status, 403, "no writes");
+  // A locked entry (LCD ADJ, calibration) is still refused.
+  assert.equal((await settings.createSettingsService({ settings: settings.familySettings("k3-menu"), send: radio.send, isTransmitting: () => false }).write("mn-002", 4, { role: settings.OPERATOR_ROLE })).status, 403, "locked");
 });
 
 test("a menu open at the radio is left alone: no selection, the read fails", async () => {
@@ -88,12 +95,13 @@ test("an error after selecting still leaves the menu", async () => {
   assert.equal(radio.menu, 255);
 });
 
-test("MN/MP command shapes: reads and menu selection only, never MP writes or keying", () => {
+test("MN/MP command shapes: the raw route takes reads and menu selection only; MP sets only through the settings path", () => {
   for (const line of ["W MN; ;", "W MP; ;", "W MN003; 0", "W MN255; 0"]) assert.ok(k3.MN_READ_LINE.test(line), line);
   for (const line of ["W MP005; 0", "W MN003; ;", "W MN1234; 0", "W MN003;TX1; 0"]) assert.ok(!k3.MN_READ_LINE.test(line), line);
   for (const raw of ["MN", "MP", "MN003", "MN255"]) assert.ok(k3.MN_RAW_MATCHER.test(raw), raw);
   for (const raw of ["MP005", "MN03", "MQ00001", "MNTX"]) assert.ok(!k3.MN_RAW_MATCHER.test(raw), raw);
-  assert.ok(!isSettingsLine("MP005", "MP005"), "MP sets are never a settings line");
+  assert.ok(isSettingsLine("MP005", "MP005") && k3.MP_WRITE_MATCHER.test("MP005"), "MP sets go only through the settings path");
+  for (const line of ["MP0050", "MP05", "MP005;TX1"]) assert.ok(!k3.MP_WRITE_MATCHER.test(line), line);
   for (const raw of ["MN003", "MP", "MN255"]) assert.ok(!KEYING_DENY.test(raw), raw);
 });
 
@@ -122,4 +130,35 @@ test("the committed K3, KX3 and KX2 maps match Tables 5, 6 and 6A of the Program
   const { parseElecraftMenu } = require("../scripts/build-elecraft-k3-menu.cjs");
   const pdf = require("node:fs").readFileSync(PDF);
   for (const model of ["k3", "kx3", "kx2"]) assert.deepEqual(parseElecraftMenu(pdf, model), require(`../data/elecraft-${model}-menu.json`).items, model);
+});
+
+test("an Elecraft menu write selects the entry, sets MP, leaves the menu and reads back; it is skipped while the menu is open", async () => {
+  const radioSettings = require("../radio-settings.cjs");
+  const settings = radioSettings.familySettings("k3-menu");
+  const item = settings.find(setting => setting.writable);
+  assert.ok(item && item.unverified && item.max === 255);
+  let mp = "010";
+  let open = "255";
+  const sent = [];
+  const service = radioSettings.createSettingsService({
+    settings, minIntervalMs: 0, isTransmitting: () => false,
+    async send(command, opts) {
+      sent.push(command);
+      if (command === "MN") return `MN${open};`;
+      if (command === "MP") return `MP${mp};`;
+      const set = /^MP(\d{3})$/.exec(command);
+      if (set && !opts.read) mp = set[1];
+      return null;
+    }
+  });
+  const ok = await service.write(item.id, 12, { role: radioSettings.OPERATOR_ROLE });
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  const select = `MN${item.mn}`;
+  assert.deepEqual(sent, ["MN", select, "MP", "MN255", "MN", select, "MP012", "MN255", "MN", select, "MP", "MN255"]);
+  assert.equal((await service.write(item.id, 256, { role: radioSettings.OPERATOR_ROLE })).status, 400);
+  open = "003";
+  sent.length = 0;
+  const busy = await service.write(item.id, 13, { role: radioSettings.OPERATOR_ROLE });
+  assert.notEqual(busy.status, 200);
+  assert.ok(!sent.some(command => /^MP\d{3}$/.test(command)), "nothing written while the menu is open at the radio");
 });

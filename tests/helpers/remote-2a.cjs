@@ -29,11 +29,11 @@ const BANDS = [{ name: "40m", minHz: 7_000_000, maxHz: 7_300_000 }];
 // rigctld is unreachable.
 async function startCentral({
   stations = THREE_RADIOS_TWO_STATIONS.stations, resources = {}, permission = {}, testTxPermit = false, hung = [],
-  supervisor = {}, controlIdleMs, testOptions = {}, rotorService, stationDevices,   external = [], deadExternal = [], audioInputs = {},   audioOutputs = {}, configured = null, centralOptions = {}, models = {}, profiles = {}
+  supervisor = {}, controlIdleMs, testOptions = {}, rotorService, stationDevices,   external = [], deadExternal = [], audioInputs = {},   audioOutputs = {}, configured = null, centralOptions = {}, models = {}, profiles = {}, agentConfig = {}
 } = {}) {
   const dir = tempDir();
   const radioIds = stations.flatMap(station => station.radios);
-  fs.writeFileSync(path.join(dir, "remote-agent.json"), JSON.stringify({ accessMode: "v2", lanInterface: LAN_NAME }));
+  fs.writeFileSync(path.join(dir, "remote-agent.json"), JSON.stringify({ accessMode: "v2", lanInterface: LAN_NAME, ...agentConfig }));
   ensureStable(dir, { create: true, ips: ["127.0.0.1"] });
   initAccessStore({ dir, agentName: "Test agent", station: { name: stations[0].id, timeZone: "Europe/Madrid", radioId: stations[0].radios[0] } });
   const file = path.join(dir, "remote-access.json");

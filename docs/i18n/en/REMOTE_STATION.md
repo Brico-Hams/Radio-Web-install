@@ -285,6 +285,22 @@ Calibration, reset, region/TX limits, CAT speed/stop bits/timeout and USB ports 
 Anything without a source is shown as "pendiente de fuente" and read-only; codeplug-only radios
 point to the desktop editor. Never transmit without a matched load or antenna.
 
+### Writing every menu and owner unlocks
+
+Every supported menu can be written. Where the manual gives a range it is checked; where it does not,
+the value must have the same form as the one the radio holds now (same length, digits where there were
+digits, no `;` or `\`). Every write without a range is marked "not checked on this radio": backup,
+write, read-back and restore on a mismatch. On Elecraft (K3/K3S/KX3/KX2) the radio does not check the
+`MP` range: the agent allows 000-255 only and never writes while the menu is open at the radio.
+
+Risky settings stay closed, by group: `tx-region` (TX limits and bands), `tx-safety` (TOT, PTT,
+linear, transverter, test tones), `link-serial` (CAT/USB/IP speed and ports), `auto-off` (automatic
+power-off), `calibration-reset` (calibration, reset, options), `power` (output power) and `keying`
+(keying, VOX, break-in, tuner). Only the station owner opens them, by editing the local
+`remote-agent.json`, for example `"menuUnlocks": ["link-serial"]`; no API changes it. An unlocked group
+is treated as TX: it needs the transmit permission and the write still keeps backup and restore. The
+agent's TX limits (ranges, inhibit, TX-52, emergency) do not change with `menuUnlocks`.
+
 The Python agent (`remote-station/bricoham_station_agent/menu_settings.py`) exposes the same model for the
 FTX-1 through `POST /api/v1/radio-settings` (`menu_list`, `menu_read`, `menu_write`); writing requires
 `menu_write_enabled: true` in `--radio-settings-config` (off by default) and the React panel shows it.

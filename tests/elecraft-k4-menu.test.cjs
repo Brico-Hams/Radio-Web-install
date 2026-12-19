@@ -15,13 +15,18 @@ test("K4 generator reads the ME list up to MO and refuses stray lines or duplica
   assert.throws(() => check([{ p1: "0255", name: "Exit" }]), /bad ME id/);
 });
 
-test("K4 menu is read-only: ME<id>; reads, nothing writable, no write passes the raw matcher", () => {
+test("K4 menu: ME<id>; reads, same-shape ME<id>.<value> writes on the settings path only, locked groups closed", () => {
   const family = radioSettings.familyOf("elecraft-k4");
   assert.equal(family, "k4-menu");
   const settings = radioSettings.familySettings(family);
   assert.equal(settings.length, 89);
-  assert.ok(settings.every(setting => /^ME\d{4};$/.test(setting.read) && !setting.writable));
-  const { readLine, raw } = radioSettings.exMenuMatchers(family);
+  assert.ok(settings.every(setting => /^ME\d{4};$/.test(setting.read) && /^ME\d{4}\.<value>;$/.test(setting.write)));
+  assert.ok(settings.filter(setting => setting.writable).every(setting => setting.freeform && setting.unverified));
+  for (const label of ["IP Address", "Wattmeter Cal", "Per-Band Power", "Serial RS232: Baud Rate", "TX Inhibit Mode", "KPA4 PA Option"]) {
+    assert.ok(!settings.find(setting => setting.label === label).writable, label);
+  }
+  const { readLine, raw, write } = radioSettings.exMenuMatchers(family);
+  assert.ok(write.test("ME0039.0001") && !write.test("ME0039.0;01") && !write.test("ME00390001"));
   assert.ok(readLine.test("W ME0039; ;") && raw.test("ME0039"));
   for (const line of ["ME0039.0001", "ME0039./", "ME0039.+", "MO0039", "W EX0039; ;"]) assert.ok(!raw.test(line) && !readLine.test(line), line);
   const setting = settings.find(entry => entry.id === "me-0039");

@@ -59,7 +59,9 @@ test("a Kenwood EX set (with a space) goes to rigctld as \\0x bytes; rigctld wou
   assert.deepEqual(rig.log, ["W \\0x45\\0x58\\0x30\\0x30\\0x34\\0x30\\0x34\\0x20\\0x30\\0x30\\0x31\\0x3b 0"]);
   // P4 = 9 resets the item to its default: the Kenwood matcher never lets it through.
   await refused(client.sendSetting("EX004049", { approved: "EX004049" }));
-  assert.equal(isSettingsLine("EX00404 01", "EX00404 01"), false);
+  // The shape alone admits a same-shape menu value; the radio's own write matcher is what refuses this one.
+  await refused(client.sendSetting("EX00404 01;TX1", { approved: "EX00404 01;TX1" }));
+  await refused(client.sendSetting("EX00404 01", { approved: "EX00404 01" }));
   assert.equal(rig.log.length, 1);
 });
 

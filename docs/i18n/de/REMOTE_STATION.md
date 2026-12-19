@@ -285,6 +285,24 @@ Kalibrierung, Reset, Region/TX-Grenzen, CAT-Geschwindigkeit/Stoppbits/Timeout un
 Alles ohne Quelle erscheint als „pendiente de fuente“ und schreibgeschützt; reine Codeplug-Geräte
 verweisen auf den Desktop-Editor. Niemals ohne angepasste Last oder Antenne senden.
 
+### Schreiben aller Menüs und Freigaben durch den Inhaber
+
+Alle unterstützten Menüs lassen sich schreiben. Nennt das Handbuch einen Bereich, wird er geprüft;
+sonst muss der Wert dieselbe Form haben wie der aktuelle Wert im Funkgerät (gleiche Länge, Ziffern
+bleiben Ziffern, kein `;` oder `\`). Jedes Schreiben ohne Bereich gilt als "an diesem Gerät nicht
+geprüft": Sicherung, Schreiben, Rücklesen und Wiederherstellen bei Abweichung. Bei Elecraft
+(K3/K3S/KX3/KX2) prüft das Gerät den `MP`-Bereich nicht: der Agent erlaubt nur 000-255 und schreibt
+nie, solange das Menü am Gerät offen ist.
+
+Riskante Einstellungen bleiben gruppenweise gesperrt: `tx-region` (TX-Grenzen und Bänder),
+`tx-safety` (TOT, PTT, Endstufe, Transverter, Testtöne), `link-serial` (CAT/USB/IP-Geschwindigkeit
+und Ports), `auto-off` (automatische Abschaltung), `calibration-reset` (Kalibrierung, Reset,
+Optionen), `power` (Leistung) und `keying` (Tastung, VOX, Break-in, Tuner). Nur der Stationsinhaber
+öffnet sie in der lokalen `remote-agent.json`, z. B. `"menuUnlocks": ["link-serial"]`; keine API
+ändert das. Eine freigegebene Gruppe gilt als TX: sie braucht die Sendeberechtigung, Sicherung und
+Wiederherstellung bleiben. Die TX-Grenzen des Agenten (Bereiche, Sperre, TX-52, Notfall) ändern sich
+mit `menuUnlocks` nicht.
+
 Der Python-Agent (`remote-station/bricoham_station_agent/menu_settings.py`) stellt dasselbe Modell für das
 FTX-1 über `POST /api/v1/radio-settings` bereit (`menu_list`, `menu_read`, `menu_write`); Schreiben erfordert
 `menu_write_enabled: true` in `--radio-settings-config` (standardmäßig aus) und das React-Panel zeigt es an.

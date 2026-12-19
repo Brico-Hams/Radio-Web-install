@@ -285,6 +285,24 @@ Calibrazione, reset, regione/limiti TX, velocità/stop bit/timeout CAT e porte U
 Ciò che non ha fonte compare come «pendiente de fuente» in sola lettura; le radio solo codeplug
 rimandano all'editor desktop. Non trasmettere mai senza carico o antenna adattata.
 
+### Scrittura di tutti i menu e sblocchi del titolare
+
+Tutti i menu supportati si possono scrivere. Se il manuale dà un intervallo, viene verificato;
+altrimenti il valore deve avere la stessa forma di quello attuale della radio (stessa lunghezza, cifre
+dove c'erano cifre, senza `;` né `\`). Ogni scrittura senza intervallo è segnata "non verificata su
+questa radio": copia, scrittura, rilettura e ripristino se non coincide. Su Elecraft (K3/K3S/KX3/KX2)
+la radio non verifica l'intervallo di `MP`: l'agente ammette solo 000-255 e non scrive mai se il menu
+è aperto sulla radio.
+
+Le impostazioni a rischio restano chiuse, per gruppi: `tx-region` (limiti e bande TX), `tx-safety`
+(TOT, PTT, lineare, transverter, toni di prova), `link-serial` (velocità e porte CAT/USB/IP),
+`auto-off` (spegnimento automatico), `calibration-reset` (taratura, reset, opzioni), `power`
+(potenza) e `keying` (manipolazione, VOX, break-in, accordatore). Solo il titolare della stazione li
+apre, modificando il proprio `remote-agent.json` locale, per esempio `"menuUnlocks": ["link-serial"]`;
+nessuna API lo cambia. Un gruppo sbloccato è trattato come TX: richiede il permesso di trasmissione e
+la scrittura mantiene copia e ripristino. I limiti TX dell'agente (intervalli, inibizione, TX-52,
+emergenza) non cambiano con `menuUnlocks`.
+
 L'agente Python (`remote-station/bricoham_station_agent/menu_settings.py`) espone lo stesso modello per il
 FTX-1 tramite `POST /api/v1/radio-settings` (`menu_list`, `menu_read`, `menu_write`); la scrittura richiede
 `menu_write_enabled: true` in `--radio-settings-config` (disattivato di default) e il pannello React lo mostra.

@@ -46,7 +46,7 @@ test("FTX-1 model carries sourced ranges and hard exclusions", () => {
   for (const setting of settings.ftx1Settings().filter(entry => /^MAX POWER/.test(entry.label))) assert.equal(setting.writable, false, setting.label);
   for (const setting of settings.ftx1Settings()) {
     if (!setting.writable) assert.ok(setting.readOnlyReason, `${setting.id} needs a reason`);
-    else assert.ok(setting.options || (Number.isFinite(setting.min) && Number.isFinite(setting.max)), `${setting.id} needs a sourced range`);
+    else assert.ok(setting.options || (Number.isFinite(setting.min) && Number.isFinite(setting.max)) || (setting.freeform && setting.unverified), `${setting.id} needs a sourced range or a same-shape write`);
   }
 });
 

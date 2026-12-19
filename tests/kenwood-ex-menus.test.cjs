@@ -54,13 +54,16 @@ test("TS-890S and TS-990S maps: 5-digit reads, space-separated writes, only safe
     assert.ok(settings.every(setting => /^EX\d{5};$/.test(setting.read) && /^EX\d{5} <value>;$/.test(setting.write)), family);
     const writable = settings.filter(setting => setting.writable);
     assert.ok(writable.length >= 20, family);
-    assert.ok(writable.every(setting => ["rx", "tx"].includes(setting.class) && setting.unverified && setting.options.every(option => /^\d{3}$/.test(option.value))), family);
+    assert.ok(writable.every(setting => ["rx", "tx"].includes(setting.class) && setting.unverified && (setting.freeform || setting.options.every(option => /^\d{3}$/.test(option.value)))), family);
     for (const label of ["TX Inhibit", "Transmit Power Step Size", "Paddle (Microphone Up/Down Keys)", "Interrupt Keying", "Automatic Power Off"]) {
       assert.ok(settings.filter(setting => setting.label.startsWith(label)).every(setting => !setting.writable), `${family} ${label}`);
     }
-    const { raw, readLine } = radioSettings.exMenuMatchers(family);
+    const { raw, readLine, write } = radioSettings.exMenuMatchers(family);
     assert.ok(raw.test("EX00404") && raw.test("EX00404 001") && readLine.test("W EX00404; ;"));
     for (const line of ["EX004049", "EX00404001", "EX00404 01", "EX0040"]) assert.ok(!raw.test(line), line);
+    // Settings writes keep the space: "EX004049" (P4 = 9) would reset the item to its default.
+    assert.ok(write.test("EX00404 001") && write.test("EX00404 01"));
+    for (const line of ["EX004049", "EX00404001", "EX00404 0;1"]) assert.ok(!write.test(line), line);
   }
   const setting = radioSettings.familySettings("ts890-menu").find(entry => entry.id === "ex-00404");
   assert.equal(radioSettings.parseReply(setting, "EX00404 001;"), "001");
@@ -82,7 +85,7 @@ test("a Kenwood write is the exact space-separated line, read back and restored 
 });
 
 // TS-590S / TS-590SG (ts_590_g_pc_command_e): "EX<P1:3>0000;" reads, the value comes glued and with a variable length.
-test("TS-590S and TS-590SG maps: 7-digit reads, glued variable answers, read-only, no write shape", async () => {
+test("TS-590S and TS-590SG maps: 7-digit reads, glued variable answers, same-shape writes on the settings path only", async () => {
   const { parseTs590Table } = require("../scripts/build-kenwood-ts590-menus.cjs");
   const table = [
     "EX Command Parameter List (for TS-590S)",
@@ -104,11 +107,12 @@ test("TS-590S and TS-590SG maps: 7-digit reads, glued variable answers, read-onl
   assert.equal(s.length, 88);
   assert.equal(sg.length, 100);
   assert.deepEqual([sg[42].label, sg[48].label], ["Keying weight ratio", "Frequency correction for changing SSB to CW mode"]);
-  assert.ok([...s, ...sg].every(item => item.writable === false && /^EX\d{7};$/.test(item.read)));
+  assert.ok([...s, ...sg].every(item => /^EX\d{7};$/.test(item.read) && /^EX\d{7}<value>;$/.test(item.write) && (!item.writable || (item.freeform && item.unverified))));
   assert.equal(radioSettings.exMenuKeyDigits("ts590sg-menu"), 7);
   const { readLine, raw } = radioSettings.exMenuMatchers("ts590sg-menu");
   assert.ok(readLine.test("W EX0490000; ;") && raw.test("EX0490000"));
-  for (const write of ["EX04900001", "EX0490000 1", "EX049000"]) assert.ok(!raw.test(write), write);
+  for (const write of ["EX04900001", "EX0490000 1", "EX049000"]) assert.ok(!raw.test(write), `raw route: ${write}`);
+  assert.ok(radioSettings.exMenuMatchers("ts590sg-menu").write.test("EX04900001"));
 
   const sent = [];
   const service = radioSettings.createSettingsService({
@@ -129,7 +133,8 @@ test("through the station: a TS-590SG profile lists its 100 menus and reads one 
     await waitFor(async () => (await env.get("/api/settings?radio=s1r1", env.a)).json?.settings?.some(item => item.id === "ex-0490000"), 20_000);
     const listed = (await env.get("/api/settings?radio=s1r1", env.a)).json.settings.filter(item => item.id.startsWith("ex-"));
     assert.equal(listed.length, 100);
-    assert.ok(listed.every(item => item.writable === false));
+    assert.ok(listed.every(item => !item.writable || item.freeform));
+    assert.ok(!listed.find(item => item.label === "COM port communication speed").writable);
     const read = await env.get("/api/settings/value?radio=s1r1&id=ex-0490000", env.a);
     assert.equal(read.status, 200, JSON.stringify(read.json));
     assert.equal(read.json.value, "1");

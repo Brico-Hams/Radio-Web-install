@@ -9,7 +9,10 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
 ### Añadido
 
-- Menús del Kenwood TS-590S (88 entradas) y TS-590SG (100) en la estación v2, sacados de las tablas EX del manual de órdenes PC: lectura en vivo, solo lectura (el manual no fija el ancho del valor al escribir). Sin probar aún en una radio real.
+- Menús del Kenwood TS-590S (88 entradas) y TS-590SG (100) en la estación v2, sacados de las tablas EX del manual de órdenes PC: lectura en vivo; la escritura va por la regla de misma forma (el manual no fija el ancho del valor). Sin probar aún en una radio real.
+- Escritura en todos los menús de radio de la estación v2. Sin rango en el manual, el valor debe tener la misma forma que el que tiene la radio, y se escribe con copia, relectura y restauración. Elecraft K3/K3S/KX3/KX2 escribe por `MP` (000-255). La consola muestra una casilla de texto para estos valores.
+- `menuUnlocks` en el `remote-agent.json` local: solo el titular abre los grupos cerrados (`tx-region`, `tx-safety`, `link-serial`, `auto-off`, `calibration-reset`, `power`, `keying`). Un grupo abierto exige permiso de TX. No hay API que lo cambie.
+- Más bloqueos de seguridad en el catálogo: límites de potencia y de banda, BIAS y ajustes de calibración, velocidad y puertos CAT/IP, apagado automático, DIGOUT, tonos de prueba y opciones del K4/KX3/K3.
 - Elecraft KX3 y KX2 en el catálogo de la estación (Hamlib 2045 y 2044), con su menú en lectura en vivo: 55 entradas del KX3 y 40 del KX2 (tablas 6 y 6A del manual de programación). Solo lectura, como el K3S; algunos valores son campos de bits y se muestran tal como los da la radio.
 - Menú del Elecraft K3/K3S en la estación v2: lectura en vivo de las 15 entradas que el manual marca para MP (cada lectura comprueba que nadie tenga el menú abierto en la radio y siempre sale de él). Solo lectura: Elecraft no documenta los rangos y la radio no los comprueba.
 - El paso de menú del preflight lee valores reales (hasta 20 ajustes) en lugar de contarlos.

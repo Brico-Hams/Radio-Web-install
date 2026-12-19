@@ -172,18 +172,18 @@ test("every shipped EX menu is complete and has no gaps", () => {
   }
 });
 
-// Generated maps write only rx/tx items with a sourced range that fits the digit count; every write is flagged unverified.
+// Generated maps write rx/tx items with a sourced range that fits the digit count, or else same-shape values; every write is flagged unverified.
 const generatedWriteRules = (settings, family) => {
   for (const setting of settings.filter(entry => entry.writable && entry.id.startsWith("ex-"))) {
     assert.ok(["rx", "tx"].includes(setting.class) && setting.unverified, `${family} ${setting.id}`);
-    assert.ok(setting.options ? setting.options.every(option => option.value.length === setting.digits) : String(Math.max(-setting.min, setting.max)).length <= setting.digits, `${family} ${setting.id} digits`);
+    if (!setting.freeform) assert.ok(setting.options ? setting.options.every(option => option.value.length === setting.digits) : String(Math.max(-setting.min, setting.max)).length <= setting.digits, `${family} ${setting.id} digits`);
     assert.ok(!/MAX POWER|TX INHIBIT|EMERGENCY|\bMOX\b|VOX SELECT|TUNER|TIME OUT/.test(setting.label), `${family} ${setting.label}`);
   }
-  assert.ok(settings.filter(entry => entry.type === "text").every(entry => !entry.writable), family);
+  assert.ok(settings.filter(entry => entry.type === "text" || entry.type === "raw").every(entry => !entry.writable || (entry.freeform && entry.unverified)), family);
   assert.ok(settings.filter(entry => entry.class === "never" || entry.class === "power").every(entry => !entry.writable), family);
 };
 
-test("generated menus have a class on every item and write only rx/tx items with a sourced range", () => {
+test("generated menus have a class on every item and write only rx/tx items, by sourced range or same shape", () => {
   for (const [radio, family] of [["yaesu-ft-710", "ft710-menu"], ["yaesu-ftdx10", "ftdx10-menu"], ["yaesu-ftdx101mp", "ftdx101-menu"], ["yaesu-ftdx101d", "ftdx101-menu"]]) {
     assert.equal(radioSettings.familyOf(radio), family);
     assert.ok(radioSettings.isExMenuFamily(family));
@@ -207,7 +207,9 @@ test("generated menus have a class on every item and write only rx/tx items with
     generatedWriteRules(settings, family);
     assert.ok(settings.filter(setting => setting.id.startsWith("ex-")).every(setting => new RegExp(`^EX\\d{${digits}};$`).test(setting.read)), family);
   }
-  for (const family of ["ft950-menu", "ftdx3000-menu"]) assert.ok(radioSettings.familySettings(family).filter(setting => setting.id.startsWith("ex-")).every(setting => !setting.writable), family);
+  // FT-950 and FTDX3000 charts give no digit counts: their items are written only as same-shape values.
+  for (const family of ["ft950-menu", "ftdx3000-menu"]) assert.ok(radioSettings.familySettings(family).filter(setting => setting.id.startsWith("ex-") && setting.writable).every(setting => setting.freeform), family);
+  assert.ok(["ft991a-menu", "ft450d-menu"].every(family => radioSettings.familySettings(family).filter(setting => /^(Not Used|RADIO ID)$/.test(setting.label)).every(setting => !setting.writable)));
   const ft2000 = radioSettings.familySettings("ft2000-menu");
   for (const id of ["ex-143", "ex-144", "ex-147"]) assert.equal(ft2000.find(setting => setting.id === id).writable, false, `${id} differs by model variant`);
   // RTTY SHIFT lists value 1 twice in several manuals: no shipped list may hold a value twice.
@@ -218,12 +220,17 @@ test("generated menus have a class on every item and write only rx/tx items with
   }
   // FTDX9000: 170/173 list different watts for the D/Contest and MP variants; 021/022 pack seven on/off bytes.
   const ftdx9000 = radioSettings.familySettings("ftdx9000-menu");
-  for (const id of ["ex-021", "ex-022", "ex-075", "ex-170", "ex-173"]) assert.equal(ftdx9000.find(setting => setting.id === id).writable, false, id);
+  // Raw-only rows: the variant-dependent power items and LEVEL INDICATOR stay locked; MY SCREEN and RTTY MARK are
+  // written only as same-shape values, read back and restored on a mismatch.
+  for (const [id, lock] of [["ex-022", "calibration-reset"], ["ex-170", "tx-region"], ["ex-173", "keying"]]) assert.deepEqual([ftdx9000.find(setting => setting.id === id).writable, ftdx9000.find(setting => setting.id === id).lock], [false, lock], id);
+  for (const id of ["ex-021", "ex-075"]) assert.ok(ftdx9000.find(setting => setting.id === id).freeform, id);
   assert.equal(ftdx9000.find(setting => setting.id === "ex-170").label, "MAXIMUM OUTPUT POWER LIMIT");
   assert.equal(ftdx9000.find(setting => setting.id === "ex-176").class, "never");
   assert.equal(ftdx9000.find(setting => setting.id === "ex-043").write, "EX043<value>;");
   const ft450d = radioSettings.familySettings("ft450d-menu");
-  for (const id of ["ex-048", "ex-062", "ex-020", "ex-016"]) assert.equal(ft450d.find(setting => setting.id === id).writable, false, id);
+  for (const [id, lock] of [["ex-048", "power"], ["ex-062", "keying"]]) assert.deepEqual([ft450d.find(setting => setting.id === id).writable, ft450d.find(setting => setting.id === id).lock], [false, lock], id);
+  // CW PITCH and CW DELAY group their values ("00 - 02: 400 Hz"): written only as same-shape values.
+  for (const id of ["ex-020", "ex-016"]) assert.ok(ft450d.find(setting => setting.id === id).freeform, id);
   assert.equal(ft450d.find(setting => setting.id === "ex-029").write, "EX029<value>;");
   assert.equal(radioSettings.exMenuKeyDigits("ftx1-menu"), 6);
   // On a 3-digit radio "EX0010" is item 001 set to 0: only the bare read of the exact length gets through.

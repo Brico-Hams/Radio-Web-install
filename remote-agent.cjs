@@ -101,7 +101,7 @@ const RADIO_MAX_CALLERS = 256;
 const RADIO_MAX_BANDS = 64;
 // Settings a radio agent may take from remote-agent.json. Nothing else is read: no token, relay, credentials or devices.
 const RADIO_CONFIG_KEYS = Object.freeze([
-  "radioId", "radioLabel", "txLimitSeconds", "txRanges", "swrLimit", "swrRawLimit", "tuneMaxSeconds", "tunerKind", "rigMaxPowerW", "cwMaxSeconds"
+  "radioId", "radioLabel", "txLimitSeconds", "txRanges", "swrLimit", "swrRawLimit", "tuneMaxSeconds", "tunerKind", "rigMaxPowerW", "cwMaxSeconds", "menuUnlocks"
 ]);
 // A client's oldest stream or socket is closed to make room for a new one, so broken ones never lock it out.
 const V2_STREAMS_PER_CLIENT = 4;
@@ -136,7 +136,8 @@ const START_MESSAGES = Object.freeze({
   LAN_CHANGED: "La red elegida ha cambiado antes de arrancar.",
   LISTEN_FAILED: "No se puede escuchar en la interfaz elegida. Comprueba si el puerto está ocupado.",
   RESTORE_PENDING: "Una restauración se interrumpió. Repítela antes de arrancar el agente.",
-  AGENT_RUNNING: "Ya hay un agente en marcha con esta configuración."
+  AGENT_RUNNING: "Ya hay un agente en marcha con esta configuración.",
+  MENU_UNLOCKS_INVALID: "menuUnlocks solo admite una lista con: tx-region, tx-safety, link-serial, auto-off, calibration-reset, power, keying."
 });
 const startError = code => Object.assign(new Error(START_MESSAGES[code]), { code });
 
@@ -240,6 +241,10 @@ function checkV2Network(options, stored) {
   return lan;
 }
 
+function menuUnlocksOf(list) {
+  try { return radioSettings.normalizeMenuUnlocks(list); } catch { throw startError("MENU_UNLOCKS_INVALID"); }
+}
+
 function loadConfig(dir, stored) {
   const config = {
     accessMode: stored.accessMode ?? "legacy",
@@ -271,6 +276,8 @@ function loadConfig(dir, stored) {
     devices: Array.isArray(stored.devices) ? stored.devices : [],
     // Remote CW through the radio's own keyer: off unless the operator enables it.
     cwEnabled: stored.cwEnabled === true,
+    // Locked menu groups the owner opens for remote writes (TX limits, link, power...). Only this local file sets it.
+    menuUnlocks: menuUnlocksOf(stored.menuUnlocks),
     cwMaxSeconds: Number(stored.cwMaxSeconds) > 0 ? Math.min(120, Number(stored.cwMaxSeconds)) : undefined,
     // QRZ.com lookup (off by default, the operator's own credentials) and LoTW upload through the operator's local TQSL.
     // Both stay in this 0600 file and are never sent to clients.
@@ -636,6 +643,7 @@ function createRemoteAgent(options = {}) {
       timeoutMs: options.rigTimeoutMs,
       rawAllow: catAllowList(profileCat),
       rawMatchers: [...(exMenuLive() ? [exMatchers.raw] : []), ...(qmxLive() ? [discovered.raw] : []), ...(k3Live() ? [k3Menu.MN_RAW_MATCHER] : [])],
+      settingMatchers: [...(exMenuLive() ? [exMatchers.write] : []), ...(k3Live() ? [k3Menu.MP_WRITE_MATCHER] : [])],
       rawIdleMs: options.rawIdleMs,
       isTransmitting: () => (client.connected ? Boolean(rig.ptt || agentTx || tune || swrTripped) : null),
       // Last check, when each command is written: in v2, only known receive commands and stops do not need the gate.
@@ -679,6 +687,8 @@ function createRemoteAgent(options = {}) {
   let startupRemoteActivity = options.remoteActivity === true;
   // Remote menu settings: only radios with a sourced CAT menu map (FTX-1) get a live service; others get the read-only model.
   const settingsFamily = qmxLive() ? discovered.family : menuFamily; // qmx-mm / qcx-qm items come from the radio
+  const menuUnlocks = options.menuUnlocks === undefined ? config.menuUnlocks || [] : menuUnlocksOf(options.menuUnlocks);
+  if (menuUnlocks.length) log(`settings menu unlocks set by the station owner: ${menuUnlocks.join(", ")}`);
   const ftx1Live = exMenuLive;
   // QMX / QCX: the menu is read from the radio once per CAT connection; null until discovered.
   let qmxItems = null;
@@ -694,9 +704,10 @@ function createRemoteAgent(options = {}) {
       ...[powerItem()].filter(Boolean),
       ...(qmxItems || []),
       ...(ftx1Live()
-        ? radioSettings.familySettings(settingsFamily)
+        ? radioSettings.familySettings(settingsFamily, undefined, { unlocks: menuUnlocks })
         : radioSettings.familySettings(settingsFamily).map(setting => ({ ...setting, writable: false })))
     ],
+    menuUnlocks,
     send: async (command, opts) => {
       // Writes use the narrow settings path: it never opens the TX gate and refuses keying lines and TX.
       if (opts.read) {
