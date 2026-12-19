@@ -9,6 +9,7 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
 ### Añadido
 
+- Menús del Kenwood TS-590S (88 entradas) y TS-590SG (100) en la estación v2, sacados de las tablas EX del manual de órdenes PC: lectura en vivo, solo lectura (el manual no fija el ancho del valor al escribir). Sin probar aún en una radio real.
 - Elecraft KX3 y KX2 en el catálogo de la estación (Hamlib 2045 y 2044), con su menú en lectura en vivo: 55 entradas del KX3 y 40 del KX2 (tablas 6 y 6A del manual de programación). Solo lectura, como el K3S; algunos valores son campos de bits y se muestran tal como los da la radio.
 - Menú del Elecraft K3/K3S en la estación v2: lectura en vivo de las 15 entradas que el manual marca para MP (cada lectura comprueba que nadie tenga el menú abierto en la radio y siempre sale de él). Solo lectura: Elecraft no documenta los rangos y la radio no los comprueba.
 - El paso de menú del preflight lee valores reales (hasta 20 ajustes) en lugar de contarlos.

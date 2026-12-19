@@ -212,7 +212,9 @@ function loadExMenu(file) {
     const data = JSON.parse(fs.readFileSync(path.join(__dirname, file), "utf8"));
     // Kenwood maps (TS-890S/TS-990S) answer and set "EX<P1P2P3> <P5>": their file names the space as valueSeparator.
     // Elecraft K4 maps read "ME<id>;" and answer "ME<id>.<value>;" (read-only: no write ranges in the reference).
+    // TS-590S/SG maps answer "EX<P1P2P3P4><P5>;" with P5 glued and of variable length: accepted read-only only.
     const known = data.format === "radicodex-yaesu-ex-menu" || (data.format === "radicodex-kenwood-ex-menu" && data.valueSeparator === " ")
+      || (data.format === "radicodex-kenwood-ex-menu" && data.valueSeparator === "" && data.items.every(item => item.readOnly))
       || (data.format === "radicodex-elecraft-k4-menu" && data.prefix === "ME" && data.valueSeparator === "." && data.items.every(item => item.readOnly));
     if (!known || data.version !== 1 || !Array.isArray(data.items)) throw new Error(`EX menu ${file} not recognized`);
     exMenus.set(file, data);
@@ -302,6 +304,8 @@ function exMenuMatchers(family, rules = loadRules()) {
   const menu = file ? loadExMenu(file) : {};
   // K4 "ME" maps are read-only: the raw matcher takes reads only.
   if (menu.prefix === "ME") return { readLine: new RegExp(`^W ME\\d{${digits}}; ;$`), raw: new RegExp(`^ME\\d{${digits}}$`) };
+  // A map with no writable item (TS-590S/SG) lets reads through and nothing else.
+  if (menu.items?.every(item => item.readOnly)) return { readLine: new RegExp(`^W EX\\d{${digits}}; ;$`), raw: new RegExp(`^EX\\d{${digits}}$`) };
   const kenwood = menu.valueSeparator === " ";
   const raw = digits === 6 ? EX_RAW_MATCHER : kenwood ? new RegExp(`^EX\\d{${digits}}(?: \\d{3})?$`) : new RegExp(`^EX\\d{${digits}}(?:[+-]?\\d{1,5})?$`);
   return { readLine: new RegExp(`^W EX\\d{${digits}}; ;$`), raw };

@@ -80,3 +80,60 @@ test("a Kenwood write is the exact space-separated line, read back and restored 
   assert.deepEqual(sent, ["EX00404", "EX00404 001", "EX00404"]);
   assert.equal((await service.write("ex-00404", "009", { role: radioSettings.OPERATOR_ROLE })).status, 400, "only listed choices");
 });
+
+// TS-590S / TS-590SG (ts_590_g_pc_command_e): "EX<P1:3>0000;" reads, the value comes glued and with a variable length.
+test("TS-590S and TS-590SG maps: 7-digit reads, glued variable answers, read-only, no write shape", async () => {
+  const { parseTs590Table } = require("../scripts/build-kenwood-ts590-menus.cjs");
+  const table = [
+    "EX Command Parameter List (for TS-590S)",
+    "Menu            Function                                Command Parameter (P5)",
+    "(P1)                                            0        1            2",
+    "000   Display brightness                        OFF      1            2",
+    "001   Back light color                          1        2",
+    "002   Panel key response for double             1        2            3",
+    "      function",
+    "EX Command Parameter List (for        TS-590SG)"
+  ].join("\n");
+  assert.throws(() => parseTs590Table(table, "ts-590s"), /88/, "the TS-590S table has 88 menus");
+  assert.throws(() => parseTs590Table(table, "ts-590x"), /Unknown/);
+
+  assert.equal(radioSettings.familyOf("kenwood-ts-590s"), "ts590s-menu");
+  assert.equal(radioSettings.familyOf("kenwood-ts-590sg"), "ts590sg-menu");
+  const s = radioSettings.familySettings("ts590s-menu");
+  const sg = radioSettings.familySettings("ts590sg-menu");
+  assert.equal(s.length, 88);
+  assert.equal(sg.length, 100);
+  assert.deepEqual([sg[42].label, sg[48].label], ["Keying weight ratio", "Frequency correction for changing SSB to CW mode"]);
+  assert.ok([...s, ...sg].every(item => item.writable === false && /^EX\d{7};$/.test(item.read)));
+  assert.equal(radioSettings.exMenuKeyDigits("ts590sg-menu"), 7);
+  const { readLine, raw } = radioSettings.exMenuMatchers("ts590sg-menu");
+  assert.ok(readLine.test("W EX0490000; ;") && raw.test("EX0490000"));
+  for (const write of ["EX04900001", "EX0490000 1", "EX049000"]) assert.ok(!raw.test(write), write);
+
+  const sent = [];
+  const service = radioSettings.createSettingsService({
+    settings: sg, minIntervalMs: 0, isTransmitting: () => false,
+    async send(command) { sent.push(command); return command === "EX0490000" ? "EX04900001;" : "EX00000001.05;"; }
+  });
+  assert.equal((await service.read("ex-0490000")).body.value, "1");
+  assert.equal((await service.read("ex-0000000")).body.value, "1.05", "version text");
+  assert.deepEqual(sent, ["EX0490000", "EX0000000"]);
+});
+
+test("through the station: a TS-590SG profile lists its 100 menus and reads one outside the TX gate", { timeout: 90_000 }, async () => {
+  const { startCentral, waitFor } = require("./helpers/remote-2a.cjs");
+  const env = await startCentral({ profiles: { s1r1: "kenwood-ts-590sg" } });
+  try {
+    const rig = env.rigs.s1r1;
+    rig.raw.EX0490000 = "EX04900001;";
+    await waitFor(async () => (await env.get("/api/settings?radio=s1r1", env.a)).json?.settings?.some(item => item.id === "ex-0490000"), 20_000);
+    const listed = (await env.get("/api/settings?radio=s1r1", env.a)).json.settings.filter(item => item.id.startsWith("ex-"));
+    assert.equal(listed.length, 100);
+    assert.ok(listed.every(item => item.writable === false));
+    const read = await env.get("/api/settings/value?radio=s1r1&id=ex-0490000", env.a);
+    assert.equal(read.status, 200, JSON.stringify(read.json));
+    assert.equal(read.json.value, "1");
+    assert.ok(rig.log.includes("W EX0490000; ;"));
+    assert.equal(rig.ptt, 0);
+  } finally { await env.cleanup(); }
+});
