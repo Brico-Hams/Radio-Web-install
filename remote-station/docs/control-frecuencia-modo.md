@@ -34,7 +34,7 @@ habilitar ajuste de potencia ni conmutación del acoplador. Seleccionarlo en el 
 
 ```text
 --radio-settings-config remote-station/examples/radio-settings-ftx1-write.json
-````
+```
 
 La ruta debe ser accesible desde el proceso del agente (usar ruta absoluta si se inicia
 como servicio). Reiniciar el agente tras cambiar su configuración local. No sustituir
