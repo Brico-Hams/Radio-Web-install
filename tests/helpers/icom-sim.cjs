@@ -33,6 +33,10 @@ function createIcomSim({ address = 0x98, values = {}, ptt = false, freq = 140740
         if (sim.opts.silent) return;
         const [cmd, sub] = body;
         if (cmd === 0x03 && body.length === 1) return sim.reply([0x03, ...bcdFreq(sim.freq)]);
+        // 25 00: selected VFO frequency, 07 D2: main/sub band (IC-7610 class; Hamlib asks both at open).
+        if (cmd === 0x25 && sub === 0x00 && body.length === 2) return sim.reply([0x25, 0x00, ...bcdFreq(sim.freq)]);
+        if (cmd === 0x25 && sub === 0x00 && body.length === 7) { sim.freq = Number(body.slice(2).reverse().map(b => b.toString(16).padStart(2, "0")).join("")); return sim.reply([CIV.ACK]); }
+        if (cmd === 0x07 && sub === 0xd2 && body.length === 2) return sim.reply([0x07, 0xd2, 0x00]);
         if (cmd === 0x05 && body.length === 6) { sim.freq = Number(body.slice(1).reverse().map(b => b.toString(16).padStart(2, "0")).join("")); return sim.reply([CIV.ACK]); }
         if (cmd === 0x1c && sub === 0x00 && body.length === 2) return noTx ? sim.reply([CIV.NAK]) : sim.reply([0x1c, 0x00, sim.ptt ? 1 : 0]);
         if (cmd === 0x1c && sub === 0x00 && body.length === 3) { sim.ptt = body[2] !== 0; return sim.reply([CIV.ACK]); }
