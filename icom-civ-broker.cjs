@@ -106,9 +106,8 @@ function createBroker({ transport, address, timeoutMs = 300, txHoldMs = 1000, lo
       if (section.active) throw failure("busy", "Another settings section is running.");
       Object.assign(section, { active: true, abort: false });
       try {
-        const result = await fn();
-        if (section.abort) throw failure("tx-requested", "A TX request ended the settings section.");
-        return result;
+        // Only a transact after the hold expired fails; work already done stands.
+        return await fn();
       } finally {
         section.active = false;
         releaseHeld();
@@ -122,8 +121,10 @@ function createBroker({ transport, address, timeoutMs = 300, txHoldMs = 1000, lo
       } catch { return null; }
     },
     async close() {
-      if (server) await new Promise(resolve => server.close(() => resolve()));
+      // server.close waits for open connections: drop Hamlib first.
+      const closing = server ? new Promise(resolve => server.close(() => resolve())) : null;
       client?.destroy();
+      await closing;
       if (!closed) await transport.close().catch(() => {});
     }
   };

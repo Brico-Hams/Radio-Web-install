@@ -622,6 +622,27 @@ function createSettingsService(options) {
       if (transmitting !== false) { record("refused", { id, reason: "transmitting-or-unknown" }); return fail(409, "Settings are refused while transmitting or when TX state is unknown."); }
       busy = true;
       lastWriteAt = time;
+      // CI-V broker: the whole transaction runs in an exclusive section that holds Hamlib's TX start frames.
+      const run = options.exclusive || (fn => fn());
+      try {
+        return await run(() => transaction(id, setting, value));
+      } catch (error) {
+        if (error?.code !== "tx-requested") return fail(502, error.message, { id });
+        record("abandoned", { id, target: value, reason: "tx-requested" });
+        return fail(409, "A TX request ended the settings transaction; the radio was not restored blindly.", { id });
+      } finally {
+        busy = false;
+      }
+    }
+  };
+
+  async function transaction(id, setting, value) {
+      // Asked inside the section, so nothing can key TX between this answer and the write.
+      if (options.confirmRx) {
+        let rx = false;
+        try { rx = (await options.confirmRx()) === true; } catch { rx = false; }
+        if (!rx) { record("refused", { id, reason: "rx-unconfirmed" }); return fail(409, "The radio did not confirm it is receiving: settings refused."); }
+      }
       let backup = null;
       let written = false;
       try {
@@ -640,20 +661,41 @@ function createSettingsService(options) {
         record("written", { id, backup, value });
         return { status: 200, body: { ok: true, id, backup, value } };
       } catch (error) {
+        if (error?.code === "tx-requested") throw error;
         let restored = false;
         if (written && backup !== null) {
           try { await writeValue(setting, backup); restored = (await readValue(setting)) === backup; } catch { restored = false; }
         }
         record("failed", { id, backup, target: value, error: error.message, restored });
         return fail(502, error.message, { id, backup, restored });
-      } finally {
-        busy = false;
       }
+  }
+}
+
+// Icom 1A 05 menus through the CI-V broker (icom-civ-broker.cjs). Only frames built from the radio's map are sent.
+function brokerCivCodec(broker) {
+  const { settingsBody, isSettingsBodyFor } = require("./icom-civ-safety.cjs");
+  const transact = (setting, value) => {
+    const body = settingsBody(setting, value);
+    if (!isSettingsBodyFor(body, setting)) throw new Error("CI-V frame outside the map.");
+    return broker.transact(body);
+  };
+  return {
+    async read(setting) {
+      const prefix = settingsBody(setting);
+      const reply = await transact(setting);
+      const digits = reply.subarray(prefix.length).toString("hex");
+      if (!reply.subarray(0, prefix.length).equals(prefix) || digits.length !== setting.digits || !/^\d+$/.test(digits)) throw new Error("Unexpected CI-V reply.");
+      return digits;
+    },
+    async write(setting, value) {
+      const reply = await transact(setting, value);
+      if (reply.length !== 1 || reply[0] !== 0xfb) throw new Error("Radio did not acknowledge (FB) the write.");
     }
   };
 }
 
 module.exports = {
   OPERATOR_ROLE, PENDING, MENU_UNLOCKS, normalizeMenuUnlocks, EX_RAW_MATCHER, exMenuKeyDigits, exMenuMatchers, loadRules, ftx1Settings, familySettings, familyOf, parseRange, classifyExclusion, settingClass, settingsRefusal, SETTING_CLASSES, FRONT_CLASS, frontPanelSettings, hamlibCodec,
-  classifyLabel, isExMenuFamily, powerCommand, powerSetting, PC_RANGE, supportMatrix, describeRadio, loadCatalogRadios, encodeValue, parseReply, civCodec, EX_CODEC, createSettingsService
+  classifyLabel, isExMenuFamily, powerCommand, powerSetting, PC_RANGE, supportMatrix, describeRadio, loadCatalogRadios, encodeValue, parseReply, civCodec, brokerCivCodec, EX_CODEC, createSettingsService
 };

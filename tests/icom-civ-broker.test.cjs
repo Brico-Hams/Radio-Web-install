@@ -205,3 +205,18 @@ test("TX start from a hamlib client that dropped is never sent", async () => {
   assert.equal(sim.ptt, false);
   await broker.close();
 });
+
+test("a section that finished its work is not reported abandoned when the hold expires at the end", async () => {
+  const { broker, port } = await setup({}, { txHoldMs: 20 });
+  const client = await hamlib(port);
+  const result = await broker.settingsSection(async () => {
+    await broker.transact(Buffer.from([0x1a, 0x05, 0x00, 0x26]));
+    client.send([0x1c, 0x00, 0x01]);
+    await wait(60);
+    return "done";
+  });
+  assert.equal(result, "done");
+  await client.next();
+  client.socket.destroy();
+  await broker.close();
+});
