@@ -61,6 +61,7 @@
 </tbody></table></div>
 <p>Cruzar familias deja la radio en soft-brick: recuperar en modo actualizacion (PTT+SK1). Archivo <code>BFUV32-V2</code>: cabecera de 256 bytes (<code>BFUV32-V2</code> ... <code>END</code>) y despues la imagen cruda enlazada en <code>0x0300C000</code>. No va cifrado ni firmado.</p>
 <h2 id="paso-0-copia-de-seguridad">Paso 0: copia de seguridad</h2>
+<p><a href="dm32-backup.html">Abrir el verificador de copias del DM-32UV</a> para comparar dos lecturas por chip, exportar hashes y contrastar la página candidata de calibración antes y después del cambio de firmware.</p>
 <p>Antes de cualquier firmware, copia las <strong>dos</strong> flashes. Contienen la calibracion RX/TX y la clave ALPU, unicas de cada radio:</p>
 <ul>
 <li><code>OpenUV008_Flasher_v1</code> de andynvkz (<a href="http://infotex58.ru/forum/index.php?topic=1155.0" target="_blank" rel="noopener noreferrer">infotex58, tema 1155</a>): radio apagada, Read, encender cuando lo pida. Repetir para la flash de programa y la de datos.</li>
