@@ -1,0 +1,23 @@
+{
+  "format": "radicodex-icom-civ-profiles",
+  "version": 1,
+  "source": "Hamlib 4.7.2 rigs/icom/*.c (\"default address\" of each rig_caps); PTT is 1C 00 on every model",
+  "models": {
+    "icom-ic-705": { "address": "A4", "family": "ic705-civ" },
+    "icom-ic-7100": { "address": "88", "family": "ic7100-civmenu" },
+    "icom-ic-7200": { "address": "76", "family": null },
+    "icom-ic-7300": { "address": "94", "family": null },
+    "icom-ic-7300mk2": { "address": "B6", "family": "ic7300mk2-civmenu" },
+    "icom-ic-7410": { "address": "80", "family": "ic7410-civmenu" },
+    "icom-ic-7600": { "address": "7A", "family": "ic7600-civmenu" },
+    "icom-ic-7610": { "address": "98", "family": "ic7610-civmenu" },
+    "icom-ic-7700": { "address": "74", "family": "ic7700-civmenu" },
+    "icom-ic-7760": { "address": "B2", "family": "ic7760-civmenu" },
+    "icom-ic-7800": { "address": "6A", "family": null },
+    "icom-ic-7850-7851": { "address": "8E", "family": "ic7850-7851-civmenu" },
+    "icom-ic-905": { "address": "AC", "family": "ic905-civmenu" },
+    "icom-ic-9100": { "address": "7C", "family": "ic9100-civmenu" },
+    "icom-ic-9700": { "address": "A2", "family": "ic9700-civmenu" },
+    "icom-ic-r8600": { "address": "96", "family": "icr8600-civmenu" }
+  }
+}

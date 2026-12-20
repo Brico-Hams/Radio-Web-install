@@ -693,11 +693,17 @@ function createRemoteAgent(options = {}) {
   // QMX / QCX: the menu is read from the radio once per CAT connection; null until discovered.
   let qmxItems = null;
   let qmxDiscovering = false;
-  const liveFor = id => (id === "power-w" ? Boolean(powerItem()) : id.startsWith("hl:") ? caps.detected : qmxLive() && id.startsWith(discovered.prefix) ? Array.isArray(qmxItems) : k3Live() && id.startsWith("mn-") ? true : ftx1Live());
+  const liveFor = id => (id === "power-w" ? Boolean(powerItem()) : id.startsWith("hl:") ? caps.detected : qmxLive() && id.startsWith(discovered.prefix) ? Array.isArray(qmxItems) : k3Live() && id.startsWith("mn-") ? true : ftx1Live() || civLive());
   // RF power in watts: FTX-1 PC with the head the radio reports; other radios L RFPOWER over the declared rated watts.
   let powerRatedW = null;
   const powerContext = () => ({ pc: cat?.power === "PC", head: powerHead, ratedW: powerRatedW ?? (Number.isFinite(rigMaxW) && rigMaxW > 0 ? rigMaxW : null) });
   const powerItem = () => (cat?.power === "PC" || caps.level?.RFPOWER?.set ? radioSettings.powerSetting(powerContext) : null);
+  // Icom 1A 05 menus are writable only while the CI-V broker owns the port (remote-radio-agent.cjs passes a getter).
+  const civBrokerOf = () => (typeof options.civBroker === "function" ? options.civBroker() : options.civBroker) || null;
+  const civFamily = radioSettings.familySettings(settingsFamily).some(setting => setting.civ);
+  const civLive = () => civFamily && Boolean(civBrokerOf());
+  let civCodec = null;
+  const civCodecFor = broker => (civCodec?.broker === broker ? civCodec.codec : (civCodec = { broker, codec: radioSettings.brokerCivCodec(broker) }).codec);
   const settingsService = radioSettings.createSettingsService({
     settings: () => [
       ...radioSettings.frontPanelSettings(caps),
@@ -705,7 +711,9 @@ function createRemoteAgent(options = {}) {
       ...(qmxItems || []),
       ...(ftx1Live()
         ? radioSettings.familySettings(settingsFamily, undefined, { unlocks: menuUnlocks })
-        : radioSettings.familySettings(settingsFamily).map(setting => ({ ...setting, writable: false })))
+        : civLive()
+          ? radioSettings.familySettings(settingsFamily, undefined, { unlocks: menuUnlocks }).map(setting => (setting.civ ? { ...setting, codec: civCodecFor(civBrokerOf()) } : setting))
+          : radioSettings.familySettings(settingsFamily).map(setting => ({ ...setting, writable: false })))
     ],
     menuUnlocks,
     send: async (command, opts) => {
@@ -724,6 +732,13 @@ function createRemoteAgent(options = {}) {
       return null;
     },
     isTransmitting: () => (client.connected ? Boolean(rig.ptt || agentTx || tune || swrTripped) : null),
+    // With the broker the radio itself must answer "not transmitting" (1C 00), inside the section that holds Hamlib's TX.
+    confirmRx: async () => {
+      const broker = civBrokerOf();
+      if (!broker || options.radio?.transmit === false) return true;
+      return (await broker.readPtt()) === false;
+    },
+    exclusive: fn => { const broker = civBrokerOf(); return broker ? broker.settingsSection(fn) : fn(); },
     now, log
   });
   let stopping = 0;

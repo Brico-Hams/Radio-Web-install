@@ -7,6 +7,10 @@ const net = require("node:net");
 const { createRemoteAgent } = require("./remote-agent.cjs");
 const { findStationRadio } = require("./remote-hamlib-inventory.cjs");
 const { isValidPort, findHamlibBinary } = require("./remote-station.cjs");
+const radioSettings = require("./radio-settings.cjs");
+const { openTransport } = require("./icom-civ-transport.cjs");
+const { createBroker } = require("./icom-civ-broker.cjs");
+const ICOM_PROFILES = require("./data/icom-civ-profiles.json");
 
 const FLAGS = Object.freeze({
   "--radio-id": "radioId", "--config-dir": "configDir", "--rigctld-port": "rigctldPort", "--radio-model": "radioModel",
@@ -17,7 +21,7 @@ const FLAGS = Object.freeze({
 // Only these serial/PTT keys may reach `--set-conf`; values are plain tokens, so nothing can add a flag or a second argument.
 const SET_CONF_KEYS = Object.freeze(new Set([
   "dtr_state", "rts_state", "ptt_type", "serial_handshake", "data_bits", "stop_bits", "serial_parity",
-  "timeout", "retry", "write_delay", "post_write_delay"
+  "timeout", "retry", "write_delay", "post_write_delay", "civaddr"
 ]));
 const SET_CONF_VALUE = /^[A-Za-z0-9_.]{1,32}$/;
 
@@ -148,6 +152,28 @@ function rigctldArgs({ model, device, baud, setConf }, port) {
   return list;
 }
 
+const confOf = setConf => Object.fromEntries(String(setConf || "").split(",").filter(Boolean).map(pair => pair.split("=")));
+const serialPortResolvable = () => { try { require.resolve("serialport"); return true; } catch { return false; } };
+
+// Whether the CI-V broker owns the COM port (docs/superpowers/specs/2026-12-20-icom-civ-broker-design.md):
+// Icom over USB with a CI-V menu map, PTT through CAT and serialport installed. Returns { address } or { reason }.
+function useCivBroker({ entry, rigctld, serialPortAvailable }) {
+  if (!entry || !/^icom-/.test(entry.id)) return { reason: "not-icom" };
+  if (!rigctld) return { reason: "not-usb" };
+  if (!radioSettings.familySettings(radioSettings.familyOf(entry.id)).some(setting => setting.civ)) return { reason: "no-map" };
+  const conf = confOf(rigctld.setConf);
+  // A PTT on the RTS/DTR line bypasses CI-V: the broker could not hold it during a menu write.
+  if (/^(RTS|DTR)$/i.test(conf.ptt_type || "")) return { reason: "ptt-line" };
+  if (!serialPortAvailable) return { reason: "no-serialport" };
+  let address = parseInt(ICOM_PROFILES.models[entry.id]?.address, 16);
+  if (conf.civaddr !== undefined) {
+    address = /^0x[0-9a-f]{1,2}$/i.test(conf.civaddr) ? parseInt(conf.civaddr, 16) : /^\d{1,3}$/.test(conf.civaddr) ? Number(conf.civaddr) : NaN;
+    if (!(address >= 1 && address <= 0xdf)) return { reason: "bad-civaddr" };
+  }
+  if (!(address >= 1 && address <= 0xdf)) return { reason: "no-profile" };
+  return { address };
+}
+
 function catalogEntry(parsed) {
   try { return findStationRadio(parsed.radioModel || parsed.radioId) ?? null; } catch { return null; }
 }
@@ -195,30 +221,63 @@ function createLogLimiter(send, now = Date.now) {
 }
 
 // `extra` is for the test entry only; the production main() never passes it.
-function runRadioAgent({ argv, ipc, exit, extra = {}, spawnProcess = spawn, findBinary = (name, model) => findHamlibBinary(name, { model }) }) {
+function runRadioAgent({ argv, ipc, exit, extra = {}, spawnProcess = spawn, findBinary = (name, model) => findHamlibBinary(name, { model }), civ = {} }) {
   const parsed = parseRadioArgs(argv);
   const entry = catalogEntry(parsed);
+  // Release reasons and errors reach the station log through the central; only text travels, never objects.
+  const log = createLogLimiter(text => { if (ipc.connected !== false) ipc.send({ type: "log", line: text }, () => {}); });
   let rigctld = null;
-  if (parsed.rigctld) {
-    const binary = findBinary("rigctld", parsed.rigctld.model);
-    if (!binary) throw new Error("No se ha encontrado rigctld.");
-    rigctld = spawnProcess(binary, rigctldArgs(parsed.rigctld, parsed.rigctldPort), { stdio: "ignore", windowsHide: true, shell: false });
+  let binary = null;
+  let broker = null;
+  const spawnRigctld = args => {
+    rigctld = spawnProcess(binary, args, { stdio: "ignore", windowsHide: true, shell: false });
     rigctld.on?.("error", () => {});
     // The supervisor records this PID so a killed agent cannot leave its rigctld holding the serial port.
     if (Number.isSafeInteger(rigctld.pid) && rigctld.pid > 1) { try { ipc.send({ type: "rigctld", pid: rigctld.pid }); } catch { /* channel closed */ } }
+  };
+  const decision = parsed.rigctld ? useCivBroker({ entry, rigctld: parsed.rigctld, serialPortAvailable: civ.available ?? serialPortResolvable() }) : null;
+  if (parsed.rigctld) {
+    binary = findBinary("rigctld", parsed.rigctld.model);
+    if (!binary) throw new Error("No se ha encontrado rigctld.");
+    // With the broker, rigctld starts in prepare(), once the broker listens.
+    if (!decision.address) spawnRigctld(rigctldArgs(parsed.rigctld, parsed.rigctldPort));
   }
-  const stopRigctld = () => { try { rigctld?.kill(); } catch { /* already gone */ } };
+  if (decision?.reason && decision.reason !== "not-icom") log(`CI-V menus read-only: ${decision.reason}`);
+  let prepared = null;
+  const prepare = () => (prepared ||= (async () => {
+    if (!decision?.address) return;
+    const conf = confOf(parsed.rigctld.setConf);
+    try {
+      const transport = await openTransport({
+        path: parsed.rigctld.device, baud: parsed.rigctld.baud || entry.serial?.baud || 19200,
+        dtr: /^ON$/i.test(conf.dtr_state || ""), rts: /^ON$/i.test(conf.rts_state || ""), SerialPort: civ.SerialPort
+      });
+      broker = createBroker({ transport, address: decision.address, log });
+      const port = await broker.listen(0);
+      spawnRigctld(rigctldArgs({ ...parsed.rigctld, device: `127.0.0.1:${port}`, baud: null }, parsed.rigctldPort));
+      log(`CI-V broker owns ${parsed.rigctld.device}; Hamlib goes through it`);
+    } catch (error) {
+      await broker?.close().catch(() => {});
+      broker = null;
+      log(`CI-V broker not started (${String(error.message).slice(0, 120)}): Hamlib opens the port, menus read-only`);
+      spawnRigctld(rigctldArgs(parsed.rigctld, parsed.rigctldPort));
+    }
+  })());
+  const stopRigctld = () => {
+    try { rigctld?.kill(); } catch { /* already gone */ }
+    return broker ? broker.close().catch(() => {}) : Promise.resolve();
+  };
   const agent = createRemoteAgent({
     role: "radio", radioId: parsed.radioId, configDir: parsed.configDir, rigctldHost: parsed.rigctldHost, rigctldPort: parsed.rigctldPort, ipc,
     radio: entry ?? undefined, radioCat: entry?.cat, radioScope: entry?.scope, remoteActivity: parsed.remoteActivity, accessories: parsed.accessories,
     onExit: () => { stopRigctld(); exit(0); },
-    // Release reasons and errors reach the station log through the central; only text travels, never objects.
-    log: createLogLimiter(text => { if (ipc.connected !== false) ipc.send({ type: "log", line: text }, () => {}); }),
+    log,
+    civBroker: () => broker,
     ...extra,
     // The test entry may add hooks (a fake sink); the devices always come from the central's arguments.
     audio: { ...extra.audio, input: parsed.audioInput || "", output: parsed.audioOutput || "" }
   });
-  return { agent, stopRigctld, start: () => agent.start() };
+  return { agent, stopRigctld, prepare, start: () => prepare().then(() => agent.start()) };
 }
 
 function main() {
@@ -236,4 +295,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { runRadioAgent, createLogLimiter, parseRadioArgs, normalizeSetConf, parseExternalEndpoint, externalEndpointError };
+module.exports = { runRadioAgent, useCivBroker, createLogLimiter, parseRadioArgs, normalizeSetConf, parseExternalEndpoint, externalEndpointError };
