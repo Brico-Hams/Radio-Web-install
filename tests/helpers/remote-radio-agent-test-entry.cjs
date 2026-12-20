@@ -1,4 +1,6 @@
 "use strict";
+// Test reports go over IPC only while the channel is open: a late one after the test closed it must not crash this agent.
+const report = message => { if (process.connected) process.send(message, () => {}); };
 // TEST-ONLY entry for `fork`. The installer never packs this file. It is the only place that may open the TX gate
 // (allowOpenTxPermit, txEnabled) and it does so only with simulated radios. Options come from --test-options (JSON).
 const { runRadioAgent } = require("../../remote-radio-agent.cjs");
@@ -28,9 +30,9 @@ if (test.fakeAudio === true) extra.audioService = fakeAudio(process.argv[process
 if (test.fakeTxSink === true) {
   const radioId = process.argv[process.argv.indexOf("--radio-id") + 1];
   extra.audio = {
-    createSink: () => ({ write: frame => process.send({ type: "test-sink", radioId, frame: Buffer.from(frame) }), end() {} }),
+    createSink: () => ({ write: frame => report({ type: "test-sink", radioId, frame: Buffer.from(frame) }), end() {} }),
     // The station's own FT8/FT4 PCM: only its size and whether the sink was ended early are reported.
-    createPcmSink: () => ({ write: frame => process.send({ type: "test-pcm", radioId, bytes: frame.length }), end(options) { process.send({ type: "test-pcm-end", radioId, kill: options?.kill === true }); } })
+    createPcmSink: () => ({ write: frame => report({ type: "test-pcm", radioId, bytes: frame.length }), end(options) { report({ type: "test-pcm-end", radioId, kill: options?.kill === true }); } })
   };
 }
 
@@ -53,7 +55,7 @@ const ipc = delayLeft > 0 || stopDelayMs > 0 || stopHold ? {
       if (message?.type === "confirm-rx" && delayLeft > 0) { delayLeft -= 1; setTimeout(() => listener(message), test.confirmDelayMs); }
       else if (message?.type === "stop" && stopHold && !stopsReleased) {
         heldStops.push(() => listener(message));
-        process.send({ type: "test-stop-held" });
+        report({ type: "test-stop-held" });
       } else if (message?.type === "test-release-stop") {
         stopsReleased = true;
         for (const release of heldStops.splice(0)) release();

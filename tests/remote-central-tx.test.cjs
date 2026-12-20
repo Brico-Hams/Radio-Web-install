@@ -90,6 +90,8 @@ test("a key-down the agent never answers (504) is stopped and still leaves one t
 
 test("power over the permission is refused", LIMIT, withEnv({ permission: { ...CAN_TX, maxPowerW: 10 } }, async env => {
   enableTx(env, 100);
+  // The set power must have been read (40 W); before the first read the rated 100 W counts, with another message.
+  await waitFor(() => Number.isFinite(env.central.snapshotOf("s1r1")?.levels?.rfpower), 5000);
   const reply = await env.ptt(env.a, "s1r1");
   assert.equal(reply.status, 403, JSON.stringify(reply.json));
   assert.equal(reply.json.error, "Potencia fuera del permiso.");
