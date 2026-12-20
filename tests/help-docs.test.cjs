@@ -16,7 +16,7 @@ test("CHIRP help downloads stay local in all five languages", () => {
   for (const lang of HELP_LANGS) {
     const source = lang === "es" ? "AYUDA-QUANSHENG.md" : `i18n/${lang}/AYUDA-QUANSHENG.md`;
     const html = render(read(`docs/${source}`), source, { lang }).body;
-    for (const name of ["f4hwn.chirp.v6.1.0.py", "manifest.json", "NOTICE.txt", "COPYING.txt"])
+    for (const name of ["f4hwn.chirp.v6.3.0.py", "manifest.json", "NOTICE.txt", "COPYING.txt"])
       assert.ok(html.includes(`href="precompiled/chirp/${name}"`), `${lang}: ${name}`);
   }
 });

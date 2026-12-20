@@ -128,32 +128,32 @@ habilitado K5Viewer en el firmware activo.
 
 ## Catalogo precompilado sin herramientas de compilacion
 
-La web incluye nueve derivados Bricohams Beta v6.1.0: ARDF, Satellite, Spectrum,
+La web incluye nueve derivados Bricohams Beta v6.3.0: ARDF, Satellite, Spectrum,
 Labs y Fusion, y perfiles de compatibilidad Fusion, FieldOps, Transfer y Labs.
 No son binarios oficiales intactos; los originales siguen en el catalogo
 dinamico separado de publicaciones upstream.
 No requiere seleccionar una carpeta. Es el mismo catalogo en servidor local
 y en la exportacion estatica. No es una descarga dinamica de cualquier URL.
 
-### CHIRP v6.1.0
+### CHIRP v6.3.0
 
 Leer canales con CHIRP usa configuracion logica y no demuestra que el firmware
 activo pueda respaldar la Flash fisica. La copia completa requiere una compilacion
-con lectura `0x0738` y CRC `0x073e`; el nombre Labs o la version v6.1.0 no lo
+con lectura `0x0738` y CRC `0x073e`; el nombre Labs o la version v6.3.0 no lo
 garantizan. La web comprueba primero 128 bytes y su CRC antes del volcado de 2 MiB,
 y despues verifica los 512 sectores de 4 KiB. Si falta respuesta, conserva la
 calibracion ya guardada y bloquea escrituras. Comprueba la compilacion y la conexion
 USB; no atribuyas el timeout solo al cable ni fuerces el permiso. Este control se
 ha probado en simulacion; no certifica una nueva compilacion en hardware.
 
-Las nueve imagenes de este catalogo usan el protocolo F4HWN v6.1.0. En CHIRP,
+Las nueve imagenes de este catalogo usan el protocolo F4HWN v6.3.0. En CHIRP,
 seleccionar **Quansheng / UV-K5** generico puede identificar la radio y aun asi
 marcar su imagen como firmware no soportado y bloquear edicion y carga. Ese
 mensaje no demuestra un fallo de conexion ni se corrige recompilando la misma
 version o falseando su identificacion.
 
 1. Conserva la imagen existente y los respaldos de configuracion/calibracion.
-2. Descarga el [controlador oficial F4HWN v6.1.0](../precompiled/chirp/f4hwn.chirp.v6.1.0.py).
+2. Descarga el [controlador oficial F4HWN v6.3.0](../precompiled/chirp/f4hwn.chirp.v6.3.0.py).
    En CHIRP, usa **Archivo > Cargar modulo** para abrir ese archivo Python.
    No cambies las preferencias de seguridad para cargar modulos automaticamente.
 3. En **Radio > Descargar de la radio**, selecciona **Quansheng** y
@@ -166,8 +166,8 @@ version o falseando su identificacion.
    No selecciones cargar calibracion ni ajustes avanzados para migrar canales.
 
 La imagen creada con el controlador generico sigue siendo de solo lectura:
-cambiar de firmware o de modelo no convierte su formato. El driver v6.3.0 de
-los ejemplos corresponde a otra publicacion; para este catalogo usa v6.1.0.
+cambiar de firmware o de modelo no convierte su formato. Usa el driver de la
+misma version que el catalogo (v6.3.0); el de otra publicacion no sirve.
 El [manifiesto](../precompiled/chirp/manifest.json) fija origen y SHA-256;
 el modulo se distribuye sin cambios bajo GPL-2.0-o-posterior, con
 [licencia](../precompiled/chirp/COPYING.txt) y [atribucion](../precompiled/chirp/NOTICE.txt).
@@ -817,7 +817,7 @@ el mismo protocolo ni que el puerto sirva para programacion en todas las revisio
 | Stock | No se selecciona como F4HWN | Imagen del fabricante | No se instala en slots mediante este inspector |
 | Karina V1 | Documentacion del paquete | RAW y packed V1 | Bloqueado por incompatibilidad PY32 |
 | Karina V3/K1 de Dim0s | ZIP inspeccionado separado, con vectores PY32 | RAW y packed por hardware | No se habilita: multiboot Armel y fuentes no verificados |
-| Bricohams V3 | Constructor local v6.1.0 | Fusion y Labs generadas | Preparacion en slots, mismas barreras, experimental |
+| Bricohams V3 | Constructor local v6.3.0 | Fusion y Labs generadas | Preparacion en slots, mismas barreras, experimental |
 
 Los nombres historicos Bandscope, Broadcast, Basic, RescueOps o Game que aparecen
 en documentos antiguos no son equivalentes uno-a-uno a los presets v6.
@@ -873,7 +873,7 @@ esta tabla no inventa diferencias funcionales no comprobadas entre parches.
 | Labs | Apps overlay, diagnostico y lectura/escritura externa cuando habilitada | Experimental; ABI/API y comandos cambian |
 | Max | Perfil disponible en catalogo de opciones v6.3.0 | No asumir que existe binario de release ni que cabe con cualquier cambio |
 | Custom | Perfil reducido configurable | No tiene garantizado multiboot; el builder local aqui no lo acepta |
-| Bricohams | Identidad de edicion propia sobre perfiles v6.1.0 fijados | No es Karina ni firmware oficial firmado |
+| Bricohams | Identidad de edicion propia sobre perfiles v6.3.0 fijados | No es Karina ni firmware oficial firmado |
 
 Los valores exactos ON/OFF son mas fiables que el nombre comercial del perfil.
 Por ejemplo, Labs requiere las opciones concretas de Flash fisica para el

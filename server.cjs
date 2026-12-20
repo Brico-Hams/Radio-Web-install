@@ -38,7 +38,7 @@ const BASE_FILES = [
     "LICENSE"].map(file => `third_party/icom-custom-firmware/${file}`),  "precompiled-catalog.js", "bricohams-test-catalog.js", "firmware-signature.js", "quansheng-factory.js", "precompiled/catalog.json", "precompiled/LICENSE.txt",
   "precompiled/APACHE-2.0.txt", "precompiled/NOTICE.txt", "precompiled/BRICOHAMS-NOTICE.txt",
   "precompiled/apps/catalog.json",
-  ...["f4hwn.chirp.v6.1.0.py", "manifest.json", "NOTICE.txt", "COPYING.txt"].map(name => `precompiled/chirp/${name}`),
+  ...["f4hwn.chirp.v6.3.0.py", "manifest.json", "NOTICE.txt", "COPYING.txt"].map(name => `precompiled/chirp/${name}`),
   ...["SystemInfo", "BroadcastFM", "Cube3D", "Tetris", "Breakout", "Minesweeper"].map(id => `precompiled/apps/${id}.app`),
   ...["bricohams-ardf", "bricohams-satellite", "bricohams-spectrum", "bricohams-labs", "bricohams-fusion",
     "f4hwn-fusion", "f4hwn-fieldops", "f4hwn-transfer", "f4hwn-labs"].map(id => `precompiled/${id}.bin`),

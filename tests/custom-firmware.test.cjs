@@ -18,10 +18,10 @@ test("las nueve imagenes publicadas enlazan el modulo CHIRP oficial de su versio
   assert.equal(catalog.entries.length, 9);
   for (const entry of catalog.entries) assert.equal(entry.version, manifest.firmwareVersion, entry.id);
   const bytes = fs.readFileSync(path.join(root, manifest.path));
-  assert.equal(sha(bytes), "ccbf2ec24c5bfb49ab089a2ae0289a305f3ed6812f2de90a36e6186961913462");
+  assert.equal(sha(bytes), "a307886d90b6481b441c2cd34b622c8dacfc2080a34fc1e0ea2377054ee4ef96");
   assert.equal(sha(bytes), manifest.sha256);
   assert.equal(manifest.modified, false);
-  assert.equal(manifest.source, "https://github.com/armel/uv-k1-k5v3-firmware-custom/releases/download/v6.1.0/f4hwn.chirp.v6.1.0.py");
+  assert.equal(manifest.source, "https://github.com/armel/uv-k1-k5v3-firmware-custom/releases/download/v6.3.0/f4hwn.chirp.v6.3.0.py");
   assert.equal(manifest.license, "GPL-2.0-or-later");
   assert.match(read(manifest.licensePath), /Version 2, June 1991/);
   assert.match(read(manifest.noticePath), /Jacek Lipkowski/);

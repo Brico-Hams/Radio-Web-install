@@ -115,32 +115,32 @@ deve essere abilitato nel firmware attivo.
 
 ## Catalogo precompilato senza strumenti di compilazione
 
-Il sito include nove derivati Bricohams Beta v6.1.0: ARDF, Satellite, Spectrum,
+Il sito include nove derivati Bricohams Beta v6.3.0: ARDF, Satellite, Spectrum,
 Labs e Fusion, oltre ai profili di compatibilità Fusion, FieldOps, Transfer e Labs.
 Non sono binari ufficiali intatti; gli originali restano nel catalogo dinamico
 separato delle release upstream.
 Non occorre selezionare una cartella. Il catalogo è identico sul server locale
 e nell'esportazione statica. Non si tratta di un download dinamico da qualsiasi URL.
 
-### CHIRP v6.1.0
+### CHIRP v6.3.0
 
 CHIRP legge i canali tramite la configurazione logica; questo non dimostra che il
 firmware attivo possa salvare la Flash fisica. Il backup completo richiede una
-compilazione con lettura `0x0738` e CRC `0x073e`; il nome Labs o la versione v6.1.0
+compilazione con lettura `0x0738` e CRC `0x073e`; il nome Labs o la versione v6.3.0
 non lo garantisce. Il sito verifica prima 128 byte e il loro CRC, poi legge i 2 MiB
 e verifica tutti i 512 settori da 4 KiB. Se manca la risposta, conserva la
 calibrazione già salvata e blocca la scrittura. Verifica compilazione e connessione
 USB; non attribuire il timeout solo al cavo e non forzare i permessi. Il controllo
 è stato simulato; non certifica una nuova compilazione su hardware reale.
 
-Le nove immagini del catalogo usano il protocollo F4HWN v6.1.0. Selezionare
+Le nove immagini del catalogo usano il protocollo F4HWN v6.3.0. Selezionare
 **Quansheng / UV-K5** generico in CHIRP può identificare la radio ma segnare
 l'immagine come firmware non supportato, bloccando modifica e caricamento.
 Il messaggio non dimostra un guasto di connessione; ricompilare la stessa
 versione o falsificarne l'identità non corregge la scelta del driver.
 
 1. Conserva l'immagine esistente e i backup di configurazione/calibrazione.
-2. Scarica il [driver ufficiale F4HWN v6.1.0](../../../precompiled/chirp/f4hwn.chirp.v6.1.0.py).
+2. Scarica il [driver ufficiale F4HWN v6.3.0](../../../precompiled/chirp/f4hwn.chirp.v6.3.0.py).
    In CHIRP, apri il file Python con **File > Carica modulo**.
    Non cambiare le preferenze di sicurezza per caricare moduli automaticamente.
 3. In **Radio > Scarica dalla radio**, seleziona **Quansheng** e
@@ -153,8 +153,8 @@ versione o falsificarne l'identità non corregge la scelta del driver.
    Non caricare calibrazione o impostazioni avanzate per migrare i canali.
 
 L'immagine creata con il driver generico resta di sola lettura: cambiare firmware
-o modello non ne converte il formato. Il driver v6.3.0 degli esempi appartiene a
-un'altra versione; usa v6.1.0 con questo catalogo.
+o modello non ne converte il formato. Usa il driver della
+stessa versione del catalogo (v6.3.0); quello di un'altra release non va bene.
 Il [manifesto](../../../precompiled/chirp/manifest.json) fissa origine e SHA-256;
 il modulo è distribuito senza modifiche sotto GPL-2.0-o-successiva, con
 [licenza](../../../precompiled/chirp/COPYING.txt) e [attribuzione](../../../precompiled/chirp/NOTICE.txt).
@@ -766,7 +766,7 @@ lo stesso protocollo né che la porta sia adatta alla programmazione per ogni re
 | Stock | Non selezionato come F4HWN | Immagine del produttore | Questo inspector non lo installa negli slot |
 | Karina V1 | Documentazione del pacchetto | RAW e packed V1 | Bloccato per incompatibilità PY32 |
 | Karina V3/K1 di Dim0s | ZIP separato ispezionato, con vettori PY32 | RAW e packed per hardware | Non abilitato: multiboot Armel e sorgenti non verificati |
-| Bricohams V3 | Generatore locale v6.1.0 | Fusion e Labs generate | Preparazione negli slot, stesse protezioni, sperimentale |
+| Bricohams V3 | Generatore locale v6.3.0 | Fusion e Labs generate | Preparazione negli slot, stesse protezioni, sperimentale |
 
 I nomi storici Bandscope, Broadcast, Basic, RescueOps o Game che compaiono
 nei vecchi documenti non corrispondono uno a uno ai preset v6.
@@ -822,7 +822,7 @@ questa tabella non inventa differenze funzionali non verificate tra patch.
 | Labs | App overlay, diagnostica e lettura/scrittura esterna se abilitata | Sperimentale; ABI/API e comandi cambiano |
 | Max | Profilo disponibile nel catalogo delle opzioni v6.3.0 | Non presumere che esista un binario di release o che sia compatibile con qualsiasi modifica |
 | Custom | Profilo ridotto configurabile | Il multiboot non è garantito; il generatore locale qui non lo accetta |
-| Bricohams | Identità di edizione propria basata sui profili v6.1.0 fissati | Non è Karina né firmware ufficiale firmato |
+| Bricohams | Identità di edizione propria basata sui profili v6.3.0 fissati | Non è Karina né firmware ufficiale firmato |
 
 I valori esatti ON/OFF sono più affidabili del nome commerciale del profilo.
 Per esempio, Labs richiede opzioni specifiche per la Flash fisica per il

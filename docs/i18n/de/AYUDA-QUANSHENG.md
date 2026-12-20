@@ -116,33 +116,33 @@ Test-Frames geprüft. K5Viewer muss in der aktiven Firmware aktiviert sein.
 
 ## Vorgefertigter Katalog ohne Build-Werkzeuge
 
-Die Website enthält neun Bricohams-Beta-Derivate v6.1.0: ARDF, Satellite, Spectrum,
+Die Website enthält neun Bricohams-Beta-Derivate v6.3.0: ARDF, Satellite, Spectrum,
 Labs und Fusion sowie die Kompatibilitätsprofile Fusion, FieldOps, Transfer und Labs.
 Dies sind keine unveränderten offiziellen Binärdateien; die Originale bleiben
 im separaten dynamischen Upstream-Release-Katalog.
 Ein Ordner muss nicht ausgewählt werden. Derselbe Katalog gilt für den lokalen Server
 und den statischen Export. Es handelt sich nicht um einen dynamischen Download beliebiger URLs.
 
-### CHIRP v6.1.0
+### CHIRP v6.3.0
 
 CHIRP liest Kanäle über die logische Konfiguration. Das beweist nicht, dass die
 aktive Firmware den physischen Flash sichern kann. Eine vollständige Sicherung
 erfordert einen Build mit Lesen `0x0738` und CRC `0x073e`; der Name Labs oder die
-Version v6.1.0 garantiert dies nicht. Die Website prüft zuerst 128 Byte samt CRC
+Version v6.3.0 garantiert dies nicht. Die Website prüft zuerst 128 Byte samt CRC
 vor dem 2-MiB-Abbild und danach alle 512 Sektoren zu 4 KiB. Bei fehlender Antwort
 bleibt die bereits gespeicherte Kalibrierung erhalten; Schreiben bleibt gesperrt.
 Build und USB-Verbindung prüfen; einen Timeout nicht allein dem Kabel zuschreiben
 oder Schreibrechte erzwingen. Diese Prüfung wurde simuliert und bestätigt keinen
 neuen Firmware-Build auf echter Hardware.
 
-Alle neun Katalogabbilder verwenden das F4HWN-v6.1.0-Protokoll. Der generische
+Alle neun Katalogabbilder verwenden das F4HWN-v6.3.0-Protokoll. Der generische
 CHIRP-Eintrag **Quansheng / UV-K5** kann das Gerät erkennen, sein Abbild jedoch
 als nicht unterstützte Firmware markieren und Bearbeitung sowie Upload sperren.
 Das beweist keinen Verbindungsfehler. Dieselbe Version neu zu kompilieren oder
 ihre Kennung zu fälschen korrigiert die Treiberauswahl nicht.
 
 1. Vorhandenes Abbild und Sicherungen von Konfiguration/Kalibrierung aufbewahren.
-2. Den [offiziellen F4HWN-v6.1.0-Treiber](../../../precompiled/chirp/f4hwn.chirp.v6.1.0.py) herunterladen.
+2. Den [offiziellen F4HWN-v6.3.0-Treiber](../../../precompiled/chirp/f4hwn.chirp.v6.3.0.py) herunterladen.
    Diese Python-Datei in CHIRP über **Datei > Modul laden** öffnen.
    Keine Sicherheitsoptionen zum automatischen Laden von Modulen ändern.
 3. Unter **Funkgerät > Vom Funkgerät herunterladen** **Quansheng** und
@@ -155,8 +155,8 @@ ihre Kennung zu fälschen korrigiert die Treiberauswahl nicht.
    Zur Kanalmigration weder Kalibrierung noch erweiterte Einstellungen hochladen.
 
 Ein mit dem generischen Treiber erstelltes Abbild bleibt schreibgeschützt:
-Ein Firmware- oder Modellwechsel konvertiert das Format nicht. Der Beispieltreiber
-v6.3.0 gehört zu einer anderen Veröffentlichung; hier v6.1.0 verwenden.
+Ein Firmware- oder Modellwechsel konvertiert das Format nicht. Den Treiber derselben
+Version wie der Katalog (v6.3.0) verwenden; Treiber anderer Releases passen nicht.
 Das [Manifest](../../../precompiled/chirp/manifest.json) legt Quelle und SHA-256 fest;
 das unveränderte Modul steht unter GPL-2.0-oder-später, mit
 [Lizenz](../../../precompiled/chirp/COPYING.txt) und [Urheberangaben](../../../precompiled/chirp/NOTICE.txt).
@@ -692,7 +692,7 @@ noch dass der Anschluss bei allen Revisionen zum Programmieren dient.
 | Stock | Nicht als F4HWN ausgewählt | Hersteller-Image | Wird von diesem Prüfer nicht in Slots installiert |
 | Karina V1 | Paketdokumentation | RAW und packed V1 | Wegen PY32-Inkompatibilität gesperrt |
 | Karina V3/K1 von Dim0s | Separat geprüftes ZIP mit PY32-Vektoren | RAW und packed je Hardware | Nicht freigegeben: Armel-Multiboot und Quellen ungeprüft |
-| Bricohams V3 | Lokaler v6.1.0-Builder | Generierte Fusion und Labs | Slot-Vorbereitung, gleiche Schutzbarrieren, experimentell |
+| Bricohams V3 | Lokaler v6.3.0-Builder | Generierte Fusion und Labs | Slot-Vorbereitung, gleiche Schutzbarrieren, experimentell |
 
 Die historischen Namen Bandscope, Broadcast, Basic, RescueOps oder Game in älteren Dokumenten sind nicht
 1:1 mit v6-Presets gleichzusetzen. Einstellungen nicht anhand der Menüposition übernehmen. Für das genaue Verzeichnis
@@ -746,7 +746,7 @@ Jeder Link enthält die Versionshinweise; diese Tabelle erfindet keine ungeprüf
 | Labs | Overlay-Apps, Diagnose und externer Lese-/Schreibzugriff, sofern aktiviert | Experimentell; ABI/API und Befehle ändern sich |
 | Max | Profil im Optionskatalog v6.3.0 verfügbar | Release-Binärdatei oder Platz bei beliebigen Änderungen nicht voraussetzen |
 | Custom | Konfigurierbares reduziertes Profil | Multiboot nicht garantiert; lokaler Builder akzeptiert es hier nicht |
-| Bricohams | Eigene Editionsidentität auf festgelegten v6.1.0-Profilen | Weder Karina noch offiziell signierte Firmware |
+| Bricohams | Eigene Editionsidentität auf festgelegten v6.3.0-Profilen | Weder Karina noch offiziell signierte Firmware |
 
 Exakte ON/OFF-Werte sind zuverlässiger als der kommerzielle Profilname.
 Zum Beispiel erfordert Labs die konkreten Optionen für physischen Flash,

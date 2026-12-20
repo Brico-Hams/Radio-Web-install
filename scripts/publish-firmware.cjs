@@ -35,22 +35,22 @@ async function publishApps() {
   }, null, 2) + "\n");
   console.log(`Catalogo apps publicado: ${entries.length} apps con SHA-256 y FAP1 verificados.`);
 }
-// v0.6.0: CI ci-20261116 (Arm GNU 13.3.rel1), fast VFO retune keeps RX audio, BETA mark dropped; boot not hardware-tested.
+// v0.11.1: CI ci-20261220 (Arm GNU 13.3.rel1) on F4HWN v6.3.0; beta until a radio boot test.
 const builds = [
-  ["bricohams-ardf", "ardf", "BH ARDF", "f01293f94f3834723b8964b0b7ce96a07b68412b8e1919e85835ebd7fa9b8e3a"],
-  ["bricohams-satellite", "satellite", "BH Satellite", "1fb4a0f1633f60c18ebedece9cab885a1effb0e46b5740df1b146aa1383b40ae"],
-  ["bricohams-spectrum", "spectrum", "BH Spectrum", "eb67643d803ae29b40cbb639676283d9e7f0cc976bd24259521ad501d03b3e58"],
-  ["bricohams-labs", "labs", "BH Labs", "286e55cd52d2ebc13072d97137ee0a8ad3f0d51254ff34bb9376bb5ae137a6d2"],
-  ["bricohams-fusion", "fusion", "BH Fusion", "6c2114f26bf0deef4b4a0221e2f502c5e4d05ae8f3d13b52ecb8a146bfb18cc4"],
-  ["f4hwn-fusion", "f4hwn-fusion", "BH F4 Fusion", "6003cb7501378a21fcc8c29ac79c78494b51bcd3a5022703c99e5fda617af478"],
-  ["f4hwn-fieldops", "f4hwn-fieldops", "BH F4 FieldOps", "ee774e3347a7dfc2624aa78829960856448d4109b0f70df57ada830f07adee88"],
-  ["f4hwn-labs", "f4hwn-labs", "BH F4 Labs", "23d35ab92f5d37638ad5746e04cbae3d326de2efb7117cc1010a5af816148d74"],
-  ["f4hwn-transfer", "f4hwn-transfer", "BH F4 Transfer", "511aecd064d91b7baeb90b3caffb3b891ac87ef67ff69b0aeed137ab487cc8b1"]
+  ["bricohams-ardf", "ardf", "BH ARDF", "7b88aa81e043b338b525503540148986e7780d1f52ed7ee5bbf1d9d093022c8a"],
+  ["bricohams-satellite", "satellite", "BH Satellite", "f337b98698cbafaf2db1e5b3355657df704461b36f8d3ad185d2d859fcf80444"],
+  ["bricohams-spectrum", "spectrum", "BH Spectrum", "45d8742d80b526ec80c18cac92ebd1786108a2845aeec1a6a508e4a388678896"],
+  ["bricohams-labs", "labs", "BH Labs", "8c653c6b05c04b81f7f33c8ac954731eff0c81d748d672330df7c55d861f6be1"],
+  ["bricohams-fusion", "fusion", "BH Fusion", "a5562c5c03cbaad15227af5ba0b9b5c0f4ad54e76989eb4b4600fd691faf8056"],
+  ["f4hwn-fusion", "f4hwn-fusion", "BH F4 Fusion", "7aa56ce525a7f005b14d370c3fccd17050167ddab1c8b9bcf8187e9c83589a44"],
+  ["f4hwn-fieldops", "f4hwn-fieldops", "BH F4 FieldOps", "2815d0c68c5fec9f8a137f669afd5e7a5beb47de45bc53c254e6f4fef021e1d4"],
+  ["f4hwn-labs", "f4hwn-labs", "BH F4 Labs", "03c09a0c236b38a69e39c6f4a25cf1888012e5f90351d9b00453cbe6d187e0c7"],
+  ["f4hwn-transfer", "f4hwn-transfer", "BH F4 Transfer", "8a044ed2de4d166ee319eb27234e3d99c76ee8079a2ff7444d28292b0b03a082"]
 ];
 async function publish() {
   const entries = [];
   const files = [];
-  for (const [id, folder, edition, expected, batch = "ci-20261116", distribution = "v0.6.0"] of builds) {
+  for (const [id, folder, edition, expected, batch = "ci-20261220", distribution = "v0.11.1"] of builds) {
     const directory = path.join(root, "firmware-builds", batch, folder, "artifacts");
     const artifacts = await Promise.all((await fs.readdir(directory)).map(async name =>
       ({ name, bytes: new Uint8Array(await fs.readFile(path.join(directory, name))) })));
@@ -66,18 +66,16 @@ async function publish() {
     const name = `${id}.bin`;
     files.push([name, checked.firmware.bytes]);
     entries.push({
-      id, name, edition, publisher: "Bricohams", version: "v6.1.0",
+      id, name, edition, publisher: "Bricohams", version: "v6.3.0",
       distributionVersion: distribution,
       size: checked.firmware.bytes.length, sha256: expected, path: `precompiled/${name}`,
-      targets: ["UV-K1", "UV-K5-V3"], stability: "stable", hardwareBootTested: true,
-      // Reported by the author on 2026-11-17; not an independent certification.
-      hardwareTest: { by: "EA5KGV", radio: "UV-K5 V3", date: "2026-11-17" },
+      targets: ["UV-K1", "UV-K5-V3"], stability: "beta", hardwareBootTested: false,
       license: "GPL-3.0-or-later AND Apache-2.0",
       source: "https://github.com/Brico-Hams/Radio-Web-install",
       upstream: checked.info.upstream, build: checked.info
     });
   }
-  const notices = path.join(root, "firmware-builds", "ci-20261116", "ardf", "artifacts");
+  const notices = path.join(root, "firmware-builds", "ci-20261220", "ardf", "artifacts");
   files.push(["LICENSE.txt", await fs.readFile(path.join(root, "LICENSE"))],
     ["APACHE-2.0.txt", await fs.readFile(path.join(notices, "LICENSE"))],
     ["NOTICE.txt", await fs.readFile(path.join(notices, "NOTICE"))],

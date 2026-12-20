@@ -7,6 +7,14 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
 ## [Unreleased]
 
+### Corregido
+
+- Firmware: las publicaciones `v*` fallaban la comprobación SHA-256 del catálogo desde v0.9.0, porque el catálogo era anterior al último cambio de la receta de compilación. Las nueve imágenes se recompilan en CI y el catálogo vuelve a coincidir.
+
+### Cambiado
+
+- Firmware Bricohams sobre F4HWN v6.3.0 (antes v6.1.0): nueve imágenes recompiladas en CI (Arm GNU 13.3.rel1), publicadas como beta y sin prueba de arranque en radio. El controlador CHIRP pasa al oficial v6.3.0 (SHA-256 verificado), sin cambios y bajo GPL-2.0 o posterior. Las firmas `.sig` deben regenerarse con la clave del titular antes de publicar.
+
 ## [0.11.0] - 2026-12-20 (Android 1.7.0)
 
 ### Añadido

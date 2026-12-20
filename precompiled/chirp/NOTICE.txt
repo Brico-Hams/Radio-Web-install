@@ -1,6 +1,6 @@
-Official F4HWN v6.1.0 CHIRP driver, distributed without modification.
-Source: https://github.com/armel/uv-k1-k5v3-firmware-custom/releases/download/v6.1.0/f4hwn.chirp.v6.1.0.py
-SHA-256: ccbf2ec24c5bfb49ab089a2ae0289a305f3ed6812f2de90a36e6186961913462
+Official F4HWN v6.3.0 CHIRP driver, distributed without modification.
+Source: https://github.com/armel/uv-k1-k5v3-firmware-custom/releases/download/v6.3.0/f4hwn.chirp.v6.3.0.py
+SHA-256: a307886d90b6481b441c2cd34b622c8dacfc2080a34fc1e0ea2377054ee4ef96
 
 Original driver copyright 2023 Jacek Lipkowski.
 Adaptations by EGZUMER, JOC2 and F4HWN; based on template.py,

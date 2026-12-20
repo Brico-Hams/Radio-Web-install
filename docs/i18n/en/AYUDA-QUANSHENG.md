@@ -115,32 +115,32 @@ also checked with test frames. K5Viewer must be enabled in the active firmware.
 
 ## Precompiled catalog without build tools
 
-The website includes nine Bricohams Beta v6.1.0 derivatives: ARDF, Satellite,
+The website includes nine Bricohams Beta v6.3.0 derivatives: ARDF, Satellite,
 Spectrum, Labs, and Fusion, plus compatibility profiles Fusion, FieldOps, Transfer, and Labs.
 These are not intact official binaries; originals remain in the separate
 dynamic upstream release catalog.
 No folder selection is required. The same catalog is used on the local server
 and in the static export. It is not a dynamic download from an arbitrary URL.
 
-### CHIRP v6.1.0
+### CHIRP v6.3.0
 
 CHIRP reads channels through logical configuration; this does not prove the active
 firmware can back up physical Flash. A full backup requires a build with read
-`0x0738` and CRC `0x073e`; the Labs name or v6.1.0 version does not guarantee them.
+`0x0738` and CRC `0x073e`; the Labs name or v6.3.0 version does not guarantee them.
 The website first checks 128 bytes and their CRC before the 2 MiB dump, then
 verifies all 512 sectors of 4 KiB. A missing reply preserves calibration already
 saved and blocks writing. Check the build and USB connection; do not attribute a
 timeout only to the cable or force write permission. This check was tested in
 simulation; it does not certify a new firmware build on hardware.
 
-All nine catalog images use the F4HWN v6.1.0 protocol. Selecting generic
+All nine catalog images use the F4HWN v6.3.0 protocol. Selecting generic
 **Quansheng / UV-K5** in CHIRP can identify the radio but mark its image as
 unsupported firmware and block editing and upload. This does not establish a
 connection failure; rebuilding the same version or falsifying its identity does
 not correct the driver selection.
 
 1. Keep the existing image and configuration/calibration backups.
-2. Download the [official F4HWN v6.1.0 driver](../../../precompiled/chirp/f4hwn.chirp.v6.1.0.py).
+2. Download the [official F4HWN v6.3.0 driver](../../../precompiled/chirp/f4hwn.chirp.v6.3.0.py).
    In CHIRP, use **File > Load module** to open that Python file.
    Do not change security preferences to load modules automatically.
 3. In **Radio > Download from radio**, select **Quansheng** and
@@ -153,8 +153,8 @@ not correct the driver selection.
    Do not select calibration or advanced-settings upload to migrate channels.
 
 An image created with the generic driver remains read-only: changing firmware
-or model does not convert its format. The example v6.3.0 driver belongs to a
-different release; use v6.1.0 with this catalog.
+or model does not convert its format. Use the driver of the
+same version as the catalog (v6.3.0); a driver from another release does not fit.
 The [manifest](../../../precompiled/chirp/manifest.json) pins source and SHA-256;
 the unchanged module is distributed under GPL-2.0-or-later, with
 [license](../../../precompiled/chirp/COPYING.txt) and [attribution](../../../precompiled/chirp/NOTICE.txt).
@@ -766,7 +766,7 @@ uses the same protocol or that the port can program every revision.
 | Stock | Not selected as F4HWN | Manufacturer image | This inspector does not install it in slots |
 | Karina V1 | Package documentation | RAW and packed V1 | Blocked because it is incompatible with PY32 |
 | Karina V3/K1 by Dim0s | Separately inspected ZIP with PY32 vectors | Hardware-specific RAW and packed files | Not enabled: Armel multiboot and sources have not been verified |
-| Bricohams V3 | Local v6.1.0 builder | Generated Fusion and Labs | Slot preparation with the same safeguards; experimental |
+| Bricohams V3 | Local v6.3.0 builder | Generated Fusion and Labs | Slot preparation with the same safeguards; experimental |
 
 Historical names such as Bandscope, Broadcast, Basic, RescueOps, or Game in old
 documents do not map one-to-one to v6 presets. Do not convert their settings
@@ -821,7 +821,7 @@ functional differences between patches that have not been verified.
 | Labs | Overlay apps, diagnostics, and external read/write when enabled | Experimental; ABI/API and commands change |
 | Max | Profile available in the v6.3.0 options catalog | Do not assume a release binary exists or fits with every change |
 | Custom | Configurable reduced profile | Multiboot is not guaranteed; the local builder here does not accept it |
-| Bricohams | Bricohams edition identity on pinned v6.1.0 profiles | Not Karina or officially signed firmware |
+| Bricohams | Bricohams edition identity on pinned v6.3.0 profiles | Not Karina or officially signed firmware |
 
 Exact ON/OFF values are more reliable than a profile's marketing name. For
 example, Labs needs the specific physical Flash options required for this
