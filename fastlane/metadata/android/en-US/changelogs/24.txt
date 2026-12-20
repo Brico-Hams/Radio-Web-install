@@ -1,0 +1,1 @@
+Remote station: the preflight tests a real menu write, and only then are remote menu writes enabled for that radio. Option to share the preflight report with BricoHams through your own mail, without your callsign. CI-V manager for Icom radios over USB.

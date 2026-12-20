@@ -7,6 +7,8 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-20 (Android 1.7.0)
+
 ### Añadido
 
 - Mapas de menú CI-V `1A 05` de 12 Icom (IC-7100, IC-7300MK2, IC-7410, IC-7600, IC-7610, IC-7700, IC-7760, IC-7850/7851, IC-905, IC-9100, IC-9700, IC-R8600), sacados de la tabla de órdenes de cada manual. Se muestran en el catálogo con los mismos bloqueos que el resto; el agente los escribe a través del nuevo gestor CI-V (abajo).
