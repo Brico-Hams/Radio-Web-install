@@ -7,6 +7,8 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-20
+
 ### Corregido
 
 - Firmware: las publicaciones `v*` fallaban la comprobación SHA-256 del catálogo desde v0.9.0, porque el catálogo era anterior al último cambio de la receta de compilación. Las nueve imágenes se recompilan en CI y el catálogo vuelve a coincidir.
