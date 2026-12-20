@@ -512,8 +512,8 @@ test("builder local: valida version, identidad, vectores y limites de la imagen 
   const bytes = Buffer.alloc(1024);
   bytes.writeUInt32LE(0x20003ff0, 0);
   bytes.writeUInt32LE(0x08002901, 4);
-  bytes.write("F4HWN v6.1.0\0Bricohams\0", 64);
-  assert.deepEqual(inspectFirmware(bytes), { version: "6.1.0", size: 1024 });
+  bytes.write(`F4HWN ${UPSTREAM.tag}\0Bricohams\0`, 64);
+  assert.deepEqual(inspectFirmware(bytes), { version: UPSTREAM.tag.slice(1), size: 1024 });
   const v1 = Buffer.from(bytes);
   v1.writeUInt32LE(0x10b, 4);
   assert.throws(() => inspectFirmware(v1), /PY32/);

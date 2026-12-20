@@ -29,7 +29,7 @@ test("cada opcion del catalogo tiene explicacion y las matrices conservan valore
   assert.deepEqual(rows.sort(), allOptionNames());
   assert.throws(() => checkOptionCoverage(""), /Falta explicar/);
   assert.equal(read("docs/F4HWN-PRESETS.md"), presetMarkdown());
-  const local = JSON.parse(read("docs/bricohams-options-v6.1.0.json"));
+  const local = JSON.parse(read("docs/bricohams-options-v6.3.0.json"));
   const { UPSTREAM } = require("../scripts/build-bricohams.cjs");
   assert.equal(local.upstream.commit, UPSTREAM.commit);
   for (const preset of Object.values(local.presets)) {

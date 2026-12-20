@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const root = path.join(__dirname, "..");
 const byCodeUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const catalog = require("../f4hwn-options.js").F4HWN_OPTIONS;
-const localCatalog = require("../docs/bricohams-options-v6.1.0.json");
+const localCatalog = require("../docs/bricohams-options-v6.3.0.json");
 const history = require("../docs/f4hwn-history-presets.json");
 const pages = Object.freeze({
   "AYUDA-FIRMWARES.md": "ayuda-firmwares.html",
@@ -195,7 +195,7 @@ const PRESET_TEXT = Object.freeze({
       "Las tablas describen decisiones de compilacion, no el valor actual de los menus de tu radio."],
     explain: "Explicacion de cada opcion y dependencias", localCommit: "Commit local fijado",
     local: ["La tabla siguiente es una instantanea de los presets originales de ese commit,",
-      "guardada en bricohams-options-v6.1.0.json, no los valores v6.3.0.",
+      "guardada en bricohams-options-v6.3.0.json.",
       "Las dos imagenes entregadas Fusion/Labs cambian ENABLE_VOX a OFF respecto",
       "a estos defaults. Todas sus opciones efectivas constan en build-info.json.",
       "FieldOps y Transfer son perfiles admitidos por el builder pero no compilados",
@@ -217,7 +217,7 @@ const PRESET_TEXT = Object.freeze({
       "The tables describe build decisions, not the current value of your radio menus."],
     explain: "Explanation of each option and its dependencies", localCommit: "Pinned local commit",
     local: ["The following table is a snapshot of the original presets of that commit,",
-      "stored in bricohams-options-v6.1.0.json, not the v6.3.0 values.",
+      "stored in bricohams-options-v6.3.0.json.",
       "The two delivered Fusion/Labs images switch ENABLE_VOX to OFF compared",
       "with these defaults. All their effective options are listed in build-info.json.",
       "FieldOps and Transfer are profiles accepted by the builder but not compiled",
@@ -239,7 +239,7 @@ const PRESET_TEXT = Object.freeze({
       "Die Tabellen beschreiben Build-Entscheidungen, nicht den aktuellen Wert der Menüs deines Funkgeräts."],
     explain: "Erklärung jeder Option und ihrer Abhängigkeiten", localCommit: "Festgelegter lokaler Commit",
     local: ["Die folgende Tabelle ist eine Momentaufnahme der Original-Presets dieses Commits,",
-      "gespeichert in bricohams-options-v6.1.0.json, nicht die Werte von v6.3.0.",
+      "gespeichert in bricohams-options-v6.3.0.json.",
       "Die beiden ausgelieferten Fusion/Labs-Images setzen ENABLE_VOX gegenüber",
       "diesen Standardwerten auf OFF. Alle wirksamen Optionen stehen in build-info.json.",
       "FieldOps und Transfer sind vom Builder akzeptierte Profile, wurden aber",
@@ -261,7 +261,7 @@ const PRESET_TEXT = Object.freeze({
       "Le tabelle descrivono scelte di compilazione, non il valore attuale dei menu della tua radio."],
     explain: "Spiegazione di ogni opzione e delle dipendenze", localCommit: "Commit locale fissato",
     local: ["La tabella seguente è un'istantanea dei preset originali di quel commit,",
-      "salvata in bricohams-options-v6.1.0.json, non i valori v6.3.0.",
+      "salvata in bricohams-options-v6.3.0.json.",
       "Le due immagini consegnate Fusion/Labs portano ENABLE_VOX a OFF rispetto",
       "a questi valori predefiniti. Tutte le opzioni effettive sono in build-info.json.",
       "FieldOps e Transfer sono profili accettati dal builder ma non compilati",
@@ -283,7 +283,7 @@ const PRESET_TEXT = Object.freeze({
       "Les tableaux décrivent des choix de compilation, pas la valeur actuelle des menus de votre radio."],
     explain: "Explication de chaque option et de ses dépendances", localCommit: "Commit local figé",
     local: ["Le tableau suivant est un instantané des presets d'origine de ce commit,",
-      "enregistré dans bricohams-options-v6.1.0.json, et non les valeurs v6.3.0.",
+      "enregistré dans bricohams-options-v6.3.0.json.",
       "Les deux images livrées Fusion/Labs passent ENABLE_VOX à OFF par rapport",
       "à ces valeurs par défaut. Toutes leurs options effectives figurent dans build-info.json.",
       "FieldOps et Transfer sont des profils acceptés par le builder mais non compilés",
@@ -312,7 +312,7 @@ function presetMarkdown(lang = "es") {
     "", ...t.legend, "", `[${t.explain}](AYUDA-OPCIONES-F4HWN.md).`, "", ...header(columns)
   ];
   for (const name of optionNames()) lines.push(`| \`${name}\` | ${columns.map(column => value(catalog.presets[column].options, name)).join(" | ")} |`);
-  lines.push("", "## Bricohams local v6.1.0", "", `${t.localCommit}: \`${localCatalog.upstream.commit}\`.`, ...t.local, "",
+  lines.push("", `## Bricohams local ${localCatalog.upstream.tag}`, "", `${t.localCommit}: \`${localCatalog.upstream.commit}\`.`, ...t.local, "",
     ...header(Object.keys(localCatalog.presets)));
   const localNames = [...new Set(Object.values(localCatalog.presets).flatMap(preset => Object.keys(preset.options)))].sort(byCodeUnit);
   for (const name of localNames) lines.push(`| \`${name}\` | ${Object.values(localCatalog.presets).map(preset => value(preset.options, name)).join(" | ")} |`);

@@ -11,8 +11,8 @@ const { integrateAmateurGuard } = require("./firmware-amateur-guard.cjs");
 
 const UPSTREAM = Object.freeze({
   repository: "https://github.com/armel/uv-k1-k5v3-firmware-custom",
-  commit: "f556a96e73c3e423a00cf473aeb37f827cac05a5",
-  tag: "v6.1.0"
+  commit: "ca3a4271386049e7b459b215cef0ad0eea1a30ca",
+  tag: "v6.3.0"
 });
 // v7 targets: packages (image + FWA1 asset pack + FWAT trailer), presets Fusion/Service. Beta until a radio boot test.
 const UPSTREAM_V7 = Object.freeze({
