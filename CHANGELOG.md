@@ -11,6 +11,8 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
 - Menús del Kenwood TS-590S (88 entradas) y TS-590SG (100) en la estación v2, sacados de las tablas EX del manual de órdenes PC: lectura en vivo; la escritura va por la regla de misma forma (el manual no fija el ancho del valor). Sin probar aún en una radio real.
 - Escritura en todos los menús de radio de la estación v2. Sin rango en el manual, el valor debe tener la misma forma que el que tiene la radio, y se escribe con copia, relectura y restauración. Elecraft K3/K3S/KX3/KX2 escribe por `MP` (000-255). La consola muestra una casilla de texto para estos valores.
+- Menú EX del Yaesu FT-450 en la estación v2: sale de la tabla 2 de su propio manual CAT y tiene las mismas 64 entradas que el FT-450D. Sin probar aún en radio real.
+- Los menús `EMERGENCY` y `EMERGENCY CHANNEL` (FT-450/450D, FT-2000, FTDX9000, FT-950), que transmiten fuera de banda, pasan del bloqueo `keying` al de `tx-region`: un desbloqueo de manipulación ya no los abre.
 - Capacidades Hamlib del Elecraft KX3 (modelo 2045) y KX2 (2044) en `data/remote-hamlib-caps.json`, sacadas de Hamlib 4.7.2 (en el K3S y el K4 coincide con lo ya registrado): la tabla de paridad deriva de ellas VFO/split, S-metro y medidores. Sin probar aún en radio real.
 - `menuUnlocks` en el `remote-agent.json` local: solo el titular abre los grupos cerrados (`tx-region`, `tx-safety`, `link-serial`, `auto-off`, `calibration-reset`, `power`, `keying`). Un grupo abierto exige permiso de TX. No hay API que lo cambie.
 - Más bloqueos de seguridad en el catálogo: límites de potencia y de banda, BIAS y ajustes de calibración, velocidad y puertos CAT/IP, apagado automático, DIGOUT, tonos de prueba y opciones del K4/KX3/K3.

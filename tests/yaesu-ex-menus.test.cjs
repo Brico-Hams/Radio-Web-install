@@ -307,3 +307,16 @@ test("unclassified menu items write under the TX permission; keying, power, link
     ["ft991a-menu", "GPS/232C SELECT"], ["ftdx5000-menu", "FREQ ADJ"], ["ts990-menu", "Standby State Low Power Consumption"], ["ts890-menu", "Automatic Power Off"]
   ]) assert.equal(find(family, label).writable, false, `${family} ${label}`);
 });
+
+test("FT-450 uses its own manual's TABLE 2, the same 64 entries as the FT-450D, and emergency items are TX-region locks", () => {
+  assert.equal(radioSettings.familyOf("yaesu-ft-450"), "ft450-menu");
+  const ft450 = radioSettings.familySettings("ft450-menu");
+  const ft450d = radioSettings.familySettings("ft450d-menu");
+  assert.equal(ft450.length, 64);
+  assert.deepEqual(ft450.map(setting => [setting.id, setting.label, setting.writable]), ft450d.map(setting => [setting.id, setting.label, setting.writable]));
+  // The Alaska emergency channel transmits outside the bands: only a tx-region unlock opens it, never a keying one.
+  for (const [family, id] of [["ft450-menu", "ex-031"], ["ft450d-menu", "ex-031"], ["ft2000-menu", "ex-149"], ["ftdx9000-menu", "ex-176"], ["ft950-menu", "ex-118"]]) {
+    assert.equal(radioSettings.familySettings(family).find(setting => setting.id === id).lock, "tx-region", `${family} ${id}`);
+    assert.equal(radioSettings.familySettings(family, undefined, { unlocks: ["keying", "power"] }).find(setting => setting.id === id).writable, false, `${family} ${id}`);
+  }
+});
