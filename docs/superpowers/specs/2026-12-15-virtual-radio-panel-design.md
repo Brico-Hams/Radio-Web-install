@@ -93,12 +93,20 @@ today):
 |---|---|---|
 | Yaesu newCAT `EX` | `EXnnnnnn` menu read/write | FTX-1 (done, 403), FT-710, FT-991/991A, FTDX10, FTDX101D/MP, FTDX3000, FTDX1200, FTDX5000, FTDX9000, FT-891, FT-950, FT-2000, FT-450/450D |
 | Yaesu legacy | EEPROM-free CAT subset only | FT-817/818/857/897/897D: layer 1 + sourced read-only items |
-| Icom CI-V `1A 05` | menu by sub-number per model | IC-705 (partial, 73), IC-7300/MK2, IC-7100, IC-7200, IC-7410, IC-7600, IC-7610, IC-7700, IC-7760, IC-7800, IC-7850/7851, IC-905, IC-9100, IC-9700, IC-R8600; Xiegu G90/X6100/X6200/X5105/G106 (CI-V subset per Xiegu doc) |
-| Kenwood `EX`/`MN` | menu commands | TS-590S/SG, TS-890S, TS-990S, TH-D75 |
+| Icom CI-V `1A 05` | menu by sub-number per model | IC-705 (partial, 73), IC-7300/MK2, IC-7100, IC-7200, IC-7410, IC-7600, IC-7610, IC-7700, IC-7760, IC-7800, IC-7850/7851, IC-905, IC-9100, IC-9700, IC-R8600 |
+| Kenwood `EX`/`MN` | menu commands | TS-590S/SG, TS-890S, TS-990S |
 | Elecraft `MN`/K4 | menu commands | K3S, K4 |
-| FlexRadio SmartSDR API | radio/slice/transmit objects | FLEX-6000/8000, Aurora |
+| Xiegu CI-V | documented individual controls only; no sourced general menu command | G90/G90S, X6100, X6200, X5105, G106/G106C |
+| Kenwood TH-D75 | supported operational CAT only; PC menu protocol not sourced | TH-D75 |
+| FlexRadio SmartSDR API | native radio/slice/transmit settings, not CAT menu | FLEX-6000/8000, Aurora |
 | QRP Labs / truSDX | CAT subset + documented extras | QMX/QMX+, QCX/QDX, (tr)uSDX |
-| Hermes-Lite 2, UV-K5 | layer 1 only | HL2, UV-K5 |
+| Hermes-Lite 2, UV-K5 | layer 1 only; no generic CAT menu | HL2, UV-K5 |
+
+**Owner clarification (2026-12-20):** the three available Xiegu references do not provide a generic CAT menu setter. No complete model-specific CAT menu reference is available for G106 or X5105. The common [Xiegu CI-V reference v1.0](https://xiegu.eu/wp-content/uploads/sites/4/2023/08/XIEGU-RADIO-CI-V-REFERENCE.pdf) does identify G106/G106C, and [G106 firmware 1.4 release notes](https://xiegu.eu/sdm_downloads/xiegu-g106-firmware-update-1-4/) document an individual speaker-selection command; neither establishes a general menu protocol. Do not extrapolate Icom `1A 05` to Xiegu.
+
+For FT-817/818/857/897 (including variants), remote menu writes via direct EEPROM access are explicitly rejected by the owner. Audit Hamlib's implementation of each candidate front-panel setter before granting write access: a reported capability does not prove that the backend avoids EEPROM access (e.g. [Hamlib FT-857 ATT/PREAMP EEPROM change](https://sourceforge.net/p/hamlib/mailman/message/59394325/)). Leave EEPROM-dependent or unverified setters read-only pending verification; keep known EEPROM-free operating commands separate.
+
+TH-D75: Kenwood provides [MCP-D75](https://www.kenwood.com/i/products/info/amateur/mcpd75_e.html) for local USB/Bluetooth programming; this is not a published remote CAT menu protocol. Keep existing documented operational controls separate from menu/codeplug editing. For FlexRadio, investigate [official FlexLib/SmartSDR API](https://www.flexradio.com/software/smartsdr-v4-x-api-flexlib/) as native typed settings, not a fictional CAT menu. Hermes-Lite 2 and Quansheng require model/firmware-specific documented controls; no raw memory writes, speculative setters, or general menu claim. These are implementation acceptance criteria, not evidence of hardware validation.
 
 Order of work: the owner's radios first (FTX-1, QMX+, truSDX), then the most common families (Icom CI-V, Yaesu
 newCAT, Kenwood), then Elecraft, Flex, the rest. Each family ships with its classifier tests; a family without its
