@@ -26,6 +26,7 @@ jobs:
           node-version: 22
       - run: npm ci --ignore-scripts
       - run: npm test
+        timeout-minutes: 30
       - run: npm run build:pages
         env:
           GITHUB_TOKEN: ${{ github.token }}

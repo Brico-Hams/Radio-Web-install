@@ -15,9 +15,26 @@ const { startV2 } = require("./helpers/remote-v2.cjs");
 const PIN = "una clave de admin";
 const SETUP_CODE = "codigo-unico-de-prueba";
 
+// node:test runs t.after hooks first-in-first-out and skips the rest when one throws, so a
+// folder removed before its server closed left the server open and the file never exited.
+const cleanups = new WeakMap();
+function onCleanup(t, fn) {
+  let stack = cleanups.get(t);
+  if (!stack) {
+    stack = [];
+    cleanups.set(t, stack);
+    t.after(async () => {
+      let failure;
+      for (const step of stack.reverse()) { try { await step(); } catch (error) { failure ??= error; } }
+      if (failure) throw failure;
+    });
+  }
+  stack.push(fn);
+}
+
 function temp(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "radicodex-admin-"));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  onCleanup(t, () => fs.rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
 
@@ -29,7 +46,7 @@ async function startAdmin(t, { configDir, controller = { status: () => ({ runnin
   await new Promise(resolve => { const probe = http.createServer().listen(0, "127.0.0.1", () => { port = probe.address().port; probe.close(resolve); }); });
   const server = admin.createAdminServer({ configDir, controller, port, now, setupCode: setupCode ?? undefined, onSetupCode, onStopStation, oidcEnv, oidcFetch });
   await server.start();
-  t.after(async () => {
+  onCleanup(t, async () => {
     await server.close();
     if (owned) fs.rmSync(configDir, { recursive: true, force: true });
   });
