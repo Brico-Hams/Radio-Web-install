@@ -95,3 +95,9 @@ test("agent exposes writable CI-V items only with a broker", async t => {
   assert.ok(locked.length > 0);
   for (const id of locked) assert.equal(items.find(entry => entry.id === id).writable, false, id);
 });
+
+test("installers stage the CI-V maps and profiles the agent loads", () => {
+  const stage = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "scripts", "stage-app.sh"), "utf8");
+  assert.match(stage, /cp "\$root"\/data\/icom-civ-menus\/\*\.json "\$destination\/data\/icom-civ-menus\/"/);
+  assert.match(stage, /cp "\$root\/data\/icom-civ-profiles\.json" "\$destination\/data\/icom-civ-profiles\.json"/);
+});

@@ -307,8 +307,22 @@ IC-9700 e IC-R8600 tienen su mapa de menu `1A 05` en `data/icom-civ-menus/`, sac
 ordenes CI-V de cada manual (`scripts/build-icom-civ-menus.cjs`; los manuales se quedan en local). Las
 filas con valor de varios campos quedan solo lectura. Se cierran con los mismos grupos y ademas: retardo
 TX (protege el lineal), CI-V/transceive/eco (`link-serial`), TX automatico GPS/datos DV y envio de
-memorias (`keying`), y todo item con una opcion "TX Limit" (`tx-region`). El agente aun no tiene ruta
-CI-V para ajustes, asi que estos mapas se muestran pero no se escriben; la IC-7200 no trae tabla.
+memorias (`keying`), y todo item con una opcion "TX Limit" (`tx-region`). La IC-7200 no trae tabla.
+
+**Gestor CI-V (USB).** Para escribir estos menus el agente v2 pone un gestor CI-V delante de Hamlib: el
+gestor abre el COM (DTR y RTS bajos salvo `dtr_state`/`rts_state=ON`) y Hamlib entra por
+`rigctld -r 127.0.0.1:<port>`. Una sola cola y una orden en el cable a la vez; el fin de TX se adelanta a
+todo, y un inicio de TX de Hamlib espera como mucho 1 s a que termine la escritura de un menu (si no, la
+escritura se abandona sin restaurar a ciegas y se anota). Antes de escribir, la radio debe contestar a
+`1C 00` que esta en RX; despues se relee y, si no coincide, se restaura. Solo salen tramas `1A 05` del
+mapa. Se usa con Icom por USB con mapa, PTT por CAT (no `ptt_type=RTS/DTR`) y el modulo `serialport`
+instalado; si no, arranca como antes, los menus quedan en solo lectura y el registro dice el motivo
+(`ptt-line`, `no-serialport`, `no-map`...). `civaddr=0x..` en `setConf` cambia la direccion CI-V.
+Lo que hace Hamlib (frecuencia, modo, PTT) cuenta como validado; las escrituras `1A 05` siguen "sin
+comprobar en radio real" hasta una prueba con el titular presente:
+`RADICODEX_HIL_ICOM=COMn RADICODEX_HIL_ICOM_RADIO=icom-ic-7610 node --test tests/icom-civ-hil.test.cjs`
+(lee 3 ajustes y cambia uno y lo devuelve; nunca transmite). Los instaladores aun no incluyen
+`serialport`.
 
 En el agente Python (`remote-station/bricoham_station_agent/menu_settings.py`) el FTX-1 expone el mismo
 modelo con `POST /api/v1/radio-settings` (`menu_list`, `menu_read`, `menu_write`); la escritura exige

@@ -308,8 +308,21 @@ IC-9700 e IC-R8600 hanno una mappa del menu `1A 05` in `data/icom-civ-menus/`, r
 dei comandi CI-V di ciascun manuale (`scripts/build-icom-civ-menus.cjs`; i manuali restano in locale). Le
 righe con valore a più campi restano in sola lettura. Sono bloccate dagli stessi gruppi e in più: ritardo
 TX (protegge l'amplificatore), CI-V/transceive/eco (`link-serial`), TX automatico GPS/dati DV e invio
-delle memorie (`keying`), e ogni voce con un'opzione "TX Limit" (`tx-region`). L'agente non ha ancora
-un percorso CI-V per le impostazioni: queste mappe si mostrano ma non si scrivono; l'IC-7200 non ha tabella.
+delle memorie (`keying`), e ogni voce con un'opzione "TX Limit" (`tx-region`). L'IC-7200 non ha tabella.
+
+**Gestore CI-V (USB).** Per scrivere questi menu l'agente v2 mette un gestore CI-V davanti a Hamlib: apre la
+porta COM (DTR e RTS bassi salvo `dtr_state`/`rts_state=ON`) e Hamlib entra da
+`rigctld -r 127.0.0.1:<port>`. Una sola coda, un comando alla volta sul cavo; la fine TX passa davanti a
+tutto, e un inizio TX di Hamlib attende al massimo 1 s la fine di una scrittura di menu (altrimenti la
+scrittura viene abbandonata senza ripristino alla cieca e registrata). Prima di scrivere la radio deve
+rispondere a `1C 00` che è in RX; poi si rilegge e, se non coincide, si ripristina. Escono solo trame
+`1A 05` della mappa. Si usa con Icom via USB con mappa, PTT via CAT (non `ptt_type=RTS/DTR`) e il modulo
+`serialport` installato; altrimenti l'avvio non cambia, i menu restano in sola lettura e il registro dice il
+motivo (`ptt-line`, `no-serialport`, `no-map`...). `civaddr=0x..` in `setConf` cambia l'indirizzo CI-V.
+Ciò che fa Hamlib (frequenza, modo, PTT) conta come validato; le scritture `1A 05` restano "non verificate
+su radio reale" fino a una prova con il titolare presente:
+`RADICODEX_HIL_ICOM=COMn RADICODEX_HIL_ICOM_RADIO=icom-ic-7610 node --test tests/icom-civ-hil.test.cjs`
+(legge 3 impostazioni, ne cambia una e la riporta; non trasmette mai). Gli installer non includono ancora `serialport`.
 
 L'agente Python (`remote-station/bricoham_station_agent/menu_settings.py`) espone lo stesso modello per il
 FTX-1 tramite `POST /api/v1/radio-settings` (`menu_list`, `menu_read`, `menu_write`); la scrittura richiede

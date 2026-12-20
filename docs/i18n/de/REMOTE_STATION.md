@@ -308,9 +308,22 @@ IC-9700 und IC-R8600 haben eine `1A 05`-Menükarte in `data/icom-civ-menus/`, au
 des jeweiligen Handbuchs (`scripts/build-icom-civ-menus.cjs`; die Handbücher bleiben lokal). Zeilen mit
 mehrteiligem Wert bleiben nur lesbar. Gesperrt wird nach denselben Gruppen und zusätzlich: TX-Verzögerung
 (schützt die Endstufe), CI-V/Transceive/Echo (`link-serial`), automatisches Senden von GPS/DV-Daten und
-Speicher-Senden (`keying`) sowie jeder Eintrag mit einer Option „TX Limit" (`tx-region`). Der Agent hat
-noch keinen CI-V-Weg für Einstellungen: Diese Karten werden angezeigt, aber nicht geschrieben; das IC-7200
+Speicher-Senden (`keying`) sowie jeder Eintrag mit einer Option „TX Limit" (`tx-region`). Das IC-7200
 hat keine Tabelle.
+
+**CI-V-Vermittler (USB).** Zum Schreiben dieser Menüs setzt der v2-Agent einen CI-V-Vermittler vor Hamlib: Er
+öffnet den COM-Port (DTR und RTS low, außer `dtr_state`/`rts_state=ON`), und Hamlib verbindet sich über
+`rigctld -r 127.0.0.1:<port>`. Eine Warteschlange, ein Befehl auf der Leitung; TX-Ende hat Vorrang, und ein
+TX-Start von Hamlib wartet höchstens 1 s auf das Ende eines Menü-Schreibvorgangs (sonst wird er ohne blinde
+Wiederherstellung abgebrochen und protokolliert). Vor dem Schreiben muss das Gerät auf `1C 00` „Empfang"
+melden; danach wird zurückgelesen und bei Abweichung wiederhergestellt. Es gehen nur `1A 05`-Rahmen aus der
+Karte hinaus. Genutzt für Icom über USB mit Karte, PTT über CAT (nicht `ptt_type=RTS/DTR`) und installiertem
+Modul `serialport`; sonst startet alles wie bisher, die Menüs bleiben schreibgeschützt und das Protokoll
+nennt den Grund (`ptt-line`, `no-serialport`, `no-map`...). `civaddr=0x..` in `setConf` ändert die CI-V-Adresse.
+Was Hamlib erledigt (Frequenz, Modus, PTT), gilt als validiert; `1A 05`-Schreibvorgänge bleiben „nicht am
+echten Gerät geprüft", bis ein Test im Beisein des Inhabers läuft:
+`RADICODEX_HIL_ICOM=COMn RADICODEX_HIL_ICOM_RADIO=icom-ic-7610 node --test tests/icom-civ-hil.test.cjs`
+(liest 3 Einstellungen, ändert eine und stellt sie zurück; sendet nie). Die Installer enthalten `serialport` noch nicht.
 
 Der Python-Agent (`remote-station/bricoham_station_agent/menu_settings.py`) stellt dasselbe Modell für das
 FTX-1 über `POST /api/v1/radio-settings` bereit (`menu_list`, `menu_read`, `menu_write`); Schreiben erfordert

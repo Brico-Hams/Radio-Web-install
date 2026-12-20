@@ -306,8 +306,21 @@ IC-9700 and IC-R8600 have a `1A 05` menu map in `data/icom-civ-menus/`, taken fr
 table of each manual (`scripts/build-icom-civ-menus.cjs`; the manuals stay local). Rows with a
 multi-field value stay read-only. They are locked by the same groups plus: TX delay (protects the
 amplifier), CI-V/transceive/echo (`link-serial`), GPS/DV data automatic TX and memory sending
-(`keying`), and any item with a "TX Limit" option (`tx-region`). The agent has no CI-V settings path
-yet, so these maps are shown but not written; the IC-7200 has no table.
+(`keying`), and any item with a "TX Limit" option (`tx-region`). The IC-7200 has no table.
+
+**CI-V broker (USB).** To write these menus the v2 agent puts a CI-V broker in front of Hamlib: the broker
+opens the COM port (DTR and RTS low unless `dtr_state`/`rts_state=ON`) and Hamlib connects through
+`rigctld -r 127.0.0.1:<port>`. One queue, one command on the wire at a time; TX end jumps ahead of
+everything, and a Hamlib TX start waits at most 1 s for a menu write to finish (otherwise the write is
+abandoned without a blind restore and logged). Before writing, the radio must answer `1C 00` that it is
+receiving; the value is then read back and restored on mismatch. Only `1A 05` frames from the map are sent.
+It is used for Icom over USB with a map, PTT through CAT (not `ptt_type=RTS/DTR`) and the `serialport`
+module installed; otherwise startup is unchanged, the menus stay read-only and the log gives the reason
+(`ptt-line`, `no-serialport`, `no-map`...). `civaddr=0x..` in `setConf` changes the CI-V address.
+What Hamlib does (frequency, mode, PTT) counts as validated; `1A 05` writes stay "not checked on a real
+radio" until an owner-present run:
+`RADICODEX_HIL_ICOM=COMn RADICODEX_HIL_ICOM_RADIO=icom-ic-7610 node --test tests/icom-civ-hil.test.cjs`
+(reads 3 settings and changes one and back; never transmits). The installers do not ship `serialport` yet.
 
 The Python agent (`remote-station/bricoham_station_agent/menu_settings.py`) exposes the same model for the
 FTX-1 through `POST /api/v1/radio-settings` (`menu_list`, `menu_read`, `menu_write`); writing requires
