@@ -302,6 +302,14 @@ que lo cambie. Un grupo desbloqueado se trata como TX: exige permiso de transmis
 sigue con copia y restauracion. Los limites TX del agente (rangos, inhibicion, TX-52, emergencia) no
 cambian con `menuUnlocks`.
 
+Las Icom IC-7100, IC-7300MK2, IC-7410, IC-7600, IC-7610, IC-7700, IC-7760, IC-7850/7851, IC-905, IC-9100,
+IC-9700 e IC-R8600 tienen su mapa de menu `1A 05` en `data/icom-civ-menus/`, sacado de la tabla de
+ordenes CI-V de cada manual (`scripts/build-icom-civ-menus.cjs`; los manuales se quedan en local). Las
+filas con valor de varios campos quedan solo lectura. Se cierran con los mismos grupos y ademas: retardo
+TX (protege el lineal), CI-V/transceive/eco (`link-serial`), TX automatico GPS/datos DV y envio de
+memorias (`keying`), y todo item con una opcion "TX Limit" (`tx-region`). El agente aun no tiene ruta
+CI-V para ajustes, asi que estos mapas se muestran pero no se escriben; la IC-7200 no trae tabla.
+
 En el agente Python (`remote-station/bricoham_station_agent/menu_settings.py`) el FTX-1 expone el mismo
 modelo con `POST /api/v1/radio-settings` (`menu_list`, `menu_read`, `menu_write`); la escritura exige
 `menu_write_enabled: true` en `--radio-settings-config` (apagado por defecto) y el panel React lo muestra.

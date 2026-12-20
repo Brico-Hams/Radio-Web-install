@@ -303,6 +303,15 @@ Optionen), `power` (Leistung) und `keying` (Tastung, VOX, Break-in, Tuner). Nur 
 Wiederherstellung bleiben. Die TX-Grenzen des Agenten (Bereiche, Sperre, TX-52, Notfall) ändern sich
 mit `menuUnlocks` nicht.
 
+Die Icom IC-7100, IC-7300MK2, IC-7410, IC-7600, IC-7610, IC-7700, IC-7760, IC-7850/7851, IC-905, IC-9100,
+IC-9700 und IC-R8600 haben eine `1A 05`-Menükarte in `data/icom-civ-menus/`, aus der CI-V-Befehlstabelle
+des jeweiligen Handbuchs (`scripts/build-icom-civ-menus.cjs`; die Handbücher bleiben lokal). Zeilen mit
+mehrteiligem Wert bleiben nur lesbar. Gesperrt wird nach denselben Gruppen und zusätzlich: TX-Verzögerung
+(schützt die Endstufe), CI-V/Transceive/Echo (`link-serial`), automatisches Senden von GPS/DV-Daten und
+Speicher-Senden (`keying`) sowie jeder Eintrag mit einer Option „TX Limit" (`tx-region`). Der Agent hat
+noch keinen CI-V-Weg für Einstellungen: Diese Karten werden angezeigt, aber nicht geschrieben; das IC-7200
+hat keine Tabelle.
+
 Der Python-Agent (`remote-station/bricoham_station_agent/menu_settings.py`) stellt dasselbe Modell für das
 FTX-1 über `POST /api/v1/radio-settings` bereit (`menu_list`, `menu_read`, `menu_write`); Schreiben erfordert
 `menu_write_enabled: true` in `--radio-settings-config` (standardmäßig aus) und das React-Panel zeigt es an.

@@ -9,6 +9,8 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
 ### Añadido
 
+- Mapas de menú CI-V `1A 05` de 12 Icom (IC-7100, IC-7300MK2, IC-7410, IC-7600, IC-7610, IC-7700, IC-7760, IC-7850/7851, IC-905, IC-9100, IC-9700, IC-R8600), sacados de la tabla de órdenes de cada manual. Se muestran en el catálogo con los mismos bloqueos que el resto; el agente aún no los escribe (no hay ruta CI-V para ajustes).
+- Nuevos bloqueos para todos los menús: retardo TX en `tx-safety`; CI-V, transceive, eco y cualquier `BAUD` en `link-serial`; TX automático GPS/datos DV y envío de memorias en `keying`.
 - Menús del Kenwood TS-590S (88 entradas) y TS-590SG (100) en la estación v2, sacados de las tablas EX del manual de órdenes PC: lectura en vivo; la escritura va por la regla de misma forma (el manual no fija el ancho del valor). Sin probar aún en una radio real.
 - Escritura en todos los menús de radio de la estación v2. Sin rango en el manual, el valor debe tener la misma forma que el que tiene la radio, y se escribe con copia, relectura y restauración. Elecraft K3/K3S/KX3/KX2 escribe por `MP` (000-255). La consola muestra una casilla de texto para estos valores.
 - Menú EX del Yaesu FT-450 en la estación v2: sale de la tabla 2 de su propio manual CAT y tiene las mismas 64 entradas que el FT-450D. Sin probar aún en radio real.

@@ -301,6 +301,14 @@ power-off), `calibration-reset` (calibration, reset, options), `power` (output p
 is treated as TX: it needs the transmit permission and the write still keeps backup and restore. The
 agent's TX limits (ranges, inhibit, TX-52, emergency) do not change with `menuUnlocks`.
 
+The Icom IC-7100, IC-7300MK2, IC-7410, IC-7600, IC-7610, IC-7700, IC-7760, IC-7850/7851, IC-905, IC-9100,
+IC-9700 and IC-R8600 have a `1A 05` menu map in `data/icom-civ-menus/`, taken from the CI-V command
+table of each manual (`scripts/build-icom-civ-menus.cjs`; the manuals stay local). Rows with a
+multi-field value stay read-only. They are locked by the same groups plus: TX delay (protects the
+amplifier), CI-V/transceive/echo (`link-serial`), GPS/DV data automatic TX and memory sending
+(`keying`), and any item with a "TX Limit" option (`tx-region`). The agent has no CI-V settings path
+yet, so these maps are shown but not written; the IC-7200 has no table.
+
 The Python agent (`remote-station/bricoham_station_agent/menu_settings.py`) exposes the same model for the
 FTX-1 through `POST /api/v1/radio-settings` (`menu_list`, `menu_read`, `menu_write`); writing requires
 `menu_write_enabled: true` in `--radio-settings-config` (off by default) and the React panel shows it.

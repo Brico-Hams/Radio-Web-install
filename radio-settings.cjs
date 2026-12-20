@@ -361,7 +361,43 @@ function civSettings(def, rules) {
   });
 }
 
-// Elecraft MP values: same 0..255 form for every entry, so locks come from the label like the EX menus.
+// Icom 1A 05 maps built from the CI-V command tables (scripts/build-icom-civ-menus.cjs): sub-command, value width and range
+// or options only. Locks come from the label, like the EX menus. No agent path sends CI-V yet, so they are shown, not written.
+const civMenus = new Map();
+function loadCivMenu(file) {
+  if (!civMenus.has(file)) {
+    const data = JSON.parse(fs.readFileSync(path.join(__dirname, file), "utf8"));
+    if (data.format !== "radicodex-icom-civ-menu" || !Array.isArray(data.items)) throw new Error(`Unknown CI-V menu format in ${file}`);
+    civMenus.set(file, data);
+  }
+  return civMenus.get(file);
+}
+
+function icomCivSettings(def, rules) {
+  const menu = loadCivMenu(def.civMenu);
+  const labelOf = item => (item.group === "Menu" ? item.label : `${item.group} > ${item.label}`);
+  const counts = new Map();
+  for (const item of menu.items) counts.set(labelOf(item), (counts.get(labelOf(item)) || 0) + 1);
+  return menu.items.map(item => {
+    // Rows the table names alike (one per band) keep their sub-command in the label.
+    const label = counts.get(labelOf(item)) > 1 ? `${labelOf(item)} [1A 05 ${item.sub}]` : labelOf(item);
+    const base = {
+      id: `${menu.model}-1a05-${item.sub}`, label, group: item.group,
+      civ: true, read: `1A05${item.sub}`, write: `1A05${item.sub}<value>`, source: menu.source, risk: "low", writable: true, readOnlyReason: null
+    };
+    if (item.kind === "composite") return { ...base, type: "composite", pending: true, writable: false, readOnlyReason: `${PENDING}: multi-field value, see the CI-V reference.` };
+    const typed = item.kind === "enum"
+      ? { type: "enum", digits: item.digits, options: item.options.map(([value, label]) => ({ value, label })) }
+      : { type: "number", digits: item.digits, min: item.min, max: item.max };
+    // An option that sets a TX limit or inhibit ("Band Edge Beep: ON (User) & TX Limit") makes the item a TX-region one.
+    const txLimit = typed.options && typed.options.some(option => /TX LIMIT|TX INHIBIT/i.test(option.label));
+    const region = txLimit && rules.exclusions.find(rule => rule.id === "tx-region");
+    if (region) return { ...base, ...typed, class: "never", writable: false, risk: region.scope, exclusion: region.id, lock: region.id, readOnlyReason: lockedReason(region.reason, region.id) };
+    return elecraftLock({ ...base, ...typed }, rules);
+  });
+}
+
+// Elecraft MP values (and Icom 1A 05 items): locks come from the label like the EX menus.
 function elecraftLock(setting, rules) {
   const excluded = classifyExclusion(setting.label, rules);
   const cls = classifyLabel(setting.label, rules, { exclusion: Boolean(excluded), fallback: menuFallback(rules) });
@@ -389,6 +425,7 @@ function familySettingsRaw(family, rules) {
     return [...exMenuSettings(menu.items, rules, { source: menu.source, verified: false, separator: menu.valueSeparator || "", prefix: menu.prefix || "EX" }), ...(def.extends ? familySettingsRaw(def.extends, rules) : [])];
   }
   if (def.civSettings) return civSettings(def, rules);
+  if (def.civMenu) return icomCivSettings(def, rules);
   // Lazy: k3-menu.cjs is a leaf, but loading it only for this family keeps other radios free of its data.
   if (def.k3Menu) return require("./k3-menu.cjs").k3Settings(def.k3Menu === true ? "k3" : def.k3Menu).map(setting => elecraftLock(setting, rules));
   return (def.settings || []).map(entry => ({
