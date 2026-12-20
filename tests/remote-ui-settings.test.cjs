@@ -17,7 +17,7 @@ const refreshBody = () => {
 test("the settings tab is called Radio and its new strings are translated", () => {
   const html = read("remote.html");
   assert.match(html, /aria-controls="panel-settings" tabindex="-1">Radio<\/button>/);
-  for (const text of ["Recepción", "Transmisión", "Potencia", "Bloqueado", "Ajuste no aplicado."]) {
+  for (const text of ["Recepción", "Transmisión", "Potencia", "Bloqueado", "Ajuste no aplicado.", "misma forma que el valor leído"]) {
     const flat = catalog.find(row => row[0] === text);
     assert.ok(flat ? flat.slice(1).every(value => value.trim()) : read("ui-translations.js").includes(`\n${text}|`), text);
   }

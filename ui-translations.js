@@ -1642,6 +1642,7 @@ Todos los grupos|All groups|Tous les groupes|Alle Gruppen
 No disponible|Not available|Non disponible|Nicht verfügbar
 Sin leer|Not read|Non lu|Nicht gelesen
 Solo lectura|Read only|Lecture seule|Schreibgeschützt
+misma forma que el valor leído|same form as the value read|même forme que la valeur lue|gleiche Form wie der gelesene Wert
 Direccion del clarificador|Clarifier direction|Direction du clarificateur|Clarifier-Richtung
 Offset del clarificador|Clarifier offset|Décalage du clarificateur|Clarifier-Offset
 Clarificador RX|RX clarifier|Clarificateur RX|RX-Clarifier
