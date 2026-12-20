@@ -863,7 +863,7 @@ Avant de proposer une radio à distance, son titulaire la teste entièrement dep
 2. Branche une charge fictive ou une antenne adaptée et règle la puissance **sur la radio elle-même** : le preflight lit seulement la puissance, il ne la change jamais.
 3. Indique la fréquence (dans une bande), la limite de puissance du test (W), le ROS maximal (1,5 à 3 ; 2 par défaut) et les modes. FT8 et FT4 émettent « DE &lt;indicatif&gt; » et demandent donc ton indicatif.
 4. Coche « Je suis devant la station » et la déclaration de la charge. Elles ne sont jamais pré-cochées et se décochent après chaque test.
-5. Appuie sur **Lancer le preflight**. Dans l'ordre, il vérifie : identification, fréquence et mode de RX, audio de RX, lecture réelle de jusqu’à 20 réglages du menu (si aucun ne se lit, cette étape échoue mais les tests d’émission continuent) et chaque mode de TX (voix : tonalité de 1 kHz pendant 3 s, 5 s au plus ; CW : « TEST », 10 s au plus ; FT8/FT4 : une période). Après chaque TX, la radio doit revenir en RX en 2 s. Si une TX dépasse la limite de puissance ou de ROS, elle est coupée et les autres ne sont pas faites. **Arrêter**, ou la fin ou l’expiration de la session du panneau, coupe le test immédiatement.
+5. Appuie sur **Lancer le preflight**. Dans l'ordre, il vérifie : identification, fréquence et mode de RX, audio de RX, lecture réelle de jusqu’à 20 réglages du menu (si aucun ne se lit, cette étape échoue mais les tests d’émission continuent), une écriture réelle d'un réglage de réception du menu (il le change, le relit et remet l'ancienne valeur ; en cas d'échec, les TX continuent) et chaque mode de TX (voix : tonalité de 1 kHz pendant 3 s, 5 s au plus ; CW : « TEST », 10 s au plus ; FT8/FT4 : une période). Après chaque TX, la radio doit revenir en RX en 2 s. Si une TX dépasse la limite de puissance ou de ROS, elle est coupée et les autres ne sont pas faites. **Arrêter**, ou la fin ou l’expiration de la session du panneau, coupe le test immédiatement.
 6. Avec un rapport **complet** et sans échec, appuie sur **Valider**. Seuls les modes validés sont disponibles à distance.
 
 États de la carte :
@@ -875,7 +875,9 @@ Avant de proposer une radio à distance, son titulaire la teste entièrement dep
 | En attente | Radio nouvelle : elle n'est pas proposée à distance avant la validation d'un preflight. |
 | Configuration modifiée | La connexion, le modèle ou les ressources partagées ont changé : refais le preflight. Changer la puissance nominale ne l'invalide pas. |
 
-Les rapports (les 20 derniers par radio) restent uniquement sur ce PC, dans `preflight/` dans la configuration de l'agent. **JSON** et **Markdown** les téléchargent dans ton navigateur ; rien n'est envoyé à l'extérieur. Les émissions du preflight sont journalisées comme `preflight-tx-start`/`preflight-tx-end`, sans opérateur.
+Les rapports (les 20 derniers par radio) restent uniquement sur ce PC, dans `preflight/` dans la configuration de l'agent. **JSON** et **Markdown** les téléchargent dans ton navigateur ; rien n'est envoyé à l'extérieur sans que tu le fasses. Si tu coches **Quiero compartir informes con BricoHams**, le bouton **Compartir** de chaque rapport télécharge une copie sans ton indicatif et ouvre ton logiciel de courrier avec un résumé pour support@bricohams.org : tu joins le fichier et tu décides de l'envoyer ou non. Ces rapports nous aident à ajouter au code des tests de radios réelles.
+
+L'écriture des menus depuis l'accès distant s'active par radio seulement en validant un preflight dont l'étape d'écriture de menu a réussi ; elle se referme si la configuration change ou si tu valides un autre rapport sans cette étape. Les radios sans preflight (avertissement) ne l'ont pas. Les niveaux du panneau (Hamlib) et la puissance gardent leurs propres règles. Les émissions du preflight sont journalisées comme `preflight-tx-start`/`preflight-tx-end`, sans opérateur.
 
 ## Identités administratives et audit
 

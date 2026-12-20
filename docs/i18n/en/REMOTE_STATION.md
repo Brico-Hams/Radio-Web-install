@@ -876,7 +876,7 @@ Before a radio is offered remotely, its owner tests all of it from the local pan
 2. Connect a dummy load or a suitable antenna and set the power **on the radio itself**: the preflight only reads power, it never changes it.
 3. Enter the frequency (inside a band), the test power limit (W), the maximum SWR (1.5 to 3; 2 by default) and the modes. FT8 and FT4 transmit "DE &lt;callsign&gt;", so they ask for your callsign.
 4. Tick "I am at the station" and the load declaration. They start unticked and are cleared after each test.
-5. Press **Start preflight**. In order, it checks: identification, RX frequency and mode, RX audio, a real read of up to 20 menu settings (if none can be read that step fails, but the TX tests go on) and each TX mode (voice: 1 kHz tone for 3 s, 5 s at most; CW: "TEST", 10 s at most; FT8/FT4: one slot). After each TX the radio must be back in RX within 2 s. If a TX exceeds the power or SWR limit, it is cut and the remaining ones are skipped. **Stop**, or the panel session ending or expiring, cuts the test at once.
+5. Press **Start preflight**. In order, it checks: identification, RX frequency and mode, RX audio, a real read of up to 20 menu settings (if none can be read that step fails, but the TX tests go on), a real write of one receive menu setting (it changes it, reads it back and puts the old value back; if it fails, the TX tests go on) and each TX mode (voice: 1 kHz tone for 3 s, 5 s at most; CW: "TEST", 10 s at most; FT8/FT4: one slot). After each TX the radio must be back in RX within 2 s. If a TX exceeds the power or SWR limit, it is cut and the remaining ones are skipped. **Stop**, or the panel session ending or expiring, cuts the test at once.
 6. With a **complete** report without failures, press **Validate**. Only the validated modes become available remotely.
 
 Card states:
@@ -888,7 +888,9 @@ Card states:
 | Pending | A new radio: it is not offered remotely until a preflight is validated. |
 | Configuration changed | The connection, the model or the shared resources changed: run the preflight again. Changing the rated power does not invalidate it. |
 
-Reports (the last 20 per radio) are kept only on this PC, in `preflight/` inside the agent configuration. **JSON** and **Markdown** download them to your browser; nothing is sent out. Preflight transmissions are logged as `preflight-tx-start`/`preflight-tx-end`, without an operator.
+Reports (the last 20 per radio) are kept only on this PC, in `preflight/` inside the agent configuration. **JSON** and **Markdown** download them to your browser; nothing is sent out unless you do it. If you tick **Quiero compartir informes con BricoHams**, each report's **Compartir** button downloads a copy without your callsign and opens your mail program with a summary for support@bricohams.org: you attach the file and decide whether to send it. These reports help us add tests from real radios to the code.
+
+Remote menu writes are enabled per radio only by validating a preflight whose menu-write step passed, and they close again if the configuration changes or you validate another report without that step. Radios without a preflight (warning) do not get them. Panel levels (Hamlib) and power keep their own rules. Preflight transmissions are logged as `preflight-tx-start`/`preflight-tx-end`, without an operator.
 
 ## Administrative identities and audit
 

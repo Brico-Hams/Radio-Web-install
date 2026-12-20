@@ -371,6 +371,12 @@
       modeRow.append(label);
     }
     const reports = el("ul");
+    // Opt-in sharing: nothing leaves this PC unless the owner ticks this, presses Compartir and then sends the mail themselves.
+    const consentId = `pf-share-${radioId}`;
+    const consent = el("input", undefined, { type: "checkbox", id: consentId });
+    const consentRow = el("div");
+    consentRow.append(consent, " ", el("label", "Quiero compartir informes con BricoHams (support@bricohams.org) para mejorar las pruebas. Se descarga una copia sin tu indicativo y se abre tu correo; tú decides si lo envías.", { for: consentId }));
+    consent.addEventListener("change", () => { for (const node of reports.querySelectorAll("button[data-share]")) node.disabled = !consent.checked; });
     const start = button("Iniciar preflight", async () => {
       await api("POST", "/api/admin/preflight/start", {
         radioId, freqHz: Math.round(Number(freq.input.value) * 1000), powerLimitW: Number(limit.input.value), swrLimit: Number(swr.input.value),
@@ -402,6 +408,29 @@
         item.append(el("span", `${report.startedAt} · ${OUTCOMES[report.outcome] ?? report.outcome}`, { translate: "no" }));
         const base = `/api/admin/preflight/export?radioId=${encodeURIComponent(radioId)}&reportId=${encodeURIComponent(report.id)}`;
         item.append(" ", el("a", "JSON", { href: base + "&format=json", download: "" }), " ", el("a", "Markdown", { href: base + "&format=md", download: "" }));
+        const share = button("Compartir", async () => {
+          if (!consent.checked) return;
+          const response = await fetch(base + "&format=json&share=1", { credentials: "same-origin", cache: "no-store" });
+          if (!response.ok) throw new Error(GENERIC);
+          const full = await response.json();
+          const download = el("a", undefined, { href: base + "&format=json&share=1", download: "" });
+          download.hidden = true;
+          document.body.append(download);
+          download.click();
+          download.remove();
+          const lines = [
+            "Informe de preflight de RadiCodex (el JSON va adjunto: añádelo desde Descargas).", "",
+            `Radio: ${full.model ?? "?"}${full.firmware ? ` (firmware ${full.firmware})` : ""}`,
+            `Software: ${full.version ?? "?"} · Resultado: ${full.outcome}`,
+            ...(full.steps || []).map(entry => `- ${entry.id}: ${entry.status}${entry.reason ? ` (${String(entry.reason).slice(0, 120)})` : ""}`)
+          ];
+          const subject = `Preflight ${full.model ?? radioId} · ${full.outcome}`;
+          location.href = `mailto:support@bricohams.org?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join("\n"))}`;
+          status("Se ha descargado el informe y abierto tu correo: adjunta el archivo y envíalo si quieres.");
+        }, "Compartir con BricoHams el informe " + report.startedAt, alert);
+        share.dataset.share = "";
+        share.disabled = !consent.checked;
+        item.append(" ", share);
         if (report.outcome === "complete") {
           item.append(" ", button("Validar", async () => {
             await api("POST", "/api/admin/preflight/validate", { radioId, reportId: report.id });
@@ -417,7 +446,7 @@
       freq.row, limit.row, swr.row, call.row, modeRow, progress, alert);
     const actions = el("div", undefined, { class: "admin-radio-actions" });
     actions.append(start, stop);
-    panel.append(actions, el("h4", "Informes (solo en este PC)"), reports);
+    panel.append(actions, el("h4", "Informes (solo en este PC)"), consentRow, reports);
     // Background refreshes never clear the page's status line, unlike a button press.
     function quietLoad() { load().catch(error => showAlert(alert, error.message)); }
     quietLoad();

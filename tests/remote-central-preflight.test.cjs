@@ -179,3 +179,28 @@ test("power above the run limit refuses the key-down, fails tx-voice and skips t
   assert.equal(env.rigs.s1r1.ptt, 0);
   assert.throws(() => env.central.admin.preflight.validate("s1r1", report.id), error => error.code === "NOT_VALIDATABLE");
 }));
+
+test("the menu-write step changes one FTX-1 menu entry by its step and puts it back; menu writes open only after validating it", LIMIT, withRun({ profiles: { s1r1: "yaesu-ftx-1" }, permission: { ...CAN_TX, control: true, listen: true } }, async env => {
+  const rig = env.rigs.s1r1;
+  rig.raw.EX010104 = "EX0101040300;";
+  rig.onWrite = line => { const match = /^(EX\d{6})\d+$/.exec(line); if (match) rig.raw[match[1]] = `${line};`; };
+  enableTx(env, 100);
+  const before = await env.call("POST", "/api/settings?radio=s1r1", { token: env.a.token, body: { id: "ex-010104", value: 320 } });
+  assert.equal(before.status, 403, JSON.stringify(before.json));
+  assert.match(before.json.error, /preflight/);
+  assert.equal(rig.raw.EX010104, "EX0101040300;", "nothing written before the preflight");
+
+  assert.deepEqual(env.central.admin.preflight.start({ ...RUN_40W, modes: ["voice"], callsign: "" }), { ok: true });
+  const report = await finished(env);
+  const step = report.steps.find(entry => entry.id === "menu-write");
+  assert.equal(step?.status, "ok", JSON.stringify(report.steps));
+  assert.equal(step.values.restored, true);
+  assert.deepEqual([step.values.id, step.values.from, step.values.to], ["ex-010104", "0300", "320"]);
+  assert.equal(rig.raw.EX010104, "EX0101040300;", "the old value is back");
+  assert.equal(env.central.admin.preflight.validate("s1r1", report.id).state, "validated");
+  await sleep(STATUS_CACHE_MS);
+
+  const after = await env.call("POST", "/api/settings?radio=s1r1", { token: env.a.token, body: { id: step.values.id, value: Number(step.values.to) } });
+  assert.equal(after.status, 200, JSON.stringify(after.json));
+  assert.equal(rig.raw.EX010104, "EX0101040320;");
+}));

@@ -255,7 +255,7 @@ test("export md is an attachment and holds no secret fields; validate needs a cl
   const { createPreflightStore } = require("../remote-preflight-store.cjs");
   const path = require("node:path");
   const report = { id: "2026-12-16T10-00-00Z", radioId: "s1r1", startedAt: "a", endedAt: "b", version: "0", model: "FTX-1", firmware: null,
-    run: { freqHz: 7_074_000, band: "40m", powerLimitW: 10, swrLimit: 2, modes: ["voice"], ownerPresent: true, dummyLoad: true }, outcome: "failed",
+    run: { freqHz: 7_074_000, band: "40m", powerLimitW: 10, swrLimit: 2, modes: ["voice"], callsign: "EA5KAO", ownerPresent: true, dummyLoad: true }, outcome: "failed",
     steps: [{ id: "tx-voice", status: "fail", values: { maxPowerW: 12 }, reason: "Potencia" }] };
   createPreflightStore({ dir: path.join(env.dir, "preflight") }).save(report);
   const md = await page.page("GET", `/api/admin/preflight/export?radioId=s1r1&reportId=${report.id}&format=md`);
@@ -263,6 +263,13 @@ test("export md is an attachment and holds no secret fields; validate needs a cl
   assert.match(md.headers["content-disposition"], /^attachment; filename="preflight-s1r1-2026-12-16T10-00-00Z\.md"$/);
   assert.match(md.text, /tx-voice/);
   assert.doesNotMatch(md.text, /pin|token|clave|secret/i);
+  // The copy for sharing with BricoHams leaves the callsign out.
+  const shared = await page.page("GET", `/api/admin/preflight/export?radioId=s1r1&reportId=${report.id}&format=json&share=1`);
+  assert.equal(shared.status, 200);
+  assert.match(shared.headers["content-disposition"], /filename="preflight-s1r1-2026-12-16T10-00-00Z-share\.json"/);
+  assert.doesNotMatch(shared.text, /EA5KAO|callsign/);
+  assert.equal(JSON.parse(shared.text).model, "FTX-1");
+  assert.match((await page.page("GET", `/api/admin/preflight/export?radioId=s1r1&reportId=${report.id}&format=json`)).text, /EA5KAO/, "the owner’s own copy keeps it");
   assert.equal((await page.page("GET", `/api/admin/preflight/export?radioId=s1r1&reportId=../x&format=md`)).status, 404);
   assert.equal((await page.page("GET", `/api/admin/preflight/export?radioId=s1r1&reportId=${report.id}&format=html`)).status, 400);
   const validate = await page.page("POST", "/api/admin/preflight/validate", { radioId: "s1r1", reportId: report.id });

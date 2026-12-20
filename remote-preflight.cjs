@@ -83,7 +83,15 @@ async function runPreflight(io, run, { signal } = {}) {
     else if (menu.read === 0 && menu.failed > 0) step("menu", "fail", menu, "No se pudo leer ningún ajuste del menú.");
     else step("menu", "ok", menu);
 
-    let stopTx = report.steps.some(entry => entry.status === "fail" && entry.id !== "menu");
+    // One real menu write: change a receive-class setting, read it back and put the old value back. Passing it is what
+    // enables remote menu writes on this radio (remote-preflight-store.cjs menuWrite). A failure does not stop TX.
+    const write = io.menuWrite ? await io.menuWrite() : null;
+    if (!write) step("menu-write", "n/a", {}, "Sin ajuste de menú escribible de forma segura.");
+    else if (!write.written) step("menu-write", "fail", write, `No se pudo escribir el ajuste: ${String(write.error ?? "sin respuesta").slice(0, 120)}`);
+    else if (!write.restored) step("menu-write", "fail", write, "El ajuste se escribió pero no se pudo restaurar el valor anterior: revísalo en la radio.");
+    else step("menu-write", "ok", write);
+
+    let stopTx = report.steps.some(entry => entry.status === "fail" && entry.id !== "menu" && entry.id !== "menu-write");
     for (const mode of run.modes) {
       if (aborted()) throw new PreflightError("CANCELLED");
       if (stopTx) { step(`tx-${mode}`, "skipped", {}, "Detenido por un fallo anterior."); continue; }

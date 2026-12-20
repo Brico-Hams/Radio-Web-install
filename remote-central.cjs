@@ -693,6 +693,10 @@ function createCentral(options = {}) {
   const PREFLIGHT_CLIENT = "preflight:";
   const PREFLIGHT_PENDING = "Pendiente de preflight del titular.";
   const PREFLIGHT_MODE = "Modo no validado en el preflight.";
+  const PREFLIGHT_MENU_WRITE = "La escritura de menús de esta radio se activa al validar un preflight cuyo paso de escritura de menú haya pasado.";
+  // Menu items, not the front-panel Hamlib levels (hl:) nor the RF power: those keep their own TX-class rules.
+  const isMenuSetting = id => !id.startsWith("hl:") && id !== "power-w";
+  const menuWriteEnabled = radioId => { try { return preflightStore.menuWrite(radioId, printOf(radioId)); } catch { return false; } };
   const preflightStore = createPreflightStore({ dir: path.join(configDir, "preflight") });
   // The rated power is left out on purpose: switching TX off and on again must not invalidate a validation.
   const printOf = radioId => {
@@ -1180,6 +1184,8 @@ function createCentral(options = {}) {
   const PREFLIGHT_WHO = Object.freeze({ operatorId: "owner-preflight" });
   // Menu values read by the preflight: enough to prove the menu path, short enough for a slow CAT link.
   const PREFLIGHT_MENU_SAMPLE = 20;
+  // The agent refuses a second settings write within 1 s (radio-settings.cjs minIntervalMs).
+  const PREFLIGHT_WRITE_GAP_MS = 1100;
   const pause = ms => new Promise(resolve => { const timer = setTimeout(resolve, ms); timer.unref?.(); });
   const preflightClientOf = radioId => PREFLIGHT_CLIENT + radioId;
   const preflightSupported = radioId => {
@@ -1273,6 +1279,32 @@ function createCentral(options = {}) {
           else result.failed += 1;
         }
         return result;
+      },
+      // One menu write with the agent's own backup and read-back, then the old value back. Receive-class items only.
+      async menuWrite() {
+        runState.step = "menu-write";
+        const reply = await callAs(radioId, "GET /api/settings", {}).catch(() => null);
+        if (reply?.status !== 200 || !Array.isArray(reply.body?.settings)) return null;
+        const item = reply.body.settings.find(entry => typeof entry?.id === "string" && isMenuSetting(entry.id) && entry.writable === true
+          && radioSettings.settingClass(entry) === "rx"
+          && ((entry.type === "enum" && Array.isArray(entry.options) && entry.options.length > 1)
+            || (entry.type === "number" && Number.isFinite(entry.min) && Number.isFinite(entry.max) && entry.max > entry.min)));
+        if (!item) return null;
+        const base = { id: item.id, label: String(item.label ?? item.id).slice(0, 120) };
+        const current = await callAs(radioId, "GET /api/settings/value", { id: item.id }).catch(() => null);
+        if (current?.status !== 200 || current.body?.available === false || current.body?.value === undefined) return { ...base, written: false, restored: true, error: "no se pudo leer el valor actual" };
+        const from = String(current.body.value);
+        const enumType = item.type === "enum";
+        // A number moves by its own step (an FTX-1 delay goes in 20 ms steps), staying inside the range.
+        const stride = Number.isFinite(item.step) && item.step > 0 ? item.step : 1;
+        const to = enumType ? String(item.options.find(option => String(option.value) !== from).value) : Number(from) + stride <= item.max ? Number(from) + stride : Number(from) - stride;
+        const write = value => callAs(radioId, "POST /api/settings", { id: item.id, value, class: "rx" }).catch(error => ({ status: 0, body: { error: error.message } }));
+        const first = await write(to);
+        const result = { ...base, from, to: String(to) };
+        if (first.status !== 200) return { ...result, written: false, restored: first.body?.restored !== false, error: first.body?.error ?? `HTTP ${first.status}` };
+        await new Promise(resolve => setTimeout(resolve, PREFLIGHT_WRITE_GAP_MS));
+        const back = await write(enumType ? from : Number(from));
+        return { ...result, written: true, restored: back.status === 200, ...(back.status === 200 ? {} : { error: back.body?.error ?? `HTTP ${back.status}` }) };
       },
       async transmit(mode, { onSample, signal }) {
         runState.step = `tx-${mode}`;
@@ -2172,6 +2204,7 @@ function createCentral(options = {}) {
     const item = listed.status === 200 && Array.isArray(listed.body?.settings) ? listed.body.settings.find(setting => setting?.id === id) : null;
     if (!item) { audit("refused", { reason: "unknown" }); send(response, 404, { error: "Ajuste no encontrado." }); return; }
     const cls = radioSettings.settingClass(item);
+    if (isMenuSetting(id) && !menuWriteEnabled(radioId)) { audit("refused", { class: cls, reason: "menu-write-preflight" }); send(response, 403, { error: PREFLIGHT_MENU_WRITE }); return; }
     const permission = permissionOf(clientId, radioId);
     // Like a command or an FT8 send, a settings change is the operator's order: it takes the control when nobody holds it.
     if (cls !== "never" && permission?.listen === true && permission.control === true && control.holder(radioId)?.clientId !== clientId) {

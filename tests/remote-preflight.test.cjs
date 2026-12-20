@@ -18,6 +18,7 @@ function fakeIo(overrides = {}) {
     async setMode() { calls.push("setMode"); },
     async rxAudio() { calls.push("rxAudio"); return { configured: true, packets: 50 }; },
     async menuRead() { calls.push("menuRead"); return { listed: 12, read: 12, unavailable: 0, failed: 0 }; },
+    async menuWrite() { calls.push("menuWrite"); return { listed: 1, id: "m1", label: "Beep", from: "00", to: "01", written: true, restored: true }; },
     async transmit(mode, { onSample }) {
       calls.push(`tx:${mode}`);
       onSample({ powerW: 8, swr: 1.3, alc: 0.1 });
@@ -56,7 +57,7 @@ test("runPreflight: all modes pass, restores and releases", async () => {
   const io = fakeIo();
   const report = await pf.runPreflight(io, pf.validateRun(RUN, CTX));
   assert.equal(report.outcome, "complete");
-  assert.deepEqual(report.steps.map(step => step.id), ["identify", "rx-freq", "rx-audio", "menu", "tx-voice", "tx-ft8", "restore"]);
+  assert.deepEqual(report.steps.map(step => step.id), ["identify", "rx-freq", "rx-audio", "menu", "menu-write", "tx-voice", "tx-ft8", "restore"]);
   assert.ok(report.steps.every(step => step.status === "ok"), JSON.stringify(report.steps));
   assert.deepEqual(io.calls.find(call => Array.isArray(call)), ["restore", { freqHz: 14074000, mode: "USB" }]);
   assert.equal(io.calls.filter(call => call === "release").length, 1);
@@ -139,4 +140,23 @@ test("toMarkdown names every step and the outcome; fingerprint is order independ
   assert.doesNotMatch(pf.toMarkdown({ ...report, run: { ...report.run, callsign: "" } }), /Indicativo/);
   assert.equal(pf.fingerprint({ a: 1, b: { c: 2, d: 3 } }), pf.fingerprint({ b: { d: 3, c: 2 }, a: 1 }));
   assert.notEqual(pf.fingerprint({ a: 1 }), pf.fingerprint({ a: 2 }));
+});
+
+test("runPreflight: the menu-write step writes one setting, reads it back and restores it; failures do not stop TX", async () => {
+  const done = { listed: 1, id: "ic-7610-1a05-0028", label: "Function > RF/SQL Control", from: "00", to: "01", written: true, restored: true };
+  const ok = await pf.runPreflight(fakeIo({ async menuWrite() { return done; } }), pf.validateRun(RUN, CTX));
+  assert.deepEqual(stepOf(ok, "menu-write"), { id: "menu-write", status: "ok", values: done, reason: null });
+  assert.equal(ok.outcome, "complete");
+  const none = await pf.runPreflight(fakeIo({ async menuWrite() { return null; } }), pf.validateRun(RUN, CTX));
+  assert.equal(stepOf(none, "menu-write").status, "n/a");
+  const old = await pf.runPreflight(fakeIo({ menuWrite: undefined }), pf.validateRun(RUN, CTX));
+  assert.equal(stepOf(old, "menu-write").status, "n/a", "an io without menuWrite");
+  const notRestored = await pf.runPreflight(fakeIo({ async menuWrite() { return { ...done, restored: false }; } }), pf.validateRun(RUN, CTX));
+  assert.equal(stepOf(notRestored, "menu-write").status, "fail");
+  assert.match(stepOf(notRestored, "menu-write").reason, /restaur/);
+  assert.equal(stepOf(notRestored, "tx-voice").status, "ok");
+  const refused = await pf.runPreflight(fakeIo({ async menuWrite() { return { ...done, written: false, restored: true, error: "Read-back mismatch" }; } }), pf.validateRun(RUN, CTX));
+  assert.equal(stepOf(refused, "menu-write").status, "fail");
+  assert.match(stepOf(refused, "menu-write").reason, /Read-back mismatch/);
+  assert.match(pf.toMarkdown(ok), /menu-write \| ok/);
 });

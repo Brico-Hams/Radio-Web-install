@@ -97,6 +97,11 @@ test("through the station: same-shape writes go out, and the owner's remote-agen
       Object.assign(rig.raw, { EX0050000: "EX0050000013;", EX0670000: "EX06700003;" });
       rig.onWrite = line => { const match = /^(EX\d{7})(.+)$/.exec(line); if (match) rig.raw[match[1]] = `${match[1]}${match[2]};`; };
       await waitFor(async () => (await env.get("/api/settings?radio=s1r1", env.a)).json?.settings?.some(item => item.id === "ex-0050000" && item.writable), 20_000);
+      // Remote menu writes open only after the owner validates a preflight whose menu-write step passed.
+      const { createPreflightStore } = require("../remote-preflight-store.cjs");
+      const report = { id: "2026-12-20T10-00-00Z", radioId: "s1r1", startedAt: "a", endedAt: "b", version: "0", run: {}, outcome: "complete", steps: [{ id: "menu-write", status: "ok" }, { id: "tx-voice", status: "ok" }] };
+      createPreflightStore({ dir: require("node:path").join(env.dir, "preflight") }).save(report);
+      env.central.admin.preflight.validate("s1r1", report.id);
       // Settings writes are rate limited to one a second.
       const write = async (id, value) => { await new Promise(resolve => setTimeout(resolve, 1100)); return env.call("POST", "/api/settings?radio=s1r1", { token: env.a.token, body: { id, value } }); };
       const beep = await write("ex-0050000", "015");

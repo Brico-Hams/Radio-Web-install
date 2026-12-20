@@ -876,10 +876,13 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       let report = null;
       try { report = central.admin.preflight.get(radioId, query.get("reportId") ?? ""); } catch { report = null; }
       if (!report) { send(response, 404, { error: "Not found" }); return; }
+      // share=1: the copy the owner may send to BricoHams support, without the callsign.
+      const share = query.get("share") === "1";
+      if (share) report = { ...report, run: Object.fromEntries(Object.entries(report.run ?? {}).filter(([key]) => key !== "callsign")) };
       const body = format === "json" ? JSON.stringify(report, null, 2) : preflightMarkdown(report);
       response.writeHead(200, {
         "Content-Type": format === "json" ? "application/json; charset=utf-8" : "text/markdown; charset=utf-8",
-        "Content-Disposition": `attachment; filename="preflight-${radioId}-${report.id}.${format}"`,
+        "Content-Disposition": `attachment; filename="preflight-${radioId}-${report.id}${share ? "-share" : ""}.${format}"`,
         "Cache-Control": "no-store"
       });
       response.end(body);

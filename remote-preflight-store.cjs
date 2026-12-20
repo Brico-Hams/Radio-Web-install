@@ -57,7 +57,8 @@ function createPreflightStore({ dir, now = Date.now }) {
         throw new PreflightError("NOT_VALIDATABLE", "Solo se valida un informe completo y sin fallos.");
       }
       if (typeof print !== "string" || !print) throw new Error("Huella no válida.");
-      write(path.join(radioDir(radioId), "validation.json"), { reportId: id, print, modes: okModes(report), validatedAt: new Date(now()).toISOString() });
+      const menuWrite = report.steps.some(step => step.id === "menu-write" && step.status === "ok");
+      write(path.join(radioDir(radioId), "validation.json"), { reportId: id, print, modes: okModes(report), menuWrite, validatedAt: new Date(now()).toISOString() });
     },
     status(radioId, print) {
       const validation = read(path.join(radioDir(radioId), "validation.json"));
@@ -66,6 +67,11 @@ function createPreflightStore({ dir, now = Date.now }) {
       }
       if (legacy()[radioId] === print) return { state: "legacy", modes: [...MODES] };
       return { state: "pending", modes: [] };
+    },
+    // Remote menu writes: only after a validated preflight whose menu-write step passed, for this same configuration.
+    menuWrite(radioId, print) {
+      const validation = read(path.join(radioDir(radioId), "validation.json"));
+      return Boolean(validation && validation.print === print && validation.menuWrite === true);
     },
     // Only on the first start with the preflight: radios configured before then keep working with a warning.
     markLegacyOnce(prints) {

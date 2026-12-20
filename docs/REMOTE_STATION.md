@@ -880,7 +880,7 @@ Antes de ofrecer una radio en remoto, su titular la prueba entera desde el panel
 2. Conecta una carga ficticia o una antena adecuada y ajusta la potencia **en la propia radio**: el preflight solo lee la potencia, nunca la cambia.
 3. Indica la frecuencia (dentro de una banda), el límite de potencia de la prueba (W), la ROE máxima (1,5 a 3; 2 por defecto) y los modos. FT8 y FT4 transmiten «DE &lt;indicativo&gt;», así que piden tu indicativo.
 4. Marca «Estoy delante de la estación» y la declaración de la carga. No vienen marcadas y se desmarcan tras cada prueba.
-5. Pulsa **Iniciar preflight**. Se comprueban, por orden: identificación, frecuencia y modo de RX, audio de RX, lectura real de hasta 20 ajustes del menú (si no se lee ninguno, ese paso falla pero las TX siguen) y cada modo de TX (voz: tono de 1 kHz durante 3 s, como máximo 5 s; CW: «TEST», como máximo 10 s; FT8/FT4: un periodo). Tras cada TX se exige volver a RX en 2 s. Si una TX supera la potencia o la ROE límite, se corta y las demás no se hacen. **Parar**, o que la sesión del panel se cierre o caduque, corta la prueba al momento.
+5. Pulsa **Iniciar preflight**. Se comprueban, por orden: identificación, frecuencia y modo de RX, audio de RX, lectura real de hasta 20 ajustes del menú (si no se lee ninguno, ese paso falla pero las TX siguen), una escritura real de un ajuste de recepción del menú (lo cambia, lo relee y deja el valor anterior; si falla, las TX siguen) y cada modo de TX (voz: tono de 1 kHz durante 3 s, como máximo 5 s; CW: «TEST», como máximo 10 s; FT8/FT4: un periodo). Tras cada TX se exige volver a RX en 2 s. Si una TX supera la potencia o la ROE límite, se corta y las demás no se hacen. **Parar**, o que la sesión del panel se cierre o caduque, corta la prueba al momento.
 6. Con un informe **completo** y sin fallos, pulsa **Validar**. Solo los modos validados quedan disponibles en remoto.
 
 Estados de la tarjeta:
@@ -892,7 +892,9 @@ Estados de la tarjeta:
 | Pendiente | Radio nueva: no se ofrece en remoto hasta validar un preflight. |
 | Configuración cambiada | Cambió la conexión, el modelo o los recursos compartidos: vuelve a pasar el preflight. Cambiar la potencia nominal no invalida. |
 
-Los informes (los 20 últimos por radio) se guardan solo en este PC, en `preflight/` dentro de la configuración del agente. **JSON** y **Markdown** los descargan a tu navegador; nada se envía fuera. Las transmisiones del preflight se anotan en el registro como `preflight-tx-start`/`preflight-tx-end`, sin operador.
+Los informes (los 20 últimos por radio) se guardan solo en este PC, en `preflight/` dentro de la configuración del agente. **JSON** y **Markdown** los descargan a tu navegador; nada se envía fuera sin que tú lo hagas. Si marcas **Quiero compartir informes con BricoHams**, el botón **Compartir** de cada informe descarga una copia sin tu indicativo y abre tu programa de correo con un resumen para support@bricohams.org: adjuntas el archivo y decides si lo envías. Esos informes nos ayudan a añadir pruebas de radios reales al código.
+
+La escritura de menús desde el acceso remoto se activa por radio solo al validar un preflight cuyo paso de escritura de menú haya pasado, y se vuelve a cerrar si la configuración cambia o si validas otro informe sin ese paso. Las radios sin preflight (aviso) no la tienen. Los niveles del panel (Hamlib) y la potencia siguen sus propias reglas. Las transmisiones del preflight se anotan en el registro como `preflight-tx-start`/`preflight-tx-end`, sin operador.
 
 ## Identidades administrativas y auditoría
 

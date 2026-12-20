@@ -859,7 +859,7 @@ Prima di offrire una radio da remoto, il titolare la prova per intero dal pannel
 2. Collega un carico fittizio o un'antenna adatta e regola la potenza **sulla radio stessa**: il preflight legge soltanto la potenza, non la cambia mai.
 3. Indica la frequenza (dentro una banda), il limite di potenza della prova (W), il ROS massimo (da 1,5 a 3; 2 di default) e i modi. FT8 e FT4 trasmettono «DE &lt;nominativo&gt;», quindi chiedono il tuo nominativo.
 4. Spunta «Sono davanti alla stazione» e la dichiarazione del carico. Non sono mai spuntate in anticipo e si azzerano dopo ogni prova.
-5. Premi **Avvia preflight**. In ordine verifica: identificazione, frequenza e modo di RX, audio di RX, lettura reale di al massimo 20 impostazioni del menu (se non se ne legge nessuna, quel passo fallisce ma le prove di TX continuano) e ogni modo di TX (voce: tono di 1 kHz per 3 s, al massimo 5 s; CW: «TEST», al massimo 10 s; FT8/FT4: un periodo). Dopo ogni TX la radio deve tornare in RX entro 2 s. Se una TX supera il limite di potenza o di ROS, viene interrotta e le altre non si fanno. **Ferma**, o la chiusura o scadenza della sessione del pannello, interrompe subito la prova.
+5. Premi **Avvia preflight**. In ordine verifica: identificazione, frequenza e modo di RX, audio di RX, lettura reale di al massimo 20 impostazioni del menu (se non se ne legge nessuna, quel passo fallisce ma le prove di TX continuano), una scrittura reale di un'impostazione di ricezione del menu (la cambia, la rilegge e rimette il valore precedente; se fallisce, le TX continuano) e ogni modo di TX (voce: tono di 1 kHz per 3 s, al massimo 5 s; CW: «TEST», al massimo 10 s; FT8/FT4: un periodo). Dopo ogni TX la radio deve tornare in RX entro 2 s. Se una TX supera il limite di potenza o di ROS, viene interrotta e le altre non si fanno. **Ferma**, o la chiusura o scadenza della sessione del pannello, interrompe subito la prova.
 6. Con un rapporto **completo** e senza errori, premi **Convalida**. Solo i modi convalidati restano disponibili da remoto.
 
 Stati della scheda:
@@ -871,7 +871,9 @@ Stati della scheda:
 | In attesa | Radio nuova: non viene offerta da remoto finché non si convalida un preflight. |
 | Configurazione cambiata | Sono cambiati la connessione, il modello o le risorse condivise: ripeti il preflight. Cambiare la potenza nominale non lo invalida. |
 
-I rapporti (gli ultimi 20 per radio) restano solo su questo PC, in `preflight/` dentro la configurazione dell'agente. **JSON** e **Markdown** li scaricano nel tuo browser; nulla viene inviato fuori. Le trasmissioni del preflight sono registrate come `preflight-tx-start`/`preflight-tx-end`, senza operatore.
+I rapporti (gli ultimi 20 per radio) restano solo su questo PC, in `preflight/` dentro la configurazione dell'agente. **JSON** e **Markdown** li scaricano nel tuo browser; nulla viene inviato fuori se non lo fai tu. Se spunti **Quiero compartir informes con BricoHams**, il pulsante **Compartir** di ogni rapporto scarica una copia senza il tuo nominativo e apre il tuo programma di posta con un riepilogo per support@bricohams.org: alleghi il file e decidi tu se inviarlo. Questi rapporti ci aiutano ad aggiungere al codice prove su radio reali.
+
+La scrittura dei menu dall'accesso remoto si attiva per radio solo convalidando un preflight il cui passo di scrittura del menu è riuscito, e si richiude se la configurazione cambia o se convalidi un altro rapporto senza quel passo. Le radio senza preflight (avviso) non la hanno. I livelli del pannello (Hamlib) e la potenza seguono le proprie regole. Le trasmissioni del preflight sono registrate come `preflight-tx-start`/`preflight-tx-end`, senza operatore.
 
 ## Identità amministrative e audit
 

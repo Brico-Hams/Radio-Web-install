@@ -74,3 +74,20 @@ test("path traversal ids are refused", () => {
   assert.throws(() => store.get("r1", "../../etc"), /no válid/);
   assert.throws(() => store.save(report(1, { id: "../x" })), /no válid/);
 });
+
+test("menu writes are enabled only by a validated report whose menu-write step passed, for the same config", () => {
+  const store = createPreflightStore({ dir: tmp() });
+  assert.equal(store.menuWrite("r1", "p1"), false, "no preflight: off");
+  store.markLegacyOnce({ r1: "p1" });
+  assert.equal(store.menuWrite("r1", "p1"), false, "legacy radios do not get menu writes");
+  store.save(report(1));
+  store.validate("r1", report(1).id, "p1");
+  assert.equal(store.menuWrite("r1", "p1"), false, "validated without the write step: off");
+  store.save(report(2, { steps: [...report(2).steps, { id: "menu-write", status: "ok" }] }));
+  store.validate("r1", report(2).id, "p1");
+  assert.equal(store.menuWrite("r1", "p1"), true);
+  assert.equal(store.menuWrite("r1", "p2"), false, "config changed: off again");
+  store.save(report(3, { steps: [...report(3).steps, { id: "menu-write", status: "n/a" }] }));
+  store.validate("r1", report(3).id, "p1");
+  assert.equal(store.menuWrite("r1", "p1"), false, "a later validation without the write step turns it off");
+});
