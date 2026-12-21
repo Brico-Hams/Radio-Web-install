@@ -72,3 +72,28 @@ test("overlay build-option tests pass", t => {
   assert.equal(run.status, 0, run.stderr);
   assert.match(run.stderr, /\nOK\s*$/);
 });
+
+// Every DM-32 package published since RAD-11 (all but the 2026-12-08 satellite one): beta, no D-STAR, no AMBE codec,
+// its SHA256SUMS true, the overlay's source alongside
+test("published DM-32 packages", () => {
+  const crypto = require("node:crypto");
+  const dirs = fs.readdirSync(path.join(ROOT, "firmware/dm32"), { withFileTypes: true })
+    .filter(d => d.isDirectory() && /-\d{8}$/.test(d.name) && d.name !== "satellite-20261208").map(d => d.name);
+  assert.ok(dirs.length >= 1, "a RAD-11 package");
+  for (const dir of dirs) {
+    const at = path.join(ROOT, "firmware/dm32", dir);
+    const info = fs.readFileSync(path.join(at, "build-info.txt"), "utf8");
+    for (const line of ["Publishable: yes", "D-STAR: no", "Status: beta, not tested on a radio", "OOK remote: no"])
+      assert.ok(info.includes(line), `${dir}: ${line}`);
+    const files = fs.readdirSync(at);
+    assert.ok(!files.some(f => /codec|local-dstar|ambe/i.test(f)), `${dir}: ${files}`);
+    assert.ok(files.some(f => /^BricoHams-DM32UV-.*\.bin$/.test(f)) && files.some(f => /-source\.zip$/.test(f) && zipEntries(path.join(at, f)).size > 10), dir);
+    const sums = fs.readFileSync(path.join(at, "SHA256SUMS"), "utf8").trim().split("\n");
+    assert.ok(sums.length >= 3, dir);
+    for (const line of sums) {
+      const [hash, name] = line.trim().split(/\s+/);
+      const data = fs.readFileSync(path.join(at, name));
+      assert.equal(crypto.createHash("sha256").update(data).digest("hex"), hash, `${dir}/${name}`);
+    }
+  }
+});

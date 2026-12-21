@@ -144,6 +144,34 @@ rimuovi la batteria e rientra in modalità aggiornamento.
 | [dongrat/HR_C70X0SDKlib](https://github.com/dongrat/HR_C70X0SDKlib) | Presentato come SDK per HR_C7000, ma vuoto al 26-10-2026 |
 | GitFlic, GitLab, Codeberg | Nessun contenuto su DM-32 o HR_C7000 |
 
+## Immagine multimodo BricoHams (beta)
+
+Dal 21-12-2026 Bricohams costruisce una propria immagine per il DM-32UV su **RadioFoundry** ufficiale (`edec25e2`).
+Sopra ci sono M17 e dPMR, portati a mano da [M17Forge](https://github.com/pyopower/M17Forge), e lo strato Bricohams:
+schermata d'avvio, applicazioni e ricevitori SSTV e PSK31. **Non provata su una radio.**
+
+| Modo o applicazione | Stato |
+| --- | --- |
+| FM, DMR Tier II/III, P25, NXDN, YSF (quello di RadioFoundry) | Sì |
+| M17 (Codec 2), dPMR | Sì, dal port di M17Forge |
+| APRS, tracciamento satelliti (TLE) | Sì |
+| SSTV | Ricezione Robot 36 in scala di grigi |
+| PSK31 | Solo ricezione, dall'audio FM del canale; portante audio da 500 a 2500 Hz (Su/Giù) |
+| Snake, Resistor, Plasma, Cube3D | Sì, in Strumenti |
+| D-STAR | Non nelle immagini pubblicate: solo build locali |
+| Telecomando OOK a 433 MHz | No |
+| Codec AMBE | Non incluso: l'installatore mantiene quello della radio |
+
+Per farla stare (flash al 89,5 %) sono spenti i servizi di rete HTTP, rigctl e APRS-IS. Il pacchetto è in
+`firmware/dm32/radiofoundry-m17-20261221/` con `build-info.txt`, `SHA256SUMS`, licenze e il codice dello strato.
+Per ricostruirlo su Linux o WSL con la toolchain `csky-elf`:
+
+```text
+python3 firmware/dm32/overlay/tools/build_dm32_base.py --base radiofoundry-m17
+```
+
+Il proprietario la flasha e la prova sulla radio, con l'antenna collegata e senza trasmettere finché non è verificata.
+
 ## Licenze e limiti
 
 - RadioFoundry è MIT; l'attuale OpenGD77 vieta l'uso commerciale; OpenDM32 non pubblica il codice sorgente.

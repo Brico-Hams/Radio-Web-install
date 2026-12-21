@@ -19,3 +19,5 @@ android/app/src/test/resources/ota/*.json -text
 firmware/dm32/overlay/** -text
 # The hand port of M17 and dPMR applies byte for byte to RadioFoundry: never convert its line endings
 firmware/dm32/overlay/m17forge-port/*.patch -text
+# DM-32 packages: SHA256SUMS covers every file byte for byte
+firmware/dm32/radiofoundry-*/** -text

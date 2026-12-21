@@ -1,0 +1,21 @@
+Base: radiofoundry-m17 main 2026-12-20 + M17Forge v26.12.14 edec25e27df39e359db6707af91e17419cf8b488
+Brand: BricoHams DM-32UV
+Profile: radiofoundry-m17
+Publishable: yes
+Status: beta, not tested on a radio
+FM: RX/TX
+DMR Tier II/III: yes
+P25: yes
+NXDN: yes
+dPMR: yes
+YSF: yes
+M17: yes
+D-STAR: no
+APRS: yes
+Satellite TLE: yes
+SSTV: Robot 36 RX, grayscale
+PSK31: RX only, FM audio, carrier 500-2500 Hz
+Tools extra (Snake, Resistor, Plasma, Cube3D): yes
+OOK remote: no
+Startup banner: BricoHams
+AMBE codec: not included (the installer keeps the radio's own)

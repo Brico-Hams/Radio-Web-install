@@ -7,6 +7,10 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
 ## [Unreleased]
 
+### Añadido
+
+- DM-32UV: imagen BricoHams multimodo en beta sobre RadioFoundry oficial (`edec25e2`), con M17 y dPMR portados a mano desde M17Forge, satélites, APRS, SSTV y un receptor PSK31 nuevo en Herramientas. Sin D-STAR ni códec AMBE. El paquete está en `firmware/dm32/radiofoundry-m17-20261221/` y no se ha probado en una radio.
+
 ## [0.11.1] - 2026-12-20
 
 ### Corregido

@@ -146,6 +146,34 @@ Wenn das Image nicht startet, Akku entfernen und erneut in den Aktualisierungsmo
 | [dongrat/HR_C70X0SDKlib](https://github.com/dongrat/HR_C70X0SDKlib) | Als HR_C7000-SDK angekündigt, am 26-10-2026 jedoch leer |
 | GitFlic, GitLab, Codeberg | Nichts zum DM-32 oder HR_C7000 |
 
+## BricoHams-Multimode-Image (Beta)
+
+Seit dem 21.12.2026 baut Bricohams ein eigenes DM-32UV-Image auf dem offiziellen **RadioFoundry** (`edec25e2`).
+Darauf kommen M17 und dPMR, von Hand aus [M17Forge](https://github.com/pyopower/M17Forge) portiert, und die
+Bricohams-Schicht: Startbildschirm, Apps sowie SSTV- und PSK31-Empfänger. **Nicht an einem Funkgerät getestet.**
+
+| Betriebsart oder App | Status |
+| --- | --- |
+| FM, DMR Tier II/III, P25, NXDN, YSF (das von RadioFoundry) | Ja |
+| M17 (Codec 2), dPMR | Ja, aus dem M17Forge-Port |
+| APRS, Satellitenverfolgung (TLE) | Ja |
+| SSTV | Empfang Robot 36, Graustufen |
+| PSK31 | Nur Empfang, über das FM-Audio des Kanals; Audioträger 500 bis 2500 Hz (Auf/Ab) |
+| Snake, Resistor, Plasma, Cube3D | Ja, unter Werkzeuge |
+| D-STAR | Nicht in veröffentlichten Images: nur lokale Builds |
+| 433-MHz-OOK-Fernbedienung | Nein |
+| AMBE-Codec | Nicht enthalten: der Installer behält den des Geräts |
+
+Damit es passt (Flash bei 89,5 %), sind die Netzdienste HTTP, rigctl und APRS-IS aus. Das Paket liegt in
+`firmware/dm32/radiofoundry-m17-20261221/` mit `build-info.txt`, `SHA256SUMS`, Lizenzen und dem Quellcode der Schicht.
+Neu bauen unter Linux oder WSL mit der `csky-elf`-Toolchain:
+
+```text
+python3 firmware/dm32/overlay/tools/build_dm32_base.py --base radiofoundry-m17
+```
+
+Flashen und Testen am Gerät übernimmt der Besitzer, mit angeschlossener Antenne und ohne zu senden, bis es geprüft ist.
+
 ## Lizenzen und Einschränkungen
 
 - RadioFoundry steht unter MIT; die aktuelle OpenGD77-Lizenz verbietet kommerzielle Nutzung; OpenDM32 veröffentlicht keinen Quellcode. Es wird kein Code inkompatibler Lizenzen vermischt und keine Firmware Dritter weitergegeben.
