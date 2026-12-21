@@ -29,6 +29,16 @@ Fuentes: repositorio RadioFoundry/RadioFoundry (MIT), leído el 2026-12-21: `doc
    decodificar a un hotspot MMDVM (la radio como módem RF de D-STAR) no necesitan ningún vocoder.
 5. **M17 se beneficia del mismo trabajo:** también es 4FSK a 4800 símbolos/s, y su voz (Codec2) es libre.
 
+## Corrección (2026-12-21, misma tarde)
+
+La conclusión 2 era incorrecta. El fork Open25-DM32 (donttellmeimcute/DM32-nxdn-p25, GPL-3.0-or-later, base de
+nuestra imagen satélite) ya implementa D-STAR DV simplex con voz en recepción y transmisión, sin el codec del chip:
+un AMBE de primera generación en coma fija propio (licencia ISC), cuyo decodificador usa las tablas de mbelib y
+cuyo codificador está escrito aparte (`src/dstar/`, `docs/dstar-experimental.md`). Según ese proyecto, 9V1BF probó
+la interoperabilidad con un IC-705; la escucha con un ID-92AD sigue pendiente. También trae M17 (Codec 2, LGPL-2.1).
+El aviso de patentes de mbelib sigue aplicando a ese código. El propietario eligió la opción B: D-STAR solo en
+compilaciones locales, fuera de las imágenes publicadas.
+
 ## Opciones para el propietario
 
 | Opción | Qué incluye | Riesgo |
