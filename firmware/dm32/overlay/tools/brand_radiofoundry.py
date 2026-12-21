@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 BricoHams
+"""Apply the BricoHams startup screen and firmware identity to RadioFoundry."""
+from pathlib import Path
+import sys
+
+
+def replace_once(source, before, after, path):
+    if after in source:
+        return source
+    if source.count(before) != 1:
+        raise SystemExit(f"Unexpected RadioFoundry source: {path}: {before!r}")
+    return source.replace(before, after, 1)
+
+
+def brand(root: Path) -> None:
+    ui = root / "core/ui"
+    screens = ui / "ui_screens.c"
+    menus = ui / "ui_menus.c"
+    splash = 'void ui_draw_splash(const char *board_name, const char *version, const char *line1, const char *line2)\n{'
+    source = screens.read_text(encoding="utf-8")
+    source = replace_once(source, '#include "ui_screens.h"', '#include "ui_screens.h"\n#include "brico_splash_logo.h"', screens)
+    source = replace_once(
+        source, splash, splash +
+        "\n\tif (brico_draw_splash(version, line1, line2))\n\t\treturn;", screens,
+    )
+    for before, after in (
+        ('const char *word = "RadioFoundry";', 'const char *word = "BricoHams";'),
+        ('gfx_text_width(f, "Radio")', 'gfx_text_width(f, "Brico")'),
+        ('gfx_text_width(f, "Foundry")', 'gfx_text_width(f, "Hams")'),
+        ('gfx_text(f, x, y, "Radio",', 'gfx_text(f, x, y, "Brico",'),
+        ('gfx_text(f, x + w1, y, "Foundry",', 'gfx_text(f, x + w1, y, "Hams",'),
+    ):
+        source = replace_once(source, before, after, screens)
+
+    info = menus.read_text(encoding="utf-8")
+    if r'sb_str(&b, "BricoHams DM-32UV\n");' not in info:
+        old = r'sb_str(&b, "RadioFoundry\n");'
+        if r'sb_str(&b, "BricoHams\n");' in info:
+            old = r'sb_str(&b, "BricoHams\n");'
+        info = replace_once(info, old, r'sb_str(&b, "BricoHams DM-32UV\n");', menus)
+    notice = "// Copyright (c) 2026 The RadioFoundry Authors\n"
+    credit = "// Copyright (c) 2026 BricoHams\n"
+    asset = Path(__file__).resolve().parents[1] / "radiofoundry/brico_splash_logo.h"
+    data = asset.read_text(encoding="utf-8")
+    for path, content in ((screens, source), (menus, info)):
+        content = replace_once(content, notice, notice + credit, path)
+        path.write_text(content, encoding="utf-8", newline="\n")
+    (ui / asset.name).write_text(data, encoding="utf-8", newline="\n")
+
+
+if __name__ == "__main__":
+    brand(Path(sys.argv[1]))

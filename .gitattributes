@@ -16,3 +16,4 @@ precompiled/SHA256SUMS.sig -text
 android/app/src/test/resources/ota/*.json -text
 # Generated contract is compared byte for byte by build_diagnostic_contract.py --check.
 /diagnostic-contract.mjs text eol=lf
+firmware/dm32/overlay/** -text
