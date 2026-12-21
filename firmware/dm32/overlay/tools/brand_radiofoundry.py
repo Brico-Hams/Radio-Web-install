@@ -25,21 +25,28 @@ def brand(root: Path) -> None:
         source, splash, splash +
         "\n\tif (brico_draw_splash(version, line1, line2))\n\t\treturn;", screens,
     )
-    for before, after in (
+    m17forge = 'const char *word = "M17Forge";' in source
+    pairs = (('const char *word = "M17Forge";', 'const char *word = "BricoHams";'),) if m17forge else (
         ('const char *word = "RadioFoundry";', 'const char *word = "BricoHams";'),
         ('gfx_text_width(f, "Radio")', 'gfx_text_width(f, "Brico")'),
         ('gfx_text_width(f, "Foundry")', 'gfx_text_width(f, "Hams")'),
         ('gfx_text(f, x, y, "Radio",', 'gfx_text(f, x, y, "Brico",'),
         ('gfx_text(f, x + w1, y, "Foundry",', 'gfx_text(f, x + w1, y, "Hams",'),
-    ):
+    )
+    for before, after in pairs:
         source = replace_once(source, before, after, screens)
 
     info = menus.read_text(encoding="utf-8")
-    if r'sb_str(&b, "BricoHams DM-32UV\n");' not in info:
+    if "BricoHams DM-32UV" not in info:
         old = r'sb_str(&b, "RadioFoundry\n");'
+        new = r'sb_str(&b, "BricoHams DM-32UV\n");'
         if r'sb_str(&b, "BricoHams\n");' in info:
             old = r'sb_str(&b, "BricoHams\n");'
-        info = replace_once(info, old, r'sb_str(&b, "BricoHams DM-32UV\n");', menus)
+        elif m17forge:
+            # M17Forge's credit stays: the image is built on it
+            old = r'sb_str(&b, "M17Forge\nBased on RadioFoundry\n");'
+            new = r'sb_str(&b, "BricoHams DM-32UV\nBased on M17Forge and RadioFoundry\n");'
+        info = replace_once(info, old, new, menus)
     notice = "// Copyright (c) 2026 The RadioFoundry Authors\n"
     credit = "// Copyright (c) 2026 BricoHams\n"
     asset = Path(__file__).resolve().parents[1] / "radiofoundry/brico_splash_logo.h"

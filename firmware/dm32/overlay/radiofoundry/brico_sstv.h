@@ -24,6 +24,8 @@ void brico_sstv_sample(brico_sstv_t *d, int16_t pcm);
 void brico_sstv_request(uint32_t generation);
 const brico_sstv_t *brico_sstv_image(uint32_t generation);
 void brico_sstv_gap(void);
+// A request still waiting for its picture (radio task: keeps the FM receive audio on)
+bool brico_sstv_listening(void);
 void brico_sstv_pcm(const int16_t *samples, uint16_t count);
 
 #endif

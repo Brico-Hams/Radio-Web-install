@@ -11,7 +11,7 @@ from build_options import PROFILES, resolve  # noqa: E402
 
 class ResolveTest(unittest.TestCase):
     def test_profiles(self):
-        self.assertEqual(PROFILES, ("completo", "satelite", "minimo"))
+        self.assertEqual(PROFILES, ("completo", "satelite"))
 
     def test_completo(self):
         plan = resolve("completo", [], [], False)
@@ -39,14 +39,9 @@ class ResolveTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             resolve("satelite", ["m17"], [], False)
 
-    def test_minimo(self):
-        plan = resolve("minimo", [], [], False)
-        args = " ".join(plan.open25_args)
-        for module in ("nxdn", "p25", "ysf"):
-            self.assertIn("--without " + module, args)
-        self.assertIn("--no-m17", plan.open25_args)
-        self.assertTrue(plan.modes["aprs"])
-        self.assertFalse(plan.modes["m17"])
+    def test_minimo_dropped(self):
+        with self.assertRaises(ValueError):
+            resolve("minimo", [], [], False)
 
     def test_local_dstar(self):
         plan = resolve("completo", [], [], True)

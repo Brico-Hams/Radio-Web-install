@@ -7,7 +7,8 @@ M17) are refused here instead, so build-info.txt always says what the image hold
 """
 from dataclasses import dataclass, field
 
-PROFILES = ("completo", "satelite", "minimo")
+# "minimo" (no P25/NXDN/YSF) was dropped: Open25 06a701c1 itself overflows the startup task stack in that build
+PROFILES = ("completo", "satelite")
 MODES = ("dmr", "p25", "nxdn", "ysf", "m17", "aprs", "dstar", "satellite")
 APPS = {"sstv": "CONFIG_BRICO_SSTV", "psk31": "CONFIG_BRICO_PSK31", "tools_extra": "CONFIG_BRICO_SNAKE"}
 UNSAFE = ("extended-tx", "extended-fm", "bench-tx-1p25m")
@@ -18,8 +19,6 @@ _BASE = {
                  {"sstv": True, "psk31": True, "tools_extra": False}),
     "satelite": ({**_ON, "p25": True, "nxdn": True, "ysf": True, "m17": False, "satellite": True},
                  {"sstv": True, "psk31": True, "tools_extra": False}),
-    "minimo": ({**_ON, "p25": False, "nxdn": False, "ysf": False, "m17": False, "satellite": False},
-               {"sstv": False, "psk31": False, "tools_extra": False}),
 }
 
 

@@ -21,10 +21,17 @@ def install(root: Path) -> None:
             raise SystemExit(f"Unexpected RadioFoundry source: {name}: {old!r}")
         updates[path] = source.replace(old, new)
 
-    replace("config/features.mk", "CONFIG_BACKLIGHT_TEST ?= n",
-            "CONFIG_BRICO_SNAKE ?= n\nCONFIG_BACKLIGHT_TEST ?= n")
-    replace("config/features.mk", "VFO_DMR DIAG BACKLIGHT_TEST",
-            "VFO_DMR DIAG BRICO_SNAKE BACKLIGHT_TEST")
+    features = (root / "config/features.mk").read_text(encoding="utf-8")
+    if "CONFIG_BACKLIGHT_TEST ?= n" in features or "CONFIG_BRICO_SNAKE ?= n" in features:
+        replace("config/features.mk", "CONFIG_BACKLIGHT_TEST ?= n",
+                "CONFIG_BRICO_SNAKE ?= n\nCONFIG_BACKLIGHT_TEST ?= n")
+        replace("config/features.mk", "VFO_DMR DIAG BACKLIGHT_TEST",
+                "VFO_DMR DIAG BRICO_SNAKE BACKLIGHT_TEST")
+    else:
+        # RadioFoundry after #1882 folds the backlight test into BENCH_DIAG
+        replace("config/features.mk", "CONFIG_BENCH_DIAG ?= n",
+                "CONFIG_BRICO_SNAKE ?= n\nCONFIG_BENCH_DIAG ?= n")
+        replace("config/features.mk", " VFO DIAG BENCH_DIAG ", " VFO DIAG BRICO_SNAKE BENCH_DIAG ")
     replace("core/config.h", "#ifndef CONFIG_BACKLIGHT_TEST",
             "#ifndef CONFIG_BRICO_SNAKE\n#define CONFIG_BRICO_SNAKE 0\n#endif\n\n#ifndef CONFIG_BACKLIGHT_TEST")
     replace("core/ui/ui_nav.h", "\tSCR_COUNT",

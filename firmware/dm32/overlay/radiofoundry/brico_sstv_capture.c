@@ -21,6 +21,12 @@ const brico_sstv_t *brico_sstv_image(uint32_t generation)
 	       &decoder : 0;
 }
 
+bool brico_sstv_listening(void)
+{
+	const uint32_t generation = __atomic_load_n(&request, __ATOMIC_ACQUIRE);
+	return generation != 0 && __atomic_load_n(&published, __ATOMIC_ACQUIRE) != generation;
+}
+
 void brico_sstv_gap(void)
 {
 	if (current != 0 && !decoder.ready)
