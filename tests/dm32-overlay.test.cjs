@@ -50,3 +50,21 @@ test("overlay matches the published satellite source", () => {
     assert.ok(fs.readFileSync(local).equals(data), `differs: ${name}`);
   }
 });
+
+function python() {
+  const { spawnSync } = require("node:child_process");
+  for (const cmd of ["python3", "python"]) {
+    const probe = spawnSync(cmd, ["-I", "-c", "import sys; print(sys.version_info >= (3, 10))"], { encoding: "utf8" });
+    if (probe.status === 0 && probe.stdout.trim() === "True") return cmd;
+  }
+  return null;
+}
+
+test("overlay build-option tests pass", t => {
+  const { spawnSync } = require("node:child_process");
+  const cmd = python();
+  if (!cmd) return t.skip("no Python 3.10+");
+  const run = spawnSync(cmd, ["-I", "-m", "unittest", "discover", "-s", path.join(OVERLAY, "tests")], { encoding: "utf8" });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stderr, /\nOK\s*$/);
+});
