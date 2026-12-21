@@ -11,7 +11,7 @@ const OVERLAY = path.join(ROOT, "firmware/dm32/overlay");
 const SOURCE_ZIP = path.join(ROOT, "firmware/dm32/satellite-20261208/BricoHams-DM32UV-satellite-source.zip");
 const ZIP_PREFIX = "BricoHams-DM32UV-satellite-source/";
 // Overlay files changed on purpose since the 2026-12-08 build (RAD-11); the rest stay byte for byte.
-const CHANGED = new Set(["tools/build_dm32_open25.py", "tools/brand_radiofoundry.py", "tools/install_radiofoundry_sstv.py", "tools/install_radiofoundry_snake.py",
+const CHANGED = new Set(["README.md", "tools/build_dm32_open25.py", "tools/brand_radiofoundry.py", "tools/install_radiofoundry_sstv.py", "tools/install_radiofoundry_snake.py",
   "radiofoundry/brico_sstv.h", "radiofoundry/brico_sstv_capture.c", "radiofoundry/ui_brico_sstv.c"]);
 
 // Entries of a plain zip (stored or deflated, no zip64), read from its central directory.

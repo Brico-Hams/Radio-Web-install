@@ -1,13 +1,30 @@
-# BricoHams DM-32UV - satellite
+# BricoHams DM-32UV
 
-Source and build scripts for the BricoHams changes in the 2026-12-08 satellite build.
-The build script fetches the pinned Open25-DM32 source and its preparation script fetches RadioFoundry and applies the upstream patches.
+Source and build scripts for the BricoHams DM-32UV images: the startup banner, the Tools apps (Snake, Resistor,
+Plasma, Cube3D), the SSTV and PSK31 receivers, and the Spain codeplug.
 
-- Open25-DM32: https://github.com/donttellmeimcute/DM32-nxdn-p25/tree/d571b2344ee7bc42a7fa3ab65135a276ebde53d5
-- RadioFoundry: https://github.com/RadioFoundry/RadioFoundry/tree/e89121e97a314f0ddd0475f848713ba10710d7db
+## Current image (2026-12-21, beta)
 
-On Linux, use the RadioFoundry C-SKY toolchain, Git, Make, and Python 3.10 or later. Run:
+Official RadioFoundry with M17 and dPMR ported by hand from M17Forge (`m17forge-port/`, see its README):
+
+- RadioFoundry: https://github.com/radiofoundry/radiofoundry/tree/edec25e27df39e359db6707af91e17419cf8b488
+- M17Forge: https://github.com/pyopower/M17Forge (v26.12.14, `e08e5176`)
+- Codec 2: https://github.com/pyopower/codec2-rforge/tree/84337943241cd8fa42808a2179d53017128a0d8c
+
+On Linux or WSL with the RadioFoundry C-SKY toolchain, Git, Make, and Python 3.10 or later:
+
+    python3 tools/build_dm32_base.py --base radiofoundry-m17
+
+`--base radiofoundry` builds plain RadioFoundry and `--base m17forge` builds M17Forge itself, both with the BricoHams
+layer. D-STAR is only in local M17Forge builds (`--local-dstar`) and never published. Two builds of the same sources
+give the same image. Host tests: `python3 -I -m unittest discover -s tests` and `make -C tests test`.
+
+## 2026-12-08 satellite build
+
+Built from Open25-DM32 (https://github.com/donttellmeimcute/DM32-nxdn-p25/tree/d571b2344ee7bc42a7fa3ab65135a276ebde53d5)
+on RadioFoundry `e89121e9`:
 
     python3 tools/build_dm32_open25.py --profile satellite --cross /path/to/csky-elf/bin/csky-elf-
 
-The distributed image was built without the optional stock AMBE codec. See the included licenses and source headers.
+No image includes the stock AMBE codec: the installer keeps the radio's own. See the included licenses and source
+headers.
