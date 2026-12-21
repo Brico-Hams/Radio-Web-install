@@ -81,7 +81,11 @@ def build(tree, cross, jobs, base, local_dstar):
     install(tree)
     install_sstv(tree)
     install_psk31(tree)
-    common = ("make", "BOARD=dm32", f"CROSS={cross}", *make_vars(base, local_dstar))
+    # The overlay leaves the tree dirty, and RadioFoundry then stamps the build's own time: the base commit's keeps
+    # two builds of the same sources byte for byte equal
+    stamp = subprocess.run(("git", "log", "-1", "--format=%ct", "HEAD"), cwd=tree, check=True, capture_output=True,
+                           text=True).stdout.strip()
+    common = ("make", "BOARD=dm32", f"CROSS={cross}", f"RFOUNDRY_GIT_TIME={stamp}", *make_vars(base, local_dstar))
     run(*common, f"-j{jobs}", cwd=tree)
     run(*common, "stack-check", cwd=tree)
     check_modes(flags_of(tree), base, local_dstar)
