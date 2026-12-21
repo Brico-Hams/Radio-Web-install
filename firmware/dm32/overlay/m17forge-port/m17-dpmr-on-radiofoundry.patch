@@ -13776,6 +13776,49 @@ index ebb07e9b30f1e19f8cdd052c9eda2319390b9f96..92d9e8ba4c5d04d370fe375ca7ad1800
  static uint32_t handoff_flags(void)
  {
  #if CONFIG_USB
+diff --git a/tests/host/Makefile b/tests/host/Makefile
+index 2747a5cfcf75c2412049102e8352362321620bcb..6710d60af36390a71ed9efa225022b928786ca46 100644
+--- a/tests/host/Makefile
++++ b/tests/host/Makefile
+@@ -150,6 +150,12 @@ p25EngineTest: p25EngineTest.c $(CORE)/p25/p25_engine.c $(CORE)/p25/p25_engine.h
+ NXDN    := $(CORE)/nxdn/nxdn_frame.c $(CORE)/nxdn/nxdn_rx.c $(CORE)/nxdn/nxdn_call.c
+ TESTS   += nxdnTest nxdnEngineTest
+ TESTS   += nxdnScrambleTest
++# M17 and dPMR, hand-ported from M17Forge (core/m17, core/nxdn/dpmr_*): M17Forge's engine tests, dPMR's added to nxdnEngineTest
++TESTS   += m17EngineTest nxdnEngineTestDpmr
++m17EngineTest: m17EngineTest.c $(CORE)/m17/m17_engine.c $(CORE)/m17/m17_frame.c $(wildcard $(CORE)/m17/*.h) $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c $(FEC)
++	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ m17EngineTest.c $(CORE)/m17/m17_engine.c $(CORE)/m17/m17_frame.c $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c $(FEC) -lm
++nxdnEngineTestDpmr: nxdnEngineTest.c $(CORE)/nxdn/nxdn_engine.c $(CORE)/air/air_voice.c $(NXDN) $(CORE)/nxdn/dpmr_frame.c $(CORE)/nxdn/dpmr_rx.c $(CORE)/nxdn/nxdn_scramble.c $(CORE)/dmr/ambe/ambeFec.c $(wildcard $(CORE)/nxdn/*.h) $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c $(FEC)
++	$(CC) $(CFLAGS) -DCONFIG_NXDN_SCRAMBLER=1 -DCONFIG_DPMR=1 -I$(ROOT)/hal -Wshadow -o $@ nxdnEngineTest.c $(CORE)/nxdn/nxdn_engine.c $(CORE)/air/air_voice.c $(NXDN) $(CORE)/nxdn/dpmr_frame.c $(CORE)/nxdn/dpmr_rx.c $(CORE)/nxdn/nxdn_scramble.c $(CORE)/dmr/ambe/ambeFec.c $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c $(FEC) -lm
+ nxdnScrambleTest: nxdnScrambleTest.c $(CORE)/nxdn/nxdn_scramble.c $(CORE)/nxdn/nxdn_scramble.h $(CORE)/dmr/ambe/ambeFec.c
+ 	$(CC) $(CFLAGS) -Wshadow -o $@ nxdnScrambleTest.c $(CORE)/nxdn/nxdn_scramble.c $(CORE)/dmr/ambe/ambeFec.c
+ run: run-nxdn-scramble
+@@ -317,6 +323,8 @@ run: $(TESTS)
+ 	./nxdnEngineTest > nxdnEngineTest.out || { cat nxdnEngineTest.out; exit 1; }; tail -1 nxdnEngineTest.out
+ 	./ysfTest > ysfTest.out || { cat ysfTest.out; exit 1; }; tail -1 ysfTest.out
+ 	./nxdnEngineTestNxdnRx > nxdnEngineTestNxdnRx.out || { cat nxdnEngineTestNxdnRx.out; exit 1; }; tail -1 nxdnEngineTestNxdnRx.out
++	./nxdnEngineTestDpmr > nxdnEngineTestDpmr.out || { cat nxdnEngineTestDpmr.out; exit 1; }; tail -1 nxdnEngineTestDpmr.out
++	./m17EngineTest > m17EngineTest.out || { cat m17EngineTest.out; exit 1; }; tail -1 m17EngineTest.out
+ 	./p25TrunkTest
+ 	./p25p2Test
+ 	./imbeVoiceTest
+@@ -2134,6 +2142,16 @@ NXDNCP  := $(CPTAG) $(CORE)/codeplug/codeplug_talk.c $(CORE)/codeplug/codeplug_t
+ nxdnCodeplugTest: nxdnCodeplugTest.c $(NXDNCP) $(wildcard $(CORE)/codeplug/*.h $(CORE)/nxdn/*.h) ../vectors/channel-modes.txt
+ 	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -DCONFIG_AIR=1 -DCONFIG_NXDN=1 -DCONFIG_NXDN_SCRAMBLER=1 -o $@ nxdnCodeplugTest.c $(NXDNCP)
+ 
++# M17 channels in the codeplug (core/m17/m17_codeplug.c, from M17Forge): the shared vectors, a channel saved as M17
++TESTS   += m17CodeplugTest
++M17CP   := $(CPTAG) $(CORE)/codeplug/codeplug_talk.c $(CORE)/codeplug/codeplug_tag.c $(CORE)/codeplug/codeplug_records.c $(CORE)/m17/m17_codeplug.c
++m17CodeplugTest: m17CodeplugTest.c $(M17CP) $(wildcard $(CORE)/codeplug/*.h $(CORE)/m17/*.h) ../vectors/channel-modes.txt
++	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -DCONFIG_AIR=1 -DCONFIG_M17=1 -o $@ m17CodeplugTest.c $(M17CP)
++run: run-m17cp
++run-m17cp: m17CodeplugTest
++	./m17CodeplugTest
++.PHONY: run-m17cp
++
+ run: run-nxdncp
+ run-nxdncp: nxdnCodeplugTest
+ 	./nxdnCodeplugTest
 diff --git a/tests/host/dstarEngineTest.c b/tests/host/dstarEngineTest.c
 new file mode 100644
 index 0000000000000000000000000000000000000000..b46b49772823293c5ea541df06c067046d92d03a
@@ -14537,7 +14580,7 @@ index 0000000000000000000000000000000000000000..93650994c01ec5403ecd6fecbdfaed45
 +}
 diff --git a/tests/host/m17EngineTest.c b/tests/host/m17EngineTest.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..8123df1a4961dfcab142dc7de0366cb31a2ad271
+index 0000000000000000000000000000000000000000..b148545d9a46293fef3ff7d0662d1802155a5d99
 --- /dev/null
 +++ b/tests/host/m17EngineTest.c
 @@ -0,0 +1,442 @@
@@ -14682,7 +14725,7 @@ index 0000000000000000000000000000000000000000..8123df1a4961dfcab142dc7de0366cb3
 +	static void abort##i(void) { p_abort(i); } \
 +	static uint32_t now##i(void) { return prov[i].now_us; } \
 +	static hal_air_t air##i = { p_fit, open##i, close##i, restart##i, begin##i, queue##i, space##i, end##i, abort##i, \
-+				    now##i, NULL, NULL, NULL, NULL, 72, DEPTH, 60, 100 };
++				    now##i, NULL, NULL, NULL, NULL, NULL, NULL, 72, DEPTH, 60, 100 };
 +PROVIDER(0)
 +PROVIDER(1)
 +
@@ -14996,6 +15039,213 @@ index cbc39263035483343e30a43b7a6610b7bc210cf3..1b45c3ddf61e9b3c3d1a56d653319d63
  			uint8_t e[NXDN_CP_CONV_LEN];
  			nxdn_conv_encode(&c, e);
  			CHECK(unhex(w[5], b, sizeof b) == NXDN_CP_CONV_LEN && memcmp(e, b, NXDN_CP_CONV_LEN) == 0);
+diff --git a/tests/host/nxdnEngineTest.c b/tests/host/nxdnEngineTest.c
+index 49c64582a4dc72497820274c97379ba87171a797..4dac3a20b95cd196c2f268dbe855f118f554888f 100644
+--- a/tests/host/nxdnEngineTest.c
++++ b/tests/host/nxdnEngineTest.c
+@@ -110,7 +110,9 @@ static void step(uint8_t i)
+ // The board's answer: both NXDN rates (2400 and 4800 symbols/s), nothing else
+ static uint32_t p_fit(const air_profile_t *pr)
+ {
+-	return (pr->sym_rate == 2400 || pr->sym_rate == 4800) && pr->nsyncs == 2 ? AIR_FIT_RX | AIR_FIT_TX | AIR_FIT_SOFT : 0;
++	// NXDN has two syncs, dPMR three
++	return (pr->sym_rate == 2400 || pr->sym_rate == 4800) && (pr->nsyncs == 2 || pr->nsyncs == 3) ?
++	       AIR_FIT_RX | AIR_FIT_TX | AIR_FIT_SOFT : 0;
+ }
+ static bool p_open(uint8_t i, const air_profile_t *pr, air_event_cb_t cb, void *ctx)
+ {
+@@ -989,6 +991,171 @@ static void testKeyOver(bool rate9600, bool goes_on)
+ 	nxdn_engine_end(&r[1].e);
+ }
+ 
++#if CONFIG_DPMR
++// dPMR Mode 1 (dpmr.h) sent by one engine and heard by the other: header, superframes, End; the IDs from the header,
++// and from the CCH on a late entry; an engine with no own ID refuses to transmit
++static void testDpmr(void)
++{
++	nxdn_engine_cfg_t cfg = base_cfg(false);
++	nxdn_engine_view_t v;
++	uint16_t n, first, bad;
++	uint32_t me = dpmr_id_from_dial("2130035"), tg = dpmr_id_from_dial("0000213");
++	char dial[8];
++
++	CHECK(dpmr_dial_from_id(me, dial) && !strcmp(dial, "2130035"), "dial string back: %s", dial);
++	CHECK(dpmr_dial_from_id(DPMR_ID_ALL, dial) && !strcmp(dial, "*******"), "all call back");
++	CHECK(dpmr_dial_from_id(dpmr_id_from_dial("468956*"), dial) && !strcmp(dial, "468956*"), "talkgroup back: %s", dial);
++	cfg.dpmr = true;
++	cfg.dpmr_tx = (dpmr_tx_cfg_t){ .called = tg, .calling = me, .cc = 5 };
++	CHECK(nxdn_engine_fit_dpmr(&air0) == (AIR_FIT_RX | AIR_FIT_TX | AIR_FIT_SOFT), "dPMR fits");
++	begin(0, &cfg, &hooks);
++	cfg.dpmr_tx.calling = 0;		// radio 1: receive only
++	begin(1, &cfg, &hooks);
++	CHECK(!nxdn_engine_tx_prepare(&r[1].e), "dPMR: no own ID, no transmit");
++	steps(10);
++	CHECK(r[0].starts == 0 && r[1].starts == 0, "dPMR: noise starts no call");
++
++	n = over(100, 0, 0);
++	// The superframe in hand (320 ms) completed with silence, then the End frame and the queue's lead
++	CHECK(n > 100 && n < 116, "dPMR: the over ended %u periods after 100", n);
++	CHECK(prov[0].underruns == 0 && r[0].e.av.session.stats.tx_underruns == 0, "dPMR: underruns %u", prov[0].underruns);
++	nxdn_engine_view(&r[0].e, &v);
++	CHECK(v.tx == AIR_TX_IDLE && v.tx_calls == 1, "dPMR: sender's view tx %u calls %u", v.tx, v.tx_calls);
++	bad = check_order(&r[1], &r[0], &first);
++	CHECK(r[1].starts == 1 && r[1].ends == 1 && !r[1].call.late && r[1].call.dpmr && r[1].call.dpmr_calling == me &&
++	      r[1].call.dpmr_called == tg, "dPMR: heard: starts %u ends %u late %u calling %06X called %06X", r[1].starts,
++	      r[1].ends, r[1].call.late, (unsigned)r[1].call.dpmr_calling, (unsigned)r[1].call.dpmr_called);
++	CHECK(bad == 0 && first == 0 && r[1].nvoice % 16 == 0 && r[1].nvoice >= r[0].enc_made,
++	      "dPMR: frames made %u heard %u, %u wrong, first %u", r[0].enc_made, r[1].nvoice, bad, first);
++	// The header gave both IDs: the CCH's halves that follow agree, so no update shows a half-made ID (on air)
++	CHECK(r[1].updates == 0, "dPMR: %u updates after a header with both IDs", r[1].updates);
++	CHECK(r[0].starts == 0, "dPMR: the sender did not hear itself");
++	printf("  dPMR: %u voice frames sent, %u heard, over ended %u periods after the key\n", r[0].enc_made, r[1].nvoice,
++	       n - 100);
++
++	// Late entry 1 s in: the IDs come from the CCH, a half per frame
++	nxdn_engine_end(&r[1].e);
++	r[0].enc_made = r[0].enc_taken = 0;
++	CHECK(nxdn_engine_tx_prepare(&r[0].e), "dPMR: prime");
++	prov[0].keyed = true;
++	CHECK(nxdn_engine_tx_go(&r[0].e), "dPMR: go");
++	for (n = 0; n < 300; n++) {
++		if (n == 33)
++			begin(1, &cfg, &hooks);
++		if (n == 100)
++			nxdn_engine_tx_stop(&r[0].e);
++		if (n < 100)
++			encode(&r[0], (uint8_t)(1 + (n & 1)));
++		steps(1);
++		if (nxdn_engine_tx_state(&r[0].e) == AIR_TX_DONE) {
++			prov[0].keyed = false;
++			nxdn_engine_tx_clear(&r[0].e);
++			break;
++		}
++	}
++	steps(20);
++	bad = check_order(&r[1], &r[0], &first);
++	printf("  dPMR late entry at 990 ms: first frame heard %u of %u, %u wrong, %u updates\n", first, r[0].enc_made, bad,
++	       r[1].updates);
++	CHECK(r[1].starts == 1 && r[1].call.late && r[1].ends == 1 && bad == 0 && first >= 40 && first <= 49 + 40 &&
++	      r[1].call.dpmr_calling == me && r[1].call.dpmr_called == tg,
++	      "dPMR late entry: starts %u late %u first %u calling %06X called %06X", r[1].starts, r[1].call.late, first,
++	      (unsigned)r[1].call.dpmr_calling, (unsigned)r[1].call.dpmr_called);
++	nxdn_engine_end(&r[0].e);
++	nxdn_engine_end(&r[1].e);
++}
++
++// dPMR through the soft modem with noise, as testSoftModem does NXDN 4800: the same modulation, so about the same
++// break points; the 12-symbol FS2 every 160 ms is the sync in a call
++static void testDpmrSoftModem(void)
++{
++	static const double sigmas[] = { 0, 100, 200, 300, 400, 500, 600, 700, 800 };
++	static uint8_t fbuf[NXDN_FRAME_BYTES];
++	static int8_t fsoft[NXDN_FRAME_SYMS];
++	static dpmr_call_rx_t c;
++	static dpmr_tx_t t;
++	const air_profile_t *p = &dpmr_air_mode.profile;
++	dpmr_tx_cfg_t cfg = { .called = DPMR_ID_ALL, .calling = dpmr_id_from_dial("2130035"), .cc = 9 };
++	uint16_t nv = 0;
++	bool ended = false;
++	int last_whole = -1, last_found = -1;
++
++	air_n = 0;
++	for (uint8_t i = 0; i < 64; i++)
++		for (uint8_t b = 0; b < NXDN_EHR_BYTES; b++)
++			sm_sent[i][b] = (uint8_t)rng();
++	for (uint16_t i = 0; i < 100; i++)
++		air[air_n++] = (uint8_t)((i & 2) ? 3 : 1);
++	dpmr_tx_begin(&t, &cfg);
++	while (!dpmr_tx_done(&t)) {
++		uint16_t first, n = dpmr_tx_ready(&t, &first);
++
++		if (nv == 48 && !ended) {
++			ended = true;
++			dpmr_tx_end(&t, sm_sent[63]);
++			continue;
++		}
++		if (!n) {
++			dpmr_tx_voice(&t, sm_sent[nv++]);
++			continue;
++		}
++		for (uint16_t i = 0; i < n; i++)
++			air[air_n++] = air_sym_get(dpmr_tx_syms(&t), (uint16_t)(first + i));
++		dpmr_tx_sent(&t, n);
++	}
++	for (uint16_t i = 0; i < 100; i++)
++		air[air_n++] = (uint8_t)((i & 2) ? 3 : 1);
++	modulate(p);
++	printf("  dPMR soft modem, 2400 symbols/s, 8 kHz tap:\n");
++	for (uint8_t si = 0; si < sizeof(sigmas) / sizeof(sigmas[0]); si++) {
++		uint32_t whole = 0, found = 0, late = 0, voice = 0, bad = 0, cch = 0, ids = 0;
++
++		for (uint8_t trial = 0; trial < TRIALS; trial++) {
++			static int16_t all[WAVE_MAX / 30 + 20000];
++			static nxdn_call_t heard;
++			air_softmodem_t m;
++			air_framer_t fr;
++			uint32_t n = 0;
++
++			sample_tap(8000, trial * 7u % (FS / 8000), 1800, 2000, 300, sigmas[si]);
++			for (uint32_t j = 0; j < 8000; j++)
++				all[n++] = (int16_t)lround(300 + 5000 * gauss());
++			for (uint32_t j = 0; j < tap_n; j++)
++				all[n++] = tap[j];
++			for (uint32_t j = 0; j < 4000; j++)
++				all[n++] = (int16_t)lround(300 + 5000 * gauss());
++			memset(&sm, 0, sizeof sm);
++			dpmr_call_rx_init(&c, &sm_sink, NULL);
++			air_framer_init(&fr, &dpmr_air_mode, &c, fbuf, fsoft, NXDN_FRAME_SYMS);
++			CHECK(air_softmodem_rx_open(&m, p, 8000, 2000, 0, out_chunk, &fr), "open");
++			for (uint32_t from = 0; from < n; from += 256)
++				air_softmodem_rx(&m, all + from, (uint16_t)(n - from < 256 ? n - from : 256), 0x10000000u + from * 125u);
++			heard = c.call;
++			whole += sm.starts == 1 && !sm.late && sm.voice >= 48 && sm.ends == 1;
++			found += sm.starts >= 1;
++			late += sm.starts >= 1 && sm.late;
++			ids += heard.dpmr_calling == cfg.calling && heard.dpmr_called == cfg.called;
++			voice += sm.voice;
++			bad += sm.voice_bits_bad;
++			cch += c.stats.cch_fail;
++			if (si < 2)
++				CHECK(sm.starts == 1 && !sm.late && sm.ends == 1 && sm.voice >= 48 && sm.voice_bits_bad == 0 &&
++				      heard.dpmr_calling == cfg.calling, "dPMR noise %.0f: starts %u late %u ends %u voice %u bad bits %u",
++				      sigmas[si], sm.starts, sm.late, sm.ends, sm.voice, sm.voice_bits_bad);
++		}
++		printf("    noise %3.0f counts: calls whole %u/%u, found %u (%u late), IDs %u, voice %3u%% of frames, TCH bit errors "
++		       "%5.2f %%, CCH fails %u\n", sigmas[si], whole, TRIALS, found, late, ids, voice * 100 / (48 * TRIALS),
++		       voice ? 100.0 * bad / (72.0 * voice) : 0.0, cch);
++		if (whole == TRIALS && last_whole == si - 1)
++			last_whole = si;
++		if (found == TRIALS && last_found == si - 1)
++			last_found = si;
++	}
++	printf("    break points: every call whole up to %.0f counts, every call found up to %.0f counts\n",
++	       last_whole >= 0 ? sigmas[last_whole] : -1.0, last_found >= 0 ? sigmas[last_found] : -1.0);
++}
++#endif
++
+ int main(void)
+ {
+ 	testSystemKeys(false);
+@@ -998,6 +1165,9 @@ int main(void)
+ 	for (uint8_t k = 0; k < 4; k++)
+ 		testKeyOver(k & 1, k & 2);
+ 	testSquelch();
++#if CONFIG_DPMR
++	testDpmr();
++#endif
+ 	testModem();
+ 	testSoftModem(false, 0);
+ 	testSoftModem(false, 80);	// a tap's coupling: the soft modem undoes it
+@@ -1005,6 +1175,9 @@ int main(void)
+ 		testSoftModem(true, 0);
+ 		testSoftModem(true, 80);
+ 	}
++#if CONFIG_DPMR
++	testDpmrSoftModem();
++#endif
+ 	printf("nxdnEngineTest: %d checks, %d failed\n", checks, failures);
+ 	return failures ? 1 : 0;
+ }
 diff --git a/tests/host/ookTest.c b/tests/host/ookTest.c
 new file mode 100644
 index 0000000000000000000000000000000000000000..e9fe3c5f34cf44da12b60ece1d7da691ba640f95
@@ -15684,3 +15934,36 @@ index 7f257d55dd5c36a9320a4bf38f847ee00388a552..8d88396a5ccaf4f6cc50575d4a8d3911
  	{ "home_vfo", "ok 4 up ok" },
  	{ "home_vfo_entry", "ok 4 up ok 4 4 6" },
  	{ "home_vfo_dmr", "ok 4 up ok quick 4 back" },
+diff --git a/tests/vectors/channel-modes.txt b/tests/vectors/channel-modes.txt
+index 6c8a476c932b9c338afe442a7740a327774fb83a..905e662bfce5f3c2207334d18608ccc13a23f3e5 100644
+--- a/tests/vectors/channel-modes.txt
++++ b/tests/vectors/channel-modes.txt
+@@ -1,6 +1,6 @@
+ # SPDX-License-Identifier: MIT
+ # Copyright (c) 2026 The RadioFoundry Authors
+-# Test vectors of docs/spec/channel-modes.md, p25-codeplug.md, nxdn-codeplug.md and ysf-codeplug.md, read by the host tests (C) and the Codeplug
++# Test vectors of docs/spec/channel-modes.md, p25-codeplug.md, nxdn-codeplug.md, ysf-codeplug.md and m17.md (Channels), read by the host tests (C) and the Codeplug
+ # Editor's tests (JS). One vector a line, fields split on spaces; "-" is no bytes; numbers are hex without 0x.
+ #
+ # check <name check> <name: the rest of the line>
+@@ -125,3 +125,20 @@ ysfcall 5350352F50 SP5/P
+ ysfcall 6E3063616C6C -
+ ysfcall 4E3043414C4C21 -
+ ysfcall 4E3043414C4C2D3132 N0CALL-12
++#
++# m17conv <block> <CAN> <destination>: decoding an M17 channel's block (lyra XE1POC's layout); ALL is broadcast
++m17conv - 0 ALL
++m17conv 00 0 ALL
++m17conv 05202020202020202020 5 ALL
++m17conv 07414C4C202020202020 7 ALL
++m17conv 01433331414720202020 1 C31AG
++m17conv 02633331616720202020 2 C31AG
++m17conv F34D31372D3231332020 3 M17-213
++m17conv 0320204333314147 3 C31AG
++m17conv 0C4333 C C3
++#
++# m17enc <CAN> <destination> <block>: encoding
++m17enc 0 ALL 00202020202020202020
++m17enc 5 C31AG 05433331414720202020
++m17enc F M17-213 0F4D31372D3231332020
++m17enc 1 c31ag 01433331414720202020

@@ -31,5 +31,7 @@ LGPL-2.1 (`LICENSES/LGPL-2.1-only.txt`). The patch carries those files and the p
 
 Built from a clean RadioFoundry checkout with the BricoHams layer (banner, apps, SSTV): flash 803 728 bytes (89.2 %),
 RAM 94.1 %, stack check passed (least free: the idle task, 120 bytes). Host tests pass except the simulator targets,
-which need `zlib.h`; M17Forge's own M17 and dPMR host tests ship in the patch but are not wired into
-`tests/host/Makefile` yet. Not tested on a radio.
+which need `zlib.h`. M17Forge's host tests run in `make run`: `m17EngineTest` (44 checks), `m17CodeplugTest` (the M17
+rows added to `tests/vectors/channel-modes.txt`) and `nxdnEngineTestDpmr`, RadioFoundry's NXDN engine test built with
+dPMR and M17Forge's two dPMR cases (603 checks, soft modem break points as NXDN 4800's). The fork's Codeplug Editor
+(`site/`) is not part of the patch. Not tested on a radio.
