@@ -232,7 +232,9 @@ Satelliten. Technische Details, Grenzen und Protokoll:
    BH Satélite **korrigiert den Doppler beim Senden nicht**. Für SSTV erfordert
    CAT PTT eine lokale Freigabe mit Taste 9, ein Lease von 1500 ms und ein
    Limit von 120 s.
-7. **Beenden.** EXIT stellt die RF-Konfiguration des VFO wieder her.
+7. **Beenden.** Taste 0 öffnet die Liste der nächsten Überflüge; EXIT schließt sie
+   und kehrt zu `SAT RX` zurück. In `SAT RX` beendet EXIT den Modus und stellt
+   die RF-Konfiguration des VFO wieder her.
 
 Der UV-K5 kann mit F4HWN-Firmwares auch lineare Transponder in SSB **empfangen**.
 Zum Senden über sie sind SSB beim TX und Vollduplex nötig, was der UV-K5 nicht

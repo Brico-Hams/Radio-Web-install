@@ -249,12 +249,17 @@ static bool BH_SAT_Key(KEY_Code_t key)
         return true;
     }
     if (bhSatPassView) {
+        if (key == KEY_EXIT) {
+            /* Back one level to the SAT status; a second EXIT leaves SAT RX. */
+            bhSatPassView = false;
+            return true;
+        }
         if (key == KEY_UP && bhSatPassFirst > 0)
             bhSatPassFirst--;
         else if (key == KEY_DOWN && bhSatPassFirst + 1U < bhSatPassUpcoming)
             bhSatPassFirst++;
         /* The list hides the SAT status, so no hidden arming or retuning from here. */
-        return key != KEY_EXIT;
+        return true;
     }
     if (key == KEY_9) {
         /* Local confirmation: only the keypad arms CAT PTT, never the host. */
