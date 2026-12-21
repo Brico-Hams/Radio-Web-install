@@ -308,10 +308,18 @@
       const response = await this.exchange(0x0514, data);
       R.assert(response.length >= 16, "Respuesta de identificacion incompleta.");
       const firmware = R.text(response.subarray(0, 16));
+      // Read-only classification of the hello text (quansheng-firmware-id.js); it never proves the hardware generation.
+      const firmwareId = R.QuanshengFirmwareId ? R.QuanshengFirmwareId.classifyVersionString(firmware) : null;
+      this.firmwareId = firmwareId;
       const match = firmware.match(/F4HWN.*v(\d+)(?:\.(\d+))?/i);
-      R.assert(match && Number(match[1]) >= 6, `Firmware no compatible: ${firmware}. Se requiere F4HWN v6+.`);
+      if (!(match && Number(match[1]) >= 6)) {
+        const detail = firmwareId ? ` ${firmwareId.summary}` +
+          (firmwareId.platforms.length && !firmwareId.platforms.includes("py32f071") ? " Ese firmware no existe para PY32F071 (UV-K5 V3/UV-K1): comprueba el MCU y el modelo elegido." : "") : "";
+        R.assert(false, `Firmware no compatible: ${firmware}. Se requiere F4HWN v6+.${detail} No se ha escrito nada.`);
+      }
       this.info = { family: this.family, model: this.model, firmware, hardwareConfirmed: false,
-        legacyReadOnly: Number(match[1]) === 6 && Number(match[2] || 0) === 0 };
+        legacyReadOnly: Number(match[1]) === 6 && Number(match[2] || 0) === 0,
+        firmwareCandidates: firmwareId ? firmwareId.candidates : [] };
     }
     catError(code, message) {
       const error = new Error(message);

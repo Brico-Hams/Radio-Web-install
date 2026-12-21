@@ -91,6 +91,14 @@ Fecha: 2026-12-07. Borrador generado desde la lectura del repositorio (rama `doc
 | no compatible (sin evidencia) | 3 | M-03, M-05, M-12 |
 | **Total** | **28** | 12 del mandato + 16 adicionales |
 
+## 5bis. Firmware Quansheng por generación (2026-12-21)
+
+Las filas M-09 (UV-K5 V3) y M-10 (UV-K1) cubren solo PY32F071. UV-K5 V1 (DP32G030) y UV-K5 V2 (PY32F030) no tienen
+programación en esta web; sus firmwares alternativos e identificación están en
+[QUANSHENG-FIRMWARES-ALTERNATIVOS.md](QUANSHENG-FIRMWARES-ALTERNATIVOS.md). `quansheng-firmware-id.js` identifica la
+familia por el texto del saludo CPS y la generación solo por el bootloader PY32F071 o por declaración; nunca ofrece imágenes
+de otra plataforma. Lectura en radio real: NOT RUN.
+
 ## 6. Pendiente de confirmar
 
 - CI-V `0xA2`: presente solo en el agente Python (`icom_civ.py:58`); el perfil IC-9700 de QO-100 no existe en Node ni Android; confirmar con el propietario antes de añadir un perfil.
