@@ -17,3 +17,5 @@ android/app/src/test/resources/ota/*.json -text
 # Generated contract is compared byte for byte by build_diagnostic_contract.py --check.
 /diagnostic-contract.mjs text eol=lf
 firmware/dm32/overlay/** -text
+# The hand port of M17 and dPMR applies byte for byte to RadioFoundry: never convert its line endings
+firmware/dm32/overlay/m17forge-port/*.patch -text

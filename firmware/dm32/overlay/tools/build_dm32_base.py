@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (c) 2026 BricoHams
-"""Build the BricoHams DM-32UV image on RadioFoundry (the base) or on M17Forge (RadioFoundry plus M17 and dPMR), with the
-BricoHams layer: startup banner, apps and SSTV. Satellites stay on. D-STAR only in local M17Forge builds (--local-dstar),
+"""Build the BricoHams DM-32UV image on RadioFoundry (the base), on RadioFoundry with M17Forge's M17 and dPMR ported by
+hand (radiofoundry-m17: m17forge-port/), or on M17Forge itself, with the BricoHams layer: startup banner, apps and SSTV. Satellites stay on. D-STAR only in local M17Forge builds (--local-dstar),
 never in a published image. The AMBE codec is never built in: the installers keep the one already in the radio."""
 import argparse
 import hashlib
@@ -22,7 +22,16 @@ BASES = {
     "m17forge": {"url": "https://github.com/pyopower/M17Forge.git", "tag": "v26.12.14",
                  "rev": "e08e51761492fe43a1e7b8a694375802b945cb5f", "licences": ("COPYING", "LICENSE"),
                  "modes": ("M17", "P25", "NXDN", "DPMR", "YSF", "APRS_RX", "SATELLITE_TLE")},
+    # RadioFoundry's tree, YSF and menus, plus M17 (Codec 2) and dPMR from M17Forge v26.12.14; the network services
+    # are off to fit the flash. GPL-3.0-or-later as a whole (M17Forge), Codec 2 LGPL-2.1
+    "radiofoundry-m17": {"url": "https://github.com/radiofoundry/radiofoundry.git", "tag": "main 2026-12-20 + M17Forge v26.12.14",
+                         "rev": "edec25e27df39e359db6707af91e17419cf8b488", "licences": ("COPYING", "LICENSE"),
+                         "patch": "m17forge-port/m17-dpmr-on-radiofoundry.patch",
+                         "codec2": ("https://github.com/pyopower/codec2-rforge.git",
+                                    "84337943241cd8fa42808a2179d53017128a0d8c"),
+                         "modes": ("M17", "P25", "NXDN", "DPMR", "YSF", "APRS_RX", "SATELLITE_TLE")},
 }
+OVERLAY = Path(__file__).resolve().parents[1]
 # Off whatever the base says: OOK is a 433 MHz remote transmitter, outside the amateur bands
 FIXED = ("CONFIG_OOK=n", "CONFIG_BRICO_SNAKE=y", "CONFIG_BRICO_SSTV=y")
 
@@ -37,6 +46,21 @@ def make_vars(base, local_dstar):
     return (*((f"CONFIG_DSTAR={'y' if local_dstar else 'n'}",) if base == "m17forge" else ()), *FIXED)
 
 
+def apply_port(tree, info):
+    """The hand port's patch and its Codec 2 at the pinned commit (RadioFoundry's submodule script does not know it)"""
+    if "patch" not in info:
+        return
+    run("git", "apply", "--index", str(OVERLAY / info["patch"]), cwd=tree)
+    url, rev = info["codec2"]
+    codec2 = tree / "third_party/codec2"
+    codec2.mkdir(parents=True, exist_ok=True)
+    run("git", "init", "-q", cwd=codec2)
+    run("git", "fetch", "-q", "--depth=1", url, rev, cwd=codec2)
+    run("git", "checkout", "-q", "--detach", "FETCH_HEAD", cwd=codec2)
+    if subprocess.check_output(("git", "rev-parse", "HEAD"), cwd=codec2, text=True).strip() != rev:
+        raise SystemExit("codec2 checkout is not at the pinned commit")
+
+
 def flags_of(tree):
     flags = (tree / "build/dm32/flags").read_text(encoding="utf-8").split()
     return {f[2:].split("=")[0]: f.split("=", 1)[1] for f in flags if f.startswith("-DCONFIG_") and "=" in f}
@@ -44,7 +68,7 @@ def flags_of(tree):
 
 def check_modes(flags, base, local_dstar):
     want = {f"CONFIG_{mode}": "1" for mode in (*BASES[base]["modes"], "BRICO_SNAKE", "BRICO_SSTV")}
-    if base == "m17forge":
+    if base != "radiofoundry":
         want.update({"CONFIG_OOK": "0", "CONFIG_DSTAR": "1" if local_dstar else "0"})
     wrong = {k: flags.get(k) for k, v in want.items() if flags.get(k) != v}
     if wrong:
@@ -117,6 +141,7 @@ def main():
     if subprocess.check_output(("git", "rev-parse", "HEAD"), cwd=tree, text=True).strip() != info["rev"]:
         raise SystemExit(f"{args.base} checkout is not at the pinned commit")
     run("sh", "tools/checkout-submodules.sh", cwd=tree)
+    apply_port(tree, info)
     print(f"Build workspace: {job}", flush=True)
     build(tree, args.cross, args.jobs, args.base, args.local_dstar)
     print(package(tree, job / "package", args.base, args.local_dstar))

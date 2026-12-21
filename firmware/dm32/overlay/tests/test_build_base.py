@@ -37,6 +37,19 @@ class BaseProfileTest(unittest.TestCase):
                 check_modes({k: v for k, v in {**M17F, **broken}.items() if v is not None}, "m17forge", False)
 
 
+    def test_radiofoundry_m17_port(self):
+        info = BASES["radiofoundry-m17"]
+        self.assertEqual(info["rev"], BASES["radiofoundry"]["rev"])
+        self.assertTrue((Path(__file__).resolve().parents[1] / info["patch"]).is_file())
+        self.assertEqual(make_vars("radiofoundry-m17", False), ("CONFIG_OOK=n", "CONFIG_BRICO_SNAKE=y", "CONFIG_BRICO_SSTV=y"))
+        with self.assertRaises(SystemExit):
+            make_vars("radiofoundry-m17", True)	# D-STAR stays a local M17Forge build
+        good = {**M17F, "CONFIG_DSTAR": "0", "CONFIG_OOK": "0"}
+        check_modes(good, "radiofoundry-m17", False)
+        for broken in ({"CONFIG_DSTAR": "1"}, {"CONFIG_OOK": "1"}, {"CONFIG_DPMR": "0"}):
+            with self.assertRaises(SystemExit):
+                check_modes({**good, **broken}, "radiofoundry-m17", False)
+
     def test_package(self):
         with tempfile.TemporaryDirectory() as work:
             tree = Path(work) / "tree"

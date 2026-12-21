@@ -38,14 +38,16 @@ def brand(root: Path) -> None:
 
     info = menus.read_text(encoding="utf-8")
     if "BricoHams DM-32UV" not in info:
-        old = r'sb_str(&b, "RadioFoundry\n");'
-        new = r'sb_str(&b, "BricoHams DM-32UV\n");'
-        if r'sb_str(&b, "BricoHams\n");' in info:
-            old = r'sb_str(&b, "BricoHams\n");'
-        elif m17forge:
-            # M17Forge's credit stays: the image is built on it
-            old = r'sb_str(&b, "M17Forge\nBased on RadioFoundry\n");'
-            new = r'sb_str(&b, "BricoHams DM-32UV\nBased on M17Forge and RadioFoundry\n");'
+        # The About page's firmware line of each base; the credits of the bases stay
+        lines = (
+            (r'sb_str(&b, "RadioFoundry\nM17, dPMR: M17Forge\n");',	# the BricoHams hand port
+             r'sb_str(&b, "BricoHams DM-32UV\nBased on RadioFoundry\nM17, dPMR: M17Forge\n");'),
+            (r'sb_str(&b, "M17Forge\nBased on RadioFoundry\n");',
+             r'sb_str(&b, "BricoHams DM-32UV\nBased on M17Forge and RadioFoundry\n");'),
+            (r'sb_str(&b, "BricoHams\n");', r'sb_str(&b, "BricoHams DM-32UV\n");'),
+            (r'sb_str(&b, "RadioFoundry\n");', r'sb_str(&b, "BricoHams DM-32UV\n");'),
+        )
+        old, new = next(((o, n) for o, n in lines if o in info), lines[-1])
         info = replace_once(info, old, new, menus)
     notice = "// Copyright (c) 2026 The RadioFoundry Authors\n"
     credit = "// Copyright (c) 2026 BricoHams\n"
