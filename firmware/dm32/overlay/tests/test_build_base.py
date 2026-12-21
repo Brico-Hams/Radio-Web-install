@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (c) 2026 BricoHams
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
-from build_dm32_base import BASES, check_modes, make_vars  # noqa: E402
+from build_dm32_base import BASES, check_modes, make_vars, package  # noqa: E402
 
 RF = {"CONFIG_P25": "1", "CONFIG_NXDN": "1", "CONFIG_YSF": "1", "CONFIG_APRS_RX": "1", "CONFIG_SATELLITE_TLE": "1",
       "CONFIG_BRICO_SNAKE": "1", "CONFIG_BRICO_SSTV": "1"}
@@ -34,6 +35,26 @@ class BaseProfileTest(unittest.TestCase):
         for broken in ({"CONFIG_DSTAR": "1"}, {"CONFIG_OOK": "1"}, {"CONFIG_M17": None}):
             with self.assertRaises(SystemExit, msg=str(broken)):
                 check_modes({k: v for k, v in {**M17F, **broken}.items() if v is not None}, "m17forge", False)
+
+
+    def test_package(self):
+        with tempfile.TemporaryDirectory() as work:
+            tree = Path(work) / "tree"
+            (tree / "build/dm32").mkdir(parents=True)
+            (tree / "build/dm32/rfoundry_dm32.bin").write_bytes(b"image")
+            (tree / "LICENSE").write_text("MIT")
+            (tree / "LICENSES").mkdir()
+            (tree / "LICENSES/LGPL-2.1-only.txt").write_text("LGPL")
+            image = package(tree, Path(work) / "out", "radiofoundry", False)
+            self.assertEqual(image.name, "BricoHams-DM32UV-radiofoundry.bin")
+            info = (image.parent / "build-info.txt").read_text()
+            self.assertIn("Publishable: yes", info)
+            self.assertIn("D-STAR: no", info)
+            self.assertIn("M17: no", info)
+            self.assertIn("Satellite TLE: yes", info)
+            sums = (image.parent / "SHA256SUMS").read_text()
+            for name in ("BricoHams-DM32UV-radiofoundry.bin", "LICENSE-radiofoundry-LICENSE", "LICENSE-LGPL-2.1-only.txt"):
+                self.assertIn(name, sums)
 
 
 if __name__ == "__main__":

@@ -62,16 +62,16 @@ def build(tree, cross, jobs, base, local_dstar):
 
 
 def package(tree, dest, base, local_dstar):
-    base = tree / "build/dm32/rfoundry_dm32.bin"
-    if not base.is_file() or base.stat().st_size == 0:
-        raise SystemExit(f"Build did not produce {base}")
+    built = tree / "build/dm32/rfoundry_dm32.bin"
+    if not built.is_file() or built.stat().st_size == 0:
+        raise SystemExit(f"Build did not produce {built}")
     name = base + ("-local-dstar" if local_dstar else "")
     info = BASES[base]
     modes = set(info["modes"])
     yes = lambda mode: "yes" if mode in modes else "no"
     dest.mkdir(parents=True)
     image = dest / f"BricoHams-DM32UV-{name}.bin"
-    shutil.copyfile(base, image)
+    shutil.copyfile(built, image)
     (dest / "build-info.txt").write_text(
         f"Base: {base} {info['tag']} {info['rev']}\nBrand: BricoHams DM-32UV\nProfile: {name}\n"
         f"Publishable: {'no' if local_dstar else 'yes'}\nStatus: beta, not tested on a radio\n"
