@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from build_dm32_base import BASES, check_modes, make_vars, package  # noqa: E402
 
 RF = {"CONFIG_P25": "1", "CONFIG_NXDN": "1", "CONFIG_YSF": "1", "CONFIG_APRS_RX": "1", "CONFIG_SATELLITE_TLE": "1",
-      "CONFIG_BRICO_SNAKE": "1", "CONFIG_BRICO_SSTV": "1"}
+      "CONFIG_BRICO_SNAKE": "1", "CONFIG_BRICO_SSTV": "1", "CONFIG_BRICO_PSK31": "1"}
 M17F = {**RF, "CONFIG_M17": "1", "CONFIG_DPMR": "1", "CONFIG_OOK": "0", "CONFIG_DSTAR": "0"}
 
 
@@ -21,7 +21,8 @@ class BaseProfileTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             make_vars("radiofoundry", True)
         check_modes(RF, "radiofoundry", False)
-        for broken in ({"CONFIG_SATELLITE_TLE": "0"}, {"CONFIG_BRICO_SSTV": "0"}, {"CONFIG_P25": None}):
+        for broken in ({"CONFIG_SATELLITE_TLE": "0"}, {"CONFIG_BRICO_SSTV": "0"}, {"CONFIG_BRICO_PSK31": "0"},
+                       {"CONFIG_P25": None}):
             with self.assertRaises(SystemExit, msg=str(broken)):
                 check_modes({k: v for k, v in {**RF, **broken}.items() if v is not None}, "radiofoundry", False)
 
@@ -41,7 +42,8 @@ class BaseProfileTest(unittest.TestCase):
         info = BASES["radiofoundry-m17"]
         self.assertEqual(info["rev"], BASES["radiofoundry"]["rev"])
         self.assertTrue((Path(__file__).resolve().parents[1] / info["patch"]).is_file())
-        self.assertEqual(make_vars("radiofoundry-m17", False), ("CONFIG_OOK=n", "CONFIG_BRICO_SNAKE=y", "CONFIG_BRICO_SSTV=y"))
+        self.assertEqual(make_vars("radiofoundry-m17", False), ("CONFIG_OOK=n", "CONFIG_BRICO_SNAKE=y", "CONFIG_BRICO_SSTV=y",
+                                                               "CONFIG_BRICO_PSK31=y"))
         with self.assertRaises(SystemExit):
             make_vars("radiofoundry-m17", True)	# D-STAR stays a local M17Forge build
         good = {**M17F, "CONFIG_DSTAR": "0", "CONFIG_OOK": "0"}
@@ -65,6 +67,7 @@ class BaseProfileTest(unittest.TestCase):
             self.assertIn("D-STAR: no", info)
             self.assertIn("M17: no", info)
             self.assertIn("Satellite TLE: yes", info)
+            self.assertIn("PSK31: RX only", info)
             sums = (image.parent / "SHA256SUMS").read_text()
             for name in ("BricoHams-DM32UV-radiofoundry.bin", "LICENSE-radiofoundry-LICENSE", "LICENSE-LGPL-2.1-only.txt"):
                 self.assertIn(name, sums)

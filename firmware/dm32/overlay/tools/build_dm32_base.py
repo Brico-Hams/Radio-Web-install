@@ -14,6 +14,7 @@ import tempfile
 from brand_radiofoundry import brand
 from install_radiofoundry_apps import install
 from install_radiofoundry_sstv import install as install_sstv
+from install_radiofoundry_psk31 import install as install_psk31
 
 BASES = {
     "radiofoundry": {"url": "https://github.com/radiofoundry/radiofoundry.git", "tag": "main 2026-12-20",
@@ -33,7 +34,7 @@ BASES = {
 }
 OVERLAY = Path(__file__).resolve().parents[1]
 # Off whatever the base says: OOK is a 433 MHz remote transmitter, outside the amateur bands
-FIXED = ("CONFIG_OOK=n", "CONFIG_BRICO_SNAKE=y", "CONFIG_BRICO_SSTV=y")
+FIXED = ("CONFIG_OOK=n", "CONFIG_BRICO_SNAKE=y", "CONFIG_BRICO_SSTV=y", "CONFIG_BRICO_PSK31=y")
 
 
 def run(*args, cwd=None):
@@ -67,7 +68,7 @@ def flags_of(tree):
 
 
 def check_modes(flags, base, local_dstar):
-    want = {f"CONFIG_{mode}": "1" for mode in (*BASES[base]["modes"], "BRICO_SNAKE", "BRICO_SSTV")}
+    want = {f"CONFIG_{mode}": "1" for mode in (*BASES[base]["modes"], "BRICO_SNAKE", "BRICO_SSTV", "BRICO_PSK31")}
     if base != "radiofoundry":
         want.update({"CONFIG_OOK": "0", "CONFIG_DSTAR": "1" if local_dstar else "0"})
     wrong = {k: flags.get(k) for k, v in want.items() if flags.get(k) != v}
@@ -79,6 +80,7 @@ def build(tree, cross, jobs, base, local_dstar):
     brand(tree)
     install(tree)
     install_sstv(tree)
+    install_psk31(tree)
     common = ("make", "BOARD=dm32", f"CROSS={cross}", *make_vars(base, local_dstar))
     run(*common, f"-j{jobs}", cwd=tree)
     run(*common, "stack-check", cwd=tree)
@@ -101,7 +103,7 @@ def package(tree, dest, base, local_dstar):
         f"Publishable: {'no' if local_dstar else 'yes'}\nStatus: beta, not tested on a radio\n"
         f"FM: RX/TX\nDMR Tier II/III: yes\nP25: yes\nNXDN: yes\ndPMR: {yes('DPMR')}\nYSF: yes\nM17: {yes('M17')}\n"
         f"D-STAR: {'yes (local build only)' if local_dstar else 'no'}\nAPRS: yes\nSatellite TLE: yes\n"
-        "SSTV: Robot 36 RX, grayscale\nTools extra (Snake, Resistor, Plasma, Cube3D): yes\nOOK remote: no\n"
+        "SSTV: Robot 36 RX, grayscale\nPSK31: RX only, FM audio, carrier 500-2500 Hz\nTools extra (Snake, Resistor, Plasma, Cube3D): yes\nOOK remote: no\n"
         "Startup banner: BricoHams\n"
         "AMBE codec: not included (the installer keeps the radio's own)\n",
         encoding="utf-8", newline="\n")
