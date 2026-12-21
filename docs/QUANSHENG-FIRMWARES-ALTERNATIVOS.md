@@ -59,7 +59,7 @@ Reglas que aplica `quansheng-firmware-id.js`:
 | F4HWN V1 (armel) | V1 | 4.3 | `v4.3` | `fbcf26d` | Apache-2.0 | `F4HWN v4.3` | No (V1/V2/V3) |
 | F4HWN Muzkr | V2 | 4.3 | `v4.3` (rama `v2`) | `2d09f04` | Apache-2.0 | `F4HWN v4.3` | No (V1/V2/V3) |
 | F4HWN Fusion / Service | V3/K1 | 7.0.0 | `v7.0.0` | `2e7f5a1` | Apache-2.0 | `F4HWN v7.0.0` | No (RxJa) |
-| IJV (N/X/S 3.60) | V1 (X y S con EEPROM ampliada) | 3.60 | — | código cerrado | no publicada | desconocido | No detectable |
+| IJV (N/X/S 3.60) | V1 (N: EEPROM 24C64 original; S: 24M02 lenta; X: EEPROM > 64K, modificación física) | 3.60 | 3.60 (changelog 10-04-2025) | código cerrado | **freeware no comercial; prohíbe modificar** | desconocido (imágenes cifradas) | No detectable |
 | LoseHu | V1 | varias | `0.13.3`, `DPL0.3` | `49222a9` | Apache-2.0 | `LOSEHU133…` (sufijos E/K/H) | Sí |
 | KD8CEC | V1 | 0.3V / 0.51HF | `v0.3q`, `v_01HF` | `f17c0a5` | Apache-2.0 | ` CEC_0.3V` / ` CEC_0.51HF` | Sí |
 | QuanshengDock (fw) | V1 | 0.32.21q | `0.32.21q` | `431deaa` | Apache-2.0 (app GPL-2.0) | `EGZUMER 0_32_21q` | Sí |
@@ -90,7 +90,10 @@ Reglas que aplica `quansheng-firmware-id.js`:
 - **VUURWERK**: su LICENSE prohíbe extraer funciones propias a otro firmware sin licencia comercial. **No se reutiliza
   código de VUURWERK en BricoHams.**
 - **Fagci R3B0RN**: sin archivo de licencia en la raíz: no es reutilizable hasta que el autor publique una.
-- **IJV**: código cerrado; manual y descargas solo en universirius.com (no accesible desde la nube en esta revisión).
+- **IJV**: código cerrado. Su `FIRMWARE-LICENSE.txt` (paquete 3.60) solo permite uso personal no comercial y **prohíbe
+  modificar, descompilar o hacer ingeniería inversa**: no puede ser base ni fuente de BricoHams. El paquete advierte que
+  sus memorias no son compatibles con otros firmwares ni con `.img` de CHIRP de versiones anteriores (copiar y pegar canales).
+  En 3.60 la reducción de ruido F+7 sustituye al VOX en las variantes sin «-vox».
 
 ## 4. Funciones anunciadas por proyecto
 
@@ -138,8 +141,22 @@ no se redistribuyen.
 | UV-K5 V3 chino (PY32F071) | 7.01.09 | `K5CHI-071 V.7.01.09.bin` | 75046 | `deb07a8ffec16357ab5ab76fe0be18c8476187ce1427ec46ac4ee6d5cc9fb137` |
 | UV-K1 | 7.02.02 | no está en ese archivo | — | pendiente |
 
-La web del fabricante (`en.qsfj.com`) no es accesible desde la nube en esta revisión: las versiones oficiales quedan
-**pendientes de contrastar**. Las imágenes de fábrica V3/K1 ya documentadas están en [Binarios de terceros](BINARIOS-TERCEROS.md).
+La página de descargas del fabricante (`en.qsfj.com`) se genera con JavaScript y no devuelve contenido legible sin
+navegador: las versiones oficiales quedan **pendientes de contrastar**. Las imágenes de fábrica V3/K1 ya documentadas están en [Binarios de terceros](BINARIOS-TERCEROS.md).
+
+### Paquete IJV 3.60 (referencia, no se redistribuye)
+
+`firmware_IJV_V3.60.zip` (universirius.com, 5413284 bytes, SHA-256
+`e5ce0406b622636cbcf42cabdac4bb499568278657a627261707b1c7dc921d68`):
+
+| Imagen | Bytes | SHA-256 |
+|---|---:|---|
+| `firmware.N3.60.bin` | 60806 | `bd67051f1cb6715ea5d7b21da47c9a1db32961b538f4cf8022de96e93844b4f7` |
+| `firmware.N3.60-vox.bin` | 61358 | `be7b895ef0a8600d0ddc08a0d58ceae5897ca9f05d600f0d5f936f3caab6d683` |
+| `firmware.S3.60.bin` | 61430 | `f34e727a74abada7dcb0eadf315807bf0473fcd53c569d306bbbd20935aafd5c` |
+| `firmware.S3.60-vox.bin` | 61438 | `7559dcc7e0ea2c1ea5e120b54e7a5f5b296e2682b7ef8b7f59e0821990ceb689` |
+| `firmware.X3.60.bin` | 61398 | `24aff1ed701c3952aff7667c8ac3baecfda587744bc2ef328fe8d715d31f6980` |
+| `firmware.X3.60-vox.bin` | 61438 | `faa8da8ca4a60a20b7b0e046e680bbeff7f7227d9e92b23ead75ae5ca454559d` |
 
 ## 6. Herramientas y referencias
 
@@ -196,7 +213,9 @@ calibración y recuperación del OEM, pruebas automatizadas y validación físic
 | Lectura del texto `0x0515` en radios reales de cada familia | NOT RUN | sin radio en esta sesión |
 | Bootloader V1/V2 por `0x0518` | NOT RUN | sin valores documentados ni radio |
 | Incidencias #17 y #19 | BLOCKED | repositorio Bricohams-Hub no accesible desde la nube |
-| Web del fabricante, universirius (IJV), ZL1DL, HamsKey | BLOCKED | hosts no permitidos por la red de la sesión |
+| Paquete IJV 3.60 de universirius (licencia, variantes, SHA-256) | PASS | consultado 2026-12-21 |
+| Web del fabricante (página dinámica) y ZL1DL (Cloudflare 403) | BLOCKED | sin navegador en la nube |
+| Artículo de HamsKey sobre el código CEC | NOT RUN | la URL devuelve la portada; el repositorio `phdlee/uvk5cec` sí confirma código Apache-2.0 |
 | RadiCodex Android | NOT RUN | la identificación Android no se ha tocado |
 
 No se ha flasheado, escrito ni transmitido con ninguna radio.
