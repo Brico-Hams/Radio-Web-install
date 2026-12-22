@@ -4,6 +4,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { startCentral, keyingLines, waitFor, sleep, WINDOW } = require("./helpers/remote-2a.cjs");
 const { productionOptions } = require("../remote-central.cjs");
+// The station refuses TX until it has read the RF power, which arrives after the frequency.
+const radioReady = (env, id) => env.central.stateOf(id) === "rx" && Number.isFinite(env.central.snapshotOf(id)?.freq)
+  && Number.isFinite(env.central.snapshotOf(id)?.levels?.rfpower);
 
 const LIMIT = { timeout: 90_000 };
 const ONE_RADIO = Object.freeze({ stations: [{ id: "s1", radios: ["s1r1"] }] });
@@ -166,7 +169,7 @@ test("restarted agent stays closed until a verdict", { timeout: 120_000 }, withE
   await waitFor(() => env.radio("s1r1").ptt === 0);
   const before = env.forks.length;
   [...env.children].at(-1).kill("SIGKILL");
-  await waitFor(() => env.forks.length === before + 1 && env.central.stateOf("s1r1") === "rx" && Number.isFinite(env.central.snapshotOf("s1r1")?.freq), 30_000);
+  await waitFor(() => env.forks.length === before + 1 && radioReady(env, "s1r1"), 30_000);
   const child = [...env.children].at(-1);
   const mark = keyingLines(env.radio("s1r1")).length;
 
@@ -220,7 +223,7 @@ const firstEvent = async (env, client) => {
 test("client state reports txEnabled true when TX is enabled in the store and the operator may transmit on that band", LIMIT, withEnv({ permission: CAN_TX }, async env => {
   enableTx(env);
   assert.equal((await env.claim(env.a, "s1r1")).status, 200);
-  await waitFor(() => env.central.stateOf("s1r1") === "rx" && Number.isFinite(env.central.snapshotOf("s1r1")?.freq), 30_000);
+  await waitFor(() => radioReady(env, "s1r1"), 30_000);
   const state = await env.get("/api/state?radio=s1r1", env.a);
   assert.equal(state.status, 200, state.text);
   assert.equal(state.json.txEnabled, true, state.text);
@@ -233,7 +236,7 @@ test("client state reports txEnabled true when TX is enabled in the store and th
 test("client state reports txEnabled false with a reason when the operator lacks transmit permission", LIMIT, withEnv({ permission: { transmit: false, bands: BANDS, maxPowerW: 100 } }, async env => {
   enableTx(env);
   assert.equal((await env.claim(env.a, "s1r1")).status, 200);
-  await waitFor(() => env.central.stateOf("s1r1") === "rx" && Number.isFinite(env.central.snapshotOf("s1r1")?.freq), 30_000);
+  await waitFor(() => radioReady(env, "s1r1"), 30_000);
   const state = await env.get("/api/state?radio=s1r1", env.a);
   assert.equal(state.json.txEnabled, false, state.text);
   assert.equal(typeof state.json.txReason, "string");
@@ -251,7 +254,7 @@ test("client state reports txEnabled false with a reason when the operator lacks
 test("reporting txEnabled never sends a tx-permit to the agent nor reserves the group", LIMIT, withEnv({ permission: CAN_TX }, async env => {
   enableTx(env);
   assert.equal((await env.claim(env.a, "s1r1")).status, 200);
-  await waitFor(() => env.central.stateOf("s1r1") === "rx" && Number.isFinite(env.central.snapshotOf("s1r1")?.freq), 30_000);
+  await waitFor(() => radioReady(env, "s1r1"), 30_000);
   const permits = [];
   for (const child of env.children) {
     const original = child.send.bind(child);
@@ -286,7 +289,7 @@ const stateClock = agingClock();
 test("state reports stay txEnabled once the RX confirmation is old, and keying still re-reads the radio", LIMIT, withEnv({ permission: CAN_TX, centralOptions: { monotonic: stateClock.monotonic } }, async env => {
   enableTx(env);
   assert.equal((await env.claim(env.a, "s1r1")).status, 200);
-  await waitFor(() => env.central.stateOf("s1r1") === "rx" && Number.isFinite(env.central.snapshotOf("s1r1")?.freq), 30_000);
+  await waitFor(() => radioReady(env, "s1r1"), 30_000);
   stateClock.age(60_000);
   const state = await env.get("/api/state?radio=s1r1", env.a);
   assert.equal(state.json.txEnabled, true, state.text);
@@ -306,7 +309,7 @@ const sharedGroup = options => withEnv({ stations: [{ id: "s1", radios: ["s1r1",
 
 const txClock = agingClock();
 test("old RX confirmation does not hide a group member that is transmitting", LIMIT, sharedGroup({ centralOptions: { monotonic: txClock.monotonic }, body: async env => {
-  await waitFor(() => env.central.stateOf("s1r2") === "rx" && Number.isFinite(env.central.snapshotOf("s1r2")?.freq), 30_000);
+  await waitFor(() => radioReady(env, "s1r2"), 30_000);
   assert.equal((await env.ptt(env.b, "s1r2")).status, 200);
   await waitFor(() => env.central.stateOf("s1r2") === "tx");
   txClock.age(60_000);
@@ -345,7 +348,7 @@ test("tune and CW go through the TX permit: refused with TX disabled or without 
 test("tune and CW with TX enabled and a permit are keyed and logged like PTT", LIMIT, withEnv({ permission: CAN_TX, testOptions: { cwEnabled: true } }, async env => {
   enableTx(env);
   assert.equal((await env.claim(env.a, "s1r1")).status, 200);
-  await waitFor(() => env.central.stateOf("s1r1") === "rx" && Number.isFinite(env.central.snapshotOf("s1r1")?.freq), 30_000);
+  await waitFor(() => radioReady(env, "s1r1"), 30_000);
   const snapshot = env.central.snapshotOf("s1r1");
   assert.equal(snapshot.caps.tune, true, "the published caps keep tune");
   assert.equal(snapshot.cw.enabled, true, "CW keeps the agent's own switch");
@@ -364,7 +367,7 @@ test("tune and CW with TX enabled and a permit are keyed and logged like PTT", L
 const helloClock = agingClock();
 test("audio hello allows an idle isolated radio whose RX confirmation is old, and a later tx message follows the verdict", LIMIT, withEnv({ permission: CAN_TX, centralOptions: { monotonic: helloClock.monotonic } }, async env => {
   enableTx(env);
-  await waitFor(() => env.central.stateOf("s1r1") === "rx" && Number.isFinite(env.central.snapshotOf("s1r1")?.freq), 30_000);
+  await waitFor(() => radioReady(env, "s1r1"), 30_000);
   // Connected before taking control: refused until the client holds it, then told without reconnecting.
   const early = await env.openAudio(env.a, "s1r1");
   assert.equal(early.hello.tx.allowed, false);
@@ -388,7 +391,7 @@ test("audio hello allows an idle isolated radio whose RX confirmation is old, an
 
 const helloGroupClock = agingClock();
 test("audio hello still refuses when a group member is transmitting", LIMIT, sharedGroup({ centralOptions: { monotonic: helloGroupClock.monotonic }, body: async env => {
-  await waitFor(() => env.central.stateOf("s1r2") === "rx" && Number.isFinite(env.central.snapshotOf("s1r2")?.freq), 30_000);
+  await waitFor(() => radioReady(env, "s1r2"), 30_000);
   assert.equal((await env.claim(env.a, "s1r1")).status, 200);
   assert.equal((await env.ptt(env.b, "s1r2")).status, 200);
   await waitFor(() => env.central.stateOf("s1r2") === "tx");
@@ -423,7 +426,7 @@ test("TX settings survive a central restart", { timeout: 120_000 }, withEnv({ pe
   await Promise.all([...env.children].map(child => (child.exitCode !== null || child.signalCode !== null ? null : new Promise(resolve => child.once("exit", resolve)))));
   await env.restart();
   assert.equal(env.central.store.radioTx(env.stationIds.s1, "s1r1").enabled, true);
-  await waitFor(() => env.central.stateOf("s1r1") === "rx" && Number.isFinite(env.central.snapshotOf("s1r1")?.freq), 30_000);
+  await waitFor(() => radioReady(env, "s1r1"), 30_000);
   env.a.token = env.login(env.a);
   const reply = await env.ptt(env.a, "s1r1");
   assert.equal(reply.status, 200, JSON.stringify(reply.json));
@@ -662,7 +665,7 @@ test("a pending transmission is never keyed when the client was not heartbeating
 const readyToKey = async env => {
   enableTx(env);
   assert.equal((await env.claim(env.a, "s1r1")).status, 200);
-  await waitFor(() => env.central.stateOf("s1r1") === "rx" && Number.isFinite(env.central.snapshotOf("s1r1")?.freq), 30_000);
+  await waitFor(() => radioReady(env, "s1r1"), 30_000);
 };
 const keyLog = env => env.radio("s1r1").log.filter(line => line === "T 1" || line === "T 0");
 const pairOnly = env => {
