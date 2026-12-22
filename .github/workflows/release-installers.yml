@@ -41,6 +41,9 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
+      # The remote preflight tests build a real Opus voice tone; the runner image has no ffmpeg.
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - name: Install locked dependencies
         run: npm ci --ignore-scripts
       - name: Verify project
