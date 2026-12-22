@@ -23,6 +23,7 @@
   <script src="ferrite-remote.js" defer></script>
   <script src="ferrite-foxhunt.js" defer></script>
   <script src="ferrite-backup.js" defer></script>
+  <script src="rt950-firmware-id.js" defer></script>
   <script src="ferrite-backup-ui.js" defer></script>
   <script src="ferrite-ui.js" defer></script>
   <script src="app.js" defer></script>
@@ -63,6 +64,11 @@
       <h2>Respaldo completo (cable de programacion)</h2>
       <p>Por el cable USB (CH340, Web Serial, Chrome o Edge). Ferrite en marcha nunca entrega la calibracion (0xF000-0xFFFF) ni el area de actualizacion: para un respaldo completo hay que cargar el lector de Ferrite en lugar de Ferrite y reinstalarlo despues. Prueba de simulador: no validado aun en radio real.</p>
       <p><label><input id="fx-bk-other-adapter" type="checkbox"> Usar otro adaptador (no CH340)</label> <span class="muted">Aviso: un cable CAT/PTT puede activar el transmisor al abrir el puerto. Usa solo el cable de programacion.</span></p>
+      <h3>0. Identificar el firmware, sin escribir nada</h3>
+      <p>Pregunta a la radio qué firmware lleva (Ferrite, Ferrite XL, compilación no oficial como BricoHams Ferrite, PocketFox o el CPS de serie) y muestra qué operaciones permite. El CPS de serie no distingue OEM, Erkanz y Hertzz58: decláralo para escribir. nicFW950, SPARK, BARA y CEC Dock no tienen identificación publicada: una declaración sin respuesta no activa nada. Ver docs/rt950-pro/FIRMWARES-ALTERNATIVOS.md.</p>
+      <p><label>Firmware declarado <select id="fx-bk-declared"><option value="">Sin declarar</option></select></label>
+        <button class="button secondary" id="fx-bk-identify" type="button">Identificar firmware</button></p>
+      <pre id="fx-bk-identity" class="muted" aria-live="polite"></pre>
       <h3>1. Copia de datos, sin escribir nada</h3>
       <p>Lee 0x000000-0x2FFFFF con Ferrite en marcha (Puerto de cable en Auto o Link) y verifica cada region con el CRC de la propia radio. No incluye la calibracion: no sirve para flashear ni para restaurar la calibracion.</p>
       <p><button class="button secondary" id="fx-bk-data" type="button">Copiar datos (sin calibracion)</button></p>

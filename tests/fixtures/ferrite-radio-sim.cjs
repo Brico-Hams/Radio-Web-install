@@ -10,7 +10,7 @@ const CAL = [0xF000, 0x10000];
 const latin1 = s => Uint8Array.from(s, c => c.charCodeAt(0) & 255);
 const hex = (v, d) => (v >>> 0).toString(16).toUpperCase().padStart(d, "0");
 
-function createRadioSim({ spi, uid = "3F2A91C07D44012389ABCDEF", version = "v0.9.7", build = 1, marker = null, faults = {}, mode = "ferrite" } = {}) {
+function createRadioSim({ spi, uid = "3F2A91C07D44012389ABCDEF", version = "v0.9.7", build = 1, marker = null, faults = {}, mode = "ferrite", helloTail = [] } = {}) {
   const st = { mode, spi, version, flashed: [], log: [], corruptOnce: new Set(faults.corruptBlocks || []), dropBootReply: new Set(faults.dropBootReplies || []),
     writesToSpi: 0, rebootRefused: !!faults.rebootRefused, readerBroken: !!faults.readerBroken };
   let cb = () => {};
@@ -25,7 +25,7 @@ function createRadioSim({ spi, uid = "3F2A91C07D44012389ABCDEF", version = "v0.9
       let fr; try { fr = L.decodeFrame(f); } catch { continue; }
       const ans = body => emit(L.encodeFrame(fr.type | 0x80, fr.seq, Uint8Array.from(body)));
       const p = fr.payload;
-      if (fr.type === 0x01) { const v = latin1(st.version); ans([0, 1, 240, 1, v.length, ...v, build, 2, 3, 3, 1, 2, 3, 4]); }
+      if (fr.type === 0x01) { const v = latin1(st.version); ans([0, 1, 240, 1, v.length, ...v, build, 2, 3, 3, 1, 2, 3, 4, ...helloTail]); }
       else if (fr.type === 0x61) {
         const addr = p.length >= 5 ? (p[1] | (p[2] << 8) | (p[3] << 16) | (p[4] << 24)) >>> 0 : 0;
         if (p[0] === 0 && p.length === 6) {

@@ -9,7 +9,7 @@ app_files=(
   LICENSE AUTHORS.md ACKNOWLEDGEMENTS.md SUPPORT.md SECURITY.md
   anytone.html anytone-core.js anytone-ui.js
   ferrite.html ferrite-hash.js ferrite-fpkg.js ferrite-link.js ferrite-aprs.js ferrite-remote.js ferrite-remote-net.js
-  ferrite-foxhunt.js ferrite-ui.js ferrite-translations.js ferrite-catalog.json ferrite-backup.js ferrite-backup-ui.js
+  ferrite-foxhunt.js ferrite-ui.js ferrite-translations.js ferrite-catalog.json ferrite-backup.js ferrite-backup-ui.js rt950-firmware-id.js
   md9600-backup.js md9600-gate.js md9600-ui.js md9600-translations.js
   ftx1.html ftx1-menu.js ftx1-core.js ftx1-ui.js
   herramientas.html tools-core.js tools-ui.js tools.css
