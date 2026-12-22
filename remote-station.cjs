@@ -81,6 +81,8 @@ function findHamlibBinary(name, { platform = process.platform, env = process.env
   return findWsjtxRigctld();
 }
 
+const findForModel = (name, model) => findHamlibBinary(name, { model });
+
 // ---- Serial detection (parsers are pure; nothing ever opens a port) ----
 function parseWindowsPnp(text) {
   let data;
@@ -432,7 +434,7 @@ function rotorAgentConfig(rotor, catalog = loadCatalog(), port = ROTCTLD_PORT) {
 }
 
 // Icom over LAN goes through wfview's rigctld-compatible server, which the agent talks to directly.
-function buildPlan(config, { catalog = loadCatalog(), find = findHamlibBinary, v2 = false, rigPort, rotorPort } = {}) {
+function buildPlan(config, { catalog = loadCatalog(), find = findForModel, v2 = false, rigPort, rotorPort } = {}) {
   const radio = findStationRadio(config.radio, catalog);
   if (!radio) throw fail("Radio desconocida.");
   // v2 never uses the fixed 4532/4533: the caller picks free loopback ports first.
@@ -603,7 +605,7 @@ function lanAddresses() {
 function createStation(options = {}) {
   const catalog = options.catalog || loadCatalog();
   const spawn = options.spawn || childProcess.spawn;
-  const find = options.findBinary || ((name, model) => findHamlibBinary(name, { model }));
+  const find = options.findBinary || findForModel;
   const createAgent = options.createAgent || (agentOptions => require("./remote-agent.cjs").createRemoteAgent(agentOptions));
   // In v2 the station runs the central with one child per radio, never the single agent.
   const createCentral = options.createCentral || (centralOptions => require("./remote-central.cjs").createCentral(centralOptions));

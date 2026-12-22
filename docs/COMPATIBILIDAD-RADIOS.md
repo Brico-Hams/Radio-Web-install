@@ -2,6 +2,10 @@
 
 Fecha: 2026-12-07. Borrador generado desde la lectura del repositorio (rama `docs/radicodex-inventory`, base `origin/main` `116e9b7d`). **Solo se afirma lo que prueban el código, las pruebas o la documentación del repositorio**; lo demás figura como «sin evidencia». Ningún dato de este documento procede de comunicarse con una radio.
 
+> **Actualización 2026-12-22.** Este borrador describe el repositorio del 2026-12-07 y se conserva por la programación de
+> canales y el firmware. Para el control remoto por CAT manda
+> [MATRIZ-CONEXION-REMOTA.md](MATRIZ-CONEXION-REMOTA.md), generada desde el catálogo.
+
 ## 1. Cómo leer la matriz
 
 - **Control remoto por CAT** (leer/cambiar frecuencia, modo, VFO): protocolos en `rigctld-client.cjs`, `smartsdr-core.cjs`, Hamlib (`data/remote-station-catalog.json`) y el CAT local de Android (`android/app/src/main/java/org/bricohams/radio/RigProtocols.kt`, `RigCat.kt`).

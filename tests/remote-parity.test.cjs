@@ -170,3 +170,8 @@ test("cada motivo derivado del backend esta traducido a es/en/fr/de", () => {
   }
 });
 
+test("docs/MATRIZ-CONEXION-REMOTA.md sale del catalogo", () => {
+  const { FILE, update } = require("../scripts/connection-matrix.cjs");
+  const text = require("node:fs").readFileSync(FILE, "utf8").replace(/\r\n/g, "\n");
+  assert.ok(update(text) === text, "ejecuta node scripts/connection-matrix.cjs");
+});
