@@ -236,27 +236,27 @@ void loop() {
     maxJogLockout = true;
   }
 
-  while (Serial.available() > 0) {
-    const char c = (char)Serial.read();
-    if (c == '\r') continue;
-    if (c == '\n') {
-      if (droppingLongLine) {
-        allRelaysOff();
-        printError("LINE_TOO_LONG");
-      } else {
-        lineBuffer[lineLength] = '\0';
-        handleLine(lineBuffer);
-      }
-      lineLength = 0;
-      droppingLongLine = false;
-      continue;
+  // One byte per pass: a flooded port must not delay the STOP and lease checks.
+  if (Serial.available() <= 0) return;
+  const char c = (char)Serial.read();
+  if (c == '\r') return;
+  if (c == '\n') {
+    if (droppingLongLine) {
+      allRelaysOff();
+      printError("LINE_TOO_LONG");
+    } else {
+      lineBuffer[lineLength] = '\0';
+      handleLine(lineBuffer);
     }
-    if (droppingLongLine) continue;
-    if (lineLength >= LINE_CAPACITY - 1) {
-      droppingLongLine = true;
-      lineLength = 0;
-      continue;
-    }
-    lineBuffer[lineLength++] = c;
+    lineLength = 0;
+    droppingLongLine = false;
+    return;
   }
+  if (droppingLongLine) return;
+  if (lineLength >= LINE_CAPACITY - 1) {
+    droppingLongLine = true;
+    lineLength = 0;
+    return;
+  }
+  lineBuffer[lineLength++] = c;
 }

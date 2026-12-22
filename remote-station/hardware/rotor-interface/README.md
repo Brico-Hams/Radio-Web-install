@@ -54,17 +54,19 @@ de rotor se considera aprobado hasta cotejar la revisión exacta del controlador
 Una línea ASCII terminada en LF. Respuestas terminadas en CRLF.
 
 - `PING` → `PONG,1`
-- `STATUS` → `STATUS,<armed>,<relay>,<lease_ms>,<jog_session_ms>`
+- `STATUS` → `STATUS,<armed>,<relay>,<lease_ms>,<jog_session_ms>,<READY|LOCKED>`
 - `STOP` → `OK,STOPPED`
 - `JOG AZ CW 250` → `OK,JOG,AZ_CW,250`
 - `JOG AZ CCW 250` → `OK,JOG,AZ_CCW,250`
 - `JOG EL UP 250` / `JOG EL DOWN 250` análogos
 
 El host debe renovar un jog antes de 300 ms enviando la misma orden; al cesar,
-la salida cae. El tiempo máximo de jog acumulado es 1500 ms; hay que soltar y
-volver a iniciar antes de continuar. El host debe enviar `STOP` al cerrar la
+la salida cae. El tiempo máximo de un jog renovado es 1500 ms; después queda
+bloqueado (`LOCKED`) hasta enviar `STOP`. Si el lease caduca antes, el jog
+siguiente empieza a contar de cero. El host debe enviar `STOP` al cerrar la
 sesión. Códigos `ERR,DISARMED`, `ERR,STOP_LOOP`, `ERR,OPPOSITE`,
-`ERR,MAX_JOG`, `ERR,COMMAND` y `ERR,LINE_TOO_LONG` indican rechazo.
+`ERR,DEADTIME` (50 ms entre movimientos), `ERR,LEASE_RANGE`, `ERR,MAX_JOG`,
+`ERR,COMMAND` y `ERR,LINE_TOO_LONG` indican rechazo.
 No enviar otros comandos arbitrarios al puerto.
 
 ## Preparación
@@ -80,6 +82,12 @@ No enviar otros comandos arbitrarios al puerto.
    extremos.
 5. Conservar movimiento deshabilitado en RADICodex hasta completar revisión
    eléctrica, prueba en banco y aceptación supervisada.
+
+## Prueba sin placa
+
+`node --test tests/rotor-button-bridge.test.cjs` compila este mismo firmware para
+el PC (necesita `g++`) y comprueba ENABLE, STOP, lease, inversión, tope de 1,5 s
+y puerto serie saturado. No sustituye la prueba en banco con el Nano y los relés.
 
 ## Límite de fabricación
 

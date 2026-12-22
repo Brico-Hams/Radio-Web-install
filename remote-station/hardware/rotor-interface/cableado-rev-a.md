@@ -35,6 +35,11 @@ flowchart LR
 | COM/NO EL UP | relé 3 | en paralelo con contacto UP del mando | Solo si ese mando controla elevación |
 | COM/NO EL DOWN | relé 4 | en paralelo con contacto DOWN del mando | Solo si ese mando controla elevación |
 
+Cada entrada de driver (D2–D5) necesita una resistencia a GND que la mantenga en
+reposo: durante el reset y el arranque del Nano sus pines quedan en alta
+impedancia. Algunos Nano con el cargador de arranque antiguo se quedan
+reiniciando tras saltar el watchdog; comprobarlo en banco.
+
 El STOP físico debe abrir el circuito de alimentación de las bobinas de relé
 además de informar D7; no depender solo del firmware. El mando original debe
 seguir operativo con la placa desconectada. El esquema mantiene la etapa de
