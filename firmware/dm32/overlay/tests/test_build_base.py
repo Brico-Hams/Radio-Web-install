@@ -44,8 +44,7 @@ class BaseProfileTest(unittest.TestCase):
         self.assertTrue((Path(__file__).resolve().parents[1] / info["patch"]).is_file())
         self.assertEqual(make_vars("radiofoundry-m17", False), ("CONFIG_OOK=n", "CONFIG_BRICO_SNAKE=y", "CONFIG_BRICO_SSTV=y",
                                                                "CONFIG_BRICO_PSK31=y"))
-        with self.assertRaises(SystemExit):
-            make_vars("radiofoundry-m17", True)	# D-STAR stays a local M17Forge build
+        self.assertIn("CONFIG_DSTAR=y", make_vars("radiofoundry-m17", True))	# local test builds only
         good = {**M17F, "CONFIG_DSTAR": "0", "CONFIG_OOK": "0"}
         check_modes(good, "radiofoundry-m17", False)
         for broken in ({"CONFIG_DSTAR": "1"}, {"CONFIG_OOK": "1"}, {"CONFIG_DPMR": "0"}):

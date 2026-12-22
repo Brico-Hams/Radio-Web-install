@@ -48,3 +48,9 @@ compilaciones locales, fuera de las imÃ¡genes publicadas.
 | C | Voz D-STAR completa (transmitir) | No viable sin un codificador AMBE licenciado |
 
 RecomendaciÃ³n: A en la imagen publicada; B solo si el propietario lo decide tras revisar las patentes.
+
+## Decisión del propietario (2026-12-22)
+
+El código fuente de D-STAR se queda publicado en el repositorio (viene en el parche de M17Forge) y se activa en las
+compilaciones locales de prueba: `build_dm32_base.py --base radiofoundry-m17 --local-dstar`. Las imágenes publicadas
+siguen sin D-STAR.

@@ -16,7 +16,7 @@ On Linux or WSL with the RadioFoundry C-SKY toolchain, Git, Make, and Python 3.1
     python3 tools/build_dm32_base.py --base radiofoundry-m17
 
 `--base radiofoundry` builds plain RadioFoundry and `--base m17forge` builds M17Forge itself, both with the BricoHams
-layer. D-STAR is only in local M17Forge builds (`--local-dstar`) and never published. Two builds of the same sources
+layer. D-STAR is only in local builds (`--local-dstar`, with `radiofoundry-m17` or `m17forge`); no published image has it. Two builds of the same sources
 give the same image. Host tests: `python3 -I -m unittest discover -s tests` and `make -C tests test`.
 
 ## 2026-12-08 satellite build

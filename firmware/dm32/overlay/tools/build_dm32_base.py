@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (c) 2026 BricoHams
 """Build the BricoHams DM-32UV image on RadioFoundry (the base), on RadioFoundry with M17Forge's M17 and dPMR ported by
-hand (radiofoundry-m17: m17forge-port/), or on M17Forge itself, with the BricoHams layer: startup banner, apps and SSTV. Satellites stay on. D-STAR only in local M17Forge builds (--local-dstar),
+hand (radiofoundry-m17: m17forge-port/), or on M17Forge itself, with the BricoHams layer: startup banner, apps and SSTV. Satellites stay on. D-STAR only in local builds with M17Forge code (--local-dstar),
 never in a published image. The AMBE codec is never built in: the installers keep the one already in the radio."""
 import argparse
 import hashlib
@@ -42,9 +42,11 @@ def run(*args, cwd=None):
 
 
 def make_vars(base, local_dstar):
-    if local_dstar and base != "m17forge":
-        raise SystemExit("D-STAR exists only on the M17Forge base")
-    return (*((f"CONFIG_DSTAR={'y' if local_dstar else 'n'}",) if base == "m17forge" else ()), *FIXED)
+    if local_dstar and base == "radiofoundry":
+        raise SystemExit("D-STAR needs a base with M17Forge's code")
+    if local_dstar:
+        return ("CONFIG_DSTAR=y", *FIXED)
+    return (*(("CONFIG_DSTAR=n",) if base == "m17forge" else ()), *FIXED)
 
 
 def apply_port(tree, info):

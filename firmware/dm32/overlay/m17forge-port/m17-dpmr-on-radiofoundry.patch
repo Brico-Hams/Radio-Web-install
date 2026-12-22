@@ -2035,7 +2035,7 @@ index efe58cfc135481aa318f8eb9039331647b8b1532..07e435d274ad8b0729dcef8f9a3d04ef
  	"03.28 to 06.24 (V1-V3 boards)", "16.24 and 16.45 (V4 boards)", "26.38 to 26.45 and 126.61 (V5 boards)", "26.57 (V4A boards)",
  ]
 diff --git a/config/features.mk b/config/features.mk
-index a2d2b8d84bcf6349992a5166f8a05cdebc0f67c1..e7e3b53405fbf86917dab63f5efd0aedbdb0aa82 100644
+index a2d2b8d84bcf6349992a5166f8a05cdebc0f67c1..18fedc37d1c764f860444f0fd4643d97725b4cd5 100644
 --- a/config/features.mk
 +++ b/config/features.mk
 @@ -1,5 +1,6 @@
@@ -2106,6 +2106,12 @@ index a2d2b8d84bcf6349992a5166f8a05cdebc0f67c1..e7e3b53405fbf86917dab63f5efd0aed
  $(if $(and $(call feature_on,P25_TRUNK),$(if $(call feature_on,P25),,x)),$(error CONFIG_P25_TRUNK=y needs CONFIG_P25=y))
  $(if $(and $(call feature_on,P25_PHASE2),$(if $(and $(call feature_on,P25_TRUNK),$(call feature_on,DMR)),,x)),$(error CONFIG_P25_PHASE2=y needs CONFIG_P25_TRUNK=y and CONFIG_DMR=y))
  $(if $(and $(call feature_on,P25),$(if $(call feature_on,DMR),,x)),$(error CONFIG_P25=y needs CONFIG_DMR=y (its talk groups are the codeplug's contacts)))
+@@ -650,4 +668,4 @@ CONFIG_DMR_DATA_CORE := $(if $(strip $(foreach f,DMR_SMS DMR_ARS DMR_LRRP DMR_SI
+ # Derived: the position service (core/position) is built for the GPS and for everything that reports our position
+ CONFIG_POSITION := $(if $(strip $(foreach f,GPS APRS DMR_LRRP DMR_GPS YSF,$(call feature_on,$(f)))),y,n)
+ 
+-FEATURE_DEFS := $(foreach f,$(FEATURES) DMR_TALKER_ALIAS DMR_SIGNALING BATTERY_SAVE CRASH_REPORT AUDIO_PROBE AIR_RAW BACKLIGHT_TEST DMR_DATA_CORE POSITION AIR IMBE MBE SYNTH_LOCK,-DCONFIG_$(f)=$(if $(call feature_on,$(f)),1,0))
++FEATURE_DEFS := $(foreach f,$(FEATURES) DMR_TALKER_ALIAS DMR_SIGNALING BATTERY_SAVE CRASH_REPORT AUDIO_PROBE AIR_RAW BACKLIGHT_TEST DMR_DATA_CORE POSITION AIR IMBE MBE MBE2400 SYNTH_LOCK,-DCONFIG_$(f)=$(if $(call feature_on,$(f)),1,0))
 diff --git a/core/air/air_framer.c b/core/air/air_framer.c
 index 8f8383573f0e39fa206e3be3185b0eaf2360bb93..b584ee6f0233a65ad29a093574a805324b570e98 100644
 --- a/core/air/air_framer.c
@@ -13777,7 +13783,7 @@ index ebb07e9b30f1e19f8cdd052c9eda2319390b9f96..92d9e8ba4c5d04d370fe375ca7ad1800
  {
  #if CONFIG_USB
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index 2747a5cfcf75c2412049102e8352362321620bcb..6710d60af36390a71ed9efa225022b928786ca46 100644
+index 2747a5cfcf75c2412049102e8352362321620bcb..d011725bfc94686640abb4454c000917fd808336 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
 @@ -150,6 +150,12 @@ p25EngineTest: p25EngineTest.c $(CORE)/p25/p25_engine.c $(CORE)/p25/p25_engine.h
@@ -13793,16 +13799,36 @@ index 2747a5cfcf75c2412049102e8352362321620bcb..6710d60af36390a71ed9efa225022b92
  nxdnScrambleTest: nxdnScrambleTest.c $(CORE)/nxdn/nxdn_scramble.c $(CORE)/nxdn/nxdn_scramble.h $(CORE)/dmr/ambe/ambeFec.c
  	$(CC) $(CFLAGS) -Wshadow -o $@ nxdnScrambleTest.c $(CORE)/nxdn/nxdn_scramble.c $(CORE)/dmr/ambe/ambeFec.c
  run: run-nxdn-scramble
-@@ -317,6 +323,8 @@ run: $(TESTS)
+@@ -179,6 +185,16 @@ mbeTest: mbeTest.c $(MBE) $(wildcard $(CORE)/mbe/*.h) $(CORE)/dsp/fxp.h
+ 
+ # The 2400 bit/s front end (core/mbe/mbe2400*): its frame, FEC and quantizer, and the test voice set through it
+ TESTS   += mbe2400Test
++# D-STAR (core/dstar, lyra's GPL-3.0-or-later): a transmission end to end through the receiver, and late entry
++TESTS   += dstarTest dstarLateHeaderTest dstarEngineTest
++DSTAR_SRC := $(CORE)/dstar/dv_stream.c $(CORE)/dstar/dv_frame.c
++DSTAR_AIR := $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c
++dstarTest: dstarTest.c $(DSTAR_SRC) $(wildcard $(CORE)/dstar/*.h) $(MBE) $(MBE2400) $(FEC) $(wildcard $(CORE)/mbe/*.h)
++	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_MBE2400=1 -o $@ dstarTest.c $(DSTAR_SRC) $(MBE) $(MBE2400) $(FEC) -lm
++dstarEngineTest: dstarEngineTest.c $(DSTAR_SRC) $(CORE)/dstar/dv_engine.c $(wildcard $(CORE)/dstar/*.h) $(DSTAR_AIR)
++	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ dstarEngineTest.c $(DSTAR_SRC) $(CORE)/dstar/dv_engine.c $(DSTAR_AIR) -lm
++dstarLateHeaderTest: dstarLateHeaderTest.c $(DSTAR_SRC) $(wildcard $(CORE)/dstar/*.h)
++	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ dstarLateHeaderTest.c $(DSTAR_SRC)
+ mbe2400Test: mbe2400Test.c $(MBE) $(MBE2400) $(FEC) $(wildcard $(CORE)/mbe/*.h) $(CORE)/dsp/fxp.h
+ 	$(CC) $(CFLAGS) -Wshadow -DCONFIG_MBE2400=1 -o $@ mbe2400Test.c $(MBE) $(MBE2400) $(FEC) -lm
+ 
+@@ -317,6 +333,11 @@ run: $(TESTS)
  	./nxdnEngineTest > nxdnEngineTest.out || { cat nxdnEngineTest.out; exit 1; }; tail -1 nxdnEngineTest.out
  	./ysfTest > ysfTest.out || { cat ysfTest.out; exit 1; }; tail -1 ysfTest.out
  	./nxdnEngineTestNxdnRx > nxdnEngineTestNxdnRx.out || { cat nxdnEngineTestNxdnRx.out; exit 1; }; tail -1 nxdnEngineTestNxdnRx.out
 +	./nxdnEngineTestDpmr > nxdnEngineTestDpmr.out || { cat nxdnEngineTestDpmr.out; exit 1; }; tail -1 nxdnEngineTestDpmr.out
 +	./m17EngineTest > m17EngineTest.out || { cat m17EngineTest.out; exit 1; }; tail -1 m17EngineTest.out
++	./dstarTest > dstarTest.out || { cat dstarTest.out; exit 1; }; tail -1 dstarTest.out
++	./dstarLateHeaderTest > dstarLateHeaderTest.out || { cat dstarLateHeaderTest.out; exit 1; }; tail -1 dstarLateHeaderTest.out
++	./dstarEngineTest > dstarEngineTest.out || { cat dstarEngineTest.out; exit 1; }; tail -1 dstarEngineTest.out
  	./p25TrunkTest
  	./p25p2Test
  	./imbeVoiceTest
-@@ -2134,6 +2142,16 @@ NXDNCP  := $(CPTAG) $(CORE)/codeplug/codeplug_talk.c $(CORE)/codeplug/codeplug_t
+@@ -2134,6 +2155,16 @@ NXDNCP  := $(CPTAG) $(CORE)/codeplug/codeplug_talk.c $(CORE)/codeplug/codeplug_t
  nxdnCodeplugTest: nxdnCodeplugTest.c $(NXDNCP) $(wildcard $(CORE)/codeplug/*.h $(CORE)/nxdn/*.h) ../vectors/channel-modes.txt
  	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -DCONFIG_AIR=1 -DCONFIG_NXDN=1 -DCONFIG_NXDN_SCRAMBLER=1 -o $@ nxdnCodeplugTest.c $(NXDNCP)
  
@@ -13821,7 +13847,7 @@ index 2747a5cfcf75c2412049102e8352362321620bcb..6710d60af36390a71ed9efa225022b92
  	./nxdnCodeplugTest
 diff --git a/tests/host/dstarEngineTest.c b/tests/host/dstarEngineTest.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..b46b49772823293c5ea541df06c067046d92d03a
+index 0000000000000000000000000000000000000000..880c04c76e2eaa6c4080e419715471e3f6295bc0
 --- /dev/null
 +++ b/tests/host/dstarEngineTest.c
 @@ -0,0 +1,276 @@
@@ -13881,9 +13907,9 @@ index 0000000000000000000000000000000000000000..b46b49772823293c5ea541df06c06704
 +static void f_abort(void) { }
 +static uint32_t f_now(void) { return 0; }
 +static const hal_air_t air0 = { f_fit, f_open0, f_close0, f_restart, f_begin, f_queue, f_space, f_end, f_abort, f_now,
-+				NULL, NULL, NULL, NULL, 96, 4, 60, 100 };
++				.tx_chunk_syms = 96, .tx_queue_depth = 4, .tx_lead_ms = 60, .time_accuracy_us = 100 };
 +static const hal_air_t air1 = { f_fit, f_open1, f_close1, f_restart, f_begin, f_queue, f_space, f_end, f_abort, f_now,
-+				NULL, NULL, NULL, NULL, 96, 4, 60, 100 };
++				.tx_chunk_syms = 96, .tx_queue_depth = 4, .tx_lead_ms = 60, .time_accuracy_us = 100 };
 +
 +// ── Hooks ──
 +static const dstar_header_t sent = {
@@ -14066,7 +14092,7 @@ index 0000000000000000000000000000000000000000..b46b49772823293c5ea541df06c06704
 +	for (uint32_t j = 0; j < 8000; j++)
 +		all[n++] = (int16_t)lround(200 + 4000 * gauss());
 +	CHECK(dstar_engine_open(&e, &air1, &h, NULL), "rx open");
-+	CHECK(air_softmodem_rx_open(&m, &dstar_air_mode.profile, 8000, 0, out_chunk, NULL), "soft modem fits D-STAR");
++	CHECK(air_softmodem_rx_open(&m, &dstar_air_mode.profile, 8000, 0, 0, out_chunk, NULL), "soft modem fits D-STAR");
 +	for (uint32_t from = 0; from < n; from += 256)
 +		air_softmodem_rx(&m, all + from, (uint16_t)(n - from < 256 ? n - from : 256), 0x10000000u + from * 125u);
 +	dstar_engine_close(&e);

@@ -12,7 +12,7 @@
   rate choice of an NXDN channel: 9600, 4800, dPMR.
 - M17Forge's own YSF and WIRES-X stack is left out: RadioFoundry's YSF is the one in the image.
 - D-STAR, OOK and POCSAG code is present but off (`CONFIG_DSTAR=n`, `CONFIG_OOK=n`, `CONFIG_POCSAG=n`). D-STAR is
-  never in a published image.
+  on only in local test builds (`--local-dstar`), never in a published image.
 - The DM-32 network services (HTTP, web control, rigctl, APRS-IS, SNMP, SFR) are off so the image fits the flash.
 
 ## Data and compatibility
@@ -33,5 +33,6 @@ Built from a clean RadioFoundry checkout with the BricoHams layer (banner, apps,
 RAM 94.1 %, stack check passed (least free: the idle task, 120 bytes). Host tests pass except the simulator targets,
 which need `zlib.h`. M17Forge's host tests run in `make run`: `m17EngineTest` (44 checks), `m17CodeplugTest` (the M17
 rows added to `tests/vectors/channel-modes.txt`) and `nxdnEngineTestDpmr`, RadioFoundry's NXDN engine test built with
-dPMR and M17Forge's two dPMR cases (603 checks, soft modem break points as NXDN 4800's). The fork's Codeplug Editor
+dPMR and M17Forge's two dPMR cases (603 checks, soft modem break points as NXDN 4800's). D-STAR's three
+(`dstarTest`, `dstarLateHeaderTest`, `dstarEngineTest`) run there too, whether or not the image has D-STAR. The fork's Codeplug Editor
 (`site/`) is not part of the patch. Not tested on a radio.
