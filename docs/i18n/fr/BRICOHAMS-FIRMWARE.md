@@ -51,8 +51,8 @@ Audit du catalogue : les 9 variantes de `catalog.json` portent `fastRetuneIntegr
 
 | Variante | Base | État |
 |---|---|---|
-| fusion, service (v7) | v7.0.0 Fusion/Service | Bêta, non compilée ici (pas de toolchain ARM locale), `hardwareBootTested: false` |
-| ardf, satellite, spectrum (v7) | v7.0.0 Service + FOXHUNT | Bêta, ancres OK, compilation en attente |
+| fusion, service (v7) | v7.0.0 Fusion/Service | Bêta, compile (2026-12-22, Arm GNU 13.3.rel1), `hardwareBootTested: false` |
+| ardf, satellite, spectrum (v7) | v7.0.0 Service + FOXHUNT | Bêta, compile (2026-12-22) ; slot presque plein : libres 4448 / 648 / 272 octets ; `hardwareBootTested: false` |
 | labs, f4hwn-fieldops, f4hwn-labs, f4hwn-transfer | v6.1.0 | Restent en v6.1 : v7 a retiré les presets Labs, FieldOps et Transfer |
 
 Base de compilation des variantes avec modules : Service plus `FOXHUNT=ON`, `OVERLAY_APPS=OFF` et `BEACON=OFF` ; la garde de `scheduler.c` accepte aussi `K5VIEWER`.
