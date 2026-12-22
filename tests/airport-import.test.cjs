@@ -33,7 +33,11 @@ test("airport import re-binds unknown regions to the nearest catalogue region an
 const IMPORTED_AIRPORT_ONLY = ["AL", "AM", "AZ", "BA", "BG", "BY", "FI", "FO", "GE", "GG", "GI", "GR", "IM", "IS", "JE", "LT", "LU", "LV", "MD", "RO", "SK", "TR", "UA", "XK"];
 
 test("airport-only countries load without a repeater template, with embedded regions and receive-only channels", () => {
-  for (const code of IMPORTED_AIRPORT_ONLY) {
+  const coverage = new Map(data("coverage").countries.map(entry => [entry.code, entry]));
+  // The daily refresh gives a country a template once its source publishes repeaters; without them it must have none.
+  const airportOnly = IMPORTED_AIRPORT_ONLY.filter(code => coverage.get(code)?.status !== "ok");
+  assert(airportOnly.length > 0);
+  for (const code of airportOnly) {
     assert(!fs.existsSync(path.join(root, `data/channel-templates/${code}.json`)), `${code} must not ship a fake repeater template`);
     const airports = R.validateAirportTemplate(data(`${code}-airports`), code);
     const template = R.resolveCountryTemplate(null, airports);

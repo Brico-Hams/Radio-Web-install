@@ -29,7 +29,10 @@ jobs:
           node scripts/fetch-channel-templates.cjs
           node scripts/fetch-template-passes.cjs
           node scripts/build-repeater-templates.cjs
-          node --test tests/channel-templates.test.cjs tests/repeater-templates.test.cjs
+          node scripts/build-template-availability.cjs
+          # Every suite that reads these files: a refresh that would break the site build must stop here.
+          node --test tests/channel-templates.test.cjs tests/repeater-templates.test.cjs tests/airport-import.test.cjs \
+            tests/airport-countries-everywhere.test.cjs tests/export-project.test.cjs tests/installers.test.cjs
       - name: Publish only validated data
         env:
           GH_TOKEN: ${{ github.token }}

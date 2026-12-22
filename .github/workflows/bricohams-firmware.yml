@@ -120,7 +120,13 @@ jobs:
             variant=${dir#firmware/bricohams-firmware-}
             (cd "$dir" && sha256sum --check --quiet SHA256SUMS)
             (cd "$dir" && zip -q -r "$GITHUB_WORKSPACE/upload/bricohams-firmware-$variant-$TAG.zip" .)
-            cp "$dir"/bricohams.*.bin upload/
+            # Fusion, Labs and FieldOps exist with and without the BricoHams changes and build to the same file name.
+            for file in "$dir"/bricohams.*.bin; do
+              name=${file##*/}
+              case $variant in f4hwn-*) name="f4hwn.${name#bricohams.}" ;; esac
+              [ ! -e "upload/$name" ] || { echo "Nombre de firmware repetido: $name"; exit 1; }
+              cp "$file" "upload/$name"
+            done
           done
           (cd upload && sha256sum -- * > SHA256SUMS-firmware && cat SHA256SUMS-firmware)
       - name: Attach to the release created by the installer workflow
