@@ -9,6 +9,7 @@ manuali ufficiali né certifica combinazioni non testate sull'hardware.
 | --- | --- |
 | [Configurazione comune e procedure](AYUDA-CONFIGURACION.md) | Frequenze, FM/DMR, toni, backup, ripetitori, satelliti, USB e verifica dei risultati |
 | [Quansheng F4HWN](AYUDA-QUANSHENG.md) | Avvio da 0 a 100 %, hardware V1/V2/V3, versioni v4/v5/v6, edizioni, menu, slot, CFG, app e ripristino |
+| [Firmware alternativi Quansheng](../../QUANSHENG-FIRMWARES-ALTERNATIVOS.md) | Catalogo verificato di 27 famiglie V1/V2/V3/K1, testo di versione 0x0515, licenze, OEM e requisiti BricoHams |
 | [Atlante tecnico UV-K5 V3](ATLAS-UV-K5-V3.md) | Funzionamento interno: pinout PY32F071, memorie, protocollo seriale, bootloader, SWD, compilazione, modifiche, schemi e foto |
 | [Tutte le opzioni di compilazione F4HWN](AYUDA-OPCIONES-F4HWN.md) | Significato di ogni opzione del catalogo, dipendenze e precauzioni |
 | [Valori dei preset F4HWN](F4HWN-PRESETS.md) | Matrici ON/OFF di 18 versioni pubblicate v4.3.0-v6.3.0, tutti i preset e i profili locali v6.1.0 |
