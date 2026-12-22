@@ -38,7 +38,8 @@ async function publishApps() {
 // v0.11.1: CI ci-20261220 (Arm GNU 13.3.rel1) on F4HWN v6.3.0; beta until a radio boot test.
 const builds = [
   ["bricohams-ardf", "ardf", "BH ARDF", "7b88aa81e043b338b525503540148986e7780d1f52ed7ee5bbf1d9d093022c8a"],
-  ["bricohams-satellite", "satellite", "BH Satellite", "f337b98698cbafaf2db1e5b3355657df704461b36f8d3ad185d2d859fcf80444"],
+  ["bricohams-satellite", "satellite", "BH Satellite", "f6ceb0f3382d3bbf74be619035418130e90dccf8c763febde582c96cf3dde66e",
+    "local-20261222-sat-exit", "v0.11.2"],
   ["bricohams-spectrum", "spectrum", "BH Spectrum", "45d8742d80b526ec80c18cac92ebd1786108a2845aeec1a6a508e4a388678896"],
   ["bricohams-labs", "labs", "BH Labs", "8c653c6b05c04b81f7f33c8ac954731eff0c81d748d672330df7c55d861f6be1"],
   ["bricohams-fusion", "fusion", "BH Fusion", "a5562c5c03cbaad15227af5ba0b9b5c0f4ad54e76989eb4b4600fd691faf8056"],

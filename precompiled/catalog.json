@@ -277,9 +277,9 @@
       "edition": "BH Satellite",
       "publisher": "Bricohams",
       "version": "v6.3.0",
-      "distributionVersion": "v0.11.1",
-      "size": 119408,
-      "sha256": "f337b98698cbafaf2db1e5b3355657df704461b36f8d3ad185d2d859fcf80444",
+      "distributionVersion": "v0.11.2",
+      "size": 119400,
+      "sha256": "f6ceb0f3382d3bbf74be619035418130e90dccf8c763febde582c96cf3dde66e",
       "path": "precompiled/bricohams-satellite.bin",
       "targets": [
         "UV-K1",
@@ -401,17 +401,17 @@
         "sourceDateEpoch": 1792684532,
         "toolchain": {
           "compiler": "arm-none-eabi-gcc (Arm GNU Toolchain 13.3.Rel1 (Build arm-13.24)) 13.3.1 20240614\nCopyright (C) 2023 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
-          "cmake": "cmake version 4.5.1\n\nCMake suite maintained and supported by Kitware (kitware.com/cmake).",
+          "cmake": "cmake version 4.3.4\n\nCMake suite maintained and supported by Kitware (kitware.com/cmake).",
           "ninja": "1.13.2"
         },
-        "imageBytes": 119408,
+        "imageBytes": 119400,
         "memory": {
           "ramUsedBytes": 12480,
           "ramCapacityBytes": 16384,
           "ramFreeBytes": 3904,
-          "imageBytes": 119408,
+          "imageBytes": 119400,
           "slotCapacityBytes": 120832,
-          "slotFreeBytes": 1424
+          "slotFreeBytes": 1432
         },
         "sourceChangesIncluded": false,
         "hardwareTested": false,
@@ -430,7 +430,7 @@
           },
           {
             "file": "App/bricohams/satellite_foxhunt.inc",
-            "sha256": "f53a189fc13ee3116863731ed028b713b07c6201d58792fbcbe4a0ec1e75127a"
+            "sha256": "252da384af303b9e4a5eff179e924e266a6b9e5651b815673295f42fc43a8452"
           },
           {
             "file": "App/bricohams/cat_rx.c",

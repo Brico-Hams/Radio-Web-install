@@ -7,9 +7,17 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
 ## [Unreleased]
 
+## [0.11.2] - 2026-12-22
+
 ### Añadido
 
 - DM-32UV: imagen BricoHams multimodo en beta sobre RadioFoundry oficial (`edec25e2`), con M17 y dPMR portados a mano desde M17Forge, satélites, APRS, SSTV y un receptor PSK31 nuevo en Herramientas. Sin D-STAR ni códec AMBE. El paquete está en `firmware/dm32/radiofoundry-m17-20261221/` y no se ha probado en una radio.
+
+### Corregido
+
+- BH Satellite: EXIT en la lista de pases vuelve a `SAT RX` en vez de cerrar el modo satélite. Comprobado en un UV-K5 V3; la imagen del catálogo se sustituye por la corregida.
+- Quansheng: el permiso de escritura ya no se pierde tras validar la copia de seguridad.
+- CI: los flujos de la web y de los instaladores instalan `ffmpeg`, que necesitan las pruebas del preflight. Su ausencia impidió publicar los instaladores de v0.11.1.
 
 ## [0.11.1] - 2026-12-20
 
