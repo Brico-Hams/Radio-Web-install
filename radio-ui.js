@@ -1823,6 +1823,7 @@
       } else {
         download(`radio-backup-${result.record.id}.rwb.json`, await R.exportBackup(result.record), "application/json");
       }
+      permit = result.permit;
       partialPermit = result.partialPermit || null;
       if (partialPermit) log(R.QUANSHENG_FLASH_UNSUPPORTED_TEXT);
       log("Exportacion automatica solicitada al navegador. Comprueba Descargas; el historial permite repetirla.");
