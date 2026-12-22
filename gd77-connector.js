@@ -279,15 +279,29 @@
         const address = this.family === "MK22" ? 0x80000 : 0x10000;
         const length = this.family === "MK22" ? 4096 : 512;
         const calibration = await this.readMemory(2, address, length, value => this.progress(value, "Leyendo calibracion"));
-        await emit("calibration", calibration, { address, mode: 2, contains: "Calibracion de la unidad, segun mapa CPS" });
+        let calibrationVerifiedByReread = false;
+        if (this.info.model === "DM-32") {
+          const calibrationCheck = await this.readMemory(2, address, length,
+            value => this.progress(value, "Verificando calibracion DM-32"));
+          R.assert(R.equal(calibration, calibrationCheck),
+            "La segunda lectura de calibracion del DM-32 no coincide; copia cancelada.");
+          calibrationVerifiedByReread = true;
+        }
+        await emit("calibration", calibration, {
+          address, mode: 2, calibrationVerifiedByReread,
+          contains: "Copia local de calibracion de esta unidad, segun mapa CPS"
+        });
         const codeplug = await this.readCodeplugRaw();
         await emit("codeplug", codeplug, { contains: "Codeplug estandar 128 KiB; NO es firmware ni clon completo" });
         const dedicated = this.info.model === "MD-9600";
+        const dm32 = this.info.model === "DM-32";
         return {
           complete: false,
           scope: dedicated
             ? "COPIA PARCIAL (MD-9600/RT90): solo calibracion local y codeplug. La copia completa y verificada de la MD-9600 (SPI NOR, calibracion de fabrica, flash MCU) es el panel dedicado «Copia MD-9600»; este flujo generico no la lee."
-            : "RESPALDO PARCIAL: calibracion y codeplug guardados; firmware MCU original NO respaldado. Operaciones de radio bloqueadas: no se ha verificado un protocolo de lectura completa del firmware MCU para esta familia. No se sustituye por una imagen descargada."
+            : dm32
+              ? "DM-32UV: codeplug de 128 KiB y calibracion local guardados con SHA-256; la calibracion se releyo y coincide. No incluye la Flash de datos de 16 MiB, la pagina de calibracion de fabrica, el firmware MCU original NO respaldado ni el bootloader. La copia completa de esas areas requiere el lector/firmware RadioFoundry validado para esta radio; esta conexion OpenGD77 no puede declararla completa."
+              : "RESPALDO PARCIAL: calibracion y codeplug guardados; firmware MCU original NO respaldado. Operaciones de radio bloqueadas: no se ha verificado un protocolo de lectura completa del firmware MCU para esta familia. No se sustituye por una imagen descargada."
         };
       }));
     }
