@@ -98,3 +98,23 @@ test("el validador rechaza modelos no enteros e ids duplicados", () => {
   dup.radios[1].id = dup.radios[0].id;
   assert.throws(() => validateCatalog(dup), /duplicado/);
 });
+
+
+test("TH-D7A y TH-D74 usan sus propios modelos Hamlib y perfiles beta RX", () => {
+  const { featureStates, loadParity } = require("../remote-parity.cjs");
+  for (const [id, model] of [["kenwood-th-d7a", 2017], ["kenwood-th-d74", 2042]]) {
+    const radio = findRadio(id);
+    assert.equal(radio.hamlibModel, model);
+    assert.equal(radio.status, "beta");
+    assert.equal(radio.transmit, false);
+    assert.equal(radio.serial.baud, 9600);
+    assert.equal(radio.cat, undefined);
+    const states = featureStates(loadParity(), id);
+    assert.equal(states.freqMode.status, "partial");
+    assert.equal(states.ptt.status, "na");
+    assert.equal(states.audioTx.status, "na");
+    const plan = buildPlan(validateConfig({ radio: id, port: "COM99" }, catalog), { find: () => "rigctld" });
+    assert.equal(plan.rig.args[plan.rig.args.indexOf("-m") + 1], String(model));
+    assert.equal(plan.rig.args[plan.rig.args.indexOf("-s") + 1], "9600");
+  }
+});
