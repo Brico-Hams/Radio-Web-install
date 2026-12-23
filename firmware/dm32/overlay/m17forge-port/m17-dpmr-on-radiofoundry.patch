@@ -8862,7 +8862,7 @@ new file mode 100644
 index 0000000000000000000000000000000000000000..7a1582d2b3f25c4d830e541328ed06911838aa39
 --- /dev/null
 +++ b/core/radio/radio_dstar.c
-@@ -0,0 +1,282 @@
+@@ -0,0 +1,288 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +// Copyright (c) 2026 lyra XE1POC
 +// Copyright (c) 2026 M17Forge contributors
@@ -9140,8 +9140,14 @@ index 0000000000000000000000000000000000000000..7a1582d2b3f25c4d830e541328ed0691
 +	}
 +}
 +
++static bool d_tx_failed(void)
++{
++	return mem != NULL && air_session_tx_failed(&mem->eng.session);
++}
++
 +const radio_air_ops_t radio_dstar_air = {
 +	radio_dstar_running, d_no_tx, d_tx_prepare, d_tx_go, d_tx_stop, d_tx_abort, d_tx_state, d_tx_clear,
++	d_tx_failed,
 +};
 +
 +#endif	// CONFIG_DSTAR
@@ -9214,7 +9220,7 @@ new file mode 100644
 index 0000000000000000000000000000000000000000..deda7edb7a49be6102a8a0cbd3eef50449b6685a
 --- /dev/null
 +++ b/core/radio/radio_m17.c
-@@ -0,0 +1,355 @@
+@@ -0,0 +1,361 @@
 +// SPDX-License-Identifier: MIT
 +// Copyright (c) 2026 The RadioFoundry Authors
 +// Copyright (c) 2026 M17Forge contributors
@@ -9555,8 +9561,14 @@ index 0000000000000000000000000000000000000000..deda7edb7a49be6102a8a0cbd3eef504
 +	}
 +}
 +
++static bool m17_tx_failed(void)
++{
++	return mem != NULL && air_session_tx_failed(&mem->eng.session);
++}
++
 +const radio_air_ops_t radio_m17_air = {
 +	radio_m17_running, m17_no_tx, m17_tx_prepare, m17_tx_go, m17_tx_stop, m17_tx_abort, m17_tx_state, m17_tx_clear,
++	m17_tx_failed,
 +};
 +
 +void radio_m17_stats(radio_m17_stats_t *out)
@@ -9974,7 +9986,7 @@ new file mode 100644
 index 0000000000000000000000000000000000000000..8e4360e2354c8c6cc9264ac746136267211ac2c8
 --- /dev/null
 +++ b/core/radio/radio_pocsag.c
-@@ -0,0 +1,195 @@
+@@ -0,0 +1,201 @@
 +// SPDX-License-Identifier: MIT
 +// Copyright (c) 2026 The RadioFoundry Authors
 +// POCSAG on a channel, the radio core's side (radio_pocsag.h)
@@ -10165,8 +10177,14 @@ index 0000000000000000000000000000000000000000..8e4360e2354c8c6cc9264ac746136267
 +		pocsag_engine_tx_clear(eng);
 +}
 +
++static bool p_tx_failed(void)
++{
++	return eng != NULL && air_session_tx_failed(&eng->session);
++}
++
 +const radio_air_ops_t radio_pocsag_air = {
 +	radio_pocsag_running, p_no_tx, p_tx_prepare, p_tx_go, p_tx_stop, p_tx_abort, p_tx_state, p_tx_clear,
++	p_tx_failed,
 +};
 +
 +#endif	// CONFIG_POCSAG
