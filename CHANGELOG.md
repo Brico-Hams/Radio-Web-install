@@ -7,6 +7,10 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
 ## [Unreleased]
 
+### Corregido
+
+- DM-32UV: la radio se reiniciaba al soltar el PTT en M17 y, en compilaciones locales, en D-STAR: a sus tablas de radio les faltaba `tx_failed`. En D-STAR se ha comprobado en una radio que ya no reinicia; M17 lleva el mismo arreglo y falta probarlo en el aire. Las aplicaciones de Herramientas dibujan ya la pantalla completa. Nueva beta sin firmar en `firmware/dm32/radiofoundry-m17-20261223/`, que sustituye a la del 21-12-2026.
+
 ## [0.11.2] - 2026-12-22
 
 ### Añadido

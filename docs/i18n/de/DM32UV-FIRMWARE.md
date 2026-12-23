@@ -165,7 +165,9 @@ Bricohams-Schicht: Startbildschirm, Apps sowie SSTV- und PSK31-Empfänger. **Nic
 | AMBE-Codec | Nicht enthalten: der Installer behält den des Geräts |
 
 Damit es passt (Flash bei 89,5 %), sind die Netzdienste HTTP, rigctl und APRS-IS aus. Das Paket liegt in
-`firmware/dm32/radiofoundry-m17-20261221/` mit `build-info.txt`, `SHA256SUMS`, Lizenzen und dem Quellcode der Schicht.
+`firmware/dm32/radiofoundry-m17-20261223/` mit `build-info.txt`, `SHA256SUMS`, Lizenzen und dem Quellcode der Schicht.
+Die Version vom 23.12.2026 behebt den Neustart des Funkgeräts beim Loslassen der PTT in M17 und die Darstellung der
+Apps; sie ersetzt die vom 21.12.2026.
 Neu bauen unter Linux oder WSL mit der `csky-elf`-Toolchain:
 
 ```text

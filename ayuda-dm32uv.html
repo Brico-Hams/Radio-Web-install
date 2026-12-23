@@ -138,7 +138,7 @@ tools/serial_loader.py --model dm32 build/dm32/rfoundry_dm32_codec.bin --wrap bu
 <tr><td>Mando OOK de 433 MHz</td><td>No</td></tr>
 <tr><td>Codec AMBE</td><td>No incluido: el instalador conserva el de la radio</td></tr>
 </tbody></table></div>
-<p>Para que quepa (flash al 89,5 %) van apagados los servicios de red por HTTP, rigctl y APRS-IS. El paquete esta en <code>firmware/dm32/radiofoundry-m17-20261221/</code> con su <code>build-info.txt</code>, <code>SHA256SUMS</code>, licencias y el codigo de la capa. Para reconstruirlo en Linux o WSL con el toolchain <code>csky-elf</code>:</p>
+<p>Para que quepa (flash al 89,5 %) van apagados los servicios de red por HTTP, rigctl y APRS-IS. El paquete esta en <code>firmware/dm32/radiofoundry-m17-20261223/</code> con su <code>build-info.txt</code>, <code>SHA256SUMS</code>, licencias y el codigo de la capa. La version del 23-12-2026 corrige el reinicio de la radio al soltar el PTT en M17 y el dibujo de las aplicaciones; sustituye a la del 21-12-2026. Para reconstruirlo en Linux o WSL con el toolchain <code>csky-elf</code>:</p>
 <pre><code>python3 firmware/dm32/overlay/tools/build_dm32_base.py --base radiofoundry-m17</code></pre>
 <p>Flashear y probar en la radio lo hace el propietario, con antena conectada y sin transmitir hasta verificar.</p>
 <h2 id="licencias-y-limites">Licencias y limites</h2>

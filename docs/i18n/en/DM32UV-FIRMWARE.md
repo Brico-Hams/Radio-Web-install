@@ -160,7 +160,9 @@ screen, apps, and SSTV and PSK31 receivers. **Not tested on a radio.**
 | AMBE codec | Not included: the installer keeps the radio's own |
 
 To fit (flash at 89.5%), the HTTP, rigctl and APRS-IS network services are off. The package is in
-`firmware/dm32/radiofoundry-m17-20261221/` with its `build-info.txt`, `SHA256SUMS`, licenses and the layer's source.
+`firmware/dm32/radiofoundry-m17-20261223/` with its `build-info.txt`, `SHA256SUMS`, licenses and the layer's source.
+The 2026-12-23 version fixes the radio restarting when PTT is released in M17, and how the apps are drawn; it replaces
+the 2026-12-21 one.
 To rebuild it on Linux or WSL with the `csky-elf` toolchain:
 
 ```text

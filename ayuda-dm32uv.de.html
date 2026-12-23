@@ -138,7 +138,7 @@ tools/serial_loader.py --model dm32 build/dm32/rfoundry_dm32_codec.bin --wrap bu
 <tr><td>433-MHz-OOK-Fernbedienung</td><td>Nein</td></tr>
 <tr><td>AMBE-Codec</td><td>Nicht enthalten: der Installer behält den des Geräts</td></tr>
 </tbody></table></div>
-<p>Damit es passt (Flash bei 89,5 %), sind die Netzdienste HTTP, rigctl und APRS-IS aus. Das Paket liegt in <code>firmware/dm32/radiofoundry-m17-20261221/</code> mit <code>build-info.txt</code>, <code>SHA256SUMS</code>, Lizenzen und dem Quellcode der Schicht. Neu bauen unter Linux oder WSL mit der <code>csky-elf</code>-Toolchain:</p>
+<p>Damit es passt (Flash bei 89,5 %), sind die Netzdienste HTTP, rigctl und APRS-IS aus. Das Paket liegt in <code>firmware/dm32/radiofoundry-m17-20261223/</code> mit <code>build-info.txt</code>, <code>SHA256SUMS</code>, Lizenzen und dem Quellcode der Schicht. Die Version vom 23.12.2026 behebt den Neustart des Funkgeräts beim Loslassen der PTT in M17 und die Darstellung der Apps; sie ersetzt die vom 21.12.2026. Neu bauen unter Linux oder WSL mit der <code>csky-elf</code>-Toolchain:</p>
 <pre><code>python3 firmware/dm32/overlay/tools/build_dm32_base.py --base radiofoundry-m17</code></pre>
 <p>Flashen und Testen am Gerät übernimmt der Besitzer, mit angeschlossener Antenne und ohne zu senden, bis es geprüft ist.</p>
 <h2 id="licencias-y-limites">Lizenzen und Einschränkungen</h2>

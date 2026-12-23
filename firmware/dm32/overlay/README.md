@@ -3,7 +3,7 @@
 Source and build scripts for the BricoHams DM-32UV images: the startup banner, the Tools apps (Snake, Resistor,
 Plasma, Cube3D), the SSTV and PSK31 receivers, and the Spain codeplug.
 
-## Current image (2026-12-21, beta)
+## Current image (2026-12-23, beta)
 
 Official RadioFoundry with M17 and dPMR ported by hand from M17Forge (`m17forge-port/`, see its README):
 

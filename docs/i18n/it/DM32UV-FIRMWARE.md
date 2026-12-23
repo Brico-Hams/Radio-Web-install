@@ -163,7 +163,9 @@ schermata d'avvio, applicazioni e ricevitori SSTV e PSK31. **Non provata su una 
 | Codec AMBE | Non incluso: l'installatore mantiene quello della radio |
 
 Per farla stare (flash al 89,5 %) sono spenti i servizi di rete HTTP, rigctl e APRS-IS. Il pacchetto è in
-`firmware/dm32/radiofoundry-m17-20261221/` con `build-info.txt`, `SHA256SUMS`, licenze e il codice dello strato.
+`firmware/dm32/radiofoundry-m17-20261223/` con `build-info.txt`, `SHA256SUMS`, licenze e il codice dello strato.
+La versione del 23-12-2026 corregge il riavvio della radio al rilascio del PTT in M17 e il disegno delle applicazioni;
+sostituisce quella del 21-12-2026.
 Per ricostruirlo su Linux o WSL con la toolchain `csky-elf`:
 
 ```text

@@ -149,7 +149,9 @@ viennent M17 et dPMR, portés à la main depuis [M17Forge](https://github.com/py
 | Codec AMBE | Non inclus : l'installateur garde celui de la radio |
 
 Pour que tout tienne (flash à 89,5 %), les services réseau HTTP, rigctl et APRS-IS sont coupés. Le paquet est dans
-`firmware/dm32/radiofoundry-m17-20261221/` avec son `build-info.txt`, `SHA256SUMS`, les licences et le code de la couche.
+`firmware/dm32/radiofoundry-m17-20261223/` avec son `build-info.txt`, `SHA256SUMS`, les licences et le code de la couche.
+La version du 23-12-2026 corrige le redémarrage de la radio au relâchement du PTT en M17 et l'affichage des
+applications ; elle remplace celle du 21-12-2026.
 Pour le reconstruire sous Linux ou WSL avec la chaîne `csky-elf` :
 
 ```text

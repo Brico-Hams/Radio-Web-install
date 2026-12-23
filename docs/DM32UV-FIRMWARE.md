@@ -164,7 +164,9 @@ capa Bricohams: pantalla de inicio, aplicaciones y receptores SSTV y PSK31. **Si
 | Codec AMBE | No incluido: el instalador conserva el de la radio |
 
 Para que quepa (flash al 89,5 %) van apagados los servicios de red por HTTP, rigctl y APRS-IS. El paquete esta en
-`firmware/dm32/radiofoundry-m17-20261221/` con su `build-info.txt`, `SHA256SUMS`, licencias y el codigo de la capa.
+`firmware/dm32/radiofoundry-m17-20261223/` con su `build-info.txt`, `SHA256SUMS`, licencias y el codigo de la capa.
+La version del 23-12-2026 corrige el reinicio de la radio al soltar el PTT en M17 y el dibujo de las aplicaciones;
+sustituye a la del 21-12-2026.
 Para reconstruirlo en Linux o WSL con el toolchain `csky-elf`:
 
 ```text
