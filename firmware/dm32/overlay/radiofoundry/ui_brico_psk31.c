@@ -116,7 +116,7 @@ void ui_brico_psk31_tick(bool visible)
 
 void ui_brico_psk31_draw(void)
 {
-	const int x = 14, y = ui_layout.strip_h + 5;
+	const int x = 14, y = ui_brico_top;
 	const int dy = ui_layout.tiny->h + 3;
 	char title[24] = "PSK31 RX ";
 	char *p = title + strlen(title);

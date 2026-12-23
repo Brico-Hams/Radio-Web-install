@@ -132,22 +132,19 @@ static void cube(int x, int y, int w, int h)
 void ui_brico_extra_draw(void)
 {
 	const unsigned app = ui_frame()->arg;
-	const int x = 14, y = ui_layout.strip_h + 5;
+	const int x = 14, y = ui_brico_top;
 	const int w = gfx_width() - 2 * x;
-	const int dy = ui_layout.tiny->h + 3;
-	const int h = ui_layout.hint_y - y - 2 * dy;
+	const int h = ui_layout.hint_y - y - 3;
 	if (w < 32 || h < 24)
 		return;
-	static const char *const titles[] = { "", "Resistor", "Plasma", "Cube3D" };
 	if (app > 3)
 		return;
-	gfx_text(ui_layout.tiny, x, y, titles[app], ui_col.fg);
 	if (app == 1) {
-		resistor(x, y + dy, w);
+		resistor(x, y, w);
 	} else if (app == 2) {
-		plasma(x, y + dy, w, h);
+		plasma(x, y, w, h);
 	} else {
-		cube(x, y + dy, w, h);
+		cube(x, y, w, h);
 	}
 }
 #endif

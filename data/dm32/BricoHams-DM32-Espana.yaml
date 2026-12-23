@@ -64,133 +64,133 @@ contacts:
   - dmr: {"id": "tg21451", "name": "TG 21451", "number": 21451, "type": "GroupCall", "ring": false}
   - dmr: {"id": "tg21452", "name": "TG 21452", "number": 21452, "type": "GroupCall", "ring": false}
 channels:
-  - fm: {"id": "ch1", "name": "EA5IZO", "rxFrequency": "145.33750 MHz", "txFrequency": "144.73750 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "110.9 Hz"}, "openGD77": {"location": "IM98SI"}}
-  - fm: {"id": "ch2", "name": "ED5YAC", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JM08BU"}}
-  - fm: {"id": "ch3", "name": "ED5YAF", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM98PK"}}
-  - fm: {"id": "ch4", "name": "ED5YAI", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "77.0 Hz"}, "openGD77": {"location": "IM98RP"}}
-  - fm: {"id": "ch5", "name": "ED5ZAC", "rxFrequency": "145.68750 MHz", "txFrequency": "145.08750 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JM08BU"}}
-  - fm: {"id": "ch6", "name": "EA5VJM", "rxFrequency": "145.37000 MHz", "txFrequency": "144.77000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "77 Hz"}, "openGD77": {"location": "IM99GG"}}
-  - fm: {"id": "ch7", "name": "ED5YAA", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM88TP"}}
-  - fm: {"id": "ch8", "name": "ED5YAW", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "123.0 Hz"}, "openGD77": {"location": "IM88XR"}}
-  - fm: {"id": "ch9", "name": "ED7YAG", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM86OV"}}
-  - fm: {"id": "ch10", "name": "ED7YAH", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM87SF"}}
-  - fm: {"id": "ch11", "name": "ED7YAJ", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM86SU"}}
-  - fm: {"id": "ch12", "name": "ED1YAF", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN70OM"}}
-  - fm: {"id": "ch13", "name": "ED3YAJ", "rxFrequency": "145.60000 MHz", "txFrequency": "145.00000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JN11ES"}}
-  - fm: {"id": "ch14", "name": "ED3YAK", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JN11BJ"}}
-  - fm: {"id": "ch15", "name": "ED3YAL", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JN01WU"}}
-  - fm: {"id": "ch16", "name": "ED4YAR", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM79GA"}}
-  - fm: {"id": "ch17", "name": "ED4YAS", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "88.5 Hz"}, "openGD77": {"location": "IM68PL"}}
-  - fm: {"id": "ch18", "name": "ED4YAT", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM68SU"}}
-  - fm: {"id": "ch19", "name": "ED2YAA", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN83NC"}}
-  - fm: {"id": "ch20", "name": "ED2YAC", "rxFrequency": "145.60000 MHz", "txFrequency": "145.00000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN83RF"}}
-  - fm: {"id": "ch21", "name": "ED2YAD", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN83JE"}}
-  - fm: {"id": "ch22", "name": "ED2YAN", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN83OI"}}
-  - fm: {"id": "ch23", "name": "ED1YBT", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN82JG"}}
-  - fm: {"id": "ch24", "name": "ED1YAD", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN63CO"}}
-  - fm: {"id": "ch25", "name": "ED1YAE", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN53UK"}}
-  - fm: {"id": "ch26", "name": "ED1YAW", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN53PG"}}
-  - fm: {"id": "ch27", "name": "ED7YAA", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM76DT"}}
-  - fm: {"id": "ch28", "name": "ED4YAO", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "67.0 Hz"}, "openGD77": {"location": "IN60XA"}}
-  - fm: {"id": "ch29", "name": "ED4YAP", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM69TL"}}
-  - fm: {"id": "ch30", "name": "ED7YAC", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM77OX"}}
-  - fm: {"id": "ch31", "name": "ED4YAH", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM88JO"}}
-  - fm: {"id": "ch32", "name": "ED4YAI", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM79WA"}}
-  - fm: {"id": "ch33", "name": "ED4YAM", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM78WO"}}
-  - fm: {"id": "ch34", "name": "ED5YAH", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JN00AC"}}
-  - fm: {"id": "ch35", "name": "ED4YAZ", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM89NS"}}
-  - fm: {"id": "ch36", "name": "ED4YBA", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "67.0 Hz"}, "openGD77": {"location": "IN80WC"}}
-  - fm: {"id": "ch37", "name": "EA8EE", "rxFrequency": "145.38750 MHz", "txFrequency": "145.38750 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "77.0 Hz"}, "openGD77": {"location": "IL28DC"}}
-  - fm: {"id": "ch38", "name": "ED8YAA", "rxFrequency": "145.60000 MHz", "txFrequency": "145.00000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IL39FC"}}
-  - fm: {"id": "ch39", "name": "ED8YAD", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IL28GD"}}
-  - fm: {"id": "ch40", "name": "ED8YAE", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IL27FW"}}
-  - fm: {"id": "ch41", "name": "ED8YAF", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IL38BM"}}
-  - fm: {"id": "ch42", "name": "ED3YAF", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JN12BE"}}
-  - fm: {"id": "ch43", "name": "ED3YAP", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JN12LG"}}
-  - fm: {"id": "ch44", "name": "ED3YAZ", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JN12GA"}}
-  - fm: {"id": "ch45", "name": "ED3YBA", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JN12ED"}}
-  - fm: {"id": "ch46", "name": "ED7YAN", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "88.5 Hz"}, "openGD77": {"location": "IM87HB"}}
-  - fm: {"id": "ch47", "name": "ED7YAS", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM87ON"}}
-  - fm: {"id": "ch48", "name": "ED7YAK", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM67OV"}}
-  - fm: {"id": "ch49", "name": "ED2YAK", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN92RI"}}
-  - fm: {"id": "ch50", "name": "ED2YAM", "rxFrequency": "145.60000 MHz", "txFrequency": "145.00000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "88.5 Hz"}, "openGD77": {"location": "JN01EM"}}
-  - fm: {"id": "ch51", "name": "ED7YAT", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM87CP"}}
-  - fm: {"id": "ch52", "name": "ED3YAW", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JN02JA"}}
-  - fm: {"id": "ch53", "name": "ED3YAY", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JN01HO"}}
-  - fm: {"id": "ch54", "name": "ED1YAZ", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN72EU"}}
-  - fm: {"id": "ch55", "name": "ED1YBH", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN72CX"}}
-  - fm: {"id": "ch56", "name": "ED1YBO", "rxFrequency": "145.61250 MHz", "txFrequency": "145.01250 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN62RJ"}}
-  - fm: {"id": "ch57", "name": "ED1YAC", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "77.0 Hz"}, "openGD77": {"location": "IN92AD"}}
-  - fm: {"id": "ch58", "name": "ED1YAH", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN63FK"}}
-  - fm: {"id": "ch59", "name": "ED1YAI", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN62JR"}}
-  - fm: {"id": "ch60", "name": "ED1YAO", "rxFrequency": "145.60000 MHz", "txFrequency": "145.00000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN63GO"}}
-  - fm: {"id": "ch61", "name": "ED4YAC", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN80DK"}}
-  - fm: {"id": "ch62", "name": "ED4YAD", "rxFrequency": "145.60000 MHz", "txFrequency": "145.00000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN80CI"}}
-  - fm: {"id": "ch63", "name": "ED7YAD", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM76QO"}}
-  - fm: {"id": "ch64", "name": "ED7YAF", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM76JL"}}
-  - fm: {"id": "ch65", "name": "ED7YAO", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "82.5 Hz"}, "openGD77": {"location": "IM76RW"}}
-  - fm: {"id": "ch66", "name": "ED9YAA", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM85MH"}}
-  - fm: {"id": "ch67", "name": "ED5YAB", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM97MO"}}
-  - fm: {"id": "ch68", "name": "ED5YAK", "rxFrequency": "145.60000 MHz", "txFrequency": "145.00000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM97FU"}}
-  - fm: {"id": "ch69", "name": "ED5YAR", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM97NO"}}
-  - fm: {"id": "ch70", "name": "ED2YAR", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN92FQ"}}
-  - fm: {"id": "ch71", "name": "ED1YBB", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN73BJ"}}
-  - fm: {"id": "ch72", "name": "ED1YBC", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN63TI"}}
-  - fm: {"id": "ch73", "name": "ED1YBI", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN73JK"}}
-  - fm: {"id": "ch74", "name": "EA1URO", "rxFrequency": "439.75000 MHz", "txFrequency": "439.75000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "77.0 Hz"}, "openGD77": {"location": "IN62BH"}}
-  - fm: {"id": "ch75", "name": "ED1YBK", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "77.0 Hz"}, "openGD77": {"location": "IN62CI"}}
-  - fm: {"id": "ch76", "name": "ED1YBL", "rxFrequency": "438.75000 MHz", "txFrequency": "431.15000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "77.0 Hz"}, "openGD77": {"location": "IN62EI"}}
-  - fm: {"id": "ch77", "name": "ED1YBY", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "77.0 Hz"}, "openGD77": {"location": "IN62IG"}}
-  - fm: {"id": "ch78", "name": "ED1YAN", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN71QX"}}
-  - fm: {"id": "ch79", "name": "ED1YCB", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN72SU"}}
-  - fm: {"id": "ch80", "name": "ED6YAA", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JM19HO"}}
-  - fm: {"id": "ch81", "name": "ED6YAB", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JM19KM"}}
-  - fm: {"id": "ch82", "name": "ED6YAC", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "88.5 Hz"}, "openGD77": {"location": "JM19ON"}}
-  - fm: {"id": "ch83", "name": "ED6YAD", "rxFrequency": "145.60000 MHz", "txFrequency": "145.00000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JM29BX"}}
-  - fm: {"id": "ch84", "name": "ED6YAE", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JM08PV"}}
-  - fm: {"id": "ch85", "name": "ED6YAF", "rxFrequency": "145.71250 MHz", "txFrequency": "145.11250 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JM19JR"}}
-  - fm: {"id": "ch86", "name": "ED6YAG", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "88.5 Hz"}, "openGD77": {"location": "JM19ON"}}
-  - fm: {"id": "ch87", "name": "ED6ZAC", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JM19IR"}}
-  - fm: {"id": "ch88", "name": "EA1HTW", "rxFrequency": "430.97500 MHz", "txFrequency": "430.97500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "67 Hz"}, "openGD77": {"location": "IN52SQ"}}
-  - fm: {"id": "ch89", "name": "EA1HTW", "rxFrequency": "430.92500 MHz", "txFrequency": "430.92500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "69.3 Hz"}, "openGD77": {"location": "IN52SQ"}}
-  - fm: {"id": "ch90", "name": "EA1RKE", "rxFrequency": "430.95000 MHz", "txFrequency": "430.95000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "67.0 Hz"}, "openGD77": {"location": "IN52SQ"}}
-  - fm: {"id": "ch91", "name": "ED1YAG", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN52QQ"}}
-  - fm: {"id": "ch92", "name": "ED1YBG", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "88.5 Hz"}, "openGD77": {"location": "IN52PC"}}
-  - fm: {"id": "ch93", "name": "ED1YBW", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN52PH"}}
-  - fm: {"id": "ch94", "name": "ED1YBX", "rxFrequency": "145.60000 MHz", "txFrequency": "145.00000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN52UP"}}
-  - fm: {"id": "ch95", "name": "ED1YAM", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN83BL"}}
-  - fm: {"id": "ch96", "name": "ED1YAQ", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN73TA"}}
-  - fm: {"id": "ch97", "name": "ED1YBN", "rxFrequency": "145.61250 MHz", "txFrequency": "145.01250 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN73WG"}}
-  - fm: {"id": "ch98", "name": "ED1YBZ", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN60VM"}}
-  - fm: {"id": "ch99", "name": "ED7YAP", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM77AJ"}}
-  - fm: {"id": "ch100", "name": "ED7YAQ", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM77EU"}}
-  - fm: {"id": "ch101", "name": "ED1YBJ", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN70WW"}}
-  - fm: {"id": "ch102", "name": "ED4YAE", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "97.4 Hz"}, "openGD77": {"location": "IN70WR"}}
-  - fm: {"id": "ch103", "name": "ED1YBM", "rxFrequency": "145.60000 MHz", "txFrequency": "145.00000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN81UW"}}
-  - fm: {"id": "ch104", "name": "ED2YAG", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN93AH"}}
-  - fm: {"id": "ch105", "name": "ED2ZAB", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN93CH"}}
-  - fm: {"id": "ch106", "name": "ED3YAB", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "88.5 Hz"}, "openGD77": {"location": "JN01RI"}}
-  - fm: {"id": "ch107", "name": "ED3YAH", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JN00ET"}}
-  - fm: {"id": "ch108", "name": "ED2YAL", "rxFrequency": "145.60000 MHz", "txFrequency": "145.00000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN90LC"}}
-  - fm: {"id": "ch109", "name": "ED8YAC", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IL07XR"}}
-  - fm: {"id": "ch110", "name": "ED8YAG", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IL18UM"}}
-  - fm: {"id": "ch111", "name": "ED8YAH", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IL18CP"}}
-  - fm: {"id": "ch112", "name": "ED8YAI", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IL18JC"}}
-  - fm: {"id": "ch113", "name": "ED4YAV", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN70PD"}}
-  - fm: {"id": "ch114", "name": "ED4YAY", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM79XV"}}
-  - fm: {"id": "ch115", "name": "ED5YAN", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM98WX"}}
-  - fm: {"id": "ch116", "name": "ED5YAO", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM98RX"}}
-  - fm: {"id": "ch117", "name": "ED5YAP", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM99TQ"}}
-  - fm: {"id": "ch118", "name": "ED5YAQ", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM99NJ"}}
-  - fm: {"id": "ch119", "name": "ED1YBU", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN71PP"}}
-  - fm: {"id": "ch120", "name": "ED1YAB", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "77.0 Hz"}, "openGD77": {"location": "IN82PO"}}
-  - fm: {"id": "ch121", "name": "ED2YAP", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN82QU"}}
-  - fm: {"id": "ch122", "name": "EA2BKH", "rxFrequency": "431.00000 MHz", "txFrequency": "431.00000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "88.5 Hz"}, "openGD77": {"location": "IN91NQ"}}
-  - fm: {"id": "ch123", "name": "EA2BKH", "rxFrequency": "145.33700 MHz", "txFrequency": "144.73700 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": {"ctcss": "88.5 Hz"}, "openGD77": {"location": "IN91NQ"}}
-  - fm: {"id": "ch124", "name": "ED2YAH", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN91SR"}}
-  - fm: {"id": "ch125", "name": "ED2YAI", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN91GJ"}}
-  - fm: {"id": "ch126", "name": "ED2YAJ", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN91NP"}}
-  - fm: {"id": "ch127", "name": "ED1YAL", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": true, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN71CL"}}
+  - fm: {"id": "ch1", "name": "EA5IZO", "rxFrequency": "145.33750 MHz", "txFrequency": "144.73750 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": {"ctcss": "110.9 Hz"}, "openGD77": {"location": "IM98SI"}}
+  - fm: {"id": "ch2", "name": "ED5YAC", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JM08BU"}}
+  - fm: {"id": "ch3", "name": "ED5YAF", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM98PK"}}
+  - fm: {"id": "ch4", "name": "ED5YAI", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": {"ctcss": "77.0 Hz"}, "openGD77": {"location": "IM98RP"}}
+  - fm: {"id": "ch5", "name": "ED5ZAC", "rxFrequency": "145.68750 MHz", "txFrequency": "145.08750 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JM08BU"}}
+  - fm: {"id": "ch6", "name": "EA5VJM", "rxFrequency": "145.37000 MHz", "txFrequency": "144.77000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": {"ctcss": "77 Hz"}, "openGD77": {"location": "IM99GG"}}
+  - fm: {"id": "ch7", "name": "ED5YAA", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM88TP"}}
+  - fm: {"id": "ch8", "name": "ED5YAW", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": {"ctcss": "123.0 Hz"}, "openGD77": {"location": "IM88XR"}}
+  - fm: {"id": "ch9", "name": "ED7YAG", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM86OV"}}
+  - fm: {"id": "ch10", "name": "ED7YAH", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM87SF"}}
+  - fm: {"id": "ch11", "name": "ED7YAJ", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM86SU"}}
+  - fm: {"id": "ch12", "name": "ED1YAF", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN70OM"}}
+  - fm: {"id": "ch13", "name": "ED3YAJ", "rxFrequency": "145.60000 MHz", "txFrequency": "145.00000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JN11ES"}}
+  - fm: {"id": "ch14", "name": "ED3YAK", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JN11BJ"}}
+  - fm: {"id": "ch15", "name": "ED3YAL", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JN01WU"}}
+  - fm: {"id": "ch16", "name": "ED4YAR", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM79GA"}}
+  - fm: {"id": "ch17", "name": "ED4YAS", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": {"ctcss": "88.5 Hz"}, "openGD77": {"location": "IM68PL"}}
+  - fm: {"id": "ch18", "name": "ED4YAT", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM68SU"}}
+  - fm: {"id": "ch19", "name": "ED2YAA", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN83NC"}}
+  - fm: {"id": "ch20", "name": "ED2YAC", "rxFrequency": "145.60000 MHz", "txFrequency": "145.00000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN83RF"}}
+  - fm: {"id": "ch21", "name": "ED2YAD", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN83JE"}}
+  - fm: {"id": "ch22", "name": "ED2YAN", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN83OI"}}
+  - fm: {"id": "ch23", "name": "ED1YBT", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN82JG"}}
+  - fm: {"id": "ch24", "name": "ED1YAD", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN63CO"}}
+  - fm: {"id": "ch25", "name": "ED1YAE", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN53UK"}}
+  - fm: {"id": "ch26", "name": "ED1YAW", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN53PG"}}
+  - fm: {"id": "ch27", "name": "ED7YAA", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM76DT"}}
+  - fm: {"id": "ch28", "name": "ED4YAO", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": {"ctcss": "67.0 Hz"}, "openGD77": {"location": "IN60XA"}}
+  - fm: {"id": "ch29", "name": "ED4YAP", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM69TL"}}
+  - fm: {"id": "ch30", "name": "ED7YAC", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM77OX"}}
+  - fm: {"id": "ch31", "name": "ED4YAH", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM88JO"}}
+  - fm: {"id": "ch32", "name": "ED4YAI", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM79WA"}}
+  - fm: {"id": "ch33", "name": "ED4YAM", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM78WO"}}
+  - fm: {"id": "ch34", "name": "ED5YAH", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JN00AC"}}
+  - fm: {"id": "ch35", "name": "ED4YAZ", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM89NS"}}
+  - fm: {"id": "ch36", "name": "ED4YBA", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": {"ctcss": "67.0 Hz"}, "openGD77": {"location": "IN80WC"}}
+  - fm: {"id": "ch37", "name": "EA8EE", "rxFrequency": "145.38750 MHz", "txFrequency": "145.38750 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": {"ctcss": "77.0 Hz"}, "openGD77": {"location": "IL28DC"}}
+  - fm: {"id": "ch38", "name": "ED8YAA", "rxFrequency": "145.60000 MHz", "txFrequency": "145.00000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IL39FC"}}
+  - fm: {"id": "ch39", "name": "ED8YAD", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IL28GD"}}
+  - fm: {"id": "ch40", "name": "ED8YAE", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IL27FW"}}
+  - fm: {"id": "ch41", "name": "ED8YAF", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IL38BM"}}
+  - fm: {"id": "ch42", "name": "ED3YAF", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JN12BE"}}
+  - fm: {"id": "ch43", "name": "ED3YAP", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JN12LG"}}
+  - fm: {"id": "ch44", "name": "ED3YAZ", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JN12GA"}}
+  - fm: {"id": "ch45", "name": "ED3YBA", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JN12ED"}}
+  - fm: {"id": "ch46", "name": "ED7YAN", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": {"ctcss": "88.5 Hz"}, "openGD77": {"location": "IM87HB"}}
+  - fm: {"id": "ch47", "name": "ED7YAS", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM87ON"}}
+  - fm: {"id": "ch48", "name": "ED7YAK", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM67OV"}}
+  - fm: {"id": "ch49", "name": "ED2YAK", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN92RI"}}
+  - fm: {"id": "ch50", "name": "ED2YAM", "rxFrequency": "145.60000 MHz", "txFrequency": "145.00000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": {"ctcss": "88.5 Hz"}, "openGD77": {"location": "JN01EM"}}
+  - fm: {"id": "ch51", "name": "ED7YAT", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM87CP"}}
+  - fm: {"id": "ch52", "name": "ED3YAW", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JN02JA"}}
+  - fm: {"id": "ch53", "name": "ED3YAY", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JN01HO"}}
+  - fm: {"id": "ch54", "name": "ED1YAZ", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN72EU"}}
+  - fm: {"id": "ch55", "name": "ED1YBH", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN72CX"}}
+  - fm: {"id": "ch56", "name": "ED1YBO", "rxFrequency": "145.61250 MHz", "txFrequency": "145.01250 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN62RJ"}}
+  - fm: {"id": "ch57", "name": "ED1YAC", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": {"ctcss": "77.0 Hz"}, "openGD77": {"location": "IN92AD"}}
+  - fm: {"id": "ch58", "name": "ED1YAH", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN63FK"}}
+  - fm: {"id": "ch59", "name": "ED1YAI", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN62JR"}}
+  - fm: {"id": "ch60", "name": "ED1YAO", "rxFrequency": "145.60000 MHz", "txFrequency": "145.00000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN63GO"}}
+  - fm: {"id": "ch61", "name": "ED4YAC", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN80DK"}}
+  - fm: {"id": "ch62", "name": "ED4YAD", "rxFrequency": "145.60000 MHz", "txFrequency": "145.00000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN80CI"}}
+  - fm: {"id": "ch63", "name": "ED7YAD", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM76QO"}}
+  - fm: {"id": "ch64", "name": "ED7YAF", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM76JL"}}
+  - fm: {"id": "ch65", "name": "ED7YAO", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": {"ctcss": "82.5 Hz"}, "openGD77": {"location": "IM76RW"}}
+  - fm: {"id": "ch66", "name": "ED9YAA", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM85MH"}}
+  - fm: {"id": "ch67", "name": "ED5YAB", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM97MO"}}
+  - fm: {"id": "ch68", "name": "ED5YAK", "rxFrequency": "145.60000 MHz", "txFrequency": "145.00000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM97FU"}}
+  - fm: {"id": "ch69", "name": "ED5YAR", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM97NO"}}
+  - fm: {"id": "ch70", "name": "ED2YAR", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN92FQ"}}
+  - fm: {"id": "ch71", "name": "ED1YBB", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN73BJ"}}
+  - fm: {"id": "ch72", "name": "ED1YBC", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN63TI"}}
+  - fm: {"id": "ch73", "name": "ED1YBI", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN73JK"}}
+  - fm: {"id": "ch74", "name": "EA1URO", "rxFrequency": "439.75000 MHz", "txFrequency": "439.75000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": {"ctcss": "77.0 Hz"}, "openGD77": {"location": "IN62BH"}}
+  - fm: {"id": "ch75", "name": "ED1YBK", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": {"ctcss": "77.0 Hz"}, "openGD77": {"location": "IN62CI"}}
+  - fm: {"id": "ch76", "name": "ED1YBL", "rxFrequency": "438.75000 MHz", "txFrequency": "431.15000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": {"ctcss": "77.0 Hz"}, "openGD77": {"location": "IN62EI"}}
+  - fm: {"id": "ch77", "name": "ED1YBY", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": {"ctcss": "77.0 Hz"}, "openGD77": {"location": "IN62IG"}}
+  - fm: {"id": "ch78", "name": "ED1YAN", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN71QX"}}
+  - fm: {"id": "ch79", "name": "ED1YCB", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN72SU"}}
+  - fm: {"id": "ch80", "name": "ED6YAA", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JM19HO"}}
+  - fm: {"id": "ch81", "name": "ED6YAB", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JM19KM"}}
+  - fm: {"id": "ch82", "name": "ED6YAC", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": {"ctcss": "88.5 Hz"}, "openGD77": {"location": "JM19ON"}}
+  - fm: {"id": "ch83", "name": "ED6YAD", "rxFrequency": "145.60000 MHz", "txFrequency": "145.00000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JM29BX"}}
+  - fm: {"id": "ch84", "name": "ED6YAE", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JM08PV"}}
+  - fm: {"id": "ch85", "name": "ED6YAF", "rxFrequency": "145.71250 MHz", "txFrequency": "145.11250 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JM19JR"}}
+  - fm: {"id": "ch86", "name": "ED6YAG", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": {"ctcss": "88.5 Hz"}, "openGD77": {"location": "JM19ON"}}
+  - fm: {"id": "ch87", "name": "ED6ZAC", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JM19IR"}}
+  - fm: {"id": "ch88", "name": "EA1HTW", "rxFrequency": "430.97500 MHz", "txFrequency": "430.97500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": {"ctcss": "67 Hz"}, "openGD77": {"location": "IN52SQ"}}
+  - fm: {"id": "ch89", "name": "EA1HTW", "rxFrequency": "430.92500 MHz", "txFrequency": "430.92500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": {"ctcss": "69.3 Hz"}, "openGD77": {"location": "IN52SQ"}}
+  - fm: {"id": "ch90", "name": "EA1RKE", "rxFrequency": "430.95000 MHz", "txFrequency": "430.95000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": {"ctcss": "67.0 Hz"}, "openGD77": {"location": "IN52SQ"}}
+  - fm: {"id": "ch91", "name": "ED1YAG", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN52QQ"}}
+  - fm: {"id": "ch92", "name": "ED1YBG", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": {"ctcss": "88.5 Hz"}, "openGD77": {"location": "IN52PC"}}
+  - fm: {"id": "ch93", "name": "ED1YBW", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN52PH"}}
+  - fm: {"id": "ch94", "name": "ED1YBX", "rxFrequency": "145.60000 MHz", "txFrequency": "145.00000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN52UP"}}
+  - fm: {"id": "ch95", "name": "ED1YAM", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN83BL"}}
+  - fm: {"id": "ch96", "name": "ED1YAQ", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN73TA"}}
+  - fm: {"id": "ch97", "name": "ED1YBN", "rxFrequency": "145.61250 MHz", "txFrequency": "145.01250 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN73WG"}}
+  - fm: {"id": "ch98", "name": "ED1YBZ", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN60VM"}}
+  - fm: {"id": "ch99", "name": "ED7YAP", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM77AJ"}}
+  - fm: {"id": "ch100", "name": "ED7YAQ", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM77EU"}}
+  - fm: {"id": "ch101", "name": "ED1YBJ", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN70WW"}}
+  - fm: {"id": "ch102", "name": "ED4YAE", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": {"ctcss": "97.4 Hz"}, "openGD77": {"location": "IN70WR"}}
+  - fm: {"id": "ch103", "name": "ED1YBM", "rxFrequency": "145.60000 MHz", "txFrequency": "145.00000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN81UW"}}
+  - fm: {"id": "ch104", "name": "ED2YAG", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN93AH"}}
+  - fm: {"id": "ch105", "name": "ED2ZAB", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN93CH"}}
+  - fm: {"id": "ch106", "name": "ED3YAB", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": {"ctcss": "88.5 Hz"}, "openGD77": {"location": "JN01RI"}}
+  - fm: {"id": "ch107", "name": "ED3YAH", "rxFrequency": "145.67500 MHz", "txFrequency": "145.07500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "JN00ET"}}
+  - fm: {"id": "ch108", "name": "ED2YAL", "rxFrequency": "145.60000 MHz", "txFrequency": "145.00000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN90LC"}}
+  - fm: {"id": "ch109", "name": "ED8YAC", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IL07XR"}}
+  - fm: {"id": "ch110", "name": "ED8YAG", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IL18UM"}}
+  - fm: {"id": "ch111", "name": "ED8YAH", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IL18CP"}}
+  - fm: {"id": "ch112", "name": "ED8YAI", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IL18JC"}}
+  - fm: {"id": "ch113", "name": "ED4YAV", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN70PD"}}
+  - fm: {"id": "ch114", "name": "ED4YAY", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM79XV"}}
+  - fm: {"id": "ch115", "name": "ED5YAN", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM98WX"}}
+  - fm: {"id": "ch116", "name": "ED5YAO", "rxFrequency": "145.75000 MHz", "txFrequency": "145.15000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM98RX"}}
+  - fm: {"id": "ch117", "name": "ED5YAP", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM99TQ"}}
+  - fm: {"id": "ch118", "name": "ED5YAQ", "rxFrequency": "145.77500 MHz", "txFrequency": "145.17500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IM99NJ"}}
+  - fm: {"id": "ch119", "name": "ED1YBU", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN71PP"}}
+  - fm: {"id": "ch120", "name": "ED1YAB", "rxFrequency": "145.72500 MHz", "txFrequency": "145.12500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": {"ctcss": "77.0 Hz"}, "openGD77": {"location": "IN82PO"}}
+  - fm: {"id": "ch121", "name": "ED2YAP", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN82QU"}}
+  - fm: {"id": "ch122", "name": "EA2BKH", "rxFrequency": "431.00000 MHz", "txFrequency": "431.00000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": {"ctcss": "88.5 Hz"}, "openGD77": {"location": "IN91NQ"}}
+  - fm: {"id": "ch123", "name": "EA2BKH", "rxFrequency": "145.33700 MHz", "txFrequency": "144.73700 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": {"ctcss": "88.5 Hz"}, "openGD77": {"location": "IN91NQ"}}
+  - fm: {"id": "ch124", "name": "ED2YAH", "rxFrequency": "145.70000 MHz", "txFrequency": "145.10000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN91SR"}}
+  - fm: {"id": "ch125", "name": "ED2YAI", "rxFrequency": "145.62500 MHz", "txFrequency": "145.02500 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN91GJ"}}
+  - fm: {"id": "ch126", "name": "ED2YAJ", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN91NP"}}
+  - fm: {"id": "ch127", "name": "ED1YAL", "rxFrequency": "145.65000 MHz", "txFrequency": "145.05000 MHz", "rxOnly": false, "bandwidth": "Narrow", "txTone": null, "openGD77": {"location": "IN71CL"}}
   - fm: {"id": "ch128", "name": "ES-0001 TWR", "rxFrequency": "118.550000 MHz", "txFrequency": "118.550000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
   - fm: {"id": "ch129", "name": "ES-0001 APP", "rxFrequency": "128.500000 MHz", "txFrequency": "128.500000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
   - fm: {"id": "ch130", "name": "ES-0001 RDO", "rxFrequency": "123.325000 MHz", "txFrequency": "123.325000 MHz", "rxOnly": true, "bandwidth": "Narrow"}
@@ -425,8 +425,8 @@ channels:
   - fm: {"id": "ch359", "name": "PMR 14", "rxFrequency": "446.168750 MHz", "txFrequency": "446.168750 MHz", "rxOnly": true, "bandwidth": "Narrow"}
   - fm: {"id": "ch360", "name": "PMR 15", "rxFrequency": "446.181250 MHz", "txFrequency": "446.181250 MHz", "rxOnly": true, "bandwidth": "Narrow"}
   - fm: {"id": "ch361", "name": "PMR 16", "rxFrequency": "446.193750 MHz", "txFrequency": "446.193750 MHz", "rxOnly": true, "bandwidth": "Narrow"}
-  - dmr: {"id": "ch362", "name": "ED5ZAN S1", "rxFrequency": "438.250000 MHz", "txFrequency": "430.650000 MHz", "rxOnly": true, "colorCode": 1, "timeSlot": "TS1", "contact": "tg214", "openGD77": {"location": "IM97FU"}}
-  - dmr: {"id": "ch363", "name": "ED5ZAN S2", "rxFrequency": "438.250000 MHz", "txFrequency": "430.650000 MHz", "rxOnly": true, "colorCode": 1, "timeSlot": "TS2", "contact": "tg21430", "openGD77": {"location": "IM97FU"}}
+  - dmr: {"id": "ch362", "name": "ED5ZAN S1", "rxFrequency": "438.250000 MHz", "txFrequency": "430.650000 MHz", "rxOnly": false, "colorCode": 1, "timeSlot": "TS1", "contact": "tg214", "openGD77": {"location": "IM97FU"}}
+  - dmr: {"id": "ch363", "name": "ED5ZAN S2", "rxFrequency": "438.250000 MHz", "txFrequency": "430.650000 MHz", "rxOnly": false, "colorCode": 1, "timeSlot": "TS2", "contact": "tg21430", "openGD77": {"location": "IM97FU"}}
 zones:
   - {"id": "zone1", "name": "EA5 FM", "A": ["ch1", "ch2", "ch3", "ch4", "ch5", "ch6", "ch7", "ch8", "ch34", "ch67", "ch68", "ch69", "ch115", "ch116", "ch117", "ch118"], "B": []}
   - {"id": "zone2", "name": "EA7 FM", "A": ["ch9", "ch10", "ch11", "ch27", "ch30", "ch46", "ch47", "ch48", "ch51", "ch63", "ch64", "ch65", "ch99", "ch100"], "B": []}

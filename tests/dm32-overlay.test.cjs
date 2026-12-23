@@ -11,8 +11,8 @@ const OVERLAY = path.join(ROOT, "firmware/dm32/overlay");
 const SOURCE_ZIP = path.join(ROOT, "firmware/dm32/satellite-20261208/BricoHams-DM32UV-satellite-source.zip");
 const ZIP_PREFIX = "BricoHams-DM32UV-satellite-source/";
 // Overlay files changed on purpose since the 2026-12-08 build (RAD-11); the rest stay byte for byte.
-const CHANGED = new Set(["README.md", "tools/build_dm32_open25.py", "tools/brand_radiofoundry.py", "tools/install_radiofoundry_sstv.py", "tools/install_radiofoundry_snake.py",
-  "radiofoundry/brico_sstv.h", "radiofoundry/brico_sstv_capture.c", "radiofoundry/ui_brico_sstv.c"]);
+const CHANGED = new Set(["README.md", "codeplugs/BricoHams-DM32-Espana.yaml", "tools/build_dm32_open25.py", "tools/brand_radiofoundry.py", "tools/install_radiofoundry_sstv.py", "tools/install_radiofoundry_snake.py", "tools/install_radiofoundry_apps.py",
+  "radiofoundry/brico_sstv.h", "radiofoundry/brico_sstv_capture.c", "radiofoundry/ui_brico_sstv.c", "radiofoundry/ui_snake.c", "radiofoundry/ui_brico_extra.c"]);
 
 // Entries of a plain zip (stored or deflated, no zip64), read from its central directory.
 function zipEntries(file) {
@@ -52,6 +52,18 @@ test("overlay matches the published satellite source", () => {
     assert.ok(fs.existsSync(local), `missing ${local}`);
     if (CHANGED.has(name.slice(ZIP_PREFIX.length))) continue;
     assert.ok(fs.readFileSync(local).equals(data), `differs: ${name}`);
+  }
+});
+
+// Repeaters are there to be worked; the air band and PMR446 (not for this radio) stay receive only.
+test("Spain codeplug: TX on 2 m and 70 cm only", () => {
+  const text = fs.readFileSync(path.join(OVERLAY, "codeplugs/BricoHams-DM32-Espana.yaml"), "utf8");
+  assert.equal(text, fs.readFileSync(path.join(ROOT, "data/dm32/BricoHams-DM32-Espana.yaml"), "utf8"));
+  const channels = [...text.matchAll(/^  - (?:fm|dmr): (\{"id": "ch.*\})\r?$/gm)].map(m => JSON.parse(m[1]));
+  assert.equal(channels.length, 363);
+  for (const c of channels) {
+    const tx = parseFloat(c.txFrequency);
+    assert.equal(c.rxOnly, !((tx >= 144 && tx <= 146) || (tx >= 430 && tx <= 440)), c.name);
   }
 });
 

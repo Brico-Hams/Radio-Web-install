@@ -56,10 +56,14 @@ def install(root):
     replace("ui_snake.c", "static bool key(const input_event_t *ev)\n{",
             "static bool key(const input_event_t *ev)\n{\n"
             "\tif (ui_frame()->arg != 0)\n\t\treturn ui_brico_extra_key(ev);")
-    replace("ui_snake.c", "static void draw(void)\n{", "static void draw(void)\n{\n"
+    replace("ui_snake.c", "static void board(void)\n{", "static void board(void)\n{\n"
             "\tif (ui_frame()->arg != 0) {\n\t\tui_brico_extra_draw();\n\t\treturn;\n\t}")
     replace("ui_snake.c", 'static const char *hint(void) { return "OK Play   Back Exit"; }',
             'static const char *hint(void) { return ui_frame()->arg == 0 ? "OK Play   Back Exit" : "Back Exit"; }')
+    replace("ui_snake.c", 'static const char *title(void) { return "Snake"; }',
+            'static const char *title(void)\n{\n'
+            '\tstatic const char *const titles[] = { "Snake", "Resistor", "Plasma", "Cube3D", "SSTV", "PSK31" };\n'
+            '\treturn titles[ui_frame()->arg < 6 ? ui_frame()->arg : 0];\n}')
     module = Path(__file__).resolve().parents[1] / "radiofoundry/ui_brico_extra.c"
     updates[root / "core/ui/ui_brico_extra.c"] = module.read_text(encoding="utf-8")
     for path, source in updates.items():

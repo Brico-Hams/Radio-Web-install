@@ -64,7 +64,7 @@ void ui_brico_sstv_tick(bool visible)
 
 void ui_brico_sstv_draw(void)
 {
-	const int y = ui_layout.strip_h + 5;
+	const int y = ui_brico_top;
 	const brico_sstv_t *frame = received ? brico_sstv_image(generation) : 0;
 	gfx_text(ui_layout.tiny, 14, y, "SSTV Robot 36", ui_col.fg);
 	if (!frame) {

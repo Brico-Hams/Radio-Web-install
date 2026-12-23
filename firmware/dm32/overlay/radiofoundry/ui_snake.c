@@ -4,6 +4,7 @@
 #if CONFIG_BRICO_SNAKE
 #include "ui_nav.h"
 #include "gfx.h"
+#include "ui_screens.h"
 #include "fmt.h"
 
 enum { COLS = 12, ROWS = 8, CELLS = COLS * ROWS, STEP_MS = 230 };
@@ -99,9 +100,9 @@ static bool key(const input_event_t *ev)
 	return true;
 }
 
-static void draw(void)
+static void board(void)
 {
-	const int top = ui_layout.strip_h;
+	const int top = ui_brico_top;
 	const int available = ui_layout.hint_y - top - 2 * ui_layout.tiny->h - 8;
 	int size = (gfx_width() - 24) / COLS;
 	if (size > available / ROWS)
@@ -132,6 +133,19 @@ static void draw(void)
 
 static const char *hint(void) { return "OK Play   Back Exit"; }
 static const char *title(void) { return "Snake"; }
+
+int ui_brico_top;
+
+// Every frame starts from an empty screen: the frame buffer still holds the last one (the Tools list, or the cube's
+// previous turn), and its 16 colors are only given back by the clear
+static void draw(void)
+{
+	gfx_clear(ui_col.bg);
+	ui_brico_top = ui_draw_top(ui_view(), &ui_st, title(), NULL) + 3;
+	board();
+	ui_draw_bottom(&ui_st, hint());
+	ui_draw_banner(&ui_st);
+}
 
 const ui_scr_def_t ui_snake_screen = {
 	.name = "snake", .flags = SF_HINT_FN, .hint_fn = hint, .title = title,

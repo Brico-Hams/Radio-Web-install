@@ -38,7 +38,7 @@ def install(root: Path) -> None:
             "#if CONFIG_BRICO_SNAKE\n\tSCR_BRICO_SNAKE,\n#endif\n\tSCR_COUNT")
     replace("core/ui/ui_nav.h", "extern const ui_scr_def_t *const ui_scr[SCR_COUNT];",
             "#if CONFIG_BRICO_SNAKE\nextern const ui_scr_def_t ui_snake_screen;\n"
-            "void ui_snake_tick(uint32_t now);\n#endif\n\nextern const ui_scr_def_t *const ui_scr[SCR_COUNT];")
+            "void ui_snake_tick(uint32_t now);\nextern int ui_brico_top;\t// where an app's own drawing starts\n#endif\n\nextern const ui_scr_def_t *const ui_scr[SCR_COUNT];")
     app = "core/ui/ui_app.c"
     replace(app, "// Lock or unlock the keys;",
             "static void update_ptt_block(void)\n{\n\tbool blocked = ui_st.locked && !ui_st.ptt_locked;\n"
