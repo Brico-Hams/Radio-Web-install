@@ -10,9 +10,14 @@ const { createIcomSim } = require("./helpers/icom-sim.cjs");
 const hex = bytes => Buffer.from(bytes).toString("hex");
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+// A failed assertion must not leave a socket open: it would keep the whole file from ending.
+const cleanups = [];
+test.afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) await cleanup(); });
+
 async function setup(simOptions = {}, brokerOptions = {}) {
   const sim = createIcomSim({ address: 0x98, values: { "0026": "0100", "0028": "00" }, ...simOptions });
   const broker = createBroker({ transport: sim.transport, address: 0x98, ...brokerOptions });
+  cleanups.push(() => broker.close());
   const port = await broker.listen(0);
   return { sim, broker, port };
 }
@@ -21,6 +26,7 @@ async function setup(simOptions = {}, brokerOptions = {}) {
 async function hamlib(port) {
   const socket = net.connect(port, "127.0.0.1");
   await new Promise((resolve, reject) => { socket.once("connect", resolve); socket.once("error", reject); });
+  cleanups.push(() => socket.destroy());
   const frames = [];
   const waiters = [];
   socket.on("data", createFrameReader(bytes => { frames.push(hex(bytes)); while (waiters.length) waiters.shift()(); }));
@@ -80,11 +86,12 @@ test("broadcast during a settings transaction reaches hamlib and is not taken as
 });
 
 test("TX end jumps ahead of queued settings frames", async () => {
-  const { sim, broker, port } = await setup();
-  sim.opts.delayMs = 30;
+  const { sim, broker, port } = await setup({}, { timeoutMs: 5000 });
   const client = await hamlib(port);
+  // Only the first reply is slow, so the TX end reaches the broker while that read is still in flight on a busy PC too.
+  sim.opts.delayMs = 500;
   const reads = [0, 1, 2].map(() => broker.transact(Buffer.from([0x1a, 0x05, 0x00, 0x26])));
-  await wait(5);
+  sim.opts.delayMs = 0;
   client.send([0x1c, 0x00, 0x00]);
   await Promise.all(reads);
   await client.next();
