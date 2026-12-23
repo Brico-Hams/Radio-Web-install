@@ -3,7 +3,7 @@
 Archivos generados por `npm run templates:build` (sin red) a partir de `data/channel-templates/<CC>.json`. No editar a mano.
 
 - Radios: RadiCodex (`radicodex`, .csv); Radtel RT-950 Pro (`rt950pro`, .csv); Quansheng UV-K5 V3 (`uvk5v3`, .csv); AnyTone AT-D878 (`d878`, .json); Yaesu FTX-1 (`ftx1`, .csv).
-- Paises con datos: 46 de 80. Archivos: 230. Generado: 2026-11-29T13:40:44.733Z.
+- Paises con datos: 47 de 89. Archivos: 235. Generado: 2026-12-23T11:44:34.737Z.
 - Ruta: `templates/repeaters/<radio>/<CC>.<ext>`. `index.json` lista cada archivo con canales, descartados y SHA-256 (`path` es relativo a esta carpeta).
 
 ## Formato
@@ -45,11 +45,19 @@ Los repetidores son canales de solo recepcion: el TX queda bloqueado y la entrad
 - SK Eslovaquia: HearHam no publica repetidores FM operativos utilizables para este pais.
 - UA Ucrania: HearHam no publica repetidores FM operativos utilizables para este pais.
 - VA Ciudad del Vaticano: HearHam no publica repetidores FM operativos utilizables para este pais.
+- AM Armenia: HearHam no publica repetidores FM operativos utilizables para este pais.
+- AZ Azerbaiyán: HearHam no publica repetidores FM operativos utilizables para este pais.
+- FO Islas Feroe: HearHam no publica repetidores FM operativos utilizables para este pais.
+- GE Georgia: HearHam no publica repetidores FM operativos utilizables para este pais.
+- GI Gibraltar: HearHam no publica repetidores FM operativos utilizables para este pais.
+- JE Jersey: HearHam no publica repetidores FM operativos utilizables para este pais.
+- TR Turquía: HearHam no publica repetidores FM operativos utilizables para este pais.
 - CR Costa Rica: HearHam no publica repetidores FM operativos utilizables para este pais.
 - SV El Salvador: HearHam no publica repetidores FM operativos utilizables para este pais.
 - GT Guatemala: HearHam no publica repetidores FM operativos utilizables para este pais.
 - NI Nicaragua: HearHam no publica repetidores FM operativos utilizables para este pais.
 - BS Bahamas: HearHam no publica repetidores FM operativos utilizables para este pais.
+- BB Barbados: HearHam no publica repetidores FM operativos utilizables para este pais.
 - CU Cuba: HearHam no publica repetidores FM operativos utilizables para este pais.
 - GD Granada: HearHam no publica repetidores FM operativos utilizables para este pais.
 - HT Haití: HearHam no publica repetidores FM operativos utilizables para este pais.

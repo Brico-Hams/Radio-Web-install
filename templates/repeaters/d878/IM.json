@@ -1,0 +1,69 @@
+{
+  "format": "bricohams-anytone-project",
+  "version": 1,
+  "profile": "D878",
+  "airband": false,
+  "fmBroadcast": false,
+  "channels": [
+    {
+      "name": "GB3GD",
+      "rx": "145.62500",
+      "tx": "145.02500",
+      "mode": "FM",
+      "colorCode": 0,
+      "timeslot": 1,
+      "talkgroup": 0,
+      "bandwidth": "pending",
+      "broadcastOnly": false,
+      "rxOnly": true,
+      "source": "https://hearham.com/repeaters/14182",
+      "zone": "Isle of Man",
+      "notes": "RX only; nominal TX and published tone are reference information, not enabled. Verify local activity, restrictions and licence."
+    },
+    {
+      "name": "GB3IM-S",
+      "rx": "433.12500",
+      "tx": "434.72500",
+      "mode": "FM",
+      "colorCode": 0,
+      "timeslot": 1,
+      "talkgroup": 0,
+      "bandwidth": "pending",
+      "broadcastOnly": false,
+      "rxOnly": true,
+      "source": "https://hearham.com/repeaters/14199",
+      "zone": "Isle of Man",
+      "notes": "RX only; nominal TX and published tone are reference information, not enabled. Verify local activity, restrictions and licence."
+    },
+    {
+      "name": "GD4HOZ",
+      "rx": "144.80000",
+      "tx": "144.80000",
+      "mode": "FM",
+      "colorCode": 0,
+      "timeslot": 1,
+      "talkgroup": 0,
+      "bandwidth": "pending",
+      "broadcastOnly": false,
+      "rxOnly": true,
+      "source": "https://hearham.com/repeaters/25059",
+      "zone": "Isle of Man",
+      "notes": "RX only; nominal TX and published tone are reference information, not enabled. Verify local activity, restrictions and licence."
+    },
+    {
+      "name": "MB7IGV",
+      "rx": "145.31250",
+      "tx": "145.31250",
+      "mode": "FM",
+      "colorCode": 0,
+      "timeslot": 1,
+      "talkgroup": 0,
+      "bandwidth": "pending",
+      "broadcastOnly": false,
+      "rxOnly": true,
+      "source": "https://hearham.com/repeaters/18557",
+      "zone": "Isle of Man",
+      "notes": "RX only; nominal TX and published tone are reference information, not enabled. Verify local activity, restrictions and licence."
+    }
+  ]
+}

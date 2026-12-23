@@ -6,6 +6,21 @@
   "fmBroadcast": false,
   "channels": [
     {
+      "name": "XE2AD",
+      "rx": "147.34000",
+      "tx": "147.34000",
+      "mode": "FM",
+      "colorCode": 0,
+      "timeslot": 1,
+      "talkgroup": 0,
+      "bandwidth": "pending",
+      "broadcastOnly": false,
+      "rxOnly": true,
+      "source": "https://hearham.com/repeaters/679",
+      "zone": "Aguascalientes",
+      "notes": "RX only; nominal TX and published tone are reference information, not enabled. Verify local activity, restrictions and licence."
+    },
+    {
       "name": "XE2CPT",
       "rx": "146.85000",
       "tx": "146.25000",
@@ -122,21 +137,6 @@
       "broadcastOnly": false,
       "rxOnly": true,
       "source": "https://hearham.com/repeaters/13470",
-      "zone": "Baja California",
-      "notes": "RX only; nominal TX and published tone are reference information, not enabled. Verify local activity, restrictions and licence."
-    },
-    {
-      "name": "XE2GF",
-      "rx": "147.33000",
-      "tx": "147.93000",
-      "mode": "FM",
-      "colorCode": 0,
-      "timeslot": 1,
-      "talkgroup": 0,
-      "bandwidth": "pending",
-      "broadcastOnly": false,
-      "rxOnly": true,
-      "source": "https://hearham.com/repeaters/1196",
       "zone": "Baja California",
       "notes": "RX only; nominal TX and published tone are reference information, not enabled. Verify local activity, restrictions and licence."
     },
@@ -321,9 +321,9 @@
       "notes": "RX only; nominal TX and published tone are reference information, not enabled. Verify local activity, restrictions and licence."
     },
     {
-      "name": "XE2PMP",
-      "rx": "145.55000",
-      "tx": "145.55000",
+      "name": "XE2KI",
+      "rx": "432.95000",
+      "tx": "432.95000",
       "mode": "FM",
       "colorCode": 0,
       "timeslot": 1,
@@ -331,7 +331,7 @@
       "bandwidth": "pending",
       "broadcastOnly": false,
       "rxOnly": true,
-      "source": "https://hearham.com/repeaters/1227",
+      "source": "https://hearham.com/repeaters/1197",
       "zone": "Chihuahua",
       "notes": "RX only; nominal TX and published tone are reference information, not enabled. Verify local activity, restrictions and licence."
     },
@@ -397,21 +397,6 @@
     },
     {
       "name": "XE2VP",
-      "rx": "438.20000",
-      "tx": "433.20000",
-      "mode": "FM",
-      "colorCode": 0,
-      "timeslot": 1,
-      "talkgroup": 0,
-      "bandwidth": "pending",
-      "broadcastOnly": false,
-      "rxOnly": true,
-      "source": "https://hearham.com/repeaters/9753",
-      "zone": "Coahuila",
-      "notes": "RX only; nominal TX and published tone are reference information, not enabled. Verify local activity, restrictions and licence."
-    },
-    {
-      "name": "XE2VP",
       "rx": "146.80000",
       "tx": "146.20000",
       "mode": "FM",
@@ -426,9 +411,9 @@
       "notes": "RX only; nominal TX and published tone are reference information, not enabled. Verify local activity, restrictions and licence."
     },
     {
-      "name": "XE1AO",
-      "rx": "146.40000",
-      "tx": "146.40000",
+      "name": "XE2VP",
+      "rx": "146.80000",
+      "tx": "146.20000",
       "mode": "FM",
       "colorCode": 0,
       "timeslot": 1,
@@ -436,8 +421,8 @@
       "bandwidth": "pending",
       "broadcastOnly": false,
       "rxOnly": true,
-      "source": "https://hearham.com/repeaters/922",
-      "zone": "Colima",
+      "source": "https://hearham.com/repeaters/27343",
+      "zone": "Coahuila",
       "notes": "RX only; nominal TX and published tone are reference information, not enabled. Verify local activity, restrictions and licence."
     },
     {
@@ -452,21 +437,6 @@
       "broadcastOnly": false,
       "rxOnly": true,
       "source": "https://hearham.com/repeaters/1510",
-      "zone": "Distrito Federal",
-      "notes": "RX only; nominal TX and published tone are reference information, not enabled. Verify local activity, restrictions and licence."
-    },
-    {
-      "name": "XE1ALE",
-      "rx": "145.41000",
-      "tx": "144.81000",
-      "mode": "FM",
-      "colorCode": 0,
-      "timeslot": 1,
-      "talkgroup": 0,
-      "bandwidth": "pending",
-      "broadcastOnly": false,
-      "rxOnly": true,
-      "source": "https://hearham.com/repeaters/1087",
       "zone": "Distrito Federal",
       "notes": "RX only; nominal TX and published tone are reference information, not enabled. Verify local activity, restrictions and licence."
     },
@@ -662,21 +632,6 @@
       "broadcastOnly": false,
       "rxOnly": true,
       "source": "https://hearham.com/repeaters/10742",
-      "zone": "Durango",
-      "notes": "RX only; nominal TX and published tone are reference information, not enabled. Verify local activity, restrictions and licence."
-    },
-    {
-      "name": "XE2MVZ",
-      "rx": "147.00000",
-      "tx": "147.60000",
-      "mode": "FM",
-      "colorCode": 0,
-      "timeslot": 1,
-      "talkgroup": 0,
-      "bandwidth": "pending",
-      "broadcastOnly": false,
-      "rxOnly": true,
-      "source": "https://hearham.com/repeaters/2573",
       "zone": "Durango",
       "notes": "RX only; nominal TX and published tone are reference information, not enabled. Verify local activity, restrictions and licence."
     },
@@ -1027,8 +982,8 @@
     },
     {
       "name": "XE1HJQ",
-      "rx": "145.64000",
-      "tx": "145.64000",
+      "rx": "146.76000",
+      "tx": "146.16000",
       "mode": "FM",
       "colorCode": 0,
       "timeslot": 1,
@@ -1036,7 +991,7 @@
       "bandwidth": "pending",
       "broadcastOnly": false,
       "rxOnly": true,
-      "source": "https://hearham.com/repeaters/13075",
+      "source": "https://hearham.com/repeaters/1055",
       "zone": "Michoacán",
       "notes": "RX only; nominal TX and published tone are reference information, not enabled. Verify local activity, restrictions and licence."
     },
@@ -1443,6 +1398,21 @@
       "rxOnly": true,
       "source": "https://hearham.com/repeaters/17423",
       "zone": "Tamaulipas",
+      "notes": "RX only; nominal TX and published tone are reference information, not enabled. Verify local activity, restrictions and licence."
+    },
+    {
+      "name": "XE1IFV",
+      "rx": "145.15000",
+      "tx": "145.15000",
+      "mode": "FM",
+      "colorCode": 0,
+      "timeslot": 1,
+      "talkgroup": 0,
+      "bandwidth": "pending",
+      "broadcastOnly": false,
+      "rxOnly": true,
+      "source": "https://hearham.com/repeaters/12724",
+      "zone": "Zacatecas",
       "notes": "RX only; nominal TX and published tone are reference information, not enabled. Verify local activity, restrictions and licence."
     }
   ]
