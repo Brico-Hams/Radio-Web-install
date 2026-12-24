@@ -272,6 +272,9 @@ con TX, a 5 W en 7.084 kHz, queda **sin validar**: ver la tabla.
 | Preflight 6 (18:30): RX, audio, 20 menús leídos y uno escrito y restaurado | OK |
 | Preflight 6: voz | **Fallo.** PO bruto 56 y 47, ROE 255 y ALC 138 y 133. El aviso Hi-SWR **de la propia radio** estaba activo en las dos lecturas. Cortado a los 2 s; vuelta a RX en 0,45 s |
 | Preflight 6: FT8 y FT4 | No se probaron, por el fallo anterior |
+| Preflight 7 (18:32, ATAS sintonizada según el titular): voz | **Fallo.** PO bruto 24, ROE 255, ALC 33 y aviso Hi-SWR de la radio. Cortado en 1,4 s. Sin FT8 ni FT4 |
+| Antenas en la radio (solo lectura) | HF por ANT1, sintonizador de ANT1 = ATAS, «ANT2 OPERATION» = TRX-ANT1/RX-ANT2, sin split, TX por MAIN. S-meter 0 en 7.084 kHz |
+| ROE sin potencia | Con PO 0 la radio da ROE 0: una ROE «baja» sin potencia no dice nada de la antena |
 | ROE 255 | No es un error de lectura nuestro: lo confirma la radio con otro indicador. Apunta a la antena (ATAS) o su línea; falta repetir con la ATAS sintonizada o con carga ficticia |
 | Desfase de respuestas CAT | Volvió a ocurrir solo en RX (`AC` recibió `RL000`). La estación se resincronizó y las lecturas siguientes fueron correctas |
 | Voz de los dos primeros preflights | Sin confirmar: esa versión no contaba las lecturas de 255 |
