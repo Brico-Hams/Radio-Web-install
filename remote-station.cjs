@@ -580,7 +580,7 @@ function centralRadios(config, plan, configDir) {
   const id = originalRadioId(config, registeredRadioIds(configDir) ?? []);
   return plan.radios.map(radio => {
     const { setConf, ...rest } = radio;
-    return { ...rest, id, ...(setConf ? { setConf } : {}), ...(config.audio?.input ? { audioInput: config.audio.input } : {}), ...(config.audio?.output ? { audioOutput: config.audio.output } : {}) };
+    return { ...rest, id, profile: config.radio, ...(setConf ? { setConf } : {}), ...(config.audio?.input ? { audioInput: config.audio.input } : {}), ...(config.audio?.output ? { audioOutput: config.audio.output } : {}) };
   });
 }
 

@@ -503,7 +503,7 @@ test("v2 Icom over LAN starts the central with one external radio and spawns no 
   await sup.start(station.validateConfig({ radio: "icom-ic-9700", link: "lan", netAddress: "127.0.0.1:4533", listen: "lan" }, catalog));
   assert.equal(calls.length, 0);
   assert.equal(agents.length, 0);
-  assert.deepEqual(centrals[0].options.radios, [{ id: "icom-ic-9700", external: "127.0.0.1:4533" }]);
+  assert.deepEqual(centrals[0].options.radios, [{ id: "icom-ic-9700", external: "127.0.0.1:4533", profile: "icom-ic-9700" }]);
   assert.deepEqual(sup.status().rigctld, { mode: "external", running: true, host: "127.0.0.1", port: 4533 });
   await sup.stop();
   fs.rmSync(dir, { recursive: true, force: true });
@@ -528,6 +528,8 @@ test("v2 single radio hands its audio devices to the central radio", async () =>
   const { sup, dir } = makeStation({ createAgent, createCentral, readAccessMode: () => "v2" });
   await sup.start(station.validateConfig({ radio: "yaesu-ftx-1", port: "COM7", listen: "lan", audio: { input: "USB Audio CODEC", output: "USB Speakers" } }, catalog));
   assert.equal(centrals[0].options.radios[0].audioInput, "USB Audio CODEC");
+  // Without the profile it offers no CW.
+  assert.equal(centrals[0].options.radios[0].profile, "yaesu-ftx-1");
   // Without the output the central offers no voice, FT8 or FT4 transmission.
   assert.equal(centrals[0].options.radios[0].audioOutput, "USB Speakers");
   await sup.stop();
