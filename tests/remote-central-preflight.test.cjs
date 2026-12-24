@@ -99,7 +99,7 @@ const withRun = (options, body) => async () => {
   const clock = ftxClockFake();
   const env = await startCentral({
     ...ONE_RADIO, permission: CAN_TX, audioOutputs: { s1r1: "Fake out" }, ...options,
-    centralOptions: { ftxClock: clock }, testOptions: { fakeTxSink: true, ftxTimeScale: 200, ...options.testOptions }
+    centralOptions: { ftxClock: clock, ftxTimeScale: options.ftxCentralScale ?? 200 }, testOptions: { fakeTxSink: true, ftxTimeScale: 200, ...options.testOptions }
   });
   const ticker = setInterval(() => clock.advance(1000), 50);
   try {
@@ -161,6 +161,39 @@ test("cw right after voice is keyed: the next test waits for the station to see 
     assert.deepEqual(report.steps.filter(step => step.id.startsWith("tx-")).map(step => [step.id, step.status, step.reason]), [["tx-voice", "ok", null], ["tx-cw", "ok", null]]);
     assert.equal(rig.ptt, 0);
   } finally { clearInterval(mirror); clearTimeout(over); }
+}));
+
+// Time scale 5: an FT8 transmission stays keyed for about 2.6 s, long enough for the central to see TX late.
+const SLOW_FT8 = { testOptions: { ftxTimeScale: 5 }, ftxCentralScale: 5 };
+test("ft8 stays keyed until the whole message is sent, not cut at the key-down", LIMIT, withRun(SLOW_FT8, async env => {
+  enableTx(env, 100);
+  let keyed = 0;
+  const meter = setInterval(() => { if (env.rigs.s1r1.ptt) keyed += 20; }, 20);
+  try {
+    assert.deepEqual(env.central.admin.preflight.start({ ...RUN_40W, modes: ["ft8"] }), { ok: true });
+    const report = await finished(env);
+    const step = report.steps.find(entry => entry.id === "tx-ft8");
+    assert.equal(step.status, "ok", JSON.stringify(step));
+    assert.ok(keyed > 1200, `keyed for about ${keyed} ms`);
+    assert.equal(env.logs.some(line => /FT8\/FT4 cancelada/.test(line)), false);
+  } finally { clearInterval(meter); }
+}));
+
+test("ft8 that the radio drops early is a failure, not an ok", LIMIT, withRun(SLOW_FT8, async env => {
+  enableTx(env, 100);
+  let since = null;
+  const drop = setInterval(() => {
+    if (!env.rigs.s1r1.ptt) return;
+    since ??= Date.now();
+    if (Date.now() - since > 700) env.rigs.s1r1.ptt = 0;
+  }, 20);
+  try {
+    assert.deepEqual(env.central.admin.preflight.start({ ...RUN_40W, modes: ["ft8"] }), { ok: true });
+    const report = await finished(env);
+    const step = report.steps.find(entry => entry.id === "tx-ft8");
+    assert.deepEqual([step.status, step.reason], ["fail", "La transmisión terminó antes de tiempo."], JSON.stringify(step));
+    assert.equal(report.outcome, "failed");
+  } finally { clearInterval(drop); }
 }));
 
 test("cw is offered only when the station has remote CW switched on", LIMIT, withRun({ profiles: { s1r1: "yaesu-ftx-1" } }, async env => {

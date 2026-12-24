@@ -240,9 +240,9 @@ confirmar.
 ### FTX-1 y RadiCodex 1.8.0 por la estación remota (24-12-2026)
 
 FTX-1 Optima por USB, Hamlib 4.7.2; teléfono Samsung SM-G780G con Android 13 y
-el APK 1.8.0 publicado. La estación registró una única transmisión, de
-alrededor de 1 s, a 5 W en 7.074,05 kHz y pedida desde el teléfono. No se
-han medido ni ROE ni señal, así que no valida la TX.
+el APK 1.8.0 publicado. Desde el teléfono solo se registró una
+transmisión, de alrededor de 1 s, a 5 W en 7.074,05 kHz. El primer preflight
+con TX, a 5 W en 7.084 kHz, queda **sin validar**: ver la tabla.
 
 | Prueba | Resultado |
 | --- | --- |
@@ -255,6 +255,9 @@ han medido ni ROE ni señal, así que no valida la TX.
 | Reinicio de la estación con la consola abierta | OK. El teléfono se reconecta solo, en torno a un minuto. Queda en pantalla un aviso antiguo de «Otro operador tiene el control» |
 | Audio RX en el teléfono, pantalla encendida | Llega: búfer de 172 ms y 0 cortes. Falta la confirmación de oído |
 | Audio RX con la pantalla apagada | Sin resultado: el teléfono salió de la Wi-Fi durante la prueba, causa por aclarar |
+| Preflight: RX, 20 menús leídos y uno escrito y restaurado | OK |
+| Preflight: voz | OK. 3 s, 5 W, ROE 1,0, vuelta a RX en 0,45 s |
+| Preflight: FT8 y FT4 | **No válido.** El programa cortó cada una a los 0,4 s y las dio por buenas. Corregido; hay que repetirlo |
 | Pérdida de Wi-Fi y desconexión del USB | Pendiente |
 | Preflight con transmisión | Pendiente |
 

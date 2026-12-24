@@ -107,6 +107,7 @@ async function runPreflight(io, run, { signal } = {}) {
       const values = { maxPowerW: verdict.maxPowerW, maxSwr: verdict.maxSwr, maxAlc: verdict.maxAlc, rxConfirmedMs: result.rxConfirmedMs ?? null };
       let reason = verdict.reason;
       if (!reason && !result.keyed) reason = result.error ? `TX rechazada: ${result.error}` : "La radio no entró en TX.";
+      if (!reason && result.cut) reason = "La transmisión terminó antes de tiempo.";
       if (!reason && !result.released) reason = "El PTT no se soltó.";
       if (!reason && !(result.rxConfirmedMs <= LIMITS.rxConfirmMs)) reason = "RX no confirmada en 2 s.";
       if (step(`tx-${mode}`, reason ? "fail" : "ok", values, reason) === "fail") stopTx = true;

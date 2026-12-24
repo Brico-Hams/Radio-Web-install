@@ -1354,11 +1354,13 @@ function createCentral(options = {}) {
           const own = () => session.keyedAt !== undefined;
           await hold({
             maxMs, signal, isKeyed: own, onSample: sample => { const go = onSample(sample); if (go === false) stopAt = monotonic(); return go; },
-            until: (sawTx, now) => ftxSessions.get(radioId) !== session || (own() && !now)
+            // TX reaches the snapshot after the key-down reply: "not in TX" only means finished once TX has been seen.
+            until: (sawTx, now) => ftxSessions.get(radioId) !== session || (own() && sawTx && !now)
           });
           const startedAt = stopAt ?? monotonic();
+          const cut = own() && stopAt === null && startedAt - session.keyedAt < (ftxTx.maxKeyedMs(parsed.mode) / (options.ftxTimeScale ?? 1)) * 0.9;
           if (ftxSessions.get(radioId) === session) ftxCancel(radioId, "preflight");
-          return { keyed: own(), ...(await confirmAfter(startedAt)) };
+          return { keyed: own(), cut, ...(await confirmAfter(startedAt)) };
         }
         const window = crypto.randomBytes(16).toString("hex");
         const body = mode === "voice" ? { cmd: "ptt", value: true, voice: true, window, press: 1 } : { cmd: "cw", text: "TEST", wpm: 20, slot: 1, window, press: 1 };
