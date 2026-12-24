@@ -75,7 +75,22 @@ public static class WinAudioOut {
     throw new InvalidOperationException("Dispositivo de salida no encontrado: " + name);
   }
 
+  static int Fill(Stream input, byte[] chunk) {
+    int filled = 0;
+    while (filled < chunk.Length) {
+      int read = input.Read(chunk, filled, chunk.Length - filled);
+      if (read <= 0) break;
+      filled += read;
+    }
+    return filled;
+  }
+
   public static void Play(string device) {
+    // The station starts this player ahead of time: the device is opened only once there is audio.
+    Stream input = Console.OpenStandardInput();
+    byte[] chunk = new byte[BUFFER_BYTES];
+    int filled = Fill(input, chunk);
+    if (filled == 0) return;
     uint id = Find(device);
     WAVEFORMATEX format = new WAVEFORMATEX();
     format.wFormatTag = 1; format.nChannels = 1; format.nSamplesPerSec = 48000; format.wBitsPerSample = 16;
@@ -94,20 +109,11 @@ public static class WinAudioOut {
       waveOutPrepareHeader(handle, headers[i], (uint)headerSize);
       Marshal.WriteInt32(headers[i], flagsOffset, (int)(Marshal.ReadInt32(headers[i], flagsOffset) | WHDR_DONE));
     }
-    Stream input = Console.OpenStandardInput();
-    byte[] chunk = new byte[BUFFER_BYTES];
     int next = 0;
     int primed = 0;
     try {
       bool paused = waveOutPause(handle) == 0;
-      while (true) {
-        int filled = 0;
-        while (filled < BUFFER_BYTES) {
-          int read = input.Read(chunk, filled, BUFFER_BYTES - filled);
-          if (read <= 0) break;
-          filled += read;
-        }
-        if (filled == 0) break;
+      for (; filled > 0; filled = Fill(input, chunk)) {
         for (int i = filled; i < BUFFER_BYTES; i++) chunk[i] = 0;
         // Wait (bounded) for the next ring slot to be free; if the device stalls, drop the audio instead of blocking.
         int waited = 0;

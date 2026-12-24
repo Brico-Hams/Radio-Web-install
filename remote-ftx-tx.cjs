@@ -13,7 +13,8 @@ const TX_MODES = Object.freeze({
   FT4: Object.freeze({ slotMs: 7_500, maxSamples: 60_480 })
 });
 const LEAD_MS = 500;
-const TAIL_MS = 250;
+// The sound card starts up to 0.5 s after the PTT, so the end of the message needs that long to come out.
+const TAIL_MS = 600;
 const AUDIO_HZ_MIN = 200;
 const AUDIO_HZ_MAX = 3000;
 const MESSAGE_MAX = 40;

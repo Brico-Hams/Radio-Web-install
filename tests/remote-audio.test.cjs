@@ -400,6 +400,43 @@ test("service starts capture on the first subscriber, stops it 10 s (here 40 ms)
   service.close();
 });
 
+test("Windows TX plays through a player that was started before the transmission", () => {
+  const children = [];
+  const spawn = command => {
+    const child = new UsrpEmitter();
+    child.command = command;
+    child.stdin = Object.assign(new UsrpEmitter(), { writable: true, write() {}, end() {} });
+    child.stdout = Object.assign(new UsrpEmitter(), { pipe: target => { child.pipedTo = target; } });
+    child.kill = () => { child.killed = true; };
+    children.push(child);
+    return child;
+  };
+  const players = () => children.filter(child => child.command === "powershell.exe");
+  const service = audio.createAudio({ output: "Spk", platform: "win32", spawn, ffmpegPath: "ffmpeg" });
+  assert.equal(children.length, 0);
+  service.txWarm();
+  service.txWarm();
+  assert.equal(players().length, 1, "one spare, not one per call");
+  const [first] = players();
+  service.txBegin();
+  service.txPcm(Buffer.alloc(4));
+  assert.equal(players().length, 1, "the key-down starts no player");
+  assert.equal(children.find(child => child.command === "ffmpeg").pipedTo, first.stdin);
+  // The next transmission never reuses a player that may still hold audio of this one.
+  service.txBegin();
+  assert.equal(first.killed, true);
+  assert.equal(players().length, 2);
+  // A spare that died is replaced.
+  players()[1].emit("close", 2);
+  service.txWarm();
+  assert.equal(players().length, 3);
+  service.close();
+  assert.equal(players()[2].killed, true);
+  const linux = audio.createAudio({ output: "hw:1", platform: "linux", spawn });
+  linux.txWarm();
+  assert.equal(players().length, 3);
+});
+
 test("service without devices is disabled; macOS has no TX", () => {
   const none = audio.createAudio({ input: "", output: "", platform: "linux" });
   assert.equal(none.rx, false);

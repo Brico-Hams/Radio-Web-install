@@ -419,7 +419,18 @@ function createCapture({ input, platform, spawn, ffmpegPath, log, onPacket, onLe
 }
 
 // ---- Playback sink (TX) ----
-function createPlaybackSink({ output, platform, spawn, ffmpegPath, log, pcm = false }) {
+// PowerShell needs about 2 s to compile the script, so a player is started before the transmission; it opens the device
+// only when audio arrives.
+function createWinPlayer({ output, spawn, log }) {
+  const player = spawn("powershell.exe", powershellArgs(WIN_OUT_SCRIPT, ["-Device", output]), {
+    stdio: ["pipe", "ignore", "ignore"], windowsHide: true, shell: false
+  });
+  player.on("error", error => log(`winaudio-out: ${error.message}`));
+  player.stdin.on("error", () => {});
+  return player;
+}
+
+function createPlaybackSink({ output, platform, spawn, ffmpegPath, log, pcm = false, player = null }) {
   const muxer = new OggOpusMuxer();
   const children = [];
   let ended = false;
@@ -430,12 +441,8 @@ function createPlaybackSink({ output, platform, spawn, ffmpegPath, log, pcm = fa
   decoder.on("error", error => log(`ffmpeg TX: ${error.message}`));
   decoder.stdin.on("error", () => {});
   if (platform === "win32") {
-    const player = spawn("powershell.exe", powershellArgs(WIN_OUT_SCRIPT, ["-Device", output]), {
-      stdio: ["pipe", "ignore", "ignore"], windowsHide: true, shell: false
-    });
+    player ??= createWinPlayer({ output, spawn, log });
     children.push(player);
-    player.on("error", error => log(`winaudio-out: ${error.message}`));
-    player.stdin.on("error", () => {});
     decoder.stdout.on("error", () => {});
     decoder.stdout.pipe(player.stdin);
   }
@@ -477,6 +484,7 @@ function createAudio(options = {}) {
   let capture = null;
   let idleTimer = null;
   let sink = null;
+  let sparePlayer = null;
   let txTimer = null;
   // Single talker ("doorman"): only one source feeds the sink; another one is dropped until the current one has been
   // silent for TX_TALKER_HOLD_MS.
@@ -515,6 +523,21 @@ function createAudio(options = {}) {
     };
   }
 
+  // Has a player ready for the next transmission. A used one is never reused: it may still hold earlier audio.
+  function txWarm() {
+    if (!tx || platform !== "win32" || options.createSink || sparePlayer) return;
+    const player = createWinPlayer({ output, spawn, log });
+    const gone = () => { if (sparePlayer === player) sparePlayer = null; };
+    player.on("error", gone);
+    player.on("close", gone);
+    sparePlayer = player;
+  }
+  function takePlayer() {
+    const player = sparePlayer;
+    sparePlayer = null;
+    return player;
+  }
+
   // `source` identifies who sent the packet; without it the doorman is bypassed (single caller).
   function txWrite(packet, source) {
     if (!tx) return false;
@@ -532,7 +555,7 @@ function createAudio(options = {}) {
     txTimer = null;
     if (!sink) {
       try {
-        sink = options.createSink ? options.createSink() : createPlaybackSink({ output, platform, spawn, ffmpegPath, log });
+        sink = options.createSink ? options.createSink() : createPlaybackSink({ output, platform, spawn, ffmpegPath, log, player: takePlayer() });
       } catch (error) { log(`TX: ${error.message}`); return false; }
     }
     sink.write(packet);
@@ -547,7 +570,7 @@ function createAudio(options = {}) {
     txTimer = null;
     if (!sink) {
       try {
-        sink = options.createPcmSink ? options.createPcmSink() : createPlaybackSink({ output, platform, spawn, ffmpegPath, log, pcm: true });
+        sink = options.createPcmSink ? options.createPcmSink() : createPlaybackSink({ output, platform, spawn, ffmpegPath, log, pcm: true, player: takePlayer() });
       } catch (error) { log(`TX: ${error.message}`); return false; }
     }
     sink.write(buffer);
@@ -566,10 +589,12 @@ function createAudio(options = {}) {
     txTimer = null;
     talker = null;
     endSink({ kill: true });
+    txWarm();
   }
 
   // PTT released: keep the pipeline briefly so the tail of the audio is played, then stop it.
   function txRelease() {
+    txWarm();
     if (!sink || txTimer) return;
     txTimer = setTimeout(() => { txTimer = null; endSink(); }, txStopMs);
     txTimer.unref?.();
@@ -583,12 +608,13 @@ function createAudio(options = {}) {
     subscribers.clear();
     capture?.stop();
     endSink({ kill: true });
+    takePlayer()?.kill();
   }
 
   return {
     rx, tx,
     txReason: output !== "" && !txSupported ? "TX de audio no disponible en este sistema." : "",
-    subscribe, txWrite, txPcm, txBegin, txRelease, close
+    subscribe, txWrite, txPcm, txWarm, txBegin, txRelease, close
   };
 }
 
