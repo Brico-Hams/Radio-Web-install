@@ -1245,8 +1245,10 @@ function createCentral(options = {}) {
       const stopped = await stopRadio(radioId);
       if (stopped.status !== 200) { holdUnconfirmed(radioId); return { released: false, rxConfirmedMs: null }; }
       const reply = await callRadio(radioId, { type: "confirm-rx" }, CONFIRM_TIMEOUT_MS);
-      if (reply.status === 200) recordOf(radioId).rxAt = monotonic();
-      return { released: true, rxConfirmedMs: reply.status === 200 ? monotonic() - startedAt : null };
+      const rxConfirmedMs = reply.status === 200 ? monotonic() - startedAt : null;
+      // The state the child last pushed may still say TX, which would refuse the key-down of the next test.
+      if (rxConfirmedMs !== null && await waitUntil(() => stateOf(radioId) === "rx", CONFIRM_TIMEOUT_MS)) recordOf(radioId).rxAt = monotonic();
+      return { released: true, rxConfirmedMs };
     }
     // Keeps the session alive, samples the meters every 500 ms and stops when asked, aborted or out of time.
     async function hold({ until, maxMs, onSample, signal, heartbeat, isKeyed = () => true }) {

@@ -99,7 +99,7 @@ const withRun = (options, body) => async () => {
   const clock = ftxClockFake();
   const env = await startCentral({
     ...ONE_RADIO, permission: CAN_TX, audioOutputs: { s1r1: "Fake out" }, ...options,
-    centralOptions: { ftxClock: clock }, testOptions: { fakeTxSink: true, ftxTimeScale: 200 }
+    centralOptions: { ftxClock: clock }, testOptions: { fakeTxSink: true, ftxTimeScale: 200, ...options.testOptions }
   });
   const ticker = setInterval(() => clock.advance(1000), 50);
   try {
@@ -144,6 +144,23 @@ test("full run on a simulated radio: voice and ft8 key and release, report compl
   assert.ok(events.every(entry => entry.event.startsWith("preflight-") && entry.operatorId === undefined && entry.radioId === "s1r1"), JSON.stringify(events));
   assert.equal(env.central.control.holder("s1r1"), null, "the control is given back");
   assert.deepEqual(env.central.admin.preflight.validate("s1r1", report.id), { state: "validated", modes: ["voice", "ft8"] });
+}));
+
+test("cw right after voice is keyed: the next test waits for the station to see RX again", LIMIT, withRun({ profiles: { s1r1: "yaesu-ftx-1" }, testOptions: { cwEnabled: true } }, async env => {
+  enableTx(env, 100);
+  const rig = env.rigs.s1r1;
+  const mirror = setInterval(() => { rig.raw.TX = rig.ptt ? "TX1;" : "TX0;"; }, 20);
+  let over = null;
+  rig.onWrite = line => {
+    if (/^KY(?!00)/.test(line)) { rig.ptt = 1; clearTimeout(over); over = setTimeout(() => { rig.ptt = 0; }, 1500); }
+    else if (/^(?:KY00|TX0)/.test(line)) rig.ptt = 0;
+  };
+  try {
+    assert.deepEqual(env.central.admin.preflight.start({ ...RUN_40W, modes: ["voice", "cw"], callsign: "" }), { ok: true });
+    const report = await finished(env);
+    assert.deepEqual(report.steps.filter(step => step.id.startsWith("tx-")).map(step => [step.id, step.status, step.reason]), [["tx-voice", "ok", null], ["tx-cw", "ok", null]]);
+    assert.equal(rig.ptt, 0);
+  } finally { clearInterval(mirror); clearTimeout(over); }
 }));
 
 test("the menu step reads real values: an Elecraft K3S answers its 15 MN/MP entries", LIMIT, withRun({ profiles: { s1r1: "elecraft-k3s" } }, async env => {
