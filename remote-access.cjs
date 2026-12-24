@@ -8,6 +8,7 @@ const net = require("node:net");
 const path = require("node:path");
 const { isDeepStrictEqual } = require("node:util");
 const { writeAtomic, publishExclusive } = require("./remote-files.cjs");
+const { createVault } = require("./remote-secrets.cjs");
 const { normalizeBands } = require("./remote-ops.cjs");
 const { groupsOf } = require("./remote-resources.cjs");
 
@@ -400,39 +401,8 @@ function createAccessStore({
     if (errors.length) throw errors[0];
   }
 
-  // The relay secret is sealed with AES-256-GCM under a key file kept next to the store; the store only holds the seal.
-  const keyFile = path.join(dir, "relay.key");
-  function sealKey(create) {
-    try {
-      const key = fsImpl.readFileSync(keyFile);
-      return key.length === 32 ? key : null;
-    } catch (error) {
-      if (error?.code !== "ENOENT" || !create) return null;
-    }
-    const key = randomBytes(32);
-    fsImpl.mkdirSync(dir, { recursive: true, mode: 0o700 });
-    fsImpl.writeFileSync(keyFile, key, { mode: 0o600, flag: "wx" });
-    return key;
-  }
-  function seal(secret) {
-    const iv = crypto.randomBytes(12);
-    const cipher = crypto.createCipheriv("aes-256-gcm", sealKey(true), iv);
-    cipher.setAAD(Buffer.from("relay-secret"));
-    const body = Buffer.concat([cipher.update(secret, "utf8"), cipher.final()]);
-    return ["v1", iv.toString("base64url"), cipher.getAuthTag().toString("base64url"), body.toString("base64url")].join(".");
-  }
-  function unseal(sealed) {
-    try {
-      const key = sealKey(false);
-      const [, iv, tag, body] = sealed.split(".");
-      const decipher = crypto.createDecipheriv("aes-256-gcm", key, Buffer.from(iv, "base64url"));
-      decipher.setAAD(Buffer.from("relay-secret"));
-      decipher.setAuthTag(Buffer.from(tag, "base64url"));
-      return Buffer.concat([decipher.update(Buffer.from(body, "base64url")), decipher.final()]).toString("utf8");
-    } catch {
-      return null;
-    }
-  }
+  // The store only holds the sealed relay secret.
+  const vault = createVault({ dir, fsImpl });
 
   return {
     data: () => structuredClone(state),
@@ -442,14 +412,17 @@ function createAccessStore({
     // For in-process use by the relay link only. Null when no relay is set or the seal cannot be opened.
     relayCredentials() {
       if (!state.relay) return null;
-      const secret = unseal(state.relay.sealed);
+      const secret = vault.unseal("relay-secret", state.relay.sealed);
       return secret === null ? null : { address: state.relay.address, secret };
     },
+
+    // Await it before setRelay where nothing may block: the first use of the key takes about a second on Windows.
+    secretsReady: () => vault.ready(),
 
     setRelay({ address, secret } = {}) {
       const normalized = normalizeRelayAddress(address);
       check(typeof secret === "string" && RELAY_SECRET.test(secret), "RELAY_SECRET_INVALID");
-      const relay = { address: normalized, sealed: seal(secret) };
+      const relay = { address: normalized, sealed: vault.seal("relay-secret", secret) };
       commit(next => {
         next.relay = relay;
         return [];

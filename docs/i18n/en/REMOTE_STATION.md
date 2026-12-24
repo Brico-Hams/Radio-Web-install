@@ -916,7 +916,9 @@ The `audit/admin-AAAA-MM-DD.jsonl` files record, in UTC, the panel's HTTP writes
 
 The administration panel supports Google and personal Microsoft accounts, such as Outlook.com and Hotmail, through OpenID Connect. The federated account inherits the authorization of the local administrator it is linked to. Radio operators continue to use device enrollment and per-radio permissions. For company or club accounts, such as Microsoft Entra, Okta or Keycloak, use SAML 2.0. Google Workspace requires an `https` reply URL for SAML, so its accounts sign in with Google (OAuth 2.0). Federated access from the remote clients is outside this flow.
 
-Everything is set up in the panel, under **Settings → Sign in with Google, Microsoft or SAML**. Only someone signed in with the station PIN sees it. The data is saved in `remote-federation.json`, in the configuration directory. The Google secret is stored there unencrypted, with owner permissions: protect that folder. The panel does not show it again.
+Everything is set up in the panel, under **Settings → Sign in with Google, Microsoft or SAML**. Only someone signed in with the station PIN sees it. The data is saved in `remote-federation.json`, in the configuration directory. The Google secret is saved encrypted and the panel does not show it again.
+
+The Google and relay secrets are encrypted with AES-256-GCM. The key is in `relay.key`, in the same directory. On Windows, DPAPI protects that key for the account that runs the station: copying the folder to another PC or opening it with another account does not reveal the secrets. On Linux and macOS it is a file only its owner can read (0600): anyone who copies the whole folder can read them. A program running under the same account can read them too. If you change PC or Windows account, stop the station, delete `relay.key` and enter both secrets again in the panel. The station's private key (`remote-agent-identity.pem`) and any credentials you type by hand in `remote-agent.json` are not encrypted: protect that folder.
 
 ### Registering Google
 

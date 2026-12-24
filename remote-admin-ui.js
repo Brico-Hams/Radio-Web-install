@@ -55,6 +55,7 @@
     LOCAL_ACCOUNT_MISSING: "La cuenta local no existe.",
     OIDC_LOCALHOST: "Abre el panel en localhost para usar el acceso federado.",
     OIDC_DISABLED: "El proveedor de acceso federado no está configurado.",
+    SECRETS_UNAVAILABLE: "No se pudo cifrar el secreto y no se ha guardado. Entra en Windows con la cuenta que usa la estación o consulta la ayuda.",
     GOOGLE_INVALID: "Revisa el ID y el secreto de cliente de Google.",
     MICROSOFT_INVALID: "El ID de aplicación de Microsoft no es válido.",
     SAML_URL_INVALID: "La URL de inicio de sesión debe empezar por https://.",
@@ -806,9 +807,9 @@
     fill("saml", { "fed-saml-entry": view.saml.entryPoint, "fed-saml-issuer": view.saml.idpIssuer, "fed-saml-certificate": view.saml.certificate });
     $("fed-saml-fingerprint").textContent = view.saml.fingerprint ? `SHA-256 ${view.saml.fingerprint} · ${view.saml.validTo.slice(0, 10)}` : "";
     for (const provider of PROVIDERS) {
-      const { source } = view[provider];
-      $(`fed-${provider}-state`).textContent = source === "panel" ? "Configurado" : source ? "Configurado con variables del agente" : "Sin configurar";
-      $(`fed-${provider}-remove`).hidden = source !== "panel";
+      const { source, locked } = view[provider];
+      $(`fed-${provider}-state`).textContent = locked ? "Escribe de nuevo el secreto" : source === "panel" ? "Configurado" : source ? "Configurado con variables del agente" : "Sin configurar";
+      $(`fed-${provider}-remove`).hidden = source !== "panel" && !locked;
     }
   }
 

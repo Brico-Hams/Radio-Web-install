@@ -2618,6 +2618,15 @@ function createCentral(options = {}) {
       ];
       for (const timer of timers) timer.unref?.();
       applyRelay();
+      // Windows may fail to open the key once, for example while it is busy starting: one retry, without blocking.
+      if (store.relay() && !relayLink) {
+        log("No se pudo abrir el secreto del relé. Se intenta otra vez.");
+        store.secretsReady().then(() => {
+          if (closing || relayLink) return;
+          applyRelay();
+          if (!relayLink) log("El secreto del relé no se puede abrir: vuelve a guardarlo en el panel.");
+        }).catch(() => log("El secreto del relé no se puede abrir: vuelve a guardarlo en el panel."));
+      }
       if (foxConfig && stationOf.has(foxConfig.radio) && options.foxsdrHosted !== true) {
         try { foxProcess = (options.foxsdrStart ?? foxsdr.start)(foxConfig, log); }
         catch (error) { log(`FoxSDR: ${error.message}`); }

@@ -130,6 +130,7 @@ const MESSAGES = Object.freeze({
   RELAY_INVALID: "The relay request is not valid",
   RELAY_ADDRESS_INVALID: "The relay address must be a host name or IPv4 address, with an optional port from 1 to 65535",
   RELAY_SECRET_INVALID: "The relay secret must have 16 to 128 characters (letters, digits and . _ ~ + / = -)",
+  SECRETS_UNAVAILABLE: "The station's secrets cannot be protected",
   STOP_INVALID: "The stop request is not valid",
   STOP_UNAVAILABLE: "This version cannot stop the station from the page; close it from its window"
 });
@@ -623,11 +624,13 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       if (session.actor !== "local-pin") throw adminError("LOCAL_PIN_REQUIRED", 403);
       // What a stored identity depends on: Microsoft gives each application its own subjects; Google's never change.
       const source = () => {
+        // A Google entry whose secret cannot be opened now is still the same source.
+        if (body.provider === "google") return federation.view().google.locked || federation.settings().google ? "google" : undefined;
         const settings = federation.settings()[body.provider];
-        return settings && { google: "google", microsoft: settings.clientId, saml: settings.idpIssuer }[body.provider];
+        return settings && { microsoft: settings.clientId, saml: settings.idpIssuer }[body.provider];
       };
       const before = source();
-      federation.save(body);
+      await federation.save(body);
       // Links to a source that is gone lead nowhere and would block linking again.
       if (before !== source()) {
         accounts(db => db.prepare("DELETE FROM federated_admin WHERE provider = ?").run(body.provider));
@@ -837,7 +840,8 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       if (!isObject(body) || Object.keys(body).length !== 2 || typeof body.address !== "string" || typeof body.secret !== "string") throw adminError("RELAY_INVALID");
       try { normalizeRelayAddress(body.address); } catch { throw adminError("RELAY_ADDRESS_INVALID"); }
       if (!/^[A-Za-z0-9._~+/=-]{16,128}$/.test(body.secret)) throw adminError("RELAY_SECRET_INVALID");
-      const access = store();
+      await store().secretsReady();
+      const access = store(); // read after the wait: with the station stopped it is a copy, and an old one would undo other changes
       access.disableAllTx("relay-changed");
       access.setRelay({ address: body.address, secret: body.secret });
       controller.access?.()?.central?.admin?.applyRelay?.();

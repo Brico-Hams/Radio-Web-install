@@ -2979,7 +2979,9 @@ Google (OAuth 2.0)|Google (OAuth 2.0)|Google (OAuth 2.0)|Google (OAuth 2.0)
 En Google Auth Platform crea un cliente de tipo aplicación de escritorio y copia aquí sus datos.|In Google Auth Platform create a client of type desktop app and copy its details here.|Dans Google Auth Platform, créez un client de type application de bureau et copiez ses données ici.|Erstelle in Google Auth Platform einen Client vom Typ Desktop-App und trage seine Daten hier ein.
 ID de cliente|Client ID|ID client|Client-ID
 Secreto de cliente|Client secret|Secret client|Clientschlüssel
-El secreto no se vuelve a mostrar. Déjalo vacío para conservar el guardado.|The secret is not shown again. Leave it empty to keep the saved one.|Le secret n'est plus affiché. Laissez-le vide pour conserver celui enregistré.|Der Schlüssel wird nicht mehr angezeigt. Leer lassen, um den gespeicherten zu behalten.
+El secreto se guarda cifrado y no se vuelve a mostrar. Déjalo vacío para conservar el guardado.|The secret is saved encrypted and is not shown again. Leave it empty to keep the saved one.|Le secret est enregistré chiffré et n'est plus affiché. Laissez-le vide pour conserver celui enregistré.|Der Schlüssel wird verschlüsselt gespeichert und nicht mehr angezeigt. Leer lassen, um den gespeicherten zu behalten.
+Escribe de nuevo el secreto|Enter the secret again|Saisissez à nouveau le secret|Schlüssel erneut eingeben
+No se pudo cifrar el secreto y no se ha guardado. Entra en Windows con la cuenta que usa la estación o consulta la ayuda.|The secret could not be encrypted and was not saved. Sign in to Windows with the account the station uses, or see the help.|Le secret n'a pas pu être chiffré et n'a pas été enregistré. Connectez-vous à Windows avec le compte utilisé par la station ou consultez l'aide.|Der Schlüssel konnte nicht verschlüsselt werden und wurde nicht gespeichert. Melde dich bei Windows mit dem Konto der Station an oder sieh in der Hilfe nach.
 Guardar Google|Save Google|Enregistrer Google|Google speichern
 Quitar Google|Remove Google|Retirer Google|Google entfernen
 Microsoft (OAuth 2.0)|Microsoft (OAuth 2.0)|Microsoft (OAuth 2.0)|Microsoft (OAuth 2.0)

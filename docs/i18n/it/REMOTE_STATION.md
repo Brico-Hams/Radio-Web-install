@@ -899,7 +899,9 @@ I file `audit/admin-AAAA-MM-DD.jsonl` registrano in UTC le scritture HTTP del pa
 
 Il pannello di amministrazione supporta Google e gli account Microsoft personali, come Outlook.com e Hotmail, tramite OpenID Connect. L'account federato eredita l'autorizzazione dell'amministratore locale a cui è collegato. Gli operatori radio continuano a usare la registrazione dei dispositivi e i permessi per radio. Per gli account aziendali o di club, come Microsoft Entra, Okta o Keycloak, usa SAML 2.0. Google Workspace richiede un URL di risposta `https` per SAML, quindi i suoi account accedono con Google (OAuth 2.0). L'accesso federato dai client remoti resta fuori da questo flusso.
 
-Tutto si configura nel pannello, in **Ajustes → Entrar con Google, Microsoft o SAML**. Lo vede solo chi accede con il PIN della stazione. I dati si salvano in `remote-federation.json`, nella directory di configurazione. Il segreto di Google resta lì senza cifratura, con i permessi del proprietario: proteggi quella cartella. Il pannello non lo mostra più.
+Tutto si configura nel pannello, in **Ajustes → Entrar con Google, Microsoft o SAML**. Lo vede solo chi accede con il PIN della stazione. I dati si salvano in `remote-federation.json`, nella directory di configurazione. Il segreto di Google si salva cifrato e il pannello non lo mostra più.
+
+I segreti di Google e del relay sono cifrati con AES-256-GCM. La chiave è in `relay.key`, nella stessa directory. In Windows, DPAPI protegge quella chiave per l'account che esegue la stazione: copiare la cartella su un altro PC o aprirla con un altro account non permette di leggere i segreti. In Linux e macOS è un file che solo il proprietario può leggere (0600): chi copia tutta la cartella può leggerli. Anche un programma eseguito con lo stesso account può leggerli. Se cambi PC o account di Windows, ferma la stazione, elimina `relay.key` e reinserisci i due segreti nel pannello. La chiave privata della stazione (`remote-agent-identity.pem`) e le credenziali scritte a mano in `remote-agent.json` non sono cifrate: proteggi quella cartella.
 
 ### Registrare Google
 

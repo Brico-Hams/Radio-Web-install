@@ -920,7 +920,9 @@ Los archivos `audit/admin-AAAA-MM-DD.jsonl` registran en UTC las escrituras HTTP
 
 El panel de administración admite Google y cuentas personales de Microsoft, como Outlook.com y Hotmail, mediante OpenID Connect. La cuenta federada hereda la autorización del administrador local al que se vincula. Los operadores de radio siguen usando el alta de dispositivos y los permisos por radio. Para cuentas de empresa o de club, como Microsoft Entra, Okta o Keycloak, usa SAML 2.0. Google Workspace exige una URL de respuesta `https` para SAML, así que sus cuentas entran con Google (OAuth 2.0). El acceso federado desde los clientes remotos queda fuera de este flujo.
 
-Todo se configura en el panel, en **Ajustes → Entrar con Google, Microsoft o SAML**. Solo lo ve quien entra con el PIN de la estación. Los datos se guardan en `remote-federation.json`, dentro del directorio de configuración. El secreto de Google queda ahí sin cifrar, con permisos del propietario: protege esa carpeta. El panel no lo vuelve a mostrar.
+Todo se configura en el panel, en **Ajustes → Entrar con Google, Microsoft o SAML**. Solo lo ve quien entra con el PIN de la estación. Los datos se guardan en `remote-federation.json`, dentro del directorio de configuración. El secreto de Google se guarda cifrado y el panel no lo vuelve a mostrar.
+
+Los secretos de Google y del relé se cifran con AES-256-GCM. La clave está en `relay.key`, en el mismo directorio. En Windows, DPAPI protege esa clave para la cuenta que ejecuta la estación: copiar la carpeta a otro PC o abrirla con otra cuenta no permite leer los secretos. En Linux y macOS es un archivo que solo puede leer su propietario (0600): quien copie toda la carpeta podrá leerlos. Un programa que se ejecute con la misma cuenta también puede leerlos. Si cambias de PC o de cuenta de Windows, detén la estación, borra `relay.key` y vuelve a escribir los dos secretos en el panel. La clave privada de la estación (`remote-agent-identity.pem`) y las credenciales que escribas a mano en `remote-agent.json` no se cifran: protege esa carpeta.
 
 ### Registrar Google
 

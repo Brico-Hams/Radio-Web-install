@@ -95,7 +95,7 @@ test("the owner saves, sees and removes a provider without ever getting the Goog
   // An empty secret keeps the saved one, but never for another client.
   assert.equal((await env.save({ provider: "google", clientId: "id.apps.example", secret: "" })).status, 200);
   assert.equal((await env.save({ provider: "google", clientId: "other.apps.example", secret: "" })).json.code, "GOOGLE_INVALID");
-  assert.equal(JSON.parse(fs.readFileSync(path.join(env.configDir, FEDERATION_FILE), "utf8")).google.secret, "very-private-value");
+  assert.ok(!fs.readFileSync(path.join(env.configDir, FEDERATION_FILE), "utf8").includes("very-private-value"));
   assert.equal((await env.save({ provider: "google" })).json.code, "GOOGLE_INVALID");
   assert.equal((await env.save({ provider: "microsoft", clientId: "not-a-guid" })).json.code, "MICROSOFT_INVALID");
   assert.equal((await env.save({ provider: "__proto__", clientId: "a" })).json.code, "FEDERATION_INVALID");
@@ -124,6 +124,38 @@ test("links last as long as the source of their identities", async t => {
   assert.equal(links("google"), 1);
   await env.save({ provider: "google", remove: true });
   assert.equal(links("google"), 0);
+});
+
+test("a Google entry whose key was lost shows its client and keeps its links until it is removed", async t => {
+  const { DatabaseSync } = require("node:sqlite");
+  const env = await start(t);
+  await env.call("POST", "/api/admin/local/accounts", { ...env.owner, body: { login: "helper", password: "A private helper password" } });
+  const database = run => { const db = new DatabaseSync(path.join(env.configDir, "remote-identities.sqlite")); try { return run(db); } finally { db.close(); } };
+  const links = () => database(db => db.prepare("SELECT COUNT(*) AS n FROM federated_admin").get().n);
+  const google = { provider: "google", clientId: "client", secret: "secret" };
+  await env.save(google);
+  database(db => db.prepare("INSERT INTO federated_admin (provider, subject, account_id) SELECT 'google', 'subject', id FROM local_admin").run());
+  const lose = () => fs.rmSync(path.join(env.configDir, "relay.key"));
+  lose();
+  const { json } = await env.call("GET", "/api/admin/federation", env.owner);
+  assert.deepEqual([json.google.locked, json.google.clientId], [true, "client"]);
+  assert.equal((await env.save(google)).json.google.locked, false);
+  assert.equal(links(), 1);
+  lose();
+  await env.save({ provider: "google", remove: true });
+  assert.equal(links(), 0);
+});
+
+test("saving the relay does not undo a change made while the key is being opened", async t => {
+  const env = await start(t);
+  const { initAccessStore, createAccessStore } = require("../remote-access.cjs");
+  initAccessStore({ dir: env.configDir, agentName: "Agent", station: { name: "Home", callsign: "EA1AAA", timeZone: "UTC", radioId: "main" } });
+  const data = () => createAccessStore({ dir: env.configDir }).data();
+  const relay = env.call("POST", "/api/admin/relay", { ...env.owner, body: { address: "relay.example.org:443", secret: "dummy-relay-secret-1234" } });
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.equal((await env.call("POST", "/api/admin/radios/add", { ...env.owner, body: { stationId: data().stations[0].id, radioId: "second" } })).status, 200);
+  assert.equal((await relay).status, 200);
+  assert.deepEqual(data().stations[0].radios, ["main", "second"]);
 });
 
 test("a local administrator cannot read or change the sign-in settings", async t => {

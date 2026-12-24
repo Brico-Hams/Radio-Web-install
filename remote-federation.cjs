@@ -5,6 +5,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { writeAtomic } = require("./remote-files.cjs");
+const { createVault } = require("./remote-secrets.cjs");
 
 const FEDERATION_FILE = "remote-federation.json";
 const CLIENT_ID = /^[\w.-]{1,255}$/;
@@ -15,6 +16,8 @@ const MAX_SAML = 96 * 1024;
 // The library searches the answer before it checks the signature, and its cost grows with the square of the number of
 // elements. This process also runs the TX safety timers, so an answer is refused before it can hold them up.
 const MAX_MARKUP = 1000;
+
+const GOOGLE_SECRET = "google-client-secret";
 
 const invalid = code => Object.assign(new Error(code), { code, status: 400 });
 
@@ -57,6 +60,7 @@ const FIELDS = { google: ["clientId", "secret"], microsoft: ["clientId"], saml: 
 
 function createFederation({ configDir, port, env = process.env }) {
   const file = path.join(configDir, FEDERATION_FILE);
+  const vault = createVault({ dir: configDir });
   const origin = `http://localhost:${port}`;
   const acs = `${origin}/api/admin/saml/acs`;
   const entityId = `${origin}/saml`;
@@ -67,25 +71,36 @@ function createFederation({ configDir, port, env = process.env }) {
   };
 
   // Every saved provider is checked again when read: a damaged or edited file only disables that provider, never the PIN.
+  function stored() {
+    try {
+      const data = JSON.parse(fs.readFileSync(file, "utf8"));
+      return Object.fromEntries(Object.keys(CHECKS).filter(provider => data?.[provider]).map(provider => [provider, data[provider]]));
+    } catch { return {}; }
+  }
+  // In the file the Google secret is sealed.
+  const plain = (provider, { sealed, ...entry }) =>
+    (provider === "google" ? { clientId: entry.clientId, secret: vault.unseal(GOOGLE_SECRET, sealed) } : entry);
   function saved() {
-    let data;
-    try { data = JSON.parse(fs.readFileSync(file, "utf8")); } catch { return {}; }
     const result = {};
-    for (const provider of Object.keys(CHECKS)) {
-      try { if (data?.[provider]) result[provider] = CHECKS[provider](data[provider]); } catch { /* that provider stays off */ }
+    for (const [provider, entry] of Object.entries(stored())) {
+      try { result[provider] = CHECKS[provider](plain(provider, entry)); } catch { /* that provider stays off */ }
     }
     return result;
   }
+  saved(); // opens the key now, at start-up, and not later while a radio may be transmitting
   const settings = () => ({ ...fromEnv, ...saved() });
 
-  function save(body) {
+  async function save(body) {
     const { provider } = body;
     if (typeof provider !== "string" || !Object.hasOwn(CHECKS, provider)) throw invalid("FEDERATION_INVALID");
-    const next = saved();
+    if (provider === "google" && body.remove !== true) await vault.ready();
+    // From the file as it is: a provider that cannot be opened now is kept, not lost, when another one is saved.
+    const next = stored();
     if (body.remove === true && Object.keys(body).length === 2) delete next[provider];
     else {
       if (Object.keys(body).some(key => key !== "provider" && !FIELDS[provider].includes(key))) throw invalid("FEDERATION_INVALID");
-      next[provider] = CHECKS[provider](body, next[provider]);
+      const entry = CHECKS[provider](body, saved()[provider]);
+      next[provider] = provider === "google" ? { clientId: entry.clientId, sealed: vault.seal(GOOGLE_SECRET, entry.secret) } : entry;
     }
     writeAtomic(file, Buffer.from(`${JSON.stringify(next, null, 2)}\n`), fs.renameSync);
   }
@@ -94,10 +109,11 @@ function createFederation({ configDir, port, env = process.env }) {
   function view() {
     const own = saved();
     const all = settings();
+    const kept = stored().google;
     const certificate = all.saml && new crypto.X509Certificate(all.saml.certificate);
     return {
       redirect: `${origin}/api/admin/oidc/callback`, acs, entityId,
-      google: { source: own.google ? "panel" : all.google ? "env" : null, clientId: all.google?.clientId ?? "", secretSet: Boolean(all.google) },
+      google: { locked: Boolean(kept) && !own.google, source: own.google ? "panel" : all.google ? "env" : null, clientId: (typeof kept?.clientId === "string" ? kept : all.google)?.clientId ?? "", secretSet: Boolean(all.google) },
       microsoft: { source: own.microsoft ? "panel" : all.microsoft ? "env" : null, clientId: all.microsoft?.clientId ?? "" },
       saml: { source: own.saml ? "panel" : null, entryPoint: all.saml?.entryPoint ?? "", idpIssuer: all.saml?.idpIssuer ?? "",
         certificate: all.saml?.certificate ?? "", fingerprint: certificate?.fingerprint256 ?? "",

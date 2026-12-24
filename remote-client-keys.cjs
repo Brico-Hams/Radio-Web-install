@@ -123,4 +123,4 @@ function createKeyStore({ dir, platform = process.platform, spawn = defaultSpawn
   };
 }
 
-module.exports = { createKeyStore, AGENT_ID, dpapiScript };
+module.exports = { createKeyStore, AGENT_ID, dpapiScript, dpapiSpawn: defaultSpawn };
