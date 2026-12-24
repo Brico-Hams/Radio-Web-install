@@ -224,3 +224,25 @@ test("the accessories offer only devices that fit the model and saving keeps the
     amplifier: { operateAllowed: true, host: "10.0.0.9", port: 4001, device: "gemini-dx1200-hf1k", outputW: 1000 }
   });
 });
+
+test("a preflight start without both declarations names the missing one and sends nothing", async () => {
+  const page = await boot(pageHandlers([txEntry("main")], {
+    "GET /api/admin/preflight?radioId=main": async () => [200, { status: { state: "legacy", modes: [] }, state: { running: false, supported: ["voice"] }, reports: [] }],
+    "POST /api/admin/preflight/start": async () => [200, { started: true }]
+  }));
+  const box = name => page.all.find(node => node.attrs.id === `pf-${name}-main`);
+  const start = byText(page, "Iniciar preflight");
+  const starts = () => page.calls.filter(call => call.key === "POST /api/admin/preflight/start").length;
+  await start.click();
+  await flush();
+  assert.match(page.ids.get("admin-status").textContent, /«Estoy delante de la estación»/);
+  box("ownerPresent").checked = true;
+  await start.click();
+  await flush();
+  assert.match(page.ids.get("admin-status").textContent, /«Hay una carga ficticia o una antena adecuada/);
+  assert.equal(starts(), 0);
+  box("dummyLoad").checked = true;
+  await start.click();
+  await flush();
+  assert.equal(starts(), 1);
+});

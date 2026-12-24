@@ -1217,7 +1217,7 @@ function createCentral(options = {}) {
     const profile = configured.find(radio => radio.id === radioId)?.profile;
     return [
       ...(txAudio.has(radioId) ? ["voice"] : []),
-      ...(profile && cwNative[profile] ? ["cw"] : []),
+      ...(profile && cwNative[profile] && info.get(radioId)?.snapshot?.cw?.enabled === true ? ["cw"] : []),
       ...(txAudio.has(radioId) ? ["ft8", "ft4"] : [])
     ];
   };

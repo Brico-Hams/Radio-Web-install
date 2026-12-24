@@ -387,7 +387,13 @@
     const consentRow = el("div");
     consentRow.append(consent, " ", el("label", "Quiero compartir informes con BricoHams (support@bricohams.org) para mejorar las pruebas. Se descarga una copia sin tu indicativo y se abre tu correo; tú decides si lo envías.", { for: consentId }));
     consent.addEventListener("change", () => { for (const node of reports.querySelectorAll("button[data-share]")) node.disabled = !consent.checked; });
+    const missing = {
+      ownerPresent: "Falta marcar la casilla «Estoy delante de la estación».",
+      dummyLoad: "Falta marcar la casilla «Hay una carga ficticia o una antena adecuada conectada a esta radio»."
+    };
     const start = button("Iniciar preflight", async () => {
+      const unticked = Object.keys(marks).find(key => !marks[key].checked);
+      if (unticked) { marks[unticked].focus(); throw new Error(missing[unticked]); }
       await api("POST", "/api/admin/preflight/start", {
         radioId, freqHz: Math.round(Number(freq.input.value) * 1000), powerLimitW: Number(limit.input.value), swrLimit: Number(swr.input.value),
         modes: Object.keys(modes).filter(mode => modes[mode].checked), callsign: call.input.value.trim(),
@@ -406,7 +412,7 @@
       if (view.status?.state === "validated") state.textContent += ` · modos: ${view.status.modes.join(", ") || "ninguno"}`;
       for (const [mode, box] of Object.entries(modes)) {
         box.disabled = !view.state.supported.includes(mode);
-        box.title = box.disabled ? "Esta radio no admite este modo por el camino remoto (sin salida de audio o sin orden CW)." : "";
+        box.title = box.disabled ? "Esta radio no admite este modo por el camino remoto (sin salida de audio, sin orden CW o con la CW remota desactivada)." : "";
         if (box.disabled) box.checked = false;
       }
       start.disabled = view.state.running;

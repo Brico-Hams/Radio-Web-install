@@ -163,6 +163,12 @@ test("cw right after voice is keyed: the next test waits for the station to see 
   } finally { clearInterval(mirror); clearTimeout(over); }
 }));
 
+test("cw is offered only when the station has remote CW switched on", LIMIT, withRun({ profiles: { s1r1: "yaesu-ftx-1" } }, async env => {
+  enableTx(env, 100);
+  assert.deepEqual(env.central.admin.preflight.state("s1r1").supported, ["voice", "ft8", "ft4"]);
+  assert.equal(env.central.admin.preflight.start({ ...RUN_40W, modes: ["cw"], callsign: "" }).code, "RUN_INVALID");
+}));
+
 test("the menu step reads real values: an Elecraft K3S answers its 15 MN/MP entries", LIMIT, withRun({ profiles: { s1r1: "elecraft-k3s" } }, async env => {
   Object.assign(env.rigs.s1r1.raw, { MN: "MN255;", MP: "MP005;" });
   enableTx(env, 100);
