@@ -129,6 +129,17 @@ Builds:
       - examples/firmware
       - precompiled
 
+  - versionName: 1.8.0
+    versionCode: 25
+    commit: android-v1.8.0
+    subdir: android/app
+    gradle:
+      - fdroid
+    rm:
+      - android/Bricohams-Android
+      - examples/firmware
+      - precompiled
+
 # TODO: AllowedAPKSigningKeys is required for reproducible builds with the
 # developer signature. Get the SHA-256 of the release certificate with
 #   apksigner verify --print-certs app-github-release.apk

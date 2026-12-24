@@ -62,8 +62,8 @@ try {
         format = 'bricohams-android-build'
         version = 1
         applicationId = 'org.bricohams.radicodex'
-        applicationVersion = '1.7.0'
-        applicationVersionCode = 24
+        applicationVersion = '1.8.0'
+        applicationVersionCode = 25
         stability = 'stable'
         signing = 'debug'
         minimumApi = 26

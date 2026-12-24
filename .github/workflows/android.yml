@@ -206,7 +206,7 @@ jobs:
           set -euo pipefail
           mkdir upload
           cp "$(find android-artifact -path '*apk/github/debug/app-github-debug.apk')" upload/radicodex-1.8.0-debug.apk
-          cp "$(find android-artifact -path '*apk/androidTest/github/debug/app-github-debug-androidTest.apk')" upload/radicodex-1.7.0-androidTest.apk
+          cp "$(find android-artifact -path '*apk/androidTest/github/debug/app-github-debug-androidTest.apk')" upload/radicodex-1.8.0-androidTest.apk
           (cd upload && sha256sum -- * > SHA256SUMS-android && cat SHA256SUMS-android)
           for attempt in $(seq 1 40); do
             gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 && break
