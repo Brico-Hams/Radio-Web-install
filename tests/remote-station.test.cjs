@@ -522,12 +522,14 @@ test("v2 radios[].audioInput is validated and reaches the central radios", () =>
   assert.equal(single.audio.input, "USB Audio CODEC");
 });
 
-test("v2 single radio hands its audio input to the central radio", async () => {
+test("v2 single radio hands its audio devices to the central radio", async () => {
   const { createAgent } = fakeAgent();
   const { createCentral, centrals } = fakeCentral();
   const { sup, dir } = makeStation({ createAgent, createCentral, readAccessMode: () => "v2" });
-  await sup.start(station.validateConfig({ radio: "yaesu-ftx-1", port: "COM7", listen: "lan", audio: { input: "USB Audio CODEC" } }, catalog));
+  await sup.start(station.validateConfig({ radio: "yaesu-ftx-1", port: "COM7", listen: "lan", audio: { input: "USB Audio CODEC", output: "USB Speakers" } }, catalog));
   assert.equal(centrals[0].options.radios[0].audioInput, "USB Audio CODEC");
+  // Without the output the central offers no voice, FT8 or FT4 transmission.
+  assert.equal(centrals[0].options.radios[0].audioOutput, "USB Speakers");
   await sup.stop();
   fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -583,6 +585,33 @@ test("administrator saves serial and bridged radios and edits an existing regist
     throw Error("cannot register");
   }), /cannot register/);
   assert.equal(station.loadStationConfig(dir, catalog).radios[1].path, "COM6");
+});
+
+test("administrator edits keep the audio output chosen in the setup page", t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "radicodex-radio-output-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const controller = station.createController({ configDir: dir, station: { running: true }, catalog });
+  station.writeStationConfig(dir, station.validateConfig({ radio: "yaesu-ftx-1", port: "COM7", audio: { input: "USB Mic", output: "USB Speakers" } }, catalog));
+  // The administration page has no output field, so its request never carries one.
+  controller.configureAdminRadio({ radioId: "yaesu-ftx-1", profile: "yaesu-ftx-1", transport: "usb", endpoint: "COM8", audioInput: "USB Mic" }, () => {});
+  const [radio] = station.loadStationConfig(dir, catalog).radios;
+  assert.equal(radio.path, "COM8");
+  assert.equal(radio.audioOutput, "USB Speakers");
+});
+
+test("status answers while the agent is still starting", async () => {
+  let release;
+  const { createAgent } = fakeAgent();
+  const slow = options => { const agent = createAgent(options); const start = agent.start.bind(agent); agent.start = () => new Promise(resolve => { release = resolve; }).then(start); return agent; };
+  const { sup, dir } = makeStation({ createAgent: slow });
+  const started = sup.start(station.validateConfig({ radio: "yaesu-ftx-1", port: "COM7" }, catalog));
+  while (!release) await new Promise(resolve => setImmediate(resolve));
+  assert.equal(sup.status().starting, true);
+  release();
+  await started;
+  assert.equal(sup.status().agent.running, true);
+  await sup.stop();
+  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test("TH-D75 uses installed WSJT-X rigctld while other radios keep standard Hamlib", () => {

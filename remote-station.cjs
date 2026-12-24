@@ -580,7 +580,7 @@ function centralRadios(config, plan, configDir) {
   const id = originalRadioId(config, registeredRadioIds(configDir) ?? []);
   return plan.radios.map(radio => {
     const { setConf, ...rest } = radio;
-    return { ...rest, id, ...(setConf ? { setConf } : {}), ...(config.audio?.input ? { audioInput: config.audio.input } : {}) };
+    return { ...rest, id, ...(setConf ? { setConf } : {}), ...(config.audio?.input ? { audioInput: config.audio.input } : {}), ...(config.audio?.output ? { audioOutput: config.audio.output } : {}) };
   });
 }
 
@@ -761,7 +761,7 @@ function createStation(options = {}) {
       running, starting, error: failure,
       rigctld: rig ? { mode: "managed", ...rigState } : external ? { mode: "external", running: Boolean(snapshot?.connected), host: external.rigctldHost, port: external.rigctldPort } : agent?.central ? { mode: "managed", running: Boolean(snapshot?.connected) } : { mode: "none", running: false },
       rotctld: rotor ? rotor.state() : null,
-      agent: agent ? { running: true, port: active.agentPort, listen: active.listen, rigConnected: Boolean(snapshot.connected), relay: snapshot.relay } : { running: false },
+      agent: agent && active ? { running: true, port: active.agentPort, listen: active.listen, rigConnected: Boolean(snapshot.connected), relay: snapshot.relay } : { running: false },
       links: links()
     };
   }
@@ -808,10 +808,10 @@ function createController(options = {}) {
     const profile = findStationRadio(config.radio, catalog);
     const known = registeredRadioIds(configDir) ?? [];
     const id = originalRadioId(config, known);
-    if (isExternalRig(profile, config)) return [{ id, profile: profile.id, external: config.netAddress, audioInput: config.audio?.input }];
+    if (isExternalRig(profile, config)) return [{ id, profile: profile.id, external: config.netAddress, audioInput: config.audio?.input, audioOutput: config.audio?.output }];
     if (config.link !== "usb" || profile.hamlibModel === null) return [];
     return [{ id, profile: profile.id, model: profile.hamlibModel, path: config.port,
-      baud: config.baud || profile.serial.baud || undefined, setConf: profile.serial.setConf, audioInput: config.audio?.input }];
+      baud: config.baud || profile.serial.baud || undefined, setConf: profile.serial.setConf, audioInput: config.audio?.input, audioOutput: config.audio?.output }];
   }
   let admin = null;
   let adminUrl = null;
@@ -868,8 +868,9 @@ function createController(options = {}) {
         entry.setConf = profile.serial.setConf;
       }
       if (input.audioInput) entry.audioInput = input.audioInput;
-      if (input.audioOutput) entry.audioOutput = input.audioOutput;
       const saved = existing.find(value => value.id === entry.id);
+      const audioOutput = input.audioOutput ?? saved?.audioOutput;
+      if (audioOutput) entry.audioOutput = audioOutput;
       for (const key of ["rtlIqPort", "sdrangelSpectrumPort", "sdrangelRfOffsetHz", "sdrppServer", "accessories"]) {
         const value = Object.hasOwn(input, key) ? input[key] : saved?.[key];
         if (value !== undefined && value !== null) entry[key] = value;
