@@ -29,11 +29,11 @@ async function fakeRig() {
   return rig;
 }
 
-async function setup(t, { tx = false, matchers = [EX_RAW_MATCHER] } = {}) {
+async function setup(t, { tx = false, matchers = [EX_RAW_MATCHER], catMatchers = [] } = {}) {
   const rig = await fakeRig();
   const state = { tx };
   const client = new RigctldClient({
-    port: rig.port, reconnectMs: 50, rawMatchers: matchers, isTransmitting: () => state.tx,
+    port: rig.port, reconnectMs: 50, rawMatchers: matchers, catMatchers, isTransmitting: () => state.tx,
     authorize: line => { if (!RECEIVE_LINE.test(line)) throw new Error("gate closed"); }
   });
   const connected = new Promise(resolve => client.once("connect", resolve));
@@ -104,4 +104,17 @@ test("normal sends still go through authorize; RECEIVE_LINE unchanged", async t 
   const { client } = await setup(t);
   await assert.rejects(client.send("L MICGAIN 0.3"), /gate closed/);
   assert.equal(RECEIVE_LINE.source, "^(?:[fmtvs]|\\\\dump_caps|[lu] [A-Z_]+|F \\d+|M [A-Z]+ \\d+|V [A-Za-z]+|S [01] [A-Za-z]+|T 0|L (?:AF|RF|PREAMP|ATT|AGC) \\d+(?:\\.\\d+)?|U (?:NB|NR) [01]|U TUNER 0|W KY00; 0)$");
+});
+
+test("direct CAT settings go out as raw CAT, only in the listed form and never while transmitting", async t => {
+  const { write } = require("../radio-settings.cjs").ftx1CatMatchers();
+  const { rig, client, state } = await setup(t, { catMatchers: [write] });
+  await client.sendSetting("SS0550000", { approved: "SS0550000" });
+  assert.ok(rig.log.includes("W SS0550000; 0"), JSON.stringify(rig.log));
+  const before = rig.log.length;
+  for (const line of ["OS01", "CF00010000", "TX1", "VX1", "BI1", "AC103", "PC2100", "RA0", "SS0550000;TX1"]) await refused(client.sendSetting(line, { approved: line }));
+  await refused(client.sendSetting("RA01", { approved: "RA00" }));
+  state.tx = true;
+  await refused(client.sendSetting("RA01", { approved: "RA01" }));
+  assert.equal(rig.log.length, before);
 });

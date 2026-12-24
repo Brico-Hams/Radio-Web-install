@@ -263,9 +263,42 @@ con TX, a 5 W en 7.084 kHz, queda **sin validar**: ver la tabla.
 | Segundo preflight: FT4 | No se probó, por el fallo anterior |
 | Tercer preflight (ATAS sintonizada en 7.084 kHz): voz | **Fallo.** 3 s, 5 W. RM6 dio 255 (fondo de escala) en al menos una lectura y ROE 1,0 en otras. Sin aclarar si es la antena o el medidor |
 | Tercer preflight: FT8 y FT4 | No se probaron, por el fallo anterior |
+| Cuarto preflight, solo voz (16:22, hora local) | **Fallo.** PO = 0 durante unos 2,5 s; después, una lectura con PO bruto 56, ROE 255 y ALC 138. El audio salía tarde |
+| Causa del audio tardío (Windows) | El reproductor se arrancaba después de pulsar el PTT (unos 2 s). Ahora está preparado antes: 0,1–0,4 s medidos con silencio. **Falta repetir la voz y FT8/FT4 en la radio** |
+| ROE 255 | Sin aclarar. La traza anota ahora también el aviso Hi-SWR de la propia radio |
 | Voz de los dos primeros preflights | Sin confirmar: esa versión no contaba las lecturas de 255 |
 | Pérdida de Wi-Fi y desconexión del USB | Pendiente |
 | Preflight con transmisión | Pendiente |
+
+### FTX-1: contraste CAT con otros proyectos (24-12-2026)
+
+Se compararon nuestras órdenes con el manual 2508-C y con cat-ftx1, ftx1-remote,
+ftx1ctl y Yaesu-FTX1-CAT-Control. FTX-1 Call y Win4Yaesu son programas cerrados:
+solo se miró su lista de funciones. En la radio real se hizo **solo lectura**.
+
+| Orden | Manual | Radio real | Estado |
+| --- | --- | --- | --- |
+| `EX020203` CW WEIGHT | 25–45 | `05` | Corregido: 00–20, desde 2,5 en pasos de 0,1 |
+| `EX010322` DCS CODE | 2 cifras | `000` | Corregido: 3 cifras |
+| `EX040107` AUTO POWER OFF | 1 cifra | `00` | Corregido: 2 cifras (sigue bloqueado) |
+| `EX050108` MY POSITION | Existe | `?;` | Corregido: es `EX050201` |
+| `EX030503` y `EX030504` MAX POWER | 005–010 | `100` | El tope real es mayor. Siguen bloqueados |
+| `EX010318` y `EX010319` RPT SHIFT | Unidad contradictoria | `0012` y `0100` | Coincide con pasos de 50 kHz (600 kHz y 5 MHz) |
+| `PR1` ecualizador de micrófono | 1/2 | `PR10` | 0 = OFF, 1 = ON |
+| Canales 1–999, `AC10x`, `AC12x`, RM3–RM8, curva de ROE | – | – | Ya coincidían |
+
+Los ajustes «CAT» son órdenes que Hamlib no cubre. Leerlos está probado en la radio;
+**escribirlos, no**, y la consola lo avisa. El clarificador (`CF`) y el
+desplazamiento de repetidor (`OS`) son de solo lectura: cambian la frecuencia de
+transmisión sin que lo vea el control de límites de banda.
+
+Funciones de esos proyectos que faltan en la estación remota:
+
+- Panorámica real de la radio, grabación del audio recibido y audio MAIN/SUB separado.
+- Lista de memorias de la radio, salto a canal y escáner.
+- Decodificador de CW, CQ automático y memorias de voz.
+- PSK Reporter y envío a Wavelog, HRD o Log4OM.
+- Clarificador, split rápido y desplazamiento de repetidor con control de banda.
 
 ## 6. Modos digitales y memorias (pendiente en el móvil)
 

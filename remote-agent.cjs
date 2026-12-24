@@ -626,7 +626,8 @@ function createRemoteAgent(options = {}) {
   const qmxLive = () => discovered !== null;
   // Elecraft K3/K3S, KX3, KX2: MN (menu entry) and MP (its value) reads, read-only; MN also selects and leaves an entry.
   const k3Live = () => k3Menu.isElecraftMenuFamily(menuFamily);
-  const isMenuRead = line => isFtx1MenuRead(line) || (qmxLive() && discovered.readLine.test(line)) || (k3Live() && k3Menu.MN_READ_LINE.test(line));
+  const ftx1Cat = menuFamily === "ftx1-menu" && exMenuLive() ? radioSettings.ftx1CatMatchers() : null;
+  const isMenuRead = line => isFtx1MenuRead(line) || Boolean(ftx1Cat?.readLine.test(line)) || (qmxLive() && discovered.readLine.test(line)) || (k3Live() && k3Menu.MN_READ_LINE.test(line));
 
   const client = options.rigClient || (radioScope === "smartsdr" && options.smartsdr
     ? new SmartSdrRigClient({
@@ -643,7 +644,8 @@ function createRemoteAgent(options = {}) {
       reconnectMs: options.reconnectMs,
       timeoutMs: options.rigTimeoutMs,
       rawAllow: catAllowList(profileCat),
-      rawMatchers: [...(exMenuLive() ? [exMatchers.raw] : []), ...(qmxLive() ? [discovered.raw] : []), ...(k3Live() ? [k3Menu.MN_RAW_MATCHER] : [])],
+      rawMatchers: [...(exMenuLive() ? [exMatchers.raw] : []), ...(ftx1Cat ? [ftx1Cat.read] : []), ...(qmxLive() ? [discovered.raw] : []), ...(k3Live() ? [k3Menu.MN_RAW_MATCHER] : [])],
+      catMatchers: ftx1Cat ? [ftx1Cat.write] : [],
       settingMatchers: [...(exMenuLive() ? [exMatchers.write] : []), ...(k3Live() ? [k3Menu.MP_WRITE_MATCHER] : [])],
       rawIdleMs: options.rawIdleMs,
       isTransmitting: () => (client.connected ? Boolean(rig.ptt || agentTx || tune || swrTripped) : null),
@@ -1007,7 +1009,7 @@ function createRemoteAgent(options = {}) {
       const abort = ftxTx.active && !ftxTx.finished;
       // A high SWR only means something next to the power read with it, so that transmission's readings go to the log.
       if (meterTrace.some(entry => entry.swr > (cat ? swrRawLimit : swrLimit))) {
-        log(`Medidores TX (ms:PO/ROE/ALC): ${meterTrace.map(entry => `${entry.ms}:${entry.po ?? "-"}/${entry.swr ?? "-"}/${entry.alc ?? "-"}`).join(" ")}`);
+        log(`Medidores TX (ms:PO/ROE/ALC): ${meterTrace.map(entry => `${entry.ms}:${entry.po ?? "-"}/${entry.swr ?? "-"}/${entry.alc ?? "-"}${entry.hiSwr ? "!" : ""}`).join(" ")} (! = aviso Hi-SWR de la radio: ${meterTrace.some(entry => typeof entry.hiSwr === "boolean") ? "leído" : "no leído"})`);
       }
       meterTrace = [];
       agentTx = false; tx = null; swrSince = 0; txLocation = null; if (!keepLog) txLog.end(); voiceReset(); ftxReset();
@@ -1530,6 +1532,17 @@ function createRemoteAgent(options = {}) {
     await pttOff("ROE alta", { force: true });
   }
 
+  // The radio's own Hi-SWR flag tells a real mismatch from a doubtful meter reading. Two reads per transmission at most, after
+  // the check, so they do not hold the trip back.
+  async function readHiSwr(gen) {
+    const entry = meterTrace.at(-1);
+    if (!cat?.status || tune || !tx || gen !== meterGen || !entry || !(entry.swr > swrRawLimit)) return;
+    if (meterTrace.filter(item => item.hiSwr !== undefined).length >= 2) return;
+    entry.hiSwr = null;
+    try { entry.hiSwr = parseRadioInfo(await client.sendRaw(cat.status, { read: true, timeoutMs: meterReadMs, abandon: true }))?.hiSwr ?? null; }
+    catch (error) { if (error.code !== "rejected") throw error; }
+  }
+
   // Runs on the same serialized rigctld connection; PTT off keeps queue priority, so it waits for at most one meter read.
   async function pollTxMeters() {
     if (meterBusy || !rig.ptt || !tx || closing || !client.connected) return;
@@ -1545,6 +1558,7 @@ function createRemoteAgent(options = {}) {
           meterCycle += 1;
           if (tx && meterTrace.length < 100) meterTrace.push({ ms: now() - txStart, po: tx.po, swr: tx.swr, alc: tx.alc });
           await checkSwr();
+          await readHiSwr(gen);
           if (cat && gen === meterGen && meterCycle % 5 === 1) await readExtraMeters(gen);
         })(),
         new Promise((_, reject) => { timer = setTimeout(() => reject(Object.assign(new Error("meter poll timeout"), { code: "timeout" })), meterPollMs); })
@@ -1952,6 +1966,7 @@ function createRemoteAgent(options = {}) {
     if (acquire || owner === clientId) {
       if (owner !== clientId || !ownerActive()) controlGen += 1;
       owner = clientId;
+      audio.txWarm?.();
       ownerSeen = now();
       if (acquire) { ownerLabel = label; ownerGuestId = guestId; }
     }

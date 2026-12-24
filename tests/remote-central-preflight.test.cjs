@@ -217,7 +217,7 @@ test("a transmission cut by the agent's SWR protection says so", LIMIT, withRun(
   const step = await withSwr("110")(env);
   assert.deepEqual([step.status, step.reason], ["fail", "La protección de la estación cortó la transmisión por ROE alta."], JSON.stringify(step));
   assert.ok(env.logs.some(line => /ROE alta: lectura 110/.test(line)), "the raw reading is logged");
-  assert.ok(env.logs.some(line => /Medidores TX \(ms:PO\/ROE\/ALC\): \d+:\d+\/110\/\d+( |$)/.test(line)), "every reading of that transmission is logged with its power");
+  assert.ok(env.logs.some(line => /Medidores TX \(ms:PO\/ROE\/ALC\): \d+:\d+\/110\/\d+!?( |$)/.test(line)), "every reading of that transmission is logged with its power");
 }));
 
 test("cw is offered only when the station has remote CW switched on", LIMIT, withRun({ profiles: { s1r1: "yaesu-ftx-1" } }, async env => {

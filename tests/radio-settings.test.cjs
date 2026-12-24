@@ -429,3 +429,72 @@ test("no catalog item of class never is writable, and the service refuses a neve
   assert.equal(result.status, 403);
   assert.deepEqual(sent, []);
 });
+
+// Replies of a real FTX-1 (firmware head + SPA-1), read on 2026-12-24.
+const FTX1_CAT_REPLIES = {
+  RA0: "0", PA1: "1", PA2: "1", NA0: "0", NA1: "0", BC1: "1", NL1: "000", RL1: "00", AG1: "004", RG1: "255", SQ1: "064",
+  BP00: "000", CO00: "0000", CO01: "1500", CO02: "0001", CO03: "0025", CS: "0", FN: "0", SS00: "40000", SS01: "00000", SS02: "10000",
+  SS03: "00000", SS04: "+02.0", SS05: "70000", SS06: "00000", CT0: "0", CT1: "1", CN00: "000", CN01: "000", CN10: "004", CN11: "000",
+  PR1: "0", AO: "100", KR: "0", OS0: "0", OS1: "0", CF000: "00000", CF001: "+0000"
+};
+const ftx1Cat = () => settings.familySettings("ftx1-menu").filter(entry => entry.cat);
+
+test("FTX-1 direct CAT items accept the real radio's replies and send exactly the documented form", () => {
+  const { read, write } = settings.ftx1CatMatchers();
+  assert.deepEqual(ftx1Cat().map(entry => entry.read.slice(0, -1)).sort(), Object.keys(FTX1_CAT_REPLIES).sort());
+  for (const entry of ftx1Cat()) {
+    const key = entry.read.slice(0, -1);
+    const value = settings.parseReply(entry, `${key}${FTX1_CAT_REPLIES[key]};`);
+    assert.equal(value.length, entry.digits, key);
+    if (entry.options) assert.ok(entry.options.some(option => option.value === value), `${key} ${value}`);
+    assert.ok(read.test(key) && !read.test(`${key}1`), key);
+    assert.equal(write.test(`${key}${FTX1_CAT_REPLIES[key]}`), entry.writable, key);
+    assert.throws(() => settings.parseReply(entry, "ZZ0;"), /Unexpected/);
+  }
+  const tone = ftx1Cat().find(entry => entry.read === "CN10;");
+  assert.equal(tone.options.length, 50);
+  assert.equal(tone.options[12].label, "100.0 Hz");
+  const dcs = ftx1Cat().find(entry => entry.read === "CN11;");
+  assert.deepEqual([dcs.options.length, dcs.options[0].label, dcs.options[103].label], [104, "023", "754"]);
+});
+
+test("FTX-1 direct CAT never covers keying, power, or a control that moves the transmit frequency", () => {
+  const { write } = settings.ftx1CatMatchers();
+  for (const line of ["TX1", "MX1", "VX1", "BI1", "KY01", "AC103", "PC2100", "PS0", "FA014074000", "OS01", "CF00010000", "CF001+9999", "VS1", "SC01"]) assert.equal(write.test(line), false, line);
+  for (const entry of ftx1Cat().filter(item => /^(?:OS|CF)/.test(item.read))) assert.ok(!entry.writable && entry.readOnlyReason);
+});
+
+test("a direct CAT write is backed up, read back and keeps the fixed digits", async () => {
+  const registers = { SS05: "70000" };
+  const sent = [];
+  const { instance } = service({ send: async (command, { read }) => {
+    sent.push(command);
+    if (read) return `SS05${registers.SS05};\0`;
+    registers.SS05 = command.slice(4);
+    return null;
+  } }, { settings: settings.familySettings("ftx1-menu") });
+  const result = await instance.write("cat-SS05", "5", { role: "operator" });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.backup, "7");
+  assert.deepEqual(sent, ["SS05", "SS0550000", "SS05"]);
+});
+
+test("FTX-1 menu errata confirmed on the real radio", () => {
+  assert.equal(byId("ex-050108"), undefined);
+  assert.equal(byId("ex-050201").label, "MY POSITION");
+  const weight = byId("ex-020203");
+  assert.deepEqual([weight.writable, weight.min, weight.max, settings.encodeValue(weight, 5)], [true, 0, 20, "05"]);
+  const { FTX1_MENU } = require("../ftx1-menu.js");
+  assert.equal(FTX1_MENU.find(item => item.name === "DCS CODE").digits, 3);
+  assert.equal(FTX1_MENU.find(item => item.name === "AUTO POWER OFF").digits, 2);
+});
+
+test("no writable direct CAT item is refused by its label", async () => {
+  for (const entry of ftx1Cat().filter(item => item.writable)) {
+    const key = entry.read.slice(0, -1);
+    const reply = `${key}${FTX1_CAT_REPLIES[key]};`;
+    const { instance } = service({ send: async (command, { read }) => (read ? reply : null) }, { settings: [entry] });
+    const result = await instance.write(entry.id, settings.parseReply(entry, reply), { role: "operator" });
+    assert.equal(result.status, 200, `${key} ${JSON.stringify(result.body)}`);
+  }
+});

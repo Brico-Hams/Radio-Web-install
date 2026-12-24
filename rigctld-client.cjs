@@ -126,6 +126,8 @@ class RigctldClient extends EventEmitter {
     // Exact-shape matchers for sourced commands longer than RAW_FORMAT (FTX-1 EX menu, see radio-settings.cjs).
     this.rawMatchers = (options.rawMatchers || []).filter(matcher => matcher instanceof RegExp);
     // Menu write shapes for sendSetting only (the exact line the settings service built); never used by sendRaw.
+    // Direct CAT set commands of the settings service (FTX-1), also for sendSetting only.
+    this.catMatchers = (options.catMatchers || []).filter(matcher => matcher instanceof RegExp);
     this.settingMatchers = (options.settingMatchers || []).filter(matcher => matcher instanceof RegExp);
     this.rawIdleMs = options.rawIdleMs ?? RAW_IDLE_MS;
     // Called with each line right before it is written. It refuses the line by throwing.
@@ -520,10 +522,11 @@ class RigctldClient extends EventEmitter {
   // never a keying line, and only while the agent confirms RX. TX state is checked again when the line is written.
   sendSetting(line, { approved, timeoutMs = 0, idleMs = 0 } = {}) {
     const refused = () => new RigctldError("settings-path-refused", "refused");
-    if (!isSettingsLine(line, approved) || !this.isTransmitting || this.isTransmitting() !== false) return Promise.reject(refused());
+    const cat = typeof line === "string" && line === approved && !KEYING_DENY.test(line) && this.catMatchers.some(matcher => matcher.test(line));
+    if (!(cat || isSettingsLine(line, approved)) || !this.isTransmitting || this.isTransmitting() !== false) return Promise.reject(refused());
     const guard = () => { if (this.isTransmitting() !== false) throw refused(); };
-    if (/^(?:EX|MM|ME|MP)/.test(line)) {
-      if (![...this.rawMatchers, ...this.settingMatchers].some(matcher => matcher.test(line))) return Promise.reject(refused());
+    if (cat || /^(?:EX|MM|ME|MP)/.test(line)) {
+      if (!cat && ![...this.rawMatchers, ...this.settingMatchers].some(matcher => matcher.test(line))) return Promise.reject(refused());
       return this.send(`W ${rawArgument(line)} 0`, { raw: true, timeoutMs, idleMs, guard, settings: true });
     }
     return this.send(line, { timeoutMs, guard, settings: true });

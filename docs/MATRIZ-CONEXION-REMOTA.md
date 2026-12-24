@@ -111,7 +111,7 @@ protegidas). Por eso la compatibilidad remota de cada radio es la de su perfil d
 | Yaesu | FTDX3000 | USB | 1037 | esperada | sí | sí | sí | sí | 202 | Hamlib real (`radio-catalog-hamlib`) | sin prueba |
 | Yaesu | FTDX5000 | USB | 1032 | beta | parcial | sí | sí | parcial | 182 | Hamlib real (`radio-catalog-hamlib`) | sin prueba |
 | Yaesu | FTDX9000 | USB | 1030 | beta | parcial | parcial | sí | parcial | 182 | Hamlib real (`radio-catalog-hamlib`) | sin prueba |
-| Yaesu | FTX-1 | USB | 1051 | probada | sí | sí | sí | sí | 403 | Hamlib real (`radio-catalog-hamlib`) | CAT RX 2026-12-05 (RS-13e de `docs/VALIDACION-PRIMERA-VERSION.md`) |
+| Yaesu | FTX-1 | USB | 1051 | probada | sí | sí | sí | sí | 441 | Hamlib real (`radio-catalog-hamlib`) | CAT RX 2026-12-05 (RS-13e de `docs/VALIDACION-PRIMERA-VERSION.md`) |
 
 ### Notas por radio
 

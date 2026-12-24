@@ -101,6 +101,8 @@ Every row records what was taken from a third-party source and what was changed.
 | Hamlib (reference tree 5.0-dev) | `rigs/{icom,kenwood,yaesu,yaesu/ftx1,flexradio}/*.c`, `riglist.h` | LGPL-2.1-or-later | Facts only: model numbers and the declared levels, functions, VFO operations and handler presence of each backend caps struct | No code or calibration table was copied. `scripts/hamlib-caps-extract.cjs` (own code) records the facts in `data/remote-hamlib-caps.json`; `remote-hamlib-caps.cjs` derives the parity and meter statuses; `scripts/remote-caps-apply.cjs` writes them |
 | wfview | CI-V command usage for Icom radios | GPL-3.0-or-later | Read as a cross-check of which meters and operations Icom radios expose; nothing copied | Nothing vendored |
 | Hamlib | `rigs/flexradio/smartsdr.c` | LGPL-2.1-or-later | Facts only: `xmit %d` syntax confirms the POTACAT source | Nothing copied |
+| captobie/ftx1-remote | `FTX-1 CAT Manual Errors.md` | MIT | Facts only: FTX-1 CAT manual errata (`ERRATA` in `scripts/build-ftx1-menu.py`) | No code copied; the four menu addresses were read back on this project's own FTX-1 |
+| rzochowski/cat-ftx1, bg7nzl/ftx1ctl | CAT command usage | None | Read as a cross-check of commands and the SWR curve; nothing copied | Nothing vendored |
 
 Notes:
 

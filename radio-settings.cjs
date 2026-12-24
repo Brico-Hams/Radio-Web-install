@@ -342,6 +342,29 @@ function parseOpts(text) {
   });
 }
 
+// FTX-1 direct CAT controls Hamlib does not cover ("cat" of the ftx1-menu family): key, value digits and the zeros that follow.
+// Replies checked on a real FTX-1; writes are marked unverified until each one has been tried there.
+function ftx1CatSettings(rules = loadRules()) {
+  const { cat, tables } = rules.families["ftx1-menu"];
+  return cat.map(({ key, label, class: cls, digits, suffix = "", opts, table, min, max, type, level, readOnly }) => {
+    const options = opts ? parseOpts(opts) : table && tables[table].map((name, index) => ({ value: String(index).padStart(digits, "0"), label: name }));
+    return {
+      id: `cat-${key}`, label, group: "CAT", cat: true, read: `${key};`, write: `${key}<value>${suffix};`, suffix, digits, risk: "low",
+      source: "FTX-1 CAT Operation Reference Manual 2508-C; docs/FTX1-KNOWLEDGE.md", ...(cls ? { class: cls } : { class: "never" }),
+      ...(level ? FREEFORM : options ? { type: "enum", options } : { type: type || "number", min, max }),
+      ...(readOnly ? { writable: false, readOnlyReason: readOnly } : { writable: true, unverified: true, readOnlyReason: null })
+    };
+  });
+}
+
+// The only direct CAT reads and writes the agent lets through for these controls.
+function ftx1CatMatchers(rules = loadRules()) {
+  const { cat } = rules.families["ftx1-menu"];
+  const keys = cat.map(item => item.key).join("|");
+  const writes = cat.filter(item => !item.readOnly).map(item => `${item.key}${item.level ? "[+-]\\d\\d\\.[05]" : `[\\dA]{${item.digits}}`}${item.suffix || ""}`).join("|");
+  return { readLine: new RegExp(`^W (?:${keys}); ;$`), read: new RegExp(`^(?:${keys})$`), write: new RegExp(`^(?:${writes})$`) };
+}
+
 // IC-705 1A 05 table (CI-V Reference Guide printed pp.5-8). Values travel as BCD digit strings: 2 digits for one byte, 4 for two.
 function civSettings(def, rules) {
   return def.civSettings.map(entry => {
@@ -417,7 +440,7 @@ function familySettings(family, rules = loadRules(), { unlocks = [] } = {}) {
 }
 
 function familySettingsRaw(family, rules) {
-  if (family === "ftx1-menu") return ftx1Settings(rules);
+  if (family === "ftx1-menu") return [...ftx1Settings(rules), ...ftx1CatSettings(rules)];
   const def = rules.families[family];
   if (!def) return [];
   if (def.exMenu) {
@@ -502,6 +525,11 @@ function encodeValue(setting, input) {
 function parseReply(setting, reply) {
   const text = String(reply).replace(/[\0\r\n]/g, "").trim();
   if (text === "?;" || text === "?") return null;
+  if (setting.cat) {
+    const head = setting.read.slice(0, -1);
+    if (text.length !== head.length + setting.digits + setting.suffix.length + 1 || !text.startsWith(head) || !text.endsWith(`${setting.suffix};`)) throw new Error("Unexpected CAT reply.");
+    return text.slice(head.length, head.length + setting.digits);
+  }
   const prefix = setting.read.slice(0, 2);
   const key = setting.read.slice(2, -1);
   if (!EX_ANSWER.test(text) || !/^\d+$/.test(key) || !text.startsWith(`${prefix}${key}`)) throw new Error("Unexpected EX reply.");
@@ -696,6 +724,6 @@ function brokerCivCodec(broker) {
 }
 
 module.exports = {
-  OPERATOR_ROLE, PENDING, MENU_UNLOCKS, normalizeMenuUnlocks, EX_RAW_MATCHER, exMenuKeyDigits, exMenuMatchers, loadRules, ftx1Settings, familySettings, familyOf, parseRange, classifyExclusion, settingClass, settingsRefusal, SETTING_CLASSES, FRONT_CLASS, frontPanelSettings, hamlibCodec,
+  OPERATOR_ROLE, PENDING, MENU_UNLOCKS, normalizeMenuUnlocks, EX_RAW_MATCHER, exMenuKeyDigits, exMenuMatchers, loadRules, ftx1Settings, ftx1CatMatchers, familySettings, familyOf, parseRange, classifyExclusion, settingClass, settingsRefusal, SETTING_CLASSES, FRONT_CLASS, frontPanelSettings, hamlibCodec,
   classifyLabel, isExMenuFamily, powerCommand, powerSetting, PC_RANGE, supportMatrix, describeRadio, loadCatalogRadios, encodeValue, parseReply, civCodec, brokerCivCodec, EX_CODEC, createSettingsService
 };
