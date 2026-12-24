@@ -276,6 +276,7 @@ con TX, a 5 W en 7.084 kHz, queda **sin validar**: ver la tabla.
 | Sintonía local de la ATAS-120 en balcón (19:39, 7.090 kHz, solo lectura CAT) | **No acopla.** 2 min de portadora; RM6 mínimo 140 (ROE 3,4 aprox.) y 255 al terminar |
 | Voz local en LSB (19:44 y 19:45, 7.090 kHz) | **Sin medida.** PTT activo con PO 0: no llega audio. Con PO 0, RM6 = 0 no indica ROE baja |
 | Portadora AM local (19:46, 7.089,3 kHz, 25 W) | **Fallo.** PO bruto 86, RM6 239-255 y aviso Hi-SWR durante 7 s. Preflight de TX bloqueado hasta corregir la antena |
+| Sintonía local de la ATAS-120 en 20 m (19:49, 14.250 kHz, solo lectura CAT) | **Acopla.** RM6 final 42 (ROE 1,3 aprox.) con PO bruto 56. El fallo queda limitado a 40 m |
 | Antenas en la radio (solo lectura) | HF por ANT1, sintonizador de ANT1 = ATAS, «ANT2 OPERATION» = TRX-ANT1/RX-ANT2, sin split, TX por MAIN. S-meter 0 en 7.084 kHz |
 | ROE sin potencia | Con PO 0 la radio da ROE 0: una ROE «baja» sin potencia no dice nada de la antena |
 | ROE 255 | No es un error de lectura nuestro: lo confirma la radio con otro indicador. Apunta a la antena (ATAS) o su línea; falta repetir con la ATAS sintonizada o con carga ficticia |
