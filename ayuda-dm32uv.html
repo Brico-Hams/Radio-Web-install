@@ -126,7 +126,7 @@ tools/serial_loader.py --model dm32 build/dm32/rfoundry_dm32_codec.bin --wrap bu
 <tr><td>GitFlic, GitLab, Codeberg</td><td>Nada sobre el DM-32 ni el HR_C7000</td></tr>
 </tbody></table></div>
 <h2 id="imagen-bricohams-multimodo-beta">Imagen BricoHams multimodo (beta)</h2>
-<p>Desde el 21-12-2026 Bricohams construye su propia imagen para el DM-32UV sobre <strong>RadioFoundry</strong> oficial (<code>edec25e2</code>). Encima van M17 y dPMR, portados a mano desde <a href="https://github.com/pyopower/M17Forge" target="_blank" rel="noopener noreferrer">M17Forge</a>, y la capa Bricohams: pantalla de inicio, aplicaciones y receptores SSTV y PSK31. <strong>Sin probar en una radio.</strong></p>
+<p>Desde el 21-12-2026 Bricohams construye su propia imagen para el DM-32UV sobre <strong>RadioFoundry</strong> oficial (<code>d138b46b</code>). Encima van M17 y dPMR, portados a mano desde <a href="https://github.com/pyopower/M17Forge" target="_blank" rel="noopener noreferrer">M17Forge</a>, y la capa Bricohams: pantalla de inicio, aplicaciones y receptores SSTV y PSK31. <strong>Sin probar en una radio.</strong></p>
 <div class="table-scroll"><table><thead><tr><th scope="col">Modo o aplicacion</th><th scope="col">Estado</th></tr></thead><tbody>
 <tr><td>FM, DMR Tier II/III, P25, NXDN, YSF (el de RadioFoundry)</td><td>Si</td></tr>
 <tr><td>M17 (Codec 2), dPMR</td><td>Si, del port de M17Forge</td></tr>
@@ -138,7 +138,7 @@ tools/serial_loader.py --model dm32 build/dm32/rfoundry_dm32_codec.bin --wrap bu
 <tr><td>Mando OOK de 433 MHz</td><td>No</td></tr>
 <tr><td>Codec AMBE</td><td>No incluido: el instalador conserva el de la radio</td></tr>
 </tbody></table></div>
-<p>Para que quepa (flash al 89,5 %) van apagados los servicios de red por HTTP, rigctl y APRS-IS. El paquete esta en <code>firmware/dm32/radiofoundry-m17-20261223/</code> con su <code>build-info.txt</code>, <code>SHA256SUMS</code>, licencias y el codigo de la capa. La version del 23-12-2026 corrige el reinicio de la radio al soltar el PTT en M17 y el dibujo de las aplicaciones; sustituye a la del 21-12-2026. Para reconstruirlo en Linux o WSL con el toolchain <code>csky-elf</code>:</p>
+<p>Para que quepa (flash al 90,8 %) van apagados los servicios de red por HTTP, rigctl y APRS-IS. El paquete esta en <code>firmware/dm32/radiofoundry-m17-20261224/</code> con su <code>build-info.txt</code>, <code>SHA256SUMS</code>, licencias y el codigo de la capa. La version del 24-12-2026 pone al dia las dos bases (RadioFoundry <code>d138b46b</code> y M17Forge v26.12.19). Conserva los arreglos de la del 23-12-2026 (reinicio al soltar el PTT en M17 y dibujo de las aplicaciones), a la que sustituye. El <code>.bin</code> va firmado (<code>.sig</code>). Para reconstruirlo en Linux o WSL con el toolchain <code>csky-elf</code>:</p>
 <pre><code>python3 firmware/dm32/overlay/tools/build_dm32_base.py --base radiofoundry-m17</code></pre>
 <p>Flashear y probar en la radio lo hace el propietario, con antena conectada y sin transmitir hasta verificar.</p>
 <h2 id="licencias-y-limites">Licencias y limites</h2>

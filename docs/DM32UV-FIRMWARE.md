@@ -148,7 +148,7 @@ quitar la bateria y volver a entrar en modo actualizacion.
 ## Imagen BricoHams multimodo (beta)
 
 Desde el 21-12-2026 Bricohams construye su propia imagen para el DM-32UV sobre **RadioFoundry** oficial
-(`edec25e2`). Encima van M17 y dPMR, portados a mano desde [M17Forge](https://github.com/pyopower/M17Forge), y la
+(`d138b46b`). Encima van M17 y dPMR, portados a mano desde [M17Forge](https://github.com/pyopower/M17Forge), y la
 capa Bricohams: pantalla de inicio, aplicaciones y receptores SSTV y PSK31. **Sin probar en una radio.**
 
 | Modo o aplicacion | Estado |
@@ -163,10 +163,10 @@ capa Bricohams: pantalla de inicio, aplicaciones y receptores SSTV y PSK31. **Si
 | Mando OOK de 433 MHz | No |
 | Codec AMBE | No incluido: el instalador conserva el de la radio |
 
-Para que quepa (flash al 89,5 %) van apagados los servicios de red por HTTP, rigctl y APRS-IS. El paquete esta en
-`firmware/dm32/radiofoundry-m17-20261223/` con su `build-info.txt`, `SHA256SUMS`, licencias y el codigo de la capa.
-La version del 23-12-2026 corrige el reinicio de la radio al soltar el PTT en M17 y el dibujo de las aplicaciones;
-sustituye a la del 21-12-2026.
+Para que quepa (flash al 90,8 %) van apagados los servicios de red por HTTP, rigctl y APRS-IS. El paquete esta en
+`firmware/dm32/radiofoundry-m17-20261224/` con su `build-info.txt`, `SHA256SUMS`, licencias y el codigo de la capa.
+La version del 24-12-2026 pone al dia las dos bases (RadioFoundry `d138b46b` y M17Forge v26.12.19). Conserva los arreglos de la del
+23-12-2026 (reinicio al soltar el PTT en M17 y dibujo de las aplicaciones), a la que sustituye. El `.bin` va firmado (`.sig`).
 Para reconstruirlo en Linux o WSL con el toolchain `csky-elf`:
 
 ```text

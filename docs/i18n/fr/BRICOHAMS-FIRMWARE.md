@@ -53,6 +53,7 @@ Audit du catalogue : les 9 variantes de `catalog.json` portent `fastRetuneIntegr
 |---|---|---|
 | fusion, service (v7) | v7.0.0 Fusion/Service | Bêta, compile (2026-12-22, Arm GNU 13.3.rel1), `hardwareBootTested: false` |
 | ardf, satellite, spectrum (v7) | v7.0.0 Service + FOXHUNT | Bêta, compile (2026-12-22) ; slot presque plein : libres 4448 / 648 / 272 octets ; `hardwareBootTested: false` |
+| fusion, ardf, satellite, spectrum (v8) | v8.0.0 Fusion (`--target v8`) | Bêta, compile (2026-12-24); `firmware/quansheng-v7-v8/`; `hardwareBootTested: false` |
 | labs, f4hwn-fieldops, f4hwn-labs, f4hwn-transfer | v6.1.0 | Restent en v6.1 : v7 a retiré les presets Labs, FieldOps et Transfer |
 
 Base de compilation des variantes avec modules : Service plus `FOXHUNT=ON`, `OVERLAY_APPS=OFF` et `BEACON=OFF` ; la garde de `scheduler.c` accepte aussi `K5VIEWER`.

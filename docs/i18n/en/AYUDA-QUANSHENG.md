@@ -210,7 +210,7 @@ and [Satellite antennas](ANTENAS-SATELITE.md).
 ### Advanced options and restoration scope
 
 The **Bricohams custom tools** panel contains internal access to the keyboard/reboot,
-main firmware DFU v6/v7, calibration backup/restore, logo download/installation,
+main firmware DFU v6/v7/v8, calibration backup/restore, logo download/installation,
 Flash backup/restore, app catalog/order/erase, slots, and RF filters/export. It
 does not open UV Studio, load its scripts, or delegate these operations to
 another website. Binary provenance and license links are retained; they are not
@@ -222,16 +222,16 @@ bank**, which erases only one bank.
 Native maintenance and factory/DFU panels implement the published protocol
 independently, without copying UV Studio's interface or code. Versions are not
 fully at parity: slots and channels retain their v6 workflow; DFU accepts v6
-BIN and v7 FWAT/FWA1 packages. V7 resources are installed only in the active
-firmware with a matching Build ID and a new backup. All v7 support was tested
+BIN and v7/v8 FWAT/FWA1 packages. v7/v8 resources are installed only in the active
+firmware with a matching Build ID and a new backup. All v7/v8 support was tested
 in simulation, not on this physical radio. Pause the viewer before starting CAT
 tracking: they share the port. CAT and the viewer remain blocked while a factory
 recovery is pending.
 
 **Main firmware / custom DFU:** select an F4HWN v6.x PY32 BIN from 256 bytes to
-118 KiB, or a v7 package with an FWAT trailer and FWA1 resources. The package is
+118 KiB, or a v7/v8 package with an FWAT trailer and FWA1 resources. The package is
 split locally; only the internal image is sent to DFU. Package limits, exact
-lengths, package CRC, and resource CRCs are checked. V7 without the complete
+lengths, package CRC, and resource CRCs are checked. v7/v8 without the complete
 package and unknown versions are rejected. The image is checked for vectors,
 version, and SHA-256, but this does not guarantee provenance or physical
 compatibility. A full backup and the phrase `FIRMWARE PRINCIPAL UV-K5-V3` or
@@ -249,10 +249,10 @@ number, and status of each ACK are checked. DFU has no readback: completing
 pages does not validate boot or RF. If it fails, keep the page, backup, and same
 radio for retry. Simulation-tested only.
 
-**V7 external resources:** after DFU, boot v7 normally and connect with a new
+**v7/v8 external resources:** after DFU, boot v7/v8 normally and connect with a new
 full backup (if that cannot be completed, writing remains blocked). The screen
 may be blank while resources are missing. Select the same complete package or
-its FWA1 in **V7 external resources**. Check the file without writing, then
+its FWA1 in **v7/v8 external resources**. Check the file without writing, then
 confirm `RECURSOS UV-K5-V3` or `RECURSOS UV-K1` to install. The active slot and
 Build ID are queried using `0x0750`; a different Build ID stops the process
 before erasure.
@@ -350,8 +350,8 @@ performed on the physical radio during these tests.**
 | Labs apps | Six-app catalog, list, export, install, move to empty slot, individual/global erase, and native verification | Expanded catalog |
 | Calibration | Native backup/restore, confirmation, and readback | Official restore |
 | External Flash | Native backup/restore, calibration sector protected | Official restore |
-| Main firmware | Native DFU for v6 BIN or v7 FWAT/FWA1 package | Does not sync external Main |
-| V7 assets | Native, active slot only with Build ID, backup, and firmware validation | No inactive slots or physical readback |
+| Main firmware | Native DFU for v6 BIN or v7/v8 FWAT/FWA1 package | Does not sync external Main |
+| v7/v8 assets | Native, active slot only with Build ID, backup, and firmware validation | No inactive slots or physical readback |
 | Logo | Native download/install of BIN or 128 x 64 PNG | Official editor |
 | Stock factory and DFU | Native wizard, two steps, pinned hashes/models | Official recovery |
 ## Getting started from 0 to 100%
@@ -1054,3 +1054,10 @@ For stock firmware, UVMOD, or OneOfEleven, consult the exact project and
 hardware: menu/EEPROM equivalence with this guide is not guaranteed. For links
 added by the user, see [Egzumer V1](AYUDA-EGZUMER.md) and
 [Dim0s pack with Karina V3/K1](AYUDA-PACK-DIM0S.md).
+
+## Bricohams v7 and v8 packages (beta)
+
+The [`firmware/quansheng-v7-v8/`](../../../firmware/quansheng-v7-v8/README.md) folder has nine signed packages: Fusion and Service v7.0.0,
+Fusion v8.0.0, and the ARDF, satellite and spectrum variants. They build reproducibly and this website recognizes them, but
+**none has been started on a radio**. v6.3.0 remains the version for normal use. In v8 apps no longer sit at fixed positions,
+so the website does not manage them and says so.

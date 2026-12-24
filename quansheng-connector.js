@@ -1149,7 +1149,13 @@
           "CRC verificado, pero el slot no informa una cabecera valida. No arranques el slot sin comprobarlo.");
       }
     }
+    // F4HWN v8 stores apps in a page pool with its own header version: the fixed-slot commands below would damage it.
+    assertFixedAppSlots() {
+      R.assert(!/F4HWN.*v(?:[89]|\d{2,})\./i.test(this.info?.firmware || ""),
+        "F4HWN v8 guarda las apps en otro formato y no acepta las de v6/v7. Instala las apps de v8 con UV Studio.");
+    }
     async appInfoRaw(slot) {
+      this.assertFixedAppSlots();
       const data = await this.exchange(0x0730, Uint8Array.of(slot), 0x0731, 3000);
       R.assert(data.length === 66 && data[0] === slot, "Respuesta de hueco de app incorrecta.");
       return { slot, status: data[1], statusText: APP_STATUS[data[1]] || `Error ${data[1]}`, ...appHeader(data.slice(2)) };
@@ -1169,6 +1175,7 @@
       });
     }
     authApp(slot) {
+      this.assertFixedAppSlots();
       R.assert(Number.isInteger(slot) && slot >= 0 && slot < 64, "Hueco de app invalido.");
       const data = new Uint8Array(6);
       data[0] = slot;

@@ -64,6 +64,7 @@ anclas re-encontradas (guarda de `scheduler.c` con `K5VIEWER`; base Service + `F
 |---|---|---|
 | fusion, service (v7) | v7.0.0 Fusion/Service | Beta, compila (2026-12-22, Arm GNU 13.3.rel1), `hardwareBootTested: false` |
 | ardf, satellite, spectrum (v7) | v7.0.0 Service + FOXHUNT | Beta, compila (2026-12-22); slot casi lleno: libres 4448 / 648 / 272 bytes; `hardwareBootTested: false` |
+| fusion, ardf, satellite, spectrum (v8) | v8.0.0 Fusion (`--target v8`) | Beta, compila (2026-12-24); `firmware/quansheng-v7-v8/`; `hardwareBootTested: false` |
 | labs, f4hwn-fieldops, f4hwn-labs, f4hwn-transfer | v6.1.0 | Se quedan en v6.1: v7 retiro los presets Labs, FieldOps y Transfer |
 
 Auditoria del catalogo publicado: las 9 variantes de `precompiled/catalog.json` (v6.1.0) llevan

@@ -20,9 +20,16 @@ const UPSTREAM_V7 = Object.freeze({
   commit: "f6f34cbc3e10dd688f8348cc7f4300a859064621",
   tag: "v7.0.0"
 });
+// v8: same package format as v7; upstream ships Fusion only and its overlay apps (.app, API 5) do not mix with v7 ones.
+const UPSTREAM_V8 = Object.freeze({
+  repository: "https://github.com/armel/uv-k1-k5v3-firmware-custom",
+  commit: "11dae87efcb748a23c468ea14e0f73c09c5c9395",
+  tag: "v8.0.0"
+});
 const TARGETS = Object.freeze({
   v6: { upstream: UPSTREAM, presets: ["Fusion", "Labs", "FieldOps", "Transfer"], required: [] },
-  v7: { upstream: UPSTREAM_V7, presets: ["Fusion", "Service"], required: ["ENABLE_FEAT_F4HWN_FW_ASSETS"] }
+  v7: { upstream: UPSTREAM_V7, presets: ["Fusion", "Service"], required: ["ENABLE_FEAT_F4HWN_FW_ASSETS"] },
+  v8: { upstream: UPSTREAM_V8, presets: ["Fusion"], required: ["ENABLE_FEAT_F4HWN_FW_ASSETS"] }
 });
 const REQUIRED = ["ENABLE_FEAT_F4HWN", "ENABLE_UART", "ENABLE_USB",
   "ENABLE_FEAT_F4HWN_MULTIBOOT", "ENABLE_FEAT_F4HWN_MULTIBOOT_OVERLAY"];
@@ -44,8 +51,8 @@ function readArguments(args) {
       result[name] = value;
     }
   }
-  assert(result.source && result.output, "Uso: node scripts/build-bricohams.cjs --source <Fusion61|Fusion70> --output <directorio nuevo> [--target v6|v7] [--preset Fusion|Labs|FieldOps|Transfer (v7: Fusion|Service)] [--option ENABLE_XXX=OFF] [--module ardf|satellite|spectrum]");
-  assert(Object.hasOwn(TARGETS, result.target), "Objetivo desconocido: usa v6 o v7.");
+  assert(result.source && result.output, "Uso: node scripts/build-bricohams.cjs --source <clon F4HWN> --output <directorio nuevo> [--target v6|v7|v8] [--preset Fusion|Labs|FieldOps|Transfer (v7: Fusion|Service; v8: Fusion)] [--option ENABLE_XXX=OFF] [--module ardf|satellite|spectrum]");
+  assert(Object.hasOwn(TARGETS, result.target), "Objetivo desconocido: usa v6, v7 o v8.");
   return result;
 }
 
@@ -88,10 +95,10 @@ function inspectFirmware(bytes, target = "v6") {
   const R = require("../quansheng-connector.js");
   const { upstream } = TARGETS[target];
   let result;
-  if (target === "v7") {
+  if (target !== "v6") {
     require("../quansheng-tools.js");
     const parsed = R.inspectQuanshengFirmwarePackage(new Uint8Array(bytes));
-    assert(parsed.pack && parsed.bound, "El paquete v7 debe llevar FWAT/FWA1 con Build ID igual al de la imagen.");
+    assert(parsed.pack && parsed.bound, "El paquete debe llevar FWAT/FWA1 con Build ID igual al de la imagen.");
     result = { version: parsed.version, size: parsed.image.length, packageBytes: bytes.length,
       assetBytes: parsed.pack.length, buildId: parsed.assets.buildId };
   } else result = R.inspectQuanshengSlotImage(new Uint8Array(bytes));
@@ -166,7 +173,9 @@ function build(args) {
   if (dirty) console.warn("AVISO: hay cambios locales en las fuentes; NO se incluyen. Se compila exclusivamente el commit fijado.");
   const epoch = capture("git", ["show", "-s", "--format=%ct", upstream.commit]);
   assert(/^\d+$/.test(epoch), "Fecha del commit no valida.");
-  const env = { ...process.env, SOURCE_DATE_EPOCH: epoch, TZ: "UTC", LC_ALL: "C" };
+  // The image embeds the abbreviated upstream commit: a fixed length keeps full and shallow clones byte-identical.
+  const env = { ...process.env, SOURCE_DATE_EPOCH: epoch, TZ: "UTC", LC_ALL: "C",
+    GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "core.abbrev", GIT_CONFIG_VALUE_0: "7" };
   const compiler = capture("arm-none-eabi-gcc", ["--version"], source, env);
   const cmake = capture("cmake", ["--version"], source, env);
   const ninja = capture("ninja", ["--version"], source, env);
@@ -203,13 +212,13 @@ function build(args) {
   const inspected = inspectFirmware(bytes, args.target);
   const sizeReport = capture("arm-none-eabi-size", ["-A", path.join(binary, "bricohams.elf")], work, env);
   const memory = inspectMemoryUsage(sizeReport, inspected.size);
-  const v7 = args.target === "v7";
+  const packaged = args.target !== "v6";
   const firmware = `bricohams.${args.preset.toLowerCase()}${modules.length ? `.${modules.join(".")}` : ""}.${upstream.tag}.bin`;
   const info = {
     format: "bricohams-firmware-build", version: 1, firmware, preset: args.preset,
     edition: "Bricohams", hardware: ["UV-K5 V3", "UV-K1"], upstream,
     target: args.target,
-    ...(v7 ? { package: { format: "FWAT/FWA1", packageBytes: inspected.packageBytes, assetBytes: inspected.assetBytes,
+    ...(packaged ? { package: { format: "FWAT/FWA1", packageBytes: inspected.packageBytes, assetBytes: inspected.assetBytes,
       buildId: inspected.buildId }, hardwareBootTested: false } : {}),
     options: plan.delta, effectiveOptions: plan.options,
     sourceDateEpoch: Number(epoch), toolchain: { compiler, cmake, ninja },
@@ -231,11 +240,11 @@ function build(args) {
     ...(modules.includes("ardf") ? { ardfStatistics: { version: 1, command: 0x7b20,
       reply: 0x7b21, snapshotBytes: 140, manualObservationKey: "8",
       persistentWrites: false, hardwareValidated: false } } : {}),
-    stability: v7 ? "beta" : "stable", validation: "Structural checks only; physical validation pending"
+    stability: packaged ? "beta" : "stable", validation: "Structural checks only; physical validation pending"
   };
   fs.mkdirSync(artifacts);
   fs.writeFileSync(path.join(artifacts, firmware), bytes);
-  if (v7) for (const part of ["image", "assets"])
+  if (packaged) for (const part of ["image", "assets"])
     fs.copyFileSync(path.join(binary, `bricohams.${part}.bin`), path.join(artifacts, firmware.replace(/\.bin$/, `.${part}.bin`)));
   fs.copyFileSync(path.join(binary, "bricohams.elf"), path.join(artifacts, "bricohams.elf"));
   fs.copyFileSync(path.join(binary, "bricohams.map"), path.join(artifacts, "bricohams.map"));
@@ -259,4 +268,4 @@ if (require.main === module) {
     process.exitCode = 1;
   }
 }
-module.exports = { UPSTREAM, UPSTREAM_V7, TARGETS, readArguments, resolvePlan, inspectFirmware, inspectMemoryUsage, brandWelcome, brandLogo, brandVersion, build };
+module.exports = { UPSTREAM, UPSTREAM_V7, UPSTREAM_V8, TARGETS, readArguments, resolvePlan, inspectFirmware, inspectMemoryUsage, brandWelcome, brandLogo, brandVersion, build };

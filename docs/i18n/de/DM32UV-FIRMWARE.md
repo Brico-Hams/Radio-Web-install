@@ -148,7 +148,7 @@ Wenn das Image nicht startet, Akku entfernen und erneut in den Aktualisierungsmo
 
 ## BricoHams-Multimode-Image (Beta)
 
-Seit dem 21.12.2026 baut Bricohams ein eigenes DM-32UV-Image auf dem offiziellen **RadioFoundry** (`edec25e2`).
+Seit dem 21.12.2026 baut Bricohams ein eigenes DM-32UV-Image auf dem offiziellen **RadioFoundry** (`d138b46b`).
 Darauf kommen M17 und dPMR, von Hand aus [M17Forge](https://github.com/pyopower/M17Forge) portiert, und die
 Bricohams-Schicht: Startbildschirm, Apps sowie SSTV- und PSK31-Empfänger. **Nicht an einem Funkgerät getestet.**
 
@@ -164,10 +164,10 @@ Bricohams-Schicht: Startbildschirm, Apps sowie SSTV- und PSK31-Empfänger. **Nic
 | 433-MHz-OOK-Fernbedienung | Nein |
 | AMBE-Codec | Nicht enthalten: der Installer behält den des Geräts |
 
-Damit es passt (Flash bei 89,5 %), sind die Netzdienste HTTP, rigctl und APRS-IS aus. Das Paket liegt in
-`firmware/dm32/radiofoundry-m17-20261223/` mit `build-info.txt`, `SHA256SUMS`, Lizenzen und dem Quellcode der Schicht.
-Die Version vom 23.12.2026 behebt den Neustart des Funkgeräts beim Loslassen der PTT in M17 und die Darstellung der
-Apps; sie ersetzt die vom 21.12.2026.
+Damit es passt (Flash bei 90,8 %), sind die Netzdienste HTTP, rigctl und APRS-IS aus. Das Paket liegt in
+`firmware/dm32/radiofoundry-m17-20261224/` mit `build-info.txt`, `SHA256SUMS`, Lizenzen und dem Quellcode der Schicht.
+Die Version vom 24.12.2026 bringt beide Grundlagen auf den neuesten Stand (RadioFoundry `d138b46b` und M17Forge v26.12.19). Sie behält die
+Korrekturen vom 23.12.2026 (Neustart beim Loslassen der PTT in M17, Darstellung der Apps) und ersetzt sie. Die `.bin` ist signiert (`.sig`).
 Neu bauen unter Linux oder WSL mit der `csky-elf`-Toolchain:
 
 ```text

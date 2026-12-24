@@ -123,7 +123,7 @@ test("v7.0.0 pins: commit, presets Fusion/Service, FW_ASSETS required, modules o
   assert.throws(() => resolvePlan(catalog, "Fusion", ["ENABLE_FEAT_F4HWN_FW_ASSETS=OFF"], "v7"), /FW_ASSETS/);
   assert.throws(() => resolvePlan(catalog, "Fusion", [], "v6"), /Version/);
   assert.equal(readArguments(["--source", "s", "--output", "o", "--target", "v7", "--preset", "Service"]).target, "v7");
-  assert.throws(() => readArguments(["--source", "s", "--output", "o", "--target", "v8"]), /Objetivo/);
+  assert.throws(() => readArguments(["--source", "s", "--output", "o", "--target", "v9"]), /Objetivo/);
 });
 
 test("v7.0.0: backup read patch applies and keeps raw erase/write under the original permission", t => {
@@ -171,4 +171,19 @@ test("v7.0.0: module integration uses the K5VIEWER-aware scheduler guard", t => 
   const scheduler = fs.readFileSync(path.join(work, "App/scheduler.c"), "utf8");
   assert.match(scheduler, /K5VIEWER\) \|\| defined\(BRICOHAMS_ENABLE_SAT\)|K5VIEWER\) \|\| defined\(\w+\)/);
   assert.throws(() => integrateModule(work, "satellite", "v9"), /Objetivo/);
+});
+
+test("v8.0.0 pins: commit, Fusion only, FW_ASSETS required, same scheduler guard as v7", () => {
+  const { UPSTREAM_V8 } = require("../scripts/build-bricohams.cjs");
+  assert.equal(UPSTREAM_V8.commit, "11dae87efcb748a23c468ea14e0f73c09c5c9395");
+  assert.equal(TARGETS.v8.upstream, UPSTREAM_V8);
+  assert.deepEqual(TARGETS.v8.presets, ["Fusion"]);
+  const catalog = { configurePresets: [{ name: "Fusion", cacheVariables: { ENABLE_FEAT_F4HWN: true, ENABLE_UART: true,
+    ENABLE_USB: true, ENABLE_FEAT_F4HWN_MULTIBOOT: true, ENABLE_FEAT_F4HWN_MULTIBOOT_OVERLAY: true, DEV: false,
+    ENABLE_FEAT_F4HWN_FW_ASSETS: true, VERSION_STRING_2: "v8.0.0" } }] };
+  assert.equal(resolvePlan(catalog, "Fusion", [], "v8").options.ENABLE_FEAT_F4HWN_FW_ASSETS, true);
+  assert.throws(() => resolvePlan(catalog, "Service", [], "v8"), /Edicion/);
+  assert.throws(() => resolvePlan(catalog, "Fusion", [], "v7"), /Version/);
+  assert.throws(() => resolvePlan(catalog, "Fusion", ["ENABLE_FEAT_F4HWN_FW_ASSETS=OFF"], "v8"), /FW_ASSETS/);
+  assert.equal(readArguments(["--source", "s", "--output", "o", "--target", "v8"]).target, "v8");
 });

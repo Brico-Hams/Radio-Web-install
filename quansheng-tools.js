@@ -39,9 +39,9 @@
     R.assert(stack >= 0x20000000 && stack <= 0x20004000 && !(stack & 3) &&
       (reset & 1) && reset >= 0x08002801 && reset < 0x08002800 + image.length, "Vectores PY32 invalidos.");
     const text = new TextDecoder("ascii").decode(image);
-    const version = text.match(/F4HWN[^\0\r\n]{0,12}?v([67]\.\d+\.\d+)(?![-\w.])/i);
-    R.assert(version && (version[1].startsWith("7.") ? packaged : !packaged),
-      "Solo BIN v6 sin recursos o paquete v7 FWAT/FWA1 completo; version no reconocida.");
+    const version = text.match(/F4HWN[^\0\r\n]{0,12}?v([678]\.\d+\.\d+)(?![-\w.])/i);
+    R.assert(version && (version[1].startsWith("6.") ? !packaged : packaged),
+      "Solo BIN v6 sin recursos o paquete v7/v8 FWAT/FWA1 completo; version no reconocida.");
     R.assert(!/SA818/i.test(text), "Variante SA818 no admitida para esta radio.");
     if (version[1].startsWith("6.")) R.inspectQuanshengSlotImage(image);
     return { image: image.slice(), pack: pack?.slice() || null, version: version[1],
@@ -63,7 +63,7 @@
     const response = await this.exchange(0x0750, Uint8Array.of(slot), 0x0751, 5000);
     R.assert(response.length >= 52 && response[0] <= 4 && response[2] <= 4 &&
       (slot === 255 ? response[2] === response[0] : response[0] === slot) &&
-      response[3] <= 1, "Respuesta de recursos v7 no valida o slot activo desconocido.");
+      response[3] <= 1, "Respuesta de recursos no valida o slot activo desconocido.");
     return { slot: response[0], status: response[1], running: response[2], loaded: response[3] === 1,
       header: response.slice(4, 36), buildId: hex(response.subarray(36, 52)) };
   };
@@ -99,19 +99,19 @@
     await write(0, pack.subarray(0, 32));
     check(await connector.exchange(0x0756, Uint8Array.of(slot), 0x0757, 10000));
   }
-  // Installs a complete v7 package into multiboot slot 1-4: image first, then its bound asset zone.
+  // Installs a complete v7/v8 package into multiboot slot 1-4: image first, then its bound asset zone.
   proto.writeSlotPackage = async function (slot, input, name, permit) {
-    R.assert(R.hasBackup(this, permit), "Paquete v7 en slot: requiere respaldo completo verificado de esta sesion.");
+    R.assert(R.hasBackup(this, permit), "Paquete v7/v8 en slot: requiere respaldo completo verificado de esta sesion.");
     this.authSlot(slot);
     const bytes = R.bytes(input).slice();
     const parsed = inspectFirmwarePackage(bytes);
-    R.assert(parsed.version.startsWith("7.") && parsed.pack && parsed.bound,
-      "Paquete v7 no verificable: falta trailer FWAT, FWA1 o el Build ID de la imagen no coincide.");
+    R.assert(/^[78]\./.test(parsed.version) && parsed.pack && parsed.bound,
+      "Paquete v7/v8 no verificable: falta trailer FWAT, FWA1 o el Build ID de la imagen no coincide.");
     R.assert(/^[\x20-\x7e]{1,15}$/.test(name), "Nombre de slot: 1-15 caracteres ASCII.");
-    R.assert(/F4HWN.*v7\./i.test(this.info?.firmware || ""),
-      "Los recursos de otro slot requieren firmware v7 activo en la radio.");
+    R.assert(/F4HWN.*v[78]\./i.test(this.info?.firmware || ""),
+      "Los recursos de otro slot requieren firmware v7 o v8 activo en la radio.");
     await R.verifyBackup(this, permit);
-    return this.run("Instalar paquete v7 en slot", async () => {
+    return this.run("Instalar paquete en slot", async () => {
       try {
         const before = await this.assetInfoRaw(slot);
         R.assert(before.running !== slot, "El slot esta en ejecucion; arranca otro slot antes de reemplazarlo.");
@@ -130,9 +130,9 @@
     const pack = R.bytes(input).slice();
     const manifest = inspectAssetPack(pack);
     R.assert(acknowledgement === `RECURSOS ${this.model}`, "Confirma la sustitucion de recursos del firmware activo.");
-    R.assert(/F4HWN.*v7\./i.test(this.info?.firmware || ""), "Recursos externos requieren firmware v7 activo.");
+    R.assert(/F4HWN.*v[78]\./i.test(this.info?.firmware || ""), "Recursos externos requieren firmware v7 o v8 activo.");
     await R.verifyBackup(this, permit);
-    return this.run("Instalar recursos de firmware v7", async () => {
+    return this.run("Instalar recursos de firmware", async () => {
       const info = await this.assetInfoRaw();
       R.assert(info.buildId === manifest.buildId, "Build ID distinto al firmware activo; no se borran recursos.");
       try {
@@ -370,9 +370,9 @@
       <label for="qs-flash-file">Backup Flash externa BIN de esta radio (2097152 bytes)</label><input id="qs-flash-file" type="file" accept=".bin">
       <div class="operation-buttons"><button id="qs-flash-backup" data-connected type="button" class="button secondary" disabled>Backup Flash BIN + manifiesto</button><button id="qs-flash-restore" data-write type="button" class="button secondary" disabled>Restore Flash externa y verificar</button></div>
       <p id="qs-flash-info" role="status">Sin backup Flash seleccionado.</p>`;
-    panel.insertAdjacentHTML("beforeend", `<hr><h3>Recursos externos F4HWN v7</h3>
-      <p>Solo para el firmware activo v7: verifica FWA1, CRC y Build ID antes de borrar. No instala en otros slots ni acepta recursos de otra compilacion. Requiere respaldo completo nuevo despues del DFU; al terminar revoca permisos. Un ACK no acredita la prueba fisica de pantalla o arranque.</p>
-      <label for="qs-assets-file">Paquete completo FWAT v7 o recursos FWA1</label><input id="qs-assets-file" type="file" accept=".bin">
+    panel.insertAdjacentHTML("beforeend", `<hr><h3>Recursos externos F4HWN v7/v8</h3>
+      <p>Solo para el firmware activo v7/v8: verifica FWA1, CRC y Build ID antes de borrar. No instala en otros slots ni acepta recursos de otra compilacion. Requiere respaldo completo nuevo despues del DFU; al terminar revoca permisos. Un ACK no acredita la prueba fisica de pantalla o arranque.</p>
+      <label for="qs-assets-file">Paquete completo FWAT v7/v8 o recursos FWA1</label><input id="qs-assets-file" type="file" accept=".bin">
       <div class="operation-buttons"><button id="qs-assets-check" class="button secondary" type="button">Comprobar recursos sin escribir</button><button id="qs-assets-install" data-write class="button secondary" type="button" disabled>Instalar recursos del firmware activo</button></div>
       <p id="qs-assets-status" role="status">Sin recursos comprobados.</p>`);
     document.getElementById("qs-rf-panel").before(panel);
@@ -380,7 +380,7 @@
     let logo = null;
     const assetFile = async () => {
       const file = $("qs-assets-file").files[0];
-      R.assert(file && file.size <= 0x1d800 + 0x4000 + 16, "Selecciona paquete v7 o FWA1 dentro de limites.");
+      R.assert(file && file.size <= 0x1d800 + 0x4000 + 16, "Selecciona paquete v7/v8 o FWA1 dentro de limites.");
       const bytes = new Uint8Array(await file.arrayBuffer());
       const pack = bytes.length >= 4 && R.view(bytes).getUint32(0, true) === 0x31415746 ?
         bytes : inspectFirmwarePackage(bytes).pack;
@@ -392,7 +392,7 @@
       const { pack, manifest } = await assetFile();
       $("qs-assets-status").textContent = `${pack.length} bytes, CRC correcto, Build ID ${manifest.buildId}, SHA-256 ${await R.sha256(pack)}. Sin escritura; compatibilidad pendiente de consultar radio v7.`;
     });
-    attach("qs-assets-install", "Instalar recursos v7", async () => {
+    attach("qs-assets-install", "Instalar recursos v7/v8", async () => {
       const { pack, manifest } = await assetFile();
       const word = `RECURSOS ${getConnector().model}`;
       if (root.prompt(`Sustituiras recursos del firmware activo si coincide Build ID ${manifest.buildId}. Una interrupcion puede dejar pantalla sin recursos. Escribe ${word}.`) !== word) {

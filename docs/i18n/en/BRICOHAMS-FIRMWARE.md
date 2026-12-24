@@ -52,6 +52,7 @@ Catalog audit: all 9 variants of `catalog.json` carry `fastRetuneIntegration` an
 |---|---|---|
 | fusion, service (v7) | v7.0.0 Fusion/Service | Beta, builds (2026-12-22, Arm GNU 13.3.rel1), `hardwareBootTested: false` |
 | ardf, satellite, spectrum (v7) | v7.0.0 Service + FOXHUNT | Beta, builds (2026-12-22); slot nearly full: 4448 / 648 / 272 bytes free; `hardwareBootTested: false` |
+| fusion, ardf, satellite, spectrum (v8) | v8.0.0 Fusion (`--target v8`) | Beta, builds (2026-12-24); `firmware/quansheng-v7-v8/`; `hardwareBootTested: false` |
 | labs, f4hwn-fieldops, f4hwn-labs, f4hwn-transfer | v6.1.0 | Stay on v6.1: v7 removed the Labs, FieldOps and Transfer presets |
 
 Build base for the module variants: Service plus `FOXHUNT=ON`, `OVERLAY_APPS=OFF` and `BEACON=OFF`; the `scheduler.c` guard now also accepts `K5VIEWER`.

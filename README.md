@@ -72,10 +72,10 @@ paquetes no certifica que se hayan probado en cada sistema físico.
   stock se descargan de enlaces oficiales fijados y se validan por SHA-256.
   Probado en simulacion; no se ha restaurado de fabrica la unidad fisica.
 - Panel de herramientas propias con accesos internos, sin delegar operaciones
-  a UV Studio: DFU principal v6/v7, mantenimiento, apps, slots y RF.
-- DFU principal PY32: BIN v6 o paquete v7 FWAT/FWA1, con respaldo y dos
+  a UV Studio: DFU principal v6/v7/v8, mantenimiento, apps, slots y RF.
+- DFU principal PY32: BIN v6 o paquete v7/v8 FWAT/FWA1, con respaldo y dos
   confirmaciones. No sincroniza Main externo ni certifica arranque.
-- Recursos externos v7: CRC y Build ID deben coincidir con el firmware
+- Recursos externos v7/v8: CRC y Build ID deben coincidir con el firmware
   activo; cabecera al final y validacion del firmware. Se instalan por separado
   despues del DFU y de crear un respaldo nuevo. Soporte probado en simulacion.
 - Filtros RF locales por nombre/frecuencia/evento y exportacion CSV/JSON,
@@ -290,7 +290,7 @@ Comprueba el SHA-256 antes de instalar. Los lanzadores abren el navegador predet
 | DM-32 / UV008 con OpenGD77 | Las mismas operaciones a 115200 baudios con Web Serial | Igual: escritura bloqueada | No boot ROM, microcodigo ni flasheo del firmware stock. |
 | Quansheng UV-K1 / UV-K5 V3 PY32F071 con F4HWN v6+ | Identificacion, calibracion 512 B, consulta de slots y CRC | Instalar/borrar slots 1-4 y restablecer bancos 1-4, **solo tras copia completa verificada** | El respaldo Flash fisico requiere Labs v6.1+ con comandos 0x0738. En otras ediciones se conserva la calibracion y se bloquean escrituras si no puede completarse. |
 
-No hay paridad completa con grid.radio ni UV Studio. Visor, teclado y reinicio Quansheng, restauracion de calibracion/Flash, DFU stock, DFU principal y recursos externos tienen implementacion nativa independiente. DFU stock esta fijado a hashes/modelos; el principal valida BIN v6 PY32 o paquete v7 FWAT/FWA1 y no sincroniza Main externo. Recursos v7 se instalan por separado con respaldo nuevo y Build ID coincidente; no hay instalacion automatica ni soporte de recursos en slots inactivos. Apps Labs permite catalogo, exportar, instalar, mover a un hueco vacio y borrar individual/global con verificacion. No se ejecutan apps automaticamente, ni se implementan cuentas o edicion de zonas. La gestion de archivos `.app` se describe mas abajo. Cambiar firmware en Multiboot o seleccionar SetCfg se hace en la propia radio; no hay un comando remoto inventado. Las licencias de binarios de terceros permanecen: codigo independiente no equivale a ausencia garantizada de riesgos legales.
+No hay paridad completa con grid.radio ni UV Studio. Visor, teclado y reinicio Quansheng, restauracion de calibracion/Flash, DFU stock, DFU principal y recursos externos tienen implementacion nativa independiente. DFU stock esta fijado a hashes/modelos; el principal valida BIN v6 PY32 o paquete v7/v8 FWAT/FWA1 y no sincroniza Main externo. Recursos v7/v8 se instalan por separado con respaldo nuevo y Build ID coincidente; no hay instalacion automatica ni soporte de recursos en slots inactivos. Apps Labs permite catalogo, exportar, instalar, mover a un hueco vacio y borrar individual/global con verificacion. No se ejecutan apps automaticamente, ni se implementan cuentas o edicion de zonas. La gestion de archivos `.app` se describe mas abajo. Cambiar firmware en Multiboot o seleccionar SetCfg se hace en la propia radio; no hay un comando remoto inventado. Las licencias de binarios de terceros permanecen: codigo independiente no equivale a ausencia garantizada de riesgos legales.
 
 ## Codeplug: contactos, repetidores y satelites
 

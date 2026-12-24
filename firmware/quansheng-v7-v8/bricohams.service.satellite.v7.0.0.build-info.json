@@ -1,0 +1,317 @@
+{
+  "format": "bricohams-firmware-build",
+  "version": 1,
+  "firmware": "bricohams.service.satellite.v7.0.0.bin",
+  "preset": "Service",
+  "edition": "Bricohams",
+  "hardware": [
+    "UV-K5 V3",
+    "UV-K1"
+  ],
+  "upstream": {
+    "repository": "https://github.com/armel/uv-k1-k5v3-firmware-custom",
+    "commit": "f6f34cbc3e10dd688f8348cc7f4300a859064621",
+    "tag": "v7.0.0"
+  },
+  "target": "v7",
+  "package": {
+    "format": "FWAT/FWA1",
+    "packageBytes": 129393,
+    "assetBytes": 9193,
+    "buildId": "7b161f19112b5cae6ae1ad1d24d5336f"
+  },
+  "hardwareBootTested": false,
+  "options": [
+    "ENABLE_FEAT_F4HWN_FOXHUNT=ON",
+    "ENABLE_VOX=OFF"
+  ],
+  "effectiveOptions": {
+    "DEV": false,
+    "ENABLE_LTO": true,
+    "ENABLE_NO_HEAP": true,
+    "ENABLE_FMRADIO": true,
+    "ENABLE_UART": true,
+    "ENABLE_USB": true,
+    "ENABLE_AIRCOPY": true,
+    "ENABLE_AIRCOPY_UART": true,
+    "ENABLE_AIRCOPY_FLASH": true,
+    "ENABLE_NOAA": false,
+    "ENABLE_VOICE": false,
+    "ENABLE_VOX": false,
+    "ENABLE_TX1750": true,
+    "ENABLE_PWRON_PASSWORD": false,
+    "ENABLE_DTMF_CALLING": false,
+    "ENABLE_FLASHLIGHT": true,
+    "ENABLE_SPECTRUM": true,
+    "ENABLE_BIG_FREQ": true,
+    "ENABLE_SMALL_BOLD": true,
+    "ENABLE_CUSTOM_MENU_LAYOUT": true,
+    "ENABLE_KEEP_MEM_NAME": true,
+    "ENABLE_WIDE_RX": true,
+    "ENABLE_F_CAL_MENU": false,
+    "ENABLE_CTCSS_TAIL_PHASE_SHIFT": false,
+    "ENABLE_BOOT_BEEPS": false,
+    "ENABLE_SHOW_CHARGE_LEVEL": false,
+    "ENABLE_REVERSE_BAT_SYMBOL": false,
+    "ENABLE_NO_CODE_SCAN_TIMEOUT": false,
+    "ENABLE_SQUELCH_MORE_SENSITIVE": true,
+    "ENABLE_FASTER_CHANNEL_SCAN": true,
+    "ENABLE_RSSI_BAR": true,
+    "ENABLE_AUDIO_BAR": true,
+    "ENABLE_COPY_CHAN_TO_VFO": true,
+    "ENABLE_REDUCE_LOW_MID_TX_POWER": false,
+    "ENABLE_BYP_RAW_DEMODULATORS": false,
+    "ENABLE_SCAN_RANGES": true,
+    "ENABLE_EXTRA_UART_CMD": false,
+    "ENABLE_FEAT_F4HWN": true,
+    "ENABLE_FEAT_F4HWN_FULL_WATCH": true,
+    "ENABLE_FEAT_F4HWN_GAME": false,
+    "ENABLE_FEAT_F4HWN_K5VIEWER": true,
+    "ENABLE_FEAT_F4HWN_SPECTRUM": true,
+    "ENABLE_FEAT_F4HWN_RX_TX_TIMER": true,
+    "ENABLE_FEAT_F4HWN_CHARGING_C": false,
+    "ENABLE_FEAT_F4HWN_SLEEP": true,
+    "ENABLE_FEAT_F4HWN_RESUME_STATE": true,
+    "ENABLE_FEAT_F4HWN_NARROWER": true,
+    "ENABLE_FEAT_F4HWN_INV": true,
+    "ENABLE_FEAT_F4HWN_CTR": true,
+    "ENABLE_FEAT_F4HWN_RESCUE_OPS": false,
+    "ENABLE_FEAT_F4HWN_VOL": true,
+    "ENABLE_FEAT_F4HWN_AUDIO": true,
+    "ENABLE_FEAT_F4HWN_AUDIO_SCOPE": true,
+    "ENABLE_FEAT_F4HWN_RESET_VFO": true,
+    "ENABLE_FEAT_F4HWN_PMR": true,
+    "ENABLE_FEAT_F4HWN_GMRS_FRS_MURS": true,
+    "ENABLE_FEAT_F4HWN_CA": true,
+    "ENABLE_FEAT_F4HWN_DEBUG": false,
+    "ENABLE_FEAT_F4HWN_QRCODE": true,
+    "ENABLE_FEAT_F4HWN_MEM": true,
+    "ENABLE_FEAT_F4HWN_SCAN_PROGRESS": true,
+    "ENABLE_FEAT_F4HWN_SCAN_FASTER": true,
+    "ENABLE_FEAT_F4HWN_SCAN_RSSI": true,
+    "ENABLE_FEAT_F4HWN_SCAN_SUBAUDIBLE": true,
+    "ENABLE_FEAT_F4HWN_BEAM": true,
+    "ENABLE_FEAT_F4HWN_FOXHUNT": true,
+    "ENABLE_FEAT_F4HWN_BEACON": false,
+    "ENABLE_FEAT_F4HWN_ACTION_PICKER": true,
+    "ENABLE_FEAT_F4HWN_RXTX_LOG": true,
+    "ENABLE_FEAT_F4HWN_RXTX_LOG_WRAP": false,
+    "ENABLE_FEAT_F4HWN_RXTX_LOG_K5VIEWER": true,
+    "ENABLE_FEAT_F4HWN_LOGO": true,
+    "ENABLE_FEAT_F4HWN_LOGO_SAV": true,
+    "ENABLE_FEAT_F4HWN_MENU_CAT": true,
+    "ENABLE_FEAT_F4HWN_MULTIBOOT": true,
+    "ENABLE_FEAT_F4HWN_MULTIBOOT_HOT_CFG": true,
+    "ENABLE_FEAT_F4HWN_MULTIBOOT_OVERLAY": true,
+    "ENABLE_FEAT_F4HWN_OVERLAY_APPS": false,
+    "ENABLE_FEAT_F4HWN_FW_ASSETS": true,
+    "ENABLE_FEAT_F4HWN_SET_FNT": true,
+    "ENABLE_AGC_SHOW_DATA": false,
+    "ENABLE_UART_RW_BK_REGS": false,
+    "ENABLE_SWD": true,
+    "ENABLE_FEAT_F4HWN_OVERLAY_BEAM": false,
+    "ENABLE_FEAT_F4HWN_OVERLAY_INFO": false,
+    "ENABLE_FEAT_F4HWN_EXT_FLASH_RW": true
+  },
+  "sourceDateEpoch": 1795022969,
+  "toolchain": {
+    "compiler": "arm-none-eabi-gcc (Arm GNU Toolchain 13.3.Rel1 (Build arm-13.24)) 13.3.1 20240614\nCopyright (C) 2023 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
+    "cmake": "cmake version 4.3.4\n\nCMake suite maintained and supported by Kitware (kitware.com/cmake).",
+    "ninja": "1.13.2"
+  },
+  "imageBytes": 120184,
+  "memory": {
+    "ramUsedBytes": 13072,
+    "ramCapacityBytes": 16384,
+    "ramFreeBytes": 3312,
+    "imageBytes": 120184,
+    "slotCapacityBytes": 120832,
+    "slotFreeBytes": 648
+  },
+  "sourceChangesIncluded": false,
+  "hardwareTested": false,
+  "derivedFromKarina": false,
+  "modules": [
+    "satellite"
+  ],
+  "moduleSources": [
+    {
+      "file": "App/bricohams/doppler.c",
+      "sha256": "8eee2300fa329a7759ef8ce8b3b8f28184f372883643f3101496cabc7518334b"
+    },
+    {
+      "file": "App/bricohams/doppler.h",
+      "sha256": "0751473f1b21602340411f584ea96d497c6ecf9e59633d09d4e9623c23b3206f"
+    },
+    {
+      "file": "App/bricohams/satellite_foxhunt.inc",
+      "sha256": "2efe1ad3b25ea00f84a1e35d72bc2c7b36b9d926e3a3bd97571158670924bf46"
+    },
+    {
+      "file": "App/bricohams/cat_rx.c",
+      "sha256": "87d16f27712ef9229ecb9dd8fa8af70ed2d364069fe9a5d3fa2a7cf3567c30c9"
+    },
+    {
+      "file": "App/bricohams/cat_rx.h",
+      "sha256": "bf812de7010b169afdc9cfcae0020b93ea4014ed34d50a284bf7e714aa1895c0"
+    },
+    {
+      "file": "App/bricohams/cat_tx.c",
+      "sha256": "b18c1509e611473ed0a72e43623db8351968928dd29030443166eac65e6a050d"
+    },
+    {
+      "file": "App/bricohams/cat_tx.h",
+      "sha256": "44d7810d43ec2918eeac0afcdb4834198800db4a0f442ea0689654f433937469"
+    },
+    {
+      "file": "App/bricohams/passes.c",
+      "sha256": "cde7150350b202489c228ca62a03d016fd5dfc1903c7f2942af4056b4ef17e83"
+    },
+    {
+      "file": "App/bricohams/passes.h",
+      "sha256": "63a53ba4d10a7425ab043f41b713c6faa89a40191e1c6f5f4ce71e205038d953"
+    },
+    {
+      "file": "App/CMakeLists.txt",
+      "sha256": "bb49dfea8fb110053b14dd4462dadb80843c0f8bc1fed31e23d8496b6af2d2a2"
+    },
+    {
+      "file": "App/scheduler.c",
+      "sha256": "0566b6704cdbe6bb1870fc4f35e648cb0d807249b90825f76538ed1903ba05a1"
+    },
+    {
+      "file": "App/scheduler.h",
+      "sha256": "08a894ab62f834a972758cc9cb5e7ac4f16ef12d84f7b08abce6ba0be56b61d7"
+    },
+    {
+      "file": "App/app/foxhunt.c",
+      "sha256": "442429ff26a6cb39c332819416c0c54158566ed0ea29d3a87d7006b6e34b86df"
+    },
+    {
+      "file": "App/main.c",
+      "sha256": "8c39b94afc1d0624360ef8d3698651af29648495cb2a410ea1eba1d8fdc5298b"
+    },
+    {
+      "file": "App/ui/menu.c",
+      "sha256": "e69af0d742382161ca264be8b87c87429b2bd8ee1a1ad819f86420231b297740"
+    },
+    {
+      "file": "App/app/uart.c",
+      "sha256": "6a132695b00e4188f438d028b3948303cb73db46fec490cbe3398ff3d2c1fb6e"
+    },
+    {
+      "file": "App/app/app.c",
+      "sha256": "ae8891fcb1c20ec270c954fac2e69de0a6cc57a5637cd6a3f658bf4464d44ca2"
+    }
+  ],
+  "brandingSources": [
+    {
+      "file": "App/ui/welcome.c",
+      "sha256": "d321c6909c1b09b7fd507ab0e88a7a9f004c71ec1324685c2b70f8ea9ed7546c"
+    },
+    {
+      "file": "App/bricohams/bootlogo.h",
+      "sha256": "162e185cc924680a68ba4e83e6b0fb46a863d0996a1501ff68b1008132fbba01"
+    }
+  ],
+  "backupReadIntegration": {
+    "version": 1,
+    "physicalRead": true,
+    "crc": true,
+    "persistentWritesAdded": false,
+    "sources": [
+      {
+        "file": "App/app/uart.c",
+        "sha256": "6a132695b00e4188f438d028b3948303cb73db46fec490cbe3398ff3d2c1fb6e"
+      },
+      {
+        "file": "App/driver/py25q16.h",
+        "sha256": "e93863d197b473c163a950b9c5efff0248fc488cc03db5a08bbc6255c50976c9"
+      },
+      {
+        "file": "App/driver/mb_flash.h",
+        "sha256": "29e08e9df5b8a60d83c902ca545f74e294e3fb5c7906a743c53001d134aaa8c0"
+      },
+      {
+        "file": "App/driver/mb_flash.c",
+        "sha256": "f5bac482b7f153bbd878f9a66ff8725d59fdedaee43f05918bba95043cc38fbc"
+      }
+    ]
+  },
+  "fastRetuneIntegration": {
+    "version": 1,
+    "audioPathKeptOnFrequencyStep": true,
+    "fullSetupOnBandModeOrTx": true,
+    "hardwareValidated": false,
+    "sources": [
+      {
+        "file": "App/radio.c",
+        "sha256": "6157603943dbe3fc3560c423b017baf2db874fa647961ad9243781b206c6806c"
+      },
+      {
+        "file": "App/radio.h",
+        "sha256": "2fb2ccc787144bfa5260efc10197b4f5345e9cf906d33175198ba7a60faf4fc9"
+      },
+      {
+        "file": "App/app/main.c",
+        "sha256": "5a44e074d07da8edcb98ee170a5eed16c1a4863f2c4670b1adbd52c552c228f3"
+      },
+      {
+        "file": "App/app/app.c",
+        "sha256": "ae8891fcb1c20ec270c954fac2e69de0a6cc57a5637cd6a3f658bf4464d44ca2"
+      }
+    ]
+  },
+  "amateurGuardIntegration": {
+    "version": 1,
+    "enabledByDefault": false,
+    "buildFlag": "ENABLE_BRICOHAMS_AMATEUR_BAND_ONLY",
+    "onlyDeniesTx": true,
+    "hardwareValidated": false,
+    "sources": [
+      {
+        "file": "App/frequencies.c",
+        "sha256": "fc9fbeb66f54e525f0e725ddec6dfd8188b9e56e4244deb895e155a0fe54a406"
+      }
+    ]
+  },
+  "integrationTestedOnHardware": false,
+  "catRx": {
+    "version": 1,
+    "command": 31488,
+    "reply": 31489,
+    "leaseMilliseconds": 3000,
+    "physicalEnableKey": "8",
+    "persistentWrites": false,
+    "transmitControl": false,
+    "hardwareValidated": false
+  },
+  "catTx": {
+    "version": 1,
+    "command": 31490,
+    "reply": 31491,
+    "leaseMilliseconds": 1500,
+    "maxTransmitMilliseconds": 120000,
+    "physicalArmKey": "9",
+    "anyKeyAborts": true,
+    "radioTxGates": true,
+    "persistentWrites": false,
+    "hardwareValidated": false
+  },
+  "satPasses": {
+    "version": 1,
+    "command": 31536,
+    "reply": 31537,
+    "entries": 64,
+    "entryBytes": 32,
+    "flashAddress": 61440,
+    "banked": true,
+    "sessionTimestampAuth": true,
+    "viewKey": "0",
+    "persistentWrites": true,
+    "calibrationUntouched": true,
+    "hardwareValidated": false
+  },
+  "stability": "beta",
+  "validation": "Structural checks only; physical validation pending"
+}

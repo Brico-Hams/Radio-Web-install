@@ -227,7 +227,7 @@ y [Antenas de satelite](ANTENAS-SATELITE.md).
 ### Opciones avanzadas y alcance de la restauracion
 
 El panel **Herramientas propias Bricohams** contiene accesos internos a
-teclado/reinicio, firmware principal DFU v6/v7, backup/restore de calibracion,
+teclado/reinicio, firmware principal DFU v6/v7/v8, backup/restore de calibracion,
 descarga/instalacion de logo, backup/restore Flash, catalogo/orden/borrado de
 apps, slots y filtros/exportacion RF. No abre UV Studio, no carga sus scripts
 ni delega estas operaciones a otra web. Los enlaces de procedencia y licencia
@@ -239,18 +239,18 @@ No se confunde con **Restablecer banco CFG**, que solo borra un banco.
 Hay paneles nativos de mantenimiento y fabrica/DFU con implementacion propia
 del protocolo publicado, sin copiar la interfaz ni el codigo de UV Studio.
 No hay paridad completa entre versiones: los slots y canales conservan su
-flujo v6; el DFU admite BIN v6 y paquetes v7 FWAT/FWA1. Recursos v7 solo se
+flujo v6; el DFU admite BIN v6 y paquetes v7/v8 FWAT/FWA1. Recursos v7/v8 solo se
 instalan en el firmware activo con Build ID coincidente y respaldo nuevo.
-Todo el soporte v7 se ha probado en simulacion, no en esta radio fisica.
+Todo el soporte v7/v8 se ha probado en simulacion, no en esta radio fisica.
 Pausar el visor antes de iniciar seguimiento CAT: ambos comparten el puerto.
 CAT y el visor quedan bloqueados mientras haya una recuperacion de fabrica
 pendiente.
 
 **Firmware principal / DFU propio:** seleccionar BIN F4HWN v6.x PY32 de
-256 bytes a 118 KiB, o paquete v7 con trailer FWAT y recursos FWA1.
+256 bytes a 118 KiB, o paquete v7/v8 con trailer FWAT y recursos FWA1.
 El paquete se separa localmente: solo la imagen interna se envia a DFU.
 Se comprueban limites, longitudes exactas, CRC del paquete y CRC de recursos.
-V7 sin paquete completo y versiones desconocidas se rechazan.
+v7/v8 sin paquete completo y versiones desconocidas se rechazan.
 La imagen se comprueba por vectores, version y SHA-256,
 pero esto no garantiza procedencia ni compatibilidad fisica. Se exige respaldo
 completo y la frase `FIRMWARE PRINCIPAL UV-K5-V3` o `FIRMWARE PRINCIPAL UV-K1`.
@@ -267,10 +267,10 @@ numero de pagina y estado de cada ACK. No hay relectura DFU: finalizar
 paginas no equivale a validar arranque o RF. Si falla, conservar la pagina,
 el respaldo y la misma radio para reintentar. Solo probado en simulacion.
 
-**Recursos externos v7:** tras DFU, arrancar normalmente el firmware v7 y
+**Recursos externos v7/v8:** tras DFU, arrancar normalmente el firmware v7/v8 y
 conectar con respaldo completo nuevo (si no puede completarse, la escritura
 queda bloqueada). La pantalla puede estar vacia mientras faltan recursos.
-Seleccionar el mismo paquete completo o su FWA1 en **Recursos externos v7**.
+Seleccionar el mismo paquete completo o su FWA1 en **Recursos externos v7/v8**.
 Comprobar el archivo sin escribir y confirmar `RECURSOS UV-K5-V3` o
 `RECURSOS UV-K1` para instalar. Se consulta el slot activo y Build ID por
 `0x0750`; un Build ID diferente detiene el proceso antes de borrar.
@@ -368,8 +368,8 @@ calibracion, logo ni Flash completa en la radio fisica durante estas pruebas.**
 | Apps Labs | Catalogo de seis apps, listar, exportar, instalar, mover a vacio, borrar individual/global y verificar nativos | Catalogo ampliado |
 | Calibracion | Backup/restore nativo, confirmacion y relectura | Restore oficial |
 | Flash externa | Backup/restore nativo, sector de calibracion protegido | Restore oficial |
-| Firmware principal | DFU nativo BIN v6 o paquete v7 FWAT/FWA1 | No sincroniza Main externo |
-| Assets v7 | Nativos, solo slot activo con Build ID, respaldo y validacion firmware | No slots inactivos ni relectura fisica |
+| Firmware principal | DFU nativo BIN v6 o paquete v7/v8 FWAT/FWA1 | No sincroniza Main externo |
+| Assets v7/v8 | Nativos, solo slot activo con Build ID, respaldo y validacion firmware | No slots inactivos ni relectura fisica |
 | Logo | Descargar/instalar nativo BIN o PNG 128 x 64 | Editor oficial |
 | Fabrica stock y DFU | Asistente nativo, dos pasos y hashes/modelos fijados | Recuperacion oficial |
 
@@ -1108,3 +1108,10 @@ Para un firmware stock, UVMOD o OneOfEleven consultar su proyecto y hardware
 exactos: no hay equivalencia de menus/EEPROM garantizada con esta guia.
 Para los enlaces añadidos por el usuario, ver [Egzumer V1](AYUDA-EGZUMER.md) y
 [pack Dim0s con Karina V3/K1](AYUDA-PACK-DIM0S.md).
+
+## Paquetes Bricohams v7 y v8 (beta)
+
+La carpeta [`firmware/quansheng-v7-v8/`](../firmware/quansheng-v7-v8/README.md) trae nueve paquetes firmados: Fusion y Service v7.0.0,
+Fusion v8.0.0 y las variantes ARDF, satelites y espectro. Compilan de forma reproducible y esta web los reconoce, pero
+**ninguno se ha arrancado en una radio**. Para uso normal sigue la v6.3.0. En v8 las apps ya no van en posiciones fijas, asi
+que la web no gestiona sus apps y lo avisa.

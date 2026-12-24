@@ -213,7 +213,7 @@ et [Antennes satellite](ANTENAS-SATELITE.md).
 ### Options avancées et portée de la restauration
 
 Le panneau **Outils propres à Bricohams** contient des accès internes au
-clavier/redémarrage, au firmware principal DFU v6/v7, à la sauvegarde/restauration de l’étalonnage,
+clavier/redémarrage, au firmware principal DFU v6/v7/v8, à la sauvegarde/restauration de l’étalonnage,
 au téléchargement/à l’installation du logo, à la sauvegarde/restauration Flash, au catalogue/tri/suppression des
 apps, aux slots et aux filtres/exportations RF. Il n’ouvre pas UV Studio, ne charge pas ses scripts
 et ne délègue pas ces opérations à un autre site. Les liens de provenance et de licence
@@ -225,17 +225,17 @@ avec des images différentes pour UV-K1/UV-K5 V3, tout en préservant l’étalo
 Des panneaux natifs de maintenance et de restauration usine/DFU utilisent une implémentation propre
 du protocole publié, sans copier l’interface ni le code d’UV Studio.
 La parité n’est pas complète entre les versions : les slots et canaux conservent leur
-flux v6 ; le DFU accepte les BIN v6 et les paquets v7 FWAT/FWA1. Les ressources v7 ne
+flux v6 ; le DFU accepte les BIN v6 et les paquets v7/v8 FWAT/FWA1. Les ressources v7/v8 ne
 s’installent que dans le firmware actif avec un Build ID correspondant et une nouvelle sauvegarde.
-Toute la prise en charge v7 a été testée en simulation, pas sur cette radio physique.
+Toute la prise en charge v7/v8 a été testée en simulation, pas sur cette radio physique.
 Mettre le visualiseur en pause avant de lancer le suivi CAT : ils partagent le port.
 CAT et le visualiseur sont bloqués tant qu’une restauration usine est en attente.
 
 **Firmware principal / DFU propre :** sélectionner un BIN F4HWN v6.x PY32 de
-256 bytes à 118 KiB, ou un paquet v7 avec trailer FWAT et ressources FWA1.
+256 bytes à 118 KiB, ou un paquet v7/v8 avec trailer FWAT et ressources FWA1.
 Le paquet est séparé localement : seule l’image interne est envoyée au DFU.
 Les limites, longueurs exactes, CRC du paquet et CRC des ressources sont vérifiés.
-V7 sans paquet complet et versions inconnues sont refusés.
+v7/v8 sans paquet complet et versions inconnues sont refusés.
 L’image est vérifiée par vecteurs, version et SHA-256,
 mais cela ne garantit ni sa provenance ni sa compatibilité physique. Une sauvegarde complète
 et la phrase `FIRMWARE PRINCIPAL UV-K5-V3` ou `FIRMWARE PRINCIPAL UV-K1` sont requises.
@@ -252,10 +252,10 @@ le numéro de page et l’état de chaque ACK sont vérifiés. Le DFU ne permet 
 des pages n’équivaut pas à valider le démarrage ou la RF. En cas d’échec, conserver la page,
 la sauvegarde et la même radio pour réessayer. Testé en simulation uniquement.
 
-**Ressources externes v7 :** après le DFU, démarrer normalement le firmware v7 et
+**Ressources externes v7/v8 :** après le DFU, démarrer normalement le firmware v7/v8 et
 se connecter avec une nouvelle sauvegarde complète (si elle ne peut pas être achevée,
 l’écriture reste bloquée). L’écran peut rester vide tant que les ressources manquent.
-Sélectionner le même paquet complet ou son FWA1 dans **Ressources externes v7**.
+Sélectionner le même paquet complet ou son FWA1 dans **Ressources externes v7/v8**.
 Vérifier le fichier sans écrire et confirmer `RECURSOS UV-K5-V3` ou
 `RECURSOS UV-K1` pour installer. Le slot actif et le Build ID sont lus via
 `0x0750` ; un Build ID différent arrête le processus avant l’effacement.
@@ -352,8 +352,8 @@ d’étalonnage, de logo ni de Flash n’a été exécutée sur la radio physiqu
 | Apps Labs | Catalogue de six apps, liste, exportation, installation, déplacement vers un emplacement vide, suppression individuelle/globale et vérification natives | Catalogue étendu |
 | Étalonnage | Backup/restore natif, confirmation et relecture | Restore officiel |
 | Flash externe | Backup/restore natif, secteur d’étalonnage protégé | Restore officiel |
-| Firmware principal | DFU natif BIN v6 ou paquet v7 FWAT/FWA1 | Ne synchronise pas Main externe |
-| Assets v7 | Natifs, slot actif uniquement avec Build ID, sauvegarde et validation firmware | Pas de slots inactifs ni de relecture physique |
+| Firmware principal | DFU natif BIN v6 ou paquet v7/v8 FWAT/FWA1 | Ne synchronise pas Main externe |
+| Assets v7/v8 | Natifs, slot actif uniquement avec Build ID, sauvegarde et validation firmware | Pas de slots inactifs ni de relecture physique |
 | Logo | Téléchargement/installation natifs BIN ou PNG 128 x 64 | Éditeur officiel |
 | Restauration usine stock et DFU | Assistant natif, deux étapes et hashs/modèles fixés | Récupération officielle |
 
@@ -1031,3 +1031,10 @@ Pour un firmware stock, UVMOD ou OneOfEleven, consulter le projet et le matérie
 exacts : aucune équivalence des menus/EEPROM n’est garantie avec ce guide.
 Pour les liens ajoutés par l’utilisateur, voir [Egzumer V1](AYUDA-EGZUMER.md) et
 [pack Dim0s avec Karina V3/K1](AYUDA-PACK-DIM0S.md).
+
+## Paquets Bricohams v7 et v8 (bêta)
+
+Le dossier [`firmware/quansheng-v7-v8/`](../../../firmware/quansheng-v7-v8/README.md) contient neuf paquets signés : Fusion et Service v7.0.0,
+Fusion v8.0.0 et les variantes ARDF, satellites et spectre. Leur compilation est reproductible et ce site les reconnaît, mais
+**aucun n'a été démarré sur une radio**. Pour l'usage normal, la v6.3.0 reste la référence. En v8 les applications n'ont plus de
+position fixe : le site ne les gère donc pas et l'indique.
