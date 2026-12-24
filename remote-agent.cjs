@@ -1516,6 +1516,7 @@ function createRemoteAgent(options = {}) {
     if (!swrSince) { swrSince = time; return; }
     if (time - swrSince <= (tuning ? tuneSwrMs : SWR_TRIP_MS)) return;
     swrTripped = true;
+    log(`ROE alta: lectura ${tx.swr} por encima del límite ${limit}.`);
     accessories.standby("swr");
     setNotice(tuning ? "ROE alta: sintonía cortada" : "ROE alta: transmisión cortada");
     // Hardware protection: cuts even in-person TX (design 16.3 exception).

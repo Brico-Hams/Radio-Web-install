@@ -42,6 +42,7 @@ function evaluateTxSamples(samples, { powerLimitW, swrLimit }) {
   const result = { status: "ok", reason: null, maxPowerW: maxOf(samples, "powerW"), maxSwr: maxOf(samples, "swr"), maxAlc: maxOf(samples, "alc") };
   for (const sample of samples) {
     if (Number.isFinite(sample?.powerW) && sample.powerW > powerLimitW) return { ...result, status: "fail", reason: `Potencia ${sample.powerW} W por encima del límite de ${powerLimitW} W.` };
+    if (sample?.swr === Infinity) return { ...result, status: "fail", reason: "ROE fuera de escala (infinita)." };
     if (Number.isFinite(sample?.swr) && sample.swr > swrLimit) return { ...result, status: "fail", reason: `ROE ${sample.swr} por encima del límite de ${swrLimit}.` };
   }
   return result;
@@ -107,6 +108,7 @@ async function runPreflight(io, run, { signal } = {}) {
       const values = { maxPowerW: verdict.maxPowerW, maxSwr: verdict.maxSwr, maxAlc: verdict.maxAlc, rxConfirmedMs: result.rxConfirmedMs ?? null };
       let reason = verdict.reason;
       if (!reason && !result.keyed) reason = result.error ? `TX rechazada: ${result.error}` : "La radio no entró en TX.";
+      if (!reason && result.swrTrip) reason = "La protección de la estación cortó la transmisión por ROE alta.";
       if (!reason && result.cut) reason = "La transmisión terminó antes de tiempo.";
       if (!reason && !result.released) reason = "El PTT no se soltó.";
       if (!reason && !(result.rxConfirmedMs <= LIMITS.rxConfirmMs)) reason = "RX no confirmada en 2 s.";

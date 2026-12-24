@@ -196,6 +196,29 @@ test("ft8 that the radio drops early is a failure, not an ok", LIMIT, withRun(SL
   } finally { clearInterval(drop); }
 }));
 
+const withSwr = raw => async env => {
+  enableTx(env, 100);
+  const rig = env.rigs.s1r1;
+  Object.assign(rig.raw, { RM6: `RM6${raw}000;` });
+  const mirror = setInterval(() => { rig.raw.TX = rig.ptt ? "TX1;" : "TX0;"; }, 20);
+  try {
+    assert.deepEqual(env.central.admin.preflight.start({ ...RUN_40W, modes: ["ft8"], swrLimit: raw === "255" ? 2 : 3 }), { ok: true });
+    const report = await finished(env);
+    return report.steps.find(entry => entry.id === "tx-ft8");
+  } finally { clearInterval(mirror); }
+};
+
+test("a full-scale SWR reading fails the test instead of counting as no meter", LIMIT, withRun({ ...SLOW_FT8, profiles: { s1r1: "yaesu-ftx-1" } }, async env => {
+  const step = await withSwr("255")(env);
+  assert.deepEqual([step.status, step.reason], ["fail", "ROE fuera de escala (infinita)."], JSON.stringify(step));
+}));
+
+test("a transmission cut by the agent's SWR protection says so", LIMIT, withRun({ ...SLOW_FT8, profiles: { s1r1: "yaesu-ftx-1" } }, async env => {
+  const step = await withSwr("110")(env);
+  assert.deepEqual([step.status, step.reason], ["fail", "La protección de la estación cortó la transmisión por ROE alta."], JSON.stringify(step));
+  assert.ok(env.logs.some(line => /ROE alta: lectura 110/.test(line)), "the raw reading is logged");
+}));
+
 test("cw is offered only when the station has remote CW switched on", LIMIT, withRun({ profiles: { s1r1: "yaesu-ftx-1" } }, async env => {
   enableTx(env, 100);
   assert.deepEqual(env.central.admin.preflight.state("s1r1").supported, ["voice", "ft8", "ft4"]);

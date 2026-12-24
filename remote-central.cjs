@@ -1226,7 +1226,9 @@ function createCentral(options = {}) {
     const meters = info.get(radioId)?.snapshot?.meters ?? {};
     const num = (meter, unit) => (meter && meter.unit === unit && Number.isFinite(meter.value) ? meter.value : null);
     const alc = num(meters.alc, "%");
-    return { powerW: num(meters.po, "W"), swr: num(meters.swr, ""), alc: alc === null ? null : alc / 100 };
+    // A full-scale SWR has no finite value (raw reading, value null): that is an infinite SWR, not a missing meter.
+    const swr = Number.isFinite(meters.swr?.raw) && meters.swr.value === null ? Infinity : num(meters.swr, "");
+    return { powerW: num(meters.po, "W"), swr, alc: alc === null ? null : alc / 100 };
   };
   const callAs = (radioId, route, body) => callRadio(radioId, {
     type: "call", route, clientId: preflightClientOf(radioId), permission: permissionView(permissionOf(preflightClientOf(radioId), radioId), radioId), body
@@ -1248,7 +1250,7 @@ function createCentral(options = {}) {
       const rxConfirmedMs = reply.status === 200 ? monotonic() - startedAt : null;
       // The state the child last pushed may still say TX, which would refuse the key-down of the next test.
       if (rxConfirmedMs !== null && await waitUntil(() => stateOf(radioId) === "rx", CONFIRM_TIMEOUT_MS)) recordOf(radioId).rxAt = monotonic();
-      return { released: true, rxConfirmedMs };
+      return { released: true, rxConfirmedMs, swrTrip: snapshot().txAlert === "swr" };
     }
     // Keeps the session alive, samples the meters every 500 ms and stops when asked, aborted or out of time.
     async function hold({ until, maxMs, onSample, signal, heartbeat, isKeyed = () => true }) {

@@ -258,6 +258,9 @@ con TX, a 5 W en 7.084 kHz, queda **sin validar**: ver la tabla.
 | Preflight: RX, 20 menús leídos y uno escrito y restaurado | OK |
 | Preflight: voz | OK. 3 s, 5 W, ROE 1,0, vuelta a RX en 0,45 s |
 | Preflight: FT8 y FT4 | **No válido.** El programa cortó cada una a los 0,4 s y las dio por buenas. Corregido; hay que repetirlo |
+| Segundo preflight: voz | OK. 3 s, 5 W, ROE 1,0 |
+| Segundo preflight: FT8 | **Fallo.** La protección de la estación cortó por ROE alta a los 4,7 s, a 5 W en 7.084 kHz. La última ROE finita leída fue 1,34. Causa por revisar en la antena |
+| Segundo preflight: FT4 | No se probó, por el fallo anterior |
 | Pérdida de Wi-Fi y desconexión del USB | Pendiente |
 | Preflight con transmisión | Pendiente |
 
