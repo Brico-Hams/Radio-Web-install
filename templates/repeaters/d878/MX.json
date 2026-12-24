@@ -6,21 +6,6 @@
   "fmBroadcast": false,
   "channels": [
     {
-      "name": "XE2AD",
-      "rx": "147.34000",
-      "tx": "147.34000",
-      "mode": "FM",
-      "colorCode": 0,
-      "timeslot": 1,
-      "talkgroup": 0,
-      "bandwidth": "pending",
-      "broadcastOnly": false,
-      "rxOnly": true,
-      "source": "https://hearham.com/repeaters/679",
-      "zone": "Aguascalientes",
-      "notes": "RX only; nominal TX and published tone are reference information, not enabled. Verify local activity, restrictions and licence."
-    },
-    {
       "name": "XE2CPT",
       "rx": "146.85000",
       "tx": "146.25000",
