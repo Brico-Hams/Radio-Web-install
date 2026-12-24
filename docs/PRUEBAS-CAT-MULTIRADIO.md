@@ -237,6 +237,22 @@ Hallazgo: tras una ráfaga larga de lecturas `MR` por el puerto **CAT-1**
 funcionando. Apagar y encender la radio debería recuperarlo; pendiente de
 confirmar.
 
+### FTX-1 y RadiCodex 1.8.0 por la estación remota (24-12-2026)
+
+FTX-1 Optima por USB, Hamlib 4.7.2; teléfono Samsung SM-G780G con Android 13 y
+el APK 1.8.0 publicado. Solo recepción: **no se ha transmitido**.
+
+| Prueba | Resultado |
+| --- | --- |
+| Lectura de frecuencia, modo, potencia y S-meter | OK. La potencia leída siguió el mando de la radio (11 → 16 → 5 W) |
+| Recepción FT8 en 7,074 MHz | OK. 33 decodificaciones en 45 s |
+| Alta del teléfono con QR | OK |
+| Consola en el teléfono | OK. Radio conectada, 13 ms de latencia |
+| Notificación con «Desconectar» | OK, presente. El botón no se ha pulsado |
+| Pantalla apagada 20 s | Se mantienen el servicio y las conexiones. No se ha comprobado si el audio se oye |
+| Pérdida de Wi-Fi y desconexión del USB | Pendiente |
+| Preflight con transmisión | Pendiente |
+
 ## 6. Modos digitales y memorias (pendiente en el móvil)
 
 | # | Prueba | Resultado |
