@@ -52,6 +52,7 @@
         <h3>Acceso federado</h3>
         <button id="oidc-google" type="button" hidden>Entrar con Google</button>
         <button id="oidc-microsoft" type="button" hidden>Entrar con Microsoft</button>
+        <button id="oidc-saml" type="button" hidden>Entrar con SAML</button>
         <a id="oidc-login-localhost" hidden>Abrir el panel en localhost</a>
       </div>
       </details>
@@ -319,22 +320,61 @@
         <input id="local-new-password" type="password" autocomplete="new-password" maxlength="256">
         <button id="local-add" type="button">Crear administrador local</button>
         <button id="local-revoke" type="button">Revocar cuenta local</button>
-        <details>
-          <summary>Configurar Google y Microsoft</summary>
-          <p>En Google Auth Platform crea un cliente de escritorio. En Microsoft Entra registra un cliente público de escritorio para cuentas personales de Microsoft y añade esta URI de retorno.</p>
-          <code id="oidc-redirect" translate="no"></code>
-          <p>Configura las variables del agente y reinícialo.</p>
-          <ul translate="no">
-            <li>RADICODEX_GOOGLE_CLIENT_ID</li>
-            <li>RADICODEX_GOOGLE_CLIENT_SECRET</li>
-            <li>RADICODEX_MICROSOFT_CLIENT_ID</li>
-          </ul>
+      </section>
+
+      <section id="federation" hidden aria-labelledby="federation-title">
+        <h2 id="federation-title">Entrar con Google, Microsoft o SAML</h2>
+        <p>Sirve para que un administrador entre en este panel con su cuenta externa. Primero configura el proveedor y después vincula la cuenta a un administrador local.</p>
+        <h3>1. Configura el proveedor</h3>
+        <details id="fed-google">
+          <summary><span>Google (OAuth 2.0)</span> <span class="station-flag" id="fed-google-state"></span></summary>
+          <p>En Google Auth Platform crea un cliente de tipo aplicación de escritorio y copia aquí sus datos.</p>
+          <label for="fed-google-client">ID de cliente</label>
+          <input id="fed-google-client" autocomplete="off" spellcheck="false" maxlength="255">
+          <label for="fed-google-secret">Secreto de cliente</label>
+          <input id="fed-google-secret" type="password" autocomplete="new-password" maxlength="255" aria-describedby="fed-google-secret-note">
+          <p id="fed-google-secret-note">El secreto no se vuelve a mostrar. Déjalo vacío para conservar el guardado.</p>
+          <button id="fed-google-save" type="button">Guardar Google</button>
+          <button id="fed-google-remove" type="button" hidden>Quitar Google</button>
         </details>
+        <details id="fed-microsoft">
+          <summary><span>Microsoft (OAuth 2.0)</span> <span class="station-flag" id="fed-microsoft-state"></span></summary>
+          <p>En Microsoft Entra registra un cliente público de escritorio para cuentas personales y añade esta URI de retorno.</p>
+          <code id="oidc-redirect" translate="no"></code>
+          <label for="fed-microsoft-client">ID de aplicación (cliente)</label>
+          <input id="fed-microsoft-client" autocomplete="off" spellcheck="false" maxlength="36" placeholder="00000000-0000-0000-0000-000000000000">
+          <button id="fed-microsoft-save" type="button">Guardar Microsoft</button>
+          <button id="fed-microsoft-remove" type="button" hidden>Quitar Microsoft</button>
+        </details>
+        <details id="fed-saml">
+          <summary><span>SAML 2.0 (cuentas de empresa o club)</span> <span class="station-flag" id="fed-saml-state"></span></summary>
+          <p>Google Workspace no acepta por SAML una dirección de este PC: para esas cuentas usa Google (OAuth 2.0).</p>
+          <p>Copia estos dos datos en tu proveedor de identidad:</p>
+          <p>URL de respuesta (ACS)</p>
+          <code id="fed-saml-acs" translate="no"></code>
+          <p>ID de entidad (audiencia)</p>
+          <code id="fed-saml-entity" translate="no"></code>
+          <p>Y copia aquí los que te da el proveedor. Debe firmar la aserción con SHA-256 y enviar un identificador de usuario que no cambie.</p>
+          <label for="fed-saml-entry">URL de inicio de sesión (https)</label>
+          <input id="fed-saml-entry" type="url" autocomplete="off" spellcheck="false" maxlength="2048">
+          <label for="fed-saml-issuer">ID de entidad del proveedor</label>
+          <input id="fed-saml-issuer" autocomplete="off" spellcheck="false" maxlength="1024">
+          <label for="fed-saml-certificate">Certificado de firma (X.509, Base64)</label>
+          <textarea id="fed-saml-certificate" rows="5" autocomplete="off" spellcheck="false" maxlength="16384"></textarea>
+          <p id="fed-saml-fingerprint" translate="no"></p>
+          <button id="fed-saml-save" type="button">Guardar SAML</button>
+          <button id="fed-saml-remove" type="button" hidden>Quitar SAML</button>
+        </details>
+        <h3>2. Vincula la cuenta</h3>
+        <p id="fed-link-none">Guarda antes un proveedor.</p>
         <div id="oidc-link" hidden>
-          <p>Indica arriba el usuario local que quieres vincular. Completa el acceso con la cuenta del titular.</p>
+          <p>Escribe el usuario de un administrador local ya creado y entra con la cuenta externa de esa persona.</p>
+          <label for="fed-link-login">Usuario del administrador local</label>
+          <input id="fed-link-login" autocomplete="off" spellcheck="false" maxlength="64">
           <button id="oidc-link-google" type="button" hidden>Vincular Google</button>
           <button id="oidc-link-microsoft" type="button" hidden>Vincular Microsoft</button>
-          <a id="oidc-link-localhost" hidden>Abrir el panel en localhost</a>
+          <button id="oidc-link-saml" type="button" hidden>Vincular SAML</button>
+          <a id="oidc-link-localhost" hidden>Para vincular, abre el panel en localhost y entra con el PIN</a>
         </div>
       </section>
       <div class="station-stop">

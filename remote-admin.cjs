@@ -14,6 +14,7 @@ const { writeAtomic, publishExclusive } = require("./remote-files.cjs");
 const { createAccessStore, normalizeRelayAddress } = require("./remote-access.cjs");
 const accessBackup = require("./remote-access-backup.cjs");
 const { toMarkdown: preflightMarkdown } = require("./remote-preflight.cjs");
+const { createFederation, MAX_SAML } = require("./remote-federation.cjs");
 
 const ADMIN_FILE = "remote-admin.json";
 const SETUP_CODE_FILE = "admin-setup-code.txt";
@@ -261,12 +262,7 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
     return embedded;
   }
   const oidcFlows = new Map();
-  const oidcSettings = {
-    google: { clientId: oidcEnv.RADICODEX_GOOGLE_CLIENT_ID, secret: oidcEnv.RADICODEX_GOOGLE_CLIENT_SECRET },
-    microsoft: { clientId: oidcEnv.RADICODEX_MICROSOFT_CLIENT_ID }
-  };
-  const oidcEnabled = provider => Object.hasOwn(oidcSettings, provider) && Boolean(oidcSettings[provider].clientId &&
-    (provider !== "google" || oidcSettings.google.secret));
+  const federation = createFederation({ configDir, port, env: oidcEnv });
   const oidcRedirect = `http://localhost:${port}/api/admin/oidc/callback`;
   let auditQueue = Promise.resolve();
   let auditFailed = false;
@@ -289,6 +285,32 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
         }
       });
     });
+  }
+
+  // The verified identity either gets linked to the account the owner chose, or signs in to the account it is linked to.
+  function completeFederated(response, flow, subject) {
+    if (flow.accountId) {
+      const owner = sessions.get(flow.ownerToken);
+      if (owner?.actor !== "local-pin" || now() >= owner.expiresAt) throw new Error("OIDC owner");
+      const linked = accounts(db => db.prepare(`INSERT INTO federated_admin (provider, subject, account_id)
+        SELECT ?, ?, id FROM local_admin WHERE id = ? AND enabled = 1 ON CONFLICT DO NOTHING`)
+        .run(flow.provider, subject, flow.accountId).changes);
+      if (linked !== 1) throw new Error("OIDC link");
+      response[auditActor] = owner.actor;
+      response[auditTarget] = flow.accountId;
+      return "linked";
+    } else {
+      const account = accounts(db => db.prepare(`SELECT a.id FROM local_admin a JOIN federated_admin f
+        ON a.id = f.account_id WHERE f.provider = ? AND f.subject = ? AND a.enabled = 1`).get(flow.provider, subject));
+      if (!account) throw new Error("OIDC account");
+      openSession(response, account.id);
+      return "signed-in";
+    }
+  }
+
+  function endFederated(response, location) {
+    response.writeHead(location ? 303 : 401, location ? { Location: location } : { "Content-Type": "text/html; charset=utf-8" });
+    response.end(location ? "" : '<!doctype html><meta charset="utf-8"><p>No se pudo completar el acceso federado.</p><a href="/">Volver al panel</a>');
   }
 
   function accounts(run) {
@@ -349,22 +371,22 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
     send(response, status, { error: status === 500 && !MESSAGES[error?.code] ? "Error interno." : error.message, code: error?.code });
   };
 
-  function readBody(request) {
+  function readBody(request, max = MAX_BODY, parse = text => {
+    const value = JSON.parse(text);
+    if (!isObject(value)) throw new Error();
+    return value;
+  }) {
     return new Promise((resolve, reject) => {
       let size = 0;
       const chunks = [];
       request.on("data", chunk => {
         size += chunk.length;
-        if (size > MAX_BODY) { reject(Object.assign(new Error("Too large"), { status: 413 })); request.destroy(); return; }
+        if (size > max) { reject(Object.assign(new Error("Too large"), { status: 413 })); request.destroy(); return; }
         chunks.push(chunk);
       });
       request.on("end", () => {
-        if (!chunks.length) { resolve({}); return; }
-        try {
-          const value = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-          if (!isObject(value)) throw new Error();
-          resolve(value);
-        } catch { reject(Object.assign(new Error("Invalid body"), { status: 400 })); }
+        if (!chunks.length && max === MAX_BODY) { resolve({}); return; }
+        try { resolve(parse(Buffer.concat(chunks).toString("utf8"))); } catch { reject(Object.assign(new Error("Invalid body"), { status: 400 })); }
       });
       request.on("error", reject);
     });
@@ -479,9 +501,8 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
         ...(pinSet ? {} : { setupFile }),
         // A reloaded page gets its session's CSRF key back. Host, Origin and the loopback check keep it on this PC, and
         // another site cannot read this answer.
-        oidcProviders: pinSet ? Object.keys(oidcSettings).filter(oidcEnabled) : [],
+        oidcProviders: pinSet ? Object.keys(federation.settings()) : [],
         oidcPanel: `http://localhost:${port}/`,
-        ...(session?.actor === "local-pin" ? { oidcRedirect } : {}),
         ...(session ? { csrf: session.csrf, manageLocalAccounts: session.actor === "local-pin", auditFailed, publication: httpsPublication() } : {})
       });
     },
@@ -502,9 +523,11 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       if (request.headers.host !== `localhost:${port}` || request.headers.origin !== `http://localhost:${port}`) {
         throw adminError("OIDC_LOCALHOST", 400);
       }
-      if (!readAdmin(configDir) || typeof body.provider !== "string" || !oidcEnabled(body.provider)) {
+      const providers = federation.settings();
+      if (!readAdmin(configDir) || typeof body.provider !== "string" || !Object.hasOwn(providers, body.provider)) {
         throw adminError("OIDC_DISABLED", 404);
       }
+      const settings = providers[body.provider];
       const link = Object.hasOwn(body, "login");
       if (link && (session?.actor !== "local-pin" || !sameText(request.headers["x-csrf-token"], session.csrf))) {
         throw adminError("LOCAL_PIN_REQUIRED", 403);
@@ -521,14 +544,23 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       const binding = randomBytes(32).toString("base64url");
       const verifier = randomBytes(32).toString("base64url");
       const nonce = randomBytes(32).toString("base64url");
-      oidcFlows.set(state, { provider: body.provider, binding, verifier, nonce, redirect: oidcRedirect, accountId,
-        ownerToken: link ? cookieOf(request) : null, expires: now() + OIDC_MS });
+      const flow = { provider: body.provider, settings, binding, verifier, nonce, redirect: oidcRedirect, accountId,
+        ownerToken: link ? cookieOf(request) : null, expires: now() + OIDC_MS };
+      const bind = page => response.setHeader("Set-Cookie", `${OIDC_COOKIE}=${binding}; HttpOnly; SameSite=Lax; Path=${page}; Max-Age=300`);
+      if (body.provider === "saml") {
+        const { client, url } = await federation.samlStart(settings, state);
+        oidcFlows.set(state, { ...flow, client });
+        bind("/api/admin/saml/finish");
+        send(response, 200, { url });
+        return;
+      }
+      oidcFlows.set(state, flow);
       const authorize = new URL(OIDC_PROVIDERS[body.provider].authorize);
-      authorize.search = new URLSearchParams({ client_id: oidcSettings[body.provider].clientId,
+      authorize.search = new URLSearchParams({ client_id: settings.clientId,
         redirect_uri: oidcRedirect, response_type: "code", scope: "openid",
         state, nonce, prompt: "select_account", code_challenge_method: "S256",
         code_challenge: crypto.createHash("sha256").update(verifier).digest("base64url") }).toString();
-      response.setHeader("Set-Cookie", `${OIDC_COOKIE}=${binding}; HttpOnly; SameSite=Lax; Path=/api/admin/oidc/callback; Max-Age=300`);
+      bind("/api/admin/oidc/callback");
       send(response, 200, { url: authorize.href });
     },
     "GET /api/admin/oidc/callback": async (request, response) => {
@@ -543,32 +575,67 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
           const code = query.get("code");
           if (query.has("error") || query.getAll("state").length !== 1 || query.getAll("code").length !== 1 ||
               typeof code !== "string" || code.length > 4096 || now() >= flow.expires) throw new Error("OIDC flow");
-          const subject = await oidcSubject(oidcFetch, oidcSettings[flow.provider], flow, code, now);
+          const subject = await oidcSubject(oidcFetch, flow.settings, flow, code, now);
           if (now() >= flow.expires || oidcFlows.get(state) !== flow) throw new Error("OIDC expired");
-          if (flow.accountId) {
-            const owner = sessions.get(flow.ownerToken);
-            if (owner?.actor !== "local-pin" || now() >= owner.expiresAt) throw new Error("OIDC owner");
-            const linked = accounts(db => db.prepare(`INSERT INTO federated_admin (provider, subject, account_id)
-              SELECT ?, ?, id FROM local_admin WHERE id = ? AND enabled = 1 ON CONFLICT DO NOTHING`)
-              .run(flow.provider, subject, flow.accountId).changes);
-            if (linked !== 1) throw new Error("OIDC link");
-            response[auditActor] = owner.actor;
-            response[auditTarget] = flow.accountId;
-            result = "linked";
-          } else {
-            const account = accounts(db => db.prepare(`SELECT a.id FROM local_admin a JOIN federated_admin f
-              ON a.id = f.account_id WHERE f.provider = ? AND f.subject = ? AND a.enabled = 1`).get(flow.provider, subject));
-            if (!account) throw new Error("OIDC account");
-            openSession(response, account.id);
-            result = "signed-in";
-          }
+          result = completeFederated(response, flow, subject);
         } catch { /* Do not expose provider codes, credentials, or account existence. */ }
         finally { oidcFlows.delete(state); }
       }
-      response.writeHead(result === "error" ? 401 : 303, result === "error" ?
-        { "Content-Type": "text/html; charset=utf-8" } : { Location: `/?oidc=${result}` });
-      response.end(result === "error" ? '<!doctype html><meta charset="utf-8"><p>No se pudo completar el acceso federado.</p><a href="/">Volver al panel</a>' : "");
+      endFederated(response, result === "error" ? null : `/?oidc=${result}`);
     },
+    // The provider's page posts its answer here from another site, so neither the Origin rule nor the browser's cookies
+    // apply: the answer is only checked and kept under a one-use ticket. The next route, which does get the cookie,
+    // proves it is the browser that asked.
+    "POST /api/admin/saml/acs": async (request, response, session, form) => {
+      const state = form.get("RelayState");
+      const flow = oidcFlows.get(state);
+      let next = null;
+      if (request.headers.host === `localhost:${port}` && flow?.client && !flow.consumed && now() < flow.expires) {
+        flow.consumed = true;
+        try {
+          const subject = await federation.samlSubject(flow.settings, flow.client, form.get("SAMLResponse"));
+          if (now() >= flow.expires || oidcFlows.get(state) !== flow) throw new Error("SAML expired");
+          const ticket = randomBytes(32).toString("base64url");
+          oidcFlows.set(ticket, { ...flow, client: null, consumed: false, subject, expires: now() + 60_000 });
+          next = `/api/admin/saml/finish?ticket=${ticket}`;
+        } catch { /* Do not expose why the provider's answer was refused. */ }
+        finally { oidcFlows.delete(state); }
+      }
+      endFederated(response, next);
+    },
+    "GET /api/admin/saml/finish": async (request, response) => {
+      const ticket = new URL(request.url, oidcRedirect).searchParams.get("ticket");
+      const flow = oidcFlows.get(ticket);
+      let result = null;
+      if (request.headers.host === `localhost:${port}` && flow?.subject && sameText(cookieOf(request, OIDC_COOKIE), flow.binding)) {
+        oidcFlows.delete(ticket);
+        response.appendHeader("Set-Cookie", `${OIDC_COOKIE}=; HttpOnly; SameSite=Lax; Path=/api/admin/saml/finish; Max-Age=0`);
+        try { if (now() < flow.expires) result = completeFederated(response, flow, flow.subject); }
+        catch { /* Do not expose account existence. */ }
+      }
+      endFederated(response, result && `/?oidc=${result}`);
+    },
+    "GET /api/admin/federation": { auth: true, run: async (request, response, session) => {
+      if (session.actor !== "local-pin") throw adminError("LOCAL_PIN_REQUIRED", 403);
+      send(response, 200, federation.view());
+    } },
+    "POST /api/admin/federation": { auth: true, run: async (request, response, session, body) => {
+      if (session.actor !== "local-pin") throw adminError("LOCAL_PIN_REQUIRED", 403);
+      // What a stored identity depends on: Microsoft gives each application its own subjects; Google's never change.
+      const source = () => {
+        const settings = federation.settings()[body.provider];
+        return settings && { google: "google", microsoft: settings.clientId, saml: settings.idpIssuer }[body.provider];
+      };
+      const before = source();
+      federation.save(body);
+      // Links to a source that is gone lead nowhere and would block linking again.
+      if (before !== source()) {
+        accounts(db => db.prepare("DELETE FROM federated_admin WHERE provider = ?").run(body.provider));
+      }
+      // A sign-in already under way was started with the old settings.
+      for (const [state, flow] of oidcFlows) if (flow.provider === body.provider) oidcFlows.delete(state);
+      send(response, 200, federation.view());
+    } },
     "POST /api/admin/local/login": async (request, response, session, body) => {
       if (!readAdmin(configDir) || !ACCOUNT_LOGIN.test(typeof body.login === "string" ? body.login : "") ||
           !ACCOUNT_PASSWORD(body.password)) throw adminError("LOCAL_LOGIN_FAILED", 401);
@@ -1041,8 +1108,9 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
     }
     if (!Object.hasOwn(routes, key)) { send(response, 404, { error: "Not found" }); return; }
     const session = sessionOf(request);
-    if (request.method === "POST" || key === "GET /api/admin/oidc/callback") audit(response, key, session?.actor ?? null);
-    if (request.method !== "GET" && request.headers.origin !== `http://${request.headers.host}`) {
+    const samlAnswer = key === "POST /api/admin/saml/acs";
+    if (request.method === "POST" || ["GET /api/admin/oidc/callback", "GET /api/admin/saml/finish"].includes(key)) audit(response, key, session?.actor ?? null);
+    if (request.method !== "GET" && !samlAnswer && request.headers.origin !== `http://${request.headers.host}`) {
       send(response, 403, { error: "Forbidden" });
       return;
     }
@@ -1054,7 +1122,8 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
     // Only what the user triggers renews the session: actions and the explicit state refresh, not background polls.
     if (session && key !== "POST /api/admin/logout" && (route.auth ? request.method === "POST" : key === "GET /api/admin/state")) renewSession(request, response, session);
     try {
-      const body = request.method === "GET" ? {} : await readBody(request);
+      // Base64 and form encoding make the answer larger than the XML limit.
+      const body = request.method === "GET" ? {} : samlAnswer ? await readBody(request, 2 * MAX_SAML, text => new URLSearchParams(text)) : await readBody(request);
       await route.run(request, response, session, body);
     } catch (error) {
       fail(response, error);

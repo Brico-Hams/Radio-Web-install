@@ -19,7 +19,7 @@ Cada decisión indica el contexto, lo decidido, las alternativas descartadas y s
 ## ADR-003 · Servidor Node local con una sola dependencia
 
 - **Contexto:** las descargas de firmware y los datos de proveedores tienen que esquivar CORS, aplicar listas de hosts y ocultar credenciales.
-- **Decisión:** `server.cjs` con módulos estándar de Node 22 (`http`, `fetch`, `crypto`) y `satellite.js` 6.0.1, fijado, como única dependencia.
+- **Decisión:** `server.cjs` con módulos estándar de Node 22 (`http`, `fetch`, `crypto`) y `satellite.js` 6.0.1, fijado, como única dependencia de `server.cjs`. El panel de la estación remota añade `@node-saml/node-saml` 5.2.0, también fijado: verificar firmas XML a mano sería un riesgo de seguridad.
 - **Alternativas:** Express/Fastify (más dependencias) o un proxy público (expone datos y credenciales).
 - **Consecuencias:** se instala con `npm ci --ignore-scripts` y el riesgo de cadena de suministro es menor.
 

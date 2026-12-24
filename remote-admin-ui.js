@@ -55,6 +55,11 @@
     LOCAL_ACCOUNT_MISSING: "La cuenta local no existe.",
     OIDC_LOCALHOST: "Abre el panel en localhost para usar el acceso federado.",
     OIDC_DISABLED: "El proveedor de acceso federado no está configurado.",
+    GOOGLE_INVALID: "Revisa el ID y el secreto de cliente de Google.",
+    MICROSOFT_INVALID: "El ID de aplicación de Microsoft no es válido.",
+    SAML_URL_INVALID: "La URL de inicio de sesión debe empezar por https://.",
+    SAML_ISSUER_INVALID: "Indica el ID de entidad del proveedor.",
+    SAML_CERTIFICATE_INVALID: "El certificado no es válido. Debe ser X.509 con clave RSA de al menos 2048 bits.",
     HTTPS_UNAVAILABLE: "Activa el modo multioperador para publicar la estación.",
     HTTPS_START_FAILED: "No se pudo iniciar la estación HTTPS. Revisa la configuración y el estado del agente.",
     HTTPS_CHECK_FAILED: "No se pudo verificar la conexión HTTPS con la clave del agente.",
@@ -784,6 +789,29 @@
     $("admin-session-left").textContent = `La sesión caduca en ${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, "0")} s.`;
   }
 
+  const PROVIDERS = ["google", "microsoft", "saml"];
+  let federationLoaded = false;
+  // Filled when the owner signs in and after saving, never by a background refresh: it would erase what they are typing.
+  // After saving, only the saved provider's fields, for the same reason.
+  function renderFederation(view, only) {
+    federationLoaded = true;
+    $("oidc-redirect").textContent = view.redirect;
+    $("fed-saml-acs").textContent = view.acs;
+    $("fed-saml-entity").textContent = view.entityId;
+    const fill = (provider, fields) => {
+      if (!only || only === provider) for (const [id, value] of Object.entries(fields)) $(id).value = value;
+    };
+    fill("google", { "fed-google-client": view.google.clientId });
+    fill("microsoft", { "fed-microsoft-client": view.microsoft.clientId });
+    fill("saml", { "fed-saml-entry": view.saml.entryPoint, "fed-saml-issuer": view.saml.idpIssuer, "fed-saml-certificate": view.saml.certificate });
+    $("fed-saml-fingerprint").textContent = view.saml.fingerprint ? `SHA-256 ${view.saml.fingerprint} · ${view.saml.validTo.slice(0, 10)}` : "";
+    for (const provider of PROVIDERS) {
+      const { source } = view[provider];
+      $(`fed-${provider}-state`).textContent = source === "panel" ? "Configurado" : source ? "Configurado con variables del agente" : "Sin configurar";
+      $(`fed-${provider}-remove`).hidden = source !== "panel";
+    }
+  }
+
   async function refresh() {
     const state = await api("GET", "/api/admin/state");
     // After a reload the session cookie is still valid; its CSRF key comes back with the state.
@@ -799,7 +827,9 @@
     $("admin-https").hidden = !state.v2;
     renderHttps(state.publication);
     $("local-accounts").hidden = !state.manageLocalAccounts;
-    $("oidc-redirect").textContent = state.oidcRedirect || "";
+    $("federation").hidden = !state.manageLocalAccounts;
+    if (!state.manageLocalAccounts) federationLoaded = false;
+    else if (!federationLoaded) renderFederation(await api("GET", "/api/admin/federation"));
     const providers = state.oidcProviders || [];
     for (const section of ["login", "link"]) {
       $(`oidc-${section}`).hidden = providers.length === 0;
@@ -807,7 +837,8 @@
       localLink.hidden = location.hostname === "localhost" || !state.oidcPanel;
       if (state.oidcPanel) localLink.href = state.oidcPanel;
     }
-    for (const provider of ["google", "microsoft"]) {
+    $("fed-link-none").hidden = providers.length > 0;
+    for (const provider of PROVIDERS) {
       const hidden = location.hostname !== "localhost" || !providers.includes(provider);
       $(`oidc-${provider}`).hidden = hidden;
       $(`oidc-link-${provider}`).hidden = hidden;
@@ -1058,10 +1089,22 @@
       await api("POST", "/api/admin/local/revoke", { login: $("local-new-login").value.trim() });
       status("Cuenta local revocada.");
     }));
-    for (const provider of ["google", "microsoft"]) {
+    for (const provider of PROVIDERS) {
+      const name = { google: "Google", microsoft: "Microsoft", saml: "SAML" }[provider];
+      const saveSettings = (fields, message) => run(async () => {
+        renderFederation(await api("POST", "/api/admin/federation", { provider, ...fields }), provider);
+        await refresh();
+        status(message);
+      });
+      $(`fed-${provider}-save`).addEventListener("click", () => saveSettings(({
+        google: () => ({ clientId: $("fed-google-client").value.trim(), secret: take("fed-google-secret").trim() }),
+        microsoft: () => ({ clientId: $("fed-microsoft-client").value.trim() }),
+        saml: () => ({ entryPoint: $("fed-saml-entry").value.trim(), idpIssuer: $("fed-saml-issuer").value.trim(), certificate: $("fed-saml-certificate").value })
+      })[provider](), `${name} guardado. Ahora vincula una cuenta.`));
+      $(`fed-${provider}-remove`).addEventListener("click", () => saveSettings({ remove: true }, `${name} quitado del panel.`));
       const begin = link => run(async () => {
         const { url } = await api("POST", "/api/admin/oidc/start", {
-          provider, ...(link ? { login: $("local-new-login").value.trim() } : {})
+          provider, ...(link ? { login: $("fed-link-login").value.trim() } : {})
         });
         location.assign(url);
       });

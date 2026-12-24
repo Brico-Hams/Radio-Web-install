@@ -914,28 +914,39 @@ The agent stores administrative accounts in `remote-identities.sqlite` inside th
 
 The `audit/admin-AAAA-MM-DD.jsonl` files record, in UTC, the panel's HTTP writes, the result and, when known, an actor identifier. Creation and revocation of local accounts include the identifier of the affected account. The audit keeps passwords, PINs, tokens and request bodies out. The panel warns if writing fails. Define retention and export the records to restricted-access storage if you need evidence protected against changes by system users.
 
-The administration panel supports Google and personal Microsoft accounts, such as Outlook.com and Hotmail, through OpenID Connect. The federated account inherits the authorization of the local administrator it is linked to. Radio operators continue to use device enrollment and per-radio permissions. Microsoft Entra organizational accounts and federated access from the remote clients are outside this flow.
+The administration panel supports Google and personal Microsoft accounts, such as Outlook.com and Hotmail, through OpenID Connect. The federated account inherits the authorization of the local administrator it is linked to. Radio operators continue to use device enrollment and per-radio permissions. For company or club accounts, such as Microsoft Entra, Okta or Keycloak, use SAML 2.0. Google Workspace requires an `https` reply URL for SAML, so its accounts sign in with Google (OAuth 2.0). Federated access from the remote clients is outside this flow.
+
+Everything is set up in the panel, under **Settings → Sign in with Google, Microsoft or SAML**. Only someone signed in with the station PIN sees it. The data is saved in `remote-federation.json`, in the configuration directory. The Google secret is stored there unencrypted, with owner permissions: protect that folder. The panel does not show it again.
 
 ### Registering Google
 
 1. Open [Google Auth Platform](https://console.cloud.google.com/auth/overview) and select or create a project.
 2. Configure **Branding** and **Audience**. If the application is in test mode with an external audience, add the accounts you will use to verify access as test users.
 3. Under **Clients**, create an OAuth client of type **Desktop app**. Copy the ID and the secret of that client.
-4. Set `RADICODEX_GOOGLE_CLIENT_ID` and `RADICODEX_GOOGLE_CLIENT_SECRET` in the environment of the process that runs the agent. Use a protected environment or the service's secrets mechanism. The panel only shows the enabled providers.
+4. In the panel, open **Google (OAuth 2.0)**, paste the ID and the secret and press **Save Google**.
 
 [Google desktop OAuth documentation](https://developers.google.com/identity/protocols/oauth2/native-app)
 
 ### Registering Microsoft Outlook
 
 1. Open [Microsoft Entra](https://entra.microsoft.com/) and go to **App registrations → New registration**. Choose an account type that includes personal Microsoft accounts.
-2. Under **Authentication → Add a platform**, choose **Mobile and desktop applications**. In the custom URI enter `http://localhost:<PUERTO>/api/admin/oidc/callback`. Replace `<PUERTO>` with the panel's actual port. The **Local administrators → Configure Google and Microsoft** page shows the exact URI.
-3. Copy the **Application (client) ID** and set `RADICODEX_MICROSOFT_CLIENT_ID` in the agent's environment. This flow uses the `consumers` authority as a public client.
+2. Under **Authentication → Add a platform**, choose **Mobile and desktop applications**. In the custom URI enter `http://localhost:<PUERTO>/api/admin/oidc/callback`. Replace `<PUERTO>` with the panel's actual port. The **Settings → Sign in with Google, Microsoft or SAML → Microsoft (OAuth 2.0)** page shows the exact URI.
+3. Copy the **Application (client) ID**, paste it in that same section and press **Save Microsoft**. This flow uses the `consumers` authority as a public client.
 
 [Microsoft app registration](https://learn.microsoft.com/entra/identity-platform/quickstart-register-app) · [Microsoft redirect URI](https://learn.microsoft.com/entra/identity-platform/reply-url)
 
+### Registering a SAML 2.0 provider
+
+1. In the panel, open **SAML 2.0 (company or club accounts)**. Copy the **Reply URL (ACS)**, `http://localhost:<PUERTO>/api/admin/saml/acs`, and the **Entity ID**, `http://localhost:<PUERTO>/saml`.
+2. Create a SAML application at your provider with those two values. It must sign the assertion (not only the response) with RSA and SHA-256, without encrypting it. The provider has to accept an `http://localhost` reply URL.
+3. As the user identifier (NameID) choose one that never changes and is never reused. Temporary identifiers (`transient`) are rejected.
+4. Paste the **Sign-in URL**, the **Provider entity ID** and the **Signing certificate** in the panel, and press **Save SAML**. The panel shows the certificate's SHA-256 fingerprint and expiry date so you can compare them.
+
+If you change the SAML provider's entity ID or the Microsoft application ID, or remove a provider, its links are deleted and have to be created again. Renewing the certificate keeps them.
+
 ### Enable, link and verify
 
-The variables must reach the agent process. In a development installation, set them in the terminal that will start it. The examples enable both providers. Omit the variables of the provider you do not use.
+You can also set up Google and Microsoft with environment variables, useful for a service. If a provider is saved in the panel, the saved data wins. The variables must reach the agent process. In a development installation, set them in the terminal that will start it. The examples enable both providers. Omit the variables of the provider you do not use.
 
 **Windows, PowerShell**
 
@@ -959,12 +970,12 @@ node remote-station.cjs --headless --admin
 
 If your usual startup includes `--config-dir`, keep that directory to use the existing station's accounts. For service installations, set the environment in the service manager and restart the process from there.
 
-1. Restart the agent so it reads its environment. On the same computer, open the panel in the system browser at `http://localhost:<PUERTO>/`.
-2. Sign in with the PIN and create the local administrator under **Local administrators**. If it already exists, type its username in the same field.
-3. Press **Link Google** or **Link Microsoft**. The account holder must choose their account at the provider. RadiCodex confirms the link when returning to the panel.
-4. Sign out. Press **Sign in with Google** or **Sign in with Microsoft** and check that you return to the panel. An identity that is not yet linked does not gain access.
+1. If you use variables, restart the agent so it reads them; what you save in the panel takes effect at once. On the same computer, open the panel in the system browser at `http://localhost:<PUERTO>/`.
+2. Sign in with the PIN and create the local administrator under **Local administrators**. Then type its username under **2. Link the account**.
+3. Press **Link Google**, **Link Microsoft** or **Link SAML**. The account holder must choose their account at the provider. RadiCodex confirms the link when returning to the panel.
+4. Sign out. Press **Sign in with Google**, **Sign in with Microsoft** or **Sign in with SAML** and check that you return to the panel. An identity that is not yet linked does not gain access.
 5. To remove the person's access, sign in with the PIN and revoke their local account. This closes the sessions and blocks both the local password and the linked federated identities.
 
-The agent uses the authorization code flow with PKCE S256, single-use state and nonce, and validates the signature, issuer, audience and validity of the ID token. The audit keeps the result of the return and the internal identifiers of accepted links. The provider's tokens are used during validation and discarded.
+The agent uses the authorization code flow with PKCE S256, single-use state and nonce, and validates the signature, issuer, audience and validity of the ID token. The audit keeps the result of the return and the internal identifiers of accepted links. The provider's tokens are used during validation and discarded. For SAML it requires an assertion signed with the saved certificate, addressed to this station, recent and answering a request from that same browser; each response works only once.
 
 These controls provide records and access management for an ISO/IEC 27001 management system. Compliance requires organizational processes, risk assessment and operational evidence.

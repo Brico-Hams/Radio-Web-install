@@ -897,28 +897,39 @@ L'agente salva gli account amministrativi in `remote-identities.sqlite` nella di
 
 I file `audit/admin-AAAA-MM-DD.jsonl` registrano in UTC le scritture HTTP del pannello, il risultato e, quando noto, un identificatore dell'attore. Le creazioni e le revoche di account locali includono l'identificatore dell'account interessato. L'audit tiene fuori password, PIN, token e corpi delle richieste. Il pannello avvisa se la scrittura fallisce. Definisci la conservazione ed esporta i registri in un archivio ad accesso ristretto se ti serve un'evidenza protetta da modifiche da parte degli utenti del sistema.
 
-Il pannello di amministrazione supporta Google e gli account Microsoft personali, come Outlook.com e Hotmail, tramite OpenID Connect. L'account federato eredita l'autorizzazione dell'amministratore locale a cui è collegato. Gli operatori radio continuano a usare la registrazione dei dispositivi e i permessi per radio. Gli account organizzativi di Microsoft Entra e l'accesso federato dai client remoti restano fuori da questo flusso.
+Il pannello di amministrazione supporta Google e gli account Microsoft personali, come Outlook.com e Hotmail, tramite OpenID Connect. L'account federato eredita l'autorizzazione dell'amministratore locale a cui è collegato. Gli operatori radio continuano a usare la registrazione dei dispositivi e i permessi per radio. Per gli account aziendali o di club, come Microsoft Entra, Okta o Keycloak, usa SAML 2.0. Google Workspace richiede un URL di risposta `https` per SAML, quindi i suoi account accedono con Google (OAuth 2.0). L'accesso federato dai client remoti resta fuori da questo flusso.
+
+Tutto si configura nel pannello, in **Ajustes → Entrar con Google, Microsoft o SAML**. Lo vede solo chi accede con il PIN della stazione. I dati si salvano in `remote-federation.json`, nella directory di configurazione. Il segreto di Google resta lì senza cifratura, con i permessi del proprietario: proteggi quella cartella. Il pannello non lo mostra più.
 
 ### Registrare Google
 
 1. Apri [Google Auth Platform](https://console.cloud.google.com/auth/overview) e seleziona o crea un progetto.
 2. Configura **Branding** e **Audience**. Se l'applicazione è in modalità di test con pubblico esterno, aggiungi come utenti di test gli account che userai per verificare l'accesso.
 3. In **Clients**, crea un client OAuth di tipo **Desktop app**. Copia l'ID e il segreto di quel client.
-4. Imposta `RADICODEX_GOOGLE_CLIENT_ID` e `RADICODEX_GOOGLE_CLIENT_SECRET` nell'ambiente del processo che esegue l'agente. Usa un ambiente protetto o il meccanismo dei segreti del servizio. Il pannello mostra solo i provider abilitati.
+4. Nel pannello, apri **Google (OAuth 2.0)**, incolla l'ID e il segreto e premi **Guardar Google**.
 
 [Documentazione OAuth desktop di Google](https://developers.google.com/identity/protocols/oauth2/native-app)
 
 ### Registrare Microsoft Outlook
 
 1. Apri [Microsoft Entra](https://entra.microsoft.com/) ed entra in **Registrazioni app → Nuova registrazione**. Scegli un tipo di account che includa gli account Microsoft personali.
-2. In **Autenticazione → Aggiungi una piattaforma**, scegli **Applicazioni per dispositivi mobili e desktop**. Nell'URI personalizzato inserisci `http://localhost:<PUERTO>/api/admin/oidc/callback`. Sostituisci `<PUERTO>` con la porta reale del pannello. La pagina **Amministratori locali → Configura Google e Microsoft** mostra l'URI esatto.
-3. Copia l'**ID applicazione (client)** e imposta `RADICODEX_MICROSOFT_CLIENT_ID` nell'ambiente dell'agente. Questo flusso usa l'autorità `consumers` come client pubblico.
+2. In **Autenticazione → Aggiungi una piattaforma**, scegli **Applicazioni per dispositivi mobili e desktop**. Nell'URI personalizzato inserisci `http://localhost:<PUERTO>/api/admin/oidc/callback`. Sostituisci `<PUERTO>` con la porta reale del pannello. La pagina **Ajustes → Entrar con Google, Microsoft o SAML → Microsoft (OAuth 2.0)** mostra l'URI esatto.
+3. Copia l'**ID applicazione (client)**, incollalo in quella stessa sezione e premi **Guardar Microsoft**. Questo flusso usa l'autorità `consumers` come client pubblico.
 
 [Registrazione app Microsoft](https://learn.microsoft.com/entra/identity-platform/quickstart-register-app) · [URI di reindirizzamento Microsoft](https://learn.microsoft.com/entra/identity-platform/reply-url)
 
+### Registrare un provider SAML 2.0
+
+1. Nel pannello, apri **SAML 2.0 (cuentas de empresa o club)**. Copia l'**URL di risposta (ACS)**, `http://localhost:<PUERTO>/api/admin/saml/acs`, e l'**ID entità**, `http://localhost:<PUERTO>/saml`.
+2. Crea un'applicazione SAML presso il tuo provider con quei due valori. Deve firmare l'asserzione (non solo la risposta) con RSA e SHA-256, senza cifrarla. Il provider deve accettare un URL di risposta `http://localhost`.
+3. Come identificatore utente (NameID) scegline uno che non cambi mai e non venga riutilizzato. Gli identificatori temporanei (`transient`) vengono rifiutati.
+4. Incolla nel pannello l'**URL di accesso**, l'**ID entità del provider** e il **certificato di firma**, e premi **Guardar SAML**. Il pannello mostra l'impronta SHA-256 e la scadenza del certificato per confrontarle.
+
+Se cambi l'ID entità del provider SAML o l'ID applicazione di Microsoft, o rimuovi un provider, i suoi collegamenti vengono cancellati e vanno ricreati. Il rinnovo del certificato li conserva.
+
 ### Attivare, collegare e verificare
 
-Le variabili devono arrivare al processo dell'agente. In un'installazione di sviluppo, impostale nel terminale che lo avvierà. Gli esempi abilitano entrambi i provider. Ometti le variabili del provider che non usi.
+Puoi configurare Google e Microsoft anche con variabili d'ambiente, utili per un servizio. Se un provider è salvato nel pannello, valgono i dati salvati. Le variabili devono arrivare al processo dell'agente. In un'installazione di sviluppo, impostale nel terminale che lo avvierà. Gli esempi abilitano entrambi i provider. Ometti le variabili del provider che non usi.
 
 **Windows, PowerShell**
 
@@ -942,12 +953,12 @@ node remote-station.cjs --headless --admin
 
 Se il tuo avvio abituale include `--config-dir`, conserva quella directory per usare gli account della stazione esistente. Nelle installazioni come servizio, imposta l'ambiente nel gestore del servizio e riavvia il processo da lì.
 
-1. Riavvia l'agente affinché legga il suo ambiente. Sullo stesso computer, apri il pannello nel browser di sistema con `http://localhost:<PUERTO>/`.
-2. Accedi con il PIN e crea l'amministratore locale in **Amministratori locali**. Se esiste già, scrivi il suo nome utente nello stesso campo.
-3. Premi **Collega Google** o **Collega Microsoft**. Il titolare deve scegliere il proprio account presso il provider. RadiCodex conferma il collegamento al ritorno nel pannello.
-4. Esci. Premi **Accedi con Google** o **Accedi con Microsoft** e verifica di tornare al pannello. Un'identità non ancora collegata non ottiene l'accesso.
+1. Se usi le variabili, riavvia l'agente affinché le legga; ciò che salvi nel pannello vale subito. Sullo stesso computer, apri il pannello nel browser di sistema con `http://localhost:<PUERTO>/`.
+2. Accedi con il PIN e crea l'amministratore locale in **Amministratori locali**. Poi scrivi il suo nome utente in **2. Vincula la cuenta**.
+3. Premi **Collega Google**, **Collega Microsoft** o **Collega SAML**. Il titolare deve scegliere il proprio account presso il provider. RadiCodex conferma il collegamento al ritorno nel pannello.
+4. Esci. Premi **Accedi con Google**, **Accedi con Microsoft** o **Accedi con SAML** e verifica di tornare al pannello. Un'identità non ancora collegata non ottiene l'accesso.
 5. Per ritirare l'accesso alla persona, accedi con il PIN e revoca il suo account locale. Questo chiude le sessioni e blocca sia la password locale sia le identità federate collegate.
 
-L'agente usa il codice di autorizzazione con PKCE S256, stato e nonce monouso, e valida firma, emittente, destinatario e validità dell'ID token. L'audit conserva l'esito del ritorno e gli identificatori interni dei collegamenti accettati. I token del provider vengono usati durante la validazione e scartati.
+L'agente usa il codice di autorizzazione con PKCE S256, stato e nonce monouso, e valida firma, emittente, destinatario e validità dell'ID token. L'audit conserva l'esito del ritorno e gli identificatori interni dei collegamenti accettati. I token del provider vengono usati durante la validazione e scartati. Con SAML esige un'asserzione firmata con il certificato salvato, destinata a questa stazione, recente e in risposta a una richiesta dello stesso browser; ogni risposta vale una sola volta.
 
 Questi controlli forniscono registri e gestione degli accessi per un sistema di gestione ISO/IEC 27001. La conformità richiede processi organizzativi, valutazione dei rischi ed evidenze operative.

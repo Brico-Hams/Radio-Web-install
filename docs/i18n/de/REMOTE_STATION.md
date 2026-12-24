@@ -922,28 +922,39 @@ Der Agent speichert die administrativen Konten in `remote-identities.sqlite` im 
 
 Die Dateien `audit/admin-AAAA-MM-DD.jsonl` protokollieren in UTC die HTTP-Schreibzugriffe des Panels, das Ergebnis und, wenn bekannt, eine Akteurskennung. Das Anlegen und Widerrufen lokaler Konten enthält die Kennung des betroffenen Kontos. Das Audit hält Passwörter, PINs, Tokens und Anfragekörper heraus. Das Panel warnt, wenn das Schreiben fehlschlägt. Lege die Aufbewahrung fest und exportiere die Protokolle in einen zugriffsbeschränkten Speicher, wenn du Nachweise benötigst, die gegen Änderungen durch Systembenutzer geschützt sind.
 
-Das Administrationspanel unterstützt Google und persönliche Microsoft-Konten wie Outlook.com und Hotmail über OpenID Connect. Das föderierte Konto erbt die Berechtigung des lokalen Administrators, mit dem es verknüpft ist. Funkoperatoren nutzen weiterhin die Geräteanmeldung und die Berechtigungen je Funkgerät. Organisationskonten von Microsoft Entra und der föderierte Zugriff von den Remote-Clients sind nicht Teil dieses Ablaufs.
+Das Administrationspanel unterstützt Google und persönliche Microsoft-Konten wie Outlook.com und Hotmail über OpenID Connect. Das föderierte Konto erbt die Berechtigung des lokalen Administrators, mit dem es verknüpft ist. Funkoperatoren nutzen weiterhin die Geräteanmeldung und die Berechtigungen je Funkgerät. Für Firmen- oder Clubkonten, etwa Microsoft Entra, Okta oder Keycloak, nutze SAML 2.0. Google Workspace verlangt für SAML eine Antwort-URL mit `https`, daher melden sich diese Konten mit Google (OAuth 2.0) an. Der föderierte Zugriff von den Remote-Clients ist nicht Teil dieses Ablaufs.
+
+Alles wird im Panel unter **Einstellungen → Mit Google, Microsoft oder SAML anmelden** eingerichtet. Das sieht nur, wer sich mit der PIN der Station anmeldet. Die Daten werden in `remote-federation.json` im Konfigurationsverzeichnis gespeichert. Der Google-Clientschlüssel liegt dort unverschlüsselt mit Eigentümerrechten: Schütze diesen Ordner. Das Panel zeigt ihn nicht erneut an.
 
 ### Google registrieren
 
 1. Öffne [Google Auth Platform](https://console.cloud.google.com/auth/overview) und wähle ein Projekt aus oder erstelle eines.
 2. Konfiguriere **Branding** und **Audience**. Befindet sich die Anwendung im Testmodus mit externer Zielgruppe, füge die Konten, mit denen du den Zugriff prüfst, als Testnutzer hinzu.
 3. Erstelle unter **Clients** einen OAuth-Client vom Typ **Desktop app**. Kopiere die ID und das Geheimnis dieses Clients.
-4. Setze `RADICODEX_GOOGLE_CLIENT_ID` und `RADICODEX_GOOGLE_CLIENT_SECRET` in der Umgebung des Prozesses, der den Agenten ausführt. Verwende eine geschützte Umgebung oder den Geheimnis-Mechanismus des Dienstes. Das Panel zeigt nur die aktivierten Anbieter an.
+4. Öffne im Panel **Google (OAuth 2.0)**, füge die ID und den Clientschlüssel ein und drücke **Google speichern**.
 
 [Dokumentation zu Google-Desktop-OAuth](https://developers.google.com/identity/protocols/oauth2/native-app)
 
 ### Microsoft Outlook registrieren
 
 1. Öffne [Microsoft Entra](https://entra.microsoft.com/) und gehe zu **App-Registrierungen → Neue Registrierung**. Wähle einen Kontotyp, der persönliche Microsoft-Konten einschließt.
-2. Wähle unter **Authentifizierung → Plattform hinzufügen** die Option **Mobil- und Desktopanwendungen**. Gib im benutzerdefinierten URI `http://localhost:<PUERTO>/api/admin/oidc/callback` ein. Ersetze `<PUERTO>` durch den tatsächlichen Port des Panels. Die Seite **Lokale Administratoren → Google und Microsoft konfigurieren** zeigt den genauen URI.
-3. Kopiere die **Anwendungs-ID (Client)** und setze `RADICODEX_MICROSOFT_CLIENT_ID` in der Umgebung des Agenten. Dieser Ablauf verwendet die Autorität `consumers` als öffentlichen Client.
+2. Wähle unter **Authentifizierung → Plattform hinzufügen** die Option **Mobil- und Desktopanwendungen**. Gib im benutzerdefinierten URI `http://localhost:<PUERTO>/api/admin/oidc/callback` ein. Ersetze `<PUERTO>` durch den tatsächlichen Port des Panels. Die Seite **Einstellungen → Mit Google, Microsoft oder SAML anmelden → Microsoft (OAuth 2.0)** zeigt den genauen URI.
+3. Kopiere die **Anwendungs-ID (Client)**, füge sie im selben Abschnitt ein und drücke **Microsoft speichern**. Dieser Ablauf verwendet die Autorität `consumers` als öffentlichen Client.
 
 [Microsoft-App-Registrierung](https://learn.microsoft.com/entra/identity-platform/quickstart-register-app) · [Microsoft-Umleitungs-URI](https://learn.microsoft.com/entra/identity-platform/reply-url)
 
+### Einen SAML-2.0-Anbieter registrieren
+
+1. Öffne im Panel **SAML 2.0 (Firmen- oder Clubkonten)**. Kopiere die **Antwort-URL (ACS)**, `http://localhost:<PUERTO>/api/admin/saml/acs`, und die **Entitäts-ID**, `http://localhost:<PUERTO>/saml`.
+2. Erstelle bei deinem Anbieter eine SAML-Anwendung mit diesen beiden Werten. Sie muss die Assertion (nicht nur die Antwort) mit RSA und SHA-256 signieren, ohne sie zu verschlüsseln. Der Anbieter muss eine Antwort-URL mit `http://localhost` zulassen.
+3. Wähle als Benutzerkennung (NameID) eine, die sich nie ändert und nie wiederverwendet wird. Temporäre Kennungen (`transient`) werden abgelehnt.
+4. Füge die **Anmelde-URL**, die **Entitäts-ID des Anbieters** und das **Signaturzertifikat** im Panel ein und drücke **SAML speichern**. Das Panel zeigt den SHA-256-Fingerabdruck und das Ablaufdatum des Zertifikats zum Vergleich.
+
+Wenn du die Entitäts-ID des SAML-Anbieters oder die Microsoft-Anwendungs-ID änderst oder einen Anbieter entfernst, werden seine Verknüpfungen gelöscht und müssen neu angelegt werden. Beim Erneuern des Zertifikats bleiben sie erhalten.
+
 ### Aktivieren, verknüpfen und prüfen
 
-Die Variablen müssen den Agentenprozess erreichen. Setze sie bei einer Entwicklungsinstallation in dem Terminal, das ihn starten wird. Die Beispiele aktivieren beide Anbieter. Lasse die Variablen des Anbieters weg, den du nicht verwendest.
+Google und Microsoft lassen sich auch über Umgebungsvariablen einrichten, was für einen Dienst nützlich ist. Ist ein Anbieter im Panel gespeichert, gelten die gespeicherten Daten. Die Variablen müssen den Agentenprozess erreichen. Setze sie bei einer Entwicklungsinstallation in dem Terminal, das ihn starten wird. Die Beispiele aktivieren beide Anbieter. Lasse die Variablen des Anbieters weg, den du nicht verwendest.
 
 **Windows, PowerShell**
 
@@ -967,12 +978,12 @@ node remote-station.cjs --headless --admin
 
 Wenn dein üblicher Start `--config-dir` enthält, behalte dieses Verzeichnis bei, um die Konten der bestehenden Station zu nutzen. Konfiguriere bei Dienstinstallationen die Umgebung im Dienstmanager und starte den Prozess von dort neu.
 
-1. Starte den Agenten neu, damit er seine Umgebung liest. Öffne auf demselben Rechner das Panel im Systembrowser unter `http://localhost:<PUERTO>/`.
-2. Melde dich mit der PIN an und lege den lokalen Administrator unter **Lokale Administratoren** an. Falls er bereits existiert, gib seinen Benutzernamen im selben Feld ein.
-3. Drücke **Google verknüpfen** oder **Microsoft verknüpfen**. Der Kontoinhaber muss beim Anbieter sein Konto auswählen. RadiCodex bestätigt die Verknüpfung bei der Rückkehr zum Panel.
-4. Melde dich ab. Drücke **Mit Google anmelden** oder **Mit Microsoft anmelden** und prüfe, dass du zum Panel zurückkehrst. Eine noch nicht verknüpfte Identität erhält keinen Zugriff.
+1. Wenn du Variablen verwendest, starte den Agenten neu, damit er sie liest; im Panel Gespeichertes gilt sofort. Öffne auf demselben Rechner das Panel im Systembrowser unter `http://localhost:<PUERTO>/`.
+2. Melde dich mit der PIN an und lege den lokalen Administrator unter **Lokale Administratoren** an. Gib danach seinen Benutzernamen unter **2. Konto verknüpfen** ein.
+3. Drücke **Google verknüpfen**, **Microsoft verknüpfen** oder **SAML verknüpfen**. Der Kontoinhaber muss beim Anbieter sein Konto auswählen. RadiCodex bestätigt die Verknüpfung bei der Rückkehr zum Panel.
+4. Melde dich ab. Drücke **Mit Google anmelden**, **Mit Microsoft anmelden** oder **Mit SAML anmelden** und prüfe, dass du zum Panel zurückkehrst. Eine noch nicht verknüpfte Identität erhält keinen Zugriff.
 5. Um der Person den Zugriff zu entziehen, melde dich mit der PIN an und widerrufe ihr lokales Konto. Dadurch werden die Sitzungen beendet und sowohl das lokale Passwort als auch die verknüpften föderierten Identitäten gesperrt.
 
-Der Agent verwendet den Autorisierungscode-Ablauf mit PKCE S256, einmalig verwendbarem State und Nonce und validiert Signatur, Aussteller, Zielgruppe und Gültigkeit des ID-Tokens. Das Audit bewahrt das Ergebnis der Rückkehr und die internen Kennungen der akzeptierten Verknüpfungen auf. Die Tokens des Anbieters werden während der Validierung verwendet und verworfen.
+Der Agent verwendet den Autorisierungscode-Ablauf mit PKCE S256, einmalig verwendbarem State und Nonce und validiert Signatur, Aussteller, Zielgruppe und Gültigkeit des ID-Tokens. Das Audit bewahrt das Ergebnis der Rückkehr und die internen Kennungen der akzeptierten Verknüpfungen auf. Die Tokens des Anbieters werden während der Validierung verwendet und verworfen. Bei SAML verlangt er eine mit dem gespeicherten Zertifikat signierte, an diese Station gerichtete, aktuelle Assertion, die eine Anfrage desselben Browsers beantwortet; jede Antwort gilt nur einmal.
 
 Diese Kontrollen liefern Protokolle und Zugriffsverwaltung für ein Managementsystem nach ISO/IEC 27001. Die Konformität erfordert organisatorische Prozesse, Risikobewertung und betriebliche Nachweise.

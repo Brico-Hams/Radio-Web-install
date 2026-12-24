@@ -46,7 +46,6 @@
     ["Contraseña nueva", "New password", "Nouveau mot de passe", "Neues Passwort"],
     ["Crear administrador local", "Create local administrator", "Créer un administrateur local", "Lokalen Administrator erstellen"],
     ["Revocar cuenta local", "Revoke local account", "Révoquer le compte local", "Lokales Konto widerrufen"],
-    ["Configurar Google y Microsoft", "Configure Google and Microsoft", "Configurer Google et Microsoft", "Google und Microsoft konfigurieren"],
     ["Vincular Google", "Link Google", "Associer Google", "Google verknüpfen"],
     ["Vincular Microsoft", "Link Microsoft", "Associer Microsoft", "Microsoft verknüpfen"],
     ["Consola de radio", "Radio console", "Console radio", "Funkkonsole"],
@@ -2963,11 +2962,50 @@ Escanea el código con el cliente de RadiCodex y confirma el alta en esta págin
 La estación escucha en la red local. Comparte una invitación con cada operador para que su cliente compruebe la clave del agente.|The station listens on the local network. Share an invitation with each operator so that their client checks the agent's key.|La station écoute sur le réseau local. Partagez une invitation avec chaque opérateur pour que son client vérifie la clé de l'agent.|Die Station lauscht im lokalen Netz. Teile mit jedem Operator eine Einladung, damit sein Client den Schlüssel des Agenten prüft.
 Añade una estación con la invitación de un operador. Al seleccionar una radio se abre la consola con sus permisos.|Add a station with an operator's invitation. Choosing a radio opens the console with their permissions.|Ajoutez une station avec l'invitation d'un opérateur. Choisir une radio ouvre la console avec ses autorisations.|Füge eine Station mit der Einladung eines Operators hinzu. Die Wahl eines Funkgeräts öffnet die Konsole mit dessen Berechtigungen.
 Usa un nombre en minúsculas y una contraseña de al menos 15 caracteres.|Use a lower-case name and a password of at least 15 characters.|Utilisez un nom en minuscules et un mot de passe d'au moins 15 caractères.|Verwende einen Namen in Kleinbuchstaben und ein Passwort mit mindestens 15 Zeichen.
-En Google Auth Platform crea un cliente de escritorio. En Microsoft Entra registra un cliente público de escritorio para cuentas personales de Microsoft y añade esta URI de retorno.|In Google Auth Platform create a desktop client. In Microsoft Entra register a public desktop client for personal Microsoft accounts and add this redirect URI.|Dans Google Auth Platform, créez un client de bureau. Dans Microsoft Entra, enregistrez un client de bureau public pour les comptes Microsoft personnels et ajoutez cette URI de retour.|Erstelle in Google Auth Platform einen Desktop-Client. Registriere in Microsoft Entra einen öffentlichen Desktop-Client für persönliche Microsoft-Konten und füge diese Rückgabe-URI hinzu.
-Configura las variables del agente y reinícialo.|Set the agent's variables and restart it.|Configurez les variables de l'agent et redémarrez-le.|Setze die Variablen des Agenten und starte ihn neu.
-Indica arriba el usuario local que quieres vincular. Completa el acceso con la cuenta del titular.|Enter above the local user you want to link. Complete the sign-in with the owner's account.|Indiquez ci-dessus l'utilisateur local à lier. Terminez la connexion avec le compte du titulaire.|Gib oben den lokalen Benutzer an, den du verknüpfen willst. Schließe die Anmeldung mit dem Konto des Inhabers ab.
 Preflight terminado sin fallos. Revisa el informe y pulsa Validar.|Preflight finished without failures. Check the report and press Validate.|Preflight terminé sans échec. Vérifiez le rapport et appuyez sur Valider.|Preflight ohne Fehler beendet. Prüfe den Bericht und drücke Bestätigen.
 Preflight terminado con fallos o detenido. Revisa el informe.|Preflight finished with failures or stopped. Check the report.|Preflight terminé avec des échecs ou arrêté. Vérifiez le rapport.|Preflight mit Fehlern beendet oder gestoppt. Prüfe den Bericht.
+Revisa el ID y el secreto de cliente de Google.|Check the Google client ID and secret.|Vérifiez l'ID et le secret client Google.|Prüfe Client-ID und Clientschlüssel von Google.
+El ID de aplicación de Microsoft no es válido.|The Microsoft application ID is not valid.|L'ID d'application Microsoft n'est pas valide.|Die Microsoft-Anwendungs-ID ist ungültig.
+La URL de inicio de sesión debe empezar por https://.|The sign-in URL must start with https://.|L'URL de connexion doit commencer par https://.|Die Anmelde-URL muss mit https:// beginnen.
+Indica el ID de entidad del proveedor.|Enter the provider's entity ID.|Indiquez l'ID d'entité du fournisseur.|Gib die Entitäts-ID des Anbieters an.
+El certificado no es válido. Debe ser X.509 con clave RSA de al menos 2048 bits.|The certificate is not valid. It must be X.509 with an RSA key of at least 2048 bits.|Le certificat n'est pas valide. Il doit être X.509 avec une clé RSA d'au moins 2048 bits.|Das Zertifikat ist ungültig. Es muss X.509 mit einem RSA-Schlüssel von mindestens 2048 Bit sein.
+Configurado|Set up|Configuré|Eingerichtet
+Configurado con variables del agente|Set up through the agent's variables|Configuré par les variables de l'agent|Über Variablen des Agenten eingerichtet
+Entrar con SAML|Sign in with SAML|Se connecter avec SAML|Mit SAML anmelden
+Entrar con Google, Microsoft o SAML|Sign in with Google, Microsoft or SAML|Se connecter avec Google, Microsoft ou SAML|Mit Google, Microsoft oder SAML anmelden
+Sirve para que un administrador entre en este panel con su cuenta externa. Primero configura el proveedor y después vincula la cuenta a un administrador local.|Lets an administrator sign in to this panel with their external account. First set up the provider, then link the account to a local administrator.|Permet à un administrateur d'entrer dans ce panneau avec son compte externe. Configurez d'abord le fournisseur, puis liez le compte à un administrateur local.|Damit meldet sich ein Administrator mit seinem externen Konto an diesem Panel an. Richte zuerst den Anbieter ein und verknüpfe dann das Konto mit einem lokalen Administrator.
+1. Configura el proveedor|1. Set up the provider|1. Configurez le fournisseur|1. Anbieter einrichten
+Google (OAuth 2.0)|Google (OAuth 2.0)|Google (OAuth 2.0)|Google (OAuth 2.0)
+En Google Auth Platform crea un cliente de tipo aplicación de escritorio y copia aquí sus datos.|In Google Auth Platform create a client of type desktop app and copy its details here.|Dans Google Auth Platform, créez un client de type application de bureau et copiez ses données ici.|Erstelle in Google Auth Platform einen Client vom Typ Desktop-App und trage seine Daten hier ein.
+ID de cliente|Client ID|ID client|Client-ID
+Secreto de cliente|Client secret|Secret client|Clientschlüssel
+El secreto no se vuelve a mostrar. Déjalo vacío para conservar el guardado.|The secret is not shown again. Leave it empty to keep the saved one.|Le secret n'est plus affiché. Laissez-le vide pour conserver celui enregistré.|Der Schlüssel wird nicht mehr angezeigt. Leer lassen, um den gespeicherten zu behalten.
+Guardar Google|Save Google|Enregistrer Google|Google speichern
+Quitar Google|Remove Google|Retirer Google|Google entfernen
+Microsoft (OAuth 2.0)|Microsoft (OAuth 2.0)|Microsoft (OAuth 2.0)|Microsoft (OAuth 2.0)
+En Microsoft Entra registra un cliente público de escritorio para cuentas personales y añade esta URI de retorno.|In Microsoft Entra register a public desktop client for personal accounts and add this redirect URI.|Dans Microsoft Entra, enregistrez un client de bureau public pour les comptes personnels et ajoutez cette URI de retour.|Registriere in Microsoft Entra einen öffentlichen Desktop-Client für persönliche Konten und füge diese Rückgabe-URI hinzu.
+ID de aplicación (cliente)|Application (client) ID|ID d'application (client)|Anwendungs-ID (Client)
+Guardar Microsoft|Save Microsoft|Enregistrer Microsoft|Microsoft speichern
+Quitar Microsoft|Remove Microsoft|Retirer Microsoft|Microsoft entfernen
+SAML 2.0 (cuentas de empresa o club)|SAML 2.0 (company or club accounts)|SAML 2.0 (comptes d'entreprise ou de club)|SAML 2.0 (Firmen- oder Clubkonten)
+Copia estos dos datos en tu proveedor de identidad:|Copy these two values into your identity provider:|Copiez ces deux valeurs dans votre fournisseur d'identité :|Trage diese beiden Werte bei deinem Identitätsanbieter ein:
+URL de respuesta (ACS)|Reply URL (ACS)|URL de réponse (ACS)|Antwort-URL (ACS)
+ID de entidad (audiencia)|Entity ID (audience)|ID d'entité (audience)|Entitäts-ID (Audience)
+Y copia aquí los que te da el proveedor. Debe firmar la aserción con SHA-256 y enviar un identificador de usuario que no cambie.|And copy the provider's values here. It must sign the assertion with SHA-256 and send a user identifier that does not change.|Et copiez ici celles du fournisseur. Il doit signer l'assertion avec SHA-256 et envoyer un identifiant d'utilisateur qui ne change pas.|Und trage hier die Werte des Anbieters ein. Er muss die Assertion mit SHA-256 signieren und eine unveränderliche Benutzerkennung senden.
+URL de inicio de sesión (https)|Sign-in URL (https)|URL de connexion (https)|Anmelde-URL (https)
+ID de entidad del proveedor|Provider entity ID|ID d'entité du fournisseur|Entitäts-ID des Anbieters
+Certificado de firma (X.509, Base64)|Signing certificate (X.509, Base64)|Certificat de signature (X.509, Base64)|Signaturzertifikat (X.509, Base64)
+Guardar SAML|Save SAML|Enregistrer SAML|SAML speichern
+Quitar SAML|Remove SAML|Retirer SAML|SAML entfernen
+2. Vincula la cuenta|2. Link the account|2. Liez le compte|2. Konto verknüpfen
+Guarda antes un proveedor.|Save a provider first.|Enregistrez d'abord un fournisseur.|Speichere zuerst einen Anbieter.
+Escribe el usuario de un administrador local ya creado y entra con la cuenta externa de esa persona.|Enter the user name of an existing local administrator and sign in with that person's external account.|Saisissez le nom d'un administrateur local existant et connectez-vous avec le compte externe de cette personne.|Gib den Benutzernamen eines vorhandenen lokalen Administrators ein und melde dich mit dem externen Konto dieser Person an.
+Usuario del administrador local|Local administrator's user name|Nom de l'administrateur local|Benutzername des lokalen Administrators
+Vincular SAML|Link SAML|Lier SAML|SAML verknüpfen
+Para vincular, abre el panel en localhost y entra con el PIN|To link, open the panel on localhost and sign in with the PIN|Pour lier, ouvrez le panneau sur localhost et connectez-vous avec le PIN|Zum Verknüpfen das Panel über localhost öffnen und mit der PIN anmelden
+{0} guardado. Ahora vincula una cuenta.|{0} saved. Now link an account.|{0} enregistré. Liez maintenant un compte.|{0} gespeichert. Verknüpfe jetzt ein Konto.
+{0} quitado del panel.|{0} removed from the panel.|{0} retiré du panneau.|{0} aus dem Panel entfernt.
+Google Workspace no acepta por SAML una dirección de este PC: para esas cuentas usa Google (OAuth 2.0).|Google Workspace does not accept an address on this PC through SAML: for those accounts use Google (OAuth 2.0).|Google Workspace n'accepte pas par SAML une adresse de ce PC : pour ces comptes, utilisez Google (OAuth 2.0).|Google Workspace akzeptiert über SAML keine Adresse auf diesem PC: Nutze für diese Konten Google (OAuth 2.0).
 `.trim().split("\n").map(line => line.split("|")));
   root.BricohamsUITranslations = entries;
   if (typeof module === "object" && module.exports) module.exports = entries;

@@ -44,7 +44,7 @@
 <h2 id="adr-003-servidor-node-local-con-una-sola-dependencia">ADR-003 · Local Node server with a single dependency</h2>
 <ul>
 <li><strong>Context:</strong> firmware downloads and provider data need to bypass CORS, enforce host allowlists, and hide credentials.</li>
-<li><strong>Decision:</strong> <code>server.cjs</code> with standard Node 22 modules (<code>http</code>, <code>fetch</code>, <code>crypto</code>) and pinned <code>satellite.js</code> 6.0.1 as the only dependency.</li>
+<li><strong>Decision:</strong> <code>server.cjs</code> with standard Node 22 modules (<code>http</code>, <code>fetch</code>, <code>crypto</code>) and pinned <code>satellite.js</code> 6.0.1 as the only dependency of <code>server.cjs</code>. The remote station&#39;s panel adds <code>@node-saml/node-saml</code> 5.2.0, also pinned: verifying XML signatures by hand would be a security risk.</li>
 <li><strong>Alternatives:</strong> Express/Fastify (more dependencies) or a public proxy (exposes data and credentials).</li>
 <li><strong>Consequences:</strong> installs with <code>npm ci --ignore-scripts</code>, reducing supply-chain risk.</li>
 </ul>

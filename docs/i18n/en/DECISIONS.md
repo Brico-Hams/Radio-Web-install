@@ -19,7 +19,7 @@ Each decision records the context, the decision, rejected alternatives, and cons
 ## ADR-003 · Local Node server with a single dependency
 
 - **Context:** firmware downloads and provider data need to bypass CORS, enforce host allowlists, and hide credentials.
-- **Decision:** `server.cjs` with standard Node 22 modules (`http`, `fetch`, `crypto`) and pinned `satellite.js` 6.0.1 as the only dependency.
+- **Decision:** `server.cjs` with standard Node 22 modules (`http`, `fetch`, `crypto`) and pinned `satellite.js` 6.0.1 as the only dependency of `server.cjs`. The remote station's panel adds `@node-saml/node-saml` 5.2.0, also pinned: verifying XML signatures by hand would be a security risk.
 - **Alternatives:** Express/Fastify (more dependencies) or a public proxy (exposes data and credentials).
 - **Consequences:** installs with `npm ci --ignore-scripts`, reducing supply-chain risk.
 

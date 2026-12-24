@@ -19,7 +19,7 @@ Chaque décision indique le contexte, le choix retenu, les alternatives écarté
 ## ADR-003 · Serveur Node local avec une seule dépendance
 
 - **Contexte :** les téléchargements de firmware et les données des fournisseurs doivent contourner CORS, appliquer des listes d'hôtes autorisés et masquer les identifiants.
-- **Décision :** `server.cjs` avec les modules standard de Node 22 (`http`, `fetch`, `crypto`) et `satellite.js` 6.0.1, version figée, comme seule dépendance.
+- **Décision :** `server.cjs` avec les modules standard de Node 22 (`http`, `fetch`, `crypto`) et `satellite.js` 6.0.1, version figée, comme seule dépendance de `server.cjs`. Le panneau de la station distante ajoute `@node-saml/node-saml` 5.2.0, version également figée : vérifier des signatures XML à la main serait un risque de sécurité.
 - **Alternatives :** Express/Fastify (davantage de dépendances) ou proxy public (expose données et identifiants).
 - **Conséquences :** installation par `npm ci --ignore-scripts` et risque réduit pour la chaîne d'approvisionnement.
 
