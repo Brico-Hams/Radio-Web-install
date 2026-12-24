@@ -250,6 +250,9 @@ el APK 1.8.0 publicado. Solo recepción: **no se ha transmitido**.
 | Consola en el teléfono | OK. Radio conectada, 13 ms de latencia |
 | Notificación con «Desconectar» | OK, presente. El botón no se ha pulsado |
 | Pantalla apagada 20 s | Se mantienen el servicio y las conexiones. No se ha comprobado si el audio se oye |
+| Reinicio de la estación con la consola abierta | OK. El teléfono se reconecta solo, en torno a un minuto. Queda en pantalla un aviso antiguo de «Otro operador tiene el control» |
+| Audio RX en el teléfono, pantalla encendida | Llega: búfer de 172 ms y 0 cortes. Falta la confirmación de oído |
+| Audio RX con la pantalla apagada | Sin resultado: el teléfono salió de la Wi-Fi durante la prueba, causa por aclarar |
 | Pérdida de Wi-Fi y desconexión del USB | Pendiente |
 | Preflight con transmisión | Pendiente |
 
