@@ -240,7 +240,9 @@ confirmar.
 ### FTX-1 y RadiCodex 1.8.0 por la estación remota (24-12-2026)
 
 FTX-1 Optima por USB, Hamlib 4.7.2; teléfono Samsung SM-G780G con Android 13 y
-el APK 1.8.0 publicado. Solo recepción: **no se ha transmitido**.
+el APK 1.8.0 publicado. La estación registró una única transmisión, de
+alrededor de 1 s, a 5 W en 7.074,05 kHz y pedida desde el teléfono. No se
+han medido ni ROE ni señal, así que no valida la TX.
 
 | Prueba | Resultado |
 | --- | --- |
