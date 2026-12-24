@@ -13,6 +13,7 @@ class El {
   constructor(tag) {
     this.tag = tag;
     this.attrs = {};
+    this.dataset = {};
     this.children = [];
     this.listeners = {};
     this.hidden = false;
@@ -226,6 +227,24 @@ test("the accessories offer only devices that fit the model and saving keeps the
     antenna: { kind: "dynamic" }, tuner: {},
     amplifier: { operateAllowed: true, host: "10.0.0.9", port: 4001, device: "gemini-dx1200-hf1k", outputW: 1000 }
   });
+});
+
+test("the end of a preflight replaces the running notice and highlights the report to validate", async () => {
+  let running = false;
+  const report = { id: "r1", startedAt: "2026-01-01T00:00:00.000Z", outcome: "complete" };
+  const page = await boot(pageHandlers([txEntry("main")], {
+    "GET /api/admin/preflight?radioId=main": async () => [200, { status: { state: "legacy", modes: [] }, state: { running, supported: ["voice"] }, reports: running ? [] : [report] }],
+    "POST /api/admin/preflight/start": async () => { running = true; return [202, { ok: true }]; },
+    "POST /api/admin/preflight/stop": async () => { running = false; return [200, { stopped: true }]; }
+  }));
+  for (const name of ["ownerPresent", "dummyLoad"]) page.all.find(node => node.attrs.id === `pf-${name}-main`).checked = true;
+  await byText(page, "Iniciar preflight").click();
+  await flush();
+  assert.equal(page.ids.get("admin-status").textContent, "Preflight en marcha.");
+  await byText(page, "Parar").click();
+  await flush();
+  assert.equal(page.ids.get("admin-status").textContent, "Preflight terminado sin fallos. Revisa el informe y pulsa Validar.");
+  assert.ok(page.all.some(node => node.textContent === "Validar" && node.attrs.class === "primary"));
 });
 
 test("a preflight start without both declarations names the missing one and sends nothing", async () => {

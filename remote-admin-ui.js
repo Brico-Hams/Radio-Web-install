@@ -634,9 +634,14 @@
     start.setAttribute("class", "primary");
     const stop = button("Parar", async () => { await api("POST", "/api/admin/preflight/stop", { radioId }); await load(); }, "Parar preflight de " + radioId, alert);
     let timer = null;
+    let wasRunning = false;
     async function load() {
       clearTimeout(timer);
       const view = await api("GET", "/api/admin/preflight?radioId=" + encodeURIComponent(radioId));
+      if (wasRunning && !view.state.running) {
+        status(view.reports[0]?.outcome === "complete" ? "Preflight terminado sin fallos. Revisa el informe y pulsa Validar." : "Preflight terminado con fallos o detenido. Revisa el informe.");
+      }
+      wasRunning = view.state.running;
       state.textContent = PREFLIGHT_STATES[view.status?.state] ?? "";
       if (view.status?.state === "validated") state.textContent += ` · modos: ${view.status.modes.join(", ") || "ninguno"}`;
       for (const [mode, box] of Object.entries(modes)) {
@@ -678,11 +683,13 @@
         share.disabled = !consent.checked;
         item.append(" ", share);
         if (report.outcome === "complete") {
-          item.append(" ", button("Validar", async () => {
+          const validate = button("Validar", async () => {
             await api("POST", "/api/admin/preflight/validate", { radioId, reportId: report.id });
             status("Radio validada para el acceso remoto con los modos que pasaron.");
             await load();
-          }, "Validar informe " + report.startedAt, alert));
+          }, "Validar informe " + report.startedAt, alert);
+          if (report === view.reports[0] && view.status?.state !== "validated") validate.setAttribute("class", "primary");
+          item.append(" ", validate);
         }
         reports.append(item);
       }
