@@ -1275,7 +1275,8 @@ function createCentral(options = {}) {
       now: () => Date.now(),
       async identify() {
         const snap = snapshot();
-        return { profile: configured.find(radio => radio.id === radioId)?.profile ?? null, model: snap.caps?.model ?? null, firmware: snap.firmware ?? null };
+        const profile = configured.find(radio => radio.id === radioId)?.profile ?? null;
+        return { profile, model: snap.caps?.model ?? null, firmware: snap.firmware ?? null, swrMeter: Boolean(findRadio(profile)?.cat?.meters?.swr) };
       },
       async readRx() {
         const snap = snapshot();

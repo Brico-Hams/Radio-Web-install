@@ -265,6 +265,10 @@ con TX, a 5 W en 7.084 kHz, queda **sin validar**: ver la tabla.
 | Tercer preflight: FT8 y FT4 | No se probaron, por el fallo anterior |
 | Cuarto preflight, solo voz (16:22, hora local) | **Fallo.** PO = 0 durante unos 2,5 s; después, una lectura con PO bruto 56, ROE 255 y ALC 138. El audio salía tarde |
 | Causa del audio tardío (Windows) | El reproductor se arrancaba después de pulsar el PTT (unos 2 s). Ahora está preparado antes: 0,1–0,4 s medidos con silencio. **Falta repetir la voz y FT8/FT4 en la radio** |
+| Preflight 5 (17:42): voz, FT8 y FT4 | Las tres transmitieron sin cortes (4, 15 y 7 s, a 5 W) y la radio volvió a RX, pero **no vale**: no se leyó ni potencia, ni ROE, ni ALC, y falló la lectura del menú |
+| Causa de las medidas perdidas | Con una respuesta CAT sin leer, Hamlib 4.7.2 entrega todas las siguientes un puesto tarde y no se recupera solo. Reproducido en la FTX-1 (solo lectura). No se sabe qué dejó la primera respuesta sin leer |
+| Corrección | La estación detecta la respuesta que no toca: en RX vacía la cola (2,2 s) y en TX repite la pregunta (0,15 s con dos de retraso). Comprobado en la radio en RX; en TX, solo simulado |
+| Protección nueva | TX remota sin lectura de ROE durante 3 s: se corta. Un preflight sin ninguna lectura de ROE suspende. **Falta repetir el preflight** |
 | ROE 255 | Sin aclarar. La traza anota ahora también el aviso Hi-SWR de la propia radio |
 | Voz de los dos primeros preflights | Sin confirmar: esa versión no contaba las lecturas de 255 |
 | Pérdida de Wi-Fi y desconexión del USB | Pendiente |
@@ -291,6 +295,15 @@ Los ajustes «CAT» son órdenes que Hamlib no cubre. Leerlos está probado en l
 **escribirlos, no**, y la consola lo avisa. El clarificador (`CF`) y el
 desplazamiento de repetidor (`OS`) son de solo lectura: cambian la frecuencia de
 transmisión sin que lo vea el control de límites de banda.
+
+TX1Console, de SP3RL (<https://dx10console.pl/tx1console.html>), es otro programa
+cerrado y de pago (solo Windows): sirve de lista de ideas, sin código que revisar. Según su página,
+la radio necesita firmware MAIN 1.08 o posterior para responder a `ID;`, se puede
+apagar por CAT (`PS0`) pero no encender, y su menú tiene 427 ajustes (el nuestro, 403
+más 38 órdenes directas; la diferencia no se ha contrastado). No menciona
+control remoto ni protección por ROE. Añade a la lista: mandos del espectro propio
+de la radio (modo, ancho, velocidad, nivel, color), poner el reloj en UTC, cluster DX
+y envío a QRZ, LoTW y eQSL.
 
 Funciones de esos proyectos que faltan en la estación remota:
 

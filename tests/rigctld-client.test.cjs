@@ -118,3 +118,51 @@ test("direct CAT settings go out as raw CAT, only in the listed form and never w
   await refused(client.sendSetting("RA01", { approved: "RA01" }));
   assert.equal(rig.log.length, before);
 });
+
+// Hamlib 4.7.2 with one unread reply, as seen on a real FTX-1 (2026-12-24): each raw read returns the previous reply, and only
+// a read longer than the backlog clears it.
+async function shiftedRigctld(late) {
+  const pending = [...late];
+  const log = [];
+  const server = net.createServer(socket => socket.on("error", () => {}).on("data", chunk => {
+    for (const line of chunk.toString().split("\n").filter(Boolean)) {
+      log.push(line);
+      const raw = /^W ([A-Z0-9]+); (;|\d+)$/.exec(line);
+      if (!raw) { socket.write("7084000\n"); continue; }
+      pending.push(`${raw[1]}000;`);
+      if (raw[2] === ";") socket.write(`${pending.shift()}\0`); else pending.length = 0;
+    }
+  }));
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  return { log, port: server.address().port, close: () => new Promise(resolve => { server.close(resolve); server.closeAllConnections?.(); }) };
+}
+
+async function shiftedClient(rig, transmitting) {
+  const client = new RigctldClient({ port: rig.port, rawAllow: ["PC", "RM4", "RM6", "TX"], isTransmitting: () => transmitting });
+  client.start();
+  await new Promise(resolve => client.once("connect", resolve));
+  return client;
+}
+
+test("late raw replies are drained in RX and never returned as the answer to another command", async () => {
+  const rig = await shiftedRigctld(["AC100;", "SM0000;"]);
+  const client = await shiftedClient(rig, false);
+  const events = [];
+  client.on("shifted", event => events.push(event));
+  try {
+    assert.equal(await client.sendRaw("RM6", { read: true }), "RM6000;");
+    assert.deepEqual(rig.log, ["W RM6; ;", "W RM6; 100", "f", "W RM6; ;"]);
+    assert.equal(await client.sendRaw("PC", { read: true }), "PC000;");
+    assert.equal(rig.log.length, 5, "in step again: no more extra questions");
+    assert.deepEqual(events, [{ cmd: "RM6", reply: "AC100;" }]);
+  } finally { client.stop(); await rig.close(); }
+});
+
+test("while transmitting a late reply is answered by asking again, without the blocking drain", async () => {
+  const rig = await shiftedRigctld(["AC100;", "SM0000;"]);
+  const client = await shiftedClient(rig, true);
+  try {
+    for (const cmd of ["RM4", "RM6", "TX"]) assert.equal(await client.sendRaw(cmd, { read: true }), `${cmd}000;`);
+    assert.equal(rig.log.some(line => line.endsWith(" 100")), false);
+  } finally { client.stop(); await rig.close(); }
+});

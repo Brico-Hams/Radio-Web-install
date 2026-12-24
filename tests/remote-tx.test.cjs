@@ -52,6 +52,8 @@ async function fakeRigctld(capsLines = BASE_CAPS) {
         buffer = buffer.slice(index + 1);
         rig.log.push(line);
         if (rig.hang) continue;
+        // The backlog drain gets no answer of its own; the frequency read behind it does.
+        if (/^W [A-Z0-9]+; 100$/.test(line)) continue;
         const [command, ...args] = line.split(" ");
         const raw = /^W ([A-Z0-9]+); (;|0)$/.exec(line);
         if (raw) {
@@ -966,7 +968,7 @@ test("an unreadable PC answer leaves the power unknown, is logged once and keeps
   const txLog = { begin: entry => begins.push(entry), end() {}, entries: () => [], toCsv: () => "" };
   const { cmd, state, cleanup } = await startAgent(rig, { radioCat: ftx1(), rawIdleMs: 60, rigMaxPowerW: 100, txLog, log: message => logs.push(message) });
   try {
-    await waitFor(() => rig.log.filter(line => line === "W PC; ;").length >= 2, 10_000);
+    await waitFor(async () => rig.log.filter(line => line === "W PC; ;").length >= 2 && (await state()).levels.rfpower === 0.5, 10_000);
     const snap = await state();
     assert.equal(snap.levels.rfpowerW, undefined);
     assert.equal(snap.powerHead, undefined);
@@ -976,4 +978,22 @@ test("an unreadable PC answer leaves the power unknown, is logged once and keeps
     assert.deepEqual([begins[0].powerW, begins[0].powerPct], [50, 0.5]);
     await cmd({ cmd: "ptt", value: false });
   } finally { await cleanup(); await rig.close(); }
+});
+
+test("a remote transmission without any SWR reading for 3 s is cut", async () => {
+  const rig = await fakeRigctld();
+  rig.raw.RM6 = "";
+  const logs = [];
+  const { cmd, call, state, cleanup } = await startAgent(rig, { radioCat: ftx1(), rawIdleMs: 60, log: message => logs.push(message), txLimitSeconds: 60 });
+  let stopBeat = () => {};
+  try {
+    const started = Date.now();
+    await cmd({ cmd: "ptt", value: true });
+    stopBeat = keepAlive(call);
+    await waitFor(() => rig.ptt === 0, 6000);
+    const elapsed = Date.now() - started;
+    assert.ok(elapsed >= 2900 && elapsed < 5000, `cut after ${elapsed} ms`);
+    assert.ok(logs.includes("PTT off: sin lectura de ROE"));
+    assert.match((await state()).notice.text, /Sin lectura de ROE/);
+  } finally { stopBeat(); await cleanup(); await rig.close(); }
 });

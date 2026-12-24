@@ -38,12 +38,16 @@ function validateRun(body, { bandsOf, supported }) {
 const maxOf = (samples, key) => samples.reduce((max, sample) => (Number.isFinite(sample?.[key]) && (max === null || sample[key] > max) ? sample[key] : max), null);
 
 // A radio without power or SWR meters is not a failure: the value is reported as unknown.
-function evaluateTxSamples(samples, { powerLimitW, swrLimit }) {
+// With a known SWR meter (`swrMeter`), a finished transmission (`final`) without one reading was not protected: it fails.
+function evaluateTxSamples(samples, { powerLimitW, swrLimit }, { swrMeter = false, final = false } = {}) {
   const result = { status: "ok", reason: null, maxPowerW: maxOf(samples, "powerW"), maxSwr: maxOf(samples, "swr"), maxAlc: maxOf(samples, "alc") };
   for (const sample of samples) {
     if (Number.isFinite(sample?.powerW) && sample.powerW > powerLimitW) return { ...result, status: "fail", reason: `Potencia ${sample.powerW} W por encima del límite de ${powerLimitW} W.` };
     if (sample?.swr === Infinity) return { ...result, status: "fail", reason: "ROE fuera de escala (infinita)." };
     if (Number.isFinite(sample?.swr) && sample.swr > swrLimit) return { ...result, status: "fail", reason: `ROE ${sample.swr} por encima del límite de ${swrLimit}.` };
+  }
+  if (swrMeter && final && !samples.some(sample => Number.isFinite(sample?.swr))) {
+    return { ...result, status: "fail", reason: "No se pudo leer la ROE durante la transmisión: la protección iba a ciegas." };
   }
   return result;
 }
@@ -104,7 +108,7 @@ async function runPreflight(io, run, { signal } = {}) {
           return evaluateTxSamples([sample], run).status === "ok" && !aborted();
         }
       });
-      const verdict = evaluateTxSamples(samples, run);
+      const verdict = evaluateTxSamples(samples, run, { swrMeter: identity.swrMeter === true, final: result.keyed === true });
       const values = { maxPowerW: verdict.maxPowerW, maxSwr: verdict.maxSwr, maxAlc: verdict.maxAlc, rxConfirmedMs: result.rxConfirmedMs ?? null };
       let reason = verdict.reason;
       if (!reason && !result.keyed) reason = result.error ? `TX rechazada: ${result.error}` : "La radio no entró en TX.";

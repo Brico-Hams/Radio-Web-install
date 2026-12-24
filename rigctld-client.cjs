@@ -115,6 +115,10 @@ function parseCaps(lines) {
   return caps;
 }
 
+const REALIGN_TRIES = 3;
+const DRAIN_BYTES = 100;
+const DRAIN_TIMEOUT_MS = 8000;
+
 class RigctldClient extends EventEmitter {
   constructor(options = {}) {
     super();
@@ -143,6 +147,10 @@ class RigctldClient extends EventEmitter {
     this.buffer = "";
     this.lines = [];
     this.ghosts = [];
+    // Raw replies one or more steps late (see readAligned): a drain is due.
+    this.shifted = false;
+    this.draining = null;
+    this.unaligned = new Set();
     this.reconnectTimer = null;
   }
 
@@ -227,13 +235,13 @@ class RigctldClient extends EventEmitter {
   // Queue one rigctld command. `priority` jumps ahead of waiting commands (used for PTT off);
   // `block` collects a variable-length reply (`\dump_caps`).
   // `guard` runs right before the command is written, after any wait in the queue. It refuses the command by throwing.
-  send(line, { priority = false, block = false, raw = false, read = false, idleMs = 0, timeoutMs = 0, abandon = false, guard = null, fresh = false, settings = false } = {}) {
+  send(line, { priority = false, block = false, raw = false, read = false, idleMs = 0, timeoutMs = 0, abandon = false, guard = null, fresh = false, settings = false, expected = GET_LINES[line.split(" ")[0]] || 0 } = {}) {
     return new Promise((resolve, reject) => {
       if (!this.connected) {
         reject(new RigctldError("rigctld not connected", "disconnected"));
         return;
       }
-      const item = { line, block, raw, read, idleMs, timeoutMs, abandon, guard, fresh, settings, cmd: raw ? line.split(" ")[1].replace(";", "") : "", queuedAt: Date.now(), expected: GET_LINES[line.split(" ")[0]] || 0, resolve, reject,       timer: null, idle: null };
+      const item = { line, block, raw, read, idleMs, timeoutMs, abandon, guard, fresh, settings, cmd: raw ? line.split(" ")[1].replace(";", "") : "", queuedAt: Date.now(), expected, resolve, reject,       timer: null, idle: null };
       if (priority) this.queue.unshift(item); else this.queue.push(item);
       this.pump();
     });
@@ -515,7 +523,39 @@ class RigctldClient extends EventEmitter {
     }
     // Sets use expected reply length 0 ("; 0"): rigctld answers a single NUL at once. The "; ;" terminator form
     // makes it wait ~1.8 s for a reply the radio never sends, blocking every following command.
-    return this.send(read ? `W ${cmd}; ;` : `W ${cmd}; 0`, { priority, raw: true, read, idleMs, timeoutMs, abandon, guard, fresh });
+    const send = () => this.send(read ? `W ${cmd}; ;` : `W ${cmd}; 0`, { priority, raw: true, read, idleMs, timeoutMs, abandon, guard, fresh });
+    return read ? this.readAligned(cmd, send) : send();
+  }
+
+  // One reply nobody read (a refused set, a late answer) makes Hamlib 4.7.2 hand out every later raw reply one step late, for
+  // good: ordinary commands and a new connection do not clear it (checked on an FTX-1, 2026-12-24). A reply to another command
+  // is therefore never returned as the answer: in RX the backlog is drained, in TX (no time for that) the question is repeated.
+  async readAligned(cmd, send) {
+    const wrong = reply => typeof reply === "string" && !reply.startsWith(cmd) && !this.unaligned.has(cmd);
+    if (this.shifted) await this.drain(cmd);
+    let reply = await send();
+    let drained = false;
+    for (let tries = 0; wrong(reply) && tries < REALIGN_TRIES; tries += 1) {
+      if (!this.shifted) this.emit("shifted", { cmd, reply });
+      this.shifted = true;
+      drained = await this.drain(cmd) || drained;
+      reply = await send();
+    }
+    // Still different right after a drain: this radio simply answers that way.
+    if (wrong(reply) && drained) this.unaligned.add(cmd);
+    return reply;
+  }
+
+  // Asks for more bytes than there can be, so rigctld reads everything pending until its own timeout (2.2 s). It answers nothing,
+  // hence the frequency read behind it. It blocks the radio, so it runs only while the agent confirms RX.
+  drain(cmd) {
+    if (this.draining) return this.draining;
+    if (this.isTransmitting?.() !== false) return Promise.resolve(false);
+    const guard = () => { if (this.isTransmitting() !== false) throw new RigctldError("drain refused", "refused"); };
+    this.draining = this.send(`W ${cmd}; ${DRAIN_BYTES}\nf`, { timeoutMs: DRAIN_TIMEOUT_MS, guard, settings: true, expected: 1 })
+      .then(() => { this.shifted = false; return true; }, () => false)
+      .finally(() => { this.draining = null; });
+    return this.draining;
   }
 
   // Settings write that never opens the TX gate: only the exact `approved` command built by the catalog codec,

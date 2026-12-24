@@ -67,6 +67,8 @@ const AUDIO_TX_RATE = 60;
 const AUDIO_BACKLOG_BYTES = 4 * 1024;
 const AUDIO_FRAME = Object.freeze({ codec: "opus", sampleRate: 48000, channels: 1, frameMs: 20 });
 const SWR_TRIP_MS = 1000;
+// A remote transmission without any SWR reading for this long is unprotected, so it is released.
+const SWR_BLIND_MS = 3000;
 const TUNE_MAX_SECONDS = Object.freeze({ atas: { default: 45, cap: 60 }, internal: { default: 20, cap: 30 } });
 const TUNE_MAX_SECONDS_CAP = 60;
 const TUNE_POLL_MS = 300;
@@ -672,6 +674,7 @@ function createRemoteAgent(options = {}) {
   let agentTx = false;
   let tx = null;
   let swrSince = 0;
+  let swrReadAt = 0;
   let swrTripped = false;
   let meterTrace = [];
   let tune = null;
@@ -1343,6 +1346,7 @@ function createRemoteAgent(options = {}) {
     dropPowerW();
     detectCaps().finally(() => schedulePoll(0));
   });
+  client.on("shifted", ({ cmd, reply }) => log(`rigctld entrega las respuestas CAT con retraso (${cmd} -> ${reply}): se vuelve a sincronizar.`));
   client.on("disconnect", () => {
     nativeFrame = null;
     nativeFrameAt = nativeScopeAttemptAt = -Infinity;
@@ -1463,6 +1467,7 @@ function createRemoteAgent(options = {}) {
         const run = tune;
         const value = parseRawMeter(await client.sendRaw(cmd, { read: true, timeoutMs: meterReadMs, abandon: true }), cmd);
         if (!live()) return;
+        if (key === "swr" && Number.isFinite(value)) swrReadAt = now();
         if (key === "swr" && run && tune === run && Number.isFinite(value)) {
           // A zero read is what the radio reports once it is back in RX (the tuner drops to RX before the tune loop notices), so it never replaces a real TX reading.
           if (value > 0 || !Number.isFinite(run.lastSwr)) { run.lastSwr = value; lastTuneSwr = value; }
@@ -1826,6 +1831,11 @@ function createRemoteAgent(options = {}) {
     else if (ownerGuestId && !guests.isActiveId(ownerGuestId)) { accessories.standby("lease"); pttOff("invitado revocado o caducado"); }
     else if (radioRole && ownerLostTx()) { accessories.standby("lease"); pttOff("permiso de TX retirado o frecuencia fuera de banda"); }
     else if (time - txStart >= txLimitMs) pttOff("limite de TX");
+    else if (cat?.meters?.swr && !tune && time - Math.max(txStart, swrReadAt) > SWR_BLIND_MS) {
+      accessories.standby("swr");
+      setNotice("Sin lectura de ROE: transmisión cortada");
+      pttOff("sin lectura de ROE");
+    }
     else if (txVoice.keyed && txAudioClock() - txVoice.lastAt >= TX_AUDIO_TIMEOUT_MS) {
       log("tx-audio-timeout");
       accessories.standby("lease");

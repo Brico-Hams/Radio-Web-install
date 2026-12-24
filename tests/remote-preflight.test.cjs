@@ -160,3 +160,12 @@ test("runPreflight: the menu-write step writes one setting, reads it back and re
   assert.match(stepOf(refused, "menu-write").reason, /Read-back mismatch/);
   assert.match(pf.toMarkdown(ok), /menu-write \| ok/);
 });
+
+test("a radio that has an SWR meter must give at least one reading; without one the TX was not measured", () => {
+  const limits = { powerLimitW: 10, swrLimit: 2 };
+  const blind = pf.evaluateTxSamples([{ powerW: 5, swr: null, alc: null }], limits, { swrMeter: true, final: true });
+  assert.deepEqual([blind.status, blind.reason], ["fail", "No se pudo leer la ROE durante la transmisión: la protección iba a ciegas."]);
+  assert.equal(pf.evaluateTxSamples([], limits, { swrMeter: true, final: true }).status, "fail");
+  assert.equal(pf.evaluateTxSamples([{ powerW: 5, swr: 1, alc: null }], limits, { swrMeter: true, final: true }).status, "ok");
+  assert.equal(pf.evaluateTxSamples([{ powerW: 5, swr: null, alc: null }], limits, { swrMeter: false, final: true }).status, "ok");
+});

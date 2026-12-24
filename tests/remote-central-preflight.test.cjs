@@ -284,3 +284,18 @@ test("the menu-write step changes one FTX-1 menu entry by its step and puts it b
   assert.equal(after.status, 200, JSON.stringify(after.json));
   assert.equal(rig.raw.EX010104, "EX0101040320;");
 }));
+
+test("a transmission whose SWR meter cannot be read is cut and never passes", LIMIT, withRun({ ...SLOW_FT8, testOptions: { ftxTimeScale: 2 }, ftxCentralScale: 2, profiles: { s1r1: "yaesu-ftx-1" } }, async env => {
+  enableTx(env, 100);
+  const rig = env.rigs.s1r1;
+  Object.assign(rig.raw, { RM4: "", RM5: "", RM6: "" });
+  const mirror = setInterval(() => { rig.raw.TX = rig.ptt ? "TX1;" : "TX0;"; }, 20);
+  try {
+    assert.deepEqual(env.central.admin.preflight.start({ ...RUN_40W, modes: ["ft8"] }), { ok: true });
+    const report = await finished(env);
+    const step = report.steps.find(entry => entry.id === "tx-ft8");
+    assert.deepEqual([step.status, step.reason], ["fail", "No se pudo leer la ROE durante la transmisión: la protección iba a ciegas."], JSON.stringify(step));
+    assert.ok(env.logs.some(line => /PTT off: sin lectura de ROE/.test(line)), env.logs.slice(-6).join(" | "));
+    assert.equal(rig.ptt, 0);
+  } finally { clearInterval(mirror); }
+}));
