@@ -671,6 +671,7 @@ function createRemoteAgent(options = {}) {
   let tx = null;
   let swrSince = 0;
   let swrTripped = false;
+  let meterTrace = [];
   let tune = null;
   let tuneResult = null;
   let hamlibRun = null;
@@ -985,6 +986,7 @@ function createRemoteAgent(options = {}) {
       txStart = now();
       tx = { po: null, swr: null, alc: null, powerSetW: null, source: cat ? "raw" : "hamlib", fraction: { po: null, swr: null, alc: null } };
       swrSince = 0;
+      meterTrace = [];
       meterCycle = 0;
       const pct = rig.levels.rfpower;
       const setW = Number.isFinite(rfpowerW) ? rfpowerW : null;
@@ -1003,6 +1005,11 @@ function createRemoteAgent(options = {}) {
     if (!on) {
       // An early release discards what is still queued; the normal end lets the tail play out.
       const abort = ftxTx.active && !ftxTx.finished;
+      // A high SWR only means something next to the power read with it, so that transmission's readings go to the log.
+      if (meterTrace.some(entry => entry.swr > (cat ? swrRawLimit : swrLimit))) {
+        log(`Medidores TX (ms:PO/ROE/ALC): ${meterTrace.map(entry => `${entry.ms}:${entry.po ?? "-"}/${entry.swr ?? "-"}/${entry.alc ?? "-"}`).join(" ")}`);
+      }
+      meterTrace = [];
       agentTx = false; tx = null; swrSince = 0; txLocation = null; if (!keepLog) txLog.end(); voiceReset(); ftxReset();
       if (abort) audio.txBegin?.(); else audio.txRelease?.();
     }
@@ -1536,6 +1543,7 @@ function createRemoteAgent(options = {}) {
           if (cat) await readCatMeters(gen); else await readHamlibMeters(gen);
           if (gen !== meterGen) return;
           meterCycle += 1;
+          if (tx && meterTrace.length < 100) meterTrace.push({ ms: now() - txStart, po: tx.po, swr: tx.swr, alc: tx.alc });
           await checkSwr();
           if (cat && gen === meterGen && meterCycle % 5 === 1) await readExtraMeters(gen);
         })(),

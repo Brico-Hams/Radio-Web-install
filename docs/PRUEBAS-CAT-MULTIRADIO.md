@@ -261,6 +261,9 @@ con TX, a 5 W en 7.084 kHz, queda **sin validar**: ver la tabla.
 | Segundo preflight: voz | OK. 3 s, 5 W, ROE 1,0 |
 | Segundo preflight: FT8 | **Fallo.** La protección de la estación cortó por ROE alta a los 4,7 s, a 5 W en 7.084 kHz. La última ROE finita leída fue 1,34. Causa por revisar en la antena |
 | Segundo preflight: FT4 | No se probó, por el fallo anterior |
+| Tercer preflight (ATAS sintonizada en 7.084 kHz): voz | **Fallo.** 3 s, 5 W. RM6 dio 255 (fondo de escala) en al menos una lectura y ROE 1,0 en otras. Sin aclarar si es la antena o el medidor |
+| Tercer preflight: FT8 y FT4 | No se probaron, por el fallo anterior |
+| Voz de los dos primeros preflights | Sin confirmar: esa versión no contaba las lecturas de 255 |
 | Pérdida de Wi-Fi y desconexión del USB | Pendiente |
 | Preflight con transmisión | Pendiente |
 
