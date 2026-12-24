@@ -1,10 +1,10 @@
 "use strict";
 // Offline shell for the remote consoles (agent console and the desktop "remoto" page): caches only the static assets listed below.
 // API calls, event streams, audio sockets and anything carrying a query string or token are never cached or intercepted.
-const CACHE = "bricohams-remote-shell-v1";
+const CACHE = "bricohams-remote-shell-v2";
 const COMMON = ["ui-i18n.js", "ui-translations.js", "bricohams-logo.png"];
 const SHELLS = {
-  agent: ["", "remote.css", "remote-ui.js", "remote-tune-ui.js", "remote-audio-core.js", "remote-speech-proc.js", "remote-vox.js", "remote-digital.js", "remote-ftx-ui.js", "remote-audio-worklet.js", "manifest.webmanifest", ...COMMON],
+  agent: ["", "remote.css", "remote-ui.js", "remote-tune-ui.js", "remote-audio-core.js", "remote-speech-proc.js", "remote-vox.js", "remote-digital.js", "remote-ftx-ui.js", "remote-dashboard.js", "remote-audio-worklet.js", "manifest.webmanifest", ...COMMON],
   remoto: ["remoto.html", "remoto.css", "remoto-ui.js", "remoto.webmanifest", ...COMMON]
 };
 // The desktop page registers this worker as remote-sw.js scoped to remoto.html; the agent serves it as sw.js.

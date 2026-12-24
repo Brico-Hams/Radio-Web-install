@@ -742,6 +742,12 @@ Requisito de la estacion remota. El agente debe crear y supervisar un servicio o
 
 La prueba de entrega debe hacerse desde un cliente fuera de la LAN. Solo se debe mostrar el QR Tor cuando el servicio onion este listo. La invitacion LAN actual pertenece a un flujo distinto y no satisface esta prueba.
 
+### Turnos, reservas y guías
+
+La consola incluye la tarjeta **Estación y turnos** (cola de espera y reservas por radio). Guías cortas:
+[compartir la estación](MULTIOPERADOR.md), [copias, recuperación y renovación de la clave](RECUPERACION.md),
+[solución de problemas](TROUBLESHOOTING.md), [pruebas de banco](pruebas/BANCO.md) y [pruebas con RF](pruebas/RF.md).
+
 ## Transmisión remota (v2)
 
 Desde esta versión, el titular puede activar la TX por radio en una estación v2, y los operadores con permiso pueden transmitir desde la LAN o a través del relé propio. La TX sigue apagada por defecto y solo la abre el titular desde el panel del PC de la estación. Las paradas (PTT, rotor, accesorios) se aceptan siempre. Las guardas por software no sustituyen a un límite de tiempo ni a un corte físico en la propia radio.

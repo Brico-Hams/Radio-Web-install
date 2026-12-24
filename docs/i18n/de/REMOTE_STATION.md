@@ -746,6 +746,12 @@ Anforderung an die Fernstation. Der Agent muss einen Onion-v3-Dienst mit X25519-
 
 Der Zustellungstest muss von einem Client außerhalb des LAN durchgeführt werden. Der Tor-QR darf nur angezeigt werden, wenn der Onion-Dienst bereit ist. Die aktuelle LAN-Einladung gehört zu einem anderen Ablauf und erfüllt diesen Test nicht.
 
+### Warteschlange, Reservierungen und Anleitungen
+
+Die Konsole enthält die Karte **Station und Reihenfolge** (Warteliste und Reservierungen je Funkgerät). Kurze Anleitungen auf Spanisch:
+[Station teilen](../../MULTIOPERADOR.md), [Sicherungen, Wiederherstellung und Schlüsselerneuerung](../../RECUPERACION.md),
+[Fehlersuche](../../TROUBLESHOOTING.md), [Tests ohne HF](../../pruebas/BANCO.md) und [Tests mit HF](../../pruebas/RF.md).
+
 ## Fernsendebetrieb (v2)
 
 Ab dieser Version kann der Eigentümer das Senden (TX) pro Funkgerät an einer v2-Station freigeben, und Operatoren mit Berechtigung können über das LAN oder über das eigene Relay senden. TX bleibt standardmäßig aus und nur der Eigentümer gibt sie über das Panel am Stations-PC frei. Stopps (PTT, Rotor, Zubehör) werden immer akzeptiert. Softwareschutz ersetzt weder ein Zeitlimit noch eine physische Abschaltung im Funkgerät selbst.

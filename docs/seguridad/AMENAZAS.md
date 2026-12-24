@@ -138,7 +138,7 @@ Límites conocidos: DPAPI solo se prueba en el trabajo de CI `client-keys-window
 - Con `txEnabled` en la configuración o `--allow-tx` puede transmitir (`:229`, `:2772`, `:2867`). En ese modo la puerta de TX está abierta (devuelve `null`).
 - Admite relé, invitados y `listenLive`. Todo eso lo rechaza v2.
 - `POST /api/rotor` en modo heredado no comprueba permisos de invitado (traspaso, «Modo actual»; paquete RAD-08).
-- No existe una compilación solo-RX. La decisión sobre este modo está en el paquete SEG-06 (documento planificado `docs/seguridad/MODO-HEREDADO.md`, no existe aún).
+- No existe una compilación solo-RX. La decisión sobre este modo está en el paquete SEG-06 ([propuesta](MODO-HEREDADO.md), sin decidir).
 
 ## 12. Tabla de amenazas
 
@@ -168,9 +168,7 @@ Límites conocidos: DPAPI solo se prueba en el trabajo de CI `client-keys-window
 
 ## 13. Lagunas
 
-- No hay lectura ni generación de QR (sin evidencia en código).
-- Sin escáner de secretos en CI (SEG-07 pendiente).
 - Pruebas de Android y de DPAPI no ejecutadas en esta revisión.
-- Pendientes abiertos del inventario: H7, H8, T7-5, T8-1, B1, T9-2.
-- No se ha medido el canal de tiempo.
+- Revisión del 2026-12-24: cerrados H7, H8, T7-5, T7-6, T8-1, T8-2 y B1.
+- Canal de tiempo medido el 2026-12-24 en `openSession` (400 intentos por caso): 0,640 ms de mediana para un cliente real con firma falsa y 0,646 ms para uno inexistente. No distingue los dos casos.
 - Todas las pruebas citadas se leyeron, no se ejecutaron en esta revisión.

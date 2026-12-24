@@ -894,6 +894,15 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       if (!(await central.admin.unlock(radioIdOf(body, ["radioId"])))) { send(response, 409, { error: "No se ha confirmado la recepción", code: "RX_NOT_CONFIRMED" }); return; }
       send(response, 200, { ok: true });
     } },
+    "GET /api/admin/reservations": { auth: true, run: async (request, response) => {
+      send(response, 200, { reservations: controller.access?.()?.central?.admin?.reservations() ?? [] });
+    } },
+    "POST /api/admin/reservations/cancel": { auth: true, run: async (request, response, session, body) => {
+      const central = centralOf(response);
+      if (!central) return;
+      if (!central.admin.cancelReservation(radioIdOf(body, ["radioId", "id"]), body.id)) { send(response, 404, { error: "Reserva no encontrada", code: "RESERVATION_MISSING" }); return; }
+      send(response, 200, { ok: true });
+    } },
     // Memory only: it is forgotten when the station restarts.
     "POST /api/admin/radios/disconnected": { auth: true, run: async (request, response, session, body) => {
       const central = centralOf(response);

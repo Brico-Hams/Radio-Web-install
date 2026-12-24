@@ -257,6 +257,20 @@ test("leaving v2 checks the backup first, keeps the v2 files aside, makes a new 
   agent.close();
 });
 
+test("a new identity needs a stopped v2 agent, changes the pinned key and keeps the old file aside", t => {
+  const { dir } = activated(t);
+  const { ensureStable } = require("../remote-tls.cjs");
+  const before = ensureStable(dir).spki;
+  const release = backup.acquireLock(dir);
+  assert.throws(() => backup.renewIdentity({ dir, alive: () => true }), { code: "AGENT_RUNNING" });
+  release();
+  const { spki } = backup.renewIdentity({ dir });
+  assert.notEqual(spki, before);
+  assert.equal(ensureStable(dir).spki, spki);
+  assert.equal(fs.readdirSync(dir).filter(name => name.startsWith("remote-") && name.endsWith(".disabled") && name.includes("identity")).length, 1);
+  assert.throws(() => backup.renewIdentity({ dir: legacyInstall(t) }), { code: "NOT_V2" });
+});
+
 test("a backup file is never overwritten", t => {
   const dir = temp(t);
   const fixed = { now: () => 0, randomBytes: size => Buffer.alloc(size, 7) };

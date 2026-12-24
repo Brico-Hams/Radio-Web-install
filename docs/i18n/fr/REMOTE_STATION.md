@@ -725,6 +725,12 @@ Exigence de la station distante. L’agent doit créer et superviser un service 
 
 Le test de livraison doit être fait depuis un client en dehors du LAN. Le QR Tor ne doit être affiché que lorsque le service onion est prêt. L’invitation LAN actuelle relève d’un flux différent et ne satisfait pas ce test.
 
+### Tours, réservations et guides
+
+La console comprend la carte **Station et tours** (file d’attente et réservations par radio). Guides courts, en espagnol :
+[partager la station](../../MULTIOPERADOR.md), [copies, récupération et renouvellement de la clé](../../RECUPERACION.md),
+[dépannage](../../TROUBLESHOOTING.md), [essais sans RF](../../pruebas/BANCO.md) et [essais avec RF](../../pruebas/RF.md).
+
 ## Émission à distance (v2)
 
 Depuis cette version, le titulaire peut activer la TX par équipement sur une station v2, et les opérateurs autorisés peuvent émettre depuis le LAN ou via le relais propre. La TX reste désactivée par défaut et seul le titulaire l'ouvre, depuis le panneau du PC de la station. Les arrêts (PTT, rotor, accessoires) sont toujours acceptés. Les protections logicielles ne remplacent ni une limite de durée ni une coupure physique dans l'équipement lui-même.

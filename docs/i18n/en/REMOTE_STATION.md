@@ -738,6 +738,12 @@ Requirement of the remote station. The agent must create and supervise a v3 onio
 
 The delivery test must be done from a client outside the LAN. The Tor QR must only be shown when the onion service is ready. The current LAN invitation belongs to a different flow and does not satisfy this test.
 
+### Turns, bookings and guides
+
+The console includes the **Station and turns** card (waiting list and bookings per radio). Short guides, in Spanish:
+[sharing the station](../../MULTIOPERADOR.md), [backups, recovery and key renewal](../../RECUPERACION.md),
+[troubleshooting](../../TROUBLESHOOTING.md), [bench tests](../../pruebas/BANCO.md) and [RF tests](../../pruebas/RF.md).
+
 ## Remote TX (v2)
 
 From this version, the owner can enable TX per radio on a v2 station, and operators with permission can transmit from the LAN or through the own relay. TX stays off by default and only the owner opens it, from the panel on the station PC. Stops (PTT, rotator, accessories) are always accepted. Software guards do not replace a time limit or a physical cut-off in the radio itself.

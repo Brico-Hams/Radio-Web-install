@@ -414,6 +414,17 @@ function restore({ dir, file, password, alive }) {
   fs.rmSync(path.join(dir, RESTORE_MARKER), { force: true });
 }
 
+// ---- new agent identity ----
+
+// The old key is moved aside and every client, pinned to it, has to pair again. Run again if it stops halfway.
+function renewIdentity({ dir, now, alive }) {
+  checkStopped(dir, { alive });
+  check(!exists(dir, RESTORE_MARKER), "RESTORE_PENDING");
+  check(currentKind(dir) === "v2", "NOT_V2");
+  if (exists(dir, remoteTls.STABLE_FILE_NAME)) disable(dir, remoteTls.STABLE_FILE_NAME, now);
+  return { spki: remoteTls.ensureStable(dir, { create: true }).spki };
+}
+
 // ---- back to the old mode from the activation backup ----
 
 function leaveV2({ dir, file, password, now, randomBytes = crypto.randomBytes, alive }) {
@@ -447,6 +458,6 @@ function leaveV2({ dir, file, password, now, randomBytes = crypto.randomBytes, a
 
 module.exports = {
   createBackupAsync, checkActivation,
-  createBackup, readBackup, saveBackup, activate, restore, leaveV2, acquireLock, agentRunning, mergeRevocations,
+  createBackup, readBackup, saveBackup, activate, restore, renewIdentity, leaveV2, acquireLock, agentRunning, mergeRevocations,
   LOCK_FILE, LEGACY_LOCK_FILE, markLegacyRunning, RESTORE_MARKER, EXTENSION, KDF, MIN_PASSWORD, ACTIVATION_STEPS
 };

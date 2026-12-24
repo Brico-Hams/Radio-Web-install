@@ -21,6 +21,7 @@
   <script src="remote-tune-ui.js" defer></script>
   <script src="remote-dxcluster-ui.js" defer></script>
   <script src="remote-ftx-ui.js" defer></script>
+  <script src="remote-dashboard.js" defer></script>
   <script src="remote-signup.js" defer></script>
   <script src="remote-ui.js" defer></script>
 </head>
@@ -482,6 +483,19 @@
       </div>
       <p id="settings-note" class="hint" role="status" aria-live="polite"></p>
       <ul id="settings-list" class="settings-list" aria-label="Ajustes de la radio"></ul>
+    </section>
+
+    <section id="station-board" class="card" aria-labelledby="board-title" hidden>
+      <h2 id="board-title">Estación y turnos</h2>
+      <ul id="board-list" class="board-list"></ul>
+      <form id="board-form" class="board-form" hidden>
+        <h3 class="sub">Reservar un equipo</h3>
+        <label>Equipo <select id="board-radio" translate="no"></select></label>
+        <label>Inicio (hora local) <input id="board-start" type="datetime-local" required></label>
+        <label>Duración en minutos <input id="board-minutes" type="number" min="10" max="240" step="5" value="60" required></label>
+        <button type="submit">Reservar</button>
+        <p class="hint">Una reserva da preferencia para tomar el control; no se lo quita a quien ya lo tiene ni permite transmitir.</p>
+      </form>
     </section>
   </main>
 

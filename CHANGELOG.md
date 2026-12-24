@@ -7,9 +7,27 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-24 (Android 1.8.0)
+
+### Añadido
+
+- Estación remota: turnos y reservas, cuadro de la estación en la consola, lista de reservas en la administración y `radicodex.local` opcional en la red local (apagado por defecto).
+- Android: con la estación abierta, notificación permanente con su estado y un botón para desconectar. Permite seguir escuchando con la pantalla apagada y avisa si se pierde la conexión; el PTT se suelta siempre y nunca se vuelve a pulsar solo. Alta escaneando el QR de la invitación.
+- Android: cada estación guardada admite un nombre propio.
+- Estación remota: `--new-identity` renueva la clave de la estación con el agente parado.
+- Guías: compartir la estación, recuperación, solución de problemas, pruebas de banco y pruebas con RF.
+- Quansheng UV-K5 V3 / UV-K1: paquetes v7.0.0 y v8.0.0 firmados en `firmware/quansheng-v7-v8/` (beta, sin arrancar en una radio). La web ya reconoce v8.
+
+### Cambiado
+
+- RT-950 Pro: el candidato de Hertzz pasa a la versión del 15-12-2026 (menús en turco y ruso), con la TX inhibida.
+- La compilación de Quansheng da el mismo archivo desde cualquier copia de las fuentes.
+
 ### Corregido
 
-- DM-32UV: la radio se reiniciaba al soltar el PTT en M17 y, en compilaciones locales, en D-STAR: a sus tablas de radio les faltaba `tx_failed`. En D-STAR se ha comprobado en una radio que ya no reinicia; M17 lleva el mismo arreglo y falta probarlo en el aire. Las aplicaciones de Herramientas dibujan ya la pantalla completa. Nueva beta sin firmar en `firmware/dm32/radiofoundry-m17-20261223/`, que sustituye a la del 21-12-2026.
+- Consola remota: con varias radios y pantalla ancha, el selector de equipo y el panel CW ocupaban la fila de avisos y dejaban un hueco grande.
+- Cliente de escritorio en Windows: proteger la clave ya no deja el programa sin responder mientras arranca PowerShell.
+- DM-32UV: la radio se reiniciaba al soltar el PTT en M17 y, en compilaciones locales, en D-STAR: a sus tablas de radio les faltaba `tx_failed`. En D-STAR se ha comprobado en una radio que ya no reinicia; M17 lleva el mismo arreglo y falta probarlo en el aire. Las aplicaciones de Herramientas dibujan ya la pantalla completa. Beta firmada en `firmware/dm32/radiofoundry-m17-20261224/`, con las bases al dia (RadioFoundry `d138b46b`, M17Forge v26.12.19); sustituye a las del 21 y el 23-12-2026.
 
 ## [0.11.2] - 2026-12-22
 

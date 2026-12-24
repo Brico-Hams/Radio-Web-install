@@ -41,7 +41,7 @@ const PROXY_ROUTES = Object.freeze(new Set([
   "GET /api/qso", "POST /api/qso", "POST /api/qso/import", "GET /api/qso.adif",
   "GET /api/cw/memories", "POST /api/cw/memories",
   "GET /api/spectrum", "GET /api/ftx", "POST /api/ftx", "POST /api/ftx/tx", "GET /api/rotor", "POST /api/cmd", "POST /api/rotor", "POST /api/devices/cmd", "GET /api/v2/stations", "POST /api/v2/control/release",
-  "GET /api/settings", "GET /api/settings/value", "POST /api/settings"
+  "GET /api/settings", "GET /api/settings/value", "POST /api/settings", "GET /api/v2/turns", "POST /api/v2/turns"
 ]));
 // Orders that take a radio: before one goes to another agent, the previous agent must confirm the release.
 const CONTROL_ROUTES = Object.freeze(new Set(["POST /api/cmd", "POST /api/rotor", "POST /api/devices/cmd", "POST /api/ftx/tx", "POST /api/settings"]));
@@ -309,7 +309,7 @@ function createRemoteClient({ dir, keys, connect = connectPinned, connectRelay =
     if (existing?.state === "active") throw clientError("ALREADY_ENROLLED");
     // A key left by an enrolment that never finished is replaced.
     if (keys.has(agentId)) keys.remove(agentId);
-    const { publicKey } = keys.create(agentId);
+    const { publicKey } = await keys.create(agentId);
     try {
       const clientNonce = crypto.randomBytes(32).toString("base64url");
       const message = enrollMessage({ agentId, spki: parsed.spki, inviteId: parsed.inviteId, publicKey, clientNonce });
@@ -317,7 +317,7 @@ function createRemoteClient({ dir, keys, connect = connectPinned, connectRelay =
         body: {
           inviteId: parsed.inviteId, publicKey, clientNonce,
           proof: hmac(parsed.code, `client\n${message}`).toString("base64url"),
-          signature: keys.sign(agentId, message),
+          signature: await keys.sign(agentId, message),
           label: typeof options.label === "string" && options.label.trim() ? fitLabel(options.label) : label
         }
       });
@@ -345,7 +345,7 @@ function createRemoteClient({ dir, keys, connect = connectPinned, connectRelay =
     const station = readStation(agentId);
     if (station.state !== "pending") return { state: station.state };
     const text = statusMessage({ inviteId: station.inviteId, agentId, spki: station.spki, clientNonce: station.clientNonce, serverNonce: station.serverNonce });
-    const reply = await call(station, "POST", "/api/v2/enroll/status", { body: { inviteId: station.inviteId, signature: keys.sign(agentId, text) } });
+    const reply = await call(station, "POST", "/api/v2/enroll/status", { body: { inviteId: station.inviteId, signature: await keys.sign(agentId, text) } });
     // Only the agent's uniform refusal (403) ends the enrolment. A limit (429) or a server error leaves it waiting.
     if (reply.status === 403) {
       saveStation({ ...station, state: "rejected" });
@@ -397,7 +397,7 @@ function createRemoteClient({ dir, keys, connect = connectPinned, connectRelay =
     const challenge = challenged.json?.challenge;
     if (challenged.status !== 200 || typeof challenge !== "string") throw clientError("SESSION_FAILED");
     const message = sessionMessage({ challenge, clientId: station.clientId, agentId: station.agentId, spki: station.spki });
-    const opened = await call(station, "POST", "/api/v2/session", { body: { challenge, clientId: station.clientId, signature: keys.sign(station.agentId, message) } });
+    const opened = await call(station, "POST", "/api/v2/session", { body: { challenge, clientId: station.clientId, signature: await keys.sign(station.agentId, message) } });
     const { token, expiresInMs } = opened.json ?? {};
     // The agent answers the same 403 to every refused login; for a saved, active station that means this client was removed.
     if (opened.status === 403) throw clientError("CLIENT_REVOKED");

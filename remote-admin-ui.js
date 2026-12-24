@@ -35,6 +35,7 @@
     TX_CONFIRMATIONS_MISSING: "Para activar la TX hay que marcar las confirmaciones de límite de tiempo de TX y de accesos remotos.",
     TX_INTERLOCK_REQUIRED: "Esta radio comparte antena o amplificador: hay que confirmar el bloqueo físico.",
     RADIO_NOT_FOUND: "La radio no existe en esta estación.",
+    RESERVATION_MISSING: "Esa reserva ya no existe.",
     PREFLIGHT_TX_NOT_ENABLED: "Activa antes la TX de esta radio.",
     PREFLIGHT_BUSY: "La radio está en uso, transmitiendo o sin recepción confirmada.",
     PREFLIGHT_RUNNING: "Ya hay un preflight en marcha en esta radio.",
@@ -247,6 +248,15 @@
       if (client.status !== "revoked") item.append(button("Anular", async () => { await api("POST", "/api/admin/clients/revoke", { clientId: client.id }); await refresh(); }));
       clients.append(item);
     }
+    const { reservations } = await api("GET", "/api/admin/reservations");
+    $("admin-reservations").hidden = reservations.length === 0;
+    $("reservations").replaceChildren(...reservations.map(({ id, radioId, operatorId, start, end }) => {
+      const operator = access.operators.find(item => item.id === operatorId);
+      const item = el("li");
+      item.append(el("span", `${radioId} · ${operator?.callsign || operator?.name || operatorId} · ${new Date(start).toLocaleString()} – ${new Date(end).toLocaleTimeString()}`, { translate: "no" }),
+        button("Anular", async () => { await api("POST", "/api/admin/reservations/cancel", { radioId, id }); await refresh(); }));
+      return item;
+    }));
     renderPending((await api("GET", "/api/admin/enrollments")).pending);
   }
 

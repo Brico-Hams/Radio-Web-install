@@ -158,6 +158,7 @@ const STATIC_FILES = Object.freeze({
   "/remote-tune-ui.js": ["remote-tune-ui.js", "text/javascript; charset=utf-8"],
   "/remote-dxcluster-ui.js": ["remote-dxcluster-ui.js", "text/javascript; charset=utf-8"],
   "/remote-ftx-ui.js": ["remote-ftx-ui.js", "text/javascript; charset=utf-8"],
+  "/remote-dashboard.js": ["remote-dashboard.js", "text/javascript; charset=utf-8"],
   "/spectrum-core.js": ["spectrum-core.js", "text/javascript; charset=utf-8"],
   "/remote-audio-worklet.js": ["remote-audio-worklet.js", "text/javascript; charset=utf-8"],
   "/remote.css": ["remote.css", "text/css; charset=utf-8"],
@@ -3485,6 +3486,7 @@ function parseArgs(argv, env = process.env) {
   };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === "--tls" || argv[i] === "--no-tls") { args.tls = argv[i] === "--tls"; continue; }
+    if (argv[i] === "--new-identity") { args.newIdentity = true; continue; }
     if (argv[i] === "--allow-tx") { args.allowTx = true; continue; }
     if (argv[i] === "--rotor-motion") { args.rotorMotion = true; continue; }
     if (argv[i] === "--smartsdr-allow-tx") { args.smartsdrAllowTx = true; continue; }
@@ -3574,6 +3576,11 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.restoreAccess && args.leaveAccess) throw new Error("Usa solo una de --restore-access y --leave-access.");
   if (args.restoreAccess || args.leaveAccess) { await runAccessCommand(args); return; }
+  if (args.newIdentity) {
+    accessBackup.renewIdentity({ dir: args.configDir || defaultConfigDir() });
+    console.log("Clave de la estación renovada. Olvida la estación en cada cliente y dalo de alta otra vez con una invitación nueva.");
+    return;
+  }
   const relay = {};
   if (args.relayUrl) relay.url = args.relayUrl;
   if (args.relayStation) relay.station = args.relayStation;

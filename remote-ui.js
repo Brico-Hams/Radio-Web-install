@@ -78,6 +78,8 @@
     else if (!first && view.events) connectEvents();
     return true;
   };
+  // Read by the Android app for its notification; it says nothing else about the session.
+  window.radicodexLink = () => view.linkUp;
   let clientId = sessionStorage.getItem(CLIENT_KEY);
   if (!clientId) {
     clientId = [...crypto.getRandomValues(new Uint8Array(12))].map(byte => byte.toString(16).padStart(2, "0")).join("");
@@ -2367,6 +2369,7 @@
     // Click-to-tune uses the same freq command as the frequency display; the panel can never key the radio.
     if (globalThis.RemoteDxUI) globalThis.RemoteDxUI.mount({ doc: document, api, notify, tune: hz => run({ cmd: "freq", value: hz }) });
     if (globalThis.RemoteFtxUI) ftxUi = globalThis.RemoteFtxUI.mount({ doc: document, api, notify, canTransmit: () => txAllowed(), txReason: () => audio.hello?.tx?.reason || "" });
+    if (globalThis.RemoteDashboard) globalThis.RemoteDashboard.mount({ doc: document, api, notify });
     measureLatency();
     setInterval(measureLatency, 3000);
     setInterval(watchLink, 1000);

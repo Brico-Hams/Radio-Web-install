@@ -48,6 +48,8 @@ const { selectLan, inSubnet, createAddressLimiter, createConnectionGuard } = req
 const remoteTls = require("./remote-tls.cjs");
 const { createLeaseIssuer } = require("./remote-lease.cjs");
 const { createControlTable } = require("./remote-control.cjs");
+const { createTurns } = require("./remote-turns.cjs");
+const { createMdns } = require("./remote-mdns.cjs");
 const { groupsOf, createGroupTx } = require("./remote-resources.cjs");
 const { txPermit: evaluateTxPermit } = require("./remote-txpermit.cjs");
 const { loadCaps } = require("./remote-hamlib-caps.cjs");
@@ -818,6 +820,22 @@ function createCentral(options = {}) {
     persistState();
   });
 
+  let mdns = null;
+  const turnsFile = path.join(configDir, "turns.json");
+  const turns = createTurns({
+    load() {
+      try { return JSON.parse(fs.readFileSync(turnsFile, "utf8")).reservations; }
+      catch (error) { if (error.code !== "ENOENT") log("El archivo de reservas no es válido: se empieza sin reservas."); return []; }
+    },
+    save(reservations) {
+      fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
+      writeAtomic(turnsFile, `${JSON.stringify({ version: 1, reservations }, null, 2)}\n`, (from, to) => fs.renameSync(from, to));
+    },
+    log: entry => auditLine("turns", entry),
+    radioState: radioId => ({ free: control.holder(radioId) === null, receiving: ["rx", "rx-only"].includes(stateOf(radioId)) })
+  });
+  const TURN_REFUSALS = Object.freeze({ turn: "Hay otro operador con turno en este equipo.", reserved: "El equipo está reservado ahora por otro operador." });
+
   // A kill whose PTT release was not confirmed may leave the radio keyed.
   function blockUnconfirmedKill(radioId) {
     if (!supervised.has(radioId)) return;
@@ -1086,8 +1104,13 @@ function createCentral(options = {}) {
     // A control change in a group that had in-person TX waits for the RX confirmation.
     if (control.holder(radioId)?.clientId !== clientId && localBlocked(radioId)) return { ok: false, reason: "not-controllable" };
     if (control.holder(radioId)?.clientId !== clientId && preflightGate(clientId, radioId, null)) return { ok: false, reason: "preflight" };
+    // The owner's own preflight is not subject to turns or reservations.
+    if (control.holder(radioId)?.clientId !== clientId && preflightClientOf(radioId) !== clientId) {
+      const refusal = turns.refusal(radioId, { clientId, operatorId: store.getClient(clientId)?.operatorId });
+      if (refusal && control.holder(radioId) === null) return { ok: false, reason: refusal };
+    }
     const result = control.claim(clientId, radioId, { stateOf });
-    if (result.ok) { leases.grant(radioId, { clientId, controlGen: result.controlGen }); armIdle(clientId); }
+    if (result.ok) { turns.taken(radioId, clientId); leases.grant(radioId, { clientId, controlGen: result.controlGen }); armIdle(clientId); }
     return result;
   }
 
@@ -1107,6 +1130,8 @@ function createCentral(options = {}) {
   const groupTransmits = members => members.some(transmitting);
 
   const admin = {
+    reservations: () => turns.list(),
+    cancelReservation: (radioId, id) => turns.cancel(radioId, { id }).ok,
     applyRelay: () => applyRelay(),
     relayConnected: () => relayLink?.connected() === true,
     knownMaxPowerW: radioId => knownMaxPowerOf(radioId),
@@ -1948,6 +1973,40 @@ function createCentral(options = {}) {
       return;
     }
 
+    if (url.pathname === "/api/v2/turns") {
+      const me = { clientId, operatorId: who.operatorId };
+      turns.seen(clientId);
+      if (request.method === "POST") {
+        let body = null;
+        try { body = await readJson(request); } catch { /* refused below */ }
+        if (!still()) { expired(); return; }
+        const keys = { join: ["action", "radio"], leave: ["action", "radio"], reserve: ["action", "radio", "start", "end"], cancel: ["action", "radio", "id"] };
+        if (typeof body?.radio !== "string" || !Object.hasOwn(keys, body.action) || !hasExactly(body, keys[body.action])) { send(response, 400, { error: "Turno no válido." }); return; }
+        const granted = stationOf.has(body.radio) ? permissionOf(clientId, body.radio) : null;
+        if (granted?.listen !== true) { send(response, 404, { error: "Equipo no encontrado." }); return; }
+        if (granted.control !== true) { forbid(response); return; }
+        // Turns for the control are for the station's own network; from outside only reservations are taken.
+        if (body.action === "join" && entryOf(request.socket) !== "lan") { send(response, 403, { error: "Los turnos solo se piden desde la red de la estación. Desde fuera puedes reservar." }); return; }
+        if (body.action === "join" && control.holder(body.radio)?.clientId === clientId) { send(response, 409, { error: "Ya tienes el control." }); return; }
+        let result;
+        try { result = body.action === "join" ? turns.join(body.radio, me) : body.action === "leave" ? turns.leave(body.radio, me) : turns[body.action](body.radio, { ...me, id: body.id, start: body.start, end: body.end }); }
+        catch { send(response, 500, { error: "No se ha podido guardar la reserva." }); return; }
+        const errors = { free: "El equipo está libre: puedes tomar el control sin turno.", full: "La cola de turnos está llena.", time: "Reserva entre 10 minutos y 4 horas, como máximo a 14 días.",
+          overlap: "Ese horario ya está reservado.", limit: "Has llegado al máximo de reservas.", unknown: "Reserva no encontrada." };
+        if (result.ok) send(response, 200, result); else send(response, result.reason === "unknown" ? 404 : result.reason === "time" ? 400 : 409, { error: errors[result.reason] });
+        return;
+      }
+      const radios = [];
+      for (const [id, station] of stationOf) {
+        const granted = permissionOf(clientId, id);
+        if (granted?.listen !== true) continue;
+        const holder = control.holder(id);
+        radios.push({ id, station: station.name, state: stateOf(id), transmitting: transmitting(id), holder: holder === null ? null : holder.clientId === clientId ? "me" : "other", control: granted.control === true, ...turns.view(id, me) });
+      }
+      send(response, 200, { lan: entryOf(request.socket) === "lan", radios });
+      return;
+    }
+
     const releaseCurrent = route === "POST /api/v2/control/release" && !url.searchParams.has("radio");
     const heldRadio = releaseCurrent ? control.radioOf(clientId) : null;
     if (releaseCurrent && !heldRadio) {
@@ -2042,7 +2101,8 @@ function createCentral(options = {}) {
         // The scheduled send is an order from the operator: like a command, it takes the control when nobody holds it.
         const ftxGate = preflightGate(clientId, radioId, parsed.mode);
         if (ftxGate) { send(response, 403, { error: ftxGate }); return; }
-        if (control.holder(radioId)?.clientId !== clientId && !claimFor(clientId, radioId).ok) { send(response, 409, { error: "Otro operador tiene el control." }); return; }
+        const taken = control.holder(radioId)?.clientId === clientId ? { ok: true } : claimFor(clientId, radioId);
+        if (!taken.ok) { send(response, 409, { error: TURN_REFUSALS[taken.reason] ?? "Otro operador tiene el control." }); return; }
         const holder = control.holder(radioId);
         if (!txAudio.has(radioId)) { send(response, 403, { error: NO_AUDIO_OUTPUT }); return; }
         if (ftxSessions.has(radioId) || transmitting(radioId)) { send(response, 409, { error: "Ya hay una transmisión en curso o pendiente." }); return; }
@@ -2095,7 +2155,7 @@ function createCentral(options = {}) {
         if (!still()) { expired(); return; }
         if (result.ok) send(response, 200, { ok: true, radio: radioId, controlGen: result.controlGen });
         else if (result.reason === "preflight") send(response, 403, { error: PREFLIGHT_PENDING });
-        else send(response, 409, { error: result.reason === "not-controllable" ? "El equipo no se puede controlar ahora." : "Otro operador tiene el control o ya controlas otro equipo." });
+        else send(response, 409, { error: TURN_REFUSALS[result.reason] ?? (result.reason === "not-controllable" ? "El equipo no se puede controlar ahora." : "Otro operador tiene el control o ya controlas otro equipo.") });
         return;
       }
       case "POST /api/v2/control/release": {
@@ -2173,13 +2233,14 @@ function createCentral(options = {}) {
   }
 
   // One JSON line per settings write attempt; never a secret, token or PIN.
-  function auditSetting(entry) {
+  const auditSetting = entry => auditLine("settings", entry);
+  function auditLine(name, entry) {
     try {
       const dir = path.join(configDir, "audit");
       fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
       const day = new Date().toISOString().slice(0, 10);
-      fs.appendFileSync(path.join(dir, `settings-${day}.jsonl`), `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`, { mode: 0o600 });
-    } catch (error) { log(`Auditoría de ajustes: ${error.message}`); }
+      fs.appendFileSync(path.join(dir, `${name}-${day}.jsonl`), `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`, { mode: 0o600 });
+    } catch (error) { log(`Auditoría (${name}): ${error.message}`); }
   }
 
   // Set power the radio reports: the FTX-1 PC watts, else the Hamlib fraction over the rated watts; null while unknown.
@@ -2210,7 +2271,7 @@ function createCentral(options = {}) {
     if (cls !== "never" && permission?.listen === true && permission.control === true && control.holder(radioId)?.clientId !== clientId) {
       const claimed = claimFor(clientId, radioId);
       if (claimed.reason === "preflight") { audit("refused", { class: cls, reason: "preflight" }); send(response, 403, { error: PREFLIGHT_PENDING }); return; }
-      if (!claimed.ok) { audit("refused", { class: cls, reason: "held" }); send(response, 409, { error: "Otro operador tiene el control." }); return; }
+      if (!claimed.ok) { audit("refused", { class: cls, reason: "held" }); send(response, 409, { error: TURN_REFUSALS[claimed.reason] ?? "Otro operador tiene el control." }); return; }
     }
     const limits = [permission?.maxPowerW, ratedPowerOf(radioId)].filter(Number.isFinite);
     const refusal = radioSettings.settingsRefusal({
@@ -2256,7 +2317,7 @@ function createCentral(options = {}) {
     if (control.holder(radioId)?.clientId !== clientId) {
       const claimed = claimFor(clientId, radioId);
       if (claimed.reason === "preflight") { send(response, 403, { error: PREFLIGHT_PENDING }); return; }
-      if (!claimed.ok) { send(response, 409, { error: "Otro operador tiene el control." }); return; }
+      if (!claimed.ok) { send(response, 409, { error: TURN_REFUSALS[claimed.reason] ?? "Otro operador tiene el control." }); return; }
     }
     const reply = keys ? await keyRadio(clientId, who, radioId, permission, body, request, still) : await call({ route: "POST /api/cmd", body });
     if (still()) send(response, reply.status, reply.body ?? {}); else expired();
@@ -2514,6 +2575,7 @@ function createCentral(options = {}) {
         server.once("error", reject);
         server.listen(options.port ?? CENTRAL_PORT, lan.address, () => { server.off("error", reject); resolve(server.address()); });
       });
+      if (stored.mdns === true) { mdns = createMdns({ ...lan, log }); mdns.start(); }
       timers = [
         setInterval(() => {
           for (const entry of [...streams]) pushState(entry);
@@ -2540,6 +2602,7 @@ function createCentral(options = {}) {
   async function close() {
     if (closing) return;
     closing = true;
+    await mdns?.close();
     for (const timer of timers) clearInterval(timer);
     for (const timer of idleTimers.values()) clearTimeout(timer);
     idleTimers.clear();
