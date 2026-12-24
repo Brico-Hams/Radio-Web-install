@@ -268,8 +268,12 @@ con TX, a 5 W en 7.084 kHz, queda **sin validar**: ver la tabla.
 | Preflight 5 (17:42): voz, FT8 y FT4 | Las tres transmitieron sin cortes (4, 15 y 7 s, a 5 W) y la radio volvió a RX, pero **no vale**: no se leyó ni potencia, ni ROE, ni ALC, y falló la lectura del menú |
 | Causa de las medidas perdidas | Con una respuesta CAT sin leer, Hamlib 4.7.2 entrega todas las siguientes un puesto tarde y no se recupera solo. Reproducido en la FTX-1 (solo lectura). No se sabe qué dejó la primera respuesta sin leer |
 | Corrección | La estación detecta la respuesta que no toca: en RX vacía la cola (2,2 s) y en TX repite la pregunta (0,15 s con dos de retraso). Comprobado en la radio en RX; en TX, solo simulado |
-| Protección nueva | TX remota sin lectura de ROE durante 3 s: se corta. Un preflight sin ninguna lectura de ROE suspende. **Falta repetir el preflight** |
-| ROE 255 | Sin aclarar. La traza anota ahora también el aviso Hi-SWR de la propia radio |
+| Protección nueva | TX remota sin lectura de ROE durante 3 s: se corta. Un preflight sin ninguna lectura de ROE suspende. Repetido en el preflight 6 |
+| Preflight 6 (18:30): RX, audio, 20 menús leídos y uno escrito y restaurado | OK |
+| Preflight 6: voz | **Fallo.** PO bruto 56 y 47, ROE 255 y ALC 138 y 133. El aviso Hi-SWR **de la propia radio** estaba activo en las dos lecturas. Cortado a los 2 s; vuelta a RX en 0,45 s |
+| Preflight 6: FT8 y FT4 | No se probaron, por el fallo anterior |
+| ROE 255 | No es un error de lectura nuestro: lo confirma la radio con otro indicador. Apunta a la antena (ATAS) o su línea; falta repetir con la ATAS sintonizada o con carga ficticia |
+| Desfase de respuestas CAT | Volvió a ocurrir solo en RX (`AC` recibió `RL000`). La estación se resincronizó y las lecturas siguientes fueron correctas |
 | Voz de los dos primeros preflights | Sin confirmar: esa versión no contaba las lecturas de 255 |
 | Pérdida de Wi-Fi y desconexión del USB | Pendiente |
 | Preflight con transmisión | Pendiente |
