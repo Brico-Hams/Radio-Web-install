@@ -154,7 +154,15 @@ function exerciseAdmin() {
       bauds: [115200], connections: [{ id: "qmx", profile: "qmx", path: "COM7", baud: 115200 }]
     },
     "/api/admin/enrollments": { pending: [] },
-    "/api/admin/radios": { radios: [{ id: "qmx", state: "rx" }] },
+    "/api/admin/live": {
+      running: true, https: true, relay: { configured: false, connected: false },
+      radios: [{ id: "qmx", state: "tx", transmitting: true, blocked: false, freq: 14074000, mode: "USB", smeter: null, powerW: 5, swr: 3.4, swrInfinite: false,
+        alc: null, setPowerW: 5, ratedPowerW: 5, swrTrip: false, tuning: false, inUse: true, operator: "EA5TEST", preflightStep: null, txEnabled: true }]
+    },
+    "/api/admin/radios/tx": { radios: [] },
+    "/api/admin/reservations": { reservations: [] },
+    "/api/admin/relay": { configured: false, address: null, connected: false },
+    "/api/admin/preflight?radioId=qmx": { status: { state: "legacy", modes: [] }, state: { running: false, supported: ["voice"] }, reports: [] },
     "/api/admin/radio-audio-devices": { inputs: ["USB Audio CODEC"] }
   };
   window.fetch = async (route, options) => {
@@ -201,6 +209,15 @@ function exerciseAdmin() {
       foxUrl.value = "javascript:void(0)";
       foxUrl.dispatchEvent(new Event("input"));
       if (!foxLink.hidden || foxLink.hasAttribute("href")) throw new Error("Se acepta una URL FoxSDR incorrecta");
+      const rig = el("live-radios");
+      await until(() => rig.textContent.includes("14.074") && rig.textContent.includes("En transmisión"), "No aparece el estado en directo");
+      if (!rig.textContent.includes("3,4") || !rig.textContent.includes("EA5TEST") || !rig.querySelector(".rig-meter.alarm")) throw new Error("No se ven la ROE ni el operador");
+      const show = async view => {
+        location.hash = `#view-${view}`;
+        await until(() => !el(`view-${view}`).hidden && el("view-status").hidden, `No se abre ${view}`);
+        if (document.documentElement.scrollWidth > innerWidth) throw new Error(`Hay desplazamiento horizontal en ${view}`);
+      };
+      for (const view of ["settings", "access", "operators"]) await show(view);
       el("invite-go").click();
       await until(() => el("invite-link").textContent === "radicodex-test-invite", "No aparece la invitacion");
       if (!el("invite-go").disabled) throw new Error("Se permite duplicar la invitacion");
@@ -220,10 +237,13 @@ function exerciseAdmin() {
       await until(() => el("https-url").value === publication.url && !el("https-check").hidden, "No se muestra la URL HTTPS");
       el("https-check").click();
       await until(() => el("https-state").textContent.includes("TLSv1.3"), "No se muestra el resultado HTTPS");
+      await show("radios");
       el("radios").querySelector("button").click();
+      el("tab-test").click();
+      if (el("panel-test").hidden || !el("panel-connection").hidden || !el("pf-mode-voice-qmx")) throw new Error("No se abre la prueba de la radio");
+      el("tab-connection").click();
       if (el("radio-port").value !== "COM7" || !el("radio-lan-fields").hidden) throw new Error("USB no se restauró");
-      el("radio-refresh-state").click();
-      await until(() => el("radios").textContent.includes("CAT en recepción"), "No aparece el estado CAT");
+      await until(() => el("radios").textContent.includes("En transmisión"), "No aparece el estado de la radio en la lista");
       el("radio-detect-audio").click();
       await until(() => el("radio-audio-devices").options.length === 1, "No aparecen las entradas de audio");
       el("radio-audio").value = el("radio-audio-devices").options[0].value;

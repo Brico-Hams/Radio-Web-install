@@ -377,7 +377,7 @@ node scripts/import-local-hamlib-radios.cjs</code></pre>
 <h3 id="activar-la-tx-en-una-radio-paso-a-paso">Activar la TX en una radio (paso a paso)</h3>
 <ol>
 <li>En el PC de la estación, abre el panel de administración local (<code>http://127.0.0.1:8789</code>) y entra con tu PIN de administrador. La sesión caduca a los 10 minutos sin actividad (se renueva al usar el panel) y, en total, a los 60 minutos; después hay que volver a entrar.</li>
-<li>En la lista de radios, localiza la sección <strong>Transmisión</strong> de la radio.</li>
+<li>En <strong>Radios</strong>, elige la radio y abre la pestaña <strong>Transmisión</strong>. La página <strong>Estado</strong> muestra en directo la frecuencia, el modo, si transmite, la potencia, la ROE y quién usa cada radio.</li>
 <li>Indica la <strong>Potencia nominal (W)</strong> (de 1 a 10000). Es la potencia máxima real de la radio, no la que quieras permitir a cada operador.</li>
 <li>Marca las confirmaciones que te correspondan (ver la tabla siguiente). Nunca vienen marcadas: hay que marcarlas en cada activación.</li>
 <li>Pulsa <strong>Activar TX</strong>. La sección pasa a «TX activada.» y muestra quién transmite en cada momento.</li>
@@ -455,7 +455,7 @@ node scripts/import-local-hamlib-radios.cjs</code></pre>
 <h2 id="publicar-la-estacion-por-https-en-la-lan">Publicar la estación por HTTPS en la LAN</h2>
 <ol>
 <li>Configura la estación para la red local y activa el modo multioperador.</li>
-<li>Desde el ordenador del agente, abre el panel de administración y elige <strong>Publicación HTTPS → Publicar en la red local</strong>. Si la estación ya está activa, el panel muestra su URL y la huella SHA-256 de su clave.</li>
+<li>Desde el ordenador del agente, abre el panel de administración y elige <strong>Red y acceso → Publicación HTTPS → Publicar en la red local</strong>. Si la estación ya está activa, el panel muestra su URL y la huella SHA-256 de su clave.</li>
 <li>Pulsa <strong>Verificar conexión HTTPS</strong>. El panel abre una conexión al agente, comprueba la huella y muestra la versión TLS y la fecha de caducidad del certificado servido.</li>
 <li>Crea una invitación en <strong>Invitaciones</strong>. El operador pega el enlace en <strong>Estaciones remotas guardadas → Añadir una estación</strong>, o importa el QR en Android. Confirma su número de alta desde <strong>Invitaciones</strong>.</li>
 </ol>
@@ -472,7 +472,7 @@ node scripts/import-local-hamlib-radios.cjs</code></pre>
 <p>En las visitas siguientes el navegador entra solo. <strong>Olvidar este navegador</strong> borra la clave guardada y obliga a un alta nueva. El administrador revoca un navegador como cualquier otro cliente.</p>
 <p>Fuera de casa, publica la estación con un certificado real. Un navegador no puede fijar el certificado como la app, así que acepta el aviso solo en una red de confianza.</p>
 <h2 id="preflight-de-cada-radio-titular-presente">Preflight de cada radio (titular presente)</h2>
-<p>Antes de ofrecer una radio en remoto, su titular la prueba entera desde el panel local (<code>http://127.0.0.1:8789</code>), en la tarjeta <strong>Preflight</strong> de cada radio. La prueba pasa por el mismo camino que usan los operadores remotos (permiso, banda, potencia, PTT y confirmación de RX), así que valida lo que luego se usará.</p>
+<p>Antes de ofrecer una radio en remoto, su titular la prueba entera desde el panel local (<code>http://127.0.0.1:8789</code>), en <strong>Radios</strong>, pestaña <strong>Prueba completa</strong> de cada radio. La prueba pasa por el mismo camino que usan los operadores remotos (permiso, banda, potencia, PTT y confirmación de RX), así que valida lo que luego se usará.</p>
 <ol>
 <li>Activa antes la TX de la radio (sección <strong>Transmisión</strong>).</li>
 <li>Conecta una carga ficticia o una antena adecuada y ajusta la potencia <strong>en la propia radio</strong>: el preflight solo lee la potencia, nunca la cambia.</li>

@@ -21,6 +21,9 @@ class El {
     this.options = [{}, {}, {}];
     this.selectedOptions = [];
     this._text = "";
+    this.style = {};
+    const classes = new Set();
+    this.classList = { toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)), contains: name => classes.has(name) };
   }
   get textContent() { return this._text + this.children.map(child => (typeof child === "string" ? child : child.textContent)).join(""); }
   set textContent(value) { this._text = String(value); this.children = []; }
@@ -71,7 +74,7 @@ async function boot(handlers) {
   vm.runInContext(source, context);
   document.start();
   await flush();
-  return { document, calls, clock, ids, all, intervals, interval: delay => intervals.find(item => item.delay === delay).fn };
+  return { document, calls, clock, ids, all, intervals, byName: name => all.find(node => node.attrs["aria-label"] === name), interval: delay => intervals.find(item => item.delay === delay).fn };
 }
 
 const STATE = { pinSet: true, loggedIn: true, v2: true, csrf: "csrf" };
@@ -245,4 +248,27 @@ test("a preflight start without both declarations names the missing one and send
   await start.click();
   await flush();
   assert.equal(starts(), 1);
+});
+
+test("the live page shows a transmission with its SWR and clears every reading when the station stops answering", async () => {
+  const radio = { id: "main", stationId: "sta_1", state: "tx", transmitting: true, blocked: false, freq: 7084000, mode: "PKTUSB", smeter: null, powerW: 4.7, swr: null,
+    swrInfinite: true, alc: null, setPowerW: 5, ratedPowerW: 10, swrTrip: false, tuning: false, inUse: true, operator: "EA5TEST", preflightStep: null, txEnabled: true };
+  let live = async () => [200, { running: true, https: true, relay: { configured: false, connected: false }, clients: 1, radios: [radio] }];
+  const page = await boot(pageHandlers([txEntry("main"), txEntry("second")], {
+    "GET /api/admin/radio-config": async () => [200, { profiles: [{ id: "yaesu-ftx-1", maker: "Yaesu", model: "FTX-1", usb: true }], bauds: [], connections: [{ id: "main", profile: "yaesu-ftx-1", path: "COM7" }] }],
+    "GET /api/admin/preflight?radioId=main": async () => [200, { status: { state: "legacy", modes: [] }, state: { running: false, supported: [] }, reports: [] }],
+    "GET /api/admin/preflight?radioId=second": async () => [200, { status: { state: "legacy", modes: [] }, state: { running: false, supported: [] }, reports: [] }],
+    "GET /api/admin/reservations": async () => [200, { reservations: [] }],
+    "GET /api/admin/relay": async () => [200, { configured: false }],
+    "GET /api/admin/live": () => live()
+  }));
+  const fronts = page.ids.get("live-radios");
+  for (const text of ["Yaesu FTX-1", "En transmisión", "7.084", "4,7 W", "Muy alta", "EA5TEST"]) assert.ok(fronts.textContent.includes(text), text);
+  assert.ok(fronts.textContent.includes("Falta indicar el modelo y el puerto de esta radio."), "a radio without a connection says what is missing");
+  live = async () => [500, {}];
+  await page.byName("Configurar main").click();
+  await flush();
+  assert.ok(fronts.textContent.includes("Sin datos en directo."));
+  assert.equal(fronts.textContent.includes("7.084"), false, "no old frequency is shown as a live one");
+  assert.equal(page.ids.get("station-services").textContent, "Sin datos de la estación");
 });

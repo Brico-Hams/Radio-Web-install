@@ -20,7 +20,12 @@
   let radioProfiles = [];
   let accessoryDevices = [];
   let savedAccessories = null;
-  const radioStateLabels = { rx: "CAT en recepción", tx: "En transmisión", offline: "Sin conexión", blocked: "Bloqueada", unknown: "Estado sin confirmar" };
+  const radioStateLabels = { rx: "En recepción", "rx-only": "En recepción", tx: "En transmisión", offline: "Sin conexión", blocked: "Bloqueada", unknown: "Estado sin confirmar" };
+  let connections = new Map();
+  let currentRadio = "";
+  let currentTab = "connection";
+  let multiOperator = false;
+  const radioPanels = new Map();
 
   // Fixed Spanish texts (translated by ui-i18n.js); the server's own messages are never shown.
   const ERRORS = {
@@ -131,6 +136,207 @@
 
   function take(id) { const value = $(id).value; $(id).value = ""; return value; }
 
+  // One view at a time, named in the address so the browser's back button and a bookmark work.
+  const VIEWS = ["status", "radios", "operators", "access", "settings"];
+  function showView() {
+    const wanted = String(location.hash || "").replace("#view-", "");
+    const view = !multiOperator ? "settings" : VIEWS.includes(wanted) ? wanted : "status";
+    for (const name of VIEWS) {
+      $(`view-${name}`).hidden = name !== view;
+      if (name === view) $(`nav-${name}`).setAttribute("aria-current", "page");
+      else $(`nav-${name}`).removeAttribute("aria-current");
+    }
+  }
+
+  // The three steps of a radio. Without a saved connection there is nothing to transmit with or to test.
+  const TABS = ["connection", "tx", "test"];
+  function showTab(name) {
+    const configured = connections.has(currentRadio);
+    currentTab = configured ? name : "connection";
+    for (const tab of TABS) {
+      const node = $(`tab-${tab}`);
+      const selected = tab === currentTab;
+      node.setAttribute("aria-selected", String(selected));
+      node.tabIndex = selected ? 0 : -1;
+      node.disabled = tab !== "connection" && !configured;
+      $(`panel-${tab}`).hidden = !selected;
+    }
+    $("radio-tabs-note").hidden = configured;
+  }
+
+  function syncRadioDetail() {
+    if (editingRadio && !radioPanels.has(currentRadio)) { editingRadio = false; currentRadio = ""; $("radio-detail").hidden = true; }
+    for (const [id, panels] of radioPanels) {
+      for (const node of [panels.tx, panels.test]) node.hidden = id !== currentRadio;
+      if (id === currentRadio) panels.pick.setAttribute("aria-current", "true"); else panels.pick.removeAttribute("aria-current");
+    }
+    $("radio-live").replaceChildren();
+    detailRig = null;
+    if (connections.has(currentRadio)) { detailRig = rigPanel(currentRadio, radioName(currentRadio)); $("radio-live").append(detailRig.node); }
+    showTab(currentTab);
+  }
+
+  function radioName(radioId) {
+    const profile = radioProfiles.find(entry => entry.id === connections.get(radioId)?.profile);
+    return profile ? `${profile.maker} ${profile.model}` : radioId;
+  }
+
+  // The front of a radio: what it reports now. Read only; the page has no radio control.
+  const rigs = new Map();
+  let detailRig = null;
+  const lastTx = new Map();
+  const sText = db => (db > 0 ? `S9 +${Math.round(db)} dB` : `S${Math.max(0, Math.round((db + 54) / 6))}`);
+  const decimal = value => value.toLocaleString("es-ES", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const watts = value => `${value < 10 ? decimal(value) : Math.round(value)} W`;
+  const swrText = data => (data.swrInfinite ? "Muy alta" : decimal(data.swr));
+  function rigPanel(radioId, title, actions = []) {
+    const shown = new Map();
+    // Written only when it changes: a translated text must not be written again every second.
+    const put = (node, text) => { if (shown.get(node) !== text) { shown.set(node, text); node.textContent = text; } };
+    const node = el("article", undefined, { class: "rig-front", "aria-label": title });
+    const head = el("div", undefined, { class: "rig-front-head" });
+    const state = el("span", "Estado sin confirmar", { class: "rig-lamp" });
+    head.append(el("h3", title, { translate: "no" }), state);
+    const screen = el("div", undefined, { class: "rig-screen" });
+    const freq = el("p", undefined, { class: "rig-freq", translate: "no" });
+    const main = el("span", "–");
+    const hz = el("small", "");
+    const mode = el("span", "", { class: "rig-mode" });
+    freq.append(main, hz, mode);
+    screen.append(freq);
+    const meters = {};
+    for (const [key, label] of [["signal", "Señal"], ["power", "Potencia"], ["swr", "ROE"]]) {
+      const row = el("div", undefined, { class: "rig-meter" });
+      const bar = el("span", undefined, { class: "rig-bar", role: "meter", "aria-label": label, "aria-valuemin": "0", "aria-valuemax": "100" });
+      const fill = el("span");
+      const value = el("span", "–", { class: "rig-value" });
+      bar.append(fill);
+      row.append(el("span", label), bar, value);
+      screen.append(row);
+      meters[key] = (percent, text, alarm = false) => {
+        const width = percent === null ? 0 : Math.max(0, Math.min(100, Math.round(percent)));
+        fill.style.width = `${width}%`;
+        bar.setAttribute("aria-valuenow", String(width));
+        bar.setAttribute("aria-valuetext", text);
+        row.classList.toggle("alarm", alarm);
+        put(value, text);
+      };
+    }
+    const note = el("p", "", { class: "rig-note", role: "status" });
+    note.hidden = true;
+    const facts = el("dl", undefined, { class: "rig-facts" });
+    const fact = label => {
+      const value = el("dd", "–");
+      const row = el("div");
+      row.append(el("dt", label), value);
+      facts.append(row);
+      return value;
+    };
+    const setPower = fact("Potencia ajustada");
+    const tx = fact("Transmisión remota");
+    const user = fact("En uso por");
+    const last = fact("Última transmisión");
+    node.append(head, screen, note, facts);
+    if (actions.length) {
+      const row = el("div", undefined, { class: "admin-radio-actions" });
+      row.append(...actions);
+      node.append(row);
+    }
+    // `data` is null when the running station does not know the radio or the live reading is lost.
+    function update(data, reason) {
+      const word = data?.blocked ? "blocked" : data?.transmitting ? "tx" : data?.state ?? "unknown";
+      node.setAttribute("data-state", word);
+      node.classList.toggle("unset", !connections.has(radioId));
+      put(state, !connections.has(radioId) ? "Sin configurar" : data?.tuning ? "Sintonizando" : radioStateLabels[word] || radioStateLabels.unknown);
+      const known = Number.isFinite(data?.freq);
+      const digits = known ? String(Math.round(data.freq)).padStart(7, "0") : "";
+      put(main, known ? `${digits.slice(0, -6)}.${digits.slice(-6, -3)}` : "–");
+      put(hz, known ? `.${digits.slice(-3)}` : "");
+      put(mode, data?.mode ?? "");
+      const keyed = data?.transmitting === true;
+      meters.signal(Number.isFinite(data?.smeter) && !keyed ? ((data.smeter + 54) / 114) * 100 : null, Number.isFinite(data?.smeter) && !keyed ? sText(data.smeter) : "–");
+      const scale = data?.ratedPowerW || 100;
+      meters.power(keyed && data.powerW !== null ? (data.powerW / scale) * 100 : null, keyed && data.powerW !== null ? watts(data.powerW) : "–");
+      const measured = keyed && (data.swrInfinite || data.swr !== null);
+      meters.swr(measured ? (data.swrInfinite ? 100 : ((data.swr - 1) / 2) * 100) : null, measured ? swrText(data) : "–", measured && (data.swrInfinite || data.swr > 2));
+      if (keyed && (data.powerW !== null || measured)) lastTx.set(radioId, { ...data, at: Date.now() });
+      put(setPower, Number.isFinite(data?.setPowerW) ? watts(data.setPowerW) : "–");
+      put(tx, !data ? "–" : data.txEnabled ? "Activada" : "Desactivada");
+      put(user, !data ? "–" : data.preflightStep ? "Prueba en marcha" : data.inUse ? data.operator ?? "Un operador" : "Nadie");
+      const old = lastTx.get(radioId);
+      put(last, !old ? "–" : [new Date(old.at).toLocaleTimeString(), old.powerW !== null ? watts(old.powerW) : null, old.swrInfinite ? "ROE > 25" : old.swr !== null ? `ROE ${decimal(old.swr)}` : null].filter(Boolean).join(", "));
+      const text = reason ?? (data.blocked ? "Comprueba que la radio está en recepción y desbloquéala en Radios, Transmisión."
+        : data.swrTrip ? "ROE demasiado alta: la transmisión se ha cortado. Revisa la antena antes de volver a transmitir."
+          : data.state === "offline" ? "La radio no responde. Comprueba que está encendida, el cable y el puerto."
+            : data.state === "unknown" ? "Esperando a que la radio confirme que está en recepción." : "");
+      put(note, text);
+      note.hidden = !text;
+    }
+    return { node, update };
+  }
+
+  function renderRigs(stations) {
+    rigs.clear();
+    const nodes = stations.flatMap(station => station.radios).map(radioId => {
+      const open = el("button", connections.has(radioId) ? "Ajustes de la radio" : "Configurar conexión", { type: "button" });
+      open.addEventListener("click", () => {
+        location.hash = "#view-radios";
+        showView();
+        openRadio(radioId);
+      });
+      const rig = rigPanel(radioId, radioName(radioId), [open]);
+      rigs.set(radioId, rig);
+      return rig.node;
+    });
+    $("live-radios").replaceChildren(...nodes);
+    if (!nodes.length) {
+      const add = el("button", "Añadir radio", { type: "button", class: "primary" });
+      add.addEventListener("click", () => { location.hash = "#view-radios"; showView(); selectRadio("", "", null); });
+      $("live-radios").append(el("p", "Todavía no hay ninguna radio en esta estación."), add);
+    }
+  }
+
+  let servicesShown = "";
+  let liveNote = "";
+  function renderServices(live) {
+    const items = !live ? [["bad", "Sin datos de la estación"]] : [
+      live.running ? ["ok", "Estación en marcha"] : ["bad", "Estación detenida"],
+      live.https ? ["ok", "Red local abierta"] : ["off", "Red local cerrada"],
+      !live.relay.configured ? ["off", "Sin relé"] : live.relay.connected ? ["ok", "Relé conectado"] : ["bad", "Relé sin conexión"]
+    ];
+    const key = JSON.stringify(items);
+    if (key === servicesShown) return;
+    servicesShown = key;
+    $("station-services").replaceChildren(...items.map(([level, text]) => el("li", text, { class: `service-${level}` })));
+  }
+
+  // Reads the live state. A background request: it never renews the session.
+  async function liveTick() {
+    if ($("admin-panel").hidden || document.hidden || pollStopped || !multiOperator) return;
+    let live = null;
+    try { live = await api("GET", "/api/admin/live"); } catch (error) {
+      if (error.code === "ADMIN_SESSION") { await sessionGone(); return; }
+    }
+    renderServices(live);
+    const note = live ? "Se actualiza cada segundo." : "No llegan datos de la estación. Se vuelve a intentar cada segundo.";
+    if (liveNote !== note) { liveNote = note; $("live-note").textContent = note; }
+    const states = new Map((live?.radios ?? []).map(radio => [radio.id, radio]));
+    const paint = (rig, radioId) => {
+      const data = states.get(radioId);
+      const configured = connections.has(radioId);
+      rig.update(configured ? data ?? null : null, !live ? "Sin datos en directo." : !configured ? "Falta indicar el modelo y el puerto de esta radio."
+        : data ? undefined : "Reinicia el agente para empezar a usar esta radio.");
+    };
+    for (const [radioId, rig] of rigs) paint(rig, radioId);
+    if (detailRig) paint(detailRig, currentRadio);
+    for (const [radioId, panels] of radioPanels) {
+      const data = states.get(radioId);
+      const word = !connections.has(radioId) ? "Sin configurar" : !data ? "Pendiente de aplicar"
+        : radioStateLabels[data.blocked ? "blocked" : data.transmitting ? "tx" : data.state] || radioStateLabels.unknown;
+      if (panels.word !== word) { panels.word = word; panels.badge.textContent = word; }
+    }
+  }
+
   // Statuses shown as words, in the page language.
   const STATUS = { active: "activo", suspended: "suspendido", revoked: "anulado" };
 
@@ -148,8 +354,10 @@
         item.append(button("Anular", async () => { await api("POST", "/api/admin/operators/revoke", { operatorId: operator.id }); await refresh(); }));
         for (const station of access.stations) {
           const current = (operator.permissions ?? []).find(permission => permission.stationId === station.id) ?? {};
-          const group = el("fieldset", undefined, { class: "admin-radio-roles" });
-          group.append(el("legend", station.name || station.id));
+          const group = el("details", undefined, { class: "admin-radio-roles station-more" });
+          const summary = el("summary");
+          summary.append(el("span", "Permisos en"), " ", el("span", station.name || station.id, { translate: "no" }));
+          group.append(summary);
           const roles = station.radios.map(radio => {
             const id = `role-${operator.id}-${station.id}-${radio}`;
             const selectRole = el("select", undefined, { id });
@@ -214,6 +422,8 @@
     baudSelect.value = baudValue;
     renderRadioModels($("radio-profile").value);
     const txByRadio = new Map((await api("GET", "/api/admin/radios/tx")).radios.map(entry => [entry.radioId, entry]));
+    connections = new Map(config.connections.map(entry => [entry.id, entry]));
+    radioPanels.clear();
     const radios = $("radios");
     const stationSelect = $("radio-station");
     const chosen = stationSelect.value;
@@ -224,19 +434,26 @@
         const connection = config.connections.find(entry => entry.id === radioId);
         const profile = radioProfiles.find(entry => entry.id === connection?.profile);
         const row = el("li");
-        const description = el("div", undefined, { class: "admin-radio-description" });
+        const description = el("button", undefined, { type: "button", class: "admin-radio-description", "aria-label": "Configurar " + radioId });
         const endpoint = connection?.external ? "Puente CAT " + connection.external : connection?.path;
-        description.append(el("strong", radioId, { translate: "no" }),
-          el("span", [profile && profile.maker + " " + profile.model, endpoint || "Pendiente de configurar"].filter(Boolean).join(" · ")));
-        const state = el("span", "", { class: "admin-badge", "data-radio-state": radioId });
-        state.hidden = true;
-        const edit = el("button", "Configurar", { type: "button", "aria-label": "Configurar " + radioId });
-        edit.addEventListener("click", () => selectRadio(station.id, radioId, connection));
-        row.append(description, state, edit, txPanel(station.id, radioId, txByRadio.get(radioId)), preflightPanel(radioId));
+        description.append(el("strong", profile ? `${profile.maker} ${profile.model}` : radioId, { translate: "no" }),
+          el("span", endpoint ? `${radioId}, ${endpoint}` : "Falta la conexión"));
+        const badge = el("span", "", { class: "admin-badge" });
+        description.addEventListener("click", () => selectRadio(station.id, radioId, connection));
+        row.append(description, badge);
         radios.append(row);
+        const entry = txByRadio.get(radioId);
+        radioPanels.set(radioId, {
+          stationId: station.id, pick: description, badge, word: "",
+          tx: txPanel(station.id, radioId, entry), test: preflightPanel(radioId, entry?.tx.enabled === true)
+        });
       }
       stationSelect.append(el("option", station.name, { value: station.id, translate: "no" }));
     }
+    $("panel-tx").replaceChildren(...[...radioPanels.values()].map(panels => panels.tx));
+    $("panel-test").replaceChildren(...[...radioPanels.values()].map(panels => panels.test));
+    renderRigs(access.stations);
+    syncRadioDetail();
     if (chosen && access.stations.some(station => station.id === chosen)) stationSelect.value = chosen;
     stationSelect.hidden = $("radio-station-label").hidden = access.stations.length < 2;
     const clients = $("clients");
@@ -258,6 +475,7 @@
       return item;
     }));
     renderPending((await api("GET", "/api/admin/enrollments")).pending);
+    void liveTick();
   }
 
   function showTransmitting(node, transmitting) {
@@ -269,10 +487,11 @@
 
   // The «Transmisión» section of a radio. Confirmations are never prefilled: each activation needs them ticked again.
   function txPanel(stationId, radioId, entry) {
+    const wrapper = el("div", undefined, { class: "station-steps" });
     const panel = el("fieldset", undefined, { class: "admin-radio-roles" });
-    panel.append(el("legend", "Transmisión"));
+    panel.append(el("legend", "Transmisión remota"));
     const enabled = entry?.tx.enabled === true;
-    panel.append(el("p", enabled ? "TX activada." : "TX desactivada.", { "data-tx-state": radioId }));
+    panel.append(el("p", enabled ? "TX activada." : "TX desactivada.", { "data-tx-state": radioId, class: enabled ? "station-flag on" : "station-flag" }));
     const now = el("p", undefined, { role: "status", "data-tx-now": radioId });
     showTransmitting(now, entry?.transmitting);
     panel.append(now);
@@ -297,13 +516,14 @@
     const alert = el("p", undefined, { role: "alert", "data-radio-alert": radioId });
     alert.hidden = true;
     const actions = el("div", undefined, { class: "admin-radio-actions" });
-    actions.append(
-      button("Activar TX", async () => {
+    const enable = button("Activar TX", async () => {
         const confirmations = Object.fromEntries(Object.entries(boxes).map(([key, box]) => [key, box.checked]));
         await api("POST", "/api/admin/radios/tx", { stationId, radioId, enabled: true, ratedPowerW: Number(power.value), confirmations });
         await refresh();
         status("TX activada.");
-      }, undefined, alert),
+      }, undefined, alert);
+    if (!enabled) enable.setAttribute("class", "primary");
+    actions.append(enable,
       button("Desactivar TX", async () => {
         await api("POST", "/api/admin/radios/tx", { stationId, radioId, enabled: false });
         await refresh();
@@ -317,8 +537,10 @@
     unlock.setAttribute("data-unlock", radioId);
     unlock.hidden = entry?.blocked !== true;
     actions.append(unlock);
-    panel.append(actions);
+    panel.append(alert, actions);
 
+    const shared = el("fieldset", undefined, { class: "admin-radio-roles" });
+    shared.append(el("legend", "Antena y amplificador compartidos"));
     const resourcesId = `tx-resources-${radioId}`;
     const resources = el("input", undefined, { type: "text", id: resourcesId, maxlength: "600", autocomplete: "off", spellcheck: "false" });
     resources.value = (entry?.resources ?? []).join(", ");
@@ -328,14 +550,15 @@
     resourcesRow.append(el("label", "Recursos compartidos (antena, amplificador; separados por comas)", { for: resourcesId }), resources);
     const isolatedLabel = el("label");
     isolatedLabel.append(isolated, " ", "Radio aislada: no comparte nada con otras radios");
-    panel.append(resourcesRow, isolatedLabel, button("Guardar recursos", async () => {
+    shared.append(resourcesRow, isolatedLabel, button("Guardar recursos", async () => {
       const names = resources.value.split(",").map(name => name.trim()).filter(Boolean);
       // Without names and not isolated the radio shares with everyone, which the store stores as null.
       await api("POST", "/api/admin/radios/resources", { radioId, resources: names.length || isolated.checked ? names : null, isolated: isolated.checked });
       await refresh();
       status("Recursos guardados. La TX de las radios cuyo grupo ha cambiado queda desactivada: confírmala de nuevo.");
-    }, undefined, alert), alert);
-    return panel;
+    }, undefined, alert));
+    wrapper.append(panel, shared);
+    return wrapper;
   }
 
   // The «Preflight» of a radio: RX and every TX mode tested through the remote path, with the owner present. Both
@@ -346,10 +569,14 @@
   };
   const PREFLIGHT_MODES = { voice: "Voz (tono 1 kHz, 3 s)", cw: "CW (TEST)", ft8: "FT8 (DE indicativo)", ft4: "FT4 (DE indicativo)" };
   const OUTCOMES = { complete: "completo", failed: "con fallos", cancelled: "cancelado", interrupted: "interrumpido" };
-  function preflightPanel(radioId) {
-    const panel = el("fieldset", undefined, { class: "admin-radio-roles" });
-    panel.append(el("legend", "Preflight"));
-    const state = el("p", "Cargando…", { role: "status" });
+  function preflightPanel(radioId, txEnabled) {
+    const panel = el("div", undefined, { class: "station-steps" });
+    const step = (title, ...nodes) => {
+      const group = el("fieldset", undefined, { class: "admin-radio-roles" });
+      group.append(el("legend", title), ...nodes);
+      return group;
+    };
+    const state = el("p", "Cargando…", { role: "status", class: "station-flag" });
     const progress = el("p", undefined, { role: "status", "aria-live": "polite" });
     const alert = el("p", undefined, { role: "alert" });
     alert.hidden = true;
@@ -366,7 +593,7 @@
     swr.input.value = "2";
     const call = field("Indicativo del titular (para FT8/FT4)", { name: "call", type: "text", maxlength: "12", autocomplete: "off", spellcheck: "false" });
     const modes = {};
-    const modeRow = el("div");
+    const modeRow = el("div", undefined, { class: "station-choices" });
     for (const [mode, text] of Object.entries(PREFLIGHT_MODES)) {
       modes[mode] = el("input", undefined, { type: "checkbox", id: `pf-mode-${mode}-${radioId}` });
       const label = el("label");
@@ -374,11 +601,12 @@
       modeRow.append(label);
     }
     const marks = {};
+    const markRow = el("div", undefined, { class: "station-choices" });
     for (const [key, text] of [["ownerPresent", "Estoy delante de la estación."], ["dummyLoad", "Hay una carga ficticia o una antena adecuada conectada a esta radio."]]) {
       marks[key] = el("input", undefined, { type: "checkbox", id: `pf-${key}-${radioId}` });
       const label = el("label");
       label.append(marks[key], " ", text);
-      modeRow.append(label);
+      markRow.append(label);
     }
     const reports = el("ul");
     // Opt-in sharing: nothing leaves this PC unless the owner ticks this, presses Compartir and then sends the mail themselves.
@@ -403,6 +631,7 @@
       status("Preflight en marcha.");
       await load();
     }, "Iniciar preflight de " + radioId, alert);
+    start.setAttribute("class", "primary");
     const stop = button("Parar", async () => { await api("POST", "/api/admin/preflight/stop", { radioId }); await load(); }, "Parar preflight de " + radioId, alert);
     let timer = null;
     async function load() {
@@ -421,7 +650,8 @@
       reports.replaceChildren();
       for (const report of view.reports) {
         const item = el("li");
-        item.append(el("span", `${report.startedAt} · ${OUTCOMES[report.outcome] ?? report.outcome}`, { translate: "no" }));
+        item.append(el("span", new Date(report.startedAt).toLocaleString(), { translate: "no" }), " ",
+          el("span", OUTCOMES[report.outcome] ?? report.outcome, { class: "admin-badge" }));
         const base = `/api/admin/preflight/export?radioId=${encodeURIComponent(radioId)}&reportId=${encodeURIComponent(report.id)}`;
         item.append(" ", el("a", "JSON", { href: base + "&format=json", download: "" }), " ", el("a", "Markdown", { href: base + "&format=md", download: "" }));
         const share = button("Compartir", async () => {
@@ -458,11 +688,14 @@
       }
       if (view.state.running) timer = setTimeout(quietLoad, 1000);
     }
+    const needsTx = el("p", "Activa antes la TX en la pestaña Transmisión.", { class: "station-flag" });
+    needsTx.hidden = txEnabled;
     panel.append(state, el("p", "Prueba la recepción y cada modo de TX por el mismo camino que los operadores remotos. La potencia solo se lee: nunca se cambia desde aquí."),
-      freq.row, limit.row, swr.row, call.row, modeRow, progress, alert);
+      needsTx, step("1. Qué modos se prueban", modeRow), step("2. Frecuencia y límites", freq.row, limit.row, swr.row, call.row),
+      step("3. Confirma antes de transmitir", markRow), progress, alert);
     const actions = el("div", undefined, { class: "admin-radio-actions" });
     actions.append(start, stop);
-    panel.append(actions, el("h4", "Informes (solo en este PC)"), consentRow, reports);
+    panel.append(actions, step("Informes (solo en este PC)", reports, consentRow));
     // Background refreshes never clear the page's status line, unlike a button press.
     function quietLoad() { load().catch(error => showAlert(alert, error.message)); }
     quietLoad();
@@ -574,6 +807,10 @@
     }
     $("admin-audit-warning").hidden = !state.auditFailed;
     $("admin-navigation").hidden = !state.v2;
+    multiOperator = state.v2 === true;
+    $("station-services").hidden = !(state.loggedIn && multiOperator);
+    $("logout").hidden = !state.loggedIn;
+    showView();
     for (const id of ["radios-title", "operators-title", "invite-title", "clients-title"]) {
       $(id).closest("section").hidden = !state.v2;
     }
@@ -675,7 +912,8 @@
     $("radio-editor-title").textContent = editingRadio ? "Configurar " + radioId : "Añadir radio";
     $("radio-id").value = radioId;
     $("radio-id").readOnly = editingRadio;
-    $("radio-new").hidden = !editingRadio;
+    currentRadio = radioId;
+    $("radio-detail").hidden = false;
     $("radio-station").disabled = editingRadio;
     if (stationId) $("radio-station").value = stationId;
     const profile = radioProfiles.find(entry => entry.id === (connection?.profile || radioId));
@@ -698,7 +936,16 @@
     $("radio-amplifier-watts").value = savedAccessories?.amplifier?.outputW ?? "";
     renderAccessories(profile?.id || "");
     renderRadioTransport();
-    (editingRadio ? $("radio-profile") : $("radio-id")).focus();
+    syncRadioDetail();
+    void liveTick();
+    (editingRadio ? $("radio-editor-title") : $("radio-id")).focus();
+  }
+
+  const openRadio = radioId => selectRadio(radioPanels.get(radioId)?.stationId ?? "", radioId, connections.get(radioId));
+
+  async function sessionGone() {
+    pollStopped = true;
+    try { await refresh(); } catch { /* the next login refreshes the page */ }
   }
 
   function bind() {
@@ -743,16 +990,20 @@
         }
       }).finally(() => { probe.disabled = false; });
     });
-    $("radio-refresh-state").addEventListener("click", () => run(async () => {
-      const { radios } = await api("GET", "/api/admin/radios");
-      const states = new Map(radios.map(radio => [radio.id, radio.state]));
-      for (const badge of $("radios").querySelectorAll("[data-radio-state]")) {
-        const name = states.get(badge.dataset.radioState);
-        badge.textContent = !name ? "Pendiente de aplicar" : radioStateLabels[name] || radioStateLabels.unknown;
-        badge.hidden = false;
-      }
-      status("Estado de las conexiones en ejecución actualizado.");
-    }));
+    for (const [index, name] of TABS.entries()) {
+      $(`tab-${name}`).addEventListener("click", () => showTab(name));
+      $(`tab-${name}`).addEventListener("keydown", event => {
+        const move = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+        if (!move || !connections.has(currentRadio)) return;
+        event.preventDefault();
+        const next = TABS[(index + move + TABS.length) % TABS.length];
+        showTab(next);
+        $(`tab-${next}`).focus();
+      });
+    }
+    for (const [field, go] of [["login-pin", "login-go"], ["local-password", "local-go"], ["setup-pin", "setup-go"]]) {
+      $(field).addEventListener("keydown", event => { if (event.key === "Enter") $(go).click(); });
+    }
     $("radio-detect-audio").addEventListener("click", () => run(async () => {
       const { inputs } = await api("GET", "/api/admin/radio-audio-devices");
       $("radio-audio-devices").replaceChildren(...inputs.map(value => el("option", undefined, { value })));
@@ -858,8 +1109,8 @@
           sdrppServer: $("radio-sdrpp").checked,
           accessories: accessoriesInput()
         });
-        selectRadio("", "", null);
         await refresh();
+        openRadio(radioId);
         status("Radio guardada. Reinicia el agente para aplicar la conexión.");
       }).finally(() => {
         savingRadio = false;
@@ -946,10 +1197,13 @@
         }
       } catch (error) {
         if (error.code !== "ADMIN_SESSION") return;
-        pollStopped = true;
-        try { await refresh(); } catch { /* the next login refreshes the page */ }
+        await sessionGone();
       }
     }, 5000);
+    // Chained, not an interval: a slow answer never piles up requests.
+    const liveLoop = () => setTimeout(async () => { try { await liveTick(); } finally { liveLoop(); } }, 1000);
+    liveLoop();
+    globalThis.addEventListener?.("hashchange", () => { showView(); globalThis.scrollTo?.(0, 0); });
     setInterval(showSessionLeft, 1000);
     $("admin-session-renew").addEventListener("click", () => run(refresh));
     run(async () => {

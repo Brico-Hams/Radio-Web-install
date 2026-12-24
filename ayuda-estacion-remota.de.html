@@ -377,7 +377,7 @@ node scripts/import-local-hamlib-radios.cjs</code></pre>
 <h3 id="activar-la-tx-en-una-radio-paso-a-paso">TX an einem Funkgerät aktivieren (Schritt für Schritt)</h3>
 <ol>
 <li>Öffne am Stations-PC das lokale Administrationspanel (<code>http://127.0.0.1:8789</code>) und melde dich mit deiner Administrator-PIN an. Die Sitzung läuft nach 10 Minuten Inaktivität ab (sie verlängert sich, solange du das Panel benutzt) und insgesamt nach 60 Minuten; danach musst du dich neu anmelden.</li>
-<li>Suche in der Funkgeräteliste den Abschnitt <strong>Transmisión</strong> (Übertragung) des Geräts.</li>
+<li>Wähle unter <strong>Funkgeräte</strong> das Funkgerät und öffne den Tab <strong>Senden</strong>. Die Seite <strong>Status</strong> zeigt live Frequenz, Modus, ob gesendet wird, Leistung, SWR und wer jedes Funkgerät benutzt.</li>
 <li>Gib die <strong>Nennleistung (W)</strong> an (1 bis 10000). Das ist die tatsächliche Maximalleistung des Funkgeräts, nicht die Leistung, die du jedem Operator erlauben willst.</li>
 <li>Hake die für dich zutreffenden Bestätigungen an (siehe Tabelle). Sie sind nie vorausgewählt: Du musst sie bei jeder Aktivierung neu anhaken.</li>
 <li>Klicke auf <strong>Activar TX</strong> (TX aktivieren). Der Abschnitt zeigt «TX aktiviert.» und wer gerade sendet.</li>
@@ -455,7 +455,7 @@ node scripts/import-local-hamlib-radios.cjs</code></pre>
 <h2 id="publicar-la-estacion-por-https-en-la-lan">Die Station per HTTPS im LAN veröffentlichen</h2>
 <ol>
 <li>Konfiguriere die Station für das lokale Netzwerk und aktiviere den Multioperator-Modus.</li>
-<li>Öffne auf dem Rechner des Agenten das Administrationspanel und wähle <strong>HTTPS-Veröffentlichung → Im lokalen Netzwerk veröffentlichen</strong>. Ist die Station bereits aktiv, zeigt das Panel ihre URL und den SHA-256-Fingerabdruck ihres Schlüssels.</li>
+<li>Öffne auf dem Rechner des Agenten das Administrationspanel und wähle <strong>Netz und Zugang → HTTPS-Veröffentlichung → Im lokalen Netzwerk veröffentlichen</strong>. Ist die Station bereits aktiv, zeigt das Panel ihre URL und den SHA-256-Fingerabdruck ihres Schlüssels.</li>
 <li>Drücke <strong>HTTPS-Verbindung prüfen</strong>. Das Panel öffnet eine Verbindung zum Agenten, prüft den Fingerabdruck und zeigt die TLS-Version und das Ablaufdatum des ausgelieferten Zertifikats.</li>
 <li>Erstelle unter <strong>Einladungen</strong> eine Einladung. Der Operator fügt den Link unter <strong>Gespeicherte Remote-Stationen → Station hinzufügen</strong> ein oder importiert den QR-Code unter Android. Bestätige seine Anmeldenummer unter <strong>Einladungen</strong>.</li>
 </ol>
@@ -472,7 +472,7 @@ node scripts/import-local-hamlib-radios.cjs</code></pre>
 <p>Bei späteren Besuchen meldet sich der Browser selbst an. <strong>Diesen Browser vergessen</strong> löscht den gespeicherten Schlüssel und erzwingt eine neue Anmeldung. Der Administrator widerruft einen Browser wie jeden anderen Client.</p>
 <p>Veröffentliche die Station außerhalb des Hauses mit einem echten Zertifikat. Ein Browser kann das Zertifikat nicht wie die App festlegen (Pinning); akzeptiere die Warnung daher nur in einem vertrauenswürdigen Netzwerk.</p>
 <h2 id="preflight-de-cada-radio-titular-presente">Preflight jedes Funkgeräts (Inhaber anwesend)</h2>
-<p>Bevor ein Funkgerät remote angeboten wird, prüft sein Inhaber es vollständig im lokalen Panel (<code>http://127.0.0.1:8789</code>), in der Karte <strong>Preflight</strong> jedes Funkgeräts. Der Test läuft über denselben Weg wie die Remote-Operatoren (Berechtigung, Band, Leistung, PTT und RX-Bestätigung) und prüft so, was später genutzt wird.</p>
+<p>Bevor ein Funkgerät remote angeboten wird, prüft sein Inhaber es vollständig im lokalen Panel (<code>http://127.0.0.1:8789</code>), unter <strong>Funkgeräte</strong> im Tab <strong>Vollständiger Test</strong> jedes Funkgeräts. Der Test läuft über denselben Weg wie die Remote-Operatoren (Berechtigung, Band, Leistung, PTT und RX-Bestätigung) und prüft so, was später genutzt wird.</p>
 <ol>
 <li>Schalte zuerst TX für das Funkgerät ein (Abschnitt <strong>Senden</strong>).</li>
 <li>Schließe eine Dummy-Load oder eine geeignete Antenne an und stelle die Leistung <strong>am Funkgerät selbst</strong> ein: Der Preflight liest die Leistung nur, er ändert sie nie.</li>

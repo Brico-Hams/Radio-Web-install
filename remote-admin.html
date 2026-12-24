@@ -10,12 +10,13 @@
   <script src="ui-i18n.js" defer></script>
   <script src="remote-admin-ui.js" defer></script>
 </head>
-<body class="admin-page">
-  <main id="main" class="admin">
-    <header>
-      <a class="admin-brand" href="#main">RadiCodex</a>
-      <h1>Configuración del agente</h1>
-      <p>Administra desde este PC las radios, los operadores y el acceso a la estación.</p>
+<body class="admin-page station-page">
+  <main id="main" class="admin station">
+    <header class="station-head">
+      <a class="admin-brand" href="#view-status">RadiCodex</a>
+      <h1>Estación remota</h1>
+      <ul id="station-services" class="station-services" aria-label="Estado de los servicios" hidden></ul>
+      <button id="logout" type="button" hidden>Salir</button>
     </header>
     <p id="admin-status" role="status" aria-live="polite"></p>
     <div id="admin-session" hidden>
@@ -31,14 +32,16 @@
       <input id="setup-code" type="text" autocomplete="off" maxlength="64" spellcheck="false">
       <label for="setup-pin">PIN nuevo</label>
       <input id="setup-pin" type="password" autocomplete="new-password" minlength="8" maxlength="64">
-      <button id="setup-go" type="button">Crear PIN</button>
+      <button id="setup-go" class="primary" type="button">Crear PIN</button>
     </section>
 
     <section id="admin-login" hidden aria-labelledby="login-title">
       <h2 id="login-title">Entrar</h2>
       <label for="login-pin">PIN de administrador</label>
       <input id="login-pin" type="password" autocomplete="current-password" maxlength="64">
-      <button id="login-go" type="button">Entrar</button>
+      <button id="login-go" class="primary" type="button">Entrar</button>
+      <details class="station-more">
+        <summary>Entrar con otra cuenta</summary>
       <h3>Cuenta local</h3>
       <label for="local-login">Usuario</label>
       <input id="local-login" autocomplete="username" maxlength="64">
@@ -51,65 +54,19 @@
         <button id="oidc-microsoft" type="button" hidden>Entrar con Microsoft</button>
         <a id="oidc-login-localhost" hidden>Abrir el panel en localhost</a>
       </div>
+      </details>
     </section>
 
     <div id="admin-panel" hidden>
-      <p id="admin-audit-warning" role="alert" hidden>No se pudo escribir el registro de auditoría. Revisa los permisos y el espacio en disco.</p>
-      <nav id="admin-navigation" aria-label="Configuración de la estación" hidden>
-        <a href="#radios-title">Radios</a>
-        <a href="#operators-title">Operadores</a>
-        <a href="#invite-title">Invitaciones</a>
-        <a href="#https-title">Publicación HTTPS</a>
-        <a href="#relay-title">Relé</a>
-        <a href="#web-client-title">Cliente web</a>
-        <a href="#clients-title">Clientes</a>
-        <a href="#backup-title">Copia y PIN</a>
+      <nav id="admin-navigation" aria-label="Secciones de la estación" hidden>
+        <a id="nav-status" href="#view-status">Estado</a>
+        <a id="nav-radios" href="#view-radios">Radios</a>
+        <a id="nav-operators" href="#view-operators">Operadores</a>
+        <a id="nav-access" href="#view-access">Red y acceso</a>
+        <a id="nav-settings" href="#view-settings">Ajustes</a>
       </nav>
-      <section id="admin-https" aria-labelledby="https-title" hidden>
-        <h2 id="https-title">Publicación HTTPS</h2>
-        <p>La estación escucha en la red local. Comparte una invitación con cada operador para que su cliente compruebe la clave del agente.</p>
-        <p id="https-state" role="status"></p>
-        <div id="https-endpoint" hidden>
-          <label for="https-url">URL de la estación</label>
-          <input id="https-url" type="url" readonly translate="no">
-          <p>Huella SHA-256 de la clave del agente</p>
-          <code id="https-spki" translate="no"></code>
-          <a href="#invite-title">Crear invitación</a>
-        </div>
-        <div class="admin-radio-actions">
-          <button id="https-start" type="button" hidden>Publicar en la red local</button>
-          <button id="https-check" type="button" hidden>Verificar conexión HTTPS</button>
-        </div>
-      </section>
-      <section id="admin-relay" aria-labelledby="relay-title" hidden>
-        <h2 id="relay-title">Relé</h2>
-        <p>Un relé permite a los clientes llegar a la estación desde fuera de la red local sin ver su tráfico: la conexión cifrada y la clave del agente se comprueban de extremo a extremo. Cambiar o quitar el relé apaga la TX de todas las radios.</p>
-        <p id="relay-state" role="status"></p>
-        <label for="relay-address">Dirección del relé (nombre o IPv4, con puerto opcional)</label>
-        <input id="relay-address" type="text" maxlength="260" autocomplete="off" spellcheck="false" placeholder="rele.ejemplo.org:443" aria-describedby="relay-error" translate="no">
-        <label for="relay-secret">Secreto de la estación en el relé</label>
-        <input id="relay-secret" type="password" maxlength="128" autocomplete="off" aria-describedby="relay-error">
-        <div class="admin-radio-actions">
-          <button id="relay-save" type="button">Guardar relé</button>
-          <button id="relay-remove" type="button" hidden>Quitar relé</button>
-        </div>
-        <p id="relay-error" role="alert" aria-live="assertive" hidden></p>
-      </section>
-      <section id="admin-web-client" aria-labelledby="web-client-title" hidden>
-        <h2 id="web-client-title">Cliente web</h2>
-        <p>Añade una estación con la invitación de un operador. Al seleccionar una radio se abre la consola con sus permisos.</p>
-        <div class="admin-radio-actions">
-          <button id="web-client-toggle" type="button" aria-expanded="false" aria-controls="web-client-frame">Mostrar cliente web</button>
-          <a href="/remote-client.html" target="_blank" rel="noopener noreferrer">Abrir en otra pestaña</a>
-        </div>
-        <iframe id="web-client-frame" title="Cliente web" referrerpolicy="no-referrer" hidden></iframe>
-      </section>
-      <section aria-labelledby="foxsdr-title">
-        <h2 id="foxsdr-title">FoxSDR</h2>
-        <label for="foxsdr-url">URL de FoxSDR</label>
-        <input id="foxsdr-url" type="url" placeholder="http://127.0.0.1:8080/" autocomplete="off">
-        <a id="foxsdr-open" target="_blank" rel="noopener noreferrer" hidden>Abrir FoxSDR</a>
-      </section>
+      <div class="station-content">
+      <p id="admin-audit-warning" role="alert" hidden>No se pudo escribir el registro de auditoría. Revisa los permisos y el espacio en disco.</p>
       <section id="admin-activate" hidden aria-labelledby="activate-title">
         <h2 id="activate-title">Activar el modo multioperador</h2>
         <p>Se hace una copia cifrada, la TX queda apagada y las claves actuales del propietario y de los invitados dejan de dar acceso. El agente se detiene y no vuelve a arrancar solo.</p>
@@ -128,14 +85,34 @@
         <button id="act-go" type="button">Activar el modo multioperador</button>
       </section>
 
+      <div id="view-status" class="station-view">
+        <div class="station-view-head">
+          <h2>Estado en directo</h2>
+          <p id="live-note" role="status"></p>
+        </div>
+        <div id="live-radios" class="station-rigs"></div>
+      </div>
+
+      <div id="view-radios" class="station-view" hidden>
       <section class="admin-radios" aria-labelledby="radios-title">
         <div class="admin-radio-heading">
           <h2 id="radios-title">Radios</h2>
-          <button id="radio-refresh-state" type="button">Comprobar estado CAT</button>
+          <button id="radio-new" type="button">Añadir radio</button>
         </div>
-        <p>El alta guarda el modelo y su conexi&oacute;n. Las radios nuevas requieren permisos. Los cambios se aplican al reiniciar el agente.</p>
+        <p>Elige una radio para ver sus ajustes.</p>
         <ul id="radios"></ul>
-        <h3 id="radio-editor-title">Añadir radio</h3>
+      </section>
+      <div id="radio-detail" class="station-detail" hidden>
+        <h2 id="radio-editor-title" tabindex="-1">Añadir radio</h2>
+        <div id="radio-live" class="station-rigs"></div>
+        <div id="radio-tabs" class="station-tabs" role="tablist" aria-labelledby="radio-editor-title">
+          <button id="tab-connection" type="button" role="tab" aria-controls="panel-connection">Equipo y conexión</button>
+          <button id="tab-tx" type="button" role="tab" aria-controls="panel-tx">Transmisión</button>
+          <button id="tab-test" type="button" role="tab" aria-controls="panel-test">Prueba completa</button>
+        </div>
+        <p id="radio-tabs-note" hidden>Guarda primero la conexión. Después podrás activar la transmisión y pasar la prueba.</p>
+        <div id="panel-connection" role="tabpanel" aria-labelledby="tab-connection">
+        <p>Los cambios se aplican al reiniciar el agente. Las radios nuevas necesitan permisos en Operadores.</p>
         <form id="radio-editor" aria-labelledby="radio-editor-title">
           <fieldset>
             <legend>Equipo</legend>
@@ -180,11 +157,13 @@
             </div>
           </fieldset>
           <fieldset>
-            <legend>Audio y SDR</legend>
+            <legend>Audio</legend>
             <label for="radio-audio">Entrada de audio RX del agente (opcional)</label>
             <input id="radio-audio" list="radio-audio-devices" maxlength="128" autocomplete="off" spellcheck="false">
             <datalist id="radio-audio-devices"></datalist>
             <button id="radio-detect-audio" type="button">Detectar entradas de audio</button>
+            <details class="station-more">
+              <summary>Opciones de SDR</summary>
             <label for="radio-iq-port">Puerto local I/Q RTL-TCP</label>
             <input id="radio-iq-port" type="number" min="1024" max="65535">
             <label for="radio-spectrum-port">Puerto local de espectro SDRangel</label>
@@ -192,6 +171,7 @@
             <label for="radio-spectrum-offset">Desplazamiento RF del espectro (Hz)</label>
             <input id="radio-spectrum-offset" type="number" min="-100000000000" max="100000000000" step="1" placeholder="0">
             <label><input id="radio-sdrpp" type="checkbox"> SDR++ Server local (puerto 5259)</label>
+            </details>
           </fieldset>
           <fieldset>
             <legend>Accesorios</legend>
@@ -211,16 +191,21 @@
             <p>Solo se ofrecen los equipos que encajan con el modelo elegido. Cambiar los accesorios desactiva la TX de esta radio hasta que la vuelvas a activar. El enlace del amplificador y su permiso de OPERATE solo se cambian en el archivo local.</p>
           </fieldset>
           <div class="admin-radio-actions">
-            <button id="radio-add" type="submit">Guardar radio</button>
-            <button id="radio-new" type="button" hidden>Nueva radio</button>
+            <button id="radio-add" class="primary" type="submit">Guardar radio</button>
           </div>
         </form>
-      </section>
+        </div>
+        <div id="panel-tx" role="tabpanel" aria-labelledby="tab-tx" hidden></div>
+        <div id="panel-test" role="tabpanel" aria-labelledby="tab-test" hidden></div>
+      </div>
+      </div>
 
+      <div id="view-operators" class="station-view" hidden>
       <section aria-labelledby="operators-title">
         <h2 id="operators-title">Operadores</h2>
         <p>Asigna un rol a cada operador por radio. El PIN de administración local gestiona estas asignaciones.</p>
         <ul id="operators"></ul>
+        <h3>Añadir operador</h3>
         <label for="op-callsign">Indicativo</label>
         <input id="op-callsign" type="text" maxlength="16" autocomplete="off">
         <label for="op-name">Nombre (opcional)</label>
@@ -232,7 +217,7 @@
         <h2 id="invite-title">Dar de alta un cliente</h2>
         <label for="invite-operator">Operador</label>
         <select id="invite-operator"></select>
-        <button id="invite-go" type="button">Crear invitación</button>
+        <button id="invite-go" class="primary" type="button">Crear invitación</button>
         <div id="invite-result" hidden>
           <p><strong>Este enlace es secreto.</strong> Sirve para dar de alta un cliente durante 5 minutos. No lo compartas ni lo guardes.</p>
           <p>Escanea el c&oacute;digo con el cliente de RadiCodex y confirma el alta en esta p&aacute;gina.</p>
@@ -257,7 +242,57 @@
         <h2 id="reservations-title">Reservas de equipos</h2>
         <ul id="reservations"></ul>
       </section>
+      </div>
 
+      <div id="view-access" class="station-view" hidden>
+      <section id="admin-https" aria-labelledby="https-title" hidden>
+        <h2 id="https-title">Publicación HTTPS</h2>
+        <p>La estación escucha en la red local. Comparte una invitación con cada operador para que su cliente compruebe la clave del agente.</p>
+        <p id="https-state" role="status"></p>
+        <div id="https-endpoint" hidden>
+          <label for="https-url">URL de la estación</label>
+          <input id="https-url" type="url" readonly translate="no">
+          <p>Huella SHA-256 de la clave del agente</p>
+          <code id="https-spki" translate="no"></code>
+          <a href="#view-operators">Crear invitación</a>
+        </div>
+        <div class="admin-radio-actions">
+          <button id="https-start" class="primary" type="button" hidden>Publicar en la red local</button>
+          <button id="https-check" type="button" hidden>Verificar conexión HTTPS</button>
+        </div>
+      </section>
+      <section id="admin-relay" aria-labelledby="relay-title" hidden>
+        <h2 id="relay-title">Relé</h2>
+        <p>Un relé permite a los clientes llegar a la estación desde fuera de la red local sin ver su tráfico: la conexión cifrada y la clave del agente se comprueban de extremo a extremo. Cambiar o quitar el relé apaga la TX de todas las radios.</p>
+        <p id="relay-state" role="status"></p>
+        <label for="relay-address">Dirección del relé (nombre o IPv4, con puerto opcional)</label>
+        <input id="relay-address" type="text" maxlength="260" autocomplete="off" spellcheck="false" placeholder="rele.ejemplo.org:443" aria-describedby="relay-error" translate="no">
+        <label for="relay-secret">Secreto de la estación en el relé</label>
+        <input id="relay-secret" type="password" maxlength="128" autocomplete="off" aria-describedby="relay-error">
+        <div class="admin-radio-actions">
+          <button id="relay-save" class="primary" type="button">Guardar relé</button>
+          <button id="relay-remove" type="button" hidden>Quitar relé</button>
+        </div>
+        <p id="relay-error" role="alert" aria-live="assertive" hidden></p>
+      </section>
+      <section id="admin-web-client" aria-labelledby="web-client-title" hidden>
+        <h2 id="web-client-title">Cliente web</h2>
+        <p>Añade una estación con la invitación de un operador. Al seleccionar una radio se abre la consola con sus permisos.</p>
+        <div class="admin-radio-actions">
+          <button id="web-client-toggle" type="button" aria-expanded="false" aria-controls="web-client-frame">Mostrar cliente web</button>
+          <a href="/remote-client.html" target="_blank" rel="noopener noreferrer">Abrir en otra pestaña</a>
+        </div>
+        <iframe id="web-client-frame" title="Cliente web" referrerpolicy="no-referrer" hidden></iframe>
+      </section>
+      <section aria-labelledby="foxsdr-title">
+        <h2 id="foxsdr-title">FoxSDR</h2>
+        <label for="foxsdr-url">URL de FoxSDR</label>
+        <input id="foxsdr-url" type="url" placeholder="http://127.0.0.1:8080/" autocomplete="off">
+        <a id="foxsdr-open" target="_blank" rel="noopener noreferrer" hidden>Abrir FoxSDR</a>
+      </section>
+      </div>
+
+      <div id="view-settings" class="station-view" hidden>
       <section aria-labelledby="backup-title">
         <h2 id="backup-title">Copia de seguridad</h2>
         <p>La copia va cifrada. No incluye el PIN ni las claves privadas.</p>
@@ -275,7 +310,6 @@
         <button id="pin-go" type="button">Cambiar el PIN</button>
       </section>
 
-      <button id="logout" type="button">Salir</button>
       <section id="local-accounts" hidden aria-labelledby="local-title">
         <h2 id="local-title">Administradores locales</h2>
         <p>Usa un nombre en minúsculas y una contraseña de al menos 15 caracteres.</p>
@@ -303,11 +337,15 @@
           <a id="oidc-link-localhost" hidden>Abrir el panel en localhost</a>
         </div>
       </section>
+      <div class="station-stop">
       <button id="station-stop" type="button" hidden>Detener estación</button>
       <div id="station-stop-confirm" role="alertdialog" aria-labelledby="station-stop-question" hidden>
         <p id="station-stop-question">¿Detener la estación? Se cierran la radio, rigctld y las conexiones. Para volver a usarla hay que arrancarla de nuevo en este PC.</p>
         <button id="station-stop-yes" type="button">Sí, detener</button>
         <button id="station-stop-no" type="button">Cancelar</button>
+      </div>
+      </div>
+      </div>
       </div>
     </div>
   </main>

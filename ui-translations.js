@@ -54,7 +54,6 @@
     ["Cerrar consola", "Close console", "Fermer la console", "Konsole schließen"],
     ["No se pudo iniciar el cliente local.", "Could not start the local client.", "Impossible de démarrer le client local.", "Der lokale Client konnte nicht gestartet werden."],
     ["Configuración del agente", "Agent configuration", "Configuration de l’agent", "Agent-Konfiguration"],
-    ["Comprobar estado CAT", "Check CAT status", "Vérifier l’état CAT", "CAT-Status prüfen"],
     ["Detectar entradas de audio", "Detect audio inputs", "Détecter les entrées audio", "Audioeingänge erkennen"],
     ["Usar RigPlane local", "Use local RigPlane", "Utiliser RigPlane en local", "Lokales RigPlane verwenden"],
     ["Probar CAT local", "Test local CAT", "Tester le CAT local", "Lokales CAT testen"],
@@ -2855,6 +2854,118 @@ VOX desactivado: el panel está bloqueado.|VOX disarmed: the panel is locked.|VO
 VOX desactivado: se cortó la transmisión.|VOX disarmed: the transmission was released.|VOX désarmé : l'émission a été coupée.|VOX deaktiviert: die Übertragung wurde beendet.
 Activa el audio para usar VOX.|Turn on audio to use VOX.|Activez l'audio pour utiliser le VOX.|Schalte den Ton ein, um VOX zu nutzen.
 VOX no disponible: no tienes permiso de transmisión o el control.|VOX unavailable: you have no transmit permission or no control.|VOX indisponible : vous n'avez ni l'autorisation d'émettre ni le contrôle.|VOX nicht verfügbar: keine Sendeberechtigung oder keine Kontrolle.
+Estación remota|Remote station|Station distante|Fernstation
+Estado de los servicios|Service status|État des services|Dienststatus
+Secciones de la estación|Station sections|Sections de la station|Stationsbereiche
+Estado en directo|Live status|État en direct|Live-Status
+Entrar con otra cuenta|Sign in with another account|Se connecter avec un autre compte|Mit einem anderen Konto anmelden
+Elige una radio para ver sus ajustes.|Choose a radio to see its settings.|Choisissez une radio pour voir ses réglages.|Wähle ein Funkgerät, um seine Einstellungen zu sehen.
+Equipo y conexión|Radio and connection|Équipement et connexion|Gerät und Verbindung
+Prueba completa|Full test|Test complet|Vollständiger Test
+Guarda primero la conexión. Después podrás activar la transmisión y pasar la prueba.|Save the connection first. Then you can enable transmission and run the test.|Enregistrez d'abord la connexion. Vous pourrez ensuite activer l'émission et lancer le test.|Speichere zuerst die Verbindung. Danach kannst du das Senden aktivieren und den Test starten.
+Los cambios se aplican al reiniciar el agente. Las radios nuevas necesitan permisos en Operadores.|Changes apply when the agent restarts. New radios need permissions in Operators.|Les changements s'appliquent au redémarrage de l'agent. Les nouvelles radios nécessitent des autorisations dans Opérateurs.|Änderungen gelten nach dem Neustart des Agenten. Neue Funkgeräte brauchen Berechtigungen unter Operatoren.
+Opciones de SDR|SDR options|Options SDR|SDR-Optionen
+En recepción|Receiving|En réception|Empfang
+Sintonizando|Tuning|Accord en cours|Abstimmung läuft
+Señal|Signal|Signal|Signal
+Muy alta|Very high|Très élevé|Sehr hoch
+Potencia ajustada|Power setting|Puissance réglée|Eingestellte Leistung
+Transmisión remota|Remote transmission|Émission à distance|Fernsenden
+En uso por|In use by|Utilisée par|Benutzt von
+Última transmisión|Last transmission|Dernière émission|Letzte Sendung
+Prueba en marcha|Test running|Test en cours|Test läuft
+Un operador|An operator|Un opérateur|Ein Operator
+Nadie|Nobody|Personne|Niemand
+Comprueba que la radio está en recepción y desbloquéala en Radios, Transmisión.|Check that the radio is receiving and unlock it in Radios, Transmission.|Vérifiez que la radio est en réception et débloquez-la dans Radios, Émission.|Prüfe, ob das Funkgerät empfängt, und entsperre es unter Funkgeräte, Senden.
+ROE demasiado alta: la transmisión se ha cortado. Revisa la antena antes de volver a transmitir.|SWR too high: the transmission was cut. Check the antenna before transmitting again.|ROS trop élevé : l'émission a été coupée. Vérifiez l'antenne avant d'émettre à nouveau.|SWR zu hoch: Die Sendung wurde beendet. Prüfe die Antenne, bevor du erneut sendest.
+La radio no responde. Comprueba que está encendida, el cable y el puerto.|The radio does not answer. Check that it is on, the cable and the port.|La radio ne répond pas. Vérifiez qu'elle est allumée, le câble et le port.|Das Funkgerät antwortet nicht. Prüfe, ob es eingeschaltet ist, sowie Kabel und Port.
+Esperando a que la radio confirme que está en recepción.|Waiting for the radio to confirm that it is receiving.|En attente de la confirmation de réception par la radio.|Warten auf die Empfangsbestätigung des Funkgeräts.
+Configurar conexión|Set up connection|Configurer la connexion|Verbindung einrichten
+Todavía no hay ninguna radio en esta estación.|This station has no radios yet.|Cette station n'a pas encore de radio.|Diese Station hat noch kein Funkgerät.
+Sin datos de la estación|No station data|Aucune donnée de la station|Keine Stationsdaten
+Estación en marcha|Station running|Station en marche|Station läuft
+Estación detenida|Station stopped|Station arrêtée|Station gestoppt
+Red local abierta|Local network open|Réseau local ouvert|Lokales Netz offen
+Red local cerrada|Local network closed|Réseau local fermé|Lokales Netz geschlossen
+Sin relé|No relay|Sans relais|Kein Relais
+Relé conectado|Relay connected|Relais connecté|Relais verbunden
+Relé sin conexión|Relay offline|Relais hors ligne|Relais offline
+Se actualiza cada segundo.|Updates every second.|Mise à jour chaque seconde.|Aktualisierung jede Sekunde.
+No llegan datos de la estación. Se vuelve a intentar cada segundo.|No data from the station. Retrying every second.|Aucune donnée de la station. Nouvel essai chaque seconde.|Keine Daten von der Station. Neuer Versuch jede Sekunde.
+Sin datos en directo.|No live data.|Pas de données en direct.|Keine Live-Daten.
+Falta indicar el modelo y el puerto de esta radio.|This radio still needs a model and a port.|Il manque le modèle et le port de cette radio.|Modell und Port dieses Funkgeräts fehlen noch.
+Reinicia el agente para empezar a usar esta radio.|Restart the agent to start using this radio.|Redémarrez l'agent pour utiliser cette radio.|Starte den Agenten neu, um dieses Funkgerät zu nutzen.
+Sin configurar|Not set up|Non configurée|Nicht eingerichtet
+Permisos en|Permissions at|Autorisations sur|Berechtigungen bei
+Falta la conexión|Connection missing|Connexion manquante|Verbindung fehlt
+Antena y amplificador compartidos|Shared antenna and amplifier|Antenne et amplificateur partagés|Gemeinsame Antenne und Endstufe
+Activa antes la TX en la pestaña Transmisión.|Enable TX first in the Transmission tab.|Activez d'abord la TX dans l'onglet Émission.|Aktiviere zuerst TX im Tab Senden.
+1. Qué modos se prueban|1. Which modes to test|1. Modes à tester|1. Zu testende Modi
+2. Frecuencia y límites|2. Frequency and limits|2. Fréquence et limites|2. Frequenz und Grenzwerte
+3. Confirma antes de transmitir|3. Confirm before transmitting|3. Confirmez avant d'émettre|3. Vor dem Senden bestätigen
+Red y acceso|Network and access|Réseau et accès|Netz und Zugang
+Activada|On|Activée|Ein
+Desactivada|Off|Désactivée|Aus
+Pendiente de aplicar|Waiting to be applied|En attente d'application|Noch nicht übernommen
+completo|complete|complet|vollständig
+con fallos|failed|avec erreurs|mit Fehlern
+cancelado|cancelled|annulé|abgebrochen
+interrumpido|interrupted|interrompu|unterbrochen
+En transmisión|Transmitting|En émission|Sendet
+Bloqueada|Locked|Bloquée|Gesperrt
+Estado sin confirmar|Status not confirmed|État non confirmé|Status nicht bestätigt
+{0}, ROE {1}|{0}, SWR {1}|{0}, ROS {1}|{0}, SWR {1}
+Indica la potencia nominal de la radio en vatios (mayor que 0 y hasta 10000).|Enter the radio's rated power in watts (above 0 and up to 10000).|Indiquez la puissance nominale de la radio en watts (plus de 0 et jusqu'à 10000).|Gib die Nennleistung des Funkgeräts in Watt an (über 0 und bis 10000).
+Esa reserva ya no existe.|That booking no longer exists.|Cette réservation n'existe plus.|Diese Reservierung gibt es nicht mehr.
+Credenciales incorrectas o cuenta bloqueada.|Wrong credentials or locked account.|Identifiants incorrects ou compte bloqué.|Falsche Anmeldedaten oder gesperrtes Konto.
+Hay otra comprobación en curso. Inténtalo de nuevo.|Another check is in progress. Try again.|Une autre vérification est en cours. Réessayez.|Eine andere Prüfung läuft. Versuche es erneut.
+Entra con el PIN para gestionar cuentas locales.|Sign in with the PIN to manage local accounts.|Connectez-vous avec le PIN pour gérer les comptes locaux.|Melde dich mit der PIN an, um lokale Konten zu verwalten.
+Revisa el nombre de usuario y la longitud de la contraseña.|Check the user name and the password length.|Vérifiez le nom d'utilisateur et la longueur du mot de passe.|Prüfe den Benutzernamen und die Länge des Passworts.
+Ese nombre de usuario ya está registrado.|That user name is already registered.|Ce nom d'utilisateur est déjà enregistré.|Dieser Benutzername ist bereits vergeben.
+La cuenta local no existe.|The local account does not exist.|Le compte local n'existe pas.|Das lokale Konto existiert nicht.
+Abre el panel en localhost para usar el acceso federado.|Open the panel on localhost to use federated sign-in.|Ouvrez le panneau sur localhost pour utiliser l'accès fédéré.|Öffne das Panel über localhost, um die föderierte Anmeldung zu nutzen.
+El proveedor de acceso federado no está configurado.|The federated sign-in provider is not set up.|Le fournisseur d'accès fédéré n'est pas configuré.|Der Anbieter für die föderierte Anmeldung ist nicht eingerichtet.
+Activa el modo multioperador para publicar la estación.|Enable multi-operator mode to publish the station.|Activez le mode multi-opérateur pour publier la station.|Aktiviere den Mehrbenutzermodus, um die Station zu veröffentlichen.
+No se pudo iniciar la estación HTTPS. Revisa la configuración y el estado del agente.|The HTTPS station could not start. Check the settings and the agent's status.|La station HTTPS n'a pas pu démarrer. Vérifiez la configuration et l'état de l'agent.|Die HTTPS-Station konnte nicht starten. Prüfe die Einstellungen und den Status des Agenten.
+No se pudo verificar la conexión HTTPS con la clave del agente.|The HTTPS connection could not be verified with the agent's key.|La connexion HTTPS n'a pas pu être vérifiée avec la clé de l'agent.|Die HTTPS-Verbindung konnte nicht mit dem Schlüssel des Agenten geprüft werden.
+Arranca el agente para consultar el estado o gestionar las altas.|Start the agent to see the status or manage enrolments.|Démarrez l'agent pour consulter l'état ou gérer les inscriptions.|Starte den Agenten, um den Status zu sehen oder Anmeldungen zu verwalten.
+La petición de detener la estación no es válida.|The request to stop the station is not valid.|La demande d'arrêt de la station n'est pas valide.|Die Anfrage zum Stoppen der Station ist ungültig.
+Esta versión no puede detener la estación desde la página.|This version cannot stop the station from the page.|Cette version ne peut pas arrêter la station depuis la page.|Diese Version kann die Station nicht über die Seite stoppen.
+La configuración de radios requiere el modo multioperador.|Radio settings require multi-operator mode.|La configuration des radios nécessite le mode multi-opérateur.|Die Funkgeräteeinstellungen erfordern den Mehrbenutzermodus.
+Quiero compartir informes con BricoHams (support@bricohams.org) para mejorar las pruebas. Se descarga una copia sin tu indicativo y se abre tu correo; tú decides si lo envías.|I want to share reports with BricoHams (support@bricohams.org) to improve the tests. A copy without your callsign is downloaded and your mail opens; you decide whether to send it.|Je veux partager des rapports avec BricoHams (support@bricohams.org) pour améliorer les tests. Une copie sans votre indicatif est téléchargée et votre messagerie s'ouvre ; vous décidez de l'envoyer.|Ich möchte Berichte mit BricoHams (support@bricohams.org) teilen, um die Tests zu verbessern. Eine Kopie ohne dein Rufzeichen wird heruntergeladen und dein E-Mail-Programm öffnet sich; du entscheidest, ob du sie sendest.
+Configurar {0}|Set up {0}|Configurer {0}|{0} einrichten
+Iniciar preflight de {0}|Start preflight of {0}|Démarrer le preflight de {0}|Preflight von {0} starten
+Parar preflight de {0}|Stop preflight of {0}|Arrêter le preflight de {0}|Preflight von {0} stoppen
+Compartir con BricoHams el informe {0}|Share report {0} with BricoHams|Partager le rapport {0} avec BricoHams|Bericht {0} mit BricoHams teilen
+Validar informe {0}|Validate report {0}|Valider le rapport {0}|Bericht {0} bestätigen
+Compartir|Share|Partager|Teilen
+Se ha descargado el informe y abierto tu correo: adjunta el archivo y envíalo si quieres.|The report was downloaded and your mail opened: attach the file and send it if you want.|Le rapport a été téléchargé et votre messagerie ouverte : joignez le fichier et envoyez-le si vous le souhaitez.|Der Bericht wurde heruntergeladen und dein E-Mail-Programm geöffnet: Hänge die Datei an und sende sie, wenn du möchtest.
+HTTPS activo en la red local.|HTTPS active on the local network.|HTTPS actif sur le réseau local.|HTTPS im lokalen Netz aktiv.
+La estación está detenida.|The station is stopped.|La station est arrêtée.|Die Station ist gestoppt.
+Inicia el servidor CAT de RigPlane en 127.0.0.1:4534 para probar la conexión.|Start the RigPlane CAT server on 127.0.0.1:4534 to test the connection.|Démarrez le serveur CAT de RigPlane sur 127.0.0.1:4534 pour tester la connexion.|Starte den CAT-Server von RigPlane auf 127.0.0.1:4534, um die Verbindung zu testen.
+La prueba CAT local requiere 127.0.0.1 o localhost.|The local CAT test needs 127.0.0.1 or localhost.|Le test CAT local nécessite 127.0.0.1 ou localhost.|Der lokale CAT-Test erfordert 127.0.0.1 oder localhost.
+Consultando frecuencia, modo y PTT…|Reading frequency, mode and PTT…|Lecture de la fréquence, du mode et du PTT…|Frequenz, Modus und PTT werden gelesen…
+{0} Hz · {1} · PTT activo|{0} Hz · {1} · PTT on|{0} Hz · {1} · PTT actif|{0} Hz · {1} · PTT aktiv
+{0} Hz · {1} · PTT inactivo|{0} Hz · {1} · PTT off|{0} Hz · {1} · PTT inactif|{0} Hz · {1} · PTT inaktiv
+Entradas detectadas. Selecciona la que lleva el audio RX de la radio.|Inputs found. Choose the one that carries the radio's RX audio.|Entrées détectées. Choisissez celle qui porte l'audio RX de la radio.|Eingänge gefunden. Wähle den mit dem RX-Audio des Funkgeräts.
+No se detectaron entradas. Puedes indicar un dispositivo manualmente.|No inputs found. You can enter a device by hand.|Aucune entrée détectée. Vous pouvez indiquer un appareil à la main.|Keine Eingänge gefunden. Du kannst ein Gerät von Hand eingeben.
+Puertos detectados. Elige el que usa CAT.|Ports found. Choose the one used for CAT.|Ports détectés. Choisissez celui utilisé pour le CAT.|Ports gefunden. Wähle den für CAT.
+No se detectaron puertos CAT. Puedes introducir el puerto manualmente.|No CAT ports found. You can enter the port by hand.|Aucun port CAT détecté. Vous pouvez saisir le port à la main.|Keine CAT-Ports gefunden. Du kannst den Port von Hand eingeben.
+Administrador local creado.|Local administrator created.|Administrateur local créé.|Lokaler Administrator erstellt.
+Cuenta local revocada.|Local account revoked.|Compte local révoqué.|Lokales Konto widerrufen.
+Selecciona el modelo e indica el puerto CAT.|Choose the model and enter the CAT port.|Choisissez le modèle et indiquez le port CAT.|Wähle das Modell und gib den CAT-Port an.
+Radio guardada. Reinicia el agente para aplicar la conexión.|Radio saved. Restart the agent to apply the connection.|Radio enregistrée. Redémarrez l'agent pour appliquer la connexion.|Funkgerät gespeichert. Starte den Agenten neu, um die Verbindung zu übernehmen.
+Identidad federada vinculada.|Federated identity linked.|Identité fédérée liée.|Föderierte Identität verknüpft.
+Abrir el panel en localhost|Open the panel on localhost|Ouvrir le panneau sur localhost|Panel über localhost öffnen
+No se pudo escribir el registro de auditoría. Revisa los permisos y el espacio en disco.|The audit log could not be written. Check the permissions and the disk space.|Le journal d'audit n'a pas pu être écrit. Vérifiez les autorisations et l'espace disque.|Das Audit-Protokoll konnte nicht geschrieben werden. Prüfe Berechtigungen und Speicherplatz.
+Introduce la dirección del servidor rigctld o compatible. En Icom puede ser el puente de wfview. Para un SDR, usa el puente CAT del software que lo controla.|Enter the address of the rigctld or compatible server. With Icom it can be the wfview bridge. For an SDR, use the CAT bridge of the software that controls it.|Saisissez l'adresse du serveur rigctld ou compatible. Avec Icom, ce peut être le pont de wfview. Pour un SDR, utilisez le pont CAT du logiciel qui le contrôle.|Gib die Adresse des rigctld- oder kompatiblen Servers ein. Bei Icom kann es die wfview-Brücke sein. Für ein SDR nutze die CAT-Brücke der steuernden Software.
+Escanea el código con el cliente de RadiCodex y confirma el alta en esta página.|Scan the code with the RadiCodex client and confirm the enrolment on this page.|Scannez le code avec le client RadiCodex et confirmez l'inscription sur cette page.|Scanne den Code mit dem RadiCodex-Client und bestätige die Anmeldung auf dieser Seite.
+La estación escucha en la red local. Comparte una invitación con cada operador para que su cliente compruebe la clave del agente.|The station listens on the local network. Share an invitation with each operator so that their client checks the agent's key.|La station écoute sur le réseau local. Partagez une invitation avec chaque opérateur pour que son client vérifie la clé de l'agent.|Die Station lauscht im lokalen Netz. Teile mit jedem Operator eine Einladung, damit sein Client den Schlüssel des Agenten prüft.
+Añade una estación con la invitación de un operador. Al seleccionar una radio se abre la consola con sus permisos.|Add a station with an operator's invitation. Choosing a radio opens the console with their permissions.|Ajoutez une station avec l'invitation d'un opérateur. Choisir une radio ouvre la console avec ses autorisations.|Füge eine Station mit der Einladung eines Operators hinzu. Die Wahl eines Funkgeräts öffnet die Konsole mit dessen Berechtigungen.
+Usa un nombre en minúsculas y una contraseña de al menos 15 caracteres.|Use a lower-case name and a password of at least 15 characters.|Utilisez un nom en minuscules et un mot de passe d'au moins 15 caractères.|Verwende einen Namen in Kleinbuchstaben und ein Passwort mit mindestens 15 Zeichen.
+En Google Auth Platform crea un cliente de escritorio. En Microsoft Entra registra un cliente público de escritorio para cuentas personales de Microsoft y añade esta URI de retorno.|In Google Auth Platform create a desktop client. In Microsoft Entra register a public desktop client for personal Microsoft accounts and add this redirect URI.|Dans Google Auth Platform, créez un client de bureau. Dans Microsoft Entra, enregistrez un client de bureau public pour les comptes Microsoft personnels et ajoutez cette URI de retour.|Erstelle in Google Auth Platform einen Desktop-Client. Registriere in Microsoft Entra einen öffentlichen Desktop-Client für persönliche Microsoft-Konten und füge diese Rückgabe-URI hinzu.
+Configura las variables del agente y reinícialo.|Set the agent's variables and restart it.|Configurez les variables de l'agent et redémarrez-le.|Setze die Variablen des Agenten und starte ihn neu.
+Indica arriba el usuario local que quieres vincular. Completa el acceso con la cuenta del titular.|Enter above the local user you want to link. Complete the sign-in with the owner's account.|Indiquez ci-dessus l'utilisateur local à lier. Terminez la connexion avec le compte du titulaire.|Gib oben den lokalen Benutzer an, den du verknüpfen willst. Schließe die Anmeldung mit dem Konto des Inhabers ab.
 `.trim().split("\n").map(line => line.split("|")));
   root.BricohamsUITranslations = entries;
   if (typeof module === "object" && module.exports) module.exports = entries;

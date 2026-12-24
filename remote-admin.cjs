@@ -738,6 +738,17 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       const central = centralOf(response);
       if (central) send(response, 200, { radios: central.admin.radios() });
     } },
+    // Polled every second by the live page. A GET never renews the session, so leaving the page open does not keep it alive.
+    "GET /api/admin/live": { auth: true, run: async (request, response) => {
+      const access = store();
+      const central = controller.access?.()?.central;
+      const radios = (central?.admin?.live?.() ?? []).map(radio => ({ ...radio, txEnabled: access.radioTx(radio.stationId, radio.id).enabled === true }));
+      send(response, 200, {
+        running: Boolean(central), radios, https: httpsPublication().running === true,
+        relay: { configured: access.relay() !== null, connected: central?.admin?.relayConnected?.() === true },
+        clients: access.data().clients.filter(client => client.status === "active").length
+      });
+    } },
     "POST /api/admin/radios/add": { auth: true, run: async (request, response, session, body) => {
       if (Object.keys(body).length !== 2 || typeof body.stationId !== "string" || typeof body.radioId !== "string") throw adminError("RADIO_INVALID");
       try {

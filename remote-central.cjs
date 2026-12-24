@@ -1143,6 +1143,29 @@ function createCentral(options = {}) {
         disconnected: groupTx.isMarked(radioId), resources, isolated, group: groupOf(radioId)
       };
     }),
+    // Read-only view for the panel's live page: what each radio reports now. An offline or unconfirmed radio shows no old values.
+    live: () => [...stationOf].map(([radioId, station]) => {
+      const state = stateOf(radioId);
+      const running = !["offline", "unknown"].includes(state);
+      const snapshot = running ? info.get(radioId)?.snapshot ?? null : null;
+      const finite = value => (Number.isFinite(value) ? value : null);
+      const { powerW, swr, alc } = running ? preflightSample(radioId) : { powerW: null, swr: null, alc: null };
+      const profileId = configured.find(radio => radio.id === radioId)?.profile;
+      const profile = profileId ? findRadio(profileId) : null;
+      const holder = control.holder(radioId);
+      const data = store.data();
+      const operatorId = holder && data.clients.find(client => client.id === holder.clientId)?.operatorId;
+      return {
+        id: radioId, stationId: station.id, name: profile ? `${profile.maker} ${profile.model}` : null, state,
+        transmitting: running && transmitting(radioId), blocked: control.isBlocked(radioId),
+        freq: finite(snapshot?.freq), mode: typeof snapshot?.mode === "string" ? snapshot.mode : null,
+        smeter: snapshot?.ptt ? null : finite(snapshot?.smeter), powerW, swr: finite(swr), swrInfinite: swr === Infinity, alc,
+        setPowerW: finite(snapshot?.levels?.rfpowerW), ratedPowerW: ratedPowerOf(radioId),
+        swrTrip: snapshot?.txAlert === "swr", tuning: Boolean(snapshot?.tune),
+        inUse: holder !== null, operator: data.operators.find(operator => operator.id === operatorId)?.callsign ?? null,
+        preflightStep: preflightRuns.get(radioId)?.step ?? (preflightRuns.has(radioId) ? "identify" : null)
+      };
+    }),
     // The PTT is released first (dropClient stops the radio before the control goes) and the withdrawal is logged.
     async withdraw(radioId) {
       const holder = stationOf.has(radioId) ? control.holder(radioId) : null;

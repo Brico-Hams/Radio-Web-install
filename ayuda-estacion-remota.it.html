@@ -377,7 +377,7 @@ node scripts/import-local-hamlib-radios.cjs</code></pre>
 <h3 id="activar-la-tx-en-una-radio-paso-a-paso">Attivare la TX su un apparato (passo per passo)</h3>
 <ol>
 <li>Sul PC della stazione apri il pannello di amministrazione locale (<code>http://127.0.0.1:8789</code>) e accedi con il PIN di amministratore. La sessione scade dopo 10 minuti di inattività (si rinnova mentre usi il pannello) e, in totale, dopo 60 minuti; poi occorre accedere di nuovo.</li>
-<li>Nell&#39;elenco degli apparati trova la sezione <strong>Transmisión</strong> (Trasmissione) dell&#39;apparato.</li>
+<li>In <strong>Radios</strong>, scegli l&#39;apparato e apri la scheda <strong>Transmisión</strong> (Trasmissione). La pagina <strong>Estado</strong> mostra in diretta la frequenza, il modo, se trasmette, la potenza, il ROS e chi usa ogni radio.</li>
 <li>Indica la <strong>Potenza nominale (W)</strong> (da 1 a 10000). È la potenza massima reale dell&#39;apparato, non quella che vuoi consentire a ogni operatore.</li>
 <li>Spunta le conferme che ti riguardano (vedi la tabella seguente). Non sono mai preselezionate: vanno spuntate a ogni attivazione.</li>
 <li>Premi <strong>Activar TX</strong> (Attiva TX). La sezione passa a «TX attivata.» e mostra chi sta trasmettendo in ogni momento.</li>
@@ -455,7 +455,7 @@ node scripts/import-local-hamlib-radios.cjs</code></pre>
 <h2 id="publicar-la-estacion-por-https-en-la-lan">Pubblicare la stazione via HTTPS nella LAN</h2>
 <ol>
 <li>Configura la stazione per la rete locale e attiva la modalità multioperatore.</li>
-<li>Dal computer dell&#39;agente, apri il pannello di amministrazione e scegli <strong>Pubblicazione HTTPS → Pubblica nella rete locale</strong>. Se la stazione è già attiva, il pannello mostra il suo URL e l&#39;impronta SHA-256 della sua chiave.</li>
+<li>Dal computer dell&#39;agente, apri il pannello di amministrazione e scegli <strong>Red y acceso → Pubblicazione HTTPS → Pubblica nella rete locale</strong>. Se la stazione è già attiva, il pannello mostra il suo URL e l&#39;impronta SHA-256 della sua chiave.</li>
 <li>Premi <strong>Verifica connessione HTTPS</strong>. Il pannello apre una connessione verso l&#39;agente, controlla l&#39;impronta e mostra la versione TLS e la data di scadenza del certificato servito.</li>
 <li>Crea un invito in <strong>Inviti</strong>. L&#39;operatore incolla il link in <strong>Stazioni remote salvate → Aggiungi una stazione</strong>, oppure importa il QR su Android. Conferma il suo numero di registrazione da <strong>Inviti</strong>.</li>
 </ol>
@@ -472,7 +472,7 @@ node scripts/import-local-hamlib-radios.cjs</code></pre>
 <p>Nelle visite successive il browser accede da solo. <strong>Dimentica questo browser</strong> elimina la chiave salvata e richiede una nuova registrazione. L&#39;amministratore revoca un browser come qualsiasi altro client.</p>
 <p>Fuori casa, pubblica la stazione con un certificato reale. Un browser non può fissare il certificato come fa l&#39;app, quindi accetta l&#39;avviso solo in una rete affidabile.</p>
 <h2 id="preflight-de-cada-radio-titular-presente">Preflight di ogni radio (titolare presente)</h2>
-<p>Prima di offrire una radio da remoto, il titolare la prova per intero dal pannello locale (<code>http://127.0.0.1:8789</code>), nella scheda <strong>Preflight</strong> di ogni radio. La prova passa per lo stesso percorso degli operatori remoti (permesso, banda, potenza, PTT e conferma di RX), quindi convalida ciò che si userà dopo.</p>
+<p>Prima di offrire una radio da remoto, il titolare la prova per intero dal pannello locale (<code>http://127.0.0.1:8789</code>), in <strong>Radios</strong>, scheda <strong>Prueba completa</strong> di ogni radio. La prova passa per lo stesso percorso degli operatori remoti (permesso, banda, potenza, PTT e conferma di RX), quindi convalida ciò che si userà dopo.</p>
 <ol>
 <li>Attiva prima la TX della radio (sezione <strong>Trasmissione</strong>).</li>
 <li>Collega un carico fittizio o un&#39;antenna adatta e regola la potenza <strong>sulla radio stessa</strong>: il preflight legge soltanto la potenza, non la cambia mai.</li>

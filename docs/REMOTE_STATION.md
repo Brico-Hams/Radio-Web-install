@@ -755,7 +755,7 @@ Desde esta versión, el titular puede activar la TX por radio en una estación v
 ### Activar la TX en una radio (paso a paso)
 
 1. En el PC de la estación, abre el panel de administración local (`http://127.0.0.1:8789`) y entra con tu PIN de administrador. La sesión caduca a los 10 minutos sin actividad (se renueva al usar el panel) y, en total, a los 60 minutos; después hay que volver a entrar.
-2. En la lista de radios, localiza la sección **Transmisión** de la radio.
+2. En **Radios**, elige la radio y abre la pestaña **Transmisión**. La página **Estado** muestra en directo la frecuencia, el modo, si transmite, la potencia, la ROE y quién usa cada radio.
 3. Indica la **Potencia nominal (W)** (de 1 a 10000). Es la potencia máxima real de la radio, no la que quieras permitir a cada operador.
 4. Marca las confirmaciones que te correspondan (ver la tabla siguiente). Nunca vienen marcadas: hay que marcarlas en cada activación.
 5. Pulsa **Activar TX**. La sección pasa a «TX activada.» y muestra quién transmite en cada momento.
@@ -860,7 +860,7 @@ En modo multioperador, los campos **CW → F1–F8** guardan plantillas personal
 ## Publicar la estación por HTTPS en la LAN
 
 1. Configura la estación para la red local y activa el modo multioperador.
-2. Desde el ordenador del agente, abre el panel de administración y elige **Publicación HTTPS → Publicar en la red local**. Si la estación ya está activa, el panel muestra su URL y la huella SHA-256 de su clave.
+2. Desde el ordenador del agente, abre el panel de administración y elige **Red y acceso → Publicación HTTPS → Publicar en la red local**. Si la estación ya está activa, el panel muestra su URL y la huella SHA-256 de su clave.
 3. Pulsa **Verificar conexión HTTPS**. El panel abre una conexión al agente, comprueba la huella y muestra la versión TLS y la fecha de caducidad del certificado servido.
 4. Crea una invitación en **Invitaciones**. El operador pega el enlace en **Estaciones remotas guardadas → Añadir una estación**, o importa el QR en Android. Confirma su número de alta desde **Invitaciones**.
 
@@ -882,7 +882,7 @@ Fuera de casa, publica la estación con un certificado real. Un navegador no pue
 
 ## Preflight de cada radio (titular presente)
 
-Antes de ofrecer una radio en remoto, su titular la prueba entera desde el panel local (`http://127.0.0.1:8789`), en la tarjeta **Preflight** de cada radio. La prueba pasa por el mismo camino que usan los operadores remotos (permiso, banda, potencia, PTT y confirmación de RX), así que valida lo que luego se usará.
+Antes de ofrecer una radio en remoto, su titular la prueba entera desde el panel local (`http://127.0.0.1:8789`), en **Radios**, pestaña **Prueba completa** de cada radio. La prueba pasa por el mismo camino que usan los operadores remotos (permiso, banda, potencia, PTT y confirmación de RX), así que valida lo que luego se usará.
 
 1. Activa antes la TX de la radio (sección **Transmisión**).
 2. Conecta una carga ficticia o una antena adecuada y ajusta la potencia **en la propia radio**: el preflight solo lee la potencia, nunca la cambia.

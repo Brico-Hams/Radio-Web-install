@@ -751,7 +751,7 @@ From this version, the owner can enable TX per radio on a v2 station, and operat
 ### Enabling TX on a radio (step by step)
 
 1. On the station PC, open the local administration panel (`http://127.0.0.1:8789`) and sign in with your administrator PIN. The session expires after 10 minutes of inactivity (it renews while you use the panel) and, in total, after 60 minutes; then you must sign in again.
-2. In the radio list, find the radio's **Transmisión** (Transmission) section.
+2. In **Radios**, choose the radio and open the **Transmission** tab. The **Status** page shows live the frequency, the mode, whether it transmits, the power, the SWR and who is using each radio.
 3. Enter the **Rated power (W)** (1 to 10000). This is the radio's real maximum power, not what you want to allow each operator.
 4. Tick the confirmations that apply to you (see the table below). They are never pre-ticked: you must tick them at every activation.
 5. Press **Activate TX**. The section changes to "TX enabled." and shows who is transmitting at any moment.
@@ -856,7 +856,7 @@ In multi-operator mode, the **CW → F1–F8** fields store personal templates. 
 ## Publishing the station over HTTPS on the LAN
 
 1. Configure the station for the local network and enable multi-operator mode.
-2. From the agent's computer, open the administration panel and choose **HTTPS publishing → Publish on the local network**. If the station is already active, the panel shows its URL and the SHA-256 fingerprint of its key.
+2. From the agent's computer, open the administration panel and choose **Network and access → HTTPS publishing → Publish on the local network**. If the station is already active, the panel shows its URL and the SHA-256 fingerprint of its key.
 3. Press **Verify HTTPS connection**. The panel opens a connection to the agent, checks the fingerprint and shows the TLS version and the expiry date of the served certificate.
 4. Create an invitation under **Invitations**. The operator pastes the link under **Saved remote stations → Add a station**, or imports the QR on Android. Confirm their enrollment number from **Invitations**.
 
@@ -878,7 +878,7 @@ Away from home, publish the station with a real certificate. A browser cannot pi
 
 ## Preflight of each radio (owner present)
 
-Before a radio is offered remotely, its owner tests all of it from the local panel (`http://127.0.0.1:8789`), in the **Preflight** card of each radio. The test goes through the same path remote operators use (permission, band, power, PTT and RX confirmation), so it validates what will be used later.
+Before a radio is offered remotely, its owner tests all of it from the local panel (`http://127.0.0.1:8789`), in **Radios**, on the **Full test** tab of each radio. The test goes through the same path remote operators use (permission, band, power, PTT and RX confirmation), so it validates what will be used later.
 
 1. First switch on TX for the radio (**Transmission** section).
 2. Connect a dummy load or a suitable antenna and set the power **on the radio itself**: the preflight only reads power, it never changes it.

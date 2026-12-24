@@ -307,3 +307,19 @@ test("an admin session that expires stops a running preflight", LIMIT, async () 
     assert.equal(env.central.admin.preflight.get("s1r1", id).outcome, "cancelled");
   } finally { await page.close(); await env.cleanup(); }
 });
+
+test("the live page shows each radio's frequency, state and transmission, only to the owner and without renewing the session", LIMIT, withPage(SHARED_TX, async (env, page) => {
+  assert.equal((await page.call("GET", "/api/admin/live")).status, 401);
+  const radio = async () => (await page.page("GET", "/api/admin/live")).json.radios.find(item => item.id === "s1r1");
+  await waitFor(async () => (await radio()).state === "rx" && (await radio()).freq !== null);
+  const idle = await radio();
+  assert.equal(idle.freq, env.rigs.s1r1.freq);
+  assert.deepEqual([idle.transmitting, idle.inUse, idle.txEnabled], [false, false, false]);
+  assert.equal((await env.ptt(env.a, "s1r1")).status, 200);
+  await waitFor(async () => (await radio()).transmitting);
+  assert.equal((await radio()).inUse, true);
+  const reply = await page.page("GET", "/api/admin/live");
+  assert.deepEqual([reply.json.running, reply.json.relay], [true, { configured: false, connected: false }]);
+  assert.equal(reply.headers["set-cookie"], undefined);
+  assert.equal(/token|csrf|secret/i.test(reply.text), false);
+}));

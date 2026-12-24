@@ -759,7 +759,7 @@ Ab dieser Version kann der Eigentümer das Senden (TX) pro Funkgerät an einer v
 ### TX an einem Funkgerät aktivieren (Schritt für Schritt)
 
 1. Öffne am Stations-PC das lokale Administrationspanel (`http://127.0.0.1:8789`) und melde dich mit deiner Administrator-PIN an. Die Sitzung läuft nach 10 Minuten Inaktivität ab (sie verlängert sich, solange du das Panel benutzt) und insgesamt nach 60 Minuten; danach musst du dich neu anmelden.
-2. Suche in der Funkgeräteliste den Abschnitt **Transmisión** (Übertragung) des Geräts.
+2. Wähle unter **Funkgeräte** das Funkgerät und öffne den Tab **Senden**. Die Seite **Status** zeigt live Frequenz, Modus, ob gesendet wird, Leistung, SWR und wer jedes Funkgerät benutzt.
 3. Gib die **Nennleistung (W)** an (1 bis 10000). Das ist die tatsächliche Maximalleistung des Funkgeräts, nicht die Leistung, die du jedem Operator erlauben willst.
 4. Hake die für dich zutreffenden Bestätigungen an (siehe Tabelle). Sie sind nie vorausgewählt: Du musst sie bei jeder Aktivierung neu anhaken.
 5. Klicke auf **Activar TX** (TX aktivieren). Der Abschnitt zeigt «TX aktiviert.» und wer gerade sendet.
@@ -864,7 +864,7 @@ Im Multioperator-Modus speichern die Felder **CW → F1–F8** persönliche Vorl
 ## Die Station per HTTPS im LAN veröffentlichen
 
 1. Konfiguriere die Station für das lokale Netzwerk und aktiviere den Multioperator-Modus.
-2. Öffne auf dem Rechner des Agenten das Administrationspanel und wähle **HTTPS-Veröffentlichung → Im lokalen Netzwerk veröffentlichen**. Ist die Station bereits aktiv, zeigt das Panel ihre URL und den SHA-256-Fingerabdruck ihres Schlüssels.
+2. Öffne auf dem Rechner des Agenten das Administrationspanel und wähle **Netz und Zugang → HTTPS-Veröffentlichung → Im lokalen Netzwerk veröffentlichen**. Ist die Station bereits aktiv, zeigt das Panel ihre URL und den SHA-256-Fingerabdruck ihres Schlüssels.
 3. Drücke **HTTPS-Verbindung prüfen**. Das Panel öffnet eine Verbindung zum Agenten, prüft den Fingerabdruck und zeigt die TLS-Version und das Ablaufdatum des ausgelieferten Zertifikats.
 4. Erstelle unter **Einladungen** eine Einladung. Der Operator fügt den Link unter **Gespeicherte Remote-Stationen → Station hinzufügen** ein oder importiert den QR-Code unter Android. Bestätige seine Anmeldenummer unter **Einladungen**.
 
@@ -886,7 +886,7 @@ Veröffentliche die Station außerhalb des Hauses mit einem echten Zertifikat. E
 
 ## Preflight jedes Funkgeräts (Inhaber anwesend)
 
-Bevor ein Funkgerät remote angeboten wird, prüft sein Inhaber es vollständig im lokalen Panel (`http://127.0.0.1:8789`), in der Karte **Preflight** jedes Funkgeräts. Der Test läuft über denselben Weg wie die Remote-Operatoren (Berechtigung, Band, Leistung, PTT und RX-Bestätigung) und prüft so, was später genutzt wird.
+Bevor ein Funkgerät remote angeboten wird, prüft sein Inhaber es vollständig im lokalen Panel (`http://127.0.0.1:8789`), unter **Funkgeräte** im Tab **Vollständiger Test** jedes Funkgeräts. Der Test läuft über denselben Weg wie die Remote-Operatoren (Berechtigung, Band, Leistung, PTT und RX-Bestätigung) und prüft so, was später genutzt wird.
 
 1. Schalte zuerst TX für das Funkgerät ein (Abschnitt **Senden**).
 2. Schließe eine Dummy-Load oder eine geeignete Antenne an und stelle die Leistung **am Funkgerät selbst** ein: Der Preflight liest die Leistung nur, er ändert sie nie.
