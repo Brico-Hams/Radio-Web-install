@@ -31,6 +31,8 @@
     <string name="remote_station_v2_pending">v2 station · %1$s · waiting for approval</string>
     <string name="remote_station_remove">Remove</string>
     <string name="remote_station_remove_named">Remove %1$s</string>
+    <string name="remote_station_rename">Rename</string>
+    <string name="remote_station_rename_named">Rename %1$s</string>
     <string name="remote_station_address">Change address</string>
     <string name="remote_station_address_named">Change the address of %1$s</string>
     <string name="remote_address_hint">Private IP or .local name and port</string>
@@ -52,4 +54,16 @@
     <string name="remote_session_failed">Could not open a session with the agent. Retrying in a few seconds.</string>
     <string name="remote_switch_refused">The previous station did not confirm it released the radio. Try again in a few seconds.</string>
     <string name="remote_enrol_pending_exists">This station has a pending enrollment. Cancel it in the list before using another invitation.</string>
+    <string name="remote_scan">Scan QR</string>
+    <string name="remote_scan_help">Point at the invitation QR shown by the agent. No picture is stored.</string>
+    <string name="remote_scan_denied">No camera permission. You can paste the link on the previous screen.</string>
+    <string name="remote_scan_other">That QR is not a RadiCodex invitation.</string>
+    <string name="remote_scan_failed">The camera could not be used. You can paste the link on the previous screen.</string>
+    <string name="remote_channel_status">Remote station open</string>
+    <string name="remote_channel_lost">Lost connection alerts</string>
+    <string name="remote_notice_opening">Opening the remote station</string>
+    <string name="remote_notice_connected">Listening to the remote station</string>
+    <string name="remote_notice_lost">Connection to the station lost</string>
+    <string name="remote_notice_lost_detail">The PTT is released. Reception returns on its own when the network does; to transmit you must press again.</string>
+    <string name="remote_disconnect_now">Disconnect</string>
 </resources>

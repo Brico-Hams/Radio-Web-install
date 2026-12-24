@@ -716,4 +716,15 @@ class RemoteShackV2ScreenRulesTest {
         hold.clear()
         assertFalse(hold.releaseFailed(agentTwo.agentId))
     }
+
+    @Test fun aStationNameIsALabelThatSurvivesANewAddress() {
+        val agent = agentOne.copy(name = agentOne.host)
+        assertEquals(agent.hostPort, agent.title)
+        assertEquals("10.0.0.9:8443", agent.moved("10.0.0.9", 8443).title)
+        val named = agent.renamed("  Casa  ")
+        assertEquals("Casa (${agent.hostPort})", named.title)
+        assertEquals("Casa (10.0.0.9:8443)", named.moved("10.0.0.9", 8443).title)
+        assertEquals(agent, named.renamed("   "))
+        assertTrue(RemoteAuthV2.valid(agent.renamed("x".repeat(200))))
+    }
 }

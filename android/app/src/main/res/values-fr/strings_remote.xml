@@ -27,10 +27,12 @@
     <string name="remote_stations">Stations</string>
     <string name="remote_station_direct">Direct · %1$s:%2$d</string>
     <string name="remote_station_relay">Relais · %1$s · %2$s</string>
-    <string name="remote_station_v2">Station v2, réception seule · %1$s</string>
+    <string name="remote_station_v2">Station v2 · %1$s</string>
     <string name="remote_station_v2_pending">Station v2 · %1$s · en attente d’approbation</string>
     <string name="remote_station_remove">Retirer</string>
     <string name="remote_station_remove_named">Retirer %1$s</string>
+    <string name="remote_station_rename">Renommer</string>
+    <string name="remote_station_rename_named">Renommer %1$s</string>
     <string name="remote_station_address">Changer l’adresse</string>
     <string name="remote_station_address_named">Changer l’adresse de %1$s</string>
     <string name="remote_address_hint">IP privée ou nom .local et port</string>
@@ -52,4 +54,16 @@
     <string name="remote_session_failed">Impossible d’ouvrir une session avec l’agent. Nouvel essai dans quelques secondes.</string>
     <string name="remote_switch_refused">La station précédente n’a pas confirmé avoir libéré la radio. Réessayez dans quelques secondes.</string>
     <string name="remote_enrol_pending_exists">Cette station a une inscription en attente. Annulez-la dans la liste avant d’utiliser une autre invitation.</string>
+    <string name="remote_scan">Scanner le QR</string>
+    <string name="remote_scan_help">Visez le QR d\'invitation affiché par l\'agent. Aucune image n\'est enregistrée.</string>
+    <string name="remote_scan_denied">Pas d\'autorisation caméra. Vous pouvez coller le lien sur l\'écran précédent.</string>
+    <string name="remote_scan_other">Ce QR n\'est pas une invitation RadiCodex.</string>
+    <string name="remote_scan_failed">La caméra n\'a pas pu être utilisée. Vous pouvez coller le lien sur l\'écran précédent.</string>
+    <string name="remote_channel_status">Station distante ouverte</string>
+    <string name="remote_channel_lost">Alertes de connexion perdue</string>
+    <string name="remote_notice_opening">Ouverture de la station distante</string>
+    <string name="remote_notice_connected">Écoute de la station distante</string>
+    <string name="remote_notice_lost">Connexion à la station perdue</string>
+    <string name="remote_notice_lost_detail">Le PTT est relâché. La réception revient seule avec le réseau ; pour émettre il faut appuyer de nouveau.</string>
+    <string name="remote_disconnect_now">Déconnecter</string>
 </resources>

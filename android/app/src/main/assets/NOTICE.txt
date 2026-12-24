@@ -55,3 +55,9 @@ FT2 is a beta, validated against one external receiver. Ordered-statistics
 decoding, a-priori passes and multi-symbol soft metrics are implemented from
 published algorithm descriptions and protocol facts only; no Decodium or WSJT-X
 source code was copied, translated or paraphrased.
+
+ZXing "core" 3.5.3, QR code decoder (unaltered Maven dependency).
+Copyright 2007-2023 ZXing authors.
+Licensed under the Apache License, Version 2.0.
+See LICENSE-APACHE-2.0.txt distributed with this application.
+Source: https://github.com/zxing/zxing/tree/zxing-3.5.3

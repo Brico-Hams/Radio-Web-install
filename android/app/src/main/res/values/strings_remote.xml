@@ -31,6 +31,8 @@
     <string name="remote_station_v2_pending">Estación v2 · %1$s · esperando aprobación</string>
     <string name="remote_station_remove">Quitar</string>
     <string name="remote_station_remove_named">Quitar %1$s</string>
+    <string name="remote_station_rename">Cambiar nombre</string>
+    <string name="remote_station_rename_named">Cambiar el nombre de %1$s</string>
     <string name="remote_station_address">Cambiar dirección</string>
     <string name="remote_station_address_named">Cambiar la dirección de %1$s</string>
     <string name="remote_address_hint">IP privada o nombre .local y puerto</string>
@@ -52,4 +54,16 @@
     <string name="remote_session_failed">No se pudo abrir la sesión con el agente. Se reintentará en unos segundos.</string>
     <string name="remote_switch_refused">La estación anterior no confirmó que soltó la radio. Inténtalo de nuevo en unos segundos.</string>
     <string name="remote_enrol_pending_exists">Esta estación tiene un alta pendiente. Cancélala en la lista antes de usar otra invitación.</string>
+    <string name="remote_scan">Escanear QR</string>
+    <string name="remote_scan_help">Apunta al QR de la invitación que muestra el agente. No se guarda ninguna imagen.</string>
+    <string name="remote_scan_denied">Sin permiso de cámara. Puedes pegar el enlace en la pantalla anterior.</string>
+    <string name="remote_scan_other">Ese QR no es una invitación de RadiCodex.</string>
+    <string name="remote_scan_failed">No se pudo usar la cámara. Puedes pegar el enlace en la pantalla anterior.</string>
+    <string name="remote_channel_status">Estación remota abierta</string>
+    <string name="remote_channel_lost">Avisos de conexión perdida</string>
+    <string name="remote_notice_opening">Abriendo la estación remota</string>
+    <string name="remote_notice_connected">Escuchando la estación remota</string>
+    <string name="remote_notice_lost">Conexión perdida con la estación</string>
+    <string name="remote_notice_lost_detail">El PTT está suelto. La recepción vuelve sola si hay red; para transmitir hay que pulsar de nuevo.</string>
+    <string name="remote_disconnect_now">Desconectar</string>
 </resources>

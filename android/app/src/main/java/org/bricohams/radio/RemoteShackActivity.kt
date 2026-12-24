@@ -2,6 +2,7 @@ package org.bricohams.radio
 
 import android.Manifest
 import android.app.AlertDialog
+import android.app.NotificationManager
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -45,6 +46,7 @@ import java.util.concurrent.Executors
  * them in a locked-down WebView. v2 stations sign in with a key from the Android Keystore; their session
  * is handed to the page with window.radicodexSession() and never goes in a URL. A v2 station that is only reachable
  * through its relay is shown through a loopback bridge (RemoteLoopbackBridgeV2) that lives while this screen is open.
+ * With notifications allowed, RemoteShackService keeps the console listening in the background (never transmitting).
  */
 class RemoteShackActivity : LocalizedActivity() {
     private var pairing: RemoteTarget? = null
@@ -67,12 +69,26 @@ class RemoteShackActivity : LocalizedActivity() {
     private val hold = RemoteControlHold { SystemClock.elapsedRealtime() }
     private val handler = Handler(Looper.getMainLooper())
     private var renewTask: Runnable? = null
+    private var linkState = RemoteLinkState.OPENING
+    private var askedNotice = false
+    private val linkPoll = object : Runnable {
+        override fun run() {
+            val view = web ?: return
+            view.evaluateJavascript("window.radicodexLink ? window.radicodexLink() : null") { answer ->
+                if (view === web) nextLinkState(linkState, answer).let { if (it != linkState) { linkState = it; showNotice() } }
+            }
+            handler.postDelayed(this, LINK_POLL_MS)
+        }
+    }
     private val worker = Executors.newSingleThreadExecutor()
     private val keys: DeviceKeys by lazy { keysForTest ?: AndroidKeystoreKeys() }
     private val client: RemoteClientV2 by lazy { RemoteClientV2(keys, transportForTest ?: PinnedHttpsV2) }
 
     companion object {
         private const val MIC_REQUEST = 72
+        private const val NOTICE_REQUEST = 74
+        private const val SCAN_REQUEST = 75
+        private const val LINK_POLL_MS = 5_000L
         private const val RENEW_BEFORE_MS = 120_000L
         private const val RETRY_MS = 15_000L
         private const val LAN_PROBE_MS = 1_500
@@ -130,7 +146,7 @@ class RemoteShackActivity : LocalizedActivity() {
     private fun label(target: RemoteTarget): String = when (target) {
         is RemotePairing -> getString(R.string.remote_station_direct, target.host, target.port)
         is RemoteRelay -> getString(R.string.remote_station_relay, target.hostPort, target.station)
-        is RemoteAgentV2 -> getString(if (target.active) R.string.remote_station_v2 else R.string.remote_station_v2_pending, target.hostPort)
+        is RemoteAgentV2 -> getString(if (target.active) R.string.remote_station_v2 else R.string.remote_station_v2_pending, target.title)
     }
 
     /** Runs blocking work off the main thread; the answer is dropped if the screen is gone. */
@@ -247,8 +263,66 @@ class RemoteShackActivity : LocalizedActivity() {
         }
     }
 
+    private fun mayNotify(): Boolean = getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+
+    /** Starts or refreshes the background listening notice; without notifications the console stops in the background instead. */
+    private fun showNotice() {
+        val target = pairing ?: return
+        if (!mayNotify()) return
+        RemoteShackService.onDisconnect = { disconnect() }
+        RemoteShackService.show(this, label(target), linkState)
+    }
+
+    private fun startNotice() {
+        handler.removeCallbacks(linkPoll)
+        linkState = RemoteLinkState.OPENING
+        if (Build.VERSION.SDK_INT >= 33 && !askedNotice && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            askedNotice = true
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTICE_REQUEST)
+        }
+        showNotice()
+        handler.postDelayed(linkPoll, LINK_POLL_MS)
+    }
+
+    private fun stopNotice() {
+        handler.removeCallbacks(linkPoll)
+        RemoteShackService.stop(this)
+    }
+
+    /** The Disconnect button of the notice: the page lets go of the PTT, the station gets its radio back and the list is shown. */
+    private fun disconnect() {
+        if (isFinishing || isDestroyed) return
+        releasePage()
+        val agent = controlAgent
+        pairing = null
+        render()
+        if (agent == null) return
+        background({ client.release(agent) }) { result ->
+            if (result.getOrDefault(false) && controlAgent?.agentId == agent.agentId && pairing == null) holdControl(null)
+        }
+    }
+
+    /** Tells the page to release PTT first (the agent's 1 s heartbeat is the backstop) and to stop any rotor motion. */
+    private fun releasePage() {
+        web?.evaluateJavascript("window.dispatchEvent(new Event('radicodex-release'))", null)
+        web?.evaluateJavascript("window.dispatchEvent(new Event('pagehide'))", null)
+    }
+
+    private fun scan() {
+        @Suppress("DEPRECATION") startActivityForResult(Intent(this, QrPairingActivity::class.java), SCAN_REQUEST)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != SCAN_REQUEST || resultCode != RESULT_OK) return
+        val link = data?.getStringExtra(QrPairingActivity.EXTRA_LINK) ?: return
+        if (stageLink(link)) render() else showStatus(getString(R.string.remote_pair_invalid))
+    }
+
     private fun render() {
         stopRenewing()
+        stopNotice()
         closeBridge()
         pageLoaded = false
         web?.let { it.stopLoading(); it.destroy() }
@@ -261,6 +335,8 @@ class RemoteShackActivity : LocalizedActivity() {
             pairing == null || pending != null -> pairingScreen()
             else -> consoleScreen()
         }
+        // The pairing screens can show an invitation: no screenshots of them.
+        if (web == null) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 
     private fun invitationScreen(link: RemoteLinkV2) {
@@ -304,6 +380,9 @@ class RemoteShackActivity : LocalizedActivity() {
             layout.addView(BrandUi.primaryButton(this, name) { choose(target) }.apply { contentDescription = name })
             val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             if (target is RemoteAgentV2) {
+                actions.addView(BrandUi.secondaryButton(this, getString(R.string.remote_station_rename)) { rename(target) }.apply {
+                    contentDescription = getString(R.string.remote_station_rename_named, name)
+                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                 actions.addView(BrandUi.secondaryButton(this, getString(R.string.remote_station_address)) { editAddress(target) }.apply {
                     contentDescription = getString(R.string.remote_station_address_named, name)
                 }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
@@ -313,6 +392,27 @@ class RemoteShackActivity : LocalizedActivity() {
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             layout.addView(actions)
         }
+    }
+
+    /** The name is only a label on this phone. */
+    private fun rename(agent: RemoteAgentV2) {
+        val input = EditText(this).apply {
+            setText(if (agent.name == agent.host) "" else agent.name)
+            hint = agent.host
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            filters = arrayOf(android.text.InputFilter.LengthFilter(40))
+            setSingleLine(true)
+        }
+        AlertDialog.Builder(this).setTitle(R.string.remote_station_rename).setView(input)
+            .setPositiveButton(R.string.remote_address_save) { _, _ -> replaceStation(agent.renamed(input.text.toString())) }
+            .setNegativeButton(R.string.remote_pair_cancel, null).show()
+    }
+
+    private fun replaceStation(agent: RemoteAgentV2) {
+        RemoteShackStore.put(this, agent)
+        if ((pairing as? RemoteAgentV2)?.agentId == agent.agentId) pairing = agent
+        if (controlAgent?.agentId == agent.agentId) controlAgent = agent
+        render()
     }
 
     /** Keeps the key, the pin and the approval: only where the agent is reached changes. */
@@ -332,11 +432,7 @@ class RemoteShackActivity : LocalizedActivity() {
                     Toast.makeText(this, R.string.remote_address_invalid, Toast.LENGTH_LONG).show()
                     return@setPositiveButton
                 }
-                val moved = agent.copy(host = host, port = port)
-                RemoteShackStore.put(this, moved)
-                if ((pairing as? RemoteAgentV2)?.agentId == agent.agentId) pairing = moved
-                if (controlAgent?.agentId == agent.agentId) controlAgent = moved
-                render()
+                replaceStation(agent.moved(host, port))
             }
             .setNegativeButton(R.string.remote_pair_cancel, null).show()
     }
@@ -362,6 +458,8 @@ class RemoteShackActivity : LocalizedActivity() {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             setSingleLine(false); minLines = 3
         }
+        if (packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY))
+            layout.addView(BrandUi.secondaryButton(this, getString(R.string.remote_scan)) { scan() })
         layout.addView(input)
         layout.addView(BrandUi.secondaryButton(this, getString(R.string.remote_paste)) { paste(input) })
         layout.addView(BrandUi.primaryButton(this, getString(R.string.remote_pair)) {
@@ -567,6 +665,7 @@ class RemoteShackActivity : LocalizedActivity() {
                 // The blank page loaded on pause never receives a session.
                 if (url == BLANK_PAGE) return
                 pageLoaded = true
+                startNotice()
                 if (current is RemoteAgentV2) deliverSession(view, current)
             }
 
@@ -605,6 +704,7 @@ class RemoteShackActivity : LocalizedActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == NOTICE_REQUEST && pageLoaded) showNotice()
         if (requestCode != MIC_REQUEST) return
         val request = pendingMic ?: return
         pendingMic = null
@@ -657,6 +757,7 @@ class RemoteShackActivity : LocalizedActivity() {
         super.onResume()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         web?.onResume()
+        if (web != null && pageLoaded && !RemoteShackService.running) startNotice()
         // The session may have run out while paused: ask for a fresh one.
         val view = web
         val agent = pairing
@@ -665,16 +766,16 @@ class RemoteShackActivity : LocalizedActivity() {
     }
 
     override fun onPause() {
-        // Background or screen lock freezes the WebView: tell the page to release PTT first (the agent's 1 s heartbeat is the backstop).
-        web?.evaluateJavascript("window.dispatchEvent(new Event('radicodex-release'))", null)
-        // The console stops any rotor motion on pagehide; a paused WebView may not fire it, so ask for it explicitly.
-        web?.evaluateJavascript("window.dispatchEvent(new Event('pagehide'))", null)
+        releasePage()
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // With its notice on screen the console keeps listening; the page never transmits while it is hidden.
+        if (web != null && pageLoaded && !isFinishing && RemoteShackService.running && mayNotify()) { super.onPause(); return }
         // The bridge port is about to be freed: the page must not keep reconnecting to it with the session token.
         pageToLoadOnPause(bridge != null)?.let { blank -> pageLoaded = false; web?.loadUrl(blank) }
         web?.onPause()
+        stopNotice()
         stopRenewing()
         closeBridge()
-        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         super.onPause()
     }
 
@@ -685,6 +786,7 @@ class RemoteShackActivity : LocalizedActivity() {
     }
 
     override fun onDestroy() {
+        stopNotice()
         stopRenewing()
         closeBridge()
         worker.shutdown()

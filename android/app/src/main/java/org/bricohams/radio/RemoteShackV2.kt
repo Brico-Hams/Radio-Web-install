@@ -43,6 +43,14 @@ data class RemoteAgentV2(
     val active: Boolean get() = clientId != null
     val hostPort: String get() = "$host:$port"
 
+    /** A new station is named after its host; only a name given by the user is shown next to the address. */
+    val title: String get() = if (name == host) hostPort else "$name ($hostPort)"
+
+    /** An empty name goes back to the address. */
+    fun renamed(text: String) = copy(name = text.trim().take(40).trim().ifEmpty { host })
+
+    fun moved(host: String, port: Int) = copy(name = if (name == this.host) host else name, host = host, port = port)
+
     /** The session never goes in the URL: Android hands it to the page with window.radicodexSession(). */
     override val consoleUrl: String get() = "https://$host:$port/#v=2"
 
