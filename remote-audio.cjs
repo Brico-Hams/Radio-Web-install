@@ -9,6 +9,7 @@
 const childProcess = require("node:child_process");
 const dgram = require("node:dgram");
 const path = require("node:path");
+const trusdx = require("./trusdx-broker.cjs");
 
 // Single-talker idea adapted from remoteAudio audio/nodes/doorman/doorman.go (MIT, Copyright (c) 2016 Tobias Wellnitz,
 // DH1TW; SPDX-License-Identifier: MIT). Changes: JavaScript, injectable clock, per-packet source id, hard reset on every
@@ -236,6 +237,7 @@ const USRP_HEADER_BYTES = 32;
 const USRP_SILENCE = Buffer.alloc(320);
 const USRP_TICK_MS = 20;
 const USRP_GAP_MS = 40;
+const CABLE_GAP_MS = 200; // the sound pauses for a moment whenever the radio answers a CAT command
 const IPV4_LITERAL = /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;
 
 // "usrp:<bind IPv4>:<port>:<radio IPv4>" or null.
@@ -263,7 +265,8 @@ function usrpFramePcm(msg) {
 // With pcm, a third output writes mono s16le at PCM_RATE (ffmpeg resamples) on fd 3 for the receive-only FT8 decoder.
 function captureArgs(input, platform = process.platform, { pcm = false } = {}) {
   // Milliseconds. DirectShow's default can be 500 ms blocks (measured on an FTX-1), which overflow the browser's 300 ms buffer.
-  const source = parseUsrpInput(input) ? ["-f", "s16le", "-ar", "8000", "-ac", "1", "-i", "pipe:0"]
+  const source = input === trusdx.DEVICE ? ["-f", "u8", "-ar", String(trusdx.RX_RATE), "-ac", "1", "-i", "pipe:0"]
+    : parseUsrpInput(input) ? ["-f", "s16le", "-ar", "8000", "-ac", "1", "-i", "pipe:0"]
     : parseUdpInput(input) ? ["-f", "s16le", "-ar", "48000", "-ac", "1", "-i", `udp://127.0.0.1:${parseUdpInput(input)}?localaddr=127.0.0.1&fifo_size=4096&overrun_nonfatal=1`]
     : platform === "win32" ? ["-f", "dshow", "-audio_buffer_size", "40", "-i", `audio=${input}`]
     : platform === "darwin" ? ["-f", "avfoundation", "-i", `:${input}`]
@@ -285,6 +288,7 @@ function playbackArgs(output, platform = process.platform, { pcm = false } = {})
   // Ogg probing can consume the first Opus packet when nobuffer is enabled. The PCM input is the station's own 12 kHz mono waveform.
   const source = pcm ? ["-f", "s16le", "-ar", String(PCM_RATE), "-ac", "1", "-i", "pipe:0"] : ["-f", "ogg", "-i", "pipe:0"];
   const input = ["-hide_banner", "-nostdin", "-loglevel", "error", ...source];
+  if (output === trusdx.DEVICE) return [...input, "-ac", "1", "-ar", String(trusdx.TX_RATE), "-f", "u8", "pipe:1"];
   if (platform === "win32") return [...input, "-ac", "1", "-ar", String(SAMPLE_RATE), "-f", "s16le", "pipe:1"];
   return [...input, "-f", "alsa", output];
 }
@@ -299,7 +303,7 @@ function parseRmsLine(line) {
 }
 
 // ---- Capture (RX) ----
-function createCapture({ input, platform, spawn, ffmpegPath, log, onPacket, onLevel, onPcm, wantsPcm = () => false, backoffMinMs = 500, backoffMaxMs = 10_000, createSocket = dgram.createSocket, now = Date.now }) {
+function createCapture({ input, cable = null, platform, spawn, ffmpegPath, log, onPacket, onLevel, onPcm, wantsPcm = () => false, backoffMinMs = 500, backoffMaxMs = 10_000, createSocket = dgram.createSocket, now = Date.now }) {
   let child = null;
   let withPcm = false;
   let wanted = false;
@@ -309,6 +313,27 @@ function createCapture({ input, platform, spawn, ffmpegPath, log, onPacket, onLe
   let usrpDropped = 0;
   let usrpTeardown = null;
   const usrp = parseUsrpInput(input);
+
+  // The (tr)uSDX's sound from its USB cable; silence while it sends none (it is transmitting), so the clock does not stop.
+  function startCable(current) {
+    let last = now();
+    let filledTo = last;
+    const write = chunk => { if (current.stdin?.writable) current.stdin.write(chunk); };
+    current.stdin?.on?.("error", () => {});
+    // By the clock, not by the timer: the FT8 decoder places every message by counting samples.
+    const timer = setInterval(() => {
+      const time = now();
+      if (time - last < CABLE_GAP_MS) return;
+      if (time - filledTo > 60_000) filledTo = time; // the computer was asleep
+      const count = Math.floor((time - filledTo) * trusdx.RX_RATE / 1000);
+      if (count <= 0) return;
+      write(Buffer.alloc(count, 128));
+      filledTo += count * 1000 / trusdx.RX_RATE;
+    }, USRP_TICK_MS);
+    timer.unref?.();
+    const stopListening = cable.listenAudio(samples => { last = filledTo = now(); write(Buffer.from(samples)); });
+    return () => { clearInterval(timer); stopListening(); };
+  }
 
   // Binds the receive-only UDP socket and feeds `current`'s stdin; returns a function that releases both.
   function startUsrp(current) {
@@ -360,12 +385,13 @@ function createCapture({ input, platform, spawn, ffmpegPath, log, onPacket, onLe
     const pcm = Boolean(onPcm) && wantsPcm();
     try {
       current = spawn(ffmpegPath, captureArgs(input, platform, { pcm }), {
-        stdio: [usrp ? "pipe" : "ignore", "pipe", "pipe", ...(pcm ? ["pipe"] : [])], windowsHide: true, shell: false
+        stdio: [usrp || cable ? "pipe" : "ignore", "pipe", "pipe", ...(pcm ? ["pipe"] : [])], windowsHide: true, shell: false
       });
     } catch (error) { log(`ffmpeg RX: ${error.message}`); scheduleRetry(); return; }
     child = current;
     withPcm = pcm;
-    if (usrp) usrpTeardown = startUsrp(current);
+    if (cable) usrpTeardown = startCable(current);
+    else if (usrp) usrpTeardown = startUsrp(current);
     if (child !== current) return;
     if (pcm) {
       current.stdio?.[3]?.on("data", chunk => { if (child === current) onPcm(chunk); });
@@ -437,17 +463,21 @@ function createWinPlayer({ output, spawn, log }) {
   return player;
 }
 
-function createPlaybackSink({ output, platform, spawn, ffmpegPath, log, pcm = false, player = null }) {
+function createPlaybackSink({ output, cable = null, platform, spawn, ffmpegPath, log, pcm = false, player = null }) {
   const muxer = new OggOpusMuxer();
   const children = [];
   let ended = false;
   const decoder = spawn(ffmpegPath, playbackArgs(output, platform, { pcm }), {
-    stdio: ["pipe", platform === "win32" ? "pipe" : "ignore", "ignore"], windowsHide: true, shell: false
+    stdio: ["pipe", cable || platform === "win32" ? "pipe" : "ignore", "ignore"], windowsHide: true, shell: false
   });
   children.push(decoder);
   decoder.on("error", error => log(`ffmpeg TX: ${error.message}`));
   decoder.stdin.on("error", () => {});
-  if (platform === "win32") {
+  let cut = false;
+  if (cable) {
+    decoder.stdout.on("error", () => {});
+    decoder.stdout.on("data", samples => { if (!cut) cable.sendAudio(samples, { live: !pcm }); });
+  } else if (platform === "win32") {
     player ??= createWinPlayer({ output, spawn, log });
     children.push(player);
     decoder.stdout.on("error", () => {});
@@ -460,6 +490,7 @@ function createPlaybackSink({ output, platform, spawn, ffmpegPath, log, pcm = fa
       decoder.stdin.write(pcm ? data : muxer.packet(data));
     },
     end({ kill = false } = {}) {
+      if (kill && !cut) { cut = true; cable?.dropAudio(); }
       if (ended) return;
       ended = true;
       decoder.stdin.end();
@@ -483,7 +514,8 @@ function createAudio(options = {}) {
   const txStopMs = options.txStopMs ?? 2000;
   const input = typeof options.input === "string" ? options.input : "";
   const output = typeof options.output === "string" ? options.output : "";
-  const txSupported = platform !== "darwin";
+  const cableOf = device => (device === trusdx.DEVICE ? options.cable || null : null);
+  const txSupported = platform !== "darwin" || Boolean(cableOf(output));
   const rx = input !== "";
   const tx = output !== "" && txSupported;
   const clock = options.now || Date.now;
@@ -509,7 +541,7 @@ function createAudio(options = {}) {
       const params = { onPacket: emitPacket, onLevel: emitLevel, onPcm: emitPcm, wantsPcm };
       capture = options.createCapture
         ? options.createCapture(params)
-        : createCapture({ input, platform, spawn, ffmpegPath, log, ...params });
+        : createCapture({ input, cable: cableOf(input), platform, spawn, ffmpegPath, log, ...params });
     }
     capture.start();
   }
@@ -532,7 +564,7 @@ function createAudio(options = {}) {
 
   // Has a player ready for the next transmission. A used one is never reused: it may still hold earlier audio.
   function txWarm() {
-    if (!tx || platform !== "win32" || options.createSink || sparePlayer) return;
+    if (!tx || platform !== "win32" || cableOf(output) || options.createSink || sparePlayer) return;
     const player = createWinPlayer({ output, spawn, log });
     const gone = () => { if (sparePlayer === player) sparePlayer = null; };
     player.on("error", gone);
@@ -562,7 +594,7 @@ function createAudio(options = {}) {
     txTimer = null;
     if (!sink) {
       try {
-        sink = options.createSink ? options.createSink() : createPlaybackSink({ output, platform, spawn, ffmpegPath, log, player: takePlayer() });
+        sink = options.createSink ? options.createSink() : createPlaybackSink({ output, cable: cableOf(output), platform, spawn, ffmpegPath, log, player: takePlayer() });
       } catch (error) { log(`TX: ${error.message}`); return false; }
     }
     sink.write(packet);
@@ -577,7 +609,7 @@ function createAudio(options = {}) {
     txTimer = null;
     if (!sink) {
       try {
-        sink = options.createPcmSink ? options.createPcmSink() : createPlaybackSink({ output, platform, spawn, ffmpegPath, log, pcm: true, player: takePlayer() });
+        sink = options.createPcmSink ? options.createPcmSink() : createPlaybackSink({ output, cable: cableOf(output), platform, spawn, ffmpegPath, log, pcm: true, player: takePlayer() });
       } catch (error) { log(`TX: ${error.message}`); return false; }
     }
     sink.write(buffer);

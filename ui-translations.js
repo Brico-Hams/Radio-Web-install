@@ -2943,6 +2943,8 @@ La prueba CAT local requiere 127.0.0.1 o localhost.|The local CAT test needs 127
 Consultando frecuencia, modo y PTT…|Reading frequency, mode and PTT…|Lecture de la fréquence, du mode et du PTT…|Frequenz, Modus und PTT werden gelesen…
 {0} Hz · {1} · PTT activo|{0} Hz · {1} · PTT on|{0} Hz · {1} · PTT actif|{0} Hz · {1} · PTT aktiv
 {0} Hz · {1} · PTT inactivo|{0} Hz · {1} · PTT off|{0} Hz · {1} · PTT inactif|{0} Hz · {1} · PTT inaktiv
+La (tr)uSDX lleva el audio de recepción y de transmisión por su propio cable USB a 115200 baudios: deja|The (tr)uSDX carries receive and transmit audio over its own USB cable at 115200 baud: leave|La (tr)uSDX transmet l'audio de réception et d'émission par son propre câble USB à 115200 bauds : laissez|Das (tr)uSDX überträgt Empfangs- und Sendeaudio über sein eigenes USB-Kabel mit 115200 Baud: lass
+. No necesita tarjeta de sonido.|. It needs no sound card.|. Aucune carte son n'est nécessaire.| stehen. Es braucht keine Soundkarte.
 Entradas detectadas. Selecciona la que lleva el audio RX de la radio.|Inputs found. Choose the one that carries the radio's RX audio.|Entrées détectées. Choisissez celle qui porte l'audio RX de la radio.|Eingänge gefunden. Wähle den mit dem RX-Audio des Funkgeräts.
 No se detectaron entradas. Puedes indicar un dispositivo manualmente.|No inputs found. You can enter a device by hand.|Aucune entrée détectée. Vous pouvez indiquer un appareil à la main.|Keine Eingänge gefunden. Du kannst ein Gerät von Hand eingeben.
 Puertos detectados. Elige el que usa CAT.|Ports found. Choose the one used for CAT.|Ports détectés. Choisissez celui utilisé pour le CAT.|Ports gefunden. Wähle den für CAT.

@@ -323,7 +323,7 @@ installé ; sinon le démarrage ne change pas, les menus restent en lecture seul
 fait Hamlib (fréquence, mode, PTT) compte comme validé ; les écritures `1A 05` restent « non vérifiées sur
 radio réelle » jusqu'à un essai en présence du titulaire :
 `RADICODEX_HIL_ICOM=COMn RADICODEX_HIL_ICOM_RADIO=icom-ic-7610 node --test tests/icom-civ-hil.test.cjs`
-(lit 3 réglages, en change un puis le remet ; n'émet jamais). Les installeurs n'incluent pas encore `serialport`.
+(lit 3 réglages, en change un puis le remet ; n'émet jamais). Les installeurs incluent `serialport` (Windows, macOS et Linux ; il n'existe pas pour FreeBSD, où Hamlib ouvre toujours le port).
 
 L'agent Python (`remote-station/bricoham_station_agent/menu_settings.py`) expose le même modèle pour le
 FTX-1 via `POST /api/v1/radio-settings` (`menu_list`, `menu_read`, `menu_write`) ; l'écriture exige
@@ -437,6 +437,23 @@ L'interface web de FoxSDR publie `X-Frame-Options: DENY` et `frame-ancestors 'no
 Pour accepter le panneau intégré, il faut tester la connexion et la déconnexion dans le panneau, l'audio après interaction de l'utilisateur, les autorisations d'accord, la reconnexion et le blocage lorsque le panneau est chargé depuis une origine étrangère. Pour le bureau, il faut vérifier ces parcours avec l'application packagée sous Windows, Linux et macOS. [Compilation de FoxSDR](https://github.com/wonderingStars/foxsdr/blob/main/docs/BUILDING.md).
 
 Pour Hermes‑Lite 2 avec carte N2ADR, le [guide du coupleur LDG AT-1000 Pro II](../../../remote-station/docs/hardware/network-radio-protocols.md#acoplador-ldg-at-1000-pro-ii-con-hl2-io-board) décrit le câblage, le pont Thetis proposé et la validation de l'accord à distance.
+
+## (tr)uSDX : audio par le même câble USB
+
+La (tr)uSDX n'a pas de carte son, mais depuis le firmware 2.00t elle peut envoyer et recevoir l'audio par son port CAT. **Testé avec une radio simulée et le vrai Hamlib, pas encore avec une vraie (tr)uSDX.**
+
+1. Dans le panneau, ajoutez la radio « DL2MAN (tr)uSDX » en USB, à 115200 bauds.
+2. Dans « Entrée audio RX de l’agent » apparaît `cat:usb`. Laissez-le : il sert à la réception et à l'émission.
+3. Enregistrez et redémarrez l'agent. ffmpeg est nécessaire, comme avec toute autre radio.
+
+- **Un seul propriétaire du port.** L'agent ouvre le port COM avec DTR et RTS bas, et Hamlib passe par lui. N'ouvrez pas un autre programme sur ce port en même temps.
+- **Haut-parleur.** Tant que quelqu'un écoute par la station, le haut-parleur de la radio est muet. Il revient ensuite.
+- **Modes.** La voix, FT8 et FT4 sortent avec la radio en USB ou LSB ; elle n'a pas de mode DATA. La qualité est de 8 bits.
+- **Fin d'émission.** L'agent répète l'ordre de réception jusqu'à ce que la radio réponde, même si le câble est débranché puis rebranché. **Si le câble se détache pendant l'émission, la radio peut continuer à émettre : éteignez-la.** Son CAT ne documente aucune limite de temps.
+- **Pas de mesure de ROS.** La radio ne la donne pas par CAT : l'agent ne peut donc pas couper en cas de ROS élevé. Testez avec une charge fictive ou une antenne déjà accordée.
+- **S'il n'y a pas d'audio**, regardez le journal : `no-serialport` (le module `serialport` manque), `baud` (la vitesse n'est pas 115200) ou `ptt-line` (le PTT est sur RTS ou DTR).
+
+Les idées de cette section viennent de [truSDX-Linux](https://github.com/miltonics/truSDX-Linux) (MIT, SQ3SWF, PE1NNZ et contributeurs) et de la [documentation de DL2MAN](https://dl2man.de/5-trusdx-details/).
 
 ## QMX et QMX+ : panneau propre, tonalités et CW
 

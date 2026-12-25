@@ -118,6 +118,35 @@ test("a crashed radio agent releases the PTT out of process before it restarts",
   h.cleanup();
 });
 
+test("a (tr)uSDX with its sound on the cable is released through its port once its agent is gone, never while idle", async () => {
+  const radio = { id: "t1", profile: "dl2man-trusdx", model: 2055, path: "COM19", baud: 115200, audioInput: "cat:usb", audioOutput: "cat:usb" };
+  const h = harness({ radios: [radio], releasePtt: async () => false, hungMs: 200, idleHungMs: 200 });
+  await h.sup.start();
+  h.forks[0].say({ type: "state", state: "tx", ptt: true, agentTx: true });
+  h.forks[0].emit("exit", 1, null);
+  assert.ok(await until(() => h.forks.length === 2));
+  assert.equal(path.basename(h.forks[1].file), "trusdx-broker.cjs");
+  assert.deepEqual(h.forks[1].args, ["--release", "COM19"]);
+  await new Promise(resolve => setTimeout(resolve, 60));
+  assert.equal(h.forks.length, 2, "the agent waits until the port is free again");
+  h.forks[1].emit("exit", 0, null);
+  assert.ok(await until(() => h.forks.length === 3));
+  assert.equal(flag(h.forks[2].args, "--radio-id"), "t1");
+  h.forks[2].say({ type: "state", state: "tx", ptt: true, agentTx: true });
+  assert.ok(await until(() => h.forks.length === 4, 1500), "hung while transmitting");
+  assert.deepEqual(h.forks[2].killed, ["SIGKILL"]);
+  assert.deepEqual(h.forks[3].args, ["--release", "COM19"]);
+  h.forks[3].emit("exit", 1, null);
+  assert.ok(await until(() => h.forks.length === 5));
+  h.forks[4].say({ type: "state", state: "rx", ptt: false, agentTx: false });
+  await new Promise(resolve => setTimeout(resolve, 5));
+  h.forks[4].emit("exit", 1, null);
+  assert.ok(await until(() => h.forks.length === 6));
+  assert.equal(path.basename(h.forks[5].file), "remote-radio-agent.cjs", "idle: it may be in use in person");
+  await h.sup.stop();
+  h.cleanup();
+});
+
 test("a hung radio agent is killed and marked offline within 1.5 s", async () => {
   const h = harness({ backoffMinMs: 300, backoffMaxMs: 300 });
   await h.sup.start();

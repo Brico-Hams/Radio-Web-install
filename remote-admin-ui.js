@@ -194,6 +194,8 @@
   const TABS = ["connection", "tx", "test"];
   // The SDR receiver as a radio of its own. The agent sets its real connection when it saves it.
   const SDR_PROFILE = "rtl-sdr";
+  const TRUSDX_PROFILE = "dl2man-trusdx";
+  const CABLE_AUDIO = "cat:usb";
   const SDR_ENDPOINT = "127.0.0.1:8140";
 
   function showTab(name) {
@@ -1099,6 +1101,11 @@
     renderRadioTransport();
   }
 
+  // Only when the owner picks the model or the link: a saved radio with an empty field stays as it is.
+  function suggestCableAudio() {
+    if (!$("radio-audio-cable").hidden && !$("radio-audio").value) $("radio-audio").value = CABLE_AUDIO;
+  }
+
   function renderRadioTransport() {
     const profile = radioProfiles.find(entry => entry.id === $("radio-profile").value);
     const transport = $("radio-transport");
@@ -1109,6 +1116,10 @@
     if (available && (!transport.value || transport.selectedOptions[0]?.disabled)) {
       transport.value = profile.usb ? "usb" : "bridge";
     }
+    // The (tr)uSDX has its sound in the same USB cable.
+    const cable = profile?.id === TRUSDX_PROFILE && transport.value === "usb";
+    $("radio-audio-cable").hidden = !cable;
+    if (!cable && $("radio-audio").value === CABLE_AUDIO) $("radio-audio").value = "";
     const receiver = profile?.id === SDR_PROFILE;
     for (const id of ["radio-cat", "radio-sound", "radio-accessories"]) $(id).hidden = receiver;
     $("radio-usb-fields").hidden = !available || transport.value !== "usb";
@@ -1264,8 +1275,9 @@
       $("radio-baud").value = radioProfiles.find(entry => entry.id === $("radio-profile").value)?.baud || "";
       renderAccessories($("radio-profile").value);
       renderRadioTransport();
+      suggestCableAudio();
     });
-    $("radio-transport").addEventListener("change", renderRadioTransport);
+    $("radio-transport").addEventListener("change", () => { renderRadioTransport(); suggestCableAudio(); });
     $("radio-new").addEventListener("click", () => selectRadio("", "", null));
     $("radio-add-sdr").addEventListener("click", () => run(async () => {
       const add = $("radio-add-sdr");

@@ -78,6 +78,21 @@ test("rigctld goes through the broker", async t => {
   await running.stopRigctld();
 });
 
+test("losing the port ends the radio process so the station can start it again", async t => {
+  const fakeChild = Object.assign(new EventEmitter(), { pid: 4322, kill() {} });
+  const dir = require("node:fs").mkdtempSync(require("node:path").join(require("node:os").tmpdir(), "civ-agent-"));
+  t.after(() => require("node:fs").rmSync(dir, { recursive: true, force: true }));
+  const codes = [];
+  const running = runRadioAgent({
+    argv: ["--radio-id", "r1", "--config-dir", dir, "--rigctld-port", "4532", "--radio-model", "icom-ic-9700", "--rigctld-model", "3081", "--rigctld-device", "COM7"],
+    ipc: Object.assign(new EventEmitter(), { send() {} }), exit: code => codes.push(code), spawnProcess: () => fakeChild, findBinary: () => "rigctld",
+    civ: { SerialPort: FakePort, available: true }
+  });
+  await running.prepare();
+  FakePort.last.emit("close");
+  assert.deepEqual(codes, [1]);
+});
+
 test("agent exposes writable CI-V items only with a broker", async t => {
   const radio = findRadio("icom-ic-9700");
   const sim = createIcomSim({ address: 0xa2 });

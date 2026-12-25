@@ -330,8 +330,9 @@ test("la consola Android selecciona una de cuatro radios sin exponer la sesión"
   elements.set("console-radio", selector);
   elements.set("console-radio-picker", { hidden: true });
   const view = {};
+  const settingsCopy = { busy: false };
   const ctx = vm.createContext({
-    URL, URLSearchParams, desktopProxy: false, sessionFromApp: true, view,
+    URL, URLSearchParams, desktopProxy: false, sessionFromApp: true, view, settingsCopy,
     location: {
       search: "", href: "https://radicodex.local:8443/#v=2",
       assign(url) { selectedUrl = url; }
@@ -365,6 +366,13 @@ test("la consola Android selecciona una de cuatro radios sin exponer la sesión"
   assert.equal(selector.value, "md9600");
   assert.match(note, /antes de cambiar de radio/);
   view.wantPtt = false;
+  settingsCopy.busy = true;
+  selector.value = "qmx";
+  change();
+  assert.equal(selectedUrl, undefined);
+  assert.equal(selector.value, "md9600");
+  assert.match(note, /copia de ajustes/);
+  settingsCopy.busy = false;
   view.state = { operator: "me" };
   selector.value = "qmx";
   await change();

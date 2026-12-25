@@ -22,6 +22,7 @@ Las licencias y avisos originales siguen siendo obligatorios.
 | [egzumer/uv-k5-firmware-custom](https://github.com/egzumer/uv-k5-firmware-custom) | Antecedente del firmware F4HWN y su protocolo | Apache-2.0 |
 | [DualTachyon/uv-k5-firmware](https://github.com/DualTachyon/uv-k5-firmware) | Protocolo base Quansheng | Apache-2.0 |
 | [(tr)uSDX · DL2MAN](https://dl2man.de/) y [uSDX · PE1NNZ](https://github.com/threeme3/usdx) | **Coautores del soporte (tr)uSDX** de la APK: Guido (PE1NNZ, concepto, circuito y código del uSDX) y Manuel (DL2MAN, (tr)uSDX, PCB sándwich y LPF clase E). Comandos CAT y streaming de audio según [“(tr)uSDX Details”](https://dl2man.de/5-trusdx-details/). No se reutiliza su código | Proyecto y firmware de sus autores |
+| [truSDX-Linux · miltonics](https://github.com/miltonics/truSDX-Linux) (SQ3SWF, PE1NNZ) | Ideas para el audio de la (tr)uSDX por el cable CAT en la estación remota: orden de parada y silencio CAT al transmitir. No se copia su código | MIT |
 | Manuales de Yaesu (FT-817ND/818ND/857D/897D, FTX-1 CAT 2508-C) e Icom (IC-705 CI-V rev. 6) | CAT multirradio de la APK, escrito desde estos documentos | Documentación del fabricante |
 | Manuales CAT de QRP Labs (QMX firmware 1.04_003, QDX Rev 1.06) | CAT de QMX/QMX+ y QDX/QDX-M en la APK, escrito desde estos documentos | Documentación del fabricante |
 | [icom-custom-firmware · sq6emm](https://github.com/sq6emm/icom-custom-firmware) (Dawid SQ6EMM), [web](https://sq6emm.github.io/icom-custom-firmware/) y [hilo del foro](https://mikrofale.cafe/showthread.php?tid=1296) | Firmware personalizado Icom IC-705/IC-9700 para transversores, distribuido solo como parches. Se incluye sin cambios en `third_party/icom-custom-firmware/` (commit `3d30e461d7bcbd39b782c1823764f305639ee9a8`, licencia en [LICENSE](third_party/icom-custom-firmware/LICENSE)) y la página `icom.html` usa su parcheador del navegador. Bricohams no lo ha probado en una radio | MIT |
@@ -74,6 +75,7 @@ Copias sin modificar, fijadas al commit indicado, usadas como referencia para `d
 | --- | --- | --- |
 | [satellite.js](https://github.com/shashwatak/satellite-js) 6.0.1 | Propagación SGP4/SDP4 | MIT |
 | [node-saml](https://github.com/node-saml/node-saml) 5.2.0 | Verificación de respuestas SAML 2.0 en el panel de la estación remota | MIT |
+| [serialport](https://github.com/serialport/node-serialport) 13.0.0 | Puerto serie de las Icom y la (tr)uSDX en la estación remota | MIT |
 
 ## Fuentes de datos
 

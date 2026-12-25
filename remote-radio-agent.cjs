@@ -8,8 +8,9 @@ const { createRemoteAgent } = require("./remote-agent.cjs");
 const { findStationRadio } = require("./remote-hamlib-inventory.cjs");
 const { isValidPort, findHamlibBinary } = require("./remote-station.cjs");
 const radioSettings = require("./radio-settings.cjs");
-const { openTransport } = require("./icom-civ-transport.cjs");
+const { openRaw, openTransport } = require("./icom-civ-transport.cjs");
 const { createBroker } = require("./icom-civ-broker.cjs");
+const trusdxLib = require("./trusdx-broker.cjs");
 const ICOM_PROFILES = require("./data/icom-civ-profiles.json");
 
 const FLAGS = Object.freeze({
@@ -153,7 +154,8 @@ function rigctldArgs({ model, device, baud, setConf }, port) {
 }
 
 const confOf = setConf => Object.fromEntries(String(setConf || "").split(",").filter(Boolean).map(pair => pair.split("=")));
-const serialPortResolvable = () => { try { require.resolve("serialport"); return true; } catch { return false; } };
+// Loaded, not only found: its native part does not exist for every system (FreeBSD).
+const serialPortResolvable = () => { try { require("serialport"); return true; } catch { return false; } };
 
 // Whether the CI-V broker owns the COM port (docs/superpowers/specs/2026-12-20-icom-civ-broker-design.md):
 // Icom over USB with a CI-V menu map, PTT through CAT and serialport installed. Returns { address } or { reason }.
@@ -235,16 +237,31 @@ function runRadioAgent({ argv, ipc, exit, extra = {}, spawnProcess = spawn, find
     // The supervisor records this PID so a killed agent cannot leave its rigctld holding the serial port.
     if (Number.isSafeInteger(rigctld.pid) && rigctld.pid > 1) { try { ipc.send({ type: "rigctld", pid: rigctld.pid }); } catch { /* channel closed */ } }
   };
-  const decision = parsed.rigctld ? useCivBroker({ entry, rigctld: parsed.rigctld, serialPortAvailable: civ.available ?? serialPortResolvable() }) : null;
+  const serialPortAvailable = parsed.rigctld ? civ.available ?? serialPortResolvable() : false;
+  const decision = parsed.rigctld ? useCivBroker({ entry, rigctld: parsed.rigctld, serialPortAvailable }) : null;
+  // A (tr)uSDX whose sound comes through its USB cable: the broker keeps the port and Hamlib goes behind it.
+  const cable = trusdxLib.useTrusdxBroker({ entry, rigctld: parsed.rigctld, audioInput: parsed.audioInput, audioOutput: parsed.audioOutput, serialPortAvailable });
+  const trusdx = cable.use ? trusdxLib.createTrusdxBroker({
+    log, mayBeKeyed: parsed.remoteActivity, open: () => openRaw({ path: parsed.rigctld.device, baud: trusdxLib.BAUD, SerialPort: civ.SerialPort }), ...civ.trusdx
+  }) : null;
+  const audioDevice = name => (name === trusdxLib.DEVICE && !trusdx ? "" : name || "");
+  if (!trusdx && [parsed.audioInput, parsed.audioOutput].includes(trusdxLib.DEVICE)) log(`(tr)uSDX sin audio por USB: ${cable.reason}`);
   if (parsed.rigctld) {
     binary = findBinary("rigctld", parsed.rigctld.model);
     if (!binary) throw new Error("No se ha encontrado rigctld.");
     // With the broker, rigctld starts in prepare(), once the broker listens.
-    if (!decision.address) spawnRigctld(rigctldArgs(parsed.rigctld, parsed.rigctldPort));
+    if (!decision.address && !trusdx) spawnRigctld(rigctldArgs(parsed.rigctld, parsed.rigctldPort));
   }
   if (decision?.reason && decision.reason !== "not-icom") log(`CI-V menus read-only: ${decision.reason}`);
   let prepared = null;
   const prepare = () => (prepared ||= (async () => {
+    if (trusdx) {
+      const port = await trusdx.listen();
+      // DTR/RTS settings belong to the port the broker holds, not to Hamlib's TCP connection.
+      spawnRigctld(rigctldArgs({ model: parsed.rigctld.model, device: `127.0.0.1:${port}` }, parsed.rigctldPort));
+      log(`${parsed.rigctld.device}: CAT y audio de la (tr)uSDX por el mismo cable`);
+      return;
+    }
     if (!decision?.address) return;
     const conf = confOf(parsed.rigctld.setConf);
     try {
@@ -253,29 +270,46 @@ function runRadioAgent({ argv, ipc, exit, extra = {}, spawnProcess = spawn, find
         dtr: /^ON$/i.test(conf.dtr_state || ""), rts: /^ON$/i.test(conf.rts_state || ""), SerialPort: civ.SerialPort
       });
       broker = createBroker({ transport, address: decision.address, log });
+      // The broker does not outlive its port: the station starts this process again, and it finds the radio when it is back.
+      transport.onClose(() => {
+        if (stopping) return;
+        log(`Se ha perdido el puerto ${parsed.rigctld.device}: el agente de la radio se reinicia`);
+        stopRigctld();
+        exit(1);
+      });
       const port = await broker.listen(0);
       spawnRigctld(rigctldArgs({ ...parsed.rigctld, device: `127.0.0.1:${port}`, baud: null }, parsed.rigctldPort));
       log(`CI-V broker owns ${parsed.rigctld.device}; Hamlib goes through it`);
     } catch (error) {
+      if (stopping) return;
+      stopping = true;
       await broker?.close().catch(() => {});
+      stopping = false;
       broker = null;
       log(`CI-V broker not started (${String(error.message).slice(0, 120)}): Hamlib opens the port, menus read-only`);
       spawnRigctld(rigctldArgs(parsed.rigctld, parsed.rigctldPort));
     }
   })());
+  let stopping = false;
   const stopRigctld = () => {
+    stopping = true;
     try { rigctld?.kill(); } catch { /* already gone */ }
-    return broker ? broker.close().catch(() => {}) : Promise.resolve();
+    return (broker || trusdx)?.close().catch(() => {}) ?? Promise.resolve();
   };
   const agent = createRemoteAgent({
     role: "radio", radioId: parsed.radioId, configDir: parsed.configDir, rigctldHost: parsed.rigctldHost, rigctldPort: parsed.rigctldPort, ipc,
     radio: entry ?? undefined, radioCat: entry?.cat, radioScope: entry?.scope, remoteActivity: parsed.remoteActivity, accessories: parsed.accessories,
-    onExit: () => { stopRigctld(); exit(0); },
+    onExit: () => {
+      const stopped = stopRigctld();
+      if (!trusdx) { exit(0); return; }
+      // Its last order to receive must leave before the process ends; a port that hangs does not hold the exit.
+      void Promise.race([stopped, new Promise(resolve => { setTimeout(resolve, 1900); })]).then(() => exit(0));
+    },
     log,
     civBroker: () => broker,
     ...extra,
     // The test entry may add hooks (a fake sink); the devices always come from the central's arguments.
-    audio: { ...extra.audio, input: parsed.audioInput || "", output: parsed.audioOutput || "" }
+    audio: { ...extra.audio, input: audioDevice(parsed.audioInput), output: audioDevice(parsed.audioOutput), cable: trusdx }
   });
   return { agent, stopRigctld, prepare, start: () => prepare().then(() => agent.start()) };
 }

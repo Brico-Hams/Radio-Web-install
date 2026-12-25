@@ -18,6 +18,7 @@ Die nativen Werkzeuge für Viewer/Tastatur, Neustart, Wartung, DFU, App-Verwaltu
 | [egzumer/uv-k5-firmware-custom](https://github.com/egzumer/uv-k5-firmware-custom) | Vorgänger der F4HWN-Firmware und ihres Protokolls | Apache-2.0 |
 | [DualTachyon/uv-k5-firmware](https://github.com/DualTachyon/uv-k5-firmware) | Quansheng-Basisprotokoll | Apache-2.0 |
 | [(tr)uSDX · DL2MAN](https://dl2man.de/) und [uSDX · PE1NNZ](https://github.com/threeme3/usdx) | **Mitautoren der (tr)uSDX-Unterstützung** der APK: Guido (PE1NNZ, Konzept, Schaltung und Code des uSDX) und Manuel (DL2MAN, (tr)uSDX, Sandwich-Platine und Klasse-E-Tiefpass). CAT-Befehle und Audiostreaming nach [„(tr)uSDX Details“](https://dl2man.de/5-trusdx-details/). Ihr Code wird nicht wiederverwendet | Projekt und Firmware ihrer Autoren |
+| [truSDX-Linux · miltonics](https://github.com/miltonics/truSDX-Linux) (SQ3SWF, PE1NNZ) | Ideen für den Ton des (tr)uSDX über das CAT-Kabel in der Fernstation: Stoppbefehl und kein CAT beim Senden. Kein Code übernommen | MIT |
 | Handbücher von Yaesu (FT-817ND/818ND/857D/897D, FTX-1 CAT 2508-C) und Icom (IC-705 CI-V Rev. 6) | Multi-Radio-CAT der APK, nach diesen Dokumenten geschrieben | Herstellerdokumentation |
 | CAT-Handbücher von QRP Labs (QMX Firmware 1.04_003, QDX Rev. 1.06) | QMX/QMX+- und QDX/QDX-M-CAT der APK, nach diesen Dokumenten geschrieben | Herstellerdokumentation |
 | [icom-custom-firmware · sq6emm](https://github.com/sq6emm/icom-custom-firmware) (Dawid SQ6EMM), [Webseite](https://sq6emm.github.io/icom-custom-firmware/) und [Forenthread](https://mikrofale.cafe/showthread.php?tid=1296) | Icom-IC-705/IC-9700-Custom-Firmware für Transverter, nur als Patches verteilt. Unverändert in `third_party/icom-custom-firmware/` enthalten (Commit `3d30e461d7bcbd39b782c1823764f305639ee9a8`, Lizenz in [LICENSE](third_party/icom-custom-firmware/LICENSE)); die Seite `icom.html` nutzt den Browser-Patcher des Projekts. Bricohams hat sie auf keinem Funkgerät getestet | MIT |
@@ -60,6 +61,7 @@ Unveränderte Kopien, auf den angegebenen Commit fixiert, als Referenz für `doc
 | Paket | Verwendung | Lizenz |
 | --- | --- | --- |
 | [satellite.js](https://github.com/shashwatak/satellite-js) 6.0.1 | SGP4/SDP4-Bahnberechnung | MIT |
+| [serialport](https://github.com/serialport/node-serialport) 13.0.0 | Serielle Schnittstelle der Icom-Geräte und des (tr)uSDX in der Fernstation | MIT |
 
 ## Datenquellen
 

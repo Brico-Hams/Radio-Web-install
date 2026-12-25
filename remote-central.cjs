@@ -10,6 +10,7 @@ const { Transform } = require("node:stream");
 const childProcess = require("node:child_process");
 const { performance } = require("node:perf_hooks");
 const { normalizeSetConf, parseExternalEndpoint, externalEndpointError } = require("./remote-radio-agent.cjs");
+const trusdx = require("./trusdx-broker.cjs");
 const https = require("node:https");
 const tls = require("node:tls");
 const { createRelayLink } = require("./remote-relay-link.cjs");
@@ -242,7 +243,7 @@ function audioOutputOf(radio) {
 function createSupervisor({
   radios, fork = childProcess.fork, log = () => {}, configDir, reservedPorts = [], pickFreePort: pickPort = pickFreePort, remoteActivity = () => false,
   isAlive: alive = isAlive, describeProcess: describe = describeProcess, killPid: kill = killPid,
-  releasePtt = releasePttDirect, onPttUnconfirmed = () => {},
+  releasePtt = releasePttDirect, onPttUnconfirmed = () => {}, releaseCableMs = 4000,
   agentPath = path.join(__dirname, "remote-radio-agent.cjs"), backoffMinMs = 1000, backoffMaxMs = 30_000,
   hungMs = 1500, idleHungMs = 5000, startupMs = 5000, stopGraceMs = 6000, stopExitMs = 2000, leftoverGraceMs = 3000, leftoverWaitMs = 5000, now = () => performance.now()
 }) {
@@ -309,6 +310,26 @@ function createSupervisor({
     if (!block) { log(`No se ha podido confirmar el PTT apagado tras la caída del agente de la radio ${radioId}.`); return; }
     log(`No se ha confirmado el PTT apagado antes de cerrar el agente de la radio ${radioId}: la radio queda bloqueada.`);
     try { onPttUnconfirmed(radioId); } catch { /* the kill must go on */ }
+  }
+
+  // A (tr)uSDX with its sound on the USB cable is only reachable through its agent, so once that is gone its port is free
+  // and a short process orders receive. Never when the agent last said the radio was idle, or said nothing: it may be in use in person.
+  function releaseCable({ cfg, idleRx, seen }) {
+    if (cfg.profile !== trusdx.PROFILE || ![cfg.audioInput, cfg.audioOutput].includes(trusdx.DEVICE) || idleRx || !seen) return Promise.resolve();
+    return new Promise(resolve => {
+      let helper;
+      const end = ok => {
+        clearTimeout(timer);
+        log(ok ? `Orden de recepción enviada por el puerto de la radio ${cfg.id}.` : `No se ha podido ordenar recepción a la radio ${cfg.id} por su puerto: comprueba que no está transmitiendo.`);
+        resolve();
+      };
+      const timer = setTimeout(() => { try { helper?.kill("SIGKILL"); } catch { /* already gone */ } end(false); }, releaseCableMs);
+      try {
+        helper = fork(path.join(__dirname, "trusdx-broker.cjs"), ["--release", cfg.path], { stdio: ["ignore", "ignore", "ignore", "ipc"], windowsHide: true, execArgv: [] });
+        helper.once("error", () => end(false));
+        helper.once("exit", code => end(code === 0));
+      } catch { end(false); }
+    });
   }
 
   async function waitGone(pid, ms) {
@@ -474,9 +495,10 @@ function createSupervisor({
       release();
       if (stopped) return;
       if (now() - record.startedAt > 10_000) record.failures = 0;
-      if (requestedStop || hungLogged) { retryLater(record); return; }
+      if (requestedStop) { retryLater(record); return; }
+      if (hungLogged) { void releaseCable(record).then(() => retryLater(record)); return; }
       // The agent died on its own: the PTT may still be on, so it is released out of process before the restart.
-      releaseBeforeKill(cfg.id, port, { block: false }).catch(() => {}).finally(() => retryLater(record));
+      releaseBeforeKill(cfg.id, port, { block: false }).catch(() => {}).then(() => releaseCable(record)).finally(() => retryLater(record));
     };
     child.on("message", message => { if (!done) onMessage(record, message); });
     child.once("exit", finish);
@@ -553,7 +575,8 @@ function createSupervisor({
     }
     await releaseBeforeKill(record.cfg.id, record.port);
     try { child.kill("SIGKILL"); } catch { /* already gone */ }
-    if (!await within(record.gone, 2000)) log(`El agente de la radio ${record.cfg.id} no termina tras cerrarlo.`);
+    if (!await within(record.gone, 2000)) { log(`El agente de la radio ${record.cfg.id} no termina tras cerrarlo.`); return; }
+    await releaseCable(record);
   }
 
   async function stop() {

@@ -20,7 +20,7 @@ app_files=(
   ayuda-anytone.html ayuda-ftx1.html ayuda-icom.html ayuda-icom-internals.html ayuda-icom-parches.html ayuda-referencias.html ayuda-arquitectura.html ayuda-marca.html ayuda-ftx1-conocimiento.html
   ayuda-decisiones.html ayuda-despliegue.html
   ayuda-estacion-remota.html ayuda-cuentas-panel.html ayuda-diagnostico.html ayuda-rotor.html ayuda-aprs-chat-radios.html ayuda-karina-v3-k1.html ayuda-tk11.html
-  remote-station.cjs remote-catalog.cjs remote-hamlib-inventory.cjs radio-settings.cjs remote-parity.cjs remote-hamlib-caps.cjs remote-meters.cjs remote-native-cat.cjs remote-rotor.cjs remote-agent.cjs remote-txsafety.cjs remote-rxconfirm.cjs remote-lease.cjs remote-control.cjs remote-turns.cjs remote-mdns.cjs remote-resources.cjs remote-txpermit.cjs remote-priority.cjs remote-radio-agent.cjs remote-central.cjs remote-v2-routes.cjs remote-tls.cjs remote-files.cjs remote-access.cjs remote-lan.cjs remote-keying.cjs remote-access-backup.cjs remote-admin.cjs remote-federation.cjs remote-secrets.cjs remote-qr-vendor.cjs remote-admin.html remote-admin-ui.js remote-client.cjs remote-client-keys.cjs remote-client.html remote-client-ui.js remote-auth.cjs rigctld-client.cjs smartsdr-core.cjs remote-relay.cjs remote-relay-link.cjs remote-ptt-release.cjs qmx-menu.cjs qcx-menu.cjs k3-menu.cjs package.json ota-updater.cjs remote-ws.cjs remote-audio.cjs station-accessories.cjs station-amplifier-drivers.cjs station-devices.cjs remote-ops.cjs firmware-signature.js remote-cw.cjs remote-log.cjs remote-qsl.cjs   remote-dxcluster.cjs remote-ftx.cjs remote-ftx-tx.cjs remote-wspr.cjs remote-qmx.cjs remote-preflight.cjs remote-preflight-store.cjs remote-preflight-tone.cjs icom-civ-safety.cjs icom-civ-transport.cjs icom-civ-broker.cjs remote-controls.js
+  remote-station.cjs remote-catalog.cjs remote-hamlib-inventory.cjs radio-settings.cjs remote-parity.cjs remote-hamlib-caps.cjs remote-meters.cjs remote-native-cat.cjs remote-rotor.cjs remote-agent.cjs remote-txsafety.cjs remote-rxconfirm.cjs remote-lease.cjs remote-control.cjs remote-turns.cjs remote-mdns.cjs remote-resources.cjs remote-txpermit.cjs remote-priority.cjs remote-radio-agent.cjs remote-central.cjs remote-v2-routes.cjs remote-tls.cjs remote-files.cjs remote-access.cjs remote-lan.cjs remote-keying.cjs remote-access-backup.cjs remote-admin.cjs remote-federation.cjs remote-secrets.cjs remote-qr-vendor.cjs remote-admin.html remote-admin-ui.js remote-client.cjs remote-client-keys.cjs remote-client.html remote-client-ui.js remote-auth.cjs rigctld-client.cjs smartsdr-core.cjs remote-relay.cjs remote-relay-link.cjs remote-ptt-release.cjs qmx-menu.cjs qcx-menu.cjs k3-menu.cjs package.json ota-updater.cjs remote-ws.cjs remote-audio.cjs station-accessories.cjs station-amplifier-drivers.cjs station-devices.cjs remote-ops.cjs firmware-signature.js remote-cw.cjs remote-log.cjs remote-qsl.cjs   remote-dxcluster.cjs remote-ftx.cjs remote-ftx-tx.cjs remote-wspr.cjs remote-qmx.cjs remote-preflight.cjs remote-preflight-store.cjs remote-preflight-tone.cjs icom-civ-safety.cjs icom-civ-transport.cjs icom-civ-broker.cjs trusdx-broker.cjs remote-controls.js
       remote.html remote-signup.js remote-ui.js remote.css remote-audio-core.js remote-speech-proc.js remote-vox.js remote-digital.js spectrum-core.js ftx-core.js remote-rotor-ui.js remote-tune-ui.js remote-dxcluster-ui.js remote-ftx-ui.js remote-qmx-ui.js remote-cw-decode.js remote-dashboard.js remote-audio-worklet.js remoto.html remoto-ui.js remoto.css remote-sw.js remote.webmanifest remoto.webmanifest
   ayuda-entrega.html ayuda-android.html ayuda-tutoriales-android.html ayuda-validacion-v3-android.html
   remote-foxsdr.cjs
@@ -94,14 +94,14 @@ stage_app() {
   mkdir -p "$destination/scripts"
   # Windows audio helper spawned by remote-audio.cjs.
   cp "$root/scripts/winaudio-out.ps1" "$root/scripts/native-rigctld.cjs" "$destination/scripts/"
-  # Every runtime dependency in the lock file (satellite.js and the SAML library with its own), without the type packages.
+  # Every runtime dependency in the lock file (satellite.js, serialport and the SAML library with their own), without the type packages.
   node - "$root" "$destination" <<'NODE'
 const fs = require("node:fs");
 const path = require("node:path");
 const [root, destination] = process.argv.slice(2);
 const { packages } = JSON.parse(fs.readFileSync(path.join(root, "package-lock.json"), "utf8"));
 for (const [name, entry] of Object.entries(packages)) {
-  if (!/^node_modules\/(?:@[^/]+\/)?[^/]+$/.test(name) || entry.dev || entry.optional || entry.devOptional || /^node_modules\/(?:@types\/|undici-types$)/.test(name)) continue;
+  if (!/^node_modules\/(?:@[^/]+\/)?[^/]+$/.test(name) || entry.dev || entry.devOptional || /^node_modules\/(?:@types\/|undici-types$)/.test(name)) continue;
   fs.cpSync(path.join(root, name), path.join(destination, name), { recursive: true });
 }
 NODE
@@ -122,6 +122,8 @@ for (const name of ALLOWED_FILES) {
 }
 // The panel's SAML sign-in must load with only the packaged dependencies.
 require(require.resolve("@node-saml/node-saml", { paths: [destination] }));
+// So must the serial library the (tr)uSDX sound and the Icom menus need.
+require(require.resolve("serialport", { paths: [destination] }));
 // Every radio settings family must load from the package: a missing menu map stops the agent at start-up.
 const radioSettings = require(path.join(destination, "radio-settings.cjs"));
 for (const family of Object.keys(radioSettings.loadRules().families)) {

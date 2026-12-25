@@ -14,6 +14,7 @@ const { findStationRadio, adminProfiles } = require("./remote-hamlib-inventory.c
 const { writeAtomic } = require("./remote-files.cjs");
 const { loadParity } = require("./remote-parity.cjs");
 const sdrRadio = require("./remote-sdr-radio.cjs");
+const trusdx = require("./trusdx-broker.cjs");
 const { RigctldClient, stopSequence } = require("./rigctld-client.cjs");
 
 const RIGCTLD_PORT = 4532;
@@ -873,7 +874,12 @@ function createController(options = {}) {
       const receiver = profile.id === sdrRadio.PROFILE;
       // The agent answers for the receiver itself, on ports of its own.
       if (receiver) Object.assign(entry, { external: `127.0.0.1:${sdrRadio.RIG_PORT}`, audioInput: `udp:127.0.0.1:${sdrRadio.AUDIO_PORT}` });
-      const audioOutput = receiver ? undefined : input.audioOutput ?? saved?.audioOutput;
+      // The (tr)uSDX's own cable carries both directions, and only at its full speed.
+      const cable = trusdx.DEVICE;
+      const wanted = [input.audioInput, input.audioOutput].includes(cable);
+      if (wanted && (profile.id !== trusdx.PROFILE || input.transport !== "usb")) throw fail("El audio por el cable CAT solo existe en la (tr)uSDX conectada por USB.");
+      if (wanted && entry.baud && entry.baud !== trusdx.BAUD) throw fail("El audio por el cable de la (tr)uSDX necesita 115200 baudios.");
+      const audioOutput = receiver ? undefined : input.audioOutput ?? (input.audioInput === cable ? cable : saved?.audioOutput === cable ? undefined : saved?.audioOutput);
       if (audioOutput) entry.audioOutput = audioOutput;
       for (const key of receiver ? [] : ["rtlIqPort", "sdrangelSpectrumPort", "sdrangelRfOffsetHz", "sdrppServer", "accessories"]) {
         const value = Object.hasOwn(input, key) ? input[key] : saved?.[key];

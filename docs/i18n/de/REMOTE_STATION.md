@@ -323,7 +323,7 @@ nennt den Grund (`ptt-line`, `no-serialport`, `no-map`...). `civaddr=0x..` in `s
 Was Hamlib erledigt (Frequenz, Modus, PTT), gilt als validiert; `1A 05`-Schreibvorgänge bleiben „nicht am
 echten Gerät geprüft", bis ein Test im Beisein des Inhabers läuft:
 `RADICODEX_HIL_ICOM=COMn RADICODEX_HIL_ICOM_RADIO=icom-ic-7610 node --test tests/icom-civ-hil.test.cjs`
-(liest 3 Einstellungen, ändert eine und stellt sie zurück; sendet nie). Die Installer enthalten `serialport` noch nicht.
+(liest 3 Einstellungen, ändert eine und stellt sie zurück; sendet nie). Die Installer enthalten `serialport` (Windows, macOS und Linux; für FreeBSD gibt es keine Fassung, dort öffnet weiter Hamlib den Port).
 
 Der Python-Agent (`remote-station/bricoham_station_agent/menu_settings.py`) stellt dasselbe Modell für das
 FTX-1 über `POST /api/v1/radio-settings` bereit (`menu_list`, `menu_read`, `menu_write`); Schreiben erfordert
@@ -436,6 +436,23 @@ Die Weboberfläche von FoxSDR veröffentlicht `X-Frame-Options: DENY` und `frame
 Um das integrierte Panel abzunehmen, müssen An- und Abmeldung im Panel, Audio nach Benutzerinteraktion, Abstimmberechtigungen, Wiederverbindung und Blockierung beim Laden des Panels von einem fremden Origin getestet werden. Für den Desktop müssen diese Abläufe mit der paketierten Anwendung unter Windows, Linux und macOS geprüft werden. [FoxSDR-Build](https://github.com/wonderingStars/foxsdr/blob/main/docs/BUILDING.md).
 
 Für Hermes‑Lite 2 mit N2ADR-Platine beschreibt die [Anleitung zum LDG AT-1000 Pro II Koppler](../../../remote-station/docs/hardware/network-radio-protocols.md#acoplador-ldg-at-1000-pro-ii-con-hl2-io-board) die Verkabelung, die vorgeschlagene Thetis-Brücke und die Validierung der Fernabstimmung.
+
+## (tr)uSDX: Audio über dasselbe USB-Kabel
+
+Das (tr)uSDX hat keine Soundkarte, kann aber seit Firmware 2.00t Audio über seinen CAT-Port senden und empfangen. **Getestet mit einem simulierten Funkgerät und echtem Hamlib, noch nicht mit einem echten (tr)uSDX.**
+
+1. Füge im Panel das Funkgerät „DL2MAN (tr)uSDX“ über USB mit 115200 Baud hinzu.
+2. Bei „RX-Audioeingang des Agenten“ erscheint `cat:usb`. Lass es so: Es gilt für Empfang und Senden.
+3. Speichere und starte den Agenten neu. ffmpeg ist nötig, wie bei jedem anderen Funkgerät.
+
+- **Ein einziger Besitzer des Ports.** Der Agent öffnet den COM-Port mit DTR und RTS auf Low, Hamlib läuft darüber. Öffne kein anderes Programm gleichzeitig an diesem Port.
+- **Lautsprecher.** Solange jemand über die Station hört, ist der Lautsprecher des Funkgeräts stumm. Danach ist er wieder an.
+- **Betriebsarten.** Sprache, FT8 und FT4 gehen mit USB oder LSB hinaus; eine DATA-Betriebsart gibt es nicht. Die Qualität beträgt 8 Bit.
+- **Sendeende.** Der Agent wiederholt den Empfangsbefehl, bis das Funkgerät antwortet, auch wenn das Kabel getrennt und wieder verbunden wird. **Löst sich das Kabel beim Senden, sendet das Funkgerät möglicherweise weiter: Schalte es aus.** Sein CAT dokumentiert keine Zeitgrenze.
+- **Keine SWR-Messung.** Das Funkgerät meldet sie nicht über CAT, der Agent kann bei hohem SWR also nicht abschalten. Teste mit einer Dummy-Load oder einer bereits angepassten Antenne.
+- **Wenn kein Audio kommt**, sieh ins Protokoll: `no-serialport` (das Modul `serialport` fehlt), `baud` (die Geschwindigkeit ist nicht 115200) oder `ptt-line` (PTT liegt auf RTS oder DTR).
+
+Die Ideen dieses Abschnitts stammen von [truSDX-Linux](https://github.com/miltonics/truSDX-Linux) (MIT, SQ3SWF, PE1NNZ und Mitwirkende) und aus der [Dokumentation von DL2MAN](https://dl2man.de/5-trusdx-details/).
 
 ## QMX und QMX+: eigenes Bedienfeld, Töne und CW
 

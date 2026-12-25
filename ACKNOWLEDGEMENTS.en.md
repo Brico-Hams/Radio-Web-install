@@ -18,6 +18,7 @@ The native viewer/keyboard, restart, maintenance, DFU, app management, and RF fi
 | [egzumer/uv-k5-firmware-custom](https://github.com/egzumer/uv-k5-firmware-custom) | Predecessor of F4HWN firmware and its protocol | Apache-2.0 |
 | [DualTachyon/uv-k5-firmware](https://github.com/DualTachyon/uv-k5-firmware) | Base Quansheng protocol | Apache-2.0 |
 | [(tr)uSDX · DL2MAN](https://dl2man.de/) and [uSDX · PE1NNZ](https://github.com/threeme3/usdx) | **Co-authors of the APK's (tr)uSDX support**: Guido (PE1NNZ, uSDX concept, circuit and code) and Manuel (DL2MAN, (tr)uSDX, sandwich PCB and class-E LPF). CAT commands and audio streaming follow [“(tr)uSDX Details”](https://dl2man.de/5-trusdx-details/). None of their code is reused | Project and firmware of their authors |
+| [truSDX-Linux · miltonics](https://github.com/miltonics/truSDX-Linux) (SQ3SWF, PE1NNZ) | Ideas for the (tr)uSDX sound over the CAT cable in the remote station: stop order and no CAT while transmitting. No code copied | MIT |
 | Yaesu manuals (FT-817ND/818ND/857D/897D, FTX-1 CAT 2508-C) and Icom (IC-705 CI-V rev. 6) | The APK's multi-radio CAT, written from these documents | Manufacturer documentation |
 | QRP Labs CAT manuals (QMX firmware 1.04_003, QDX rev 1.06) | The APK's QMX/QMX+ and QDX/QDX-M CAT, written from these documents | Manufacturer documentation |
 | [icom-custom-firmware · sq6emm](https://github.com/sq6emm/icom-custom-firmware) (Dawid SQ6EMM), [web page](https://sq6emm.github.io/icom-custom-firmware/) and [forum thread](https://mikrofale.cafe/showthread.php?tid=1296) | Icom IC-705/IC-9700 custom firmware for transverters, distributed only as patches. Included unchanged in `third_party/icom-custom-firmware/` (commit `3d30e461d7bcbd39b782c1823764f305639ee9a8`, licence in [LICENSE](third_party/icom-custom-firmware/LICENSE)) and the `icom.html` page uses its browser patcher. Bricohams has not tested it on a radio | MIT |
@@ -60,6 +61,7 @@ Unmodified copies pinned to the listed commit, used as reference for `docs/FTX1-
 | Package | Use | License |
 | --- | --- | --- |
 | [satellite.js](https://github.com/shashwatak/satellite-js) 6.0.1 | SGP4/SDP4 propagation | MIT |
+| [serialport](https://github.com/serialport/node-serialport) 13.0.0 | Serial port of the Icom radios and the (tr)uSDX in the remote station | MIT |
 
 ## Data sources
 

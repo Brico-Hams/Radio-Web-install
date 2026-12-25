@@ -1138,6 +1138,8 @@ function createRemoteAgent(options = {}) {
 
   // One fresh read of the radio's PTT state: true when it reports RX, false when still keyed, null when it cannot be read.
   async function readTxOff() {
+    // Hamlib answers from its own memory just after a stop; the (tr)uSDX broker knows whether the radio obeyed.
+    if (options.audio?.cable?.onAir()) return false;
     let timer;
     try {
       const read = cat

@@ -658,3 +658,16 @@ test("log limiter: release reasons are never collapsed nor capped, and it never 
   const broken = createLogLimiter(() => { throw new Error("closed"); });
   assert.doesNotThrow(() => { broken("a"); broken(new Error("b")); broken(undefined); broken("PTT off: x"); });
 });
+
+test("receive is not confirmed while the (tr)uSDX broker says the radio has not obeyed", async t => {
+  const rig = await fakeRigctld();
+  t.after(() => rig.close());
+  let onAir = true;
+  const kid = await startRadio({ rig, audio: { cable: { onAir: () => onAir } } });
+  t.after(() => kid.close());
+  await sleep(200);
+  let freed = 0;
+  setTimeout(() => { onAir = false; freed = Date.now(); }, 400);
+  assert.equal((await kid.request({ type: "confirm-rx" })).status, 200);
+  assert.ok(freed > 0, "Hamlib already said RX");
+});

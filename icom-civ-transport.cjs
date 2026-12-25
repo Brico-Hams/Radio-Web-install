@@ -27,7 +27,7 @@ function createFrameReader(onFrame) {
 
 const promise = fn => new Promise((resolve, reject) => fn(error => (error ? reject(error) : resolve())));
 
-async function openTransport({ path, baud, dtr = false, rts = false, SerialPort, now = Date.now } = {}) {
+async function openPort({ path, baud, dtr = false, rts = false, SerialPort } = {}) {
   if (typeof path !== "string" || !path || path.length > 128) throw new Error("Invalid serial port path.");
   if (!Number.isInteger(baud) || baud < 300 || baud > 4000000) throw new Error("Invalid baud rate.");
   // Loaded lazily: serialport is optional; without it the caller keeps Hamlib on the COM port.
@@ -36,6 +36,29 @@ async function openTransport({ path, baud, dtr = false, rts = false, SerialPort,
   await promise(cb => port.open(cb));
   try { await promise(cb => port.set({ dtr: Boolean(dtr), rts: Boolean(rts) }, cb)); }
   catch (error) { await promise(cb => port.close(cb)).catch(() => {}); throw error; }
+  return port;
+}
+
+const writePort = async (port, bytes) => {
+  await promise(cb => port.write(bytes, cb));
+  await promise(cb => port.drain(cb));
+};
+
+// The same port without any protocol: whole chunks as they arrive.
+async function openRaw(options) {
+  const port = await openPort(options);
+  port.on("error", () => {});
+  return {
+    write: bytes => writePort(port, bytes),
+    stream: bytes => promise(cb => port.write(bytes, cb)),
+    onData(listener) { port.on("data", listener); },
+    onClose(listener) { port.on("close", listener); },
+    close: () => promise(cb => port.close(cb))
+  };
+}
+
+async function openTransport({ now = Date.now, ...options } = {}) {
+  const port = await openPort(options);
   const frameListeners = [];
   const closeListeners = [];
   let echo = null;
@@ -49,8 +72,7 @@ async function openTransport({ path, baud, dtr = false, rts = false, SerialPort,
   return {
     async write(bytes) {
       echo = { bytes: Buffer.from(bytes), at: now() };
-      await promise(cb => port.write(bytes, cb));
-      await promise(cb => port.drain(cb));
+      await writePort(port, bytes);
     },
     onFrame(listener) { frameListeners.push(listener); },
     onClose(listener) { closeListeners.push(listener); },
@@ -58,4 +80,4 @@ async function openTransport({ path, baud, dtr = false, rts = false, SerialPort,
   };
 }
 
-module.exports = { createFrameReader, openTransport };
+module.exports = { createFrameReader, openRaw, openTransport };
