@@ -79,7 +79,9 @@ async function boot(handlers) {
   return { document, calls, clock, ids, all, intervals, byName: name => all.find(node => node.attrs["aria-label"] === name), interval: delay => intervals.find(item => item.delay === delay).fn };
 }
 
+const FOX = { available: true, owner: true, supported: true, installed: false, version: "0.99.122", sizeMb: 50, phase: null, failure: null, service: "off", radio: null, port: null, receiver: null, radios: ["main"] };
 const USERS_ROUTE = {
+  "GET /api/admin/foxsdr": async () => [200, FOX],
   "GET /api/admin/reservations": async () => [200, { reservations: [] }], "GET /api/admin/relay": async () => [200, { configured: false }],
   "GET /api/admin/users": async () => [200, { owner: true, users: [] }] };
 const STATE = { pinSet: true, loggedIn: true, v2: true, csrf: "csrf" };
@@ -333,4 +335,30 @@ test("a damaged identity store shows its error in Users and leaves the rest of t
   assert.equal(page.ids.get("users-alert").hidden, false);
   assert.ok(page.ids.get("users-alert").textContent.length > 0);
   assert.equal(page.ids.get("admin-status").textContent, "");
+});
+
+test("FoxSDR is installed only after the licence is accepted, and the page follows it until it runs", async () => {
+  let fox = FOX;
+  const page = await boot(pageHandlers([], {
+    "GET /api/admin/foxsdr": async () => [200, fox],
+    "POST /api/admin/foxsdr/enable": async () => { if (fox.service !== "on") fox = { ...FOX, phase: "downloading" }; return [202, { ok: true }]; }
+  }));
+  const id = name => page.ids.get(`foxsdr-${name}`);
+  const sent = () => page.calls.filter(call => call.key === "POST /api/admin/foxsdr/enable");
+  assert.equal(id("setup").hidden, false);
+  await id("enable").click();
+  assert.equal(sent().length, 0);
+  assert.match(id("alert").textContent, /acepta la licencia/);
+  id("license").checked = true;
+  await id("enable").click();
+  await flush();
+  assert.deepEqual({ ...sent()[0].body }, { radio: "main", acceptLicense: true });
+  assert.match(id("state").textContent, /Descargando/);
+  assert.deepEqual([id("setup").hidden, id("alert").hidden], [true, true]);
+  fox = { ...FOX, installed: true, service: "on", radio: "main", port: 8073, receiver: { running: true, faulted: false, frequencyHz: 7.1e6, mode: "LSB", signalDb: -61.6 } };
+  await id("start").click();
+  await flush();
+  assert.equal(id("local").href, "http://127.0.0.1:8073/");
+  assert.deepEqual([id("local").hidden, id("disable").hidden, id("start").hidden], [false, false, true]);
+  assert.match(id("reading").textContent, /MHz · LSB · -62 dB/);
 });

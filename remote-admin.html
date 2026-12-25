@@ -285,12 +285,6 @@
         </div>
         <iframe id="web-client-frame" title="Cliente web" referrerpolicy="no-referrer" hidden></iframe>
       </section>
-      <section aria-labelledby="foxsdr-title">
-        <h2 id="foxsdr-title">FoxSDR</h2>
-        <label for="foxsdr-url">URL de FoxSDR</label>
-        <input id="foxsdr-url" type="url" placeholder="http://127.0.0.1:8080/" autocomplete="off">
-        <a id="foxsdr-open" target="_blank" rel="noopener noreferrer" hidden>Abrir FoxSDR</a>
-      </section>
       </div>
 
       <div id="view-settings" class="station-view" hidden>
@@ -337,6 +331,47 @@
             <li>Has olvidado el PIN: detén la estación, cambia de nombre el archivo remote-admin.json de su carpeta de configuración y arráncala. Pedirá crear un PIN nuevo. Los administradores y sus cuentas se conservan.</li>
           </ul>
           <p><a href="ayuda-cuentas-panel.html" target="_blank">Guía paso a paso, con todas las direcciones</a></p>
+        </details>
+      </section>
+
+      <section id="foxsdr" aria-labelledby="foxsdr-title">
+        <h2 id="foxsdr-title" tabindex="-1">FoxSDR</h2>
+        <p>Receptor SDR para ver el espectro y escuchar. El agente lo instala, lo configura, lo arranca con la estación y lo cierra con ella.</p>
+        <p id="foxsdr-state" role="status"></p>
+        <p id="foxsdr-reading" translate="no" hidden></p>
+        <p id="foxsdr-alert" role="alert" hidden></p>
+        <p id="foxsdr-owner" hidden>Para instalarlo o cambiarlo, sal y entra con el PIN.</p>
+        <div id="foxsdr-setup" hidden>
+          <label for="foxsdr-radio">Radio que lo muestra a sus operadores</label>
+          <select id="foxsdr-radio" translate="no"></select>
+          <label class="check"><input id="foxsdr-license" type="checkbox"> <span>Acepto la licencia de FoxSDR: gratis solo para uso no comercial.</span></label>
+          <p><a href="https://github.com/wonderingStars/foxsdr/blob/v0.99.122/LICENSE" target="_blank" rel="noopener noreferrer">Leer la licencia</a></p>
+          <button id="foxsdr-enable" type="button">Instalar y activar FoxSDR</button>
+        </div>
+        <div class="admin-radio-actions">
+          <a id="foxsdr-local" target="_blank" rel="noopener noreferrer" hidden>Abrir FoxSDR en este PC</a>
+          <button id="foxsdr-start" type="button" hidden>Arrancar FoxSDR</button>
+          <button id="foxsdr-disable" type="button" hidden>Desactivar FoxSDR</button>
+        </div>
+        <details>
+          <summary>Ayuda: FoxSDR paso a paso</summary>
+          <ul class="help-list">
+            <li>Necesitas un receptor SDR: conectado a este PC, como un RTL-SDR, Airspy, HackRF o SDRplay, o por red, como un ADALM-Pluto. Una radio como la FTX-1 no sirve de receptor. Sin él, FoxSDR solo muestra una señal de prueba.</li>
+            <li>Al instalar, el agente descarga la versión 0.99.122 (50 MB) de la página oficial de FoxSDR y comprueba que el archivo es el esperado. El instalador no lleva firma digital de su autor.</li>
+            <li>Se instala solo para tu usuario de Windows y su página web se abre solo en este PC. Si ya tenías FoxSDR, se usa el tuyo y se conservan sus ajustes.</li>
+            <li>FoxSDR abre su ventana en el escritorio. La primera vez muestra un asistente: elige en él tu receptor. Después pulsa Start.</li>
+            <li>Con un RTL-SDR, Airspy o HackRF en Windows, instala antes el controlador WinUSB con Zadig. Un SDRplay necesita la API de sdrplay.com.</li>
+            <li>Los operadores a distancia ven el estado, la frecuencia, el modo y la señal en los ajustes de su radio. El sonido y el espectro de FoxSDR se ven solo en este PC.</li>
+            <li>Mientras esté activado, el agente cierra FoxSDR al parar la estación, aunque lo hayas abierto tú. Desactivar lo cierra y deja de arrancarlo. Para quitarlo del PC, usa Aplicaciones instaladas de Windows.</li>
+            <li>En Linux el agente no lo instala: sigue la guía.</li>
+          </ul>
+          <p><a href="ayuda-estacion-remota.html#acceso-a-foxsdr" target="_blank">Guía de FoxSDR</a></p>
+        </details>
+        <details>
+          <summary>FoxSDR en otro equipo</summary>
+          <label for="foxsdr-url">URL de FoxSDR</label>
+          <input id="foxsdr-url" type="url" placeholder="http://127.0.0.1:8080/" autocomplete="off">
+          <a id="foxsdr-open" target="_blank" rel="noopener noreferrer" hidden>Abrir FoxSDR</a>
         </details>
       </section>
 

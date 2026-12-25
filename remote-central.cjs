@@ -15,28 +15,6 @@ const tls = require("node:tls");
 const { createRelayLink } = require("./remote-relay-link.cjs");
 const http = require("node:http");
 const foxsdr = require("./remote-foxsdr.cjs");
-
-async function foxsdrStatus(port, signal = AbortSignal.timeout(2000)) {
-  const response = await fetch(`http://127.0.0.1:${port}/api/status`, { redirect: "error", signal });
-  if (!response.ok) throw new Error("FoxSDR unavailable");
-  const chunks = [];
-  let length = 0;
-  for await (const chunk of response.body) {
-    length += chunk.byteLength;
-    if (length > 65536) throw new Error("FoxSDR response too large");
-    chunks.push(chunk);
-  }
-  const status = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-  if (typeof status?.running !== "boolean" || typeof status.faulted !== "boolean") {
-    throw new Error("Invalid FoxSDR status");
-  }
-  return {
-    running: status.running, faulted: status.faulted,
-    frequencyHz: Number.isFinite(status.centerHz) && Number.isFinite(status.vfoOffsetHz) ? status.centerHz + status.vfoOffsetHz : null,
-    mode: typeof status.mode === "string" ? status.mode.slice(0, 24) : null,
-    signalDb: Number.isFinite(status.signalDb) ? status.signalDb : null
-  };
-}
 const os = require("node:os");
 const { isValidPort, SERIAL_BAUDS } = require("./remote-station.cjs");
 const { createAccessStore } = require("./remote-access.cjs");
@@ -657,14 +635,11 @@ function createCentral(options = {}) {
     supervisor: supervisorOptions = {}, authNow = () => performance.now(), monotonic = () => performance.now()
   } = options;
   if (typeof configDir !== "string" || !configDir) throw new Error("Falta la carpeta de configuración.");
-  let foxConfig;
-  let foxProcess;
+  const fox = foxsdr.createService({ configDir, log, startProcess: options.foxsdrStart });
   const importsInFlight = new Set();
-  try { foxConfig = foxsdr.load(configDir); }
-  catch (error) { log(`Configuración FoxSDR: ${error.message}`); }
   function foxPortFor(radioId) {
-    const port = foxConfig?.port ?? Number(process.env.RADICODEX_FOXSDR_PORT);
-    const radio = foxConfig?.radio ?? process.env.RADICODEX_FOXSDR_RADIO;
+    const port = fox.config()?.port ?? Number(process.env.RADICODEX_FOXSDR_PORT);
+    const radio = fox.config()?.radio ?? process.env.RADICODEX_FOXSDR_RADIO;
     return radioId === radio && Number.isInteger(port) && port > 0 && port <= 65535 ? port : null;
   }
   if (fork !== undefined && typeof fork !== "function") throw new Error("fork no válido.");
@@ -1130,6 +1105,11 @@ function createCentral(options = {}) {
   const groupTransmits = members => members.some(transmitting);
 
   const admin = {
+    // Absent when FoxSDR itself hosts this agent: it must not start a second copy.
+    foxsdr: options.foxsdrHosted === true ? null : {
+      state: async () => ({ ...await fox.state(), radios: [...stationOf.keys()] }), disable: fox.disable,
+      enable: radio => { if (!stationOf.has(radio)) throw Object.assign(new Error("FOXSDR_RADIO"), { code: "FOXSDR_RADIO", status: 400 }); return fox.enable(radio); }
+    },
     reservations: () => turns.list(),
     cancelReservation: (radioId, id) => turns.cancel(radioId, { id }).ok,
     applyRelay: () => applyRelay(),
@@ -2066,7 +2046,7 @@ function createCentral(options = {}) {
           return;
         }
         try {
-          const status = await foxsdrStatus(port);
+          const status = await foxsdr.readStatus(port);
           if (!still()) { expired(); return; }
           if (permissionOf(clientId, radioId)?.listen !== true) { hidden(); return; }
           send(response, 200, status);
@@ -2627,10 +2607,7 @@ function createCentral(options = {}) {
           if (!relayLink) log("El secreto del relé no se puede abrir: vuelve a guardarlo en el panel.");
         }).catch(() => log("El secreto del relé no se puede abrir: vuelve a guardarlo en el panel."));
       }
-      if (foxConfig && stationOf.has(foxConfig.radio) && options.foxsdrHosted !== true) {
-        try { foxProcess = (options.foxsdrStart ?? foxsdr.start)(foxConfig, log); }
-        catch (error) { log(`FoxSDR: ${error.message}`); }
-      }
+      if (stationOf.has(fox.config()?.radio) && options.foxsdrHosted !== true) await fox.mount();
       return address;
     } catch (error) {
       await close();
@@ -2667,7 +2644,7 @@ function createCentral(options = {}) {
       for (const entry of iqSockets) entry.close();
       auth.close();
       await new Promise(resolve => { if (!server.listening) { resolve(); return; } server.close(() => resolve()); server.closeAllConnections(); });
-      await foxProcess?.close();
+      await fox.close();
       releaseLock();
     }
   }

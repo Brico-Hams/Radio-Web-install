@@ -154,6 +154,10 @@ const MESSAGES = Object.freeze({
   TX_INTERLOCK_REQUIRED: "Esta radio comparte antena o amplificador: hay que confirmar el bloqueo físico",
   RADIO_NOT_FOUND: "La radio no existe en esta estación",
   RADIO_INVALID: "The radio request is not valid",
+  FOXSDR_INVALID: "Choose a radio and accept FoxSDR's licence",
+  FOXSDR_RADIO: "That radio is not on this station",
+  FOXSDR_UNSUPPORTED: "The agent can install FoxSDR only on Windows",
+  FOXSDR_BUSY: "FoxSDR is still being prepared",
   RELAY_INVALID: "The relay request is not valid",
   RELAY_ADDRESS_INVALID: "The relay address must be a host name or IPv4 address, with an optional port from 1 to 65535",
   RELAY_SECRET_INVALID: "The relay secret must have 16 to 128 characters (letters, digits and . _ ~ + / = -)",
@@ -953,6 +957,27 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       access.disableAllTx("relay-changed");
       access.setRelay({ address: body.address, secret: body.secret });
       controller.access?.()?.central?.admin?.applyRelay?.();
+      send(response, 200, { ok: true });
+    } },
+    "GET /api/admin/foxsdr": { auth: true, run: async (request, response, session) => {
+      const service = controller.access?.()?.central?.admin?.foxsdr;
+      send(response, 200, service ? { available: true, owner: session.actor === "local-pin", ...await service.state() } : { available: false });
+    } },
+    // It installs a program on this computer, so only the owner may ask for it. The work goes on after the answer.
+    "POST /api/admin/foxsdr/enable": { auth: true, run: async (request, response, session, body) => {
+      if (session.actor !== "local-pin") throw adminError("LOCAL_PIN_REQUIRED", 403);
+      if (Object.keys(body).length !== 2 || typeof body.radio !== "string" || body.acceptLicense !== true) throw adminError("FOXSDR_INVALID");
+      const service = controller.access?.()?.central?.admin?.foxsdr;
+      if (!service) throw adminError("AGENT_STOPPED", 409);
+      try { void service.enable(body.radio); } catch (error) { throw adminError(error.code, error.status); }
+      send(response, 202, { ok: true });
+    } },
+    "POST /api/admin/foxsdr/disable": { auth: true, run: async (request, response, session, body) => {
+      if (session.actor !== "local-pin") throw adminError("LOCAL_PIN_REQUIRED", 403);
+      if (Object.keys(body).length) throw adminError("FOXSDR_INVALID");
+      const service = controller.access?.()?.central?.admin?.foxsdr;
+      if (!service) throw adminError("AGENT_STOPPED", 409);
+      try { await service.disable(); } catch (error) { throw adminError(error.code, error.status); }
       send(response, 200, { ok: true });
     } },
     "POST /api/admin/relay/remove": { auth: true, run: async (request, response, session, body) => {

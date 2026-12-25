@@ -54,6 +54,18 @@
     LOCAL_ACCOUNT_EXISTS: "Ese nombre de usuario ya está registrado.",
     LOCAL_ACCOUNT_MISSING: "La cuenta local no existe.",
     LINK_LOGIN_INVALID: "Escribe un nombre de administrador de 3 a 64 caracteres: letras, números, punto, guion o guion bajo.",
+    FOXSDR_INVALID: "Elige una radio y acepta la licencia de FoxSDR.",
+    FOXSDR_RADIO: "Esa radio no está en esta estación.",
+    FOXSDR_UNSUPPORTED: "El agente solo instala FoxSDR en Windows.",
+    FOXSDR_BUSY: "FoxSDR todavía se está preparando.",
+    FOXSDR_DOWNLOAD: "No se ha podido descargar FoxSDR. Comprueba la conexión a internet y vuelve a intentarlo.",
+    FOXSDR_DIGEST: "El archivo descargado no es el esperado y no se ha ejecutado.",
+    FOXSDR_INSTALL: "El instalador de FoxSDR no ha terminado bien. Vuelve a intentarlo.",
+    FOXSDR_RUNNING: "FoxSDR está abierto. Ciérralo y vuelve a intentarlo.",
+    FOXSDR_SETTINGS: "No se han podido leer los ajustes de FoxSDR y no se han cambiado. Abre FoxSDR una vez, ciérralo y vuelve a intentarlo.",
+    FOXSDR_PORT: "No hay ningún puerto libre para FoxSDR.",
+    FOXSDR_START: "FoxSDR no ha podido arrancar.",
+    FOXSDR_FAILED: "No se ha podido preparar FoxSDR. Mira el registro de la estación.",
     LINK_LOGIN_REVOKED: "Ese administrador está revocado. Reactívalo en Usuarios o elige otro nombre.",
     IDENTITY_MISSING: "Ese administrador no tiene ninguna cuenta vinculada con este proveedor.",
     OIDC_LOCALHOST: "Abre el panel en localhost para usar el acceso federado.",
@@ -923,7 +935,7 @@
       $(id).closest("section").hidden = !state.v2;
     }
     $("station-stop").hidden = !(state.loggedIn && state.canStopStation);
-    if (!state.loggedIn) { clearInvite(); shownUsers = ""; $("users-list").replaceChildren(); return; }
+    if (!state.loggedIn) { clearTimeout(foxTimer); clearInvite(); shownUsers = ""; $("users-list").replaceChildren(); return; }
     $("admin-activate").hidden = state.v2;
     if (!state.v2) {
       const lan = $("act-lan");
@@ -932,8 +944,48 @@
     }
     await loadAccess(state.v2);
     await loadRelay(state.v2);
+    try { await loadFoxsdr(state.v2); } catch (error) { showAlert($("foxsdr-alert"), error.message); }
     // Its own failure stays in its own section: the rest of the page, and what was just saved, are fine.
     try { await loadUsers(); showAlert($("users-alert"), ""); } catch (error) { shownUsers = ""; showAlert($("users-alert"), error.message); }
+  }
+
+  const FOX_PHASES = {
+    preparing: "Preparando FoxSDR…", downloading: "Descargando FoxSDR de su página oficial…", installing: "Instalando FoxSDR…",
+    closing: "Cerrando FoxSDR…"
+  };
+  const FOX_STATES = {
+    off: "FoxSDR no está activado.", on: "FoxSDR está en marcha.", starting: "FoxSDR está arrancando.", stopped: "FoxSDR está activado, pero cerrado.",
+    silent: "FoxSDR está abierto, pero su web no responde. Revisa Web access en FoxSDR.",
+    password: "FoxSDR está en marcha con contraseña: el agente no puede leer su estado."
+  };
+  let foxTimer = null;
+  async function loadFoxsdr(v2 = true) {
+    clearTimeout(foxTimer);
+    const fox = await api("GET", "/api/admin/foxsdr");
+    const show = (id, on) => { $(id).hidden = !on; };
+    const idle = fox.available && !fox.phase;
+    const mounted = idle && fox.service !== "off";
+    $("foxsdr-state").textContent = !v2 ? "Activa el modo multioperador para usar FoxSDR." : !fox.available ? "Arranca la estación para usar FoxSDR."
+      : fox.phase ? FOX_PHASES[fox.phase] : !fox.supported && fox.service === "off" ? "En este sistema el agente no instala FoxSDR. Sigue la guía." : FOX_STATES[fox.service];
+    const seen = fox.receiver;
+    $("foxsdr-reading").textContent = seen ? [seen.frequencyHz === null ? null : `${(seen.frequencyHz / 1e6).toLocaleString(undefined, { maximumFractionDigits: 6 })} MHz`,
+      seen.mode, seen.signalDb === null ? null : `${Math.round(seen.signalDb)} dB`].filter(Boolean).join(" · ") : "";
+    show("foxsdr-reading", Boolean(seen));
+    showAlert($("foxsdr-alert"), fox.failure ? (ERRORS[fox.failure] || GENERIC) : "");
+    show("foxsdr-owner", fox.available && !fox.owner);
+    show("foxsdr-setup", idle && fox.owner && fox.supported && fox.service === "off");
+    show("foxsdr-start", mounted && fox.owner && fox.supported && fox.service === "stopped");
+    show("foxsdr-disable", mounted && fox.owner);
+    show("foxsdr-local", mounted && ["on", "password"].includes(fox.service));
+    if (fox.port) $("foxsdr-local").href = `http://127.0.0.1:${fox.port}/`;
+    if (fox.available) {
+      const radio = $("foxsdr-radio");
+      const chosen = fox.radio ?? radio.value;
+      radio.replaceChildren(...fox.radios.map(id => el("option", id, { value: id })));
+      radio.value = fox.radios.includes(chosen) ? chosen : fox.radios[0];
+      $("foxsdr-enable").textContent = fox.installed ? "Activar FoxSDR" : "Instalar y activar FoxSDR";
+    }
+    if (fox.phase || fox.service === "starting") foxTimer = setTimeout(() => { loadFoxsdr().catch(() => {}); }, 2000);
   }
 
   async function loadRelay(v2) {
@@ -1151,6 +1203,19 @@
       })).csrf;
       await refresh();
     }));
+    const foxAct = action => () => run(async () => {
+      showAlert($("foxsdr-alert"), "");
+      try { await action(); } catch (error) { showAlert($("foxsdr-alert"), error.message); throw error; }
+      await loadFoxsdr();
+      $("foxsdr-title").focus();
+    });
+    const foxEnable = () => api("POST", "/api/admin/foxsdr/enable", { radio: $("foxsdr-radio").value, acceptLicense: true });
+    $("foxsdr-enable").addEventListener("click", foxAct(async () => {
+      if (!$("foxsdr-license").checked) throw new Error("Elige una radio y acepta la licencia de FoxSDR.");
+      await foxEnable();
+    }));
+    $("foxsdr-start").addEventListener("click", foxAct(foxEnable));
+    $("foxsdr-disable").addEventListener("click", foxAct(() => api("POST", "/api/admin/foxsdr/disable", {})));
     $("local-add").addEventListener("click", () => run(async () => {
       await api("POST", "/api/admin/local/accounts", {
         login: $("local-new-login").value.trim(), password: take("local-new-password")

@@ -372,7 +372,9 @@ Aucune acceptation physique/mobile ni compilation/signature iOS n'est attribuée
 
 ### FoxSDR géré par l'agent RadiCodex
 
-Installe l'exécutable officiel de FoxSDR sous Windows ou Linux et ouvre FoxSDR une fois avec le compte de l'agent. Dans **EXTEND → Web access**, active HTTP sur `127.0.0.1` et choisis son port. Ferme FoxSDR et enregistre l'exécutable depuis le dossier de RadiCodex :
+Sous Windows, connecte-toi au panneau avec le PIN, ouvre **Réglages → FoxSDR**, choisis la radio, accepte la licence et appuie sur **Installer et activer FoxSDR**. L'agent télécharge la version officielle, vérifie son empreinte SHA-256, l'installe pour ton utilisateur, active sa page web uniquement sur `127.0.0.1` et la démarre. Ensuite, FoxSDR s'ouvre et se ferme avec la station. FoxSDR est gratuit uniquement pour un usage non commercial et nécessite un récepteur SDR, connecté au PC ou par le réseau.
+
+Sous Linux, ou si tu préfères le faire à la main, installe l'exécutable officiel de FoxSDR et ouvre FoxSDR une fois avec le compte de l'agent. Dans **EXTEND → Web access**, active HTTP sur `127.0.0.1` et choisis son port. Ferme FoxSDR et enregistre l'exécutable depuis le dossier de RadiCodex :
 
 ```sh
 node remote-foxsdr.cjs "<directorio-configuración-agente>" "<ruta-ejecutable-foxsdr>" 8080 "<id-radio>"
