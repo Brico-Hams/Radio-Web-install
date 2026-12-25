@@ -63,7 +63,7 @@ try {
         version = 1
         applicationId = 'org.bricohams.radicodex'
         applicationVersion = '1.8.1'
-        applicationVersionCode = 25
+        applicationVersionCode = 26
         stability = 'stable'
         signing = 'debug'
         minimumApi = 26

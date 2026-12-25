@@ -23,7 +23,7 @@ function setup(t, more = {}) {
   const run = async (file, args) => {
     calls.push([path.basename(file), args]);
     if (file === "tasklist") return more.tasks ?? '"node.exe","1"\r\n';
-    if (file === "reg") { if (more.registry && args[1].startsWith("HKLM")) return `    InstallLocation    REG_SZ    ${more.registry}\\\r\n`; throw new Error("missing"); }
+    if (file === "reg") { if (more.registry && args[1].startsWith("HKLM")) return `    InstallLocation    REG_SZ    ${more.registry}${path.sep}\r\n`; throw new Error("missing"); }
     if (file === "powershell") return (more.pids?.shift() ?? "") + "\r\n";
     if (file === "taskkill") return "";
     fs.mkdirSync(app, { recursive: true });

@@ -500,7 +500,10 @@ function createService({ configDir, log = () => {}, startProcess = start, platfo
       closed = true;
       abort.abort();
       // Windows' question or its installer may last long, and they end well without the station.
-      await Promise.race([work, new Promise(resolve => { setTimeout(resolve, closeWaitMs).unref(); })]);
+      // This timer holds the process: without it the station could end before SDRangel is closed below.
+      let timer;
+      await Promise.race([work, new Promise(resolve => { timer = setTimeout(resolve, closeWaitMs); })]);
+      clearTimeout(timer);
       if (config && mountedAt !== null) await closeProgram();
     }
   };
