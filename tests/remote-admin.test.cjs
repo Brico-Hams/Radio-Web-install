@@ -712,6 +712,21 @@ test("a radio with a known maximum output refuses a lower typed power; an unknow
   assert.equal((await send("POST", TX_ROUTE, body)).status, 200, "unknown maximum keeps today's behaviour");
 });
 
+test("remote CW is a separate choice of each activation, only for a radio that can send it", async t => {
+  const can = { value: true };
+  const { send, store, stationId } = await txPage(t, {}, { admin: { cwSupported: () => can.value } });
+  const body = { stationId, radioId: "main", enabled: true, ratedPowerW: 5, confirmations: { tot: true, interlock: false, noForwarding: true } };
+  assert.equal((await send("POST", TX_ROUTE, { ...body, cw: "yes" })).json.code, "TX_INVALID");
+  assert.equal((await send("POST", TX_ROUTE, { ...body, cw: true })).status, 200);
+  assert.equal(store.radioTx(stationId, "main").cw, true);
+  const listed = (await send("GET", TX_ROUTE)).json.radios[0];
+  assert.deepEqual([listed.cwSupported, listed.tx.cw], [true, true]);
+  assert.equal((await send("POST", TX_ROUTE, body)).status, 200);
+  assert.equal(Object.hasOwn(store.radioTx(stationId, "main"), "cw"), false);
+  can.value = false;
+  assert.equal((await send("POST", TX_ROUTE, { ...body, cw: true })).json.code, "TX_INVALID");
+});
+
 test("a grouped radio needs the interlock confirmation, and disabling switches TX off for the admin", async t => {
   const { send, store, stationId } = await txPage(t);
   assert.equal((await send("POST", "/api/admin/radios/add", { stationId, radioId: "second" })).status, 200);
@@ -733,7 +748,7 @@ test("the TX list gives each radio's settings, with nobody transmitting when the
   assert.equal((await adm.call("GET", TX_ROUTE)).status, 401);
   const idle = await send("GET", TX_ROUTE);
   assert.equal(idle.status, 200);
-  assert.deepEqual(idle.json.radios, [{ stationId, radioId: "main", tx: store.radioTx(stationId, "main"), transmitting: null, blocked: false, resources: null, isolated: false }]);
+  assert.deepEqual(idle.json.radios, [{ stationId, radioId: "main", tx: store.radioTx(stationId, "main"), transmitting: null, blocked: false, cwSupported: false, resources: null, isolated: false }]);
   await send("POST", TX_ROUTE, { stationId, radioId: "main", enabled: true, ratedPowerW: 100, confirmations: { tot: true, interlock: true, noForwarding: true } });
   const enabled = (await send("GET", TX_ROUTE)).json.radios[0];
   assert.deepEqual([enabled.tx.enabled, enabled.tx.ratedPowerW], [true, 100]);

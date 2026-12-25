@@ -16,9 +16,9 @@ const withEnv = (options, body) => async () => {
   const env = await startCentral({ ...ONE_RADIO, ...options });
   try { await body(env); } finally { await env.cleanup(); }
 };
-const enableTx = (env, ratedPowerW = 100) => {
+const enableTx = (env, ratedPowerW = 100, extra = {}) => {
   const stamp = new Date().toISOString();
-  env.central.store.setRadioTx(env.stationIds.s1, "s1r1", { enabled: true, ratedPowerW, confirmations: { tot: stamp, interlock: null, noForwarding: stamp } });
+  env.central.store.setRadioTx(env.stationIds.s1, "s1r1", { enabled: true, ratedPowerW, confirmations: { tot: stamp, interlock: null, noForwarding: stamp }, ...extra });
 };
 const txEvents = env => env.central.store.data().audit.filter(entry => entry.event === "tx-start" || entry.event === "tx-end");
 
@@ -362,6 +362,26 @@ test("tune and CW with TX enabled and a permit are keyed and logged like PTT", L
   const tune = await keyCmd(env, { cmd: "tune" });
   assert.notEqual(tune.status, 403, JSON.stringify(tune.json));
   assert.ok(txEvents(env).filter(entry => entry.event === "tx-start").length >= 1);
+}));
+
+test("the administrator's remote CW switch opens and closes CW in the running agent", LIMIT, withEnv({ profiles: { s1r1: "yaesu-ftx-1" }, permission: CAN_TX }, async env => {
+  enableTx(env);
+  assert.equal((await env.claim(env.a, "s1r1")).status, 200);
+  await waitFor(() => radioReady(env, "s1r1"), 30_000);
+  const cwOn = () => env.central.snapshotOf("s1r1").cw.enabled;
+  const send = text => keyCmd(env, { cmd: "cw", text, wpm: 20, slot: 5 });
+  assert.equal(cwOn(), false, "TX alone does not open CW");
+  assert.equal((await send("CQ")).status, 403);
+  await env.ptt(env.a, "s1r1", false);
+  enableTx(env, 100, { cw: true });
+  await waitFor(() => cwOn(), 10_000);
+  const sent = await send("CQ CQ CQ CQ CQ CQ CQ CQ");
+  assert.notEqual(sent.status, 403, JSON.stringify(sent.json));
+  await waitFor(() => env.central.snapshotOf("s1r1").cw.active, 10_000);
+  // Withdrawn in the middle of a message: the message stops too.
+  enableTx(env);
+  await waitFor(() => !cwOn() && !env.central.snapshotOf("s1r1").cw.active, 10_000);
+  assert.equal((await send("CQ")).status, 403);
 }));
 
 const helloClock = agingClock();

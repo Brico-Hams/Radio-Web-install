@@ -562,12 +562,21 @@
       label.append(boxes[key], " ", text);
       panel.append(label);
     }
+    // A choice, not a confirmation: it shows what is saved.
+    let cw = null;
+    if (entry?.cwSupported === true) {
+      cw = el("input", undefined, { type: "checkbox", id: `tx-cw-${radioId}` });
+      cw.checked = entry.tx.cw === true;
+      const label = el("label");
+      label.append(cw, " ", "Permitir CW remota: los operadores con permiso de transmitir pueden enviar texto en CW. Se aplica al pulsar Activar TX.");
+      panel.append(label);
+    }
     const alert = el("p", undefined, { role: "alert", "data-radio-alert": radioId });
     alert.hidden = true;
     const actions = el("div", undefined, { class: "admin-radio-actions" });
     const enable = button("Activar TX", async () => {
         const confirmations = Object.fromEntries(Object.entries(boxes).map(([key, box]) => [key, box.checked]));
-        await api("POST", "/api/admin/radios/tx", { stationId, radioId, enabled: true, ratedPowerW: Number(power.value), confirmations });
+        await api("POST", "/api/admin/radios/tx", { stationId, radioId, enabled: true, ratedPowerW: Number(power.value), confirmations, ...(cw ? { cw: cw.checked } : {}) });
         await refresh();
         status("TX activada.");
       }, undefined, alert);

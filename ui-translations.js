@@ -2867,6 +2867,7 @@ Equipo y conexión|Radio and connection|Équipement et connexion|Gerät und Verb
 Prueba completa|Full test|Test complet|Vollständiger Test
 Guarda primero la conexión. Después podrás activar la transmisión y pasar la prueba.|Save the connection first. Then you can enable transmission and run the test.|Enregistrez d'abord la connexion. Vous pourrez ensuite activer l'émission et lancer le test.|Speichere zuerst die Verbindung. Danach kannst du das Senden aktivieren und den Test starten.
 Los cambios se aplican al reiniciar el agente. Las radios nuevas necesitan permisos en Operadores.|Changes apply when the agent restarts. New radios need permissions in Operators.|Les changements s'appliquent au redémarrage de l'agent. Les nouvelles radios nécessitent des autorisations dans Opérateurs.|Änderungen gelten nach dem Neustart des Agenten. Neue Funkgeräte brauchen Berechtigungen unter Operatoren.
+Permitir CW remota: los operadores con permiso de transmitir pueden enviar texto en CW. Se aplica al pulsar Activar TX.|Allow remote CW: operators allowed to transmit can send CW text. Applied when you press Enable TX.|Autoriser la CW à distance : les opérateurs autorisés à émettre peuvent envoyer du texte en CW. S'applique en cliquant sur Activer l'émission.|Fern-CW erlauben: Operatoren mit Sendeberechtigung können CW-Text senden. Gilt nach Klick auf Senden aktivieren.
 Opciones de SDR|SDR options|Options SDR|SDR-Optionen
 En recepción|Receiving|En réception|Empfang
 Sintonizando|Tuning|Accord en cours|Abstimmung läuft

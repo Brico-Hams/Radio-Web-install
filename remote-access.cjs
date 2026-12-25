@@ -144,7 +144,7 @@ const isIsoTime = value => matches(value, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3
 // Enabled TX always carries its rated power and the confirmations that do not depend on the group. The interlock
 // confirmation depends on the radio's group, so setRadioTx checks it.
 function normalizeRadioTx(value) {
-  check(isObject(value) && hasOnly(value, ["enabled", "ratedPowerW", "confirmations"]) && typeof value.enabled === "boolean");
+  check(isObject(value) && hasOnly(value, ["enabled", "ratedPowerW", "confirmations", "cw"]) && typeof value.enabled === "boolean");
   const ratedPowerW = value.ratedPowerW ?? null;
   check(ratedPowerW === null || (Number.isFinite(ratedPowerW) && ratedPowerW > 0 && ratedPowerW <= 10_000));
   const given = value.confirmations ?? {};
@@ -156,7 +156,9 @@ function normalizeRadioTx(value) {
     confirmations[key] = stamp;
   }
   if (value.enabled) check(ratedPowerW !== null && confirmations.tot !== null && confirmations.noForwarding !== null);
-  return { enabled: value.enabled, ratedPowerW, confirmations };
+  // Remote CW: stored only while allowed, so files without it stay as they were.
+  check(value.cw === undefined || (typeof value.cw === "boolean" && (value.enabled || !value.cw)));
+  return { enabled: value.enabled, ratedPowerW, confirmations, ...(value.cw === true ? { cw: true } : {}) };
 }
 
 // Files written before remote TX have no transmitRemote: they load as "not granted".

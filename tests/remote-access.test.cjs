@@ -876,6 +876,18 @@ test("enabling needs rated power and confirmations", t => {
   assert.equal(env.open().radioTx(env.sta, "main").ratedPowerW, 100);
 });
 
+test("remote CW is stored only when allowed, needs TX on and goes away with it", t => {
+  const env = setup(t);
+  enableTx(env.store, env.sta);
+  assert.equal(Object.hasOwn(env.store.radioTx(env.sta, "main"), "cw"), false, "off by default");
+  enableTx(env.store, env.sta, "main", { cw: true });
+  assert.equal(env.open().radioTx(env.sta, "main").cw, true);
+  for (const extra of [{ cw: "yes" }, { cw: 1 }, { cw: true, enabled: false }]) assert.throws(() => enableTx(env.store, env.sta, "main", extra), { code: "VALUE_INVALID" }, JSON.stringify(extra));
+  env.store.disableRadioTx(env.sta, "main", "admin");
+  enableTx(env.store, env.sta);
+  assert.equal(Object.hasOwn(env.open().radioTx(env.sta, "main"), "cw"), false, "each activation decides again");
+});
+
 test("a grouped radio also needs the interlock confirmation", t => {
   const env = setup(t);
   env.store.addRadio(env.sta, "second");

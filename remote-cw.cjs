@@ -180,18 +180,19 @@ function createMemoryStore({ dir = null } = {}) {
 
 // One CW send at a time, off by default, time capped, never while the SWR trip or an emergency stop is active.
 // `stop()` is always allowed. The caller sends plan.stop and releases PTT when the guard reports `expired`.
-function createCwGuard({ enabled = false, now = Date.now, isBlocked = () => false } = {}) {
+function createCwGuard({ enabled: allowed = false, now = Date.now, isBlocked = () => false } = {}) {
   let active = null;
   // A message that ran into its time cap still owes the radio a stop frame.
   let lapsed = null;
+  const enabled = () => (typeof allowed === "function" ? allowed() : allowed) === true;
   const state = () => {
     if (active && now() >= active.until) { lapsed = active; active = null; }
     return active;
   };
   return {
-    get enabled() { return enabled; },
+    get enabled() { return enabled(); },
     authorize(plan) {
-      if (!enabled) throw new CwError("El CW remoto esta desactivado (accion explicita del operador).", "disabled");
+      if (!enabled()) throw new CwError("El CW remoto esta desactivado (accion explicita del operador).", "disabled");
       if (isBlocked()) throw new CwError("TX bloqueada (ROE alta o parada de emergencia).", "blocked");
       if (state()) throw new CwError("Ya hay un mensaje en curso.", "busy");
       // Margin of 1 s covers the radio's own start/stop latency.

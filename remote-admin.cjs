@@ -1037,14 +1037,15 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
           const { resources, isolated } = access.radioResources(station.id, radioId);
           radios.push({
             stationId: station.id, radioId, tx: access.radioTx(station.id, radioId), transmitting: central?.admin?.transmitting?.(radioId) ?? null,
-            blocked: known.some(radio => radio.id === radioId && radio.blocked === true), resources, isolated
+            blocked: known.some(radio => radio.id === radioId && radio.blocked === true),
+            cwSupported: central?.admin?.cwSupported?.(radioId) === true, resources, isolated
           });
         }
       }
       send(response, 200, { radios });
     } },
     "POST /api/admin/radios/tx": { auth: true, run: async (request, response, session, body) => {
-      const allowed = ["stationId", "radioId", "enabled", "ratedPowerW", "confirmations"];
+      const allowed = ["stationId", "radioId", "enabled", "ratedPowerW", "confirmations", "cw"];
       if (!isObject(body) || Object.keys(body).some(key => !allowed.includes(key)) || typeof body.stationId !== "string" || typeof body.radioId !== "string" || typeof body.enabled !== "boolean") {
         throw adminError("TX_INVALID");
       }
@@ -1062,6 +1063,8 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       if (controller.adminRadioConfig?.().connections.find(value => value.id === body.radioId)?.profile === SDR_PROFILE) throw adminError("TX_RECEIVER", 409);
       if (!isObject(confirmations) || Object.keys(confirmations).some(key => !["tot", "interlock", "noForwarding"].includes(key)) ||
           Object.values(confirmations).some(value => typeof value !== "boolean")) throw adminError("TX_INVALID");
+      const cw = body.cw ?? false;
+      if (typeof cw !== "boolean" || (cw && controller.access?.()?.central?.admin?.cwSupported?.(body.radioId) !== true)) throw adminError("TX_INVALID");
       if (typeof ratedPowerW !== "number" || !Number.isFinite(ratedPowerW) || ratedPowerW <= 0 || ratedPowerW > 10_000) throw adminError("TX_POWER_INVALID");
       const knownMax = controller.access?.()?.central?.admin?.knownMaxPowerW?.(body.radioId);
       if (Number.isFinite(knownMax) && ratedPowerW < knownMax) throw adminError("TX_POWER_BELOW_MAX");
@@ -1069,7 +1072,7 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       const stamp = new Date(now()).toISOString();
       try {
         access.setRadioTx(station.id, body.radioId, {
-          enabled: true, ratedPowerW,
+          enabled: true, ratedPowerW, cw,
           confirmations: { tot: stamp, interlock: confirmations.interlock === true ? stamp : null, noForwarding: stamp }
         });
       } catch (error) {

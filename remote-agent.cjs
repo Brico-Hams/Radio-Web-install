@@ -959,8 +959,9 @@ function createRemoteAgent(options = {}) {
   }
 
   // Remote CW (remote-cw.cjs): the radio's own keyer sends the text; the guard is off by default, one message at a time and time capped.
+  let cwAllowed = options.cwEnabled ?? config.cwEnabled === true;
   const cwGuard = createCwGuard({
-    enabled: options.cwEnabled ?? config.cwEnabled === true,
+    enabled: () => cwAllowed,
     now,
     isBlocked: () => swrTripped || emergency || tune !== null || rig.ptt || closing
   });
@@ -3417,6 +3418,10 @@ function createRemoteAgent(options = {}) {
       if (leaseHolder.accept(message) && message.clientId !== null) leaseGen = Math.max(leaseGen, message.controlGen);
     }
     else if (message.type === "tx-permit") acceptPermit(message);
+    else if (message.type === "cw-enabled" && message.radioId === radioId && typeof message.enabled === "boolean") {
+      cwAllowed = message.enabled;
+      if (!cwAllowed && cwGuard.active()) pttOff("CW remota desactivada").catch(() => {});
+    }
     else if (message.type === "tx-voice" && message.radioId === radioId && message.on === true) voiceBegin();
     else if (message.type === "tx-audio" && message.radioId === radioId) voiceFrame(message.frame);
     else if (message.type === "tx-ftx" && message.radioId === radioId) ftxBegin(message);

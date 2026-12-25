@@ -118,6 +118,20 @@ test("a failed TX activation shows its reason in the radio card as well as in th
   assert.match(page.ids.get("admin-status").textContent, /confirmaciones/);
 });
 
+test("remote CW is offered only where the radio can send it, and travels with the activation", async () => {
+  const page = await boot(pageHandlers([txEntry("main", { cwSupported: true }), txEntry("second")], {
+    "POST /api/admin/radios/tx": async () => [200, { ok: true }]
+  }));
+  const boxes = page.all.filter(node => /^tx-cw-/.test(node.attrs.id ?? ""));
+  assert.deepEqual(boxes.map(node => node.attrs.id), ["tx-cw-main"]);
+  assert.equal(Boolean(boxes[0].checked), false);
+  boxes[0].checked = true;
+  const enable = page.all.filter(node => node.tag === "button" && node.textContent === "Activar TX");
+  await enable[0].click();
+  await flush();
+  assert.equal(page.calls.findLast(call => call.key === "POST /api/admin/radios/tx").body.cw, true);
+});
+
 test("the unlock button shows only on a blocked radio, and an unconfirmed RX gives a clear message", async () => {
   const page = await boot(pageHandlers([txEntry("main", { blocked: true }), txEntry("second")], {
     "POST /api/admin/radios/unlock": async () => [409, { code: "RX_NOT_CONFIRMED", error: "x" }]

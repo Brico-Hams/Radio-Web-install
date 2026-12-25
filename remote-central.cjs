@@ -1173,6 +1173,7 @@ function createCentral(options = {}) {
     applyRelay: () => applyRelay(),
     relayConnected: () => relayLink?.connected() === true,
     knownMaxPowerW: radioId => knownMaxPowerOf(radioId),
+    cwSupported: radioId => cwSupported(radioId),
     radios: () => [...stationOf].map(([radioId, station]) => {
       const holder = control.holder(radioId);
       const { resources, isolated } = store.radioResources(station.id, radioId);
@@ -1712,6 +1713,20 @@ function createCentral(options = {}) {
     const reported = report ? new Map([...states()].map(([id, entry]) => [id, entry.state === "rx" ? { ...entry, rxConfirmedAt: monotonic() } : entry])) : states();
     const probe = groupTx.check(radioId, reported);
     return permitVerdict(clientId, operatorId, radioId, permission, entry, probe.reason === "ALREADY_TRANSMITTING" ? { ok: true } : probe, wouldClaim);
+  }
+
+  // Remote CW follows the administrator's switch, which is saved with the radio's TX. The agent starts with it off.
+  const cwSupported = radioId => Boolean(cwNative[configured.find(radio => radio.id === radioId)?.profile]);
+  const cwSent = new Map();
+  function syncCw() {
+    for (const { id } of configured) {
+      const seen = info.get(id)?.snapshot?.cw?.enabled;
+      if (typeof seen !== "boolean" || !cwSupported(id)) continue;
+      let wanted = false;
+      try { const tx = store.radioTx(stationOf.get(id)?.id, id); wanted = tx.enabled === true && tx.cw === true; } catch { /* closed */ }
+      // An agent that restarted reports it off again; one that was never told keeps its own setting.
+      if (wanted ? !seen : seen && cwSent.get(id) === true) { if (supervisor.send(id, { type: "cw-enabled", radioId: id, enabled: wanted })) cwSent.set(id, true); }
+    }
   }
 
   const txSessions = new Map();
@@ -2664,6 +2679,7 @@ function createCentral(options = {}) {
           for (const entry of [...streams]) pushState(entry);
           for (const entry of [...audioSockets]) if (entry.authed && !mayListen(entry)) entry.ws.fail(4401, "auth");
           try { closeDisabledTx(); } catch { log("Error interno al cerrar la TX."); }
+          try { syncCw(); } catch { log("Error interno al aplicar la CW remota."); }
           try { pushAudioTx(); } catch { log("Error interno al informar del estado TX de audio."); }
           try { ftxTick(); } catch { log("Error interno en la TX FT8/FT4."); }
         }, 250),
