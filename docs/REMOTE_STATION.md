@@ -456,7 +456,7 @@ Las ideas de este apartado vienen de [truSDX-Linux](https://github.com/miltonics
 
 ## QMX y QMX+: panel propio, tonos y CW
 
-Parte de este código viene de [QMX Manager](https://qmx-manager.com/) (netVD, HB9HPG, GPL-3.0). La lectura está comprobada en una QMX real con firmware 1_04_010 (frecuencia, modo, S-meter, pantalla, reloj y menús); **el FT8 también se ha transmitido con esa radio (hasta 3,7 W en 14,200 MHz, con carga ficticia); la voz, el FT4 y la CW solo están probados con una radio simulada**.
+Parte de este código viene de [QMX Manager](https://qmx-manager.com/) (netVD, HB9HPG, GPL-3.0). La lectura está comprobada en una QMX real con firmware 1_04_010 (frecuencia, modo, S-meter, pantalla, reloj y menús); **el FT8 y el FT4 también se han transmitido con esa radio (hasta 3,7 W en 14,200 MHz, con carga ficticia); la voz y la CW solo están probadas con una radio simulada**.
 
 - **Modo y medidores.** El agente lee de la propia radio el modo, el S-meter, la potencia, la ROE, el volumen y la ganancia de RF, porque Hamlib no los da para esta radio. La protección por ROE ya funciona con la QMX.
 - **Panel de la QMX** (pestaña Radio): pantalla de la radio, CW que ella decodifica, atenuación del AGC, protección por ROE, RIT, posición GPS y reloj. «Aplicar RIT» y «Poner el reloj en hora UTC» necesitan el control. La protección por ROE solo se muestra: se quita en la propia radio, después de revisar la antena.
