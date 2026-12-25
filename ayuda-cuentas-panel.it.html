@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Accedere al pannello con Google, Microsoft o SAML: aiuto Bricohams per modello e versione.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Accedere al pannello con Google, Microsoft o SAML | Bricohams Radio Workspace</title>
+  <link rel="icon" href="bricohams-logo.png" type="image/png">
+  <link rel="stylesheet" href="styles.css">
+  <script src="appearance.js" defer></script>
+  <link rel="stylesheet" href="help-docs.css">
+  <link rel="alternate" hreflang="es" href="ayuda-cuentas-panel.html">
+  <link rel="alternate" hreflang="en-US" href="ayuda-cuentas-panel.en.html">
+  <link rel="alternate" hreflang="de" href="ayuda-cuentas-panel.de.html">
+  <link rel="alternate" hreflang="it" href="ayuda-cuentas-panel.it.html">
+  <link rel="alternate" hreflang="fr" href="ayuda-cuentas-panel.fr.html">
+</head>
+<body>
+  <a class="skip" href="#main">Vai al contenuto</a>
+  <main id="main" class="firmware-help">
+    <header><a href="index.html"><img src="bricohams-logo.png" alt="Bricohams" width="240" height="89"></a>
+      <nav aria-label="Aiuto"><a href="ayuda-referencias.it.html">Documentazione e riferimenti</a> · <a href="ayuda-firmwares.it.html">Libreria firmware</a> · <a href="ayuda-atlas-uv-k5-v3.it.html">Atlas UV-K5 V3</a> · <a href="quansheng.html">Quansheng</a> · <a href="opengd77.html">OpenGD77</a></nav>
+      <nav class="languages" aria-label="Lingua"><a href="ayuda-cuentas-panel.html" hreflang="es" lang="es">Español</a> · <a href="ayuda-cuentas-panel.en.html" hreflang="en-US" lang="en-US">English (US)</a> · <a href="ayuda-cuentas-panel.de.html" hreflang="de" lang="de">Deutsch</a> · <a href="ayuda-cuentas-panel.it.html" hreflang="it" lang="it" aria-current="page">Italiano</a> · <a href="ayuda-cuentas-panel.fr.html" hreflang="fr" lang="fr">Français</a></nav>
+    </header>
+    <nav class="panel" aria-label="Contenuto di questa guida"><h2>In questa guida</h2><ul><li><a href="#direcciones-que-vas-a-necesitar">Indirizzi necessari</a></li><li><a href="#antes-de-empezar">Prima di iniziare</a></li><li><a href="#google">Google</a></li><li><a href="#microsoft">Microsoft</a></li><li><a href="#vincular-la-cuenta-y-probar">Collegare l&#39;account e provare</a></li><li><a href="#saml-2-0">SAML 2.0</a></li><li><a href="#si-algo-falla">Se qualcosa non funziona</a></li></ul></nav>
+    <article class="panel"><h1 id="entrar-en-el-panel-con-google-microsoft-o-saml">Accedere al pannello con Google, Microsoft o SAML</h1>
+<p>Questa guida spiega come registrare la stazione presso Google o Microsoft e accedere al pannello di amministrazione con il tuo account. Puoi attivare più provider insieme. Gli operatori radio non ne hanno bisogno: continuano ad accedere con il loro dispositivo registrato. Il pannello non è tradotto in italiano, quindi i nomi dei suoi pulsanti sono in spagnolo.</p>
+<h2 id="direcciones-que-vas-a-necesitar">Indirizzi necessari</h2>
+<p>Gli esempi usano la porta <code>8789</code>, quella abituale. Se il tuo pannello ne usa un&#39;altra, copia gli indirizzi che mostra in <strong>Ajustes → Entrar con Google, Microsoft o SAML</strong>.</p>
+<div class="table-scroll"><table><thead><tr><th scope="col">A cosa serve</th><th scope="col">Indirizzo</th></tr></thead><tbody>
+<tr><td>Aprire il pannello</td><td><code>http://localhost:8789/</code></td></tr>
+<tr><td>Registrare l&#39;applicazione presso Google</td><td><a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noopener noreferrer">https://console.cloud.google.com/auth/overview</a></td></tr>
+<tr><td>Registrare l&#39;applicazione presso Microsoft</td><td><a href="https://entra.microsoft.com/" target="_blank" rel="noopener noreferrer">https://entra.microsoft.com/</a></td></tr>
+<tr><td>URI di reindirizzamento per Microsoft</td><td><code>http://localhost:8789/api/admin/oidc/callback</code></td></tr>
+<tr><td>URL di risposta (ACS) per SAML</td><td><code>http://localhost:8789/api/admin/saml/acs</code></td></tr>
+<tr><td>ID entità per SAML</td><td><code>http://localhost:8789/saml</code></td></tr>
+</tbody></table></div>
+<p>Apri sempre il pannello con <code>localhost</code>, sul PC della stazione. Con <code>127.0.0.1</code> l&#39;accesso con account esterni non funziona.</p>
+<h2 id="antes-de-empezar">Prima di iniziare</h2>
+<ol>
+<li>Apri <code>http://localhost:8789/</code> e accedi con il PIN.</li>
+<li>In <strong>Ajustes → Administradores locales</strong>, scrivi un nome utente in minuscolo e una password di almeno 15 caratteri. Premi <strong>Crear administrador local</strong>.</li>
+</ol>
+<p>L&#39;account Google o Microsoft viene collegato a quell&#39;amministratore e ha gli stessi permessi.</p>
+<h2 id="google">Google</h2>
+<ol>
+<li>Apri <a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noopener noreferrer">https://console.cloud.google.com/auth/overview</a> con il tuo account e scegli o crea un progetto.</li>
+<li>La prima volta, premi <strong>Get started</strong>. Scrivi un nome per l&#39;applicazione, per esempio <code>RadiCodex</code>, e scegli la tua email di assistenza.</li>
+<li>In <strong>Audience</strong> scegli <strong>External</strong>. Scrivi la tua email di contatto, accetta la policy sui dati e premi <strong>Create</strong>.</li>
+<li>Apri <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener noreferrer">https://console.cloud.google.com/auth/clients</a> e premi <strong>Create client</strong>.</li>
+<li>Come tipo di applicazione scegli <strong>Desktop app</strong>, assegnale un nome e premi <strong>Create</strong>. Google non chiede alcun URI di reindirizzamento per questo tipo.</li>
+<li>Copia il <strong>Client ID</strong> e il <strong>Client secret</strong> prima di chiudere la finestra. Google mostra il segreto completo solo in quel momento.</li>
+<li>Nel pannello, apri <strong>Ajustes → Entrar con Google, Microsoft o SAML → Google (OAuth 2.0)</strong>. Incolla i due valori e premi <strong>Guardar Google</strong>.</li>
+<li>Continua con <a href="#vincular-la-cuenta-y-probar">Collegare l&#39;account e provare</a>.</li>
+</ol>
+<p>RadiCodex chiede a Google solo il permesso <code>openid</code>. Secondo Google, con quel permesso non occorre aggiungere utenti di test. Se il tuo account viene comunque bloccato, aggiungilo in <a href="https://console.cloud.google.com/auth/audience" target="_blank" rel="noopener noreferrer">https://console.cloud.google.com/auth/audience</a>, in <strong>Test users → Add users</strong>.</p>
+<p>Google elimina i client inutilizzati per sei mesi. In tal caso creane un altro e salvalo nel pannello: i collegamenti si conservano.</p>
+<p>Riferimenti: <a href="https://support.google.com/cloud/answer/15549257" target="_blank" rel="noopener noreferrer">Creare e gestire i client</a> · <a href="https://developers.google.com/workspace/guides/configure-oauth-consent" target="_blank" rel="noopener noreferrer">Configurare il consenso</a></p>
+<h2 id="microsoft">Microsoft</h2>
+<p>Per gli account personali, come Outlook.com o Hotmail. Per gli account aziendali o di club usa <a href="#saml-2-0">SAML 2.0</a>.</p>
+<p>Microsoft richiede che l&#39;applicazione si trovi in una directory di Entra. Se il tuo account personale non ne ha una, devi prima creare un account Azure gratuito su <a href="https://azure.microsoft.com/free/" target="_blank" rel="noopener noreferrer">https://azure.microsoft.com/free/</a>. Quella registrazione di solito chiede un telefono e una carta. Se non vuoi fornirli, usa Google.</p>
+<ol>
+<li>Apri <a href="https://entra.microsoft.com/" target="_blank" rel="noopener noreferrer">https://entra.microsoft.com/</a> e accedi con il tuo account.</li>
+<li>Vai in <strong>Entra ID → Registrazioni app</strong> e premi <strong>Nuova registrazione</strong>.</li>
+<li>Scrivi un nome, per esempio <code>RadiCodex</code>. Nei tipi di account scegli <strong>Solo account personali</strong>.</li>
+<li>Lascia vuoto l&#39;URI di reindirizzamento e premi <strong>Registra</strong>.</li>
+<li>Nella pagina <strong>Panoramica</strong>, copia l&#39;<strong>ID applicazione (client)</strong>.</li>
+<li>Apri <strong>Autenticazione</strong>, premi <strong>Aggiungi URI di reindirizzamento</strong> e scegli <strong>Applicazioni per dispositivi mobili e desktop</strong>.</li>
+<li>Nell&#39;URI personalizzato incolla <code>http://localhost:8789/api/admin/oidc/callback</code> e premi <strong>Configura</strong>. Non scegliere <strong>Web</strong>: quel tipo richiede un segreto che RadiCodex non usa.</li>
+<li>Nel pannello, apri <strong>Ajustes → Entrar con Google, Microsoft o SAML → Microsoft (OAuth 2.0)</strong>. Incolla l&#39;ID e premi <strong>Guardar Microsoft</strong>. Non occorre creare alcun segreto.</li>
+<li>Continua con <a href="#vincular-la-cuenta-y-probar">Collegare l&#39;account e provare</a>.</li>
+</ol>
+<p>Riferimenti: <a href="https://learn.microsoft.com/entra/identity-platform/quickstart-register-app" target="_blank" rel="noopener noreferrer">Registrare un&#39;applicazione</a> · <a href="https://learn.microsoft.com/entra/identity-platform/how-to-add-redirect-uri" target="_blank" rel="noopener noreferrer">Aggiungere un URI di reindirizzamento</a></p>
+<h2 id="vincular-la-cuenta-y-probar">Collegare l&#39;account e provare</h2>
+<ol>
+<li>Nel pannello, dopo l&#39;accesso con il PIN, scendi a <strong>2. Vincula la cuenta</strong> e scrivi il nome utente dell&#39;amministratore locale.</li>
+<li>Premi <strong>Vincular Google</strong> o <strong>Vincular Microsoft</strong> e scegli il tuo account. Hai cinque minuti.</li>
+<li>Al ritorno, il pannello mostra <strong>Identidad federada vinculada.</strong></li>
+<li>Premi <strong>Salir</strong> e poi <strong>Entrar con Google</strong> o <strong>Entrar con Microsoft</strong>. Devi tornare al pannello con la sessione aperta.</li>
+</ol>
+<p>Ripeti questi passaggi per ogni provider. Un account non collegato non può accedere. Per ritirare l&#39;accesso a una persona, accedi con il PIN e revoca il suo amministratore locale.</p>
+<h2 id="saml-2-0">SAML 2.0</h2>
+<p>Per account aziendali o di club, come Microsoft Entra, Okta o Keycloak. Google Workspace non accetta tramite SAML un indirizzo <code>http://localhost</code>: per quegli account usa Google.</p>
+<ol>
+<li>Presso il tuo provider, crea un&#39;applicazione SAML con l&#39;URL di risposta <code>http://localhost:8789/api/admin/saml/acs</code> e l&#39;ID entità <code>http://localhost:8789/saml</code>. Il provider deve accettare un URL di risposta <code>http://localhost</code>.</li>
+<li>Fai firmare l&#39;asserzione (non solo la risposta) con RSA e SHA-256, senza cifrarla.</li>
+<li>Come identificatore utente (NameID) scegline uno che non cambi mai e non venga riutilizzato. Gli identificatori temporanei (<code>transient</code>) vengono rifiutati.</li>
+<li>Nel pannello, apri <strong>SAML 2.0 (cuentas de empresa o club)</strong>. Incolla l&#39;<strong>URL di accesso</strong>, l&#39;<strong>ID entità del provider</strong> e il <strong>certificato di firma</strong>, e premi <strong>Guardar SAML</strong>. Il pannello mostra l&#39;impronta SHA-256 e la scadenza del certificato per confrontarle.</li>
+<li>Collega l&#39;account come nella sezione precedente, con <strong>Vincular SAML</strong>.</li>
+</ol>
+<p>Se cambi l&#39;ID entità del provider SAML o l&#39;ID applicazione di Microsoft, o rimuovi un provider, i suoi collegamenti vengono cancellati e vanno ricreati. Il rinnovo del certificato li conserva.</p>
+<h2 id="si-algo-falla">Se qualcosa non funziona</h2>
+<div class="table-scroll"><table><thead><tr><th scope="col">Cosa vedi</th><th scope="col">Cosa fare</th></tr></thead><tbody>
+<tr><td>Google mostra <code>redirect_uri_mismatch</code></td><td>Il client non è di tipo <strong>Desktop app</strong>. Creane un altro di quel tipo e salvalo nel pannello.</td></tr>
+<tr><td>Microsoft mostra <code>AADSTS50011</code> o segnala che l&#39;URI di reindirizzamento non è valido</td><td>Confronta l&#39;URI registrato con quello del pannello, lettera per lettera, e controlla che sia in <strong>Applicazioni per dispositivi mobili e desktop</strong>.</td></tr>
+<tr><td>Microsoft dice che l&#39;applicazione non supporta gli account personali</td><td>Registrala di nuovo con <strong>Solo account personali</strong>.</td></tr>
+<tr><td>Il pannello dice <strong>No se pudo completar el acceso federado.</strong></td><td>L&#39;account non è collegato, era già collegato, sono passati più di cinque minuti oppure l&#39;ID o il segreto non è corretto. Controlla i dati e riprova.</td></tr>
+<tr><td>Il pannello chiede di aprire <code>localhost</code></td><td>Apri <code>http://localhost:8789/</code> invece di <code>127.0.0.1</code>.</td></tr>
+<tr><td>Non appare <strong>2. Vincula la cuenta</strong> o manca un pulsante</td><td>Accedi con il PIN e salva prima quel provider.</td></tr>
+<tr><td>Hai perso il segreto di Google</td><td>Nel client, premi <strong>Add Secret</strong>, salva il nuovo nel pannello ed elimina il vecchio in Google.</td></tr>
+</tbody></table></div>
+<p>Non inviare il segreto di Google per email o chat. Il pannello lo salva cifrato e non lo mostra più.</p></article>
+    <footer><p class="translation-note">Traduzione dell&#39;originale spagnolo. In caso di discrepanza prevale la versione spagnola.</p><p>Documento generato dal Markdown versionato. Consulta le fonti e i limiti di ogni guida. <a href="ayuda-firmwares.it.html">Torna all&#39;indice</a>.</p></footer>
+  </main>
+</body>
+</html>

@@ -435,5 +435,7 @@ button.ptt::before{content:none}
 #federation .station-flag { display: inline-block; margin: 0 0 0 .5rem; padding-block: 0; }
 #federation label { display: block; margin-top: .75rem; }
 #federation button { margin-top: .75rem; }
+#federation ol { display: grid; gap: .5rem; margin: .75rem 0; padding-inline-start: 1.5rem; }
+#federation ol li { display: list-item; }
 #federation textarea { box-sizing: border-box; font: .85rem/1.4 monospace; max-width: 30rem; padding: .5rem; width: 100%; }
 #federation code, #fed-saml-fingerprint { overflow-wrap: anywhere; }

@@ -99,7 +99,11 @@ const STATIC = Object.freeze({
   "/remote-admin-ui.js": ["remote-admin-ui.js", "text/javascript; charset=utf-8"],
   "/ui-translations.js": ["ui-translations.js", "text/javascript; charset=utf-8"],
   "/ui-i18n.js": ["ui-i18n.js", "text/javascript; charset=utf-8"],
-  "/remote.css": ["remote.css", "text/css; charset=utf-8"]
+  "/remote.css": ["remote.css", "text/css; charset=utf-8"],
+  "/styles.css": ["styles.css", "text/css; charset=utf-8"],
+  "/help-docs.css": ["help-docs.css", "text/css; charset=utf-8"],
+  "/appearance.js": ["appearance.js", "text/javascript; charset=utf-8"],
+  "/bricohams-logo.png": ["bricohams-logo.png", "image/png"]
 });
 
 const MESSAGES = Object.freeze({
@@ -1100,6 +1104,16 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       return;
     }
     const key = `${request.method} ${url.pathname}`;
+    // The help guides, so the panel can link its own. Links to pages of the app, which is not served here, become plain text.
+    if (request.method === "GET" && /^\/ayuda(-[a-z0-9-]+)?(\.(en|fr|de|it))?\.html$/.test(url.pathname)) {
+      try {
+        const page = fs.readFileSync(path.join(__dirname, url.pathname.slice(1)), "utf8")
+          .replace(/<a href="(?!ayuda|#|https:)[^"]*">([\s\S]*?)<\/a>/g, "$1");
+        response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+        response.end(page);
+      } catch { send(response, 404, { error: "Not found" }); }
+      return;
+    }
     if (request.method === "GET" && Object.hasOwn(STATIC, url.pathname)) {
       const [file, type] = STATIC[url.pathname];
       try {

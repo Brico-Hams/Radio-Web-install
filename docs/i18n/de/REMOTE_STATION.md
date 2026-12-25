@@ -928,33 +928,9 @@ Alles wird im Panel unter **Einstellungen → Mit Google, Microsoft oder SAML an
 
 Die Geheimnisse von Google und Relay werden mit AES-256-GCM verschlüsselt. Der Schlüssel liegt in `relay.key` im selben Verzeichnis. Unter Windows schützt DPAPI diesen Schlüssel für das Konto, mit dem die Station läuft: Wer den Ordner auf einen anderen PC kopiert oder mit einem anderen Konto öffnet, kann die Geheimnisse nicht lesen. Unter Linux und macOS ist es eine Datei, die nur der Eigentümer lesen kann (0600): Wer den ganzen Ordner kopiert, kann sie lesen. Auch ein Programm unter demselben Konto kann sie lesen. Wenn du den PC oder das Windows-Konto wechselst, stoppe die Station, lösche `relay.key` und gib beide Geheimnisse im Panel erneut ein. Der private Schlüssel der Station (`remote-agent-identity.pem`) und von Hand in `remote-agent.json` eingetragene Zugangsdaten werden nicht verschlüsselt: Schütze diesen Ordner.
 
-### Google registrieren
+Die Anleitung [Mit Google, Microsoft oder SAML im Panel anmelden](AYUDA-CUENTAS-PANEL.md) erklärt Schritt für Schritt und mit allen Adressen, wie du die Anwendung bei jedem Anbieter registrierst, das Konto verknüpfst und testest.
 
-1. Öffne [Google Auth Platform](https://console.cloud.google.com/auth/overview) und wähle ein Projekt aus oder erstelle eines.
-2. Konfiguriere **Branding** und **Audience**. Befindet sich die Anwendung im Testmodus mit externer Zielgruppe, füge die Konten, mit denen du den Zugriff prüfst, als Testnutzer hinzu.
-3. Erstelle unter **Clients** einen OAuth-Client vom Typ **Desktop app**. Kopiere die ID und das Geheimnis dieses Clients.
-4. Öffne im Panel **Google (OAuth 2.0)**, füge die ID und den Clientschlüssel ein und drücke **Google speichern**.
-
-[Dokumentation zu Google-Desktop-OAuth](https://developers.google.com/identity/protocols/oauth2/native-app)
-
-### Microsoft Outlook registrieren
-
-1. Öffne [Microsoft Entra](https://entra.microsoft.com/) und gehe zu **App-Registrierungen → Neue Registrierung**. Wähle einen Kontotyp, der persönliche Microsoft-Konten einschließt.
-2. Wähle unter **Authentifizierung → Plattform hinzufügen** die Option **Mobil- und Desktopanwendungen**. Gib im benutzerdefinierten URI `http://localhost:<PUERTO>/api/admin/oidc/callback` ein. Ersetze `<PUERTO>` durch den tatsächlichen Port des Panels. Die Seite **Einstellungen → Mit Google, Microsoft oder SAML anmelden → Microsoft (OAuth 2.0)** zeigt den genauen URI.
-3. Kopiere die **Anwendungs-ID (Client)**, füge sie im selben Abschnitt ein und drücke **Microsoft speichern**. Dieser Ablauf verwendet die Autorität `consumers` als öffentlichen Client.
-
-[Microsoft-App-Registrierung](https://learn.microsoft.com/entra/identity-platform/quickstart-register-app) · [Microsoft-Umleitungs-URI](https://learn.microsoft.com/entra/identity-platform/reply-url)
-
-### Einen SAML-2.0-Anbieter registrieren
-
-1. Öffne im Panel **SAML 2.0 (Firmen- oder Clubkonten)**. Kopiere die **Antwort-URL (ACS)**, `http://localhost:<PUERTO>/api/admin/saml/acs`, und die **Entitäts-ID**, `http://localhost:<PUERTO>/saml`.
-2. Erstelle bei deinem Anbieter eine SAML-Anwendung mit diesen beiden Werten. Sie muss die Assertion (nicht nur die Antwort) mit RSA und SHA-256 signieren, ohne sie zu verschlüsseln. Der Anbieter muss eine Antwort-URL mit `http://localhost` zulassen.
-3. Wähle als Benutzerkennung (NameID) eine, die sich nie ändert und nie wiederverwendet wird. Temporäre Kennungen (`transient`) werden abgelehnt.
-4. Füge die **Anmelde-URL**, die **Entitäts-ID des Anbieters** und das **Signaturzertifikat** im Panel ein und drücke **SAML speichern**. Das Panel zeigt den SHA-256-Fingerabdruck und das Ablaufdatum des Zertifikats zum Vergleich.
-
-Wenn du die Entitäts-ID des SAML-Anbieters oder die Microsoft-Anwendungs-ID änderst oder einen Anbieter entfernst, werden seine Verknüpfungen gelöscht und müssen neu angelegt werden. Beim Erneuern des Zertifikats bleiben sie erhalten.
-
-### Aktivieren, verknüpfen und prüfen
+### Anbieter über Umgebungsvariablen einrichten
 
 Google und Microsoft lassen sich auch über Umgebungsvariablen einrichten, was für einen Dienst nützlich ist. Ist ein Anbieter im Panel gespeichert, gelten die gespeicherten Daten. Die Variablen müssen den Agentenprozess erreichen. Setze sie bei einer Entwicklungsinstallation in dem Terminal, das ihn starten wird. Die Beispiele aktivieren beide Anbieter. Lasse die Variablen des Anbieters weg, den du nicht verwendest.
 
@@ -980,11 +956,7 @@ node remote-station.cjs --headless --admin
 
 Wenn dein üblicher Start `--config-dir` enthält, behalte dieses Verzeichnis bei, um die Konten der bestehenden Station zu nutzen. Konfiguriere bei Dienstinstallationen die Umgebung im Dienstmanager und starte den Prozess von dort neu.
 
-1. Wenn du Variablen verwendest, starte den Agenten neu, damit er sie liest; im Panel Gespeichertes gilt sofort. Öffne auf demselben Rechner das Panel im Systembrowser unter `http://localhost:<PUERTO>/`.
-2. Melde dich mit der PIN an und lege den lokalen Administrator unter **Lokale Administratoren** an. Gib danach seinen Benutzernamen unter **2. Konto verknüpfen** ein.
-3. Drücke **Google verknüpfen**, **Microsoft verknüpfen** oder **SAML verknüpfen**. Der Kontoinhaber muss beim Anbieter sein Konto auswählen. RadiCodex bestätigt die Verknüpfung bei der Rückkehr zum Panel.
-4. Melde dich ab. Drücke **Mit Google anmelden**, **Mit Microsoft anmelden** oder **Mit SAML anmelden** und prüfe, dass du zum Panel zurückkehrst. Eine noch nicht verknüpfte Identität erhält keinen Zugriff.
-5. Um der Person den Zugriff zu entziehen, melde dich mit der PIN an und widerrufe ihr lokales Konto. Dadurch werden die Sitzungen beendet und sowohl das lokale Passwort als auch die verknüpften föderierten Identitäten gesperrt.
+Wenn du Variablen verwendest, starte den Agenten neu, damit er sie liest; im Panel Gespeichertes gilt sofort. Danach [verknüpfe das Konto und teste es](AYUDA-CUENTAS-PANEL.md#konto-verknüpfen-und-testen).
 
 Der Agent verwendet den Autorisierungscode-Ablauf mit PKCE S256, einmalig verwendbarem State und Nonce und validiert Signatur, Aussteller, Zielgruppe und Gültigkeit des ID-Tokens. Das Audit bewahrt das Ergebnis der Rückkehr und die internen Kennungen der akzeptierten Verknüpfungen auf. Die Tokens des Anbieters werden während der Validierung verwendet und verworfen. Bei SAML verlangt er eine mit dem gespeicherten Zertifikat signierte, an diese Station gerichtete, aktuelle Assertion, die eine Anfrage desselben Browsers beantwortet; jede Antwort gilt nur einmal.
 

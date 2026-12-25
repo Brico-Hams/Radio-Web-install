@@ -325,10 +325,16 @@
       <section id="federation" hidden aria-labelledby="federation-title">
         <h2 id="federation-title">Entrar con Google, Microsoft o SAML</h2>
         <p>Sirve para que un administrador entre en este panel con su cuenta externa. Primero configura el proveedor y después vincula la cuenta a un administrador local.</p>
+        <p><a href="ayuda-cuentas-panel.html" target="_blank">Guía paso a paso, con todas las direcciones</a></p>
         <h3>1. Configura el proveedor</h3>
         <details id="fed-google">
           <summary><span>Google (OAuth 2.0)</span> <span class="station-flag" id="fed-google-state"></span></summary>
-          <p>En Google Auth Platform crea un cliente de tipo aplicación de escritorio y copia aquí sus datos.</p>
+          <ol>
+            <li><a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noopener noreferrer">Abre Google Auth Platform</a> <span>y elige o crea un proyecto. La primera vez, pulsa «Get started» y rellena los datos.</span></li>
+            <li><a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener noreferrer">Abre los clientes de Google</a> <span>y crea uno de tipo «Desktop app». No pide URI de retorno.</span></li>
+            <li>Copia el ID y el secreto antes de cerrar la ventana: Google solo muestra el secreto una vez.</li>
+            <li>Pégalos aquí y guarda.</li>
+          </ol>
           <label for="fed-google-client">ID de cliente</label>
           <input id="fed-google-client" autocomplete="off" spellcheck="false" maxlength="255">
           <label for="fed-google-secret">Secreto de cliente</label>
@@ -339,8 +345,12 @@
         </details>
         <details id="fed-microsoft">
           <summary><span>Microsoft (OAuth 2.0)</span> <span class="station-flag" id="fed-microsoft-state"></span></summary>
-          <p>En Microsoft Entra registra un cliente público de escritorio para cuentas personales y añade esta URI de retorno.</p>
-          <code id="oidc-redirect" translate="no"></code>
+          <ol>
+            <li><a href="https://entra.microsoft.com/" target="_blank" rel="noopener noreferrer">Abre Microsoft Entra</a> <span>y ve a Registros de aplicaciones → Nuevo registro. Necesitas un directorio de Entra; una cuenta personal puede no tenerlo.</span></li>
+            <li>En los tipos de cuenta elige «Solo cuentas personales» y registra la aplicación.</li>
+            <li><span>En Autenticación, agrega una URI de redirección de tipo «Aplicaciones móviles y de escritorio» con esta dirección:</span> <code id="oidc-redirect" translate="no"></code></li>
+            <li>Copia el ID de aplicación (cliente), pégalo aquí y guarda. No hace falta ningún secreto.</li>
+          </ol>
           <label for="fed-microsoft-client">ID de aplicación (cliente)</label>
           <input id="fed-microsoft-client" autocomplete="off" spellcheck="false" maxlength="36" placeholder="00000000-0000-0000-0000-000000000000">
           <button id="fed-microsoft-save" type="button">Guardar Microsoft</button>

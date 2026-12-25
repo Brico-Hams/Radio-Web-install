@@ -920,33 +920,9 @@ Everything is set up in the panel, under **Settings → Sign in with Google, Mic
 
 The Google and relay secrets are encrypted with AES-256-GCM. The key is in `relay.key`, in the same directory. On Windows, DPAPI protects that key for the account that runs the station: copying the folder to another PC or opening it with another account does not reveal the secrets. On Linux and macOS it is a file only its owner can read (0600): anyone who copies the whole folder can read them. A program running under the same account can read them too. If you change PC or Windows account, stop the station, delete `relay.key` and enter both secrets again in the panel. The station's private key (`remote-agent-identity.pem`) and any credentials you type by hand in `remote-agent.json` are not encrypted: protect that folder.
 
-### Registering Google
+The guide [Signing in to the panel with Google, Microsoft or SAML](AYUDA-CUENTAS-PANEL.md) explains step by step how to register the application with each provider, with every address, and how to link the account and test it.
 
-1. Open [Google Auth Platform](https://console.cloud.google.com/auth/overview) and select or create a project.
-2. Configure **Branding** and **Audience**. If the application is in test mode with an external audience, add the accounts you will use to verify access as test users.
-3. Under **Clients**, create an OAuth client of type **Desktop app**. Copy the ID and the secret of that client.
-4. In the panel, open **Google (OAuth 2.0)**, paste the ID and the secret and press **Save Google**.
-
-[Google desktop OAuth documentation](https://developers.google.com/identity/protocols/oauth2/native-app)
-
-### Registering Microsoft Outlook
-
-1. Open [Microsoft Entra](https://entra.microsoft.com/) and go to **App registrations → New registration**. Choose an account type that includes personal Microsoft accounts.
-2. Under **Authentication → Add a platform**, choose **Mobile and desktop applications**. In the custom URI enter `http://localhost:<PUERTO>/api/admin/oidc/callback`. Replace `<PUERTO>` with the panel's actual port. The **Settings → Sign in with Google, Microsoft or SAML → Microsoft (OAuth 2.0)** page shows the exact URI.
-3. Copy the **Application (client) ID**, paste it in that same section and press **Save Microsoft**. This flow uses the `consumers` authority as a public client.
-
-[Microsoft app registration](https://learn.microsoft.com/entra/identity-platform/quickstart-register-app) · [Microsoft redirect URI](https://learn.microsoft.com/entra/identity-platform/reply-url)
-
-### Registering a SAML 2.0 provider
-
-1. In the panel, open **SAML 2.0 (company or club accounts)**. Copy the **Reply URL (ACS)**, `http://localhost:<PUERTO>/api/admin/saml/acs`, and the **Entity ID**, `http://localhost:<PUERTO>/saml`.
-2. Create a SAML application at your provider with those two values. It must sign the assertion (not only the response) with RSA and SHA-256, without encrypting it. The provider has to accept an `http://localhost` reply URL.
-3. As the user identifier (NameID) choose one that never changes and is never reused. Temporary identifiers (`transient`) are rejected.
-4. Paste the **Sign-in URL**, the **Provider entity ID** and the **Signing certificate** in the panel, and press **Save SAML**. The panel shows the certificate's SHA-256 fingerprint and expiry date so you can compare them.
-
-If you change the SAML provider's entity ID or the Microsoft application ID, or remove a provider, its links are deleted and have to be created again. Renewing the certificate keeps them.
-
-### Enable, link and verify
+### Setting up the providers with environment variables
 
 You can also set up Google and Microsoft with environment variables, useful for a service. If a provider is saved in the panel, the saved data wins. The variables must reach the agent process. In a development installation, set them in the terminal that will start it. The examples enable both providers. Omit the variables of the provider you do not use.
 
@@ -972,11 +948,7 @@ node remote-station.cjs --headless --admin
 
 If your usual startup includes `--config-dir`, keep that directory to use the existing station's accounts. For service installations, set the environment in the service manager and restart the process from there.
 
-1. If you use variables, restart the agent so it reads them; what you save in the panel takes effect at once. On the same computer, open the panel in the system browser at `http://localhost:<PUERTO>/`.
-2. Sign in with the PIN and create the local administrator under **Local administrators**. Then type its username under **2. Link the account**.
-3. Press **Link Google**, **Link Microsoft** or **Link SAML**. The account holder must choose their account at the provider. RadiCodex confirms the link when returning to the panel.
-4. Sign out. Press **Sign in with Google**, **Sign in with Microsoft** or **Sign in with SAML** and check that you return to the panel. An identity that is not yet linked does not gain access.
-5. To remove the person's access, sign in with the PIN and revoke their local account. This closes the sessions and blocks both the local password and the linked federated identities.
+If you use variables, restart the agent so it reads them; what you save in the panel takes effect at once. Then [link the account and test it](AYUDA-CUENTAS-PANEL.md#link-the-account-and-test).
 
 The agent uses the authorization code flow with PKCE S256, single-use state and nonce, and validates the signature, issuer, audience and validity of the ID token. The audit keeps the result of the return and the internal identifiers of accepted links. The provider's tokens are used during validation and discarded. For SAML it requires an assertion signed with the saved certificate, addressed to this station, recent and answering a request from that same browser; each response works only once.
 

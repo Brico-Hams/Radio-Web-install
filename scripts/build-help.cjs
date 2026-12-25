@@ -44,6 +44,7 @@ const pages = Object.freeze({
   "DECISIONS.md": "ayuda-decisiones.html",
   "DEPLOYMENT.md": "ayuda-despliegue.html",
   "REMOTE_STATION.md": "ayuda-estacion-remota.html",
+  "AYUDA-CUENTAS-PANEL.md": "ayuda-cuentas-panel.html",
   "DIAGNOSTICS.md": "ayuda-diagnostico.html",
   "ROTOR.md": "ayuda-rotor.html",
   "APRS-CHAT-RADIOS.md": "ayuda-aprs-chat-radios.html",

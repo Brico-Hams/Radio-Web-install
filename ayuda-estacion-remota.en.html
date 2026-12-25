@@ -500,30 +500,8 @@ node scripts/import-local-hamlib-radios.cjs</code></pre>
 <p>The administration panel supports Google and personal Microsoft accounts, such as Outlook.com and Hotmail, through OpenID Connect. The federated account inherits the authorization of the local administrator it is linked to. Radio operators continue to use device enrollment and per-radio permissions. For company or club accounts, such as Microsoft Entra, Okta or Keycloak, use SAML 2.0. Google Workspace requires an <code>https</code> reply URL for SAML, so its accounts sign in with Google (OAuth 2.0). Federated access from the remote clients is outside this flow.</p>
 <p>Everything is set up in the panel, under <strong>Settings → Sign in with Google, Microsoft or SAML</strong>. Only someone signed in with the station PIN sees it. The data is saved in <code>remote-federation.json</code>, in the configuration directory. The Google secret is saved encrypted and the panel does not show it again.</p>
 <p>The Google and relay secrets are encrypted with AES-256-GCM. The key is in <code>relay.key</code>, in the same directory. On Windows, DPAPI protects that key for the account that runs the station: copying the folder to another PC or opening it with another account does not reveal the secrets. On Linux and macOS it is a file only its owner can read (0600): anyone who copies the whole folder can read them. A program running under the same account can read them too. If you change PC or Windows account, stop the station, delete <code>relay.key</code> and enter both secrets again in the panel. The station&#39;s private key (<code>remote-agent-identity.pem</code>) and any credentials you type by hand in <code>remote-agent.json</code> are not encrypted: protect that folder.</p>
-<h3 id="registrar-google">Registering Google</h3>
-<ol>
-<li>Open <a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noopener noreferrer">Google Auth Platform</a> and select or create a project.</li>
-<li>Configure <strong>Branding</strong> and <strong>Audience</strong>. If the application is in test mode with an external audience, add the accounts you will use to verify access as test users.</li>
-<li>Under <strong>Clients</strong>, create an OAuth client of type <strong>Desktop app</strong>. Copy the ID and the secret of that client.</li>
-<li>In the panel, open <strong>Google (OAuth 2.0)</strong>, paste the ID and the secret and press <strong>Save Google</strong>.</li>
-</ol>
-<p><a href="https://developers.google.com/identity/protocols/oauth2/native-app" target="_blank" rel="noopener noreferrer">Google desktop OAuth documentation</a></p>
-<h3 id="registrar-microsoft-outlook">Registering Microsoft Outlook</h3>
-<ol>
-<li>Open <a href="https://entra.microsoft.com/" target="_blank" rel="noopener noreferrer">Microsoft Entra</a> and go to <strong>App registrations → New registration</strong>. Choose an account type that includes personal Microsoft accounts.</li>
-<li>Under <strong>Authentication → Add a platform</strong>, choose <strong>Mobile and desktop applications</strong>. In the custom URI enter <code>http://localhost:&lt;PUERTO&gt;/api/admin/oidc/callback</code>. Replace <code>&lt;PUERTO&gt;</code> with the panel&#39;s actual port. The <strong>Settings → Sign in with Google, Microsoft or SAML → Microsoft (OAuth 2.0)</strong> page shows the exact URI.</li>
-<li>Copy the <strong>Application (client) ID</strong>, paste it in that same section and press <strong>Save Microsoft</strong>. This flow uses the <code>consumers</code> authority as a public client.</li>
-</ol>
-<p><a href="https://learn.microsoft.com/entra/identity-platform/quickstart-register-app" target="_blank" rel="noopener noreferrer">Microsoft app registration</a> · <a href="https://learn.microsoft.com/entra/identity-platform/reply-url" target="_blank" rel="noopener noreferrer">Microsoft redirect URI</a></p>
-<h3 id="registrar-un-proveedor-saml-2-0">Registering a SAML 2.0 provider</h3>
-<ol>
-<li>In the panel, open <strong>SAML 2.0 (company or club accounts)</strong>. Copy the <strong>Reply URL (ACS)</strong>, <code>http://localhost:&lt;PUERTO&gt;/api/admin/saml/acs</code>, and the <strong>Entity ID</strong>, <code>http://localhost:&lt;PUERTO&gt;/saml</code>.</li>
-<li>Create a SAML application at your provider with those two values. It must sign the assertion (not only the response) with RSA and SHA-256, without encrypting it. The provider has to accept an <code>http://localhost</code> reply URL.</li>
-<li>As the user identifier (NameID) choose one that never changes and is never reused. Temporary identifiers (<code>transient</code>) are rejected.</li>
-<li>Paste the <strong>Sign-in URL</strong>, the <strong>Provider entity ID</strong> and the <strong>Signing certificate</strong> in the panel, and press <strong>Save SAML</strong>. The panel shows the certificate&#39;s SHA-256 fingerprint and expiry date so you can compare them.</li>
-</ol>
-<p>If you change the SAML provider&#39;s entity ID or the Microsoft application ID, or remove a provider, its links are deleted and have to be created again. Renewing the certificate keeps them.</p>
-<h3 id="activar-vincular-y-verificar">Enable, link and verify</h3>
+<p>The guide <a href="ayuda-cuentas-panel.en.html">Signing in to the panel with Google, Microsoft or SAML</a> explains step by step how to register the application with each provider, with every address, and how to link the account and test it.</p>
+<h3 id="configurar-los-proveedores-con-variables-de-entorno">Setting up the providers with environment variables</h3>
 <p>You can also set up Google and Microsoft with environment variables, useful for a service. If a provider is saved in the panel, the saved data wins. The variables must reach the agent process. In a development installation, set them in the terminal that will start it. The examples enable both providers. Omit the variables of the provider you do not use.</p>
 <p><strong>Windows, PowerShell</strong></p>
 <pre><code>$env:RADICODEX_GOOGLE_CLIENT_ID = Read-Host &quot;ID de Google&quot;
@@ -538,13 +516,7 @@ read -r -p &quot;ID de Microsoft: &quot; RADICODEX_MICROSOFT_CLIENT_ID
 export RADICODEX_GOOGLE_CLIENT_ID RADICODEX_GOOGLE_CLIENT_SECRET RADICODEX_MICROSOFT_CLIENT_ID
 node remote-station.cjs --headless --admin</code></pre>
 <p>If your usual startup includes <code>--config-dir</code>, keep that directory to use the existing station&#39;s accounts. For service installations, set the environment in the service manager and restart the process from there.</p>
-<ol>
-<li>If you use variables, restart the agent so it reads them; what you save in the panel takes effect at once. On the same computer, open the panel in the system browser at <code>http://localhost:&lt;PUERTO&gt;/</code>.</li>
-<li>Sign in with the PIN and create the local administrator under <strong>Local administrators</strong>. Then type its username under <strong>2. Link the account</strong>.</li>
-<li>Press <strong>Link Google</strong>, <strong>Link Microsoft</strong> or <strong>Link SAML</strong>. The account holder must choose their account at the provider. RadiCodex confirms the link when returning to the panel.</li>
-<li>Sign out. Press <strong>Sign in with Google</strong>, <strong>Sign in with Microsoft</strong> or <strong>Sign in with SAML</strong> and check that you return to the panel. An identity that is not yet linked does not gain access.</li>
-<li>To remove the person&#39;s access, sign in with the PIN and revoke their local account. This closes the sessions and blocks both the local password and the linked federated identities.</li>
-</ol>
+<p>If you use variables, restart the agent so it reads them; what you save in the panel takes effect at once. Then <a href="ayuda-cuentas-panel.en.html#vincular-la-cuenta-y-probar">link the account and test it</a>.</p>
 <p>The agent uses the authorization code flow with PKCE S256, single-use state and nonce, and validates the signature, issuer, audience and validity of the ID token. The audit keeps the result of the return and the internal identifiers of accepted links. The provider&#39;s tokens are used during validation and discarded. For SAML it requires an assertion signed with the saved certificate, addressed to this station, recent and answering a request from that same browser; each response works only once.</p>
 <p>These controls provide records and access management for an ISO/IEC 27001 management system. Compliance requires organizational processes, risk assessment and operational evidence.</p></article>
     <footer><p class="translation-note">Translation of the Spanish original. If there is any discrepancy, the Spanish version prevails.</p><p>Document generated from the versioned Markdown. Check the sources and limits of each guide. <a href="ayuda-firmwares.en.html">Back to the index</a>.</p></footer>

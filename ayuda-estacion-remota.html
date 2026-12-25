@@ -500,30 +500,8 @@ node scripts/import-local-hamlib-radios.cjs</code></pre>
 <p>El panel de administración admite Google y cuentas personales de Microsoft, como Outlook.com y Hotmail, mediante OpenID Connect. La cuenta federada hereda la autorización del administrador local al que se vincula. Los operadores de radio siguen usando el alta de dispositivos y los permisos por radio. Para cuentas de empresa o de club, como Microsoft Entra, Okta o Keycloak, usa SAML 2.0. Google Workspace exige una URL de respuesta <code>https</code> para SAML, así que sus cuentas entran con Google (OAuth 2.0). El acceso federado desde los clientes remotos queda fuera de este flujo.</p>
 <p>Todo se configura en el panel, en <strong>Ajustes → Entrar con Google, Microsoft o SAML</strong>. Solo lo ve quien entra con el PIN de la estación. Los datos se guardan en <code>remote-federation.json</code>, dentro del directorio de configuración. El secreto de Google se guarda cifrado y el panel no lo vuelve a mostrar.</p>
 <p>Los secretos de Google y del relé se cifran con AES-256-GCM. La clave está en <code>relay.key</code>, en el mismo directorio. En Windows, DPAPI protege esa clave para la cuenta que ejecuta la estación: copiar la carpeta a otro PC o abrirla con otra cuenta no permite leer los secretos. En Linux y macOS es un archivo que solo puede leer su propietario (0600): quien copie toda la carpeta podrá leerlos. Un programa que se ejecute con la misma cuenta también puede leerlos. Si cambias de PC o de cuenta de Windows, detén la estación, borra <code>relay.key</code> y vuelve a escribir los dos secretos en el panel. La clave privada de la estación (<code>remote-agent-identity.pem</code>) y las credenciales que escribas a mano en <code>remote-agent.json</code> no se cifran: protege esa carpeta.</p>
-<h3 id="registrar-google">Registrar Google</h3>
-<ol>
-<li>Abre <a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noopener noreferrer">Google Auth Platform</a> y selecciona o crea un proyecto.</li>
-<li>Configura <strong>Branding</strong> y <strong>Audience</strong>. Si la aplicación está en modo de prueba con audiencia externa, añade las cuentas que usarás para verificar el acceso como usuarios de prueba.</li>
-<li>En <strong>Clients</strong>, crea un cliente OAuth de tipo <strong>Desktop app</strong>. Copia el ID y el secreto de ese cliente.</li>
-<li>En el panel, abre <strong>Google (OAuth 2.0)</strong>, pega el ID y el secreto y pulsa <strong>Guardar Google</strong>.</li>
-</ol>
-<p><a href="https://developers.google.com/identity/protocols/oauth2/native-app" target="_blank" rel="noopener noreferrer">Documentación de OAuth de escritorio de Google</a></p>
-<h3 id="registrar-microsoft-outlook">Registrar Microsoft Outlook</h3>
-<ol>
-<li>Abre <a href="https://entra.microsoft.com/" target="_blank" rel="noopener noreferrer">Microsoft Entra</a> y entra en <strong>Registros de aplicaciones → Nuevo registro</strong>. Elige un tipo de cuenta que incluya cuentas personales de Microsoft.</li>
-<li>En <strong>Autenticación → Agregar una plataforma</strong>, elige <strong>Aplicaciones móviles y de escritorio</strong>. En la URI personalizada introduce <code>http://localhost:&lt;PUERTO&gt;/api/admin/oidc/callback</code>. Sustituye <code>&lt;PUERTO&gt;</code> por el puerto real del panel. La página <strong>Ajustes → Entrar con Google, Microsoft o SAML → Microsoft (OAuth 2.0)</strong> muestra la URI exacta.</li>
-<li>Copia el <strong>Id. de aplicación (cliente)</strong>, pégalo en ese mismo apartado y pulsa <strong>Guardar Microsoft</strong>. Este flujo usa la autoridad <code>consumers</code> como cliente público.</li>
-</ol>
-<p><a href="https://learn.microsoft.com/entra/identity-platform/quickstart-register-app" target="_blank" rel="noopener noreferrer">Registro de aplicaciones Microsoft</a> · <a href="https://learn.microsoft.com/entra/identity-platform/reply-url" target="_blank" rel="noopener noreferrer">URI de retorno de Microsoft</a></p>
-<h3 id="registrar-un-proveedor-saml-2-0">Registrar un proveedor SAML 2.0</h3>
-<ol>
-<li>En el panel, abre <strong>SAML 2.0 (cuentas de empresa o club)</strong>. Copia la <strong>URL de respuesta (ACS)</strong>, <code>http://localhost:&lt;PUERTO&gt;/api/admin/saml/acs</code>, y el <strong>ID de entidad</strong>, <code>http://localhost:&lt;PUERTO&gt;/saml</code>.</li>
-<li>Crea una aplicación SAML en tu proveedor con esos dos datos. Debe firmar la aserción (no solo la respuesta) con RSA y SHA-256, sin cifrarla. El proveedor tiene que admitir una URL de respuesta <code>http://localhost</code>.</li>
-<li>Como identificador de usuario (NameID) elige uno que no cambie ni se reutilice. Los identificadores temporales (<code>transient</code>) se rechazan.</li>
-<li>Pega en el panel la <strong>URL de inicio de sesión</strong>, el <strong>ID de entidad del proveedor</strong> y el <strong>certificado de firma</strong>, y pulsa <strong>Guardar SAML</strong>. El panel muestra la huella SHA-256 y la caducidad del certificado para que las compares.</li>
-</ol>
-<p>Si cambias el ID de entidad del proveedor SAML o el ID de aplicación de Microsoft, o quitas un proveedor, se borran sus vínculos y hay que volver a crearlos. Al renovar el certificado se conservan.</p>
-<h3 id="activar-vincular-y-verificar">Activar, vincular y verificar</h3>
+<p>La guía <a href="ayuda-cuentas-panel.html">Entrar en el panel con Google, Microsoft o SAML</a> explica paso a paso cómo registrar la aplicación en cada proveedor, con todas las direcciones, y cómo vincular la cuenta y probarla.</p>
+<h3 id="configurar-los-proveedores-con-variables-de-entorno">Configurar los proveedores con variables de entorno</h3>
 <p>También puedes configurar Google y Microsoft con variables de entorno, útiles en un servicio. Si un proveedor está guardado en el panel, manda lo guardado. Las variables deben llegar al proceso del agente. En una instalación de desarrollo, configúralas en la terminal que vaya a iniciarlo. Los ejemplos habilitan ambos proveedores. Omite las variables del proveedor que no utilices.</p>
 <p><strong>Windows, PowerShell</strong></p>
 <pre><code>$env:RADICODEX_GOOGLE_CLIENT_ID = Read-Host &quot;ID de Google&quot;
@@ -538,13 +516,7 @@ read -r -p &quot;ID de Microsoft: &quot; RADICODEX_MICROSOFT_CLIENT_ID
 export RADICODEX_GOOGLE_CLIENT_ID RADICODEX_GOOGLE_CLIENT_SECRET RADICODEX_MICROSOFT_CLIENT_ID
 node remote-station.cjs --headless --admin</code></pre>
 <p>Si tu arranque habitual incluye <code>--config-dir</code>, conserva ese directorio para utilizar las cuentas de la estación existente. En instalaciones como servicio, configura el entorno en el gestor del servicio y reinicia el proceso desde allí.</p>
-<ol>
-<li>Si usas variables, reinicia el agente para que las lea; lo guardado en el panel vale al momento. En el mismo ordenador, abre el panel en el navegador del sistema con <code>http://localhost:&lt;PUERTO&gt;/</code>.</li>
-<li>Entra con el PIN y crea el administrador local en <strong>Administradores locales</strong>. Después escribe su usuario en <strong>2. Vincula la cuenta</strong>.</li>
-<li>Pulsa <strong>Vincular Google</strong>, <strong>Vincular Microsoft</strong> o <strong>Vincular SAML</strong>. El titular debe elegir su cuenta en el proveedor. RadiCodex confirma el vínculo al volver al panel.</li>
-<li>Cierra la sesión. Pulsa <strong>Entrar con Google</strong>, <strong>Entrar con Microsoft</strong> o <strong>Entrar con SAML</strong> y comprueba que vuelves al panel. Una identidad que todavía no está vinculada no consigue acceso.</li>
-<li>Para retirar el acceso de la persona, entra con el PIN y revoca su cuenta local. Esto cierra las sesiones y bloquea tanto la contraseña local como las identidades federadas vinculadas.</li>
-</ol>
+<p>Si usas variables, reinicia el agente para que las lea; lo guardado en el panel vale al momento. Después <a href="ayuda-cuentas-panel.html#vincular-la-cuenta-y-probar">vincula la cuenta y pruébala</a>.</p>
 <p>El agente usa código de autorización con PKCE S256, estado y nonce de un solo uso, y valida la firma, el emisor, la audiencia y la vigencia del ID token. La auditoría conserva el resultado del retorno y los identificadores internos de los vínculos aceptados. Los tokens del proveedor se usan durante la validación y se descartan. En SAML exige una aserción firmada con el certificado guardado, dirigida a esta estación, reciente y que responda a una petición de ese mismo navegador; cada respuesta sirve una sola vez.</p>
 <p>Estos controles aportan registros y gestión de acceso para un sistema de gestión ISO/IEC 27001. La conformidad requiere procesos organizativos, evaluación de riesgos y evidencias operativas.</p></article>
     <footer><p>Documento generado desde el Markdown versionado. Consulta las fuentes y limites de cada guia. <a href="ayuda-firmwares.html">Volver al indice</a>.</p></footer>

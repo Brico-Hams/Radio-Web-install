@@ -262,3 +262,20 @@ test("SAML links and signs in only with a signed, fresh answer to this browser's
   const moved = await complete(true, { issuer: "https://new.example" });
   assert.equal((await env.call("GET", moved.finish, { cookie: moved.flow.cookie })).headers.location, "/?oidc=linked");
 });
+
+test("el panel enlaza y sirve la guía de cuentas, sin enlaces muertos", async t => {
+  const env = await start(t);
+  const home = await env.call("GET", "/");
+  assert.match(home.text, /href="ayuda-cuentas-panel\.html"/);
+  for (const lang of ["", ".en", ".fr", ".de", ".it"]) {
+    const guide = await env.call("GET", `/ayuda-cuentas-panel${lang}.html`);
+    assert.equal(guide.status, 200);
+    assert.match(guide.text, /http:\/\/localhost:8789\/api\/admin\/oidc\/callback/);
+    assert.match(guide.text, /href="https:\/\/console\.cloud\.google\.com\/auth\/clients"/);
+    const local = [...guide.text.matchAll(/(?:href|src)="([^"#:]+)(?:#[^"]*)?"/g)].map(match => match[1]);
+    for (const file of new Set(local)) assert.equal((await env.call("GET", `/${file}`)).status, 200, file);
+  }
+  for (const file of ["/ayuda-no-existe.html", "/ayuda-..%2fremote-agent.html", "/index.html"]) {
+    assert.equal((await env.call("GET", file)).status, 404, file);
+  }
+});
