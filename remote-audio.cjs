@@ -303,7 +303,7 @@ function parseRmsLine(line) {
 }
 
 // ---- Capture (RX) ----
-function createCapture({ input, cable = null, platform, spawn, ffmpegPath, log, onPacket, onLevel, onPcm, wantsPcm = () => false, backoffMinMs = 500, backoffMaxMs = 10_000, createSocket = dgram.createSocket, now = Date.now }) {
+function createCapture({ input, cable = null, platform, spawn, ffmpegPath, log, onPacket, onLevel, onPcm, wantsPcm = () => false, backoffMinMs = 500, backoffMaxMs = 10_000, stallMs = 8000, createSocket = dgram.createSocket, now = Date.now }) {
   let child = null;
   let withPcm = false;
   let wanted = false;
@@ -397,7 +397,14 @@ function createCapture({ input, cable = null, platform, spawn, ffmpegPath, log, 
       current.stdio?.[3]?.on("data", chunk => { if (child === current) onPcm(chunk); });
       current.stdio?.[3]?.on("error", () => {});
     }
-    current.stdout.on("data", chunk => { for (const packet of parser.feed(chunk)) onPacket(packet); attempt = 0; });
+    // A sound card that goes away (radio switched off or unplugged) leaves ffmpeg running with no data and no error.
+    const stall = setTimeout(() => {
+      if (child !== current) return;
+      log(`Sin audio de RX durante ${stallMs / 1000} s: se reinicia la captura.`);
+      current.kill();
+    }, stallMs);
+    stall.unref?.();
+    current.stdout.on("data", chunk => { stall.refresh(); for (const packet of parser.feed(chunk)) onPacket(packet); attempt = 0; });
     current.stderr.on("data", chunk => {
       stderrBuffer += chunk.toString("latin1");
       let index;
@@ -414,6 +421,7 @@ function createCapture({ input, cable = null, platform, spawn, ffmpegPath, log, 
       else log(`ffmpeg RX: ${error.message}`);
     });
     current.on("close", code => {
+      clearTimeout(stall);
       if (child === current) { child = null; releaseUsrp(); }
       if (wanted && !missing) { log(`ffmpeg RX terminado (${code}); reintentando`); scheduleRetry(); }
     });

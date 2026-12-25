@@ -460,3 +460,30 @@ test("station config validates audio devices", () => {
   }
   assert.throws(() => station.validateConfig({ ...base, audio: { other: "x" } }, catalog), /no admitido/);
 });
+
+test("a capture that hangs without data (sound card gone) is restarted, and one that delivers is left alone", async () => {
+  const { EventEmitter } = require("node:events");
+  const children = [];
+  const spawn = () => {
+    const child = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter(), killed: false });
+    child.kill = () => { child.killed = true; setImmediate(() => child.emit("close", null)); };
+    children.push(child);
+    return child;
+  };
+  const lines = [];
+  const capture = audio.createCapture({
+    input: "Radio", platform: "win32", spawn, ffmpegPath: "ffmpeg", log: line => lines.push(line),
+    onPacket() {}, onLevel() {}, backoffMinMs: 10, backoffMaxMs: 10, stallMs: 300
+  });
+  capture.start();
+  for (let i = 0; i < 12; i += 1) { await sleep(50); children[0].stdout.emit("data", Buffer.from("x")); }
+  assert.equal(children.length, 1, "600 ms with data: still the first one");
+  const end = Date.now() + 5000;
+  while (children.length < 2 && Date.now() < end) await sleep(20);
+  assert.equal(children[0].killed, true);
+  assert.equal(children.length, 2);
+  assert.ok(lines.some(line => /Sin audio de RX/.test(line)));
+  capture.stop();
+  await sleep(400);
+  assert.equal(children.length, 2, "stopped: not started again");
+});
