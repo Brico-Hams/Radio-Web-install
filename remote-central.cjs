@@ -1716,7 +1716,8 @@ function createCentral(options = {}) {
   }
 
   // Remote CW follows the administrator's switch, which is saved with the radio's TX. The agent starts with it off.
-  const cwSupported = radioId => Boolean(cwNative[configured.find(radio => radio.id === radioId)?.profile]);
+  // The IC-705 is left out: its text goes through Hamlib, which has no order to stop a message in progress.
+  const cwSupported = radioId => ["ftx1", "qmx"].includes(cwNative[configured.find(radio => radio.id === radioId)?.profile]);
   const cwSent = new Map();
   function syncCw() {
     for (const { id } of configured) {

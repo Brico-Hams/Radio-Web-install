@@ -3420,7 +3420,7 @@ function createRemoteAgent(options = {}) {
     else if (message.type === "tx-permit") acceptPermit(message);
     else if (message.type === "cw-enabled" && message.radioId === radioId && typeof message.enabled === "boolean") {
       cwAllowed = message.enabled;
-      if (!cwAllowed && cwGuard.active()) pttOff("CW remota desactivada").catch(() => {});
+      if (!cwAllowed && cwGuard.active()) releaseTx("CW remota desactivada");
     }
     else if (message.type === "tx-voice" && message.radioId === radioId && message.on === true) voiceBegin();
     else if (message.type === "tx-audio" && message.radioId === radioId) voiceFrame(message.frame);

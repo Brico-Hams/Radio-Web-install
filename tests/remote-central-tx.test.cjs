@@ -381,7 +381,30 @@ test("the administrator's remote CW switch opens and closes CW in the running ag
   // Withdrawn in the middle of a message: the message stops too.
   enableTx(env);
   await waitFor(() => !cwOn() && !env.central.snapshotOf("s1r1").cw.active, 10_000);
+  assert.ok(env.radio("s1r1").log.some(line => line.includes("KY00")), "the radio's keyer got its stop");
   assert.equal((await send("CQ")).status, 403);
+}));
+
+test("withdrawing CW from a radio that does not go back to RX sends every stop and never reports it in RX", LIMIT, withEnv({ profiles: { s1r1: "yaesu-ftx-1" }, permission: CAN_TX }, async env => {
+  enableTx(env, 100, { cw: true });
+  assert.equal((await env.claim(env.a, "s1r1")).status, 200);
+  await waitFor(() => radioReady(env, "s1r1") && env.central.snapshotOf("s1r1").cw.enabled, 30_000);
+  assert.notEqual((await keyCmd(env, { cmd: "cw", text: "CQ CQ CQ CQ CQ CQ CQ CQ", wpm: 20, slot: 5 })).status, 403);
+  await waitFor(() => env.central.snapshotOf("s1r1").cw.active, 10_000);
+  const rig = env.radio("s1r1");
+  const stuck = setInterval(() => { rig.ptt = 1; }, 5);
+  try {
+    enableTx(env);
+    const state = () => env.central.admin.radios().find(radio => radio.id === "s1r1").state;
+    await waitFor(() => !env.central.snapshotOf("s1r1").cw.enabled && ["tx", "blocked"].includes(state()), 10_000);
+    for (const stop of ["W KY00;", "W TX0;", "T 0"]) assert.ok(rig.log.some(line => line.startsWith(stop)), stop);
+    await sleep(1500);
+    assert.notEqual(state(), "rx");
+  } finally { clearInterval(stuck); rig.ptt = 0; }
+}));
+
+test("the remote CW switch is offered only for radios whose CW the station can stop", LIMIT, withEnv({ profiles: { s1r1: "icom-ic-705" }, permission: CAN_TX }, async env => {
+  assert.equal(env.central.admin.cwSupported("s1r1"), false);
 }));
 
 const helloClock = agingClock();

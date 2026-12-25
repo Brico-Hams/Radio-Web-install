@@ -211,6 +211,8 @@
       $(`panel-${tab}`).hidden = !selected;
     }
     $("radio-tabs-note").hidden = configured;
+    // The modes a radio can send change with its TX settings.
+    if (currentTab === "test") radioPanels.get(currentRadio)?.test.reload();
   }
 
   function syncRadioDetail() {
@@ -763,6 +765,7 @@
     panel.append(actions, step("Informes (solo en este PC)", reports, consentRow));
     // Background refreshes never clear the page's status line, unlike a button press.
     function quietLoad() { load().catch(error => showAlert(alert, error.message)); }
+    panel.reload = quietLoad;
     quietLoad();
     return panel;
   }

@@ -269,6 +269,21 @@ test("the end of a preflight replaces the running notice and highlights the repo
   assert.ok(page.all.some(node => node.textContent === "Validar" && node.attrs.class === "primary"));
 });
 
+test("opening the test tab asks again which modes the radio can send", async () => {
+  let supported = ["voice"];
+  const page = await boot(pageHandlers([txEntry("main", { cwSupported: true })], {
+    "GET /api/admin/radio-config": async () => [200, { profiles: [{ id: "qrplabs-qmx", maker: "QRP Labs", model: "QMX" }], bauds: [], connections: [{ id: "main", profile: "qrplabs-qmx", path: "COM9" }] }],
+    "GET /api/admin/preflight?radioId=main": async () => [200, { status: { state: "legacy", modes: [] }, state: { running: false, supported }, reports: [] }]
+  }));
+  const box = () => page.all.findLast(node => node.attrs.id === "pf-mode-cw-main");
+  await page.byName("Configurar main").click();
+  assert.equal(box().disabled, true);
+  supported = ["voice", "cw"];
+  await page.document.getElementById("tab-test").click();
+  await flush();
+  assert.equal(box().disabled, false);
+});
+
 test("a preflight start without both declarations names the missing one and sends nothing", async () => {
   const page = await boot(pageHandlers([txEntry("main")], {
     "GET /api/admin/preflight?radioId=main": async () => [200, { status: { state: "legacy", modes: [] }, state: { running: false, supported: ["voice"] }, reports: [] }],
