@@ -1,6 +1,6 @@
 # M17 and dPMR on RadioFoundry (BricoHams hand port)
 
-`m17-dpmr-on-radiofoundry.patch` applies to RadioFoundry `d138b46b878d4f2bd1fd4f66f4886e879d0342af` and adds M17
+`m17-dpmr-on-radiofoundry.patch` applies to RadioFoundry `57ce7c3cdff043ad34d36110454188c6f544bb9e` and adds M17
 (Codec 2 3200) and dPMR from M17Forge v26.12.19 (`b4ebc3228ea414c1a87215f668e35ab8240c4029`).
 `tools/build_dm32_base.py --base radiofoundry-m17` applies it, fetches Codec 2 at
 `84337943241cd8fa42808a2179d53017128a0d8c` (https://github.com/pyopower/codec2-rforge), builds and packages.
@@ -10,6 +10,9 @@
 - RadioFoundry's tree: its YSF (with Rooms), Recent list, settings layout, menus and the network-free DM-32 build.
 - M17Forge's M17 engine, M17 voice (Codec 2) and dPMR. dPMR runs on RadioFoundry's NXDN engine (`air_voice`), as a
   rate choice of an NXDN channel: 9600, 4800, dPMR.
+- Voice leveling (`core/dsp/rx_agc.c`, M17Forge `b083ffb7`, v26.12.23; off by default). Its choice has a byte of its own,
+  `settings_t.rx_level`: M17Forge keeps it in `sound_flags` bits 1-3, and RadioFoundry uses bit 1 for the hand mic
+  speaker. TETRA is not in this image.
 - M17Forge's own YSF and WIRES-X stack is left out: RadioFoundry's YSF is the one in the image.
 - D-STAR, OOK and POCSAG code is present but off (`CONFIG_DSTAR=n`, `CONFIG_OOK=n`, `CONFIG_POCSAG=n`). D-STAR is
   on only in local test builds (`--local-dstar`), never in a published image.
@@ -29,8 +32,8 @@ LGPL-2.1 (`LICENSES/LGPL-2.1-only.txt`). The patch carries those files and the p
 
 ## Status
 
-Built from a clean RadioFoundry checkout with the BricoHams layer (banner, apps, SSTV): flash 818 620 bytes (90.8 %),
-RAM 93.3 %, stack check passed (least free: the UI task, 272 bytes). The simulator targets of the host tests need `zlib.h`. M17Forge's host tests run in `make run`: `m17EngineTest` (44 checks), `m17CodeplugTest` (the M17
+Built from a clean RadioFoundry checkout with the BricoHams layer (banner, apps, SSTV): flash 820 808 bytes (91.1 %),
+RAM 92.5 %, stack check passed (least free: the UI task, 272 bytes). The simulator targets of the host tests need `zlib.h`. M17Forge's host tests run in `make run`: `m17EngineTest` (44 checks), `m17CodeplugTest` (the M17
 rows added to `tests/vectors/channel-modes.txt`) and `nxdnEngineTestDpmr`, RadioFoundry's NXDN engine test built with
 dPMR and M17Forge's two dPMR cases (603 checks, soft modem break points as NXDN 4800's). D-STAR's three
 (`dstarTest`, `dstarLateHeaderTest`, `dstarEngineTest`) run there too, whether or not the image has D-STAR. The fork's Codeplug Editor

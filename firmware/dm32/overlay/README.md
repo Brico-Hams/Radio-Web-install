@@ -3,12 +3,12 @@
 Source and build scripts for the BricoHams DM-32UV images: the startup banner, the Tools apps (Snake, Resistor,
 Plasma, Cube3D), the SSTV and PSK31 receivers, and the Spain codeplug.
 
-## Current image (2026-12-24, beta)
+## Current image (2026-12-25, beta)
 
 Official RadioFoundry with M17 and dPMR ported by hand from M17Forge (`m17forge-port/`, see its README):
 
-- RadioFoundry: https://github.com/radiofoundry/radiofoundry/tree/d138b46b878d4f2bd1fd4f66f4886e879d0342af
-- M17Forge: https://github.com/pyopower/M17Forge (v26.12.19, `b4ebc322`)
+- RadioFoundry: https://github.com/radiofoundry/radiofoundry/tree/57ce7c3cdff043ad34d36110454188c6f544bb9e
+- M17Forge: https://github.com/pyopower/M17Forge (v26.12.19, `b4ebc322`; voice leveling from v26.12.23, `b083ffb7`)
 - Codec 2: https://github.com/pyopower/codec2-rforge/tree/84337943241cd8fa42808a2179d53017128a0d8c
 
 On Linux or WSL with the RadioFoundry C-SKY toolchain, Git, Make, and Python 3.10 or later:

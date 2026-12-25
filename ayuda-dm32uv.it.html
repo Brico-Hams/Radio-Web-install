@@ -126,7 +126,7 @@ tools/serial_loader.py --model dm32 build/dm32/rfoundry_dm32_codec.bin --wrap bu
 <tr><td>GitFlic, GitLab, Codeberg</td><td>Nessun contenuto su DM-32 o HR_C7000</td></tr>
 </tbody></table></div>
 <h2 id="imagen-bricohams-multimodo-beta">Immagine multimodo BricoHams (beta)</h2>
-<p>Dal 21-12-2026 Bricohams costruisce una propria immagine per il DM-32UV su <strong>RadioFoundry</strong> ufficiale (<code>d138b46b</code>). Sopra ci sono M17 e dPMR, portati a mano da <a href="https://github.com/pyopower/M17Forge" target="_blank" rel="noopener noreferrer">M17Forge</a>, e lo strato Bricohams: schermata d&#39;avvio, applicazioni e ricevitori SSTV e PSK31. <strong>Non provata su una radio.</strong></p>
+<p>Dal 21-12-2026 Bricohams costruisce una propria immagine per il DM-32UV su <strong>RadioFoundry</strong> ufficiale (<code>57ce7c3c</code>). Sopra ci sono M17 e dPMR, portati a mano da <a href="https://github.com/pyopower/M17Forge" target="_blank" rel="noopener noreferrer">M17Forge</a>, e lo strato Bricohams: schermata d&#39;avvio, applicazioni e ricevitori SSTV e PSK31. <strong>Non provata su una radio.</strong></p>
 <div class="table-scroll"><table><thead><tr><th scope="col">Modo o applicazione</th><th scope="col">Stato</th></tr></thead><tbody>
 <tr><td>FM, DMR Tier II/III, P25, NXDN, YSF (quello di RadioFoundry)</td><td>Sì</td></tr>
 <tr><td>M17 (Codec 2), dPMR</td><td>Sì, dal port di M17Forge</td></tr>
@@ -138,7 +138,7 @@ tools/serial_loader.py --model dm32 build/dm32/rfoundry_dm32_codec.bin --wrap bu
 <tr><td>Telecomando OOK a 433 MHz</td><td>No</td></tr>
 <tr><td>Codec AMBE</td><td>Non incluso: l&#39;installatore mantiene quello della radio</td></tr>
 </tbody></table></div>
-<p>Per farla stare (flash al 90,8 %) sono spenti i servizi di rete HTTP, rigctl e APRS-IS. Il pacchetto è in <code>firmware/dm32/radiofoundry-m17-20261224/</code> con <code>build-info.txt</code>, <code>SHA256SUMS</code>, licenze e il codice dello strato. La versione del 24-12-2026 aggiorna entrambe le basi (RadioFoundry <code>d138b46b</code> e M17Forge v26.12.19). Mantiene le correzioni del 23-12-2026 (riavvio al rilascio del PTT in M17, disegno delle applicazioni) e la sostituisce. Il <code>.bin</code> è firmato (<code>.sig</code>). Per ricostruirlo su Linux o WSL con la toolchain <code>csky-elf</code>:</p>
+<p>Per farla stare (flash al 91,1 %) sono spenti i servizi di rete HTTP, rigctl e APRS-IS. Il pacchetto è in <code>firmware/dm32/radiofoundry-m17-20261225/</code> con <code>build-info.txt</code>, <code>SHA256SUMS</code>, licenze e il codice dello strato. La versione del 25-12-2026 aggiorna RadioFoundry (<code>57ce7c3c</code>) e porta da M17Forge v26.12.23 il livellatore di voce: «Livella voce RX», nelle impostazioni audio, uniforma il volume dei corrispondenti in tutti i modi digitali. Spento per impostazione predefinita. Mantiene le correzioni del 23-12-2026 (riavvio al rilascio del PTT in M17, disegno delle applicazioni) e la sostituisce. Il <code>.bin</code> è firmato (<code>.sig</code>). Per ricostruirlo su Linux o WSL con la toolchain <code>csky-elf</code>:</p>
 <pre><code>python3 firmware/dm32/overlay/tools/build_dm32_base.py --base radiofoundry-m17</code></pre>
 <p>Il proprietario la flasha e la prova sulla radio, con l&#39;antenna collegata e senza trasmettere finché non è verificata.</p>
 <h2 id="licencias-y-limites">Licenze e limiti</h2>

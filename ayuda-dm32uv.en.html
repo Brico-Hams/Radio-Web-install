@@ -126,7 +126,7 @@ tools/serial_loader.py --model dm32 build/dm32/rfoundry_dm32_codec.bin --wrap bu
 <tr><td>GitFlic, GitLab, Codeberg</td><td>Nothing about the DM-32 or HR_C7000</td></tr>
 </tbody></table></div>
 <h2 id="imagen-bricohams-multimodo-beta">BricoHams multimode image (beta)</h2>
-<p>Since 2026-12-21 Bricohams builds its own DM-32UV image on official <strong>RadioFoundry</strong> (<code>d138b46b</code>). On top come M17 and dPMR, hand-ported from <a href="https://github.com/pyopower/M17Forge" target="_blank" rel="noopener noreferrer">M17Forge</a>, and the Bricohams layer: startup screen, apps, and SSTV and PSK31 receivers. <strong>Not tested on a radio.</strong></p>
+<p>Since 2026-12-21 Bricohams builds its own DM-32UV image on official <strong>RadioFoundry</strong> (<code>57ce7c3c</code>). On top come M17 and dPMR, hand-ported from <a href="https://github.com/pyopower/M17Forge" target="_blank" rel="noopener noreferrer">M17Forge</a>, and the Bricohams layer: startup screen, apps, and SSTV and PSK31 receivers. <strong>Not tested on a radio.</strong></p>
 <div class="table-scroll"><table><thead><tr><th scope="col">Mode or app</th><th scope="col">Status</th></tr></thead><tbody>
 <tr><td>FM, DMR Tier II/III, P25, NXDN, YSF (RadioFoundry&#39;s)</td><td>Yes</td></tr>
 <tr><td>M17 (Codec 2), dPMR</td><td>Yes, from the M17Forge port</td></tr>
@@ -138,7 +138,7 @@ tools/serial_loader.py --model dm32 build/dm32/rfoundry_dm32_codec.bin --wrap bu
 <tr><td>433 MHz OOK remote</td><td>No</td></tr>
 <tr><td>AMBE codec</td><td>Not included: the installer keeps the radio&#39;s own</td></tr>
 </tbody></table></div>
-<p>To fit (flash at 90.8%), the HTTP, rigctl and APRS-IS network services are off. The package is in <code>firmware/dm32/radiofoundry-m17-20261224/</code> with its <code>build-info.txt</code>, <code>SHA256SUMS</code>, licenses and the layer&#39;s source. The 2026-12-24 version updates both bases (RadioFoundry <code>d138b46b</code> and M17Forge v26.12.19). It keeps the 2026-12-23 fixes (restart when PTT is released in M17, app drawing) and replaces that version. The <code>.bin</code> is signed (<code>.sig</code>). To rebuild it on Linux or WSL with the <code>csky-elf</code> toolchain:</p>
+<p>To fit (flash at 91.1%), the HTTP, rigctl and APRS-IS network services are off. The package is in <code>firmware/dm32/radiofoundry-m17-20261225/</code> with its <code>build-info.txt</code>, <code>SHA256SUMS</code>, licenses and the layer&#39;s source. The 2026-12-25 version updates RadioFoundry (<code>57ce7c3c</code>) and brings the voice leveler from M17Forge v26.12.23: Settings &gt; Sound &gt; &quot;Voice leveling&quot; evens out how loud each station sounds in every digital mode. It is off by default. It keeps the 2026-12-23 fixes (restart when PTT is released in M17, app drawing) and replaces that version. The <code>.bin</code> is signed (<code>.sig</code>). To rebuild it on Linux or WSL with the <code>csky-elf</code> toolchain:</p>
 <pre><code>python3 firmware/dm32/overlay/tools/build_dm32_base.py --base radiofoundry-m17</code></pre>
 <p>The owner flashes and tests it on the radio, antenna connected, without transmitting until verified.</p>
 <h2 id="licencias-y-limites">Licenses and limits</h2>

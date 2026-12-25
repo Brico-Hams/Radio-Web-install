@@ -148,7 +148,7 @@ Wenn das Image nicht startet, Akku entfernen und erneut in den Aktualisierungsmo
 
 ## BricoHams-Multimode-Image (Beta)
 
-Seit dem 21.12.2026 baut Bricohams ein eigenes DM-32UV-Image auf dem offiziellen **RadioFoundry** (`d138b46b`).
+Seit dem 21.12.2026 baut Bricohams ein eigenes DM-32UV-Image auf dem offiziellen **RadioFoundry** (`57ce7c3c`).
 Darauf kommen M17 und dPMR, von Hand aus [M17Forge](https://github.com/pyopower/M17Forge) portiert, und die
 Bricohams-Schicht: Startbildschirm, Apps sowie SSTV- und PSK31-Empfänger. **Nicht an einem Funkgerät getestet.**
 
@@ -164,9 +164,10 @@ Bricohams-Schicht: Startbildschirm, Apps sowie SSTV- und PSK31-Empfänger. **Nic
 | 433-MHz-OOK-Fernbedienung | Nein |
 | AMBE-Codec | Nicht enthalten: der Installer behält den des Geräts |
 
-Damit es passt (Flash bei 90,8 %), sind die Netzdienste HTTP, rigctl und APRS-IS aus. Das Paket liegt in
-`firmware/dm32/radiofoundry-m17-20261224/` mit `build-info.txt`, `SHA256SUMS`, Lizenzen und dem Quellcode der Schicht.
-Die Version vom 24.12.2026 bringt beide Grundlagen auf den neuesten Stand (RadioFoundry `d138b46b` und M17Forge v26.12.19). Sie behält die
+Damit es passt (Flash bei 91,1 %), sind die Netzdienste HTTP, rigctl und APRS-IS aus. Das Paket liegt in
+`firmware/dm32/radiofoundry-m17-20261225/` mit `build-info.txt`, `SHA256SUMS`, Lizenzen und dem Quellcode der Schicht.
+Die Version vom 25.12.2026 aktualisiert RadioFoundry (`57ce7c3c`) und übernimmt aus M17Forge v26.12.23 den Sprachpegel-Ausgleich:
+„Voice leveling“ in den Toneinstellungen gleicht die Lautstärke der Gegenstationen in allen digitalen Betriebsarten an. Ab Werk aus. Sie behält die
 Korrekturen vom 23.12.2026 (Neustart beim Loslassen der PTT in M17, Darstellung der Apps) und ersetzt sie. Die `.bin` ist signiert (`.sig`).
 Neu bauen unter Linux oder WSL mit der `csky-elf`-Toolchain:
 

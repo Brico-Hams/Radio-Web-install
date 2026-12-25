@@ -1878,7 +1878,7 @@ index 0000000000000000000000000000000000000000..cc40a46821ebd2695137f89df713cec9
 +
 +That's all there is to it!
 diff --git a/Makefile b/Makefile
-index 176a59d755269bfa922c1d97d602ded0ccf742cb..dfded3dd2fc5b3ca02a8f3ac9b595749680f5c2f 100644
+index 613b5063d681d1f7c22a025655e53738cde36654..d31ecd3ff2f7488c516f77fbcbfe5c53dcdd9078 100644
 --- a/Makefile
 +++ b/Makefile
 @@ -1,5 +1,6 @@
@@ -1888,6 +1888,15 @@ index 176a59d755269bfa922c1d97d602ded0ccf742cb..dfded3dd2fc5b3ca02a8f3ac9b595749
  ## Firmware build, one tree for every radio:
  ##
  ##   make BOARD=<radio>         -> build/<radio>/rfoundry_<radio>.{elf,bin,map}, plus rfoundry_<radio>_codec.bin when the
+@@ -135,7 +136,7 @@ TARGET := $(BUILD)/rfoundry_$(BOARD)$(OPTION_SUFFIX)
+ 
+ # The radio core every radio runs. A board that runs none of it (a receiver-only second SoC with its own start-up in
+ # its board directory, boards/gd88b) sets CORE_BASE_DIRS empty in its board.mk
+-CORE_BASE_DIRS ?= core/app core/radio core/ui core/input core/codeplug core/settings core/storage
++CORE_BASE_DIRS ?= core/app core/radio core/ui core/input core/codeplug core/settings core/storage core/dsp
+ CORE_DIRS := $(CORE_BASE_DIRS)
+ ifeq ($(CONFIG_DMR),y)
+ CORE_DIRS += core/dmr/call core/dmr/ambe core/dmr/fec
 @@ -177,9 +178,35 @@ endif
  ifeq ($(CONFIG_NXDN),y)
  CORE_DIRS += core/nxdn
@@ -1934,16 +1943,16 @@ index 176a59d755269bfa922c1d97d602ded0ccf742cb..dfded3dd2fc5b3ca02a8f3ac9b595749
  
  # Firmware version: the commit, with -dirty when tracked files differ from it or untracked sources sit in the built
  # directories (both end up in the image). Only the files that use RFOUNDRY_GIT or RFOUNDRY_RELEASE get it, through
-@@ -474,7 +504,7 @@ LTO_3P ?= 0
+@@ -475,7 +505,7 @@ LTO_3P ?= 0
  LTO_EXCLUDE ?= platform/cortexm/hrc/codec_call.c platform/%/syscalls.c
  ifeq ($(LTO),1)
  CFLAGS_APP += -flto=auto
--LDFLAGS += $(OPT) -flto=auto -fdata-sections $(STACK_INFO) $(LTO_LD_EXTRA)
-+LDFLAGS += $(OPT) -flto=auto -fdata-sections $(STACK_INFO) $(LTO_LD_EXTRA) $(LDFLAGS_M17)
+-LDFLAGS += $(OPT) -flto=auto -flto-partition=one -fdata-sections $(STACK_INFO) $(LTO_LD_EXTRA)
++LDFLAGS += $(OPT) -flto=auto -flto-partition=one -fdata-sections $(STACK_INFO) $(LTO_LD_EXTRA) $(LDFLAGS_M17)
  ifeq ($(LTO_3P),1)
  CFLAGS_3P += -flto=auto
  endif
-@@ -540,6 +570,9 @@ ABOUT_MORE :=
+@@ -541,6 +571,9 @@ ABOUT_MORE :=
  ifeq ($(CONFIG_MBE),y)
  ABOUT_MORE += core/mbe/THIRD_PARTY
  endif
@@ -2007,7 +2016,7 @@ index 05b871caf633895a957f9595b6810d5508d179a9..f9004edde9766388ed4ee643787a2535
  	.input = &md380_input,
  	.keymap = keymap,
 diff --git a/boards/md9600/board.toml b/boards/md9600/board.toml
-index df5a6b7561f426802b0512f69450d5b66ee2cfd9..e4f87099d64724a0e30db2f2704d72be539b0be6 100644
+index 61b63bebfbc746bbc3448e8940ba48c63088e21e..684fd39490470b022ce02ebbe54e33c4c20b566f 100644
 --- a/boards/md9600/board.toml
 +++ b/boards/md9600/board.toml
 @@ -51,7 +51,7 @@ extra = [
@@ -2020,7 +2029,7 @@ index df5a6b7561f426802b0512f69450d5b66ee2cfd9..e4f87099d64724a0e30db2f2704d72be
  	"03.28 to 06.24 (V1-V3 boards)", "16.24 and 16.45 (V4 boards)", "26.38 to 26.80 and 126.61 (V5 boards)", "26.57 (V4A boards)",
  ]
 diff --git a/config/features.mk b/config/features.mk
-index c2b3ffec1dcde9922fffc30641e8c6fe17b38a15..af9f02c11ecbf1405a00cd8f8f949af175d7695e 100644
+index ef3277e185c593c91b39082ab3eb8559dcf4fbb2..89c0cb75d41a885ed03ba46c48bd246a519ba9cb 100644
 --- a/config/features.mk
 +++ b/config/features.mk
 @@ -1,5 +1,6 @@
@@ -2070,7 +2079,7 @@ index c2b3ffec1dcde9922fffc30641e8c6fe17b38a15..af9f02c11ecbf1405a00cd8f8f949af1
  CONFIG_MBE := $(if $(filter y,$(CONFIG_IMBE) $(CONFIG_MBE2400)),y,n)
  # the soft modem's adaptive receive options (air_profile_t.rx_opts, docs/spec/air-interface.md 6.3): an equalizer and
  # a CTCSS / DCS remover a mode's profile may ask for, in memory the mode's engine lends. On with YSF, the mode that
-@@ -381,7 +395,7 @@ CONFIG_SATELLITE_TLE ?= $(if $(filter y,$(CONFIG_DEBUGLINK)),y,n)
+@@ -376,7 +390,7 @@ CONFIG_GPS_SKY ?= $(CONFIG_GPS)
  
  FEATURES := USB_SERIAL_REQUEST FM SUBTONE DMR DMR_PRIVACY DMR_AES DMR_GPS DMR_SMS DMR_TMS DMR_ARS DMR_LRRP DMR_EMERGENCY DMR_ROAMING DMR_TRUNK DMR_TRUNK_TX DMR_TRUNK_SUPL DMR_TRUNK_GW VOICE_CAPTURE DMR_IP_GATEWAY ZONE_SHARE DMR_UDP_COMPRESS NET_TCP NET_KISS NET_HTTP NET_WEBCTL NET_RIGCTL NET_APRSIS NET_USRP MDNS TFTP TFTP_IDDB IDDB_COMPACT DMR_CONTROL_STATION SNMP SFR TASK_STACKS \
  	USB HOSTLINK USB_NETWORK NET_PPP HOTSPOT HOTSPOT_SPLIT DEBUGLINK DEBUGLINK_DMRIP DEBUG_MEM CPS_OPENFW CPS_FAST VFO DIAG BENCH_DIAG FONT_XL FONT_AA FONT_BIG LANG_ES LANG_IT LANG_FR LANG_PT LANG_ZH CJK_GLYPHS LANG_DEFAULT_ES LANG_DEFAULT_IT LANG_DEFAULT_FR LANG_DEFAULT_PT LANG_DEFAULT_ZH UI_COLOR UI_SETTINGS SCAN DUAL_WATCH BEEP SIG_TONES FM_TX_TONES DTMF \
@@ -2079,7 +2088,7 @@ index c2b3ffec1dcde9922fffc30641e8c6fe17b38a15..af9f02c11ecbf1405a00cd8f8f949af1
  
  # The panel's width in pixels: the display class the board's board.toml names (hardware.gallery = "160x128", the width
  # first). Empty when it names none, which counts as a narrow panel
-@@ -470,7 +484,11 @@ ifneq ($(call feature_on,HOTSPOT_SPLIT),)
+@@ -471,7 +485,11 @@ ifneq ($(call feature_on,HOTSPOT_SPLIT),)
      $(error CONFIG_HOTSPOT_SPLIT=y needs CONFIG_HOTSPOT=y)
    endif
  endif
@@ -2091,7 +2100,7 @@ index c2b3ffec1dcde9922fffc30641e8c6fe17b38a15..af9f02c11ecbf1405a00cd8f8f949af1
  $(if $(and $(call feature_on,P25_TRUNK),$(if $(call feature_on,P25),,x)),$(error CONFIG_P25_TRUNK=y needs CONFIG_P25=y))
  $(if $(and $(call feature_on,P25_PHASE2),$(if $(and $(call feature_on,P25_TRUNK),$(call feature_on,DMR)),,x)),$(error CONFIG_P25_PHASE2=y needs CONFIG_P25_TRUNK=y and CONFIG_DMR=y))
  $(if $(and $(call feature_on,P25),$(if $(call feature_on,DMR),,x)),$(error CONFIG_P25=y needs CONFIG_DMR=y (its talk groups are the codeplug's contacts)))
-@@ -656,4 +674,4 @@ CONFIG_DMR_DATA_CORE := $(if $(strip $(foreach f,DMR_SMS DMR_ARS DMR_LRRP DMR_SI
+@@ -657,4 +675,4 @@ CONFIG_DMR_DATA_CORE := $(if $(strip $(foreach f,DMR_SMS DMR_ARS DMR_LRRP DMR_SI
  # Derived: the position service (core/position) is built for the GPS and for everything that reports our position
  CONFIG_POSITION := $(if $(strip $(foreach f,GPS APRS DMR_LRRP DMR_GPS YSF,$(call feature_on,$(f)))),y,n)
  
@@ -2829,6 +2838,55 @@ index 5a57aa4ddab66759658ad73db134a34a8406f15e..153e7e27ab89faa3e95c982ba2a0d4d8
  	case DL_OP_PA_SWEEP: {
  		// start u16, step i16, count u8, on_ms u8, off_ms u8, ceiling u8 (% of the top level's drive), mark_ms u8: the PA
  		// drive sweep on the FM carrier the radio transmits now (radio/pa_sweep.h). Returns when it is done (at most
+diff --git a/core/dmr/ambe/ambeVoice.c b/core/dmr/ambe/ambeVoice.c
+index 902fd30800051343a5c054e74f2c6812f3c20eef..61a4a60c67c057f29ad1e0119b14cd039e86fa22 100644
+--- a/core/dmr/ambe/ambeVoice.c
++++ b/core/dmr/ambe/ambeVoice.c
+@@ -6,6 +6,7 @@
+ #include "config.h"
+ #include "radio/sigtone.h"
+ #include "dsp/miclimit.h"
++#include "dsp/rx_agc.h"
+ 
+ #include <stddef.h>
+ #include <string.h>
+@@ -176,9 +177,11 @@ uint8_t ambeVoiceCapture(const ambe_cap_entry_t **entries, uint8_t *want)
+ #define cap_put(frame) ((void)0)
+ #endif
+ 
++static volatile uint32_t rx_src;		// the caller, for the voice leveling (0: not known); set before rx_seq
++
+ static void sink_begin(const dmr_caller_t *caller, void *ctx)
+ {
+-	(void)caller;
++	rx_src = caller != NULL ? caller->src : 0;
+ 	(void)ctx;
+ 	rx_place = 0;
+ 	rx_have_prev = false;
+@@ -349,6 +352,7 @@ static void conceal(int16_t *spk)
+ 	if (have_last && cb_bad_run < AMBE_VOICE_REPEAT && voc_ok()) {
+ 		stats.rx_concealed++;
+ 		decode(last_bits, spk);
++		rx_level(spk, false);
+ 	} else {
+ 		stats.rx_silence++;
+ 		memset(spk, 0, AUDIO_BLOCK_SAMPLES * sizeof(int16_t));
+@@ -372,6 +376,7 @@ static void rx_block(int16_t *spk)
+ 		cb_call_frames = 0;
+ 		have_last = false;
+ 		stats.rx_peak = 0;
++		rx_level_start(RX_AGC_AMBE, rx_src);
+ 		if (voc_ok()) {
+ 			if (cb_tx_on) {
+ 				cb_dec_fresh = true;	// not now: it would reset the encoder too (decode())
+@@ -437,6 +442,7 @@ static void rx_block(int16_t *spk)
+ 					stats.rx_peak = a;
+ 				}
+ 			}
++			rx_level(spk, true);
+ 		} else {
+ 			memset(spk, 0, AUDIO_BLOCK_SAMPLES * sizeof(int16_t));
+ 		}
 diff --git a/core/dsp/micagc.h b/core/dsp/micagc.h
 new file mode 100644
 index 0000000000000000000000000000000000000000..3a143f2cde1832abab714af50a0a531c39f20bcd
@@ -2924,12 +2982,379 @@ index 0000000000000000000000000000000000000000..3a143f2cde1832abab714af50a0a531c
 +}
 +
 +#endif
+diff --git a/core/dsp/rx_agc.c b/core/dsp/rx_agc.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..5513a164d7219fee5e255cd275c627c8e204c85b
+--- /dev/null
++++ b/core/dsp/rx_agc.c
+@@ -0,0 +1,301 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 The RadioFoundry Authors
++// Copyright (c) 2026 M17Forge contributors (one leveler for every voice path, rx_level)
++#include "dsp/rx_agc.h"
++#include <stddef.h>
++#include <string.h>
++#include "hal_audio.h"
++
++#define GAIN_LIMIT (24 * 256)
++#define SPEECH_FLOOR (-55 * 256)
++#define ACQUIRE_BLOCKS 15u
++#define HOLD_BLOCKS 50u
++#define AVERAGE_BLOCKS 75u // 1.5 seconds of active speech
++#define GAIN_DEADBAND 128 // half a dB; preserve normal syllable variation
++#define PEAK_LIMIT 29204u // -1 dBFS headroom
++#define LOAD(x) __atomic_load_n(&(x), __ATOMIC_ACQUIRE)
++#define STORE(x, v) __atomic_store_n(&(x), (v), __ATOMIC_RELEASE)
++
++typedef struct {
++	uint32_t source;
++	uint16_t scope;
++	int16_t input_q8;
++	uint8_t mode;
++} caller_t;
++static caller_t callers[RX_AGC_CALLERS]; // most recently used first; audio task only
++static int16_t fallback[RX_AGC_MODES];
++static bool have_fallback[RX_AGC_MODES];
++static uint8_t choice_now; // one choice for every mode
++static uint32_t views[RX_AGC_MODES];
++static const int8_t targets[RX_AGC_TARGETS] = { 0, -33, -27, -21, -15 };
++static const uint16_t scales[] = { 258, 290, 325, 365, 410, 460, 516, 579, 649, 728, 817, 917, 1029, 1154, 1295, 1453, 1631, 1830, 2053, 2303, 2584, 2900, 3254, 3651, 4096, 4596, 5157, 5786, 6492, 7284, 8173, 9170, 10289, 11544, 12953, 14533, 16306, 18296, 20529, 23034, 25844, 28997, 32536, 36506, 40960, 45958, 51566, 57858, 64917 };
++
++int8_t rx_agc_target(uint8_t choice)
++{
++	return choice < RX_AGC_TARGETS ? targets[choice] : 0;
++}
++
++void rx_agc_configure(uint8_t choice)
++{
++	STORE(choice_now, choice < RX_AGC_TARGETS ? choice : 0);
++}
++
++static int16_t clamp_gain(int32_t v)
++{
++	return (int16_t)(v < -GAIN_LIMIT ? -GAIN_LIMIT : v > GAIN_LIMIT ? GAIN_LIMIT : v);
++}
++
++static uint16_t scale(int16_t gain)
++{
++	unsigned pos = (unsigned)(gain + GAIN_LIMIT), i = pos / 256u;
++	if (i == 48u)
++		return scales[i];
++	return (uint16_t)(scales[i] + (uint32_t)(scales[i + 1] - scales[i]) * (pos % 256u) / 256u);
++}
++
++static uint32_t power(const int16_t *pcm, uint32_t *raw)
++{
++	int32_t mean = 0;
++	uint64_t raw_energy = 0;
++	for (unsigned i = 0; i < AUDIO_BLOCK_SAMPLES; i++) {
++		mean += pcm[i];
++		if (raw)
++			raw_energy += (uint32_t)((int32_t)pcm[i] * pcm[i]);
++	}
++	if (raw)
++		*raw = (uint32_t)((raw_energy + AUDIO_BLOCK_SAMPLES - 1u) / AUDIO_BLOCK_SAMPLES);
++	mean /= AUDIO_BLOCK_SAMPLES;
++	uint64_t energy = 0;
++	for (unsigned i = 0; i < AUDIO_BLOCK_SAMPLES; i++) {
++		int32_t v = (int32_t)pcm[i] - mean;
++		energy += (uint64_t)((int64_t)v * v);
++	}
++	return (uint32_t)(energy / AUDIO_BLOCK_SAMPLES);
++}
++
++// 10 log10(mean square / 32768^2), Q8. Binary logarithm avoids floating point in the audio callback.
++static int16_t level(uint32_t power)
++{
++	if (power == 0)
++		return RX_AGC_SILENT * 256;
++	unsigned bit = 0;
++	for (uint32_t v = power; v > 1; v >>= 1)
++		bit++;
++	uint32_t v = bit > 16 ? power >> (bit - 16) : power << (16 - bit);
++	int32_t log = (int32_t)bit * 256;
++	for (unsigned f = 128; f != 0; f >>= 1) {
++		v = (uint32_t)(((uint64_t)v * v) >> 16);
++		if (v >= 131072u) {
++			v >>= 1;
++			log += (int32_t)f;
++		}
++	}
++	return (int16_t)((log - 30 * 256) * 771 / 256);
++}
++
++// Average energy before converting to dB, so quiet syllables do not bias the talker estimate downward.
++static uint32_t average(uint32_t previous, uint32_t current, unsigned blocks)
++{
++	unsigned divisor = blocks < ACQUIRE_BLOCKS ? blocks + 1 : AVERAGE_BLOCKS;
++	return (uint32_t)((int32_t)previous + ((int32_t)current - (int32_t)previous) / (int32_t)divisor);
++}
++
++// Round RMS up and the gain down: the guard must never underestimate a corrupt block's energy.
++static uint32_t safety_ceiling(uint8_t choice, uint32_t raw_power, bool acquiring)
++{
++	static const uint16_t amplitudes[RX_AGC_TARGETS] = { 0, 733, 1463, 2920, 5827 };
++	if (raw_power == 0)
++		return UINT16_MAX;
++	uint32_t remainder = raw_power, root = 0, bit = 1u << 30;
++	while (bit > remainder)
++		bit >>= 2;
++	while (bit != 0) {
++		if (remainder >= root + bit) {
++			remainder -= root + bit;
++			root = (root >> 1) + bit;
++		} else {
++			root >>= 1;
++		}
++		bit >>= 2;
++	}
++	if (root * root < raw_power)
++		root++;
++	uint32_t amplitude = amplitudes[choice];
++	if (!acquiring)
++		amplitude *= 2; // about 6 dB of headroom preserves normal syllable dynamics
++	return amplitude * 4096u / root;
++}
++
++static int8_t whole(int16_t q8)
++{
++	return (int8_t)(q8 >= 0 ? (q8 + 128) / 256 : (q8 - 128) / 256);
++}
++
++static void publish(rx_agc_t *s)
++{
++	uint32_t flags = (s->choice != 0 ? 1u : 0u) | (s->measured && s->quiet_blocks < HOLD_BLOCKS ? 2u : 0u) |
++		(s->speech_blocks < ACQUIRE_BLOCKS ? 4u : 0u) | (s->cached ? 8u : 0u);
++	uint32_t packed = (uint8_t)whole(s->input_q8) | ((uint32_t)(uint8_t)whole(s->output_q8) << 8) |
++		((uint32_t)(uint8_t)whole(s->measured ? s->output_q8 - s->input_q8 : s->gain_q8) << 16) | (flags << 24);
++	STORE(views[s->mode], packed);
++}
++
++void rx_agc_view(rx_agc_mode_t mode, rx_agc_view_t *out)
++{
++	uint32_t v = (unsigned)mode < RX_AGC_MODES ? LOAD(views[mode]) : 0;
++	out->input_dbfs = (int8_t)v;
++	out->output_dbfs = (int8_t)(v >> 8);
++	out->gain_db = (int8_t)(v >> 16);
++	out->enabled = (v & (1u << 24)) != 0;
++	out->valid = (v & (2u << 24)) != 0;
++	out->acquiring = (v & (4u << 24)) != 0;
++	out->cached = (v & (8u << 24)) != 0;
++}
++
++void rx_agc_begin(rx_agc_t *s, rx_agc_mode_t mode, uint32_t source, uint16_t scope)
++{
++	memset(s, 0, sizeof *s);
++	s->mode = (uint8_t)mode;
++	s->source = source;
++	s->scope = scope;
++	s->started = true;
++	s->choice = LOAD(choice_now);
++	int16_t input = fallback[mode];
++	bool known = have_fallback[mode];
++	for (unsigned i = 0; source != 0 && i < RX_AGC_CALLERS; i++) {
++		if (callers[i].source == source && callers[i].scope == scope && callers[i].mode == mode) {
++			input = callers[i].input_q8;
++			known = s->cached = true;
++			break;
++		}
++	}
++	s->gain_q8 = s->choice && known ? clamp_gain(targets[s->choice] * 256 - input) : 0;
++	s->scale_q12 = scale(s->gain_q8);
++	s->input_q8 = s->output_q8 = RX_AGC_SILENT * 256;
++	publish(s);
++}
++
++void rx_agc_identify(rx_agc_t *s, uint32_t source, uint16_t scope)
++{
++	// A late ID labels the running estimate; it never substitutes another caller's gain mid-word.
++	if (source != 0) {
++		s->source = source;
++		s->scope = scope;
++	}
++}
++
++static void remember(rx_agc_t *s, int16_t input)
++{
++	fallback[s->mode] = input;
++	have_fallback[s->mode] = true;
++	if (s->source == 0)
++		return;
++	unsigned at = RX_AGC_CALLERS - 1;
++	for (unsigned i = 0; i < RX_AGC_CALLERS; i++) {
++		if (callers[i].source == s->source && callers[i].scope == s->scope && callers[i].mode == s->mode) {
++			at = i;
++			break;
++		}
++	}
++	memmove(callers + 1, callers, at * sizeof *callers);
++	callers[0] = (caller_t){ .source = s->source, .scope = s->scope, .input_q8 = input, .mode = s->mode };
++}
++
++void rx_agc_process(rx_agc_t *s, int16_t *pcm, bool learn)
++{
++	uint8_t choice = LOAD(choice_now);
++	if (choice != s->choice) {
++		// The learned input level remains useful when the user changes targets.
++		s->gain_q8 = choice && s->measured ? clamp_gain(targets[choice] * 256 - s->input_q8) : 0;
++		s->choice = choice;
++	}
++	uint32_t raw_power;
++	uint32_t input_power = power(pcm, &raw_power);
++	bool acquiring = s->speech_blocks < ACQUIRE_BLOCKS;
++	int16_t input = level(input_power);
++	bool speech = learn && input >= SPEECH_FLOOR;
++	if (speech) {
++		s->input_power = average(s->input_power, input_power, s->speech_blocks);
++		s->input_q8 = level(s->input_power);
++		int16_t desired = clamp_gain(targets[choice] * 256 - s->input_q8);
++		if (choice) {
++			int32_t delta = desired - s->gain_q8;
++			// Remove excessive gain promptly; only increases follow the gentle 1 dB/second rate.
++			int32_t step = acquiring ? 3 * 256 : delta < 0 ? 256 : 5;
++			if (!acquiring && delta >= -GAIN_DEADBAND && delta <= GAIN_DEADBAND)
++				delta = 0;
++			if (delta > step) delta = step;
++			if (delta < -step) delta = -step;
++			s->gain_q8 = clamp_gain(s->gain_q8 + delta);
++		}
++		s->quiet_blocks = 0;
++		if (s->speech_blocks < UINT16_MAX)
++			s->speech_blocks++;
++		if (s->speech_blocks >= 5)
++			remember(s, s->input_q8);
++	} else if (s->quiet_blocks < HOLD_BLOCKS) {
++		s->quiet_blocks++;
++	}
++	if (choice) {
++		uint32_t peak = 0;
++		for (unsigned i = 0; i < AUDIO_BLOCK_SAMPLES; i++) {
++			uint32_t a = pcm[i] < 0 ? (uint32_t)-(int32_t)pcm[i] : (uint32_t)pcm[i];
++			if (a > peak) peak = a;
++		}
++		uint32_t ceiling = safety_ceiling(choice, raw_power, acquiring);
++		uint32_t peak_ceiling = peak ? PEAK_LIMIT * 4096u / peak : UINT16_MAX;
++		if (ceiling > peak_ceiling) ceiling = peak_ceiling;
++		uint32_t to = scale(s->gain_q8), from = s->scale_q12;
++		if (to > ceiling) to = ceiling;
++		if (from > ceiling) from = ceiling;
++		for (unsigned i = 0; i < AUDIO_BLOCK_SAMPLES; i++) {
++			int32_t g = (int32_t)from + ((int32_t)to - (int32_t)from) * (int32_t)(i + 1) / AUDIO_BLOCK_SAMPLES;
++			pcm[i] = (int16_t)((int32_t)pcm[i] * g / 4096);
++		}
++		s->scale_q12 = (uint16_t)to;
++	} else {
++		s->gain_q8 = 0;
++		s->scale_q12 = 4096;
++	}
++	if (speech) {
++		s->output_power = average(s->output_power, power(pcm, NULL), s->speech_blocks - 1u);
++		s->output_q8 = level(s->output_power);
++		s->measured = true;
++	}
++	if (++s->display_blocks >= 12 || !s->measured) {
++		s->display_blocks = 0;
++		publish(s);
++	}
++}
++
++void rx_agc_end(rx_agc_t *s)
++{
++	if (s->started) {
++		s->started = false;
++		s->measured = false;
++		publish(s);
++	}
++}
++
++void rx_agc_reset(void)
++{
++	memset(callers, 0, sizeof callers);
++	memset(fallback, 0, sizeof fallback);
++	memset(have_fallback, 0, sizeof have_fallback);
++	choice_now = 0;
++	memset(views, 0, sizeof views);
++}
++
++// The one voice playing: the paths take turns on the board's one PCM stream
++static rx_agc_t live;
++
++void rx_level_start(rx_agc_mode_t mode, uint32_t source)
++{
++	rx_agc_begin(&live, mode, source, 0);
++}
++
++void rx_level(int16_t *pcm, bool learn)
++{
++	if (live.started && (LOAD(choice_now) != 0 || live.choice != 0))
++		rx_agc_process(&live, pcm, learn);
++}
+diff --git a/core/dsp/rx_agc.h b/core/dsp/rx_agc.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..7094aa5d803ad9f79eaa6599dac1ec48d412c764
+--- /dev/null
++++ b/core/dsp/rx_agc.h
+@@ -0,0 +1,54 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 The RadioFoundry Authors
++// Receive speech normalization, after decoding and before local sounds and user volume.
++// From RadioFoundry pull request #1008 (dbehnke), in the form zyphost's BourneAgainRadioFoundry gave it (one choice for
++// every mode); its receive row and per-mode targets are not here. docs/spec/rx-level.md
++#ifndef RFOUNDRY_RX_AGC_H
++#define RFOUNDRY_RX_AGC_H
++
++#include <stdbool.h>
++#include <stdint.h>
++
++// By vocoder: each has its own level for a given voice. AMBE: DMR, NXDN, dPMR, YSF DN, P25 Phase 2
++typedef enum { RX_AGC_AMBE, RX_AGC_IMBE, RX_AGC_DSTAR, RX_AGC_M17, RX_AGC_TETRA, RX_AGC_MODES } rx_agc_mode_t;
++#define RX_AGC_TARGETS 5u
++#define RX_AGC_CALLERS 10u
++#define RX_AGC_SILENT (-96)
++
++typedef struct {
++	uint32_t source;
++	uint32_t input_power, output_power;
++	uint16_t scope;
++	uint16_t speech_blocks, quiet_blocks;
++	int16_t gain_q8, input_q8, output_q8;
++	uint16_t scale_q12;
++	uint8_t mode, choice, display_blocks;
++	bool started, cached, measured;
++} rx_agc_t;
++
++typedef struct {
++	int8_t input_dbfs, output_dbfs, gain_db;
++	bool enabled, valid, acquiring, cached;
++} rx_agc_view_t;
++
++// Choice 0 is Off, then -33, -27, -21 and -15 dBFS; the choices are stable settings values.
++int8_t rx_agc_target(uint8_t choice);
++// Any task: atomically publish the one preference every mode follows (out of range: Off). No settings or RTOS calls in
++// the audio task.
++void rx_agc_configure(uint8_t choice);
++// Begin, identify, process and end belong to the audio task. scope distinguishes networks when known.
++void rx_agc_begin(rx_agc_t *s, rx_agc_mode_t mode, uint32_t source, uint16_t scope);
++void rx_agc_identify(rx_agc_t *s, uint32_t source, uint16_t scope);
++// One 160-sample, 8 kHz block. learn=false for concealed/lost frames: apply gain, do not learn from them.
++void rx_agc_process(rx_agc_t *s, int16_t *pcm, bool learn);
++void rx_agc_end(rx_agc_t *s);
++// Any task: one atomic snapshot, safe even if the reader preempts the audio task.
++void rx_agc_view(rx_agc_mode_t mode, rx_agc_view_t *out);
++// Before audio starts (boot and host tests): clear history, preferences and readings.
++void rx_agc_reset(void);
++
++// What the voice paths call, in their audio callback. start: a call begins to play (source 0: not known). A block as
++// decoded, before beeps are mixed in; learn false for a concealed one. Off, the block is left alone
++void rx_level_start(rx_agc_mode_t mode, uint32_t source);
++void rx_level(int16_t *pcm, bool learn);
++#endif
 diff --git a/core/dstar/dstarVoice.c b/core/dstar/dstarVoice.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..0706cef5b6e95ecb325c1c12006d51ddfe65ce92
+index 0000000000000000000000000000000000000000..b2f141594547a1c878422bb2f7798399b3c610ad
 --- /dev/null
 +++ b/core/dstar/dstarVoice.c
-@@ -0,0 +1,507 @@
+@@ -0,0 +1,512 @@
 +// SPDX-License-Identifier: MIT
 +// Copyright (c) 2026 The RadioFoundry Authors
 +// Copyright (c) 2026 M17Forge contributors
@@ -2939,6 +3364,7 @@ index 0000000000000000000000000000000000000000..0706cef5b6e95ecb325c1c12006d51dd
 +#include "dstarVoice.h"
 +#include "dsp/miclimit.h"
 +#include "dsp/micagc.h"
++#include "dsp/rx_agc.h"
 +
 +#include <stddef.h>
 +#include <string.h>
@@ -3102,6 +3528,7 @@ index 0000000000000000000000000000000000000000..0706cef5b6e95ecb325c1c12006d51dd
 +		cb_call_frames = 0;
 +		stats.rx_peak = 0;
 +		mbe2400_dec_init(&dec);
++		rx_level_start(RX_AGC_DSTAR, 0);
 +	}
 +	// Drop entries of earlier calls
 +	uint8_t t = rx_tail, h = LOAD(rx_head);
@@ -3146,6 +3573,7 @@ index 0000000000000000000000000000000000000000..0706cef5b6e95ecb325c1c12006d51dd
 +		stats.rx_underrun_at = cb_call_frames;
 +		stats.rx_concealed++;
 +		mbe2400_dec_frame(&dec, NULL, NULL, spk);
++		rx_level(spk, false);
 +		return;
 +	}
 +	const dstar_voice_entry_t *e = &mem->q[t & (DSTAR_VOICE_QUEUE - 1)];
@@ -3153,6 +3581,7 @@ index 0000000000000000000000000000000000000000..0706cef5b6e95ecb325c1c12006d51dd
 +	STORE(rx_tail, (uint8_t)(t + 1));
 +	if (run != 0) {
 +		stats.rx_concealed++;
++		rx_level(spk, false);
 +		return;
 +	}
 +	stats.rx_frames++;
@@ -3163,6 +3592,7 @@ index 0000000000000000000000000000000000000000..0706cef5b6e95ecb325c1c12006d51dd
 +			stats.rx_peak = a;
 +		}
 +	}
++	rx_level(spk, true);
 +}
 +
 +// The Treble TX tone (dstarVoiceSetTreble), y = x - x[n-1] / 2: -6 dB at DC, +3.5 dB at 4 kHz, about +5.5 dB from
@@ -4693,6 +5123,50 @@ index 0000000000000000000000000000000000000000..8f42bc23969772aa4334075a3236e7cd
 +void dstar_stream_bit(dstar_stream_t *r, unsigned bit);
 +
 +#endif
+diff --git a/core/imbe/imbeVoice.c b/core/imbe/imbeVoice.c
+index 8678278a7cd922938624d9d347b5a742de61b2d4..3c7b3a8d7269f53329f3b63f0d43d49ea2ed5889 100644
+--- a/core/imbe/imbeVoice.c
++++ b/core/imbe/imbeVoice.c
+@@ -5,6 +5,7 @@
+ #if CONFIG_IMBE	// the whole file
+ #include "imbeVoice.h"
+ #include "dsp/miclimit.h"
++#include "dsp/rx_agc.h"
+ 
+ #include <stddef.h>
+ #include <string.h>
+@@ -151,6 +152,7 @@ static void rx_block(int16_t *spk)
+ 		cb_call_frames = 0;
+ 		stats.rx_peak = 0;
+ 		imbe_dec_init(&dec);
++		rx_level_start(RX_AGC_IMBE, 0);
+ 	}
+ 	// Drop entries of earlier calls
+ 	uint8_t t = rx_tail, h = LOAD(rx_head);
+@@ -195,6 +197,7 @@ static void rx_block(int16_t *spk)
+ 		stats.rx_underrun_at = cb_call_frames;
+ 		stats.rx_concealed++;
+ 		imbe_dec_frame(&dec, imbe_silence, IMBE_ERRS_LOST, spk);
++		rx_level(spk, false);
+ 		return;
+ 	}
+ 	const imbe_voice_entry_t *e = &mem->q[t & (IMBE_VOICE_QUEUE - 1)];
+@@ -202,6 +205,7 @@ static void rx_block(int16_t *spk)
+ 	STORE(rx_tail, (uint8_t)(t + 1));
+ 	if (run != 0) {
+ 		stats.rx_concealed++;
++		rx_level(spk, false);
+ 		return;
+ 	}
+ 	stats.rx_frames++;
+@@ -212,6 +216,7 @@ static void rx_block(int16_t *spk)
+ 			stats.rx_peak = a;
+ 		}
+ 	}
++	rx_level(spk, true);
+ }
+ 
+ // One mic block into the transmission g: encoded and queued for the engine. mic NULL: a silent block (the mic gate).
 diff --git a/core/m17/THIRD_PARTY b/core/m17/THIRD_PARTY
 new file mode 100644
 index 0000000000000000000000000000000000000000..8aae8bddeff317a477e7d2b2dd77baa9197f589c
@@ -4814,10 +5288,10 @@ index 0000000000000000000000000000000000000000..3625b5726c238ba1218fbd936a78fdef
 +#endif
 diff --git a/core/m17/m17Voice.c b/core/m17/m17Voice.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..5cdff7ac007fd76e36cfa9a9c5a40c0a0ba2f5bb
+index 0000000000000000000000000000000000000000..ce09657504eb9ca6463c637936f1bb2a2572f8b2
 --- /dev/null
 +++ b/core/m17/m17Voice.c
-@@ -0,0 +1,657 @@
+@@ -0,0 +1,662 @@
 +// SPDX-License-Identifier: MIT
 +// Copyright (c) 2026 The RadioFoundry Authors
 +// Copyright (c) 2026 M17Forge contributors
@@ -4827,6 +5301,7 @@ index 0000000000000000000000000000000000000000..5cdff7ac007fd76e36cfa9a9c5a40c0a
 +#include "m17Voice.h"
 +#include "dsp/miclimit.h"
 +#include "dsp/micagc.h"
++#include "dsp/rx_agc.h"
 +
 +#include <string.h>
 +
@@ -5143,10 +5618,12 @@ index 0000000000000000000000000000000000000000..5cdff7ac007fd76e36cfa9a9c5a40c0a
 +static void conceal(int16_t *spk)
 +{
 +	stats.rx_concealed++;
-+	if (cb_repeats++ == 0)
++	if (cb_repeats++ == 0) {
 +		c2_decode(spk, cb_last);
-+	else
++		rx_level(spk, false);
++	} else {
 +		silence(spk);
++	}
 +}
 +
 +static void rx_block(int16_t *spk)
@@ -5161,6 +5638,7 @@ index 0000000000000000000000000000000000000000..5cdff7ac007fd76e36cfa9a9c5a40c0a
 +		cb_repeats = 1;		// nothing good yet: silence
 +		cb_shed = false;
 +		stats.rx_peak = 0;
++		rx_level_start(RX_AGC_M17, 0);
 +	}
 +	t = rx_tail;
 +	h = LOAD(rx_head);
@@ -5219,6 +5697,7 @@ index 0000000000000000000000000000000000000000..5cdff7ac007fd76e36cfa9a9c5a40c0a
 +			if (a > stats.rx_peak)
 +				stats.rx_peak = a;
 +		}
++		rx_level(spk, true);
 +	}
 +	STORE(rx_tail, (uint8_t)(t + 1));
 +}
@@ -8602,7 +9081,7 @@ index cd39a7d0edc60bceb7bd8513d417c1e2fc9f9295..c064a182ba958ffeacfdda82c06224a9
  
  uint8_t radio_mic_gain(void)
 diff --git a/core/radio/radio.h b/core/radio/radio.h
-index 1f9acbed104d9126e36cf885ed02bb4d26abfabe..8f32875ee6d0d9249f9e059786c121a3387586f7 100644
+index e1a11930b1c99c04ef93541e2f7086efc0056e86..01f9b52e8cebd09fdf1a20cface71828def72b90 100644
 --- a/core/radio/radio.h
 +++ b/core/radio/radio.h
 @@ -1,5 +1,6 @@
@@ -8664,7 +9143,7 @@ index 1f9acbed104d9126e36cf885ed02bb4d26abfabe..8f32875ee6d0d9249f9e059786c121a3
  #if CONFIG_DMR_TRUNK
  	radio_t3_brief_t t3;
  #endif
-@@ -758,7 +783,18 @@ void radio_req_ysf_settings(const radio_ysf_settings_t *s);
+@@ -759,7 +784,18 @@ void radio_req_ysf_settings(const radio_ysf_settings_t *s);
  // text for SEARCH). Sent as a short transmission on a YSF channel, refused as PTT would be (view.tx_deny says why)
  void radio_req_ysf_wx(uint8_t cmd, uint32_t arg, const char *text);
  #endif
@@ -10210,7 +10689,7 @@ index 0000000000000000000000000000000000000000..aa387c7337502cbe9ad6c0e47a16af1b
 +
 +#endif
 diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
-index d28002b3ff4441f6431663dc8ad3d916d3cd95bd..1f2dec88cd945cd115ae4e62f020ebb1dc2b6880 100644
+index b6f2eabfadbe821f1a1ca8ee81dc52d5a7b03094..af546526e9ce7ace0b448072bbec18e0355b2650 100644
 --- a/core/radio/radio_sm.c
 +++ b/core/radio/radio_sm.c
 @@ -1,5 +1,6 @@
@@ -10969,7 +11448,7 @@ index d28002b3ff4441f6431663dc8ad3d916d3cd95bd..1f2dec88cd945cd115ae4e62f020ebb1
  #endif
  #if CONFIG_YSF
  	radio_ysf_init();
-@@ -10096,6 +10580,10 @@ static bool mode_allowed(const radio_sm_t *sm, int32_t mode)
+@@ -10100,6 +10584,10 @@ static bool mode_allowed(const radio_sm_t *sm, int32_t mode)
  		return p25_ok() && !radio_listen_band(sm->view.ch.rx_hz);
  	case RADIO_MODE_NXDN:
  		return nxdn_ok() && !radio_listen_band(sm->view.ch.rx_hz);
@@ -10980,7 +11459,7 @@ index d28002b3ff4441f6431663dc8ad3d916d3cd95bd..1f2dec88cd945cd115ae4e62f020ebb1
  	case RADIO_MODE_YSF:
  		return ysf_ok() && !radio_listen_band(sm->view.ch.rx_hz);
  	default:
-@@ -10269,6 +10757,10 @@ static void nxdn_set_request(radio_sm_t *sm, uint32_t now_ms)
+@@ -10273,6 +10761,10 @@ static void nxdn_set_request(radio_sm_t *sm, uint32_t now_ms)
  	}
  	radio_nxdn_poll(&sm->view.nxdn);	// the settings in the view now, running or not
  	changed(sm);
@@ -10991,7 +11470,7 @@ index d28002b3ff4441f6431663dc8ad3d916d3cd95bd..1f2dec88cd945cd115ae4e62f020ebb1
  }
  #endif
  
-@@ -10419,6 +10911,14 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
+@@ -10423,6 +10915,14 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
  	case RREQ_SQUELCH: squelch_request(sm, req); break;
  	case RREQ_CLEAR_TEMP: clear_temp_request(sm, busy, now_ms); break;
  	case RREQ_SPLIT: split_request(sm, req, busy, now_ms); break;
@@ -11006,7 +11485,7 @@ index d28002b3ff4441f6431663dc8ad3d916d3cd95bd..1f2dec88cd945cd115ae4e62f020ebb1
  	case RREQ_RETUNE:	// a board that applies its reference trim when it tunes (hal_radio_t.ref_trim)
  		sm->retune_due = true;	// radio_sm_poll: once the trim stops changing
  		sm->retune_due_ms = now_ms + RADIO_RETUNE_SETTLE_MS;
-@@ -11109,6 +11609,13 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
+@@ -11119,6 +11619,13 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
  		sm->rssi_published = sm->view.rssi_dbm;
  		changed(sm);
  	}
@@ -11021,10 +11500,10 @@ index d28002b3ff4441f6431663dc8ad3d916d3cd95bd..1f2dec88cd945cd115ae4e62f020ebb1
  	if (sm->aprs_phase != APRS_RF_OFF) {
  		aprs_rf_service(sm, &st, now_ms);	// on the APRS frequency: no squelch, scan or time-out here
 diff --git a/core/radio/radio_sm.h b/core/radio/radio_sm.h
-index c42ddacd696ec549c41daec923cc7c1113ed4efc..b8325a371980d8b51ff01989dffd5a409e381092 100644
+index 641dcad5810781fadb9f7d94f355d2e953d58c81..c04621005a85616504cf3ab79e35a984f26cdff6 100644
 --- a/core/radio/radio_sm.h
 +++ b/core/radio/radio_sm.h
-@@ -215,6 +215,8 @@ typedef enum {
+@@ -216,6 +216,8 @@ typedef enum {
  	RREQ_SPLIT,		// arg: RADIO_SPLIT_*
  	RREQ_YSF_SET,		// radio_task.c: the same for YSF (radio_ysf_set_settings)
  	RREQ_YSF_WX,		// radio_task.c: a room command was armed (radio_ysf_wx_arm): send it as a short transmission
@@ -11033,7 +11512,7 @@ index c42ddacd696ec549c41daec923cc7c1113ed4efc..b8325a371980d8b51ff01989dffd5a40
  #if CONFIG_RADIO_DETOUR
  	RREQ_DETOUR,		// a detour: arg RADIO_DETOUR_MARK (arg2: backstop ms) or _RETURN
  #endif
-@@ -662,6 +664,12 @@ typedef struct {
+@@ -666,6 +668,12 @@ typedef struct {
  	uint32_t aprs_listen_ms;	// start of the wait for a clear channel
  	uint32_t aprs_rand;		// p-persistence
  	aprs_rf_job_t aprs_job;
@@ -11095,7 +11574,7 @@ index 4bfe6eac811738234c52d04f0c5f71a8bd762de9..cb0fd9a21fc034f91b329c2f83f27705
  // The air interface bench's way to the radio (debuglink_air_core_t), from the debug link task. Enter and keying wait
  // for the radio task's answer: it runs above the debug link, so it is normally there when the post returns, but a
 diff --git a/core/settings/settings.c b/core/settings/settings.c
-index d004f4c6954ade07d1deba1b36eca53bc1e091ed..f4e02cd0d0adbafd17986a5e8ec25083092c5a55 100644
+index f31ebda04bfc4cec2b26280d000b823f3daddfc6..4ff1907ef3a5d452644f0fee403b150091708f57 100644
 --- a/core/settings/settings.c
 +++ b/core/settings/settings.c
 @@ -1,5 +1,6 @@
@@ -11113,8 +11592,8 @@ index d004f4c6954ade07d1deba1b36eca53bc1e091ed..f4e02cd0d0adbafd17986a5e8ec25083
 +_Static_assert(sizeof(settings_t) == 436, "settings_t changed size: update docs/spec/settings-store.md 3 and this");
  
  static settings_t live;			// under the quick lock
- static settings_t saved;		// what the newest record holds (or the defaults)
-@@ -135,6 +136,8 @@ static bool have_newest;		// stats.sector / stats.slot point at the newest valid
+ // Changes are found by a CRC-32 of each page: a change within 32 consecutive bits always shows, a wider one is
+@@ -167,6 +168,8 @@ static bool have_newest;		// stats.sector / stats.slot point at the newest valid
  // Sectors no save may erase, a bit each: those holding a page of the set in force (valid_mask), and those this save
  // wrote a page to so far (save_mask)
  static uint32_t valid_mask, save_mask;
@@ -11123,7 +11602,7 @@ index d004f4c6954ade07d1deba1b36eca53bc1e091ed..f4e02cd0d0adbafd17986a5e8ec25083
  #define SECTORS_MAX	32u
  static uint32_t next_seq;		// the next record's sequence number: past every record in the ring
  // The slot buffer, used only under the storage lock (kept off the small housekeeping and start-up task stacks). One is
-@@ -145,6 +148,29 @@ static uint8_t slot_buf[SLOT_SIZE];
+@@ -177,6 +180,29 @@ static uint8_t slot_buf[SLOT_SIZE];
  static uint16_t rec_page(const uint8_t *r) { return (uint16_t)((r[8] | (r[9] << 8)) >> SETTINGS_PAGE_SHIFT); }
  static uint16_t rec_layout(const uint8_t *r) { return (uint16_t)((r[8] | (r[9] << 8)) & 0x0FFFu); }
  
@@ -11153,17 +11632,17 @@ index d004f4c6954ade07d1deba1b36eca53bc1e091ed..f4e02cd0d0adbafd17986a5e8ec25083
  settings_load_t settings_init(void)
  {
  	const hal_flash_map_t *m = storage_map();
-@@ -155,6 +181,7 @@ settings_load_t settings_init(void)
+@@ -187,6 +213,7 @@ settings_load_t settings_init(void)
  	inited = true;
  	have_newest = false;
  	valid_mask = 0;
 +	blob_mask = 0;
  	have_flash = storage_ready() && m != NULL && m->settings_size >= 2u * STORAGE_SECTOR;
  	if (!have_flash) {
- 		saved = live;
-@@ -239,6 +266,13 @@ settings_load_t settings_init(void)
+ 		mark_saved(&live);
+@@ -271,6 +298,13 @@ settings_load_t settings_init(void)
  	}
- 	uint8_t levels = live.power_levels;	// as loaded (settings_power_levels_loaded reads it from saved)
+ 	uint8_t levels = live.power_levels;	// as loaded (settings_power_levels_loaded reads it from saved_power_levels)
  	power_levels_check(&live);	// the defaults hold the board's count: nothing to do
 +	// The blob pages' newest records: kept from erasure like the set in force
 +	for (uint16_t page = SETTINGS_BLOB_FIRST; page < SETTINGS_PAGES_MAX; page++) {
@@ -11173,9 +11652,9 @@ index d004f4c6954ade07d1deba1b36eca53bc1e091ed..f4e02cd0d0adbafd17986a5e8ec25083
 +		}
 +	}
  	storage_unlock();
- 	saved = live;
+ 	uint8_t cur_levels = live.power_levels;
  	// The board's count goes into the next save: until then each start would read the record as of the old count
-@@ -355,7 +389,7 @@ static bool next_slot(uint16_t *sector, uint16_t *slot, bool *erase)
+@@ -399,7 +433,7 @@ static bool next_slot(uint16_t *sector, uint16_t *slot, bool *erase)
  	*erase = true;
  	for (uint16_t i = 0; i < sectors; i++) {
  		*sector = have_newest ? (uint16_t)((sec + 1u + i) % sectors) : i;
@@ -11184,7 +11663,7 @@ index d004f4c6954ade07d1deba1b36eca53bc1e091ed..f4e02cd0d0adbafd17986a5e8ec25083
  			return true;
  		}
  	}
-@@ -363,7 +397,15 @@ static bool next_slot(uint16_t *sector, uint16_t *slot, bool *erase)
+@@ -407,7 +441,15 @@ static bool next_slot(uint16_t *sector, uint16_t *slot, bool *erase)
  }
  
  // One record (page `page`, n bytes of payload) to the next free slot, retried past slots that don't read back
@@ -11200,7 +11679,7 @@ index d004f4c6954ade07d1deba1b36eca53bc1e091ed..f4e02cd0d0adbafd17986a5e8ec25083
  {
  	static uint8_t r[SLOT_SIZE];
  	uint32_t seq = next_seq;
-@@ -376,7 +418,11 @@ static bool put_record(uint16_t page, const uint8_t *payload, uint16_t n)
+@@ -420,7 +462,11 @@ static bool put_record(uint16_t page, const uint8_t *payload, uint16_t n)
  	r[9] = (uint8_t)(layout >> 8);
  	r[10] = (uint8_t)n;
  	r[11] = (uint8_t)(n >> 8);
@@ -11213,7 +11692,7 @@ index d004f4c6954ade07d1deba1b36eca53bc1e091ed..f4e02cd0d0adbafd17986a5e8ec25083
  	put32(&r[HDR + n], storage_crc32(0, r, HDR + n));
  
  	for (int attempt = 0; attempt < RETRIES; attempt++) {
-@@ -554,3 +600,53 @@ void settings_get_stats(settings_stats_t *s)
+@@ -598,3 +644,53 @@ void settings_get_stats(settings_stats_t *s)
  	s->dirty = dirty;
  	storage_quick_unlock();
  }
@@ -11268,7 +11747,7 @@ index d004f4c6954ade07d1deba1b36eca53bc1e091ed..f4e02cd0d0adbafd17986a5e8ec25083
 +	return ok;
 +}
 diff --git a/core/settings/settings.h b/core/settings/settings.h
-index 085ab7c93b4974750bd16a20ffb0fe6769657e3e..2d486a3ff084f95280325e3e68298a4dbcc20e62 100644
+index 085ab7c93b4974750bd16a20ffb0fe6769657e3e..ccc6f630bc4dc33583148253167c76169380b6a8 100644
 --- a/core/settings/settings.h
 +++ b/core/settings/settings.h
 @@ -1,5 +1,6 @@
@@ -11278,7 +11757,7 @@ index 085ab7c93b4974750bd16a20ffb0fe6769657e3e..2d486a3ff084f95280325e3e68298a4d
  // The radio's own settings, kept across power cycles (docs/spec/settings-store.md): where the radio was (zone,
  // channel, VFO), the VFO's settings and the user's preferences. Stored as versioned records appended to a ring of
  // flash sectors (board.flash->map settings area): a record is valid only once its commit word is programmed, so a
-@@ -263,7 +264,21 @@ typedef struct {
+@@ -263,7 +264,24 @@ typedef struct {
  	// DMR AES: the end of the MI positions reserved for our overs (dmrAesSeq_t, dmr-voice.md 5.1; appended: an older
  	// record reads 0, no position yet). A restart starts here, past every position sent
  	uint32_t aes_mi_res;
@@ -11291,7 +11770,10 @@ index 085ab7c93b4974750bd16a20ffb0fe6769657e3e..2d486a3ff084f95280325e3e68298a4d
 +	// m17_rx_can 0 = every call, n = CAN n - 1 only
 +	uint8_t m17_can;
 +	uint8_t m17_rx_can;
-+	uint8_t reserved12[2];		// (0: free for the next fields)
++	// Settings > Sound > Voice leveling: rx_agc_target's choice, 0 (an older record) off. A byte of its own: RadioFoundry
++	// uses the bits of sound_flags that M17Forge keeps it in
++	uint8_t rx_level;
++	uint8_t reserved12[1];		// (0: free for the next fields)
  } settings_t;
 +#define SETTINGS_M17_STORED	0x80u
 +// m17_can: D-STAR's TX tone Flat (0 = Treble, the default: an older record reads Treble); not tied to
@@ -11300,7 +11782,7 @@ index 085ab7c93b4974750bd16a20ffb0fe6769657e3e..2d486a3ff084f95280325e3e68298a4d
  
  // Pages: settings_t is stored as records of SETTINGS_PAGE_BYTES each (settings-store.md 2.1). Only the pages its size
  // needs are written, each with its own length, so settings_t grows by appending fields; the record's page field
-@@ -324,7 +339,13 @@ static inline void settings_set_vfo_talk(settings_t *s, uint32_t id, bool privat
+@@ -324,7 +342,13 @@ static inline void settings_set_vfo_talk(settings_t *s, uint32_t id, bool privat
  	s->vfo_mode = (uint8_t)((s->vfo_mode & 0x0Fu) | (((id >> 8) & 0x0Fu) << 4));
  	s->vfo_bw = (uint8_t)((s->vfo_bw & 0x0Fu) | (((id >> 12) & 0x0Fu) << 4));
  	s->vfo_cc = (uint8_t)((s->vfo_cc & 0x0Fu) | (((id >> 16) & 0x0Fu) << 4));
@@ -11315,7 +11797,7 @@ index 085ab7c93b4974750bd16a20ffb0fe6769657e3e..2d486a3ff084f95280325e3e68298a4d
  }
  
  // settings_t.aprs_cp_freq once a record without a frequency was seen: a frequency a CPS writes there later is a change,
-@@ -515,8 +536,25 @@ typedef struct {
+@@ -515,8 +539,25 @@ typedef struct {
  	uint32_t failures;	// saves that failed
  	uint16_t sector;	// ring sector holding the newest record (of any page: where the next save follows)
  	uint16_t slot;		// its slot in the sector
@@ -11361,8 +11843,180 @@ index 6a134d625afe613b42651eb34a40baa5ff76d15c..a04b508e6dbbefb29655ea3fe4ddbf1b
  	// The monitor never touches the RF chips, so whatever the transmitter is doing now lasts the whole session. Put
  	// it in receive even when the core thinks it's idle (a hotspot burst the core doesn't track as RS_TX)
  	if (board.radio != NULL && board.radio->tx_off != NULL) {
+diff --git a/core/ui/lang/es.po b/core/ui/lang/es.po
+index 2bb01136e11c0901caa9b59f248a245af295d8fc..f1e62b9af07b9da0f09483816972564dadc6121e 100644
+--- a/core/ui/lang/es.po
++++ b/core/ui/lang/es.po
+@@ -4237,6 +4237,26 @@ msgctxt "SIG_VALUE_SPEAKER_AIR"
+ msgid "Speaker + air"
+ msgstr "Altavoz + aire"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_LEVEL_QUIET"
++msgid "Quiet"
++msgstr "Bajo"
++
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_LEVEL_NORMAL"
++msgid "Normal"
++msgstr "Normal"
++
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_LEVEL_LOUD"
++msgid "Loud"
++msgstr "Alto"
++
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_LEVEL_VERY_LOUD"
++msgid "Very loud"
++msgstr "Muy alto"
++
+ #: core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "TITLE_VOLUME"
+ msgid "Volume"
+@@ -4307,6 +4327,11 @@ msgctxt "SET_LABEL_HANDSET_SPK"
+ msgid "Hand mic speaker"
+ msgstr "Altavoz del micro"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_LABEL_VOICE_LEVELING"
++msgid "Voice leveling"
++msgstr "Nivelar voz RX"
++
+ #: core/ui/ui_menus.c
+ msgctxt "SIG_ROW_DMR_START_TONE"
+ msgid "DMR start tone"
+diff --git a/core/ui/lang/fr.po b/core/ui/lang/fr.po
+index 09cdc2892567e83e17949a1cd2ee00fa77031395..cfedf2ff25b934c31b238715784fbb38d2653f60 100644
+--- a/core/ui/lang/fr.po
++++ b/core/ui/lang/fr.po
+@@ -4237,6 +4237,26 @@ msgctxt "SIG_VALUE_SPEAKER_AIR"
+ msgid "Speaker + air"
+ msgstr "HP + émission"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_LEVEL_QUIET"
++msgid "Quiet"
++msgstr "Faible"
++
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_LEVEL_NORMAL"
++msgid "Normal"
++msgstr "Normal"
++
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_LEVEL_LOUD"
++msgid "Loud"
++msgstr "Fort"
++
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_LEVEL_VERY_LOUD"
++msgid "Very loud"
++msgstr "Très fort"
++
+ #: core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "TITLE_VOLUME"
+ msgid "Volume"
+@@ -4307,6 +4327,11 @@ msgctxt "SET_LABEL_HANDSET_SPK"
+ msgid "Hand mic speaker"
+ msgstr "Haut-parleur micro"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_LABEL_VOICE_LEVELING"
++msgid "Voice leveling"
++msgstr "Niveler voix RX"
++
+ #: core/ui/ui_menus.c
+ msgctxt "SIG_ROW_DMR_START_TONE"
+ msgid "DMR start tone"
+diff --git a/core/ui/lang/it.po b/core/ui/lang/it.po
+index 37ee01dea093457060b411829ea4844c0cd59a43..de63734ad16e977ff6fcb27a0b18c934a87f1f4b 100644
+--- a/core/ui/lang/it.po
++++ b/core/ui/lang/it.po
+@@ -4237,6 +4237,26 @@ msgctxt "SIG_VALUE_SPEAKER_AIR"
+ msgid "Speaker + air"
+ msgstr "Altoparlante + onda"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_LEVEL_QUIET"
++msgid "Quiet"
++msgstr "Basso"
++
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_LEVEL_NORMAL"
++msgid "Normal"
++msgstr "Normale"
++
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_LEVEL_LOUD"
++msgid "Loud"
++msgstr "Alto"
++
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_LEVEL_VERY_LOUD"
++msgid "Very loud"
++msgstr "Molto alto"
++
+ #: core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "TITLE_VOLUME"
+ msgid "Volume"
+@@ -4307,6 +4327,11 @@ msgctxt "SET_LABEL_HANDSET_SPK"
+ msgid "Hand mic speaker"
+ msgstr "Altoparlante micro"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_LABEL_VOICE_LEVELING"
++msgid "Voice leveling"
++msgstr "Livella voce RX"
++
+ #: core/ui/ui_menus.c
+ msgctxt "SIG_ROW_DMR_START_TONE"
+ msgid "DMR start tone"
+diff --git a/core/ui/lang/zh.po b/core/ui/lang/zh.po
+index cc3e789fcc36993a914539552938a653ec896337..96c1f2c558807d7e51edf2135fbe59c3e01ca42c 100644
+--- a/core/ui/lang/zh.po
++++ b/core/ui/lang/zh.po
+@@ -4239,6 +4239,26 @@ msgctxt "SIG_VALUE_SPEAKER_AIR"
+ msgid "Speaker + air"
+ msgstr "扬声器+空中"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_LEVEL_QUIET"
++msgid "Quiet"
++msgstr "低"
++
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_LEVEL_NORMAL"
++msgid "Normal"
++msgstr "标准"
++
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_LEVEL_LOUD"
++msgid "Loud"
++msgstr "高"
++
++#: core/ui/ui_menus.c
++msgctxt "SET_VALUE_LEVEL_VERY_LOUD"
++msgid "Very loud"
++msgstr "最高"
++
+ #: core/ui/ui_menus.c core/ui/ui_screens.c
+ msgctxt "TITLE_VOLUME"
+ msgid "Volume"
+@@ -4309,6 +4329,11 @@ msgctxt "SET_LABEL_HANDSET_SPK"
+ msgid "Hand mic speaker"
+ msgstr "麦克风扬声器"
+ 
++#: core/ui/ui_menus.c
++msgctxt "SET_LABEL_VOICE_LEVELING"
++msgid "Voice leveling"
++msgstr "接收语音均衡"
++
+ #: core/ui/ui_menus.c
+ msgctxt "SIG_ROW_DMR_START_TONE"
+ msgid "DMR start tone"
 diff --git a/core/ui/ui_app.c b/core/ui/ui_app.c
-index e1953c01c3ac83588dba8921c1d8d75aa6517410..ec6587b83ef0f89a74cd3b82c7dc67940e2e9d5f 100644
+index 3a4e0e9b44e23180c0d1671a9ec2ba21df699d58..90e7dd834dd1665af6078aeba06c595fe356a95f 100644
 --- a/core/ui/ui_app.c
 +++ b/core/ui/ui_app.c
 @@ -1,5 +1,6 @@
@@ -11372,7 +12026,7 @@ index e1953c01c3ac83588dba8921c1d8d75aa6517410..ec6587b83ef0f89a74cd3b82c7dc6794
  // The UI's behavior (docs/ux/information-architecture.md, docs/spec/ui.md): the navigation stack, the keys with
  // one meaning everywhere (P3), Home, quick settings, banners and interruptions, key lock, Recent. No RTOS: ui.c
  // runs it in the UI task and the host simulator runs it on a PC.
-@@ -1525,6 +1526,7 @@ static void quick_unavailable(uint8_t kind)
+@@ -1526,6 +1527,7 @@ static void quick_unavailable(uint8_t kind)
  			view->ch.mode == RADIO_MODE_P25 ? TR(QUICK_WHY_FM_ONLY_P25_CHANNEL, "FM only: this is a P25 channel") :
  			view->ch.mode == RADIO_MODE_NXDN ? TR(QUICK_WHY_FM_ONLY_NXDN_CHANNEL, "FM only: this is NXDN") :
  			view->ch.mode == RADIO_MODE_YSF ? TR(QUICK_WHY_FM_ONLY_YSF_CHANNEL, "FM only: this is YSF") :
@@ -11380,7 +12034,7 @@ index e1953c01c3ac83588dba8921c1d8d75aa6517410..ec6587b83ef0f89a74cd3b82c7dc6794
  			TR(WHY_NOT_IN_BUILD, "Not in this build"));
  		break;
  	case QT_PRIVACY: ui_toast(TR(WHY_PRIVACY_NOT_IN_BUILD, "Privacy: not in this build")); break;
-@@ -1617,16 +1619,27 @@ static void quick_activate(int tile)
+@@ -1619,16 +1621,27 @@ static void quick_activate(int tile)
  		ui_st.quick_edit = true;	// the hint row says what Up / Down and the digits do
  		break;
  	case QT_MODE: {
@@ -11463,7 +12117,7 @@ index e9cdde4a8789db1a6520a3c1ad33dda720c01d0c..088415209dcc1f3f3394d5170cda48f3
  }
  
 diff --git a/core/ui/ui_menus.c b/core/ui/ui_menus.c
-index 2c418eb0566875336bd05e9e9da2fe68afd95cb5..a4687da2f21ffea18f4e042e82c7136c0db9c5da 100644
+index 2c418eb0566875336bd05e9e9da2fe68afd95cb5..18435140a0e21d3ca2c74e756732c334fd464d4d 100644
 --- a/core/ui/ui_menus.c
 +++ b/core/ui/ui_menus.c
 @@ -1,5 +1,6 @@
@@ -11576,7 +12230,31 @@ index 2c418eb0566875336bd05e9e9da2fe68afd95cb5..a4687da2f21ffea18f4e042e82c7136c
  
  typedef struct {
  	tr_id_t name;			// TRN; TR_NONE for a key's row (set_name)
-@@ -7327,6 +7341,44 @@ static const ui_scr_def_t p25_test_screen = {
+@@ -7075,6 +7089,12 @@ static const tr_id_t n_sigout_local[] = { TRN(VALUE_DEFAULT, "Default"), TRN(VAL
+ #define LIST(nm, syn_, sid, v, nms) { nm, syn_, ST_LIST, sid, sizeof v / sizeof v[0], { .values = v, .names = nms } }
+ #define ACTION(nm, syn_, a) { nm, syn_, ST_ACTION, a, 0, { { 0, 0, 0, NULL } } }
+ 
++#if CONFIG_DMR
++static const int16_t v_rx_level[] = { 0, 1, 2, 3, 4 };	// rx_agc_target's choices
++static const tr_id_t n_rx_level[] = { TRN(VALUE_OFF, "Off"), TRN(SET_VALUE_LEVEL_QUIET, "Quiet"),
++	TRN(SET_VALUE_LEVEL_NORMAL, "Normal"), TRN(SET_VALUE_LEVEL_LOUD, "Loud"),
++	TRN(SET_VALUE_LEVEL_VERY_LOUD, "Very loud") };
++#endif
+ static const set_item_t s_sound[] = {
+ 	NUMBER(TRN(TITLE_VOLUME, "Volume"), "speaker loudness", UI_SET_VOLUME, 0, RADIO_VOLUME_MAX, 1, NULL),
+ 	TOGGLE(TRN(SET_LABEL_KEY_TONES, "Key tones"), "beep", UI_SET_KEY_TONES),
+@@ -7095,6 +7115,10 @@ static const set_item_t s_sound[] = {
+ 	TOGGLE(TRN(SET_LABEL_HANDSET_SPK, "Hand mic speaker"), "speaker mic handset hand microphone external",
+ 	       UI_SET_HANDSET_SPK),
+ #endif
++#if CONFIG_DMR
++	LIST(TRN(SET_LABEL_VOICE_LEVELING, "Voice leveling"), "receive AGC loudness normalize same volume callers", UI_SET_RX_LEVEL,
++		v_rx_level, n_rx_level),
++#endif
+ };
+ #if CONFIG_SIG_TONES
+ // Settings > Signaling tones: where each event sounds, then a row per event that opens its chain's steps (SCR_SIG_CHAIN:
+@@ -7327,6 +7351,44 @@ static const ui_scr_def_t p25_test_screen = {
  };
  #endif
  
@@ -11621,7 +12299,7 @@ index 2c418eb0566875336bd05e9e9da2fe68afd95cb5..a4687da2f21ffea18f4e042e82c7136c
  static const set_item_t s_advanced[] = {
  	ACTION(TRN(TITLE_ABOUT, "About"), "firmware version license authors", SA_FIRMWARE),
  	ACTION(TRN(TITLE_CODEPLUG, "Codeplug"), NULL, SA_CODEPLUG),
-@@ -7379,6 +7431,13 @@ static const set_group_t groups[] = {
+@@ -7379,6 +7441,13 @@ static const set_group_t groups[] = {
  		s_sigtones),
  #endif
  	GROUP(TRN(SET_ROW_ADVANCED, "Advanced"), s_advanced),
@@ -11635,7 +12313,7 @@ index 2c418eb0566875336bd05e9e9da2fe68afd95cb5..a4687da2f21ffea18f4e042e82c7136c
  };
  #define GROUPS	(sizeof groups / sizeof groups[0])
  
-@@ -7951,6 +8010,17 @@ static void group_item(uint16_t i, ui_item_t *it)
+@@ -7951,6 +8020,17 @@ static void group_item(uint16_t i, ui_item_t *it)
  		strcpy(it->value, "-");
  	if (s->type == ST_NUMBER && s->id == UI_SET_MIC_GAIN && !edit && mic_agc_on())
  		strcpy(it->value, "AGC");
@@ -11653,7 +12331,7 @@ index 2c418eb0566875336bd05e9e9da2fe68afd95cb5..a4687da2f21ffea18f4e042e82c7136c
  	if (edit)
  		it->flags |= UI_ITEM_EDIT;
  	if (set_why_not(s) != NULL)
-@@ -8056,6 +8126,10 @@ static void group_select(uint16_t i, bool hold)
+@@ -8056,6 +8136,10 @@ static void group_select(uint16_t i, bool hold)
  #if CONFIG_POSITION
  		case SA_FIXED_POS: ui_push(SCR_FIXED_POS, 0); break;
  #endif
@@ -12248,7 +12926,7 @@ index 0000000000000000000000000000000000000000..d4ca5eb5d4c49082c370fc1fcbb09160
 +
 +#endif
 diff --git a/core/ui/ui_screens.c b/core/ui/ui_screens.c
-index 3f206d6f30869a3a61cb56941bfcb28a13990034..e03c44243362f57abb5f804d5f937457ffbd1daf 100644
+index baedd970ebe25c2ae7ac75fd9a3a0e5c4bcb9c81..a02c44f4f791e2e9cedae2cddbec7f7e5ae3bd4a 100644
 --- a/core/ui/ui_screens.c
 +++ b/core/ui/ui_screens.c
 @@ -1,5 +1,6 @@
@@ -12270,7 +12948,7 @@ index 3f206d6f30869a3a61cb56941bfcb28a13990034..e03c44243362f57abb5f804d5f937457
  	return v->ch.mode == RADIO_MODE_FM && v->am ? "AM" : ui_mode_name(v->ch.mode);
  }
  
-@@ -844,7 +850,7 @@ void ui_draw_hint(const char *text, bool toast)
+@@ -850,7 +856,7 @@ void ui_draw_hint(const char *text, bool toast)
  
  // --- boot splash ---
  
@@ -12279,7 +12957,7 @@ index 3f206d6f30869a3a61cb56941bfcb28a13990034..e03c44243362f57abb5f804d5f937457
  // per pixel from shapes laid out on a 1024 grid (hex radius 482, center 512,512), so it scales to every display class
  // with no bitmap. Six flat colors fit the 16-entry palette of a 4 bpp panel. On a 1 bpp panel the hexagon is solid ink
  // with the radio and arcs cut out of it, and a small mark has one arc a side, so the strokes stay a pixel or more
-@@ -894,13 +900,12 @@ static int mark_color(int X, int Y, bool mono, bool small)
+@@ -900,13 +906,12 @@ static int mark_color(int X, int Y, bool mono, bool small)
  	}
  	if (mono)
  		return ink;
@@ -12299,7 +12977,7 @@ index 3f206d6f30869a3a61cb56941bfcb28a13990034..e03c44243362f57abb5f804d5f937457
  	return ORANGE;
  }
  
-@@ -917,13 +922,16 @@ static void draw_mark(int cx, int cy, int r)
+@@ -923,13 +928,16 @@ static void draw_mark(int cx, int cy, int r)
  	}
  }
  
@@ -12320,7 +12998,7 @@ index 3f206d6f30869a3a61cb56941bfcb28a13990034..e03c44243362f57abb5f804d5f937457
  	return f->h;
  }
  
-@@ -933,7 +941,7 @@ void ui_draw_splash(const char *board_name, const char *version, const char *lin
+@@ -939,7 +947,7 @@ void ui_draw_splash(const char *board_name, const char *version, const char *lin
  	const ui_layout_t *L = &ui_layout;
  	gfx_clear(ui_col.bg);
  
@@ -12329,7 +13007,7 @@ index 3f206d6f30869a3a61cb56941bfcb28a13990034..e03c44243362f57abb5f804d5f937457
  	const font_t *wf = gfx_text_width(L->large, word) <= w - 4 ? L->large :
  		gfx_text_width(L->medium, word) <= w - 4 ? L->medium : L->small;
  	// The owner's lines (the CPS boot text): as large as fits, never dropped
-@@ -1218,7 +1226,23 @@ static void draw_talk(const radio_view_t *v, bool label_first)
+@@ -1224,7 +1232,23 @@ static void draw_talk(const radio_view_t *v, bool label_first)
  			sb_str(&b, "TG ");
  		sb_u32(&b, v->p25.talk, 1);
  #endif
@@ -12353,7 +13031,7 @@ index 3f206d6f30869a3a61cb56941bfcb28a13990034..e03c44243362f57abb5f804d5f937457
  	} else if (v->ch.mode == RADIO_MODE_NXDN) {
  		// The same for NXDN: the group, or the unit's ID
  		if ((v->nxdn.flags & RADIO_NXDN_TALK_UNIT) == 0)
-@@ -1345,9 +1369,15 @@ static void draw_chips(const radio_view_t *v, const ui_state_t *s)
+@@ -1351,9 +1375,15 @@ static void draw_chips(const radio_view_t *v, const ui_state_t *s)
  		x = gfx_text(f, x, y, ui_power_name(v->power, v->ch.tx_hz), pw_temp ? ui_col.warn : ui_col.fg) + f->w;
  #if CONFIG_NXDN
  		sb_init(&b, buf, sizeof buf);
@@ -12372,7 +13050,7 @@ index 3f206d6f30869a3a61cb56941bfcb28a13990034..e03c44243362f57abb5f804d5f937457
  		if (x + gfx_text_width(f, buf) <= w)
  			gfx_text(f, x, y, buf, ui_col.fg);
  #endif
-@@ -2320,6 +2350,7 @@ typedef struct {
+@@ -2326,6 +2356,7 @@ typedef struct {
  	uint32_t dist_m;
  	uint16_t bearing;
  #endif
@@ -12380,7 +13058,7 @@ index 3f206d6f30869a3a61cb56941bfcb28a13990034..e03c44243362f57abb5f804d5f937457
  } air_call_t;
  
  static bool air_call(const radio_view_t *v, air_call_t *c)
-@@ -2351,6 +2382,30 @@ static bool air_call(const radio_view_t *v, air_call_t *c)
+@@ -2357,6 +2388,30 @@ static bool air_call(const radio_view_t *v, air_call_t *c)
  		return true;
  	}
  #endif
@@ -12411,7 +13089,7 @@ index 3f206d6f30869a3a61cb56941bfcb28a13990034..e03c44243362f57abb5f804d5f937457
  #if CONFIG_NXDN
  	if (v->ch.mode == RADIO_MODE_NXDN && (v->nxdn.flags & RADIO_NXDN_RX) != 0) {
  		const radio_nxdn_view_t *n = &v->nxdn;
-@@ -2359,6 +2414,11 @@ static bool air_call(const radio_view_t *v, air_call_t *c)
+@@ -2365,6 +2420,11 @@ static bool air_call(const radio_view_t *v, air_call_t *c)
  		c->unit = (n->flags & RADIO_NXDN_UNIT) != 0;
  		c->src = n->src;
  		c->dst = n->dst;
@@ -12423,7 +13101,7 @@ index 3f206d6f30869a3a61cb56941bfcb28a13990034..e03c44243362f57abb5f804d5f937457
  		return true;
  	}
  #endif
-@@ -2374,6 +2434,17 @@ static void air_call_line(const air_call_t *c, const font_t *f, int y)
+@@ -2380,6 +2440,17 @@ static void air_call_line(const air_call_t *c, const font_t *f, int y)
  	char buf[64], fit[48];
  	sbuf_t b;
  
@@ -12441,7 +13119,7 @@ index 3f206d6f30869a3a61cb56941bfcb28a13990034..e03c44243362f57abb5f804d5f937457
  #if CONFIG_YSF
  	if (!c->played && !c->data) {
  		gfx_text_fit(f, c->enc ? TR(CALL_WHY_ENCRYPTED, "Encrypted: not played") :
-@@ -3679,6 +3750,17 @@ void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l
+@@ -3685,6 +3756,17 @@ void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l
  	if (l->count == 0 && l->empty != NULL)
  		wrap_text(f, l->empty, y + 1, y_end, true, ui_col.dim);
  	int pad = (L->row_h - f->h) / 2;
@@ -12459,7 +13137,7 @@ index 3f206d6f30869a3a61cb56941bfcb28a13990034..e03c44243362f57abb5f804d5f937457
  	for (int r = 0; r < rows && top + r < l->count; r++) {
  		uint16_t i = (uint16_t)(top + r);
  		ui_item_t it;
-@@ -3708,6 +3790,8 @@ void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l
+@@ -3714,6 +3796,8 @@ void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l
  		if (it.num) {
  			char n[3] = { it.num, ' ', 0 };
  			x = gfx_text(f, x, ry + pad, n, focus ? fg : (gfx_bpp() == 1 ? fg : ui_col.dim));
@@ -12469,7 +13147,7 @@ index 3f206d6f30869a3a61cb56941bfcb28a13990034..e03c44243362f57abb5f804d5f937457
  		char val[48];
  		if (it.flags & UI_ITEM_EDIT) {
 diff --git a/core/ui/ui_svc.h b/core/ui/ui_svc.h
-index 7354446d4c85ed52bfd88f72368e20ba17aa54df..029e2d220a7000fc0b9c5a5f1c2558ab308e5cae 100644
+index 7354446d4c85ed52bfd88f72368e20ba17aa54df..3eb5d5d29d1cd5ead541aec0078fb16fca8cd67f 100644
 --- a/core/ui/ui_svc.h
 +++ b/core/ui/ui_svc.h
 @@ -1,5 +1,6 @@
@@ -12516,7 +13194,7 @@ index 7354446d4c85ed52bfd88f72368e20ba17aa54df..029e2d220a7000fc0b9c5a5f1c2558ab
  // A P25, NXDN or YSF channel's own settings, its tag's parameter block (p25-codeplug.md 2, nxdn-codeplug.md 2,
  // ysf-codeplug.md 2)
  typedef union {
-@@ -524,6 +533,11 @@ typedef enum {
+@@ -524,6 +533,13 @@ typedef enum {
  	// The fixed position's altitude in meters, POSITION_ALT_NONE = not set (Settings > Location > Fixed position;
  	// position_cfg_t.fix_alt_m). Satellite passes need it
  	UI_SET_POS_FIXED_ALT,
@@ -12525,10 +13203,12 @@ index 7354446d4c85ed52bfd88f72368e20ba17aa54df..029e2d220a7000fc0b9c5a5f1c2558ab
 +	UI_SET_M17_TX_CAN, UI_SET_M17_RX_CAN,
 +	// D-STAR's TX tone (CONFIG_DSTAR; settings_t m17_can SETTINGS_DSTAR_FLAT): 1 Treble, 0 Flat
 +	UI_SET_DSTAR_TREBLE,
++	// Received digital voice brought to one level (core/dsp/rx_agc.h; settings_t sound_flags): 0 off, 1-4 quiet to very loud
++	UI_SET_RX_LEVEL,
  	UI_SET_COUNT
  } ui_setting_t;
  
-@@ -537,6 +551,22 @@ enum {
+@@ -537,6 +553,22 @@ enum {
  };
  int32_t ui_svc_setting_get(uint8_t id);
  bool ui_svc_setting_set(uint8_t id, int32_t value);
@@ -12551,7 +13231,7 @@ index 7354446d4c85ed52bfd88f72368e20ba17aa54df..029e2d220a7000fc0b9c5a5f1c2558ab
  // The RAM table behind the stub (defaults until set): for the settings no package stores
  int32_t ui_svc_ram_get(uint8_t id);
  bool ui_svc_ram_set(uint8_t id, int32_t value);
-@@ -587,6 +617,14 @@ void ui_svc_boot_text(char line1[17], char line2[17]);
+@@ -587,6 +619,14 @@ void ui_svc_boot_text(char line1[17], char line2[17]);
  // callsign) and the two boot screen lines (16 each). Set is a storage job: false while another one is pending
  enum { UI_NAME_RADIO, UI_NAME_BOOT1, UI_NAME_BOOT2, UI_NAME_YSF_CALL, UI_NAME_COUNT };	// YSF_CALL: CONFIG_YSF
  void ui_svc_name_get(uint8_t which, char out[17]);
@@ -12593,10 +13273,10 @@ index 35c92b83ab474ec639c49c9dbec5fca193f6f07f..959aee4033ff2f5acf8c42641e3f5078
  	// can't. The format (ETSI IP text, ETSI short data or TMS) is the radio's setting (dmrDataSettings_t smsFormat)
  	return sms_send(dst, group, text, !group, DMR_SMS_FORMAT_DEFAULT);
 diff --git a/core/ui/ui_svc_radio.c b/core/ui/ui_svc_radio.c
-index 376ffe20fb8e4085698bd4950de35fc5be992c51..fe530ecb37617242802120b3497606a613bc7111 100644
+index 376ffe20fb8e4085698bd4950de35fc5be992c51..f2bc4b394137a348913e50a277c55a58926a4501 100644
 --- a/core/ui/ui_svc_radio.c
 +++ b/core/ui/ui_svc_radio.c
-@@ -1,10 +1,12 @@
+@@ -1,10 +1,13 @@
  // SPDX-License-Identifier: MIT
  // Copyright (c) 2026 The RadioFoundry Authors
 +// Copyright (c) 2026 M17Forge contributors
@@ -12605,11 +13285,12 @@ index 376ffe20fb8e4085698bd4950de35fc5be992c51..fe530ecb37617242802120b3497606a6
  // latches, privacy with the stored key, scan, key beeps and the radio's settings (docs/spec/radio-features.md).
  // These are the strong definitions; ui_svc_stub.c keeps the weak ones for what other packages still have to provide.
  #include "ui_svc.h"
++#include "dsp/rx_agc.h"
 +#include "radio/radio_callsign.h"
  #include "board.h"
  #include "hal_time.h"
  #include "radio/speaker_out.h"
-@@ -38,6 +40,14 @@
+@@ -38,6 +41,14 @@
  #if CONFIG_YSF
  #include "radio/radio_ysf.h"
  #endif
@@ -12624,7 +13305,7 @@ index 376ffe20fb8e4085698bd4950de35fc5be992c51..fe530ecb37617242802120b3497606a6
  #if CONFIG_P25
  #include "radio/radio_p25.h"
  #endif
-@@ -228,9 +238,22 @@ void ui_svc_ysf_callsign(char out[RADIO_YSF_CALL_LEN + 1])
+@@ -228,9 +239,22 @@ void ui_svc_ysf_callsign(char out[RADIO_YSF_CALL_LEN + 1])
  bool ui_svc_mode(uint8_t mode)
  {
  	if (mode != RADIO_MODE_FM && mode != RADIO_MODE_DMR && !(mode == RADIO_MODE_P25 && CONFIG_P25) &&
@@ -12648,7 +13329,7 @@ index 376ffe20fb8e4085698bd4950de35fc5be992c51..fe530ecb37617242802120b3497606a6
  	radio_req_mode(mode);
  	return true;
  }
-@@ -303,6 +326,12 @@ uint32_t ui_svc_feat_radio(void)
+@@ -303,6 +327,12 @@ uint32_t ui_svc_feat_radio(void)
  #if CONFIG_NXDN
  	       (radio_nxdn_fits() ? UI_FEAT_NXDN : 0) |
  #endif
@@ -12661,7 +13342,7 @@ index 376ffe20fb8e4085698bd4950de35fc5be992c51..fe530ecb37617242802120b3497606a6
  #if CONFIG_YSF
  	       (radio_ysf_fits() ? UI_FEAT_YSF : 0) |
  #endif
-@@ -548,6 +577,11 @@ void ui_svc_apply(uint8_t id, int32_t value)
+@@ -548,13 +578,27 @@ void ui_svc_apply(uint8_t id, int32_t value)
  		radio_set_speaker_out(value != 0 ? SPK_OUT_HANDSET : 0u);
  		return;
  #endif
@@ -12671,9 +13352,12 @@ index 376ffe20fb8e4085698bd4950de35fc5be992c51..fe530ecb37617242802120b3497606a6
 +		return;
 +#endif
  #if CONFIG_DMR
++	case UI_SET_RX_LEVEL:
++		rx_agc_configure((uint8_t)value);
++		return;
  	case UI_SET_MIC_AGC:
  	case UI_SET_NOISE_REDUCTION: {	// tone frames stay on (no setting)
-@@ -555,6 +589,12 @@ void ui_svc_apply(uint8_t id, int32_t value)
+ 		bool nr = (id == UI_SET_NOISE_REDUCTION ? value : ui_svc_setting_get(UI_SET_NOISE_REDUCTION)) != 0;
  		bool agc = (id == UI_SET_MIC_AGC ? value : ui_svc_setting_get(UI_SET_MIC_AGC)) != 0;
  		ambeVoiceSetEncodeOptions(VOCODER_OPT_TONE_FRAMES | (nr ? VOCODER_OPT_NOISE_REDUCTION : 0u) |
  					  (agc ? VOCODER_OPT_AGC : 0u));
@@ -12686,7 +13370,7 @@ index 376ffe20fb8e4085698bd4950de35fc5be992c51..fe530ecb37617242802120b3497606a6
  		if (id == UI_SET_MIC_AGC) {
  			apply_mic_gain(ui_svc_setting_get(UI_SET_MIC_GAIN), agc);
  		}
-@@ -650,3 +690,52 @@ void ui_svc_apply(uint8_t id, int32_t value)
+@@ -650,3 +694,52 @@ void ui_svc_apply(uint8_t id, int32_t value)
  	}
  	rs_send(&was);
  }
@@ -12740,7 +13424,7 @@ index 376ffe20fb8e4085698bd4950de35fc5be992c51..fe530ecb37617242802120b3497606a6
 +#endif
 +
 diff --git a/core/ui/ui_svc_storage.c b/core/ui/ui_svc_storage.c
-index 552349c732b2c7c2d1c1ac2e67e0f05e753db940..29363c121d93a24f132ddb82db0d95f4cc4b901c 100644
+index 552349c732b2c7c2d1c1ac2e67e0f05e753db940..0c0da1d1ce61b57b98030c34ed8a2899b6925b59 100644
 --- a/core/ui/ui_svc_storage.c
 +++ b/core/ui/ui_svc_storage.c
 @@ -1,5 +1,6 @@
@@ -12750,15 +13434,16 @@ index 552349c732b2c7c2d1c1ac2e67e0f05e753db940..29363c121d93a24f132ddb82db0d95f4
  // The ui_svc.h calls storage-cps answers (docs/spec/settings-store.md, core/codeplug editing):
  //   - settings: each UI setting is read from where it is kept across power cycles. The radio core's own settings
  //     (key tones, tone volume, TX timeout, backlight time, battery saver) from radio_get_settings, which the radio
-@@ -16,6 +17,7 @@
+@@ -16,6 +17,8 @@
  #include "board.h"
  #include "ui_svc.h"
  #include "fmt.h"	// POS_FMT_*
++#include "dsp/rx_agc.h"
 +#include "ui_nav.h"
  #include "i18n.h"
  #include "radio/radio.h"
  #include "settings/settings.h"
-@@ -24,6 +26,9 @@
+@@ -24,6 +27,9 @@
  #include "crash/crash.h"
  #include "codeplug/codeplug.h"
  #include "codeplug/codeplug_kv.h"
@@ -12768,7 +13453,7 @@ index 552349c732b2c7c2d1c1ac2e67e0f05e753db940..29363c121d93a24f132ddb82db0d95f4
  #include "radio/radio_keys.h"
  #include "dmr/dmr_emergency.h"	// the emergency tone (Settings > Sound); stubs without CONFIG_DMR_EMERGENCY
  #include "hal_time.h"
-@@ -170,6 +175,22 @@ static __attribute__((noinline)) int32_t setting_get_radio(uint8_t id)
+@@ -170,6 +176,22 @@ static __attribute__((noinline)) int32_t setting_get_radio(uint8_t id)
  {
  	radio_settings_t rs;
  	switch (id) {
@@ -12791,7 +13476,18 @@ index 552349c732b2c7c2d1c1ac2e67e0f05e753db940..29363c121d93a24f132ddb82db0d95f4
  	case UI_SET_KEY_TONES:
  	case UI_SET_TONE_VOLUME:
  	case UI_SET_TOT_S:
-@@ -470,6 +491,28 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
+@@ -375,6 +397,10 @@ static __attribute__((noinline)) int32_t setting_get_flash(uint8_t id)
+ 	case UI_SET_DMR_ID:
+ 		return (int32_t)codeplug_dmr_id();
+ #endif
++	case UI_SET_RX_LEVEL: {
++		uint8_t c = SETTINGS_FIELD(rx_level);
++		return c < RX_AGC_TARGETS ? c : 0;
++	}
+ 	case UI_SET_NOISE_REDUCTION:
+ 		return (SETTINGS_FIELD(accent) & SETTINGS_AUDIO_NO_NOISE_REDUCTION) == 0;
+ 	case UI_SET_MIC_AGC:
+@@ -470,6 +496,28 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
  	}
  #endif
  	switch (id) {
@@ -12820,7 +13516,21 @@ index 552349c732b2c7c2d1c1ac2e67e0f05e753db940..29363c121d93a24f132ddb82db0d95f4
  	case UI_SET_KEY_TONES:
  	case UI_SET_TONE_VOLUME:
  	case UI_SET_TOT_S:
-@@ -870,7 +913,7 @@ static struct {
+@@ -710,6 +758,13 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
+ 	case UI_SET_DMR_ID:
+ 		return dmr_id_post((uint32_t)value);
+ #endif
++	case UI_SET_RX_LEVEL:		// ui_svc_apply hands it to the voice paths
++		if (value < 0 || value >= (int32_t)RX_AGC_TARGETS)
++			return false;
++		st = settings_begin();
++		st->rx_level = (uint8_t)value;
++		settings_end(hal_millis());
++		return true;
+ 	case UI_SET_NOISE_REDUCTION:	// ui_svc_apply hands them to the vocoder
+ 	case UI_SET_MIC_AGC: {
+ 		// The stored bit is set for "on" with AGC, for "off" with noise reduction (0 = the defaults)
+@@ -870,7 +925,7 @@ static struct {
  #if CONFIG_SCAN && CONFIG_DUAL_WATCH
  	bool dual_power;
  #endif
@@ -12829,7 +13539,7 @@ index 552349c732b2c7c2d1c1ac2e67e0f05e753db940..29363c121d93a24f132ddb82db0d95f4
  	bool air_set;		// write_channel_job: air is the channel's block
  	ui_air_conv_t air;
  #endif
-@@ -1232,7 +1275,7 @@ static bool nxdn_save_now(uint16_t number, const channel_t *ch, const nxdn_conv_
+@@ -1232,7 +1287,7 @@ static bool nxdn_save_now(uint16_t number, const channel_t *ch, const nxdn_conv_
  {
  	radio_nxdn_settings_t s;
  	radio_nxdn_settings(&s);
@@ -12838,7 +13548,7 @@ index 552349c732b2c7c2d1c1ac2e67e0f05e753db940..29363c121d93a24f132ddb82db0d95f4
  			     .squelch = s.rx_gid != 0 ? NXDN_SQUELCH_SELECTIVE : NXDN_SQUELCH_RAN };
  	if (given != NULL)
  		conv = *given;
-@@ -1401,7 +1444,7 @@ bool ui_svc_save_channel(void)
+@@ -1401,7 +1456,7 @@ bool ui_svc_save_channel(void)
  	return take_channel(save_view()) && cp_post(save_channel_job);
  }
  
@@ -12847,7 +13557,7 @@ index 552349c732b2c7c2d1c1ac2e67e0f05e753db940..29363c121d93a24f132ddb82db0d95f4
  // The channel editor's P25, NXDN or YSF channel with its block: a plain one in that mode becomes a stored one as in
  // air_save_now; one of the kind is written with the block over its tag's, the rest of the tag kept. A copy (from: the
  // source, another number) takes the source's tag first, so it keeps the same; where that fails its tag is new. False
-@@ -1442,6 +1485,21 @@ static bool air_conv_save(uint16_t number, uint16_t from, const channel_t *ch, c
+@@ -1442,6 +1497,21 @@ static bool air_conv_save(uint16_t number, uint16_t from, const channel_t *ch, c
  // The channel editor's whole channel (ui.md 2.1). Writing the channel in use drops its temporary changes: the radio
  // core re-reads it (codeplug_serial), and the edited values are what the user wants now. Whether it is the channel in
  // use is decided here on the UI task: the job runs on the housekeeping task, which must not touch ui_svc_view. A copy
@@ -12869,7 +13579,7 @@ index 552349c732b2c7c2d1c1ac2e67e0f05e753db940..29363c121d93a24f132ddb82db0d95f4
  // of a channel of a kind takes its source's tag (job.id: the source); a plain channel in P25, NXDN or YSF becomes a
  // stored one of that kind
  static void write_channel_job(void *ctx)
-@@ -1450,8 +1508,14 @@ static void write_channel_job(void *ctx)
+@@ -1450,8 +1520,14 @@ static void write_channel_job(void *ctx)
  	bool ok = false;
  	uint16_t from = (uint16_t)job.id;
  	bool done = false;
@@ -12885,7 +13595,7 @@ index 552349c732b2c7c2d1c1ac2e67e0f05e753db940..29363c121d93a24f132ddb82db0d95f4
  #endif
  	if (!done && !air_save_now(job.channel, &job.now, &ok))
  		ok = codeplug_set_channel(job.channel, &job.now) &&
-@@ -1481,7 +1545,7 @@ static bool write_channel_post(uint16_t number, const channel_t *ch, uint16_t fr
+@@ -1481,7 +1557,7 @@ static bool write_channel_post(uint16_t number, const channel_t *ch, uint16_t fr
  	job.temp = !ui_svc_view.vfo && ui_svc_view.channel_number == number && ui_svc_view.temporary;	// here: drop the temporary changes after it
  	job.now = *ch;
  	job.id = from;
@@ -12894,7 +13604,7 @@ index 552349c732b2c7c2d1c1ac2e67e0f05e753db940..29363c121d93a24f132ddb82db0d95f4
  	job.air_set = conv != NULL;	// before the post: the job may run at once on its own task
  	if (conv != NULL)
  		job.air = *(const ui_air_conv_t *)conv;
-@@ -1496,7 +1560,7 @@ bool ui_svc_write_channel(uint16_t number, const channel_t *ch, uint16_t from)
+@@ -1496,7 +1572,7 @@ bool ui_svc_write_channel(uint16_t number, const channel_t *ch, uint16_t from)
  	return write_channel_post(number, ch, from, NULL);
  }
  
@@ -12903,7 +13613,7 @@ index 552349c732b2c7c2d1c1ac2e67e0f05e753db940..29363c121d93a24f132ddb82db0d95f4
  bool ui_svc_write_channel_air(uint16_t number, const channel_t *ch, uint16_t from, const ui_air_conv_t *conv)
  {
  	return write_channel_post(number, ch, from, conv);
-@@ -1887,3 +1951,47 @@ static bool key_set(uint8_t id, int32_t value)
+@@ -1887,3 +1963,47 @@ static bool key_set(uint8_t id, int32_t value)
  	return true;
  }
  #endif
@@ -13437,8 +14147,69 @@ index 0000000000000000000000000000000000000000..36cfdfc7e76f75892d760720253e73cf
 +
 +- the polarity on air (a bit 1 below the carrier) through the provider's modulator;
 +- reception of a real 1200 bit/s pager network, for example DAPNET on 439.9875 MHz.
+diff --git a/docs/spec/rx-level.md b/docs/spec/rx-level.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..e084012bd4e96cd0b1f2df3e57f8418a8aa2af06
+--- /dev/null
++++ b/docs/spec/rx-level.md
+@@ -0,0 +1,55 @@
++<!-- SPDX-License-Identifier: MIT -->
++<!-- Copyright (c) 2026 The RadioFoundry Authors -->
++<!-- Copyright (c) 2026 M17Forge contributors -->
++
++# Receive voice leveling
++
++Brings the decoded speech of every digital voice mode to one loudness, whoever talks. The code is `core/dsp/rx_agc.c`:
++the leveler of RadioFoundry pull request #1008 by dbehnke (MIT), in the form zyphost's BourneAgainRadioFoundry gave it,
++one choice for every mode. FM is outside it: its audio doesn't pass through the processor.
++
++State: tested on the host only (section 4). Nobody has listened to it on a radio yet.
++
++## 1. Where it runs
++
++Each voice path calls `rx_level_start` when a call begins to play and `rx_level` on each 160-sample block (8 kHz) it
++decodes, in the audio callback, before local beeps are mixed in and before the user's volume:
++
++| `rx_agc_mode_t` | Voice path | Modes |
++|---|---|---|
++| `RX_AGC_AMBE` | `core/dmr/ambe/ambeVoice.c` | DMR, NXDN, dPMR, YSF DN, P25 Phase 2 |
++| `RX_AGC_IMBE` | `core/p25/p25Voice.c` | P25 Phase 1, YSF VW |
++| `RX_AGC_DSTAR` | `core/dstar/dstarVoice.c` | D-STAR |
++| `RX_AGC_M17` | `core/m17/m17Voice.c` | M17 |
++
++Only one path plays at a time, so they share one state. A concealed block (a lost frame repeated) gets the gain but
++teaches it nothing. With leveling off the block is left as decoded.
++
++## 2. Choices
++
++Settings > Sound > Voice leveling, kept in `settings_t.sound_flags` bits 1-3 (`SETTINGS_RX_LEVEL_MASK`):
++
++| Choice | Name | Target, dBFS (RMS) |
++|---|---|---|
++| 0 | Off (the default) | none |
++| 1 | Quiet | -33 |
++| 2 | Normal | -27 |
++| 3 | Loud | -21 |
++| 4 | Very loud | -15 |
++
++Never reorder them: the number is what is stored.
++
++## 3. Controller
++
++- A block under -55 dBFS is silence: the gain holds.
++- The first 15 blocks of speech (300 ms) acquire, the gain moving up to 3 dB a block. After them the level is an energy
++  average over 1.5 s of speech; the gain falls up to 1 dB a block and rises about 1 dB a second, within ±24 dB.
++- A guard on each block's RMS keeps corrupt audio at the target while acquiring and 6 dB over it afterwards; peaks stay
++  under -1 dBFS.
++- The last ten callers' levels are kept in RAM, so a known caller starts at the right gain. The AMBE path knows the
++  caller's ID; the others start from the last call's level in the same mode.
++
++## 4. Tests
++
++`tests/host/rxAgcTest.c` (from the same source): every target against inputs of -40 to -15 dBFS, a loud talker after a quiet start,
++syllables, corrupt blocks and changes of target. `radioCoreTest` covers the setting.
 diff --git a/docs/spec/settings-store.md b/docs/spec/settings-store.md
-index 211f8e051bbd3ebf5620c63fda7b7d2c41e9511c..02bd635ef744e85fc42899acf1f5f0d0bc99d03b 100644
+index 4aebeecafad4386d4b7637a21feec686b6c5be6b..8c530b49f045bd0d9757d1e198b8e73f4eb79e7b 100644
 --- a/docs/spec/settings-store.md
 +++ b/docs/spec/settings-store.md
 @@ -76,7 +76,7 @@ so with two pages a sector is erased once every 64 saves.
@@ -13450,7 +14221,7 @@ index 211f8e051bbd3ebf5620c63fda7b7d2c41e9511c..02bd635ef744e85fc42899acf1f5f0d0
  a record with its own length, so `settings_t` grows by appending fields, and a short page fills the fields it has.
  
  | Rule | Why |
-@@ -178,6 +178,7 @@ callsign. The own DMR ID is always the codeplug's.
+@@ -182,6 +182,7 @@ callsign. The own DMR ID is always the codeplug's.
  | signaling tones | Page 1, offsets 400-405: `sig_dmr[3]` and `sig_fm[3]`, where the start, end and idle tone sound in DMR and in FM (0 default, 1 off, 2 speaker, 3 on air, 4 speaker + air). Offset 399 is `aprs_cp_freq` ([aprs.md](aprs.md) 11). Older records read these as 0, the radio's own tone. The chains of steps are not here: each event's is its codeplug record (`CODEPLUG_KEY_SIG_BEGIN` + event, [codeplug-settings.md](codeplug-settings.md) 3.3), read at start and on every change, so `settings_t` copies on task stacks stay small. `radio_settings_t.sig_dmr`, `sig_fm`, `sig_hz`, `sig_ms` ([radio-features.md](radio-features.md) 4.3) |
  | Bluetooth | Page 1, offset 406, `bt_off` (was `reserved11[0]`): Settings > Connections > Bluetooth off (`bt_apply`, [bluetooth.md](bluetooth.md) 7). 0 = on, as an older record reads. Offset 407, `bt_flags` (was `reserved11`): the headset microphone and speaker levels, each stored as (level + 3) % 5 in 3 bits (bits 0-2, 3-5) so 0 reads the default level 2; bit 6 a PTT button press toggles; bit 7 the radio's speaker plays too |
  | DMR AES MI reservation | Page 1, offsets 408-411, appended after `reserved11` (a record from before reads 0): `aes_mi_res`, u32, the end of the MI positions reserved for our AES overs ([dmr-voice.md](dmr-voice.md) 5.1.1). 0 = no position yet: the first AES channel with a key seeds one. Written between overs at first use after power-up and renewed as the reservation runs low. A restore while the radio runs can overwrite it; the radio writes back the in-memory end between overs. A restart before that save or a factory reset can still cause keystream reuse |
@@ -13458,6 +14229,18 @@ index 211f8e051bbd3ebf5620c63fda7b7d2c41e9511c..02bd635ef744e85fc42899acf1f5f0d0
  | crash report | packed into spare bits, so an older record reads as off with no target: the mode (0 off, 1 ask, 2 send at once) in `accent` bits 4-5; the target's codeplug contact number (0 none, else 1..1024, 11 bits) bits 0-5 in `theme` bits 2-7 and bits 6-10 in `updown_home` bits 2-6. `theme` and `updown_home` keep their value in bits 0-1; read and write them through `settings_theme` / `settings_updown_home` and `settings_crash_*` (`settings.h`). Firmware from before reads a `theme` or `updown_home` with these bits as out of range: the dark theme and Up/Down = channel ([crash-log.md](crash-log.md) 5.2) |
  
  All of these are still layout 1: they were appended before any firmware with the settings store shipped. Page 0
+diff --git a/docs/user/17-settings.md b/docs/user/17-settings.md
+index d2aa2838f1b6a751684c32449e8451ba58280cab..b331a1fe4ea03376b18a452629b907719ecf83f1 100644
+--- a/docs/user/17-settings.md
++++ b/docs/user/17-settings.md
+@@ -49,6 +49,7 @@ Some settings are on the menu before the feature behind them exists, or don't ap
+ | Voice prompts | On, Off | Off | Spoken prompts. There is no recorded speech yet | Dimmed |
+ | Message tone | On, Off | On | A three-note tone when a text message arrives | Works |
+ | Vibrate | On, Off | On | The radio vibrates for a text message, a call alert, a private call to you and an emergency it hears. Only on radios with a vibration motor ([Radio reference](23-radios.md)) | Works |
++| Voice leveling | Off, Quiet, Normal, Loud, Very loud | Off | Brings everyone you hear on a digital mode to about the same loudness: quiet voices are raised and loud ones lowered. Normal suits most speakers; the volume works as always. Not FM. Only in a build with DMR | New, not yet checked by ear |
+ 
+ ### Display (key 2)
+ 
 diff --git a/drivers/modem/hrc7000/hrc7000_air.c b/drivers/modem/hrc7000/hrc7000_air.c
 index 9809301f37d4c13d3038a19d88aa455bcbf76350..6d0c049459a34829c3bbe0bc5d092eb80cf50375 100644
 --- a/drivers/modem/hrc7000/hrc7000_air.c
@@ -13500,7 +14283,7 @@ index 8bc3e0718c323ecca2e9a074cdab8d32a7d6f68c..b11db2d26ca7e4fd832886e5ade3e753
  };
  
 diff --git a/hal/hal_radio.h b/hal/hal_radio.h
-index b021eedcfccce4bf5b16356ad00df5f6dd408918..b51c86a19eb5847d2e89f5169fe6ea0da38fcc51 100644
+index c1145265e358f934e88a5e92e4e897ef342c38a8..9f10da9d85b25528da444a89d423ee8b57c9e349 100644
 --- a/hal/hal_radio.h
 +++ b/hal/hal_radio.h
 @@ -1,5 +1,6 @@
@@ -13523,7 +14306,7 @@ index b021eedcfccce4bf5b16356ad00df5f6dd408918..b51c86a19eb5847d2e89f5169fe6ea0d
  typedef enum { RADIO_BW_12K5, RADIO_BW_25K } radio_bw_t;
  
  typedef enum { TONE_NONE, TONE_CTCSS, TONE_DCS, TONE_DCS_INV } tone_type_t;
-@@ -184,6 +187,18 @@ typedef struct {
+@@ -185,6 +188,18 @@ typedef struct {
  	uint16_t (*tx_drive_top)(void);
  	bool (*tx_drive_now)(uint16_t drive);
  	bool (*tx_mark)(int8_t step);
@@ -13759,7 +14542,7 @@ index ebb07e9b30f1e19f8cdd052c9eda2319390b9f96..92d9e8ba4c5d04d370fe375ca7ad1800
  {
  #if CONFIG_USB
 diff --git a/tests/host/Makefile b/tests/host/Makefile
-index 2ac34031b0145eec71c9a8195597d69a4ed582ff..8d8a28c7646c08f09081b8432b327f35880cb8fb 100644
+index 4e006b055adf45fe610009deebe61f03902c293f..8c140dc6bcf86e9f20b42e736286574c8d21a1d2 100644
 --- a/tests/host/Makefile
 +++ b/tests/host/Makefile
 @@ -174,6 +174,12 @@ run-dtmf-synth: dtmfSynthTest
@@ -13792,7 +14575,24 @@ index 2ac34031b0145eec71c9a8195597d69a4ed582ff..8d8a28c7646c08f09081b8432b327f35
  mbe2400Test: mbe2400Test.c $(MBE) $(MBE2400) $(FEC) $(wildcard $(CORE)/mbe/*.h) $(CORE)/dsp/fxp.h
  	$(CC) $(CFLAGS) -Wshadow -DCONFIG_MBE2400=1 -o $@ mbe2400Test.c $(MBE) $(MBE2400) $(FEC) -lm
  
-@@ -345,6 +361,11 @@ run: $(TESTS)
+@@ -236,10 +252,14 @@ P25P2   := $(wildcard $(CORE)/p25/p25p2*.c) $(CORE)/air/air_framer.c $(CORE)/air
+ p25p2Test: p25p2Test.c $(P25P2) $(wildcard $(CORE)/p25/*.h) $(wildcard $(CORE)/air/*.h) $(ROOT)/hal/hal_air.h
+ 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_AIR=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_PHASE2=1 -DCONFIG_DMR=1 -o $@ p25p2Test.c $(P25P2) -lm
+ 
++# The received voice's leveling (core/dsp/rx_agc.c)
++TESTS   += rxAgcTest
++rxAgcTest: rxAgcTest.c $(CORE)/dsp/rx_agc.c $(CORE)/dsp/rx_agc.h
++	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ rxAgcTest.c $(CORE)/dsp/rx_agc.c
+ # The full-rate voice path: engine frames through the full-rate decoder to PCM blocks (core/imbe/imbeVoice.c)
+ TESTS   += imbeVoiceTest
+-imbeVoiceTest: imbeVoiceTest.c $(CORE)/imbe/imbeVoice.c $(CORE)/imbe/imbeVoice.h $(MBE) $(wildcard $(CORE)/mbe/*.h) $(CORE)/dsp/miclimit.h
+-	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_IMBE=1 -o $@ imbeVoiceTest.c $(CORE)/imbe/imbeVoice.c $(MBE) -lm
++imbeVoiceTest: imbeVoiceTest.c $(CORE)/imbe/imbeVoice.c $(CORE)/dsp/rx_agc.c $(CORE)/imbe/imbeVoice.h $(MBE) $(wildcard $(CORE)/mbe/*.h) $(CORE)/dsp/miclimit.h
++	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_IMBE=1 -o $@ imbeVoiceTest.c $(CORE)/imbe/imbeVoice.c $(CORE)/dsp/rx_agc.c $(MBE) -lm
+ 
+ # The fixed-point kernels the signal code shares (core/dsp/fxp.h)
+ TESTS   += fxpTest
+@@ -345,9 +365,15 @@ run: $(TESTS)
  	./nxdnEngineTest > nxdnEngineTest.out || { cat nxdnEngineTest.out; exit 1; }; tail -1 nxdnEngineTest.out
  	./ysfTest > ysfTest.out || { cat ysfTest.out; exit 1; }; tail -1 ysfTest.out
  	./nxdnEngineTestNxdnRx > nxdnEngineTestNxdnRx.out || { cat nxdnEngineTestNxdnRx.out; exit 1; }; tail -1 nxdnEngineTestNxdnRx.out
@@ -13804,7 +14604,47 @@ index 2ac34031b0145eec71c9a8195597d69a4ed582ff..8d8a28c7646c08f09081b8432b327f35
  	./p25TrunkTest
  	./p25p2Test
  	./imbeVoiceTest
-@@ -2223,6 +2244,16 @@ NXDNCP  := $(CPTAG) $(CORE)/codeplug/codeplug_talk.c $(CORE)/codeplug/codeplug_t
++	./rxAgcTest
+ 	./hrc6000AirTest
+ 	./radioKeysTest
+ 	./zoneShareTest
+@@ -394,7 +420,7 @@ RFEAT   := $(CORE)/radio/scan.c $(CORE)/radio/volume_pot.c $(CORE)/radio/beep.c
+            $(CORE)/codeplug/zone_settle.c \
+            $(CORE)/radio/radio_sfr.c $(CORE)/radio/radio_cwid.c $(CORE)/radio/tx_limit.c $(T3RADIO)
+ RCORE   := radioCoreTest.c $(CORE)/radio/radio_sm.c $(CORE)/codeplug/codeplug_keys.c $(CORE)/radio/tones.c $(RFEAT) $(CORE)/dmr/call/dmr_call.c $(CORE)/dmr/fec/dmrCach.c \
+-           $(CORE)/dmr/call/dmr_lc.c $(CORE)/dmr/fec/dmrFec.c $(CORE)/dmr/fec/dmrSoftComb.c $(CORE)/dmr/ambe/ambeVoice.c $(CORE)/dmr/ambe/ambeFec.c \
++           $(CORE)/dmr/call/dmr_lc.c $(CORE)/dmr/fec/dmrFec.c $(CORE)/dmr/fec/dmrSoftComb.c $(CORE)/dmr/ambe/ambeVoice.c $(CORE)/dsp/rx_agc.c $(CORE)/dmr/ambe/ambeFec.c \
+            $(CORE)/dmr/dmrPrivacy.c $(CORE)/dmr/dmrAes.c $(CORE)/radio/radio_aes.c sim/dmr_sim_modem.c $(CORE)/dmr/dmrData.c $(CORE)/dmr/dmrDataService.c \
+            $(CORE)/dmr/dmrLrrp.c $(CORE)/dmr/dmr_emergency.c $(CORE)/radio/morse.c $(CORE)/dmr/zoneShare.c $(CORE)/dmr/zoneShareSvc.c $(CORE)/dmr/dmrAirQueue.c \
+            $(CORE)/settings/settings.c $(CORE)/storage/storage.c \
+@@ -553,7 +579,7 @@ radioCoreTestAprsDmr: $(RCAPRSD) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE
+ # The everyday features (scan, beeps, battery, TOT warning, BCL, roger beep, 1750 Hz burst, VOX, battery saving)
+ TESTS   += radioFeaturesTest
+ RFTEST  := radioFeaturesTest.c $(CORE)/radio/radio_sm.c $(CORE)/codeplug/codeplug_keys.c $(CORE)/radio/tones.c $(RFEAT) $(CORE)/dmr/call/dmr_call.c $(CORE)/dmr/fec/dmrCach.c \
+-           $(CORE)/dmr/call/dmr_lc.c $(CORE)/dmr/fec/dmrFec.c $(CORE)/dmr/fec/dmrSoftComb.c $(CORE)/dmr/ambe/ambeVoice.c $(CORE)/dmr/ambe/ambeFec.c \
++           $(CORE)/dmr/call/dmr_lc.c $(CORE)/dmr/fec/dmrFec.c $(CORE)/dmr/fec/dmrSoftComb.c $(CORE)/dmr/ambe/ambeVoice.c $(CORE)/dsp/rx_agc.c $(CORE)/dmr/ambe/ambeFec.c \
+            $(CORE)/dmr/dmrPrivacy.c $(CORE)/dmr/dmrAes.c $(CORE)/radio/radio_aes.c sim/dmr_sim_modem.c $(CORE)/dmr/dmrData.c $(CORE)/dmr/dmrDataService.c \
+            $(CORE)/dmr/dmrLrrp.c $(CORE)/dmr/dmr_emergency.c $(CORE)/radio/morse.c $(CORE)/dmr/zoneShare.c $(CORE)/dmr/zoneShareSvc.c $(CORE)/dmr/dmrAirQueue.c \
+            $(CORE)/settings/settings.c $(CORE)/storage/storage.c $(CORE)/usbaudio/audio_mux.c \
+@@ -1121,13 +1147,13 @@ TESTS   += ambeFecTest ambeVoiceTest ambeVoiceCaptureTest
+ ambeFecTest: ambeFecTest.c $(CORE)/dmr/ambe/ambeFec.c $(CORE)/dmr/ambe/ambeFec.h
+ 	$(CC) $(CFLAGS) -Wshadow -o $@ ambeFecTest.c $(CORE)/dmr/ambe/ambeFec.c
+ 
+-ambeVoiceTest: ambeVoiceTest.c $(CORE)/dmr/ambe/ambeVoice.c $(CORE)/dmr/ambe/ambeVoice.h $(CORE)/dmr/ambe/ambeFec.c \
++ambeVoiceTest: ambeVoiceTest.c $(CORE)/dmr/ambe/ambeVoice.c $(CORE)/dsp/rx_agc.c $(CORE)/dmr/ambe/ambeVoice.h $(CORE)/dmr/ambe/ambeFec.c \
+ 	       $(ROOT)/drivers/vocoder/ambe2_flags.h $(ROOT)/hal/hal_vocoder.h
+-	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ ambeVoiceTest.c $(CORE)/dmr/ambe/ambeVoice.c $(CORE)/radio/sigtone.c $(CORE)/radio/beep.c $(CORE)/dmr/ambe/ambeFec.c
++	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ ambeVoiceTest.c $(CORE)/dmr/ambe/ambeVoice.c $(CORE)/dsp/rx_agc.c $(CORE)/radio/sigtone.c $(CORE)/radio/beep.c $(CORE)/dmr/ambe/ambeFec.c
+ # The same with the voice capture built (CONFIG_VOICE_CAPTURE)
+-ambeVoiceCaptureTest: ambeVoiceTest.c $(CORE)/dmr/ambe/ambeVoice.c $(CORE)/dmr/ambe/ambeVoice.h $(CORE)/dmr/ambe/ambeFec.c \
++ambeVoiceCaptureTest: ambeVoiceTest.c $(CORE)/dmr/ambe/ambeVoice.c $(CORE)/dsp/rx_agc.c $(CORE)/dmr/ambe/ambeVoice.h $(CORE)/dmr/ambe/ambeFec.c \
+ 	       $(ROOT)/drivers/vocoder/ambe2_flags.h $(ROOT)/hal/hal_vocoder.h
+-	$(CC) $(CFLAGS) -DCONFIG_VOICE_CAPTURE=1 -I$(ROOT)/hal -Wshadow -o $@ ambeVoiceTest.c $(CORE)/dmr/ambe/ambeVoice.c \
++	$(CC) $(CFLAGS) -DCONFIG_VOICE_CAPTURE=1 -I$(ROOT)/hal -Wshadow -o $@ ambeVoiceTest.c $(CORE)/dmr/ambe/ambeVoice.c $(CORE)/dsp/rx_agc.c \
+ 	      $(CORE)/radio/sigtone.c $(CORE)/radio/beep.c $(CORE)/dmr/ambe/ambeFec.c
+ 
+ # DMR AES-256 voice decryption (core/dmr/dmrAes.c): FIPS-197, the MI words, a captured test call, the hook
+@@ -2227,6 +2253,16 @@ NXDNCP  := $(CPTAG) $(CORE)/codeplug/codeplug_talk.c $(CORE)/codeplug/codeplug_t
  nxdnCodeplugTest: nxdnCodeplugTest.c $(NXDNCP) $(wildcard $(CORE)/codeplug/*.h $(CORE)/nxdn/*.h) ../vectors/channel-modes.txt
  	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -DCONFIG_AIR=1 -DCONFIG_NXDN=1 -DCONFIG_NXDN_SCRAMBLER=1 -o $@ nxdnCodeplugTest.c $(NXDNCP)
  
@@ -15675,10 +16515,41 @@ index 0000000000000000000000000000000000000000..eda5aec550f24357b5b598ab06bc53bf
 +	return failures != 0;
 +}
 diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
-index 0b8f0667a1e453bbadce2d419f5a85c20dc9741a..42e0bce0b019e858ea1ff22076d5c04e9a785da7 100644
+index ced306a7d2db3df51a62326104c373fa805f81dd..e5510218a49e4f9952a65d1c5fdd4d3de6a27a7e 100644
 --- a/tests/host/radioCoreTest.c
 +++ b/tests/host/radioCoreTest.c
-@@ -7722,7 +7722,7 @@ static void test_factory_reset(void)
+@@ -1374,6 +1374,30 @@ static void test_parked_kind(void)
+ 	setup_codeplug();
+ }
+ 
++// Settings > Sound > Voice leveling: off in an older record, apart from the flags of the other sound settings
++static void test_rx_level_setting(void)
++{
++	settings_t *st = settings_begin();
++	uint8_t was = st->rx_level, flags = st->sound_flags;
++	st->rx_level = 0;
++	settings_end(0);
++	CHECK(ui_svc_setting_get(UI_SET_RX_LEVEL) == 0);
++	for (int32_t c = 4; c >= 0; c--) {
++		CHECK(ui_svc_setting_set(UI_SET_RX_LEVEL, c) && ui_svc_setting_get(UI_SET_RX_LEVEL) == c);
++		st = settings_begin();
++		CHECK(st->sound_flags == flags);
++		settings_end(0);
++	}
++	CHECK(!ui_svc_setting_set(UI_SET_RX_LEVEL, 5) && !ui_svc_setting_set(UI_SET_RX_LEVEL, -1));
++	st = settings_begin();
++	st->rx_level = 7;	// not a choice of this firmware
++	settings_end(0);
++	CHECK(ui_svc_setting_get(UI_SET_RX_LEVEL) == 0);
++	st = settings_begin();
++	st->rx_level = was;
++	settings_end(0);
++}
++
+ static void test_squelch(void)
+ {
+ 	setup_codeplug();
+@@ -7757,7 +7781,7 @@ static void test_factory_reset(void)
  	CHECK(settings_flush());
  	n_ev = 0;
  	CHECK(ui_svc_factory_reset());
@@ -15687,11 +16558,478 @@ index 0b8f0667a1e453bbadce2d419f5a85c20dc9741a..42e0bce0b019e858ea1ff22076d5c04e
  	storage_job_poll();
  	sim_flash_power_on();
  	CHECK(n_ev == 1 && strstr(tr_en(last_ev.why), "native") != NULL);
+@@ -15971,6 +15995,7 @@ int main(void)
+ 	test_squelch_step();
+ 	test_squelch_voice_peak();
+ 	test_parked_kind();
++	test_rx_level_setting();
+ 	test_tx();
+ 	test_deny_flash_then_tx();
+ 	test_timeout();
+diff --git a/tests/host/rxAgcTest.c b/tests/host/rxAgcTest.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..a0735eea7e1be4b5a18dc76af8ec27aebbd7d80b
+--- /dev/null
++++ b/tests/host/rxAgcTest.c
+@@ -0,0 +1,453 @@
++// SPDX-License-Identifier: MIT
++// Copyright (c) 2026 The RadioFoundry Authors
++#include <assert.h>
++#include <stdio.h>
++#include <string.h>
++#include "dsp/rx_agc.h"
++#include "hal_audio.h"
++
++static void tone(int16_t *pcm, int amp)
++{
++	for (unsigned i = 0; i < AUDIO_BLOCK_SAMPLES; i++)
++		pcm[i] = (int16_t)(i % 8 < 4 ? amp : -amp);
++}
++
++static void settle(rx_agc_t *s, int amp, unsigned blocks)
++{
++	int16_t pcm[AUDIO_BLOCK_SAMPLES];
++	for (unsigned i = 0; i < blocks; i++) {
++		tone(pcm, amp);
++		rx_agc_process(s, pcm, true);
++	}
++}
++
++// Equal time at quiet and loud syllables has a stable average, independent of the current syllable.
++static void test_syllable_average(void)
++{
++	rx_agc_t s;
++	rx_agc_view_t v;
++	rx_agc_reset();
++	rx_agc_configure(2);
++	rx_agc_begin(&s, RX_AGC_AMBE, 70, 0);
++	int low = 0, high = -96, out_low = 0, out_high = -96;
++	int gain_low = 24 * 256, gain_high = -24 * 256;
++	for (unsigned i = 0; i < 600; i++) {
++		settle(&s, i % 10 < 5 ? 500 : 2000, 1);
++		if (i < 300) continue;
++		rx_agc_view(RX_AGC_AMBE, &v);
++		if (v.input_dbfs < low) low = v.input_dbfs;
++		if (v.input_dbfs > high) high = v.input_dbfs;
++		if (v.output_dbfs < out_low) out_low = v.output_dbfs;
++		if (v.output_dbfs > out_high) out_high = v.output_dbfs;
++		if (s.gain_q8 < gain_low) gain_low = s.gain_q8;
++		if (s.gain_q8 > gain_high) gain_high = s.gain_q8;
++	}
++	printf("syllables: input %d..%d, output %d..%d, gain swing %d/256 dB\n",
++		low, high, out_low, out_high, gain_high - gain_low);
++	fflush(stdout);
++	assert(high - low <= 2 && out_high - out_low <= 2);
++	assert(low >= -28 && high <= -26); // RMS of the combined energy, not the average dB
++	assert(out_low >= -28 && out_high <= -26);
++	assert(gain_high - gain_low <= 128);
++	int16_t gain = s.gain_q8;
++	uint32_t input = s.input_power, output = s.output_power;
++	int16_t pcm[AUDIO_BLOCK_SAMPLES] = { 0 };
++	for (unsigned i = 0; i < 100; i++)
++		rx_agc_process(&s, pcm, true);
++	assert(s.gain_q8 == gain && s.input_power == input && s.output_power == output);
++	rx_agc_begin(&s, RX_AGC_AMBE, 70, 0);
++	assert(s.cached && s.gain_q8 >= -1 * 256 && s.gain_q8 <= 1 * 256);
++}
++
++static void test_average_response(void)
++{
++	rx_agc_t s;
++	rx_agc_reset();
++	rx_agc_configure(2);
++	rx_agc_begin(&s, RX_AGC_AMBE, 71, 0);
++	settle(&s, 1000, 100);
++	int16_t start = s.gain_q8;
++	for (unsigned i = 0; i < 75; i++) {
++		int16_t before = s.gain_q8;
++		settle(&s, 2000, 1);
++		assert(s.gain_q8 >= before - 256 && s.gain_q8 <= before + 5);
++	}
++	// After 1.5 seconds the energy average has traversed about 63% of a sustained step.
++	assert(s.input_q8 >= -27 * 256 && s.input_q8 <= -25 * 256);
++	assert(s.gain_q8 < start);
++	settle(&s, 2000, 600);
++	assert(s.input_q8 >= -25 * 256 && s.input_q8 <= -24 * 256);
++	// A lost loud frame must not alter either average, even when peak protection intervenes.
++	uint32_t input = s.input_power, output = s.output_power;
++	int16_t pcm[AUDIO_BLOCK_SAMPLES];
++	tone(pcm, 32767);
++	rx_agc_process(&s, pcm, false);
++	assert(s.input_power == input && s.output_power == output);
++	// With settled gain, amplitude ratios survive: this is gain control, not a speech filter.
++	settle(&s, 1000, 600);
++	for (unsigned i = 0; i < AUDIO_BLOCK_SAMPLES; i++)
++		pcm[i] = (int16_t)(i % 4 == 0 ? 500 : i % 4 == 1 ? -500 : i % 4 == 2 ? 1000 : -1000);
++	rx_agc_process(&s, pcm, false);
++	for (unsigned i = 0; i < AUDIO_BLOCK_SAMPLES; i += 4) {
++		assert(pcm[i] == -pcm[i + 1] && pcm[i + 2] == -pcm[i + 3]);
++		assert(pcm[i + 2] >= 2 * pcm[i] - 1 && pcm[i + 2] <= 2 * pcm[i] + 1);
++	}
++}
++
++// A quiet lead-in must not lock in boost when the talker's normal voice is already above target.
++static void test_loud_after_quiet_start(void)
++{
++	rx_agc_t s;
++	rx_agc_view_t v;
++	rx_agc_reset();
++	rx_agc_configure(1); // -33 dBFS
++	rx_agc_begin(&s, RX_AGC_AMBE, 80, 0);
++	settle(&s, 328, 15); // -40 dBFS lead-in finishes fast acquisition with positive gain
++	int16_t pcm[AUDIO_BLOCK_SAMPLES];
++	for (unsigned i = 0; i < 100; i++) {
++		tone(pcm, 3277); // normal voice is -20 dBFS
++		rx_agc_process(&s, pcm, true);
++		if (i == 9) assert(s.gain_q8 <= 0); // positive gain is gone within 200 ms
++	}
++	rx_agc_view(RX_AGC_AMBE, &v);
++	printf("loud after quiet start: %d -> %d dBFS, gain %d/256 dB\n",
++		v.input_dbfs, v.output_dbfs, s.gain_q8);
++	fflush(stdout);
++	assert(v.input_dbfs >= -22 && v.input_dbfs <= -20);
++	assert(s.gain_q8 < 0);
++	for (unsigned i = 0; i < AUDIO_BLOCK_SAMPLES; i++)
++		assert(pcm[i] >= -925 && pcm[i] <= 925); // actual output is at most -31 dBFS after two seconds
++	settle(&s, 3277, 500);
++	rx_agc_view(RX_AGC_AMBE, &v);
++	assert(v.input_dbfs == -20 && v.output_dbfs >= -34 && v.output_dbfs <= -32);
++}
++
++static void test_stale_boost(void)
++{
++	for (unsigned mode = 0; mode < RX_AGC_MODES; mode++) {
++		for (unsigned cached = 0; cached < 2; cached++) {
++			rx_agc_t s;
++			rx_agc_reset();
++			rx_agc_configure(1);
++			rx_agc_begin(&s, (rx_agc_mode_t)mode, 81, 0);
++			settle(&s, 66, 60); // near-gate audio teaches roughly +21 dB of boost
++			assert(s.gain_q8 >= 20 * 256);
++			int16_t pcm[AUDIO_BLOCK_SAMPLES] = { 0 };
++			for (unsigned i = 0; i < 100; i++)
++				rx_agc_process(&s, pcm, true);
++			if (cached) {
++				rx_agc_end(&s);
++				rx_agc_begin(&s, (rx_agc_mode_t)mode, 81, 0);
++				assert(s.cached && s.gain_q8 >= 20 * 256);
++			}
++			for (unsigned i = 0; i < 100; i++) {
++				int16_t before = s.gain_q8;
++				tone(pcm, 3277);
++				rx_agc_process(&s, pcm, true);
++				assert(s.gain_q8 <= before); // a level increase never requests more boost
++				if (i == 29) assert(s.gain_q8 < 0);
++			}
++			for (unsigned i = 0; i < AUDIO_BLOCK_SAMPLES; i++)
++				assert(pcm[i] >= -925 && pcm[i] <= 925);
++		}
++	}
++}
++
++// The same source ID in two modes is two callers: a talker's level is not shared across modes.
++static void test_ysf_modes_separate(void)
++{
++	rx_agc_t s;
++	rx_agc_reset();
++	rx_agc_configure(2);
++	rx_agc_begin(&s, RX_AGC_M17, 500, 0);
++	settle(&s, 1000, 6);
++	rx_agc_end(&s);
++	rx_agc_begin(&s, RX_AGC_AMBE, 500, 0);
++	assert(!s.cached);
++	settle(&s, 2000, 6);
++	rx_agc_end(&s);
++	rx_agc_begin(&s, RX_AGC_M17, 500, 0);
++	assert(s.cached);
++	int16_t dn = s.gain_q8;
++	rx_agc_begin(&s, RX_AGC_AMBE, 500, 0);
++	assert(s.cached && s.gain_q8 != dn); // each remembers its own level
++	rx_agc_begin(&s, RX_AGC_TETRA, 500, 0);
++	assert(!s.cached);
++}
++
++static uint64_t energy(const int16_t *pcm)
++{
++	uint64_t sum = 0;
++	for (unsigned i = 0; i < AUDIO_BLOCK_SAMPLES; i++)
++		sum += (uint32_t)((int32_t)pcm[i] * pcm[i]);
++	return sum;
++}
++
++static void test_startup_garble(void)
++{
++	rx_agc_t s;
++	rx_agc_reset();
++	rx_agc_configure(1);
++	rx_agc_begin(&s, RX_AGC_AMBE, 90, 0);
++	settle(&s, 66, 60); // stale +21 dB caller estimate
++	rx_agc_end(&s);
++	rx_agc_begin(&s, RX_AGC_AMBE, 90, 0);
++	int16_t pcm[AUDIO_BLOCK_SAMPLES];
++	tone(pcm, 32767);
++	rx_agc_process(&s, pcm, false); // concealed garble must still be protected
++	printf("startup garble: energy %llu, target ceiling %llu\n",
++		(unsigned long long)energy(pcm), (unsigned long long)733 * 733 * AUDIO_BLOCK_SAMPLES);
++	fflush(stdout);
++	assert(energy(pcm) <= (uint64_t)733 * 733 * AUDIO_BLOCK_SAMPLES);
++}
++
++static void corrupt_block(int16_t *pcm, unsigned pattern);
++
++static void test_target_sweep(void)
++{
++	// Square-wave RMS amplitudes for every whole dB from -40 through -15 dBFS.
++	static const int amplitudes[] = { 328, 368, 413, 463, 519, 583, 654, 734, 823, 923, 1036, 1163, 1305,
++		1464, 1642, 1843, 2068, 2320, 2603, 2920, 3277, 3677, 4125, 4629, 5193, 5827 };
++	for (unsigned mode = 0; mode < RX_AGC_MODES; mode++) {
++		for (unsigned a = 0; a < sizeof amplitudes / sizeof amplitudes[0]; a++) {
++			for (unsigned history = 0; history < 5; history++) {
++				rx_agc_t s;
++				rx_agc_view_t v;
++				int16_t pcm[AUDIO_BLOCK_SAMPLES];
++				rx_agc_reset();
++				rx_agc_configure(1);
++				if (history && history < 4) {
++					rx_agc_begin(&s, (rx_agc_mode_t)mode, 100, 0);
++					settle(&s, history == 1 ? 66 : history == 2 ? 30000 : amplitudes[a], 60);
++					rx_agc_end(&s);
++				}
++				rx_agc_begin(&s, (rx_agc_mode_t)mode, history == 2 ? 101 : 100, 0);
++				assert(s.cached == (history == 1 || history == 3));
++				if (history == 4) {
++					for (unsigned block = 0; block < 30; block++) {
++						corrupt_block(pcm, 5);
++						rx_agc_process(&s, pcm, false);
++						assert(energy(pcm) <= (uint64_t)733 * 733 * AUDIO_BLOCK_SAMPLES);
++					}
++					assert(s.speech_blocks == 0 && s.input_power == 0);
++				}
++				for (unsigned block = 0; block < 15; block++) {
++					tone(pcm, amplitudes[a]);
++					rx_agc_process(&s, pcm, true);
++					assert(energy(pcm) <= (uint64_t)733 * 733 * AUDIO_BLOCK_SAMPLES);
++				}
++				assert(energy(pcm) >= (uint64_t)690 * 690 * AUDIO_BLOCK_SAMPLES);
++				int16_t gain = s.gain_q8;
++				for (unsigned block = 0; block < 100; block++) {
++					tone(pcm, amplitudes[a]);
++					rx_agc_process(&s, pcm, true);
++					assert(s.gain_q8 == gain); // constant talker level must not wander after acquisition
++					assert(energy(pcm) >= (uint64_t)690 * 690 * AUDIO_BLOCK_SAMPLES);
++					assert(energy(pcm) <= (uint64_t)778 * 778 * AUDIO_BLOCK_SAMPLES);
++				}
++				rx_agc_view((rx_agc_mode_t)mode, &v);
++				assert(v.input_dbfs >= (int)a - 41 && v.input_dbfs <= (int)a - 39);
++				assert(v.output_dbfs >= -34 && v.output_dbfs <= -32);
++			}
++		}
++	}
++	puts("target sweep: -40..-15 -> -33 dBFS within 300 ms; all five modes and five startup histories PASS");
++}
++
++static void corrupt_block(int16_t *pcm, unsigned pattern)
++{
++	uint32_t random = 1;
++	for (unsigned i = 0; i < AUDIO_BLOCK_SAMPLES; i++) {
++		random = random * 1664525u + 1013904223u;
++		switch (pattern) {
++		case 0: pcm[i] = i % 2 ? 32767 : -32768; break;
++		case 1: pcm[i] = 32767; break;
++		case 2: pcm[i] = -32768; break;
++		case 3: pcm[i] = i == 0 ? -32768 : 0; break;
++		case 4: pcm[i] = 0; break;
++		case 5: pcm[i] = (int16_t)((int32_t)(random >> 16) - 32768); break;
++		default: pcm[i] = i % 2 ? 32767 : 0; break;
++		}
++	}
++}
++
++static void test_corrupt_blocks(void)
++{
++	for (unsigned mode = 0; mode < RX_AGC_MODES; mode++) {
++		for (unsigned pattern = 0; pattern < 7; pattern++) {
++			for (unsigned learn = 0; learn < 2; learn++) {
++				rx_agc_t s;
++				int16_t pcm[AUDIO_BLOCK_SAMPLES];
++				rx_agc_reset();
++				rx_agc_configure(1);
++				rx_agc_begin(&s, (rx_agc_mode_t)mode, 200, 0);
++				settle(&s, 66, 60);
++				rx_agc_end(&s);
++				rx_agc_begin(&s, (rx_agc_mode_t)mode, 200, 0);
++				int16_t gain = s.gain_q8;
++				corrupt_block(pcm, pattern);
++				rx_agc_process(&s, pcm, learn != 0);
++				assert(energy(pcm) <= (uint64_t)733 * 733 * AUDIO_BLOCK_SAMPLES);
++				if (!learn)
++					assert(s.gain_q8 == gain && s.input_power == 0 && s.output_power == 0);
++				settle(&s, 66, 60);
++				corrupt_block(pcm, pattern);
++				rx_agc_process(&s, pcm, learn != 0);
++				assert(energy(pcm) <= (uint64_t)1466 * 1466 * AUDIO_BLOCK_SAMPLES);
++				for (unsigned i = 0; i < AUDIO_BLOCK_SAMPLES; i++)
++					assert(pcm[i] >= -29204 && pcm[i] <= 29204);
++			}
++		}
++	}
++	puts("corrupt blocks: rails, impulses, random data and concealment stay inside raw-RMS ceilings PASS");
++}
++
++static void test_guard_target_changes(void)
++{
++	rx_agc_t s;
++	int16_t pcm[AUDIO_BLOCK_SAMPLES], copy[AUDIO_BLOCK_SAMPLES];
++	rx_agc_reset();
++	rx_agc_configure(4);
++	rx_agc_begin(&s, RX_AGC_AMBE, 300, 0);
++	settle(&s, 66, 60);
++	rx_agc_configure(1);
++	corrupt_block(pcm, 0);
++	rx_agc_process(&s, pcm, false);
++	assert(energy(pcm) <= (uint64_t)1466 * 1466 * AUDIO_BLOCK_SAMPLES);
++	rx_agc_configure(1); // lowest target: -33, with sustain headroom
++	corrupt_block(pcm, 2);
++	rx_agc_process(&s, pcm, false);
++	assert(energy(pcm) <= (uint64_t)1466 * 1466 * AUDIO_BLOCK_SAMPLES);
++	rx_agc_configure(4); // highest target: -15
++	corrupt_block(pcm, 0);
++	rx_agc_process(&s, pcm, false);
++	assert(energy(pcm) <= (uint64_t)11654 * 11654 * AUDIO_BLOCK_SAMPLES);
++	rx_agc_configure(0);
++	corrupt_block(pcm, 5);
++	memcpy(copy, pcm, sizeof pcm);
++	rx_agc_process(&s, pcm, false);
++	assert(memcmp(copy, pcm, sizeof pcm) == 0);
++}
++
++int main(void)
++{
++	test_startup_garble();
++	test_ysf_modes_separate();
++	test_target_sweep();
++	test_corrupt_blocks();
++	test_guard_target_changes();
++	test_loud_after_quiet_start();
++	test_stale_boost();
++	test_syllable_average();
++	test_average_response();
++	rx_agc_t s;
++	rx_agc_view_t v;
++	int16_t pcm[AUDIO_BLOCK_SAMPLES], copy[AUDIO_BLOCK_SAMPLES];
++	rx_agc_reset();
++	{
++		static const int8_t table[RX_AGC_TARGETS] = { 0, -33, -27, -21, -15 };
++		for (unsigned c = 0; c < RX_AGC_TARGETS; c++)
++			assert(rx_agc_target((uint8_t)c) == table[c]);
++		assert(RX_AGC_TARGETS == 5u && rx_agc_target(5) == 0 && rx_agc_target(255) == 0);
++	}
++	rx_agc_begin(&s, RX_AGC_AMBE, 1, 0);
++	tone(pcm, 1000);
++	memcpy(copy, pcm, sizeof pcm);
++	rx_agc_process(&s, pcm, true);
++	assert(memcmp(copy, pcm, sizeof pcm) == 0); // Off is bit-exact, even at full scale
++	pcm[0] = -32768; pcm[1] = 32767;
++	memcpy(copy, pcm, sizeof pcm);
++	rx_agc_process(&s, pcm, true);
++	assert(memcmp(copy, pcm, sizeof pcm) == 0);
++
++	rx_agc_reset();
++	rx_agc_configure(2);
++	rx_agc_begin(&s, RX_AGC_AMBE, 1, 0);
++	settle(&s, 328, 15); // -40 dBFS to -27 dBFS within the acquisition window
++	assert(s.gain_q8 >= 12 * 256 && s.gain_q8 <= 14 * 256);
++	settle(&s, 328, 21);
++	rx_agc_view(RX_AGC_AMBE, &v);
++	assert(v.enabled && v.valid && !v.acquiring);
++	assert(v.input_dbfs == -40 && v.output_dbfs >= -28 && v.output_dbfs <= -26);
++	assert(s.gain_q8 >= 12 * 256 && s.gain_q8 <= 14 * 256);
++	int16_t gain = s.gain_q8;
++	memset(pcm, 0, sizeof pcm);
++	for (unsigned i = 0; i < 60; i++)
++		rx_agc_process(&s, pcm, true);
++	rx_agc_view(RX_AGC_AMBE, &v);
++	assert(s.gain_q8 == gain && !v.valid); // pauses never turn up the gain
++	tone(pcm, 12000);
++	rx_agc_process(&s, pcm, false);
++	assert(s.gain_q8 == gain); // concealment does not teach the controller
++	for (unsigned i = 0; i < AUDIO_BLOCK_SAMPLES; i++)
++		assert(pcm[i] >= -29204 && pcm[i] <= 29204);
++
++	rx_agc_end(&s);
++	rx_agc_begin(&s, RX_AGC_AMBE, 1, 0);
++	assert(s.cached && s.gain_q8 == gain);
++	rx_agc_begin(&s, RX_AGC_AMBE, 99, 0);
++	assert(!s.cached && s.gain_q8 == gain); // unknown uses the last stable input, per mode
++	rx_agc_configure(3); // -21: history survives target changes
++	rx_agc_begin(&s, RX_AGC_AMBE, 1, 0);
++	assert(s.cached && s.gain_q8 > gain);
++	rx_agc_configure(2);
++	rx_agc_begin(&s, RX_AGC_DSTAR, 1, 0);
++	assert(!s.cached && s.gain_q8 == 0); // IDs never collide across modes
++	rx_agc_begin(&s, RX_AGC_AMBE, 1, 123);
++	assert(!s.cached); // or known network scopes
++
++	rx_agc_reset();
++	rx_agc_configure(2);
++	for (unsigned id = 1; id <= 10; id++) {
++		rx_agc_begin(&s, RX_AGC_AMBE, id, 0);
++		settle(&s, 1000, 6);
++	}
++	rx_agc_begin(&s, RX_AGC_AMBE, 1, 0);
++	assert(s.cached);
++	settle(&s, 1000, 6); // refresh the oldest caller
++	rx_agc_begin(&s, RX_AGC_AMBE, 11, 0);
++	settle(&s, 1000, 6);
++	rx_agc_begin(&s, RX_AGC_AMBE, 2, 0);
++	assert(!s.cached);
++	rx_agc_begin(&s, RX_AGC_AMBE, 1, 0);
++	assert(s.cached);
++
++	rx_agc_begin(&s, RX_AGC_AMBE, 0, 0);
++	settle(&s, 2000, 6);
++	gain = s.gain_q8;
++	rx_agc_identify(&s, 42, 7);
++	assert(s.gain_q8 == gain);
++	settle(&s, 2000, 6);
++	rx_agc_begin(&s, RX_AGC_AMBE, 42, 7);
++	assert(s.cached);
++
++	// Abrupt full-scale speech is bounded even with a large remembered boost; no signed overflow.
++	rx_agc_begin(&s, RX_AGC_AMBE, 90, 0);
++	settle(&s, 66, 40);
++	assert(s.gain_q8 <= 24 * 256);
++	for (unsigned i = 0; i < AUDIO_BLOCK_SAMPLES; i++)
++		pcm[i] = i % 2 ? 32767 : -32768;
++	rx_agc_process(&s, pcm, true);
++	for (unsigned i = 0; i < AUDIO_BLOCK_SAMPLES; i++)
++		assert(pcm[i] >= -29204 && pcm[i] <= 29204);
++	settle(&s, 30000, 3000); // sustained talker changes now move gently, about 1 dB/second
++	rx_agc_view(RX_AGC_AMBE, &v);
++	assert(v.output_dbfs >= -26 && v.output_dbfs <= -24); // the -24 dB gain limit stops this -1 dBFS input short of -27
++	// Enabling during a live bypassed call uses the input level, not a target-relative attenuation.
++	rx_agc_configure(0);
++	settle(&s, 328, 1200);
++	rx_agc_configure(2);
++	assert(s.input_q8 >= -41 * 256 && s.input_q8 <= -39 * 256);
++	settle(&s, 328, 1);
++	assert(s.gain_q8 >= 12 * 256 && s.gain_q8 <= 14 * 256);
++	settle(&s, 328, 299); // the displayed output average catches up to the new gain
++	rx_agc_view(RX_AGC_AMBE, &v);
++	assert(v.output_dbfs >= -28 && v.output_dbfs <= -26);
++	// Bypass takes effect on the next block, including after a target change or malformed setting.
++	rx_agc_configure(255);
++	tone(pcm, 1000); memcpy(copy, pcm, sizeof pcm);
++	rx_agc_process(&s, pcm, true);
++	assert(memcmp(copy, pcm, sizeof pcm) == 0);
++	puts("rxAgcTest: PASS");
++	return 0;
++}
 diff --git a/tests/host/settingsTest.c b/tests/host/settingsTest.c
-index 74cba607b48ab342fea86fe698cb3e0389290672..0f0acf95ed4ad1ab102021199ecff9e21e1f7a6c 100644
+index bd70a24205b99e96ffa7abf68601b3631666d016..b1799e3066b3d95e699e8dddcafb72555856bff9 100644
 --- a/tests/host/settingsTest.c
 +++ b/tests/host/settingsTest.c
-@@ -1037,7 +1037,7 @@ static void test_settings_layout(void)
+@@ -1061,7 +1061,7 @@ static void test_settings_layout(void)
  		{ offsetof(settings_t, bt_flags), 407 },
  		{ offsetof(settings_t, aes_mi_res), 408 },
  	};
@@ -15811,7 +17149,7 @@ index 76c10af016bd56bb65b2ab7a06050466783d57e9..eccbb5c600ff2b6fd587466ef6f1626e
  bool ui_app_power_off_due(void) { return false; }
  void input_inject_wake(void) { }
 diff --git a/tests/host/uiFlowTest.c b/tests/host/uiFlowTest.c
-index 228c573abc296801c7abc93e16d11a2989d8475f..e41fec5617cc330b17de0613bb9558c1bc708615 100644
+index ca20e30da5f41f8aeac787655e3a4ba91086077e..f52188601528a1dccf0a803a381fc7232cb33358 100644
 --- a/tests/host/uiFlowTest.c
 +++ b/tests/host/uiFlowTest.c
 @@ -59,6 +59,62 @@ typedef struct {
@@ -15877,7 +17215,7 @@ index 228c573abc296801c7abc93e16d11a2989d8475f..e41fec5617cc330b17de0613bb9558c1
  static const flow_t flows[] = {
  #if CONFIG_SATELLITE_TLE
  	{ "Satellite asks to load TLEs when the store is empty", "satempty", "ok 6 9",
-@@ -2854,6 +2910,15 @@ static int check_satellite_path_endpoint_colors(void)
+@@ -2909,6 +2965,15 @@ static int check_satellite_path_endpoint_colors(void)
  
  int main(void)
  {
@@ -15893,7 +17231,7 @@ index 228c573abc296801c7abc93e16d11a2989d8475f..e41fec5617cc330b17de0613bb9558c1
  	if (check_name_is_id() != 0)
  		return 1;
  #if CONFIG_SATELLITE_TLE
-@@ -2938,4 +3003,5 @@ int main(void)
+@@ -2994,4 +3059,5 @@ int main(void)
  
  	printf(fails ? "# FAILED uiFlowTest: %d\n" : "# PASSED uiFlowTest\n", fails);
  	return fails != 0;

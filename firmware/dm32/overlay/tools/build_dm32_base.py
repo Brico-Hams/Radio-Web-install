@@ -17,16 +17,16 @@ from install_radiofoundry_sstv import install as install_sstv
 from install_radiofoundry_psk31 import install as install_psk31
 
 BASES = {
-    "radiofoundry": {"url": "https://github.com/radiofoundry/radiofoundry.git", "tag": "main 2026-12-23",
-                     "rev": "d138b46b878d4f2bd1fd4f66f4886e879d0342af", "licences": ("LICENSE",),
+    "radiofoundry": {"url": "https://github.com/radiofoundry/radiofoundry.git", "tag": "main 2026-12-25",
+                     "rev": "57ce7c3cdff043ad34d36110454188c6f544bb9e", "licences": ("LICENSE",),
                      "modes": ("P25", "NXDN", "YSF", "APRS_RX", "SATELLITE_TLE")},
     "m17forge": {"url": "https://github.com/pyopower/M17Forge.git", "tag": "v26.12.19",
                  "rev": "b4ebc3228ea414c1a87215f668e35ab8240c4029", "licences": ("COPYING", "LICENSE"),
                  "modes": ("M17", "P25", "NXDN", "DPMR", "YSF", "APRS_RX", "SATELLITE_TLE")},
     # RadioFoundry's tree, YSF and menus, plus M17 (Codec 2) and dPMR from M17Forge v26.12.19; the network services
     # are off to fit the flash. GPL-3.0-or-later as a whole (M17Forge), Codec 2 LGPL-2.1
-    "radiofoundry-m17": {"url": "https://github.com/radiofoundry/radiofoundry.git", "tag": "main 2026-12-23 + M17Forge v26.12.19",
-                         "rev": "d138b46b878d4f2bd1fd4f66f4886e879d0342af", "licences": ("COPYING", "LICENSE"),
+    "radiofoundry-m17": {"url": "https://github.com/radiofoundry/radiofoundry.git", "tag": "main 2026-12-25 + M17Forge v26.12.19 (voice leveling v26.12.23)",
+                         "rev": "57ce7c3cdff043ad34d36110454188c6f544bb9e", "licences": ("COPYING", "LICENSE"),
                          "patch": "m17forge-port/m17-dpmr-on-radiofoundry.patch",
                          "codec2": ("https://github.com/pyopower/codec2-rforge.git",
                                     "84337943241cd8fa42808a2179d53017128a0d8c"),
