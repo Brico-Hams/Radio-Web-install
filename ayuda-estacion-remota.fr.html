@@ -180,6 +180,8 @@ npm run build:station</code></pre>
 <li><strong>CW.</strong> Le texte passe par le manipulateur de la radio (<code>KS</code> et <code>KY</code>), radio en CW. Cela marche avec le réglage « KY TS480 » activé ou non : l&#39;agent le détecte et utilise le bon format.</li>
 <li><strong>FT8 et WSPR sans câble audio.</strong> En mode DATA, le QMX produit les tonalités par CAT. Le FT4 a besoin d&#39;une sortie audio, car ses tonalités sont trop courtes. Le preflight passe lui-même en CW ou en DATA pour chaque essai et revient au mode précédent à la fin. Le QMX n&#39;indique pas la puissance réglée, la station compte donc la puissance nominale : la limite du preflight et celle de l&#39;opérateur doivent être égales ou supérieures.</li>
 <li><strong>Coupure de sécurité.</strong> En émission, l&#39;agent active le délai CAT de la radio : si le PC ou l&#39;USB ne répond plus, le QMX repasse seul en réception après 5 secondes. Il faut le firmware 1_02_006 ou plus récent.</li>
+<li><strong>Voix par USB.</strong> Dans le menu de la radio, <strong>SSB → Input</strong> doit être sur <strong>Auto</strong> ou <strong>USB</strong>. Avec « Ext. mic », la radio émet le micro et ignore le son du PC.</li>
+<li><strong>Blocage ROS.</strong> Si le QMX mesure un ROS supérieur à sa limite, il se bloque et ne donne plus de puissance. Tant que cela dure, la station n&#39;émet pas et l&#39;indique. Vérifie l&#39;antenne ou la charge et lève le blocage sur la radio : éteins-la et rallume-la, ou entre dans son menu puis sors-en.</li>
 </ul>
 <p>Avec toutes les radios :</p>
 <ul>

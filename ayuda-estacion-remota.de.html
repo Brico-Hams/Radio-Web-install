@@ -180,6 +180,8 @@ npm run build:station</code></pre>
 <li><strong>CW.</strong> Der Text geht über den Keyer des Geräts (<code>KS</code> und <code>KY</code>), das Gerät steht dabei auf CW. Das klappt mit der Einstellung „KY TS480“ ein oder aus: Der Agent erkennt sie und nutzt das passende Format.</li>
 <li><strong>FT8 und WSPR ohne Audiokabel.</strong> In DATA erzeugt der QMX die Töne über CAT. FT4 braucht einen Audioausgang, weil seine Töne zu kurz sind. Der Preflight schaltet für jeden Test selbst auf CW oder DATA und kehrt am Ende zum vorherigen Modus zurück. Das QMX meldet die eingestellte Leistung nicht, deshalb zählt die Station die Nennleistung: Die Grenze des Preflights und die des Operators müssen gleich oder höher sein.</li>
 <li><strong>Sicherheitsabschaltung.</strong> Beim Senden schaltet der Agent die CAT-Zeitüberwachung des Geräts ein: Antworten PC oder USB nicht mehr, geht der QMX nach 5 Sekunden von selbst auf Empfang. Nötig ist Firmware 1_02_006 oder neuer.</li>
+<li><strong>Sprache über USB.</strong> Im Menü des Geräts muss <strong>SSB → Input</strong> auf <strong>Auto</strong> oder <strong>USB</strong> stehen. Bei „Ext. mic“ sendet das Gerät das Mikrofon und ignoriert den Ton vom PC.</li>
+<li><strong>SWR-Sperre.</strong> Misst der QMX ein SWR über seinem Grenzwert, sperrt er sich und gibt keine Leistung ab. Solange das so ist, sendet die Station nicht und meldet es. Prüfe die Antenne oder die Kunstantenne und hebe die Sperre am Gerät auf: aus- und einschalten oder das Menü öffnen und wieder verlassen.</li>
 </ul>
 <p>Mit jedem Funkgerät:</p>
 <ul>

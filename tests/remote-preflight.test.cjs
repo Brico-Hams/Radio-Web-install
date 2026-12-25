@@ -169,3 +169,15 @@ test("a radio that has an SWR meter must give at least one reading; without one 
   assert.equal(pf.evaluateTxSamples([{ powerW: 5, swr: 1, alc: null }], limits, { swrMeter: true, final: true }).status, "ok");
   assert.equal(pf.evaluateTxSamples([{ powerW: 5, swr: null, alc: null }], limits, { swrMeter: false, final: true }).status, "ok");
 });
+
+test("a transmission whose meter stays at 0 W does not pass; without a meter it does, and CW has gaps", async () => {
+  const run = async (mode, powerW) => {
+    const io = fakeIo({ async transmit(_, { onSample }) { onSample({ powerW, swr: 1.1, alc: null }); return { keyed: true, released: true, rxConfirmedMs: 100 }; } });
+    return (await pf.runPreflight(io, { ...RUN, modes: [mode] })).steps.find(step => step.id === `tx-${mode}`);
+  };
+  const silent = await run("voice", 0);
+  assert.equal(silent.status, "fail");
+  assert.match(silent.reason, /0 W/);
+  assert.equal((await run("voice", null)).status, "ok");
+  assert.equal((await run("cw", 0)).status, "ok");
+});

@@ -49,7 +49,7 @@ function fakeRadio() {
       case "LC": return "LC A 14.074.000 DI  12:34 S7      ;";
       case "TB": { const text = radio.tb.shift() ?? ""; return `TB${radio.pending}${pad(text.length, 2)}${text};`; }
       case "SA": return "SA12;";
-      case "SR": return "SR0;";
+      case "SR": return `SR${radio.locked ? 1 : 0};`;
       case "GP": return "GP+40.416775-003.703790+20261225113000;";
       case "TM": return value ? null : "TM113000;";
       case "RT": if (value) { radio.rt = Number(value); return null; } return `RT${radio.rt};`;
@@ -294,6 +294,19 @@ test("QMX key-down: the radio's own timeout is always on and a retune on its way
     // Hamlib has no levels for this radio, so none is offered as a front-panel setting that could not be read.
     assert.deepEqual((await call("GET /api/settings", {})).body.settings.filter(item => item.id.startsWith("hl:")), []);
   }, { txRanges: [{ startHz: 14_000_000, endHz: 14_350_000 }] });
+});
+
+test("a QMX locked by its own SWR protection is never keyed, and the lock is not cleared from here", { timeout: 60_000 }, async () => {
+  const radio = Object.assign(fakeRadio(), { locked: true });
+  await withAgent(simulatedRigctld, radio, async ({ key }) => {
+    const refused = await key();
+    assert.equal(refused.status, 409);
+    assert.match(refused.body.error, /bloqueado por ROE/);
+    assert.deepEqual(radio.keyedAt, []);
+    assert.deepEqual(radio.log.filter(line => /^SR./.test(line)), []);
+    radio.locked = false;
+    assert.equal((await key()).status, 200);
+  });
 });
 
 test("one refused SWR read does not end the SWR protection of the QMX", { timeout: 60_000 }, async () => {

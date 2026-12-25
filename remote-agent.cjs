@@ -989,6 +989,7 @@ function createRemoteAgent(options = {}) {
     }
   }
 
+  const QMX_LOCKED = "La radio se ha bloqueado por ROE alta. Revisa la antena o la carga y quita el bloqueo en la propia radio: apágala y enciéndela.";
   async function startCw(command, ticket) {
     if (!cwGuard.enabled) return { status: 403, body: { error: "El CW remoto esta desactivado (accion explicita del operador)." } };
     const radio = options.radio;
@@ -996,7 +997,10 @@ function createRemoteAgent(options = {}) {
     let style = null;
     // Asked before the checks below, so nothing can change between them and the first keyer command.
     if (isQmx) {
-      try { style = await client.keyerStyle(); } catch (error) { return { status: 502, body: { error: `rigctld: ${error.message}` } }; }
+      try {
+        if (await client.swrLocked()) return { status: 409, body: { error: QMX_LOCKED } };
+        style = await client.keyerStyle();
+      } catch (error) { return { status: 502, body: { error: `rigctld: ${error.message}` } }; }
       if (cwStops !== stops) return { status: 409, body: { error: "Envío de CW cancelado." } };
       if (inPersonTx()) return { status: 409, body: { error: "La radio se está usando en persona." } };
     }
@@ -2288,6 +2292,7 @@ function createRemoteAgent(options = {}) {
             if (cwGuard.active()) await cwHalt();
             if (isQmx) {
               qmxKeying = true;
+              if (await client.swrLocked()) return { status: 409, body: { error: QMX_LOCKED } };
               if (qmxLib.hasWatchdog(rig.firmware)) { qmxGuarded = true; await client.watchdog(true); }
               else log("QMX sin límite de transmisión propio: firmware antiguo o sin leer.");
               // The radio may have been retuned or keyed in person during those commands.

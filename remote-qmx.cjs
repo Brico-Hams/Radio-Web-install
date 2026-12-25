@@ -69,6 +69,9 @@ class QmxClient extends RigctldClient {
   // Menu answers repeat only the command name (MM0|0? -> MM54;), so nothing more can be compared.
   replyHead(cmd) { return /^M[ML]/.test(cmd) ? cmd.slice(0, 2) : cmd; }
 
+  // SR1: the radio locked its own transmitter after a high SWR. It still takes TX; but gives no power. Never cleared from here.
+  async swrLocked() { return (await this.askOptional("SR")) === "1"; }
+
   async getSplit() {
     const answer = await this.askOptional("SP");
     // Like any other model without the reading: a refused SP must not stop the rest of the poll.

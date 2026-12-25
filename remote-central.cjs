@@ -1449,12 +1449,19 @@ function createCentral(options = {}) {
           forwardUplink({ clientId, radioId }, frame);
           sent += 1;
         }, 20) : null;
+        let cut = false;
         const keyed = await hold({
           maxMs: mode === "voice" ? preflight.LIMITS.voiceMs : preflight.LIMITS.cwMs, signal, onSample, heartbeat,
-          until: (sawTx, now) => (mode === "voice" ? sent >= (tone?.length ?? 0) : sawTx && !now)
+          until: (sawTx, now) => {
+            const ended = sawTx && !now;
+            if (mode !== "voice") return ended;
+            const sentAll = sent >= tone.length;
+            cut = ended && !sentAll;
+            return ended || sentAll;
+          }
         });
         if (pump) clearInterval(pump);
-        return { keyed, ...(await confirmAfter(monotonic())) };
+        return { keyed, cut, ...(await confirmAfter(monotonic())) };
       },
       async restore(previous) {
         runState.step = "restore";

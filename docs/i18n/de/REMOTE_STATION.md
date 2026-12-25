@@ -463,6 +463,8 @@ Ein Teil dieses Codes stammt aus [QMX Manager](https://qmx-manager.com/) (netVD,
 - **CW.** Der Text geht über den Keyer des Geräts (`KS` und `KY`), das Gerät steht dabei auf CW. Das klappt mit der Einstellung „KY TS480“ ein oder aus: Der Agent erkennt sie und nutzt das passende Format.
 - **FT8 und WSPR ohne Audiokabel.** In DATA erzeugt der QMX die Töne über CAT. FT4 braucht einen Audioausgang, weil seine Töne zu kurz sind. Der Preflight schaltet für jeden Test selbst auf CW oder DATA und kehrt am Ende zum vorherigen Modus zurück. Das QMX meldet die eingestellte Leistung nicht, deshalb zählt die Station die Nennleistung: Die Grenze des Preflights und die des Operators müssen gleich oder höher sein.
 - **Sicherheitsabschaltung.** Beim Senden schaltet der Agent die CAT-Zeitüberwachung des Geräts ein: Antworten PC oder USB nicht mehr, geht der QMX nach 5 Sekunden von selbst auf Empfang. Nötig ist Firmware 1_02_006 oder neuer.
+- **Sprache über USB.** Im Menü des Geräts muss **SSB → Input** auf **Auto** oder **USB** stehen. Bei „Ext. mic“ sendet das Gerät das Mikrofon und ignoriert den Ton vom PC.
+- **SWR-Sperre.** Misst der QMX ein SWR über seinem Grenzwert, sperrt er sich und gibt keine Leistung ab. Solange das so ist, sendet die Station nicht und meldet es. Prüfe die Antenne oder die Kunstantenne und hebe die Sperre am Gerät auf: aus- und einschalten oder das Menü öffnen und wieder verlassen.
 
 Mit jedem Funkgerät:
 

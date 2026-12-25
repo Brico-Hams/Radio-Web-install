@@ -464,6 +464,8 @@ Une partie de ce code vient de [QMX Manager](https://qmx-manager.com/) (netVD, H
 - **CW.** Le texte passe par le manipulateur de la radio (`KS` et `KY`), radio en CW. Cela marche avec le réglage « KY TS480 » activé ou non : l'agent le détecte et utilise le bon format.
 - **FT8 et WSPR sans câble audio.** En mode DATA, le QMX produit les tonalités par CAT. Le FT4 a besoin d'une sortie audio, car ses tonalités sont trop courtes. Le preflight passe lui-même en CW ou en DATA pour chaque essai et revient au mode précédent à la fin. Le QMX n'indique pas la puissance réglée, la station compte donc la puissance nominale : la limite du preflight et celle de l'opérateur doivent être égales ou supérieures.
 - **Coupure de sécurité.** En émission, l'agent active le délai CAT de la radio : si le PC ou l'USB ne répond plus, le QMX repasse seul en réception après 5 secondes. Il faut le firmware 1_02_006 ou plus récent.
+- **Voix par USB.** Dans le menu de la radio, **SSB → Input** doit être sur **Auto** ou **USB**. Avec « Ext. mic », la radio émet le micro et ignore le son du PC.
+- **Blocage ROS.** Si le QMX mesure un ROS supérieur à sa limite, il se bloque et ne donne plus de puissance. Tant que cela dure, la station n'émet pas et l'indique. Vérifie l'antenne ou la charge et lève le blocage sur la radio : éteins-la et rallume-la, ou entre dans son menu puis sors-en.
 
 Avec toutes les radios :
 

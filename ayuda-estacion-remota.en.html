@@ -180,6 +180,8 @@ npm run build:station</code></pre>
 <li><strong>CW.</strong> The text goes out through the radio&#39;s keyer (<code>KS</code> and <code>KY</code>), with the radio in CW. It works with the &quot;KY TS480&quot; setting on or off: the agent detects it and uses the right format.</li>
 <li><strong>FT8 and WSPR without an audio cable.</strong> In DATA mode the QMX makes the tones over CAT. FT4 needs an audio output, because its tones are too short. The preflight switches to CW or DATA for each test by itself and returns to the previous mode at the end. The QMX does not report its power setting, so the station counts the rated power: the limit of the preflight and of the operator must be equal or higher.</li>
 <li><strong>Safety cut-off.</strong> While transmitting, the agent turns on the radio&#39;s CAT timeout: if the PC or the USB link stops answering, the QMX goes back to receive by itself after 5 seconds. It needs firmware 1_02_006 or later.</li>
+<li><strong>Voice over USB.</strong> In the radio&#39;s menu, <strong>SSB → Input</strong> must be <strong>Auto</strong> or <strong>USB</strong>. With &quot;Ext. mic&quot; the radio transmits the microphone and ignores the PC&#39;s sound.</li>
+<li><strong>SWR lock.</strong> If the QMX measures an SWR above its limit, it locks itself and gives no power. While it lasts, the station does not transmit and says so. Check the antenna or the load and clear the lock on the radio: switch it off and on, or enter its menu and leave it.</li>
 </ul>
 <p>With any radio:</p>
 <ul>
