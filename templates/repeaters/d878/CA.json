@@ -6757,21 +6757,6 @@
     },
     {
       "name": "VE5RJM",
-      "rx": "146.58000",
-      "tx": "146.58000",
-      "mode": "FM",
-      "colorCode": 0,
-      "timeslot": 1,
-      "talkgroup": 0,
-      "bandwidth": "pending",
-      "broadcastOnly": false,
-      "rxOnly": true,
-      "source": "https://hearham.com/repeaters/18601",
-      "zone": "Saskatchewan",
-      "notes": "RX only; nominal TX and published tone are reference information, not enabled. Verify local activity, restrictions and licence."
-    },
-    {
-      "name": "VE5RJM",
       "rx": "445.57500",
       "tx": "440.57500",
       "mode": "FM",
