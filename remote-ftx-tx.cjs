@@ -55,14 +55,15 @@ function nextSlotStart(nowMs, mode, slot) {
   return index * slotMs;
 }
 
-// One transmission's PCM (12 kHz mono s16le): the waveform preceded by the nominal start offset of silence.
-function renderPcm(mode, message, audioHz) {
+// One transmission's PCM (12 kHz mono s16le): the waveform preceded by the nominal start offset of silence. The waveform peaks
+// at half scale, which leaves headroom for an SSB transmitter; `gain` changes that.
+function renderPcm(mode, message, audioHz, gain = 1) {
   const wave = encode(mode, message, audioHz);
   if (wave.length > TX_MODES[mode].maxSamples) throw new RangeError("Waveform longer than the mode allows");
   const leadMs = leadMsOf(mode);
   const lead = Math.round((SAMPLE_RATE * leadMs) / 1000);
   const pcm = Buffer.alloc((lead + wave.length) * 2);
-  for (let i = 0; i < wave.length; i += 1) pcm.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(wave[i] * 32767))), (lead + i) * 2);
+  for (let i = 0; i < wave.length; i += 1) pcm.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(wave[i] * gain * 32767))), (lead + i) * 2);
   return { pcm, lead: lead * 2, samples: wave.length, durationMs: leadMs + (wave.length * 1000) / SAMPLE_RATE + TAIL_MS };
 }
 

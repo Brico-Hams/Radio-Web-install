@@ -117,7 +117,7 @@ async function runPreflight(io, run, { signal } = {}) {
       if (!reason && !result.keyed) reason = result.error ? `TX rechazada: ${result.error}` : "La radio no entró en TX.";
       if (!reason && result.swrTrip) reason = "La protección de la estación cortó la transmisión por ROE alta.";
       // A radio that is keyed but gives nothing (its own SWR lock, a microphone chosen as the source) has not passed. CW has gaps.
-      if (!reason && mode !== "cw" && verdict.maxPowerW === 0) reason = `La radio no entregó potencia (0 W). ${mode === "voice" ? "Comprueba que use el sonido del USB y no el micrófono, y que no esté bloqueada por ROE." : "Comprueba que no esté bloqueada por ROE."}`;
+      if (!reason && mode !== "cw" && verdict.maxPowerW === 0) reason = `La radio no entregó potencia (0 W). ${mode === "voice" ? "Comprueba que use el sonido del USB y no el micrófono, y que no esté bloqueada por ROE." : "Comprueba que no esté bloqueada por ROE y que su tarjeta de sonido no esté silenciada ni con el volumen bajo en el PC."}`;
       if (!reason && result.cut) reason = "La transmisión terminó antes de tiempo.";
       if (!reason && !result.released) reason = "El PTT no se soltó.";
       if (!reason && !(result.rxConfirmedMs <= LIMITS.rxConfirmMs)) reason = "RX no confirmada en 2 s.";

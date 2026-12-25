@@ -351,6 +351,28 @@ test("cutting a tone transmission stops the tones, and FT4 needs an audio output
   });
 });
 
+test("FT4 reaches the QMX above the 80 % level its digital mode needs, and other modes keep the normal level", { timeout: 60_000 }, async () => {
+  const radio = fakeRadio();
+  const sent = [];
+  const audio = { platform: "linux", input: "", output: "qmx", createPcmSink: () => ({ write: data => sent.push(Buffer.from(data)), end() {} }) };
+  const peak = () => { const all = Buffer.concat(sent.splice(0)); let max = 0; for (let i = 0; i < all.length; i += 2) max = Math.max(max, Math.abs(all.readInt16LE(i))); return max / 32767; };
+  await withAgent(simulatedRigctld, radio, async ({ key, command, state, deliver }) => {
+    const send = async () => {
+      assert.equal((await key()).status, 200);
+      deliver({ type: "tx-ftx", radioId: "main", mode: "FT4", message: "CQ EA5XXX IM98", slot: "even", audioHz: 2900 });
+      await waitFor(() => sent.length === 2, 5000);
+      assert.equal((await command({ cmd: "ptt", value: false })).status, 200);
+      return peak();
+    };
+    const digital = await send();
+    assert.ok(digital > 0.9 && digital < 0.99, String(digital));
+    await command({ cmd: "mode", value: "USB" });
+    await waitFor(async () => (await state()).mode === "USB");
+    const usb = await send();
+    assert.ok(usb > 0.45 && usb < 0.55, String(usb));
+  }, { audio });
+});
+
 test("only the listed command shapes reach the radio, and only receive ones skip the transmit gate", () => {
   for (const raw of ["MD6", "TA1502.34", "TA0", "RX", "TM123456", "RU250", "QB1", "LC", "GP"]) assert.match(raw, qmx.RAW_MATCHER);
   for (const raw of ["KYA", "TX", "TQ1", "MD8", "MD4", "SR0", "PS0", "UI", "KY A", "MU", "Q91", "TA99999", "QC0", "MD6;TX"]) assert.doesNotMatch(raw, qmx.RAW_MATCHER);

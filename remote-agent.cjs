@@ -854,7 +854,9 @@ function createRemoteAgent(options = {}) {
       const plan = isQmx && rig.mode === "PKTUSB" ? ftxTxLib.toneSchedule(request.mode, request.message, request.audioHz) : null;
       if (plan) { ftxTones(plan); return; }
       if (!audio.tx || typeof audio.txPcm !== "function") { pttOff("sin salida de audio para TX"); return; }
-      rendered = ftxTxLib.renderPcm(request.mode, request.message, request.audioHz);
+      // The QMX in its digital mode measures the tone and makes its own signal: sound under 80 % of full scale ("Rise threshold")
+      // gives no power at all, and more of it does not overdrive anything.
+      rendered = ftxTxLib.renderPcm(request.mode, request.message, request.audioHz, isQmx && rig.mode === "PKTUSB" ? 1.9 : 1);
     } catch { pttOff("mensaje FT8 no válido"); return; }
     ftxTx.active = true;
     const lead = rendered.pcm.subarray(0, rendered.lead);
