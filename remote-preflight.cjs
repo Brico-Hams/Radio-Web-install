@@ -110,6 +110,9 @@ async function runPreflight(io, run, { signal } = {}) {
       });
       const verdict = evaluateTxSamples(samples, run, { swrMeter: identity.swrMeter === true, final: result.keyed === true });
       const values = { maxPowerW: verdict.maxPowerW, maxSwr: verdict.maxSwr, maxAlc: verdict.maxAlc, rxConfirmedMs: result.rxConfirmedMs ?? null };
+      // W/SWR of every sample (one each 500 ms): an SWR read with 0 W says nothing about the antenna.
+      const trace = samples.filter(sample => sample.powerW !== null || sample.swr !== null).slice(0, 40).map(sample => `${sample.powerW ?? "-"}/${sample.swr ?? "-"}`).join(" ");
+      if (trace) values.trace = trace;
       let reason = verdict.reason;
       if (!reason && !result.keyed) reason = result.error ? `TX rechazada: ${result.error}` : "La radio no entró en TX.";
       if (!reason && result.swrTrip) reason = "La protección de la estación cortó la transmisión por ROE alta.";

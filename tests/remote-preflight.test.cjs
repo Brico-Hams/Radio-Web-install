@@ -178,6 +178,7 @@ test("a transmission whose meter stays at 0 W does not pass; without a meter it 
   };
   const silent = await run("voice", 0);
   assert.equal(silent.status, "fail");
+  assert.equal(silent.values.trace, "0/1.1");
   assert.match(silent.reason, /0 W/);
   assert.equal((await run("voice", null)).status, "ok");
   assert.equal((await run("cw", 0)).status, "ok");
