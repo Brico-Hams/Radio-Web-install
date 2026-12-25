@@ -1413,7 +1413,7 @@
         if (profile === SDR_PROFILE) endpoint = SDR_ENDPOINT;
         if (!/^[A-Za-z0-9_-]{1,64}$/.test(radioId)) throw new Error(ERRORS.RADIO_INVALID);
         if (!profile || !endpoint) throw new Error("Selecciona el modelo e indica el puerto CAT.");
-        await api("POST", "/api/admin/radio-config", {
+        const saved = await api("POST", "/api/admin/radio-config", {
           stationId: $("radio-station").value, radioId, profile, transport, endpoint,
           ...(transport === "usb" && baud !== undefined ? { baud } : {}),
           audioInput: profile === SDR_PROFILE ? "" : $("radio-audio").value.trim(),
@@ -1425,7 +1425,7 @@
         });
         await refresh();
         openRadio(radioId);
-        status("Radio guardada. Reinicia el agente para aplicar la conexión.");
+        status(saved.changed === false ? "Sin cambios: la conexión ya estaba guardada así y la TX queda como estaba." : "Radio guardada. Reinicia el agente para aplicar la conexión.");
       }).finally(() => {
         savingRadio = false;
         renderRadioTransport();

@@ -9,6 +9,7 @@ const os = require("node:os");
 const path = require("node:path");
 const childProcess = require("node:child_process");
 const { once } = require("node:events");
+const { isDeepStrictEqual } = require("node:util");
 const { loadCatalog, findRotor, rotorMotionAllowed, loadRotorProfiles, catAllowList, TUNER_KINDS } = require("./remote-catalog.cjs");
 const { findStationRadio, adminProfiles } = require("./remote-hamlib-inventory.cjs");
 const { writeAtomic } = require("./remote-files.cjs");
@@ -896,6 +897,8 @@ function createController(options = {}) {
       // A disk failure leaves an editable entry with no permissions and the previous runnable configuration intact.
       register();
       writeStationConfig(configDir, config);
+      const plain = value => JSON.parse(JSON.stringify(value ?? null));
+      return { changed: !isDeepStrictEqual(plain(saved), plain(config.radios.find(value => value.id === entry.id))) };
     },
     status() {
       let config = null;

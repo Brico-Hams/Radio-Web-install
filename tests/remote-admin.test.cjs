@@ -721,10 +721,29 @@ test("remote CW is a separate choice of each activation, only for a radio that c
   assert.equal(store.radioTx(stationId, "main").cw, true);
   const listed = (await send("GET", TX_ROUTE)).json.radios[0];
   assert.deepEqual([listed.cwSupported, listed.tx.cw], [true, true]);
-  assert.equal((await send("POST", TX_ROUTE, body)).status, 200);
+  // The panel leaves the choice out while it cannot show it (station stopped): what was saved stays.
+  assert.equal((await send("POST", TX_ROUTE, { ...body, ratedPowerW: 6 })).status, 200);
+  assert.deepEqual([store.radioTx(stationId, "main").ratedPowerW, store.radioTx(stationId, "main").cw], [6, true]);
+  assert.equal((await send("POST", TX_ROUTE, { ...body, cw: false })).status, 200);
   assert.equal(Object.hasOwn(store.radioTx(stationId, "main"), "cw"), false);
   can.value = false;
   assert.equal((await send("POST", TX_ROUTE, { ...body, cw: true })).json.code, "TX_INVALID");
+});
+
+test("saving a connection without changes keeps TX on; a real change switches it off", async t => {
+  const result = { value: { changed: false } };
+  const { send, store, stationId } = await txPage(t, { configureAdminRadio: () => result.value });
+  const save = () => send("POST", "/api/admin/radio-config", { stationId, radioId: "main", endpoint: "COM7" });
+  const enable = () => send("POST", TX_ROUTE, { stationId, radioId: "main", enabled: true, ratedPowerW: 5, confirmations: { tot: true, interlock: false, noForwarding: true } });
+  await enable();
+  assert.deepEqual((await save()).json, { ok: true, changed: false, restartRequired: false });
+  assert.equal(store.radioTx(stationId, "main").enabled, true);
+  for (const value of [{ changed: true }, undefined]) {
+    await enable();
+    result.value = value;
+    assert.deepEqual((await save()).json, { ok: true, changed: true, restartRequired: true });
+    assert.equal(store.radioTx(stationId, "main").enabled, false, "anything but a certain no-change");
+  }
 });
 
 test("a grouped radio needs the interlock confirmation, and disabling switches TX off for the admin", async t => {

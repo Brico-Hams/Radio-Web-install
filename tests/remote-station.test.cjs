@@ -581,7 +581,8 @@ test("administrator saves serial and bridged radios and edits an existing regist
   assert.equal(config.radios[2].external, "192.168.3.8:4532");
   assert.equal(config.radios[2].audioInput, "USB Audio CODEC");
   assert.deepEqual(controller.adminRadioConfig().connections, config.radios);
-  controller.configureAdminRadio({ ...qmx, endpoint: "COM6" }, () => {});
+  assert.deepEqual(controller.configureAdminRadio({ ...qmx, endpoint: "COM6" }, () => {}), { changed: true });
+  assert.deepEqual(controller.configureAdminRadio({ ...qmx, endpoint: "COM6" }, () => {}), { changed: false }, "the same connection again");
   assert.equal(station.loadStationConfig(dir, catalog).radios[1].path, "COM6");
   assert.throws(() => controller.configureAdminRadio({ ...qmx, endpoint: "COM9" }, () => {
     throw Error("cannot register");

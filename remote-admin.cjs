@@ -913,17 +913,19 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       const switchTxOff = () => {
         if (access.data().stations.some(value => value.id === stationId && value.radios.includes(radioId))) access.radioConfigChanged(stationId, radioId);
       };
+      let changed = true;
       try {
-        controller.configureAdminRadio(body, () => {
+        const saved = controller.configureAdminRadio(body, () => {
           if (!station.radios.includes(radioId)) access.addRadio(stationId, radioId);
         });
+        changed = saved?.changed !== false;
       } catch (error) {
         if (error.status === 400 || error.status === 409) error.code = "RADIO_CONNECTION_INVALID";
         else switchTxOff();
         throw error;
       }
-      switchTxOff();
-      send(response, 200, { ok: true, restartRequired: true });
+      if (changed) switchTxOff();
+      send(response, 200, { ok: true, changed, restartRequired: changed });
     } },
     "GET /api/admin/radios": { auth: true, run: async (request, response) => {
       const central = centralOf(response);
@@ -1063,8 +1065,9 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       if (controller.adminRadioConfig?.().connections.find(value => value.id === body.radioId)?.profile === SDR_PROFILE) throw adminError("TX_RECEIVER", 409);
       if (!isObject(confirmations) || Object.keys(confirmations).some(key => !["tot", "interlock", "noForwarding"].includes(key)) ||
           Object.values(confirmations).some(value => typeof value !== "boolean")) throw adminError("TX_INVALID");
-      const cw = body.cw ?? false;
-      if (typeof cw !== "boolean" || (cw && controller.access?.()?.central?.admin?.cwSupported?.(body.radioId) !== true)) throw adminError("TX_INVALID");
+      // Without the choice in the request, what the owner saved before stays.
+      const cw = body.cw ?? access.radioTx(station.id, body.radioId).cw === true;
+      if (typeof cw !== "boolean" || (body.cw && controller.access?.()?.central?.admin?.cwSupported?.(body.radioId) !== true)) throw adminError("TX_INVALID");
       if (typeof ratedPowerW !== "number" || !Number.isFinite(ratedPowerW) || ratedPowerW <= 0 || ratedPowerW > 10_000) throw adminError("TX_POWER_INVALID");
       const knownMax = controller.access?.()?.central?.admin?.knownMaxPowerW?.(body.radioId);
       if (Number.isFinite(knownMax) && ratedPowerW < knownMax) throw adminError("TX_POWER_BELOW_MAX");
