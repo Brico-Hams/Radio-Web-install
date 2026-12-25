@@ -456,7 +456,7 @@ Die Ideen dieses Abschnitts stammen von [truSDX-Linux](https://github.com/milton
 
 ## QMX und QMX+: eigenes Bedienfeld, Töne und CW
 
-Ein Teil dieses Codes stammt aus [QMX Manager](https://qmx-manager.com/) (netVD, HB9HPG, GPL-3.0). Das Lesen ist an einem echten QMX mit Firmware 1_04_010 geprüft (Frequenz, Betriebsart, S-Meter, Anzeige, Uhr und Menüs); **das Senden ist nur mit einem simulierten Funkgerät getestet**.
+Ein Teil dieses Codes stammt aus [QMX Manager](https://qmx-manager.com/) (netVD, HB9HPG, GPL-3.0). Das Lesen ist an einem echten QMX mit Firmware 1_04_010 geprüft (Frequenz, Betriebsart, S-Meter, Anzeige, Uhr und Menüs); **FT8 wurde mit diesem Gerät auch gesendet (bis 3,7 W auf 14,200 MHz, an einer Kunstantenne); Sprache, FT4 und CW sind nur mit einem simulierten Funkgerät getestet**.
 
 - **Betriebsart und Messwerte.** Der Agent liest Betriebsart, S-Meter, Leistung, SWR, Lautstärke und HF-Verstärkung direkt aus dem Funkgerät, weil Hamlib sie für dieses Gerät nicht liefert. Der SWR-Schutz funktioniert jetzt auch mit dem QMX.
 - **QMX-Bedienfeld** (Reiter Funkgerät): Anzeige des Geräts, von ihm dekodiertes CW, AGC-Dämpfung, SWR-Schutz, RIT, GPS-Position und Uhr. „RIT anwenden“ und „Uhr auf UTC stellen“ brauchen die Kontrolle. Der SWR-Schutz wird nur angezeigt: Er wird am Gerät selbst aufgehoben, nachdem die Antenne geprüft wurde.

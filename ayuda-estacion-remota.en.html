@@ -173,7 +173,7 @@ npm run build:station</code></pre>
 </ul>
 <p>The ideas in this section come from <a href="https://github.com/miltonics/truSDX-Linux" target="_blank" rel="noopener noreferrer">truSDX-Linux</a> (MIT, SQ3SWF, PE1NNZ and contributors) and the <a href="https://dl2man.de/5-trusdx-details/" target="_blank" rel="noopener noreferrer">DL2MAN documentation</a>.</p>
 <h2 id="qmx-y-qmx-panel-propio-tonos-y-cw">QMX and QMX+: their own panel, tones and CW</h2>
-<p>Part of this code comes from <a href="https://qmx-manager.com/" target="_blank" rel="noopener noreferrer">QMX Manager</a> (netVD, HB9HPG, GPL-3.0). Reading is checked on a real QMX with firmware 1_04_010 (frequency, mode, S-meter, display, clock and menus); <strong>transmitting is only tested with a simulated radio</strong>.</p>
+<p>Part of this code comes from <a href="https://qmx-manager.com/" target="_blank" rel="noopener noreferrer">QMX Manager</a> (netVD, HB9HPG, GPL-3.0). Reading is checked on a real QMX with firmware 1_04_010 (frequency, mode, S-meter, display, clock and menus); <strong>FT8 has also been transmitted with that radio (up to 3.7 W on 14.200 MHz, into a dummy load); voice, FT4 and CW are only tested with a simulated radio</strong>.</p>
 <ul>
 <li><strong>Mode and meters.</strong> The agent reads mode, S-meter, power, SWR, volume and RF gain from the radio itself, because Hamlib does not give them for this radio. SWR protection now works with the QMX.</li>
 <li><strong>QMX panel</strong> (Radio tab): the radio&#39;s display, the CW it decodes, AGC attenuation, SWR protection, RIT, GPS position and clock. &quot;Apply RIT&quot; and &quot;Set the clock to UTC&quot; need the control. SWR protection is only shown: clear it on the radio itself, after checking the antenna.</li>

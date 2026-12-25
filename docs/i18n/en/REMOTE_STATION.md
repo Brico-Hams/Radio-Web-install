@@ -453,7 +453,7 @@ The ideas in this section come from [truSDX-Linux](https://github.com/miltonics/
 
 ## QMX and QMX+: their own panel, tones and CW
 
-Part of this code comes from [QMX Manager](https://qmx-manager.com/) (netVD, HB9HPG, GPL-3.0). Reading is checked on a real QMX with firmware 1_04_010 (frequency, mode, S-meter, display, clock and menus); **transmitting is only tested with a simulated radio**.
+Part of this code comes from [QMX Manager](https://qmx-manager.com/) (netVD, HB9HPG, GPL-3.0). Reading is checked on a real QMX with firmware 1_04_010 (frequency, mode, S-meter, display, clock and menus); **FT8 has also been transmitted with that radio (up to 3.7 W on 14.200 MHz, into a dummy load); voice, FT4 and CW are only tested with a simulated radio**.
 
 - **Mode and meters.** The agent reads mode, S-meter, power, SWR, volume and RF gain from the radio itself, because Hamlib does not give them for this radio. SWR protection now works with the QMX.
 - **QMX panel** (Radio tab): the radio's display, the CW it decodes, AGC attenuation, SWR protection, RIT, GPS position and clock. "Apply RIT" and "Set the clock to UTC" need the control. SWR protection is only shown: clear it on the radio itself, after checking the antenna.

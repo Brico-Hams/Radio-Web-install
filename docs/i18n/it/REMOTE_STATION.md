@@ -455,7 +455,7 @@ Le idee di questa sezione vengono da [truSDX-Linux](https://github.com/miltonics
 
 ## QMX e QMX+: pannello proprio, toni e CW
 
-Parte di questo codice viene da [QMX Manager](https://qmx-manager.com/) (netVD, HB9HPG, GPL-3.0). La lettura è verificata su una QMX vera con firmware 1_04_010 (frequenza, modo, S-meter, schermo, orologio e menu); **la trasmissione è provata solo con una radio simulata**.
+Parte di questo codice viene da [QMX Manager](https://qmx-manager.com/) (netVD, HB9HPG, GPL-3.0). La lettura è verificata su una QMX vera con firmware 1_04_010 (frequenza, modo, S-meter, schermo, orologio e menu); **anche l'FT8 è stato trasmesso con questa radio (fino a 3,7 W su 14,200 MHz, su carico fittizio); voce, FT4 e CW sono provati solo con una radio simulata**.
 
 - **Modo e strumenti.** L'agente legge dalla radio stessa modo, S-meter, potenza, ROS, volume e guadagno RF, perché Hamlib non li dà per questa radio. La protezione ROS ora funziona con la QMX.
 - **Pannello della QMX** (scheda Radio): schermo della radio, CW decodificato dalla radio, attenuazione dell'AGC, protezione ROS, RIT, posizione GPS e orologio. Applicare il RIT e mettere l'orologio in ora UTC richiedono il controllo. La protezione ROS è solo mostrata: si toglie sulla radio, dopo aver controllato l'antenna.
