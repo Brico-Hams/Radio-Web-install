@@ -211,7 +211,9 @@ test("licencia, autoria y metadatos del paquete son coherentes", () => {
     assert.ok(read("AUTHORS.md").includes(name), name);
   }
   assert.equal(pkg.repository.url, "git+https://github.com/Brico-Hams/Radio-Web-install.git");
-  assert.deepEqual(Object.keys(pkg.dependencies), ["satellite.js"]);
+  // Every dependency is a decision (docs/DECISIONS.md) and is pinned: node-saml is only for the station panel's SAML sign-in.
+  assert.deepEqual(Object.keys(pkg.dependencies), ["@node-saml/node-saml", "satellite.js"]);
+  for (const [name, version] of Object.entries(pkg.dependencies)) assert.match(version, /^\d+\.\d+\.\d+$/, name);
   const license = read("LICENSE");
   assert.match(license, /GNU GENERAL PUBLIC LICENSE\s+Version 3, 29 June 2007/);
   assert.ok(license.length > 30000);
