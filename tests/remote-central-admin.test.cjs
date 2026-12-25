@@ -248,6 +248,11 @@ test("preflight routes need the admin session and refuse a run without TX or the
   const unmarked = await page.page("POST", "/api/admin/preflight/start", { ...PREFLIGHT_RUN, dummyLoad: false });
   assert.equal(unmarked.status, 400);
   assert.equal(unmarked.json.code, "PREFLIGHT_RUN_INVALID");
+  assert.match(unmarked.json.error, /declaraciones/);
+  // 14.200 typed in the kHz field: the answer names the field and the unit.
+  const inMHz = await page.page("POST", "/api/admin/preflight/start", { ...PREFLIGHT_RUN, freqHz: 14_200 });
+  assert.equal(inMHz.status, 400);
+  assert.match(inMHz.json.error, /Frecuencia .*kHz/);
   assert.equal(env.rigs.s1r1.ptt, 0);
 }));
 

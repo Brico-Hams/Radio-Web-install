@@ -44,7 +44,6 @@
     PREFLIGHT_TX_NOT_ENABLED: "Activa antes la TX de esta radio.",
     PREFLIGHT_BUSY: "La radio está en uso, transmitiendo o sin recepción confirmada.",
     PREFLIGHT_RUNNING: "Ya hay un preflight en marcha en esta radio.",
-    PREFLIGHT_RUN_INVALID: "Revisa la frecuencia (dentro de banda), los límites, los modos, el indicativo y las dos declaraciones.",
     PREFLIGHT_NOT_VALIDATABLE: "Solo se valida un informe completo y sin fallos.",
     PIN_LOCKED: "Demasiados PIN incorrectos: espera 15 minutos.",
     LOCAL_LOGIN_FAILED: "Credenciales incorrectas o cuenta bloqueada.",
@@ -141,7 +140,7 @@
     let json = null;
     try { json = await response.json(); } catch { /* empty */ }
     if (json?.code === "ADMIN_SESSION") sessionEnd = null;
-    if (!response.ok) throw Object.assign(new Error(ERRORS[json?.code] || (json?.code === "RADIO_CONNECTION_INVALID" ? json.error : GENERIC)), { code: json?.code });
+    if (!response.ok) throw Object.assign(new Error(ERRORS[json?.code] || (["RADIO_CONNECTION_INVALID", "PREFLIGHT_RUN_INVALID"].includes(json?.code) ? json.error : GENERIC)), { code: json?.code });
     return json;
   }
 

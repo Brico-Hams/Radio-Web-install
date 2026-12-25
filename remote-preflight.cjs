@@ -24,11 +24,11 @@ function validateRun(body, { bandsOf, supported }) {
   const { radioId, freqHz, powerLimitW, swrLimit, modes, callsign, ownerPresent, dummyLoad } = body;
   if (ownerPresent !== true || dummyLoad !== true) fail("Faltan las declaraciones del titular (presente y carga ficticia).");
   if (typeof radioId !== "string" || !radioId) fail("Radio no válida.");
-  if (!Number.isSafeInteger(freqHz) || freqHz <= 0 || !bandsOf(freqHz)) fail("Frecuencia fuera de las bandas permitidas.");
+  if (!Number.isSafeInteger(freqHz) || freqHz <= 0 || !bandsOf(freqHz)) fail("Frecuencia fuera de las bandas permitidas. Escríbela en kHz y sin punto de miles, por ejemplo 14200.");
   if (typeof powerLimitW !== "number" || !Number.isFinite(powerLimitW) || powerLimitW <= 0 || powerLimitW > 10_000) fail("Límite de potencia no válido.");
   if (typeof swrLimit !== "number" || !(swrLimit >= LIMITS.swrMin && swrLimit <= LIMITS.swrMax)) fail("Límite de ROE no válido (1,5 a 3,0).");
   if (!Array.isArray(modes) || modes.length === 0 || new Set(modes).size !== modes.length ||
-      modes.some(mode => !MODES.includes(mode) || !supported.includes(mode))) fail("Modos no válidos para esta radio.");
+      modes.some(mode => !MODES.includes(mode) || !supported.includes(mode))) fail("Marca al menos un modo que admita esta radio.");
   const call = typeof callsign === "string" ? callsign.trim().toUpperCase() : null;
   if (call === null || (call !== "" && !CALLSIGN.test(call))) fail("Indicativo no válido.");
   if (!call && modes.some(mode => mode === "ft8" || mode === "ft4")) fail("FT8/FT4 necesitan el indicativo del titular.");

@@ -1102,7 +1102,12 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       const central = centralOf(response);
       if (!central) return;
       const result = central.admin.preflight.start(body);
-      if (!result.ok) throw adminError(`PREFLIGHT_${result.code}`, result.code === "RADIO_UNKNOWN" ? 404 : result.code === "RUN_INVALID" ? 400 : 409);
+      if (!result.ok) {
+        const error = adminError(`PREFLIGHT_${result.code}`, result.code === "RADIO_UNKNOWN" ? 404 : result.code === "RUN_INVALID" ? 400 : 409);
+        // Which field is wrong: without it the owner can only guess.
+        if (result.message) error.message = result.message;
+        throw error;
+      }
       watchPreflight(body.radioId, cookieOf(request));
       send(response, 202, { ok: true });
     } },
