@@ -16,7 +16,7 @@ function opusTone({ ffmpegPath = process.env.RADICODEX_FFMPEG || "ffmpeg", spawn
     const parser = new OggPacketParser();
     const packets = [];
     const child = spawn(ffmpegPath, TONE_ARGS, { stdio: ["ignore", "pipe", "ignore"], windowsHide: true });
-    const timer = setTimeout(() => child.kill(), timeoutMs);
+    const timer = setTimeout(() => child.kill("SIGKILL"), timeoutMs);
     child.stdout.on("data", chunk => packets.push(...parser.feed(chunk)));
     child.on("error", error => { clearTimeout(timer); reject(error); });
     child.on("close", code => {

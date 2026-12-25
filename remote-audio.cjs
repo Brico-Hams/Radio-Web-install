@@ -198,7 +198,7 @@ function runCapture(command, args, { spawn = childProcess.spawn, timeoutMs = 10_
     catch { resolve({ stdout: "", stderr: "" }); return; }
     let stdout = "";
     let stderr = "";
-    const timer = setTimeout(() => child.kill(), timeoutMs);
+    const timer = setTimeout(() => child.kill("SIGKILL"), timeoutMs);
     child.stdout?.on("data", chunk => { stdout += chunk; });
     child.stderr?.on("data", chunk => { stderr += chunk; });
     child.on("error", () => { clearTimeout(timer); resolve({ stdout, stderr }); });
@@ -303,6 +303,8 @@ function parseRmsLine(line) {
 }
 
 // ---- Capture (RX) ----
+// SIGKILL everywhere: on Linux and macOS ffmpeg only looks at SIGTERM between reads, so one that waits for a pipe or a dead
+// sound card would stay alive. On Windows kill() always ends the process at once.
 function createCapture({ input, cable = null, platform, spawn, ffmpegPath, log, onPacket, onLevel, onPcm, wantsPcm = () => false, backoffMinMs = 500, backoffMaxMs = 10_000, stallMs = 8000, createSocket = dgram.createSocket, now = Date.now }) {
   let child = null;
   let withPcm = false;
@@ -362,7 +364,7 @@ function createCapture({ input, cable = null, platform, spawn, ffmpegPath, log, 
         log(`USRP RX: ${error.message}`);
         release();
         child = null;
-        current.kill();
+        current.kill("SIGKILL");
         scheduleRetry();
       });
       socket.bind(usrp.port, usrp.bind);
@@ -371,7 +373,7 @@ function createCapture({ input, cable = null, platform, spawn, ffmpegPath, log, 
       log(`USRP RX: ${error.message}`);
       release();
       child = null;
-      current.kill();
+      current.kill("SIGKILL");
       scheduleRetry();
     }
     return release;
@@ -401,7 +403,7 @@ function createCapture({ input, cable = null, platform, spawn, ffmpegPath, log, 
     const stall = setTimeout(() => {
       if (child !== current) return;
       log(`Sin audio de RX durante ${stallMs / 1000} s: se reinicia la captura.`);
-      current.kill();
+      current.kill("SIGKILL");
     }, stallMs);
     stall.unref?.();
     current.stdout.on("data", chunk => { stall.refresh(); for (const packet of parser.feed(chunk)) onPacket(packet); attempt = 0; });
@@ -451,7 +453,7 @@ function createCapture({ input, cable = null, platform, spawn, ffmpegPath, log, 
       const current = child;
       child = null;
       releaseUsrp();
-      current?.kill();
+      current?.kill("SIGKILL");
     },
     get running() { return Boolean(child); },
     get pcm() { return withPcm; },
@@ -502,9 +504,9 @@ function createPlaybackSink({ output, cable = null, platform, spawn, ffmpegPath,
       if (ended) return;
       ended = true;
       decoder.stdin.end();
-      if (kill) { for (const child of children) child.kill(); return; }
+      if (kill) { for (const child of children) child.kill("SIGKILL"); return; }
       // The pipeline drains by itself when stdin closes; kill it if it lingers.
-      const timer = setTimeout(() => { for (const child of children) child.kill(); }, 3000);
+      const timer = setTimeout(() => { for (const child of children) child.kill("SIGKILL"); }, 3000);
       timer.unref?.();
       decoder.on("close", () => clearTimeout(timer));
     }
@@ -655,7 +657,7 @@ function createAudio(options = {}) {
     subscribers.clear();
     capture?.stop();
     endSink({ kill: true });
-    takePlayer()?.kill();
+    takePlayer()?.kill("SIGKILL");
   }
 
   return {

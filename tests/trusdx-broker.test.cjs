@@ -243,6 +243,7 @@ test("sound comes back after a port that never finished its last pieces", async 
   stuck = false;
   await until(() => !sim.tx && !broker.onAir(), "stopped after it came back");
   await ask("FA;", /^FA\d{11};$/);
+  await wait(150); // a key-down right behind the stop is refused on purpose
   socket.write("TX0;");
   await until(() => sim.tx, "keyed again");
   broker.sendAudio(Buffer.alloc(2300, 90), { live: false });
@@ -296,7 +297,7 @@ test("the last resort opens the port and orders receive twice", async () => {
 });
 
 test("the silence of a transmission lasts what the transmission lasts", async () => {
-  const child = Object.assign(new EventEmitter(), { stdin: Object.assign(new EventEmitter(), { writable: true, bytes: 0, write(chunk) { this.bytes += chunk.length; } }), stdout: new EventEmitter(), stderr: new EventEmitter(), kill() {} });
+  const child = Object.assign(new EventEmitter(), { stdin: Object.assign(new EventEmitter(), { writable: true, bytes: 0, write(chunk) { this.bytes += chunk.length; } }), stdout: new EventEmitter(), stderr: new EventEmitter(), kill(signal) { this.signal = signal; } });
   const audio = createAudio({ input: lib.DEVICE, spawn: () => child, cable: { listenAudio: () => () => {} } });
   cleanups.push(() => audio.close());
   const started = Date.now();
@@ -304,6 +305,8 @@ test("the silence of a transmission lasts what the transmission lasts", async ()
   await wait(1500);
   const seconds = child.stdin.bytes / lib.RX_RATE;
   assert.ok(Math.abs(seconds - (Date.now() - started) / 1000) < 0.08, `${seconds} s`);
+  audio.close();
+  assert.equal(child.signal, "SIGKILL", "ffmpeg ignores SIGTERM while it waits for its input");
 });
 
 test("who owns the port", () => {

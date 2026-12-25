@@ -23,6 +23,7 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
 - Estación remota: guardar una conexión sin cambios ya no apaga la TX, y reactivar la TX con la estación parada ya no pierde el permiso de CW.
 - QMX/QMX+: el nivel de sonido de FT4 era bajo y la radio no daba potencia.
+- Estación remota en Linux y macOS: al parar el sonido quedaba un `ffmpeg` abierto si la entrada estaba en espera (tarjeta apagada, o el cable del (tr)uSDX en silencio), y el agente no terminaba de cerrarse. Ahora se cierra al momento.
 
 ## [0.12.0] - 2026-12-24 (Android 1.8.0)
 
