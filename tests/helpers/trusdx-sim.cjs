@@ -1,6 +1,8 @@
 "use strict";
 // Simulated (tr)uSDX: a port for trusdx-broker.cjs and a stand-in for serialport's SerialPort. While it streams it sends
 // "US" + samples; a command ends the stream, is answered, and "US" starts it again. In TX the bytes after "US" are sound.
+// As measured on a real one: it answers while it transmits too but sends no samples then, and the orders sent right behind
+// the RX that ends a transmission are lost.
 const { EventEmitter } = require("node:events");
 
 function createTrusdxSim({ freq = 14074000, mode = "2", deaf = false } = {}) {
@@ -12,22 +14,21 @@ function createTrusdxSim({ freq = 14074000, mode = "2", deaf = false } = {}) {
   function run(line) {
     sim.log.push(line);
     let answer = "";
+    let ended = false;
     if (line === "FA") answer = `FA${String(sim.freq).padStart(11, "0")};`;
     else if (/^FA\d{11}$/.test(line)) sim.freq = Number(line.slice(2));
     else if (line === "MD") answer = `MD${sim.mode};`;
     else if (/^MD\d$/.test(line)) sim.mode = line[2];
-    else if (line === "IF") answer = `IF${String(sim.freq).padStart(11, "0")}     +00000000000${sim.mode}0000000;`;
     else if (/^UA\d$/.test(line)) sim.stream = Number(line[2]);
     else if (line === "TX0") sim.tx = true;
-    else if (line === "RX") { if (sim.ignoreRx) sim.ignoreRx -= 1; else sim.tx = false; }
+    else if (line === "RX") { if (sim.ignoreRx) sim.ignoreRx -= 1; else { ended = sim.tx; sim.tx = false; if (ended) sim.lostUntil = Date.now() + 40; } }
     else answer = "?;";
-    // While it transmits it answers nothing.
-    if (sim.tx) return;
     const text = `${sim.stream ? ";" : ""}${answer}${sim.stream ? "US" : ""}`;
     if (sim.latency) setTimeout(() => reply(text), sim.latency); else reply(text);
+    return ended;
   }
   sim.write = async bytes => {
-    if (sim.deaf) return;
+    if (sim.deaf || Date.now() < (sim.lostUntil || 0)) return;
     for (const byte of bytes) {
       if (sim.soundIn) {
         if (byte !== 0x3b) { sim.sound = Buffer.concat([sim.sound, Buffer.from([byte])]); continue; }
@@ -35,7 +36,7 @@ function createTrusdxSim({ freq = 14074000, mode = "2", deaf = false } = {}) {
       } else if (byte === 0x3b) {
         const line = sim.text;
         sim.text = "";
-        if (line) run(line);
+        if (line && run(line)) return;
       } else {
         sim.text += String.fromCharCode(byte);
         if (sim.text === "US") { sim.soundIn = true; sim.text = ""; }
@@ -43,6 +44,8 @@ function createTrusdxSim({ freq = 14074000, mode = "2", deaf = false } = {}) {
     }
   };
   sim.play = samples => { if (sim.stream && !sim.tx) sim.data?.(Buffer.from(samples)); };
+  const noise = setInterval(() => { if (!sim.quiet) sim.play(Buffer.alloc(156, 128)); }, 20);
+  noise.unref();
   sim.unplug = () => { const gone = sim.gone; sim.data = null; sim.gone = null; sim.soundIn = false; gone?.(); };
   sim.open = async () => {
     if (sim.missing) throw new Error("File not found");

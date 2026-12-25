@@ -439,7 +439,7 @@ Para Hermes‑Lite 2 con placa N2ADR, la [guía del acoplador LDG AT-1000 Pro II
 
 ## (tr)uSDX: audio por el mismo cable USB
 
-La (tr)uSDX no tiene tarjeta de sonido, pero desde el firmware 2.00t puede enviar y recibir audio por su puerto CAT. **Está probado con una radio simulada y con Hamlib real; todavía no con una (tr)uSDX real.**
+La (tr)uSDX no tiene tarjeta de sonido, pero desde el firmware 2.00t puede enviar y recibir audio por su puerto CAT. **Está probado con una (tr)uSDX real y una carga ficticia: control, sonido recibido, un tono de 12,6 segundos y la parada. Faltan una señal real con antena, la voz y un FT8 decodificado por otra estación.**
 
 1. En el panel, añade la radio «DL2MAN (tr)uSDX» por USB, a 115200 baudios.
 2. En «Entrada de audio RX del agente» aparece `cat:usb`. Déjalo así: vale para recibir y para transmitir.
@@ -448,7 +448,7 @@ La (tr)uSDX no tiene tarjeta de sonido, pero desde el firmware 2.00t puede envia
 - **Un solo dueño del puerto.** El agente abre el COM con DTR y RTS bajos y Hamlib entra por él. No abras a la vez otro programa en ese puerto.
 - **Altavoz.** Mientras alguien escucha por la estación, el altavoz de la radio queda en silencio. Vuelve al dejar de escuchar.
 - **Modos.** Voz, FT8 y FT4 salen con la radio en USB o LSB; no tiene modo DATA. La calidad es de 8 bits.
-- **Fin de transmisión.** El agente repite la orden de recibir hasta que la radio contesta, también si se desconecta el cable y se vuelve a conectar. **Si el cable se suelta mientras transmite, la radio puede seguir transmitiendo: apágala.** Su CAT no documenta ningún límite de tiempo.
+- **Fin de transmisión.** El agente repite la orden de recibir hasta que vuelve a llegar el sonido de la radio, que solo lo envía cuando recibe, también si se desconecta el cable y se vuelve a conectar. **Si el cable se suelta mientras transmite, la radio puede seguir transmitiendo: apágala.** Su CAT no documenta ningún límite de tiempo.
 - **Sin medida de ROE.** La radio no la da por CAT, así que el agente no puede cortar por ROE alta. Prueba con carga o con una antena ya ajustada.
 - **Si no hay audio**, mira el registro: `no-serialport` (falta el módulo `serialport`), `baud` (la velocidad no es 115200) o `ptt-line` (el PTT está puesto en RTS o DTR).
 

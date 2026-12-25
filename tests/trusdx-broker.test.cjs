@@ -70,6 +70,7 @@ test("Hamlib's questions are answered and its settings reach the radio", async (
 
 test("received sound flows only while somebody listens", async () => {
   const { sim, broker } = await setup();
+  sim.quiet = true;
   const heard = [];
   sim.play([1, 2, 3]);
   const stop = broker.listenAudio(samples => heard.push(...samples));
@@ -259,6 +260,29 @@ test("a listener who leaves during the stop does not leave the speaker off", asy
   await until(() => !sim.tx, "RX");
   stop();
   await until(() => sim.stream === 0 && !broker.onAir(), "UA0");
+});
+
+test("a key-down right behind a stop is refused, not lost", async () => {
+  const { sim, socket, broker, ask } = await setup();
+  socket.write("TX0;");
+  await until(() => sim.tx, "keyed");
+  await wait(200);
+  assert.equal(await ask("RX;TX0;ID;"), "?;");
+  assert.equal(sim.tx, false);
+  await until(() => !broker.onAir(), "confirmed");
+  await wait(80);
+  assert.equal(await ask("TX0;ID;"), "ID020;");
+  await until(() => sim.tx, "keyed again");
+});
+
+test("closing without proof still gives the speaker back", async () => {
+  const { sim, socket, broker } = await setup();
+  socket.write("TX0;");
+  await until(() => sim.tx, "keyed");
+  sim.ignoreRx = 6;
+  await broker.close();
+  assert.equal(sim.tx, false);
+  assert.equal(sim.stream, 0);
 });
 
 test("the last resort opens the port and orders receive twice", async () => {

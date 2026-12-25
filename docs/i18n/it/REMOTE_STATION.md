@@ -438,7 +438,7 @@ Per Hermes‑Lite 2 con scheda N2ADR, la [guida all'accordatore LDG AT-1000 Pro 
 
 ## (tr)uSDX: audio sullo stesso cavo USB
 
-La (tr)uSDX non ha una scheda audio, ma dal firmware 2.00t può inviare e ricevere audio dalla porta CAT. **Provato con una radio simulata e con Hamlib reale, non ancora con una (tr)uSDX reale.**
+La (tr)uSDX non ha una scheda audio, ma dal firmware 2.00t può inviare e ricevere audio dalla porta CAT. **Provato con una (tr)uSDX reale e un carico fittizio: controllo, audio ricevuto, un tono di 12,6 secondi e l'arresto. Mancano un segnale reale con antenna, la voce e un FT8 decodificato da un'altra stazione.**
 
 1. Nel pannello aggiungi la radio «DL2MAN (tr)uSDX» via USB, a 115200 baud.
 2. Nell'ingresso audio RX dell'agente compare `cat:usb`. Lascialo così: vale per ricevere e per trasmettere.
@@ -447,7 +447,7 @@ La (tr)uSDX non ha una scheda audio, ma dal firmware 2.00t può inviare e riceve
 - **Un solo proprietario della porta.** L'agente apre la COM con DTR e RTS bassi e Hamlib passa da lì. Non aprire un altro programma sulla stessa porta.
 - **Altoparlante.** Mentre qualcuno ascolta dalla stazione, l'altoparlante della radio è muto. Poi torna attivo.
 - **Modi.** Voce, FT8 e FT4 escono con la radio in USB o LSB; non ha il modo DATA. La qualità è di 8 bit.
-- **Fine della trasmissione.** L'agente ripete l'ordine di ricevere finché la radio risponde, anche se il cavo viene scollegato e ricollegato. **Se il cavo si stacca durante la trasmissione, la radio può continuare a trasmettere: spegnila.** Il suo CAT non documenta alcun limite di tempo.
+- **Fine della trasmissione.** L'agente ripete l'ordine di ricevere finché torna ad arrivare l'audio della radio, che lo invia solo in ricezione, anche se il cavo viene scollegato e ricollegato. **Se il cavo si stacca durante la trasmissione, la radio può continuare a trasmettere: spegnila.** Il suo CAT non documenta alcun limite di tempo.
 - **Nessuna misura di ROS.** La radio non la fornisce via CAT, quindi l'agente non può interrompere con ROS alto. Prova con un carico fittizio o con un'antenna già accordata.
 - **Se non c'è audio**, guarda il registro: `no-serialport` (manca il modulo `serialport`), `baud` (la velocità non è 115200) o `ptt-line` (il PTT è su RTS o DTR).
 

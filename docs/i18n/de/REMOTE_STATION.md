@@ -439,7 +439,7 @@ Für Hermes‑Lite 2 mit N2ADR-Platine beschreibt die [Anleitung zum LDG AT-1000
 
 ## (tr)uSDX: Audio über dasselbe USB-Kabel
 
-Das (tr)uSDX hat keine Soundkarte, kann aber seit Firmware 2.00t Audio über seinen CAT-Port senden und empfangen. **Getestet mit einem simulierten Funkgerät und echtem Hamlib, noch nicht mit einem echten (tr)uSDX.**
+Das (tr)uSDX hat keine Soundkarte, kann aber seit Firmware 2.00t Audio über seinen CAT-Port senden und empfangen. **Getestet mit einem echten (tr)uSDX und einer Dummy Load: Steuerung, Empfangston, ein Ton von 12,6 Sekunden und das Beenden. Ein echtes Signal mit Antenne, Sprache und ein von einer anderen Station dekodiertes FT8 fehlen noch.**
 
 1. Füge im Panel das Funkgerät „DL2MAN (tr)uSDX“ über USB mit 115200 Baud hinzu.
 2. Bei „RX-Audioeingang des Agenten“ erscheint `cat:usb`. Lass es so: Es gilt für Empfang und Senden.
@@ -448,7 +448,7 @@ Das (tr)uSDX hat keine Soundkarte, kann aber seit Firmware 2.00t Audio über sei
 - **Ein einziger Besitzer des Ports.** Der Agent öffnet den COM-Port mit DTR und RTS auf Low, Hamlib läuft darüber. Öffne kein anderes Programm gleichzeitig an diesem Port.
 - **Lautsprecher.** Solange jemand über die Station hört, ist der Lautsprecher des Funkgeräts stumm. Danach ist er wieder an.
 - **Betriebsarten.** Sprache, FT8 und FT4 gehen mit USB oder LSB hinaus; eine DATA-Betriebsart gibt es nicht. Die Qualität beträgt 8 Bit.
-- **Sendeende.** Der Agent wiederholt den Empfangsbefehl, bis das Funkgerät antwortet, auch wenn das Kabel getrennt und wieder verbunden wird. **Löst sich das Kabel beim Senden, sendet das Funkgerät möglicherweise weiter: Schalte es aus.** Sein CAT dokumentiert keine Zeitgrenze.
+- **Sendeende.** Der Agent wiederholt den Empfangsbefehl, bis wieder Ton vom Funkgerät kommt, den es nur beim Empfangen sendet, auch wenn das Kabel getrennt und wieder verbunden wird. **Löst sich das Kabel beim Senden, sendet das Funkgerät möglicherweise weiter: Schalte es aus.** Sein CAT dokumentiert keine Zeitgrenze.
 - **Keine SWR-Messung.** Das Funkgerät meldet sie nicht über CAT, der Agent kann bei hohem SWR also nicht abschalten. Teste mit einer Dummy-Load oder einer bereits angepassten Antenne.
 - **Wenn kein Audio kommt**, sieh ins Protokoll: `no-serialport` (das Modul `serialport` fehlt), `baud` (die Geschwindigkeit ist nicht 115200) oder `ptt-line` (PTT liegt auf RTS oder DTR).
 

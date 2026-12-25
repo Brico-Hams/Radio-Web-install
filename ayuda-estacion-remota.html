@@ -157,7 +157,7 @@ npm run build:station</code></pre>
 <p>Para aceptar el panel integrado hay que probar inicio y cierre de sesión dentro del panel, audio tras interacción del usuario, permisos de sintonía, reconexión y bloqueo cuando el panel se carga desde un origen ajeno. Para el escritorio se requiere comprobar estos flujos con la aplicación empaquetada en Windows, Linux y macOS. <a href="https://github.com/wonderingStars/foxsdr/blob/main/docs/BUILDING.md" target="_blank" rel="noopener noreferrer">Compilación de FoxSDR</a>.</p>
 <p>Para Hermes‑Lite 2 con placa N2ADR, la <a href="https://github.com/Brico-Hams/Radio-Web-install/blob/main/remote-station/docs/hardware/network-radio-protocols.md#acoplador-ldg-at-1000-pro-ii-con-hl2-io-board" target="_blank" rel="noopener noreferrer">guía del acoplador LDG AT-1000 Pro II</a> describe el cableado, el puente Thetis propuesto y la validación del ajuste remoto.</p>
 <h2 id="tr-usdx-audio-por-el-mismo-cable-usb">(tr)uSDX: audio por el mismo cable USB</h2>
-<p>La (tr)uSDX no tiene tarjeta de sonido, pero desde el firmware 2.00t puede enviar y recibir audio por su puerto CAT. <strong>Está probado con una radio simulada y con Hamlib real; todavía no con una (tr)uSDX real.</strong></p>
+<p>La (tr)uSDX no tiene tarjeta de sonido, pero desde el firmware 2.00t puede enviar y recibir audio por su puerto CAT. <strong>Está probado con una (tr)uSDX real y una carga ficticia: control, sonido recibido, un tono de 12,6 segundos y la parada. Faltan una señal real con antena, la voz y un FT8 decodificado por otra estación.</strong></p>
 <ol>
 <li>En el panel, añade la radio «DL2MAN (tr)uSDX» por USB, a 115200 baudios.</li>
 <li>En «Entrada de audio RX del agente» aparece <code>cat:usb</code>. Déjalo así: vale para recibir y para transmitir.</li>
@@ -167,7 +167,7 @@ npm run build:station</code></pre>
 <li><strong>Un solo dueño del puerto.</strong> El agente abre el COM con DTR y RTS bajos y Hamlib entra por él. No abras a la vez otro programa en ese puerto.</li>
 <li><strong>Altavoz.</strong> Mientras alguien escucha por la estación, el altavoz de la radio queda en silencio. Vuelve al dejar de escuchar.</li>
 <li><strong>Modos.</strong> Voz, FT8 y FT4 salen con la radio en USB o LSB; no tiene modo DATA. La calidad es de 8 bits.</li>
-<li><strong>Fin de transmisión.</strong> El agente repite la orden de recibir hasta que la radio contesta, también si se desconecta el cable y se vuelve a conectar. <strong>Si el cable se suelta mientras transmite, la radio puede seguir transmitiendo: apágala.</strong> Su CAT no documenta ningún límite de tiempo.</li>
+<li><strong>Fin de transmisión.</strong> El agente repite la orden de recibir hasta que vuelve a llegar el sonido de la radio, que solo lo envía cuando recibe, también si se desconecta el cable y se vuelve a conectar. <strong>Si el cable se suelta mientras transmite, la radio puede seguir transmitiendo: apágala.</strong> Su CAT no documenta ningún límite de tiempo.</li>
 <li><strong>Sin medida de ROE.</strong> La radio no la da por CAT, así que el agente no puede cortar por ROE alta. Prueba con carga o con una antena ya ajustada.</li>
 <li><strong>Si no hay audio</strong>, mira el registro: <code>no-serialport</code> (falta el módulo <code>serialport</code>), <code>baud</code> (la velocidad no es 115200) o <code>ptt-line</code> (el PTT está puesto en RTS o DTR).</li>
 </ul>

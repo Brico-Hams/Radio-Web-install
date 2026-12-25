@@ -440,7 +440,7 @@ Pour Hermes‑Lite 2 avec carte N2ADR, le [guide du coupleur LDG AT-1000 Pro II]
 
 ## (tr)uSDX : audio par le même câble USB
 
-La (tr)uSDX n'a pas de carte son, mais depuis le firmware 2.00t elle peut envoyer et recevoir l'audio par son port CAT. **Testé avec une radio simulée et le vrai Hamlib, pas encore avec une vraie (tr)uSDX.**
+La (tr)uSDX n'a pas de carte son, mais depuis le firmware 2.00t elle peut envoyer et recevoir l'audio par son port CAT. **Testé avec une vraie (tr)uSDX et une charge fictive : contrôle, son reçu, une tonalité de 12,6 secondes et l'arrêt. Restent à tester un vrai signal avec antenne, la voix et un FT8 décodé par une autre station.**
 
 1. Dans le panneau, ajoutez la radio « DL2MAN (tr)uSDX » en USB, à 115200 bauds.
 2. Dans « Entrée audio RX de l’agent » apparaît `cat:usb`. Laissez-le : il sert à la réception et à l'émission.
@@ -449,7 +449,7 @@ La (tr)uSDX n'a pas de carte son, mais depuis le firmware 2.00t elle peut envoye
 - **Un seul propriétaire du port.** L'agent ouvre le port COM avec DTR et RTS bas, et Hamlib passe par lui. N'ouvrez pas un autre programme sur ce port en même temps.
 - **Haut-parleur.** Tant que quelqu'un écoute par la station, le haut-parleur de la radio est muet. Il revient ensuite.
 - **Modes.** La voix, FT8 et FT4 sortent avec la radio en USB ou LSB ; elle n'a pas de mode DATA. La qualité est de 8 bits.
-- **Fin d'émission.** L'agent répète l'ordre de réception jusqu'à ce que la radio réponde, même si le câble est débranché puis rebranché. **Si le câble se détache pendant l'émission, la radio peut continuer à émettre : éteignez-la.** Son CAT ne documente aucune limite de temps.
+- **Fin d'émission.** L'agent répète l'ordre de réception jusqu'à ce que le son de la radio revienne, car elle ne l'envoie qu'en réception, même si le câble est débranché puis rebranché. **Si le câble se détache pendant l'émission, la radio peut continuer à émettre : éteignez-la.** Son CAT ne documente aucune limite de temps.
 - **Pas de mesure de ROS.** La radio ne la donne pas par CAT : l'agent ne peut donc pas couper en cas de ROS élevé. Testez avec une charge fictive ou une antenne déjà accordée.
 - **S'il n'y a pas d'audio**, regardez le journal : `no-serialport` (le module `serialport` manque), `baud` (la vitesse n'est pas 115200) ou `ptt-line` (le PTT est sur RTS ou DTR).
 

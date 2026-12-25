@@ -157,7 +157,7 @@ npm run build:station</code></pre>
 <p>To accept the embedded panel, you must test login and logout inside the panel, audio after user interaction, tuning permissions, reconnection and blocking when the panel is loaded from a foreign origin. For the desktop, these flows must be checked with the packaged application on Windows, Linux and macOS. <a href="https://github.com/wonderingStars/foxsdr/blob/main/docs/BUILDING.md" target="_blank" rel="noopener noreferrer">FoxSDR build</a>.</p>
 <p>For Hermes‑Lite 2 with an N2ADR board, the <a href="https://github.com/Brico-Hams/Radio-Web-install/blob/main/remote-station/docs/hardware/network-radio-protocols.md#acoplador-ldg-at-1000-pro-ii-con-hl2-io-board" target="_blank" rel="noopener noreferrer">LDG AT-1000 Pro II tuner guide</a> describes the wiring, the proposed Thetis bridge and validation of remote tuning.</p>
 <h2 id="tr-usdx-audio-por-el-mismo-cable-usb">(tr)uSDX: audio over the same USB cable</h2>
-<p>The (tr)uSDX has no sound card, but since firmware 2.00t it can send and receive audio over its CAT port. <strong>It has been tested with a simulated radio and real Hamlib, not yet with a real (tr)uSDX.</strong></p>
+<p>The (tr)uSDX has no sound card, but since firmware 2.00t it can send and receive audio over its CAT port. <strong>It has been tested with a real (tr)uSDX and a dummy load: control, received sound, a 12.6-second tone and the stop. A real signal from an antenna, voice and an FT8 message decoded by another station are still to be tested.</strong></p>
 <ol>
 <li>In the panel, add the radio &quot;DL2MAN (tr)uSDX&quot; over USB at 115200 baud.</li>
 <li><code>cat:usb</code> appears in &quot;Agent RX audio input&quot;. Leave it: it covers both receive and transmit.</li>
@@ -167,7 +167,7 @@ npm run build:station</code></pre>
 <li><strong>One owner of the port.</strong> The agent opens the COM port with DTR and RTS low, and Hamlib goes through it. Do not open another program on that port at the same time.</li>
 <li><strong>Speaker.</strong> While somebody listens through the station, the radio&#39;s speaker is muted. It comes back when they stop.</li>
 <li><strong>Modes.</strong> Voice, FT8 and FT4 go out with the radio in USB or LSB; it has no DATA mode. The quality is 8 bits.</li>
-<li><strong>End of transmission.</strong> The agent repeats the receive order until the radio answers, also after the cable is unplugged and plugged in again. <strong>If the cable comes off while transmitting, the radio may keep transmitting: switch it off.</strong> Its CAT documents no time limit.</li>
+<li><strong>End of transmission.</strong> The agent repeats the receive order until sound arrives from the radio again, which it only sends while receiving, also after the cable is unplugged and plugged in again. <strong>If the cable comes off while transmitting, the radio may keep transmitting: switch it off.</strong> Its CAT documents no time limit.</li>
 <li><strong>No SWR reading.</strong> The radio does not report it over CAT, so the agent cannot cut on high SWR. Test with a dummy load or an antenna that is already matched.</li>
 <li><strong>If there is no audio</strong>, look at the log: <code>no-serialport</code> (the <code>serialport</code> module is missing), <code>baud</code> (the speed is not 115200) or <code>ptt-line</code> (PTT is set to RTS or DTR).</li>
 </ul>

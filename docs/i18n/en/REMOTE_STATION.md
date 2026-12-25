@@ -436,7 +436,7 @@ For Hermes‑Lite 2 with an N2ADR board, the [LDG AT-1000 Pro II tuner guide](..
 
 ## (tr)uSDX: audio over the same USB cable
 
-The (tr)uSDX has no sound card, but since firmware 2.00t it can send and receive audio over its CAT port. **It has been tested with a simulated radio and real Hamlib, not yet with a real (tr)uSDX.**
+The (tr)uSDX has no sound card, but since firmware 2.00t it can send and receive audio over its CAT port. **It has been tested with a real (tr)uSDX and a dummy load: control, received sound, a 12.6-second tone and the stop. A real signal from an antenna, voice and an FT8 message decoded by another station are still to be tested.**
 
 1. In the panel, add the radio "DL2MAN (tr)uSDX" over USB at 115200 baud.
 2. `cat:usb` appears in "Agent RX audio input". Leave it: it covers both receive and transmit.
@@ -445,7 +445,7 @@ The (tr)uSDX has no sound card, but since firmware 2.00t it can send and receive
 - **One owner of the port.** The agent opens the COM port with DTR and RTS low, and Hamlib goes through it. Do not open another program on that port at the same time.
 - **Speaker.** While somebody listens through the station, the radio's speaker is muted. It comes back when they stop.
 - **Modes.** Voice, FT8 and FT4 go out with the radio in USB or LSB; it has no DATA mode. The quality is 8 bits.
-- **End of transmission.** The agent repeats the receive order until the radio answers, also after the cable is unplugged and plugged in again. **If the cable comes off while transmitting, the radio may keep transmitting: switch it off.** Its CAT documents no time limit.
+- **End of transmission.** The agent repeats the receive order until sound arrives from the radio again, which it only sends while receiving, also after the cable is unplugged and plugged in again. **If the cable comes off while transmitting, the radio may keep transmitting: switch it off.** Its CAT documents no time limit.
 - **No SWR reading.** The radio does not report it over CAT, so the agent cannot cut on high SWR. Test with a dummy load or an antenna that is already matched.
 - **If there is no audio**, look at the log: `no-serialport` (the `serialport` module is missing), `baud` (the speed is not 115200) or `ptt-line` (PTT is set to RTS or DTR).
 

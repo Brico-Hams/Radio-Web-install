@@ -157,7 +157,7 @@ npm run build:station</code></pre>
 <p>Um das integrierte Panel abzunehmen, müssen An- und Abmeldung im Panel, Audio nach Benutzerinteraktion, Abstimmberechtigungen, Wiederverbindung und Blockierung beim Laden des Panels von einem fremden Origin getestet werden. Für den Desktop müssen diese Abläufe mit der paketierten Anwendung unter Windows, Linux und macOS geprüft werden. <a href="https://github.com/wonderingStars/foxsdr/blob/main/docs/BUILDING.md" target="_blank" rel="noopener noreferrer">FoxSDR-Build</a>.</p>
 <p>Für Hermes‑Lite 2 mit N2ADR-Platine beschreibt die <a href="https://github.com/Brico-Hams/Radio-Web-install/blob/main/remote-station/docs/hardware/network-radio-protocols.md#acoplador-ldg-at-1000-pro-ii-con-hl2-io-board" target="_blank" rel="noopener noreferrer">Anleitung zum LDG AT-1000 Pro II Koppler</a> die Verkabelung, die vorgeschlagene Thetis-Brücke und die Validierung der Fernabstimmung.</p>
 <h2 id="tr-usdx-audio-por-el-mismo-cable-usb">(tr)uSDX: Audio über dasselbe USB-Kabel</h2>
-<p>Das (tr)uSDX hat keine Soundkarte, kann aber seit Firmware 2.00t Audio über seinen CAT-Port senden und empfangen. <strong>Getestet mit einem simulierten Funkgerät und echtem Hamlib, noch nicht mit einem echten (tr)uSDX.</strong></p>
+<p>Das (tr)uSDX hat keine Soundkarte, kann aber seit Firmware 2.00t Audio über seinen CAT-Port senden und empfangen. <strong>Getestet mit einem echten (tr)uSDX und einer Dummy Load: Steuerung, Empfangston, ein Ton von 12,6 Sekunden und das Beenden. Ein echtes Signal mit Antenne, Sprache und ein von einer anderen Station dekodiertes FT8 fehlen noch.</strong></p>
 <ol>
 <li>Füge im Panel das Funkgerät „DL2MAN (tr)uSDX“ über USB mit 115200 Baud hinzu.</li>
 <li>Bei „RX-Audioeingang des Agenten“ erscheint <code>cat:usb</code>. Lass es so: Es gilt für Empfang und Senden.</li>
@@ -167,7 +167,7 @@ npm run build:station</code></pre>
 <li><strong>Ein einziger Besitzer des Ports.</strong> Der Agent öffnet den COM-Port mit DTR und RTS auf Low, Hamlib läuft darüber. Öffne kein anderes Programm gleichzeitig an diesem Port.</li>
 <li><strong>Lautsprecher.</strong> Solange jemand über die Station hört, ist der Lautsprecher des Funkgeräts stumm. Danach ist er wieder an.</li>
 <li><strong>Betriebsarten.</strong> Sprache, FT8 und FT4 gehen mit USB oder LSB hinaus; eine DATA-Betriebsart gibt es nicht. Die Qualität beträgt 8 Bit.</li>
-<li><strong>Sendeende.</strong> Der Agent wiederholt den Empfangsbefehl, bis das Funkgerät antwortet, auch wenn das Kabel getrennt und wieder verbunden wird. <strong>Löst sich das Kabel beim Senden, sendet das Funkgerät möglicherweise weiter: Schalte es aus.</strong> Sein CAT dokumentiert keine Zeitgrenze.</li>
+<li><strong>Sendeende.</strong> Der Agent wiederholt den Empfangsbefehl, bis wieder Ton vom Funkgerät kommt, den es nur beim Empfangen sendet, auch wenn das Kabel getrennt und wieder verbunden wird. <strong>Löst sich das Kabel beim Senden, sendet das Funkgerät möglicherweise weiter: Schalte es aus.</strong> Sein CAT dokumentiert keine Zeitgrenze.</li>
 <li><strong>Keine SWR-Messung.</strong> Das Funkgerät meldet sie nicht über CAT, der Agent kann bei hohem SWR also nicht abschalten. Teste mit einer Dummy-Load oder einer bereits angepassten Antenne.</li>
 <li><strong>Wenn kein Audio kommt</strong>, sieh ins Protokoll: <code>no-serialport</code> (das Modul <code>serialport</code> fehlt), <code>baud</code> (die Geschwindigkeit ist nicht 115200) oder <code>ptt-line</code> (PTT liegt auf RTS oder DTR).</li>
 </ul>

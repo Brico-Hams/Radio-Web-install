@@ -17,7 +17,10 @@ const AHEAD_MS = 60; // sound handed to the port ahead of time: what a stop may 
 const VOICE_BACKLOG = Math.round(TX_RATE * 0.5);
 const SETTLE_MS = 1500; // measured: the radio needs this long after its port opens
 const REOPEN_MS = 2000;
-const CLOSE_MS = 1700; // the station kills a process that takes 2 s to end
+const PROOF_BYTES = 64; // received sound that proves the radio receives: it sends none while it transmits
+const PROOF_AFTER_MS = 150; // sound this close to the key-down may have been on its way already
+const PACE_MS = 60; // measured: orders sent right behind the one that ends a transmission are lost
+const CLOSE_MS = 1640; // the station kills a process that takes 2 s to end
 
 // One radio byte stream -> CAT replies and received sound ("US" + samples, until ';').
 function createReader({ onReply, onAudio }) {
@@ -65,6 +68,9 @@ function createTrusdxBroker({ open, mayBeKeyed = false, log = () => {}, pollMs =
   let keyed = false;
   // True from the key-down until the radio itself shows it receives again: that is what Hamlib's PTT read gets.
   let onAir = false;
+  let keyedAt = -Infinity;
+  let stoppedAt = -Infinity;
+  let proof = 0;
   let listener = null;
   let queue = [];
   let queued = 0;
@@ -86,16 +92,12 @@ function createTrusdxBroker({ open, mayBeKeyed = false, log = () => {}, pollMs =
     clearInterval(releaseTimer);
     releaseTimer = null;
     lastReply = now();
-    // The last listener may have left while the stop order that keeps the sound on was under way.
-    if (!listener && settled) void send(";UA0;");
   }
 
   const makeReader = () => createReader({
     onReply(reply) {
       const freq = /FA(\d{11});$/.exec(reply)?.[1];
       const mode = /MD([1-5]);$/.exec(reply)?.[1];
-      // Only a stop order asks for IF, so its answer is the proof that the radio obeyed; an FA may answer an older question.
-      if (/IF\d{11}/.test(reply)) { received(); return; }
       if (freq) known.freq = freq;
       if (mode) known.mode = mode;
       if (!freq && !mode) return;
@@ -104,6 +106,8 @@ function createTrusdxBroker({ open, mayBeKeyed = false, log = () => {}, pollMs =
     },
     onAudio(samples) {
       if (keyed) return;
+      // Its answers prove nothing (it answers while it transmits); its sound does.
+      if (onAir && now() - keyedAt > PROOF_AFTER_MS && (proof += samples.length) >= PROOF_BYTES) received();
       lastSound = now();
       listener?.(samples);
     }
@@ -163,7 +167,9 @@ function createTrusdxBroker({ open, mayBeKeyed = false, log = () => {}, pollMs =
     if (closed || onAir || !settled) return;
     // Its port can stay open with the radio off or stuck: an old frequency must not pass for the current one.
     if (now() - lastReply > 4 * pollMs) { known.freq = null; known.mode = null; }
-    void send(listener && now() - lastSound > 2 * pollMs ? ";UA2;FA;MD;" : "FA;MD;");
+    const sounding = now() - lastSound < 2 * pollMs;
+    // Sound with nobody listening: it was on to prove a stop. The radio gets its speaker back.
+    void send(listener && !sounding ? ";UA2;FA;MD;" : !listener && sounding ? ";UA0;FA;MD;" : "FA;MD;");
   };
   const pollTimer = setInterval(refresh, pollMs);
   pollTimer.unref?.();
@@ -173,8 +179,11 @@ function createTrusdxBroker({ open, mayBeKeyed = false, log = () => {}, pollMs =
   function key() {
     if (keyed) return true;
     if (closing || !settled || known.freq === null || known.mode === null) return false;
+    // An order this close to the stop would be lost, and the station would believe it transmits.
+    if (onAir || now() - stoppedAt < PACE_MS) return false;
     keyed = true;
     onAir = true;
+    keyedAt = now();
     dropSound();
     clearInterval(releaseTimer);
     releaseTimer = null;
@@ -182,19 +191,25 @@ function createTrusdxBroker({ open, mayBeKeyed = false, log = () => {}, pollMs =
     return true;
   }
 
-  // The first ';' ends the sound still open. Repeated until the radio answers or its sound comes back.
-  const stopLine = () => (listener ? ";RX;UA2;IF;" : ";RX;UA0;IF;");
+  // The first ';' ends the sound still open. Repeated until the radio's sound comes back; the count starts again each time
+  // because the answers of a radio that still transmits leave a few stray bytes.
+  function orderReceive() {
+    proof = 0;
+    stoppedAt = now();
+    void send(";RX;");
+    if (onAir) setTimeout(() => { if (onAir && !keyed) void send(";UA2;"); }, PACE_MS).unref?.();
+  }
   function release() {
     dropSound();
     if (closed) return;
     keyed = false;
     // An order that cannot reach the radio stays pending.
     if (!settled) onAir = true;
-    void send(stopLine());
+    orderReceive();
     if (!onAir || releaseTimer) return;
     let tries = 0;
     releaseTimer = setInterval(() => {
-      void send(stopLine());
+      orderReceive();
       if ((tries += 1) === 10) log("(tr)uSDX: la radio no confirma que haya dejado de transmitir; se sigue ordenando recepción");
     }, retryMs);
     releaseTimer.unref?.();
@@ -209,7 +224,14 @@ function createTrusdxBroker({ open, mayBeKeyed = false, log = () => {}, pollMs =
     try {
       while (keyed && port && !closed && queued) {
         if (failed) throw failed;
-        const wait = line.handed > TX_RATE * AHEAD_MS / 1000 ? 5 : due - now() - AHEAD_MS;
+        if (line.handed > TX_RATE * AHEAD_MS / 1000) {
+          // Woken by the port itself: a timer alone is up to 16 ms late on Windows, a hole in the sound each time. The timer
+          // is for a port that was lost.
+          const taker = line;
+          await new Promise(resolve => { taker.wake = resolve; setTimeout(resolve, 50); });
+          continue;
+        }
+        const wait = due - now() - AHEAD_MS;
         if (wait > 0) { await new Promise(resolve => { setTimeout(resolve, wait); }); continue; }
         due = Math.max(due, now());
         let chunk = queue.shift();
@@ -219,7 +241,7 @@ function createTrusdxBroker({ open, mayBeKeyed = false, log = () => {}, pollMs =
         const { length } = chunk;
         const taker = line;
         taker.handed += length;
-        port.stream(chunk).then(() => { taker.handed -= length; }, error => { taker.handed -= length; failed = error; });
+        port.stream(chunk).then(() => { taker.handed -= length; taker.wake?.(); }, error => { taker.handed -= length; failed = error; });
       }
     } catch (error) { dropSound(); log(`(tr)uSDX: ${String(error.message).slice(0, 120)}`); }
     finally { pumping = false; }
@@ -310,6 +332,10 @@ function createTrusdxBroker({ open, mayBeKeyed = false, log = () => {}, pollMs =
         while (onAir && now() < end && (port || opening)) await new Promise(resolve => { setTimeout(resolve, 10); });
         if (onAir) log("(tr)uSDX: cierre sin confirmar que la radio haya dejado de transmitir");
       }
+      if (port && now() - stoppedAt < CLOSE_MS) {
+        if (onAir) await send(";RX;");
+        await new Promise(resolve => { setTimeout(resolve, PACE_MS); });
+      }
       closed = true;
       clearInterval(pollTimer);
       clearInterval(releaseTimer);
@@ -318,7 +344,7 @@ function createTrusdxBroker({ open, mayBeKeyed = false, log = () => {}, pollMs =
       waiting = [];
       const done = server ? new Promise(resolve => { server.close(() => resolve()); }) : null;
       client?.destroy();
-      if (port) await send(onAir ? ";RX;UA0;" : ";UA0;");
+      if (port) await send(";UA0;");
       const last = port;
       port = null;
       await done;
@@ -344,10 +370,12 @@ function useTrusdxBroker({ entry, rigctld, audioInput, audioOutput, serialPortAv
 async function releasePort({ path, SerialPort, settleMs = SETTLE_MS }) {
   const { openRaw } = require("./icom-civ-transport.cjs");
   const port = await openRaw({ path, baud: BAUD, SerialPort });
-  const stop = Buffer.from(";RX;UA0;", "latin1");
+  const stop = Buffer.from(";RX;", "latin1");
   await port.write(stop);
   await new Promise(resolve => { setTimeout(resolve, settleMs); });
   await port.write(stop);
+  await new Promise(resolve => { setTimeout(resolve, PACE_MS); });
+  await port.write(Buffer.from(";UA0;", "latin1"));
   await port.close();
 }
 
