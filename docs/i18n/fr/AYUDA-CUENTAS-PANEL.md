@@ -62,7 +62,7 @@ Références : [Inscrire une application](https://learn.microsoft.com/entra/iden
 
 ## Lier le compte et tester
 
-1. Dans le panneau, connecté avec le PIN, descends jusqu'à **2. Liez le compte** et saisis un nom pour l'administrateur, par exemple ton indicatif en minuscules (`ea5xyz`). Ne saisis pas ton adresse e-mail.
+1. Dans le panneau, connecté avec le PIN, descends jusqu'à **2. Liez le compte** et saisis un nom pour l'administrateur, par exemple ton indicatif en minuscules (`ea5xyz`). Si tu laisses la case vide, il s'appelle `propietario`.
 2. Appuie sur **Associer Google** ou **Associer Microsoft** et choisis ton compte. Tu as cinq minutes.
 3. Au retour, le panneau affiche **Identité fédérée liée.**
 4. Appuie sur **Se déconnecter**, puis sur **Se connecter avec Google** ou **Se connecter avec Microsoft**. Tu dois revenir au panneau avec la session ouverte.

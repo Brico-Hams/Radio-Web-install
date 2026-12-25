@@ -62,7 +62,7 @@ Referenzen: [Anwendung registrieren](https://learn.microsoft.com/entra/identity-
 
 ## Konto verknüpfen und testen
 
-1. Gehe im Panel, mit der PIN angemeldet, zu **2. Konto verknüpfen** und gib einen Namen für den Administrator ein, zum Beispiel dein Rufzeichen in Kleinbuchstaben (`ea5xyz`). Gib nicht deine E-Mail-Adresse ein.
+1. Gehe im Panel, mit der PIN angemeldet, zu **2. Konto verknüpfen** und gib einen Namen für den Administrator ein, zum Beispiel dein Rufzeichen in Kleinbuchstaben (`ea5xyz`). Lässt du das Feld leer, heißt er `propietario`.
 2. Drücke **Google verknüpfen** oder **Microsoft verknüpfen** und wähle dein Konto. Du hast fünf Minuten Zeit.
 3. Nach der Rückkehr zeigt das Panel **Föderierte Identität verknüpft.**
 4. Drücke **Abmelden** und danach **Mit Google anmelden** oder **Mit Microsoft anmelden**. Du solltest angemeldet zum Panel zurückkehren.

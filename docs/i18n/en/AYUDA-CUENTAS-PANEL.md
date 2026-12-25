@@ -62,7 +62,7 @@ References: [Register an application](https://learn.microsoft.com/entra/identity
 
 ## Link the account and test
 
-1. In the panel, signed in with the PIN, go down to **2. Link the account** and enter a name for the administrator, for example your call sign in lowercase (`ea5xyz`). Do not enter your email address.
+1. In the panel, signed in with the PIN, go down to **2. Link the account** and enter a name for the administrator, for example your call sign in lowercase (`ea5xyz`). If you leave it empty, it is called `propietario`.
 2. Press **Link Google** or **Link Microsoft** and choose your account. You have five minutes.
 3. When you return, the panel shows **Federated identity linked.**
 4. Press **Sign out** and then **Sign in with Google** or **Sign in with Microsoft**. You should return to the panel already signed in.

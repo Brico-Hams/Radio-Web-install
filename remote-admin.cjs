@@ -27,6 +27,9 @@ const SESSION_MAX_MS = 60 * 60_000;
 const MAX_SESSIONS = 4;
 const MAX_BODY = 16 * 1024;
 const ACCOUNT_LOGIN = /^[a-z0-9][a-z0-9_.-]{2,63}$/;
+// What the owner types when linking: capitals, accents, spaces or an email address become a valid name; empty means "propietario".
+const linkLogin = text => typeof text !== "string" ? "" : text.trim().split("@")[0].normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+  .toLowerCase().replace(/\s+/g, "-") || "propietario";
 const ACCOUNT_PASSWORD = value => typeof value === "string" && value.length <= 256 && [...value].length >= 15;
 const auditActor = Symbol("auditActor");
 const auditTarget = Symbol("auditTarget");
@@ -414,6 +417,7 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
   };
   const fail = (response, error) => {
     const status = Number.isInteger(error?.status) ? error.status : error?.code ? 400 : 500;
+    response[auditReason] = error?.code;
     // Only fixed texts: an internal error never shows its message.
     send(response, status, { error: status === 500 && !MESSAGES[error?.code] ? "Error interno." : error.message, code: error?.code });
   };
@@ -582,12 +586,13 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       let accountId = null;
       let newAccount = null;
       if (link) {
-        if (typeof body.login !== "string" || !ACCOUNT_LOGIN.test(body.login)) throw adminError("LINK_LOGIN_INVALID");
-        const row = accounts(db => db.prepare("SELECT id, enabled FROM local_admin WHERE login = ?").get(body.login));
+        const login = linkLogin(body.login);
+        if (!ACCOUNT_LOGIN.test(login)) throw adminError("LINK_LOGIN_INVALID");
+        const row = accounts(db => db.prepare("SELECT id, enabled FROM local_admin WHERE login = ?").get(login));
         if (row && !row.enabled) throw adminError("LINK_LOGIN_REVOKED", 409);
         accountId = row?.id ?? crypto.randomUUID();
         // Created when the link succeeds, with a password nobody knows: that administrator signs in with the external account.
-        if (!row) newAccount = { login: body.login, ...(await pinRecord(randomBytes(32).toString("base64url"))) };
+        if (!row) newAccount = { login, ...(await pinRecord(randomBytes(32).toString("base64url"))) };
       }
       for (const [state, flow] of oidcFlows) if (!flow.consumed && now() >= flow.expires) oidcFlows.delete(state);
       if (oidcFlows.size >= 32) throw adminError("LOCAL_LOGIN_BUSY", 429);

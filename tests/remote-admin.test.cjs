@@ -202,7 +202,7 @@ test("Google and Microsoft OIDC link to an existing account and require signed, 
     return env.call("GET", `/api/admin/oidc/callback?state=${authorization.searchParams.get("state")}${extra}`, { host, origin, cookie: reply.headers["set-cookie"][0].split(";")[0] });
   };
   const admins = () => { const db = new (require("node:sqlite").DatabaseSync)(path.join(env.configDir, "remote-identities.sqlite")); try { return db.prepare("SELECT login FROM local_admin ORDER BY login").all().map(row => row.login); } finally { db.close(); } };
-  for (const login of ["", "me@example.com", "EA5XYZ"]) assert.equal((await env.call("POST", "/api/admin/oidc/start", { host, origin, ...owner, body: { provider: "google", login } })).json.code, "LINK_LOGIN_INVALID");
+  for (const login of [null, "yo", "a/b/c", "<b>x</b>"]) assert.equal((await env.call("POST", "/api/admin/oidc/start", { host, origin, ...owner, body: { provider: "google", login } })).json.code, "LINK_LOGIN_INVALID");
   assert.match((await attempt(null)).text, /todavía no está vinculada/);
   assert.match((await attempt("ea5xyz", "&error=access_denied")).text, /se canceló/);
   fail = () => Response.json({ error: "invalid_client" }, { status: 401 });
@@ -213,7 +213,7 @@ test("Google and Microsoft OIDC link to an existing account and require signed, 
   assert.match((await attempt("ea5xyz")).text, /No se pudo conectar/);
   fail = null;
   assert.deepEqual(admins(), [username]);
-  assert.equal((await attempt("ea5xyz")).headers.location, "/?oidc=linked");
+  assert.equal((await attempt(" EA5XYZ@example.com ")).headers.location, "/?oidc=linked");
   assert.deepEqual(admins(), ["ea5xyz", username]);
   assert.deepEqual((await env.call("GET", "/api/admin/state", { host })).json.oidcProviders, ["google"]);
   assert.equal((await attempt(null)).headers.location, "/?oidc=signed-in");
@@ -222,6 +222,11 @@ test("Google and Microsoft OIDC link to an existing account and require signed, 
   assert.equal((await env.call("POST", "/api/admin/local/revoke", { host, origin, ...owner, body: { login: "ea5xyz" } })).status, 200);
   assert.match((await attempt(null)).text, /todavía no está vinculada/);
   assert.equal((await attempt("ea5xyz")).json.code, "LINK_LOGIN_REVOKED");
+  { const db = new (require("node:sqlite").DatabaseSync)(path.join(env.configDir, "remote-identities.sqlite")); db.exec("DELETE FROM federated_admin"); db.close(); }
+  assert.equal((await attempt("Área Técnica")).headers.location, "/?oidc=linked");
+  { const db = new (require("node:sqlite").DatabaseSync)(path.join(env.configDir, "remote-identities.sqlite")); db.exec("DELETE FROM federated_admin"); db.close(); }
+  assert.equal((await env.call("POST", "/api/admin/oidc/start", { host, origin, ...owner, body: { provider: "google", login: " " } })).status, 200, "an empty box uses the default name");
+  assert.deepEqual(admins(), ["area-tecnica", "ea5xyz", username]);
   { const db = new (require("node:sqlite").DatabaseSync)(path.join(env.configDir, "remote-identities.sqlite")); db.exec("DELETE FROM federated_admin"); db.close(); }
   const federatedCookies = [];
   for (const provider of ["google", "microsoft"]) {

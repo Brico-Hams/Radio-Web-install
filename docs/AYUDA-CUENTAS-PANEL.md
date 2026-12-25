@@ -62,7 +62,7 @@ Referencias: [Registrar una aplicación](https://learn.microsoft.com/entra/ident
 
 ## Vincular la cuenta y probar
 
-1. En el panel, con la sesión abierta con el PIN, baja a **2. Vincula la cuenta** y escribe un nombre para el administrador, por ejemplo tu indicativo en minúsculas (`ea5xyz`). No escribas tu correo.
+1. En el panel, con la sesión abierta con el PIN, baja a **2. Vincula la cuenta** y escribe un nombre para el administrador, por ejemplo tu indicativo en minúsculas (`ea5xyz`). Si dejas la casilla vacía, se llama `propietario`.
 2. Pulsa **Vincular Google** o **Vincular Microsoft** y elige tu cuenta. Tienes cinco minutos.
 3. Al volver, el panel muestra **Identidad federada vinculada.**
 4. Pulsa **Salir** y después **Entrar con Google** o **Entrar con Microsoft**. Debes volver al panel con la sesión abierta.
