@@ -24,6 +24,7 @@ app_files=(
       remote.html remote-signup.js remote-ui.js remote.css remote-audio-core.js remote-speech-proc.js remote-vox.js remote-digital.js spectrum-core.js ftx-core.js remote-rotor-ui.js remote-tune-ui.js remote-dxcluster-ui.js remote-ftx-ui.js remote-dashboard.js remote-audio-worklet.js remoto.html remoto-ui.js remoto.css remote-sw.js remote.webmanifest remoto.webmanifest
   ayuda-entrega.html ayuda-android.html ayuda-tutoriales-android.html ayuda-validacion-v3-android.html
   remote-foxsdr.cjs
+  remote-sdrangel.cjs
   ayuda-egzumer.html ayuda-pack-dim0s.html ayuda-atlas-uv-k5-v3.html
   ayuda-dm32uv.html ayuda-enlaces-comunidad.html ayuda-binarios-terceros.html ayuda-ejemplos.html
   ayuda-iniciacion-satelite.html ayuda-antenas-satelite.html ayuda-antenas-hf.html

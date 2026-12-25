@@ -367,6 +367,16 @@ und Debug-Signatur v2. Dasselbe Bundle erscheint in Wheel/APK/Android/iOS,
 und SHA256SUMS stimmt mit den vier Paketen überein. ZIPAPP und RadiCodex-APK ändern sich nicht.
 Es wird weder physische/mobile Abnahme noch iOS-Kompilierung/-Signierung zugeschrieben.
 
+## SDRangel in der Station
+
+Schließe unter Windows den SDR-Empfänger an den PC der Station an, melde dich mit der PIN im Panel an und öffne **Einstellungen → SDRangel: Empfänger und Spektrum**. Wähle das Funkgerät und drücke **SDRangel installieren und aktivieren**. Der Agent lädt die offizielle Version 8.4.0 (424 MB), prüft ihren SHA-256-Wert und fragt einmal nach Windows-Administratorrechten, um sie zu installieren und den WinUSB-Treiber des Empfängers einzurichten. Er erkennt RTL-SDR, HackRF, Airspy und Airspy HF+. Ein SDRplay braucht zuerst die API von sdrplay.com.
+
+Danach öffnet und schließt sich SDRangel mit der Station. Der Agent öffnet den Empfänger, folgt der Frequenz des Funkgeräts und zeigt das Spektrum in der Konsole der Operatoren. API und Spektrum von SDRangel sind nur auf `127.0.0.1` erreichbar. Das offizielle Windows-Paket enthält den Server ohne Fenster nicht, daher zeigt SDRangel sein Fenster auf dem PC.
+
+Unter Linux installiert der Agent es nicht. Installiere SDRangel von der offiziellen Seite, öffne es, starte den Empfänger und schalte seinen Spektrum-Server auf `127.0.0.1` ein. Trage dann diesen Port unter **Funkgeräte → SDR-Optionen → Lokaler SDRangel-Spektrumport** ein.
+
+SDRangel und FoxSDR können denselben Empfänger nicht gleichzeitig nutzen. Der Agent öffnet nur Empfänger: Was du aus dem SDRangel-Fenster sendest, unterliegt nicht den Grenzen der Station. Schließe den Empfänger nicht ungeschützt an die Sendeantenne an.
+
 ## Zugriff auf FoxSDR
 
 ### Vom RadiCodex-Agenten verwaltetes FoxSDR

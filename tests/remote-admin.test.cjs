@@ -814,6 +814,32 @@ test("embedded-client requests slide the admin session, never past the absolute 
   assert.equal((await env.call("POST", "/remote-client/agt_1234567890abcdef/api/heartbeat", { cookie, host, origin: `http://${host}`, body: {} })).status, 401);
 });
 
+test("only the owner's PIN session may install SDRangel, its driver, or close it", async t => {
+  const calls = [];
+  const sdrangel = { state: async () => ({ service: "off" }), enable: (...args) => { if (args[0] === "busy") throw Object.assign(new Error("x"), { code: "SDRANGEL_BUSY", status: 409 }); calls.push(["enable", ...args]); },
+    installDriver: () => { calls.push(["driver"]); }, disable: async () => { calls.push(["disable"]); } };
+  const { adm, session, send } = await txPage(t, {}, { admin: { sdrangel } });
+  const route = "/api/admin/sdrangel";
+  const good = { radio: "main", follow: true };
+  assert.equal((await adm.call("GET", route)).status, 401);
+  assert.equal((await adm.call("POST", `${route}/enable`, { body: good })).status, 401);
+  assert.equal((await adm.call("POST", `${route}/enable`, { body: good, cookie: session.cookie })).status, 403, "no CSRF key");
+  for (const bad of [{}, { radio: "main" }, { radio: 5, follow: true }, { radio: "main", follow: "yes" }, { ...good, extra: 1 }]) assert.equal((await send("POST", `${route}/enable`, bad)).status, 400);
+  assert.equal((await send("POST", `${route}/driver`, { id: "x" })).status, 400);
+  const account = { login: "operator-admin", password: "A private password for testing" };
+  assert.equal((await send("POST", "/api/admin/local/accounts", account)).status, 201);
+  const login = await adm.call("POST", "/api/admin/local/login", { body: account });
+  const named = { cookie: login.headers["set-cookie"][0].split(";")[0], csrf: login.json.csrf };
+  for (const [name, body] of [["enable", good], ["driver", {}], ["disable", {}]]) assert.equal((await adm.call("POST", `${route}/${name}`, { ...named, body })).status, 403);
+  assert.deepEqual((await adm.call("GET", route, named)).json, { available: true, owner: false, service: "off" });
+  assert.deepEqual(calls, []);
+  assert.equal((await send("POST", `${route}/enable`, { ...good, radio: "busy" })).status, 409);
+  assert.equal((await send("POST", `${route}/enable`, good)).status, 202);
+  assert.equal((await send("POST", `${route}/driver`, {})).status, 202);
+  assert.equal((await send("POST", `${route}/disable`, {})).status, 200);
+  assert.deepEqual(calls, [["enable", "main", true], ["driver"], ["disable"]]);
+});
+
 test("the TX list reads who transmits from the central", async t => {
   const central = { admin: { radios: () => [], transmitting: radioId => (radioId === "main" ? { radioId: "main", operator: "EA5TST", entry: "relay", since: "2026-12-13T10:00:00.000Z" } : null) } };
   const env = await startV2({});

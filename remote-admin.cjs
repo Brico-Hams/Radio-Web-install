@@ -154,6 +154,12 @@ const MESSAGES = Object.freeze({
   TX_INTERLOCK_REQUIRED: "Esta radio comparte antena o amplificador: hay que confirmar el bloqueo físico",
   RADIO_NOT_FOUND: "La radio no existe en esta estación",
   RADIO_INVALID: "The radio request is not valid",
+  FOXSDR_SDRANGEL: "Disable SDRangel first: both use the same receiver",
+  SDRANGEL_INVALID: "Choose a radio of this station",
+  SDRANGEL_RADIO: "That radio is not on this station",
+  SDRANGEL_FOXSDR: "Disable FoxSDR first: both use the same receiver",
+  SDRANGEL_UNSUPPORTED: "The agent can install SDRangel only on Windows",
+  SDRANGEL_BUSY: "SDRangel is still being prepared",
   FOXSDR_INVALID: "Choose a radio and accept FoxSDR's licence",
   FOXSDR_RADIO: "That radio is not on this station",
   FOXSDR_UNSUPPORTED: "The agent can install FoxSDR only on Windows",
@@ -957,6 +963,35 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       access.disableAllTx("relay-changed");
       access.setRelay({ address: body.address, secret: body.secret });
       controller.access?.()?.central?.admin?.applyRelay?.();
+      send(response, 200, { ok: true });
+    } },
+    "GET /api/admin/sdrangel": { auth: true, run: async (request, response, session) => {
+      const service = controller.access?.()?.central?.admin?.sdrangel;
+      send(response, 200, service ? { available: true, owner: session.actor === "local-pin", ...await service.state() } : { available: false });
+    } },
+    // They install a program or a driver on this computer: only the owner may ask, and Windows asks again on its screen.
+    "POST /api/admin/sdrangel/enable": { auth: true, run: async (request, response, session, body) => {
+      if (session.actor !== "local-pin") throw adminError("LOCAL_PIN_REQUIRED", 403);
+      if (Object.keys(body).length !== 2 || typeof body.radio !== "string" || typeof body.follow !== "boolean") throw adminError("SDRANGEL_INVALID");
+      const service = controller.access?.()?.central?.admin?.sdrangel;
+      if (!service) throw adminError("AGENT_STOPPED", 409);
+      try { void service.enable(body.radio, body.follow); } catch (error) { throw adminError(error.code, error.status); }
+      send(response, 202, { ok: true });
+    } },
+    "POST /api/admin/sdrangel/driver": { auth: true, run: async (request, response, session, body) => {
+      if (session.actor !== "local-pin") throw adminError("LOCAL_PIN_REQUIRED", 403);
+      if (Object.keys(body).length) throw adminError("SDRANGEL_INVALID");
+      const service = controller.access?.()?.central?.admin?.sdrangel;
+      if (!service) throw adminError("AGENT_STOPPED", 409);
+      try { void service.installDriver(); } catch (error) { throw adminError(error.code, error.status); }
+      send(response, 202, { ok: true });
+    } },
+    "POST /api/admin/sdrangel/disable": { auth: true, run: async (request, response, session, body) => {
+      if (session.actor !== "local-pin") throw adminError("LOCAL_PIN_REQUIRED", 403);
+      if (Object.keys(body).length) throw adminError("SDRANGEL_INVALID");
+      const service = controller.access?.()?.central?.admin?.sdrangel;
+      if (!service) throw adminError("AGENT_STOPPED", 409);
+      try { await service.disable(); } catch (error) { throw adminError(error.code, error.status); }
       send(response, 200, { ok: true });
     } },
     "GET /api/admin/foxsdr": { auth: true, run: async (request, response, session) => {

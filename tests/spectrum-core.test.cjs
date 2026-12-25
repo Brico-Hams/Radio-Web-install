@@ -113,6 +113,8 @@ test("SDRangel frames yield bounded RF bins and reject malformed or SSB frames",
   wire.writeFloatLE(-34, 40);
   assert.deepEqual(parseSdrangelSpectrum(wire), { startHz: 14050000, endHz: 14098000, levels: [-86, -34] });
   assert.equal(parseSdrangelSpectrum(wire.subarray(0, 40)), null);
+  wire.writeUInt32LE(4, 32); // What SDRangel sends with its default settings.
+  assert.deepEqual(parseSdrangelSpectrum(wire).levels, [-86, -34]);
   wire.writeUInt32LE(2, 32);
   assert.equal(parseSdrangelSpectrum(wire), null);
 });

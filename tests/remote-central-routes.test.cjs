@@ -353,6 +353,30 @@ test("only one ADIF import per operator runs at a time", LIMIT, withEnv(THREE_RA
   assert.equal((await env.call("POST", "/api/qso/import?radio=s1r1", { token: env.a.token, body: { adif } })).status, 200);
 }));
 
+test("FoxSDR and SDRangel are never enabled together, and only for a radio of this station", LIMIT, async t => {
+  const fs = require("node:fs");
+  const helpers = require("./helpers/remote-v2.cjs");
+  const dir = helpers.tempDir();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.writeFileSync(require("node:path").join(dir, "remote-agent.json"), JSON.stringify({ accessMode: "v2", lanInterface: helpers.LAN_NAME }));
+  require("../remote-tls.cjs").ensureStable(dir, { create: true, ips: ["127.0.0.1"] });
+  require("../remote-access.cjs").initAccessStore({ dir, agentName: "Test agent", station: { name: "s1", timeZone: "Europe/Madrid", radioId: "r1" } });
+  const build = () => createCentral({ configDir: dir, port: 0, interfaces: () => helpers.loopback(), radios: [{ id: "r1", external: "127.0.0.1:1" }],
+    supervisor: { backoffMinMs: 60_000, backoffMaxMs: 60_000, releasePtt: async () => true } });
+  const file = name => require("node:path").join(dir, name);
+  fs.writeFileSync(file("foxsdr-service.json"), JSON.stringify({ executable: process.execPath, port: 18080, radio: "r1" }));
+  let central = build();
+  assert.throws(() => central.admin.sdrangel.enable("other", true), { code: "SDRANGEL_RADIO" });
+  assert.throws(() => central.admin.sdrangel.enable("r1", true), { code: "SDRANGEL_FOXSDR" });
+  await central.close();
+  fs.rmSync(file("foxsdr-service.json"));
+  const executable = require("node:path").join(dir, "sdrangel.exe");
+  fs.writeFileSync(file("sdrangel-service.json"), JSON.stringify({ executable, port: 18091, spectrumPort: 18092, radio: "r1", follow: true }));
+  central = build();
+  assert.throws(() => central.admin.foxsdr.enable("r1"), { code: "FOXSDR_SDRANGEL" });
+  await central.close();
+});
+
 test("foxsdrHosted never starts FoxSDR even with a service file", LIMIT, async t => {
   const fs = require("node:fs");
   const dir = require("./helpers/remote-v2.cjs").tempDir();

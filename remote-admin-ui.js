@@ -54,6 +54,24 @@
     LOCAL_ACCOUNT_EXISTS: "Ese nombre de usuario ya está registrado.",
     LOCAL_ACCOUNT_MISSING: "La cuenta local no existe.",
     LINK_LOGIN_INVALID: "Escribe un nombre de administrador de 3 a 64 caracteres: letras, números, punto, guion o guion bajo.",
+    FOXSDR_SDRANGEL: "Desactiva antes SDRangel: los dos usan el mismo receptor.",
+    SDRANGEL_INVALID: "Elige una radio de esta estación.",
+    SDRANGEL_RADIO: "Esa radio no está en esta estación.",
+    SDRANGEL_FOXSDR: "Desactiva antes FoxSDR: los dos usan el mismo receptor.",
+    SDRANGEL_UNSUPPORTED: "El agente solo instala SDRangel en Windows.",
+    SDRANGEL_BUSY: "SDRangel todavía se está preparando.",
+    SDRANGEL_DOWNLOAD: "No se ha podido descargar SDRangel. Comprueba la conexión a internet y vuelve a intentarlo.",
+    SDRANGEL_DIGEST: "El archivo descargado no es el esperado y no se ha ejecutado.",
+    SDRANGEL_PERMISSION: "Windows no ha recibido el permiso de administrador. No se ha instalado nada.",
+    SDRANGEL_INSTALL: "El instalador de SDRangel no ha terminado bien. Vuelve a intentarlo.",
+    SDRANGEL_DRIVER: "El controlador del receptor no se ha podido instalar. Desconecta el receptor, conéctalo y pulsa «Instalar el controlador del receptor».",
+    SDRANGEL_RUNNING: "SDRangel está abierto por su cuenta. Ciérralo y vuelve a intentarlo.",
+    SDRANGEL_PORT: "No hay ningún puerto libre para SDRangel.",
+    SDRANGEL_RECEIVER: "SDRangel no encuentra ningún receptor. Comprueba que está conectado, con su controlador, y que otro programa no lo usa. Después pulsa «Volver a abrir SDRangel».",
+    SDRANGEL_DEVICE: "SDRangel no ha podido arrancar el receptor. Comprueba que está conectado y que otro programa no lo usa. Después pulsa «Volver a abrir SDRangel».",
+    SDRANGEL_HF: "Este receptor no recibe por debajo de 24 MHz y no puede seguir a la radio en esta banda. Los RTL-SDR Blog V4 y V4L sí pueden.",
+    SDRANGEL_START: "SDRangel no ha podido arrancar.",
+    SDRANGEL_FAILED: "No se ha podido preparar SDRangel. Mira el registro de la estación.",
     FOXSDR_INVALID: "Elige una radio y acepta la licencia de FoxSDR.",
     FOXSDR_RADIO: "Esa radio no está en esta estación.",
     FOXSDR_UNSUPPORTED: "El agente solo instala FoxSDR en Windows.",
@@ -935,7 +953,7 @@
       $(id).closest("section").hidden = !state.v2;
     }
     $("station-stop").hidden = !(state.loggedIn && state.canStopStation);
-    if (!state.loggedIn) { clearTimeout(foxTimer); clearInvite(); shownUsers = ""; $("users-list").replaceChildren(); return; }
+    if (!state.loggedIn) { clearTimeout(foxTimer); clearTimeout(angelTimer); clearInvite(); shownUsers = ""; $("users-list").replaceChildren(); return; }
     $("admin-activate").hidden = state.v2;
     if (!state.v2) {
       const lan = $("act-lan");
@@ -944,9 +962,54 @@
     }
     await loadAccess(state.v2);
     await loadRelay(state.v2);
+    try { await loadSdrangel(state.v2); } catch (error) { showAlert($("sdrangel-alert"), error.message); }
     try { await loadFoxsdr(state.v2); } catch (error) { showAlert($("foxsdr-alert"), error.message); }
     // Its own failure stays in its own section: the rest of the page, and what was just saved, are fine.
     try { await loadUsers(); showAlert($("users-alert"), ""); } catch (error) { shownUsers = ""; showAlert($("users-alert"), error.message); }
+  }
+
+  const ANGEL_PHASES = {
+    preparing: "Preparando SDRangel…", downloading: "Descargando SDRangel de su página oficial (424 MB)…",
+    installing: "Instalando SDRangel. Acepta el permiso que pide Windows…", driver: "Instalando el controlador. Acepta el permiso que pide Windows…",
+    closing: "Cerrando SDRangel…"
+  };
+  const ANGEL_STATES = {
+    off: "SDRangel no está activado.", on: "SDRangel está en marcha.", starting: "SDRangel está arrancando.", stopped: "SDRangel está activado, pero el agente no lo ha abierto.",
+    idle: "SDRangel está abierto, pero no recibe.", silent: "SDRangel está cerrado o no responde."
+  };
+  let angelTimer = null;
+  async function loadSdrangel(v2 = true) {
+    clearTimeout(angelTimer);
+    const angel = await api("GET", "/api/admin/sdrangel");
+    const show = (id, on) => { $(`sdrangel-${id}`).hidden = !on; };
+    const devices = angel.devices ?? [];
+    const off = angel.service === "off";
+    const mine = angel.available && angel.owner && angel.supported && !angel.phase;
+    $("sdrangel-state").textContent = !v2 ? "Activa el modo multioperador para usar SDRangel." : !angel.available ? "Arranca la estación para usar SDRangel."
+      : angel.phase ? ANGEL_PHASES[angel.phase] : !angel.supported && off ? "En este sistema el agente no instala SDRangel. Sigue la guía." : ANGEL_STATES[angel.service];
+    $("sdrangel-devices").replaceChildren(...(!angel.available || !angel.supported || (!devices.length && angel.receiver) ? [] : !devices.length ? ["No se ve ningún RTL-SDR, HackRF ni Airspy conectado a este PC."]
+      : devices.map(({ name, ready, other }) => (ready ? `Receptor ${name}: listo.`
+        : other ? `Receptor ${name}: Windows le ha puesto otro controlador. En el Administrador de dispositivos, desinstala ese dispositivo con su controlador y vuelve a conectarlo.` : `Receptor ${name}: falta su controlador.`))).map(text => el("p", text)));
+    const seen = angel.receiver;
+    const mhz = hz => (hz / 1e6).toLocaleString(undefined, { maximumFractionDigits: 6 });
+    $("sdrangel-reading").textContent = seen ? `${seen.name} · ${mhz(seen.frequencyHz)} MHz · ± ${mhz(seen.spanHz / 2)} MHz` : "";
+    show("reading", Boolean(seen));
+    showAlert($("sdrangel-alert"), angel.failure ? (ERRORS[angel.failure] || GENERIC) : "");
+    show("owner", angel.available && !angel.owner);
+    show("setup", mine && off);
+    show("start", mine && ["stopped", "silent", "idle"].includes(angel.service));
+    show("disable", angel.available && angel.owner && !angel.phase && !off);
+    show("driver", mine && !off && devices.some(({ ready, other }) => !ready && !other));
+    show("notice", mine && off && devices.length > 0 && !angel.foxsdr);
+    if (angel.available) {
+      const radio = $("sdrangel-radio");
+      const chosen = angel.radio ?? radio.value;
+      radio.replaceChildren(...angel.radios.map(id => el("option", id, { value: id })));
+      radio.value = angel.radios.includes(chosen) ? chosen : angel.radios[0];
+      if (!off) $("sdrangel-follow").checked = angel.follow;
+      $("sdrangel-enable").textContent = angel.installed ? "Activar SDRangel" : "Instalar y activar SDRangel";
+    }
+    if (angel.phase || ["starting", "idle"].includes(angel.service)) angelTimer = setTimeout(() => { loadSdrangel().catch(() => {}); }, 2000);
   }
 
   const FOX_PHASES = {
@@ -1203,6 +1266,18 @@
       })).csrf;
       await refresh();
     }));
+    const angelAct = action => () => run(async () => {
+      showAlert($("sdrangel-alert"), "");
+      try { await action(); } catch (error) { showAlert($("sdrangel-alert"), error.message); throw error; }
+      await loadSdrangel();
+      $("sdrangel-title").focus();
+    });
+    const angelEnable = angelAct(() => api("POST", "/api/admin/sdrangel/enable", { radio: $("sdrangel-radio").value, follow: $("sdrangel-follow").checked }));
+    $("sdrangel-enable").addEventListener("click", angelEnable);
+    $("sdrangel-start").addEventListener("click", angelEnable);
+    $("sdrangel-driver").addEventListener("click", angelAct(() => api("POST", "/api/admin/sdrangel/driver", {})));
+    $("sdrangel-disable").addEventListener("click", angelAct(() => api("POST", "/api/admin/sdrangel/disable", {})));
+    $("sdrangel-go").addEventListener("click", () => { location.hash = "view-settings"; setTimeout(() => $("sdrangel-title").focus(), 0); });
     const foxAct = action => () => run(async () => {
       showAlert($("foxsdr-alert"), "");
       try { await action(); } catch (error) { showAlert($("foxsdr-alert"), error.message); throw error; }

@@ -15,6 +15,7 @@ const tls = require("node:tls");
 const { createRelayLink } = require("./remote-relay-link.cjs");
 const http = require("node:http");
 const foxsdr = require("./remote-foxsdr.cjs");
+const sdrangel = require("./remote-sdrangel.cjs");
 const os = require("node:os");
 const { isValidPort, SERIAL_BAUDS } = require("./remote-station.cjs");
 const { createAccessStore } = require("./remote-access.cjs");
@@ -50,14 +51,14 @@ const { NATIVE: cwNative } = require("./remote-cw.cjs");
 // SDRangel Spectrum Server, 36-byte little-endian header followed by Float32 power bins.
 function parseSdrangelSpectrum(bytes, offsetHz = 0) {
   const b = Buffer.from(bytes);
-  if (b.length < 36 || b.length > 36 + 16384 * 4) return null;
+  if (b.length < 36 || b.length > 36 + 32768 * 4) return null;
   const sourceCenter = Number(b.readBigInt64LE(0));
   if (!Number.isSafeInteger(sourceCenter) || sourceCenter < 0 || !Number.isSafeInteger(offsetHz)) return null;
   const center = sourceCenter + offsetHz;
   const size = b.readUInt32LE(24);
   const span = b.readUInt32LE(28);
   const flags = b.readUInt32LE(32);
-  if (!Number.isSafeInteger(center) || center < span / 2 || center + span / 2 > Number.MAX_SAFE_INTEGER || !span || size < 2 || b.length !== 36 + size * 4 || (flags & ~1)) return null;
+  if (!Number.isSafeInteger(center) || center < span / 2 || center + span / 2 > Number.MAX_SAFE_INTEGER || !span || size < 2 || b.length !== 36 + size * 4 || (flags & ~5)) return null; // 1: linear, 4: upper sideband, set by default and only meaningful with 2 (SSB)
   const bins = Math.min(size, 1024);
   const levels = Array.from({ length: bins }, (_, i) => {
     let peak = -160;
@@ -710,6 +711,17 @@ function createCentral(options = {}) {
   const spectrumFeeds = new Map(configured.filter(radio => radio.sdrangelSpectrumPort)
     .map(radio => [radio.id, { port: radio.sdrangelSpectrumPort, offsetHz: radio.sdrangelRfOffsetHz, socket: null, frame: null, at: 0 }]));
 
+  // The managed SDRangel feeds its radio's spectrum, unless the owner typed a port of their own for that radio.
+  function feedFromSdrangel(config) {
+    for (const [radioId, feed] of spectrumFeeds) if (feed.managed) { spectrumFeeds.delete(radioId); feed.socket?.close(); }
+    if (config && stationOf.has(config.radio) && !spectrumFeeds.has(config.radio)) {
+      spectrumFeeds.set(config.radio, { port: config.spectrumPort, offsetHz: 0, socket: null, frame: null, at: 0, managed: true });
+    }
+  }
+  const angel = sdrangel.createService({
+    configDir, log, startProcess: options.sdrangelStart, onChange: feedFromSdrangel, frequencyOf: radioId => info.get(radioId)?.snapshot?.freq ?? null
+  });
+
   function spectrumFrame(feed) {
     if (!feed.socket) {
       const url = `ws://127.0.0.1:${feed.port}/`;
@@ -1108,7 +1120,16 @@ function createCentral(options = {}) {
     // Absent when FoxSDR itself hosts this agent: it must not start a second copy.
     foxsdr: options.foxsdrHosted === true ? null : {
       state: async () => ({ ...await fox.state(), radios: [...stationOf.keys()] }), disable: fox.disable,
-      enable: radio => { if (!stationOf.has(radio)) throw Object.assign(new Error("FOXSDR_RADIO"), { code: "FOXSDR_RADIO", status: 400 }); return fox.enable(radio); }
+      enable: radio => { if (!stationOf.has(radio)) throw Object.assign(new Error("FOXSDR_RADIO"), { code: "FOXSDR_RADIO", status: 400 }); if (angel.config() || angel.busy()) throw Object.assign(new Error("FOXSDR_SDRANGEL"), { code: "FOXSDR_SDRANGEL", status: 409 }); return fox.enable(radio); }
+    },
+    sdrangel: options.foxsdrHosted === true ? null : {
+      state: async () => ({ ...await angel.state(), radios: [...stationOf.keys()], foxsdr: fox.config() !== null }), disable: angel.disable, installDriver: angel.installDriver,
+      enable: (radio, follow) => {
+        if (!stationOf.has(radio)) throw Object.assign(new Error("SDRANGEL_RADIO"), { code: "SDRANGEL_RADIO", status: 400 });
+        // One receiver can be opened by one program.
+        if (fox.config() || fox.busy()) throw Object.assign(new Error("SDRANGEL_FOXSDR"), { code: "SDRANGEL_FOXSDR", status: 409 });
+        return angel.enable(radio, follow);
+      }
     },
     reservations: () => turns.list(),
     cancelReservation: (radioId, id) => turns.cancel(radioId, { id }).ok,
@@ -2608,6 +2629,7 @@ function createCentral(options = {}) {
         }).catch(() => log("El secreto del relé no se puede abrir: vuelve a guardarlo en el panel."));
       }
       if (stationOf.has(fox.config()?.radio) && options.foxsdrHosted !== true) await fox.mount();
+      if (stationOf.has(angel.config()?.radio) && options.foxsdrHosted !== true) { feedFromSdrangel(angel.config()); await angel.mount(); }
       return address;
     } catch (error) {
       await close();
@@ -2644,7 +2666,7 @@ function createCentral(options = {}) {
       for (const entry of iqSockets) entry.close();
       auth.close();
       await new Promise(resolve => { if (!server.listening) { resolve(); return; } server.close(() => resolve()); server.closeAllConnections(); });
-      await fox.close();
+      await Promise.all([fox.close(), angel.close()]);
       releaseLock();
     }
   }

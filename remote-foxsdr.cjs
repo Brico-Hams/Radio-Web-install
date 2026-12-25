@@ -282,7 +282,7 @@ function createService({ configDir, log = () => {}, startProcess = start, platfo
   }
 
   return {
-    config: () => config, mount, enable, disable, state,
+    config: () => config, busy: () => phase !== null, mount, enable, disable, state,
     async close() { closed = true; abort.abort(); await work; if (config && mountedAt !== null) await closeProgram(); }
   };
 }
@@ -302,4 +302,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { load, start, readStatus, createService, prepareSettings, PACKAGE };
+module.exports = { load, start, readStatus, createService, prepareSettings, fetchInstaller, runProgram, portFree, PACKAGE };

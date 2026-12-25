@@ -87,6 +87,7 @@
       </section>
 
       <div id="view-status" class="station-view">
+        <p id="sdrangel-notice" hidden><span>Hay un receptor SDR conectado y todavía no se usa.</span> <button id="sdrangel-go" type="button">Preparar el receptor</button></p>
         <div class="station-view-head">
           <h2>Estado en directo</h2>
           <p id="live-note" role="status"></p>
@@ -331,6 +332,43 @@
             <li>Has olvidado el PIN: detén la estación, cambia de nombre el archivo remote-admin.json de su carpeta de configuración y arráncala. Pedirá crear un PIN nuevo. Los administradores y sus cuentas se conservan.</li>
           </ul>
           <p><a href="ayuda-cuentas-panel.html" target="_blank">Guía paso a paso, con todas las direcciones</a></p>
+        </details>
+      </section>
+
+      <section id="sdrangel" aria-labelledby="sdrangel-title">
+        <h2 id="sdrangel-title" tabindex="-1">SDRangel: receptor y espectro</h2>
+        <p>El agente instala SDRangel, pone el controlador del receptor, lo abre con la estación y muestra su espectro en la consola de los operadores.</p>
+        <div id="sdrangel-devices"></div>
+        <p id="sdrangel-state" role="status"></p>
+        <p id="sdrangel-reading" translate="no" hidden></p>
+        <p id="sdrangel-alert" role="alert" hidden></p>
+        <p id="sdrangel-owner" hidden>Para instalarlo o cambiarlo, sal y entra con el PIN.</p>
+        <div id="sdrangel-setup" hidden>
+          <label for="sdrangel-radio">Radio que muestra este espectro</label>
+          <select id="sdrangel-radio" translate="no"></select>
+          <label class="check"><input id="sdrangel-follow" type="checkbox" checked> <span>Seguir la frecuencia de la radio</span></label>
+          <button id="sdrangel-enable" type="button">Instalar y activar SDRangel</button>
+        </div>
+        <div class="admin-radio-actions">
+          <button id="sdrangel-driver" type="button" hidden>Instalar el controlador del receptor</button>
+          <button id="sdrangel-start" type="button" hidden>Volver a abrir SDRangel</button>
+          <button id="sdrangel-disable" type="button" hidden>Desactivar SDRangel</button>
+        </div>
+        <details>
+          <summary>Ayuda: SDRangel paso a paso</summary>
+          <ul class="help-list">
+            <li>Conecta el receptor SDR a este PC. El agente reconoce RTL-SDR, HackRF, Airspy y Airspy HF+. Para un SDRplay instala antes la API de sdrplay.com.</li>
+            <li>Pulsa el botón. El agente descarga la versión 8.4.0 (424 MB) de la página oficial de SDRangel y comprueba que el archivo es el esperado.</li>
+            <li>Windows pide permiso de administrador una vez, en la pantalla de este PC. El controlador es WinUSB, el que ya trae Windows.</li>
+            <li>Si durante la instalación aparece una pregunta sobre Claude Desktop, puedes responder No.</li>
+            <li>SDRangel abre su ventana en este PC: su versión para Windows no trae el servidor sin ventana. Puedes minimizarla, pero no la cierres.</li>
+            <li>La primera vez SDRangel puede abrir una ventana de configuraciones: ciérrala. Con un Blog V4L en HF, su ventana marca 24 MHz, pero la frecuencia correcta es la que ves en este panel.</li>
+            <li>Los operadores ven el espectro al abrir la radio en la consola. El sonido de SDRangel se oye solo en este PC.</li>
+            <li>No conectes el receptor a la antena con la que transmites sin una protección: la potencia puede dañarlo.</li>
+            <li>SDRangel también puede transmitir con algunos equipos. El agente solo abre receptores; lo que transmitas desde su ventana queda fuera de los límites de la estación.</li>
+            <li>En Linux el agente no lo instala: escribe el puerto de espectro en Radios → Opciones de SDR.</li>
+          </ul>
+          <p><a href="ayuda-estacion-remota.html#sdrangel-dentro-de-la-estacion" target="_blank">Guía de SDRangel</a></p>
         </details>
       </section>
 

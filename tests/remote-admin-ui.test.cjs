@@ -80,7 +80,9 @@ async function boot(handlers) {
 }
 
 const FOX = { available: true, owner: true, supported: true, installed: false, version: "0.99.122", sizeMb: 50, phase: null, failure: null, service: "off", radio: null, port: null, receiver: null, radios: ["main"] };
+const ANGEL = { available: true, owner: true, supported: true, installed: false, version: "8.4.0", sizeMb: 424, phase: null, failure: null, service: "off", radio: null, follow: true, spectrumPort: null, receiver: null, devices: [{ name: "RTL-SDR", ready: false }], radios: ["main"], foxsdr: false };
 const USERS_ROUTE = {
+  "GET /api/admin/sdrangel": async () => [200, ANGEL],
   "GET /api/admin/foxsdr": async () => [200, FOX],
   "GET /api/admin/reservations": async () => [200, { reservations: [] }], "GET /api/admin/relay": async () => [200, { configured: false }],
   "GET /api/admin/users": async () => [200, { owner: true, users: [] }] };
@@ -335,6 +337,35 @@ test("a damaged identity store shows its error in Users and leaves the rest of t
   assert.equal(page.ids.get("users-alert").hidden, false);
   assert.ok(page.ids.get("users-alert").textContent.length > 0);
   assert.equal(page.ids.get("admin-status").textContent, "");
+});
+
+test("SDRangel: one button installs it with the receiver driver, and the page follows it until it runs", async () => {
+  let angel = ANGEL;
+  const page = await boot(pageHandlers([], {
+    "GET /api/admin/sdrangel": async () => [200, angel],
+    "POST /api/admin/sdrangel/disable": async () => [200, { ok: true }],
+    "POST /api/admin/sdrangel/enable": async () => { angel = { ...ANGEL, phase: "installing" }; return [202, { ok: true }]; }
+  }));
+  const id = name => page.ids.get(`sdrangel-${name}`);
+  assert.deepEqual([id("setup").hidden, id("notice").hidden, id("driver").hidden], [false, false, true]);
+  assert.equal(id("enable").textContent, "Instalar y activar SDRangel");
+  assert.equal(id("devices").children[0].textContent, "Receptor RTL-SDR: falta su controlador.");
+  page.document.getElementById("sdrangel-follow").checked = true;
+  await id("enable").click();
+  await flush();
+  assert.deepEqual({ ...page.calls.find(call => call.key === "POST /api/admin/sdrangel/enable").body }, { radio: "main", follow: true });
+  assert.match(id("state").textContent, /Acepta el permiso/);
+  assert.deepEqual([id("setup").hidden, id("notice").hidden, id("disable").hidden], [true, true, true]);
+  angel = { ...ANGEL, installed: true, service: "on", radio: "main", receiver: { name: "RTLSDR", running: true, frequencyHz: 14250000, spanHz: 2000000 } };
+  await id("disable").click();
+  await flush();
+  assert.match(id("reading").textContent, /^RTLSDR · 14[.,]25 MHz · ± 1 MHz$/);
+  assert.deepEqual([id("driver").hidden, id("start").hidden, id("disable").hidden], [false, true, false]);
+});
+
+test("without the PIN, SDRangel can be seen but not installed", async () => {
+  const page = await boot(pageHandlers([], { "GET /api/admin/sdrangel": async () => [200, { ...ANGEL, owner: false }] }));
+  assert.deepEqual(["owner", "setup", "driver", "start", "disable", "notice"].map(name => page.ids.get(`sdrangel-${name}`).hidden), [false, true, true, true, true, true]);
 });
 
 test("FoxSDR is installed only after the licence is accepted, and the page follows it until it runs", async () => {
