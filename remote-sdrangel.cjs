@@ -28,6 +28,10 @@ const USB = Object.freeze([
   { name: "Airspy", type: "Airspy", id: /^USB\\VID_1D50&PID_60A1\\[\w&.-]+$/i },
   { name: "Airspy HF+", type: "AirspyHF", id: /^USB\\VID_03EB&PID_800C\\[\w&.-]+$/i }
 ]);
+// SDRangel opens an RTL-SDR with no gain and 64 kHz of spectrum. These suit a V4 on HF and VHF: 2.4 MHz, a middle gain (in
+// tenths of a dB) that does not overload with HF's strong signals, and no power sent up the antenna cable.
+const RTL_START = Object.freeze({ devSampleRate: 2_400_000, lowSampleRate: 0, log2Decim: 0, rfBandwidth: 2_500_000, dcBlock: 1, agc: 0, noModMode: 0, biasTee: 0 });
+const RTL_GAIN = 297;
 const FIRST_PORT = 8091;
 const sdrError = (code, status = 409) => Object.assign(new Error(code), { code, status });
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -241,6 +245,13 @@ function createService({ configDir, log = () => {}, startProcess = start, platfo
       if (list[found].samplingDevice?.direction !== 0) throw sdrError("SDRANGEL_START");
       await call("PUT", `/deviceset/${found}/device`, { hwType: device.hwType, serial: device.serial, direction: 0 });
       await until(async () => usable((await sets())[found]));
+      // Only here, the first time: from then on SDRangel keeps whatever the owner changes in its window.
+      if (device.hwType === "RTLSDR") {
+        const report = await call("GET", `/deviceset/${found}/device/report`).catch(() => ({}));
+        const gains = (report.rtlSdrReport?.gains ?? []).map(item => item.gainCB).filter(Number.isFinite);
+        const gain = gains.reduce((best, value) => (Math.abs(value - RTL_GAIN) < Math.abs(best - RTL_GAIN) ? value : best), gains[0] ?? RTL_GAIN);
+        await call("PATCH", `/deviceset/${found}/device/settings`, { deviceHwType: "RTLSDR", direction: 0, rtlSdrSettings: { ...RTL_START, gain } });
+      }
     }
     const base = `/deviceset/${found}`;
     const server = await call("GET", `${base}/spectrum/server`).catch(() => ({}));

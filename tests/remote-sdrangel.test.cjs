@@ -27,7 +27,12 @@ function fakeAngel(sets = []) {
     if (route === "/devices?direction=0") return { devices: fake.devices };
     if (route === "/deviceset?direction=0") { fake.sets.push({ device: { hwType: "TestSource", direction: 0, centerFrequency: 435e6, bandwidth: 768e3 }, server: {} }); return {}; }
     if (rest === "/device") { Object.assign(set.device, body, { centerFrequency: 435e6, bandwidth: 2e6 }); return {}; }
-    if (rest === "/device/settings") { set.device.centerFrequency = body.rtlSdrSettings.centerFrequency; return {}; }
+    if (rest === "/device/report") return { rtlSdrReport: { gains: [{ gainCB: 0 }, { gainCB: 280 }, { gainCB: 300 }, { gainCB: 496 }] } };
+    if (rest === "/device/settings") {
+      const { centerFrequency, ...others } = body.rtlSdrSettings;
+      if (centerFrequency) set.device.centerFrequency = centerFrequency; else set.rtl = others;
+      return {};
+    }
     if (rest === "/device/run") {
       assert.ok(!(fake.slow > 0), "SDRangel would crash: its receiver is not open yet");
       if (method === "POST") set.run = fake.broken ? "error" : "running"; return { state: set.run ?? "idle" }; }
@@ -83,6 +88,7 @@ test("one request installs SDRangel and the driver with a single permission, and
   assert.deepEqual(saved, { executable: env.exe, port: 8092, spectrumPort: 8093, radio: "ftx-1", follow: true });
   assert.deepEqual(env.angel.sets[0].server, { run: true, listeningAddress: "127.0.0.1", listeningPort: 8093 });
   assert.equal(env.angel.sets[0].device.serial, "00000001");
+  assert.deepEqual([env.angel.sets[0].rtl.gain, env.angel.sets[0].rtl.devSampleRate, env.angel.sets[0].rtl.log2Decim, env.angel.sets[0].rtl.biasTee], [300, 2_400_000, 0, 0]);
   assert.ok(Math.abs(env.angel.sets[0].device.centerFrequency - 14_250_000) === 250_000);
   assert.ok(env.angel.calls.every(([, route]) => !route.includes("direction=1")));
   await env.service.close();
@@ -119,6 +125,7 @@ test("a receiver the owner already had open is used as it is", async t => {
   await env.service.enable("ftx-1", true);
   await settle(env.service);
   assert.equal(env.angel.sets.length, 1);
+  assert.equal(env.angel.sets[0].rtl, undefined);
   assert.equal((await env.service.state()).receiver.frequencyHz, 14_200_000);
   await env.service.close();
 });
