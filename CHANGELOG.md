@@ -7,6 +7,23 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-25 (Android 1.8.1)
+
+### Añadido
+
+- Estación remota: acceso con cuenta (OAuth y SAML) configurable desde el panel, con sus secretos cifrados; CW remota con un permiso propio por radio; menús de la QRP Labs QMX/QMX+; sonido por USB del (tr)uSDX; receptores RTL-SDR con FoxSDR o SDRangel instalables desde el panel.
+- DM-32UV: «Nivelar voz RX» en los ajustes de sonido iguala el volumen de los corresponsales en los modos digitales (apagado por defecto, sin escuchar todavía en una radio).
+
+### Cambiado
+
+- DM-32UV: base RadioFoundry del 25-12-2026 (`57ce7c3c`), paquete `firmware/dm32/radiofoundry-m17-20261225/`. Beta, sin probar en una radio.
+- Quansheng (v6.3.0, v7.0.0 y v8.0.0) y el candidato Hertzz del RT-950 Pro siguen en la última versión de su origen, comprobado el 25-12-2026.
+
+### Corregido
+
+- Estación remota: guardar una conexión sin cambios ya no apaga la TX, y reactivar la TX con la estación parada ya no pierde el permiso de CW.
+- QMX/QMX+: el nivel de sonido de FT4 era bajo y la radio no daba potencia.
+
 ## [0.12.0] - 2026-12-24 (Android 1.8.0)
 
 ### Añadido

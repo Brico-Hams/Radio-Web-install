@@ -422,7 +422,7 @@ test("the session is a 10-minute HttpOnly SameSite=Strict cookie with a separate
 
 test("the admin cookie and CSRF key are not client sessions", async t => {
   const env = await startV2({});
-  t.after(() => env.cleanup());
+  onCleanup(t, () => env.cleanup());
   await admin.setPin(env.configDir, PIN);
   const controller = { status: () => ({ running: true }), stop: async () => {}, access: () => ({ auth: env.agent.auth, store: env.agent.store, spki: env.spki, agentId: env.agentId, address: env.agent.server.address() }) };
   const adm = await startAdmin(t, { configDir: env.configDir, controller });
@@ -433,7 +433,7 @@ test("the admin cookie and CSRF key are not client sessions", async t => {
 
 test("an invitation link appears only in the answer that creates it, and enrolment is confirmed by number", async t => {
   const env = await startV2({});
-  t.after(() => env.cleanup());
+  onCleanup(t, () => env.cleanup());
   await admin.setPin(env.configDir, PIN);
   const controller = { status: () => ({ running: true }), stop: async () => {}, access: () => ({ auth: env.agent.auth, store: env.agent.store, spki: env.spki, agentId: env.agentId, address: env.agent.server.address() }) };
   const adm = await startAdmin(t, { configDir: env.configDir, controller });
@@ -501,7 +501,7 @@ test("the embedded operator client and its key need an admin session even with a
 
 test("publishing HTTPS from the panel verifies the live certificate before pairing", async t => {
   const env = await startV2({});
-  t.after(() => env.cleanup());
+  onCleanup(t, () => env.cleanup());
   await admin.setPin(env.configDir, PIN);
   let running = false;
   let starts = 0;
@@ -532,7 +532,7 @@ test("publishing HTTPS from the panel verifies the live certificate before pairi
 
 test("an invitation made on the page enrols a device with the running agent, confirmed by number", async t => {
   const env = await startV2({});
-  t.after(() => env.cleanup());
+  onCleanup(t, () => env.cleanup());
   await admin.setPin(env.configDir, PIN);
   const controller = { status: () => ({ running: true }), stop: async () => {}, access: () => ({ auth: env.agent.auth, store: env.agent.store, spki: env.spki, agentId: env.agentId, address: env.agent.server.address() }) };
   const adm = await startAdmin(t, { configDir: env.configDir, controller });
@@ -593,7 +593,7 @@ test("an invitation made on the page enrols a device with the running agent, con
 // The page grants transmit, transmitRemote and maxPowerW; `reserve` is still refused, as is anything else the store rejects.
 test("the permissions route grants transmit with maxPowerW and still refuses reserve", async t => {
   const env = await startV2({});
-  t.after(() => env.cleanup());
+  onCleanup(t, () => env.cleanup());
   await admin.setPin(env.configDir, PIN);
   const controller = { status: () => ({ running: true }), stop: async () => {}, access: () => ({ auth: env.agent.auth, store: env.agent.store, spki: env.spki, agentId: env.agentId, address: env.agent.server.address() }) };
   const adm = await startAdmin(t, { configDir: env.configDir, controller });
@@ -620,7 +620,7 @@ test("the permissions route grants transmit with maxPowerW and still refuses res
 // Phase 2b: the admin registers a new radio id; it has no permissions until the admin grants them.
 test("the add-radio route needs a session and CSRF, rejects bad bodies and duplicates, and registers the radio", async t => {
   const env = await startV2({});
-  t.after(() => env.cleanup());
+  onCleanup(t, () => env.cleanup());
   await admin.setPin(env.configDir, PIN);
   const controller = { status: () => ({ running: true }), stop: async () => {}, access: () => ({ auth: env.agent.auth, store: env.agent.store, spki: env.spki, agentId: env.agentId, address: env.agent.server.address() }) };
   const adm = await startAdmin(t, { configDir: env.configDir, controller });
@@ -646,7 +646,7 @@ const TX_ROUTE = "/api/admin/radios/tx";
 
 async function txPage(t, extra = {}, central = undefined) {
   const env = await startV2({});
-  t.after(() => env.cleanup());
+  onCleanup(t, () => env.cleanup());
   await admin.setPin(env.configDir, PIN);
   const controller = { status: () => ({ running: true }), stop: async () => {}, access: () => ({ auth: env.agent.auth, store: env.agent.store, spki: env.spki, agentId: env.agentId, address: env.agent.server.address(), ...(central ? { central } : {}) }), ...extra };
   const adm = await startAdmin(t, { configDir: env.configDir, controller });
@@ -776,7 +776,7 @@ test("the TX list gives each radio's settings, with nobody transmitting when the
 test("the TX list reports a blocked radio and its resources so the card can offer unlock and isolation", async t => {
   const central = { admin: { radios: () => [{ id: "main", blocked: true }], transmitting: () => null } };
   const env = await startV2({});
-  t.after(() => env.cleanup());
+  onCleanup(t, () => env.cleanup());
   await admin.setPin(env.configDir, PIN);
   const controller = { status: () => ({ running: true }), stop: async () => {}, access: () => ({ auth: env.agent.auth, store: env.agent.store, spki: env.spki, agentId: env.agentId, address: env.agent.server.address(), central }) };
   const adm = await startAdmin(t, { configDir: env.configDir, controller });
@@ -883,7 +883,7 @@ test("only the owner's PIN session may install SDRangel, its driver, or close it
 test("the TX list reads who transmits from the central", async t => {
   const central = { admin: { radios: () => [], transmitting: radioId => (radioId === "main" ? { radioId: "main", operator: "EA5TST", entry: "relay", since: "2026-12-13T10:00:00.000Z" } : null) } };
   const env = await startV2({});
-  t.after(() => env.cleanup());
+  onCleanup(t, () => env.cleanup());
   await admin.setPin(env.configDir, PIN);
   const controller = { status: () => ({ running: true }), stop: async () => {}, access: () => ({ auth: env.agent.auth, store: env.agent.store, spki: env.spki, agentId: env.agentId, address: env.agent.server.address(), central }) };
   const adm = await startAdmin(t, { configDir: env.configDir, controller });
@@ -1019,7 +1019,7 @@ test("PIN checks do not hold the event loop, and parallel wrong PINs still lock 
   // A timer cannot tell this reliably on a busy CI runner, so the synchronous scrypt is made to fail instead.
   const real = crypto.scryptSync;
   crypto.scryptSync = () => assert.fail("synchronous scrypt in the admin server");
-  t.after(() => { crypto.scryptSync = real; });
+  onCleanup(t, () => { crypto.scryptSync = real; });
   assert.equal(await admin.verifyPin(configDir, PIN), true);
   const results = await Promise.all(Array.from({ length: 5 }, () => admin.checkPin(configDir, "otra clave mala")));
   crypto.scryptSync = real;
@@ -1036,7 +1036,7 @@ test("a backup from the page does not use the synchronous scrypt", async t => {
   const { cookie, csrf } = await adm.login(PIN);
   const real = crypto.scryptSync;
   crypto.scryptSync = () => assert.fail("synchronous scrypt in the admin server");
-  t.after(() => { crypto.scryptSync = real; });
+  onCleanup(t, () => { crypto.scryptSync = real; });
   const reply = await adm.call("POST", "/api/admin/backup", { body: { password: "correct horse battery" }, cookie, csrf });
   crypto.scryptSync = real;
   assert.equal(reply.status, 200, reply.text);
@@ -1085,7 +1085,7 @@ async function localApi(t, { allowAdmin, host = "127.0.0.1:8080", origin = "http
   const controller = { adminStart: async () => { calls.push("admin"); return { url: "http://127.0.0.1:8789/" }; } };
   const server = http.createServer((request, response) => handleRemoteApi(controller, request, response, new URL(request.url, "http://127.0.0.1"), { allowAdmin }));
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-  t.after(() => new Promise(resolve => server.close(resolve)));
+  onCleanup(t, () => new Promise(resolve => server.close(resolve)));
   const status = await new Promise((resolve, reject) => {
     const request = http.request({ host: "127.0.0.1", port: server.address().port, method: "POST", path: "/api/remote/admin/start", headers: { Host: host, Origin: origin, "Content-Type": "application/json" } }, response => { response.resume(); resolve(response.statusCode); });
     request.on("error", reject);
