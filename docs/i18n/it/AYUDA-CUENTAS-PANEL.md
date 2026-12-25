@@ -20,7 +20,8 @@ Apri sempre il pannello con `localhost`, sul PC della stazione. Con `127.0.0.1` 
 ## Prima di iniziare
 
 1. Apri `http://localhost:8789/` e accedi con il PIN.
-2. In **Ajustes → Administradores locales**, scrivi un nome utente in minuscolo e una password di almeno 15 caratteri. Premi **Crear administrador local**.
+
+Non serve creare prima l'amministratore: viene creato quando colleghi l'account. Se ne hai già uno in **Ajustes → Administradores locales**, puoi collegare l'account a quello.
 
 L'account Google o Microsoft viene collegato a quell'amministratore e ha gli stessi permessi.
 
@@ -61,10 +62,12 @@ Riferimenti: [Registrare un'applicazione](https://learn.microsoft.com/entra/iden
 
 ## Collegare l'account e provare
 
-1. Nel pannello, dopo l'accesso con il PIN, scendi a **2. Vincula la cuenta** e scrivi il nome utente dell'amministratore locale.
+1. Nel pannello, dopo l'accesso con il PIN, scendi a **2. Vincula la cuenta** e scrivi un nome per l'amministratore, per esempio il tuo nominativo in minuscolo (`ea5xyz`). Non scrivere la tua email.
 2. Premi **Vincular Google** o **Vincular Microsoft** e scegli il tuo account. Hai cinque minuti.
 3. Al ritorno, il pannello mostra **Identidad federada vinculada.**
 4. Premi **Salir** e poi **Entrar con Google** o **Entrar con Microsoft**. Devi tornare al pannello con la sessione aperta.
+
+Il pulsante **Entrar con Google** o **Entrar con Microsoft** appare nella pagina di accesso quando c'è già un account collegato.
 
 Ripeti questi passaggi per ogni provider. Un account non collegato non può accedere. Per ritirare l'accesso a una persona, accedi con il PIN e revoca il suo amministratore locale.
 
@@ -87,7 +90,7 @@ Se cambi l'ID entità del provider SAML o l'ID applicazione di Microsoft, o rimu
 | Google mostra `redirect_uri_mismatch` | Il client non è di tipo **Desktop app**. Creane un altro di quel tipo e salvalo nel pannello. |
 | Microsoft mostra `AADSTS50011` o segnala che l'URI di reindirizzamento non è valido | Confronta l'URI registrato con quello del pannello, lettera per lettera, e controlla che sia in **Applicazioni per dispositivi mobili e desktop**. |
 | Microsoft dice che l'applicazione non supporta gli account personali | Registrala di nuovo con **Solo account personali**. |
-| Il pannello dice **No se pudo completar el acceso federado.** | L'account non è collegato, era già collegato, sono passati più di cinque minuti oppure l'ID o il segreto non è corretto. Controlla i dati e riprova. |
+| Il pannello dice **No se pudo completar el acceso federado.** | La pagina spiega la causa sotto. Se dice che l'account non è collegato, accedi con il PIN e segui [Collegare l'account e provare](#collegare-laccount-e-provare). |
 | Il pannello chiede di aprire `localhost` | Apri `http://localhost:8789/` invece di `127.0.0.1`. |
 | Non appare **2. Vincula la cuenta** o manca un pulsante | Accedi con il PIN e salva prima quel provider. |
 | Hai perso il segreto di Google | Nel client, premi **Add Secret**, salva il nuovo nel pannello ed elimina il vecchio in Google. |

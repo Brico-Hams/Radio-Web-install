@@ -20,7 +20,8 @@ Always open the panel with `localhost`, on the station's own PC. With `127.0.0.1
 ## Before you start
 
 1. Open `http://localhost:8789/` and sign in with the PIN.
-2. Under **Settings → Local administrators**, enter a lowercase user name and a password of at least 15 characters. Press **Create local administrator**.
+
+You do not need to create the administrator first: it is created when you link the account. If you already have one under **Settings → Local administrators**, you can link the account to it.
 
 The Google or Microsoft account is linked to that administrator and has the same permissions.
 
@@ -61,10 +62,12 @@ References: [Register an application](https://learn.microsoft.com/entra/identity
 
 ## Link the account and test
 
-1. In the panel, signed in with the PIN, go down to **2. Link the account** and enter the local administrator's user name.
+1. In the panel, signed in with the PIN, go down to **2. Link the account** and enter a name for the administrator, for example your call sign in lowercase (`ea5xyz`). Do not enter your email address.
 2. Press **Link Google** or **Link Microsoft** and choose your account. You have five minutes.
 3. When you return, the panel shows **Federated identity linked.**
 4. Press **Sign out** and then **Sign in with Google** or **Sign in with Microsoft**. You should return to the panel already signed in.
+
+The **Sign in with Google** or **Sign in with Microsoft** button appears on the sign-in page once an account is linked.
 
 Repeat these steps for each provider. An account that is not linked cannot sign in. To remove a person's access, sign in with the PIN and revoke their local administrator.
 
@@ -87,7 +90,7 @@ If you change the SAML provider's entity ID or the Microsoft application ID, or 
 | Google shows `redirect_uri_mismatch` | The client is not of type **Desktop app**. Create another one of that type and save it in the panel. |
 | Microsoft shows `AADSTS50011` or says the redirect URI is not valid | Compare the registered URI with the one in the panel, letter by letter, and check that it is under **Mobile and desktop applications**. |
 | Microsoft says the application does not support personal accounts | Register it again with **Personal accounts only**. |
-| The panel says **No se pudo completar el acceso federado.** | The account is not linked, it was already linked, more than five minutes went by, or the ID or the secret is wrong. Check the values and try again. |
+| The panel says **Federated sign-in could not be completed.** | The page explains the cause below it. If it says the account is not linked, sign in with the PIN and follow [Link the account and test](#link-the-account-and-test). |
 | The panel asks you to open `localhost` | Open `http://localhost:8789/` instead of `127.0.0.1`. |
 | **2. Link the account** or one of its buttons is missing | Sign in with the PIN and save that provider first. |
 | You lost the Google secret | In the client, press **Add Secret**, save the new one in the panel and delete the old one at Google. |

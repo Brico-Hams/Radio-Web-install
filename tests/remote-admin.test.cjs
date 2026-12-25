@@ -161,10 +161,12 @@ test("Google and Microsoft OIDC link to an existing account and require signed, 
   const jwk = { ...publicKey.export({ format: "jwk" }), kid: "test-key", alg: "RS256", use: "sig" };
   let authorization;
   let exchanges = 0;
+  let fail = null;
   const env = await startAdmin(t, {
     oidcEnv: { RADICODEX_GOOGLE_CLIENT_ID: "google-test", RADICODEX_GOOGLE_CLIENT_SECRET: "test-secret", RADICODEX_MICROSOFT_CLIENT_ID: "microsoft-test" },
     oidcFetch: async (url, options) => {
       if (url.endsWith("/certs") || url.endsWith("/keys")) return Response.json({ keys: [jwk] });
+      if (fail) return fail();
       exchanges++;
       const form = options.body;
       assert.equal(form.get("redirect_uri"), authorization.searchParams.get("redirect_uri"));
@@ -192,6 +194,35 @@ test("Google and Microsoft OIDC link to an existing account and require signed, 
   assert.equal((await env.call("POST", "/api/admin/oidc/start", {
     host, origin, cookie: owner.cookie, body: { provider: "google", login: username }
   })).status, 403);
+  // What stopped a sign-in is explained, and linking under a new name creates that administrator only if it succeeds.
+  const attempt = async (login, extra = "&code=good") => {
+    const reply = await env.call("POST", "/api/admin/oidc/start", { host, origin, ...(login ? owner : {}), body: { provider: "google", ...(login ? { login } : {}) } });
+    if (reply.status !== 200) return reply;
+    authorization = new URL(reply.json.url);
+    return env.call("GET", `/api/admin/oidc/callback?state=${authorization.searchParams.get("state")}${extra}`, { host, origin, cookie: reply.headers["set-cookie"][0].split(";")[0] });
+  };
+  const admins = () => { const db = new (require("node:sqlite").DatabaseSync)(path.join(env.configDir, "remote-identities.sqlite")); try { return db.prepare("SELECT login FROM local_admin ORDER BY login").all().map(row => row.login); } finally { db.close(); } };
+  for (const login of ["", "me@example.com", "EA5XYZ"]) assert.equal((await env.call("POST", "/api/admin/oidc/start", { host, origin, ...owner, body: { provider: "google", login } })).json.code, "LINK_LOGIN_INVALID");
+  assert.match((await attempt(null)).text, /todavía no está vinculada/);
+  assert.match((await attempt("ea5xyz", "&error=access_denied")).text, /se canceló/);
+  fail = () => Response.json({ error: "invalid_client" }, { status: 401 });
+  const refused = await attempt("ea5xyz");
+  assert.match(refused.text, /Revisa en Ajustes el ID y el secreto/);
+  assert.ok(!refused.text.includes("invalid_client"));
+  fail = () => { throw new TypeError("fetch failed"); };
+  assert.match((await attempt("ea5xyz")).text, /No se pudo conectar/);
+  fail = null;
+  assert.deepEqual(admins(), [username]);
+  assert.equal((await attempt("ea5xyz")).headers.location, "/?oidc=linked");
+  assert.deepEqual(admins(), ["ea5xyz", username]);
+  assert.deepEqual((await env.call("GET", "/api/admin/state", { host })).json.oidcProviders, ["google"]);
+  assert.equal((await attempt(null)).headers.location, "/?oidc=signed-in");
+  assert.match((await attempt("another")).text, /ya tienen un vínculo/);
+  assert.deepEqual(admins(), ["ea5xyz", username], "a refused link leaves no administrator behind");
+  assert.equal((await env.call("POST", "/api/admin/local/revoke", { host, origin, ...owner, body: { login: "ea5xyz" } })).status, 200);
+  assert.match((await attempt(null)).text, /todavía no está vinculada/);
+  assert.equal((await attempt("ea5xyz")).json.code, "LINK_LOGIN_REVOKED");
+  { const db = new (require("node:sqlite").DatabaseSync)(path.join(env.configDir, "remote-identities.sqlite")); db.exec("DELETE FROM federated_admin"); db.close(); }
   const federatedCookies = [];
   for (const provider of ["google", "microsoft"]) {
     const begin = async link => {

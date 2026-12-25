@@ -53,6 +53,8 @@
     LOCAL_ACCOUNT_INVALID: "Revisa el nombre de usuario y la longitud de la contraseña.",
     LOCAL_ACCOUNT_EXISTS: "Ese nombre de usuario ya está registrado.",
     LOCAL_ACCOUNT_MISSING: "La cuenta local no existe.",
+    LINK_LOGIN_INVALID: "Escribe un nombre de administrador de 3 a 64 caracteres: letras sin acento, números, punto, guion o guion bajo. No sirve un correo.",
+    LINK_LOGIN_REVOKED: "Ese administrador está revocado. Elige otro nombre.",
     OIDC_LOCALHOST: "Abre el panel en localhost para usar el acceso federado.",
     OIDC_DISABLED: "El proveedor de acceso federado no está configurado.",
     SECRETS_UNAVAILABLE: "No se pudo cifrar el secreto y no se ha guardado. Entra en Windows con la cuenta que usa la estación o consulta la ayuda.",
@@ -1105,7 +1107,7 @@
       $(`fed-${provider}-remove`).addEventListener("click", () => saveSettings({ remove: true }, `${name} quitado del panel.`));
       const begin = link => run(async () => {
         const { url } = await api("POST", "/api/admin/oidc/start", {
-          provider, ...(link ? { login: $("fed-link-login").value.trim() } : {})
+          provider, ...(link ? { login: $("fed-link-login").value.trim().toLowerCase() } : {})
         });
         location.assign(url);
       });

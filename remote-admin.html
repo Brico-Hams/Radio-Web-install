@@ -324,7 +324,7 @@
 
       <section id="federation" hidden aria-labelledby="federation-title">
         <h2 id="federation-title">Entrar con Google, Microsoft o SAML</h2>
-        <p>Sirve para que un administrador entre en este panel con su cuenta externa. Primero configura el proveedor y después vincula la cuenta a un administrador local.</p>
+        <p>Sirve para que un administrador entre en este panel con su cuenta externa. Primero configura el proveedor y después vincula la cuenta. Hasta entonces no aparece el botón para entrar con ella.</p>
         <p><a href="ayuda-cuentas-panel.html" target="_blank">Guía paso a paso, con todas las direcciones</a></p>
         <h3>1. Configura el proveedor</h3>
         <details id="fed-google">
@@ -378,8 +378,8 @@
         <h3>2. Vincula la cuenta</h3>
         <p id="fed-link-none">Guarda antes un proveedor.</p>
         <div id="oidc-link" hidden>
-          <p>Escribe el usuario de un administrador local ya creado y entra con la cuenta externa de esa persona.</p>
-          <label for="fed-link-login">Usuario del administrador local</label>
+          <p>Escribe un nombre para el administrador, por ejemplo su indicativo, y pulsa el botón de su cuenta. Si el administrador no existe, se crea al vincular.</p>
+          <label for="fed-link-login">Nombre del administrador</label>
           <input id="fed-link-login" autocomplete="off" spellcheck="false" maxlength="64">
           <button id="oidc-link-google" type="button" hidden>Vincular Google</button>
           <button id="oidc-link-microsoft" type="button" hidden>Vincular Microsoft</button>

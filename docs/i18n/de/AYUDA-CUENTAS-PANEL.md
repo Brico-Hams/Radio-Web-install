@@ -20,7 +20,8 @@ Die Beispiele verwenden den üblichen Port `8789`. Nutzt dein Panel einen andere
 ## Bevor du beginnst
 
 1. Öffne `http://localhost:8789/` und melde dich mit der PIN an.
-2. Gib unter **Einstellungen → Lokale Administratoren** einen Benutzernamen in Kleinbuchstaben und ein Passwort mit mindestens 15 Zeichen ein. Drücke **Lokalen Administrator erstellen**.
+
+Du musst den Administrator nicht vorher erstellen: Er wird beim Verknüpfen des Kontos erstellt. Hast du bereits einen unter **Einstellungen → Lokale Administratoren**, kannst du das Konto mit diesem verknüpfen.
 
 Das Google- oder Microsoft-Konto wird mit diesem Administrator verknüpft und hat dieselben Rechte.
 
@@ -61,10 +62,12 @@ Referenzen: [Anwendung registrieren](https://learn.microsoft.com/entra/identity-
 
 ## Konto verknüpfen und testen
 
-1. Gehe im Panel, mit der PIN angemeldet, zu **2. Konto verknüpfen** und gib den Benutzernamen des lokalen Administrators ein.
+1. Gehe im Panel, mit der PIN angemeldet, zu **2. Konto verknüpfen** und gib einen Namen für den Administrator ein, zum Beispiel dein Rufzeichen in Kleinbuchstaben (`ea5xyz`). Gib nicht deine E-Mail-Adresse ein.
 2. Drücke **Google verknüpfen** oder **Microsoft verknüpfen** und wähle dein Konto. Du hast fünf Minuten Zeit.
 3. Nach der Rückkehr zeigt das Panel **Föderierte Identität verknüpft.**
 4. Drücke **Abmelden** und danach **Mit Google anmelden** oder **Mit Microsoft anmelden**. Du solltest angemeldet zum Panel zurückkehren.
+
+Die Schaltfläche **Mit Google anmelden** oder **Mit Microsoft anmelden** erscheint auf der Anmeldeseite, sobald ein Konto verknüpft ist.
 
 Wiederhole diese Schritte für jeden Anbieter. Ein nicht verknüpftes Konto kann sich nicht anmelden. Um einer Person den Zugriff zu entziehen, melde dich mit der PIN an und widerrufe ihren lokalen Administrator.
 
@@ -87,7 +90,7 @@ Wenn du die Entitäts-ID des SAML-Anbieters oder die Microsoft-Anwendungs-ID än
 | Google zeigt `redirect_uri_mismatch` | Der Client ist nicht vom Typ **Desktop app**. Erstelle einen neuen dieses Typs und speichere ihn im Panel. |
 | Microsoft zeigt `AADSTS50011` oder meldet eine ungültige Umleitungs-URI | Vergleiche die registrierte URI Zeichen für Zeichen mit der im Panel und prüfe, dass sie unter **Mobil- und Desktopanwendungen** steht. |
 | Microsoft meldet, dass die Anwendung keine persönlichen Konten unterstützt | Registriere sie erneut mit **Nur persönliche Konten**. |
-| Das Panel meldet **No se pudo completar el acceso federado.** | Das Konto ist nicht verknüpft, es war bereits verknüpft, es sind mehr als fünf Minuten vergangen oder ID oder Geheimnis sind falsch. Prüfe die Werte und versuche es erneut. |
+| Das Panel meldet **Die föderierte Anmeldung konnte nicht abgeschlossen werden.** | Die Seite erklärt darunter die Ursache. Steht dort, dass das Konto nicht verknüpft ist, melde dich mit der PIN an und folge [Konto verknüpfen und testen](#konto-verknüpfen-und-testen). |
 | Das Panel verlangt, `localhost` zu öffnen | Öffne `http://localhost:8789/` statt `127.0.0.1`. |
 | **2. Konto verknüpfen** oder eine Schaltfläche fehlt | Melde dich mit der PIN an und speichere zuerst diesen Anbieter. |
 | Du hast das Google-Geheimnis verloren | Drücke im Client **Add Secret**, speichere das neue im Panel und lösche das alte bei Google. |

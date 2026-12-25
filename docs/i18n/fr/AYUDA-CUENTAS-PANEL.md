@@ -20,7 +20,8 @@ Ouvre toujours le panneau avec `localhost`, sur le PC de la station. Avec `127.0
 ## Avant de commencer
 
 1. Ouvre `http://localhost:8789/` et connecte-toi avec le PIN.
-2. Dans **Réglages → Administrateurs locaux**, saisis un nom d'utilisateur en minuscules et un mot de passe d'au moins 15 caractères. Appuie sur **Créer un administrateur local**.
+
+Il n'est pas nécessaire de créer l'administrateur avant : il est créé lors de l'association du compte. Si tu en as déjà un dans **Réglages → Administrateurs locaux**, tu peux lui associer le compte.
 
 Le compte Google ou Microsoft est lié à cet administrateur et a les mêmes droits.
 
@@ -61,10 +62,12 @@ Références : [Inscrire une application](https://learn.microsoft.com/entra/iden
 
 ## Lier le compte et tester
 
-1. Dans le panneau, connecté avec le PIN, descends jusqu'à **2. Liez le compte** et saisis le nom de l'administrateur local.
+1. Dans le panneau, connecté avec le PIN, descends jusqu'à **2. Liez le compte** et saisis un nom pour l'administrateur, par exemple ton indicatif en minuscules (`ea5xyz`). Ne saisis pas ton adresse e-mail.
 2. Appuie sur **Associer Google** ou **Associer Microsoft** et choisis ton compte. Tu as cinq minutes.
 3. Au retour, le panneau affiche **Identité fédérée liée.**
 4. Appuie sur **Se déconnecter**, puis sur **Se connecter avec Google** ou **Se connecter avec Microsoft**. Tu dois revenir au panneau avec la session ouverte.
+
+Le bouton **Se connecter avec Google** ou **Se connecter avec Microsoft** apparaît sur la page de connexion dès qu'un compte est associé.
 
 Répète ces étapes pour chaque fournisseur. Un compte non lié ne peut pas se connecter. Pour retirer l'accès d'une personne, connecte-toi avec le PIN et révoque son administrateur local.
 
@@ -87,7 +90,7 @@ Si tu changes l'ID d'entité du fournisseur SAML ou l'ID d'application Microsoft
 | Google affiche `redirect_uri_mismatch` | Le client n'est pas de type **Desktop app**. Crées-en un autre de ce type et enregistre-le dans le panneau. |
 | Microsoft affiche `AADSTS50011` ou signale un URI de redirection non valide | Compare l'URI enregistré avec celui du panneau, lettre par lettre, et vérifie qu'il est dans **Applications mobiles et de bureau**. |
 | Microsoft dit que l'application n'accepte pas les comptes personnels | Inscris-la de nouveau avec **Comptes personnels uniquement**. |
-| Le panneau affiche **No se pudo completar el acceso federado.** | Le compte n'est pas lié, il était déjà lié, plus de cinq minutes se sont écoulées, ou l'ID ou le secret est incorrect. Vérifie les valeurs et recommence. |
+| Le panneau affiche **L'accès fédéré n'a pas pu être terminé.** | La page explique la cause en dessous. Si elle dit que le compte n'est pas associé, connecte-toi avec le PIN et suis [Lier le compte et tester](#lier-le-compte-et-tester). |
 | Le panneau demande d'ouvrir `localhost` | Ouvre `http://localhost:8789/` au lieu de `127.0.0.1`. |
 | **2. Liez le compte** ou un bouton n'apparaît pas | Connecte-toi avec le PIN et enregistre d'abord ce fournisseur. |
 | Tu as perdu le secret Google | Dans le client, appuie sur **Add Secret**, enregistre le nouveau dans le panneau et supprime l'ancien chez Google. |

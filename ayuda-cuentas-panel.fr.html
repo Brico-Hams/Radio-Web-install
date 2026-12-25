@@ -41,8 +41,8 @@
 <h2 id="antes-de-empezar">Avant de commencer</h2>
 <ol>
 <li>Ouvre <code>http://localhost:8789/</code> et connecte-toi avec le PIN.</li>
-<li>Dans <strong>Réglages → Administrateurs locaux</strong>, saisis un nom d&#39;utilisateur en minuscules et un mot de passe d&#39;au moins 15 caractères. Appuie sur <strong>Créer un administrateur local</strong>.</li>
 </ol>
+<p>Il n&#39;est pas nécessaire de créer l&#39;administrateur avant : il est créé lors de l&#39;association du compte. Si tu en as déjà un dans <strong>Réglages → Administrateurs locaux</strong>, tu peux lui associer le compte.</p>
 <p>Le compte Google ou Microsoft est lié à cet administrateur et a les mêmes droits.</p>
 <h2 id="google">Google</h2>
 <ol>
@@ -75,11 +75,12 @@
 <p>Références : <a href="https://learn.microsoft.com/entra/identity-platform/quickstart-register-app" target="_blank" rel="noopener noreferrer">Inscrire une application</a> · <a href="https://learn.microsoft.com/entra/identity-platform/how-to-add-redirect-uri" target="_blank" rel="noopener noreferrer">Ajouter un URI de redirection</a></p>
 <h2 id="vincular-la-cuenta-y-probar">Lier le compte et tester</h2>
 <ol>
-<li>Dans le panneau, connecté avec le PIN, descends jusqu&#39;à <strong>2. Liez le compte</strong> et saisis le nom de l&#39;administrateur local.</li>
+<li>Dans le panneau, connecté avec le PIN, descends jusqu&#39;à <strong>2. Liez le compte</strong> et saisis un nom pour l&#39;administrateur, par exemple ton indicatif en minuscules (<code>ea5xyz</code>). Ne saisis pas ton adresse e-mail.</li>
 <li>Appuie sur <strong>Associer Google</strong> ou <strong>Associer Microsoft</strong> et choisis ton compte. Tu as cinq minutes.</li>
 <li>Au retour, le panneau affiche <strong>Identité fédérée liée.</strong></li>
 <li>Appuie sur <strong>Se déconnecter</strong>, puis sur <strong>Se connecter avec Google</strong> ou <strong>Se connecter avec Microsoft</strong>. Tu dois revenir au panneau avec la session ouverte.</li>
 </ol>
+<p>Le bouton <strong>Se connecter avec Google</strong> ou <strong>Se connecter avec Microsoft</strong> apparaît sur la page de connexion dès qu&#39;un compte est associé.</p>
 <p>Répète ces étapes pour chaque fournisseur. Un compte non lié ne peut pas se connecter. Pour retirer l&#39;accès d&#39;une personne, connecte-toi avec le PIN et révoque son administrateur local.</p>
 <h2 id="saml-2-0">SAML 2.0</h2>
 <p>Pour les comptes d&#39;entreprise ou de club, comme Microsoft Entra, Okta ou Keycloak. Google Workspace n&#39;accepte pas par SAML une adresse <code>http://localhost</code> : pour ces comptes, utilise Google.</p>
@@ -96,7 +97,7 @@
 <tr><td>Google affiche <code>redirect_uri_mismatch</code></td><td>Le client n&#39;est pas de type <strong>Desktop app</strong>. Crées-en un autre de ce type et enregistre-le dans le panneau.</td></tr>
 <tr><td>Microsoft affiche <code>AADSTS50011</code> ou signale un URI de redirection non valide</td><td>Compare l&#39;URI enregistré avec celui du panneau, lettre par lettre, et vérifie qu&#39;il est dans <strong>Applications mobiles et de bureau</strong>.</td></tr>
 <tr><td>Microsoft dit que l&#39;application n&#39;accepte pas les comptes personnels</td><td>Inscris-la de nouveau avec <strong>Comptes personnels uniquement</strong>.</td></tr>
-<tr><td>Le panneau affiche <strong>No se pudo completar el acceso federado.</strong></td><td>Le compte n&#39;est pas lié, il était déjà lié, plus de cinq minutes se sont écoulées, ou l&#39;ID ou le secret est incorrect. Vérifie les valeurs et recommence.</td></tr>
+<tr><td>Le panneau affiche <strong>L&#39;accès fédéré n&#39;a pas pu être terminé.</strong></td><td>La page explique la cause en dessous. Si elle dit que le compte n&#39;est pas associé, connecte-toi avec le PIN et suis <a href="#vincular-la-cuenta-y-probar">Lier le compte et tester</a>.</td></tr>
 <tr><td>Le panneau demande d&#39;ouvrir <code>localhost</code></td><td>Ouvre <code>http://localhost:8789/</code> au lieu de <code>127.0.0.1</code>.</td></tr>
 <tr><td><strong>2. Liez le compte</strong> ou un bouton n&#39;apparaît pas</td><td>Connecte-toi avec le PIN et enregistre d&#39;abord ce fournisseur.</td></tr>
 <tr><td>Tu as perdu le secret Google</td><td>Dans le client, appuie sur <strong>Add Secret</strong>, enregistre le nouveau dans le panneau et supprime l&#39;ancien chez Google.</td></tr>

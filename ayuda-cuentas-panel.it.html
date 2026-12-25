@@ -41,8 +41,8 @@
 <h2 id="antes-de-empezar">Prima di iniziare</h2>
 <ol>
 <li>Apri <code>http://localhost:8789/</code> e accedi con il PIN.</li>
-<li>In <strong>Ajustes → Administradores locales</strong>, scrivi un nome utente in minuscolo e una password di almeno 15 caratteri. Premi <strong>Crear administrador local</strong>.</li>
 </ol>
+<p>Non serve creare prima l&#39;amministratore: viene creato quando colleghi l&#39;account. Se ne hai già uno in <strong>Ajustes → Administradores locales</strong>, puoi collegare l&#39;account a quello.</p>
 <p>L&#39;account Google o Microsoft viene collegato a quell&#39;amministratore e ha gli stessi permessi.</p>
 <h2 id="google">Google</h2>
 <ol>
@@ -75,11 +75,12 @@
 <p>Riferimenti: <a href="https://learn.microsoft.com/entra/identity-platform/quickstart-register-app" target="_blank" rel="noopener noreferrer">Registrare un&#39;applicazione</a> · <a href="https://learn.microsoft.com/entra/identity-platform/how-to-add-redirect-uri" target="_blank" rel="noopener noreferrer">Aggiungere un URI di reindirizzamento</a></p>
 <h2 id="vincular-la-cuenta-y-probar">Collegare l&#39;account e provare</h2>
 <ol>
-<li>Nel pannello, dopo l&#39;accesso con il PIN, scendi a <strong>2. Vincula la cuenta</strong> e scrivi il nome utente dell&#39;amministratore locale.</li>
+<li>Nel pannello, dopo l&#39;accesso con il PIN, scendi a <strong>2. Vincula la cuenta</strong> e scrivi un nome per l&#39;amministratore, per esempio il tuo nominativo in minuscolo (<code>ea5xyz</code>). Non scrivere la tua email.</li>
 <li>Premi <strong>Vincular Google</strong> o <strong>Vincular Microsoft</strong> e scegli il tuo account. Hai cinque minuti.</li>
 <li>Al ritorno, il pannello mostra <strong>Identidad federada vinculada.</strong></li>
 <li>Premi <strong>Salir</strong> e poi <strong>Entrar con Google</strong> o <strong>Entrar con Microsoft</strong>. Devi tornare al pannello con la sessione aperta.</li>
 </ol>
+<p>Il pulsante <strong>Entrar con Google</strong> o <strong>Entrar con Microsoft</strong> appare nella pagina di accesso quando c&#39;è già un account collegato.</p>
 <p>Ripeti questi passaggi per ogni provider. Un account non collegato non può accedere. Per ritirare l&#39;accesso a una persona, accedi con il PIN e revoca il suo amministratore locale.</p>
 <h2 id="saml-2-0">SAML 2.0</h2>
 <p>Per account aziendali o di club, come Microsoft Entra, Okta o Keycloak. Google Workspace non accetta tramite SAML un indirizzo <code>http://localhost</code>: per quegli account usa Google.</p>
@@ -96,7 +97,7 @@
 <tr><td>Google mostra <code>redirect_uri_mismatch</code></td><td>Il client non è di tipo <strong>Desktop app</strong>. Creane un altro di quel tipo e salvalo nel pannello.</td></tr>
 <tr><td>Microsoft mostra <code>AADSTS50011</code> o segnala che l&#39;URI di reindirizzamento non è valido</td><td>Confronta l&#39;URI registrato con quello del pannello, lettera per lettera, e controlla che sia in <strong>Applicazioni per dispositivi mobili e desktop</strong>.</td></tr>
 <tr><td>Microsoft dice che l&#39;applicazione non supporta gli account personali</td><td>Registrala di nuovo con <strong>Solo account personali</strong>.</td></tr>
-<tr><td>Il pannello dice <strong>No se pudo completar el acceso federado.</strong></td><td>L&#39;account non è collegato, era già collegato, sono passati più di cinque minuti oppure l&#39;ID o il segreto non è corretto. Controlla i dati e riprova.</td></tr>
+<tr><td>Il pannello dice <strong>No se pudo completar el acceso federado.</strong></td><td>La pagina spiega la causa sotto. Se dice che l&#39;account non è collegato, accedi con il PIN e segui <a href="#vincular-la-cuenta-y-probar">Collegare l&#39;account e provare</a>.</td></tr>
 <tr><td>Il pannello chiede di aprire <code>localhost</code></td><td>Apri <code>http://localhost:8789/</code> invece di <code>127.0.0.1</code>.</td></tr>
 <tr><td>Non appare <strong>2. Vincula la cuenta</strong> o manca un pulsante</td><td>Accedi con il PIN e salva prima quel provider.</td></tr>
 <tr><td>Hai perso il segreto di Google</td><td>Nel client, premi <strong>Add Secret</strong>, salva il nuovo nel pannello ed elimina il vecchio in Google.</td></tr>

@@ -41,8 +41,8 @@
 <h2 id="antes-de-empezar">Antes de empezar</h2>
 <ol>
 <li>Abre <code>http://localhost:8789/</code> y entra con el PIN.</li>
-<li>En <strong>Ajustes → Administradores locales</strong>, escribe un usuario en minúsculas y una contraseña de al menos 15 caracteres. Pulsa <strong>Crear administrador local</strong>.</li>
 </ol>
+<p>No hace falta crear antes el administrador: se crea al vincular la cuenta. Si ya tienes uno en <strong>Ajustes → Administradores locales</strong>, puedes vincularla a ese mismo.</p>
 <p>La cuenta de Google o Microsoft se vincula a ese administrador y tiene sus mismos permisos.</p>
 <h2 id="google">Google</h2>
 <ol>
@@ -75,11 +75,12 @@
 <p>Referencias: <a href="https://learn.microsoft.com/entra/identity-platform/quickstart-register-app" target="_blank" rel="noopener noreferrer">Registrar una aplicación</a> · <a href="https://learn.microsoft.com/entra/identity-platform/how-to-add-redirect-uri" target="_blank" rel="noopener noreferrer">Agregar una URI de redirección</a></p>
 <h2 id="vincular-la-cuenta-y-probar">Vincular la cuenta y probar</h2>
 <ol>
-<li>En el panel, con la sesión abierta con el PIN, baja a <strong>2. Vincula la cuenta</strong> y escribe el usuario del administrador local.</li>
+<li>En el panel, con la sesión abierta con el PIN, baja a <strong>2. Vincula la cuenta</strong> y escribe un nombre para el administrador, por ejemplo tu indicativo en minúsculas (<code>ea5xyz</code>). No escribas tu correo.</li>
 <li>Pulsa <strong>Vincular Google</strong> o <strong>Vincular Microsoft</strong> y elige tu cuenta. Tienes cinco minutos.</li>
 <li>Al volver, el panel muestra <strong>Identidad federada vinculada.</strong></li>
 <li>Pulsa <strong>Salir</strong> y después <strong>Entrar con Google</strong> o <strong>Entrar con Microsoft</strong>. Debes volver al panel con la sesión abierta.</li>
 </ol>
+<p>El botón <strong>Entrar con Google</strong> o <strong>Entrar con Microsoft</strong> aparece en la entrada cuando ya hay una cuenta vinculada.</p>
 <p>Repite estos pasos con cada proveedor. Una cuenta que no esté vinculada no puede entrar. Para retirar el acceso a una persona, entra con el PIN y revoca su administrador local.</p>
 <h2 id="saml-2-0">SAML 2.0</h2>
 <p>Para cuentas de empresa o de club, como Microsoft Entra, Okta o Keycloak. Google Workspace no acepta por SAML una dirección <code>http://localhost</code>: para esas cuentas usa Google.</p>
@@ -96,7 +97,7 @@
 <tr><td>Google muestra <code>redirect_uri_mismatch</code></td><td>El cliente no es de tipo <strong>Desktop app</strong>. Crea otro de ese tipo y guárdalo en el panel.</td></tr>
 <tr><td>Microsoft muestra <code>AADSTS50011</code> o avisa de que la URI de redirección no es válida</td><td>Compara la URI registrada con la del panel, letra por letra, y comprueba que está en <strong>Aplicaciones móviles y de escritorio</strong>.</td></tr>
 <tr><td>Microsoft dice que la aplicación no admite cuentas personales</td><td>Regístrala de nuevo con <strong>Solo cuentas personales</strong>.</td></tr>
-<tr><td>El panel dice <strong>No se pudo completar el acceso federado.</strong></td><td>La cuenta no está vinculada, ya estaba vinculada, pasaron más de cinco minutos o el ID o el secreto no son correctos. Revisa los datos y repite el proceso.</td></tr>
+<tr><td>El panel dice <strong>No se pudo completar el acceso federado.</strong></td><td>La página explica la causa debajo. Si dice que la cuenta no está vinculada, entra con el PIN y sigue <a href="#vincular-la-cuenta-y-probar">Vincular la cuenta y probar</a>.</td></tr>
 <tr><td>El panel pide abrir <code>localhost</code></td><td>Abre <code>http://localhost:8789/</code> en lugar de <code>127.0.0.1</code>.</td></tr>
 <tr><td>No aparece <strong>2. Vincula la cuenta</strong> o falta un botón</td><td>Entra con el PIN y guarda antes ese proveedor.</td></tr>
 <tr><td>Has perdido el secreto de Google</td><td>En el cliente, pulsa <strong>Add Secret</strong>, guarda el nuevo en el panel y borra el antiguo en Google.</td></tr>

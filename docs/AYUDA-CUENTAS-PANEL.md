@@ -20,7 +20,8 @@ Abre siempre el panel con `localhost` y en el mismo PC de la estación. Con `127
 ## Antes de empezar
 
 1. Abre `http://localhost:8789/` y entra con el PIN.
-2. En **Ajustes → Administradores locales**, escribe un usuario en minúsculas y una contraseña de al menos 15 caracteres. Pulsa **Crear administrador local**.
+
+No hace falta crear antes el administrador: se crea al vincular la cuenta. Si ya tienes uno en **Ajustes → Administradores locales**, puedes vincularla a ese mismo.
 
 La cuenta de Google o Microsoft se vincula a ese administrador y tiene sus mismos permisos.
 
@@ -61,10 +62,12 @@ Referencias: [Registrar una aplicación](https://learn.microsoft.com/entra/ident
 
 ## Vincular la cuenta y probar
 
-1. En el panel, con la sesión abierta con el PIN, baja a **2. Vincula la cuenta** y escribe el usuario del administrador local.
+1. En el panel, con la sesión abierta con el PIN, baja a **2. Vincula la cuenta** y escribe un nombre para el administrador, por ejemplo tu indicativo en minúsculas (`ea5xyz`). No escribas tu correo.
 2. Pulsa **Vincular Google** o **Vincular Microsoft** y elige tu cuenta. Tienes cinco minutos.
 3. Al volver, el panel muestra **Identidad federada vinculada.**
 4. Pulsa **Salir** y después **Entrar con Google** o **Entrar con Microsoft**. Debes volver al panel con la sesión abierta.
+
+El botón **Entrar con Google** o **Entrar con Microsoft** aparece en la entrada cuando ya hay una cuenta vinculada.
 
 Repite estos pasos con cada proveedor. Una cuenta que no esté vinculada no puede entrar. Para retirar el acceso a una persona, entra con el PIN y revoca su administrador local.
 
@@ -87,7 +90,7 @@ Si cambias el ID de entidad del proveedor SAML o el ID de aplicación de Microso
 | Google muestra `redirect_uri_mismatch` | El cliente no es de tipo **Desktop app**. Crea otro de ese tipo y guárdalo en el panel. |
 | Microsoft muestra `AADSTS50011` o avisa de que la URI de redirección no es válida | Compara la URI registrada con la del panel, letra por letra, y comprueba que está en **Aplicaciones móviles y de escritorio**. |
 | Microsoft dice que la aplicación no admite cuentas personales | Regístrala de nuevo con **Solo cuentas personales**. |
-| El panel dice **No se pudo completar el acceso federado.** | La cuenta no está vinculada, ya estaba vinculada, pasaron más de cinco minutos o el ID o el secreto no son correctos. Revisa los datos y repite el proceso. |
+| El panel dice **No se pudo completar el acceso federado.** | La página explica la causa debajo. Si dice que la cuenta no está vinculada, entra con el PIN y sigue [Vincular la cuenta y probar](#vincular-la-cuenta-y-probar). |
 | El panel pide abrir `localhost` | Abre `http://localhost:8789/` en lugar de `127.0.0.1`. |
 | No aparece **2. Vincula la cuenta** o falta un botón | Entra con el PIN y guarda antes ese proveedor. |
 | Has perdido el secreto de Google | En el cliente, pulsa **Add Secret**, guarda el nuevo en el panel y borra el antiguo en Google. |

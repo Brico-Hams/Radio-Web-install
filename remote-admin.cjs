@@ -30,6 +30,19 @@ const ACCOUNT_LOGIN = /^[a-z0-9][a-z0-9_.-]{2,63}$/;
 const ACCOUNT_PASSWORD = value => typeof value === "string" && value.length <= 256 && [...value].length >= 15;
 const auditActor = Symbol("auditActor");
 const auditTarget = Symbol("auditTarget");
+const auditReason = Symbol("auditReason");
+// Why an external sign-in stopped, in words the owner can act on. Only someone at this PC who chose an account sees them.
+const FEDERATED_REASONS = Object.freeze({
+  expired: "La petición ha caducado o se abrió en otro navegador. Vuelve al panel y empieza de nuevo.",
+  cancelled: "El proveedor no autorizó la entrada o se canceló. Vuelve al panel y empieza de nuevo.",
+  unreachable: "No se pudo conectar con el proveedor. Comprueba la conexión a Internet de este PC.",
+  refused: "El proveedor rechazó los datos de la estación. Revisa en Ajustes el ID y el secreto.",
+  invalid: "La respuesta del proveedor no superó la comprobación de seguridad. Comprueba la hora de este PC y la configuración del proveedor.",
+  owner: "La sesión del PIN terminó antes de vincular la cuenta. Entra otra vez con el PIN y repítelo.",
+  linked: "Esa cuenta externa o ese administrador ya tienen un vínculo con este proveedor. Prueba a entrar con la cuenta.",
+  unlinked: "Esta cuenta todavía no está vinculada. Entra con el PIN y vincúlala en Ajustes, apartado 2. Vincula la cuenta."
+});
+const federatedError = reason => Object.assign(new Error(`Federated sign-in: ${reason}`), { reason });
 const RIGCTLD_PORTS = Object.freeze([4532, 4533]);
 const COOKIE = "radicodex_admin";
 const OIDC_COOKIE = "radicodex_oidc";
@@ -51,8 +64,10 @@ const OIDC_PROVIDERS = Object.freeze({
 });
 
 async function oidcJson(fetchJson, url, options = {}) {
-  const response = await fetchJson(url, { ...options, redirect: "error", signal: AbortSignal.timeout(8000) });
-  if (!response.ok || !response.body) throw new Error("OIDC response");
+  let response;
+  try { response = await fetchJson(url, { ...options, redirect: "error", signal: AbortSignal.timeout(8000) }); }
+  catch { throw federatedError("unreachable"); }
+  if (!response.ok || !response.body) throw federatedError(response.status < 500 ? "refused" : "unreachable");
   let length = 0;
   const chunks = [];
   for await (const chunk of response.body) {
@@ -116,6 +131,8 @@ const MESSAGES = Object.freeze({
   PIN_INVALID: "The PIN needs 8 to 64 characters",
   PIN_EXISTS: "An admin PIN already exists",
   SETUP_CODE: "The one-time code shown on the PC console is missing or wrong",
+  LINK_LOGIN_INVALID: "The administrator name needs 3 to 64 lowercase letters, digits, dots, hyphens or underscores",
+  LINK_LOGIN_REVOKED: "That administrator was revoked: choose another name",
   PIN_MISSING: "No admin PIN has been created",
   PIN_WRONG: "Wrong PIN",
   PIN_LOCKED: "Too many wrong PINs: wait 15 minutes",
@@ -275,7 +292,8 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
     response.once("finish", () => {
       const time = new Date(now()).toISOString();
       const event = { time, action, actor: response[auditActor] ?? actor, status: response.statusCode,
-        ...(response[auditTarget] ? { target: response[auditTarget] } : {}) };
+        ...(response[auditTarget] ? { target: response[auditTarget] } : {}),
+        ...(response[auditReason] ? { reason: response[auditReason] } : {}) };
       auditQueue = auditQueue.then(async () => {
         try {
           const directory = path.join(configDir, "audit");
@@ -296,26 +314,50 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
   function completeFederated(response, flow, subject) {
     if (flow.accountId) {
       const owner = sessions.get(flow.ownerToken);
-      if (owner?.actor !== "local-pin" || now() >= owner.expiresAt) throw new Error("OIDC owner");
-      const linked = accounts(db => db.prepare(`INSERT INTO federated_admin (provider, subject, account_id)
-        SELECT ?, ?, id FROM local_admin WHERE id = ? AND enabled = 1 ON CONFLICT DO NOTHING`)
-        .run(flow.provider, subject, flow.accountId).changes);
-      if (linked !== 1) throw new Error("OIDC link");
+      if (owner?.actor !== "local-pin" || now() >= owner.expiresAt) throw federatedError("owner");
+      const linked = accounts(db => {
+        db.exec("BEGIN IMMEDIATE");
+        try {
+          // A new administrator exists only once its external account is proven.
+          if (flow.newAccount) db.prepare("INSERT INTO local_admin (id, login, salt, hash) VALUES (?, ?, ?, ?) ON CONFLICT(login) DO NOTHING")
+            .run(flow.accountId, flow.newAccount.login, flow.newAccount.salt, flow.newAccount.hash);
+          const { changes } = db.prepare(`INSERT INTO federated_admin (provider, subject, account_id)
+            SELECT ?, ?, id FROM local_admin WHERE id = ? AND enabled = 1 ON CONFLICT DO NOTHING`)
+            .run(flow.provider, subject, flow.accountId);
+          db.exec(changes === 1 ? "COMMIT" : "ROLLBACK");
+          return changes;
+        } catch (error) { db.exec("ROLLBACK"); throw error; }
+      });
+      if (linked !== 1) throw federatedError("linked");
       response[auditActor] = owner.actor;
       response[auditTarget] = flow.accountId;
       return "linked";
     } else {
       const account = accounts(db => db.prepare(`SELECT a.id FROM local_admin a JOIN federated_admin f
         ON a.id = f.account_id WHERE f.provider = ? AND f.subject = ? AND a.enabled = 1`).get(flow.provider, subject));
-      if (!account) throw new Error("OIDC account");
+      if (!account) throw federatedError("unlinked");
       openSession(response, account.id);
       return "signed-in";
     }
   }
 
-  function endFederated(response, location) {
-    response.writeHead(location ? 303 : 401, location ? { Location: location } : { "Content-Type": "text/html; charset=utf-8" });
-    response.end(location ? "" : '<!doctype html><meta charset="utf-8"><p>No se pudo completar el acceso federado.</p><a href="/">Volver al panel</a>');
+  function endFederated(response, location, reason) {
+    if (location) { response.writeHead(303, { Location: location }); response.end(); return; }
+    if (!Object.hasOwn(FEDERATED_REASONS, reason)) reason = "invalid";
+    response[auditReason] = reason;
+    response.writeHead(401, { "Content-Type": "text/html; charset=utf-8" });
+    response.end(`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark">
+<title>RadiCodex</title><link rel="stylesheet" href="/remote.css"><script src="/ui-translations.js" defer></script><script src="/ui-i18n.js" defer></script></head>
+<body class="admin-page station-page"><main class="admin station"><section><h1>No se pudo completar el acceso federado.</h1><p>${FEDERATED_REASONS[reason]}</p>
+<p><a href="/">Volver al panel</a></p><p><a href="/ayuda-cuentas-panel.html">Guía paso a paso, con todas las direcciones</a></p></section></main></body></html>`);
+  }
+  // Buttons for signing in are only useful for the providers that already have an account linked.
+  function linkedProviders() {
+    const ready = Object.keys(federation.settings());
+    if (!ready.length) return ready;
+    const linked = new Set(accounts(db => db.prepare(`SELECT DISTINCT f.provider FROM federated_admin f
+      JOIN local_admin a ON a.id = f.account_id WHERE a.enabled = 1`).all()).map(row => row.provider));
+    return ready.filter(provider => linked.has(provider));
   }
 
   function accounts(run) {
@@ -506,7 +548,7 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
         ...(pinSet ? {} : { setupFile }),
         // A reloaded page gets its session's CSRF key back. Host, Origin and the loopback check keep it on this PC, and
         // another site cannot read this answer.
-        oidcProviders: pinSet ? Object.keys(federation.settings()) : [],
+        oidcProviders: !pinSet ? [] : session ? Object.keys(federation.settings()) : linkedProviders(),
         oidcPanel: `http://localhost:${port}/`,
         ...(session ? { csrf: session.csrf, manageLocalAccounts: session.actor === "local-pin", auditFailed, publication: httpsPublication() } : {})
       });
@@ -538,10 +580,14 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
         throw adminError("LOCAL_PIN_REQUIRED", 403);
       }
       let accountId = null;
+      let newAccount = null;
       if (link) {
-        if (typeof body.login !== "string" || !ACCOUNT_LOGIN.test(body.login)) throw adminError("LOCAL_ACCOUNT_INVALID");
-        accountId = accounts(db => db.prepare("SELECT id FROM local_admin WHERE login = ? AND enabled = 1").get(body.login)?.id);
-        if (!accountId) throw adminError("LOCAL_ACCOUNT_MISSING", 404);
+        if (typeof body.login !== "string" || !ACCOUNT_LOGIN.test(body.login)) throw adminError("LINK_LOGIN_INVALID");
+        const row = accounts(db => db.prepare("SELECT id, enabled FROM local_admin WHERE login = ?").get(body.login));
+        if (row && !row.enabled) throw adminError("LINK_LOGIN_REVOKED", 409);
+        accountId = row?.id ?? crypto.randomUUID();
+        // Created when the link succeeds, with a password nobody knows: that administrator signs in with the external account.
+        if (!row) newAccount = { login: body.login, ...(await pinRecord(randomBytes(32).toString("base64url"))) };
       }
       for (const [state, flow] of oidcFlows) if (!flow.consumed && now() >= flow.expires) oidcFlows.delete(state);
       if (oidcFlows.size >= 32) throw adminError("LOCAL_LOGIN_BUSY", 429);
@@ -549,7 +595,7 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       const binding = randomBytes(32).toString("base64url");
       const verifier = randomBytes(32).toString("base64url");
       const nonce = randomBytes(32).toString("base64url");
-      const flow = { provider: body.provider, settings, binding, verifier, nonce, redirect: oidcRedirect, accountId,
+      const flow = { provider: body.provider, settings, binding, verifier, nonce, redirect: oidcRedirect, accountId, newAccount,
         ownerToken: link ? cookieOf(request) : null, expires: now() + OIDC_MS };
       const bind = page => response.setHeader("Set-Cookie", `${OIDC_COOKIE}=${binding}; HttpOnly; SameSite=Lax; Path=${page}; Max-Age=300`);
       if (body.provider === "saml") {
@@ -572,21 +618,24 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       const query = new URL(request.url, oidcRedirect).searchParams;
       const state = query.get("state");
       const flow = oidcFlows.get(state);
-      let result = "error";
+      let result = null;
+      let reason = "expired";
       if (request.headers.host === `localhost:${port}` && flow && !flow.consumed && sameText(cookieOf(request, OIDC_COOKIE), flow.binding)) {
         flow.consumed = true;
         response.appendHeader("Set-Cookie", `${OIDC_COOKIE}=; HttpOnly; SameSite=Lax; Path=/api/admin/oidc/callback; Max-Age=0`);
         try {
           const code = query.get("code");
-          if (query.has("error") || query.getAll("state").length !== 1 || query.getAll("code").length !== 1 ||
-              typeof code !== "string" || code.length > 4096 || now() >= flow.expires) throw new Error("OIDC flow");
+          if (query.has("error")) throw federatedError("cancelled");
+          if (now() >= flow.expires) throw federatedError("expired");
+          if (query.getAll("state").length !== 1 || query.getAll("code").length !== 1 ||
+              typeof code !== "string" || code.length > 4096) throw new Error("OIDC flow");
           const subject = await oidcSubject(oidcFetch, flow.settings, flow, code, now);
-          if (now() >= flow.expires || oidcFlows.get(state) !== flow) throw new Error("OIDC expired");
+          if (now() >= flow.expires || oidcFlows.get(state) !== flow) throw federatedError("expired");
           result = completeFederated(response, flow, subject);
-        } catch { /* Do not expose provider codes, credentials, or account existence. */ }
+        } catch (error) { reason = error?.reason ?? "invalid"; /* The provider's own codes and texts are never shown. */ }
         finally { oidcFlows.delete(state); }
       }
-      endFederated(response, result === "error" ? null : `/?oidc=${result}`);
+      endFederated(response, result && `/?oidc=${result}`, reason);
     },
     // The provider's page posts its answer here from another site, so neither the Origin rule nor the browser's cookies
     // apply: the answer is only checked and kept under a one-use ticket. The next route, which does get the cookie,
@@ -595,30 +644,32 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       const state = form.get("RelayState");
       const flow = oidcFlows.get(state);
       let next = null;
+      let reason = "expired";
       if (request.headers.host === `localhost:${port}` && flow?.client && !flow.consumed && now() < flow.expires) {
         flow.consumed = true;
         try {
           const subject = await federation.samlSubject(flow.settings, flow.client, form.get("SAMLResponse"));
-          if (now() >= flow.expires || oidcFlows.get(state) !== flow) throw new Error("SAML expired");
+          if (now() >= flow.expires || oidcFlows.get(state) !== flow) throw federatedError("expired");
           const ticket = randomBytes(32).toString("base64url");
           oidcFlows.set(ticket, { ...flow, client: null, consumed: false, subject, expires: now() + 60_000 });
           next = `/api/admin/saml/finish?ticket=${ticket}`;
-        } catch { /* Do not expose why the provider's answer was refused. */ }
+        } catch (error) { reason = error?.reason ?? "invalid"; /* The library's own reason is never shown. */ }
         finally { oidcFlows.delete(state); }
       }
-      endFederated(response, next);
+      endFederated(response, next, reason);
     },
     "GET /api/admin/saml/finish": async (request, response) => {
       const ticket = new URL(request.url, oidcRedirect).searchParams.get("ticket");
       const flow = oidcFlows.get(ticket);
       let result = null;
+      let reason = "expired";
       if (request.headers.host === `localhost:${port}` && flow?.subject && sameText(cookieOf(request, OIDC_COOKIE), flow.binding)) {
         oidcFlows.delete(ticket);
         response.appendHeader("Set-Cookie", `${OIDC_COOKIE}=; HttpOnly; SameSite=Lax; Path=/api/admin/saml/finish; Max-Age=0`);
         try { if (now() < flow.expires) result = completeFederated(response, flow, flow.subject); }
-        catch { /* Do not expose account existence. */ }
+        catch (error) { reason = error?.reason ?? "invalid"; }
       }
-      endFederated(response, result && `/?oidc=${result}`);
+      endFederated(response, result && `/?oidc=${result}`, reason);
     },
     "GET /api/admin/federation": { auth: true, run: async (request, response, session) => {
       if (session.actor !== "local-pin") throw adminError("LOCAL_PIN_REQUIRED", 403);

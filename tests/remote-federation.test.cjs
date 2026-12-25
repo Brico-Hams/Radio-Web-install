@@ -91,7 +91,8 @@ test("the owner saves, sees and removes a provider without ever getting the Goog
   assert.equal(saved.status, 200);
   assert.equal(saved.json.google.secretSet, true);
   assert.ok(!saved.text.includes("very-private-value"));
-  assert.deepEqual((await env.call("GET", "/api/admin/state")).json.oidcProviders, ["google"]);
+  assert.deepEqual((await env.call("GET", "/api/admin/state", { cookie: env.owner.cookie })).json.oidcProviders, ["google"]);
+  assert.deepEqual((await env.call("GET", "/api/admin/state")).json.oidcProviders, [], "no button to sign in before an account is linked");
   // An empty secret keeps the saved one, but never for another client.
   assert.equal((await env.save({ provider: "google", clientId: "id.apps.example", secret: "" })).status, 200);
   assert.equal((await env.save({ provider: "google", clientId: "other.apps.example", secret: "" })).json.code, "GOOGLE_INVALID");
@@ -100,7 +101,7 @@ test("the owner saves, sees and removes a provider without ever getting the Goog
   assert.equal((await env.save({ provider: "microsoft", clientId: "not-a-guid" })).json.code, "MICROSOFT_INVALID");
   assert.equal((await env.save({ provider: "__proto__", clientId: "a" })).json.code, "FEDERATION_INVALID");
   assert.equal((await env.save({ provider: "google", remove: true })).json.google.source, null);
-  assert.deepEqual((await env.call("GET", "/api/admin/state")).json.oidcProviders, []);
+  assert.deepEqual((await env.call("GET", "/api/admin/state", { cookie: env.owner.cookie })).json.oidcProviders, []);
 });
 
 test("links last as long as the source of their identities", async t => {
