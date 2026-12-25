@@ -49,7 +49,8 @@ test("evaluateTxSamples fails on the first sample over a limit", () => {
   assert.equal(ok.status, "ok");
   assert.equal(ok.maxPowerW, 9);
   assert.match(pf.evaluateTxSamples([{ powerW: 12, swr: 1.2, alc: null }], limits).reason, /potencia/i);
-  assert.match(pf.evaluateTxSamples([{ powerW: 5, swr: 2.4, alc: null }], limits).reason, /ROE/);
+  assert.match(pf.evaluateTxSamples([{ powerW: 5, swr: 2.4, alc: null }], limits).reason, /ROE 2\.4 con 5 W/);
+  assert.match(pf.evaluateTxSamples([{ powerW: null, swr: 2.4, alc: null }], limits).reason, /ROE 2\.4 por encima/);
   assert.equal(pf.evaluateTxSamples([{ powerW: null, swr: null, alc: null }], limits).status, "ok", "no meters is not a failure");
 });
 

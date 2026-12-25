@@ -44,7 +44,7 @@ function evaluateTxSamples(samples, { powerLimitW, swrLimit }, { swrMeter = fals
   for (const sample of samples) {
     if (Number.isFinite(sample?.powerW) && sample.powerW > powerLimitW) return { ...result, status: "fail", reason: `Potencia ${sample.powerW} W por encima del límite de ${powerLimitW} W.` };
     if (sample?.swr === Infinity) return { ...result, status: "fail", reason: "ROE fuera de escala (infinita)." };
-    if (Number.isFinite(sample?.swr) && sample.swr > swrLimit) return { ...result, status: "fail", reason: `ROE ${sample.swr} por encima del límite de ${swrLimit}.` };
+    if (Number.isFinite(sample?.swr) && sample.swr > swrLimit) return { ...result, status: "fail", reason: `ROE ${sample.swr}${Number.isFinite(sample.powerW) ? ` con ${sample.powerW} W` : ""} por encima del límite de ${swrLimit}.` };
   }
   if (swrMeter && final && !samples.some(sample => Number.isFinite(sample?.swr))) {
     return { ...result, status: "fail", reason: "No se pudo leer la ROE durante la transmisión: la protección iba a ciegas." };
