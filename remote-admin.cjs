@@ -14,6 +14,7 @@ const { writeAtomic, publishExclusive } = require("./remote-files.cjs");
 const { createAccessStore, normalizeRelayAddress } = require("./remote-access.cjs");
 const accessBackup = require("./remote-access-backup.cjs");
 const { toMarkdown: preflightMarkdown } = require("./remote-preflight.cjs");
+const { PROFILE: SDR_PROFILE } = require("./remote-sdr-radio.cjs");
 const { createFederation, MAX_SAML } = require("./remote-federation.cjs");
 
 const ADMIN_FILE = "remote-admin.json";
@@ -154,6 +155,8 @@ const MESSAGES = Object.freeze({
   TX_INTERLOCK_REQUIRED: "Esta radio comparte antena o amplificador: hay que confirmar el bloqueo físico",
   RADIO_NOT_FOUND: "La radio no existe en esta estación",
   RADIO_INVALID: "The radio request is not valid",
+  TX_RECEIVER: "This radio is a receiver: it cannot transmit",
+  SDRANGEL_AUDIO: "SDRangel needs a sound output that belongs to no radio",
   FOXSDR_SDRANGEL: "Disable SDRangel first: both use the same receiver",
   SDRANGEL_INVALID: "Choose a radio of this station",
   SDRANGEL_RADIO: "That radio is not on this station",
@@ -1056,6 +1059,7 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
         return;
       }
       const { ratedPowerW, confirmations } = body;
+      if (controller.adminRadioConfig?.().connections.find(value => value.id === body.radioId)?.profile === SDR_PROFILE) throw adminError("TX_RECEIVER", 409);
       if (!isObject(confirmations) || Object.keys(confirmations).some(key => !["tot", "interlock", "noForwarding"].includes(key)) ||
           Object.values(confirmations).some(value => typeof value !== "boolean")) throw adminError("TX_INVALID");
       if (typeof ratedPowerW !== "number" || !Number.isFinite(ratedPowerW) || ratedPowerW <= 0 || ratedPowerW > 10_000) throw adminError("TX_POWER_INVALID");

@@ -4,6 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
+const net = require("node:net");
 const path = require("node:path");
 const { createService, adminScript, PACKAGE, CONFIG_FILE } = require("../remote-sdrangel.cjs");
 const { tempDir } = require("./helpers/remote-v2.cjs");
@@ -21,9 +22,11 @@ function fakeAngel(sets = []) {
     if (!fake.up) throw new Error("fetch failed");
     fake.calls.push([method, route, body]);
     if (fake.slow > 0 && route === "/devicesets") fake.slow -= 1;
+    if (route === "/audio") return { outputDevices: [{ index: 0, name: "Speakers (Realtek(R) Audio)", isSystemDefault: 1 }] };
+    if (route === "/audio/output/parameters") return {};
     const set = fake.sets[Number(route.match(/^\/deviceset\/(\d+)/)?.[1])];
     const rest = route.replace(/^\/deviceset\/\d+/, "");
-    if (route === "/devicesets") return { devicesetcount: fake.sets.length, deviceSets: fake.sets.map(item => ({ samplingDevice: { ...item.device, ...(fake.slow > 0 ? { bandwidth: 0 } : {}), state: item.run ?? "idle" } })) };
+    if (route === "/devicesets") return { devicesetcount: fake.sets.length, deviceSets: fake.sets.map(item => ({ samplingDevice: { ...item.device, ...(fake.slow > 0 ? { bandwidth: 0 } : {}), state: item.run ?? "idle" }, channels: item.channels ?? [] })) };
     if (route === "/devices?direction=0") return { devices: fake.devices };
     if (route === "/deviceset?direction=0") { fake.sets.push({ device: { hwType: "TestSource", direction: 0, centerFrequency: 435e6, bandwidth: 768e3 }, server: {} }); return {}; }
     if (rest === "/device") { Object.assign(set.device, body, { centerFrequency: 435e6, bandwidth: 2e6 }); return {}; }
@@ -33,8 +36,12 @@ function fakeAngel(sets = []) {
       if (centerFrequency) set.device.centerFrequency = centerFrequency; else set.rtl = others;
       return {};
     }
+    if (rest === "/channel") { (set.channels ??= []).push({ index: set.channels.length, uid: set.channels.length + 1, id: body.channelType, title: "", deltaFrequency: 0 }); return {}; }
+    if (method === "DELETE" && /^\/channel\/\d+$/.test(rest)) { set.channels.splice(Number(rest.split("/")[2]), 1); set.channels.forEach((item, at) => { item.index = at; }); return {}; }
+    if (/^\/channel\/\d+\/settings$/.test(rest)) { const channel = set.channels[Number(rest.split("/")[2])], settings = body[`${body.channelType}Settings`]; Object.assign(channel, { title: settings.title, deltaFrequency: settings.inputFrequencyOffset }); return {}; }
     if (rest === "/device/run") {
       assert.ok(!(fake.slow > 0), "SDRangel would crash: its receiver is not open yet");
+      if (method === "DELETE") set.run = "idle";
       if (method === "POST") set.run = fake.broken ? "error" : "running"; return { state: set.run ?? "idle" }; }
     if (rest === "/spectrum/settings") { set.server = { ...set.server, listeningAddress: body.wsSpectrumAddress, listeningPort: body.wsSpectrumPort }; return {}; }
     if (rest === "/spectrum/server") { if (method !== "GET") set.server.run = method === "POST"; return { ...set.server }; }
@@ -305,9 +312,69 @@ test("the administrator script quotes paths and is short enough for a command li
   assert.ok(Buffer.from(script, "utf16le").toString("base64").length < 30_000);
 });
 
-test("other systems never install anything", async t => {
+test("an unknown system never installs anything", async t => {
   const env = setup(t);
-  const service = createService({ ...env.options, platform: "linux" });
+  const service = createService({ ...env.options, platform: "aix" });
   assert.throws(() => service.enable("ftx-1", true), { code: "SDRANGEL_UNSUPPORTED" });
   assert.equal((await service.state()).supported, false);
+});
+
+test("the receiver as a radio of its own is tuned by its operator and disappears when it stops", async t => {
+  const port = await new Promise(resolve => { const probe = net.createServer().listen(0, "127.0.0.1", () => { const free = probe.address().port; probe.close(() => resolve(free)); }); });
+  const { angel, options } = setup(t, { driver: true });
+  const service = createService({ ...options, isReceiver: id => id === "rtl-sdr", sdrPorts: { port } });
+  t.after(() => service.close());
+  await service.enable("rtl-sdr", false);
+  await settle(service);
+  const ask = line => new Promise((resolve, reject) => { const socket = net.connect(port, "127.0.0.1").once("error", reject).once("close", () => reject(new Error("closed"))).once("data", data => { resolve(String(data)); socket.destroy(); }); socket.write(`${line}\n`); });
+  assert.equal(await ask("M USB 0"), "RPRT 0\n");
+  assert.equal(await ask("F 14200000"), "RPRT 0\n");
+  const { device, channels } = angel.sets[0];
+  assert.equal(device.centerFrequency + channels.at(-1).deltaFrequency, 14_200_000);
+  assert.ok(Math.abs(channels.at(-1).deltaFrequency) > 50_000, "away from the false signal in the centre");
+  assert.deepEqual([(await service.state()).service, (await service.state()).failure], ["on", null]);
+  await service.enable("ftx-1", false);
+  await settle(service);
+  assert.deepEqual(channels, [], "the agent's demodulator goes when the receiver only shows a radio's spectrum");
+  await assert.rejects(ask("f"));
+  await service.enable("rtl-sdr", false);
+  await settle(service);
+  angel.up = false;
+  await service.tick();
+  await assert.rejects(ask("f"));
+});
+
+test("Linux: the same request installs the system's package, opens its server and closes only that copy", async t => {
+  const { dir, angel, options } = setup(t);
+  const program = path.join(dir, "bin", "sdrangelsrv");
+  const world = { pids: [], ready: false, asked: [], ended: [], plan: { kind: "repository" }, reason: null };
+  const unix = {
+    receivers: async () => [{ id: "1-1", name: "RTL-SDR", type: "RTLSDR", ready: world.ready, other: false, product: "Blog V4L", serial: "00000001" }],
+    processes: async () => world.pids, end: async (pid, force) => { world.ended.push([pid, force]); world.pids = []; }, programs: () => [program], plan: async () => world.plan,
+    install: async (plan, file, drivers) => { world.asked.push([plan?.kind ?? null, drivers]); if (world.reason && world.reason !== "DRIVER") return world.reason; fs.mkdirSync(path.dirname(program), { recursive: true }); fs.writeFileSync(program, ""); if (world.reason) return world.reason; world.ready = true; return null; }
+  };
+  const make = () => createService({ ...options, platform: "linux", unixOf: () => unix, run: async () => { throw new Error("no Windows tools"); }, fetchImpl: async () => { throw new Error("nothing to download"); },
+    startProcess: () => { world.pids = ["77"]; angel.up = true; return 77; } });
+  const service = make();
+  world.plan = null;
+  await service.enable("main", true);
+  assert.deepEqual([(await service.state()).failure, world.asked.length], ["SDRANGEL_MANUAL", 0]);
+  world.plan = { kind: "repository" };
+  world.reason = "PERMISSION";
+  await service.enable("main", true);
+  assert.deepEqual([(await service.state()).failure, (await service.state()).service], ["SDRANGEL_PERMISSION", "off"]);
+  world.reason = "DRIVER"; // The package went in, only the receiver's access failed.
+  await service.enable("main", true);
+  assert.deepEqual([(await service.state()).installed, (await service.state()).failure], [true, "SDRANGEL_DRIVER"]);
+  await service.disable();
+  fs.rmSync(program);
+  Object.assign(world, { ended: [], reason: null });
+  await service.enable("main", true);
+  await settle(service);
+  const state = await service.state();
+  assert.deepEqual([state.supported, state.installed, state.service, state.failure], [true, true, "on", null]);
+  assert.deepEqual(world.asked.at(-1), ["repository", true], "one permission for the package and the receiver");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, CONFIG_FILE), "utf8")).executable, program);
+  await service.close();
+  assert.deepEqual(world.ended, [["77", false]]);
 });

@@ -366,13 +366,27 @@ Physical/mobile acceptance or iOS build/signing is not claimed.
 
 ## SDRangel inside the station
 
-On Windows, connect the SDR receiver to the station PC, sign in to the panel with the PIN and open **Settings → SDRangel: receiver and spectrum**. Choose the radio and press **Install and enable SDRangel**. The agent downloads the official version 8.4.0 (424 MB), checks its SHA-256 digest and asks once for Windows administrator permission to install it and add the receiver's WinUSB driver. It recognises RTL-SDR, HackRF, Airspy and Airspy HF+. An SDRplay first needs the API from sdrplay.com.
+Connect the SDR receiver to the station computer, sign in to the panel with the PIN and open **Settings → SDRangel: receiver and spectrum**. Choose the radio and press **Install and enable SDRangel**. It recognises RTL-SDR, HackRF, Airspy and Airspy HF+. An SDRplay first needs the API from sdrplay.com.
 
-From then on SDRangel opens and closes with the station. The agent opens the receiver, follows the radio frequency and shows the spectrum on the operators' console. The SDRangel API and spectrum listen only on `127.0.0.1`. The official Windows package does not include the server without a window, so SDRangel shows its window on the PC.
+| System | What the agent does | Window |
+|---|---|---|
+| Windows | Downloads the official version 8.4.0 (424 MB), checks its SHA-256 digest, installs it and adds the receiver's WinUSB driver | Yes |
+| Ubuntu 22.04, 24.04 and 26.04 with a desktop (PC); Ubuntu 26.04 (64-bit ARM) | Downloads the official 8.4.0 package, checks its digest, installs it and gives access to the receiver | Yes |
+| Debian testing, Kali and others with `sdrangel` in their repository | Installs the system's own package and gives access to the receiver | No |
+| macOS 15 or later with an Apple processor | Downloads the official 8.4.0 application (542 MB), checks its digest and copies it to your user's applications. It needs no driver | Yes |
+| Other Linux systems, stable Raspberry Pi OS, FreeBSD and Intel Macs | Installs nothing. Install SDRangel yourself and press the button: the agent opens it and sets it up | Depends on the package |
 
-On Linux the agent does not install it. Install SDRangel from its official page, open it, start the receiver and turn on its spectrum server on `127.0.0.1`. Then enter that port in **Radios → SDR options → Local SDRangel spectrum port**.
+Windows and Linux ask once for administrator permission on the computer's screen. A Linux without a screen has nowhere to accept it: install `sdrangel` from its terminal and then press the button. The `radicodex-station` package already gives access to the receivers; unplug the receiver and plug it in again after installing it.
+
+From then on SDRangel opens and closes with the station. The agent opens the receiver, follows the radio frequency and shows the spectrum on the operators' console. The SDRangel API and spectrum listen only on `127.0.0.1`.
 
 SDRangel and FoxSDR cannot use the same receiver at the same time. The agent only opens receivers: anything you transmit from the SDRangel window is outside the station limits. Do not connect an unprotected receiver to the antenna you transmit with.
+
+### The receiver as one more radio
+
+In **Radios**, press **Add the SDR receiver**, restart the agent and give the operators permission in **Operators**. Then choose `rtl-sdr` in **Settings → SDRangel** and enable it; if SDRangel was already enabled for another radio, disable it first. Operators change the frequency and mode (LSB, USB, CW, AM, FM and broadcast FM) and hear the receiver from the console. It only receives: the agent refuses any attempt to transmit with it.
+
+SDRangel needs a sound output on the computer. The agent never chooses a radio's sound card, so that sound does not go on the air, and it never uses a USB card either, because it could belong to one; if there is no other, the receiver works without sound. To silence it on the computer, turn SDRangel down in the volume mixer.
 
 ## FoxSDR access
 

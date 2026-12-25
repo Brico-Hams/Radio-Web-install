@@ -369,13 +369,27 @@ Es wird weder physische/mobile Abnahme noch iOS-Kompilierung/-Signierung zugesch
 
 ## SDRangel in der Station
 
-Schließe unter Windows den SDR-Empfänger an den PC der Station an, melde dich mit der PIN im Panel an und öffne **Einstellungen → SDRangel: Empfänger und Spektrum**. Wähle das Funkgerät und drücke **SDRangel installieren und aktivieren**. Der Agent lädt die offizielle Version 8.4.0 (424 MB), prüft ihren SHA-256-Wert und fragt einmal nach Windows-Administratorrechten, um sie zu installieren und den WinUSB-Treiber des Empfängers einzurichten. Er erkennt RTL-SDR, HackRF, Airspy und Airspy HF+. Ein SDRplay braucht zuerst die API von sdrplay.com.
+Schließe den SDR-Empfänger an den Rechner der Station an, melde dich mit der PIN im Panel an und öffne **Einstellungen → SDRangel: Empfänger und Spektrum**. Wähle das Funkgerät und drücke **SDRangel installieren und aktivieren**. Erkannt werden RTL-SDR, HackRF, Airspy und Airspy HF+. Ein SDRplay braucht zuerst die API von sdrplay.com.
 
-Danach öffnet und schließt sich SDRangel mit der Station. Der Agent öffnet den Empfänger, folgt der Frequenz des Funkgeräts und zeigt das Spektrum in der Konsole der Operatoren. API und Spektrum von SDRangel sind nur auf `127.0.0.1` erreichbar. Das offizielle Windows-Paket enthält den Server ohne Fenster nicht, daher zeigt SDRangel sein Fenster auf dem PC.
+| System | Was der Agent macht | Fenster |
+|---|---|---|
+| Windows | Lädt die offizielle Version 8.4.0 (424 MB), prüft ihren SHA-256-Wert, installiert sie und richtet den WinUSB-Treiber des Empfängers ein | Ja |
+| Ubuntu 22.04, 24.04 und 26.04 mit Desktop (PC); Ubuntu 26.04 (ARM, 64 Bit) | Lädt das offizielle Paket 8.4.0, prüft seinen Wert, installiert es und gibt den Empfänger frei | Ja |
+| Debian Testing, Kali und andere mit `sdrangel` im eigenen Repository | Installiert das Paket des Systems und gibt den Empfänger frei | Nein |
+| macOS 15 oder neuer mit Apple-Prozessor | Lädt die offizielle Anwendung 8.4.0 (542 MB), prüft ihren Wert und kopiert sie in die Programme deines Benutzers. Ein Treiber ist nicht nötig | Ja |
+| Andere Linux-Systeme, stabiles Raspberry Pi OS, FreeBSD und Intel-Macs | Installiert nichts. Installiere SDRangel selbst und drücke die Taste: Der Agent öffnet es und richtet es ein | Je nach Paket |
 
-Unter Linux installiert der Agent es nicht. Installiere SDRangel von der offiziellen Seite, öffne es, starte den Empfänger und schalte seinen Spektrum-Server auf `127.0.0.1` ein. Trage dann diesen Port unter **Funkgeräte → SDR-Optionen → Lokaler SDRangel-Spektrumport** ein.
+Windows und Linux fragen einmal auf dem Bildschirm des Rechners nach Administratorrechten. Ein Linux ohne Bildschirm kann die Frage nicht zeigen: Installiere `sdrangel` über das Terminal und drücke danach die Taste. Das Paket `radicodex-station` gibt die Empfänger bereits frei; ziehe den Empfänger nach der Installation ab und stecke ihn wieder an.
+
+Danach öffnet und schließt sich SDRangel mit der Station. Der Agent öffnet den Empfänger, folgt der Frequenz des Funkgeräts und zeigt das Spektrum in der Konsole der Operatoren. API und Spektrum von SDRangel sind nur auf `127.0.0.1` erreichbar.
 
 SDRangel und FoxSDR können denselben Empfänger nicht gleichzeitig nutzen. Der Agent öffnet nur Empfänger: Was du aus dem SDRangel-Fenster sendest, unterliegt nicht den Grenzen der Station. Schließe den Empfänger nicht ungeschützt an die Sendeantenne an.
+
+### Der Empfänger als weiteres Funkgerät
+
+Drücke unter **Funkgeräte** auf **SDR-Empfänger hinzufügen**, starte den Agenten neu und gib den Operatoren unter **Operatoren** die Berechtigung. Wähle dann `rtl-sdr` unter **Einstellungen → SDRangel** und aktiviere es; war SDRangel schon für ein anderes Funkgerät aktiv, deaktiviere es vorher. Operatoren ändern Frequenz und Betriebsart (LSB, USB, CW, AM, FM und UKW-Rundfunk) und hören den Empfänger in der Konsole. Er empfängt nur: Der Agent lehnt jeden Sendeversuch damit ab.
+
+SDRangel braucht einen Tonausgang am Rechner. Der Agent wählt nie die Soundkarte eines Funkgeräts, damit dieser Ton nicht gesendet wird, und auch keine USB-Karte, weil sie zu einem gehören könnte; gibt es keinen anderen, arbeitet der Empfänger ohne Ton. Um ihn am Rechner nicht zu hören, regle SDRangel im Lautstärkemixer herunter.
 
 ## Zugriff auf FoxSDR
 

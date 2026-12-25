@@ -368,13 +368,27 @@ Non si attribuisce accettazione fisica/mobile né compilazione/firma iOS.
 
 ## SDRangel nella stazione
 
-Su Windows, collega il ricevitore SDR al PC della stazione, accedi al pannello con il PIN e apri **Ajustes → SDRangel: receptor y espectro**. Scegli la radio e premi **Instalar y activar SDRangel**. L'agente scarica la versione ufficiale 8.4.0 (424 MB), ne verifica l'impronta SHA-256 e chiede una volta il permesso di amministratore di Windows per installarla e aggiungere il driver WinUSB del ricevitore. Riconosce RTL-SDR, HackRF, Airspy e Airspy HF+. Un SDRplay richiede prima l'API di sdrplay.com.
+Collega il ricevitore SDR al computer della stazione, accedi al pannello con il PIN e apri **Ajustes → SDRangel: receptor y espectro**. Scegli la radio e premi **Instalar y activar SDRangel**. Riconosce RTL-SDR, HackRF, Airspy e Airspy HF+. Un SDRplay richiede prima l'API di sdrplay.com.
 
-Da quel momento SDRangel si apre e si chiude con la stazione. L'agente apre il ricevitore, segue la frequenza della radio e mostra lo spettro nella console degli operatori. L'API e lo spettro di SDRangel ascoltano solo su `127.0.0.1`. Il pacchetto ufficiale per Windows non include il server senza finestra, quindi SDRangel mostra la sua finestra sul PC.
+| Sistema | Che cosa fa l'agente | Finestra |
+|---|---|---|
+| Windows | Scarica la versione ufficiale 8.4.0 (424 MB), ne verifica l'impronta SHA-256, la installa e aggiunge il driver WinUSB del ricevitore | Sì |
+| Ubuntu 22.04, 24.04 e 26.04 con desktop (PC); Ubuntu 26.04 (ARM a 64 bit) | Scarica il pacchetto ufficiale 8.4.0, ne verifica l'impronta, lo installa e dà accesso al ricevitore | Sì |
+| Debian testing, Kali e altri con `sdrangel` nel proprio repository | Installa il pacchetto del sistema e dà accesso al ricevitore | No |
+| macOS 15 o successivo con processore Apple | Scarica l'applicazione ufficiale 8.4.0 (542 MB), ne verifica l'impronta e la copia nelle applicazioni del tuo utente. Non serve alcun driver | Sì |
+| Altri Linux, Raspberry Pi OS stabile, FreeBSD e Mac Intel | Non installa nulla. Installa tu SDRangel e premi il pulsante: l'agente lo apre e lo configura | Dipende dal pacchetto |
 
-Su Linux l'agente non lo installa. Installa SDRangel dalla pagina ufficiale, aprilo, avvia il ricevitore e attiva il suo server dello spettro su `127.0.0.1`. Poi scrivi quella porta in **Radios → Opciones de SDR → Puerto local de espectro SDRangel**.
+Windows e Linux chiedono una volta il permesso di amministratore sullo schermo del computer. Un Linux senza schermo non può mostrarlo: installa `sdrangel` dal terminale e poi premi il pulsante. Il pacchetto `radicodex-station` dà già accesso ai ricevitori; scollega il ricevitore e ricollegalo dopo l'installazione.
+
+Da quel momento SDRangel si apre e si chiude con la stazione. L'agente apre il ricevitore, segue la frequenza della radio e mostra lo spettro nella console degli operatori. L'API e lo spettro di SDRangel ascoltano solo su `127.0.0.1`.
 
 SDRangel e FoxSDR non possono usare lo stesso ricevitore contemporaneamente. L'agente apre solo ricevitori: ciò che trasmetti dalla finestra di SDRangel è fuori dai limiti della stazione. Non collegare il ricevitore senza protezione all'antenna con cui trasmetti.
+
+### Il ricevitore come un'altra radio
+
+In **Radios**, premi **Añadir el receptor SDR**, riavvia l'agente e dai il permesso agli operatori in **Operadores**. Poi scegli `rtl-sdr` in **Ajustes → SDRangel** e attivalo; se SDRangel era già attivo per un'altra radio, disattivalo prima. Gli operatori cambiano frequenza e modo (LSB, USB, CW, AM, FM e FM broadcast) e ascoltano il ricevitore dalla console. Riceve soltanto: l'agente rifiuta ogni tentativo di trasmettere con esso.
+
+SDRangel ha bisogno di un'uscita audio sul computer. L'agente non sceglie mai la scheda audio di una radio, perché quel suono non vada in onda, e nemmeno una scheda USB, perché potrebbe essere di una radio; se non ce n'è un'altra, il ricevitore funziona senza audio. Per non sentirlo sul computer, abbassa SDRangel nel mixer del volume.
 
 ## Accesso a FoxSDR
 

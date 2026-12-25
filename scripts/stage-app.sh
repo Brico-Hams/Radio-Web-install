@@ -25,6 +25,8 @@ app_files=(
   ayuda-entrega.html ayuda-android.html ayuda-tutoriales-android.html ayuda-validacion-v3-android.html
   remote-foxsdr.cjs
   remote-sdrangel.cjs
+  remote-sdr-radio.cjs
+  remote-sdrangel-unix.cjs
   ayuda-egzumer.html ayuda-pack-dim0s.html ayuda-atlas-uv-k5-v3.html
   ayuda-dm32uv.html ayuda-enlaces-comunidad.html ayuda-binarios-terceros.html ayuda-ejemplos.html
   ayuda-iniciacion-satelite.html ayuda-antenas-satelite.html ayuda-antenas-hf.html

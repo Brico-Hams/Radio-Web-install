@@ -13,6 +13,7 @@ const { loadCatalog, findRotor, rotorMotionAllowed, loadRotorProfiles, catAllowL
 const { findStationRadio, adminProfiles } = require("./remote-hamlib-inventory.cjs");
 const { writeAtomic } = require("./remote-files.cjs");
 const { loadParity } = require("./remote-parity.cjs");
+const sdrRadio = require("./remote-sdr-radio.cjs");
 const { RigctldClient, stopSequence } = require("./rigctld-client.cjs");
 
 const RIGCTLD_PORT = 4532;
@@ -869,9 +870,12 @@ function createController(options = {}) {
       }
       if (input.audioInput) entry.audioInput = input.audioInput;
       const saved = existing.find(value => value.id === entry.id);
-      const audioOutput = input.audioOutput ?? saved?.audioOutput;
+      const receiver = profile.id === sdrRadio.PROFILE;
+      // The agent answers for the receiver itself, on ports of its own.
+      if (receiver) Object.assign(entry, { external: `127.0.0.1:${sdrRadio.RIG_PORT}`, audioInput: `udp:127.0.0.1:${sdrRadio.AUDIO_PORT}` });
+      const audioOutput = receiver ? undefined : input.audioOutput ?? saved?.audioOutput;
       if (audioOutput) entry.audioOutput = audioOutput;
-      for (const key of ["rtlIqPort", "sdrangelSpectrumPort", "sdrangelRfOffsetHz", "sdrppServer", "accessories"]) {
+      for (const key of receiver ? [] : ["rtlIqPort", "sdrangelSpectrumPort", "sdrangelRfOffsetHz", "sdrppServer", "accessories"]) {
         const value = Object.hasOwn(input, key) ? input[key] : saved?.[key];
         if (value !== undefined && value !== null) entry[key] = value;
       }

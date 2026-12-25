@@ -370,13 +370,27 @@ Aucune acceptation physique/mobile ni compilation/signature iOS n'est attribuée
 
 ## SDRangel dans la station
 
-Sous Windows, branche le récepteur SDR sur le PC de la station, connecte-toi au panneau avec le PIN et ouvre **Réglages → SDRangel : récepteur et spectre**. Choisis la radio et appuie sur **Installer et activer SDRangel**. L'agent télécharge la version officielle 8.4.0 (424 Mo), vérifie son empreinte SHA-256 et demande une fois l'autorisation d'administrateur de Windows pour l'installer et ajouter le pilote WinUSB du récepteur. Il reconnaît RTL-SDR, HackRF, Airspy et Airspy HF+. Un SDRplay nécessite d'abord l'API de sdrplay.com.
+Branche le récepteur SDR sur l'ordinateur de la station, connecte-toi au panneau avec le PIN et ouvre **Réglages → SDRangel : récepteur et spectre**. Choisis la radio et appuie sur **Installer et activer SDRangel**. Il reconnaît RTL-SDR, HackRF, Airspy et Airspy HF+. Un SDRplay nécessite d'abord l'API de sdrplay.com.
 
-Ensuite, SDRangel s'ouvre et se ferme avec la station. L'agent ouvre le récepteur, suit la fréquence de la radio et affiche le spectre dans la console des opérateurs. L'API et le spectre de SDRangel n'écoutent que sur `127.0.0.1`. Le paquet officiel pour Windows ne contient pas le serveur sans fenêtre : SDRangel affiche donc sa fenêtre sur le PC.
+| Système | Ce que fait l'agent | Fenêtre |
+|---|---|---|
+| Windows | Télécharge la version officielle 8.4.0 (424 Mo), vérifie son empreinte SHA-256, l'installe et ajoute le pilote WinUSB du récepteur | Oui |
+| Ubuntu 22.04, 24.04 et 26.04 avec bureau (PC) ; Ubuntu 26.04 (ARM 64 bits) | Télécharge le paquet officiel 8.4.0, vérifie son empreinte, l'installe et donne accès au récepteur | Oui |
+| Debian testing, Kali et autres avec `sdrangel` dans leur dépôt | Installe le paquet du système et donne accès au récepteur | Non |
+| macOS 15 ou ultérieur avec processeur Apple | Télécharge l'application officielle 8.4.0 (542 Mo), vérifie son empreinte et la copie dans les applications de ton utilisateur. Aucun pilote n'est nécessaire | Oui |
+| Autres Linux, Raspberry Pi OS stable, FreeBSD et Mac Intel | N'installe rien. Installe SDRangel toi-même et appuie sur le bouton : l'agent l'ouvre et le configure | Selon le paquet |
 
-Sous Linux, l'agent ne l'installe pas. Installe SDRangel depuis sa page officielle, ouvre-le, démarre le récepteur et active son serveur de spectre sur `127.0.0.1`. Saisis ensuite ce port dans **Radios → Options SDR → Port local du spectre SDRangel**.
+Windows et Linux demandent une fois l'autorisation d'administrateur sur l'écran de l'ordinateur. Un Linux sans écran ne peut pas l'afficher : installe `sdrangel` depuis son terminal, puis appuie sur le bouton. Le paquet `radicodex-station` donne déjà accès aux récepteurs ; débranche le récepteur et rebranche-le après l'installation.
+
+Ensuite, SDRangel s'ouvre et se ferme avec la station. L'agent ouvre le récepteur, suit la fréquence de la radio et affiche le spectre dans la console des opérateurs. L'API et le spectre de SDRangel n'écoutent que sur `127.0.0.1`.
 
 SDRangel et FoxSDR ne peuvent pas utiliser le même récepteur en même temps. L'agent n'ouvre que des récepteurs : ce que tu émets depuis la fenêtre de SDRangel échappe aux limites de la station. Ne connecte pas le récepteur sans protection à l'antenne d'émission.
+
+### Le récepteur comme une radio de plus
+
+Dans **Radios**, appuie sur **Ajouter le récepteur SDR**, redémarre l'agent et donne l'autorisation aux opérateurs dans **Opérateurs**. Choisis ensuite `rtl-sdr` dans **Réglages → SDRangel** et active-le ; si SDRangel était déjà activé pour une autre radio, désactive-le d'abord. Les opérateurs changent la fréquence et le mode (LSB, USB, CW, AM, FM et FM de radiodiffusion) et écoutent le récepteur depuis la console. Il ne fait que recevoir : l'agent refuse toute tentative d'émission avec lui.
+
+SDRangel a besoin d'une sortie audio sur l'ordinateur. L'agent ne choisit jamais la carte son d'une radio, pour que ce son ne parte pas à l'antenne, ni aucune carte USB, car elle pourrait appartenir à une radio ; s'il n'y en a pas d'autre, le récepteur fonctionne sans son. Pour ne pas l'entendre sur l'ordinateur, baisse SDRangel dans le mélangeur de volume.
 
 ## Accès à FoxSDR
 

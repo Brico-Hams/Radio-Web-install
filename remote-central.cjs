@@ -16,6 +16,7 @@ const { createRelayLink } = require("./remote-relay-link.cjs");
 const http = require("node:http");
 const foxsdr = require("./remote-foxsdr.cjs");
 const sdrangel = require("./remote-sdrangel.cjs");
+const { PROFILE: SDR_PROFILE } = require("./remote-sdr-radio.cjs");
 const os = require("node:os");
 const { isValidPort, SERIAL_BAUDS } = require("./remote-station.cjs");
 const { createAccessStore } = require("./remote-access.cjs");
@@ -718,8 +719,10 @@ function createCentral(options = {}) {
       spectrumFeeds.set(config.radio, { port: config.spectrumPort, offsetHz: 0, socket: null, frame: null, at: 0, managed: true });
     }
   }
+  const isReceiver = radioId => configured.find(radio => radio.id === radioId)?.profile === SDR_PROFILE;
   const angel = sdrangel.createService({
-    configDir, log, startProcess: options.sdrangelStart, onChange: feedFromSdrangel, frequencyOf: radioId => info.get(radioId)?.snapshot?.freq ?? null
+    configDir, log, startProcess: options.sdrangelStart, onChange: feedFromSdrangel, frequencyOf: radioId => info.get(radioId)?.snapshot?.freq ?? null,
+    isReceiver, sdrPorts: options.sdrPorts, radioCards: configured.filter(radio => !isReceiver(radio.id)).flatMap(radio => [radio.audioInput, radio.audioOutput]).filter(Boolean)
   });
 
   function spectrumFrame(feed) {
@@ -1123,12 +1126,12 @@ function createCentral(options = {}) {
       enable: radio => { if (!stationOf.has(radio)) throw Object.assign(new Error("FOXSDR_RADIO"), { code: "FOXSDR_RADIO", status: 400 }); if (angel.config() || angel.busy()) throw Object.assign(new Error("FOXSDR_SDRANGEL"), { code: "FOXSDR_SDRANGEL", status: 409 }); return fox.enable(radio); }
     },
     sdrangel: options.foxsdrHosted === true ? null : {
-      state: async () => ({ ...await angel.state(), radios: [...stationOf.keys()], foxsdr: fox.config() !== null }), disable: angel.disable, installDriver: angel.installDriver,
+      state: async () => ({ ...await angel.state(), radios: [...stationOf.keys()], receiverRadio: [...stationOf.keys()].find(isReceiver) ?? null, foxsdr: fox.config() !== null }), disable: angel.disable, installDriver: angel.installDriver,
       enable: (radio, follow) => {
         if (!stationOf.has(radio)) throw Object.assign(new Error("SDRANGEL_RADIO"), { code: "SDRANGEL_RADIO", status: 400 });
         // One receiver can be opened by one program.
         if (fox.config() || fox.busy()) throw Object.assign(new Error("SDRANGEL_FOXSDR"), { code: "SDRANGEL_FOXSDR", status: 409 });
-        return angel.enable(radio, follow);
+        return angel.enable(radio, follow || isReceiver(radio));
       }
     },
     reservations: () => turns.list(),

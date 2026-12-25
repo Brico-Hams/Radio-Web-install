@@ -1,16 +1,19 @@
 "use strict";
 
 // SDRangel as a part of the station: installed once when the owner asks, started, set up and closed by the agent. The
-// official Windows package has no server program, so its desktop program is run; both answer the same local API.
+// official Windows package has no server program, so its desktop program is run; both answer the same local API. What is
+// different on Linux and macOS is in remote-sdrangel-unix.cjs.
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
 const { writeAtomic, renameWithRetry } = require("./remote-files.cjs");
 const { fetchInstaller, runProgram, portFree } = require("./remote-foxsdr.cjs");
+const { createUnix } = require("./remote-sdrangel-unix.cjs");
+const { createSdrRadio, RANGES } = require("./remote-sdr-radio.cjs");
 
 const CONFIG_FILE = "sdrangel-service.json";
 const INCOMPLETE_FILE = "sdrangel-install.incomplete";
-const SETUP_FILE = "sdrangel-setup.exe";
+const SETUP_FILE = { win32: "sdrangel-setup.exe", darwin: "sdrangel-setup.dmg" };
 // GPL-3.0. Raise all four values together.
 const PACKAGE = Object.freeze({
   version: "8.4.0", size: 424361128,
@@ -39,7 +42,7 @@ const quote = text => `'${String(text).replaceAll("'", "''")}'`;
 
 function validate(config) {
   const port = value => Number.isInteger(value) && value >= 1024 && value <= 65535;
-  if (!config || typeof config.executable !== "string" || !path.isAbsolute(config.executable) || path.basename(config.executable).toLowerCase() !== "sdrangel.exe" ||
+  if (!config || typeof config.executable !== "string" || !path.isAbsolute(config.executable) || !/^sdrangel(srv|\.exe)?$/i.test(path.basename(config.executable)) ||
       !port(config.port) || !port(config.spectrumPort) || config.port === config.spectrumPort ||
       typeof config.radio !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(config.radio) || typeof config.follow !== "boolean") {
     throw new Error("La configuración de SDRangel no es válida.");
@@ -115,7 +118,7 @@ const encode = script => Buffer.from(script, "utf16le").toString("base64");
 const powershell = env => path.join(env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
 
 function createService({ configDir, log = () => {}, startProcess = start, platform = process.platform, env = process.env, fetchImpl, pack = PACKAGE,
-  run = runProgram, isFree = portFree, api = request, frequencyOf = () => null, onChange = () => {}, tickMs = 3000, untilMs = 300, pauseMs = 2000, closeWaitMs = 5000 } = {}) {
+  run = runProgram, isFree = portFree, api = request, unixOf = createUnix, frequencyOf = () => null, isReceiver = () => false, radioCards = [], sdrPorts = {}, onChange = () => {}, tickMs = 3000, untilMs = 300, pauseMs = 2000, closeWaitMs = 5000 } = {}) {
   let config = null;
   let phase = null;
   let failure = null;
@@ -139,16 +142,18 @@ function createService({ configDir, log = () => {}, startProcess = start, platfo
   let usb = { at: 0, list: [] };
   const abort = new AbortController();
   try { config = load(configDir); } catch (error) { log(error.message); }
-  const supported = platform === "win32";
+  const windows = platform === "win32";
+  const unix = ["linux", "darwin", "freebsd"].includes(platform) ? unixOf({ platform, run, env }) : null;
+  const supported = windows || unix !== null;
   const incomplete = path.join(configDir, INCOMPLETE_FILE);
-  const setupFile = path.join(configDir, SETUP_FILE);
+  const setupFile = path.join(configDir, SETUP_FILE[platform] ?? "sdrangel-setup.deb");
   // Left behind only if the station ended in the middle of an installation.
   try { fs.rmSync(setupFile, { force: true }); } catch { /* The installer still has it open; the next download replaces it. */ }
   const shell = script => run(powershell(env), ["-NoProfile", "-NonInteractive", "-EncodedCommand", encode(`$ProgressPreference='SilentlyContinue'\n${script}`)], 40 * 60_000);
 
   function program() {
     if (fs.existsSync(incomplete)) return null;
-    return [config?.executable, ...[env.ProgramFiles, env["ProgramFiles(x86)"]].filter(Boolean).map(folder => path.join(folder, "SDRangel", "sdrangel.exe"))]
+    return [config?.executable, ...unix ? unix.programs() : [env.ProgramFiles, env["ProgramFiles(x86)"]].filter(Boolean).map(folder => path.join(folder, "SDRangel", "sdrangel.exe"))]
       .find(file => file && fs.existsSync(file)) ?? null;
   }
 
@@ -156,6 +161,7 @@ function createService({ configDir, log = () => {}, startProcess = start, platfo
   async function receivers(fresh = false) {
     if (!supported) return [];
     if (!fresh && Date.now() - usb.at < 10_000) return usb.list;
+    if (unix) return (usb = { at: Date.now(), list: await unix.receivers() }).list;
     const text = await shell("Get-CimInstance Win32_PnPEntity -Filter \"DeviceID LIKE 'USB%'\" | Where-Object Present | ForEach-Object { \"$($_.DeviceID)|$($_.Service)\" }");
     const list = text.split(/\r?\n/).flatMap(line => {
       const [id, service = ""] = line.trim().split("|");
@@ -170,6 +176,7 @@ function createService({ configDir, log = () => {}, startProcess = start, platfo
   async function startsAt24MHz(device) {
     if (device.hwType === "Airspy") return true;
     if (device.hwType !== "RTLSDR") return false;
+    if (unix) return (await receivers().catch(() => [])).some(item => item.type === "RTLSDR" && item.product && !/^Blog V4L?$/.test(item.product) && item.serial.toLowerCase() === String(device.serial).toLowerCase());
     highOnly ??= shell("Get-CimInstance Win32_PnPEntity -Filter \"DeviceID LIKE 'USB%VID_0BDA&PID_283%'\" | Where-Object { $_.Present -and $_.DeviceID -notlike '*&MI_*' } | " +
       "ForEach-Object { \"$($_.DeviceID)|$((Get-PnpDeviceProperty -InstanceId $_.DeviceID -KeyName DEVPKEY_Device_BusReportedDeviceDesc).Data)\" }")
       .then(text => text.split(/\r?\n/).map(line => line.trim().split("|")).filter(([id, name]) => id && name && !/^Blog V4L?$/.test(name)).map(([id]) => id.split("\\").at(-1).toLowerCase()));
@@ -177,6 +184,7 @@ function createService({ configDir, log = () => {}, startProcess = start, platfo
   }
 
   async function processes() {
+    if (unix) return unix.processes();
     const text = await shell("Get-CimInstance Win32_Process -Filter \"Name='sdrangel.exe'\" | ForEach-Object ProcessId");
     return text.split(/\s+/).filter(pid => /^\d+$/.test(pid));
   }
@@ -184,7 +192,9 @@ function createService({ configDir, log = () => {}, startProcess = start, platfo
   async function closeProgram() {
     clearInterval(timer);
     timer = null;
+    radio.close();
     await ticking;
+    radio.close();
     failure = null; // What that copy could not do says nothing about the next one.
     failures = 0;
     pause = 0;
@@ -202,7 +212,7 @@ function createService({ configDir, log = () => {}, startProcess = start, platfo
       for (let attempt = 0; attempt < 10; attempt += 1) {
         const left = (await processes()).filter(pid => pids.includes(pid));
         if (!left.length) break;
-        if (attempt % 2 === 0) for (const pid of left) await run("taskkill", ["/PID", pid, ...(attempt === 8 ? ["/F"] : [])], 15_000).catch(() => {});
+        if (attempt % 2 === 0) for (const pid of left) await (unix ? unix.end(pid, attempt === 8) : run("taskkill", ["/PID", pid, ...(attempt === 8 ? ["/F"] : [])], 15_000)).catch(() => {});
         await wait(pauseMs);
       }
     } catch (error) { log(`SDRangel: ${error.message}`); }
@@ -224,6 +234,18 @@ function createService({ configDir, log = () => {}, startProcess = start, platfo
     }
     throw sdrError("SDRANGEL_START");
   }
+
+  // Used when the receiver is a radio of its own. A change of frequency or mode is applied at once, by a turn that starts after it.
+  const own = () => config !== null && isReceiver(config.radio);
+  const radio = createSdrRadio({
+    call: (...args) => call(...args), setsOf: () => sets(), until: check => until(check), log, radioCards, ...sdrPorts,
+    retune: async () => {
+      if (ticking) await ticking;
+      ticking ??= tick().finally(() => { ticking = null; });
+      await ticking;
+      if ((failure && failure !== "SDRANGEL_AUDIO") || !reading) throw sdrError(failure ?? "SDRANGEL_START");
+    }
+  });
 
   // Opens the receiver and its spectrum server. What the owner already had open in SDRangel is used as it is.
   async function setUp() {
@@ -274,15 +296,17 @@ function createService({ configDir, log = () => {}, startProcess = start, platfo
     index = found;
   }
 
+  // Returns the centre the receiver is left at.
   async function follow(device) {
-    const wanted = config.follow ? frequencyOf(config.radio) : null;
-    if (!Number.isSafeInteger(wanted) || wanted <= 0 || !(device.bandwidth > 0)) return;
+    const wanted = own() ? radio.frequency() : config.follow ? frequencyOf(config.radio) : null;
+    if (!Number.isSafeInteger(wanted) || wanted <= 0 || !(device.bandwidth > 0)) return device.centerFrequency;
     if (wanted < 24_000_000 && await startsAt24MHz(device)) throw sdrError("SDRANGEL_HF");
-    if (Math.abs(wanted - device.centerFrequency) <= device.bandwidth * 0.3) return;
+    if (Math.abs(wanted - device.centerFrequency) <= device.bandwidth * 0.3) return device.centerFrequency;
     // An eighth of the span to one side: receivers show a false signal exactly in their centre.
     const centerFrequency = Math.round(wanted + device.bandwidth / 8);
-    if (centerFrequency === device.centerFrequency) return;
+    if (centerFrequency === device.centerFrequency) return centerFrequency;
     await call("PATCH", `/deviceset/${index}/device/settings`, { deviceHwType: device.hwType, direction: 0, [RECEIVERS[device.hwType]]: { centerFrequency } });
+    return centerFrequency;
   }
 
   async function tick() {
@@ -311,8 +335,16 @@ function createService({ configDir, log = () => {}, startProcess = start, platfo
       if (stopped >= 3 || index === null) { reading = null; throw sdrError("SDRANGEL_DEVICE"); }
       reading = { name: device.hwType, frequencyHz: device.centerFrequency, spanHz: device.bandwidth };
       failures = 0;
-      await follow(device);
-      failure = null;
+      if (own()) {
+        const [low, high] = RANGES[device.hwType];
+        radio.limit(low < 24_000_000 && await startsAt24MHz(device) ? 24_000_000 : low, high);
+      }
+      const centre = await follow(device);
+      if (own()) {
+        await radio.sync(index, set, centre);
+        radio.open();
+      } else await radio.remove(index, set);
+      failure = own() && radio.silent() ? "SDRANGEL_AUDIO" : null;
     } catch (error) {
       if (error.code !== "SDRANGEL_HF") reading = null;
       if (!error.code?.startsWith?.("SDRANGEL_")) answering = false;
@@ -321,7 +353,7 @@ function createService({ configDir, log = () => {}, startProcess = start, platfo
         if (failure !== error.code) log(`SDRangel: ${error.code}`);
         failure = error.code;
       }
-    }
+    } finally { if (!reading) radio.close(); }
   }
 
   async function mount() {
@@ -350,18 +382,31 @@ function createService({ configDir, log = () => {}, startProcess = start, platfo
     const missing = withProgram && (config || list.some(item => item.ready)) ? [] : list.filter(item => !item.ready && !item.other).map(item => item.id);
     if (!install && !missing.length) return;
     const file = setupFile;
+    const plan = unix && install ? await unix.plan() : null;
+    if (unix && install && !plan) throw sdrError("SDRANGEL_MANUAL");
+    const wantedPack = unix ? plan?.pack : pack;
     try {
       if (install) {
         if ((await processes()).length) throw sdrError("SDRANGEL_RUNNING");
-        phase = "downloading";
-        await fetchInstaller(file, { fetchImpl, pack, signal: AbortSignal.any([abort.signal, AbortSignal.timeout(60 * 60_000)]) })
-          .catch(error => { throw sdrError(error.code === "FOXSDR_DIGEST" ? "SDRANGEL_DIGEST" : "SDRANGEL_DOWNLOAD"); });
+        if (wantedPack) {
+          phase = "downloading";
+          await fetchInstaller(file, { fetchImpl, pack: wantedPack, signal: AbortSignal.any([abort.signal, AbortSignal.timeout(60 * 60_000)]) })
+            .catch(error => { throw sdrError(error.code === "FOXSDR_DIGEST" ? "SDRANGEL_DIGEST" : "SDRANGEL_DOWNLOAD"); });
+        }
       }
       if (closed) throw sdrError("SDRANGEL_DOWNLOAD");
       phase = install ? "installing" : "driver";
       // An installer that stops half way leaves the program's file behind: the mark says it is not to be trusted.
       const marked = fs.existsSync(incomplete);
-      if (install) fs.writeFileSync(incomplete, "");
+      if (install && plan?.kind !== "app") fs.writeFileSync(incomplete, ""); // The macOS copy appears whole or not at all.
+      if (unix) {
+        const reason = await unix.install(plan, file, missing.length > 0, configDir);
+        if (install && (reason === "DRIVER" || (!marked && reason !== "INSTALL"))) fs.rmSync(incomplete, { force: true });
+        if (reason) throw sdrError(install || reason === "PERMISSION" ? `SDRANGEL_${reason}` : "SDRANGEL_DRIVER");
+        if (install) { fs.rmSync(incomplete, { force: true }); if (!program()) throw sdrError("SDRANGEL_INSTALL"); }
+        if (missing.length && (await receivers(true)).some(item => missing.includes(item.id) && !item.ready)) throw sdrError("SDRANGEL_DRIVER");
+        return;
+      }
       const inner = encode(adminScript({ installer: install ? file : null, sha256: pack.sha256, drivers: missing }));
       const answer = (await shell(`try{$p=Start-Process -FilePath ${quote(powershell(env))} -Verb RunAs -WindowStyle Hidden -PassThru -Wait ` +
         `-ArgumentList '-NoProfile -NonInteractive -EncodedCommand ${inner}';"code=$($p.ExitCode)"}catch{"code=denied"}`)).match(/code=(\w+)/)?.[1];
@@ -443,7 +488,7 @@ function createService({ configDir, log = () => {}, startProcess = start, platfo
     const list = phase ? usb.list : await receivers().catch(() => []);
     const service = !config ? "off" : reading ? "on" : answering && failure ? "idle" : mountedAt === null ? "stopped" : Date.now() - mountedAt < 90_000 ? "starting" : "silent";
     return {
-      supported, installed: supported && program() !== null, version: pack.version, sizeMb: Math.round(pack.size / 1e6), phase, failure, service,
+      supported, installed: supported && program() !== null, system: platform, version: pack.version, sizeMb: Math.round(pack.size / 1e6), phase, failure, service,
       radio: config?.radio ?? null, follow: config?.follow ?? true, spectrumPort: config?.spectrumPort ?? null, receiver: reading,
       devices: list.map(({ name, ready, other }) => ({ name, ready, other }))
     };

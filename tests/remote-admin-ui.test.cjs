@@ -347,7 +347,7 @@ test("SDRangel: one button installs it with the receiver driver, and the page fo
     "POST /api/admin/sdrangel/enable": async () => { angel = { ...ANGEL, phase: "installing" }; return [202, { ok: true }]; }
   }));
   const id = name => page.ids.get(`sdrangel-${name}`);
-  assert.deepEqual([id("setup").hidden, id("notice").hidden, id("driver").hidden], [false, false, true]);
+  assert.deepEqual([id("setup").hidden, id("notice").hidden, id("driver").hidden], [false, false, false]);
   assert.equal(id("enable").textContent, "Instalar y activar SDRangel");
   assert.equal(id("devices").children[0].textContent, "Receptor RTL-SDR: falta su controlador.");
   page.document.getElementById("sdrangel-follow").checked = true;
@@ -361,6 +361,33 @@ test("SDRangel: one button installs it with the receiver driver, and the page fo
   await flush();
   assert.match(id("reading").textContent, /^RTLSDR · 14[.,]25 MHz · ± 1 MHz$/);
   assert.deepEqual([id("driver").hidden, id("start").hidden, id("disable").hidden], [false, true, false]);
+});
+
+test("a connected SDR receiver is added to the radios with one button and shows nothing to transmit", async () => {
+  const profiles = [{ id: "rtl-sdr", maker: "RTL-SDR", model: "RTL-SDR (SDRangel)", bridge: true }];
+  let connections = [], access = { ...ACCESS };
+  const page = await boot(pageHandlers([], {
+    "GET /api/admin/access": async () => [200, access],
+    "GET /api/admin/radio-config": async () => [200, { profiles, bauds: [], connections }],
+    "GET /api/admin/sdrangel": async () => [200, { ...ANGEL, radios: ["main", "rtl-sdr"], receiverRadio: connections.length ? "rtl-sdr" : null }],
+    "POST /api/admin/sdrangel/driver": async () => [202, { ok: true }],
+    "POST /api/admin/radio-config": async () => {
+      connections = [{ id: "rtl-sdr", profile: "rtl-sdr", external: "127.0.0.1:8140" }];
+      access = { ...ACCESS, stations: [{ id: "sta_1", name: "S1", radios: ["main", "rtl-sdr"] }] };
+      return [200, { ok: true }];
+    }
+  }));
+  const id = name => page.document.getElementById(name);
+  id("radio-station").value = "sta_1";
+  await id("sdrangel-driver").click();
+  await flush();
+  assert.equal(id("radio-add-sdr").hidden, false);
+  await id("radio-add-sdr").click();
+  await flush();
+  assert.deepEqual({ ...page.calls.find(call => call.key === "POST /api/admin/radio-config").body }, { stationId: "sta_1", radioId: "rtl-sdr", profile: "rtl-sdr", transport: "bridge", endpoint: "127.0.0.1:8140" });
+  assert.deepEqual(["radio-add-sdr", "radio-tabs", "radio-cat", "radio-sound", "radio-accessories", "sdrangel-follow-row"].map(name => id(name).hidden), [true, true, true, true, true, true]);
+  assert.equal(id("sdrangel-radio").value, "rtl-sdr");
+  assert.match(id("radio-profile-info").textContent, /solo recepción/);
 });
 
 test("without the PIN, SDRangel can be seen but not installed", async () => {

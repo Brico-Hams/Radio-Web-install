@@ -814,6 +814,12 @@ test("embedded-client requests slide the admin session, never past the absolute 
   assert.equal((await env.call("POST", "/remote-client/agt_1234567890abcdef/api/heartbeat", { cookie, host, origin: `http://${host}`, body: {} })).status, 401);
 });
 
+test("remote transmission cannot be enabled on the SDR receiver", async t => {
+  const { send, stationId } = await txPage(t, { adminRadioConfig: () => ({ profiles: [], connections: [{ id: "main", profile: "rtl-sdr" }] }) });
+  const reply = await send("POST", "/api/admin/radios/tx", { stationId, radioId: "main", enabled: true, ratedPowerW: 1, confirmations: { tot: true, noForwarding: true } });
+  assert.deepEqual([reply.status, reply.json.code], [409, "TX_RECEIVER"]);
+});
+
 test("only the owner's PIN session may install SDRangel, its driver, or close it", async t => {
   const calls = [];
   const sdrangel = { state: async () => ({ service: "off" }), enable: (...args) => { if (args[0] === "busy") throw Object.assign(new Error("x"), { code: "SDRANGEL_BUSY", status: 409 }); calls.push(["enable", ...args]); },

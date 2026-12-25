@@ -110,8 +110,9 @@ async function fetchInstaller(file, { fetchImpl = fetch, pack = PACKAGE, signal 
   if (length !== pack.size || hash.digest("hex") !== pack.sha256) throw foxError("FOXSDR_DIGEST");
 }
 
-const runProgram = (file, args, timeout) => new Promise((resolve, reject) => {
-  execFile(file, args, { windowsHide: true, timeout }, (error, stdout) => (error ? reject(error) : resolve(String(stdout))));
+const runProgram = (file, args, timeout, input) => new Promise((resolve, reject) => {
+  const child = execFile(file, args, { windowsHide: true, timeout }, (error, stdout) => (error ? reject(error) : resolve(String(stdout))));
+  if (input !== undefined) child.stdin.on("error", () => {}).end(input);
 });
 
 const portFree = port => new Promise(resolve => {

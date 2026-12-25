@@ -100,6 +100,7 @@
         <div class="admin-radio-heading">
           <h2 id="radios-title">Radios</h2>
           <button id="radio-new" type="button">Añadir radio</button>
+          <button id="radio-add-sdr" type="button" hidden>Añadir el receptor SDR</button>
         </div>
         <p>Elige una radio para ver sus ajustes.</p>
         <ul id="radios"></ul>
@@ -130,7 +131,7 @@
             <select id="radio-profile"></select>
             <p id="radio-profile-info" aria-live="polite"></p>
           </fieldset>
-          <fieldset>
+          <fieldset id="radio-cat">
             <legend>Conexión CAT</legend>
             <label for="radio-transport">Conexión CAT</label>
             <select id="radio-transport">
@@ -158,7 +159,7 @@
               <p id="radio-probe-result" role="status"></p>
             </div>
           </fieldset>
-          <fieldset>
+          <fieldset id="radio-sound">
             <legend>Audio</legend>
             <label for="radio-audio">Entrada de audio RX del agente (opcional)</label>
             <input id="radio-audio" list="radio-audio-devices" maxlength="128" autocomplete="off" spellcheck="false">
@@ -175,7 +176,7 @@
             <label><input id="radio-sdrpp" type="checkbox"> SDR++ Server local (puerto 5259)</label>
             </details>
           </fieldset>
-          <fieldset>
+          <fieldset id="radio-accessories">
             <legend>Accesorios</legend>
             <label for="radio-antenna">Tipo de antena</label>
             <select id="radio-antenna">
@@ -346,7 +347,7 @@
         <div id="sdrangel-setup" hidden>
           <label for="sdrangel-radio">Radio que muestra este espectro</label>
           <select id="sdrangel-radio" translate="no"></select>
-          <label class="check"><input id="sdrangel-follow" type="checkbox" checked> <span>Seguir la frecuencia de la radio</span></label>
+          <label id="sdrangel-follow-row" class="check"><input id="sdrangel-follow" type="checkbox" checked> <span>Seguir la frecuencia de la radio</span></label>
           <button id="sdrangel-enable" type="button">Instalar y activar SDRangel</button>
         </div>
         <div class="admin-radio-actions">
@@ -358,15 +359,16 @@
           <summary>Ayuda: SDRangel paso a paso</summary>
           <ul class="help-list">
             <li>Conecta el receptor SDR a este PC. El agente reconoce RTL-SDR, HackRF, Airspy y Airspy HF+. Para un SDRplay instala antes la API de sdrplay.com.</li>
-            <li>Pulsa el botón. El agente descarga la versión 8.4.0 (424 MB) de la página oficial de SDRangel y comprueba que el archivo es el esperado.</li>
-            <li>Windows pide permiso de administrador una vez, en la pantalla de este PC. El controlador es WinUSB, el que ya trae Windows.</li>
+            <li>Para usar el receptor como una radio más, pulsa «Añadir el receptor SDR» en Radios, reinicia el agente, dale permiso en Operadores y elígelo aquí. Solo recibe.</li>
+            <li>Pulsa el botón. En Windows, Ubuntu y Mac con procesador Apple, el agente descarga la versión 8.4.0 de la página oficial (entre 170 y 550 MB) y comprueba que el archivo es el esperado. En Debian y Kali usa el paquete del propio sistema.</li>
+            <li>Windows y Linux piden permiso de administrador una vez, en la pantalla de este PC. El controlador es WinUSB, el que ya trae Windows; en Linux basta con dar acceso al receptor y en Mac no hace falta nada.</li>
             <li>Si durante la instalación aparece una pregunta sobre Claude Desktop, puedes responder No.</li>
-            <li>SDRangel abre su ventana en este PC: su versión para Windows no trae el servidor sin ventana. Puedes minimizarla, pero no la cierres.</li>
+            <li>En Windows, Mac y Ubuntu, SDRangel abre su ventana en este PC, porque esos paquetes no traen el servidor sin ventana. Puedes minimizarla, pero no la cierres. En Debian y Kali funciona sin ventana.</li>
             <li>La primera vez SDRangel puede abrir una ventana de configuraciones: ciérrala. Con un Blog V4L en HF, su ventana marca 24 MHz, pero la frecuencia correcta es la que ves en este panel.</li>
-            <li>Los operadores ven el espectro al abrir la radio en la consola. El sonido de SDRangel se oye solo en este PC.</li>
+            <li>Los operadores ven el espectro al abrir la radio en la consola. Su sonido les llega solo si has añadido el receptor como radio. Para no oírlo en este PC, baja SDRangel en el mezclador de volumen.</li>
             <li>No conectes el receptor a la antena con la que transmites sin una protección: la potencia puede dañarlo.</li>
             <li>SDRangel también puede transmitir con algunos equipos. El agente solo abre receptores; lo que transmitas desde su ventana queda fuera de los límites de la estación.</li>
-            <li>En Linux el agente no lo instala: escribe el puerto de espectro en Radios → Opciones de SDR.</li>
+            <li>En otros sistemas (Fedora, Arch, Raspberry Pi OS estable, Mac con Intel) instala SDRangel tú y pulsa el botón: el agente lo abre y lo configura.</li>
           </ul>
           <p><a href="ayuda-estacion-remota.html#sdrangel-dentro-de-la-estacion" target="_blank">Guía de SDRangel</a></p>
         </details>

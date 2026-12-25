@@ -247,6 +247,12 @@ function parseUsrpInput(text) {
   return port >= 1024 && port <= 65535 ? { bind: parts[1], port, radio: parts[3] } : null;
 }
 
+// "udp:127.0.0.1:<port>": the SDR receiver's sound, 48 kHz mono, from this machine only. Its port or null.
+function parseUdpInput(text) {
+  const port = Number(/^udp:127\.0\.0\.1:(\d{4,5})$/.exec(text)?.[1]);
+  return port >= 1024 && port <= 65535 ? port : null;
+}
+
 // The 320 PCM bytes of a well-formed USRP voice frame, else null.
 function usrpFramePcm(msg) {
   if (!Buffer.isBuffer(msg) || msg.length !== USRP_FRAME_BYTES || msg.toString("latin1", 0, 4) !== "USRP") return null;
@@ -258,6 +264,7 @@ function usrpFramePcm(msg) {
 function captureArgs(input, platform = process.platform, { pcm = false } = {}) {
   // Milliseconds. DirectShow's default can be 500 ms blocks (measured on an FTX-1), which overflow the browser's 300 ms buffer.
   const source = parseUsrpInput(input) ? ["-f", "s16le", "-ar", "8000", "-ac", "1", "-i", "pipe:0"]
+    : parseUdpInput(input) ? ["-f", "s16le", "-ar", "48000", "-ac", "1", "-i", `udp://127.0.0.1:${parseUdpInput(input)}?localaddr=127.0.0.1&fifo_size=4096&overrun_nonfatal=1`]
     : platform === "win32" ? ["-f", "dshow", "-audio_buffer_size", "40", "-i", `audio=${input}`]
     : platform === "darwin" ? ["-f", "avfoundation", "-i", `:${input}`]
       : ["-f", "alsa", "-i", input];

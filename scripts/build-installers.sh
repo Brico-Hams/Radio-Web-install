@@ -47,6 +47,8 @@ build_deb() {
   install -D -m 644 "$root/installers/linux/radicodex-station.service" "$package_root/lib/systemd/system/radicodex-station.service"
   mkdir -p "$package_root/DEBIAN"
   if [ "$flavor" = station ]; then
+    install -D -m 644 "$root/installers/linux/70-radicodex-sdr.rules" "$package_root/lib/udev/rules.d/70-radicodex-sdr.rules"
+    install -D -m 644 "$root/installers/linux/radicodex-sdr.conf" "$package_root/lib/modprobe.d/radicodex-sdr.conf"
     install -m 755 "$root/installers/linux/radicodex-station-only.postinst" "$package_root/DEBIAN/postinst"
     install -m 755 "$root/installers/linux/radicodex-station-only.prerm" "$package_root/DEBIAN/prerm"
     cat > "$package_root/DEBIAN/control" <<EOF

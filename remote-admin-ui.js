@@ -58,11 +58,14 @@
     SDRANGEL_INVALID: "Elige una radio de esta estación.",
     SDRANGEL_RADIO: "Esa radio no está en esta estación.",
     SDRANGEL_FOXSDR: "Desactiva antes FoxSDR: los dos usan el mismo receptor.",
-    SDRANGEL_UNSUPPORTED: "El agente solo instala SDRangel en Windows.",
+    SDRANGEL_UNSUPPORTED: "El agente no puede usar SDRangel en este sistema.",
+    SDRANGEL_MANUAL: "No hay un paquete de SDRangel que el agente pueda instalar en este sistema. Instálalo tú y vuelve a pulsar el botón: el agente lo encontrará y hará el resto.",
+    SDRANGEL_AUDIO: "El receptor funciona sin sonido: este PC no tiene una salida de sonido que no sea de una radio. Activa los altavoces de este PC. No usa tarjetas de sonido USB, porque podrían ser de una radio.",
+    TX_RECEIVER: "Esta radio es un receptor: no puede transmitir.",
     SDRANGEL_BUSY: "SDRangel todavía se está preparando.",
     SDRANGEL_DOWNLOAD: "No se ha podido descargar SDRangel. Comprueba la conexión a internet y vuelve a intentarlo.",
     SDRANGEL_DIGEST: "El archivo descargado no es el esperado y no se ha ejecutado.",
-    SDRANGEL_PERMISSION: "Windows no ha recibido el permiso de administrador. No se ha instalado nada.",
+    SDRANGEL_PERMISSION: "El sistema no ha recibido el permiso de administrador y no se ha instalado nada. En un Linux sin pantalla, instala sdrangel desde su terminal.",
     SDRANGEL_INSTALL: "El instalador de SDRangel no ha terminado bien. Vuelve a intentarlo.",
     SDRANGEL_DRIVER: "El controlador del receptor no se ha podido instalar. Desconecta el receptor, conéctalo y pulsa «Instalar el controlador del receptor».",
     SDRANGEL_RUNNING: "SDRangel está abierto por su cuenta. Ciérralo y vuelve a intentarlo.",
@@ -189,9 +192,15 @@
 
   // The three steps of a radio. Without a saved connection there is nothing to transmit with or to test.
   const TABS = ["connection", "tx", "test"];
+  // The SDR receiver as a radio of its own. The agent sets its real connection when it saves it.
+  const SDR_PROFILE = "rtl-sdr";
+  const SDR_ENDPOINT = "127.0.0.1:8140";
+
   function showTab(name) {
     const configured = connections.has(currentRadio);
-    currentTab = configured ? name : "connection";
+    const receiver = connections.get(currentRadio)?.profile === SDR_PROFILE;
+    $("radio-tabs").hidden = receiver; // A receiver has nothing to transmit or to test on the air.
+    currentTab = configured && !receiver ? name : "connection";
     for (const tab of TABS) {
       const node = $(`tab-${tab}`);
       const selected = tab === currentTab;
@@ -474,7 +483,7 @@
         const profile = radioProfiles.find(entry => entry.id === connection?.profile);
         const row = el("li");
         const description = el("button", undefined, { type: "button", class: "admin-radio-description", "aria-label": "Configurar " + radioId });
-        const endpoint = connection?.external ? "Puente CAT " + connection.external : connection?.path;
+        const endpoint = connection?.profile === SDR_PROFILE ? "receptor por SDRangel" : connection?.external ? "Puente CAT " + connection.external : connection?.path;
         description.append(el("strong", profile ? `${profile.maker} ${profile.model}` : radioId, { translate: "no" }),
           el("span", endpoint ? `${radioId}, ${endpoint}` : "Falta la conexión"));
         const badge = el("span", "", { class: "admin-badge" });
@@ -969,8 +978,8 @@
   }
 
   const ANGEL_PHASES = {
-    preparing: "Preparando SDRangel…", downloading: "Descargando SDRangel de su página oficial (424 MB)…",
-    installing: "Instalando SDRangel. Acepta el permiso que pide Windows…", driver: "Instalando el controlador. Acepta el permiso que pide Windows…",
+    preparing: "Preparando SDRangel…", downloading: "Descargando SDRangel de su página oficial…",
+    installing: "Instalando SDRangel. Acepta el permiso que pide el sistema…", driver: "Instalando el controlador. Acepta el permiso que pide el sistema…",
     closing: "Cerrando SDRangel…"
   };
   const ANGEL_STATES = {
@@ -978,6 +987,9 @@
     idle: "SDRangel está abierto, pero no recibe.", silent: "SDRangel está cerrado o no responde."
   };
   let angelTimer = null;
+  let receiverChosen = false;
+  // The receiver used as a radio always follows its own dial.
+  const syncFollow = () => { $("sdrangel-follow-row").hidden = connections.get($("sdrangel-radio").value)?.profile === SDR_PROFILE; };
   async function loadSdrangel(v2 = true) {
     clearTimeout(angelTimer);
     const angel = await api("GET", "/api/admin/sdrangel");
@@ -986,7 +998,7 @@
     const off = angel.service === "off";
     const mine = angel.available && angel.owner && angel.supported && !angel.phase;
     $("sdrangel-state").textContent = !v2 ? "Activa el modo multioperador para usar SDRangel." : !angel.available ? "Arranca la estación para usar SDRangel."
-      : angel.phase ? ANGEL_PHASES[angel.phase] : !angel.supported && off ? "En este sistema el agente no instala SDRangel. Sigue la guía." : ANGEL_STATES[angel.service];
+      : angel.phase ? ANGEL_PHASES[angel.phase] : !angel.supported && off ? ERRORS.SDRANGEL_UNSUPPORTED : ANGEL_STATES[angel.service];
     $("sdrangel-devices").replaceChildren(...(!angel.available || !angel.supported || (!devices.length && angel.receiver) ? [] : !devices.length ? ["No se ve ningún RTL-SDR, HackRF ni Airspy conectado a este PC."]
       : devices.map(({ name, ready, other }) => (ready ? `Receptor ${name}: listo.`
         : other ? `Receptor ${name}: Windows le ha puesto otro controlador. En el Administrador de dispositivos, desinstala ese dispositivo con su controlador y vuelve a conectarlo.` : `Receptor ${name}: falta su controlador.`))).map(text => el("p", text)));
@@ -999,14 +1011,17 @@
     show("setup", mine && off);
     show("start", mine && ["stopped", "silent", "idle"].includes(angel.service));
     show("disable", angel.available && angel.owner && !angel.phase && !off);
-    show("driver", mine && !off && devices.some(({ ready, other }) => !ready && !other));
+    show("driver", mine && devices.some(({ ready, other }) => !ready && !other));
     show("notice", mine && off && devices.length > 0 && !angel.foxsdr);
+    $("radio-add-sdr").hidden = !devices.length || !$("radio-station").value || [...connections.values()].some(entry => entry.profile === SDR_PROFILE);
     if (angel.available) {
       const radio = $("sdrangel-radio");
-      const chosen = angel.radio ?? radio.value;
+      const chosen = angel.radio ?? (receiverChosen ? radio.value : angel.receiverRadio ?? radio.value);
+      receiverChosen ||= Boolean(angel.receiverRadio);
       radio.replaceChildren(...angel.radios.map(id => el("option", id, { value: id })));
       radio.value = angel.radios.includes(chosen) ? chosen : angel.radios[0];
       if (!off) $("sdrangel-follow").checked = angel.follow;
+      syncFollow();
       $("sdrangel-enable").textContent = angel.installed ? "Activar SDRangel" : "Instalar y activar SDRangel";
     }
     if (angel.phase || ["starting", "idle"].includes(angel.service)) angelTimer = setTimeout(() => { loadSdrangel().catch(() => {}); }, 2000);
@@ -1094,10 +1109,12 @@
     if (available && (!transport.value || transport.selectedOptions[0]?.disabled)) {
       transport.value = profile.usb ? "usb" : "bridge";
     }
+    const receiver = profile?.id === SDR_PROFILE;
+    for (const id of ["radio-cat", "radio-sound", "radio-accessories"]) $(id).hidden = receiver;
     $("radio-usb-fields").hidden = !available || transport.value !== "usb";
     $("radio-lan-fields").hidden = !available || transport.value !== "bridge";
     $("radio-add").disabled = savingRadio || !available;
-    $("radio-profile-info").textContent = profile ? [
+    $("radio-profile-info").textContent = receiver ? "Receptor SDR, solo recepción. SDRangel lo abre y le da la frecuencia, el modo y el sonido: actívalo en Ajustes → SDRangel." : profile ? [
       profile.source, profile.portType, profile.status,
       profile.setFrequency === false && "Sin ajuste de frecuencia declarado",
       profile.setMode === false && "Sin ajuste de modo declarado",
@@ -1250,6 +1267,20 @@
     });
     $("radio-transport").addEventListener("change", renderRadioTransport);
     $("radio-new").addEventListener("click", () => selectRadio("", "", null));
+    $("radio-add-sdr").addEventListener("click", () => run(async () => {
+      const add = $("radio-add-sdr");
+      if (add.disabled) return;
+      add.disabled = true;
+      try {
+        let radioId = SDR_PROFILE;
+        for (let n = 2; connections.has(radioId); n += 1) radioId = `${SDR_PROFILE}-${n}`;
+        await api("POST", "/api/admin/radio-config", { stationId: $("radio-station").value, radioId, profile: SDR_PROFILE, transport: "bridge", endpoint: SDR_ENDPOINT });
+        await refresh();
+        openRadio(radioId);
+        status("Receptor añadido. Reinicia el agente, dale permiso en Operadores y actívalo en Ajustes → SDRangel.");
+      } finally { add.disabled = false; }
+    }));
+    $("sdrangel-radio").addEventListener("change", syncFollow);
     $("radio-detect").addEventListener("click", () => run(async () => {
       const { ports } = await api("GET", "/api/admin/radio-ports");
       const candidates = ports.filter(port => !port.nonCat);
@@ -1351,17 +1382,18 @@
         const transport = $("radio-transport").value;
         const host = $("radio-host").value.trim();
         const tcpPort = $("radio-lan-port").value;
-        const endpoint = transport === "usb" ? $("radio-port").value.trim() :
+        let endpoint = transport === "usb" ? $("radio-port").value.trim() :
           (host && tcpPort ? host + ":" + tcpPort : "");
         const baud = Number($("radio-baud").value) || undefined;
         const radioId = $("radio-id").value.trim();
         const profile = $("radio-profile").value;
+        if (profile === SDR_PROFILE) endpoint = SDR_ENDPOINT;
         if (!/^[A-Za-z0-9_-]{1,64}$/.test(radioId)) throw new Error(ERRORS.RADIO_INVALID);
         if (!profile || !endpoint) throw new Error("Selecciona el modelo e indica el puerto CAT.");
         await api("POST", "/api/admin/radio-config", {
           stationId: $("radio-station").value, radioId, profile, transport, endpoint,
           ...(transport === "usb" && baud !== undefined ? { baud } : {}),
-          audioInput: $("radio-audio").value.trim(),
+          audioInput: profile === SDR_PROFILE ? "" : $("radio-audio").value.trim(),
           rtlIqPort: $("radio-iq-port").value ? Number($("radio-iq-port").value) : null,
           sdrangelSpectrumPort: $("radio-spectrum-port").value ? Number($("radio-spectrum-port").value) : null,
           sdrangelRfOffsetHz: $("radio-spectrum-offset").value ? Number($("radio-spectrum-offset").value) : null,

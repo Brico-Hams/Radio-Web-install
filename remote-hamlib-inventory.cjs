@@ -2,6 +2,7 @@
 
 const inventory = require("./data/local-hamlib-radios.json");
 const { findRadio } = require("./remote-catalog.cjs");
+const { PROFILE: SDR_PROFILE } = require("./remote-sdr-radio.cjs");
 
 function familyOf(model) {
   const match = /^([A-Z]+(?:-[A-Z]+)?)(?=[ -]*\d)/i.exec(model);
@@ -21,7 +22,13 @@ function entryOf(radio) {
     source: "Inventario Hamlib local"
   };
 }
-const imported = inventory.map(entryOf);
+// The SDR receiver the agent runs in SDRangel (remote-sdr-radio.cjs answers for it). Receive only.
+const RECEIVER = Object.freeze({
+  id: SDR_PROFILE, maker: "SDRangel", model: "RTL-SDR", family: "RTL-SDR", portType: "SDRangel", status: "beta", usb: false, bridge: true, links: ["usb"],
+  hamlibModel: null, nativeProtocol: "rigctld", serial: { baud: 0 }, scope: "audio", listen: true, transmit: false,
+  setFrequency: true, getMode: true, setMode: true, source: "Perfil RadiCodex"
+});
+const imported = [RECEIVER, ...inventory.map(entryOf)];
 const byId = new Map(imported.map(radio => [radio.id, radio]));
 
 function findStationRadio(id, catalog) {
@@ -35,7 +42,7 @@ function adminProfiles(catalog) {
     usb: radio.links.includes("usb") && radio.hamlibModel !== null,
     bridge: true, baud: radio.serial.baud, status: radio.status, source: "Perfil RadiCodex"
   }));
-  return [...curated, ...imported.filter(radio => !known.has(radio.hamlibModel)).map(radio => ({
+  return [...curated, ...imported.filter(radio => radio.hamlibModel === null || !known.has(radio.hamlibModel)).map(radio => ({
     id: radio.id, maker: radio.maker, model: radio.model, family: radio.family,
     usb: radio.usb, bridge: radio.bridge, baud: 0, status: radio.status, portType: radio.portType, source: radio.source, setFrequency: radio.setFrequency, getMode: radio.getMode, setMode: radio.setMode
   }))];
