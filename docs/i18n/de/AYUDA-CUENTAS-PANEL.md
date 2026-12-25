@@ -21,7 +21,7 @@ Die Beispiele verwenden den üblichen Port `8789`. Nutzt dein Panel einen andere
 
 1. Öffne `http://localhost:8789/` und melde dich mit der PIN an.
 
-Du musst den Administrator nicht vorher erstellen: Er wird beim Verknüpfen des Kontos erstellt. Hast du bereits einen unter **Einstellungen → Lokale Administratoren**, kannst du das Konto mit diesem verknüpfen.
+Du musst den Administrator nicht vorher erstellen: Er wird beim Verknüpfen des Kontos erstellt. Hast du bereits einen unter **Einstellungen → Benutzer**, kannst du das Konto mit diesem verknüpfen.
 
 Das Google- oder Microsoft-Konto wird mit diesem Administrator verknüpft und hat dieselben Rechte.
 
@@ -36,7 +36,7 @@ Das Google- oder Microsoft-Konto wird mit diesem Administrator verknüpft und ha
 7. Öffne im Panel **Einstellungen → Mit Google, Microsoft oder SAML anmelden → Google (OAuth 2.0)**. Füge beide Werte ein und drücke **Google speichern**.
 8. Weiter mit [Konto verknüpfen und testen](#konto-verknüpfen-und-testen).
 
-RadiCodex fordert bei Google nur die Berechtigung `openid` an. Laut Google sind dafür keine Testnutzer nötig. Wird dein Konto trotzdem blockiert, füge es unter <https://console.cloud.google.com/auth/audience> bei **Test users → Add users** hinzu.
+RadiCodex fordert bei Google nur die Berechtigungen `openid` und `email` an. Die E-Mail-Adresse zeigt unter **Benutzer**, welches Konto verknüpft ist. Laut Google sind dafür keine Testnutzer nötig. Wird dein Konto trotzdem blockiert, füge es unter <https://console.cloud.google.com/auth/audience> bei **Test users → Add users** hinzu.
 
 Google löscht Clients, die sechs Monate lang nicht verwendet werden. Erstelle dann einen neuen und speichere ihn im Panel: Die Verknüpfungen bleiben erhalten.
 
@@ -70,6 +70,16 @@ Referenzen: [Anwendung registrieren](https://learn.microsoft.com/entra/identity-
 Die Schaltfläche **Mit Google anmelden** oder **Mit Microsoft anmelden** erscheint auf der Anmeldeseite, sobald ein Konto verknüpft ist.
 
 Wiederhole diese Schritte für jeden Anbieter. Ein nicht verknüpftes Konto kann sich nicht anmelden. Um einer Person den Zugriff zu entziehen, melde dich mit der PIN an und widerrufe ihren lokalen Administrator.
+
+## Benutzer ansehen und verwalten
+
+Unter **Einstellungen → Benutzer** siehst du jeden Administrator, seinen Status, seine letzte Anmeldung und die verknüpften Google-, Microsoft- oder SAML-Konten.
+
+- **Trennen** verhindert die Anmeldung mit diesem externen Konto. Der Administrator bleibt bestehen.
+- **Widerrufen** verhindert jede Anmeldung. **Reaktivieren** gibt den Zugang mit denselben Konten und demselben Passwort zurück.
+- **Weiteres Konto verknüpfen** fügt demselben Administrator ein Konto eines anderen Anbieters hinzu.
+
+Trennen oder Widerrufen schließt die offenen Sitzungen dieses Administrators. Nur mit der PIN sind diese Änderungen möglich: Wer sich mit seinem Konto anmeldet, sieht nur die eigenen. Funkoperatoren werden getrennt unter **Operatoren** verwaltet.
 
 ## SAML 2.0
 

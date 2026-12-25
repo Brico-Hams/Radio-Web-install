@@ -21,7 +21,7 @@ Always open the panel with `localhost`, on the station's own PC. With `127.0.0.1
 
 1. Open `http://localhost:8789/` and sign in with the PIN.
 
-You do not need to create the administrator first: it is created when you link the account. If you already have one under **Settings → Local administrators**, you can link the account to it.
+You do not need to create the administrator first: it is created when you link the account. If you already have one under **Settings → Users**, you can link the account to it.
 
 The Google or Microsoft account is linked to that administrator and has the same permissions.
 
@@ -36,7 +36,7 @@ The Google or Microsoft account is linked to that administrator and has the same
 7. In the panel, open **Settings → Sign in with Google, Microsoft or SAML → Google (OAuth 2.0)**. Paste both values and press **Save Google**.
 8. Continue with [Link the account and test](#link-the-account-and-test).
 
-RadiCodex only asks Google for the `openid` permission. According to Google, that permission does not require adding test users. If it still blocks your account, add it at <https://console.cloud.google.com/auth/audience>, under **Test users → Add users**.
+RadiCodex only asks Google for the `openid` and `email` permissions. The email address is used to show in **Users** which account is linked. According to Google, those permissions do not require adding test users. If it still blocks your account, add it at <https://console.cloud.google.com/auth/audience>, under **Test users → Add users**.
 
 Google deletes clients that go six months without being used. If that happens, create another one and save it in the panel: the links are kept.
 
@@ -70,6 +70,16 @@ References: [Register an application](https://learn.microsoft.com/entra/identity
 The **Sign in with Google** or **Sign in with Microsoft** button appears on the sign-in page once an account is linked.
 
 Repeat these steps for each provider. An account that is not linked cannot sign in. To remove a person's access, sign in with the PIN and revoke their local administrator.
+
+## See and manage users
+
+Under **Settings → Users** you see each administrator, their status, their last sign-in and the Google, Microsoft or SAML accounts linked to them.
+
+- **Unlink** stops that external account from signing in. The administrator still exists.
+- **Revoke** stops them from signing in at all. **Restore** gives back access with the same accounts and password.
+- **Link another account** adds an account from another provider to the same administrator.
+
+Unlinking or revoking closes that administrator's open sessions. Only the PIN allows these changes: someone signed in with their account sees only their own. Radio operators are managed separately, under **Operators**.
 
 ## SAML 2.0
 

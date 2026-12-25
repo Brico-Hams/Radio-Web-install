@@ -153,6 +153,7 @@ function exerciseAdmin() {
       profiles: [{ id: "qmx", maker: "QRP Labs", family: "QMX", model: "QMX+", usb: true, bridge: true, baud: 115200 }],
       bauds: [115200], connections: [{ id: "qmx", profile: "qmx", path: "COM7", baud: 115200 }]
     },
+    "/api/admin/users": { owner: true, users: [{ login: "ea5test", enabled: true, lastAt: null, identities: [{ provider: "google", label: "ea5test@example.com", linkedAt: null }] }] },
     "/api/admin/enrollments": { pending: [] },
     "/api/admin/live": {
       running: true, https: true, relay: { configured: false, connected: false },

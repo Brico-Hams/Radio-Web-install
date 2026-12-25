@@ -54,7 +54,8 @@
     LOCAL_ACCOUNT_EXISTS: "Ese nombre de usuario ya está registrado.",
     LOCAL_ACCOUNT_MISSING: "La cuenta local no existe.",
     LINK_LOGIN_INVALID: "Escribe un nombre de administrador de 3 a 64 caracteres: letras, números, punto, guion o guion bajo.",
-    LINK_LOGIN_REVOKED: "Ese administrador está revocado. Elige otro nombre.",
+    LINK_LOGIN_REVOKED: "Ese administrador está revocado. Reactívalo en Usuarios o elige otro nombre.",
+    IDENTITY_MISSING: "Ese administrador no tiene ninguna cuenta vinculada con este proveedor.",
     OIDC_LOCALHOST: "Abre el panel en localhost para usar el acceso federado.",
     OIDC_DISABLED: "El proveedor de acceso federado no está configurado.",
     SECRETS_UNAVAILABLE: "No se pudo cifrar el secreto y no se ha guardado. Entra en Windows con la cuenta que usa la estación o consulta la ayuda.",
@@ -793,6 +794,7 @@
   }
 
   const PROVIDERS = ["google", "microsoft", "saml"];
+  const PROVIDER_NAMES = { google: "Google", microsoft: "Microsoft", saml: "SAML" };
   let federationLoaded = false;
   // Filled when the owner signs in and after saving, never by a background refresh: it would erase what they are typing.
   // After saving, only the saved provider's fields, for the same reason.
@@ -813,6 +815,71 @@
       $(`fed-${provider}-state`).textContent = locked ? "Escribe de nuevo el secreto" : source === "panel" ? "Configurado" : source ? "Configurado con variables del agente" : "Sin configurar";
       $(`fed-${provider}-remove`).hidden = source !== "panel" && !locked;
     }
+  }
+
+  // The question takes the place of the button, with the focus on the answer that changes nothing.
+  let asked = 0;
+  function askButton(text, question, yes, action, label, alert) {
+    const box = el("span", undefined, { class: "ask" });
+    const start = button(text, () => {
+      const cancel = button("Cancelar", () => { box.replaceChildren(start); start.focus(); });
+      const text = el("span", question, { id: `ask-${++asked}` });
+      const confirm = button(yes, action, undefined, alert);
+      for (const node of [confirm, cancel]) node.setAttribute("aria-describedby", text.getAttribute("id"));
+      box.replaceChildren(text, confirm, cancel);
+      cancel.focus();
+    }, label, alert);
+    box.append(start);
+    return box;
+  }
+
+  // Drawn again only when something changed, so a background refresh never closes an open question.
+  let shownUsers = "";
+  async function loadUsers() {
+    const view = await api("GET", "/api/admin/users");
+    const key = JSON.stringify(view);
+    if (key === shownUsers) return;
+    shownUsers = key;
+    const { owner, users } = view;
+    $("users-owner").hidden = !owner;
+    $("users-self").hidden = owner;
+    $("users-empty").hidden = !owner || users.length > 0;
+    const alert = $("users-alert");
+    const change = (route, body, message) => async () => { await api("POST", `/api/admin/local/${route}`, body); await refresh(); status(message); $("users-title").focus(); };
+    const when = (text, at) => { const line = el("span", text); line.append(" ", el("span", new Date(at).toLocaleString(), { translate: "no" })); return line; };
+    $("users-list").replaceChildren(...users.map(({ login, enabled, lastAt, identities }) => {
+      const item = el("li");
+      const head = el("div", undefined, { class: "user-head" });
+      head.append(el("strong", login, { translate: "no" }), el("span", enabled ? "Activo" : "Revocado", { class: "admin-badge" }),
+        lastAt ? when("Último acceso:", lastAt) : el("span", "Sin accesos registrados"));
+      const linked = el("ul");
+      for (const { provider, label, linkedAt } of identities) {
+        const line = el("li");
+        line.append(el("strong", PROVIDER_NAMES[provider], { translate: "no" }),
+          label ? el("span", label, { translate: "no" }) : el("span", "El correo aparecerá la próxima vez que entre con esta cuenta."));
+        if (linkedAt) line.append(when("Vinculada:", linkedAt));
+        if (owner) line.append(askButton("Desvincular", "¿Desvincular? Esta cuenta dejará de entrar.", "Sí, desvincular",
+          change("unlink", { login, provider }, "Cuenta desvinculada."), `Desvincular ${PROVIDER_NAMES[provider]} de ${login}`, alert));
+        linked.append(line);
+      }
+      item.append(head, identities.length ? linked : el("p", "Sin cuentas externas vinculadas."));
+      if (owner) {
+        const actions = el("div", undefined, { class: "admin-radio-actions" });
+        if (!enabled) actions.append(button("Reactivar", change("restore", { login }, "Administrador reactivado."), `Reactivar ${login}`, alert));
+        else {
+          actions.append(button("Vincular otra cuenta", () => {
+            $("fed-link-login").value = login;
+            const target = $("oidc-link").hidden ? $("federation-title") : $("fed-link-login");
+            target.scrollIntoView({ block: "center" });
+            target.focus();
+          }, `Vincular otra cuenta a ${login}`, alert),
+          askButton("Revocar", "¿Revocar? No podrá entrar y se cerrarán sus sesiones.", "Sí, revocar",
+            change("revoke", { login }, "Administrador revocado."), `Revocar ${login}`, alert));
+        }
+        item.append(actions);
+      }
+      return item;
+    }));
   }
 
   async function refresh() {
@@ -856,7 +923,7 @@
       $(id).closest("section").hidden = !state.v2;
     }
     $("station-stop").hidden = !(state.loggedIn && state.canStopStation);
-    if (!state.loggedIn) { clearInvite(); return; }
+    if (!state.loggedIn) { clearInvite(); shownUsers = ""; $("users-list").replaceChildren(); return; }
     $("admin-activate").hidden = state.v2;
     if (!state.v2) {
       const lan = $("act-lan");
@@ -865,6 +932,8 @@
     }
     await loadAccess(state.v2);
     await loadRelay(state.v2);
+    // Its own failure stays in its own section: the rest of the page, and what was just saved, are fine.
+    try { await loadUsers(); showAlert($("users-alert"), ""); } catch (error) { shownUsers = ""; showAlert($("users-alert"), error.message); }
   }
 
   async function loadRelay(v2) {
@@ -1086,14 +1155,11 @@
       await api("POST", "/api/admin/local/accounts", {
         login: $("local-new-login").value.trim(), password: take("local-new-password")
       });
+      await refresh();
       status("Administrador local creado.");
     }));
-    $("local-revoke").addEventListener("click", () => run(async () => {
-      await api("POST", "/api/admin/local/revoke", { login: $("local-new-login").value.trim() });
-      status("Cuenta local revocada.");
-    }));
     for (const provider of PROVIDERS) {
-      const name = { google: "Google", microsoft: "Microsoft", saml: "SAML" }[provider];
+      const name = PROVIDER_NAMES[provider];
       const saveSettings = (fields, message) => run(async () => {
         renderFederation(await api("POST", "/api/admin/federation", { provider, ...fields }), provider);
         await refresh();

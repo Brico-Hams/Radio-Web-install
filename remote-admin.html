@@ -294,9 +294,56 @@
       </div>
 
       <div id="view-settings" class="station-view" hidden>
+      <section id="users" aria-labelledby="users-title">
+        <h2 id="users-title" tabindex="-1">Usuarios</h2>
+        <p id="users-owner" hidden>Administradores de este panel y las cuentas con las que entran.</p>
+        <p id="users-self" hidden>Aquí ves solo tus cuentas. Para gestionar usuarios y proveedores, sal y entra con el PIN.</p>
+        <ul id="users-list" aria-labelledby="users-title"></ul>
+        <p id="users-empty" hidden>Todavía no hay administradores. Vincula una cuenta externa más abajo o crea uno con contraseña.</p>
+        <p id="users-alert" role="alert" hidden></p>
+        <details id="local-accounts" hidden>
+          <summary>Añadir un administrador con contraseña</summary>
+          <p>Usa un nombre en minúsculas y una contraseña de al menos 15 caracteres.</p>
+          <label for="local-new-login">Usuario</label>
+          <input id="local-new-login" autocomplete="off" maxlength="64">
+          <label for="local-new-password">Contraseña nueva</label>
+          <input id="local-new-password" type="password" autocomplete="new-password" maxlength="256">
+          <button id="local-add" type="button">Crear administrador</button>
+        </details>
+        <details>
+          <summary>Ayuda: quién puede entrar y qué puede hacer</summary>
+          <ul class="help-list">
+            <li>Propietario: entra con el PIN. Es el único que gestiona los usuarios, los proveedores y el propio PIN.</li>
+            <li>Administradores: entran con su contraseña o con su cuenta de Google, Microsoft o SAML. Gestionan radios, operadores, accesos y copias. Solo pueden entrar en este PC.</li>
+            <li><span>Operadores de radio: usan la radio a distancia desde un dispositivo dado de alta. No entran en este panel. Se gestionan en</span> <a href="#view-operators">Operadores</a></li>
+          </ul>
+        </details>
+        <details>
+          <summary>Ayuda: añadir, desvincular y revocar</summary>
+          <ul class="help-list">
+            <li>Añadir con una cuenta externa: configura el proveedor, escribe el nombre en «2. Vincula la cuenta» y pulsa el botón de su cuenta. El administrador se crea al volver.</li>
+            <li>Añadir otra cuenta a un administrador: pulsa «Vincular otra cuenta» en su ficha. Cada administrador admite una cuenta de cada proveedor.</li>
+            <li>Desvincular: esa cuenta externa deja de entrar. El administrador sigue existiendo y se cierran sus sesiones.</li>
+            <li>Revocar: el administrador no puede entrar de ninguna forma y se cierran sus sesiones. Con «Reactivar» recupera el acceso con sus cuentas y su contraseña.</li>
+            <li>De cada cuenta externa se guardan en este PC un identificador, el correo o nombre que envía el proveedor y la fecha del vínculo. Nunca su contraseña.</li>
+          </ul>
+        </details>
+        <details>
+          <summary>Ayuda: si no puedes entrar</summary>
+          <ul class="help-list">
+            <li>No aparece el botón de Google, Microsoft o SAML: ninguna cuenta de ese proveedor está vinculada, su administrador está revocado o has abierto el panel con 127.0.0.1 en lugar de localhost.</li>
+            <li>La página dice que la cuenta no está vinculada: entra con el PIN y vincúlala.</li>
+            <li>Demasiados intentos con la contraseña: espera 15 minutos. Con «Revocar» y después «Reactivar» se desbloquea antes.</li>
+            <li>Has olvidado el PIN: detén la estación, cambia de nombre el archivo remote-admin.json de su carpeta de configuración y arráncala. Pedirá crear un PIN nuevo. Los administradores y sus cuentas se conservan.</li>
+          </ul>
+          <p><a href="ayuda-cuentas-panel.html" target="_blank">Guía paso a paso, con todas las direcciones</a></p>
+        </details>
+      </section>
+
       <section aria-labelledby="backup-title">
         <h2 id="backup-title">Copia de seguridad</h2>
         <p>La copia va cifrada. No incluye el PIN ni las claves privadas.</p>
+        <p>Tampoco incluye los administradores, sus cuentas vinculadas ni los proveedores. Si restauras la estación en otro PC, configúralos de nuevo.</p>
         <label for="backup-password">Contraseña de la copia</label>
         <input id="backup-password" type="password" autocomplete="new-password" minlength="12">
         <button id="backup-go" type="button">Hacer copia</button>
@@ -311,19 +358,8 @@
         <button id="pin-go" type="button">Cambiar el PIN</button>
       </section>
 
-      <section id="local-accounts" hidden aria-labelledby="local-title">
-        <h2 id="local-title">Administradores locales</h2>
-        <p>Usa un nombre en minúsculas y una contraseña de al menos 15 caracteres.</p>
-        <label for="local-new-login">Usuario</label>
-        <input id="local-new-login" autocomplete="off" maxlength="64">
-        <label for="local-new-password">Contraseña nueva</label>
-        <input id="local-new-password" type="password" autocomplete="new-password" maxlength="256">
-        <button id="local-add" type="button">Crear administrador local</button>
-        <button id="local-revoke" type="button">Revocar cuenta local</button>
-      </section>
-
       <section id="federation" hidden aria-labelledby="federation-title">
-        <h2 id="federation-title">Entrar con Google, Microsoft o SAML</h2>
+        <h2 id="federation-title" tabindex="-1">Entrar con Google, Microsoft o SAML</h2>
         <p>Sirve para que un administrador entre en este panel con su cuenta externa. Primero configura el proveedor y después vincula la cuenta. Hasta entonces no aparece el botón para entrar con ella.</p>
         <p><a href="ayuda-cuentas-panel.html" target="_blank">Guía paso a paso, con todas las direcciones</a></p>
         <h3>1. Configura el proveedor</h3>

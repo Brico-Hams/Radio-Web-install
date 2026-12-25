@@ -24,7 +24,7 @@
       <nav aria-label="Aiuto"><a href="ayuda-referencias.it.html">Documentazione e riferimenti</a> · <a href="ayuda-firmwares.it.html">Libreria firmware</a> · <a href="ayuda-atlas-uv-k5-v3.it.html">Atlas UV-K5 V3</a> · <a href="quansheng.html">Quansheng</a> · <a href="opengd77.html">OpenGD77</a></nav>
       <nav class="languages" aria-label="Lingua"><a href="ayuda-cuentas-panel.html" hreflang="es" lang="es">Español</a> · <a href="ayuda-cuentas-panel.en.html" hreflang="en-US" lang="en-US">English (US)</a> · <a href="ayuda-cuentas-panel.de.html" hreflang="de" lang="de">Deutsch</a> · <a href="ayuda-cuentas-panel.it.html" hreflang="it" lang="it" aria-current="page">Italiano</a> · <a href="ayuda-cuentas-panel.fr.html" hreflang="fr" lang="fr">Français</a></nav>
     </header>
-    <nav class="panel" aria-label="Contenuto di questa guida"><h2>In questa guida</h2><ul><li><a href="#direcciones-que-vas-a-necesitar">Indirizzi necessari</a></li><li><a href="#antes-de-empezar">Prima di iniziare</a></li><li><a href="#google">Google</a></li><li><a href="#microsoft">Microsoft</a></li><li><a href="#vincular-la-cuenta-y-probar">Collegare l&#39;account e provare</a></li><li><a href="#saml-2-0">SAML 2.0</a></li><li><a href="#si-algo-falla">Se qualcosa non funziona</a></li></ul></nav>
+    <nav class="panel" aria-label="Contenuto di questa guida"><h2>In questa guida</h2><ul><li><a href="#direcciones-que-vas-a-necesitar">Indirizzi necessari</a></li><li><a href="#antes-de-empezar">Prima di iniziare</a></li><li><a href="#google">Google</a></li><li><a href="#microsoft">Microsoft</a></li><li><a href="#vincular-la-cuenta-y-probar">Collegare l&#39;account e provare</a></li><li><a href="#ver-y-gestionar-los-usuarios">Vedere e gestire gli utenti</a></li><li><a href="#saml-2-0">SAML 2.0</a></li><li><a href="#si-algo-falla">Se qualcosa non funziona</a></li></ul></nav>
     <article class="panel"><h1 id="entrar-en-el-panel-con-google-microsoft-o-saml">Accedere al pannello con Google, Microsoft o SAML</h1>
 <p>Questa guida spiega come registrare la stazione presso Google o Microsoft e accedere al pannello di amministrazione con il tuo account. Puoi attivare più provider insieme. Gli operatori radio non ne hanno bisogno: continuano ad accedere con il loro dispositivo registrato. Il pannello non è tradotto in italiano, quindi i nomi dei suoi pulsanti sono in spagnolo.</p>
 <h2 id="direcciones-que-vas-a-necesitar">Indirizzi necessari</h2>
@@ -42,7 +42,7 @@
 <ol>
 <li>Apri <code>http://localhost:8789/</code> e accedi con il PIN.</li>
 </ol>
-<p>Non serve creare prima l&#39;amministratore: viene creato quando colleghi l&#39;account. Se ne hai già uno in <strong>Ajustes → Administradores locales</strong>, puoi collegare l&#39;account a quello.</p>
+<p>Non serve creare prima l&#39;amministratore: viene creato quando colleghi l&#39;account. Se ne hai già uno in <strong>Ajustes → Usuarios</strong>, puoi collegare l&#39;account a quello.</p>
 <p>L&#39;account Google o Microsoft viene collegato a quell&#39;amministratore e ha gli stessi permessi.</p>
 <h2 id="google">Google</h2>
 <ol>
@@ -55,7 +55,7 @@
 <li>Nel pannello, apri <strong>Ajustes → Entrar con Google, Microsoft o SAML → Google (OAuth 2.0)</strong>. Incolla i due valori e premi <strong>Guardar Google</strong>.</li>
 <li>Continua con <a href="#vincular-la-cuenta-y-probar">Collegare l&#39;account e provare</a>.</li>
 </ol>
-<p>RadiCodex chiede a Google solo il permesso <code>openid</code>. Secondo Google, con quel permesso non occorre aggiungere utenti di test. Se il tuo account viene comunque bloccato, aggiungilo in <a href="https://console.cloud.google.com/auth/audience" target="_blank" rel="noopener noreferrer">https://console.cloud.google.com/auth/audience</a>, in <strong>Test users → Add users</strong>.</p>
+<p>RadiCodex chiede a Google solo i permessi <code>openid</code> ed <code>email</code>. L&#39;email serve a mostrare in <strong>Usuarios</strong> quale account è collegato. Secondo Google, con quei permessi non occorre aggiungere utenti di test. Se il tuo account viene comunque bloccato, aggiungilo in <a href="https://console.cloud.google.com/auth/audience" target="_blank" rel="noopener noreferrer">https://console.cloud.google.com/auth/audience</a>, in <strong>Test users → Add users</strong>.</p>
 <p>Google elimina i client inutilizzati per sei mesi. In tal caso creane un altro e salvalo nel pannello: i collegamenti si conservano.</p>
 <p>Riferimenti: <a href="https://support.google.com/cloud/answer/15549257" target="_blank" rel="noopener noreferrer">Creare e gestire i client</a> · <a href="https://developers.google.com/workspace/guides/configure-oauth-consent" target="_blank" rel="noopener noreferrer">Configurare il consenso</a></p>
 <h2 id="microsoft">Microsoft</h2>
@@ -82,6 +82,14 @@
 </ol>
 <p>Il pulsante <strong>Entrar con Google</strong> o <strong>Entrar con Microsoft</strong> appare nella pagina di accesso quando c&#39;è già un account collegato.</p>
 <p>Ripeti questi passaggi per ogni provider. Un account non collegato non può accedere. Per ritirare l&#39;accesso a una persona, accedi con il PIN e revoca il suo amministratore locale.</p>
+<h2 id="ver-y-gestionar-los-usuarios">Vedere e gestire gli utenti</h2>
+<p>In <strong>Ajustes → Usuarios</strong> vedi ogni amministratore, il suo stato, l&#39;ultimo accesso e gli account Google, Microsoft o SAML collegati.</p>
+<ul>
+<li><strong>Desvincular</strong> impedisce di accedere con quell&#39;account esterno. L&#39;amministratore continua a esistere.</li>
+<li><strong>Revocar</strong> impedisce qualsiasi accesso. <strong>Reactivar</strong> restituisce l&#39;accesso con gli stessi account e la stessa password.</li>
+<li><strong>Vincular otra cuenta</strong> aggiunge allo stesso amministratore un account di un altro provider.</li>
+</ul>
+<p>Scollegare o revocare chiude le sessioni aperte di quell&#39;amministratore. Solo il PIN permette queste modifiche: chi accede con il proprio account vede soltanto i suoi. Gli operatori radio si gestiscono a parte, in <strong>Operadores</strong>.</p>
 <h2 id="saml-2-0">SAML 2.0</h2>
 <p>Per account aziendali o di club, come Microsoft Entra, Okta o Keycloak. Google Workspace non accetta tramite SAML un indirizzo <code>http://localhost</code>: per quegli account usa Google.</p>
 <ol>

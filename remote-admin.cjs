@@ -103,13 +103,15 @@ async function oidcSubject(fetchJson, settings, flow, code, now) {
       (claims.nbf !== undefined && (!Number.isSafeInteger(claims.nbf) || claims.nbf > time)) ||
       (flow.provider === "microsoft" && claims.tid !== MS_CONSUMERS) ||
       typeof claims.sub !== "string" || !/^[\x21-\x7e]{1,255}$/.test(claims.sub)) throw new Error("OIDC claims");
+  // Shown to the owner only. The identity is always `sub`: an address can change hands.
+  const label = typeof claims.email === "string" && /^[^\s@<>]{1,64}@[^\s@<>]{1,189}$/.test(claims.email) ? claims.email : null;
   const { keys } = await oidcJson(fetchJson, provider.keys);
   const jwk = keys.find(key => key.kid === kid && key.kty === "RSA" && (!key.use || key.use === "sig") &&
     (!key.alg || key.alg === "RS256") && (!key.issuer || key.issuer === claims.iss ||
       (flow.provider === "microsoft" && key.issuer.replace("{tenantid}", MS_CONSUMERS) === claims.iss)));
   if (!jwk || !crypto.verify("RSA-SHA256", Buffer.from(`${header}.${payload}`),
     crypto.createPublicKey({ key: jwk, format: "jwk" }), Buffer.from(signature, "base64url"))) throw new Error("OIDC signature");
-  return claims.sub;
+  return { subject: claims.sub, label };
 }
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'";
 const STATIC = Object.freeze({
@@ -135,7 +137,8 @@ const MESSAGES = Object.freeze({
   PIN_EXISTS: "An admin PIN already exists",
   SETUP_CODE: "The one-time code shown on the PC console is missing or wrong",
   LINK_LOGIN_INVALID: "The administrator name needs 3 to 64 lowercase letters, digits, dots, hyphens or underscores",
-  LINK_LOGIN_REVOKED: "That administrator was revoked: choose another name",
+  LINK_LOGIN_REVOKED: "That administrator was revoked: restore it or choose another name",
+  IDENTITY_MISSING: "That administrator has no account linked with this provider",
   PIN_MISSING: "No admin PIN has been created",
   PIN_WRONG: "Wrong PIN",
   PIN_LOCKED: "Too many wrong PINs: wait 15 minutes",
@@ -314,7 +317,7 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
   }
 
   // The verified identity either gets linked to the account the owner chose, or signs in to the account it is linked to.
-  function completeFederated(response, flow, subject) {
+  function completeFederated(response, flow, { subject, label }) {
     if (flow.accountId) {
       const owner = sessions.get(flow.ownerToken);
       if (owner?.actor !== "local-pin" || now() >= owner.expiresAt) throw federatedError("owner");
@@ -324,9 +327,9 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
           // A new administrator exists only once its external account is proven.
           if (flow.newAccount) db.prepare("INSERT INTO local_admin (id, login, salt, hash) VALUES (?, ?, ?, ?) ON CONFLICT(login) DO NOTHING")
             .run(flow.accountId, flow.newAccount.login, flow.newAccount.salt, flow.newAccount.hash);
-          const { changes } = db.prepare(`INSERT INTO federated_admin (provider, subject, account_id)
-            SELECT ?, ?, id FROM local_admin WHERE id = ? AND enabled = 1 ON CONFLICT DO NOTHING`)
-            .run(flow.provider, subject, flow.accountId);
+          const { changes } = db.prepare(`INSERT INTO federated_admin (provider, subject, account_id, label, linked_at)
+            SELECT ?, ?, id, ?, ? FROM local_admin WHERE id = ? AND enabled = 1 ON CONFLICT DO NOTHING`)
+            .run(flow.provider, subject, label, now(), flow.accountId);
           db.exec(changes === 1 ? "COMMIT" : "ROLLBACK");
           return changes;
         } catch (error) { db.exec("ROLLBACK"); throw error; }
@@ -339,6 +342,7 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       const account = accounts(db => db.prepare(`SELECT a.id FROM local_admin a JOIN federated_admin f
         ON a.id = f.account_id WHERE f.provider = ? AND f.subject = ? AND a.enabled = 1`).get(flow.provider, subject));
       if (!account) throw federatedError("unlinked");
+      if (label) accounts(db => db.prepare("UPDATE federated_admin SET label = ? WHERE provider = ? AND subject = ?").run(label, flow.provider, subject));
       openSession(response, account.id);
       return "signed-in";
     }
@@ -382,6 +386,13 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
           provider TEXT NOT NULL, subject TEXT NOT NULL, account_id TEXT NOT NULL REFERENCES local_admin(id),
           PRIMARY KEY (provider, subject), UNIQUE (provider, account_id)
         ) STRICT`);
+      if (!db.prepare("SELECT 1 FROM pragma_table_info('federated_admin') WHERE name = 'label'").get()) {
+        db.exec(`BEGIN IMMEDIATE;
+          ALTER TABLE federated_admin ADD COLUMN label TEXT;
+          ALTER TABLE federated_admin ADD COLUMN linked_at INTEGER;
+          ALTER TABLE local_admin ADD COLUMN last_at INTEGER;
+          COMMIT`);
+      }
       return run(db);
     } finally { db.close(); }
   }
@@ -491,6 +502,10 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
     response.setHeader("X-Admin-Session-Expires", String(left));
   }
 
+  function closeSessionsOf(actor) {
+    for (const [token, session] of sessions) if (session.actor === actor) sessions.delete(token);
+  }
+
   function openSession(response, actor = "local-pin") {
     for (const [token, session] of sessions) if (!(now() < session.expiresAt)) sessions.delete(token);
     while (sessions.size >= MAX_SESSIONS) sessions.delete(sessions.keys().next().value);
@@ -498,6 +513,7 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
     const csrf = randomBytes(32).toString("base64url");
     sessions.set(token, { csrf, expiresAt: now() + SESSION_MS, startedAt: now(), actor });
     response[auditActor] = actor;
+    if (actor !== "local-pin") accounts(db => db.prepare("UPDATE local_admin SET last_at = ? WHERE id = ?").run(now(), actor));
     response.appendHeader("Set-Cookie", `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_MS / 1000}`);
     return { csrf, expiresInS: SESSION_MS / 1000 };
   }
@@ -613,7 +629,7 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       oidcFlows.set(state, flow);
       const authorize = new URL(OIDC_PROVIDERS[body.provider].authorize);
       authorize.search = new URLSearchParams({ client_id: settings.clientId,
-        redirect_uri: oidcRedirect, response_type: "code", scope: "openid",
+        redirect_uri: oidcRedirect, response_type: "code", scope: "openid email",
         state, nonce, prompt: "select_account", code_challenge_method: "S256",
         code_challenge: crypto.createHash("sha256").update(verifier).digest("base64url") }).toString();
       bind("/api/admin/oidc/callback");
@@ -634,9 +650,9 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
           if (now() >= flow.expires) throw federatedError("expired");
           if (query.getAll("state").length !== 1 || query.getAll("code").length !== 1 ||
               typeof code !== "string" || code.length > 4096) throw new Error("OIDC flow");
-          const subject = await oidcSubject(oidcFetch, flow.settings, flow, code, now);
+          const identity = await oidcSubject(oidcFetch, flow.settings, flow, code, now);
           if (now() >= flow.expires || oidcFlows.get(state) !== flow) throw federatedError("expired");
-          result = completeFederated(response, flow, subject);
+          result = completeFederated(response, flow, identity);
         } catch (error) { reason = error?.reason ?? "invalid"; /* The provider's own codes and texts are never shown. */ }
         finally { oidcFlows.delete(state); }
       }
@@ -671,7 +687,7 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       if (request.headers.host === `localhost:${port}` && flow?.subject && sameText(cookieOf(request, OIDC_COOKIE), flow.binding)) {
         oidcFlows.delete(ticket);
         response.appendHeader("Set-Cookie", `${OIDC_COOKIE}=; HttpOnly; SameSite=Lax; Path=/api/admin/saml/finish; Max-Age=0`);
-        try { if (now() < flow.expires) result = completeFederated(response, flow, flow.subject); }
+        try { if (now() < flow.expires) result = completeFederated(response, flow, { subject: flow.subject, label: JSON.parse(flow.subject)[1] }); }
         catch (error) { reason = error?.reason ?? "invalid"; }
       }
       endFederated(response, result && `/?oidc=${result}`, reason);
@@ -741,9 +757,41 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
         const row = accounts(db => db.prepare("UPDATE local_admin SET enabled = 0 WHERE login = ? RETURNING id").get(body.login));
         if (!row) throw adminError("LOCAL_ACCOUNT_MISSING", 404);
         response[auditTarget] = row.id;
-        for (const [token, active] of sessions) if (active.actor === row.id) sessions.delete(token);
+        closeSessionsOf(row.id);
       });
       send(response, 200, { ok: true });
+    } },
+    "POST /api/admin/local/restore": { auth: true, run: async (request, response, session, body) => {
+      if (session.actor !== "local-pin") throw adminError("LOCAL_PIN_REQUIRED", 403);
+      if (!ACCOUNT_LOGIN.test(typeof body.login === "string" ? body.login : "")) throw adminError("LOCAL_ACCOUNT_INVALID");
+      await serial(configDir, () => {
+        const row = accounts(db => db.prepare("UPDATE local_admin SET enabled = 1, failures = 0, locked_until = 0 WHERE login = ? RETURNING id").get(body.login));
+        if (!row) throw adminError("LOCAL_ACCOUNT_MISSING", 404);
+        response[auditTarget] = row.id;
+      });
+      send(response, 200, { ok: true });
+    } },
+    "POST /api/admin/local/unlink": { auth: true, run: async (request, response, session, body) => {
+      if (session.actor !== "local-pin") throw adminError("LOCAL_PIN_REQUIRED", 403);
+      if (typeof body.login !== "string" || typeof body.provider !== "string") throw adminError("LOCAL_ACCOUNT_INVALID");
+      const row = accounts(db => db.prepare(`DELETE FROM federated_admin WHERE provider = ?
+        AND account_id = (SELECT id FROM local_admin WHERE login = ?) RETURNING account_id AS id`).get(body.provider, body.login));
+      if (!row) throw adminError("IDENTITY_MISSING", 404);
+      response[auditTarget] = row.id;
+      closeSessionsOf(row.id);
+      send(response, 200, { ok: true });
+    } },
+    // The owner sees every administrator; an administrator sees only their own accounts.
+    "GET /api/admin/users": { auth: true, run: async (request, response, session) => {
+      const owner = session.actor === "local-pin";
+      const users = accounts(db => {
+        const links = db.prepare("SELECT account_id, provider, label, linked_at FROM federated_admin ORDER BY provider").all();
+        return db.prepare("SELECT id, login, enabled, last_at FROM local_admin ORDER BY enabled DESC, login").all()
+          .filter(row => owner || row.id === session.actor)
+          .map(row => ({ login: row.login, enabled: row.enabled === 1, lastAt: row.last_at,
+            identities: links.filter(link => link.account_id === row.id).map(({ provider, label, linked_at: linkedAt }) => ({ provider, label, linkedAt })) }));
+      });
+      send(response, 200, { owner, users });
     } },
     "POST /api/admin/logout": { auth: true, run: async (request, response) => {
       sessions.delete(cookieOf(request));

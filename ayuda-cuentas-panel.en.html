@@ -24,7 +24,7 @@
       <nav aria-label="Help"><a href="ayuda-referencias.en.html">Documentation and references</a> · <a href="ayuda-firmwares.en.html">Firmware library</a> · <a href="ayuda-atlas-uv-k5-v3.en.html">Atlas UV-K5 V3</a> · <a href="quansheng.html?lang=en-US">Quansheng</a> · <a href="opengd77.html?lang=en-US">OpenGD77</a></nav>
       <nav class="languages" aria-label="Language"><a href="ayuda-cuentas-panel.html" hreflang="es" lang="es">Español</a> · <a href="ayuda-cuentas-panel.en.html" hreflang="en-US" lang="en-US" aria-current="page">English (US)</a> · <a href="ayuda-cuentas-panel.de.html" hreflang="de" lang="de">Deutsch</a> · <a href="ayuda-cuentas-panel.it.html" hreflang="it" lang="it">Italiano</a> · <a href="ayuda-cuentas-panel.fr.html" hreflang="fr" lang="fr">Français</a></nav>
     </header>
-    <nav class="panel" aria-label="Contents of this guide"><h2>In this guide</h2><ul><li><a href="#direcciones-que-vas-a-necesitar">Addresses you will need</a></li><li><a href="#antes-de-empezar">Before you start</a></li><li><a href="#google">Google</a></li><li><a href="#microsoft">Microsoft</a></li><li><a href="#vincular-la-cuenta-y-probar">Link the account and test</a></li><li><a href="#saml-2-0">SAML 2.0</a></li><li><a href="#si-algo-falla">If something fails</a></li></ul></nav>
+    <nav class="panel" aria-label="Contents of this guide"><h2>In this guide</h2><ul><li><a href="#direcciones-que-vas-a-necesitar">Addresses you will need</a></li><li><a href="#antes-de-empezar">Before you start</a></li><li><a href="#google">Google</a></li><li><a href="#microsoft">Microsoft</a></li><li><a href="#vincular-la-cuenta-y-probar">Link the account and test</a></li><li><a href="#ver-y-gestionar-los-usuarios">See and manage users</a></li><li><a href="#saml-2-0">SAML 2.0</a></li><li><a href="#si-algo-falla">If something fails</a></li></ul></nav>
     <article class="panel"><h1 id="entrar-en-el-panel-con-google-microsoft-o-saml">Signing in to the panel with Google, Microsoft or SAML</h1>
 <p>This guide explains how to register the station with Google or Microsoft and sign in to the administration panel with your account. You can enable several providers at once. Radio operators do not need it: they keep signing in with their enrolled device.</p>
 <h2 id="direcciones-que-vas-a-necesitar">Addresses you will need</h2>
@@ -42,7 +42,7 @@
 <ol>
 <li>Open <code>http://localhost:8789/</code> and sign in with the PIN.</li>
 </ol>
-<p>You do not need to create the administrator first: it is created when you link the account. If you already have one under <strong>Settings → Local administrators</strong>, you can link the account to it.</p>
+<p>You do not need to create the administrator first: it is created when you link the account. If you already have one under <strong>Settings → Users</strong>, you can link the account to it.</p>
 <p>The Google or Microsoft account is linked to that administrator and has the same permissions.</p>
 <h2 id="google">Google</h2>
 <ol>
@@ -55,7 +55,7 @@
 <li>In the panel, open <strong>Settings → Sign in with Google, Microsoft or SAML → Google (OAuth 2.0)</strong>. Paste both values and press <strong>Save Google</strong>.</li>
 <li>Continue with <a href="#vincular-la-cuenta-y-probar">Link the account and test</a>.</li>
 </ol>
-<p>RadiCodex only asks Google for the <code>openid</code> permission. According to Google, that permission does not require adding test users. If it still blocks your account, add it at <a href="https://console.cloud.google.com/auth/audience" target="_blank" rel="noopener noreferrer">https://console.cloud.google.com/auth/audience</a>, under <strong>Test users → Add users</strong>.</p>
+<p>RadiCodex only asks Google for the <code>openid</code> and <code>email</code> permissions. The email address is used to show in <strong>Users</strong> which account is linked. According to Google, those permissions do not require adding test users. If it still blocks your account, add it at <a href="https://console.cloud.google.com/auth/audience" target="_blank" rel="noopener noreferrer">https://console.cloud.google.com/auth/audience</a>, under <strong>Test users → Add users</strong>.</p>
 <p>Google deletes clients that go six months without being used. If that happens, create another one and save it in the panel: the links are kept.</p>
 <p>References: <a href="https://support.google.com/cloud/answer/15549257" target="_blank" rel="noopener noreferrer">Create and manage clients</a> · <a href="https://developers.google.com/workspace/guides/configure-oauth-consent" target="_blank" rel="noopener noreferrer">Configure consent</a></p>
 <h2 id="microsoft">Microsoft</h2>
@@ -82,6 +82,14 @@
 </ol>
 <p>The <strong>Sign in with Google</strong> or <strong>Sign in with Microsoft</strong> button appears on the sign-in page once an account is linked.</p>
 <p>Repeat these steps for each provider. An account that is not linked cannot sign in. To remove a person&#39;s access, sign in with the PIN and revoke their local administrator.</p>
+<h2 id="ver-y-gestionar-los-usuarios">See and manage users</h2>
+<p>Under <strong>Settings → Users</strong> you see each administrator, their status, their last sign-in and the Google, Microsoft or SAML accounts linked to them.</p>
+<ul>
+<li><strong>Unlink</strong> stops that external account from signing in. The administrator still exists.</li>
+<li><strong>Revoke</strong> stops them from signing in at all. <strong>Restore</strong> gives back access with the same accounts and password.</li>
+<li><strong>Link another account</strong> adds an account from another provider to the same administrator.</li>
+</ul>
+<p>Unlinking or revoking closes that administrator&#39;s open sessions. Only the PIN allows these changes: someone signed in with their account sees only their own. Radio operators are managed separately, under <strong>Operators</strong>.</p>
 <h2 id="saml-2-0">SAML 2.0</h2>
 <p>For company or club accounts, such as Microsoft Entra, Okta or Keycloak. Google Workspace does not accept an <code>http://localhost</code> address through SAML: for those accounts use Google.</p>
 <ol>

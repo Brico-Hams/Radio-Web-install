@@ -36,6 +36,7 @@ class El {
   addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); }
   closest() { return new El("section"); }
   focus() {}
+  scrollIntoView() {}
   querySelectorAll() { return []; }
   click() { return Promise.all((this.listeners.click ?? []).map(fn => fn())); }
   descendants() { return this.children.flatMap(child => (typeof child === "string" ? [] : [child, ...child.descendants()])); }
@@ -63,7 +64,7 @@ async function boot(handlers) {
   const fetch = async (route, options = {}) => {
     const key = `${options.method ?? "GET"} ${route}`;
     calls.push({ key, body: options.body ? JSON.parse(options.body) : undefined });
-    const [status, body, headers = {}] = await handlers[key]();
+    const [status, body, headers = {}] = await (handlers[key] ?? USERS_ROUTE[key])();
     return { ok: status < 400, status, json: async () => body, headers: { get: name => headers[name] ?? null } };
   };
   const context = vm.createContext({
@@ -78,6 +79,9 @@ async function boot(handlers) {
   return { document, calls, clock, ids, all, intervals, byName: name => all.find(node => node.attrs["aria-label"] === name), interval: delay => intervals.find(item => item.delay === delay).fn };
 }
 
+const USERS_ROUTE = {
+  "GET /api/admin/reservations": async () => [200, { reservations: [] }], "GET /api/admin/relay": async () => [200, { configured: false }],
+  "GET /api/admin/users": async () => [200, { owner: true, users: [] }] };
 const STATE = { pinSet: true, loggedIn: true, v2: true, csrf: "csrf" };
 const ACCESS = { operators: [], clients: [], stations: [{ id: "sta_1", name: "S1", radios: ["main", "second"] }] };
 function pageHandlers(radios, extra = {}) {
@@ -290,4 +294,43 @@ test("the live page shows a transmission with its SWR and clears every reading w
   assert.ok(fronts.textContent.includes("Sin datos en directo."));
   assert.equal(fronts.textContent.includes("7.084"), false, "no old frequency is shown as a live one");
   assert.equal(page.ids.get("station-services").textContent, "Sin datos de la estación");
+});
+
+test("the users list shows who is behind each administrator and asks before unlinking", async () => {
+  let linked = true;
+  const view = () => ({ owner: true, users: [
+    { login: "ea5test", enabled: true, lastAt: 5, identities: linked ? [{ provider: "google", label: "me@example.com", linkedAt: 5 }] : [] },
+    { login: "old", enabled: false, lastAt: null, identities: [] }
+  ] });
+  const page = await boot(pageHandlers([], {
+    "GET /api/admin/users": async () => [200, view()],
+    "POST /api/admin/local/unlink": async () => { linked = false; return [200, { ok: true }]; }
+  }));
+  const list = page.ids.get("users-list");
+  assert.match(list.textContent, /ea5test.*Google.*me@example\.com.*old.*Revocado.*Reactivar/s);
+  const ask = page.byName("Desvincular Google de ea5test");
+  await ask.click();
+  const sent = () => page.calls.filter(call => call.key === "POST /api/admin/local/unlink");
+  assert.equal(sent().length, 0, "the first press only asks");
+  await list.descendants().find(node => node.textContent === "Sí, desvincular" && node.tag === "button").click();
+  await flush();
+  assert.deepEqual(sent().map(call => ({ ...call.body })), [{ login: "ea5test", provider: "google" }]);
+  assert.doesNotMatch(list.textContent, /me@example/);
+});
+
+test("an administrator who signs in with their own account sees only it and no buttons", async () => {
+  const page = await boot(pageHandlers([], {
+    "GET /api/admin/users": async () => [200, { owner: false, users: [{ login: "ea5test", enabled: true, lastAt: 5, identities: [{ provider: "google", label: null, linkedAt: 5 }] }] }]
+  }));
+  const list = page.ids.get("users-list");
+  assert.match(list.textContent, /El correo aparecerá/);
+  assert.equal(list.descendants().filter(node => node.tag === "button").length, 0);
+  assert.equal(page.ids.get("users-self").hidden, false);
+});
+
+test("a damaged identity store shows its error in Users and leaves the rest of the page working", async () => {
+  const page = await boot(pageHandlers([txEntry("main")], { "GET /api/admin/users": async () => [400, { code: "ERR_SQLITE_ERROR", error: "x" }] }));
+  assert.equal(page.ids.get("users-alert").hidden, false);
+  assert.ok(page.ids.get("users-alert").textContent.length > 0);
+  assert.equal(page.ids.get("admin-status").textContent, "");
 });

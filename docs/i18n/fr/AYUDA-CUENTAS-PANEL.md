@@ -21,7 +21,7 @@ Ouvre toujours le panneau avec `localhost`, sur le PC de la station. Avec `127.0
 
 1. Ouvre `http://localhost:8789/` et connecte-toi avec le PIN.
 
-Il n'est pas nécessaire de créer l'administrateur avant : il est créé lors de l'association du compte. Si tu en as déjà un dans **Réglages → Administrateurs locaux**, tu peux lui associer le compte.
+Il n'est pas nécessaire de créer l'administrateur avant : il est créé lors de l'association du compte. Si tu en as déjà un dans **Réglages → Utilisateurs**, tu peux lui associer le compte.
 
 Le compte Google ou Microsoft est lié à cet administrateur et a les mêmes droits.
 
@@ -36,7 +36,7 @@ Le compte Google ou Microsoft est lié à cet administrateur et a les mêmes dro
 7. Dans le panneau, ouvre **Réglages → Se connecter avec Google, Microsoft ou SAML → Google (OAuth 2.0)**. Colle les deux valeurs et appuie sur **Enregistrer Google**.
 8. Continue avec [Lier le compte et tester](#lier-le-compte-et-tester).
 
-RadiCodex ne demande à Google que l'autorisation `openid`. Selon Google, elle n'oblige pas à ajouter des utilisateurs de test. Si ton compte est tout de même bloqué, ajoute-le sur <https://console.cloud.google.com/auth/audience>, dans **Test users → Add users**.
+RadiCodex ne demande à Google que les autorisations `openid` et `email`. L'e-mail sert à montrer dans **Utilisateurs** quel compte est associé. Selon Google, elles n'obligent pas à ajouter des utilisateurs de test. Si ton compte est tout de même bloqué, ajoute-le sur <https://console.cloud.google.com/auth/audience>, dans **Test users → Add users**.
 
 Google supprime les clients inutilisés pendant six mois. Dans ce cas, crées-en un autre et enregistre-le dans le panneau : les liens sont conservés.
 
@@ -70,6 +70,16 @@ Références : [Inscrire une application](https://learn.microsoft.com/entra/iden
 Le bouton **Se connecter avec Google** ou **Se connecter avec Microsoft** apparaît sur la page de connexion dès qu'un compte est associé.
 
 Répète ces étapes pour chaque fournisseur. Un compte non lié ne peut pas se connecter. Pour retirer l'accès d'une personne, connecte-toi avec le PIN et révoque son administrateur local.
+
+## Voir et gérer les utilisateurs
+
+Dans **Réglages → Utilisateurs**, tu vois chaque administrateur, son état, sa dernière connexion et les comptes Google, Microsoft ou SAML qui lui sont associés.
+
+- **Dissocier** empêche de se connecter avec ce compte externe. L'administrateur existe toujours.
+- **Révoquer** empêche toute connexion. **Réactiver** rétablit l'accès avec les mêmes comptes et le même mot de passe.
+- **Associer un autre compte** ajoute au même administrateur un compte d'un autre fournisseur.
+
+Dissocier ou révoquer ferme les sessions ouvertes de cet administrateur. Seul le PIN permet ces changements : une personne connectée avec son compte ne voit que les siens. Les opérateurs radio se gèrent à part, dans **Opérateurs**.
 
 ## SAML 2.0
 

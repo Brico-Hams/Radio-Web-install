@@ -21,7 +21,7 @@ Abre siempre el panel con `localhost` y en el mismo PC de la estación. Con `127
 
 1. Abre `http://localhost:8789/` y entra con el PIN.
 
-No hace falta crear antes el administrador: se crea al vincular la cuenta. Si ya tienes uno en **Ajustes → Administradores locales**, puedes vincularla a ese mismo.
+No hace falta crear antes el administrador: se crea al vincular la cuenta. Si ya tienes uno en **Ajustes → Usuarios**, puedes vincularla a ese mismo.
 
 La cuenta de Google o Microsoft se vincula a ese administrador y tiene sus mismos permisos.
 
@@ -36,7 +36,7 @@ La cuenta de Google o Microsoft se vincula a ese administrador y tiene sus mismo
 7. En el panel, abre **Ajustes → Entrar con Google, Microsoft o SAML → Google (OAuth 2.0)**. Pega los dos datos y pulsa **Guardar Google**.
 8. Sigue con [Vincular la cuenta y probar](#vincular-la-cuenta-y-probar).
 
-RadiCodex solo pide a Google el permiso `openid`. Según Google, con ese permiso no hace falta añadir usuarios de prueba. Si aun así bloquea tu cuenta, añádela en <https://console.cloud.google.com/auth/audience>, en **Test users → Add users**.
+RadiCodex solo pide a Google los permisos `openid` y `email`. El correo sirve para mostrar en **Usuarios** qué cuenta está vinculada. Según Google, con esos permisos no hace falta añadir usuarios de prueba. Si aun así bloquea tu cuenta, añádela en <https://console.cloud.google.com/auth/audience>, en **Test users → Add users**.
 
 Google borra los clientes que pasan seis meses sin usarse. Si te ocurre, crea otro y guárdalo en el panel: los vínculos se conservan.
 
@@ -70,6 +70,16 @@ Referencias: [Registrar una aplicación](https://learn.microsoft.com/entra/ident
 El botón **Entrar con Google** o **Entrar con Microsoft** aparece en la entrada cuando ya hay una cuenta vinculada.
 
 Repite estos pasos con cada proveedor. Una cuenta que no esté vinculada no puede entrar. Para retirar el acceso a una persona, entra con el PIN y revoca su administrador local.
+
+## Ver y gestionar los usuarios
+
+En **Ajustes → Usuarios** ves cada administrador, su estado, su último acceso y las cuentas de Google, Microsoft o SAML que tiene vinculadas.
+
+- **Desvincular** impide entrar con esa cuenta externa. El administrador sigue existiendo.
+- **Revocar** impide entrar de cualquier forma. **Reactivar** devuelve el acceso con las mismas cuentas y contraseña.
+- **Vincular otra cuenta** añade una cuenta de otro proveedor al mismo administrador.
+
+Desvincular o revocar cierra las sesiones abiertas de ese administrador. Solo el PIN permite hacer estos cambios: quien entra con su cuenta ve únicamente las suyas. Los operadores de radio se gestionan aparte, en **Operadores**.
 
 ## SAML 2.0
 

@@ -430,6 +430,16 @@ button.ptt::before{content:none}
   .station .admin-radio-roles>div:not(.admin-radio-actions):not(.station-choices):not(:has(>input[type=checkbox])){grid-template-columns:minmax(0,1fr)}
   .rig-meter{grid-template-columns:4rem minmax(0,1fr) 4.5rem;gap:.5rem}
 }
+#users details { border-top: 1px solid var(--border); padding: .75rem 0; }
+#users summary { cursor: pointer; font-weight: 600; }
+#users label { display: block; margin-top: .75rem; }
+#users-list { margin-block: .75rem 1rem; }
+#users-list > li { display: block; padding: .85rem 1rem; border: 1px solid var(--border); border-radius: .5rem; }
+#users-list ul { margin: .75rem 0; }
+#users-list li li { padding-block: .35rem; border-top: 1px solid var(--border); }
+.user-head, .ask { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
+.admin .help-list { list-style: disc; padding-inline-start: 1.25rem; margin: .75rem 0; }
+.admin .help-list li { display: list-item; }
 #federation details { border-top: 1px solid var(--border); padding: .75rem 0; }
 #federation summary { cursor: pointer; font-weight: 600; }
 #federation .station-flag { display: inline-block; margin: 0 0 0 .5rem; padding-block: 0; }

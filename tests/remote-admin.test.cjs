@@ -178,7 +178,7 @@ test("Google and Microsoft OIDC link to an existing account and require signed, 
       const data = encode({ alg: "RS256", kid: jwk.kid }) + "." + encode({
         iss: microsoft ? `https://login.microsoftonline.com/${tenant}/v2.0` : "https://accounts.google.com",
         aud: form.get("client_id"), nonce: form.get("code") === "bad-nonce" ? "wrong" : authorization.searchParams.get("nonce"),
-        sub: "stable-provider-subject", tid: microsoft ? tenant : undefined, iat: issued, exp: issued + 300
+        sub: "stable-provider-subject", email: form.get("code") === "odd-email" ? "<b>x" : "owner@example.com", tid: microsoft ? tenant : undefined, iat: issued, exp: issued + 300
       });
       return Response.json({ id_token: data + "." + crypto.sign("RSA-SHA256", Buffer.from(data), privateKey).toString("base64url") });
     }
@@ -236,7 +236,7 @@ test("Google and Microsoft OIDC link to an existing account and require signed, 
       });
       assert.equal(reply.status, 200);
       authorization = new URL(reply.json.url);
-      assert.equal(authorization.searchParams.get("scope"), "openid");
+      assert.equal(authorization.searchParams.get("scope"), "openid email");
       const flowCookie = reply.headers["set-cookie"][0].split(";")[0];
       return { cookie: flowCookie, callback: "/api/admin/oidc/callback?state=" + authorization.searchParams.get("state") };
     };
@@ -257,9 +257,40 @@ test("Google and Microsoft OIDC link to an existing account and require signed, 
     federatedCookies.push(cookie);
     assert.equal((await env.call("GET", "/api/admin/state", { host, origin, cookie })).json.loggedIn, true);
   }
-  assert.equal((await env.call("POST", "/api/admin/local/revoke", {
-    host, origin, ...owner, body: { login: username }
-  })).status, 200);
+  // The owner sees who is behind each administrator; an administrator sees only their own accounts and changes nothing.
+  const users = async cookie => (await env.call("GET", "/api/admin/users", { host, origin, cookie })).json;
+  const seen = await users(owner.cookie);
+  assert.equal(seen.owner, true);
+  assert.deepEqual(seen.users.map(user => user.login), ["area-tecnica", username, "ea5xyz"]);
+  const mine = seen.users.find(user => user.login === username);
+  assert.ok(mine.enabled && mine.lastAt > 0);
+  assert.deepEqual(mine.identities.map(({ provider, label }) => [provider, label]), [["google", "owner@example.com"], ["microsoft", "owner@example.com"]]);
+  assert.ok(!JSON.stringify(seen).includes("stable-provider-subject"));
+  const own = await users(federatedCookies[0]);
+  assert.deepEqual([own.owner, own.users.map(user => user.login)], [false, [username]]);
+  assert.equal((await env.call("GET", "/api/admin/users", { host, origin })).status, 401);
+  const ownCsrf = (await env.call("GET", "/api/admin/state", { host, origin, cookie: federatedCookies[0] })).json.csrf;
+  const manage = (route, body, who = owner) => env.call("POST", `/api/admin/local/${route}`, { host, origin, ...who, body });
+  for (const route of ["unlink", "restore", "revoke"]) {
+    assert.equal((await manage(route, { login: username, provider: "google" }, { cookie: federatedCookies[0], csrf: ownCsrf })).status, 403);
+  }
+  // Unlinking closes the sessions and that account stops signing in; the other one still does.
+  assert.equal((await manage("unlink", { login: username, provider: "google" })).status, 200);
+  assert.equal((await manage("unlink", { login: username, provider: "google" })).json.code, "IDENTITY_MISSING");
+  assert.equal((await env.call("GET", "/api/admin/state", { host, origin, cookie: federatedCookies[0] })).json.loggedIn, false);
+  assert.match((await attempt(null)).text, /todavía no está vinculada/);
+  // A provider that sends no usable address leaves the label empty until it does.
+  assert.equal((await attempt(username, "&code=odd-email")).headers.location, "/?oidc=linked");
+  const label = async () => (await users(owner.cookie)).users.find(user => user.login === username).identities[0].label;
+  assert.equal(await label(), null);
+  assert.equal((await attempt(null)).headers.location, "/?oidc=signed-in");
+  assert.equal(await label(), "owner@example.com");
+  assert.equal((await manage("revoke", { login: username })).status, 200);
+  assert.match((await attempt(null)).text, /todavía no está vinculada/);
+  assert.equal((await manage("restore", { login: username })).status, 200);
+  assert.equal((await manage("restore", { login: "nobody" })).status, 404);
+  assert.equal((await attempt(null)).headers.location, "/?oidc=signed-in");
+  assert.equal((await manage("revoke", { login: username })).status, 200);
   for (const cookie of federatedCookies) {
     assert.equal((await env.call("GET", "/api/admin/state", { host, origin, cookie })).json.loggedIn, false);
   }

@@ -21,7 +21,7 @@ Apri sempre il pannello con `localhost`, sul PC della stazione. Con `127.0.0.1` 
 
 1. Apri `http://localhost:8789/` e accedi con il PIN.
 
-Non serve creare prima l'amministratore: viene creato quando colleghi l'account. Se ne hai già uno in **Ajustes → Administradores locales**, puoi collegare l'account a quello.
+Non serve creare prima l'amministratore: viene creato quando colleghi l'account. Se ne hai già uno in **Ajustes → Usuarios**, puoi collegare l'account a quello.
 
 L'account Google o Microsoft viene collegato a quell'amministratore e ha gli stessi permessi.
 
@@ -36,7 +36,7 @@ L'account Google o Microsoft viene collegato a quell'amministratore e ha gli ste
 7. Nel pannello, apri **Ajustes → Entrar con Google, Microsoft o SAML → Google (OAuth 2.0)**. Incolla i due valori e premi **Guardar Google**.
 8. Continua con [Collegare l'account e provare](#collegare-laccount-e-provare).
 
-RadiCodex chiede a Google solo il permesso `openid`. Secondo Google, con quel permesso non occorre aggiungere utenti di test. Se il tuo account viene comunque bloccato, aggiungilo in <https://console.cloud.google.com/auth/audience>, in **Test users → Add users**.
+RadiCodex chiede a Google solo i permessi `openid` ed `email`. L'email serve a mostrare in **Usuarios** quale account è collegato. Secondo Google, con quei permessi non occorre aggiungere utenti di test. Se il tuo account viene comunque bloccato, aggiungilo in <https://console.cloud.google.com/auth/audience>, in **Test users → Add users**.
 
 Google elimina i client inutilizzati per sei mesi. In tal caso creane un altro e salvalo nel pannello: i collegamenti si conservano.
 
@@ -70,6 +70,16 @@ Riferimenti: [Registrare un'applicazione](https://learn.microsoft.com/entra/iden
 Il pulsante **Entrar con Google** o **Entrar con Microsoft** appare nella pagina di accesso quando c'è già un account collegato.
 
 Ripeti questi passaggi per ogni provider. Un account non collegato non può accedere. Per ritirare l'accesso a una persona, accedi con il PIN e revoca il suo amministratore locale.
+
+## Vedere e gestire gli utenti
+
+In **Ajustes → Usuarios** vedi ogni amministratore, il suo stato, l'ultimo accesso e gli account Google, Microsoft o SAML collegati.
+
+- **Desvincular** impedisce di accedere con quell'account esterno. L'amministratore continua a esistere.
+- **Revocar** impedisce qualsiasi accesso. **Reactivar** restituisce l'accesso con gli stessi account e la stessa password.
+- **Vincular otra cuenta** aggiunge allo stesso amministratore un account di un altro provider.
+
+Scollegare o revocare chiude le sessioni aperte di quell'amministratore. Solo il PIN permette queste modifiche: chi accede con il proprio account vede soltanto i suoi. Gli operatori radio si gestiscono a parte, in **Operadores**.
 
 ## SAML 2.0
 
