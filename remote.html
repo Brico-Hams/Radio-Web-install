@@ -21,6 +21,8 @@
   <script src="remote-tune-ui.js" defer></script>
   <script src="remote-dxcluster-ui.js" defer></script>
   <script src="remote-ftx-ui.js" defer></script>
+  <script src="remote-qmx-ui.js" defer></script>
+  <script src="remote-cw-decode.js" defer></script>
   <script src="remote-dashboard.js" defer></script>
   <script src="remote-signup.js" defer></script>
   <script src="remote-ui.js" defer></script>
@@ -322,6 +324,14 @@
         <button id="cw-stop" type="button" class="danger" data-idle="true">Parar CW</button>
       </div>
       <p id="cw-reason" class="action-reason" role="status" aria-live="polite" hidden></p>
+      <h3 id="cw-decode-title" class="sub">Decodificador CW</h3>
+      <p class="hint">Lee el CW que se oye en el audio de la radio, con cualquier equipo. Funciona mejor con el filtro estrecho y una sola señal.</p>
+      <div class="cw-actions">
+        <button id="cw-decode-toggle" type="button" class="toggle" aria-pressed="false">Activar decodificador CW</button>
+        <button id="cw-decode-clear" type="button">Borrar texto</button>
+      </div>
+      <p id="cw-decode-status" class="hint">Decodificador apagado.</p>
+      <pre id="cw-decode-text" class="digital-text" translate="no" role="log" aria-labelledby="cw-decode-title" aria-live="off"></pre>
       <h3 class="sub">Memorias F1-F8</h3>
       <label class="slider" for="cw-call">Indicativo del corresponsal</label>
       <input id="cw-call" type="text" maxlength="16" autocomplete="off" spellcheck="false">
@@ -403,6 +413,7 @@
         <input id="ftx-tx-hz" type="number" min="200" max="3000" step="1" value="1500" aria-label="Audio (Hz)">
         <button id="ftx-tx" type="button" disabled>Transmitir en la próxima ventana</button>
       </div>
+      <p id="ftx-wspr-hint" class="hint" hidden>WSPR: indicativo, locator de 4 caracteres y potencia en dBm. El audio va de 1400 a 1600 Hz y cada pulsación emite una sola vez, unos 110 segundos seguidos: comprueba antes la antena y la potencia.</p>
       <p id="ftx-tx-reason" class="hint" role="status" aria-live="polite" hidden></p>
       <div class="ftx-wrap">
         <table class="ftx-table">
@@ -469,6 +480,27 @@
       <h2 class="panel-title">Radio</h2>
       <p class="hint settings-warning" role="note">Nunca transmitas sin una carga o antena adaptada. Los ajustes se rechazan mientras se transmite.</p>
       <p id="settings-summary" class="hint" role="status" aria-live="polite"></p>
+      <section id="qmx-panel" aria-labelledby="qmx-title" hidden>
+        <h3 id="qmx-title" class="sub">Panel de la QMX</h3>
+        <p id="qmx-lcd-title" class="hint">Pantalla de la radio</p>
+        <pre id="qmx-lcd" class="digital-text qmx-lcd" translate="no" role="region" aria-labelledby="qmx-lcd-title"></pre>
+        <p id="qmx-decoded-title" class="hint">Texto decodificado por la radio</p>
+        <pre id="qmx-decoded" class="digital-text qmx-decoded" translate="no" role="log" aria-labelledby="qmx-decoded-title" aria-live="off"></pre>
+        <dl class="qmx-values">
+          <dt>Atenuación del AGC</dt><dd id="qmx-agc">--</dd>
+          <dt>Protección por ROE</dt><dd id="qmx-swr">--</dd>
+          <dt>RIT</dt><dd id="qmx-rit-now">--</dd>
+          <dt>Posición GPS</dt><dd id="qmx-gps">--</dd>
+          <dt>Reloj de la radio y diferencia con UTC</dt><dd id="qmx-clock">--</dd>
+        </dl>
+        <div class="cw-actions">
+          <label for="qmx-rit">RIT (Hz)</label>
+          <input id="qmx-rit" type="number" min="-9999" max="9999" step="10" value="0">
+          <button id="qmx-rit-set" type="button">Aplicar RIT</button>
+          <button id="qmx-rit-off" type="button">Quitar RIT</button>
+          <button id="qmx-clock-set" type="button">Poner el reloj en hora UTC</button>
+        </div>
+      </section>
       <details id="foxsdr-panel" hidden>
         <summary>FoxSDR</summary>
         <button id="foxsdr-refresh" type="button">Consultar FoxSDR</button>
@@ -480,6 +512,12 @@
         <label class="settings-search">Buscar ajuste
           <input id="settings-filter" type="search" autocomplete="off" disabled>
         </label>
+      </div>
+      <div class="cw-actions">
+        <button id="settings-backup" type="button" disabled>Guardar los ajustes en un archivo</button>
+        <button id="settings-restore" type="button" disabled>Restaurar los ajustes de un archivo</button>
+        <input id="settings-file" type="file" accept="application/json,.json" aria-label="Archivo de ajustes" hidden>
+        <button id="settings-cancel" type="button" hidden>Cancelar</button>
       </div>
       <p id="settings-note" class="hint" role="status" aria-live="polite"></p>
       <ul id="settings-list" class="settings-list" aria-label="Ajustes de la radio"></ul>

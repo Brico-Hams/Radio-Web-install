@@ -383,7 +383,7 @@ test("console transmit button: one POST per click, enabled only with tx.allowed 
     allowed = true;
     mounted.render(mounted.state.info);
     assert.equal(nodes["ftx-tx"].disabled, false);
-    nodes["ftx-mode"].value = "wspr";
+    nodes["ftx-mode"].value = "q65";
     mounted.render(mounted.state.info);
     assert.equal(nodes["ftx-tx"].disabled, true);
     nodes["ftx-mode"].value = "ft8";
@@ -400,7 +400,7 @@ test("console transmit button: one POST per click, enabled only with tx.allowed 
   } finally { clearInterval(mounted.state.timer); }
   const rows = require("../ui-translations.js");
   for (const key of ["Transmitir en la próxima ventana", "Mensaje FT8 no válido"]) assert.ok(rows.find(item => item[0] === key && item.length === 4), key);
-  assert.match(read("remote-ui.js"), /RemoteFtxUI\.mount\(\{[^}]*canTransmit: \(\) => txAllowed\(\)/);
+  assert.match(read("remote-ui.js"), /RemoteFtxUI\.mount\(\{[^}]*canTransmit: \(\) => Boolean\(audio\.on && Core\.digitalTx\(/);
 });
 
 test("console transmit button: without control it stays clickable (the send claims it) and any other refusal is shown next to it", async () => {

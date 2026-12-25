@@ -163,6 +163,41 @@ test("cw right after voice is keyed: the next test waits for the station to see 
   } finally { clearInterval(mirror); clearTimeout(over); }
 }));
 
+test("QMX without a sound card: cw and ft8 pass in one run, each in its own mode, and the first mode comes back", LIMIT, withRun({ profiles: { s1r1: "qrplabs-qmx" }, audioOutputs: {}, testOptions: { cwEnabled: true, ftxTimeScale: 5, rigMaxPowerW: 5 }, ftxCentralScale: 5 }, async env => {
+  enableTx(env, 5);
+  const rig = env.rigs.s1r1;
+  Object.assign(rig.raw, { VN: "VN1_04_010QMX;", MD: "MD2;", FW: "FW2500;", SP: "SP0;", SM: "SM010;", KY: "KY2;", PC: "PC45;", SW: "SW110;" });
+  const modes = [];
+  let tones = 0, over = null;
+  rig.onWrite = line => {
+    if (/^MD/.test(line)) { rig.raw.MD = `${line};`; modes.push(line); }
+    else if (/^KS/.test(line)) { rig.ptt = 1; clearTimeout(over); over = setTimeout(() => { rig.ptt = 0; }, 1500); }
+    else if (line === "RX") rig.ptt = 0;
+    else if (/^TA\d{3,4}\./.test(line) && rig.ptt) tones += 1;
+  };
+  try {
+    await waitFor(() => env.central.admin.preflight.state("s1r1").supported.includes("ft8"), 10_000);
+    assert.deepEqual(env.central.admin.preflight.start({ ...RUN, modes: ["cw", "ft8"] }), { ok: true });
+    const report = await finished(env);
+    assert.deepEqual(report.steps.filter(step => step.id.startsWith("tx-")).map(step => [step.id, step.status, step.reason]), [["tx-cw", "ok", null], ["tx-ft8", "ok", null]]);
+    assert.deepEqual(modes, ["MD3", "MD6", "MD2"]);
+    assert.ok(tones > 50, String(tones));
+    assert.equal(rig.ptt, 0);
+    // The set power is unknown, so the rated 5 W count: a run limited to 3 W is never keyed.
+    const before = tones;
+    modes.length = 0;
+    let keyed = false;
+    const watch = rig.onWrite;
+    rig.onWrite = line => { keyed ||= /^(?:TX|KY\d? ?\S)/.test(line); watch(line); };
+    assert.deepEqual(env.central.admin.preflight.start({ ...RUN, powerLimitW: 3, modes: ["ft8"] }), { ok: true });
+    await waitFor(() => env.central.admin.preflight.state("s1r1").running, 5000);
+    const refused = await finished(env);
+    assert.equal(refused.steps.find(step => step.id === "tx-ft8").status, "fail");
+    assert.equal(keyed, false);
+    assert.equal(tones, before);
+  } finally { clearTimeout(over); }
+}));
+
 // Time scale 5: an FT8 transmission stays keyed for about 2.6 s, long enough for the central to see TX late.
 const SLOW_FT8 = { testOptions: { ftxTimeScale: 5 }, ftxCentralScale: 5 };
 test("ft8 stays keyed until the whole message is sent, not cut at the key-down", LIMIT, withRun(SLOW_FT8, async env => {

@@ -41,7 +41,7 @@ const PROXY_ROUTES = Object.freeze(new Set([
   "GET /api/qso", "POST /api/qso", "POST /api/qso/import", "GET /api/qso.adif",
   "GET /api/cw/memories", "POST /api/cw/memories",
   "GET /api/spectrum", "GET /api/ftx", "POST /api/ftx", "POST /api/ftx/tx", "GET /api/rotor", "POST /api/cmd", "POST /api/rotor", "POST /api/devices/cmd", "GET /api/v2/stations", "POST /api/v2/control/release",
-  "GET /api/settings", "GET /api/settings/value", "POST /api/settings", "GET /api/v2/turns", "POST /api/v2/turns"
+  "GET /api/qmx", "GET /api/settings", "GET /api/settings/value", "POST /api/settings", "GET /api/v2/turns", "POST /api/v2/turns"
 ]));
 // Orders that take a radio: before one goes to another agent, the previous agent must confirm the release.
 const CONTROL_ROUTES = Object.freeze(new Set(["POST /api/cmd", "POST /api/rotor", "POST /api/devices/cmd", "POST /api/ftx/tx", "POST /api/settings"]));

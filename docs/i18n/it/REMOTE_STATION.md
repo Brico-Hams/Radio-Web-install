@@ -436,6 +436,22 @@ Per accettare il pannello integrato occorre provare accesso e uscita dentro il p
 
 Per Hermes‑Lite 2 con scheda N2ADR, la [guida all'accordatore LDG AT-1000 Pro II](../../../remote-station/docs/hardware/network-radio-protocols.md#acoplador-ldg-at-1000-pro-ii-con-hl2-io-board) descrive il cablaggio, il ponte Thetis proposto e la validazione dell'accordo remoto.
 
+## QMX e QMX+: pannello proprio, toni e CW
+
+Parte di questo codice viene da [QMX Manager](https://qmx-manager.com/) (netVD, HB9HPG, GPL-3.0). La lettura è verificata su una QMX vera con firmware 1_04_010 (frequenza, modo, S-meter, schermo, orologio e menu); **la trasmissione è provata solo con una radio simulata**.
+
+- **Modo e strumenti.** L'agente legge dalla radio stessa modo, S-meter, potenza, ROS, volume e guadagno RF, perché Hamlib non li dà per questa radio. La protezione ROS ora funziona con la QMX.
+- **Pannello della QMX** (scheda Radio): schermo della radio, CW decodificato dalla radio, attenuazione dell'AGC, protezione ROS, RIT, posizione GPS e orologio. Applicare il RIT e mettere l'orologio in ora UTC richiedono il controllo. La protezione ROS è solo mostrata: si toglie sulla radio, dopo aver controllato l'antenna.
+- **CW.** Il testo esce dal manipolatore della radio (`KS` e `KY`), con la radio in CW. Funziona con l'impostazione «KY TS480» attiva o no: l'agente la rileva e usa il formato giusto.
+- **FT8 e WSPR senza cavo audio.** In modo DATA la QMX genera i toni via CAT. FT4 richiede un'uscita audio, perché i suoi toni sono troppo corti. Il preflight passa da solo a CW o DATA per ogni prova e alla fine torna al modo precedente. La QMX non comunica la potenza impostata, quindi la stazione conta quella nominale: il limite del preflight e quello dell'operatore devono essere uguali o superiori.
+- **Interruzione di sicurezza.** In trasmissione l'agente attiva il limite CAT della radio: se il PC o l'USB non rispondono più, la QMX torna da sola in ricezione dopo 5 secondi. Serve il firmware 1_02_006 o successivo.
+
+Con qualsiasi radio:
+
+- **WSPR** (scheda Digitali): scrivi nominativo, locator di 4 caratteri e potenza in dBm, per esempio `EA5XXX IM98 37`. Ogni pressione trasmette una sola volta, circa 110 secondi di seguito. Non c'è un beacon automatico. Vale la convalida FT8 del preflight.
+- **Decodificatore CW** (scheda CW): legge nel browser il CW dell'audio ricevuto.
+- **Copia delle impostazioni** (scheda Radio): salva in un file le impostazioni modificabili e le ripristina in seguito. Prima di scrivere mostra le modifiche e chiede conferma. Potenza e impostazioni di password o Wi-Fi non sono incluse.
+
 <!-- remote-parity:start -->
 ## Parità delle funzioni remote per radio
 

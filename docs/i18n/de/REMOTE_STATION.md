@@ -437,6 +437,22 @@ Um das integrierte Panel abzunehmen, müssen An- und Abmeldung im Panel, Audio n
 
 Für Hermes‑Lite 2 mit N2ADR-Platine beschreibt die [Anleitung zum LDG AT-1000 Pro II Koppler](../../../remote-station/docs/hardware/network-radio-protocols.md#acoplador-ldg-at-1000-pro-ii-con-hl2-io-board) die Verkabelung, die vorgeschlagene Thetis-Brücke und die Validierung der Fernabstimmung.
 
+## QMX und QMX+: eigenes Bedienfeld, Töne und CW
+
+Ein Teil dieses Codes stammt aus [QMX Manager](https://qmx-manager.com/) (netVD, HB9HPG, GPL-3.0). Das Lesen ist an einem echten QMX mit Firmware 1_04_010 geprüft (Frequenz, Betriebsart, S-Meter, Anzeige, Uhr und Menüs); **das Senden ist nur mit einem simulierten Funkgerät getestet**.
+
+- **Betriebsart und Messwerte.** Der Agent liest Betriebsart, S-Meter, Leistung, SWR, Lautstärke und HF-Verstärkung direkt aus dem Funkgerät, weil Hamlib sie für dieses Gerät nicht liefert. Der SWR-Schutz funktioniert jetzt auch mit dem QMX.
+- **QMX-Bedienfeld** (Reiter Funkgerät): Anzeige des Geräts, von ihm dekodiertes CW, AGC-Dämpfung, SWR-Schutz, RIT, GPS-Position und Uhr. „RIT anwenden“ und „Uhr auf UTC stellen“ brauchen die Kontrolle. Der SWR-Schutz wird nur angezeigt: Er wird am Gerät selbst aufgehoben, nachdem die Antenne geprüft wurde.
+- **CW.** Der Text geht über den Keyer des Geräts (`KS` und `KY`), das Gerät steht dabei auf CW. Das klappt mit der Einstellung „KY TS480“ ein oder aus: Der Agent erkennt sie und nutzt das passende Format.
+- **FT8 und WSPR ohne Audiokabel.** In DATA erzeugt der QMX die Töne über CAT. FT4 braucht einen Audioausgang, weil seine Töne zu kurz sind. Der Preflight schaltet für jeden Test selbst auf CW oder DATA und kehrt am Ende zum vorherigen Modus zurück. Das QMX meldet die eingestellte Leistung nicht, deshalb zählt die Station die Nennleistung: Die Grenze des Preflights und die des Operators müssen gleich oder höher sein.
+- **Sicherheitsabschaltung.** Beim Senden schaltet der Agent die CAT-Zeitüberwachung des Geräts ein: Antworten PC oder USB nicht mehr, geht der QMX nach 5 Sekunden von selbst auf Empfang. Nötig ist Firmware 1_02_006 oder neuer.
+
+Mit jedem Funkgerät:
+
+- **WSPR** (Reiter Digital): Rufzeichen, vierstelligen Locator und Leistung in dBm eingeben, zum Beispiel `EA5XXX IM98 37`. Jeder Tastendruck sendet einmal, rund 110 Sekunden ohne Pause. Eine automatische Bake gibt es nicht. Es gilt die FT8-Validierung des Preflights.
+- **CW-Decoder** (Reiter CW): liest im Browser das CW aus dem empfangenen Audio.
+- **Kopie der Einstellungen** (Reiter Funkgerät): speichert die änderbaren Einstellungen in einer Datei und stellt sie später wieder her. Vor dem Schreiben zeigt sie die Änderungen und fragt nach. Leistung sowie Passwort- und WLAN-Einstellungen sind nicht enthalten.
+
 <!-- remote-parity:start -->
 ## Funktionsparität der Fernsteuerung je Funkgerät
 

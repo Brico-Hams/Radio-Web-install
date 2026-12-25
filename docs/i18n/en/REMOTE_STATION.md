@@ -434,6 +434,22 @@ To accept the embedded panel, you must test login and logout inside the panel, a
 
 For Hermes‑Lite 2 with an N2ADR board, the [LDG AT-1000 Pro II tuner guide](../../../remote-station/docs/hardware/network-radio-protocols.md#acoplador-ldg-at-1000-pro-ii-con-hl2-io-board) describes the wiring, the proposed Thetis bridge and validation of remote tuning.
 
+## QMX and QMX+: their own panel, tones and CW
+
+Part of this code comes from [QMX Manager](https://qmx-manager.com/) (netVD, HB9HPG, GPL-3.0). Reading is checked on a real QMX with firmware 1_04_010 (frequency, mode, S-meter, display, clock and menus); **transmitting is only tested with a simulated radio**.
+
+- **Mode and meters.** The agent reads mode, S-meter, power, SWR, volume and RF gain from the radio itself, because Hamlib does not give them for this radio. SWR protection now works with the QMX.
+- **QMX panel** (Radio tab): the radio's display, the CW it decodes, AGC attenuation, SWR protection, RIT, GPS position and clock. "Apply RIT" and "Set the clock to UTC" need the control. SWR protection is only shown: clear it on the radio itself, after checking the antenna.
+- **CW.** The text goes out through the radio's keyer (`KS` and `KY`), with the radio in CW. It works with the "KY TS480" setting on or off: the agent detects it and uses the right format.
+- **FT8 and WSPR without an audio cable.** In DATA mode the QMX makes the tones over CAT. FT4 needs an audio output, because its tones are too short. The preflight switches to CW or DATA for each test by itself and returns to the previous mode at the end. The QMX does not report its power setting, so the station counts the rated power: the limit of the preflight and of the operator must be equal or higher.
+- **Safety cut-off.** While transmitting, the agent turns on the radio's CAT timeout: if the PC or the USB link stops answering, the QMX goes back to receive by itself after 5 seconds. It needs firmware 1_02_006 or later.
+
+With any radio:
+
+- **WSPR** (Digital tab): type callsign, 4-character locator and power in dBm, for example `EA5XXX IM98 37`. Each press transmits once, for about 110 seconds without a break. There is no automatic beacon. It uses the FT8 validation of the preflight.
+- **CW decoder** (CW tab): reads the CW of the received audio in the browser.
+- **Settings copy** (Radio tab): saves the settings that can be changed to a file and restores them later. Before writing it shows the changes and asks for confirmation. Power and password or Wi-Fi settings are not included.
+
 <!-- remote-parity:start -->
 ## Remote feature parity per radio
 

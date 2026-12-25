@@ -442,7 +442,7 @@ const ROUTES = {
     "POST /api/power", "GET /api/update", "GET /api/qso", "POST /api/qso", "POST /api/qso/import", "GET /api/qso.adif",
     "GET /api/qrz/lookup", "POST /api/lotw/upload", "GET /api/cw/memories", "POST /api/cw/memories", "GET /api/dxcluster",
     "GET /api/ftx", "POST /api/ftx", "GET /api/rotor", "GET /api/devices", "GET /api/settings", "GET /api/settings/value",
-    "POST /api/settings", "GET /api/audio"
+    "POST /api/settings", "GET /api/audio", "GET /api/qmx"
   ].map(route => [route, "denied"]))
 };
 const METHODS = ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"];

@@ -14,7 +14,7 @@ const V2_ROUTES = Object.freeze({
 const CENTRAL_ROUTES = Object.freeze({ ...V2_ROUTES, "GET /api/rotor": "listen", "POST /api/v2/control/claim": "session", "GET /api/spectrum": "listen", "GET /api/ftx": "listen", "POST /api/ftx": "listen", "POST /api/ftx/tx": "listen",
   "GET /api/qso": "session", "POST /api/qso": "session", "POST /api/qso/import": "session", "GET /api/qso.adif": "session",
   "GET /api/cw/memories": "session", "POST /api/cw/memories": "session", "GET /api/foxsdr/status": "listen",
-  "GET /api/settings": "listen", "GET /api/settings/value": "listen", "POST /api/settings": "session",
+  "GET /api/qmx": "listen", "GET /api/settings": "listen", "GET /api/settings/value": "listen", "POST /api/settings": "session",
   "GET /api/v2/turns": "session", "POST /api/v2/turns": "session" });
 
 const V2_PUBLIC_FIELDS = Object.freeze({

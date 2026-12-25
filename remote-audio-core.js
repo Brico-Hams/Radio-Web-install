@@ -72,6 +72,11 @@
     return windowKeying ? tx.voice === true : tx.voice !== false;
   }
 
+  // FT8, FT4 and WSPR are synthesised at the station: a radio that makes the tones itself (tx.digital) needs no audio output.
+  function digitalTx(hello, windowKeying) {
+    return voiceTx(hello, windowKeying) || (hello?.tx?.allowed === true && hello.tx.digital === true);
+  }
+
   // Microphone uplink gate: packets leave only between start() and stop() and only while `ready()` holds.
   // A v2 station takes the downlink header (type 1); a legacy agent takes type 2.
   function createUplink({ send, ready, windowKeying }) {
@@ -104,7 +109,7 @@
     return Number.isFinite(hz) ? `${(hz / 1000).toFixed(3).replace(".", ",")} kHz` : "--";
   }
 
-  const api = { TYPE_RX, TYPE_TX, TYPE_TX_PRESS, MAX_MESSAGE, MAX_PRESS, buildFrame, parseFrame, buildPressFrame, parsePressFrame, createPressWindow, voiceTx, createUplink, passbandHz, rmsToPercent, formatKhz };
+  const api = { TYPE_RX, TYPE_TX, TYPE_TX_PRESS, MAX_MESSAGE, MAX_PRESS, buildFrame, parseFrame, buildPressFrame, parsePressFrame, createPressWindow, voiceTx, digitalTx, createUplink, passbandHz, rmsToPercent, formatKhz };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.RemoteAudioCore = api;
 })(typeof self !== "undefined" ? self : globalThis);

@@ -3180,6 +3180,52 @@ SDRangel está abierto, pero no recibe.|SDRangel is open but not receiving.|SDRa
 Receptor {0}: Windows le ha puesto otro controlador. En el Administrador de dispositivos, desinstala ese dispositivo con su controlador y vuelve a conectarlo.|Receiver {0}: Windows gave it a different driver. In Device Manager, uninstall that device with its driver and plug it in again.|Récepteur {0} : Windows lui a attribué un autre pilote. Dans le Gestionnaire de périphériques, désinstallez cet appareil avec son pilote et rebranchez-le.|Empfänger {0}: Windows hat ihm einen anderen Treiber gegeben. Deinstalliere das Gerät im Geräte-Manager mitsamt Treiber und stecke es wieder an.
 Este receptor no recibe por debajo de 24 MHz y no puede seguir a la radio en esta banda. Los RTL-SDR Blog V4 y V4L sí pueden.|This receiver does not receive below 24 MHz and cannot follow the radio on this band. The RTL-SDR Blog V4 and V4L can.|Ce récepteur ne reçoit pas sous 24 MHz et ne peut pas suivre la radio sur cette bande. Les RTL-SDR Blog V4 et V4L le peuvent.|Dieser Empfänger empfängt nicht unter 24 MHz und kann dem Funkgerät auf diesem Band nicht folgen. Die RTL-SDR Blog V4 und V4L können es.
 La primera vez SDRangel puede abrir una ventana de configuraciones: ciérrala. Con un Blog V4L en HF, su ventana marca 24 MHz, pero la frecuencia correcta es la que ves en este panel.|The first time, SDRangel may open a configurations window: close it. With a Blog V4L on HF its window shows 24 MHz, but the correct frequency is the one on this panel.|La première fois, SDRangel peut ouvrir une fenêtre de configurations : fermez-la. Avec un Blog V4L en HF, sa fenêtre indique 24 MHz, mais la fréquence correcte est celle de ce panneau.|Beim ersten Mal öffnet SDRangel eventuell ein Fenster mit Konfigurationen: Schließe es. Mit einem Blog V4L auf HF zeigt sein Fenster 24 MHz, richtig ist aber die Frequenz in diesem Panel.
+Decodificador CW|CW decoder|Décodeur CW|CW-Decoder
+Lee el CW que se oye en el audio de la radio, con cualquier equipo. Funciona mejor con el filtro estrecho y una sola señal.|It reads the CW heard in the radio's audio, with any radio. It works best with a narrow filter and a single signal.|Il lit la CW entendue dans l'audio de la radio, avec tout équipement. Il fonctionne mieux avec un filtre étroit et un seul signal.|Er liest das CW im Audio des Funkgeräts, mit jedem Gerät. Am besten klappt es mit schmalem Filter und nur einem Signal.
+Activar decodificador CW|Start CW decoder|Activer le décodeur CW|CW-Decoder starten
+Detener decodificador CW|Stop CW decoder|Arrêter le décodeur CW|CW-Decoder stoppen
+Texto CW decodificado|Decoded CW text|Texte CW décodé|Dekodierter CW-Text
+Tono {0} Hz · {1} WPM|Tone {0} Hz · {1} WPM|Tonalité {0} Hz · {1} WPM|Ton {0} Hz · {1} WPM
+Panel de la QMX|QMX panel|Panneau du QMX|QMX-Bedienfeld
+Pantalla de la radio|Radio display|Écran de la radio|Anzeige des Funkgeräts
+Texto decodificado por la radio|Text decoded by the radio|Texte décodé par la radio|Vom Funkgerät dekodierter Text
+Atenuación del AGC|AGC attenuation|Atténuation de l'AGC|AGC-Dämpfung
+Protección por ROE|SWR protection|Protection ROS|SWR-Schutz
+Activada: la radio no transmite hasta quitarla en la propia radio.|Active: the radio does not transmit until it is cleared on the radio itself.|Active : la radio n'émet pas tant qu'elle n'est pas enlevée sur la radio elle-même.|Aktiv: Das Funkgerät sendet erst wieder, wenn er am Gerät selbst aufgehoben wird.
+Sin activar|Not active|Non activée|Nicht aktiv
+Posición GPS|GPS position|Position GPS|GPS-Position
+Sin posición|No position|Pas de position|Keine Position
+Reloj de la radio y diferencia con UTC|Radio clock and difference from UTC|Horloge de la radio et écart avec l'UTC|Uhr des Funkgeräts und Abweichung von UTC
+Aplicar RIT|Apply RIT|Appliquer le RIT|RIT anwenden
+Quitar RIT|Clear RIT|Enlever le RIT|RIT löschen
+Poner el reloj en hora UTC|Set the clock to UTC|Mettre l'horloge à l'heure UTC|Uhr auf UTC stellen
+La radio está ocupada: espera a que termine de enviar CW.|The radio is busy: wait until it finishes sending CW.|La radio est occupée : attendez qu'elle finisse d'envoyer la CW.|Das Funkgerät ist beschäftigt: Warte, bis es das CW fertig gesendet hat.
+Se van a cambiar {0} ajustes de la radio. Ajustes de la copia que esta radio no tiene o no deja cambiar: {1}.|{0} settings of the radio will be changed. Settings in the copy that this radio does not have or does not let change: {1}.|{0} réglages de la radio vont être modifiés. Réglages de la copie que cette radio n'a pas ou ne laisse pas modifier : {1}.|{0} Einstellungen des Funkgeräts werden geändert. Einstellungen der Kopie, die dieses Funkgerät nicht hat oder nicht ändern lässt: {1}.
+Apagado|Off|Désactivé|Aus
+Borrar texto|Clear text|Effacer le texte|Text löschen
+Espera a que termine la copia de ajustes o cancélala antes de cambiar de radio.|Wait for the settings copy to finish, or cancel it, before changing radio.|Attendez la fin de la copie des réglages ou annulez-la avant de changer de radio.|Warte, bis die Kopie der Einstellungen fertig ist, oder brich sie ab, bevor du das Funkgerät wechselst.
+Esta copia es de otra radio.|This copy belongs to another radio.|Cette copie vient d'une autre radio.|Diese Kopie gehört zu einem anderen Funkgerät.
+Envío de CW cancelado.|CW sending cancelled.|Envoi de la CW annulé.|CW-Senden abgebrochen.
+RIT no válido.|Invalid RIT.|RIT non valide.|Ungültiges RIT.
+Esta radio no es una QMX.|This radio is not a QMX.|Cette radio n'est pas un QMX.|Dieses Funkgerät ist kein QMX.
+Pon la radio en CW para enviar CW.|Put the radio in CW to send CW.|Mettez la radio en CW pour envoyer de la CW.|Stelle das Funkgerät auf CW, um CW zu senden.
+Pon la radio en modo DATA para transmitir en digital.|Put the radio in DATA mode to transmit digital modes.|Mettez la radio en mode DATA pour émettre en numérique.|Stelle das Funkgerät auf DATA, um digital zu senden.
+Mensaje WSPR no válido: indicativo, locator de 4 caracteres y potencia en dBm.|Invalid WSPR message: callsign, 4-character locator and power in dBm.|Message WSPR non valide : indicatif, locator de 4 caractères et puissance en dBm.|Ungültige WSPR-Nachricht: Rufzeichen, vierstelliger Locator und Leistung in dBm.
+WSPR: indicativo, locator de 4 caracteres y potencia en dBm. El audio va de 1400 a 1600 Hz y cada pulsación emite una sola vez, unos 110 segundos seguidos: comprueba antes la antena y la potencia.|WSPR: callsign, 4-character locator and power in dBm. The audio goes from 1400 to 1600 Hz and each press transmits once, for about 110 seconds without a break: check the antenna and the power first.|WSPR : indicatif, locator de 4 caractères et puissance en dBm. L'audio va de 1400 à 1600 Hz et chaque appui émet une seule fois, environ 110 secondes d'affilée : vérifiez d'abord l'antenne et la puissance.|WSPR: Rufzeichen, vierstelliger Locator und Leistung in dBm. Das Audio liegt zwischen 1400 und 1600 Hz, und jeder Tastendruck sendet einmal, rund 110 Sekunden ohne Pause: Prüfe vorher Antenne und Leistung.
+Guardar los ajustes en un archivo|Save the settings to a file|Enregistrer les réglages dans un fichier|Einstellungen in einer Datei speichern
+Restaurar los ajustes de un archivo|Restore the settings from a file|Restaurer les réglages d'un fichier|Einstellungen aus einer Datei wiederherstellen
+Archivo de ajustes|Settings file|Fichier de réglages|Einstellungsdatei
+Copia cancelada.|Copy cancelled.|Copie annulée.|Kopie abgebrochen.
+Restauración cancelada.|Restore cancelled.|Restauration annulée.|Wiederherstellung abgebrochen.
+Leyendo los ajustes: {0} / {1}|Reading the settings: {0} / {1}|Lecture des réglages : {0} / {1}|Einstellungen werden gelesen: {0} / {1}
+Ajustes guardados: {0} / {1}|Settings saved: {0} / {1}|Réglages enregistrés : {0} / {1}|Gespeicherte Einstellungen: {0} / {1}
+Comparando con la radio: {0} / {1}|Comparing with the radio: {0} / {1}|Comparaison avec la radio : {0} / {1}|Vergleich mit dem Funkgerät: {0} / {1}
+Restaurando los ajustes: {0} / {1}|Restoring the settings: {0} / {1}|Restauration des réglages : {0} / {1}|Einstellungen werden wiederhergestellt: {0} / {1}
+Ajustes restaurados: {0} / {1}. Sin aplicar: {2}|Settings restored: {0} / {1}. Not applied: {2}|Réglages restaurés : {0} / {1}. Non appliqués : {2}|Wiederhergestellte Einstellungen: {0} / {1}. Nicht angewendet: {2}
+Ajustes restaurados: {0} / {1}|Settings restored: {0} / {1}|Réglages restaurés : {0} / {1}|Wiederhergestellte Einstellungen: {0} / {1}
+La radio ya tiene los ajustes de la copia.|The radio already has the settings of the copy.|La radio a déjà les réglages de la copie.|Das Funkgerät hat bereits die Einstellungen der Kopie.
+Este archivo no es una copia de ajustes.|This file is not a settings copy.|Ce fichier n'est pas une copie de réglages.|Diese Datei ist keine Kopie von Einstellungen.
+Esta copia es de otra familia de radios.|This copy belongs to another family of radios.|Cette copie vient d'une autre famille de radios.|Diese Kopie gehört zu einer anderen Funkgerätefamilie.
 `.trim().split("\n").map(line => line.split("|")));
   root.BricohamsUITranslations = entries;
   if (typeof module === "object" && module.exports) module.exports = entries;

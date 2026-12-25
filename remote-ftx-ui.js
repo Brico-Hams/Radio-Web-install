@@ -52,6 +52,7 @@
     const sendSlot = doc.getElementById("ftx-tx-slot");
     const sendHz = doc.getElementById("ftx-tx-hz");
     const sendReason = doc.getElementById("ftx-tx-reason");
+    const wsprHint = doc.getElementById("ftx-wspr-hint");
     const state = { info: null, timer: null, sending: false };
 
     // Enabled while the audio link says this operator may transmit and the radio has an audio output (tx.allowed and tx.voice).
@@ -62,7 +63,10 @@
       const allowed = typeof canTransmit === "function" && canTransmit();
       const reason = !allowed && typeof txReason === "function" ? String(txReason() || "") : "";
       const needsControl = reason === NEEDS_CONTROL;
-      sendButton.disabled = state.sending || !(allowed || needsControl) || (mode !== "ft8" && mode !== "ft4");
+      sendButton.disabled = state.sending || !(allowed || needsControl) || !["ft8", "ft4", "wspr"].includes(mode);
+      if (sendSlot) sendSlot.disabled = mode === "wspr";
+      if (sendMessage) sendMessage.placeholder = mode === "wspr" ? "EA5XXX IM98 37" : "CQ EA5XXX IN80";
+      if (wsprHint) wsprHint.hidden = mode !== "wspr";
       if (sendReason) {
         const shown = sendButton.disabled && !state.sending && reason !== "" ? reason : "";
         sendReason.textContent = shown;
@@ -100,14 +104,14 @@
       const on = Boolean(info && info.enabled);
       toggle.setAttribute("aria-pressed", String(on));
       if (modeSelect) {
-        for (const option of modeSelect.options) option.disabled = info?.modes?.[option.value] === false;
+        for (const option of modeSelect.options) option.disabled = info?.modes?.[option.value] === false && option.value !== "wspr"; // WSPR is sent without the decoder
         if (modeSelect.selectedOptions[0]?.disabled) modeSelect.value = info?.mode || "ft8";
         modeSelect.disabled = !info || info.available === false || info.controlAllowed === false || on;
         if (on || !modeSelect.value) modeSelect.value = info?.mode || "ft8";
       }
       const mode = (on ? info?.mode || "ft8" : modeSelect?.value || "ft8").toUpperCase();
       toggle.textContent = (on ? "Detener " : "Activar ") + mode;
-      toggle.disabled = !info || info.available === false || info.controlAllowed === false;
+      toggle.disabled = !info || info.available === false || info.controlAllowed === false || (!on && modeSelect !== null && info.modes?.[modeSelect.value] === false);
       renderSend();
       status.textContent = statusText(info);
       if (slots) slots.textContent = String(info?.stats?.slots ?? 0);

@@ -437,6 +437,22 @@ Para aceptar el panel integrado hay que probar inicio y cierre de sesión dentro
 
 Para Hermes‑Lite 2 con placa N2ADR, la [guía del acoplador LDG AT-1000 Pro II](../remote-station/docs/hardware/network-radio-protocols.md#acoplador-ldg-at-1000-pro-ii-con-hl2-io-board) describe el cableado, el puente Thetis propuesto y la validación del ajuste remoto.
 
+## QMX y QMX+: panel propio, tonos y CW
+
+Parte de este código viene de [QMX Manager](https://qmx-manager.com/) (netVD, HB9HPG, GPL-3.0). La lectura está comprobada en una QMX real con firmware 1_04_010 (frecuencia, modo, S-meter, pantalla, reloj y menús); **la transmisión solo está probada con una radio simulada**.
+
+- **Modo y medidores.** El agente lee de la propia radio el modo, el S-meter, la potencia, la ROE, el volumen y la ganancia de RF, porque Hamlib no los da para esta radio. La protección por ROE ya funciona con la QMX.
+- **Panel de la QMX** (pestaña Radio): pantalla de la radio, CW que ella decodifica, atenuación del AGC, protección por ROE, RIT, posición GPS y reloj. «Aplicar RIT» y «Poner el reloj en hora UTC» necesitan el control. La protección por ROE solo se muestra: se quita en la propia radio, después de revisar la antena.
+- **CW.** El texto sale por el manipulador de la radio (`KS` y `KY`), con la radio en CW. Vale con el ajuste «KY TS480» activado o desactivado: el agente lo detecta y usa el formato que toca.
+- **FT8 y WSPR sin cable de audio.** En modo DATA la QMX genera los tonos por CAT. FT4 necesita una salida de audio, porque sus tonos son demasiado cortos. El preflight cambia solo a CW o DATA para cada prueba y al terminar vuelve al modo anterior. La QMX no informa de la potencia ajustada, así que la estación cuenta la nominal: el límite del preflight y el del operador deben ser iguales o mayores.
+- **Corte de seguridad.** Al transmitir, el agente activa el límite CAT de la radio: si el PC o el USB dejan de responder, la QMX vuelve sola a recepción a los 5 segundos. Hace falta el firmware 1_02_006 o posterior.
+
+Con cualquier radio:
+
+- **WSPR** (pestaña Digitales): escribe indicativo, locator de 4 caracteres y potencia en dBm, por ejemplo `EA5XXX IM98 37`. Cada pulsación emite una vez, unos 110 segundos seguidos. No hay baliza automática. Usa la validación FT8 del preflight.
+- **Decodificador CW** (pestaña CW): lee en el navegador el CW del audio recibido.
+- **Copia de ajustes** (pestaña Radio): guarda en un archivo los ajustes que se pueden cambiar y los restaura después. Antes de escribir muestra los cambios y pide confirmación. No incluye la potencia ni los ajustes de contraseñas o wifi.
+
 <!-- remote-parity:start -->
 ## Paridad de funciones remotas por radio
 

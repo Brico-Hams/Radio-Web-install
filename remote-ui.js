@@ -164,6 +164,11 @@
     selector.value = radioId;
     $("console-radio-picker").hidden = false;
     selector.addEventListener("change", async () => {
+      if (settingsCopy.busy) {
+        selector.value = radioId;
+        notify("Espera a que termine la copia de ajustes o cancélala antes de cambiar de radio.");
+        return;
+      }
       if (view.wantPtt || view.ptt || view.state?.tune) {
         selector.value = radioId;
         notify("Detén la transmisión o la sintonización antes de cambiar de radio.");
@@ -1170,6 +1175,7 @@
           const pcm = new Float32Array(data.numberOfFrames);
           data.copyTo(pcm, { planeIndex: 0, format: "f32-planar" });
           digitalFeed(pcm);
+          cwDecodeFeed(pcm);
           audio.node?.port.postMessage({ pcm }, [pcm.buffer]);
         } finally { data.close(); }
       },
@@ -1245,6 +1251,7 @@
       $("audio-panel").hidden = false;
       audioNote("");
       renderDigital();
+      renderCwDecode();
       if (view.ptt || view.wantPtt) startTx();
     } catch {
       stopAudio();
@@ -1278,6 +1285,8 @@
     $("audio-panel").hidden = true;
     digital.session?.reset();
     renderDigital();
+    cwDecode.session?.reset();
+    renderCwDecode();
   }
 
   const txAllowed = () => Boolean(audio.on && Core.voiceTx(audio.hello, windowKeying) && audio.ws?.readyState === WebSocket.OPEN);
@@ -1587,6 +1596,36 @@
 
   // RTTY / BPSK31 receive-only decoding of the RX audio, in this browser. It only reads the decoded PCM: it never keys,
   // never touches the TX path, the operator lock or the heartbeat, and stores no credentials.
+  // CW decoder (remote-cw-decode.js): it only reads the audio this browser already plays.
+  const cwDecode = { session: null, statusAt: 0 };
+
+  function renderCwDecode() {
+    const on = cwDecode.session !== null;
+    setPressed($("cw-decode-toggle"), on);
+    setText($("cw-decode-toggle"), on ? "Detener decodificador CW" : "Activar decodificador CW");
+    const { wpm, toneHz } = on ? cwDecode.session.status() : {};
+    setText($("cw-decode-status"), !on ? "Decodificador apagado." : !audio.on ? "Activa el audio de la radio para decodificar." : `Tono ${toneHz} Hz · ${wpm} WPM`);
+  }
+
+  function cwDecodeFeed(pcm) {
+    if (!cwDecode.session) return;
+    if (cwDecode.session.push(pcm)) {
+      const text = $("cw-decode-text");
+      text.textContent = cwDecode.session.text();
+      text.scrollTop = text.scrollHeight;
+    }
+    const now = Date.now();
+    if (now - cwDecode.statusAt > 500) { cwDecode.statusAt = now; renderCwDecode(); }
+  }
+
+  function bindCwDecode() {
+    $("cw-decode-toggle").addEventListener("click", () => {
+      cwDecode.session = cwDecode.session ? null : window.RemoteCwDecode.createCwDecoder();
+      renderCwDecode();
+    });
+    $("cw-decode-clear").addEventListener("click", () => { cwDecode.session?.clear(); $("cw-decode-text").textContent = ""; });
+  }
+
   const Digital = window.RemoteDigital;
   const digital = { on: false, session: null, tables: null, loading: false, error: "", statusAt: 0 };
 
@@ -1682,7 +1721,7 @@
   }
 
   // Remote radio settings (GET/POST api/settings): the agent validates, backs up, writes, reads back and audits; this view only lists and sends.
-  const settingsView = { list: [], loaded: false, outputs: new Map(), refreshing: false };
+  const settingsView = { list: [], family: null, radio: null, loaded: false, outputs: new Map(), refreshing: false };
   const SETTINGS_ROWS = 60;
   const SETTINGS_REFRESH_MS = 2000;
   const CLASS_LABEL = Object.freeze({ rx: "Recepción", tx: "Transmisión", power: "Potencia", never: "Bloqueado" });
@@ -1777,6 +1816,9 @@
     try {
       const result = await api("api/settings");
       settingsView.list = result.settings || [];
+      settingsView.family = result.family ?? null;
+      settingsView.radio = result.radioId ?? null;
+      renderCopyButtons();
       settingsView.loaded = true;
       $("settings-filter").disabled = false;
       if (!settingsView.list.length) setText($("settings-note"), "Esta radio no tiene protocolo de ajustes remoto con fuente documentada.");
@@ -1807,10 +1849,102 @@
     }
   }
 
+  // Copy of the radio's settings to a file and back. It uses the same calls as "Leer valor" and "Aplicar", so the agent still
+  // checks, reads back and audits every change. Power and password settings are never copied.
+  const settingsCopy = { busy: false, cancel: false };
+  const COPY_FORMAT = "radicodex-settings";
+  const COPY_WRITE_GAP_MS = 1100;
+  const copyable = setting => setting.writable && setting.class !== "power" && !/pass(word|phrase)|contraseña|wi-?fi|ssid/i.test(`${setting.label} ${setting.group || ""}`);
+  const copyKey = setting => JSON.stringify([setting.id, setting.label, setting.group || ""]);
+  const pause = ms => new Promise(resolve => { setTimeout(resolve, ms); });
+
+  function renderCopyButtons() {
+    const ready = !settingsCopy.busy && settingsView.list.some(copyable);
+    $("settings-backup").disabled = !ready;
+    $("settings-restore").disabled = !ready || view.state?.controlAllowed === false;
+    $("settings-cancel").hidden = !settingsCopy.busy;
+  }
+
+  async function settingsCopyRun(work) {
+    if (settingsCopy.busy) return;
+    Object.assign(settingsCopy, { busy: true, cancel: false });
+    renderCopyButtons();
+    try { await work(); } catch (error) { notify(error.message); }
+    finally { settingsCopy.busy = false; renderCopyButtons(); }
+  }
+
+  const copyStopped = () => settingsCopy.cancel || view.state?.ptt || view.state?.tune;
+  const settingValue = setting => api(`api/settings/value?id=${encodeURIComponent(setting.id)}`);
+
+  async function backupSettings() {
+    const items = settingsView.list.filter(copyable);
+    const saved = [];
+    for (const [index, setting] of items.entries()) {
+      if (copyStopped()) { setText($("settings-note"), "Copia cancelada."); return; }
+      setText($("settings-note"), `Leyendo los ajustes: ${index + 1} / ${items.length}`);
+      let result = null;
+      try { result = await settingValue(setting); } catch (error) { if (!(error.status >= 500)) throw error; }
+      if (result && result.available !== false && result.value !== null && result.value !== undefined) saved.push({ id: setting.id, label: setting.label, group: setting.group || "", value: result.value });
+    }
+    const file = { format: COPY_FORMAT, version: 1, family: settingsView.family, radio: settingsView.radio, savedAt: new Date().toISOString(), settings: saved };
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }));
+    link.download = `ajustes-${settingsView.family}-${file.savedAt.slice(0, 10)}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+    setText($("settings-note"), `Ajustes guardados: ${saved.length} / ${items.length}`);
+  }
+
+  async function restoreSettings(text) {
+    let file = null;
+    try { file = JSON.parse(text); } catch { /* reported below */ }
+    if (file?.format !== COPY_FORMAT || file.version !== 1 || !Array.isArray(file.settings)) throw new Error("Este archivo no es una copia de ajustes.");
+    if (file.family !== settingsView.family) throw new Error("Esta copia es de otra familia de radios.");
+    // "none" gathers every model without its own menu table: there only the same radio of the station will do.
+    if (file.family === "none" && file.radio !== settingsView.radio) throw new Error("Esta copia es de otra radio.");
+    // Only settings this radio still lists, with the same name and place, and that can be changed.
+    const known = new Map(settingsView.list.filter(copyable).map(setting => [copyKey(setting), setting]));
+    const wanted = file.settings.filter(item => {
+      const setting = item && known.get(copyKey(item));
+      return setting && ["string", "number"].includes(typeof item.value) &&
+        (setting.options || setting.freeform || (String(item.value).trim() !== "" && Number.isFinite(Number(item.value))));
+    });
+    const changes = [];
+    for (const [index, item] of wanted.entries()) {
+      if (copyStopped()) { setText($("settings-note"), "Restauración cancelada."); return; }
+      setText($("settings-note"), `Comparando con la radio: ${index + 1} / ${wanted.length}`);
+      let current = null;
+      try { current = await settingValue(item); } catch (error) { if (!(error.status >= 500)) throw error; }
+      if (current && current.available !== false && String(current.value) !== String(item.value)) changes.push({ setting: known.get(copyKey(item)), from: current.value, to: item.value });
+    }
+    const skipped = file.settings.length - wanted.length;
+    if (!changes.length) { setText($("settings-note"), "La radio ya tiene los ajustes de la copia."); return; }
+    const sample = changes.slice(0, 10).map(({ setting, from, to }) => `${setting.label}: ${from} → ${to}`).join("\n");
+    if (!window.confirm(`Se van a cambiar ${changes.length} ajustes de la radio. Ajustes de la copia que esta radio no tiene o no deja cambiar: ${skipped}.\n\n${sample}${changes.length > 10 ? "\n…" : ""}`)) { setText($("settings-note"), "Restauración cancelada."); return; }
+    let done = 0;
+    const failed = [];
+    for (const { setting, to } of changes) {
+      if (copyStopped()) break;
+      setText($("settings-note"), `Restaurando los ajustes: ${done + failed.length + 1} / ${changes.length}`);
+      try {
+        const result = await api("api/settings", { method: "POST", body: JSON.stringify({ id: setting.id, value: setting.options || setting.freeform ? String(to) : Number(to) }) });
+        addLog(`${setting.label}: ${result.backup} → ${result.value}`);
+        done += 1;
+      } catch (error) {
+        // Without the control or the permission nothing else would be accepted either.
+        if (error.status === 401 || error.status === 409 || (error.status === 403 && setting.class === "rx")) throw error;
+        failed.push(setting.label);
+        addLog(`${setting.label}: ${error.message}`);
+      }
+      await pause(COPY_WRITE_GAP_MS);
+    }
+    setText($("settings-note"), `Ajustes restaurados: ${done} / ${changes.length}${failed.length ? `. Sin aplicar: ${failed.slice(0, 5).join(", ")}` : ""}`);
+  }
+
   // Live front-panel values: every 2 s while the Radio tab is open, never while transmitting. Only the read-outs change;
   // the inputs the operator is editing are never touched.
   async function refreshSettings() {
-    if (settingsView.refreshing || !settingsView.loaded || $("panel-settings").dataset.active !== "true" || document.hidden) return;
+    if (settingsCopy.busy || settingsView.refreshing || !settingsView.loaded || $("panel-settings").dataset.active !== "true" || document.hidden) return;
     if (view.state?.ptt || view.state?.tune) return;
     settingsView.refreshing = true;
     try {
@@ -1827,6 +1961,17 @@
   function bindSettings() {
     $("settings-load").addEventListener("click", loadSettings);
     $("settings-filter").addEventListener("input", renderSettings);
+    $("settings-backup").addEventListener("click", () => settingsCopyRun(backupSettings));
+    $("settings-restore").addEventListener("click", () => $("settings-file").click());
+    $("settings-file").addEventListener("change", event => {
+      const [file] = event.target.files;
+      if (file) settingsCopyRun(async () => {
+        if (file.size > 1_000_000) throw new Error("Este archivo no es una copia de ajustes.");
+        await restoreSettings(await file.text());
+      });
+      event.target.value = "";
+    });
+    $("settings-cancel").addEventListener("click", () => { settingsCopy.cancel = true; });
     setInterval(() => { refreshSettings().catch(() => {}); }, SETTINGS_REFRESH_MS);
   }
 
@@ -2343,6 +2488,7 @@
     bindAudio();
     bindScopeControls();
     bindDigital();
+    bindCwDecode();
     bindTuner();
     bindLevels();
     bindSettings();
@@ -2368,7 +2514,8 @@
     if (globalThis.RemoteRotorUI) globalThis.RemoteRotorUI.mount({ doc: document, api, token: () => token, clientId, notify });
     // Click-to-tune uses the same freq command as the frequency display; the panel can never key the radio.
     if (globalThis.RemoteDxUI) globalThis.RemoteDxUI.mount({ doc: document, api, notify, tune: hz => run({ cmd: "freq", value: hz }) });
-    if (globalThis.RemoteFtxUI) ftxUi = globalThis.RemoteFtxUI.mount({ doc: document, api, notify, canTransmit: () => txAllowed(), txReason: () => audio.hello?.tx?.reason || "" });
+    if (globalThis.RemoteFtxUI) ftxUi = globalThis.RemoteFtxUI.mount({ doc: document, api, notify, canTransmit: () => Boolean(audio.on && Core.digitalTx(audio.hello, windowKeying) && audio.ws?.readyState === WebSocket.OPEN), txReason: () => audio.hello?.tx?.reason || "" });
+    if (globalThis.RemoteQmxUI) globalThis.RemoteQmxUI.mount({ doc: document, api, run, notify, getState: () => view.state });
     if (globalThis.RemoteDashboard) globalThis.RemoteDashboard.mount({ doc: document, api, notify });
     measureLatency();
     setInterval(measureLatency, 3000);

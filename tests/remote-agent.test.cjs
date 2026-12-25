@@ -843,7 +843,9 @@ test("a non-owner audio socket closing does not touch the PTT", async () => {
 });
 
 const cwRadio = id => ({ radioId: id, radio: loadCatalog().radios.find(item => item.id === id) });
-const keyerLines = rig => rig.log.filter(line => /^(W (KM|KY)|b )/.test(line));
+// Text with spaces goes to rigctld as \0xNN bytes (Hamlib cuts a plain one at its first space): shown here as the radio gets it.
+const plainRaw = line => line.replace(/(?:\\0x[0-9a-f]{2})+/gi, hex => Buffer.from(hex.replaceAll("\\0x", ""), "hex").toString("latin1"));
+const keyerLines = rig => rig.log.map(plainRaw).filter(line => /^(W (KM|KY)|b )/.test(line));
 
 test("remote CW is refused until the operator enables it and nothing reaches the radio", async () => {
   const rig = await fakeRigctld();
@@ -864,6 +866,7 @@ test("remote CW sends through the FTX-1 keyer (KM5 then KY05) and cwstop sends K
     assert.equal(sent.status, 200);
     assert.equal(sent.json.state.cw.active, true);
     assert.deepEqual(keyerLines(rig), ["W KM5CQ TEST; 0", "W KY05; 0"]);
+    assert.ok(!rig.log.includes("W KM5CQ TEST; 0"), "a plain space would cut the command inside Hamlib");
     assert.equal((await call("POST", "/api/cmd", { body: { cmd: "cw", text: "73" }, ...as("client-a") })).status, 409);
     assert.equal((await call("POST", "/api/cmd", { body: { cmd: "cw", text: "73" }, ...as("client-b") })).status, 409);
     const stopped = await call("POST", "/api/cmd", { body: { cmd: "cwstop" }, ...as("client-b") });

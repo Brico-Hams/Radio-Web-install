@@ -22,7 +22,8 @@ const VFO_NAMES = Object.freeze(["VFOA", "VFOB", "Main", "Sub", "MEM"]);
 const METER_NAMES = Object.freeze(["RFPOWER_METER_WATTS", "SWR", "ALC"]);
 // Raw CAT strings: upper-case letters/digits only, and only when the radio entry allows that exact string.
 const RAW_FORMAT = /^[A-Z0-9]{1,8}$/;
-const KEYER_FORMAT = /^(KM[1-5][A-Z0-9 /?,.=+\-():@]{1,50}|KY0[0-5]);$/;
+// FTX-1 (KM, KY0n) and QRP Labs QMX (KS0nn, "KY text", RX) keyer commands of remote-cw.cjs.
+const KEYER_FORMAT = /^(KM[1-5][A-Z0-9 /?,.=+\-():@]{1,50}|KY0[0-5]|KS0\d\d|KY [A-Z0-9 /?,.=+\-():@[_]{1,72}|RX);$/;
 const MORSE_FORMAT = /^[A-Z0-9 /?,.=+\-():@]{1,80}$/;
 // Safety net only: a set normally completes on rigctld's immediate NUL.
 const RAW_IDLE_MS = 1000;
@@ -330,7 +331,8 @@ class RigctldClient extends EventEmitter {
       this.finish(item, code === 0 ? null : new RigctldError(`rigctld error RPRT ${code}`, code), code === 0 ? null : undefined);
       return;
     }
-    const end = this.buffer.indexOf("\0");
+    // A command sent as hex bytes (sendKeyer) is answered with a line end instead of a NUL.
+    const end = this.buffer.search(item.line.includes("\\0x") ? /[\0\n]/ : /\0/);
     if (end >= 0) {
       const text = this.buffer.slice(0, end);
       this.buffer = this.buffer.slice(end + 1);
@@ -527,11 +529,14 @@ class RigctldClient extends EventEmitter {
     return read ? this.readAligned(cmd, send) : send();
   }
 
+  // What the answer to `cmd` must start with.
+  replyHead(cmd) { return cmd; }
+
   // One reply nobody read (a refused set, a late answer) makes Hamlib 4.7.2 hand out every later raw reply one step late, for
   // good: ordinary commands and a new connection do not clear it (checked on an FTX-1, 2026-12-24). A reply to another command
   // is therefore never returned as the answer: in RX the backlog is drained, in TX (no time for that) the question is repeated.
   async readAligned(cmd, send) {
-    const wrong = reply => typeof reply === "string" && !reply.startsWith(cmd) && !this.unaligned.has(cmd);
+    const wrong = reply => typeof reply === "string" && !reply.startsWith(this.replyHead(cmd)) && !this.unaligned.has(cmd);
     if (this.shifted) await this.drain(cmd);
     let reply = await send();
     let drained = false;
@@ -584,7 +589,9 @@ class RigctldClient extends EventEmitter {
   // CW keyer commands built by remote-cw.cjs: FTX-1 `KM<slot><text>;` / `KY0<slot>;` / `KY00;` as raw CAT (docs/FTX1-KNOWLEDGE.md).
   sendKeyer(cmd, { priority = false, guard = null } = {}) {
     if (typeof cmd !== "string" || !KEYER_FORMAT.test(cmd)) return Promise.reject(new RigctldError("keyer command not allowed", "invalid"));
-    return this.send(`W ${cmd} 0`, { priority, raw: true, guard });
+    // rigctld splits its line at spaces, so a text with spaces reached the radio cut short: its bytes go as \0xNN instead.
+    const line = cmd.includes(" ") ? [...cmd].map(char => `\\0x${char.charCodeAt(0).toString(16).padStart(2, "0")}`).join("") : cmd;
+    return this.send(`W ${line} 0`, { priority, raw: true, guard });
   }
 
   // Hamlib send_morse (`b`), the generic baseline for radios without a sourced native keyer command.

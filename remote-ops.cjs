@@ -112,7 +112,7 @@ function createGuestStore({ dir, now = Date.now, randomBytes = crypto.randomByte
 
 // ---- TX policy for guests (enforced by the agent, not only by the UI) ----
 // Commands a listen-only guest may send: retune the receiver and its audio/NB/NR, never TX, ATU carrier or RF power.
-const LISTEN_COMMANDS = new Set(["freq", "mode", "step", "vfo", "split", "level", "func"]);
+const LISTEN_COMMANDS = new Set(["freq", "mode", "step", "vfo", "split", "level", "func", "rit", "clock"]);
 
 function guestCommandRefusal(perm, command) {
   if (!perm) return "Sin permiso en esta radio.";

@@ -250,7 +250,7 @@ async function startCentral({
   try {
     await waitFor(() => radioIds.every(id => hung.includes(id) || deadExternal.includes(id) || (configured && !configured.includes(id)) || (central.stateOf(id) === "rx" && Number.isFinite(central.snapshotOf(id)?.freq)
       // Keying checks the power level, which arrives with a later poll than the frequency: a slow runner raced it
-      && Number.isFinite(central.snapshotOf(id)?.levels?.rfpower))), 30_000);
+      && (profiles[id] === "qrplabs-qmx" || Number.isFinite(central.snapshotOf(id)?.levels?.rfpower)))), 30_000);
     env.a = env.addClient();
     env.b = env.addClient();
   } catch (error) {

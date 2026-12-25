@@ -30,6 +30,7 @@ const { planCwSend, createCwGuard, createMemoryStore, CwError } = require("./rem
 const remoteQsl = require("./remote-qsl.cjs");
 const { createFtx, isMode: isFtxMode } = require("./remote-ftx.cjs");
 const ftxTxLib = require("./remote-ftx-tx.cjs");
+const qmxLib = require("./remote-qmx.cjs");
 const { createAccessStore } = require("./remote-access.cjs");
 const accessBackup = require("./remote-access-backup.cjs");
 const { createAuth } = require("./remote-auth.cjs");
@@ -88,7 +89,7 @@ const V2_NET_TIMEOUT_MS = 10_000;
 const V2_LAN_CHECK_MS = 3000;
 // ---- radio role (one internal agent process per radio, driven over IPC by the central process) ----
 const RADIO_CALL_ROUTES = Object.freeze(["GET /api/ftx", "POST /api/ftx", "GET /api/state", "POST /api/heartbeat", "POST /api/cmd", "POST /api/v2/control/release",
-  "GET /api/settings", "GET /api/settings/value", "POST /api/settings"]);
+  "GET /api/settings", "GET /api/settings/value", "POST /api/settings", "GET /api/qmx"]);
 // One total deadline from the IPC loss to the process exit: stop + RX confirmation, then close, then exit no matter what.
 const RADIO_IPC_EXIT_MS = 5000;
 // Voice uplink: 20 ms Opus frames, a small jitter buffer and the longest silence tolerated while a voice PTT is keyed.
@@ -113,7 +114,7 @@ const V2_STREAM_BACKLOG_BYTES = 256 * 1024;
 // Every route that exists in v2, and who may use it. Anything else is refused. In /api/cmd, /api/rotor and
 // /api/devices/cmd, "session" only covers stops.
 const { V2_ROUTES, V2_PUBLIC_FIELDS } = require("./remote-v2-routes.cjs");
-const V2_COMMANDS = Object.freeze(["freq", "mode", "step", "vfo", "split", "level", "func"]);
+const V2_COMMANDS = Object.freeze(["freq", "mode", "step", "vfo", "split", "level", "func", "rit", "clock"]);
 // Apart from their stops, these key the radio or arm the amplifier, so the gate is checked first.
 const V2_KEYING = Object.freeze(["ptt", "tune", "cw", "amp"]);
 // Commands whose v2 body may carry { window, press }.
@@ -159,6 +160,8 @@ const STATIC_FILES = Object.freeze({
   "/remote-rotor-ui.js": ["remote-rotor-ui.js", "text/javascript; charset=utf-8"],
   "/remote-tune-ui.js": ["remote-tune-ui.js", "text/javascript; charset=utf-8"],
   "/remote-dxcluster-ui.js": ["remote-dxcluster-ui.js", "text/javascript; charset=utf-8"],
+  "/remote-qmx-ui.js": ["remote-qmx-ui.js", "text/javascript; charset=utf-8"],
+  "/remote-cw-decode.js": ["remote-cw-decode.js", "text/javascript; charset=utf-8"],
   "/remote-ftx-ui.js": ["remote-ftx-ui.js", "text/javascript; charset=utf-8"],
   "/remote-dashboard.js": ["remote-dashboard.js", "text/javascript; charset=utf-8"],
   "/spectrum-core.js": ["spectrum-core.js", "text/javascript; charset=utf-8"],
@@ -334,7 +337,7 @@ function tokenMatches(expected, supplied) {
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 // Extra keys each command may carry besides "cmd"; anything else is rejected.
-const COMMAND_KEYS = Object.freeze({ level: ["name", "value"], func: ["name", "on"], tune: [], mode: ["value", "passband"], ptt: ["value", "location"], cw: ["text", "wpm", "slot"], cwstop: [] });
+const COMMAND_KEYS = Object.freeze({ level: ["name", "value"], func: ["name", "on"], tune: [], mode: ["value", "passband"], ptt: ["value", "location"], cw: ["text", "wpm", "slot"], cwstop: [], clock: [] });
 
 function validateCommand(body, state) {
   if (!body || typeof body !== "object" || Array.isArray(body)) return { error: "Cuerpo no valido." };
@@ -364,6 +367,10 @@ function validateCommand(body, state) {
       if (typeof body.name !== "string" || !Object.hasOwn(FUNCS, body.name)) return { error: "Funcion no permitida." };
       if (typeof body.on !== "boolean") return { error: "El estado debe ser booleano." };
       return { cmd, name: body.name, on: body.on };
+    case "rit":
+      if (!Number.isSafeInteger(value) || Math.abs(value) > qmxLib.RIT_MAX) return { error: "RIT no válido." };
+      return { cmd, value };
+    case "clock":
     case "tune":
       return { cmd };
     case "cwstop":
@@ -576,8 +583,9 @@ function createRemoteAgent(options = {}) {
   // In the radio role the radio's rated power is the administrator's value sent by the central; unknown stays the rig maximum.
   // Never below the declared rig maximum: a smaller rated power would make the same RFPOWER fraction look like fewer watts.
   const txRatedW = perm => (radioRole && Number.isFinite(perm?.ratedPowerW) && perm.ratedPowerW > 0 ? Math.max(perm.ratedPowerW, Number.isFinite(rigMaxW) ? rigMaxW : 0) : rigMaxW);
-  // The measured watts (PC read) over the rated power; without them, the Hamlib fraction as before.
-  const txPowerFraction = ratedW => (Number.isFinite(rfpowerW) && Number.isFinite(ratedW) && ratedW > 0 ? rfpowerW / ratedW : rig.levels.rfpower);
+  // The measured watts (PC read) over the rated power; without them, the Hamlib fraction as before. A radio that reports
+  // neither (QMX, truSDX) counts at its full rated power, the same worst case the central's permit uses.
+  const txPowerFraction = ratedW => (Number.isFinite(rfpowerW) && Number.isFinite(ratedW) && ratedW > 0 ? rfpowerW / ratedW : rig.levels.rfpower ?? (radioRole ? 1 : undefined));
   const rigMaxW = options.rigMaxPowerW ?? config.rigMaxPowerW;
   const guests = v2 ? null : options.guestStore || remoteOps.createGuestStore({ dir: configDir, now });
   const cwMemories = options.cwMemories || createMemoryStore({ dir: configDir });
@@ -626,6 +634,8 @@ function createRemoteAgent(options = {}) {
       ? { family: "qcx-qm", prefix: "qm-", name: "QCX", readLine: qcxMenu.QM_READ_LINE, raw: qcxMenu.QM_RAW_MATCHER, discover: qcxMenu.discoverQcxMenu }
       : null;
   const qmxLive = () => discovered !== null;
+  // The QMX and QMX+ have their own client: Hamlib gives neither their real mode nor any meter (remote-qmx.cjs).
+  const isQmx = profileCat?.protocol === "qmx";
   // Elecraft K3/K3S, KX3, KX2: MN (menu entry) and MP (its value) reads, read-only; MN also selects and leaves an entry.
   const k3Live = () => k3Menu.isElecraftMenuFamily(menuFamily);
   const ftx1Cat = menuFamily === "ftx1-menu" && exMenuLive() ? radioSettings.ftx1CatMatchers() : null;
@@ -639,20 +649,21 @@ function createRemoteAgent(options = {}) {
       assertTx: v2 ? assertTx : undefined, tunePower: options.smartsdr.tunePower, tuneLimit: options.smartsdr.tuneLimit,
       txCapMs: Math.min(txLimitMs, tuneMaxMs), swrLimit, reconnectMs: options.reconnectMs
     })
-    : new RigctldClient({
+    : new (isQmx ? qmxLib.QmxClient : RigctldClient)({
       host: options.rigctldHost || (radioRole ? "127.0.0.1" : config.rigctldHost),
       port: options.rigctldPort ?? config.rigctldPort,
       socketFactory: options.socketFactory,
       reconnectMs: options.reconnectMs,
       timeoutMs: options.rigTimeoutMs,
       rawAllow: catAllowList(profileCat),
-      rawMatchers: [...(exMenuLive() ? [exMatchers.raw] : []), ...(ftx1Cat ? [ftx1Cat.read] : []), ...(qmxLive() ? [discovered.raw] : []), ...(k3Live() ? [k3Menu.MN_RAW_MATCHER] : [])],
+      rawMatchers: [...(exMenuLive() ? [exMatchers.raw] : []), ...(ftx1Cat ? [ftx1Cat.read] : []), ...(qmxLive() ? [discovered.raw] : []), ...(isQmx ? [qmxLib.RAW_MATCHER] : []), ...(k3Live() ? [k3Menu.MN_RAW_MATCHER] : [])],
       catMatchers: ftx1Cat ? [ftx1Cat.write] : [],
       settingMatchers: [...(exMenuLive() ? [exMatchers.write] : []), ...(k3Live() ? [k3Menu.MP_WRITE_MATCHER] : [])],
       rawIdleMs: options.rawIdleMs,
       isTransmitting: () => (client.connected ? Boolean(rig.ptt || agentTx || tune || swrTripped) : null),
       // Last check, when each command is written: in v2, only known receive commands and stops do not need the gate.
-      authorize: v2 ? line => { if (!isReceiveLine(line, profileCat) && !isMenuRead(line)) assertTx(); } : null
+      // A QMX tone keys nothing: it shapes the transmission this agent already has on the air, for as long as that lives.
+      authorize: v2 ? line => { if (!isReceiveLine(line, profileCat) && !isMenuRead(line) && !(isQmx && (qmxLib.RECEIVE_LINE.test(line) || (qmxLib.TONE_LINE.test(line) && ftxTx.active && agentTx && rig.ptt)))) assertTx(); } : null
     }));
 
   const rig = {
@@ -713,7 +724,8 @@ function createRemoteAgent(options = {}) {
   const civCodecFor = broker => (civCodec?.broker === broker ? civCodec.codec : (civCodec = { broker, codec: radioSettings.brokerCivCodec(broker) }).codec);
   const settingsService = radioSettings.createSettingsService({
     settings: () => [
-      ...radioSettings.frontPanelSettings(caps),
+      // The QMX levels do not go through Hamlib (QmxClient), and its own menu has the rest.
+      ...(isQmx ? [] : radioSettings.frontPanelSettings(caps)),
       ...[powerItem()].filter(Boolean),
       ...(qmxItems || []),
       ...(ftx1Live()
@@ -824,16 +836,24 @@ function createRemoteAgent(options = {}) {
   // the end discards what is still queued; nothing is ever repeated.
   const ftxTimeScale = Number.isFinite(options.ftxTimeScale) && options.ftxTimeScale > 0 ? options.ftxTimeScale : 1;
   const ftxTx = { active: false, finished: false, timer: null };
+  const qmxIdle = () => client.connected && !rig.ptt && !agentTx && !tune && stopping === 0 && !closing;
+  const qmxPanel = isQmx ? qmxLib.createPanel({ client, now, idle: qmxIdle }) : null;
+  // True until the radio's own CAT timeout is known to be off; a restarted agent does not know how the last one left it.
+  let qmxGuarded = true;
+  let qmxKeying = false; // a key-down is on its way: the poll must not switch the radio's timeout off behind it
+  let firmwareTries = 0;
   function ftxReset() {
     clearTimeout(ftxTx.timer);
     Object.assign(ftxTx, { active: false, finished: false, timer: null });
   }
   function ftxBegin(message) {
     if (!radioRole || !(agentTx && rig.ptt) || tune || hamlibRun || cwGuard.active() || ftxTx.active || txVoice.keyed) return;
-    if (!audio.tx || typeof audio.txPcm !== "function") { pttOff("sin salida de audio para TX"); return; }
     let rendered;
     try {
       const request = ftxTxLib.parseRequest({ mode: message.mode, message: message.message, slot: message.slot, audioHz: message.audioHz });
+      const plan = isQmx && rig.mode === "PKTUSB" ? ftxTxLib.toneSchedule(request.mode, request.message, request.audioHz) : null;
+      if (plan) { ftxTones(plan); return; }
+      if (!audio.tx || typeof audio.txPcm !== "function") { pttOff("sin salida de audio para TX"); return; }
       rendered = ftxTxLib.renderPcm(request.mode, request.message, request.audioHz);
     } catch { pttOff("mensaje FT8 no válido"); return; }
     ftxTx.active = true;
@@ -841,6 +861,21 @@ function createRemoteAgent(options = {}) {
     if (!audio.txPcm(lead) || !audio.txPcm(rendered.pcm.subarray(rendered.lead))) { pttOff("sin salida de audio para TX"); return; }
     ftxTx.timer = setTimeout(() => { ftxTx.finished = true; pttOff("fin de la transmisión FT8/FT4"); }, rendered.durationMs / ftxTimeScale);
     ftxTx.timer.unref?.();
+  }
+  // The QMX in its digital mode makes the tones itself: no sound card and no audio level to set.
+  function ftxTones({ tones, leadMs }) {
+    ftxTx.active = true;
+    const began = txBegins;
+    const live = () => ftxTx.active && txBegins === began && agentTx && rig.ptt && !closing;
+    qmxLib.playTones({ client, tones, leadMs, live, timeScale: ftxTimeScale }).then(done => {
+      if (!done || !live()) return;
+      ftxTx.finished = true;
+      pttOff("fin de la transmisión digital");
+    }, error => {
+      if (!live()) return;
+      log(`Tonos de la QMX: ${error.message}`);
+      pttOff("la radio no acepta los tonos");
+    });
   }
   const ownerActive = () => owner !== null && now() - ownerSeen < CONTROL_IDLE_MS;
   const isTransmitting = () => Boolean(rig.ptt || agentTx || tune);
@@ -867,6 +902,7 @@ function createRemoteAgent(options = {}) {
       funcs: { ...rig.funcs },
       caps: canSetMode ? capsView() : { ...capsView(), setMode: false },
       ...(profileCat?.firmware ? { firmware: rig.firmware ?? null } : {}),
+      ...(isQmx ? { panel: "qmx" } : {}),
       txSeconds: rig.ptt ? Math.max(0, Math.floor((now() - txStart) / 1000)) : 0,
       tx: rig.ptt && tx ? { ...tx, fraction: { ...tx.fraction } } : null,
       txAlert: swrTripped ? "swr" : null,
@@ -934,7 +970,9 @@ function createRemoteAgent(options = {}) {
     dir: configDir, config, now, log, request: options.qslRequest, spawn: options.qslSpawn, tmpdir: options.qslTmpdir
   });
 
+  let cwStops = 0;
   async function cwHalt({ profileStop = false } = {}) {
+    cwStops += 1;
     clearTimeout(cwTimer);
     cwTimer = null;
     // A CW that ends on its own also ends its v2 press.
@@ -953,12 +991,22 @@ function createRemoteAgent(options = {}) {
 
   async function startCw(command, ticket) {
     if (!cwGuard.enabled) return { status: 403, body: { error: "El CW remoto esta desactivado (accion explicita del operador)." } };
+    const radio = options.radio;
+    const stops = cwStops;
+    let style = null;
+    // Asked before the checks below, so nothing can change between them and the first keyer command.
+    if (isQmx) {
+      try { style = await client.keyerStyle(); } catch (error) { return { status: 502, body: { error: `rigctld: ${error.message}` } }; }
+      if (cwStops !== stops) return { status: 409, body: { error: "Envío de CW cancelado." } };
+      if (inPersonTx()) return { status: 409, body: { error: "La radio se está usando en persona." } };
+    }
     const outOfBand = txRefusal();
     if (outOfBand) return outOfBand;
-    const radio = options.radio;
+    if (isQmx && !["CW", "CWR"].includes(rig.mode)) return { status: 409, body: { error: "Pon la radio en CW para enviar CW." } };
+    if (isQmx && style === null) return { status: 409, body: { error: "La radio está ocupada: espera a que termine de enviar CW." } };
     let plan;
     try {
-      const planOptions = { wpm: command.wpm, slot: command.slot, maxSeconds: cwMaxSeconds };
+      const planOptions = { wpm: command.wpm, slot: command.slot, maxSeconds: cwMaxSeconds, ts480: style === "ts480" };
       plan = planCwSend(radio, command.text, planOptions);
       // The CI-V frame has no transport through rigctld here: Icom models use the Hamlib send_morse baseline.
       if (plan.via === "civ") plan = planCwSend({ ...radio, id: "hamlib-baseline" }, command.text, planOptions);
@@ -970,7 +1018,10 @@ function createRemoteAgent(options = {}) {
     catch (error) { return { status: error.code === "busy" ? 409 : error.code === "blocked" ? 423 : 403, body: { error: error.message } }; }
     try {
       if (plan.via === "hamlib") await keyRadio(ticket, guarded => client.sendMorse(plan.text, guarded));
-      else for (const step of plan.steps) await keyRadio(ticket, guarded => client.sendKeyer(step, guarded));
+      else for (const step of plan.steps) {
+        if (cwStops !== stops) return { status: 409, body: { error: "Envío de CW cancelado." } };
+        await keyRadio(ticket, guarded => client.sendKeyer(step, guarded));
+      }
     } catch (error) {
       await cwHalt();
       if (error.refusal) return error.refusal;
@@ -1342,6 +1393,9 @@ function createRemoteAgent(options = {}) {
     else runStop({ tuner, guarded: false }).then(ok => { if (ok) endEmergency(); });
     unreadable.clear();
     meterOff.clear();
+    qmxPanel?.reset();
+    qmxGuarded = isQmx;
+    firmwareTries = 0;
     rig.firmware = undefined;
     dropPowerW();
     detectCaps().finally(() => schedulePoll(0));
@@ -1510,9 +1564,11 @@ function createRemoteAgent(options = {}) {
       if (!caps.level[name]?.get || meterOff.has(key)) continue;
       const value = await client.getLevel(name, { timeoutMs: meterReadMs });
       if (gen !== meterGen || !rig.ptt || !tx) return;
-      if (value === null) meterOff.add(key);
+      // One refused read must never end the SWR protection of a QMX: it is asked again on the next cycle.
+      if (value === null) { if (!isQmx) meterOff.add(key); }
       else {
         setMeter(key, round3(value));
+        if (key === "swr") swrReadAt = now();
         if (key === "swr" && hamlibRun) hamlibRun.lastSwr = value;
       }
     }
@@ -1773,8 +1829,13 @@ function createRemoteAgent(options = {}) {
       if (cat?.power && (rfpowerW === undefined || pollCount % 8 === 3) && !controlsBusy() && !rig.ptt && !tune && stopping === 0 && !releasing) await readSetPower();
       if (profileCat?.firmware && rig.firmware === undefined && !controlsBusy()) {
         // QRP Labs CAT manual, VN: read the reported firmware identifier once per CAT connection.
-        const reply = await client.sendRaw(profileCat.firmware, { read: true, timeoutMs: 400, abandon: true }).catch(() => null);
-        if (client.connected) rig.firmware = /^VN([0-9]+_[0-9]+_[0-9]+QMX(?:\+)?);?$/.exec(reply || "")?.[1] ?? null;
+        const reply = await client.sendRaw(profileCat.firmware, { read: true, timeoutMs: 400, abandon: true }).catch(error => (error.code === "rejected" ? null : undefined));
+        // A lost answer is asked again on the next polls: the QMX's own transmit timeout depends on it.
+        if (client.connected && (reply !== undefined || ++firmwareTries >= 5)) rig.firmware = /^VN([0-9]+_[0-9]+_[0-9]+QMX(?:\+)?);?$/.exec(reply || "")?.[1] ?? null;
+      }
+      if (isQmx && qmxGuarded && !qmxKeying && qmxIdle() && qmxLib.hasWatchdog(rig.firmware)) {
+        qmxGuarded = false;
+        await client.watchdog(false);
       }
       if (qmxLive() && qmxItems === null && !qmxDiscovering && !controlsBusy() && !rig.ptt && !tune && stopping === 0) discoverQmx();
     } catch (error) {
@@ -1831,7 +1892,7 @@ function createRemoteAgent(options = {}) {
     else if (ownerGuestId && !guests.isActiveId(ownerGuestId)) { accessories.standby("lease"); pttOff("invitado revocado o caducado"); }
     else if (radioRole && ownerLostTx()) { accessories.standby("lease"); pttOff("permiso de TX retirado o frecuencia fuera de banda"); }
     else if (time - txStart >= txLimitMs) pttOff("limite de TX");
-    else if (cat?.meters?.swr && !tune && time - Math.max(txStart, swrReadAt) > SWR_BLIND_MS) {
+    else if ((cat?.meters?.swr || (isQmx && qmxLib.hasWatchdog(rig.firmware))) && !tune && time - Math.max(txStart, swrReadAt) > SWR_BLIND_MS) {
       accessories.standby("swr");
       setNotice("Sin lectura de ROE: transmisión cortada");
       pttOff("sin lectura de ROE");
@@ -2189,6 +2250,12 @@ function createRemoteAgent(options = {}) {
             await startHamlibTune(clientId, ticket);
           }
           break;
+        case "rit":
+        case "clock":
+          if (!isQmx) return { status: 501, body: { error: "La radio no admite esta funcion." } };
+          for (const raw of command.cmd === "rit" ? qmxLib.ritCommands(command.value) : [qmxLib.clockCommand(Date.now())]) await client.sendRaw(raw);
+          qmxPanel.changed();
+          break;
         case "cw": {
           const refused = await startCw(command, ticket);
           if (refused) return refused;
@@ -2217,6 +2284,15 @@ function createRemoteAgent(options = {}) {
             if (outOfBand) return outOfBand;
             txLocation = command.location || null;
             if (cwGuard.active()) await cwHalt();
+            if (isQmx) {
+              qmxKeying = true;
+              if (qmxLib.hasWatchdog(rig.firmware)) { qmxGuarded = true; await client.watchdog(true); }
+              else log("QMX sin límite de transmisión propio: firmware antiguo o sin leer.");
+              // The radio may have been retuned or keyed in person during those commands.
+              if (inPersonTx()) return { status: 409, body: { error: "La radio se está usando en persona." } };
+              const refusedNow = txRefusal();
+              if (refusedNow) return refusedNow;
+            }
             await keyRadio(ticket, guarded => client.setPtt(true, guarded));
             swrTripped = false;
             setRigPtt(true);
@@ -2240,6 +2316,8 @@ function createRemoteAgent(options = {}) {
       // A key-down that failed may still have reached the radio.
       if (ticket) await pttOff("error al transmitir").catch(() => {});
       return { status: 502, body: { error: `rigctld: ${error.message}` } };
+    } finally {
+      if (command.cmd === "ptt" && command.value) qmxKeying = false;
     }
     schedulePoll(50);
     return { status: 200, body: { ok: true, state: snapshot(clientId) } };
@@ -2637,6 +2715,10 @@ function createRemoteAgent(options = {}) {
       }
       const result = await applyCommand(command, clientId, who);
       send(response, result.status, result.body);
+      return;
+    }
+    if (route === "GET /api/qmx") {
+      if (qmxPanel) send(response, 200, await qmxPanel.read()); else send(response, 404, { error: "Esta radio no es una QMX." });
       return;
     }
     if (route === "GET /api/settings") {
@@ -3254,6 +3336,10 @@ function createRemoteAgent(options = {}) {
         }
       } else if (route === "GET /api/settings" || route === "GET /api/settings/value" || route === "POST /api/settings") {
         await settingsCall(route, clientId, permission, body, captured);
+      } else if (route === "GET /api/qmx") {
+        if (permission.listen !== true) forbidden();
+        else if (!qmxPanel) send(captured, 404, { error: "Esta radio no es una QMX." });
+        else send(captured, 200, await qmxPanel.read());
       } else if (route.startsWith("GET") || route === "POST /api/heartbeat") {
         if (!allows(clientId, "listen")) forbidden();
         else if (route === "GET /api/state") send(captured, 200, snapshot(clientId));

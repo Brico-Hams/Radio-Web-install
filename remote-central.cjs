@@ -48,6 +48,7 @@ const { createPreflightStore } = require("./remote-preflight-store.cjs");
 const { opusTone } = require("./remote-preflight-tone.cjs");
 const { BAND_PLAN, bandOf } = require("./remote-ops.cjs");
 const { NATIVE: cwNative } = require("./remote-cw.cjs");
+const { PROFILE: QMX_PROFILE } = require("./remote-qmx.cjs");
 
 // SDRangel Spectrum Server, 36-byte little-endian header followed by Float32 power bins.
 function parseSdrangelSpectrum(bytes, offsetHz = 0) {
@@ -591,7 +592,7 @@ const STREAMS_PER_CLIENT = 4;
 const MAX_STREAMS = 32;
 const CENTRAL_CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const KEYING_COMMANDS = Object.freeze(["ptt", "tune", "cw", "amp"]);
-const PLAIN_COMMANDS = Object.freeze(["freq", "mode", "step", "vfo", "split", "level", "func"]);
+const PLAIN_COMMANDS = Object.freeze(["freq", "mode", "step", "vfo", "split", "level", "func", "rit", "clock"]);
 const NO_PERMISSION = Object.freeze({ listen: false, control: false, transmit: false, bands: [], maxPowerW: null });
 const DEFAULT_RIG_MAX_W = 100;
 const CENTRAL_PORT = 8788;
@@ -701,7 +702,9 @@ function createCentral(options = {}) {
     if (clientId === PREFLIGHT_CLIENT + radioId) return null;
     const status = preflightStatusOf(radioId);
     if (status.state !== "validated" && status.state !== "legacy") return PREFLIGHT_PENDING;
-    if (mode && !status.modes.includes(String(mode).toLowerCase())) return PREFLIGHT_MODE; // FT modes arrive as "FT8"/"FT4"
+    // FT modes arrive as "FT8"/"FT4"; WSPR has no preflight step of its own and needs the FT8 one, the same path.
+    const step = String(mode).toLowerCase();
+    if (mode && !status.modes.includes(step === "wspr" ? "ft8" : step)) return PREFLIGHT_MODE;
     return null;
   }
   try {
@@ -745,6 +748,14 @@ function createCentral(options = {}) {
   const radioScopes = new Map(configured.map(radio => [radio.id, radio.profile ? findRadio(radio.profile)?.scope : null]));
   const rxAudio = new Set(configured.filter(radio => typeof radio.audioInput === "string" && radio.audioInput).map(radio => radio.id));
   const txAudio = new Set(configured.filter(radio => typeof radio.audioOutput === "string" && radio.audioOutput).map(radio => radio.id));
+
+  // A QMX makes FT8 and WSPR tones itself, without a sound card, while it is in its digital mode.
+  const makesTones = radioId => configured.find(radio => radio.id === radioId)?.profile === QMX_PROFILE;
+  function digitalRefusal(radioId, mode) {
+    if (txAudio.has(radioId)) return null;
+    if (!makesTones(radioId) || mode === "FT4") return NO_AUDIO_OUTPUT;
+    return info.get(radioId)?.snapshot?.mode === "PKTUSB" ? null : "Pon la radio en modo DATA para transmitir en digital.";
+  }
 
   let lan;
   try { lan = selectLan((options.interfaces || os.networkInterfaces)(), stored.lanInterface, { allowLoopback: Boolean(options.interfaces) }); } catch (error) { throw new Error(`Red local no válida: ${error.code ?? "LAN"}.`); }
@@ -1245,7 +1256,7 @@ function createCentral(options = {}) {
     return [
       ...(txAudio.has(radioId) ? ["voice"] : []),
       ...(profile && cwNative[profile] && info.get(radioId)?.snapshot?.cw?.enabled === true ? ["cw"] : []),
-      ...(txAudio.has(radioId) ? ["ft8", "ft4"] : [])
+      ...["ft8", "ft4"].filter(mode => (mode === "ft8" && makesTones(radioId)) || digitalRefusal(radioId, mode.toUpperCase()) === null)
     ];
   };
   // Samples of the agent's normalized TX meters (remote-meters.cjs): po in W, swr as a ratio, alc in % of full scale.
@@ -1303,7 +1314,7 @@ function createCentral(options = {}) {
       async identify() {
         const snap = snapshot();
         const profile = configured.find(radio => radio.id === radioId)?.profile ?? null;
-        return { profile, model: snap.caps?.model ?? null, firmware: snap.firmware ?? null, swrMeter: Boolean(findRadio(profile)?.cat?.meters?.swr) };
+        return { profile, model: snap.caps?.model ?? null, firmware: snap.firmware ?? null, swrMeter: makesTones(radioId) || Boolean(findRadio(profile)?.cat?.meters?.swr) };
       },
       async readRx() {
         const snap = snapshot();
@@ -1368,6 +1379,12 @@ function createCentral(options = {}) {
         // The power the radio is set to, read before keying: above the run's limit nothing is keyed.
         const setW = snapshot().levels?.rfpowerW;
         if (Number.isFinite(setW) && onSample({ powerW: setW, swr: null, alc: null }) === false) return { keyed: false, released: true, rxConfirmedMs: 0 };
+        // The QMX only sends CW in CW and makes its tones in DATA. The runner puts the first mode back at the end.
+        const wanted = makesTones(radioId) ? { cw: "CW", ft8: "PKTUSB", ft4: "PKTUSB" }[mode] : null;
+        if (wanted && snapshot().mode !== wanted) {
+          const failed = await cmd({ cmd: "mode", value: wanted }).then(() => null, error => error.message);
+          if (failed || !await waitUntil(() => snapshot().mode === wanted, 3000)) return { keyed: false, released: true, rxConfirmedMs: 0, error: failed ?? `la radio no cambió a ${wanted}` };
+        }
         const live = () => preflightRuns.get(radioId) === runState && !signal?.aborted;
         const permission = permissionOf(clientId, radioId);
         if (mode === "ft8" || mode === "ft4") {
@@ -2138,7 +2155,8 @@ function createCentral(options = {}) {
         const taken = control.holder(radioId)?.clientId === clientId ? { ok: true } : claimFor(clientId, radioId);
         if (!taken.ok) { send(response, 409, { error: TURN_REFUSALS[taken.reason] ?? "Otro operador tiene el control." }); return; }
         const holder = control.holder(radioId);
-        if (!txAudio.has(radioId)) { send(response, 403, { error: NO_AUDIO_OUTPUT }); return; }
+        const digitalError = digitalRefusal(radioId, parsed.mode);
+        if (digitalError) { send(response, 403, { error: digitalError }); return; }
         if (ftxSessions.has(radioId) || transmitting(radioId)) { send(response, 409, { error: "Ya hay una transmisión en curso o pendiente." }); return; }
         if (streamCount(clientId) === 0) { send(response, 409, { error: "Sin conexión de eventos." }); return; }
         const entry = entryOf(request.socket);
@@ -2254,6 +2272,7 @@ function createCentral(options = {}) {
         }
         return;
       }
+      case "GET /api/qmx":
       case "GET /api/settings":
       case "GET /api/settings/value": {
         if (permission?.listen !== true) { forbid(response); return; }
@@ -2444,7 +2463,7 @@ function createCentral(options = {}) {
     const refusal = txRefusalFor(clientId, operatorId, radioId, connectionEntry, false, true);
     const voice = txAudio.has(radioId);
     return refusal === null
-      ? { allowed: true, ...AUDIO_FRAME, voice, ...(voice ? {} : { voiceReason: NO_AUDIO_OUTPUT }) }
+      ? { allowed: true, ...AUDIO_FRAME, voice, digital: voice || makesTones(radioId), ...(voice ? {} : { voiceReason: NO_AUDIO_OUTPUT }) }
       : { allowed: false, ...AUDIO_FRAME, reason: refusal };
   }
 

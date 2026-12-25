@@ -11,6 +11,8 @@
 //    transceiver, E0 = controller), command 17 "Send CW messages" (command table, PDF p.5), up to 30 characters, character
 //    codes and "FF stops sending CW messages" on PDF p.18 (printed p.17). Only the IC-705 guide is in the repo: the other
 //    Icom models are not claimed.
+//  - QMX/QMX+: QRP Labs CAT programming manual 1_04_004, KS (keyer speed, WPM), "KY text" (80-character buffer) and RX (back to
+//    receive at once). Hamlib 4.7.2 has no send_morse for this radio.
 //  - Hamlib baseline: rigctl `b <text>` / `\send_morse`, named in
 //    third_party/ftx1/rigplane-rigplane-core/tests/test_cw_text_rigctld_entry_points.py. Whether a given model implements it
 //    is not sourced, so it is "partial" and the agent must refuse when rigctld answers an error.
@@ -19,6 +21,9 @@
 const FTX1_SLOT = 5;
 const FTX1_MAX = 50;
 const ICOM_MAX = 30;
+const QMX_MAX = 72;
+const TS480_LENGTH = 24; // with "KY TS480" on, every KY carries exactly 24 characters
+const TS480_SIGNS = Object.freeze({ "=": "[", "+": "_" }); // and BT and AR have their own characters
 const ICOM_ADDRESS = Object.freeze({ "icom-ic-705": 0xA4 });
 const CONTROLLER = 0xE0;
 const MAX_SECONDS_DEFAULT = 60;
@@ -67,7 +72,8 @@ function civFrame(address, command, data) {
 
 const NATIVE = Object.freeze({
   "yaesu-ftx-1": "ftx1",
-  "icom-ic-705": "icom705"
+  "icom-ic-705": "icom705",
+  "qrplabs-qmx": "qmx"
 });
 
 // Catalog radios that have a transmitter and go through rigctld (Hamlib baseline). Receivers and non-CW devices have none.
@@ -86,7 +92,7 @@ function cleanText(text, family, limit) {
 
 // Returns { via, steps, stop, family, seconds } or throws CwError("unsourced" | validation).
 // `radio` is the catalog entry (data/remote-station-catalog.json).
-function planCwSend(radio, text, { wpm = 20, maxSeconds = MAX_SECONDS_DEFAULT, slot = FTX1_SLOT } = {}) {
+function planCwSend(radio, text, { wpm = 20, maxSeconds = MAX_SECONDS_DEFAULT, ts480 = false, slot = FTX1_SLOT } = {}) {
   if (!radio) throw new CwError("Radio desconocida.", "unknown-radio");
   if (!Number.isInteger(wpm) || wpm < 5 || wpm > 60) throw new CwError("Velocidad CW no valida (5-60 WPM).", "wpm");
   const cap = Math.min(MAX_SECONDS_CAP, maxSeconds);
@@ -101,6 +107,9 @@ function planCwSend(radio, text, { wpm = 20, maxSeconds = MAX_SECONDS_DEFAULT, s
     const data = [...value].map(char => char.charCodeAt(0));
     const address = ICOM_ADDRESS[radio.id];
     plan = { via: "civ", family, text: value, steps: [hex(civFrame(address, 0x17, data))], stop: [hex(civFrame(address, 0x17, [0xFF]))] };
+  } else if (family === "qmx") {
+    const value = cleanText(text, family, QMX_MAX);
+    plan = { via: "cat", family, text: value, steps: [`KS${String(wpm).padStart(3, "0")};`, ...qmxKeyer(value, ts480)], stop: ["RX;"] };
   } else if (hamlibCapable(radio)) {
     const value = cleanText(text, "hamlib", 0);
     plan = { via: "hamlib", family: "hamlib", text: value, steps: [`b ${value}`], stop: [] };
@@ -110,6 +119,12 @@ function planCwSend(radio, text, { wpm = 20, maxSeconds = MAX_SECONDS_DEFAULT, s
   plan.seconds = Math.round(cwSeconds(plan.text, wpm) * 10) / 10;
   if (plan.seconds > cap) throw new CwError(`El mensaje dura ${plan.seconds} s; el maximo es ${cap} s.`, "too-long");
   return plan;
+}
+
+function qmxKeyer(text, ts480) {
+  if (!ts480) return [`KY ${text};`];
+  const parts = text.replace(/[=+]/g, sign => TS480_SIGNS[sign]).match(new RegExp(`.{1,${TS480_LENGTH}}`, "g"));
+  return parts.map(part => `KY ${part.padEnd(TS480_LENGTH)};`);
 }
 
 // F1-F8 memories: placeholders {CALL} (their call), {MYCALL}, {RST}, {NR}; values must already be valid CW characters.
