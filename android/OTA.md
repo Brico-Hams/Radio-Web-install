@@ -10,11 +10,11 @@ Respaldo (la app lo usa si el principal falla por red): **asset de GitHub Releas
 
 `https://github.com/Brico-Hams/Radio-Web-install/releases/download/radicodex-ota/radicodex-update.json`
 
-La release `radicodex-ota` es una etiqueta fija (no depende de «Latest»): `android.yml` copia allí el `radicodex-update.json` adjunto a cada release `android-v*` (`gh release upload --clobber`). Las releases `android-v*` y `fw-*` nunca se marcan como Latest, para que `releases/latest` siga siendo la release de instaladores locales `v*`.
+La release `radicodex-ota` es una etiqueta fija (no depende de «Latest»): `android-ota.yml` firma el `radicodex-update.json` de cada release `android-v*`, lo sube allí y vuelve a publicar Pages. Las releases `android-v*` y `fw-*` nunca se marcan como Latest, para que `releases/latest` siga siendo la release de instaladores locales `v*`.
 
 Solo el sabor `github` incluye el actualizador; el sabor `fdroid` lo elimina junto con `REQUEST_INSTALL_PACKAGES`. Ver `docs/RELEASE.md`.
 
-Requisito: la release de Android (**no** Latest) debe llevar adjuntos el APK y `radicodex-update.json`. El manifiesto está firmado con Ed25519; la clave pública está embebida en la app (`OtaConfig.PUBLIC_KEY_HEX`, en `Ota.kt`). Mientras esté vacía, el canal queda desactivado y la app dice que no está configurado.
+Requisito: la release de Android (**no** Latest) debe llevar adjunto el APK, y el secreto `RADICODEX_OTA_PRIVATE_KEY` debe existir. El manifiesto está firmado con Ed25519; la clave pública está embebida en la app (`OtaConfig.PUBLIC_KEY_HEX`, en `Ota.kt`). Mientras esté vacía, el canal queda desactivado y la app dice que no está configurado.
 
 ## Generar las claves (una sola vez)
 
@@ -29,6 +29,8 @@ node scripts/ota-manifest.cjs keygen --private D:\secretos\radicodex-ota.pem
 
 ## Pasos de una release
 
+Con la etiqueta `android-v<versionName>` basta: `android.yml` compila, firma y publica el APK, y `android-ota.yml` firma el manifiesto. Para repetir solo el manifiesto, lanza **Android OTA** a mano sobre `main`. Los pasos siguientes son la vía manual.
+
 1. Sube `versionCode` y `versionName` en `android/app/build.gradle.kts`, añade `changelogs/<versionCode>.txt` y los assets `android/app/src/main/assets/changelog-<versionCode>.{es,en,fr,de}.md` (notas dentro de la app y del manifiesto).
 2. Compila y firma con el keystore de producción: `gradlew assembleRelease`.
 3. Genera el manifiesto (clave por fichero o por variable de entorno con el PEM):
@@ -38,7 +40,7 @@ node scripts/ota-manifest.cjs keygen --private D:\secretos\radicodex-ota.pem
    `versionCode`, `versionName` y `minSdk` se leen de `build.gradle.kts` (se pueden forzar con `--version-code`, `--version-name`, `--min-sdk`). `--url` fija la URL del APK; por defecto, `releases/download/android-v<versionName>/<nombre>.apk`. Las notas se toman de los assets `changelog-<código>.<idioma>.md` o de `--notes es=fichero.md`.
    Alternativa: `$env:RADICODEX_OTA_PRIVATE_KEY = Get-Content -Raw ...pem`.
 4. Comprueba: `node scripts/ota-manifest.cjs verify --manifest radicodex-update.json --public-key <hex>`.
-5. Crea la release `android-v<versionName>` en GitHub, adjunta el APK (con el mismo nombre que la URL) y `radicodex-update.json`. Créala con `--latest=false` (el workflow ya lo hace); el job `release-signed` copia el manifiesto a `radicodex-ota`.
+5. Crea la release `android-v<versionName>` en GitHub, adjunta el APK (con el mismo nombre que la URL) y `radicodex-update.json`. Créala con `--latest=false` (el workflow ya lo hace); súbelo también a `radicodex-ota` y vuelve a lanzar Pages.
 
 ## Formato del manifiesto
 

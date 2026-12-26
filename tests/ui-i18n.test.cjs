@@ -152,7 +152,14 @@ test("Android packaging and tag release artifacts match the current versionCode"
   assert.match(workflow, /needs: build/);
   assert.match(workflow, /gh release upload "\$TAG"/);
   assert.match(workflow, /gh release create "\$TAG"[^\n]*--latest=false/);
-  assert.match(workflow, /gh release upload radicodex-ota [^\n]*--clobber/);
+  // Phones stayed on the 1.1.0 manifest until 1.8.1: signing it must be automatic and Pages must serve the signed one.
+  const ota = read(".github/workflows/android-ota.yml");
+  assert.match(ota, /workflows: \["Android"\]/);
+  assert.match(ota, /ota-manifest\.cjs build --apk/);
+  assert.match(ota, /ota-manifest\.cjs verify --manifest/);
+  assert.match(ota, /gh release upload radicodex-ota [^\n]*--clobber/);
+  assert.match(ota, /gh workflow run pages\.yml/);
+  assert.match(read(".github/workflows/pages.yml"), /cp "\$RUNNER_TEMP\/radicodex-update\.json" dist\/radicodex-update\.json/);
   for (const kind of ["debug", "androidTest"]) {
     // The file name carries the real versionName: a fixed old number shipped 1.6.0 as "1.1.0" in v0.10.0.
     const name = new RegExp(`radicodex-${escaped}-${kind}\\.apk`);

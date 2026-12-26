@@ -7,6 +7,10 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
 ## [Unreleased]
 
+### Corregido
+
+- Android: la app no ofrecía ninguna versión posterior a la 1.1.0, porque el aviso de actualización no se firmaba al publicar. Ahora se firma solo en cada versión y la web sirve siempre el último.
+
 ## [0.13.0] - 2026-12-25 (Android 1.8.1)
 
 ### Añadido

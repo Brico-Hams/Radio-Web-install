@@ -1,0 +1,66 @@
+name: Android OTA
+
+# Signs radicodex-update.json for the APK already published in android-v<versionName> (versionName read from main),
+# stores it on the fixed "radicodex-ota" release and redeploys Pages, which serves it as the app's primary channel.
+on:
+  workflow_run:
+    workflows: ["Android"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-ota
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # After a successful Android tag build, or by hand on main.
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'android-v')) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Sign the manifest and check it against the key embedded in the app
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RADICODEX_OTA_PRIVATE_KEY: ${{ secrets.RADICODEX_OTA_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$RADICODEX_OTA_PRIVATE_KEY" ]; then
+            echo "::error title=OTA::RADICODEX_OTA_PRIVATE_KEY is not set: phones will not be offered this version."
+            exit 1
+          fi
+          version="$(sed -nE 's/^ *versionName = "([^"]+)"$/\1/p' android/app/build.gradle.kts)"
+          apk="RadiCodex-$version.apk"
+          mkdir ota
+          gh release download "android-v$version" -R "$GITHUB_REPOSITORY" -p "$apk" -p "$apk.sha256" -D ota
+          (cd ota && sha256sum --check "$apk.sha256")
+          node scripts/ota-manifest.cjs build --apk "ota/$apk" --out ota/radicodex-update.json
+          key="$(sed -nE 's/.*PUBLIC_KEY_HEX = "([0-9a-f]{64})".*/\1/p' android/app/src/main/java/org/bricohams/radio/Ota.kt)"
+          node scripts/ota-manifest.cjs verify --manifest ota/radicodex-update.json --public-key "$key"
+      - name: Publish on the fixed radicodex-ota release and redeploy Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! gh release view radicodex-ota -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create radicodex-ota -R "$GITHUB_REPOSITORY" --target main --latest=false \
+              --title "RadiCodex OTA manifest" \
+              --notes "Fixed channel for the signed radicodex-update.json that the Android app reads. Updated by the Android OTA workflow."
+          fi
+          gh release upload radicodex-ota ota/radicodex-update.json --clobber -R "$GITHUB_REPOSITORY"
+          gh workflow run pages.yml --ref main -R "$GITHUB_REPOSITORY"
