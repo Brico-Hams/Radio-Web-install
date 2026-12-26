@@ -2,18 +2,31 @@ package org.bricohams.radiolink
 
 import android.Manifest
 import android.app.AlertDialog
+import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.ImageDecoder
+import android.graphics.Paint
+import android.graphics.RectF
+import android.hardware.usb.UsbManager
+import android.net.Uri
 import android.os.Build
 import android.text.InputType
+import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.Spinner
 import android.widget.TextView
 import org.bricohams.foxhunt.FoxHuntActivity
 import org.bricohams.radio.BleRt950Transport
 import org.bricohams.radio.LocalizedIOException
 import org.bricohams.radio.ProfileStore
 import org.bricohams.radio.R
+import org.bricohams.radio.SerialRadio
+import org.bricohams.radio.SerialSettings
 import org.bricohams.radio.UiText
 import org.bricohams.radio.errorText
 import java.io.File
@@ -27,6 +40,8 @@ import java.util.Locale
 class FerriteLinkActivity : FerriteScreen() {
     companion object {
         private const val PERMISSION_REQUEST = 96
+        private const val PICTURE_REQUEST = 97
+        private const val USB_PERMISSION = "org.bricohams.radiolink.USB_PERMISSION"
         private const val SCAN_MS = 15_000L
         const val SEND_COOLDOWN_MS = 10_000L
     }
@@ -41,6 +56,12 @@ class FerriteLinkActivity : FerriteScreen() {
     private lateinit var contactList: LinearLayout
     private lateinit var messageList: LinearLayout
     private lateinit var snapshotInfo: TextView
+    private lateinit var slotState: TextView
+    private lateinit var slotMhz: EditText
+    private lateinit var slotMode: Spinner
+    private lateinit var pictureSlot: Spinner
+    private var pictureName = ""
+    @Volatile private var picture: ByteArray? = null
     private var stopScan: (() -> Unit)? = null
     private val found = HashSet<String>()
     @Volatile private var channels: FerriteDownload<RadioRecords.Channel>? = null
@@ -59,6 +80,36 @@ class FerriteLinkActivity : FerriteScreen() {
             devices = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             card.addView(devices)
             button(card, R.string.ferrite_disconnect) { disconnect() }
+        }
+        section(R.string.ferrite_section_control, R.string.ferrite_help_control) { card ->
+            slotState = live(card)
+            note(card, R.string.ferrite_control_slot)
+            val slot = spinner(card, R.string.ferrite_control_slot, listOf("A", "B", "C"))
+            button(card, R.string.ferrite_control_read) { control { readSlot(slot.selectedItemPosition) } }
+            slotMhz = field(card, R.string.ferrite_channel_mhz, "", InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)
+            note(card, R.string.ferrite_control_mode)
+            slotMode = spinner(card, R.string.ferrite_control_mode, FerriteSession.MODES.keys.toList())
+            button(card, R.string.ferrite_control_tune, true) {
+                val hz = slotMhz.text.toString().replace(',', '.').toDoubleOrNull()?.let { Math.round(it * 100_000) * 10 }
+                if (hz == null || hz !in 100_000L..1_300_000_000L) notice.setText(R.string.ferrite_err_channel_input)
+                else { val index = slot.selectedItemPosition; val mode = FerriteSession.MODES[slotMode.selectedItem]; control { tuneSlot(index, hz, mode) } }
+            }
+            val channel = field(card, R.string.ferrite_control_channel, "", InputType.TYPE_CLASS_NUMBER)
+            button(card, R.string.ferrite_control_go) {
+                val number = channel.text.toString().toIntOrNull()
+                if (number == null || number !in 1..FerriteSession.MAX_CHANNEL_SLOTS) notice.setText(R.string.ferrite_err_channel_input)
+                else { val index = slot.selectedItemPosition; control { tuneChannel(index, number - 1) } }
+            }
+        }
+        section(R.string.ferrite_section_sstv, R.string.ferrite_help_sstv) { card ->
+            note(card, R.string.ferrite_sstv_note)
+            button(card, R.string.ferrite_sstv_choose) {
+                @Suppress("DEPRECATION")
+                startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), PICTURE_REQUEST)
+            }
+            note(card, R.string.ferrite_sstv_slot)
+            pictureSlot = spinner(card, R.string.ferrite_sstv_slot, listOf("1", "2"))
+            button(card, R.string.ferrite_sstv_send, true) { sendPicture() }
         }
         section(R.string.ferrite_section_clock, R.string.ferrite_help_clock) { card ->
             note(card, R.string.ferrite_clock_note)
@@ -192,6 +243,98 @@ class FerriteLinkActivity : FerriteScreen() {
         val s = session
         if (s == null || !s.ready) throw LocalizedIOException(UiText(R.string.ferrite_err_not_authorised))
         return s
+    }
+
+    private fun spinner(parent: LinearLayout, label: Int, items: List<String>) = Spinner(this).apply {
+        adapter = ArrayAdapter(this@FerriteLinkActivity, android.R.layout.simple_spinner_dropdown_item, items)
+        contentDescription = getString(label)
+        minimumHeight = org.bricohams.radio.Brand.dp(this@FerriteLinkActivity, 48)
+        parent.addView(this)
+    }
+
+    // Control: frequency, mode and channel. There is no PTT here on purpose.
+
+    private fun control(action: FerriteSession.() -> FerriteSlot) = work {
+        val now = ready().action()
+        runOnUiThread {
+            val mhz = String.format(Locale.ROOT, "%.5f", now.rxHz / 1_000_000.0)
+            val mode = FerriteSession.MODES.entries.firstOrNull { it.value == now.mode }?.key
+            slotMhz.setText(mhz)
+            if (mode != null) slotMode.setSelection(FerriteSession.MODES.keys.indexOf(mode))
+            val place = now.channel?.let { getString(R.string.ferrite_control_on_channel, it + 1) } ?: "VFO"
+            slotState.text = getString(R.string.ferrite_control_state, "ABC"[now.slot].toString(), mhz, mode ?: "?", place)
+            notice.text = ""
+        }
+    }
+
+    // SSTV picture, over the programming cable
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        val uri = data?.data
+        if (requestCode != PICTURE_REQUEST || resultCode != RESULT_OK || uri == null) return
+        picture = null
+        work {
+            val source = try { decodePicture(uri) } catch (e: IOException) { null } ?: throw LocalizedIOException(UiText(R.string.ferrite_sstv_err_picture))
+            val out = Bitmap.createBitmap(FerriteSstv.WIDTH, FerriteSstv.LINES, Bitmap.Config.ARGB_8888)
+            val scale = maxOf(out.width / source.width.toFloat(), out.height / source.height.toFloat())
+            val w = source.width * scale
+            val h = source.height * scale
+            val left = (out.width - w) / 2
+            val top = (out.height - h) / 2
+            Canvas(out).apply { drawColor(android.graphics.Color.BLACK); drawBitmap(source, null, RectF(left, top, left + w, top + h), Paint(Paint.FILTER_BITMAP_FLAG)) }
+            val argb = IntArray(out.width * out.height)
+            out.getPixels(argb, 0, out.width, 0, 0, out.width, out.height)
+            pictureName = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':')?.substringBeforeLast('.') ?: ""
+            picture = FerriteSstv.rgb565(argb)
+            say(getString(R.string.ferrite_sstv_ready))
+        }
+    }
+
+    private fun decodePicture(uri: Uri): Bitmap? {
+        if (Build.VERSION.SDK_INT >= 28) return ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) { decoder, info, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            decoder.setTargetSampleSize(maxOf(1, minOf(info.size.width, info.size.height) / 640))
+        }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        val options = BitmapFactory.Options().apply { inSampleSize = maxOf(1, minOf(bounds.outWidth, bounds.outHeight) / 640) }
+        return contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+    }
+
+    private fun sendPicture() {
+        val pixels = picture ?: run { notice.setText(R.string.ferrite_sstv_first); return }
+        val manager = getSystemService(USB_SERVICE) as UsbManager
+        // The radio's programming cable is a CH340; another adapter could be a CAT/PTT cable.
+        val device = manager.deviceList.values.singleOrNull { it.vendorId == 0x1A86 && SerialRadio.description(it) != null }
+            ?: run { notice.setText(R.string.ferrite_sstv_no_cable); return }
+        if (!manager.hasPermission(device)) {
+            val flags = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
+            manager.requestPermission(device, PendingIntent.getBroadcast(this, 0, Intent(USB_PERMISSION).setPackage(packageName), flags))
+            notice.setText(R.string.ferrite_sstv_permission)
+            return
+        }
+        val slot = pictureSlot.selectedItemPosition
+        val name = pictureName
+        work {
+            say(getString(R.string.ferrite_connecting))
+            val transport = FerriteCableTransport(SerialRadio.open(manager, device, SerialSettings(115200, dtr = false, rts = false)))
+            val link = FerriteSession(transport, 200)
+            transport.session = link
+            try {
+                transport.open()
+                var shown = -1
+                FerriteSstv.upload(link, slot, pixels, name) { done, total ->
+                    val percent = done * 100 / total
+                    if (percent != shown) { shown = percent; say(getString(R.string.ferrite_sstv_progress, percent)) }
+                }
+                say(getString(R.string.ferrite_sstv_done))
+            } finally {
+                link.close()
+            }
+        }
     }
 
     // Clock

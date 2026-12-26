@@ -141,5 +141,6 @@
     }));
   }
   R.mountFerriteBackupUI = mountFerriteBackupUI;
+  R.FerriteBackupUI = { openSerial };
   if (typeof module !== "undefined") module.exports = { openSerial, CABLE_FILTERS, OTHER_ADAPTER_WARNING };
 })(globalThis);

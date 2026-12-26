@@ -3,24 +3,43 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const L = require("../ferrite-link.js");
 
-function makeRadio({ channels = {}, contacts = [], ackWrites = true, corruptReadback = false, failIndex = -1 } = {}) {
-  const state = { clock: { utc: 0, source: 0 }, channels, contacts: contacts.slice(), writes: [] };
+function makeRadio({ channels = {}, contacts = [], ackWrites = true, corruptReadback = false, failIndex = -1, pin = null, now = () => 0 } = {}) {
+  // Follows the firmware (0.9.x): answers carry type | 0x80, and 10 s after the last frame the port is the terminal's until a 0x00.
+  const state = { heard: -Infinity, authorised: !pin, frames: [], slot: { freq: 14552000, mode: 0, channel: 3 }, clock: { utc: 0, source: 0 }, channels, contacts: contacts.slice(), writes: [] };
   let cb = null;
-  const reply = (type, seq, body) => cb(L.encodeFrame(type, seq, Uint8Array.from(body)));
-  const bitmap = idx => {
-    const max = idx.length ? Math.max(...idx) : 0, bytes = new Uint8Array(Math.ceil((max + 1) / 8));
-    for (const i of idx) bytes[i >> 3] |= 1 << (i & 7);
-    return Array.from(bytes);
+  const reply = (type, seq, body) => cb(L.encodeFrame(type | 0x80, seq, Uint8Array.from(body)));
+  const used = (idx, first) => {
+    const count = idx.length ? Math.max(...idx) + 1 : 0, bytes = new Uint8Array(Math.ceil(Math.max(0, Math.min(count - first, 1880)) / 8));
+    for (const i of idx) if (i >= first && i < first + 1880) bytes[(i - first) >> 3] |= 1 << (i & 7);
+    return [0, count & 255, count >> 8, first & 255, first >> 8, ...bytes];
   };
   const transport = {
     onFrame(f) { cb = f; },
     async send(frame) {
+      if (frame[0] === 0) frame = frame.subarray(1);
+      else if (now() - state.heard >= 10000) return; // typed into the terminal: no answer
+      state.heard = now();
       const { type, seq, payload: p } = L.decodeFrame(frame);
+      state.frames.push([type, ...p]);
       const u16 = o => p[o] | (p[o + 1] << 8);
-      if (type === L.OP.HELLO) { const fw = Array.from("Ferrite 0.3", c => c.charCodeAt(0)); reply(type, seq, [0, 3, 0, fw.length, ...fw]); }
+      if (type === L.OP.HELLO) { const fw = Array.from("v0.9.18", c => c.charCodeAt(0)); reply(type, seq, [0, 1, 240, state.authorised ? 1 : 0, fw.length, ...fw, 1, 6, 3, 3, 1, 0, 0, 0]); }
+      else if (type === L.OP.AUTH) { state.authorised = String.fromCharCode(...p) === pin; reply(type, seq, [state.authorised ? 0 : 5]); }
+      else if (!state.authorised) reply(type, seq, [5]);
+      else if (type === L.OP.SLOT || type === L.OP.TUNE) {
+        const s = state.slot;
+        if (type === L.OP.TUNE) s.channel = u16(2);
+        else if (p.length > 1) { // fields in mask order, no spare bytes (else BadArg)
+          let o = 2; const m = p[1];
+          if (m & 32) s.channel = 0xffff;
+          if (m & 1) { s.freq = u16(o) + u16(o + 2) * 65536; o += 4; }
+          if (m & 2) s.mode = p[o++];
+          if (o !== p.length) { reply(type, seq, [3]); return; }
+        }
+        reply(type, seq, [0, p[0], 1, s.channel & 255, s.channel >> 8, s.freq & 255, (s.freq >> 8) & 255, (s.freq >> 16) & 255, s.freq >>> 24, s.mode, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+      }
       else if (type === L.OP.USED) {
-        if (p[0] === L.WHAT.CONTACT) reply(type, seq, [0, state.contacts.length & 255, 0, 0, 0, ...bitmap(state.contacts.map((_, i) => i))]);
-        else reply(type, seq, [0, Object.keys(state.channels).length, 0, 0, 0, ...bitmap(Object.keys(state.channels).map(Number))]);
+        if (p[0] === L.WHAT.CONTACT) reply(type, seq, used(state.contacts.map((_, i) => i), u16(1)));
+        else reply(type, seq, used(Object.keys(state.channels).map(Number), u16(1)));
       } else if (type === L.OP.READ_MANY) {
         const first = u16(1), count = u16(3), out = [];
         const table = p[0] === L.WHAT.CONTACT ? Object.fromEntries(state.contacts.map((c, i) => [i, c])) : state.channels;
@@ -104,7 +123,7 @@ test("client reads channels by pages, verifies writes and reports clock", async 
   const { transport, state } = makeRadio({ channels: { 0: chan("ONE", 145000000), 1: chan("TWO", 146000000), 7: chan("SEVEN", 433000000) } });
   const c = new L.LinkClient(transport);
   const id = await c.hello();
-  assert.deepEqual(id, { protocol: 3, firmware: "Ferrite 0.3" });
+  assert.deepEqual(id, { protocol: 1, authorised: true, firmware: "v0.9.18", model: 1 });
   assert.ok(L.checkProfile(id).ok);
   assert.equal(L.checkProfile({ protocol: 1, firmware: "unknown" }).ok, false);
   const recs = await c.readAll(L.WHAT.CHANNEL);
@@ -142,6 +161,51 @@ test("contacts: upsert by callsign is confirmed by listing; incomplete downloads
   assert.equal(snap.schema, 1);
   assert.equal(snap.capturedUtc, "2026-08-29T10:40:00.000Z");
   assert.match(snap.channels[0].native, /^[0-9a-f]+$/);
+});
+
+test("the PIN is asked for over Bluetooth and nothing else is read before it", async () => {
+  const { transport } = makeRadio({ pin: "4321", channels: { 0: chan("ONE", 145000000) } });
+  const c = new L.LinkClient(transport);
+  assert.equal((await c.hello()).authorised, false);
+  await assert.rejects(c.readAll(L.WHAT.CHANNEL), /falta el PIN/);
+  await assert.rejects(c.authenticate("12a4"), /4 a 6/);
+  await assert.rejects(c.authenticate("1111"), /falta el PIN/);
+  assert.equal((await c.authenticate("4321")).authorised, true);
+  assert.equal((await c.readAll(L.WHAT.CHANNEL)).length, 1);
+});
+
+test("an order after a long pause still reaches the link", async () => {
+  let t = 0;
+  const { transport } = makeRadio({ now: () => t });
+  const c = new L.LinkClient(transport, { now: () => t, timeoutMs: 20 });
+  await c.hello();
+  t = 60000;
+  assert.equal((await c.readSlot(0)).rxHz, 145520000);
+});
+
+test("all 4000 channel positions are listed, in more than one answer", async () => {
+  const { transport, state } = makeRadio({ channels: { 0: chan("A", 145000000), 1900: chan("B", 146000000), 3999: chan("C", 433000000) } });
+  const recs = await new L.LinkClient(transport).readAll(L.WHAT.CHANNEL);
+  assert.deepEqual(recs.map(r => r.index), [0, 1900, 3999]);
+  assert.equal(state.frames.filter(f => f[0] === L.OP.USED).length, 3);
+});
+
+test("control tunes a VFO or a channel, checks the answer and never sends a wrong field", async () => {
+  const { transport, state } = makeRadio();
+  const c = new L.LinkClient(transport);
+  assert.deepEqual([(await c.readSlot(1)).slot, (await c.readSlot(1)).channel], [1, 3]);
+  const s = await c.tuneSlot(0, { rxHz: 433500000, mode: "NFM" });
+  assert.deepEqual([s.rxHz, s.mode, s.channel], [433500000, "NFM", null]);
+  assert.deepEqual(state.frames.at(-1), [0x16, 0, 1 | 2 | 32 | 64, ...[43350000 & 255, (43350000 >> 8) & 255, (43350000 >> 16) & 255, 43350000 >>> 24], 1]);
+  assert.equal((await c.tuneChannel(0, 12)).channel, 12);
+  await assert.rejects(c.tuneSlot(0, { rxHz: 433500005, mode: "FM" }), /rango/);
+  await assert.rejects(c.tuneSlot(0, { rxHz: 433500000, mode: "USB" }), /Modo/);
+});
+
+test("browser timers are called without a receiver", async () => {
+  const real = globalThis.setTimeout; // browsers throw "Illegal invocation" when setTimeout runs as a method of another object
+  globalThis.setTimeout = function (...a) { if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation"); return real(...a); };
+  try { assert.equal((await new L.LinkClient(makeRadio().transport).hello()).protocol, 1); } finally { globalThis.setTimeout = real; }
 });
 
 test("requests time out instead of hanging", async () => {

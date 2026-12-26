@@ -62,7 +62,6 @@
     <string name="ferrite_err_clock_range">Zeit außerhalb des vom Funkgerät akzeptierten Bereichs.</string>
     <string name="ferrite_err_clock_answer">Das Funkgerät lieferte eine ungültige Zeit.</string>
     <string name="ferrite_err_aprs_input">Ungültiges APRS-Ziel oder ungültiger Text.</string>
-    <string name="ferrite_err_no_sat">Dieses Funkgerät meldet keine Satellitenunterstützung.</string>
     <string name="ferrite_err_channel_input">Ungültiger Kanalname oder ungültige Frequenz.</string>
     <string name="ferrite_err_contact_input">Ungültiges Rufzeichen oder ungültiger Name.</string>
 
@@ -78,7 +77,7 @@
     <string name="ferrite_permission_denied">Ohne Bluetooth-Berechtigung kann das Funkgerät nicht gefunden werden.</string>
     <string name="ferrite_section_connect">Verbindung</string>
     <string name="ferrite_help_connect">Sucht das Funkgerät in der Nähe und verbindet. Beim ersten Mal wird die PIN abgefragt.</string>
-    <string name="ferrite_connect_help">Schalte das Funkgerät mit Ferrite ein und tippe auf Suchen.</string>
+    <string name="ferrite_connect_help">Bluetooth am Funkgerät einschalten (MENU 0 9 2 1), KISS ausgeschaltet lassen (MENU 0 5 3) und auf Suchen tippen.</string>
     <string name="ferrite_scan">Funkgerät suchen</string>
     <string name="ferrite_scanning">Suche…</string>
     <string name="ferrite_device">Funkgerät %1$s</string>
@@ -238,4 +237,30 @@
     <string name="rv2_err_status_first">Lies zuerst den Status der Station.</string>
     <string name="rv2_err_freq">Frequenz außerhalb des Bereichs.</string>
         <string name="ferrite_pkg_key_invalid">Ungültiger Schlüssel: 64 Hex-Zeichen eines öffentlichen Ed25519-Schlüssels erforderlich.</string>
+
+    <!-- Radio control and SSTV pictures -->
+    <string name="ferrite_section_control">Funkgerät steuern</string>
+    <string name="ferrite_help_control">Liest und ändert Frequenz, Modus oder Kanal jedes Bands. Es wird nicht gesendet.</string>
+    <string name="ferrite_control_slot">Band</string>
+    <string name="ferrite_control_read">Status lesen</string>
+    <string name="ferrite_control_mode">Modus</string>
+    <string name="ferrite_control_tune">Abstimmen</string>
+    <string name="ferrite_control_channel">Kanalnummer</string>
+    <string name="ferrite_control_go">Zum Kanal</string>
+    <string name="ferrite_control_on_channel">Kanal %1$d</string>
+    <string name="ferrite_control_state">%1$s: %2$s MHz %3$s, %4$s</string>
+    <string name="ferrite_section_sstv">SSTV-Bilder</string>
+    <string name="ferrite_help_sstv">Speichert ein Bild im Funkgerät, das am Gerät selbst per SSTV gesendet wird.</string>
+    <string name="ferrite_sstv_note">Das Programmierkabel über OTG ist nötig: Ferrite nimmt keine Bilder über Bluetooth an. Das Bild wird auf 320 x 256 zugeschnitten und ersetzt das Bild auf diesem Platz.</string>
+    <string name="ferrite_sstv_choose">Bild wählen</string>
+    <string name="ferrite_sstv_slot">Platz</string>
+    <string name="ferrite_sstv_send">Per Kabel senden</string>
+    <string name="ferrite_sstv_ready">Bild bereit.</string>
+    <string name="ferrite_sstv_first">Zuerst ein Bild wählen.</string>
+    <string name="ferrite_sstv_no_cable">Genau ein CH340-Programmierkabel über OTG anschließen.</string>
+    <string name="ferrite_sstv_permission">USB-Berechtigung annehmen und erneut auf Senden tippen.</string>
+    <string name="ferrite_sstv_progress">Bild wird gesendet: %1$d %%. Kabel nicht abziehen.</string>
+    <string name="ferrite_sstv_done">Bild gespeichert und geprüft. Am Funkgerät SSTV öffnen und mit den Pfeilen suchen.</string>
+    <string name="ferrite_sstv_err_slot">Ferrite %1$s hat diesen SSTV-Platz nicht. Nötig ist ein RT-950 Pro mit 0.9.6 (ein Platz) oder 0.9.12 (zwei).</string>
+    <string name="ferrite_sstv_err_picture">Dieses Bild konnte nicht geöffnet werden.</string>
 </resources>

@@ -39,16 +39,17 @@
 
     // ---- Link
     let client = null, channels = [], contacts = [], identity = null;
-    const writable = () => client && identity && L.checkProfile(identity).ok;
+    const writable = () => client && identity && identity.authorised && L.checkProfile(identity).ok;
     function refreshLinkButtons() {
       const on = !!client, w = writable();
-      for (const id of ["fx-read-channels", "fx-read-contacts", "fx-clock-read", "fx-aprs-poll"]) $(id).disabled = !on;
-      for (const id of ["fx-ch-write", "fx-ct-save", "fx-clock-set", "fx-aprs-send"]) $(id).disabled = !w;
+      for (const id of ["fx-read-channels", "fx-read-contacts", "fx-clock-read", "fx-aprs-poll", "fx-ctl-read"]) $(id).disabled = !on || !identity || !identity.authorised;
+      for (const id of ["fx-ch-write", "fx-ct-save", "fx-clock-set", "fx-aprs-send", "fx-ctl-set", "fx-ctl-go"]) $(id).disabled = !w;
+      $("fx-pin-row").hidden = !on || !identity || identity.authorised;
       $("fx-snapshot").disabled = !channels.length;
     }
     async function bleTransport() {
       if (!root.navigator || !root.navigator.bluetooth) throw new Error("Este navegador no ofrece Web Bluetooth.");
-      const dev = await root.navigator.bluetooth.requestDevice({ filters: [{ services: [0xffe0] }] });
+      const dev = await root.navigator.bluetooth.requestDevice({ filters: [{ name: "walkie-talkie" }, { services: [0xffe0] }], optionalServices: [0xffe0] });
       const server = await dev.gatt.connect();
       const ch = await (await server.getPrimaryService(0xffe0)).getCharacteristic(0xffe1);
       const splitter = new L.FrameSplitter();
@@ -61,34 +62,69 @@
       dev.addEventListener("gattserverdisconnected", () => { client = null; set("fx-link-status", "Desconectado."); refreshLinkButtons(); });
       return {
         onFrame(f) { cb = f; },
-        async send(frame) { for (let i = 0; i < frame.length; i += 20) await ch.writeValueWithoutResponse(frame.slice(i, i + 20)); }
+        // the radio's Bluetooth module runs at 9600 baud and drops what comes faster
+        async send(frame) { for (let i = 0; i < frame.length; i += 20) { await ch.writeValueWithoutResponse(frame.slice(i, i + 20)); await new Promise(r => root.setTimeout(r, 25)); } },
+        close() { dev.gatt.disconnect(); }
       };
     }
+    function showIdentity() {
+      const p = L.checkProfile(identity);
+      set("fx-link-status", !identity.authorised ? "Conectado. Escribe el PIN de la radio para continuar."
+        : p.ok ? `Conectado: Ferrite ${identity.firmware} (protocolo ${identity.protocol}).` : `Conectado, pero ${p.reason}`);
+      refreshLinkButtons();
+    }
     $("fx-connect").addEventListener("click", async () => {
+      let transport = null;
       try {
         set("fx-link-status", "Conectando...");
-        client = new L.LinkClient(await bleTransport());
+        identity = null;
+        transport = await bleTransport();
+        client = new L.LinkClient(transport, { timeoutMs: 8000 });
         identity = await client.hello();
-        const p = L.checkProfile(identity);
-        set("fx-link-status", p.ok ? `Conectado: ${identity.firmware} (protocolo ${identity.protocol}). Perfil ${L.PROFILE.id}.` : `Conectado, pero ${p.reason}`);
-      } catch (e) { client = null; fail("fx-link-status", e); }
-      refreshLinkButtons();
+        showIdentity();
+      } catch (e) { client = null; if (transport) transport.close(); fail("fx-link-status", e); refreshLinkButtons(); }
     });
+    $("fx-pin-send").addEventListener("click", async () => {
+      const pin = $("fx-pin").value;
+      $("fx-pin").value = "";
+      try { identity = await client.authenticate(pin); showIdentity(); } catch (e) { fail("fx-link-status", e); }
+    });
+    // ---- Control of the radio's slots (frequency, mode, channel). There is no PTT here on purpose.
+    const slotText = s => `${"ABC"[s.slot]}: ${formatMHz(s.rxHz)} MHz ${s.mode}${s.channel === null ? ", VFO" : ", canal " + (s.channel + 1)}${s.scanning ? ", escaneando" : ""}`;
+    const control = fn => async () => {
+      try {
+        const s = await fn(Number($("fx-ctl-slot").value));
+        $("fx-ctl-mhz").value = formatMHz(s.rxHz);
+        if (s.mode in L.MODES) $("fx-ctl-mode").value = s.mode;
+        set("fx-ctl-status", slotText(s));
+      } catch (e) { fail("fx-ctl-status", e); }
+    };
+    $("fx-ctl-read").addEventListener("click", control(slot => client.readSlot(slot)));
+    $("fx-ctl-set").addEventListener("click", control(slot => {
+      const rxHz = parseMHz($("fx-ctl-mhz").value);
+      if (rxHz === null) throw new Error("Frecuencia no valida.");
+      return client.tuneSlot(slot, { rxHz, mode: $("fx-ctl-mode").value });
+    }));
+    $("fx-ctl-go").addEventListener("click", control(slot => {
+      const text = $("fx-ctl-channel").value.trim();
+      if (!/^\d{1,4}$/.test(text) || Number(text) < 1 || Number(text) > 4000) throw new Error("Numero de canal no valido.");
+      return client.tuneChannel(slot, Number(text) - 1);
+    }));
     function renderChannels() {
       const body = $("fx-channels").tBodies[0];
-      body.replaceChildren(...channels.map(c => { const tr = doc.createElement("tr"); for (const t of [String(c.index), c.name, formatMHz(c.rxHz)]) { const td = doc.createElement("td"); td.textContent = t; tr.append(td); } tr.addEventListener("click", () => { $("fx-ch-index").value = c.index; $("fx-ch-name").value = c.name; $("fx-ch-rx").value = formatMHz(c.rxHz); }); return tr; }));
+      body.replaceChildren(...channels.map(c => { const tr = doc.createElement("tr"); for (const t of [String(c.index + 1), c.name, formatMHz(c.rxHz)]) { const td = doc.createElement("td"); td.textContent = t; tr.append(td); } tr.addEventListener("click", () => { $("fx-ch-index").value = c.index + 1; $("fx-ch-name").value = c.name; $("fx-ch-rx").value = formatMHz(c.rxHz); }); return tr; }));
     }
     $("fx-read-channels").addEventListener("click", async () => {
       try {
         set("fx-link-status", "Leyendo canales...");
-        channels = (await client.readAll(L.WHAT.CHANNEL)).map(r => L.decodeChannel(r.index, r.raw));
+        channels = (await client.readAll(L.WHAT.CHANNEL, { onProgress: (d, t) => set("fx-link-status", `Leyendo canales: ${d} de ${t}...`) })).map(r => L.decodeChannel(r.index, r.raw));
         renderChannels(); set("fx-link-status", `${channels.length} canales leidos.`);
       } catch (e) { fail("fx-link-status", e); }
       refreshLinkButtons();
     });
     $("fx-ch-write").addEventListener("click", async () => {
       try {
-        const index = Number($("fx-ch-index").value), old = channels.find(c => c.index === index);
+        const index = Number($("fx-ch-index").value) - 1, old = channels.find(c => c.index === index);
         if (!old) throw new Error("Lee y elige un canal existente.");
         const rxHz = parseMHz($("fx-ch-rx").value);
         if (rxHz === null) throw new Error("Frecuencia no valida.");
@@ -173,8 +209,9 @@
     });
     $("fx-aprs-poll").addEventListener("click", async () => {
       try {
-        const data = await client.ok(L.OP.MSGS, new Uint8Array(0));
-        for (const r of A.parseTray(data)) if (!r.incoming) book.applyRadioState(r.who, r.text, Object.keys(A.RADIO_STATE).find(k => A.RADIO_STATE[k] === r.state));
+        const data = await client.ok(L.OP.MSGS, Uint8Array.of(0, 0));
+        for (const r of A.parseTray(data.subarray(2))) // the first two bytes are the count
+          if (!r.incoming) book.applyRadioState(r.who, r.text, Object.keys(A.RADIO_STATE).find(k => A.RADIO_STATE[k] === r.state));
         await book.pump(sender);
       } catch (e) { fail("fx-aprs-preview", e); }
       renderChat();
@@ -258,6 +295,7 @@
     }
     refreshLinkButtons();
     if (R.mountFerriteBackupUI) R.mountFerriteBackupUI();
+    if (R.mountFerriteSstv) R.mountFerriteSstv();
   }
   R.mountFerriteUI = mountFerriteUI;
 })(globalThis);

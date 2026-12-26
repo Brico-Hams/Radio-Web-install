@@ -25,6 +25,7 @@
   <script src="ferrite-backup.js" defer></script>
   <script src="rt950-firmware-id.js" defer></script>
   <script src="ferrite-backup-ui.js" defer></script>
+  <script src="ferrite-sstv.js" defer></script>
   <script src="ferrite-ui.js" defer></script>
   <script src="app.js" defer></script>
 </head>
@@ -42,12 +43,15 @@
     <section class="panel" id="fx-link">
       <h2>Enlace Bluetooth y perfil</h2>
       <p id="fx-link-status" role="status">Sin conexion.</p>
+      <p class="muted">En la radio, activa Bluetooth (MENU 0 9 2 1) y deja KISS apagado (MENU 0 5 3). Usa Chrome o Edge.</p>
+      <p id="fx-pin-row" hidden><label>PIN de la radio <input id="fx-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label>
+        <button class="button" id="fx-pin-send" type="button">Enviar PIN</button></p>
       <p><button class="button" id="fx-connect" type="button">Conectar por Bluetooth</button>
         <button class="button secondary" id="fx-read-channels" type="button" disabled>Leer canales</button>
         <button class="button secondary" id="fx-read-contacts" type="button" disabled>Leer contactos</button>
         <button class="button secondary" id="fx-snapshot" type="button" disabled>Exportar copia (JSON)</button></p>
       <table class="table" id="fx-channels"><caption>Canales leidos</caption><thead><tr><th>N.</th><th>Nombre</th><th>RX (MHz)</th></tr></thead><tbody></tbody></table>
-      <p><label>Canal <input id="fx-ch-index" type="number" min="0" max="3999" inputmode="numeric"></label>
+      <p><label>Canal <input id="fx-ch-index" type="number" min="1" max="4000" inputmode="numeric"></label>
         <label>Nombre <input id="fx-ch-name" maxlength="16" autocomplete="off"></label>
         <label>RX (MHz) <input id="fx-ch-rx" inputmode="decimal" autocomplete="off"></label>
         <button class="button" id="fx-ch-write" type="button" disabled>Escribir y verificar canal</button></p>
@@ -58,6 +62,30 @@
       <p id="fx-clock-status" role="status">Hora del radio: sin leer.</p>
       <p><button class="button secondary" id="fx-clock-read" type="button" disabled>Leer hora</button>
         <button class="button" id="fx-clock-set" type="button" disabled>Poner hora UTC del equipo</button></p>
+    </section>
+
+    <section class="panel" id="fx-control">
+      <h2>Control de la radio</h2>
+      <p id="fx-ctl-status" role="status">Sin leer.</p>
+      <p><label>Banda <select id="fx-ctl-slot"><option value="0">A</option><option value="1">B</option><option value="2">C</option></select></label>
+        <button class="button secondary" id="fx-ctl-read" type="button" disabled>Leer estado</button></p>
+      <p><label>Frecuencia (MHz) <input id="fx-ctl-mhz" inputmode="decimal" autocomplete="off"></label>
+        <label>Modo <select id="fx-ctl-mode"><option>FM</option><option>NFM</option><option>AM</option><option>NAM</option><option>WFM</option></select></label>
+        <button class="button" id="fx-ctl-set" type="button" disabled>Sintonizar</button></p>
+      <p><label>Numero de canal <input id="fx-ctl-channel" type="number" min="1" max="4000" inputmode="numeric"></label>
+        <button class="button" id="fx-ctl-go" type="button" disabled>Ir al canal</button></p>
+    </section>
+
+    <section class="panel" id="fx-sstv">
+      <h2>Imagenes SSTV</h2>
+      <p>Guarda una imagen en la radio para enviarla por SSTV. Hace falta el cable de programacion: Ferrite no admite imagenes por Bluetooth. La imagen se recorta a 320 x 256.</p>
+      <p><label>Imagen <input id="fx-sstv-file" type="file" accept="image/*"></label>
+        <label>Hueco <select id="fx-sstv-slot"><option value="0">1</option><option value="1">2</option></select></label>
+        <button class="button" id="fx-sstv-send" type="button" disabled>Enviar por cable</button></p>
+      <p><canvas id="fx-sstv-canvas" width="320" height="256" role="img" aria-label="Vista previa de la imagen SSTV"></canvas></p>
+      <p><progress id="fx-sstv-progress" value="0" max="1"></progress></p>
+      <p id="fx-sstv-status" role="status">Elige una imagen.</p>
+      <p class="muted">Sustituye la imagen que hubiera en ese hueco. No se transmite nada: el envio por radio se hace desde la propia radio.</p>
     </section>
 
     <section class="panel" id="fx-backup">

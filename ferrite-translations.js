@@ -83,7 +83,30 @@
     ["Usar otro adaptador (no CH340)", "Use another adapter (not CH340)", "Utiliser un autre adaptateur (pas CH340)", "Anderen Adapter verwenden (nicht CH340)"],
     ["Aviso: un cable CAT/PTT puede activar el transmisor al abrir el puerto. Usa solo el cable de programacion.", "Warning: a CAT/PTT cable can key the transmitter when the port opens. Use only the programming cable.", "Attention : un câble CAT/PTT peut activer l'émetteur à l'ouverture du port. Utilisez uniquement le câble de programmation.", "Warnung: Ein CAT/PTT-Kabel kann beim Öffnen des Ports den Sender tasten. Nur das Programmierkabel verwenden."],
     ["Copia (.fbin) de esta radio", "Backup (.fbin) of this radio", "Sauvegarde (.fbin) de cette radio", "Sicherung (.fbin) dieses Geräts"],
-    ["Confirmacion TX: escribe HABILITAR TRANSMISION", "TX confirmation: type HABILITAR TRANSMISION", "Confirmation TX : saisir HABILITAR TRANSMISION", "TX-Bestätigung: HABILITAR TRANSMISION eingeben"]
+    ["Confirmacion TX: escribe HABILITAR TRANSMISION", "TX confirmation: type HABILITAR TRANSMISION", "Confirmation TX : saisir HABILITAR TRANSMISION", "TX-Bestätigung: HABILITAR TRANSMISION eingeben"],
+    ["En la radio, activa Bluetooth (MENU 0 9 2 1) y deja KISS apagado (MENU 0 5 3). Usa Chrome o Edge.", "On the radio, turn Bluetooth on (MENU 0 9 2 1) and leave KISS off (MENU 0 5 3). Use Chrome or Edge.", "Sur la radio, activez le Bluetooth (MENU 0 9 2 1) et laissez KISS désactivé (MENU 0 5 3). Utilisez Chrome ou Edge.", "Am Funkgerät Bluetooth einschalten (MENU 0 9 2 1) und KISS ausgeschaltet lassen (MENU 0 5 3). Chrome oder Edge verwenden."],
+    ["PIN de la radio", "Radio PIN", "PIN de la radio", "PIN des Funkgeräts"],
+    ["Enviar PIN", "Send PIN", "Envoyer le PIN", "PIN senden"],
+    ["Conectado. Escribe el PIN de la radio para continuar.", "Connected. Enter the radio PIN to continue.", "Connecté. Saisissez le PIN de la radio pour continuer.", "Verbunden. Zum Fortfahren die PIN des Funkgeräts eingeben."],
+    ["Control de la radio", "Radio control", "Contrôle de la radio", "Funkgerät steuern"],
+    ["Sin leer.", "Not read.", "Non lu.", "Nicht gelesen."],
+    ["Banda", "Band", "Bande", "Band"],
+    ["Leer estado", "Read status", "Lire l'état", "Status lesen"],
+    ["Frecuencia (MHz)", "Frequency (MHz)", "Fréquence (MHz)", "Frequenz (MHz)"],
+    ["Modo", "Mode", "Mode", "Modus"],
+    ["Sintonizar", "Tune", "Syntoniser", "Abstimmen"],
+    ["Numero de canal", "Channel number", "Numéro de canal", "Kanalnummer"],
+    ["Ir al canal", "Go to channel", "Aller au canal", "Zum Kanal"],
+    ["Imagenes SSTV", "SSTV pictures", "Images SSTV", "SSTV-Bilder"],
+    ["Guarda una imagen en la radio para enviarla por SSTV. Hace falta el cable de programacion: Ferrite no admite imagenes por Bluetooth. La imagen se recorta a 320 x 256.", "Stores a picture in the radio to send by SSTV. The programming cable is needed: Ferrite does not take pictures over Bluetooth. The picture is cropped to 320 x 256.", "Enregistre une image dans la radio pour l'envoyer en SSTV. Le câble de programmation est nécessaire : Ferrite n'accepte pas d'images par Bluetooth. L'image est recadrée en 320 x 256.", "Speichert ein Bild im Funkgerät für den SSTV-Versand. Das Programmierkabel ist nötig: Ferrite nimmt keine Bilder über Bluetooth an. Das Bild wird auf 320 x 256 zugeschnitten."],
+    ["Imagen", "Picture", "Image", "Bild"],
+    ["Hueco", "Slot", "Emplacement", "Platz"],
+    ["Enviar por cable", "Send over the cable", "Envoyer par le câble", "Per Kabel senden"],
+    ["Elige una imagen.", "Choose a picture.", "Choisissez une image.", "Bild wählen."],
+    ["Imagen lista.", "Picture ready.", "Image prête.", "Bild bereit."],
+    ["Enviando la imagen. No quites el cable...", "Sending the picture. Do not unplug the cable...", "Envoi de l'image. Ne débranchez pas le câble...", "Bild wird gesendet. Kabel nicht abziehen..."],
+    ["Imagen guardada y comprobada. En la radio, abre SSTV y buscala con las flechas.", "Picture stored and checked. On the radio, open SSTV and find it with the arrows.", "Image enregistrée et vérifiée. Sur la radio, ouvrez SSTV et cherchez-la avec les flèches.", "Bild gespeichert und geprüft. Am Funkgerät SSTV öffnen und mit den Pfeilen suchen."],
+    ["Sustituye la imagen que hubiera en ese hueco. No se transmite nada: el envio por radio se hace desde la propia radio.", "Replaces the picture that slot held. Nothing is transmitted: sending over the air is done on the radio itself.", "Remplace l'image que contenait cet emplacement. Rien n'est émis : l'envoi se fait depuis la radio elle-même.", "Ersetzt das Bild auf diesem Platz. Es wird nichts gesendet: Der Versand erfolgt am Funkgerät selbst."]
   ];
   const target = root.BricohamsUITranslations = root.BricohamsUITranslations || [];
   const known = new Set(target.map(e => e[0]));

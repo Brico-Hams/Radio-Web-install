@@ -4,9 +4,17 @@
   // firmware. Written from the documented protocol (FERRITE_CONTRACT.md); transport-agnostic (BLE or a test simulator).
   const R = root.RadioWorkspace = root.RadioWorkspace || {};
 
-  const OP = Object.freeze({ HELLO: 0x01, AUTH: 0x04, USED: 0x15, READ_MANY: 0x17, WRITE_MANY: 0x18, MSGS: 0x53, MSG_SEND: 0x54, CLOCK: 0x63 });
+  const OP = Object.freeze({ HELLO: 0x01, AUTH: 0x04, USED: 0x15, READ_MANY: 0x17, WRITE_MANY: 0x18, SLOT: 0x16, TUNE: 0x35, MSGS: 0x53, MSG_SEND: 0x54, CLOCK: 0x63 });
   const WHAT = Object.freeze({ CHANNEL: 2, CONTACT: 6, SATELLITE: 12, SAT_INFO: 13 });
   const MAX_PAYLOAD = 240;
+  const ANSWER = 0x80; // the radio answers with the request's type and this bit
+  // After 10 s without a frame the radio gives the port back to its terminal and the next frame is lost, unless a 0x00 comes first.
+  const SYNC_QUIET_MS = 5000;
+  const STATUS = Object.freeze(["ok", "trama erronea", "tipo desconocido", "argumento erroneo", "rechazado", "falta el PIN de la radio", "pendiente", "ocupado", "no encontrado", "no valido", "cancelado en la radio"]);
+  const BUSY = 7, INVALID = 9;
+  // SLOT mask: the fields that follow, in bit order. VFO and ACTIVE carry no bytes.
+  const SLOT = Object.freeze({ FREQ: 1, MODE: 2, POWER: 4, RX_TONE: 8, TX_TONE: 16, VFO: 32, ACTIVE: 64, OFFSET: 128 });
+  const MODES = Object.freeze({ FM: 0, NFM: 1, AM: 2, WFM: 6, NAM: 7 });
   const CLOCK_MIN = 1577836800, CLOCK_MAX = 4102444800;
   const CONTACT_LEN = 23;
   const PROFILE = Object.freeze({
@@ -98,6 +106,22 @@
     return { next: u16(data, 0), records };
   }
 
+  /** HELLO after the status: protocol, max payload, authorised, version text, build, caps, own/found layout, lists generation (4),
+   *  then the model only when it is not the RT-950 Pro (or it is a flavoured build). */
+  function parseHello(d) {
+    if (d.length < 4 || d.length < 4 + d[3]) throw new LinkError("bad_hello", "Respuesta HELLO incompleta.");
+    if (d[0] !== 1 && d[0] !== 3) throw new LinkError("bad_protocol", `Protocolo Ferrite ${d[0]} no compatible.`);
+    const n = d[3], fw = String.fromCharCode(...d.subarray(4, 4 + n));
+    return { protocol: d[0], authorised: d[2] !== 0, firmware: /^[\x20-\x7e]+$/.test(fw) ? fw : "unknown", model: d[12 + n] ?? 1 };
+  }
+  function parseSlot(d) {
+    if (d.length < 19) throw new LinkError("short_slot", "Respuesta SLOT incompleta.");
+    const offset = u32(d, 14) | 0, split = (d[18] & 1) !== 0, channel = u16(d, 2);
+    return { slot: d[0], active: d[1] !== 0, channel: channel === 0xffff ? null : channel, rxHz: u32(d, 4) * 10,
+      mode: Object.keys(MODES).find(k => MODES[k] === d[8]) || String(d[8]), power: d[9], txHz: split ? offset * 10 : (u32(d, 4) + offset) * 10,
+      split, aprs: (d[18] & 2) !== 0, scanning: (d[18] & 4) !== 0 };
+  }
+
   // ---- Records
   const CALL_RE = /^[A-Z0-9-]{3,9}$/;
   const asciiPrintable = s => /^[\x20-\x7e]*$/.test(s);
@@ -144,46 +168,88 @@
 
   // ---- Client over an injectable transport: transport.send(frameBytes) and transport.onFrame(cb)
   class LinkClient {
-    constructor(transport, { timeoutMs = 5000, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
+    constructor(transport, { timeoutMs = 5000, setTimer = (f, ms) => setTimeout(f, ms), clearTimer = t => clearTimeout(t), now = Date.now, busyMs = 150 } = {}) {
+      this.now = now; this.sentAt = -Infinity; this.tail = Promise.resolve(); this.busyMs = busyMs;
       this.t = transport; this.seq = 0; this.pending = new Map(); this.timeoutMs = timeoutMs;
       this.setTimer = setTimer; this.clearTimer = clearTimer; this.identity = null;
       transport.onFrame(frame => {
         let f; try { f = decodeFrame(frame); } catch { return; }
         const p = this.pending.get(f.seq);
-        if (p && p.type === f.type) { this.pending.delete(f.seq); this.clearTimer(p.timer); p.resolve(f.payload); }
+        if (p && f.type === (p.type | ANSWER)) { this.pending.delete(f.seq); this.clearTimer(p.timer); p.resolve(f.payload); }
       });
     }
+    /** One exchange at a time: the radio holds a single request per port. */
     request(type, payload) {
+      const run = this.tail.then(() => this.exchange(type, payload));
+      this.tail = run.catch(() => {});
+      return run;
+    }
+    exchange(type, payload) {
+      const quiet = this.now() - this.sentAt >= SYNC_QUIET_MS;
+      this.sentAt = this.now();
       const seq = this.seq = (this.seq + 1) & 255;
       return new Promise((resolve, reject) => {
-        const timer = this.setTimer(() => { this.pending.delete(seq); reject(new LinkError("timeout", "Sin respuesta del radio.")); }, this.timeoutMs);
+        const timer = this.setTimer(() => { this.pending.delete(seq); this.sentAt = -Infinity; reject(new LinkError("timeout", "Sin respuesta del radio.")); }, this.timeoutMs);
         this.pending.set(seq, { type, resolve, timer });
-        Promise.resolve(this.t.send(encodeFrame(type, seq, payload))).catch(e => { this.pending.delete(seq); this.clearTimer(timer); reject(e); });
+        const frame = encodeFrame(type, seq, payload);
+        Promise.resolve().then(() => this.t.send(quiet ? Uint8Array.from([0, ...frame]) : frame)).catch(e => { this.pending.delete(seq); this.clearTimer(timer); reject(e); });
       });
     }
     async ok(type, payload) {
-      const r = await this.request(type, payload);
-      if (r.length < 1 || r[0] !== 0) throw new LinkError("radio_error", "El radio devolvio error " + (r[0] ?? "?") + ".");
-      return r.subarray(1);
+      for (let tries = 0; ; tries++) {
+        const r = await this.request(type, payload);
+        if (r[0] === 0) return r.subarray(1);
+        // busy: nothing was applied, ask again; for the PIN it means locked out, never insist
+        if (r[0] === BUSY && type !== OP.AUTH && tries < 20) { await new Promise(res => this.setTimer(res, this.busyMs)); continue; }
+        const why = r[0] === INVALID ? String.fromCharCode(...r.subarray(1)).replace(/[^\x20-\x7e]/g, "") : "";
+        throw new LinkError("radio_error", `La radio respondio: ${STATUS[r[0]] || "error " + (r[0] ?? "?")}${why ? " (" + why + ")" : ""}.`);
+      }
     }
     async hello() {
-      const d = await this.ok(OP.HELLO, Uint8Array.from([3, 0, 0, 0, 0, 0, 0, 0, ...Array.from("BricoHamsRadioLink", c => c.charCodeAt(0))]));
-      const len = d[2] ?? 0;
-      const fw = d.length >= 3 + len && len > 0 ? String.fromCharCode(...d.subarray(3, 3 + len)) : "";
-      this.identity = { protocol: d[0] ?? 0, firmware: /^[\x20-\x7e]+$/.test(fw) ? fw : "unknown" };
+      this.identity = parseHello(await this.ok(OP.HELLO, Uint8Array.from([1, 0, 0, 0, 0, 0, 0, 0, 0, ...Array.from("BricoHamsRadioLink", c => c.charCodeAt(0))])));
       return this.identity;
     }
-    async readAll(what, { pageSize = 5, maxRecords = 4000 } = {}) {
-      const used = parseUsed(await this.ok(OP.USED, usedPayload(what, 0)));
+    /** The radio's own PIN (Bluetooth only); sent once, never stored. */
+    async authenticate(pin) {
+      if (!/^\d{4,6}$/.test(pin)) throw new LinkError("bad_pin", "El PIN tiene de 4 a 6 cifras.");
+      await this.ok(OP.AUTH, Uint8Array.from(pin, c => c.charCodeAt(0)));
+      return this.hello();
+    }
+    async readSlot(slot) { return parseSlot(await this.ok(OP.SLOT, Uint8Array.of(slot))); }
+    /** Tunes a slot's VFO and checks what the radio says it has now. Never keys the transmitter. */
+    async tuneSlot(slot, { rxHz, mode }) {
+      if (!Number.isInteger(rxHz) || rxHz % 10 !== 0 || rxHz < PROFILE.frequencyRangeHz[0] || rxHz > PROFILE.frequencyRangeHz[1]) throw new LinkError("bad_freq", "Frecuencia fuera de rango (0,1-1300 MHz, pasos de 10 Hz).");
+      if (!(mode in MODES)) throw new LinkError("bad_mode", "Modo no valido.");
+      const v = rxHz / 10;
+      const s = parseSlot(await this.ok(OP.SLOT, Uint8Array.from([slot, SLOT.FREQ | SLOT.MODE | SLOT.VFO | SLOT.ACTIVE, ...p16(v & 0xffff), ...p16(v >>> 16), MODES[mode]])));
+      if (s.slot !== slot || s.rxHz !== rxHz || s.mode !== mode) throw new LinkError("verify_failed", "La radio no quedo en la frecuencia o el modo pedidos.");
+      return s;
+    }
+    /** Puts a slot on a stored channel (0-based). */
+    async tuneChannel(slot, index) {
+      await this.ok(OP.SLOT, Uint8Array.of(slot, SLOT.ACTIVE));
+      const s = parseSlot(await this.ok(OP.TUNE, Uint8Array.from([slot, 1, ...p16(index)])));
+      if (s.channel !== index) throw new LinkError("verify_failed", "La radio no quedo en el canal pedido.");
+      return s;
+    }
+    async readAll(what, { pageSize = 5, maxRecords = 4000, onProgress = () => {} } = {}) {
+      const used = { used: [] };
+      for (let start = 0, count = 1; start < count;) { // 4000 channels take three answers
+        const u = parseUsed(await this.ok(OP.USED, usedPayload(what, start)));
+        if (u.start !== start || (u.span === 0 && u.count > start)) throw new LinkError("short_used", "Respuesta USED incoherente.");
+        used.used.push(...u.used); count = u.count; start += u.span;
+        if (!count) break;
+      }
       const records = [];
       for (let i = 0; i < used.used.length && records.length <= maxRecords;) {
         const first = used.used[i];
+        onProgress(records.length, used.used.length);
         const page = parseReadMany(await this.ok(OP.READ_MANY, readManyPayload(what, first, pageSize)));
         if (!page.records.length) throw new LinkError("incomplete", "Descarga incompleta: pagina vacia en " + first + ".");
         for (const r of page.records) if (used.used.includes(r.index)) records.push(r);
         while (i < used.used.length && used.used[i] < Math.max(page.next, first + 1)) i++;
       }
-      const expected = what === WHAT.CONTACT ? used.count : used.used.length;
+      const expected = used.used.length;
       if (records.length !== expected) throw new LinkError("incomplete", `Descarga incompleta: ${records.length}/${expected}. No se presenta como completa.`);
       return records;
     }
@@ -233,7 +299,7 @@
 
   /** Writes stay blocked unless the connected radio identifies as the Ferrite RT-950 profile. */
   function checkProfile(identity) {
-    if (!identity || identity.protocol < 1 || !/^Ferrite/i.test(identity.firmware || "")) return { ok: false, reason: "Identidad del firmware incierta: escritura bloqueada." };
+    if (!identity || identity.protocol < 1 || identity.model !== 1 || !/^(Ferrite |v)\d+\.\d+/i.test(identity.firmware || "")) return { ok: false, reason: "Identidad del firmware incierta: escritura bloqueada." };
     return { ok: true, profile: PROFILE };
   }
 
@@ -246,7 +312,7 @@
     };
   }
 
-  const api = { OP, WHAT, PROFILE, MAX_PAYLOAD, LinkError, crc16, cobsEncode, cobsDecode, encodeFrame, decodeFrame, FrameSplitter, usedPayload,
+  const api = { OP, WHAT, MODES, SLOT, ANSWER, PROFILE, parseHello, parseSlot, MAX_PAYLOAD, LinkError, crc16, cobsEncode, cobsDecode, encodeFrame, decodeFrame, FrameSplitter, usedPayload,
     readManyPayload, writeManyPayload, parseUsed, parseReadMany, encodeContact, decodeContact, decodeChannel, editChannel, LinkClient,
     checkProfile, exportSnapshot };
   Object.assign(R, { FerriteLink: api });

@@ -7,8 +7,13 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
 ## [Unreleased]
 
+### Añadido
+
+- Ferrite (RT-950 Pro): enviar imágenes SSTV a la radio por el cable de programación, y controlar frecuencia, modo y canal por Bluetooth, en la web y en Android. Sin probar todavía en una radio.
+
 ### Corregido
 
+- Ferrite por Bluetooth: la web no llegaba a conectar porque descartaba todas las respuestas; Android perdía las órdenes tras 10 segundos de pausa y enviaba mal las de control. La web numera los canales desde 1, como la radio.
 - Android: la app no ofrecía ninguna versión posterior a la 1.1.0, porque el aviso de actualización no se firmaba al publicar. Ahora se firma solo en cada versión y la web sirve siempre el último.
 
 ## [0.13.0] - 2026-12-25 (Android 1.8.1)

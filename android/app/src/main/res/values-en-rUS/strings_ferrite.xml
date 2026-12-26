@@ -62,7 +62,6 @@
     <string name="ferrite_err_clock_range">Time outside the range the radio accepts.</string>
     <string name="ferrite_err_clock_answer">The radio returned an invalid time.</string>
     <string name="ferrite_err_aprs_input">Invalid APRS destination or text.</string>
-    <string name="ferrite_err_no_sat">This radio does not announce satellite support.</string>
     <string name="ferrite_err_channel_input">Invalid channel name or frequency.</string>
     <string name="ferrite_err_contact_input">Invalid contact callsign or name.</string>
 
@@ -78,7 +77,7 @@
     <string name="ferrite_permission_denied">Without Bluetooth permission the radio cannot be found.</string>
     <string name="ferrite_section_connect">Connection</string>
     <string name="ferrite_help_connect">Scan for the nearby radio and connect. The first time it asks for the PIN.</string>
-    <string name="ferrite_connect_help">Switch on the radio with Ferrite and tap Scan.</string>
+    <string name="ferrite_connect_help">Turn Bluetooth on in the radio (MENU 0 9 2 1), leave KISS off (MENU 0 5 3) and tap Scan.</string>
     <string name="ferrite_scan">Scan for radio</string>
     <string name="ferrite_scanning">Scanning…</string>
     <string name="ferrite_device">Radio %1$s</string>
@@ -238,4 +237,30 @@
     <string name="rv2_err_status_first">Read the station status first.</string>
     <string name="rv2_err_freq">Frequency out of range.</string>
         <string name="ferrite_pkg_key_invalid">Invalid key: it must be 64 hex characters of an Ed25519 public key.</string>
+
+    <!-- Radio control and SSTV pictures -->
+    <string name="ferrite_section_control">Radio control</string>
+    <string name="ferrite_help_control">Reads and changes the frequency, mode or channel of each radio band. It does not transmit.</string>
+    <string name="ferrite_control_slot">Band</string>
+    <string name="ferrite_control_read">Read status</string>
+    <string name="ferrite_control_mode">Mode</string>
+    <string name="ferrite_control_tune">Tune</string>
+    <string name="ferrite_control_channel">Channel number</string>
+    <string name="ferrite_control_go">Go to channel</string>
+    <string name="ferrite_control_on_channel">channel %1$d</string>
+    <string name="ferrite_control_state">%1$s: %2$s MHz %3$s, %4$s</string>
+    <string name="ferrite_section_sstv">SSTV pictures</string>
+    <string name="ferrite_help_sstv">Stores a picture in the radio, to send by SSTV from the radio itself.</string>
+    <string name="ferrite_sstv_note">The programming cable over OTG is needed: Ferrite does not take pictures over Bluetooth. The picture is cropped to 320 x 256 and replaces the one in that slot.</string>
+    <string name="ferrite_sstv_choose">Choose picture</string>
+    <string name="ferrite_sstv_slot">Slot</string>
+    <string name="ferrite_sstv_send">Send over the cable</string>
+    <string name="ferrite_sstv_ready">Picture ready.</string>
+    <string name="ferrite_sstv_first">Choose a picture first.</string>
+    <string name="ferrite_sstv_no_cable">Connect a single CH340 programming cable over OTG.</string>
+    <string name="ferrite_sstv_permission">Accept the USB permission and tap Send again.</string>
+    <string name="ferrite_sstv_progress">Sending the picture: %1$d %%. Do not unplug the cable.</string>
+    <string name="ferrite_sstv_done">Picture stored and checked. On the radio, open SSTV and find it with the arrows.</string>
+    <string name="ferrite_sstv_err_slot">Ferrite %1$s does not have that SSTV slot. An RT-950 Pro with 0.9.6 (one slot) or 0.9.12 (two) is needed.</string>
+    <string name="ferrite_sstv_err_picture">That picture could not be opened.</string>
 </resources>

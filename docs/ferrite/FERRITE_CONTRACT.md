@@ -6,7 +6,7 @@ Lo marcado **[GAP]** es una diferencia real entre el firmware actual y lo que ex
 ## 1. Versiones
 | Concepto | Valor actual | Fuente |
 |---|---|---|
-| Protocolo Link | firmware `PROTOCOL = 1`; el cliente prefiere v3 y cae a v1 | `crates/ferrite-app/src/link.rs`, `FerriteProtocol.java` |
+| Protocolo Link | `PROTOCOL = 1` en todas las 0.9.x; el cliente pide la 1 | `crates/ferrite-app/src/link.rs`, `FerriteProtocol.java` |
 | MAX_PAYLOAD | 240 bytes | HELLO |
 | FPKG formato | v1 (magic `FPKG`) | PACKAGE_FORMAT.md |
 | ABI SDK de la radio | `SDK_ABI = 1` (un solo número) | `overlays.rs` |
@@ -14,7 +14,7 @@ Lo marcado **[GAP]** es una diferencia real entre el firmware actual y lo que ex
 | Esquema de copia local | `schema = 1` (rechaza esquemas más nuevos) | `SnapshotCodec` |
 
 **[GAP-1]** FPKG distingue `abi` (coincidencia exacta) y `min_api` (≤ API de la radio); el firmware sólo expone `SDK_ABI`. Hasta que exista un `api_level` separado, un cliente no puede decidir `ApiTooNew`.
-**[GAP-4]** El firmware habla Link v1 y la especificación pública es v3: los clientes deben negociar y no asumir v3.
+**[GAP-4]** El firmware habla Link v1 aunque la especificación pública diga v3. HELLO no anuncia capacidades de canales, `SLOT` ni satélites: están en todas las radios.
 
 ## 2. Identidad y modelo
 Para validar un paquete el cliente necesita de la radio: `model`, `hw_rev`, `sdk_abi`, `api_level`, permisos concedidos, `max_state`, `max_payload`, versión de firmware. Hoy HELLO/INFO devuelven protocolo, MAX_PAYLOAD, autorizado, texto de versión, build, capacidades, layout y `lists_gen`, pero **no** modelo estructurado, revisión hw, ABI/API ni permisos.

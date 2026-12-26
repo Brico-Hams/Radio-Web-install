@@ -485,6 +485,7 @@
     const kinds = ["RX", "TX", "TX-dry", "TX-dry-on"];
     return { protocol: d[0], maxPayload: d[1], authorised: !!d[2], version, build: build === undefined ? null : build,
       kind: build === undefined ? "?" : kinds[build & 3], bench: !!(build & 0x80), unofficial: !!(build & 0x40), caps: caps ?? 0,
+      model: d[12 + n] ?? 1, // only a radio that is not the RT-950 Pro (or a flavoured build) sends it
       layout: d.length >= 8 + n ? { own: d[6 + n], found: d[7 + n] } : null };
   }
 

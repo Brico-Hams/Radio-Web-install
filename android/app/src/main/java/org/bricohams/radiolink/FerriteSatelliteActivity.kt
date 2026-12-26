@@ -169,7 +169,6 @@ class FerriteSatelliteActivity : FerriteScreen() {
 
     private fun sendToRadio() = work {
         val s = session() ?: throw LocalizedIOException(UiText(R.string.ferrite_err_not_authorised))
-        if (s.hello?.satellites != true) throw LocalizedIOException(UiText(R.string.ferrite_err_no_sat))
         val (tle, _, freqs) = onUiResult { inputs() }
         val lines = onUiResult { tleBox.text.toString() }.lines().map { it.trim() }.filter { it.isNotEmpty() }
         val l = if (lines.size >= 3) lines.drop(1) else lines

@@ -93,18 +93,22 @@ RadiCodex ya usa `BleRt950Transport` para clone/backup/KISS. Ferrite Link usa ot
 - Canales: lectura y edición confirmada de nombre/RX en el registro Ferrite; verifica de nuevo después de escribir.
 - Mensajes: `MSGS` y `MSG_SEND` de Ferrite Link. El envío puede llevar a la radio a transmitir; requiere confirmación del operador.
 - Este camino no es `KissLink`: KISS lleva tramas AX.25 y el servicio Ferrite envía mensajes APRS de la cola interna. Mantén visibles ambos transportes y no hagas fallback silencioso entre ellos.
-- La lista SAT nativa se puede sincronizar por separado solo cuando `HELLO` anuncia Link v3 y capacidad SAT. Para el CAT Doppler externo no hace falta esa capacidad: usa `SLOT` y los datos del pase de RadiCodex.
+- La lista SAT nativa se sincroniza aparte. El CAT Doppler externo no la necesita: usa `SLOT` y los datos del pase de RadiCodex.
 
 ## Compatibilidad y límites
 
 - Ferrite Link documenta `SLOT` como lectura/escritura de estado de slot, con frecuencia en pasos de 10 Hz y split opcional. El módulo verifica la respuesta antes de considerar aplicado el Doppler.
-- El cliente sigue negociando v3 con fallback v1 para canales/APRS. La carga SAT nativa está bloqueada salvo que `HELLO` anuncie la capacidad SAT.
-- La compatibilidad de `SLOT` debe confirmarse contra la versión Ferrite real; si el firmware responde `unknown type`, error, timeout o una frecuencia distinta, se detiene el seguimiento.
+- Las respuestas llevan el tipo de la petición con el bit 0x80. Tras 10 s sin tramas la radio devuelve el puerto a su terminal: el cliente manda un `0x00` antes de cualquier petición tras 5 s de silencio.
+- `SLOT` solo lleva los campos que nombra su máscara, en orden de bits (FREQ 1, MODE 2, POWER 4, tonos 8 y 16, VFO 32, ACTIVE 64, OFFSET 128); un byte de más se rechaza. Si la radio responde error, silencio u otra frecuencia, se detiene el seguimiento.
 - El control CAT conmuta al VFO del slot elegido y lo deja activo. Al detener no restaura la selección/frecuencia anterior; el operador puede volver al slot anterior en la radio.
 - No hay PTT remoto en el módulo. El split configura la frecuencia TX del slot, pero no transmite por sí mismo.
 - El perfil Ferrite es una selección explícita, no detección automática por nombre BLE. El usuario debe elegir el firmware correcto en el perfil RadiCodex.
 
-El checkout Ferrite local revisado (0.9.6) solo anuncia Link v1 y no ofrece carga SAT nativa. El CAT por `SLOT` se negocia en la sesión y debe validarse con el firmware Ferrite instalado antes de usarlo en pases reales.
+Comprobado el 26-12-2026 contra el código real de Ferrite 0.9.18 en simulador (cliente web): saludo, canales, `SLOT`, `TUNE`, reloj, pausa de 12 s e imagen SSTV por cable. Falta probarlo en una radio.
+
+## Imágenes SSTV
+
+Se escriben con `DATA_WRITE`, que Ferrite **solo acepta por el cable**. Hay un hueco para enviar desde la 0.9.6 y dos desde la 0.9.12. Orden: borrar cabecera y píxeles, programar píxeles, comprobar su CRC-32 y escribir la cabecera al final. Ver `ferrite-sstv.js` y `FerriteSstv.kt`.
 
 ## Secuencia de validación para fusionar
 

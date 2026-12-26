@@ -33,8 +33,12 @@ internal data class FerriteHello(
     val protocol: Int,
     val authorised: Boolean,
     val firmware: String,
-    val satellites: Boolean,
     val raw: ByteArray
+)
+
+/** What a radio slot (A, B, C) is on. [channel] is null on the VFO; [txHz] is the transmit frequency it would use. */
+internal data class FerriteSlot(
+    val slot: Int, val active: Boolean, val channel: Int?, val rxHz: Long, val mode: Int, val txHz: Long, val split: Boolean
 )
 
 internal data class FerriteDownload<T>(val announced: Int, val records: List<T>) {
@@ -55,10 +59,21 @@ internal data class FerriteAprsMessage(
  * the app needs. All blocking calls must run off the UI thread. When the transport goes away every pending request
  * fails at once, so callers (CAT sessions) always reach a safe state.
  */
-internal class FerriteSession(private val transport: FerriteTransport, private val defaultTimeoutMs: Long = 8_000) {
+internal class FerriteSession(private val transport: FerriteTransport, private val defaultTimeoutMs: Long = 8_000,
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000 }) {
     companion object {
         const val MAX_FRAME = 300
-        const val SLOT = 0x16
+        /** After 10 s without a frame the radio gives the port back to its terminal and loses the next one, unless a 0x00 comes first. */
+        const val SYNC_QUIET_MS = 5_000L
+        private const val BUSY_RETRY_MS = 5_000L
+        private const val BUSY_WAIT_MS = 50L
+        /** Slot modes by name; the numbers are the radio's. */
+        val MODES = linkedMapOf("FM" to 0, "NFM" to 1, "AM" to 2, "NAM" to 7, "WFM" to 6)
+        const val MASK_FREQ = 1
+        const val MASK_MODE = 2
+        const val MASK_VFO = 32
+        const val MASK_ACTIVE = 64
+        const val MASK_OFFSET = 128
         const val PAGE = 5
         const val UPSERT_INDEX = 0xffff
         const val MAX_CHANNEL_SLOTS = 4000
@@ -76,6 +91,7 @@ internal class FerriteSession(private val transport: FerriteTransport, private v
     private val incoming = ByteArrayOutputStream()
     private var discarding = false
     private var seq = 0
+    private var sentAt: Long? = null
     private var pending: Pending? = null
     @Volatile var closed = false
         private set
@@ -135,8 +151,22 @@ internal class FerriteSession(private val transport: FerriteTransport, private v
         onTransportClosed()
     }
 
-    /** Sends one request and returns the body after the status byte. */
+    /** Sends one request and returns the body after the status byte. A busy radio applied nothing, so it is asked again. */
     fun request(type: Int, payload: ByteArray, timeoutMs: Long = defaultTimeoutMs): ByteArray = synchronized(requestLock) {
+        val until = clock() + BUSY_RETRY_MS
+        while (true) {
+            try {
+                return@synchronized exchange(type, payload, timeoutMs)
+            } catch (error: FerriteStatusException) {
+                // For the PIN, busy means locked out: never insist.
+                if (error.status != FerriteProtocol.STATUS_BUSY || type == FerriteProtocol.AUTH || clock() >= until) throw error
+                Thread.sleep(BUSY_WAIT_MS)
+            }
+        }
+        @Suppress("UNREACHABLE_CODE") ByteArray(0)
+    }
+
+    private fun exchange(type: Int, payload: ByteArray, timeoutMs: Long): ByteArray {
         val current: Pending
         synchronized(stateLock) {
             if (closed) throw LocalizedIOException(UiText(R.string.ferrite_err_disconnected))
@@ -145,57 +175,37 @@ internal class FerriteSession(private val transport: FerriteTransport, private v
             pending = current
         }
         try {
-            transport.send(FerriteProtocol.frame(type, current.seq, payload))
+            val frame = FerriteProtocol.frame(type, current.seq, payload)
+            val last = sentAt
+            sentAt = clock()
+            transport.send(if (last == null || clock() - last >= SYNC_QUIET_MS) byteArrayOf(0) + frame else frame)
         } catch (error: IOException) {
             synchronized(stateLock) { if (pending === current) pending = null }
             throw error
         }
         val answered = current.latch.await(timeoutMs, TimeUnit.MILLISECONDS)
         synchronized(stateLock) { if (pending === current) pending = null }
-        if (!answered) throw LocalizedIOException(UiText(R.string.ferrite_err_timeout))
+        if (!answered) { sentAt = null; throw LocalizedIOException(UiText(R.string.ferrite_err_timeout)) }
         current.error?.let { throw it }
-        current.data ?: throw LocalizedIOException(UiText(R.string.ferrite_err_no_status))
+        return current.data ?: throw LocalizedIOException(UiText(R.string.ferrite_err_no_status))
     }
 
     // HELLO / AUTH
 
-    /** Negotiates Link v3 and falls back to v1. The radio tells whether a PIN is still needed. */
+    /** The radio tells whether a PIN is still needed. */
     fun negotiate(): FerriteHello {
-        val result = try {
-            helloVersion(FerriteProtocol.PROTOCOL)
-        } catch (error: IOException) {
-            if (closed) throw error
-            helloVersion(FerriteProtocol.LEGACY_PROTOCOL)
-        }
-        hello = result
-        return result
-    }
-
-    private fun helloVersion(version: Int): FerriteHello {
-        val data = request(FerriteProtocol.HELLO, FerriteProtocol.helloPayload(version), 10_000)
+        val data = request(FerriteProtocol.HELLO, FerriteProtocol.helloPayload(FerriteProtocol.PROTOCOL), 10_000)
         if (data.size < 3) throw LocalizedIOException(UiText(R.string.ferrite_err_hello_short))
         val reported = data[0].toInt() and 255
-        if (reported != version) throw LocalizedIOException(UiText(R.string.ferrite_err_protocol, reported))
-        return FerriteHello(version, (data[2].toInt() and 255) != 0, FerriteProtocol.firmwareVersion(data),
-            version >= 3 && satelliteCapability(data), data)
-    }
-
-    /** HELLO body after status: protocol, max payload, authorised, len+firmware, build kind, caps1, caps2 (bit 2 = SAT). */
-    private fun satelliteCapability(data: ByteArray): Boolean {
-        var p = 3
-        if (p >= data.size) return false
-        p += (data[p].toInt() and 255) + 1
-        p += 2
-        return p < data.size && (data[p].toInt() and 0x04) != 0
+        if (reported != FerriteProtocol.PROTOCOL) throw LocalizedIOException(UiText(R.string.ferrite_err_protocol, reported))
+        return FerriteHello(reported, (data[2].toInt() and 255) != 0, FerriteProtocol.firmwareVersion(data), data).also { hello = it }
     }
 
     /** The PIN is sent once and never stored or logged. */
     fun authenticate(pin: String): FerriteHello {
         if (!PIN.matches(pin)) throw LocalizedArgumentException(UiText(R.string.ferrite_err_pin_format))
         request(FerriteProtocol.AUTH, FerriteProtocol.authPayload(pin), 10_000)
-        val current = hello?.protocol ?: FerriteProtocol.PROTOCOL
-        val again = helloVersion(current)
-        hello = again
+        val again = negotiate()
         if (!again.authorised) throw LocalizedIOException(UiText(R.string.ferrite_err_auth))
         return again
     }
@@ -203,6 +213,56 @@ internal class FerriteSession(private val transport: FerriteTransport, private v
     fun requireReady() {
         if (closed) throw LocalizedIOException(UiText(R.string.ferrite_err_disconnected))
         if (hello?.authorised != true) throw LocalizedIOException(UiText(R.string.ferrite_err_not_authorised))
+    }
+
+    // Slots: frequency, mode and channel. Nothing here keys the transmitter.
+
+    fun readSlot(slot: Int): FerriteSlot = slotRequest(FerriteProtocol.SLOT, byteArrayOf(slot.toByte()), slot)
+
+    /** Tunes the slot's VFO; with [txHz] it transmits there (split), with 0 it is simplex, with null the shift is left alone. */
+    fun tuneSlot(slot: Int, rxHz: Long, mode: Int? = null, txHz: Long? = null): FerriteSlot {
+        require(rxHz in 100_000L..1_300_000_000L && (txHz == null || txHz in 0..1_300_000_000L)) { "frequency" }
+        val split = txHz != null && txHz > 0
+        val out = ByteArrayOutputStream()
+        val word = ByteArray(4)
+        out.write(slot)
+        out.write(MASK_VFO or MASK_ACTIVE or MASK_FREQ or (if (mode != null) MASK_MODE else 0) or (if (txHz != null) MASK_OFFSET else 0))
+        FerriteProtocol.putU32(word, 0, rxHz / 10); out.write(word)
+        if (mode != null) out.write(mode)
+        if (txHz != null) { FerriteProtocol.putU32(word, 0, txHz / 10); out.write(word); out.write(if (split) 1 else 0) }
+        val back = slotRequest(FerriteProtocol.SLOT, out.toByteArray(), slot)
+        val wantedTx = if (split) txHz!! / 10 * 10 else rxHz / 10 * 10
+        if (back.channel != null || back.rxHz != rxHz / 10 * 10 || (mode != null && back.mode != mode) ||
+            (txHz != null && (back.split != split || back.txHz != wantedTx))) throw FerriteVerifyException("SLOT read-back differs")
+        return back
+    }
+
+    /** Puts the slot on a stored channel ([index] from 0, as in [readChannels]). */
+    fun tuneChannel(slot: Int, index: Int): FerriteSlot {
+        slotRequest(FerriteProtocol.SLOT, byteArrayOf(slot.toByte(), MASK_ACTIVE.toByte()), slot)
+        val back = slotRequest(FerriteProtocol.TUNE, byteArrayOf(slot.toByte(), 1, index.toByte(), (index ushr 8).toByte()), slot)
+        if (back.channel != index) throw FerriteVerifyException("channel differs")
+        return back
+    }
+
+    /** Selects the slot and moves it to its VFO without touching the frequency. */
+    fun selectVfo(slot: Int): FerriteSlot =
+        slotRequest(FerriteProtocol.SLOT, byteArrayOf(slot.toByte(), (MASK_VFO or MASK_ACTIVE).toByte()), slot)
+
+    private fun slotRequest(type: Int, payload: ByteArray, slot: Int): FerriteSlot {
+        requireReady()
+        require(slot in 0..2) { "slot" }
+        val data = request(type, payload)
+        if (data.size < 19) throw FerriteVerifyException("short SLOT answer")
+        val channel = FerriteProtocol.u16(data, 2)
+        val rx = FerriteProtocol.u32(data, 4)
+        val split = (data[18].toInt() and 1) != 0
+        val offset = FerriteProtocol.u32(data, 14).toInt()
+        val tx = if (split) offset.toLong() else rx + offset
+        val back = FerriteSlot(data[0].toInt() and 255, data[1].toInt() != 0, channel.takeIf { it != 0xffff }, rx * 10,
+            data[8].toInt() and 255, tx * 10, split)
+        if (back.slot != slot) throw FerriteVerifyException("another slot answered")
+        return back
     }
 
     // Channels and contacts (paginated, every page validated)
@@ -316,11 +376,10 @@ internal class FerriteSession(private val transport: FerriteTransport, private v
         return data.isNotEmpty() && data[0].toInt() == 1
     }
 
-    // Satellite list (native Ferrite SAT records; needs Link v3 with the SAT capability)
+    // Satellite list (native Ferrite SAT records)
 
     fun writeSatellite(index: Int, record: ByteArray) {
         requireReady()
-        if (hello?.satellites != true) throw LocalizedIOException(UiText(R.string.ferrite_err_no_sat))
         val ack = request(FerriteProtocol.WRITE_MANY, FerriteProtocol.writeManyPayload(FerriteProtocol.SATELLITE, index, record), 20_000)
         if (ack.isEmpty() || ack[0].toInt() != 1) throw FerriteVerifyException("satellite not confirmed")
         request(FerriteProtocol.WRITE_MANY, FerriteProtocol.writeManyPayload(FerriteProtocol.SAT_INFO, 0, TleSatelliteCodec.infoRecord()), 15_000)
