@@ -128,7 +128,7 @@ jobs:
           fi
       - name: Preserve build diagnostics
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-build-diagnostics
           path: |
@@ -147,7 +147,7 @@ jobs:
           sha256sum app-github-release-unsigned.apk > SHA256SUMS-release
       - name: Preserve unsigned release candidate separately from debug APKs
         if: steps.signing.outputs.signed != 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: radicodex-release-unsigned
           path: |
@@ -171,7 +171,7 @@ jobs:
           (cd signed && sha256sum "RadiCodex-$version.apk" > "RadiCodex-$version.apk.sha256" && cat "RadiCodex-$version.apk.sha256")
       - name: Preserve the signed release APK
         if: steps.signing.outputs.signed == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: radicodex-release-signed
           path: signed
@@ -180,7 +180,7 @@ jobs:
         if: always() && steps.signing.outputs.signed == 'true'
         shell: bash
         run: rm -f -- "$RADICODEX_KEYSTORE_PATH"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: radicodex-1.8.2-debug
           path: |
