@@ -137,16 +137,17 @@ object SatelliteSources {
             connection.instanceFollowRedirects = false
             connection.setRequestProperty("User-Agent", "Bricohams-Android")
             if (connection.responseCode != 200) throw IOException("${connection.url.host} respondio HTTP ${connection.responseCode}.")
-            connection.inputStream.use { input ->
+            return connection.inputStream.use { input ->
                 val output = java.io.ByteArrayOutputStream()
                 val buffer = ByteArray(16384)
                 while (true) {
                     if (Thread.currentThread().isInterrupted) throw java.io.InterruptedIOException("Descarga cancelada.")
                     val count = input.read(buffer)
-                    if (count < 0) return output.toByteArray()
+                    if (count < 0) break
                     output.write(buffer, 0, count)
                     if (output.size() > limit) throw IOException("Descarga mayor de ${limit / 1024} KiB.")
                 }
+                output.toByteArray()
             }
         } finally { connection.disconnect() }
     }
