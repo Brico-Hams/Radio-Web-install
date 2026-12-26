@@ -19,7 +19,7 @@ internal interface PcmSource : Closeable {
 internal class MicrophoneSource : PcmSource {
     private val recorder: AudioRecord
     @SuppressLint("MissingPermission")
-    constructor(context: Context? = null) {
+    constructor(context: Context? = null, preferUsb: Boolean = true) {
         val minimum = AudioRecord.getMinBufferSize(LiveAudio.SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO,
             AudioFormat.ENCODING_PCM_16BIT)
         checkUi(minimum > 0) { UiText(R.string.err_audio_no_pcm48) }
@@ -44,7 +44,7 @@ internal class MicrophoneSource : PcmSource {
             candidate.release()
         }
         recorder = opened ?: throw LocalizedIOException(UiText(R.string.err_mic_init))
-        AudioRouting.usbInput(manager)?.let { recorder.setPreferredDevice(it) }
+        (if (preferUsb) AudioRouting.usbInput(manager) else AudioRouting.microphone(manager))?.let { recorder.setPreferredDevice(it) }
     }
     override fun start() {
         recorder.startRecording()
@@ -65,6 +65,10 @@ internal object AudioRouting {
         manager?.getDevices(AudioManager.GET_DEVICES_INPUTS)?.firstOrNull { it.type in usbTypes }
     fun usbOutput(manager: AudioManager?): AudioDeviceInfo? =
         manager?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)?.firstOrNull { it.type in usbTypes }
+    fun microphone(manager: AudioManager?): AudioDeviceInfo? =
+        manager?.getDevices(AudioManager.GET_DEVICES_INPUTS)?.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_MIC }
+    fun speaker(manager: AudioManager?): AudioDeviceInfo? =
+        manager?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)?.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
     /** USB output first, else a wired output; null leaves the system routing (usually the speaker). */
     fun externalOutput(manager: AudioManager?): AudioDeviceInfo? =
         usbOutput(manager) ?: manager?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)?.firstOrNull { it.type in wiredTypes }
@@ -78,6 +82,8 @@ internal class LiveAudio(
         const val SAMPLE_RATE = 48000
         const val MAX_SECONDS = 60
         const val SSTV_SECONDS = 200
+        /** How long a screen may wait for an SSTV picture; the buffer only ever holds [SSTV_SECONDS]. */
+        const val SSTV_WAIT_SECONDS = 1800
     }
     private val lock = Any()
     private var source: PcmSource? = null
@@ -87,12 +93,46 @@ internal class LiveAudio(
     @Volatile private var captured = 0
     @Volatile private var pcm: ShortArray? = null
     private var used = false
+    private val buffered = Any()
+    private val ended = java.util.concurrent.CountDownLatch(1)
 
     /** Copy of what has been captured so far (for live progress); null before enough audio exists. */
-    fun snapshot(): PcmAudio? {
+    fun snapshot(): PcmAudio? = synchronized(buffered) {
         val samples = pcm ?: return null
         val size = captured
-        return if (size >= SAMPLE_RATE) PcmAudio(SAMPLE_RATE, samples.copyOf(size)) else null
+        if (size >= SAMPLE_RATE) PcmAudio(SAMPLE_RATE, samples.copyOf(size)) else null
+    }
+    /** Forgets the oldest [count] samples, so a long wait never fills the buffer. */
+    fun dropOldest(count: Int): Unit = synchronized(buffered) {
+        val samples = pcm ?: return
+        val gone = count.coerceIn(0, captured)
+        samples.copyInto(samples, 0, gone, captured)
+        captured -= gone
+    }
+    /**
+     * SSTV picture received so far, or null while none has been recognised. Ends the capture once the last line has been heard
+     * and forgets the audio before the picture, so a long wait never fills the buffer. Slow: never call it from the main thread.
+     */
+    fun picture(): SstvImage? {
+        val heard = snapshot() ?: return null
+        val image = try { Sstv.decode(heard) } catch (_: IllegalArgumentException) {
+            // Nothing yet: keep enough to recognise a picture that is just starting.
+            dropOldest(heard.samples.size - 20 * SAMPLE_RATE)
+            return null
+        }
+        if (heard.samples.size > (image.startSeconds + image.mode.imageSeconds + 1) * SAMPLE_RATE) stop()
+        else dropOldest(((image.startSeconds - 3) * SAMPLE_RATE).toInt())
+        return image
+    }
+    /** Calls [picture] every few seconds on its own thread until the capture ends; [show] runs on that thread. */
+    fun watchPicture(show: (SstvImage) -> Unit) {
+        kotlin.concurrent.thread(name = "bricohams-sstv-live", isDaemon = true) {
+            try {
+                while (!ended.await(4, java.util.concurrent.TimeUnit.SECONDS)) picture()?.let(show)
+            } catch (_: java.io.IOException) {
+            } catch (_: OutOfMemoryError) {
+            }
+        }
     }
     fun stop() {
         synchronized(lock) {
@@ -110,7 +150,6 @@ internal class LiveAudio(
         val samples = ShortArray(SAMPLE_RATE * maxSeconds)
         pcm = samples
         val buffer = ShortArray(4800)
-        var size = 0
         try {
             synchronized(lock) {
                 if (cancelled || finish) throw LocalizedCancellationException(UiText(R.string.err_capture_cancelled_before_start))
@@ -119,20 +158,23 @@ internal class LiveAudio(
                 opened.start()
                 recording = true
             }
-            while (!finish && size < samples.size) {
+            while (!finish && captured < samples.size) {
                 if (Thread.currentThread().isInterrupted) throw LocalizedCancellationException(UiText(R.string.err_capture_interrupted))
                 val current = checkNotNull(source)
-                val count = current.read(buffer, minOf(buffer.size, samples.size - size))
+                val wanted = minOf(buffer.size, samples.size - captured)
+                val count = current.read(buffer, wanted)
                 if (count <= 0) {
                     if (finish) break
                     throw LocalizedIOException(UiText(R.string.err_mic_no_pcm, count))
                 }
-                checkUi(count <= buffer.size && count <= samples.size - size) { UiText(R.string.err_pcm_read_bounds) }
-                buffer.copyInto(samples, size, 0, count)
-                size += count
-                captured = size
+                checkUi(count <= wanted) { UiText(R.string.err_pcm_read_bounds) }
+                synchronized(buffered) {
+                    buffer.copyInto(samples, captured, 0, count)
+                    captured += count
+                }
             }
         } finally {
+            ended.countDown()
             synchronized(lock) {
                 val current = source
                 source = null
@@ -142,7 +184,9 @@ internal class LiveAudio(
             }
         }
         if (cancelled) throw LocalizedCancellationException(UiText(R.string.err_capture_cancelled_discarded))
-        requireUi(size >= SAMPLE_RATE / 10) { UiText(R.string.err_capture_too_short) }
-        return PcmAudio(SAMPLE_RATE, samples.copyOf(size))
+        return synchronized(buffered) {
+            requireUi(captured >= SAMPLE_RATE / 10) { UiText(R.string.err_capture_too_short) }
+            PcmAudio(SAMPLE_RATE, samples.copyOf(captured))
+        }
     }
 }

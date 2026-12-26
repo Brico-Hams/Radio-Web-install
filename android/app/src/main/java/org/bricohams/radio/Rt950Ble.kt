@@ -169,6 +169,7 @@ class BleRt950Transport(context: Context, private val address: String) : RadioBy
         gatt = link
         val state = await<Event.State>(15000)
         if (state.status != BluetoothGatt.GATT_SUCCESS) { close(); fail() }
+        link.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
         if (requestMtu) negotiateMtu(link)
         if (!link.discoverServices()) { close(); fail() }
         if (await<Event.Services>(15000).status != BluetoothGatt.GATT_SUCCESS) { close(); fail() }

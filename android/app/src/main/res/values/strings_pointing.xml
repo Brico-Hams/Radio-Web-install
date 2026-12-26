@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="point_hold_top">Apuntas con el borde superior del móvil. También puedes levantarlo como una cámara.</string>
+    <string name="point_hold_camera">Apuntas con la parte trasera del móvil, como una cámara.</string>
+    <string name="geo_need_position">Falta tu posición: pulsa el botón del GPS o escribe tu localizador.</string>
+    <string name="geo_no_compass">Este móvil no tiene brújula: usa los grados de abajo con una brújula aparte.</string>
+    <string name="geo_phone_now">El móvil mira a: azimut %1$s°, elevación %2$s°</string>
+    <string name="geo_aim_note">La brújula del móvil sirve para encontrar la dirección; aléjala de metales y afina con la baliza. En una parábola offset, la elevación es la de la escala del soporte, no la de la cara del plato.</string>
+</resources>

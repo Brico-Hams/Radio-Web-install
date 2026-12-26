@@ -9,11 +9,16 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
 ### Añadido
 
-- Ferrite (RT-950 Pro): enviar imágenes SSTV a la radio por el cable de programación, y controlar frecuencia, modo y canal por Bluetooth, en la web y en Android. Sin probar todavía en una radio.
+- Ferrite (RT-950 Pro): enviar imágenes SSTV a la radio por el cable de programación, y controlar frecuencia, modo y canal por Bluetooth, en la web y en Android. Probado en una RT-950 Pro con la 0.9.16: la imagen desde el PC y la lectura por Bluetooth desde Android.
 - FTX-1 en la estación remota: activar la doble escucha (MAIN y SUB a la vez) y ver si el SPLIT está puesto, a partir del código de Bitácora 26 de EA4IXR (GPL-3.0). Sin probar todavía en la radio.
+- Android: enviar SSTV con el altavoz del móvil junto al micrófono de la radio. Con Ferrite conectada por Bluetooth, la app puede manejar también el PTT.
+- Android: apuntar la parábola a QO-100 con la brújula del móvil, que indica en vivo cuánto girar y subir. Antes la pantalla solo daba los grados.
 
 ### Corregido
 
+- Android: SSTV con el micrófono solo funcionaba si oía el principio exacto de la imagen. Ahora la reconoce empezada, la dibuja mientras llega, también al recibir con CAT, y para sola al terminar.
+- Android: Morse necesitaba el tono y la velocidad exactos y no mostraba nada hasta parar. Ahora los detecta y escribe el texto en vivo, con signos de puntuación y la Ñ.
+- Android: las indicaciones para apuntar al satélite estaban apagadas y ocultas en «Más». Ahora salen al abrir el pase y también funcionan con el móvil levantado como una cámara.
 - FTX-1: si la radio transmitía por SUB, la estación leía la ROE, la potencia y el ALC de MAIN, que en ese caso es cero según los datos de Bitácora 26, y la protección por ROE alta de la estación no podía actuar. Ahora cuenta el lado que transmite. También se corrige la señal de SUB, que en la radio real daba error.
 - Preflight: si empezaba antes de que la estación leyera el modo de la radio, al terminar no lo reponía y el informe decía que sí. Ahora espera a leerlo, reintenta la reposición y avisa si no pudo saberlo.
 - Ferrite por Bluetooth: la web no llegaba a conectar porque descartaba todas las respuestas; Android perdía las órdenes tras 10 segundos de pausa y enviaba mal las de control. La web numera los canales desde 1, como la radio.

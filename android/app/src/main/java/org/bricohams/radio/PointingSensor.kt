@@ -8,11 +8,11 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 
 /**
- * Where the top edge of the phone points (true azimuth, elevation). Uses the rotation vector, then the geomagnetic one,
+ * Where the phone points (true azimuth, elevation): its top edge, or its back camera when it is held up like one. Uses the rotation vector, then the geomagnetic one,
  * then accelerometer + magnetometer. Registered only between [start] and [stop]; callers tie those to the lifecycle.
  */
 class PointingSensor(context: Context, private val listener: (Reading) -> Unit) : SensorEventListener {
-    data class Reading(val trueAzimuth: Double, val elevation: Double, val accuracy: Int)
+    data class Reading(val trueAzimuth: Double, val elevation: Double, val accuracy: Int, val camera: Boolean = false)
 
     private val manager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val fused = manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
@@ -24,6 +24,7 @@ class PointingSensor(context: Context, private val listener: (Reading) -> Unit) 
     private val field = FloatArray(3)
     private var haveGravity = false
     private var haveField = false
+    private var camera = false
     private var accuracy = SensorManager.SENSOR_STATUS_UNRELIABLE
     var declination = 0.0
         private set
@@ -54,8 +55,11 @@ class PointingSensor(context: Context, private val listener: (Reading) -> Unit) 
         }
         val raw = event.sensor.type == Sensor.TYPE_ACCELEROMETER || event.sensor.type == Sensor.TYPE_MAGNETIC_FIELD
         if (raw && !(haveGravity && haveField && SensorManager.getRotationMatrix(matrix, null, gravity, field))) return
-        val (azimuth, elevation) = PassPointing.topDirection(matrix)
-        listener(Reading(PassPointing.trueAzimuth(azimuth, declination), elevation, accuracy))
+        // Some phones never call onAccuracyChanged; every event carries the value too.
+        if (event.sensor.type != Sensor.TYPE_ACCELEROMETER) accuracy = event.accuracy
+        camera = PassPointing.heldAsCamera(matrix, camera)
+        val (azimuth, elevation) = if (camera) PassPointing.cameraDirection(matrix) else PassPointing.topDirection(matrix)
+        listener(Reading(PassPointing.trueAzimuth(azimuth, declination), elevation, accuracy, camera))
     }
     private fun lowPass(target: FloatArray, values: FloatArray, filter: Boolean) {
         for (i in 0..2) target[i] = if (filter) target[i] + 0.15f * (values[i] - target[i]) else values[i]

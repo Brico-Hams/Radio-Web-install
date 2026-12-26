@@ -123,16 +123,18 @@ class LiveAudioActivityTest {
             ReflectionHelpers.setField(activity, "captureFactory", { LiveAudio { source } })
             button(activity, R.string.live_start).performClick()
             assertTrue(entered.await(5, TimeUnit.SECONDS))
+            assertTrue(button(activity, R.string.live_start).keepScreenOn)
             controller.pause().stop()
             await(activity)
             assertTrue(source.stopped && source.closed)
             controller.start().resume()
             assertTrue(text(activity, "Captura cancelada"))
+            assertFalse(button(activity, R.string.live_start).keepScreenOn)
             assertTrue(button(activity, R.string.live_start).isEnabled)
             assertFalse(button(activity, R.string.live_stop).isEnabled)
         } finally { controller.pause().stop().destroy() }
     }
-    @Test fun capturedMorseDecodesKnownTextWithConfiguredToneAndSpeed() {
+    @Test fun capturedMorseFindsToneAndSpeedByItself() {
         val controller = Robolectric.buildActivity(LiveAudioActivity::class.java).setup()
         try {
             val activity = controller.get()
@@ -154,8 +156,85 @@ class LiveAudioActivityTest {
             button(activity, R.string.live_start).performClick()
             await(activity)
             assertTrue(text(activity, "SOS EA1"))
+            assertTrue(text(activity, "700 Hz"))
             assertTrue(source.closed)
             assertFalse(button(activity, R.string.sstv_export).isEnabled)
+        } finally { controller.pause().stop().destroy() }
+    }
+    /** Delivers [audio] at once and then blocks like a quiet microphone until the capture is stopped. */
+    private fun heardSoFar(audio: ShortArray, drained: CountDownLatch) = object : LiveAudioTest.Source() {
+        private var offset = 0
+        private val released = CountDownLatch(1)
+        override fun read(buffer: ShortArray, count: Int): Int {
+            if (offset == audio.size) { drained.countDown(); check(released.await(60, TimeUnit.SECONDS)); return -3 }
+            val size = minOf(count, audio.size - offset)
+            audio.copyInto(buffer, 0, offset, offset + size)
+            offset += size
+            return size
+        }
+        override fun stop() { super.stop(); released.countDown() }
+    }
+    private fun tick(activity: LiveAudioActivity, seconds: Long) {
+        shadowOf(Looper.getMainLooper()).idleFor(seconds, TimeUnit.SECONDS)
+        ReflectionHelpers.getField<ExecutorService>(activity, "probe").submit {}.get(60, TimeUnit.SECONDS)
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+    @Test fun morseTextAppearsBeforeStopIsPressed() {
+        val controller = Robolectric.buildActivity(LiveAudioActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            shadowOf(activity).grantPermissions(Manifest.permission.RECORD_AUDIO)
+            val drained = CountDownLatch(1)
+            val source = heardSoFar(MorseAudioTest().audio(48000, "... --- ... / . .- .----", 15).samples, drained)
+            ReflectionHelpers.setField(activity, "captureFactory", { LiveAudio { source } })
+            button(activity, R.string.live_start).performClick()
+            assertTrue(drained.await(5, TimeUnit.SECONDS))
+            tick(activity, 1)
+            assertTrue(text(activity, "SOS EA1"))
+            assertTrue(button(activity, R.string.live_stop).isEnabled)
+        } finally { controller.pause().stop().destroy() }
+    }
+    @Test fun sstvPictureIsShownWhileItArrivesAndTheCaptureEndsByItself() {
+        val signal = Robot36Test().signal(48000).samples
+        for (whole in listOf(false, true)) {
+            val controller = Robolectric.buildActivity(LiveAudioActivity::class.java).setup()
+            try {
+                val activity = controller.get()
+                shadowOf(activity).grantPermissions(Manifest.permission.RECORD_AUDIO)
+                val drained = CountDownLatch(1)
+                val source = heardSoFar(if (whole) signal + ShortArray(48000 * 3) else signal.copyOf(48000 * 15), drained)
+                ReflectionHelpers.setField(activity, "captureFactory", { LiveAudio(LiveAudio.SSTV_SECONDS) { source } })
+                activity.findViewById<Spinner>(R.id.live_mode).setSelection(1)
+                button(activity, R.string.live_start).performClick()
+                assertTrue(drained.await(5, TimeUnit.SECONDS))
+                tick(activity, 4)
+                if (whole) await(activity)
+                assertEquals(320, ReflectionHelpers.getField<Bitmap>(activity, "bitmap").width)
+                if (whole) {
+                    assertTrue(source.closed)
+                    assertTrue(text(activity, "Imagen completa"))
+                } else {
+                    assertTrue(text(activity, "Decodificando Robot36"))
+                    assertFalse(source.closed)
+                }
+            } finally { controller.pause().stop().destroy() }
+        }
+    }
+    @Test fun waitingForAPictureNeverFillsTheBuffer() {
+        val controller = Robolectric.buildActivity(LiveAudioActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            shadowOf(activity).grantPermissions(Manifest.permission.RECORD_AUDIO)
+            val drained = CountDownLatch(1)
+            val source = heardSoFar(ShortArray(48000 * 50), drained)
+            val recording = LiveAudio(LiveAudio.SSTV_SECONDS) { source }
+            ReflectionHelpers.setField(activity, "captureFactory", { recording })
+            activity.findViewById<Spinner>(R.id.live_mode).setSelection(1)
+            button(activity, R.string.live_start).performClick()
+            assertTrue(drained.await(5, TimeUnit.SECONDS))
+            tick(activity, 4)
+            assertEquals(48000 * 20, recording.snapshot()!!.samples.size)
+            assertTrue(text(activity, "esperando una imagen"))
         } finally { controller.pause().stop().destroy() }
     }
     @Test fun hardwareFailureIsVisibleAndAllowsAnotherExplicitAttempt() {

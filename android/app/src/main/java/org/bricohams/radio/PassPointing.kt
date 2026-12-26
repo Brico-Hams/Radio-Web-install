@@ -47,6 +47,19 @@ object PassPointing {
         return Pair(PassGeometry.wrap(Math.toDegrees(atan2(east, north))), Math.toDegrees(asin(up)))
     }
 
+    /**
+     * Direction of the back camera (-Z), for a phone held up like a camera: there the top edge looks at the zenith and says
+     * nothing about the azimuth.
+     */
+    fun cameraDirection(matrix: FloatArray): Pair<Double, Double> {
+        require(matrix.size == 9) { "Matriz de rotacion invalida." }
+        return Pair(PassGeometry.wrap(Math.toDegrees(atan2(-matrix[2].toDouble(), -matrix[5].toDouble()))),
+            Math.toDegrees(asin(-matrix[8].toDouble().coerceIn(-1.0, 1.0))))
+    }
+
+    /** Which way the phone is held: as a camera once its back looks above the horizon, as a pointer again when the top edge is lowered. */
+    fun heldAsCamera(matrix: FloatArray, before: Boolean) = cameraDirection(matrix).second > if (before) -25.0 else 5.0
+
     fun aim(deviceAzimuth: Double, deviceElevation: Double, target: SatelliteLook) = Aim(
         PassGeometry.turn(deviceAzimuth, target.azimuth),
         target.elevation.coerceIn(0.0, 90.0) - deviceElevation.coerceIn(-90.0, 90.0))

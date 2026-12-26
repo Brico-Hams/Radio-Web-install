@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_phone_microphone">Telefonmikrofon verwenden, auch wenn ein Audiokabel angeschlossen ist</string>
+    <string name="live_send_help">SSTV über den Lautsprecher senden: Betriebsart und Bild wählen, den Telefonlautsprecher ans Mikrofon des Funkgeräts halten und selbst PTT drücken. Zum Senden über Kabel mit automatischer PTT den CAT-Bildschirm Ihres Geräts verwenden.</string>
+    <string name="live_send_mode">SSTV-Betriebsart zum Senden</string>
+    <string name="live_send">Bild über den Lautsprecher senden</string>
+    <string name="live_send_confirm">%1$s wird auf das Bild gedruckt; es ertönt in %2$s etwa %3$d s lang. Lautstärke erhöhen, Telefon ans Mikrofon des Funkgeräts halten, PTT drücken und dann Abspielen. Vorher prüfen, ob die Frequenz frei ist.</string>
+    <string name="live_send_play">Abspielen</string>
+    <string name="live_send_playing">Das Bild ertönt. PTT des Funkgeräts bis zum Ende gedrückt halten.</string>
+    <string name="live_send_done">Bild beendet. PTT des Funkgeräts loslassen.</string>
+    <string name="live_send_ferrite_help">Ferrite ist über Bluetooth verbunden: Die App kann die PTT drücken und loslassen. Gesendet wird auf dem aktiven Slot; den Telefonlautsprecher ans Mikrofon des Funkgeräts halten.</string>
+    <string name="live_send_ferrite">Ferrite-PTT</string>
+    <string name="live_send_keyed">Ferrite sendet, während das Bild ertönt. Zum Abbrechen Abbrechen oder die PTT am Gerät drücken.</string>
+    <string name="live_send_keyed_done">Bild beendet und Ferrite-PTT losgelassen.</string>
+    <string name="ferrite_sstv_bluetooth">Über Bluetooth, ohne Kabel: Das Telefon empfängt SSTV mit dem Mikrofon und sendet mit dem Lautsprecher; die App bedient die PTT des Funkgeräts.</string>
+    <string name="ferrite_sstv_live">SSTV über Bluetooth und Lautsprecher</string>
+</resources>

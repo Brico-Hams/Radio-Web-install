@@ -53,8 +53,8 @@ class MainActivity : LocalizedActivity() {
     private var lastMode = "FM"
     private var adifImportBusy = false
     private var exportKind: String? = null
-    private var audioTone = 700
-    private var audioSpeed = 15
+    private var audioTone: Int? = null
+    private var audioSpeed: Int? = null
     private var audioResult: String? = null
     private var fix: Fix? = null
     private var fixElapsedNanos: Long = 0
@@ -107,8 +107,8 @@ class MainActivity : LocalizedActivity() {
         lastFrequency = savedInstanceState?.getString("lastFrequency") ?: ""
         lastMode = savedInstanceState?.getString("lastMode") ?: "FM"
         exportKind = savedInstanceState?.getString("export")
-        audioTone = savedInstanceState?.getInt("tone", 700) ?: 700
-        audioSpeed = savedInstanceState?.getInt("speed", 15) ?: 15
+        audioTone = savedInstanceState?.getInt("tone")?.takeIf { it > 0 }
+        audioSpeed = savedInstanceState?.getInt("speed")?.takeIf { it > 0 }
         audioResult = savedInstanceState?.getString("audioResult")
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -892,12 +892,14 @@ class MainActivity : LocalizedActivity() {
         val result = text("")
         button(R.string.morse_interpret) { result.text = Morse.decode(code.text.toString()) }
         text(R.string.morse_audio_help)
-        val tone = input(R.string.morse_tone_label, R.id.morse_tone, audioTone.toString(), true)
-        val speed = input(R.string.morse_speed_label, R.id.morse_speed, audioSpeed.toString(), true)
+        val tone = input(R.string.morse_tone_label, R.id.morse_tone, audioTone?.toString().orEmpty(), true)
+        val speed = input(R.string.morse_speed_label, R.id.morse_speed, audioSpeed?.toString().orEmpty(), true)
         button(R.string.morse_import_wav) {
-            val selectedTone = tone.text.toString().toIntOrNull()
-            val selectedSpeed = speed.text.toString().toIntOrNull()
-            require(selectedTone != null && selectedTone in 300..1200 && selectedSpeed != null && selectedSpeed in 5..45) {
+            val toneText = tone.text.toString()
+            val speedText = speed.text.toString()
+            val selectedTone = toneText.toIntOrNull()
+            val selectedSpeed = speedText.toIntOrNull()
+            require((toneText.isEmpty() || selectedTone in 300..1200) && (speedText.isEmpty() || selectedSpeed in 5..45)) {
                 getString(R.string.morse_invalid_settings)
             }
             audioTone = selectedTone
@@ -1051,7 +1053,9 @@ class MainActivity : LocalizedActivity() {
                     val decoded = MorseAudio.decode(MorseAudio.readWav(bytes), tone, speed)
                     runOnUiThread {
                         if (!isDestroyed) {
-                            audioResult = "${decoded.text}\n${decoded.morse}\n${decoded.warning.resolve(this@MainActivity)}"
+                            val warning = decoded.warning.resolve(this@MainActivity)
+                            audioResult = if (decoded.text.isEmpty()) warning
+                                else getString(R.string.live_morse_result, decoded.text, decoded.morse, warning, decoded.toneHz, decoded.wordsPerMinute)
                             if (tab == TAB_MORSE) render()
                             message(getString(R.string.audio_done))
                         }
@@ -1174,7 +1178,7 @@ class MainActivity : LocalizedActivity() {
         outState.putString("editing", editingId)
         outState.putString("contactSearch", contactSearch)
         outState.putString("logbook", logbookId); outState.putString("lastFrequency", lastFrequency); outState.putString("lastMode", lastMode)
-        outState.putInt("tone", audioTone); outState.putInt("speed", audioSpeed); outState.putString("audioResult", audioResult)
+        outState.putInt("tone", audioTone ?: 0); outState.putInt("speed", audioSpeed ?: 0); outState.putString("audioResult", audioResult)
         super.onSaveInstanceState(outState)
     }
     override fun onResume() {

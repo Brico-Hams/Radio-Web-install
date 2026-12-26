@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_phone_microphone">Utiliser le micro du téléphone même si un câble audio est branché</string>
+    <string name="live_send_help">Envoyer du SSTV avec le haut-parleur : choisissez le mode et une image, approchez le haut-parleur du téléphone du micro de la radio et appuyez vous-même sur le PTT. Pour envoyer par câble avec PTT automatique, utilisez l\'écran CAT de votre radio.</string>
+    <string name="live_send_mode">Mode SSTV à envoyer</string>
+    <string name="live_send">Envoyer l\'image par le haut-parleur</string>
+    <string name="live_send_confirm">%1$s sera imprimé sur l\'image, qui sera jouée en mode %2$s pendant environ %3$d s. Montez le volume, approchez le téléphone du micro de la radio, appuyez sur son PTT puis sur Lire. Vérifiez d\'abord que la fréquence est libre.</string>
+    <string name="live_send_play">Lire</string>
+    <string name="live_send_playing">L\'image est en cours de lecture. Gardez le PTT de la radio appuyé jusqu\'à la fin.</string>
+    <string name="live_send_done">Image terminée. Relâchez le PTT de la radio.</string>
+    <string name="live_send_ferrite_help">Ferrite est connectée en Bluetooth : l\'application peut appuyer sur son PTT et le relâcher. Elle émettra sur l\'emplacement actif ; placez le haut-parleur du téléphone près du micro de la radio.</string>
+    <string name="live_send_ferrite">PTT de Ferrite</string>
+    <string name="live_send_keyed">Ferrite émet pendant la lecture de l\'image. Appuyez sur Annuler ou sur le PTT de la radio pour couper.</string>
+    <string name="live_send_keyed_done">Image terminée et PTT de Ferrite relâché.</string>
+    <string name="ferrite_sstv_bluetooth">En Bluetooth, sans câble : le téléphone reçoit le SSTV avec son micro et envoie avec son haut-parleur, et l\'application commande le PTT de la radio.</string>
+    <string name="ferrite_sstv_live">SSTV par Bluetooth et haut-parleur</string>
+</resources>

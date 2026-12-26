@@ -79,7 +79,9 @@ class Robot36Test {
         // VIS parity interval is 1.35-1.38 s, between seven data bits and stop.
         for (index in 10800 until 11040) badParity.samples[index] =
             (sin(2 * PI * 1300 * index / 8000) * 20000).roundToInt().toShort()
-        assertThrows(IllegalArgumentException::class.java) { Robot36.decode(badParity) }
+        // The damaged header is not trusted, but its picture is still found by the line syncs.
+        assertNull(Sstv.detectVis(badParity))
+        assertEquals(SstvModes.ROBOT36, Robot36.decode(badParity).mode)
     }
     @Test fun encoderRoundTripsThroughTheDecoderAtTheTransmitRate() {
         val colors = listOf(0xffffff, 0xffff00, 0x00ffff, 0x00ff00, 0xff00ff, 0xff0000, 0x0000ff, 0x000000)

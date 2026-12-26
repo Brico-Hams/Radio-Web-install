@@ -135,7 +135,7 @@
     <string name="screen_help_cat">Steuern Sie Ihr Quansheng UV-K5 per USB. Erst verbinden, dann abstimmen. Auf diesem Bildschirm nur Empfang.</string>
     <string name="screen_help_channels">Kanäle der Quansheng lesen, bearbeiten und sichern. Vor dem Schreiben eine vollständige Sicherung anlegen.</string>
     <string name="screen_help_sstv">SSTV-Bilder aus einer WAV-Datei dekodieren. Kein Funkgerät nötig.</string>
-    <string name="screen_help_live">Morse und Robot36 mit dem Telefonmikrofon empfangen. Nur Empfang.</string>
+    <string name="screen_help_live">Morse und SSTV mit dem Telefonmikrofon empfangen und SSTV mit dem Lautsprecher senden.</string>
     <string name="screen_help_ftx">FT8 und digitale Betriebsarten mit Ihrem Funkgerät. Sie brauchen die genaue Zeit und Ihr Rufzeichen; Senden geht auf Sendung.</string>
     <string name="screen_help_templates">Offline-Kanalvorlagen zum Export in Ihr Funkgerät. Örtliche Vorschriften prüfen.</string>
     <string name="screen_help_netcontrol">Ein Net leiten: Teilnehmer erfassen und die Zusammenfassung exportieren. Funktioniert offline.</string>

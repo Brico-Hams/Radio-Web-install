@@ -33,7 +33,7 @@ internal interface AudioSink : Closeable {
     fun focusLost(): Boolean = false
 }
 
-internal class AudioTrackSink(private val sampleRate: Int, context: Context? = null) : AudioSink {
+internal class AudioTrackSink(private val sampleRate: Int, context: Context? = null, speaker: Boolean = false) : AudioSink {
     private val track: AudioTrack
     private val manager = context?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     private val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
@@ -54,8 +54,8 @@ internal class AudioTrackSink(private val sampleRate: Int, context: Context? = n
             track.release()
             throw LocalizedIOException(UiText(R.string.err_audio_out_open))
         }
-        val device = AudioRouting.externalOutput(manager)
-        externalOutput = device != null && track.setPreferredDevice(device)
+        val device = if (speaker) AudioRouting.speaker(manager) else AudioRouting.externalOutput(manager)
+        externalOutput = device != null && track.setPreferredDevice(device) && !speaker
     }
     override fun requestFocus(): Boolean {
         val current = manager ?: return true

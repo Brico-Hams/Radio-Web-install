@@ -123,4 +123,57 @@ class SstvTest {
         assertEquals(496, SstvModes.PD180.height)
         assertEquals(256, SstvModes.PD90.height)
     }
+
+    /** Rows of [expected] from [firstRow] on against the top of [image], over the rows that were received. */
+    private fun shiftedError(expected: IntArray, image: SstvImage, firstRow: Int): Double {
+        var sum = 0L
+        var n = 0
+        for (row in 0 until image.height - firstRow) if (!image.lostRows[row]) for (x in 0 until image.width) for (shift in listOf(0, 8, 16)) {
+            sum += abs(((expected[(row + firstRow) * image.width + x] ushr shift) and 255) - ((image.pixels[row * image.width + x] ushr shift) and 255)); n++
+        }
+        assertTrue("received=$n", n > image.width * 3 * (image.height - firstRow) / 2)
+        return sum.toDouble() / n
+    }
+
+    /** A person starts listening when the picture is already being heard: there is no VIS header to rely on. */
+    @Test fun aPictureThatHadAlreadyStartedIsStillDecoded() {
+        for (mode in SstvModes.ALL) {
+            val pixels = gradient(mode)
+            val audio = Sstv.encode(pixels, 16000, mode)
+            val skipped = 21
+            val start = ((1.01 + (skipped - 0.4) * mode.lineMs / 1000) * 16000).roundToInt()
+            val image = Sstv.decode(PcmAudio(16000, audio.copyOfRange(start, audio.size)))
+            assertEquals(mode, image.mode)
+            val perLine = mode.height / mode.lines
+            // Robot36 pairs its lines, so an odd first line leaves an empty row on top.
+            val top = (if (mode == SstvModes.ROBOT36) 20 else 21) * perLine
+            assertTrue("${mode.name} error", shiftedError(pixels, image, top) < 25)
+            assertFalse(image.complete)
+        }
+    }
+
+    @Test fun strongRoomEchoDoesNotHideThePicture() {
+        val mode = SstvModes.ROBOT36
+        val pixels = gradient(mode)
+        val clean = Sstv.encode(pixels, 16000, mode)
+        val random = Random(3)
+        val rt = 0.3
+        val taps = List(60) { val t = 0.002 + random.nextDouble() * rt
+            (t * 16000).toInt() to (if (random.nextBoolean()) 1 else -1) * 10.0.pow(-3 * t / rt) * (0.5 + random.nextDouble()) }
+        val gain = 10.0.pow(-6.0 / 20) / sqrt(taps.sumOf { it.second * it.second })
+        val heard = ShortArray(clean.size) { i ->
+            ((clean[i] + gain * taps.sumOf { (delay, level) -> if (i >= delay) level * clean[i - delay] else 0.0 }) * 0.1).roundToInt().toShort() }
+        val image = Sstv.decode(PcmAudio(16000, heard))
+        assertEquals(mode, image.mode)
+        assertTrue("decoded=${image.decodedRows}", image.decodedRows > 200)
+    }
+
+    @Test fun roomNoiseIsNeitherAPictureNorItsMissingRows() {
+        val random = Random(5)
+        fun hiss(seconds: Int) = ShortArray(16000 * seconds) { (random.nextGaussian() * 4000).roundToInt().coerceIn(-32768, 32767).toShort() }
+        assertThrows(IllegalArgumentException::class.java) { Sstv.decode(PcmAudio(16000, hiss(60))) }
+        val audio = Sstv.encode(gradient(SstvModes.ROBOT36), 16000, SstvModes.ROBOT36)
+        val image = Sstv.decode(PcmAudio(16000, audio.copyOf(audio.size / 2) + hiss(25)))
+        assertTrue("decoded=${image.decodedRows}", image.decodedRows in 100..135)
+    }
 }

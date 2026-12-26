@@ -3,6 +3,7 @@ package org.bricohams.radio
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.GeomagneticField
+import android.hardware.SensorManager
 import android.os.Build
 import android.os.Bundle
 import android.text.Editable
@@ -11,6 +12,7 @@ import android.text.InputType
 import android.text.TextWatcher
 import android.view.View
 import android.view.WindowInsets
+import android.view.WindowManager
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -19,7 +21,8 @@ import java.util.Locale
 
 /**
  * Dish pointing for a geostationary satellite (default QO-100 at 25.9 E). Position from the profile, the last phone fix or the
- * GPS (same permission flow as the radio tools); everything is computed on the device by [GeoPointing].
+ * GPS (same permission flow as the radio tools); everything is computed on the device by [GeoPointing]. While the satellite is
+ * above the horizon the phone's compass says how far to turn and tilt; the sensors run only with this screen in front.
  */
 class GeoPointingActivity : LocalizedActivity() {
     private companion object { const val LOCATION_REQUEST = 82 }
@@ -36,6 +39,15 @@ class GeoPointingActivity : LocalizedActivity() {
     private lateinit var resultText: TextView
     private lateinit var errorView: TextView
     private lateinit var drawing: GeoPointingView
+    private lateinit var aimText: TextView
+    private lateinit var aimNote: TextView
+    private var target: SatelliteLook? = null
+    private var pointer: PointingSensor? = null
+    private var pointerPlace: Pair<Double, Double>? = null
+    private var foreground = false
+    private var heading: Pair<Double, Double>? = null
+    private var heldAsCamera = false
+    private var lastAim = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -80,6 +92,9 @@ class GeoPointingActivity : LocalizedActivity() {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             visibility = View.GONE
         }
+        aimText = Brand.text(this, 24f, colors.accent, true).apply { setPadding(0, Brand.dp(this@GeoPointingActivity, 12), 0, 0) }
+        aimNote = Brand.text(this, 14f, colors.muted)
+        card.addView(aimText); card.addView(aimNote)
         card.addView(resultText); card.addView(errorView)
         drawing = GeoPointingView(this)
         card.addView(drawing, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
@@ -92,9 +107,9 @@ class GeoPointingActivity : LocalizedActivity() {
         refresh()
     }
 
-    override fun onPause() { phoneLocation?.stop(); clearGpsStatus(); super.onPause() }
+    override fun onPause() { foreground = false; syncAim(null); phoneLocation?.stop(); clearGpsStatus(); super.onPause() }
 
-    override fun onResume() { super.onResume(); clearGpsStatus() }
+    override fun onResume() { super.onResume(); foreground = true; refresh(); clearGpsStatus() }
 
     private fun clearGpsStatus() {
         if (::gpsStatus.isInitialized) { gpsStatus.text = ""; gpsStatus.visibility = View.GONE }
@@ -169,16 +184,73 @@ class GeoPointingActivity : LocalizedActivity() {
     private fun refresh() {
         resultText.visibility = View.GONE; errorView.visibility = View.GONE
         drawing.show(null)
-        if (latEdit.text.isNullOrBlank() || lonEdit.text.isNullOrBlank() || satEdit.text.isNullOrBlank()) return
-        try {
+        target = null
+        var place: Pair<Double, Double>? = null
+        if (latEdit.text.isNullOrBlank() || lonEdit.text.isNullOrBlank() || satEdit.text.isNullOrBlank()) {
+            errorView.setText(R.string.geo_need_position); errorView.visibility = View.VISIBLE
+        } else try {
             val lat = parse(latEdit)
             val lon = parse(lonEdit)
             val result = GeoPointing.geoPointing(lat, lon, parse(satEdit))
             drawing.show(result)
             resultText.text = describe(lat, lon, result); resultText.visibility = View.VISIBLE
+            if (result.visible) {
+                target = SatelliteLook(0, result.azimuthDeg, result.elevationDeg, 0.0)
+                place = lat to lon
+            }
         } catch (failure: IllegalArgumentException) {
             errorView.text = errorText(failure, R.string.main_invalid_data); errorView.visibility = View.VISIBLE
         }
+        syncAim(place)
+    }
+
+    // ---- Live aiming with the phone's own sensors ----
+
+    /** Follows the phone while there is a visible satellite and this screen is in front; [place] sets the declination. */
+    private fun syncAim(place: Pair<Double, Double>?) {
+        val wanted = place.takeIf { foreground }
+        if (wanted == null || wanted != pointerPlace) {
+            pointer?.stop(); pointer = null; pointerPlace = null
+            heading = null; drawing.phone = null
+        }
+        if (wanted != null && pointer == null) {
+            val sensor = PointingSensor(this, ::onHeading)
+            if (sensor.available) {
+                sensor.start(ObserverPosition(wanted.first, wanted.second, 0.0))
+                pointer = sensor; pointerPlace = wanted
+            }
+        }
+        if (pointer != null) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        aimText.visibility = if (wanted == null) View.GONE else View.VISIBLE
+        aimNote.visibility = aimText.visibility
+        if (wanted != null && heading == null) {
+            aimText.setTextColor(colors.accent)
+            aimText.setText(if (pointer == null) R.string.geo_no_compass else R.string.live_compass_waiting)
+            aimNote.text = ""
+        }
+    }
+
+    private fun onHeading(reading: PointingSensor.Reading) {
+        val satellite = target ?: return
+        if (reading.camera != heldAsCamera) { heldAsCamera = reading.camera; heading = null }
+        val smooth = heading?.let {
+            PassGeometry.smooth(it.first, reading.trueAzimuth, 0.25) to PassPointing.smoothLinear(it.second, reading.elevation, 0.25)
+        } ?: (reading.trueAzimuth to reading.elevation)
+        heading = smooth
+        val now = System.currentTimeMillis()
+        if (now - lastAim in 0..79) return
+        lastAim = now
+        drawing.phone = smooth
+        val aim = PassPointing.aim(smooth.first, smooth.second, satellite)
+        aimText.text = PassPointing.instruction(aim, PassPointing.Phrases({ getString(R.string.pass_aim_left, it) },
+            { getString(R.string.pass_aim_right, it) }, { getString(R.string.pass_aim_up, it) }, { getString(R.string.pass_aim_down, it) },
+            getString(R.string.pass_aim_on_target)))
+        aimText.setTextColor(if (aim.onTarget) colors.positive else colors.accent)
+        aimNote.text = listOfNotNull(getString(if (reading.camera) R.string.point_hold_camera else R.string.point_hold_top),
+            getString(R.string.geo_phone_now, number(smooth.first, 0), number(smooth.second, 0)),
+            getString(R.string.pass_aim_calibrate).takeIf { reading.accuracy <= SensorManager.SENSOR_STATUS_ACCURACY_LOW },
+            getString(R.string.geo_aim_note)).joinToString("\n")
     }
 
     private fun describe(lat: Double, lon: Double, r: GeoPointing.Result): String {

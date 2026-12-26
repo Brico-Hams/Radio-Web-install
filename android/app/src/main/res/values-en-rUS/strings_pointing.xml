@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="point_hold_top">You are aiming with the top edge of the phone. You can also hold it up like a camera.</string>
+    <string name="point_hold_camera">You are aiming with the back of the phone, like a camera.</string>
+    <string name="geo_need_position">Your position is missing: press the GPS button or type your locator.</string>
+    <string name="geo_no_compass">This phone has no compass: use the degrees below with a separate compass.</string>
+    <string name="geo_phone_now">The phone looks at: azimuth %1$s°, elevation %2$s°</string>
+    <string name="geo_aim_note">The phone compass helps you find the direction; keep it away from metal and fine-tune on the beacon. On an offset dish the elevation is the one on the bracket scale, not the tilt of the dish face.</string>
+</resources>

@@ -31,6 +31,11 @@ class GeoPointingView(context: Context) : ToolsChartView(context, 0.42f) {
 
     override fun heightFor(width: Int) = min((width * 0.42f).toInt(), (220 * density).toInt())
 
+    /** Where the phone points now (true azimuth, elevation), drawn over the compass and the elevation arc. */
+    var phone: Pair<Double, Double>? = null
+        set(value) { field = value; invalidate() }
+    private val live = stroke(colors.positive, 3f)
+
     fun show(value: GeoPointing.Result?) {
         result = value
         contentDescription = when {
@@ -63,6 +68,10 @@ class GeoPointingView(context: Context) : ToolsChartView(context, 0.42f) {
             canvas.drawText(cardinals[k], cx + sin(a).toFloat() * (radius - 12 * density),
                 baseline(cardinal, cy - cos(a).toFloat() * (radius - 12 * density)), cardinal)
         }
+        phone?.let { (azimuth, _) ->
+            val p = Math.toRadians(azimuth)
+            canvas.drawLine(cx, cy, cx + sin(p).toFloat() * radius * 0.85f, cy - cos(p).toFloat() * radius * 0.85f, live)
+        }
         if (r == null) return
         val a = Math.toRadians(r.azimuthDeg)
         canvas.drawLine(cx, cy, cx + sin(a).toFloat() * radius * 0.7f, cy - cos(a).toFloat() * radius * 0.7f, if (r.visible) line else hidden)
@@ -76,6 +85,10 @@ class GeoPointingView(context: Context) : ToolsChartView(context, 0.42f) {
         val arc = RectF(left, ground - radius * 2, left + radius * 2, ground)
         canvas.drawArc(arc, -90f, 90f, false, tick)
         canvas.drawLine(left, ground, left, ground - radius * 1.8f, tick)
+        phone?.let { (_, elevation) ->
+            val p = Math.toRadians(elevation.coerceIn(-30.0, 90.0))
+            canvas.drawLine(left, ground, left + cos(p).toFloat() * radius * 1.9f, ground - sin(p).toFloat() * radius * 1.9f, live)
+        }
         if (r == null) return
         val clamped = r.elevationDeg.coerceIn(-30.0, 90.0)
         val a = Math.toRadians(clamped)

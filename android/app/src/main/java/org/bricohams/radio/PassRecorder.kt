@@ -93,6 +93,7 @@ object PassAudio {
         if (starts.last() != tail) starts.add(tail)
         return starts
     }
+    private fun SstvImage.heardUntil() = startSeconds + mode.imageSeconds * decodedRows / height
     fun decodeSstv(file: File, cancelled: () -> Boolean = { false }): List<SstvImage> {
         val total = samples(file)
         val images = ArrayList<SstvImage>()
@@ -108,9 +109,9 @@ object PassAudio {
                 ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(pcm)
                 val image = try { Sstv.decode(PcmAudio(PassRecorder.RATE, pcm)) } catch (error: IllegalArgumentException) { continue }
                 val absolute = image.copy(startSeconds = start.toDouble() / PassRecorder.RATE + image.startSeconds)
-                val twin = images.indexOfFirst { kotlin.math.abs(it.startSeconds - absolute.startSeconds) < 10 }
-                // A window cutting the image gives a partial copy: keep the one with more rows.
-                if (twin < 0) images.add(absolute) else if (absolute.decodedRows > images[twin].decodedRows) images[twin] = absolute
+                // A window cutting the image gives a partial copy, of its beginning or of its end: keep the one with more rows.
+                val copies = images.filter { minOf(it.heardUntil(), absolute.heardUntil()) - maxOf(it.startSeconds, absolute.startSeconds) > 5 }
+                if (copies.none { it.decodedRows >= absolute.decodedRows }) { images.removeAll(copies); images.add(absolute) }
             }
         }
         return images

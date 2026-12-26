@@ -311,6 +311,7 @@ Al abrir un pase (o tocar la tarjeta de cuenta atrás del siguiente) aparece "Se
 - Pérdida del enlace BLE en movimiento: el rotor entra en fallo; usa "Borrar fallo (exige nuevo homing)".
 - El rotor se detiene en el tope de cable, por encima de 89° o si el satélite va más rápido que el motor.
 - "PARAR motores" detiene el movimiento en cualquier momento. Los detalles están en la guía del rotor del repositorio (docs/ROTOR.md, solo en español).
+- Para apuntar con el móvil, el detalle del pase te dice cuánto girar y subir. Apunta con el borde superior o levántalo como una cámara. "Apuntar parábola (QO-100 / geoestacionario)" hace lo mismo con un satélite fijo. Aleja el móvil de metales y calibra la brújula si lo pide.
 
 ### 9. Recepción de audio en vivo
 
@@ -319,15 +320,17 @@ Al abrir un pase (o tocar la tarjeta de cuenta atrás del siguiente) aparece "Se
 **Necesitas:** permiso de micrófono y el audio de la radio sonando cerca del micrófono.
 
 1. Abre "Recibir Morse / Robot36 con microfono" ("Recepción de audio").
-2. Elige Morse o SSTV. Para Morse ajusta "Tono Morse (300 a 1200 Hz)" y "Velocidad Morse (5 a 45 ppm)".
+2. Elige Morse o SSTV. En Morse, el tono y la velocidad se detectan solos; rellena sus casillas solo si quieres fijarlos.
 3. Pulsa "Iniciar captura de audio". Si Android pide permiso, concédelo y pulsa de nuevo: el permiso no inicia la grabación.
 4. Pulsa "Detener y decodificar" (o "Cancelar y descartar audio").
 
-**Resultado esperado:** el audio (PCM mono 48 kHz, hasta 60 s en Morse o 200 s en SSTV) queda solo en memoria, no se guarda ni se transmite. Salir de la pantalla cancela la captura. La decodificación es experimental.
+**Resultado esperado:** ves el texto o la imagen mientras llegan. En SSTV la captura espera hasta 30 minutos y termina sola al acabar la imagen; en Morse dura hasta 60 s. El audio queda solo en memoria. Salir de la pantalla cancela la captura.
+
+**Enviar SSTV con el altavoz:** elige el modo y la imagen, pon el altavoz del móvil junto al micrófono de la radio, pulsa su PTT y después "Reproducir". Hace falta el indicativo del perfil, que se imprime en la imagen. Si tienes una RT-950 Pro con Ferrite conectada por Bluetooth, "PTT de la Ferrite" la hace transmitir en su ranura activa y la suelta al terminar.
 
 **Errores comunes:**
 
-- SSTV necesita la cabecera VIS completa: empieza antes de la transmisión.
+- Si empiezas con la imagen SSTV ya en marcha, se recupera lo que quede desde ese punto.
 - Sin permiso de micrófono: puedes seguir usando los importadores WAV.
 
 ### 10. Morse
@@ -335,9 +338,9 @@ Al abrir un pase (o tocar la tarjeta de cuenta atrás del siguiente) aparece "Se
 **Objetivo:** convertir texto Morse o un WAV en texto.
 
 1. En la pestaña "Morse" escribe puntos y rayas (espacio entre letras, `/` entre palabras, `?` para código desconocido) y pulsa "Interpretar texto Morse".
-2. Para un archivo (experimental): ajusta "Tono (300-1200 Hz)" y "Velocidad (5-45 palabras/minuto)" con números enteros y pulsa "Importar y decodificar WAV Morse".
+2. Para un archivo (experimental): pulsa "Importar y decodificar WAV Morse". Deja vacíos el tono (300-1200 Hz) y la velocidad (5-45 palabras/minuto) para detectarlos, o escribe números enteros para fijarlos.
 
-**Resultado esperado:** el texto decodificado. El WAV debe ser PCM mono de 16 bits, 8 a 48 kHz, de 0,1 a 60 s y hasta 8 MiB. No es un decodificador adaptativo: verifica el resultado.
+**Resultado esperado:** el texto decodificado. El WAV debe ser PCM mono de 16 bits, 8 a 48 kHz, de 0,1 a 60 s y hasta 8 MiB. Con señales débiles o manipulación irregular puede haber errores: verifica el resultado.
 
 **Errores comunes:**
 
@@ -351,7 +354,7 @@ Al abrir un pase (o tocar la tarjeta de cuenta atrás del siguiente) aparece "Se
 **Decodificar un WAV**
 
 1. Pulsa "Abrir SSTV Robot36 desde WAV" ("SSTV desde audio") y "Decodificar WAV SSTV".
-2. Elige un WAV PCM mono de 16 bits, 8000-48000 Hz, hasta 200 s y 24 MiB, con cabecera VIS completa (modos Robot36/72, Martin M1/M2, Scottie S1/S2, PD90/120/180).
+2. Elige un WAV PCM mono de 16 bits, 8000-48000 Hz, hasta 200 s y 24 MiB (modos Robot36/72, Martin M1/M2, Scottie S1/S2, PD90/120/180).
 3. Pulsa "Guardar imagen PNG" antes de salir o girar la pantalla: la imagen solo vive en memoria.
 
 **Recibir con micrófono:** usa el tutorial 9 con SSTV, o en el CAT RX "Grabar SSTV (CAT sigue sintonizando)" y "Detener grabacion y decodificar".

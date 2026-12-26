@@ -140,7 +140,7 @@
     <string name="screen_help_cat">Controla tu Quansheng UV-K5 por USB. Primero conecta, luego sintoniza. Solo recepción en esta pantalla.</string>
     <string name="screen_help_channels">Lee, edita y guarda los canales de la Quansheng. Haz una copia completa antes de escribir.</string>
     <string name="screen_help_sstv">Decodifica imágenes SSTV de un archivo WAV. No necesita radio.</string>
-    <string name="screen_help_live">Recibe Morse y Robot36 con el micrófono del móvil. Solo recepción.</string>
+    <string name="screen_help_live">Recibe Morse y SSTV con el micrófono del móvil, y envía SSTV con su altavoz.</string>
     <string name="screen_help_ftx">FT8 y modos digitales con tu radio. Necesitas hora exacta y tu indicativo; transmitir emite en el aire.</string>
     <string name="screen_help_templates">Plantillas de canales sin conexión para exportar a tu radio. Comprueba la normativa local.</string>
     <string name="screen_help_netcontrol">Gestiona un net: registra participantes y exporta el resumen. Funciona sin red.</string>

@@ -77,6 +77,8 @@ class ModelsTest {
         assertEquals("SOS EA1?", Morse.decode("... --- ... / . .- .---- ..--.."))
         assertEquals("?", Morse.decode("........"))
         assertEquals("", Morse.decode(""))
+        assertEquals("=.Ñ<SK>", Morse.decode("-...- .-.-.- --.-- ...-.-"))
+        assertEquals("SOS", Morse.decode("… ——— …"))
         invalid { Morse.decode("hello") }
         invalid { Morse.decode(".".repeat(10001)) }
     }

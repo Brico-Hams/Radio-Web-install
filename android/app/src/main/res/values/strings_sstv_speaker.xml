@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_phone_microphone">Usar el micrófono del móvil aunque haya un cable de audio conectado</string>
+    <string name="live_send_help">Enviar SSTV con el altavoz: elige el modo y una imagen, acerca el altavoz del móvil al micrófono de la radio y pulsa tú el PTT. Para enviar por cable y PTT automático usa la pantalla CAT de tu radio.</string>
+    <string name="live_send_mode">Modo SSTV para enviar</string>
+    <string name="live_send">Enviar imagen por el altavoz</string>
+    <string name="live_send_confirm">Se imprimirá %1$s en la imagen y sonará en modo %2$s durante unos %3$d s. Sube el volumen, acerca el móvil al micrófono de la radio, pulsa su PTT y después Reproducir. Escucha antes que la frecuencia esté libre.</string>
+    <string name="live_send_play">Reproducir</string>
+    <string name="live_send_playing">Sonando la imagen. Mantén pulsado el PTT de la radio hasta el final.</string>
+    <string name="live_send_done">Imagen terminada. Suelta el PTT de la radio.</string>
+    <string name="live_send_ferrite_help">La Ferrite está conectada por Bluetooth: la app puede pulsar y soltar su PTT. Transmitirá en la ranura activa; pon el altavoz del móvil junto al micrófono de la radio.</string>
+    <string name="live_send_ferrite">PTT de la Ferrite</string>
+    <string name="live_send_keyed">La Ferrite transmite y suena la imagen. Pulsa Cancelar o el PTT de la radio para cortar.</string>
+    <string name="live_send_keyed_done">Imagen terminada y PTT de la Ferrite suelto.</string>
+    <string name="ferrite_sstv_bluetooth">Por Bluetooth, sin cable: el móvil recibe SSTV con su micrófono y envía con su altavoz, y la app maneja el PTT de la radio.</string>
+    <string name="ferrite_sstv_live">SSTV por Bluetooth y altavoz</string>
+</resources>

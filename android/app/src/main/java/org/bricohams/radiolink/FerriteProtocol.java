@@ -9,7 +9,7 @@ final class FerriteProtocol {
     static final int PROTOCOL = 1; // every 0.9 radio answers 1; there are no capability bits for channels, SLOT or satellites
     static final int HELLO = 0x01, AUTH = 0x04, READ_MANY = 0x17, WRITE_MANY = 0x18;
     static final int USED = 0x15, MSGS = 0x53, MSG_SEND = 0x54;
-    static final int CLOCK = 0x63, SLOT = 0x16, TUNE = 0x35, DATA_READ = 0x61, DATA_WRITE = 0x62;
+    static final int CLOCK = 0x63, SLOT = 0x16, TUNE = 0x35, DATA_READ = 0x61, DATA_WRITE = 0x62, KEY = 0x30;
     static final int CHANNEL = 2, CONTACT = 6, SATELLITE = 12, SAT_INFO = 13;
     static final int STATUS_OK = 0, STATUS_BUSY = 7;
     static final long CLOCK_MIN_UTC = 1_577_836_800L; // 2020-01-01T00:00:00Z

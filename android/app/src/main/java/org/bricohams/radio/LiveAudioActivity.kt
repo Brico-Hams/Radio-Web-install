@@ -37,34 +37,43 @@ class LiveAudioActivity : LocalizedActivity() {
     private lateinit var image: ImageView
     private var capture: LiveAudio? = null
     private var limitSeconds = LiveAudio.MAX_SECONDS
-    private val captureFactory: () -> LiveAudio = { LiveAudio(limitSeconds) { MicrophoneSource(applicationContext) } }
+    private val captureFactory: () -> LiveAudio = { LiveAudio(limitSeconds) { MicrophoneSource(applicationContext, !phoneMicrophone) } }
     private val probe = Executors.newSingleThreadExecutor()
     @Volatile private var probing = false
     private var bitmap: Bitmap? = null
     private var busy = false
     private var foreground = false
     private var generation = 0
+    private lateinit var sendMode: Spinner
+    private lateinit var send: Button
+    @Volatile private var phoneMicrophone = false
+    @Volatile private var playing = false
+    internal var sinkFactory: () -> AudioSink = { AudioTrackSink(LiveAudio.SAMPLE_RATE, applicationContext, speaker = true) }
     private val deadline = Runnable { stopCapture(false) }
     private val progressTick = object : Runnable {
         override fun run() {
             val recording = capture ?: return
-            if (mode.selectedItemPosition == 1 && !probing) {
+            val morse = mode.selectedItemPosition == 0
+            val toneHz = tone.text.toString().toIntOrNull()
+            val wpm = speed.text.toString().toIntOrNull()
+            if (!probing) {
                 probing = true
                 try {
                     probe.execute {
                         try {
-                            val snapshot = recording.snapshot()
-                            val text = snapshot?.let {
-                                try {
-                                    val result = Sstv.decode(it)
-                                    getString(R.string.sstv_progress, result.mode.name, result.decodedRows, result.height)
-                                } catch (error: IllegalArgumentException) {
-                                    null
-                                } catch (error: IOException) {
-                                    null
-                                }
-                            } ?: getString(R.string.live_listening)
-                            runOnUiThread { if (!isDestroyed && foreground && capture === recording) status.text = text }
+                            try {
+                                if (morse) recording.snapshot()?.let { MorseAudio.decode(it, toneHz, wpm).text }?.ifEmpty { null }
+                                    ?.let { text -> live(recording) { status.text = text } }
+                                else picture(recording)
+                            } catch (error: IllegalArgumentException) {
+                                null
+                            } catch (error: IOException) {
+                                null
+                            } catch (error: OutOfMemoryError) {
+                                null
+                            } ?: live(recording) {
+                                status.text = if (morse) getString(R.string.live_recording, limitSeconds) else getString(R.string.live_listening)
+                            }
                         } finally {
                             probing = false
                         }
@@ -73,8 +82,21 @@ class LiveAudioActivity : LocalizedActivity() {
                     probing = false
                 }
             }
-            handler.postDelayed(this, 4000)
+            handler.postDelayed(this, if (morse) 1000 else 4000)
         }
+    }
+
+    private fun picture(recording: LiveAudio): Unit? {
+        val result = recording.picture() ?: return null
+        val decoded = Bitmap.createBitmap(result.pixels, result.width, result.height, Bitmap.Config.ARGB_8888)
+        live(recording) {
+            bitmap = decoded; image.setImageBitmap(decoded)
+            status.text = getString(R.string.sstv_progress, result.mode.name, result.decodedRows, result.height)
+        }
+        return Unit
+    }
+    private fun live(recording: LiveAudio, action: () -> Unit) {
+        runOnUiThread { if (!isDestroyed && foreground && capture === recording) action() }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -109,11 +131,16 @@ class LiveAudioActivity : LocalizedActivity() {
                 inputType = InputType.TYPE_CLASS_NUMBER; layout.addView(this)
             }
         }
-        tone = field(R.string.live_tone, R.id.live_tone, "700")
-        speed = field(R.string.live_speed, R.id.live_speed, "15")
+        tone = field(R.string.live_tone, R.id.live_tone, "")
+        speed = field(R.string.live_speed, R.id.live_speed, "")
         fun button(label: Int, action: () -> Unit) = Button(this).apply {
             setText(label); setOnClickListener { action() }; layout.addView(this)
         }
+        val manager = getSystemService(AUDIO_SERVICE) as? android.media.AudioManager
+        if (AudioRouting.usbInput(manager) != null) layout.addView(android.widget.CheckBox(this).apply {
+            setText(R.string.live_phone_microphone)
+            setOnCheckedChangeListener { _, checked -> phoneMicrophone = checked }
+        })
         start = button(R.string.live_start) { begin() }
         stop = button(R.string.live_stop) { stopCapture(false) }
         cancel = button(R.string.live_cancel) { stopCapture(true) }
@@ -122,6 +149,20 @@ class LiveAudioActivity : LocalizedActivity() {
                 addCategory(Intent.CATEGORY_OPENABLE); type = "image/png"
                 putExtra(Intent.EXTRA_TITLE, "bricohams-sstv-microfono.png")
             }, 61)
+        }
+        layout.addView(TextView(this).apply { setText(R.string.live_send_help) })
+        sendMode = Spinner(this).apply {
+            contentDescription = getString(R.string.live_send_mode)
+            adapter = ArrayAdapter(this@LiveAudioActivity, android.R.layout.simple_spinner_dropdown_item, SstvModes.ALL.map { it.name })
+        }
+        layout.addView(sendMode)
+        send = button(R.string.live_send) {
+            try {
+                ProfileStore.requireCallsign(this)
+                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE); type = "image/*"
+                }, 62)
+            } catch (error: IllegalArgumentException) { status.text = errorText(error) }
         }
         status = TextView(this).apply { setText(R.string.live_idle) }
         layout.addView(status)
@@ -135,8 +176,11 @@ class LiveAudioActivity : LocalizedActivity() {
     private fun controls() {
         start.isEnabled = !busy
         mode.isEnabled = !busy; tone.isEnabled = !busy; speed.isEnabled = !busy
-        stop.isEnabled = capture != null; cancel.isEnabled = capture != null
+        stop.isEnabled = capture != null; cancel.isEnabled = capture != null || playing
+        send.isEnabled = !busy; sendMode.isEnabled = !busy
         export.isEnabled = !busy && bitmap != null
+        // A screen that times out would pause this screen and throw the capture away.
+        start.keepScreenOn = capture != null || playing
     }
     private fun begin() {
         if (!foreground || busy) return
@@ -145,9 +189,11 @@ class LiveAudioActivity : LocalizedActivity() {
             return
         }
         val selected = mode.selectedItemPosition
-        val toneHz = tone.text.toString().toIntOrNull()
-        val wpm = speed.text.toString().toIntOrNull()
-        if (selected == 0 && (toneHz == null || toneHz !in 300..1200 || wpm == null || wpm !in 5..45)) {
+        val toneText = tone.text.toString()
+        val speedText = speed.text.toString()
+        val toneHz = toneText.toIntOrNull()
+        val wpm = speedText.toIntOrNull()
+        if (selected == 0 && (toneText.isNotEmpty() && toneHz !in 300..1200 || speedText.isNotEmpty() && wpm !in 5..45)) {
             status.setText(R.string.live_invalid_morse)
             return
         }
@@ -156,11 +202,11 @@ class LiveAudioActivity : LocalizedActivity() {
         val recording = captureFactory()
         capture = recording; busy = true
         val token = ++generation
-        status.text = getString(R.string.live_recording, limitSeconds)
+        status.text = if (selected == 0) getString(R.string.live_recording, limitSeconds) else getString(R.string.live_listening)
         controls()
-        handler.postDelayed(deadline, limitSeconds * 1000L)
+        handler.postDelayed(deadline, (if (selected == 0) limitSeconds else LiveAudio.SSTV_WAIT_SECONDS) * 1000L)
         handler.removeCallbacks(progressTick)
-        handler.postDelayed(progressTick, 4000)
+        handler.postDelayed(progressTick, if (selected == 0) 1000 else 4000)
         worker.execute {
             try {
                 val audio = recording.record()
@@ -171,8 +217,10 @@ class LiveAudioActivity : LocalizedActivity() {
                     }
                 }
                 if (selected == 0) {
-                    val result = MorseAudio.decode(audio, checkNotNull(toneHz), checkNotNull(wpm))
-                    show(token) { status.text = getString(R.string.live_morse_result, result.text, result.morse, result.warning.resolve(this@LiveAudioActivity)) }
+                    val result = MorseAudio.decode(audio, toneHz, wpm)
+                    val warning = result.warning.resolve(this@LiveAudioActivity)
+                    show(token) { status.text = if (result.text.isEmpty()) warning
+                        else getString(R.string.live_morse_result, result.text, result.morse, warning, result.toneHz, result.wordsPerMinute) }
                 } else {
                     val result = Sstv.decode(audio) { sstvMode, rows, total ->
                         show(token) { status.text = getString(R.string.sstv_progress, sstvMode.name, rows, total) }
@@ -216,6 +264,7 @@ class LiveAudioActivity : LocalizedActivity() {
     }
     private fun stopCapture(discard: Boolean) {
         handler.removeCallbacks(deadline)
+        playing = false
         if (discard) { generation++; status.setText(R.string.live_cancelled) }
         val recording = capture ?: return
         try {
@@ -236,9 +285,10 @@ class LiveAudioActivity : LocalizedActivity() {
     @Deprecated("Platform callback")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != 61) return
+        if (requestCode !in 61..62) return
         val uri = data?.data
         if (resultCode != RESULT_OK || uri == null) { status.setText(R.string.sstv_cancelled); return }
+        if (requestCode == 62) { prepareSending(uri); return }
         val snapshot = bitmap
         if (snapshot == null) { status.setText(R.string.live_image_lost); return }
         busy = true; controls()
@@ -256,6 +306,71 @@ class LiveAudioActivity : LocalizedActivity() {
             } finally {
                 runOnUiThread { if (!isDestroyed) { busy = false; controls() } }
             }
+        }
+    }
+    // ---- Sending through the phone's own speaker; the operator keys the radio, nothing here touches a PTT ----
+
+    private fun prepareSending(uri: android.net.Uri) {
+        val call = try { ProfileStore.requireCallsign(this) } catch (error: IllegalArgumentException) { status.text = errorText(error); return }
+        val sstvMode = SstvModes.ALL[sendMode.selectedItemPosition.coerceIn(0, SstvModes.ALL.lastIndex)]
+        busy = true; controls()
+        worker.execute {
+            val frame = try {
+                SstvFrame.load(contentResolver.readDocument(uri, 20 shl 20), call, sstvMode)
+            } catch (error: IOException) {
+                exportResult(getString(R.string.sstv_error, errorText(error))); null
+            } catch (error: SecurityException) {
+                exportResult(getString(R.string.sstv_error, errorText(error))); null
+            } catch (error: OutOfMemoryError) {
+                exportResult(getString(R.string.sstv_error, getString(R.string.err_image_memory))); null
+            }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                busy = false; controls()
+                if (frame == null) return@runOnUiThread
+                image.setImageBitmap(frame)
+                val ferrite = org.bricohams.radiolink.FerriteConnection.session?.takeIf { it.ready }
+                val seconds = Sstv.durationSeconds(sstvMode).toInt()
+                android.app.AlertDialog.Builder(this).setTitle(R.string.live_send)
+                    .setMessage(getString(R.string.live_send_confirm, call, sstvMode.name, seconds) +
+                        if (ferrite == null) "" else "\n\n" + getString(R.string.live_send_ferrite_help))
+                    .apply {
+                        if (ferrite != null) setNeutralButton(R.string.live_send_ferrite) { _, _ ->
+                            playPicture(frame, sstvMode, org.bricohams.radiolink.FerritePtt(ferrite))
+                        }
+                    }
+                    .setNegativeButton(R.string.action_cancel) { _, _ -> status.setText(R.string.sstv_cancelled) }
+                    .setPositiveButton(R.string.live_send_play) { _, _ -> playPicture(frame, sstvMode) }.show()
+            }
+        }
+    }
+    private fun playPicture(frame: Bitmap, sstvMode: SstvMode, radio: RemoteKey? = null) {
+        if (busy || !foreground) return
+        busy = true; playing = true
+        val token = ++generation
+        status.setText(if (radio == null) R.string.live_send_playing else R.string.live_send_keyed); controls()
+        worker.execute {
+            val message = try {
+                val pixels = IntArray(sstvMode.width * sstvMode.height)
+                frame.getPixels(pixels, 0, sstvMode.width, 0, 0, sstvMode.width, sstvMode.height)
+                val done = SstvSpeaker.play(Sstv.encode(pixels, LiveAudio.SAMPLE_RATE, sstvMode), LiveAudio.SAMPLE_RATE, sinkFactory(), radio = radio) {
+                    playing && token == generation
+                }
+                getString(if (!done) R.string.sstv_cancelled else if (radio == null) R.string.live_send_done else R.string.live_send_keyed_done)
+            } catch (error: IOException) {
+                getString(R.string.sstv_error, errorText(error))
+            } catch (error: IllegalArgumentException) {
+                getString(R.string.sstv_error, errorText(error))
+            } catch (error: IllegalStateException) {
+                getString(R.string.sstv_error, errorText(error))
+            } catch (error: InterruptedException) {
+                getString(R.string.sstv_cancelled)
+            } catch (error: UnsupportedOperationException) {
+                getString(R.string.sstv_error, errorText(error))
+            } catch (error: OutOfMemoryError) {
+                getString(R.string.sstv_error, getString(R.string.err_image_memory))
+            }
+            runOnUiThread { if (!isDestroyed) { playing = false; busy = false; controls(); status.text = message } }
         }
     }
     private fun exportResult(message: String) {

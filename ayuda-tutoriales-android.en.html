@@ -273,29 +273,31 @@
 <li>BLE link lost while moving: the rotor enters a fault; use &quot;Clear fault (requires new homing)&quot;.</li>
 <li>The rotor stops at the cable stop, above 89° or if the satellite is faster than the motor.</li>
 <li>&quot;STOP motors&quot; halts the movement at any time. Details are in the rotor guide in the repository (docs/ROTOR.md, Spanish only).</li>
+<li>To aim with the phone, the pass detail tells you how far to turn and tilt. Point its top edge, or hold it up like a camera. The dish pointing screen (QO-100 / geostationary) does the same for a fixed satellite. Keep the phone away from metal and calibrate the compass if asked.</li>
 </ul>
 <h3 id="9-recepcion-de-audio-en-vivo">9. Live audio reception</h3>
 <p><strong>Goal:</strong> capture audio with the microphone and decode it afterwards as Morse or SSTV.</p>
 <p><strong>You need:</strong> microphone permission and the radio audio playing near the microphone.</p>
 <ol>
 <li>Open &quot;Receive Morse / Robot36 with microphone&quot; (&quot;Audio reception&quot;).</li>
-<li>Choose Morse or SSTV. For Morse set &quot;Morse tone (300 to 1200 Hz)&quot; and &quot;Morse speed (5 to 45 WPM)&quot;.</li>
+<li>Choose Morse or SSTV. For Morse, tone and speed are detected automatically; fill in their boxes only to fix them.</li>
 <li>Press &quot;Start audio capture&quot;. If Android asks for permission, grant it and press again: the permission does not start recording.</li>
 <li>Press &quot;Stop and decode&quot; (or &quot;Cancel and discard audio&quot;).</li>
 </ol>
-<p><strong>Expected result:</strong> the audio (mono PCM 48 kHz, up to 60 s for Morse or 200 s for SSTV) stays in memory only and is neither saved nor transmitted. Leaving the screen cancels the capture. Decoding is experimental.</p>
+<p><strong>Expected result:</strong> you see the text or the picture as it arrives. For SSTV the capture waits up to 30 minutes and ends by itself when the picture does; for Morse it lasts up to 60 s. The audio stays in memory only. Leaving the screen cancels the capture.</p>
+<p><strong>Send SSTV with the speaker:</strong> choose the mode and the picture, hold the phone speaker next to the radio microphone, press its PTT and then &quot;Play&quot;. The profile callsign is required and is printed on the picture. With an RT-950 Pro running Ferrite connected over Bluetooth, &quot;Ferrite PTT&quot; makes it transmit on its active slot and releases it at the end.</p>
 <p><strong>Common errors:</strong></p>
 <ul>
-<li>SSTV needs the complete VIS header: start before the transmission.</li>
+<li>If you start with an SSTV picture already under way, the rest of it is recovered from that point.</li>
 <li>No microphone permission: you can still use the WAV importers.</li>
 </ul>
 <h3 id="10-morse">10. Morse</h3>
 <p><strong>Goal:</strong> turn Morse text or a WAV file into text.</p>
 <ol>
 <li>In the &quot;Morse&quot; tab type dots and dashes (space between letters, <code>/</code> between words, <code>?</code> for an unknown code) and press &quot;Interpret Morse text&quot;.</li>
-<li>For a file (experimental): set &quot;Tone (300-1200 Hz)&quot; and &quot;Speed (5-45 words/minute)&quot; as whole numbers and press &quot;Import and decode Morse WAV&quot;.</li>
+<li>For a file (experimental): press &quot;Import and decode Morse WAV&quot;. Leave the tone (300-1200 Hz) and speed (5-45 words/minute) empty to detect them, or type whole numbers to fix them.</li>
 </ol>
-<p><strong>Expected result:</strong> the decoded text. The WAV must be mono 16-bit PCM, 8 to 48 kHz, 0.1 to 60 s and up to 8 MiB. It is not an adaptive decoder: verify the result.</p>
+<p><strong>Expected result:</strong> the decoded text. The WAV must be mono 16-bit PCM, 8 to 48 kHz, 0.1 to 60 s and up to 8 MiB. Weak signals or irregular keying can cause errors: verify the result.</p>
 <p><strong>Common errors:</strong></p>
 <ul>
 <li>Tone or speed out of range or not whole numbers.</li>
@@ -306,7 +308,7 @@
 <p><strong>Decode a WAV</strong></p>
 <ol>
 <li>Press &quot;Open SSTV Robot36 from WAV&quot; (&quot;SSTV from audio&quot;) and &quot;Decode SSTV WAV&quot;.</li>
-<li>Choose a mono 16-bit PCM WAV, 8000-48000 Hz, up to 200 s and 24 MiB, with a complete VIS header (modes Robot36/72, Martin M1/M2, Scottie S1/S2, PD90/120/180).</li>
+<li>Choose a mono 16-bit PCM WAV, 8000-48000 Hz, up to 200 s and 24 MiB (modes Robot36/72, Martin M1/M2, Scottie S1/S2, PD90/120/180).</li>
 <li>Press &quot;Save PNG image&quot; before leaving or rotating the screen: the image only lives in memory.</li>
 </ol>
 <p><strong>Receive with the microphone:</strong> use tutorial 9 with SSTV, or on the CAT RX screen &quot;Record SSTV (CAT keeps tuning)&quot; and &quot;Stop recording and decode&quot;.</p>

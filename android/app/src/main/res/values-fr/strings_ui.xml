@@ -135,7 +135,7 @@
     <string name="screen_help_cat">Pilotez votre Quansheng UV-K5 par USB. Connectez d’abord, accordez ensuite. Réception seule sur cet écran.</string>
     <string name="screen_help_channels">Lisez, modifiez et enregistrez les canaux de la Quansheng. Faites une sauvegarde complète avant d’écrire.</string>
     <string name="screen_help_sstv">Décodez des images SSTV depuis un fichier WAV. Aucune radio requise.</string>
-    <string name="screen_help_live">Recevez Morse et Robot36 avec le micro du téléphone. Réception seule.</string>
+    <string name="screen_help_live">Recevez Morse et SSTV avec le micro du téléphone, et envoyez du SSTV avec son haut-parleur.</string>
     <string name="screen_help_ftx">FT8 et modes numériques avec votre radio. Il faut l’heure exacte et votre indicatif ; émettre part sur l’air.</string>
     <string name="screen_help_templates">Modèles de canaux hors ligne à exporter vers votre radio. Vérifiez la réglementation locale.</string>
     <string name="screen_help_netcontrol">Animez un net : notez les participants et exportez le résumé. Fonctionne hors ligne.</string>

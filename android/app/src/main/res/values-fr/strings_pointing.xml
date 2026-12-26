@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="point_hold_top">Vous visez avec le bord supérieur du téléphone. Vous pouvez aussi le lever comme un appareil photo.</string>
+    <string name="point_hold_camera">Vous visez avec le dos du téléphone, comme un appareil photo.</string>
+    <string name="geo_need_position">Il manque votre position : appuyez sur le bouton GPS ou saisissez votre locator.</string>
+    <string name="geo_no_compass">Ce téléphone n\'a pas de boussole : utilisez les degrés ci-dessous avec une boussole séparée.</string>
+    <string name="geo_phone_now">Le téléphone vise : azimut %1$s°, élévation %2$s°</string>
+    <string name="geo_aim_note">La boussole du téléphone aide à trouver la direction ; éloignez-la des métaux et affinez sur la balise. Sur une parabole offset, l\'élévation est celle de l\'échelle du support, pas l\'inclinaison du réflecteur.</string>
+</resources>

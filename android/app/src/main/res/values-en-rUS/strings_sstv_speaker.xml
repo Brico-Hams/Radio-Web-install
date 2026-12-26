@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_phone_microphone">Use the phone microphone even with an audio cable connected</string>
+    <string name="live_send_help">Send SSTV with the speaker: choose the mode and a picture, hold the phone speaker near the radio microphone and press PTT yourself. To send over a cable with automatic PTT use the CAT screen of your radio.</string>
+    <string name="live_send_mode">SSTV mode to send</string>
+    <string name="live_send">Send picture through the speaker</string>
+    <string name="live_send_confirm">%1$s will be printed on the picture, which will sound in %2$s mode for about %3$d s. Turn the volume up, hold the phone near the radio microphone, press its PTT and then Play. Check first that the frequency is free.</string>
+    <string name="live_send_play">Play</string>
+    <string name="live_send_playing">The picture is sounding. Keep the radio PTT pressed until the end.</string>
+    <string name="live_send_done">Picture finished. Release the radio PTT.</string>
+    <string name="live_send_ferrite_help">Ferrite is connected over Bluetooth: the app can press and release its PTT. It will transmit on the active slot; put the phone speaker next to the radio microphone.</string>
+    <string name="live_send_ferrite">Ferrite PTT</string>
+    <string name="live_send_keyed">Ferrite is transmitting while the picture sounds. Press Cancel or the radio PTT to cut it.</string>
+    <string name="live_send_keyed_done">Picture finished and Ferrite PTT released.</string>
+    <string name="ferrite_sstv_bluetooth">Over Bluetooth, without a cable: the phone receives SSTV with its microphone and sends with its speaker, and the app works the radio PTT.</string>
+    <string name="ferrite_sstv_live">SSTV over Bluetooth and speaker</string>
+</resources>

@@ -110,6 +110,8 @@ class FerriteLinkActivity : FerriteScreen() {
             note(card, R.string.ferrite_sstv_slot)
             pictureSlot = spinner(card, R.string.ferrite_sstv_slot, listOf("1", "2"))
             button(card, R.string.ferrite_sstv_send, true) { sendPicture() }
+            note(card, R.string.ferrite_sstv_bluetooth)
+            button(card, R.string.ferrite_sstv_live) { startActivity(Intent(this, org.bricohams.radio.LiveAudioActivity::class.java)) }
         }
         section(R.string.ferrite_section_clock, R.string.ferrite_help_clock) { card ->
             note(card, R.string.ferrite_clock_note)

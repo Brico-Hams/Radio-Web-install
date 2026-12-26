@@ -40,6 +40,8 @@ object Sstv {
     private const val VIS_ONE_HZ = 1100.0
     private const val VIS_ZERO_HZ = 1300.0
     private const val LEADER_HZ = 1900.0
+    private const val MIN_SYNC_LINES = 8
+    private const val SYNC_GAP_LINES = 8
 
     private val MIX_COS = FloatArray(MIX_PERIOD) { cos(2 * PI * it * CENTER_HZ / WORK_RATE).toFloat() }
     private val MIX_SIN = FloatArray(MIX_PERIOD) { sin(2 * PI * it * CENTER_HZ / WORK_RATE).toFloat() }
@@ -90,12 +92,15 @@ object Sstv {
         }
         if (vis == null || mode == null) {
             if (unknown >= 0) throw LocalizedArgumentException(UiText(R.string.err_sstv_unknown_vis, unknown))
+            // Listening started after the header, or the room blurred it: the line syncs alone identify the mode.
+            findBySync(bins)?.let { return decodeImage(frequency, it.vis, it.mode, progress, it.edge) }
             throw LocalizedArgumentException(UiText(R.string.err_robot36_no_header))
         }
         return decodeImage(frequency, vis, mode, progress)
     }
 
     private class Vis(val bin: Int, val code: Int, val offset: Double)
+    private class Started(val vis: Vis, val mode: SstvMode, val edge: Int)
     private class Observation(val line: Int, val time: Double, val real: Boolean = true)
     private class Fit(val intercept: Double, val slope: Double) { fun at(line: Int) = intercept + slope * line }
 
@@ -104,19 +109,20 @@ object Sstv {
         return medianBins(demodulate(resample(audio.samples, audio.sampleRate, WORK_RATE)))
     }
 
-    private fun decodeImage(f: FloatArray, vis: Vis, mode: SstvMode, progress: ((SstvMode, Int, Int) -> Unit)?): SstvImage {
+    private fun decodeImage(f: FloatArray, vis: Vis, mode: SstvMode, progress: ((SstvMode, Int, Int) -> Unit)?,
+        firstEdge: Int? = null): SstvImage {
         val offset = vis.offset
         val nominal = mode.lineMs * PER_MS
         val before = max(3 * PER_MS, (0.8 * mode.syncMs * PER_MS).toInt())
         val after = 3 * PER_MS
         val window = max(3.0 * PER_MS, 0.03 * nominal).toInt()
         val visEnd = (vis.bin + 300) * PER_MS
-        val edge = findEdge(f, visEnd - 25 * PER_MS, visEnd + ((mode.syncMs + 40) * PER_MS).toInt(), before, after, offset)
-        requireUi(edge >= 0) { UiText(R.string.err_robot36_align) }
+        val edge = firstEdge ?: findEdge(f, visEnd - 25 * PER_MS, visEnd + ((mode.syncMs + 40) * PER_MS).toInt(), before, after, offset)
+        requireUi(firstEdge != null || edge >= 0) { UiText(R.string.err_robot36_align) }
 
         val observations = ArrayList<Observation>()
         var first = edge - 1.0
-        if (mode.firstLeadMs > 0) {
+        if (mode.firstLeadMs > 0 && firstEdge == null) {
             val predicted = first + mode.firstLeadMs * PER_MS
             val centre = (predicted + 1).roundToInt()
             val refined = findEdge(f, centre - window, centre + window, before, after, offset)
@@ -150,6 +156,8 @@ object Sstv {
         val synced = BooleanArray(lines)
         for (o in good) synced[o.line] = true
         val fallback = Fit(first, nominal)
+        // Without a sync for this long the picture is over: what follows is room noise, not rows.
+        val lastLine = lastSteadyLine(observations, lines, nominal) + SYNC_GAP_LINES
         fun fitFor(line: Int): Fit {
             val near = good.filter { abs(it.line - line) <= 24 }
             if (near.size >= 8 && near.last().line - near.first().line >= 12) {
@@ -176,7 +184,7 @@ object Sstv {
                 channels[scan.channel] = out
             }
             // Every scan needs signal: a line cut after its first scan (header-only audio) is not an image line.
-            if (complete) data[line] = channels
+            if (complete && line <= lastLine) data[line] = channels
             if (progress != null && (line % 8 == 7 || line == lines - 1)) {
                 progress(mode, data.take(line + 1).count { it != null } * rowsPerLine, mode.height)
             }
@@ -195,6 +203,17 @@ object Sstv {
         val warning = if (lostCount == 0) UiText(R.string.robot36_warning, mode.name, mode.width, mode.height)
         else UiText(R.string.sstv_warning_lost, mode.name, lostCount, mode.height)
         return SstvImage(image, start / WORK_RATE, warning, mode.width, mode.height, mode, lost, decodedLines * rowsPerLine)
+    }
+
+    /** Last line of the last stretch whose syncs keep the line period; edges found in plain noise do not. */
+    private fun lastSteadyLine(observations: List<Observation>, lines: Int, nominal: Double): Int {
+        val steady = BooleanArray(lines)
+        for (i in observations.indices) for (j in max(0, i - 3) until i) {
+            val expected = (observations[i].line - observations[j].line) * nominal
+            if (abs(observations[i].time - observations[j].time - expected) <= 0.7 * PER_MS + 0.002 * expected) steady[observations[i].line] = true
+        }
+        for (end in lines - 1 downTo 15) if ((end - 15..end).count { steady[it] } >= 11) return (end downTo end - 15).first { steady[it] }
+        return lines
     }
 
     private fun predict(observations: List<Observation>, line: Int, nominal: Double): Double {
@@ -425,6 +444,73 @@ object Sstv {
         var n = 0
         for (i in from until until) if (!bins[i].isNaN()) { sum += bins[i]; n++ }
         return if (n * 2 < until - from) Double.NaN else sum / n
+    }
+
+    /**
+     * Finds a picture already in progress by its line syncs: the mode whose line period links the most sync pulses.
+     * The first line heard becomes the top of the picture.
+     */
+    private fun findBySync(bins: FloatArray): Started? {
+        val sync = IntArray(bins.size + 1)
+        for (b in bins.indices) sync[b + 1] = sync[b] + if (bins[b] in 1080f..1330f) 1 else 0
+        var best: SstvMode? = null
+        var bestScore = 0.0
+        var chain = emptyList<Int>()
+        for (mode in SstvModes.ALL) {
+            if (interrupted()) throw cancelled()
+            val width = mode.syncMs.roundToInt()
+            val after = max(3, width / 2)
+            // Ends of sync pulses: mostly sync tone before, mostly something else after.
+            val ends = ArrayList<Int>()
+            var held = 0.0
+            for (b in width..bins.size - after) {
+                val score = (sync[b] - sync[b - width]).toDouble() / width - (sync[b + after] - sync[b]).toDouble() / after
+                if (score < 0.55) continue
+                if (ends.isEmpty() || b - ends.last() > width) { ends.add(b); held = score }
+                else if (score > held) { ends[ends.size - 1] = b; held = score }
+            }
+            val count = IntArray(ends.size) { 1 }
+            val first = IntArray(ends.size) { it }
+            val previous = IntArray(ends.size) { -1 }
+            for (i in ends.indices) {
+                for (j in i - 1 downTo 0) {
+                    val gap = ends[i] - ends[j]
+                    val steps = (gap / mode.lineMs).roundToInt()
+                    if (steps > SYNC_GAP_LINES) break
+                    if (steps < 1 || abs(gap - steps * mode.lineMs) > 1.5 + 0.002 * gap) continue
+                    if (count[j] + 1 > count[i]) { count[i] = count[j] + 1; first[i] = first[j]; previous[i] = j }
+                }
+                // Most lines must show their sync, or a mode with half the period would match too.
+                val filled = count[i] / ((ends[i] - ends[first[i]]) / mode.lineMs + 1)
+                if (count[i] >= MIN_SYNC_LINES && filled >= 0.6 && count[i] * filled > bestScore) {
+                    best = mode; bestScore = count[i] * filled
+                    chain = generateSequence(i) { previous[it].takeIf { p -> p >= 0 } }.map { ends[it] }.toList().asReversed()
+                }
+            }
+        }
+        var mode = best ?: return null
+        val width = mode.syncMs.roundToInt()
+        val offset = chain.map { meanOf(bins, it - width + 1, it - 1) }.filter { !it.isNaN() }.sorted()
+            .let { if (it.isEmpty()) 0.0 else it[it.size / 2] - SYNC_HZ }.coerceIn(-MAX_TONE_OFFSET_HZ, MAX_TONE_OFFSET_HZ)
+        if (mode == SstvModes.ROBOT72) {
+            // An echo can hide every other sync of Robot36, which leaves the period of Robot72: look for the hidden ones.
+            val between = chain.map { meanOf(bins, it + 142, it + 149) - offset }.filter { !it.isNaN() }.sorted()
+            if (between.isNotEmpty() && between[between.size / 2] < 1425) mode = SstvModes.ROBOT36
+        }
+        var top = chain[0].toDouble()
+        if (mode.layout == SstvLayout.ROBOT36) {
+            // The separator after the luminance tells the lines apart: 1500 Hz on even lines, 2300 Hz on odd ones.
+            var evenFirst = 0
+            for (i in chain) {
+                val line = ((i - top) / mode.lineMs).roundToInt()
+                val separator = meanOf(bins, i + 92, i + 95) - offset
+                if (separator.isNaN()) continue
+                if ((separator < 1900) == (line % 2 == 0)) evenFirst++ else evenFirst--
+            }
+            if (evenFirst < 0) top -= mode.lineMs
+        }
+        // The chosen edge may precede the recording by one line; the line fit extrapolates to it.
+        return Started(Vis(0, mode.vis, offset), mode, (top * PER_MS).roundToInt() + 1)
     }
 
     /**

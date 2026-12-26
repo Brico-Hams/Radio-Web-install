@@ -145,9 +145,14 @@ object Morse {
         "..." to "S", "-" to "T", "..-" to "U", "...-" to "V", ".--" to "W", "-..-" to "X",
         "-.--" to "Y", "--.." to "Z", "-----" to "0", ".----" to "1", "..---" to "2",
         "...--" to "3", "....-" to "4", "....." to "5", "-...." to "6", "--..." to "7",
-        "---.." to "8", "----." to "9", "-..-." to "/", "..--.." to "?"
+        "---.." to "8", "----." to "9", "-..-." to "/", "..--.." to "?",
+        ".-.-.-" to ".", "--..--" to ",", "---..." to ":", "-....-" to "-", ".----." to "'", ".-..-." to "\"",
+        "-.--." to "(", "-.--.-" to ")", "-...-" to "=", ".-.-." to "+", ".--.-." to "@", "-.-.--" to "!", "-.-.-." to ";",
+        "--.--" to "Ñ", ".--.-" to "Á", "..-.." to "É", "..--" to "Ü", "---." to "Ó", ".-.-" to "Ä", "-.-.." to "Ç", "----" to "CH",
+        "...-.-" to "<SK>", ".-..." to "<AS>", "-.-.-" to "<KA>", "...-." to "<SN>"
     )
-    fun decode(input: String): String {
+    fun decode(raw: String): String {
+        val input = raw.replace("…", "...").replace(Regex("[·•∙]"), ".").replace(Regex("[–—−_]"), "-")
         requireUi(input.length <= 10000 && input.all { it == '.' || it == '-' || it == '/' || it.isWhitespace() }) {
             UiText(R.string.err_morse_input)
         }

@@ -11,10 +11,6 @@ import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
 import android.graphics.Typeface
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
@@ -1633,7 +1629,7 @@ class RigActivity : LocalizedActivity() {
         audioWorker.execute {
             val message = try {
                 val bytes = contentResolver.readDocument(uri, 20 shl 20)
-                val frame = loadFrame(bytes, call, mode)
+                val frame = SstvFrame.load(bytes, call, mode)
                 val pixels = IntArray(mode.width * mode.height)
                 frame.getPixels(pixels, 0, mode.width, 0, 0, mode.width, mode.height)
                 runOnUiThread { if (!isDestroyed && foreground) { picture.setImageBitmap(frame); confirmTransmit(call, mode, pixels) } }
@@ -1649,34 +1645,6 @@ class RigActivity : LocalizedActivity() {
             }
             if (message != null) runOnUiThread { if (!isDestroyed) sstvStatus.text = message }
         }
-    }
-
-    /** Decodes at the smallest power-of-two subsampling that still covers the mode resolution, never the full-size bitmap. */
-    private fun loadFrame(bytes: ByteArray, call: String, mode: SstvMode): Bitmap {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw IOException(getString(R.string.cat_image_unknown))
-        var sample = 1
-        while (bounds.outWidth / (sample * 2) >= mode.width && bounds.outHeight / (sample * 2) >= mode.height) sample *= 2
-        val options = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888 }
-        val source = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: throw IOException(getString(R.string.cat_image_unknown))
-        try {
-            return stamp(source, call, mode)
-        } finally {
-            source.recycle()
-        }
-    }
-
-    /** Frame of the mode's size with the station callsign printed on it: identification is mandatory. */
-    private fun stamp(source: Bitmap, call: String, mode: SstvMode): Bitmap {
-        val frame = Bitmap.createScaledBitmap(source, mode.width, mode.height, true).copy(Bitmap.Config.ARGB_8888, true)
-        val scale = mode.height / 240f
-        val canvas = Canvas(frame)
-        canvas.drawRect(0f, 200f * scale, mode.width.toFloat(), mode.height.toFloat(), Paint().apply { color = Color.BLACK })
-        canvas.drawText(call, 8f * scale, mode.height - 8f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE; textSize = 32f * scale; typeface = Typeface.DEFAULT_BOLD
-        })
-        return frame
     }
 
     private fun confirmTransmit(call: String, mode: SstvMode, pixels: IntArray) {
@@ -1794,8 +1762,18 @@ class RigActivity : LocalizedActivity() {
         val token = generation
         rxStop = false
         rxActive = true
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         updateControls()
         sstvStatus.text = getString(R.string.rig_receiving, LiveAudio.SSTV_SECONDS)
+        recording?.watchPicture { received ->
+            val decoded = Bitmap.createBitmap(received.pixels, received.width, received.height, Bitmap.Config.ARGB_8888)
+            runOnUiThread {
+                if (!isDestroyed && capture === recording) {
+                    picture.setImageBitmap(decoded)
+                    sstvStatus.text = getString(R.string.sstv_progress, received.mode.name, received.decodedRows, received.height)
+                }
+            }
+        }
         rxFuture = audioWorker.submit {
             val message = try {
                 attempt({
@@ -1816,6 +1794,7 @@ class RigActivity : LocalizedActivity() {
             runOnUiThread {
                 if (capture === recording) capture = null
                 if (!isDestroyed) {
+                    window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     sstvStatus.text = message
                     if (token == generation) { rxActive = false; updateControls() }
                 }

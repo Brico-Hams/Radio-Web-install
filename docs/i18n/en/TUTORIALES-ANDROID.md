@@ -292,6 +292,7 @@ Opening a pass (or tapping the next-pass countdown card) shows "Live tracking": 
 - BLE link lost while moving: the rotor enters a fault; use "Clear fault (requires new homing)".
 - The rotor stops at the cable stop, above 89° or if the satellite is faster than the motor.
 - "STOP motors" halts the movement at any time. Details are in the rotor guide in the repository (docs/ROTOR.md, Spanish only).
+- To aim with the phone, the pass detail tells you how far to turn and tilt. Point its top edge, or hold it up like a camera. The dish pointing screen (QO-100 / geostationary) does the same for a fixed satellite. Keep the phone away from metal and calibrate the compass if asked.
 
 ### 9. Live audio reception
 
@@ -300,15 +301,17 @@ Opening a pass (or tapping the next-pass countdown card) shows "Live tracking": 
 **You need:** microphone permission and the radio audio playing near the microphone.
 
 1. Open "Receive Morse / Robot36 with microphone" ("Audio reception").
-2. Choose Morse or SSTV. For Morse set "Morse tone (300 to 1200 Hz)" and "Morse speed (5 to 45 WPM)".
+2. Choose Morse or SSTV. For Morse, tone and speed are detected automatically; fill in their boxes only to fix them.
 3. Press "Start audio capture". If Android asks for permission, grant it and press again: the permission does not start recording.
 4. Press "Stop and decode" (or "Cancel and discard audio").
 
-**Expected result:** the audio (mono PCM 48 kHz, up to 60 s for Morse or 200 s for SSTV) stays in memory only and is neither saved nor transmitted. Leaving the screen cancels the capture. Decoding is experimental.
+**Expected result:** you see the text or the picture as it arrives. For SSTV the capture waits up to 30 minutes and ends by itself when the picture does; for Morse it lasts up to 60 s. The audio stays in memory only. Leaving the screen cancels the capture.
+
+**Send SSTV with the speaker:** choose the mode and the picture, hold the phone speaker next to the radio microphone, press its PTT and then "Play". The profile callsign is required and is printed on the picture. With an RT-950 Pro running Ferrite connected over Bluetooth, "Ferrite PTT" makes it transmit on its active slot and releases it at the end.
 
 **Common errors:**
 
-- SSTV needs the complete VIS header: start before the transmission.
+- If you start with an SSTV picture already under way, the rest of it is recovered from that point.
 - No microphone permission: you can still use the WAV importers.
 
 ### 10. Morse
@@ -316,9 +319,9 @@ Opening a pass (or tapping the next-pass countdown card) shows "Live tracking": 
 **Goal:** turn Morse text or a WAV file into text.
 
 1. In the "Morse" tab type dots and dashes (space between letters, `/` between words, `?` for an unknown code) and press "Interpret Morse text".
-2. For a file (experimental): set "Tone (300-1200 Hz)" and "Speed (5-45 words/minute)" as whole numbers and press "Import and decode Morse WAV".
+2. For a file (experimental): press "Import and decode Morse WAV". Leave the tone (300-1200 Hz) and speed (5-45 words/minute) empty to detect them, or type whole numbers to fix them.
 
-**Expected result:** the decoded text. The WAV must be mono 16-bit PCM, 8 to 48 kHz, 0.1 to 60 s and up to 8 MiB. It is not an adaptive decoder: verify the result.
+**Expected result:** the decoded text. The WAV must be mono 16-bit PCM, 8 to 48 kHz, 0.1 to 60 s and up to 8 MiB. Weak signals or irregular keying can cause errors: verify the result.
 
 **Common errors:**
 
@@ -332,7 +335,7 @@ Opening a pass (or tapping the next-pass countdown card) shows "Live tracking": 
 **Decode a WAV**
 
 1. Press "Open SSTV Robot36 from WAV" ("SSTV from audio") and "Decode SSTV WAV".
-2. Choose a mono 16-bit PCM WAV, 8000-48000 Hz, up to 200 s and 24 MiB, with a complete VIS header (modes Robot36/72, Martin M1/M2, Scottie S1/S2, PD90/120/180).
+2. Choose a mono 16-bit PCM WAV, 8000-48000 Hz, up to 200 s and 24 MiB (modes Robot36/72, Martin M1/M2, Scottie S1/S2, PD90/120/180).
 3. Press "Save PNG image" before leaving or rotating the screen: the image only lives in memory.
 
 **Receive with the microphone:** use tutorial 9 with SSTV, or on the CAT RX screen "Record SSTV (CAT keeps tuning)" and "Stop recording and decode".

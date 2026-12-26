@@ -13,9 +13,9 @@
     <string name="language_system">System language</string>
     <string name="language_save_error">Could not save the language. Please try again.</string>
     <string name="live_intro">RadiCodex - audio reception</string>
-    <string name="live_limits">Foreground microphone, mono PCM 48 kHz, up to 60 s (Morse) or 200 s (SSTV) in memory. Audio is neither saved nor transmitted. Press stop to decode. SSTV (Robot36/72, Martin, Scottie, PD) needs the complete VIS header: start before the transmission. No PTT or TX; live progress is recomputed every few seconds; test with known audio first.</string>
-    <string name="live_tone">Morse tone (300 to 1200 Hz)</string>
-    <string name="live_speed">Morse speed (5 to 45 WPM)</string>
+    <string name="live_limits">Foreground microphone, mono PCM 48 kHz. Audio is neither saved nor transmitted. Morse: up to 60 s; the text appears while you listen and is corrected when you stop. SSTV (Robot36/72, Martin, Scottie, PD): waits up to 30 minutes, shows the picture as it arrives and ends by itself; if you started late, it recovers from the point you began listening. The screen stays on during the capture. No PTT or TX.</string>
+    <string name="live_tone">Morse tone (300 to 1200 Hz; empty = automatic)</string>
+    <string name="live_speed">Morse speed (5 to 45 WPM; empty = automatic)</string>
     <string name="live_start">Start audio capture</string>
     <string name="live_stop">Stop and decode</string>
     <string name="live_cancel">Cancel and discard audio</string>
@@ -23,8 +23,8 @@
     <string name="live_recording">Recording microphone. %1$d s limit; leaving this screen cancels and discards the audio.</string>
     <string name="live_decoding">Capture stopped. Decoding local audio…</string>
     <string name="live_cancelled">Capture cancelled. No audio is kept and nothing resumes automatically.</string>
-    <string name="live_invalid_morse">Use a tone from 300 to 1200 Hz and a speed from 5 to 45 WPM.</string>
-    <string name="live_morse_result">%1$s\n%2$s\n%3$s</string>
+    <string name="live_invalid_morse">Use a tone from 300 to 1200 Hz and a speed from 5 to 45 WPM. Leave them empty for automatic detection.</string>
+    <string name="live_morse_result">%1$s\n%2$s\n%4$d Hz · ~%5$d WPM\n%3$s</string>
     <string name="live_error">Audio not completed: %1$s</string>
     <string name="live_permission_ready">Permission granted. Press start to begin a new capture.</string>
     <string name="live_permission_denied">No microphone permission. You can still use the WAV importers without recording audio.</string>
@@ -224,11 +224,11 @@
     <string name="morse_text_help">Text Morse: spaces between letters and / between words; ? marks an unknown code.</string>
     <string name="morse_code_label">Dots and dashes</string>
     <string name="morse_interpret">Interpret Morse text</string>
-    <string name="morse_audio_help">Experimental audio: import mono 16-bit PCM WAV, 8-48 kHz, 0.1-60 s and up to 8 MiB. Set the actual tone and speed. Does not use the microphone or listen over USB. Not an adaptive decoder; verify the result.</string>
-    <string name="morse_tone_label">Tone (300-1200 Hz)</string>
-    <string name="morse_speed_label">Speed (5-45 words/minute)</string>
+    <string name="morse_audio_help">Experimental audio: import mono 16-bit PCM WAV, 8-48 kHz, 0.1-60 s and up to 8 MiB. Tone and speed are detected when left empty. To use the microphone open Morse and Robot36 live. Verify the result.</string>
+    <string name="morse_tone_label">Tone (300-1200 Hz; empty = automatic)</string>
+    <string name="morse_speed_label">Speed (5-45 words/minute; empty = automatic)</string>
     <string name="morse_import_wav">Import and decode Morse WAV</string>
-    <string name="morse_invalid_settings">Tone 300-1200 Hz and speed 5-45 WPM, both integers.</string>
+    <string name="morse_invalid_settings">Tone 300-1200 Hz and speed 5-45 WPM, both integers. Leave them empty for automatic detection.</string>
     <string name="export_pending">An export is already pending.</string>
     <string name="export_cancelled">Export cancelled; local data is kept.</string>
     <string name="export_running">Exporting data...</string>
@@ -518,7 +518,7 @@
     <string name="err_sstv_cancelled">SSTV decoding cancelled.</string>
     <string name="err_robot36_size">%1$dx%2$d image for %3$s required.</string>
     <string name="err_robot36_rate">SSTV: 8000-96000 Hz.</string>
-    <string name="err_robot36_no_header">No complete SSTV header detected (VIS with even parity, 1900 Hz leader within +-100 Hz). The mode is not guessed.</string>
+    <string name="err_robot36_no_header">No SSTV picture detected: neither the header nor the line syncs of a supported mode. Move the phone closer to the loudspeaker or reduce the noise.</string>
     <string name="err_robot36_align">SSTV: cannot find the first line sync.</string>
     <string name="err_tle_name">Invalid TLE name.</string>
     <string name="err_tle_checksum">Incorrect TLE checksum.</string>
@@ -573,7 +573,7 @@
     <string name="err_tx_denied">The radio refuses TX (status %1$s: TX lock, band, battery or modulation). Re-arm with key 9.</string>
     <string name="err_tx_limit">%1$s s limit reached: the radio disarmed. Re-arm with key 9.</string>
     <string name="err_cat_tx_rejected">CAT TX rejected: status %1$s.</string>
-    <string name="morse_warning">Experimental decoding with fixed tone and speed. Noise, fading and timing can cause errors; ? marks unknown code. Do not use as the only source of information.</string>
+    <string name="morse_warning">Experimental automatic decoding. Noise, fading and timing can cause errors; ? marks unknown code. Do not use as the only source of information.</string>
     <string name="morse_no_tone">No sufficient tone detected. %1$s</string>
     <string name="robot36_warning">Mode %1$s (%2$dx%3$d) decoded with per-line sync and clock drift correction. Noise, audio or sync can alter colors and detail; this is not an RF validation.</string>
     <string name="backup_stage_calibration">Reading calibration</string>
@@ -587,7 +587,7 @@
     <string name="sstv_warning_lost">Mode %1$s: %2$d of %3$d lines lost or without sync (black or estimated).</string>
     <string name="sstv_progress">Decoding %1$s: %2$d of %3$d lines.</string>
     <string name="sstv_partial">Partial image: %1$d of %2$d lines received, data starts at %3$.3f s. %4$s</string>
-    <string name="live_listening">Listening; waiting for a complete SSTV header...</string>
+    <string name="live_listening">Listening; waiting for an SSTV picture...</string>
     <string name="cat_sstv_mode">SSTV mode (only those that fit the 110 s transmit limit)</string>
     <string name="err_audio_focus">Another app holds the audio: audio focus was not granted. Not transmitting.</string>
     <string name="err_audio_focus_lost">Another app took the audio during the transmission. Transmission aborted.</string>

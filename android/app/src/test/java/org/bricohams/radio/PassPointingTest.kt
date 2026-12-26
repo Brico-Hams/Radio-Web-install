@@ -69,6 +69,24 @@ class PassPointingTest {
         assertEquals(90.0, PassPointing.topDirection(upright).second, 1e-6)
     }
 
+    @Test fun aPhoneHeldUpLikeACameraPointsWithItsBack() {
+        /** Screen towards the user, back camera at [azimuth] and [elevation]. */
+        fun held(azimuth: Double, elevation: Double): FloatArray {
+            val a = Math.toRadians(azimuth); val e = Math.toRadians(elevation)
+            val back = doubleArrayOf(Math.sin(a) * Math.cos(e), Math.cos(a) * Math.cos(e), Math.sin(e))
+            val top = doubleArrayOf(-Math.sin(a) * Math.sin(e), -Math.cos(a) * Math.sin(e), Math.cos(e))
+            val right = doubleArrayOf(Math.cos(a), -Math.sin(a), 0.0)
+            return FloatArray(9) { i -> when (i % 3) { 0 -> right[i / 3]; 1 -> top[i / 3]; else -> -back[i / 3] }.toFloat() }
+        }
+        val (az, el) = PassPointing.cameraDirection(held(144.0, 35.0))
+        assertEquals(144.0, az, 1e-3); assertEquals(35.0, el, 1e-3)
+        assertTrue(PassPointing.heldAsCamera(held(144.0, 35.0), false))
+        // Used as a pointer the back looks at the ground, and a small wobble near the vertical never changes the grip.
+        assertFalse(PassPointing.heldAsCamera(held(144.0, -50.0), true))
+        assertTrue(PassPointing.heldAsCamera(held(144.0, -10.0), true))
+        assertFalse(PassPointing.heldAsCamera(held(144.0, -10.0), false))
+    }
+
     @Test fun instructionTellsHowToTurnAndRaise() {
         val aim = PassPointing.aim(350.0, 20.0, look(0, 13.0, 32.0))
         assertEquals(23.0, aim.turn, 1e-9)

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="point_hold_top">Sie zielen mit der Oberkante des Telefons. Sie können es auch wie eine Kamera hochhalten.</string>
+    <string name="point_hold_camera">Sie zielen mit der Rückseite des Telefons, wie mit einer Kamera.</string>
+    <string name="geo_need_position">Ihre Position fehlt: GPS-Taste drücken oder Locator eingeben.</string>
+    <string name="geo_no_compass">Dieses Telefon hat keinen Kompass: die Gradwerte unten mit einem separaten Kompass verwenden.</string>
+    <string name="geo_phone_now">Das Telefon zeigt auf: Azimut %1$s°, Elevation %2$s°</string>
+    <string name="geo_aim_note">Der Telefonkompass hilft, die Richtung zu finden; von Metall fernhalten und an der Bake fein einstellen. Bei einer Offset-Schüssel gilt die Elevation der Skala am Halter, nicht die Neigung der Schüssel.</string>
+</resources>

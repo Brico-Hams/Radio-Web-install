@@ -492,9 +492,10 @@ class SatelliteActivity : LocalizedActivity() {
         moreExpanded = expanded
         opened = track
         liveTransmitters.clear()
-        aiming = false; deviceAzimuth = null; deviceElevation = null
+        deviceAzimuth = null; deviceElevation = null
         sstvTab = false
         sensorsAvailable = PointingSensor.supported(this)
+        aiming = sensorsAvailable
         val tle = track.plan.tle
         page(Page.DETAIL) {
             addView(Brand.row(this@SatelliteActivity,
@@ -521,6 +522,12 @@ class SatelliteActivity : LocalizedActivity() {
             }
             liveRadar = view
             addView(view)
+            livePoint = Brand.text(this@SatelliteActivity, 22f, colors.accent, true).apply {
+                setPadding(0, Brand.dp(this@SatelliteActivity, 8), 0, Brand.dp(this@SatelliteActivity, 8))
+            }.also { addView(it) }
+            liveHeadingNote = Brand.text(this@SatelliteActivity, 13f, colors.muted).also { addView(it) }
+            liveModes = Brand.row(this@SatelliteActivity).also { addView(it) }
+            buildModeChips()
             liveValues = Brand.text(this@SatelliteActivity, 22f, bold = true).apply { tabular() }.also { addView(it) }
             liveRange = Brand.text(this@SatelliteActivity, 15f, colors.muted).apply { tabular() }.also { addView(it) }
             addView(Brand.card(this@SatelliteActivity).apply {
@@ -579,12 +586,6 @@ class SatelliteActivity : LocalizedActivity() {
                 setPadding(Brand.dp(this@SatelliteActivity, 8), Brand.dp(this@SatelliteActivity, 8), Brand.dp(this@SatelliteActivity, 8), Brand.dp(this@SatelliteActivity, 8))
             }.also { more.addView(it) }
             buildPassActions()
-            liveModes = Brand.row(this@SatelliteActivity).also { more.addView(it) }
-            buildModeChips()
-            liveHeadingNote = Brand.text(this@SatelliteActivity, 13f, colors.muted).also { more.addView(it) }
-            livePoint = Brand.text(this@SatelliteActivity, 18f, colors.accent, true).apply {
-                setPadding(0, Brand.dp(this@SatelliteActivity, 8), 0, Brand.dp(this@SatelliteActivity, 8))
-            }.also { more.addView(it) }
             val transceivers = LinearLayout(this@SatelliteActivity).apply { orientation = LinearLayout.VERTICAL }
             val sstvBox = LinearLayout(this@SatelliteActivity).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
             liveSstv = sstvBox
@@ -1182,12 +1183,14 @@ class SatelliteActivity : LocalizedActivity() {
     }
 
     private var lastSensorRender = 0L
+    private var heldAsCamera = false
 
     /** Sensors run only in Apuntar mode while the pass view is visible and resumed; the screen stays on meanwhile. */
     private fun syncSensor() {
         val wanted = updating && page == Page.DETAIL && opened != null && sensorsAvailable && aiming
         if (wanted && pointer == null) {
             pointer = PointingSensor(this) { reading ->
+                if (reading.camera != heldAsCamera) { heldAsCamera = reading.camera; deviceAzimuth = null; deviceElevation = null }
                 deviceAzimuth = deviceAzimuth?.let { PassGeometry.smooth(it, reading.trueAzimuth, 0.25) } ?: reading.trueAzimuth
                 deviceElevation = deviceElevation?.let { PassPointing.smoothLinear(it, reading.elevation, 0.25) } ?: reading.elevation
                 sensorAccuracy = reading.accuracy
@@ -1293,13 +1296,14 @@ class SatelliteActivity : LocalizedActivity() {
             it.onTarget = aim?.onTarget == true
             it.headingLabel = azimuth?.let { value -> getString(R.string.live_heading, value) }.orEmpty()
         }
+        val hold = getString(if (heldAsCamera) R.string.point_hold_camera else R.string.point_hold_top) + "\n"
         liveHeadingNote?.text = when {
             !sensorsAvailable -> getString(R.string.live_compass_missing)
             !aiming -> ""
             azimuth == null -> getString(R.string.live_compass_waiting)
             sensorAccuracy <= SensorManager.SENSOR_STATUS_ACCURACY_LOW ->
-                getString(R.string.pass_aim_accuracy, accuracyName(sensorAccuracy)) + "\n" + getString(R.string.pass_aim_calibrate)
-            else -> getString(R.string.pass_aim_accuracy, accuracyName(sensorAccuracy))
+                hold + getString(R.string.pass_aim_accuracy, accuracyName(sensorAccuracy)) + "\n" + getString(R.string.pass_aim_calibrate)
+            else -> hold + getString(R.string.pass_aim_accuracy, accuracyName(sensorAccuracy))
         }
         liveHeadingNote?.visibility = if (liveHeadingNote?.text.isNullOrEmpty()) View.GONE else View.VISIBLE
         val phrases = PassPointing.Phrases({ getString(R.string.pass_aim_left, it) }, { getString(R.string.pass_aim_right, it) },
