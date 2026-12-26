@@ -7,10 +7,14 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
 ## [Sin publicar]
 
+## [0.13.2] - 2026-12-27 (Android 1.8.3)
+
 ### Corregido
 
 - Android, Ferrite Link: con más de 100 canales o contactos aparece un buscador. Antes solo se mostraban los 200 primeros y el resto no se podía ver ni editar.
 - Android, Ferrite Link: al editar un canal, la lista se actualiza con lo que ha guardado la radio.
+- Ferrite Link en Android y en la web: si el modo APRS de la radio está apagado, el chat dice que el mensaje queda guardado hasta que lo actives. Antes Android decía que la radio lo había rechazado; si se repetía, podía salir dos veces.
+- Android, Ferrite Link: el estado de cada mensaje APRS se lee con palabras («confirmado», «sin respuesta») en vez de un número.
 
 ### Cambiado
 

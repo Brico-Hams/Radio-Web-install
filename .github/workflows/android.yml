@@ -182,7 +182,7 @@ jobs:
         run: rm -f -- "$RADICODEX_KEYSTORE_PATH"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: radicodex-1.8.2-debug
+          name: radicodex-1.8.3-debug
           path: |
             android/app/build/outputs/apk/github/debug/app-github-debug.apk
             android/app/build/outputs/apk/androidTest/github/debug/app-github-debug-androidTest.apk
@@ -200,7 +200,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: radicodex-1.8.2-debug
+          name: radicodex-1.8.3-debug
           path: android-artifact
       - name: Attach the debug-signed APKs to the release
         env:
@@ -209,8 +209,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir upload
-          cp "$(find android-artifact -path '*apk/github/debug/app-github-debug.apk')" upload/radicodex-1.8.2-debug.apk
-          cp "$(find android-artifact -path '*apk/androidTest/github/debug/app-github-debug-androidTest.apk')" upload/radicodex-1.8.2-androidTest.apk
+          cp "$(find android-artifact -path '*apk/github/debug/app-github-debug.apk')" upload/radicodex-1.8.3-debug.apk
+          cp "$(find android-artifact -path '*apk/androidTest/github/debug/app-github-debug-androidTest.apk')" upload/radicodex-1.8.3-androidTest.apk
           (cd upload && sha256sum -- * > SHA256SUMS-android && cat SHA256SUMS-android)
           for attempt in $(seq 1 40); do
             gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 && break
