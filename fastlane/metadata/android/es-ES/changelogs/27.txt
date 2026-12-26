@@ -1,0 +1,1 @@
+Doppler correcto al seguir pases con la RT-950 Ferrite. Envío de satélites FM a la RT-950 Ferrite y al DM-32UV con firmware BricoHams. Apuntado a satélites y a QO-100 con la brújula. SSTV y Morse en vivo con el micrófono, y SSTV por el altavoz. GPS más fiable. Estación remota: aprende el relé y pasa a él fuera de casa.

@@ -1,0 +1,1 @@
+Correct Doppler when following passes with the RT-950 Ferrite. Send FM satellites to the RT-950 Ferrite and the DM-32UV with BricoHams firmware. Point at satellites and QO-100 with the compass. Live SSTV and Morse with the microphone, and SSTV through the speaker. More reliable GPS. Remote station: learns the relay and switches to it away from home.

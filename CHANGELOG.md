@@ -5,33 +5,58 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Las entradas se agrupan por fecha de fusión en `main`. Solo se anota lo que consta en las fusiones de Git.
 Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
-## [Unreleased]
+## [0.13.1] - 2026-12-26 (Android 1.8.2)
 
 ### Añadido
 
 - Ferrite (RT-950 Pro): enviar imágenes SSTV a la radio por el cable de programación, y controlar frecuencia, modo y canal por Bluetooth, en la web y en Android. Probado en una RT-950 Pro con la 0.9.16: la imagen desde el PC y la lectura por Bluetooth desde Android.
-- FTX-1 en la estación remota: activar la doble escucha (MAIN y SUB a la vez) y ver si el SPLIT está puesto, a partir del código de Bitácora 26 de EA4IXR (GPL-3.0). Sin probar todavía en la radio.
-- Android: enviar SSTV con el altavoz del móvil junto al micrófono de la radio. Con Ferrite conectada por Bluetooth, la app puede manejar también el PTT.
+- Android: enviar SSTV con el altavoz del móvil junto al micrófono de la radio. Con Ferrite conectada por Bluetooth, la app puede manejar también el PTT. El envío por el altavoz no está probado todavía en emisión.
 - Android: apuntar la parábola a QO-100 con la brújula del móvil, que indica en vivo cuánto girar y subir. Antes la pantalla solo daba los grados.
 - Android, RT-950 Pro con Ferrite: «Enviar satélites FM y actualizar TLE», por Bluetooth o con el cable. Los satélites que ya tiene la radio conservan nombre, frecuencias y tonos; los que faltan van a sitios libres.
 - Android, DM-32UV con firmware BricoHams: «Enviar satélites FM al DM-32UV» por el cable de programación. Reemplaza la lista de la radio tras confirmarlo; si el envío falla, se conserva la anterior.
+- FTX-1 en la estación remota: activar la doble escucha (MAIN y SUB a la vez) y ver si el SPLIT está puesto, a partir del código de Bitácora 26 de EA4IXR (GPL-3.0). Sin probar todavía en la radio.
+- Consola de la estación remota con aspecto de frontal de radio: dial para el VFO A y el VFO B, mandos de volumen, ganancia de RF y silenciador, medidor digital de doble aguja (potencia, reflejada y ROE), cascada, filtros, memorias rápidas y hasta 200 canales guardados por radio. Botones de acceso rápido según lo que admite cada radio. Comprobado con radios simuladas, sin probar en radios reales.
+- Frontal de la consola: banda y modo junto al dial, espectro con la escala de frecuencias y la marca del filtro, y rueda del ratón sobre la cascada para sintonizar.
+- Guías nuevas en cinco idiomas, con capturas: características por radio y controles de ISO/IEC 27001.
+- Recibir en una frecuencia y transmitir en otra: SPLIT con frecuencia de emisión propia y modo satélite (IC-9700, IC-9100), y escuchar con otra radio o un SDR de la estación. Los límites se aplican a la frecuencia de emisión.
+- Digitales: mapa en directo de las estaciones recibidas y mensajes del contacto preparados como en WSJT-X. Cada transmisión la pulsa el operador.
+- Cluster DX en la estación multioperador, configurado por el titular en el panel, con los avisos en la pestaña DX y en el mapa.
+- Estación remota: los botones de modo son los que declara el controlador de cada radio (LSB, USB, CW, AM, FM, WFM, RTTY, DATA, D-STAR, C4FM, PSK…). Antes salían los mismos ocho para todas.
+- Digitales: transmitir FT2 y recibir WSPR sin instalar WSJT-X, con botones para FT8, FT4, FT2 y WSPR. Probado con señales simuladas.
+- Rotor: mapa del mundo centrado en la estación para elegir hacia dónde apuntar.
 - Estación remota: botón de doble escucha en las radios cuyo controlador la admite. En la FTX-1 se ven también la frecuencia, el modo y la señal de SUB, con su volumen y su silenciador.
+
+### Cambiado
+
+- Consola de la estación remota: diseño más compacto, con una sola pantalla para la frecuencia, el medidor y la cascada, y adaptado al móvil. Corregidas las tildes que faltaban en sus textos.
+
+### Seguridad
+
+- Revisión de los controles técnicos de ISO/IEC 27001 (`docs/CONTROLES-ISO27001.md`). El programa ayuda a cumplir la norma, pero no certifica a nadie.
+- El amplificador vuelve a espera si el SPLIT, el modo satélite o la propia radio cambian la banda de emisión. Antes podía seguir en OPERATE con la banda anterior.
+- Tras perder la conexión con la radio, no se transmite hasta volver a leer si está en SPLIT.
+- El registro del panel dice sobre qué operador, estación o radio fue cada cambio, qué permisos quedaron y quién abrió la consola.
+- Cerrar la sesión del panel, revocar una cuenta o cambiar el PIN cierra también las consolas que tenía abiertas.
+- Al salir del modo multioperador se apartan también las cuentas de administrador y sus proveedores.
+- La actualización automática espera si transmite cualquier radio de la estación, no solo la primera.
+- Las claves de firma ya no están al alcance de las pruebas ni de las propuestas de cambio; las dependencias se vigilan cada semana.
 
 ### Corregido
 
+- Conectar desde fuera de la red: un equipo dado de alta antes de configurar el relé no llegaba a conocerlo y solo probaba la dirección local. Ahora lo aprende al abrir la estación una vez desde su red. Además, fuera de casa el escritorio esperaba 1,5 segundos en cada orden y Android no cambiaba al relé si la consola ya estaba abierta.
 - Android: SSTV con el micrófono solo funcionaba si oía el principio exacto de la imagen. Ahora la reconoce empezada, la dibuja mientras llega, también al recibir con CAT, y para sola al terminar.
 - Android: Morse necesitaba el tono y la velocidad exactos y no mostraba nada hasta parar. Ahora los detecta y escribe el texto en vivo, con signos de puntuación y la Ñ.
 - Android: las indicaciones para apuntar al satélite estaban apagadas y ocultas en «Más». Ahora salen al abrir el pase y también funcionan con el móvil levantado como una cámara.
-- FTX-1: si la radio transmitía por SUB, la estación leía la ROE, la potencia y el ALC de MAIN, que en ese caso es cero según los datos de Bitácora 26, y la protección por ROE alta de la estación no podía actuar. Ahora cuenta el lado que transmite. También se corrige la señal de SUB, que en la radio real daba error.
-- Preflight: si empezaba antes de que la estación leyera el modo de la radio, al terminar no lo reponía y el informe decía que sí. Ahora espera a leerlo, reintenta la reposición y avisa si no pudo saberlo.
 - Ferrite por Bluetooth: la web no llegaba a conectar porque descartaba todas las respuestas; Android perdía las órdenes tras 10 segundos de pausa y enviaba mal las de control. La web numera los canales desde 1, como la radio.
 - Android: la app no ofrecía ninguna versión posterior a la 1.1.0, porque el aviso de actualización no se firmaba al publicar. Ahora se firma solo en cada versión y la web sirve siempre el último.
 - Android, GPS: la búsqueda empieza al dar el permiso, mantiene la pantalla encendida, espera más a un GPS en frío y no se queda con una posición aproximada si puede afinar. La caza del zorro ya no se cierra al denegar la ubicación precisa.
 - Android, Ferrite: seguir un pase ya no se corta al pulsar PTT ni al apagarse la pantalla, y pone el tono de subida del satélite. Al terminar devuelve el que tenía la radio.
-- Estación remota, FTX-1: si en la radio se elige split o transmitir por SUB, la estación lo detecta y no transmite cuando hay rangos de emisión o bandas por operador configurados.
-- Estación remota, FTX-1: la telegrafía remota usa la velocidad indicada en la consola. Antes podía cortar el final del mensaje.
 - Android, Ferrite: el Doppler se calculaba con una órbita aproximada que podía desviarse más de un minuto. Ahora usa SGP4, como la lista de pases. La pantalla permite elegir un satélite FM de la lista, deja ya elegido el pase actual o el que se abrió y muestra las frecuencias que escribe en la radio. Comprobado en una RT-950 Pro con la 0.9.16 y con el simulador de Ferrite 0.9.18.
 - Android: mientras se calculaban los pases, tocar uno no hacía nada. Los avisos de las pantallas de Ferrite quedaban fuera de la vista. Con un catálogo caducado, la lista vacía no ofrecía actualizarlo.
+- FTX-1: si la radio transmitía por SUB, la estación leía la ROE, la potencia y el ALC de MAIN, que en ese caso es cero según los datos de Bitácora 26, y la protección por ROE alta de la estación no podía actuar. Ahora cuenta el lado que transmite. También se corrige la señal de SUB, que en la radio real daba error.
+- Preflight: si empezaba antes de que la estación leyera el modo de la radio, al terminar no lo reponía y el informe decía que sí. Ahora espera a leerlo, reintenta la reposición y avisa si no pudo saberlo.
+- Estación remota, FTX-1: si en la radio se elige split o transmitir por SUB, la estación lo detecta y no transmite cuando hay rangos de emisión o bandas por operador configurados.
+- Estación remota, FTX-1: la telegrafía remota usa la velocidad indicada en la consola. Antes podía cortar el final del mensaje.
 
 ## [0.13.0] - 2026-12-25 (Android 1.8.1)
 
@@ -100,7 +125,7 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 ### Añadido
 
 - Mapas de menú CI-V `1A 05` de 12 Icom (IC-7100, IC-7300MK2, IC-7410, IC-7600, IC-7610, IC-7700, IC-7760, IC-7850/7851, IC-905, IC-9100, IC-9700, IC-R8600), sacados de la tabla de órdenes de cada manual. Se muestran en el catálogo con los mismos bloqueos que el resto; el agente los escribe a través del nuevo gestor CI-V (abajo).
-- Gestor CI-V para Icom por USB (`icom-civ-broker.cjs`): dueño único del COM con Hamlib detrás por TCP local; una cola, fin de TX prioritario, inicio de TX retenido como máximo 1 s durante una escritura de menú, RX confirmado con `1C 00` antes de escribir y relectura con restauración. Necesita el módulo `serialport` (aún no va en los instaladores); sin él los menús siguen en solo lectura. Probado con Hamlib 4.7.2 real contra una IC-7610 simulada; la prueba en radio real (`tests/icom-civ-hil.test.cjs`) espera al titular.
+- Gestor CI-V para Icom por USB (`icom-civ-broker.cjs`): dueño único del COM con Hamlib detrás por TCP local; una cola, fin de TX prioritario, inicio de TX retenido como máximo 1 s durante una escritura de menú, RX confirmado con `1C 00` antes de escribir y relectura con restauración. Necesita el módulo `serialport` (aún no va en los instaladores); sin él los menús siguen en solo lectura. Probado con Hamlib 4.7.2 real contra una IC-7610 simulada; la prueba en radio real (`tests/icom-civ-hil.test.cjs`) espera al titular.
 - Preflight: nuevo paso de escritura real de un ajuste de recepción del menú (cambia, relee y restaura). La escritura de menús desde el acceso remoto se activa por radio solo al validar un preflight con ese paso aprobado. Compartir con BricoHams, opcional: con consentimiento, descarga el informe sin indicativo y abre el correo del titular hacia support@bricohams.org; nada se envía sin que el titular lo haga.
 - Nuevos bloqueos para todos los menús: retardo TX en `tx-safety`; CI-V, transceive, eco y cualquier `BAUD` en `link-serial`; TX automático GPS/datos DV y envío de memorias en `keying`.
 - Menús del Kenwood TS-590S (88 entradas) y TS-590SG (100) en la estación v2, sacados de las tablas EX del manual de órdenes PC: lectura en vivo; la escritura va por la regla de misma forma (el manual no fija el ancho del valor). Sin probar aún en una radio real.
