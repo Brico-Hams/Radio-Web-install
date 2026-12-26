@@ -2,7 +2,6 @@ package org.bricohams.radiolink
 
 import android.Manifest
 import android.app.AlertDialog
-import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -11,7 +10,6 @@ import android.graphics.Canvas
 import android.graphics.ImageDecoder
 import android.graphics.Paint
 import android.graphics.RectF
-import android.hardware.usb.UsbManager
 import android.net.Uri
 import android.os.Build
 import android.text.InputType
@@ -25,8 +23,6 @@ import org.bricohams.radio.BleRt950Transport
 import org.bricohams.radio.LocalizedIOException
 import org.bricohams.radio.ProfileStore
 import org.bricohams.radio.R
-import org.bricohams.radio.SerialRadio
-import org.bricohams.radio.SerialSettings
 import org.bricohams.radio.UiText
 import org.bricohams.radio.errorText
 import java.io.File
@@ -41,7 +37,6 @@ class FerriteLinkActivity : FerriteScreen() {
     companion object {
         private const val PERMISSION_REQUEST = 96
         private const val PICTURE_REQUEST = 97
-        private const val USB_PERMISSION = "org.bricohams.radiolink.USB_PERMISSION"
         private const val SCAN_MS = 15_000L
         const val SEND_COOLDOWN_MS = 10_000L
     }
@@ -308,33 +303,18 @@ class FerriteLinkActivity : FerriteScreen() {
 
     private fun sendPicture() {
         val pixels = picture ?: run { notice.setText(R.string.ferrite_sstv_first); return }
-        val manager = getSystemService(USB_SERVICE) as UsbManager
-        // The radio's programming cable is a CH340; another adapter could be a CAT/PTT cable.
-        val device = manager.deviceList.values.singleOrNull { it.vendorId == 0x1A86 && SerialRadio.description(it) != null }
-            ?: run { notice.setText(R.string.ferrite_sstv_no_cable); return }
-        if (!manager.hasPermission(device)) {
-            val flags = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
-            manager.requestPermission(device, PendingIntent.getBroadcast(this, 0, Intent(USB_PERMISSION).setPackage(packageName), flags))
-            notice.setText(R.string.ferrite_sstv_permission)
-            return
-        }
+        val device = cable(R.string.ferrite_sstv_no_cable) ?: return
         val slot = pictureSlot.selectedItemPosition
         val name = pictureName
         work {
             say(getString(R.string.ferrite_connecting))
-            val transport = FerriteCableTransport(SerialRadio.open(manager, device, SerialSettings(115200, dtr = false, rts = false)))
-            val link = FerriteSession(transport, 200)
-            transport.session = link
-            try {
-                transport.open()
+            overCable(device) { link ->
                 var shown = -1
                 FerriteSstv.upload(link, slot, pixels, name) { done, total ->
                     val percent = done * 100 / total
                     if (percent != shown) { shown = percent; say(getString(R.string.ferrite_sstv_progress, percent)) }
                 }
                 say(getString(R.string.ferrite_sstv_done))
-            } finally {
-                link.close()
             }
         }
     }

@@ -167,7 +167,6 @@
     <string name="ferrite_sat_following">Suivi du passage en cours.</string>
     <string name="ferrite_sat_state">État %1$s · écritures %2$d · %3$s</string>
     <string name="ferrite_sat_send_list">Envoyer le TLE à la radio</string>
-    <string name="ferrite_sat_sent">TLE envoyé : %1$s (NORAD %2$s)</string>
 
     <!-- Ferrite packages -->
     <string name="ferrite_pkg_title">Paquets Ferrite</string>

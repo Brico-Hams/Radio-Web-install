@@ -50,6 +50,9 @@ internal data class FerriteClockResult(val sentUtc: Long, val radioUtc: Long) {
     val synchronised: Boolean get() = deltaSeconds <= 3
 }
 
+/** [kept] satellites of the radio were not touched; [noRoom] new ones found no free place. */
+internal data class FerriteSatelliteResult(val updated: Int, val added: Int, val kept: Int, val noRoom: Int)
+
 internal data class FerriteAprsMessage(
     val incoming: Boolean, val state: Int, val tries: Int, val ageSeconds: Long, val who: String, val text: String
 )
@@ -77,6 +80,11 @@ internal class FerriteSession(private val transport: FerriteTransport, private v
         const val PAGE = 5
         const val UPSERT_INDEX = 0xffff
         const val MAX_CHANNEL_SLOTS = 4000
+        const val SATELLITE_PLACES = 32
+        private const val SATELLITE_BYTES = 152
+        private const val ISS = 25_544L
+        /** The radio's second ISS record (its pictures): its own number, the ISS's orbit. */
+        private const val ISS_PICTURES = 2_000_025_544L
         private val PIN = Regex("[0-9]{4,6}")
     }
 
@@ -378,11 +386,60 @@ internal class FerriteSession(private val transport: FerriteTransport, private v
 
     // Satellite list (native Ferrite SAT records)
 
-    fun writeSatellite(index: Int, record: ByteArray) {
+    private fun readFixed(what: Int, first: Int, count: Int, length: Int, into: MutableMap<Int, ByteArray>): Int {
+        val data = request(FerriteProtocol.READ_MANY, FerriteProtocol.readManyPayload(what, first, count), 12_000)
+        return try { RadioRecords.readFixed(data, first, length, into) } catch (e: IllegalArgumentException) {
+            throw LocalizedIOException(UiText(R.string.ferrite_err_page, e.message ?: ""), e)
+        }
+    }
+
+    /** The satellites the radio holds, by place. */
+    fun readSatellites(): Map<Int, ByteArray> {
         requireReady()
-        val ack = request(FerriteProtocol.WRITE_MANY, FerriteProtocol.writeManyPayload(FerriteProtocol.SATELLITE, index, record), 20_000)
+        val held = java.util.TreeMap<Int, ByteArray>()
+        var first = 0
+        while (first < SATELLITE_PLACES) first = readFixed(FerriteProtocol.SATELLITE, first, SATELLITE_PLACES - first, SATELLITE_BYTES, held)
+        return held
+    }
+
+    private fun writeVerified(what: Int, index: Int, record: ByteArray) {
+        val ack = request(FerriteProtocol.WRITE_MANY, FerriteProtocol.writeManyPayload(what, index, record), 20_000)
         if (ack.isEmpty() || ack[0].toInt() != 1) throw FerriteVerifyException("satellite not confirmed")
-        request(FerriteProtocol.WRITE_MANY, FerriteProtocol.writeManyPayload(FerriteProtocol.SAT_INFO, 0, TleSatelliteCodec.infoRecord()), 15_000)
+        val back = HashMap<Int, ByteArray>()
+        readFixed(what, index, 1, record.size, back)
+        if (!record.contentEquals(back[index])) throw FerriteVerifyException("satellite differs")
+    }
+
+    /**
+     * Brings [records] ([TleSatelliteCodec]) into the radio's list without losing anything in it. A satellite already there only
+     * gets newer orbital elements: name, flags, modes and tones stay. A new one goes to a free place if it has a transponder.
+     */
+    fun sendSatellites(records: List<ByteArray>): FerriteSatelliteResult {
+        val held = readSatellites()
+        val used = held.keys.toMutableSet()
+        fun id(record: ByteArray) = FerriteProtocol.u32(record, 4)
+        fun epochMs(record: ByteArray) = FerriteProtocol.u32(record, 24) * 1000 + FerriteProtocol.u16(record, 28)
+        var updated = 0; var added = 0; var noRoom = 0
+        for (record in records) {
+            val same = held.filterValues { id(it) == id(record) || (id(record) == ISS && id(it) == ISS_PICTURES) }
+            for ((place, old) in same) if (epochMs(record) > epochMs(old)) {
+                writeVerified(FerriteProtocol.SATELLITE, place,
+                    record.copyInto(old.copyOf(), TleSatelliteCodec.ELEMENTS_START, TleSatelliteCodec.ELEMENTS_START, TleSatelliteCodec.ELEMENTS_END))
+                updated++
+            }
+            if (held.values.any { id(it) == id(record) } || record[2].toInt() == 0) continue
+            val free = (0 until SATELLITE_PLACES).firstOrNull { it !in used }
+            if (free == null) { noRoom++; continue }
+            writeVerified(FerriteProtocol.SATELLITE, free, record)
+            used.add(free)
+            added++
+        }
+        if (updated + added > 0) {
+            val info = HashMap<Int, ByteArray>()
+            readFixed(FerriteProtocol.SAT_INFO, 0, 1, 16, info)
+            writeVerified(FerriteProtocol.SAT_INFO, 0, TleSatelliteCodec.infoRecord(info[0]))
+        }
+        return FerriteSatelliteResult(updated, added, held.size - updated, noRoom)
     }
 
     internal fun parseMessages(data: ByteArray): List<FerriteAprsMessage> {

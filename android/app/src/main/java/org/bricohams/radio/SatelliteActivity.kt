@@ -4,12 +4,15 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.PendingIntent
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.hardware.SensorManager
+import android.hardware.usb.UsbDevice
+import android.hardware.usb.UsbManager
 import android.location.Location
 import android.location.LocationManager
 import android.os.Build
@@ -43,6 +46,8 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.CancellationException
 import java.util.concurrent.Executors
+import org.bricohams.radiolink.Dm32Satellites
+import org.bricohams.radiolink.FerriteSatelliteActivity
 
 class SatelliteActivity : LocalizedActivity() {
     private val colors by lazy { Brand.Palette(this) }
@@ -53,6 +58,7 @@ class SatelliteActivity : LocalizedActivity() {
         private const val CATALOG_REFRESH_MS = 86400000L
         private const val RETRY_DELAY_MS = 900000L
         private const val REQUEST_CALENDAR = 62
+        private const val DM32_PERMISSION = "org.bricohams.radio.DM32_USB_PERMISSION"
         const val EXTRA_OPEN_PLAN = "open-pass-plan"
         const val EXTRA_OPEN_NEXT_NORAD = "open-next-norad"
         const val EXTRA_OPEN_NEXT_AOS = "open-next-aos"
@@ -691,6 +697,19 @@ class SatelliteActivity : LocalizedActivity() {
                         .putExtra(Rt950Activity.EXTRA_TRANSMITTERS, array.toString()))
                 } catch (error: IllegalArgumentException) { report(error) }
             })
+            if (ProfileStore.load(this@SatelliteActivity).radio == ProfileRadio.RT950_FERRITE)
+                addView(Brand.button(this@SatelliteActivity, getString(R.string.satellite_open_ferrite), true) {
+                    try {
+                        val typed = manual.text.toString().trim()
+                        val downlink = if (typed.isNotEmpty()) typed.toBigDecimal().movePointRight(6).longValueExact()
+                            else group.findViewById<RadioButton>(group.checkedRadioButtonId)?.tag as? Long ?: track.plan.downlinkHz
+                        startActivity(Intent(this@SatelliteActivity, FerriteSatelliteActivity::class.java)
+                            .putExtra(FerriteSatelliteActivity.EXTRA_TLE, "${tle.name}\n${tle.line1}\n${tle.line2}")
+                            .putExtra(FerriteSatelliteActivity.EXTRA_DOWN, downlink)
+                            .putExtra(FerriteSatelliteActivity.EXTRA_UP, list.firstOrNull { it.downlinkHz == downlink && it.uplinkHz != null }?.uplinkHz ?: 0L))
+                    } catch (error: NumberFormatException) { report(error) }
+                    catch (error: ArithmeticException) { report(error) }
+                })
             addView(Brand.button(this@SatelliteActivity, getString(R.string.rotor_open), false) {
                 val current = track.plan.downlinkHz
                 val downlink = if (current % 10 == 0L && CatProtocol.inBand(current / 10)) current else DEFAULT_DOWNLINK
@@ -828,6 +847,10 @@ class SatelliteActivity : LocalizedActivity() {
                     selected.clear(); saveSelection(); fill()
                 }))
             if (catalog.isEmpty()) addView(Brand.text(this@SatelliteActivity, 15f, colors.muted).apply { setText(R.string.satellite_no_catalog) })
+            else {
+                addView(Brand.button(this@SatelliteActivity, getString(R.string.dm32_sat_send)) { chooseDm32Cable() })
+                addView(Brand.text(this@SatelliteActivity, 13f, colors.muted).apply { setText(R.string.dm32_sat_note) })
+            }
             addView(list)
             search.addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(value: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -837,6 +860,52 @@ class SatelliteActivity : LocalizedActivity() {
             fill()
         }
         status.text = getString(R.string.satellite_selected_count, selected.size, catalog.size)
+    }
+
+    /** The operator names the cable: any other adapter may belong to a radio that takes CAT commands. */
+    private fun chooseDm32Cable() {
+        val manager = getSystemService(USB_SERVICE) as UsbManager
+        val devices = manager.deviceList.values.filter { !CdcRadio.compatible(it) && SerialRadio.portCount(it) == 1 }
+        if (devices.isEmpty()) { status.setText(R.string.dm32_sat_no_cable); return }
+        AlertDialog.Builder(this).setTitle(R.string.dm32_sat_choose)
+            .setItems(devices.map { listOfNotNull(SerialRadio.description(it), it.productName, it.deviceName).joinToString(" · ") }.toTypedArray()) { _, which ->
+                val device = devices[which]
+                if (manager.hasPermission(device)) confirmDm32(manager, device)
+                else {
+                    val flags = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
+                    manager.requestPermission(device, PendingIntent.getBroadcast(this, 0, Intent(DM32_PERMISSION).setPackage(packageName), flags))
+                    status.setText(R.string.ferrite_sstv_permission)
+                }
+            }.setNegativeButton(R.string.action_cancel, null).show()
+    }
+    private fun dm32(manager: UsbManager, device: UsbDevice, task: (Dm32Satellites) -> Unit) = audioWorker.execute {
+        try {
+            SerialRadio.open(manager, device, SerialSettings(115200, dtr = false, rts = false)).use { task(Dm32Satellites(it)) }
+        } catch (error: Exception) { report(error) }
+    }
+    private fun confirmDm32(manager: UsbManager, device: UsbDevice) {
+        val list = catalog
+        status.setText(R.string.dm32_sat_reading)
+        dm32(manager, device) { radio ->
+            val names = Dm32Satellites.choose(list).map { it.second.name }
+            val held = radio.count()
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                status.text = ""
+                val text = names.joinToString(", ")
+                AlertDialog.Builder(this).setTitle(R.string.dm32_sat_send)
+                    .setMessage(if (held > 0) getString(R.string.dm32_sat_confirm_replace, held, names.size, text)
+                        else getString(R.string.dm32_sat_confirm, names.size, text))
+                    .setNegativeButton(R.string.action_cancel, null)
+                    .setPositiveButton(R.string.dm32_sat_ok) { _, _ ->
+                        status.setText(R.string.dm32_sat_sending)
+                        dm32(manager, device) {
+                            val sent = it.replace(list)
+                            runOnUiThread { if (!isDestroyed) status.text = getString(R.string.dm32_sat_done, sent) }
+                        }
+                    }.show()
+            }
+        }
     }
 
     private fun renderSettings() {

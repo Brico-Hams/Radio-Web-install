@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="satellite_open_ferrite">Seguir el pase con el RT-950 Ferrite</string>
+    <string name="ferrite_sat_list_note">La lista de la radio no se borra: los satélites que ya tiene conservan nombre, frecuencias y tonos y solo reciben TLE más recientes; los de FM que falten van a sitios libres. Funciona por Bluetooth o con el cable de programación.</string>
+    <string name="ferrite_sat_send_fm">Enviar satélites FM y actualizar TLE</string>
+    <string name="ferrite_sat_sending">Leyendo y actualizando la lista de satélites de la radio…</string>
+    <string name="ferrite_sat_list_sent">Lista de la radio: %1$d actualizados, %2$d añadidos, %3$d sin cambios y %4$d sin sitio libre. La radio también necesita una posición: GPS, o una fija en MENU 0 6 9.</string>
+    <string name="ferrite_sat_err_no_catalogue">No hay catálogo: abre Satélites y actualiza los TLE primero.</string>
+    <string name="ferrite_sat_no_radio">Conecta la radio por Bluetooth en Ferrite Link, o conecta un único cable de programación CH340 por OTG.</string>
+    <string name="dm32_sat_send">Enviar satélites FM al DM-32UV</string>
+    <string name="dm32_sat_note">Solo para el DM-32UV con firmware BricoHams, por el cable de programación. La radio calcula los pases: necesita la hora de su GPS y una posición con altitud.</string>
+    <string name="dm32_sat_no_cable">Conecta el cable de programación del DM-32UV por OTG.</string>
+    <string name="dm32_sat_choose">Elige el cable del DM-32UV</string>
+    <string name="dm32_sat_reading">Leyendo la lista del DM-32UV…</string>
+    <string name="dm32_sat_confirm">La lista de la radio está vacía. Se enviarán %1$d satélites FM: %2$s.</string>
+    <string name="dm32_sat_confirm_replace">La radio ya tiene %1$d satélites. Su lista se REEMPLAZARÁ entera por estos %2$d satélites FM: %3$s.</string>
+    <string name="dm32_sat_ok">Enviar</string>
+    <string name="dm32_sat_sending">Enviando satélites al DM-32UV…</string>
+    <string name="dm32_sat_done">El DM-32UV tiene ahora %1$d satélites. Necesita la hora de su GPS y una posición con altitud. Desconecta el cable para oír el altavoz.</string>
+    <string name="dm32_sat_err_reply">Respuesta del DM-32UV no válida. Su lista anterior se conserva si no se completó el envío.</string>
+    <string name="dm32_sat_err_unsupported">El firmware de esta radio no admite la lista de satélites.</string>
+    <string name="dm32_sat_err_refused">El DM-32UV rechazó la operación (estado %1$d).</string>
+    <string name="dm32_sat_err_empty">El catálogo no contiene satélites FM: actualiza los TLE.</string>
+    <string name="dm32_sat_err_newer">El DM-32UV tiene datos más recientes de %1$s. Actualiza los TLE antes de enviar.</string>
+</resources>

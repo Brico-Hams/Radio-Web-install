@@ -344,6 +344,40 @@ class SatelliteActivityTest {
         idle(activity)
     }
 
+    @Test fun theFerriteButtonCarriesThePassOnlyWithThatProfile() {
+        issFixture()
+        val profile = RuntimeEnvironment.getApplication().getSharedPreferences("profile", Context.MODE_PRIVATE)
+        val label = RuntimeEnvironment.getApplication().getString(R.string.satellite_open_ferrite)
+        for (radio in listOf(null, ProfileRadio.RT950_FERRITE)) {
+            profile.edit().putString("radio", radio?.name).commit()
+            val controller = Robolectric.buildActivity(SatelliteActivity::class.java).setup()
+            try {
+                val activity = controller.get()
+                openFirstPass(activity)
+                click(activity, MORE_SHOW)
+                if (radio == null) { assertFalse(text(activity).contains(label)); continue }
+                click(activity, label)
+                val intent = shadowOf(activity).nextStartedActivity
+                assertEquals(org.bricohams.radiolink.FerriteSatelliteActivity::class.java.name, intent.component?.className)
+                assertEquals(3, intent.getStringExtra("ferrite-tle")!!.lines().size)
+                assertEquals(145_800_000L, intent.getLongExtra("ferrite-down", 0))
+                assertEquals(145_900_000L, intent.getLongExtra("ferrite-up", 0))
+            } finally { controller.pause().stop().destroy() }
+        }
+    }
+
+    @Test fun theDm32ButtonNeedsItsCable() {
+        issFixture()
+        val controller = Robolectric.buildActivity(SatelliteActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            idle(activity)
+            click(activity, activity.getString(R.string.satellite_tab_satellites))
+            click(activity, activity.getString(R.string.dm32_sat_send))
+            assertTrue(text(activity).contains(activity.getString(R.string.dm32_sat_no_cable)))
+        } finally { controller.pause().stop().destroy() }
+    }
+
     @Test fun backFromDetailReturnsToThePassList() {
         issFixture()
         val controller = Robolectric.buildActivity(SatelliteActivity::class.java).setup()

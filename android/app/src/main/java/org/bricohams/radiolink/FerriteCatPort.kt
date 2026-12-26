@@ -23,7 +23,10 @@ internal class FerriteCatPort(private val session: FerriteSession, private val s
     override fun tune(rxHz: Long, txHz: Long) {
         if (!held || !session.ready) throw LocalizedIOException(UiText(R.string.ferrite_err_disconnected))
         try {
-            session.tuneSlot(slot, rxHz, txHz = txHz)
+            session.tuneSlot(slot, rxHz, FerriteSession.MODES["FM"], txHz)
+        } catch (error: FerriteStatusException) {
+            // Keyed: the radio changes nothing until PTT is released; the next Doppler step applies. Only the text tells this refusal apart.
+            if (!error.detail.startsWith("transmitting")) throw error
         } catch (error: FerriteVerifyException) {
             held = false
             throw error

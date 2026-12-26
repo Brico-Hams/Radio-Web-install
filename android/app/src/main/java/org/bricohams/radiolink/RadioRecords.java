@@ -111,6 +111,20 @@ final class RadioRecords {
         return channels;
     }
 
+    /** Strictly decodes a READ_MANY page of fixed-length records into {@code into}, by index; returns the next index to ask for. */
+    static int readFixed(byte[] data, int first, int length, java.util.Map<Integer, byte[]> into) {
+        if (data.length < 2) throw new IllegalArgumentException("READ_MANY");
+        int next = FerriteProtocol.u16(data, 0);
+        if (next <= first) throw new IllegalArgumentException("READ_MANY " + first + " -> " + next);
+        for (int p = 2; p < data.length; p += 3 + length) {
+            if (p + 3 + length > data.length || (data[p + 2] & 255) != length) throw new IllegalArgumentException("READ_MANY record");
+            int index = FerriteProtocol.u16(data, p);
+            if (index < first || index >= next) throw new IllegalArgumentException("READ_MANY index " + index);
+            into.put(index, Arrays.copyOfRange(data, p + 3, p + 3 + length));
+        }
+        return next;
+    }
+
     static int bitmapCount(byte[] data) { return FerriteProtocol.u16(data, 0); }
     static int bitmapStart(byte[] data) { return FerriteProtocol.u16(data, 2); }
     static List<Integer> usedIndexes(byte[] data) {

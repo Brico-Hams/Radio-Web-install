@@ -167,7 +167,6 @@
     <string name="ferrite_sat_following">Überflug wird verfolgt.</string>
     <string name="ferrite_sat_state">Zustand %1$s · Schreibvorgänge %2$d · %3$s</string>
     <string name="ferrite_sat_send_list">TLE an das Funkgerät senden</string>
-    <string name="ferrite_sat_sent">TLE gesendet: %1$s (NORAD %2$s)</string>
 
     <!-- Ferrite packages -->
     <string name="ferrite_pkg_title">Ferrite-Pakete</string>

@@ -1,5 +1,9 @@
 package org.bricohams.radiolink
 
+import android.app.PendingIntent
+import android.content.Intent
+import android.hardware.usb.UsbDevice
+import android.hardware.usb.UsbManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -17,11 +21,14 @@ import org.bricohams.radio.Brand
 import org.bricohams.radio.BrandUi
 import org.bricohams.radio.LocalizedActivity
 import org.bricohams.radio.R
+import org.bricohams.radio.SerialRadio
+import org.bricohams.radio.SerialSettings
 import org.bricohams.radio.errorText
 import java.util.concurrent.Executors
 
 /** Shared scaffolding of the Ferrite screens: scrolling body, header, live notice line, background worker and form helpers. */
 abstract class FerriteScreen : LocalizedActivity() {
+    private companion object { const val USB_PERMISSION = "org.bricohams.radiolink.USB_PERMISSION" }
     protected val colors by lazy { Brand.Palette(this) }
     protected val worker = Executors.newSingleThreadExecutor()
     protected val ui = Handler(Looper.getMainLooper())
@@ -109,6 +116,33 @@ abstract class FerriteScreen : LocalizedActivity() {
         if (worker.isShutdown) return
         worker.execute {
             try { task() } catch (error: Exception) { runOnUiThread { notice.text = errorText(error) } }
+        }
+    }
+
+    /** The radio's programming cable, ready to open; null after telling the operator what is missing. */
+    protected fun cable(missing: Int): UsbDevice? {
+        val manager = getSystemService(USB_SERVICE) as UsbManager
+        // The radio's programming cable is a CH340; another adapter could be a CAT/PTT cable.
+        val device = manager.deviceList.values.singleOrNull { it.vendorId == 0x1A86 && SerialRadio.description(it) != null }
+            ?: run { notice.setText(missing); return null }
+        if (manager.hasPermission(device)) return device
+        val flags = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
+        manager.requestPermission(device, PendingIntent.getBroadcast(this, 0, Intent(USB_PERMISSION).setPackage(packageName), flags))
+        notice.setText(R.string.ferrite_sstv_permission)
+        return null
+    }
+
+    /** Runs [task] on a session of its own over the cable. Worker thread only. */
+    internal fun overCable(device: UsbDevice, task: (FerriteSession) -> Unit) {
+        val port = SerialRadio.open(getSystemService(USB_SERVICE) as UsbManager, device, SerialSettings(115200, dtr = false, rts = false))
+        val transport = FerriteCableTransport(port)
+        val link = FerriteSession(transport, 200)
+        transport.session = link
+        try {
+            transport.open()
+            task(link)
+        } finally {
+            link.close()
         }
     }
 

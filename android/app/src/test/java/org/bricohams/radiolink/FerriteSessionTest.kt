@@ -18,6 +18,8 @@ class FerriteSessionTest {
         val channels = HashMap<Int, ByteArray>()
         var channel = 3; var freq = 14_552_000L; var mode = 0; var offset = 0; var split = 0
         val flash = ByteArray(0x210000) { 0x5a }
+        val satellites = java.util.TreeMap<Int, ByteArray>(); var info: ByteArray? = null; var clock = 0L; var forget = false
+        var refusal: String? = null
         var busyOnce = false; var dropAt = 0; var writes = 0
         private val out = ArrayDeque<Byte>()
 
@@ -36,7 +38,22 @@ class FerriteSessionTest {
             if (type == FerriteProtocol.AUTH) { authorised = String(p) == pin; return byteArrayOf(if (authorised) 0 else 5) }
             if (!authorised) return byteArrayOf(5)
             if (busyOnce) { busyOnce = false; return byteArrayOf(7) }
+            if (type == FerriteProtocol.USED && p[0].toInt() >= FerriteProtocol.SATELLITE) return byteArrayOf(3)
+            if (type == FerriteProtocol.READ_MANY && p[0].toInt() >= FerriteProtocol.SATELLITE) {
+                val first = FerriteProtocol.u16(p, 1); val end = first + FerriteProtocol.u16(p, 3)
+                val held = if (p[0].toInt() == FerriteProtocol.SATELLITE) satellites else info?.let { mapOf(0 to it) }.orEmpty()
+                val at = held.keys.firstOrNull { it in first until end } // one record fills a frame
+                val next = if (at == null) end else at + 1
+                return byteArrayOf(0, next.toByte(), 0) + (at?.let { byteArrayOf(it.toByte(), 0, held.getValue(it).size.toByte()) + held.getValue(it) } ?: ByteArray(0))
+            }
             return when (type) {
+                FerriteProtocol.WRITE_MANY -> {
+                    val record = p.copyOfRange(4, p.size)
+                    check(record.size == p[3].toInt() and 255)
+                    if (p[0].toInt() == FerriteProtocol.SAT_INFO) info = record else if (!forget) satellites[FerriteProtocol.u16(p, 1)] = record
+                    byteArrayOf(0, 1)
+                }
+                FerriteProtocol.CLOCK -> { clock = FerriteProtocol.u32(p, 0); byteArrayOf(0) + p + byteArrayOf(1) }
                 FerriteProtocol.SLOT -> slot(p)
                 FerriteProtocol.TUNE -> { channel = FerriteProtocol.u16(p, 2); state(p[0]) }
                 FerriteProtocol.USED -> {
@@ -69,6 +86,7 @@ class FerriteSessionTest {
         }
         private fun slot(p: ByteArray): ByteArray {
             if (p.size == 1) return state(p[0])
+            refusal?.let { return byteArrayOf(3) + it.toByteArray() }
             val m = p[1].toInt() and 255; var o = 2
             if (m and 32 != 0) channel = 0xffff
             if (m and 1 != 0) { freq = FerriteProtocol.u32(p, o); o += 4 }
@@ -117,10 +135,12 @@ class FerriteSessionTest {
 
     @Test fun satellitePortUsesSplitAndGoesBackToSimplex() {
         val radio = Radio()
+        radio.mode = 2
         val port = FerriteCatPort(connect(radio).also { it.negotiate() })
         assertTrue(port.acquire())
         port.tune(436_795_000, 145_990_000)
         assertEquals(43_679_500L, radio.freq); assertEquals(14_599_000, radio.offset); assertEquals(1, radio.split)
+        assertEquals("FM whatever the VFO was in", 0, radio.mode)
         port.tune(145_800_000, 0)
         assertEquals(0, radio.offset); assertEquals(0, radio.split)
         port.release()
@@ -153,5 +173,71 @@ class FerriteSessionTest {
             assertThrows(IOException::class.java) { FerriteSstv.upload(cable(radio), slot, ByteArray(320 * 256 * 2), "x") }
             assertEquals(0, radio.writes)
         }
+    }
+
+    @Test fun pttOnlyPausesTheDoppler() {
+        val radio = Radio()
+        val port = FerriteCatPort(connect(radio).also { it.negotiate() })
+        assertTrue(port.acquire())
+        radio.refusal = "transmitting: nothing changes while keyed (TX-22)"
+        port.tune(436_795_000, 145_850_000)
+        assertTrue(port.held)
+        radio.refusal = null
+        port.tune(436_796_000, 145_850_000)
+        assertEquals(43_679_600L, radio.freq)
+        radio.refusal = "channel only"
+        assertThrows(FerriteStatusException::class.java) { port.tune(436_797_000, 145_850_000) }
+    }
+
+    /** Place 0 of the owner's radio: the ISS with five modes (READ_MANY answer, 2026-12-26). */
+    private val issAnswer = ("010000009800000500c86300004953530000000000000000000000000035ecb732bf020000485fc61ee07f2840207bb05438baf9811f1b00002bd8615c94b69a38" +
+        "00000000000000000000000058c3de00a0079c029e020000000000006879dc002079de000000000000000000c08edd002079de00000000000000000000000000f8a59b0200000000" +
+        "02000000e482de00e482de000000000001000000").chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+    private fun iss() = java.util.TreeMap<Int, ByteArray>().also { assertEquals(1, RadioRecords.readFixed(issAnswer, 0, 152, it)) }.getValue(0)
+    private fun tle(line: String) = line + line.sumOf { if (it in '0'..'9') it - '0' else if (it == '-') 1 else 0 } % 10
+    private fun line1(norad: Int, epoch: String) = tle("1 %05dU 98067A   %s  .00006108  00000-0  11495-3 0  999".format(java.util.Locale.ROOT, norad, epoch))
+    private fun line2(norad: Int) = tle("2 %05d  51.6324  74.7365 0006737 165.0456 195.0733 15.4998650060136".format(java.util.Locale.ROOT, norad))
+    private fun fm(norad: Int, epoch: String = "26360.18679360") =
+        TleSatelliteCodec.encode("NEW", line1(norad, epoch), line2(norad), 0, 145.85, 436.795, 0, 670, 744)
+
+    @Test fun satellitesAlreadyInTheRadioOnlyGetFreshElements() {
+        val old = iss()
+        assertEquals(25544L, FerriteProtocol.u32(old, 4)); assertEquals(5, old[2].toInt())
+        val pictures = old.copyOf().also { FerriteProtocol.putU32(it, 4, 2_000_025_544L) }
+        val other = old.copyOf().also { FerriteProtocol.putU32(it, 4, 43678) }
+        val radio = Radio().apply {
+            satellites[0] = old; satellites[1] = pictures; satellites[5] = other
+            info = ByteArray(16).also { FerriteProtocol.putU16(it, 0, 13) }
+        }
+        val link = connect(radio).also { it.negotiate() }
+        val orbit = TleSatelliteCodec.orbit("X", line1(99999, "26360.18679360"), line2(99999))
+        assertEquals(FerriteSatelliteResult(updated = 2, added = 1, kept = 1, noRoom = 0), link.sendSatellites(listOf(fm(25544), fm(27607), orbit)))
+        assertEquals(setOf(0, 1, 2, 5), radio.satellites.keys)
+        for ((place, before) in listOf(0 to old, 1 to pictures)) {
+            val now = radio.satellites.getValue(place)
+            assertArrayEquals(before.copyOf(24), now.copyOf(24))
+            assertArrayEquals(fm(25544).copyOfRange(24, 60), now.copyOfRange(24, 60))
+            assertArrayEquals(before.copyOfRange(60, 152), now.copyOfRange(60, 152))
+        }
+        assertArrayEquals(fm(27607), radio.satellites[2])
+        assertArrayEquals(other, radio.satellites[5])
+        assertEquals("declination kept", 13, FerriteProtocol.u16(radio.info!!, 0))
+        assertTrue(FerriteProtocol.u32(radio.info!!, 8) > 0)
+    }
+
+    @Test fun olderElementsAndFullListsChangeNothing() {
+        val radio = Radio().apply { for (i in 0 until 32) satellites[i] = iss().also { if (i > 0) FerriteProtocol.putU32(it, 4, 50_000L + i) } }
+        val before = radio.satellites.mapValues { it.value.copyOf() }
+        val link = connect(radio).also { it.negotiate() }
+        assertEquals(FerriteSatelliteResult(0, 0, 32, 1), link.sendSatellites(listOf(fm(25544, "26300.00000000"), fm(27607))))
+        before.forEach { (i, record) -> assertArrayEquals(record, radio.satellites[i]) }
+        assertNull(radio.info)
+    }
+
+    @Test fun aSatelliteThatDoesNotReadBackIsAnError() {
+        val link = connect(Radio().apply { forget = true }).also { it.negotiate() }
+        assertThrows(FerriteVerifyException::class.java) { link.sendSatellites(listOf(fm(27607))) }
+        val odd = connect(Radio().apply { satellites[0] = ByteArray(100) }).also { it.negotiate() }
+        assertThrows(IOException::class.java) { odd.sendSatellites(listOf(fm(27607))) }
     }
 }

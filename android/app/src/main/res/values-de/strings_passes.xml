@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="satellite_open_ferrite">Überflug mit dem RT-950 Ferrite verfolgen</string>
+    <string name="ferrite_sat_list_note">Die Liste des Funkgeräts wird nicht gelöscht: Vorhandene Satelliten behalten Namen, Frequenzen und Töne und erhalten nur neuere TLE; fehlende FM-Satelliten kommen auf freie Plätze. Funktioniert über Bluetooth oder das Programmierkabel.</string>
+    <string name="ferrite_sat_send_fm">FM-Satelliten senden und TLE aktualisieren</string>
+    <string name="ferrite_sat_sending">Satellitenliste des Funkgeräts wird gelesen und aktualisiert…</string>
+    <string name="ferrite_sat_list_sent">Liste im Funkgerät: %1$d aktualisiert, %2$d hinzugefügt, %3$d unverändert und %4$d ohne freien Platz. Das Funkgerät braucht auch eine Position: GPS oder eine feste unter MENU 0 6 9.</string>
+    <string name="ferrite_sat_err_no_catalogue">Kein Katalog: Öffne Satelliten und aktualisiere zuerst die TLE.</string>
+    <string name="ferrite_sat_no_radio">Verbinde das Funkgerät per Bluetooth in Ferrite Link oder schließe genau ein CH340-Programmierkabel über OTG an.</string>
+    <string name="dm32_sat_send">FM-Satelliten an das DM-32UV senden</string>
+    <string name="dm32_sat_note">Nur für das DM-32UV mit BricoHams-Firmware, über das Programmierkabel. Das Funkgerät berechnet die Überflüge: Es braucht die Uhrzeit seines GPS und eine Position mit Höhe.</string>
+    <string name="dm32_sat_no_cable">Schließe das Programmierkabel des DM-32UV über OTG an.</string>
+    <string name="dm32_sat_choose">Kabel des DM-32UV wählen</string>
+    <string name="dm32_sat_reading">Liste des DM-32UV wird gelesen…</string>
+    <string name="dm32_sat_confirm">Die Liste des Funkgeräts ist leer. %1$d FM-Satelliten werden gesendet: %2$s.</string>
+    <string name="dm32_sat_confirm_replace">Das Funkgerät hat bereits %1$d Satelliten. Seine gesamte Liste wird durch diese %2$d FM-Satelliten ERSETZT: %3$s.</string>
+    <string name="dm32_sat_ok">Senden</string>
+    <string name="dm32_sat_sending">Satelliten werden an das DM-32UV gesendet…</string>
+    <string name="dm32_sat_done">Das DM-32UV hat jetzt %1$d Satelliten. Es braucht die Uhrzeit seines GPS und eine Position mit Höhe. Ziehe das Kabel ab, um den Lautsprecher zu hören.</string>
+    <string name="dm32_sat_err_reply">Ungültige Antwort des DM-32UV. Seine bisherige Liste bleibt erhalten, wenn die Übertragung nicht abgeschlossen wurde.</string>
+    <string name="dm32_sat_err_unsupported">Die Firmware dieses Funkgeräts unterstützt die Satellitenliste nicht.</string>
+    <string name="dm32_sat_err_refused">Das DM-32UV hat den Vorgang abgelehnt (Status %1$d).</string>
+    <string name="dm32_sat_err_empty">Der Katalog enthält keine FM-Satelliten: Aktualisiere die TLE.</string>
+    <string name="dm32_sat_err_newer">Das DM-32UV hat neuere Daten für %1$s. Aktualisiere die TLE vor dem Senden.</string>
+</resources>

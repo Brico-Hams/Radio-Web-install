@@ -32,4 +32,21 @@ public class TleSatelliteCodecTest {
         assertThrows(IllegalArgumentException.class, () -> TleSatelliteCodec.encode("ISS", L1, L2, 0, 145.2, 1296.0, 0));
         assertThrows(IllegalArgumentException.class, () -> TleSatelliteCodec.encode("ISS", L1, L2, 0, 145.2, 145.8, 3));
     }
+
+    @Test public void storesTonesAndCutsLongNames() {
+        byte[] rec = TleSatelliteCodec.encode("SAUDISAT 1C (SO-50)", L1, L2, 0, 145.85, 436.795, 0, 670, 744);
+        assertEquals("SAUDISAT 1C (SO-", new String(rec, 8, 16, java.nio.charset.StandardCharsets.US_ASCII));
+        assertEquals(670, FerriteProtocol.u16(rec, 80));
+        assertEquals(744, FerriteProtocol.u16(rec, 82));
+        assertEquals("SAT-25544", new String(TleSatelliteCodec.orbit(" ", L1, L2), 8, 9, java.nio.charset.StandardCharsets.US_ASCII));
+    }
+
+    @Test public void receiveOnlyMayListenOutsideTheSatelliteBands() {
+        byte[] rec = TleSatelliteCodec.encode("NOAA", L1, L2, 0, 0, 137.1, 0);
+        assertEquals(0L, FerriteProtocol.u32(rec, 72));
+        assertEquals(13_710_000L, FerriteProtocol.u32(rec, 76));
+        for (double down : new double[] {29.4, 700, 1300.1, Double.NaN})
+            assertThrows(IllegalArgumentException.class, () -> TleSatelliteCodec.encode("X", L1, L2, 0, 0, down, 0));
+        assertThrows(IllegalArgumentException.class, () -> TleSatelliteCodec.encode("X", L1, L2, 0, 145.9, 137.1, 0));
+    }
 }
