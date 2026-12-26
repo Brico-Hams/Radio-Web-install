@@ -117,7 +117,7 @@ dependencies {
     implementation(project(":station-core"))
     implementation("com.github.mik3y:usb-serial-for-android:3.9.0")
     implementation("org.mozilla:rhino:1.7.15")
-    implementation("com.google.zxing:core:3.5.3")
+    implementation("com.google.zxing:core:3.6.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
