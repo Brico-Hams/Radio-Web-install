@@ -15,6 +15,7 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 ### Corregido
 
 - FTX-1: si la radio transmitía por SUB, la estación leía la ROE, la potencia y el ALC de MAIN, que en ese caso es cero según los datos de Bitácora 26, y la protección por ROE alta de la estación no podía actuar. Ahora cuenta el lado que transmite. También se corrige la señal de SUB, que en la radio real daba error.
+- Preflight: si empezaba antes de que la estación leyera el modo de la radio, al terminar no lo reponía y el informe decía que sí. Ahora espera a leerlo, reintenta la reposición y avisa si no pudo saberlo.
 - Ferrite por Bluetooth: la web no llegaba a conectar porque descartaba todas las respuestas; Android perdía las órdenes tras 10 segundos de pausa y enviaba mal las de control. La web numera los canales desde 1, como la radio.
 - Android: la app no ofrecía ninguna versión posterior a la 1.1.0, porque el aviso de actualización no se firmaba al publicar. Ahora se firma solo en cada versión y la web sirve siempre el último.
 

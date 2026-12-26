@@ -71,7 +71,7 @@ async function runPreflight(io, run, { signal } = {}) {
     report.firmware = identity.firmware ?? null;
     step("identify", "ok", { model: report.model, firmware: report.firmware });
 
-    const before = await io.readRx();
+    const before = await io.readRx({ settle: true });
     previous = { freqHz: before.freqHz, mode: before.mode };
     await io.setFreq(run.freqHz);
     const rx = await io.readRx();
@@ -130,7 +130,7 @@ async function runPreflight(io, run, { signal } = {}) {
   } finally {
     try {
       if (previous) await io.restore(previous);
-      step("restore", previous ? "ok" : "n/a");
+      step("restore", previous ? "ok" : "n/a", {}, previous && !previous.mode ? "El modo anterior no se conocía: compruébalo en la radio." : null);
     } catch {
       step("restore", "fail", {}, "No se pudo volver a la frecuencia y el modo anteriores.");
     }

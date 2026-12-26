@@ -1340,7 +1340,9 @@ function createCentral(options = {}) {
         const profile = configured.find(radio => radio.id === radioId)?.profile ?? null;
         return { profile, model: snap.caps?.model ?? null, firmware: snap.firmware ?? null, swrMeter: makesTones(radioId) || Boolean(findRadio(profile)?.cat?.meters?.swr) };
       },
-      async readRx() {
+      async readRx({ settle = false } = {}) {
+        // The values to put back at the end: a run may start before the first poll has read them.
+        if (settle) await waitUntil(() => Number.isFinite(snapshot().freq) && Boolean(snapshot().mode), 3000);
         const snap = snapshot();
         return { freqHz: snap.freq ?? null, mode: snap.mode ?? null, smeter: Number.isFinite(snap.meters?.smeter?.value) ? snap.meters.smeter.value : null };
       },
@@ -1466,8 +1468,15 @@ function createCentral(options = {}) {
       },
       async restore(previous) {
         runState.step = "restore";
-        if (Number.isSafeInteger(previous.freqHz)) await cmd({ cmd: "freq", value: previous.freqHz });
-        if (typeof previous.mode === "string" && previous.mode) await cmd({ cmd: "mode", value: previous.mode });
+        // The station refuses changes until it has read RX again after the last test: a few tries, then the failure is reported.
+        const putBack = async body => {
+          for (let attempt = 1; ; attempt += 1) {
+            try { return await cmd(body); } catch (error) { if (attempt === 4) throw error; }
+            await pause(500);
+          }
+        };
+        if (Number.isSafeInteger(previous.freqHz)) await putBack({ cmd: "freq", value: previous.freqHz });
+        if (typeof previous.mode === "string" && previous.mode) await putBack({ cmd: "mode", value: previous.mode });
       },
       async release() { await dropClient(clientId, "preflight"); clearIdle(clientId); clientBeatAt.delete(clientId); }
     };

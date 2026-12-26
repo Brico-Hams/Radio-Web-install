@@ -163,6 +163,28 @@ test("cw right after voice is keyed: the next test waits for the station to see 
   } finally { clearInterval(mirror); clearTimeout(over); }
 }));
 
+test("a run started before the radio told its mode still puts that mode back", LIMIT, withRun({ profiles: { s1r1: "qrplabs-qmx" }, audioOutputs: {}, testOptions: { cwEnabled: true, ftxTimeScale: 5, rigMaxPowerW: 5 }, ftxCentralScale: 5 }, async env => {
+  enableTx(env, 5);
+  const rig = env.rigs.s1r1;
+  const modes = [];
+  let over = null;
+  Object.assign(rig.raw, { VN: "VN1_04_010QMX;", MD: "MD8;", FW: "FW2500;", SP: "SP0;", SM: "SM010;", KY: "KY2;", PC: "PC45;", SW: "SW110;" });
+  rig.onWrite = line => {
+    if (/^MD/.test(line)) { rig.raw.MD = `${line};`; modes.push(line); }
+    else if (/^KS/.test(line)) { rig.ptt = 1; clearTimeout(over); over = setTimeout(() => { rig.ptt = 0; }, 1500); }
+    else if (line === "RX") rig.ptt = 0;
+  };
+  try {
+    await waitFor(() => env.central.admin.preflight.state("s1r1").supported.includes("cw"), 10_000);
+    await sleep(1500);
+    assert.deepEqual(env.central.admin.preflight.start({ ...RUN, modes: ["cw"] }), { ok: true });
+    setTimeout(() => { rig.raw.MD = "MD2;"; }, 300);
+    const report = await finished(env);
+    assert.equal(report.steps.find(step => step.id === "restore").status, "ok");
+    assert.equal(modes.at(-1), "MD2");
+  } finally { clearTimeout(over); }
+}));
+
 test("QMX without a sound card: cw and ft8 pass in one run, each in its own mode, and the first mode comes back", LIMIT, withRun({ profiles: { s1r1: "qrplabs-qmx" }, audioOutputs: {}, testOptions: { cwEnabled: true, ftxTimeScale: 5, rigMaxPowerW: 5 }, ftxCentralScale: 5 }, async env => {
   enableTx(env, 5);
   const rig = env.rigs.s1r1;
@@ -180,6 +202,7 @@ test("QMX without a sound card: cw and ft8 pass in one run, each in its own mode
     assert.deepEqual(env.central.admin.preflight.start({ ...RUN, modes: ["cw", "ft8"] }), { ok: true });
     const report = await finished(env);
     assert.deepEqual(report.steps.filter(step => step.id.startsWith("tx-")).map(step => [step.id, step.status, step.reason]), [["tx-cw", "ok", null], ["tx-ft8", "ok", null]]);
+    assert.deepEqual(report.steps.filter(step => step.id === "restore").map(step => [step.status, step.reason]), [["ok", null]]);
     assert.deepEqual(modes, ["MD3", "MD6", "MD2"]);
     assert.ok(tones > 50, String(tones));
     assert.equal(rig.ptt, 0);
