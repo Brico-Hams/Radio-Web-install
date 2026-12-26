@@ -1,7 +1,7 @@
 {
   "format": "bricohams-template-coverage",
   "version": 1,
-  "generatedAt": "2026-12-25T11:43:26.661Z",
+  "generatedAt": "2026-12-26T11:12:54.084Z",
   "countries": [
     {
       "code": "ES",
@@ -11,27 +11,27 @@
       "regions": 52,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "GB",
       "name": "UK",
       "status": "ok",
-      "channels": 1311,
+      "channels": 1312,
       "regions": 232,
       "rejected": 162,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "US",
       "name": "Estados Unidos",
       "status": "ok",
-      "channels": 8736,
+      "channels": 8735,
       "regions": 51,
       "rejected": 1373,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "DE",
@@ -41,7 +41,7 @@
       "regions": 16,
       "rejected": 3,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "FR",
@@ -51,7 +51,7 @@
       "regions": 101,
       "rejected": 14,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "HU",
@@ -61,17 +61,17 @@
       "regions": 43,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "IT",
       "name": "Italia",
       "status": "ok",
-      "channels": 731,
+      "channels": 732,
       "regions": 110,
       "rejected": 44,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "AL",
@@ -89,11 +89,11 @@
       "code": "AT",
       "name": "Austria",
       "status": "ok",
-      "channels": 74,
+      "channels": 131,
       "regions": 9,
-      "rejected": 11,
+      "rejected": 12,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "BY",
@@ -109,7 +109,7 @@
       "regions": 11,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "BA",
@@ -131,7 +131,7 @@
       "regions": 20,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "CY",
@@ -141,7 +141,7 @@
       "regions": 5,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "CZ",
@@ -151,17 +151,17 @@
       "regions": 14,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "DK",
       "name": "Dinamarca",
       "status": "ok",
-      "channels": 4,
+      "channels": 3,
       "regions": 5,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "EE",
@@ -171,7 +171,7 @@
       "regions": 15,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "FI",
@@ -193,7 +193,7 @@
       "regions": 26,
       "rejected": 3,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "IS",
@@ -239,7 +239,7 @@
       "regions": 68,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "MD",
@@ -261,7 +261,7 @@
       "regions": 21,
       "rejected": 2,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "NL",
@@ -271,7 +271,7 @@
       "regions": 15,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "MK",
@@ -281,7 +281,7 @@
       "regions": 84,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "NO",
@@ -291,7 +291,7 @@
       "regions": 21,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "PL",
@@ -301,7 +301,7 @@
       "regions": 16,
       "rejected": 2,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "PT",
@@ -311,7 +311,7 @@
       "regions": 20,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "RO",
@@ -327,7 +327,7 @@
       "regions": 9,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "RS",
@@ -337,7 +337,7 @@
       "regions": 25,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "SK",
@@ -353,7 +353,7 @@
       "regions": 192,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "SE",
@@ -363,7 +363,7 @@
       "regions": 21,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "CH",
@@ -373,7 +373,7 @@
       "regions": 26,
       "rejected": 3,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "UA",
@@ -419,7 +419,7 @@
       "regions": 1,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "GI",
@@ -435,7 +435,7 @@
       "regions": 1,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "JE",
@@ -457,7 +457,7 @@
       "regions": 13,
       "rejected": 21,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "MX",
@@ -467,7 +467,7 @@
       "regions": 33,
       "rejected": 5,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "BZ",
@@ -477,7 +477,7 @@
       "regions": 6,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "CR",
@@ -505,7 +505,7 @@
       "regions": 18,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "NI",
@@ -521,7 +521,7 @@
       "regions": 12,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "AG",
@@ -531,7 +531,7 @@
       "regions": 8,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "BS",
@@ -559,7 +559,7 @@
       "regions": 10,
       "rejected": 1,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "DO",
@@ -569,7 +569,7 @@
       "regions": 32,
       "rejected": 2,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "GD",
@@ -591,7 +591,7 @@
       "regions": 14,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "KN",
@@ -601,7 +601,7 @@
       "regions": 14,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "LC",
@@ -617,7 +617,7 @@
       "regions": 6,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "TT",
@@ -627,7 +627,7 @@
       "regions": 16,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "AR",
@@ -637,7 +637,7 @@
       "regions": 24,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "BO",
@@ -653,7 +653,7 @@
       "regions": 27,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "CL",
@@ -663,7 +663,7 @@
       "regions": 16,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "CO",
@@ -673,7 +673,7 @@
       "regions": 33,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "EC",
@@ -683,7 +683,7 @@
       "regions": 24,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "GY",
@@ -693,7 +693,7 @@
       "regions": 10,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-12-25T11:43:25.903Z"
+      "fetchedAt": "2026-12-26T11:12:53.111Z"
     },
     {
       "code": "PY",
