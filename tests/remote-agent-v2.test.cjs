@@ -437,11 +437,12 @@ const ROUTES = {
   "POST /api/v2/enroll/start": "public", "POST /api/v2/enroll/status": "public",
   "POST /api/v2/session/challenge": "public", "POST /api/v2/session": "public",
   ...Object.fromEntries([
+    "GET /api/spectrum",
     "GET /api/listen/state", "GET /api/guests", "POST /api/guests", "POST /api/guests/revoke", "GET /api/txlog", "GET /api/txlog.csv",
     "POST /api/power", "GET /api/update", "GET /api/qso", "POST /api/qso", "POST /api/qso/import", "GET /api/qso.adif",
     "GET /api/qrz/lookup", "POST /api/lotw/upload", "GET /api/cw/memories", "POST /api/cw/memories", "GET /api/dxcluster",
     "GET /api/ftx", "POST /api/ftx", "GET /api/rotor", "GET /api/devices", "GET /api/settings", "GET /api/settings/value",
-    "POST /api/settings", "GET /api/audio"
+    "POST /api/settings", "GET /api/audio", "GET /api/qmx"
   ].map(route => [route, "denied"]))
 };
 const METHODS = ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"];
@@ -837,4 +838,39 @@ test("task 5: the server never creates presses, and legacy mode keeps rejecting 
   const reply = await env.cmd({ cmd: "freq", value: 7_100_000, window: WINDOW, press: 1 });
   assert.equal(reply.status, 400, "only key-downs carry a press");
   assert.equal(remoteAgent.validateCommand({ cmd: "ptt", value: true, window: WINDOW, press: 1 }, {}).error, "Cuerpo no valido.");
+});
+
+test("v2 agent with radioId \"ftx-1\" serves live menu reads", async t => {
+  const ftx = ftx1();
+  const env = await setup(t, { radioId: "ftx-1", radio: ftx, radioCat: ftx.cat, radioScope: ftx.scope });
+  const list = env.agent.settings.list();
+  const item = list.find(entry => entry.id.startsWith("ex-") && entry.writable);
+  assert.ok(item, "the FTX-1 menu items are live, not the read-only model");
+  const key = item.read.replace(";", "");
+  env.rig.raw[key] = `${key}${"0".repeat(item.digits)};`;
+  const read = await env.agent.settings.read(item.id);
+  assert.equal(read.status, 200, JSON.stringify(read.body));
+  assert.equal(list.find(entry => entry.id === "hl:L:AF").class, "rx");
+  const af = await env.agent.settings.read("hl:L:AF");
+  assert.deepEqual([af.status, af.body.value], [200, "0.5"]);
+  assert.equal((await env.agent.settings.read("hl:L:RFPOWER")).status, 200);
+  assert.equal(env.agent.settings.list().find(entry => entry.id === "hl:L:RFPOWER").writable, false);
+});
+
+test("settings write goes through the narrow path: no TX gate, refused while transmitting, RF power refused", async t => {
+  const ftx = ftx1();
+  const env = await setup(t, { radioId: "ftx-1", radio: ftx, radioCat: ftx.cat, radioScope: ftx.scope });
+  const operator = { role: require("../radio-settings.cjs").OPERATOR_ROLE };
+  const written = await env.agent.settings.write("hl:L:AF", 0.3, operator);
+  assert.equal(written.status, 200, JSON.stringify(written.body));
+  assert.equal(env.rig.levels.AF, 0.3);
+  assert.deepEqual(keyingLines(env.rig), []);
+  await sleep(1100);
+  assert.equal((await env.agent.settings.write("hl:L:RFPOWER", 0.2, operator)).status, 403);
+  assert.equal(env.rig.levels.RFPOWER, 0.4);
+  env.rig.ptt = 1;
+  await waitFor(() => env.agent.snapshot("").ptt === true);
+  const before = env.rig.log.length;
+  assert.equal((await env.agent.settings.write("hl:L:AF", 0.6, operator)).status, 409);
+  assert.equal(env.rig.log.slice(before).some(line => /^L AF/.test(line)), false);
 });

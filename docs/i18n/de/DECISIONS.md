@@ -19,7 +19,7 @@ Jede Entscheidung nennt Kontext, Beschluss, verworfene Alternativen und Folgen.
 ## ADR-003 · Lokaler Node-Server mit einer einzigen Abhängigkeit
 
 - **Kontext:** Firmwaredownloads und Anbieterdaten müssen CORS umgehen, Host-Positivlisten durchsetzen und Zugangsdaten verbergen.
-- **Entscheidung:** `server.cjs` mit Node-22-Standardmodulen (`http`, `fetch`, `crypto`) und festgeschriebenem `satellite.js` 6.0.1 als einziger Abhängigkeit.
+- **Entscheidung:** `server.cjs` mit Node-22-Standardmodulen (`http`, `fetch`, `crypto`) und festgeschriebenem `satellite.js` 6.0.1 als einziger Abhängigkeit von `server.cjs`. Das Panel der Remote-Station ergänzt `@node-saml/node-saml` 5.2.0, ebenfalls festgeschrieben: XML-Signaturen von Hand zu prüfen wäre ein Sicherheitsrisiko.
 - **Alternativen:** Express/Fastify (mehr Abhängigkeiten) oder öffentlicher Proxy (legt Daten und Zugangsdaten offen).
 - **Folgen:** Installation mit `npm ci --ignore-scripts` und geringeres Lieferkettenrisiko.
 

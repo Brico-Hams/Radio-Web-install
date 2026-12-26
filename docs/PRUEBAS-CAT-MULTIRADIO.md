@@ -237,6 +237,94 @@ Hallazgo: tras una ráfaga larga de lecturas `MR` por el puerto **CAT-1**
 funcionando. Apagar y encender la radio debería recuperarlo; pendiente de
 confirmar.
 
+### FTX-1 y RadiCodex 1.8.0 por la estación remota (24-12-2026)
+
+FTX-1 Optima por USB, Hamlib 4.7.2; teléfono Samsung SM-G780G con Android 13 y
+el APK 1.8.0 publicado. Desde el teléfono solo se registró una
+transmisión, de alrededor de 1 s, a 5 W en 7.074,05 kHz. El primer preflight
+con TX, a 5 W en 7.084 kHz, queda **sin validar**: ver la tabla.
+
+| Prueba | Resultado |
+| --- | --- |
+| Lectura de frecuencia, modo, potencia y S-meter | OK. La potencia leída siguió el mando de la radio (11 → 16 → 5 W) |
+| Recepción FT8 en 7,074 MHz | OK. 33 decodificaciones en 45 s |
+| Alta del teléfono con QR | OK |
+| Consola en el teléfono | OK. Radio conectada, 13 ms de latencia |
+| Notificación con «Desconectar» | OK, presente. El botón no se ha pulsado |
+| Pantalla apagada 20 s | Se mantienen el servicio y las conexiones. No se ha comprobado si el audio se oye |
+| Reinicio de la estación con la consola abierta | OK. El teléfono se reconecta solo, en torno a un minuto. Queda en pantalla un aviso antiguo de «Otro operador tiene el control» |
+| Audio RX en el teléfono, pantalla encendida | Llega: búfer de 172 ms y 0 cortes. Falta la confirmación de oído |
+| Audio RX con la pantalla apagada | Sin resultado: el teléfono salió de la Wi-Fi durante la prueba, causa por aclarar |
+| Preflight: RX, 20 menús leídos y uno escrito y restaurado | OK |
+| Preflight: voz | OK. 3 s, 5 W, ROE 1,0, vuelta a RX en 0,45 s |
+| Preflight: FT8 y FT4 | **No válido.** El programa cortó cada una a los 0,4 s y las dio por buenas. Corregido; hay que repetirlo |
+| Segundo preflight: voz | OK. 3 s, 5 W, ROE 1,0 |
+| Segundo preflight: FT8 | **Fallo.** La protección de la estación cortó por ROE alta a los 4,7 s, a 5 W en 7.084 kHz. La última ROE finita leída fue 1,34. Causa por revisar en la antena |
+| Segundo preflight: FT4 | No se probó, por el fallo anterior |
+| Tercer preflight (ATAS sintonizada en 7.084 kHz): voz | **Fallo.** 3 s, 5 W. RM6 dio 255 (fondo de escala) en al menos una lectura y ROE 1,0 en otras. Sin aclarar si es la antena o el medidor |
+| Tercer preflight: FT8 y FT4 | No se probaron, por el fallo anterior |
+| Cuarto preflight, solo voz (16:22, hora local) | **Fallo.** PO = 0 durante unos 2,5 s; después, una lectura con PO bruto 56, ROE 255 y ALC 138. El audio salía tarde |
+| Causa del audio tardío (Windows) | El reproductor se arrancaba después de pulsar el PTT (unos 2 s). Ahora está preparado antes: 0,1–0,4 s medidos con silencio. **Falta repetir la voz y FT8/FT4 en la radio** |
+| Preflight 5 (17:42): voz, FT8 y FT4 | Las tres transmitieron sin cortes (4, 15 y 7 s, a 5 W) y la radio volvió a RX, pero **no vale**: no se leyó ni potencia, ni ROE, ni ALC, y falló la lectura del menú |
+| Causa de las medidas perdidas | Con una respuesta CAT sin leer, Hamlib 4.7.2 entrega todas las siguientes un puesto tarde y no se recupera solo. Reproducido en la FTX-1 (solo lectura). No se sabe qué dejó la primera respuesta sin leer |
+| Corrección | La estación detecta la respuesta que no toca: en RX vacía la cola (2,2 s) y en TX repite la pregunta (0,15 s con dos de retraso). Comprobado en la radio en RX; en TX, solo simulado |
+| Protección nueva | TX remota sin lectura de ROE durante 3 s: se corta. Un preflight sin ninguna lectura de ROE suspende. Repetido en el preflight 6 |
+| Preflight 6 (18:30): RX, audio, 20 menús leídos y uno escrito y restaurado | OK |
+| Preflight 6: voz | **Fallo.** PO bruto 56 y 47, ROE 255 y ALC 138 y 133. El aviso Hi-SWR **de la propia radio** estaba activo en las dos lecturas. Cortado a los 2 s; vuelta a RX en 0,45 s |
+| Preflight 6: FT8 y FT4 | No se probaron, por el fallo anterior |
+| Preflight 7 (18:32, ATAS sintonizada según el titular): voz | **Fallo.** PO bruto 24, ROE 255, ALC 33 y aviso Hi-SWR de la radio. Cortado en 1,4 s. Sin FT8 ni FT4 |
+| Sintonía local de la ATAS-120 en balcón (19:39, 7.090 kHz, solo lectura CAT) | **No acopla.** 2 min de portadora; RM6 mínimo 140 (ROE 3,4 aprox.) y 255 al terminar |
+| Voz local en LSB (19:44 y 19:45, 7.090 kHz) | **Sin medida.** PTT activo con PO 0: no llega audio. Con PO 0, RM6 = 0 no indica ROE baja |
+| Portadora AM local (19:46, 7.089,3 kHz, 25 W) | **Fallo.** PO bruto 86, RM6 239-255 y aviso Hi-SWR durante 7 s. Preflight de TX bloqueado hasta corregir la antena |
+| Sintonía local de la ATAS-120 en 20 m (19:49, 14.250 kHz, solo lectura CAT) | **Acopla.** RM6 final 42 (ROE 1,3 aprox.) con PO bruto 56. El fallo queda limitado a 40 m |
+| Preflight 8 (19:55, 14.250 kHz, ATAS-120, límite 10 W): voz, FT8, FT4 | **Completo, sin fallos.** 5 W, ROE máx. 1,58, RX confirmada tras cada TX. ALC máx. 1,06 (voz) y 1,22 (FT8/FT4): nivel de audio alto, pendiente de ajustar. Sin decodificación externa |
+| Antenas en la radio (solo lectura) | HF por ANT1, sintonizador de ANT1 = ATAS, «ANT2 OPERATION» = TRX-ANT1/RX-ANT2, sin split, TX por MAIN. S-meter 0 en 7.084 kHz |
+| ROE sin potencia | Con PO 0 la radio da ROE 0: una ROE «baja» sin potencia no dice nada de la antena |
+| ROE 255 | No es un error de lectura nuestro: lo confirma la radio con otro indicador. Apunta a la antena (ATAS) o su línea; falta repetir con la ATAS sintonizada o con carga ficticia |
+| Desfase de respuestas CAT | Volvió a ocurrir solo en RX (`AC` recibió `RL000`). La estación se resincronizó y las lecturas siguientes fueron correctas |
+| Voz de los dos primeros preflights | Sin confirmar: esa versión no contaba las lecturas de 255 |
+| Pérdida de Wi-Fi y desconexión del USB | Pendiente |
+| Preflight con transmisión | Pendiente |
+
+### FTX-1: contraste CAT con otros proyectos (24-12-2026)
+
+Se compararon nuestras órdenes con el manual 2508-C y con cat-ftx1, ftx1-remote,
+ftx1ctl y Yaesu-FTX1-CAT-Control. FTX-1 Call y Win4Yaesu son programas cerrados:
+solo se miró su lista de funciones. En la radio real se hizo **solo lectura**.
+
+| Orden | Manual | Radio real | Estado |
+| --- | --- | --- | --- |
+| `EX020203` CW WEIGHT | 25–45 | `05` | Corregido: 00–20, desde 2,5 en pasos de 0,1 |
+| `EX010322` DCS CODE | 2 cifras | `000` | Corregido: 3 cifras |
+| `EX040107` AUTO POWER OFF | 1 cifra | `00` | Corregido: 2 cifras (sigue bloqueado) |
+| `EX050108` MY POSITION | Existe | `?;` | Corregido: es `EX050201` |
+| `EX030503` y `EX030504` MAX POWER | 005–010 | `100` | El tope real es mayor. Siguen bloqueados |
+| `EX010318` y `EX010319` RPT SHIFT | Unidad contradictoria | `0012` y `0100` | Coincide con pasos de 50 kHz (600 kHz y 5 MHz) |
+| `PR1` ecualizador de micrófono | 1/2 | `PR10` | 0 = OFF, 1 = ON |
+| Canales 1–999, `AC10x`, `AC12x`, RM3–RM8, curva de ROE | – | – | Ya coincidían |
+
+Los ajustes «CAT» son órdenes que Hamlib no cubre. Leerlos está probado en la radio;
+**escribirlos, no**, y la consola lo avisa. El clarificador (`CF`) y el
+desplazamiento de repetidor (`OS`) son de solo lectura: cambian la frecuencia de
+transmisión sin que lo vea el control de límites de banda.
+
+TX1Console, de SP3RL (<https://dx10console.pl/tx1console.html>), es otro programa
+cerrado y de pago (solo Windows): sirve de lista de ideas, sin código que revisar. Según su página,
+la radio necesita firmware MAIN 1.08 o posterior para responder a `ID;`, se puede
+apagar por CAT (`PS0`) pero no encender, y su menú tiene 427 ajustes (el nuestro, 403
+más 38 órdenes directas; la diferencia no se ha contrastado). No menciona
+control remoto ni protección por ROE. Añade a la lista: mandos del espectro propio
+de la radio (modo, ancho, velocidad, nivel, color), poner el reloj en UTC, cluster DX
+y envío a QRZ, LoTW y eQSL.
+
+Funciones de esos proyectos que faltan en la estación remota:
+
+- Panorámica real de la radio, grabación del audio recibido y audio MAIN/SUB separado.
+- Lista de memorias de la radio, salto a canal y escáner.
+- Decodificador de CW, CQ automático y memorias de voz.
+- PSK Reporter y envío a Wavelog, HRD o Log4OM.
+- Clarificador, split rápido y desplazamiento de repetidor con control de banda.
+
 ## 6. Modos digitales y memorias (pendiente en el móvil)
 
 | # | Prueba | Resultado |

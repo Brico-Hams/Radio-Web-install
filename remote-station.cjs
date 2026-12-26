@@ -8,8 +8,14 @@ const https = require("node:https");
 const os = require("node:os");
 const path = require("node:path");
 const childProcess = require("node:child_process");
-const { loadCatalog, findRadio, findRotor, catAllowList, TUNER_KINDS } = require("./remote-catalog.cjs");
+const { once } = require("node:events");
+const { isDeepStrictEqual } = require("node:util");
+const { loadCatalog, findRotor, rotorMotionAllowed, loadRotorProfiles, catAllowList, TUNER_KINDS } = require("./remote-catalog.cjs");
+const { findStationRadio, adminProfiles } = require("./remote-hamlib-inventory.cjs");
+const { writeAtomic } = require("./remote-files.cjs");
 const { loadParity } = require("./remote-parity.cjs");
+const sdrRadio = require("./remote-sdr-radio.cjs");
+const trusdx = require("./trusdx-broker.cjs");
 const { RigctldClient, stopSequence } = require("./rigctld-client.cjs");
 
 const RIGCTLD_PORT = 4532;
@@ -18,6 +24,7 @@ const DEFAULT_AGENT_PORT = 8788;
 const SETUP_PORT = 8073;
 const BODY_LIMIT = 4096;
 const CONFIG_FILE = "remote-station.json";
+const SERIAL_BAUDS = new Set([1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 230400, 460800]);
 const PORT_PATTERN = /^(?:COM\d{1,3}|\/dev\/(?:tty(?:USB|ACM)\d+|serial\/by-id\/[\w.:-]+))$/;
 const NET_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?:\d{1,5}$/;
 const RELAY_STATION = /^[a-z0-9-]{3,32}$/;
@@ -52,16 +59,32 @@ function hamlibDirs(platform, env, fsImpl) {
   return dirs;
 }
 
-function findHamlibBinary(name, { platform = process.platform, env = process.env, fsImpl = fs } = {}) {
+function findHamlibBinary(name, { platform = process.platform, env = process.env, fsImpl = fs, model } = {}) {
   if (!/^(?:rigctld|rotctld)$/.test(name)) throw new Error("Binario Hamlib no admitido.");
   const p = platform === "win32" ? path.win32 : path.posix;
+  function findWsjtxRigctld() {
+    if (name !== "rigctld" || platform !== "win32") return null;
+    const dirs = [env.RADICODEX_WSJTX_BIN, typeof env.ProgramFiles === "string" && env.ProgramFiles ? p.join(env.ProgramFiles, "wsjtx", "bin") : null];
+    for (const dir of dirs.filter(value => typeof value === "string" && p.isAbsolute(value))) {
+      const candidate = p.join(dir, "rigctld-wsjtx.exe");
+      try { if (fsImpl.statSync(candidate).isFile()) return candidate; } catch { /* try the next installation */ }
+    }
+    return null;
+  }
+  // The standalone 4.7.2 package predates the TH-D75 backend.
+  if (model === 2059) {
+    const wsjtx = findWsjtxRigctld();
+    if (wsjtx) return wsjtx;
+  }
   const file = platform === "win32" ? `${name}.exe` : name;
   for (const dir of hamlibDirs(platform, env, fsImpl)) {
     const candidate = p.join(dir, file);
     try { if (fsImpl.statSync(candidate).isFile()) return candidate; } catch { /* keep looking */ }
   }
-  return null;
+  return findWsjtxRigctld();
 }
+
+const findForModel = (name, model) => findHamlibBinary(name, { model });
 
 // ---- Serial detection (parsers are pure; nothing ever opens a port) ----
 function parseWindowsPnp(text) {
@@ -74,9 +97,9 @@ function parseWindowsPnp(text) {
     const id = String(item.PNPDeviceID || "");
     const com = /\((COM\d{1,3})\)/.exec(name);
     const usb = /VID_([0-9A-F]{4})&PID_([0-9A-F]{4})/i.exec(id);
-    if (!com || !usb) continue;
+    if (!com) continue;
     const iface = /&MI_(\d{2})/i.exec(id);
-    ports.push({ port: com[1], vid: usb[1].toUpperCase(), pid: usb[2].toUpperCase(), name, iface: iface ? Number(iface[1]) : null });
+    ports.push({ port: com[1], vid: usb ? usb[1].toUpperCase() : null, pid: usb ? usb[2].toUpperCase() : null, name, iface: iface ? Number(iface[1]) : null });
   }
   return ports;
 }
@@ -162,7 +185,13 @@ function runCommand(command, args, { spawn = childProcess.spawn, timeoutMs = 15_
 async function detectPorts({ platform = process.platform, run = runCommand, fsImpl = fs, catalog = loadCatalog() } = {}) {
   let ports = [];
   if (platform === "win32") {
-    ports = parseWindowsPnp(await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", WINDOWS_PNP_COMMAND]));
+    const powershell = command => run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", command]);
+    ports = parseWindowsPnp(await powershell(WINDOWS_PNP_COMMAND).catch(() => ""));
+    if (!ports.length) {
+      const names = await powershell("[System.IO.Ports.SerialPort]::GetPortNames()").catch(() => "");
+      ports = [...new Set(names.split(/\s+/).filter(name => /^COM\d{1,3}$/.test(name)))]
+        .map(port => ({ port, name: port, vid: null, pid: null, iface: null }));
+    }
   } else if (platform === "linux") {
     ports = listLinuxPorts(fsImpl);
   }
@@ -200,18 +229,87 @@ function validateAudio(value) {
   return audio;
 }
 
-const CONFIG_KEYS = ["radio", "link", "port", "baud", "netAddress", "rotor", "relay", "listen", "agentPort", "audio", "tunerKind"];
+const CONFIG_KEYS = ["radio", "link", "port", "baud", "netAddress", "rotor", "relay", "listen", "agentPort", "audio", "tunerKind", "radios"];
+const MAX_RADIOS = 8;
+
+// v2 only: the radios the supervisor starts, each with its own agent and rigctld. Unknown keys are rejected.
+function validateRadios(input, catalog) {
+  if (!Array.isArray(input) || input.length < 1 || input.length > MAX_RADIOS) throw fail("Lista de radios no valida.");
+  const seen = new Set();
+  return input.map(item => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) throw fail("Radio no valida.");
+    for (const key of Object.keys(item)) if (!["id", "external", "model", "path", "baud", "setConf", "audioInput", "audioOutput", "profile", "sdrangelSpectrumPort", "sdrangelRfOffsetHz", "rtlIqPort", "sdrppServer", "accessories"].includes(key)) throw fail(`Campo de radio no admitido: ${key}`);
+    if (typeof item.id !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(item.id) || seen.has(item.id)) throw fail("Identificador de radio no valido o repetido.");
+    seen.add(item.id);
+    let radio;
+    if (item.external !== undefined) {
+      if (["model", "path", "baud", "setConf"].some(key => item[key] !== undefined)) throw fail("Una radio con rigctld externo no lleva modelo, puerto, velocidad ni ajustes.");
+      const error = require("./remote-radio-agent.cjs").externalEndpointError(item.external);
+      if (error) throw fail(error);
+      radio = { id: item.id, external: item.external };
+    } else {
+      if (!Number.isInteger(item.model) || item.model < 1 || item.model > 99999) throw fail("Modelo Hamlib no valido.");
+      if (!isValidPort(item.path)) throw fail("Puerto serie de la radio no valido.");
+      radio = { id: item.id, model: item.model, path: item.path };
+    }
+    if (item.baud !== undefined && item.external === undefined) {
+      if (!SERIAL_BAUDS.has(item.baud)) throw fail("Velocidad no valida.");
+      radio.baud = item.baud;
+    }
+    if (item.setConf !== undefined && item.external === undefined) {
+      if (typeof item.setConf !== "string" || !/^[A-Za-z0-9_=,.-]{1,120}$/.test(item.setConf)) throw fail("Ajuste de la radio no valido.");
+      radio.setConf = item.setConf;
+    }
+    if (item.profile !== undefined) {
+      const profile = findStationRadio(item.profile, catalog);
+      if (!profile || (radio.external ? profile.bridge === false : profile.hamlibModel !== radio.model || profile.usb === false)) throw fail("Perfil de radio no valido.");
+      radio.profile = profile.id;
+    }
+    if (item.accessories !== undefined) {
+      const accessoriesModule = require("./station-accessories.cjs");
+      try { radio.accessories = accessoriesModule.validateAccessories(item.accessories, accessoriesModule.loadCatalog(), radio.profile); }
+      catch (error) { throw fail(error.message); }
+    }
+    if (item.rtlIqPort !== undefined) {
+      if (!Number.isInteger(item.rtlIqPort) || item.rtlIqPort < 1024 || item.rtlIqPort > 65535) throw fail("Puerto I/Q no valido.");
+      radio.rtlIqPort = item.rtlIqPort;
+    }
+    if (item.sdrppServer !== undefined) {
+      if (typeof item.sdrppServer !== "boolean") throw fail("Configuracion SDR++ no valida.");
+      radio.sdrppServer = item.sdrppServer;
+    }
+    if (item.sdrangelRfOffsetHz !== undefined) {
+      const offset = item.sdrangelRfOffsetHz;
+      if (!Number.isSafeInteger(offset) || Math.abs(offset) > 100_000_000_000) throw fail("Desplazamiento RF no valido.");
+      radio.sdrangelRfOffsetHz = offset;
+    }
+    if (item.sdrangelSpectrumPort !== undefined) {
+      const port = item.sdrangelSpectrumPort;
+      if (!Number.isInteger(port) || port < 1024 || port > 65535) throw fail("Puerto de espectro SDRangel no valido.");
+      radio.sdrangelSpectrumPort = port;
+    }
+    if (item.audioInput !== undefined) {
+      if (typeof item.audioInput !== "string" || !AUDIO_DEVICE.test(item.audioInput)) throw fail("Nombre de dispositivo de audio no valido (maximo 128 caracteres, sin comillas ni saltos de linea).");
+      if (item.audioInput.trim()) radio.audioInput = item.audioInput.trim();
+    }
+    if (item.audioOutput !== undefined) {
+      if (typeof item.audioOutput !== "string" || !AUDIO_DEVICE.test(item.audioOutput)) throw fail("Nombre de dispositivo de audio no valido (maximo 128 caracteres, sin comillas ni saltos de linea).");
+      if (item.audioOutput.trim()) radio.audioOutput = item.audioOutput.trim();
+    }
+    return radio;
+  });
+}
 
 // Returns the normalised configuration or throws an error with status 400. Unknown keys are rejected.
 function validateConfig(input, catalog = loadCatalog()) {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw fail("Configuracion no valida.");
   for (const key of Object.keys(input)) if (!CONFIG_KEYS.includes(key)) throw fail(`Campo no admitido: ${key}`);
-  const radio = typeof input.radio === "string" ? findRadio(input.radio, catalog) : null;
+  const radio = typeof input.radio === "string" ? findStationRadio(input.radio, catalog) : null;
   if (!radio) throw fail("Radio desconocida.");
   const link = input.link === undefined ? radio.links[0] : input.link;
   if (link !== "usb" && link !== "lan") throw fail("Enlace no valido (usb o lan).");
   if (link === "usb" && !radio.links.includes("usb")) throw fail("Esta radio no tiene enlace USB.");
-  if (link === "lan" && !radio.links.some(item => item === "lan" || item === "wifi")) throw fail("Esta radio no tiene enlace de red.");
+  if (link === "lan" && input.radios === undefined && !radio.links.some(item => item === "lan" || item === "wifi")) throw fail("Esta radio no tiene enlace de red.");
   const config = { radio: radio.id, link, listen: "local", agentPort: DEFAULT_AGENT_PORT, rotor: null, relay: null };
   if (link === "usb") {
     if (!isValidPort(input.port)) throw fail("Puerto serie no valido (COMn o /dev/ttyUSBn, /dev/ttyACMn, /dev/serial/by-id/...).");
@@ -229,13 +327,16 @@ function validateConfig(input, catalog = loadCatalog()) {
   if (input.rotor !== undefined && input.rotor !== null) {
     const rotor = input.rotor;
     if (typeof rotor !== "object" || Array.isArray(rotor)) throw fail("Rotor no valido.");
-    for (const key of Object.keys(rotor)) if (!["id", "port", "baud", "motion", "park", "azimuthOffset", "elevationOffset"].includes(key)) throw fail(`Campo de rotor no admitido: ${key}`);
-    if (typeof rotor.id !== "string" || !findRotor(rotor.id, catalog)) throw fail("Rotor desconocido.");
+    for (const key of Object.keys(rotor)) if (!["id", "port", "baud", "motion", "park", "azimuthOffset", "elevationOffset", "resource"].includes(key)) throw fail(`Campo de rotor no admitido: ${key}`);
+    const rotorEntry = typeof rotor.id === "string" ? findRotor(rotor.id, catalog) : null;
+    if (!rotorEntry) throw fail("Rotor desconocido.");
+    if (rotorEntry.link && rotorEntry.link !== "serial") throw fail("Este perfil de rotor no usa puerto serie y aun no se admite.");
     if (!isValidPort(rotor.port)) throw fail("Puerto del rotor no valido.");
     config.rotor = { id: rotor.id, port: rotor.port };
     if (rotor.motion !== undefined) {
       if (typeof rotor.motion !== "boolean") throw fail("Movimiento del rotor no valido.");
-      config.rotor.motion = rotor.motion;
+      // Profiles that are only documented never move: the flag is stored as false until bench evidence exists.
+      config.rotor.motion = rotor.motion && rotorMotionAllowed(rotorEntry);
     }
     if (rotor.park !== undefined && rotor.park !== null) {
       const park = rotor.park;
@@ -246,6 +347,10 @@ function validateConfig(input, catalog = loadCatalog()) {
       if (rotor[key] === undefined) continue;
       if (!Number.isFinite(rotor[key]) || Math.abs(rotor[key]) > 180) throw fail("Calibracion del rotor no valida.");
       config.rotor[key] = rotor[key];
+    }
+    if (rotor.resource !== undefined && rotor.resource !== null && rotor.resource !== "") {
+      if (typeof rotor.resource !== "string" || !/^[a-z0-9-]{1,32}$/.test(rotor.resource)) throw fail("Recurso de antena del rotor no valido.");
+      config.rotor.resource = rotor.resource;
     }
     if (rotor.baud !== undefined) {
       if (!Number.isInteger(rotor.baud) || rotor.baud < 300 || rotor.baud > 115200) throw fail("Velocidad del rotor no valida.");
@@ -266,6 +371,7 @@ function validateConfig(input, catalog = loadCatalog()) {
     if (!Number.isInteger(input.agentPort) || input.agentPort < 1024 || input.agentPort > 65535 || input.agentPort === RIGCTLD_PORT || input.agentPort === ROTCTLD_PORT) throw fail("Puerto del agente no valido.");
     config.agentPort = input.agentPort;
   }
+  if (input.radios !== undefined) config.radios = validateRadios(input.radios, catalog);
   return config;
 }
 
@@ -284,7 +390,7 @@ function loadStationConfig(dir, catalog = loadCatalog()) {
 function writeStationConfig(dir, config) {
   const file = path.join(dir, CONFIG_FILE);
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  fs.writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600 });
+  writeAtomic(file, `${JSON.stringify(config, null, 2)}\n`, fs.renameSync);
   try { fs.chmodSync(file, 0o600); } catch { /* not supported on every platform */ }
 }
 
@@ -304,7 +410,16 @@ function rigctldArgs({ model, path: rigPath, baud, setConf, port = RIGCTLD_PORT 
   return args;
 }
 
-function rotctldArgs({ model, path: rotorPath, baud, port = ROTCTLD_PORT }) {
+// Profiles offered by the picker, each with whether motion may be enabled.
+function rotorPickerList() {
+  return loadRotorProfiles().profiles.map(profile => ({
+    id: profile.id, maker: profile.maker, model: profile.model, variant: profile.variant, kind: profile.kind, link: profile.link, axes: profile.axes,
+    protocol: profile.protocol, evidence: profile.evidence, sensor: profile.sensor, drive: profile.drive, hamlibModel: profile.hamlibModel,
+    pending: profile.pending || [], notes_es: profile.notes_es, motionAllowed: rotorMotionAllowed(profile)
+  }));
+}
+
+function rotctldArgs({ profile, model = profile?.hamlibModel, path: rotorPath, baud = profile?.serial?.baud, port = ROTCTLD_PORT }) {
   const args = ["-m", String(model), "-r", rotorPath];
   if (baud) args.push("-s", String(baud));
   args.push("-T", "127.0.0.1", "-t", String(port));
@@ -312,38 +427,54 @@ function rotctldArgs({ model, path: rotorPath, baud, port = ROTCTLD_PORT }) {
 }
 
 // Elevation limits default to 0/0 (azimuth-only): the catalog has no verified limits, so none are inferred.
-function rotorAgentConfig(rotor, catalog = loadCatalog()) {
+function rotorAgentConfig(rotor, catalog = loadCatalog(), port = ROTCTLD_PORT) {
   const entry = findRotor(rotor.id, catalog);
   return {
-    port: ROTCTLD_PORT, label: `${entry.maker} ${entry.model}`, motionEnabled: rotor.motion === true,
-    park: rotor.park || null, azimuthOffset: rotor.azimuthOffset || 0, elevationOffset: rotor.elevationOffset || 0
+    port, label: `${entry.maker} ${entry.model}`, motionEnabled: rotor.motion === true && rotorMotionAllowed(entry),
+    park: rotor.park || null, azimuthOffset: rotor.azimuthOffset || 0, elevationOffset: rotor.elevationOffset || 0,
+    resource: rotor.resource || null
   };
 }
 
 // Icom over LAN goes through wfview's rigctld-compatible server, which the agent talks to directly.
-function buildPlan(config, { catalog = loadCatalog(), find = findHamlibBinary } = {}) {
-  const radio = findRadio(config.radio, catalog);
+function buildPlan(config, { catalog = loadCatalog(), find = findForModel, v2 = false, rigPort, rotorPort } = {}) {
+  const radio = findStationRadio(config.radio, catalog);
   if (!radio) throw fail("Radio desconocida.");
-  const plan = { rig: null, rotor: null, agent: { rigctldHost: "127.0.0.1", rigctldPort: RIGCTLD_PORT }, openDelayMs: radio.serial.openDelayMs || 0 };
-  if (isExternalRig(radio, config)) {
+  // v2 never uses the fixed 4532/4533: the caller picks free loopback ports first.
+  if (v2 && (!Number.isInteger(rigPort) || (config.rotor && !Number.isInteger(rotorPort)))) throw fail("Falta un puerto libre para rigctld o rotctld.", 409);
+  const rigListen = v2 ? rigPort : RIGCTLD_PORT;
+  const plan = { rig: null, rotor: null, agent: { rigctldHost: "127.0.0.1", rigctldPort: rigListen }, openDelayMs: radio.serial.openDelayMs || 0 };
+  if (v2) { plan.rotorPort = config.rotor ? rotorPort : null; plan.radios = []; }
+  if (v2 && config.radios) {
+    if (config.radios.some(entry => !entry.external && !find("rigctld", entry.model))) throw fail("No se encuentra rigctld. Instala Hamlib 4.x.", 409);
+    plan.radios = config.radios;
+  } else if (isExternalRig(radio, config)) {
     const index = config.netAddress.lastIndexOf(":");
     plan.agent = { rigctldHost: config.netAddress.slice(0, index), rigctldPort: Number(config.netAddress.slice(index + 1)) };
     plan.openDelayMs = 0;
+    if (v2) {
+      // The v2 child connects to this address itself; the same strict grammar as its --rigctld-external flag applies here.
+      if (!require("./remote-radio-agent.cjs").parseExternalEndpoint(config.netAddress)) throw fail("La dirección de la radio por LAN no es válida en el modo multioperador (equipo o IPv4 con puerto; IPv6 no admitido).", 409);
+      plan.radios = [{ id: "main", external: config.netAddress }];
+    }
   } else {
+    if (v2 && config.link === "lan") throw fail(`${radio.maker} ${radio.model}: las radios por red (FlexRadio/SmartSDR incluido) no se admiten todavía en el modo multioperador; usa una Icom por LAN o el cable USB.`, 409);
     if (radio.hamlibModel === null) throw fail(`${radio.maker} ${radio.model}: sin modelo Hamlib citado (${radio.nativeProtocol}); CAT del shack pendiente de fuente.`, 409);
-    const command = find("rigctld");
+    const command = find("rigctld", radio.hamlibModel);
     if (!command) throw fail("No se encuentra rigctld. Instala Hamlib 4.x (https://github.com/Hamlib/Hamlib/releases).", 409);
     const usb = config.link === "usb";
-    plan.rig = { name: "rigctld", command, args: rigctldArgs({
+    const rigConfig = {
       model: radio.hamlibModel, path: usb ? config.port : config.netAddress,
       baud: usb ? config.baud || radio.serial.baud : 0, setConf: usb ? radio.serial.setConf : ""
-    }) };
+    };
+    plan.rig = { name: "rigctld", command, args: rigctldArgs({ ...rigConfig, port: rigListen }) };
+    if (v2) plan.radios = [{ id: "main", ...rigConfig }];
   }
   if (config.rotor) {
     const rotor = findRotor(config.rotor.id, catalog);
     const command = find("rotctld");
     if (!command) throw fail("No se encuentra rotctld. Instala Hamlib 4.x.", 409);
-    plan.rotor = { name: "rotctld", command, args: rotctldArgs({ model: rotor.hamlibModel, path: config.rotor.port, baud: config.rotor.baud || rotor.serial?.baud }) };
+    plan.rotor = { name: "rotctld", command, args: rotctldArgs({ profile: rotor, path: config.rotor.port, baud: config.rotor.baud || rotor.serial?.baud, ...(v2 ? { port: rotorPort } : {}) }) };
   }
   return plan;
 }
@@ -430,6 +561,46 @@ function createManaged({ name, command, args, spawn, log, backoff, now = Date.no
   };
 }
 
+// The radios the central supervises. A single configured radio takes the id the access store already uses for it.
+function registeredRadioIds(configDir) {
+  try {
+    const data = JSON.parse(fs.readFileSync(path.join(configDir, "remote-access.json"), "utf8"));
+    return data.stations.flatMap(station => station.radios);
+  } catch { return null; }
+}
+
+function originalRadioId(config, known) {
+  return known.includes(config.radio) || known.length !== 1 ? config.radio : known[0];
+}
+
+function centralRadios(config, plan, configDir) {
+  if (config.radios) {
+    const registered = registeredRadioIds(configDir);
+    const unknown = registered ? plan.radios.map(radio => radio.id).filter(id => !registered.includes(id)) : [];
+    if (unknown.length) throw fail(`Estas radios no están en ninguna estación: ${unknown.join(", ")}. En esta versión solo se usan las radios registradas al activar el modo multioperador.`, 409);
+    return plan.radios;
+  }
+  const id = originalRadioId(config, registeredRadioIds(configDir) ?? []);
+  return plan.radios.map(radio => {
+    const { setConf, ...rest } = radio;
+    return { ...rest, id, profile: config.radio, ...(setConf ? { setConf } : {}), ...(config.audio?.input ? { audioInput: config.audio.input } : {}), ...(config.audio?.output ? { audioOutput: config.audio.output } : {}) };
+  });
+}
+
+// The station only needs a few members of the single agent; the central provides them for its first radio.
+function centralAsAgent(central, radioId) {
+  return {
+    central, start: () => central.start(), close: () => central.close(),
+    get spki() { return central.spki; }, get auth() { return central.auth; }, get store() { return central.store; },
+    get server() { return central.server; },
+    snapshot() {
+      const base = central.snapshotOf(radioId) ?? {};
+      return { ...base, connected: central.stateOf(radioId) !== "offline" && base.connected !== false, relay: null };
+    },
+    relayLinks: () => null
+  };
+}
+
 function lanAddresses() {
   return Object.values(os.networkInterfaces()).flat().filter(item => item && item.family === "IPv4" && !item.internal).map(item => item.address);
 }
@@ -437,8 +608,10 @@ function lanAddresses() {
 function createStation(options = {}) {
   const catalog = options.catalog || loadCatalog();
   const spawn = options.spawn || childProcess.spawn;
-  const find = options.findBinary || (name => findHamlibBinary(name));
+  const find = options.findBinary || findForModel;
   const createAgent = options.createAgent || (agentOptions => require("./remote-agent.cjs").createRemoteAgent(agentOptions));
+  // In v2 the station runs the central with one child per radio, never the single agent.
+  const createCentral = options.createCentral || (centralOptions => require("./remote-central.cjs").createCentral(centralOptions));
   // The agent's access mode, read before anything starts. Writes nothing (remote-agent.cjs readAccessMode).
   const readAccessMode = options.readAccessMode || (dir => require("./remote-agent.cjs").readAccessMode(dir));
   const sleep = options.sleep || (ms => new Promise(resolve => setTimeout(resolve, ms)));
@@ -457,15 +630,16 @@ function createStation(options = {}) {
   const makeClient = options.createRigctldClient || (clientOptions => new RigctldClient(clientOptions));
   const emergencyMs = options.emergencyTimeoutMs ?? 30_000;
   const restartCooldownMs = options.restartCooldownMs ?? 30_000;
-  let lastRestartAt = -Infinity;
+  const lastRestartAt = new Map();
   const wait = ms => new Promise(resolve => { setTimeout(resolve, ms).unref?.(); });
+  const pickPort = options.pickFreePort || (pickOptions => require("./remote-central.cjs").pickFreePort(pickOptions));
 
   // The agent reports rigctld hung while transmitting: kill it, relaunch it and, as soon as it accepts
   // connections, send tuner stop + txOff + T 0 before anything else can touch the radio.
-  function emergencyStop({ cat, tunerKind, target }) {
+  function emergencyStop({ cat, tunerKind, target, radioId = "main" }) {
     if (emergency) return emergency;
-    if (Date.now() - lastRestartAt < restartCooldownMs) return Promise.resolve();
-    lastRestartAt = Date.now();
+    if (Date.now() - (lastRestartAt.get(radioId) ?? -Infinity) < restartCooldownMs) return Promise.resolve();
+    lastRestartAt.set(radioId, Date.now());
     emergency = (async () => {
       log("rigctld no responde con TX activo: se reinicia para parar la transmision");
       rig?.restart();
@@ -498,23 +672,43 @@ function createStation(options = {}) {
       const v2 = readAccessMode(configDir) === "v2";
       if (v2 && config.relay) throw fail("El modo multioperador no admite rele: quita el rele de la configuracion.", 409);
       if (v2 && config.listen !== "lan") throw fail("El modo multioperador solo escucha en la red local: usa listen \"lan\".", 409);
-      const plan = buildPlan(config, { catalog, find });
+      if (!v2 && config.radios) throw fail("La lista de radios solo se usa en el modo multioperador.", 409);
+      let ports = {};
+      if (v2) {
+        const reserved = [config.agentPort, config.agentPort + 1];
+        const rigPort = await pickPort({ reserved });
+        ports = { v2: true, rigPort, rotorPort: config.rotor ? await pickPort({ reserved, taken: [rigPort] }) : undefined };
+      }
+      const plan = buildPlan(config, { catalog, find, ...ports });
       external = plan.rig ? null : plan.agent;
-      if (plan.rig) rig = createManaged({ ...plan.rig, spawn, log, backoff });
+      // In v2 each radio's own child starts its rigctld; the station only supervises the rotor's.
+      if (plan.rig && !v2) rig = createManaged({ ...plan.rig, spawn, log, backoff });
       if (plan.rotor) rotor = createManaged({ ...plan.rotor, spawn, log, backoff });
+      let radios = null;
+      if (v2) {
+        radios = centralRadios(config, plan, configDir);
+        if (radios.length === 0) throw fail("El modo multioperador necesita una radio con puerto serie; las radios por LAN no se admiten todavía.", 409);
+      }
       rig?.start();
       rotor?.start();
       if (plan.openDelayMs) await sleep(plan.openDelayMs);
       const lan = config.listen === "lan";
-      const radioEntry = findRadio(config.radio, catalog);
-      agent = createAgent({
-        configDir, ...(v2 ? {} : { host: lan ? "0.0.0.0" : "127.0.0.1", tls: lan }), port: config.agentPort,
+      const radioEntry = findStationRadio(config.radio, catalog);
+      if (v2) {
+        const central = createCentral({
+          configDir, port: config.agentPort, radios, log,
+          rotor: plan.rotor ? rotorAgentConfig(config.rotor, catalog, plan.rotorPort) : undefined,
+          supervisor: { reservedPorts: [config.agentPort, config.agentPort + 1, ...(plan.rotorPort ? [plan.rotorPort] : [])] }
+        });
+        agent = centralAsAgent(central, radios[0].id);
+      } else agent = createAgent({
+        configDir, host: lan ? "0.0.0.0" : "127.0.0.1", tls: lan, port: config.agentPort,
         rigctldHost: plan.agent.rigctldHost, rigctldPort: plan.agent.rigctldPort,
-        rotor: plan.rotor ? rotorAgentConfig(config.rotor, catalog) : undefined,
+        rotor: plan.rotor ? rotorAgentConfig(config.rotor, catalog, ROTCTLD_PORT) : undefined,
         radioScope: radioEntry?.scope, radioCat: radioEntry?.cat, radioId: radioEntry?.id, radio: radioEntry, tunerKind: config.tunerKind,
         socketFactory: options.socketFactory,
         onRigctldHung: plan.rig ? () => emergencyStop({ cat: radioEntry?.cat || null, tunerKind: config.tunerKind || "internal", target: plan.agent }) : undefined,
-        ...(v2 ? {} : { relay: config.relay || undefined }), audio: config.audio, log
+        relay: config.relay || undefined, audio: config.audio, log
       });
       await agent.start();
       active = config;
@@ -568,9 +762,9 @@ function createStation(options = {}) {
     const rigState = rig ? rig.state() : null;
     return {
       running, starting, error: failure,
-      rigctld: rig ? { mode: "managed", ...rigState } : external ? { mode: "external", running: Boolean(snapshot?.connected), host: external.rigctldHost, port: external.rigctldPort } : { mode: "none", running: false },
+      rigctld: rig ? { mode: "managed", ...rigState } : external ? { mode: "external", running: Boolean(snapshot?.connected), host: external.rigctldHost, port: external.rigctldPort } : agent?.central ? { mode: "managed", running: Boolean(snapshot?.connected) } : { mode: "none", running: false },
       rotctld: rotor ? rotor.state() : null,
-      agent: agent ? { running: true, port: active.agentPort, listen: active.listen, rigConnected: Boolean(snapshot.connected), relay: snapshot.relay } : { running: false },
+      agent: agent && active ? { running: true, port: active.agentPort, listen: active.listen, rigConnected: Boolean(snapshot.connected), relay: snapshot.relay } : { running: false },
       links: links()
     };
   }
@@ -594,7 +788,7 @@ function createStation(options = {}) {
     if (!agent?.spki || !agent.auth || !agent.store) return null;
     const address = agent.server?.address?.();
     if (!address || typeof address !== "object") return null;
-    return { auth: agent.auth, store: agent.store, spki: agent.spki, agentId: agent.store.data().agentId, address };
+    return { auth: agent.auth, store: agent.store, spki: agent.spki, agentId: agent.store.data().agentId, address, central: agent.central ?? null };
   }
 
   return { start, stop, status, swrSample, access, get running() { return running; } };
@@ -611,14 +805,101 @@ function createController(options = {}) {
   const mode = options.mode || "desktop";
 
   const readConfig = () => loadStationConfig(configDir, catalog);
+  function configuredRadios(config) {
+    if (!config) return [];
+    if (config.radios) return config.radios;
+    const profile = findStationRadio(config.radio, catalog);
+    const known = registeredRadioIds(configDir) ?? [];
+    const id = originalRadioId(config, known);
+    if (isExternalRig(profile, config)) return [{ id, profile: profile.id, external: config.netAddress, audioInput: config.audio?.input, audioOutput: config.audio?.output }];
+    if (config.link !== "usb" || profile.hamlibModel === null) return [];
+    return [{ id, profile: profile.id, model: profile.hamlibModel, path: config.port,
+      baud: config.baud || profile.serial.baud || undefined, setConf: profile.serial.setConf, audioInput: config.audio?.input, audioOutput: config.audio?.output }];
+  }
   let admin = null;
   let adminUrl = null;
   return {
     mode, configDir,
     hasConfig() { try { return readConfig() !== null; } catch { return false; } },
-    catalog: () => ({ radios: catalog.radios, rotors: catalog.rotors, amplifiers: catalog.amplifiers, hamlibVersion: catalog.hamlibVersion, parity: loadParity() }),
+    catalog: () => ({ radios: catalog.radios, rotors: catalog.rotors, rotorProfiles: rotorPickerList(), rotorAliases: Object.fromEntries(catalog.rotors.filter(item => item.profile).map(item => [item.id, item.profile])), amplifiers: catalog.amplifiers, hamlibVersion: catalog.hamlibVersion, parity: loadParity() }),
     ports: () => detect(),
     devices: () => listDevices(),
+    async probeLocalCat(port) {
+      if (!Number.isInteger(port) || port < 1024 || port > 65535) throw fail("Introduce un puerto TCP local válido (1024–65535).");
+      const rig = new RigctldClient({ host: "127.0.0.1", port, timeoutMs: 1200, authorize(line) {
+        if (!["f", "m", "t"].includes(line)) throw new Error("La comprobación CAT solo admite lecturas.");
+      } });
+      try {
+        const connected = once(rig, "connect", { signal: AbortSignal.timeout(1200) });
+        rig.start();
+        await connected;
+        const frequencyHz = await rig.getFreq();
+        const { mode, passband } = await rig.getMode();
+        const ptt = await rig.getPtt({ strict: true });
+        if (!Number.isSafeInteger(frequencyHz) || frequencyHz < 1 || !/^[A-Z0-9-]{1,16}$/.test(mode) || ptt === null) {
+          throw new Error("Respuesta CAT incompleta.");
+        }
+        return { frequencyHz, mode, passband, ptt };
+      } catch {
+        throw fail("El puente local no respondió con frecuencia, modo y estado PTT válidos.", 409);
+      } finally {
+        rig.stop();
+      }
+    },
+    adminRadioConfig() {
+      // Tuners and amplifiers the admin may pick; `fits` limits a device to the radio profiles it names.
+      const accessoryDevices = require("./station-accessories.cjs").loadCatalog().devices
+        .filter(device => device.kind === "tuner" || device.kind === "amplifier")
+        .map(({ id, kind, maker, model, fits, driver, status }) => ({ id, kind, maker, model, fits: fits ?? null, driver: driver ?? null, status }));
+      return { profiles: adminProfiles(catalog), bauds: [...SERIAL_BAUDS], connections: configuredRadios(readConfig()), accessoryDevices };
+    },
+    configureAdminRadio(input, register) {
+      const profile = typeof input.profile === "string" && findStationRadio(input.profile, catalog);
+      if (!profile || !["usb", "bridge"].includes(input.transport)) throw fail("Elige un modelo y un enlace validos.");
+      if (input.transport === "bridge" && profile.bridge === false) throw fail("El backend necesita un adaptador especifico.");
+      if (input.transport === "usb" && (!profile.links.includes("usb") || profile.hamlibModel === null)) throw fail("Este perfil no admite CAT por USB. Usa un puente rigctld compatible.");
+      const previous = readConfig();
+      const existing = configuredRadios(previous);
+      const entry = { id: input.radioId, profile: profile.id };
+      if (input.transport === "bridge") {
+        if (input.baud !== undefined) throw fail("El puente LAN no lleva velocidad serie.");
+        entry.external = input.endpoint;
+      } else {
+        entry.model = profile.hamlibModel;
+        entry.path = input.endpoint;
+        entry.baud = input.baud ?? (profile.serial.baud || undefined);
+        entry.setConf = profile.serial.setConf;
+      }
+      if (input.audioInput) entry.audioInput = input.audioInput;
+      const saved = existing.find(value => value.id === entry.id);
+      const receiver = profile.id === sdrRadio.PROFILE;
+      // The agent answers for the receiver itself, on ports of its own.
+      if (receiver) Object.assign(entry, { external: `127.0.0.1:${sdrRadio.RIG_PORT}`, audioInput: `udp:127.0.0.1:${sdrRadio.AUDIO_PORT}` });
+      // The (tr)uSDX's own cable carries both directions, and only at its full speed.
+      const cable = trusdx.DEVICE;
+      const wanted = [input.audioInput, input.audioOutput].includes(cable);
+      if (wanted && (profile.id !== trusdx.PROFILE || input.transport !== "usb")) throw fail("El audio por el cable CAT solo existe en la (tr)uSDX conectada por USB.");
+      if (wanted && entry.baud && entry.baud !== trusdx.BAUD) throw fail("El audio por el cable de la (tr)uSDX necesita 115200 baudios.");
+      const audioOutput = receiver ? undefined : input.audioOutput ?? (input.audioInput === cable ? cable : saved?.audioOutput === cable ? undefined : saved?.audioOutput);
+      if (audioOutput) entry.audioOutput = audioOutput;
+      for (const key of receiver ? [] : ["rtlIqPort", "sdrangelSpectrumPort", "sdrangelRfOffsetHz", "sdrppServer", "accessories"]) {
+        const value = Object.hasOwn(input, key) ? input[key] : saved?.[key];
+        if (value !== undefined && value !== null) entry[key] = value;
+      }
+      const endpointKey = value => String(value.external ?? value.path).toLowerCase().replace(/^localhost:/, "127.0.0.1:");
+      if (existing.some(value => value.id !== entry.id && endpointKey(value) === endpointKey(entry))) throw fail("Otra radio ya usa ese puerto o direccion.", 409);
+      const radios = existing.some(value => value.id === entry.id)
+        ? existing.map(value => value.id === entry.id ? entry : value) : [...existing, entry];
+      const base = previous ?? (input.transport === "usb"
+        ? { radio: profile.id, link: "usb", port: entry.path }
+        : { radio: profile.id, link: "lan", netAddress: entry.external });
+      const config = validateConfig({ ...base, radios }, catalog);
+      // A disk failure leaves an editable entry with no permissions and the previous runnable configuration intact.
+      register();
+      writeStationConfig(configDir, config);
+      const plain = value => JSON.parse(JSON.stringify(value ?? null));
+      return { changed: !isDeepStrictEqual(plain(saved), plain(config.radios.find(value => value.id === entry.id))) };
+    },
     status() {
       let config = null;
       let configError = null;
@@ -635,6 +916,9 @@ function createController(options = {}) {
           throw fail("Indica el secreto del rele.");
         }
         config.relay.secret = previous.relay.secret;
+      }
+      if (!fs.existsSync(path.join(configDir, CONFIG_FILE)) && !fs.existsSync(path.join(configDir, "remote-access.json"))) {
+        require("./remote-tls.cjs").ensureStable(configDir, { create: true });
       }
       writeStationConfig(configDir, config);
       return redactConfig(config);
@@ -659,7 +943,10 @@ function createController(options = {}) {
       let config = null;
       try { config = readConfig(); } catch { /* default port */ }
       const port = (config?.agentPort ?? DEFAULT_AGENT_PORT) + 1;
-      const server = require("./remote-admin.cjs").createAdminServer({ configDir, controller: this, port });
+      // The one-time code for the first PIN goes to the console and to a private file in the config dir (the admin
+      // server writes it): never to a log or a response.
+      const onSetupCode = code => console.log(`BricoHams: código de un solo uso para crear el PIN de administración (solo este PC): ${code} (también en ${path.join(configDir, "admin-setup-code.txt")})`);
+      const server = require("./remote-admin.cjs").createAdminServer({ configDir, controller: this, port, onSetupCode, onStopStation: options.onStopRequest });
       await server.start();
       admin = server;
       adminUrl = `http://127.0.0.1:${port}/`;
@@ -837,9 +1124,12 @@ async function runHeadless(argv = process.argv.slice(2)) {
   if (!args.headless) throw new Error("Uso: node remote-station.cjs --headless [--config-dir <dir>] [--setup-port <puerto>] [--admin]");
   const configDir = args.configDir || defaultConfigDir();
   const log = message => console.log(`[station] ${message}`);
-  const controller = createController({ configDir, log, mode: "station" });
+  const controller = createController({ configDir, log, mode: "station", onStopRequest: () => shutdown() });
   let setup = null;
+  let stopping = false;
   const shutdown = async () => {
+    if (stopping) return;
+    stopping = true;
     await setup?.close().catch(() => {});
     await controller.adminStop().catch(() => {});
     await controller.stop().catch(() => {});
@@ -847,6 +1137,10 @@ async function runHeadless(argv = process.argv.slice(2)) {
   };
   process.on("SIGINT", shutdown);
   process.on("SIGTERM", shutdown);
+  // Packaged service only (the launcher sets it): signed OTA, applied by restarting while the radio is not transmitting.
+  if (process.env.RADICODEX_OTA_STATE) require("./ota-updater.cjs").startOta({
+    stateDir: process.env.RADICODEX_OTA_STATE, appDir: __dirname, log, isIdle: () => !controller.swrSample().ptt, restart: () => { void shutdown(); }
+  });
   if (controller.hasConfig()) {
     printLinks(await controller.start());
     // Old mode: only with --admin. In v2 it already started with the station. Without a screen, use an SSH tunnel.
@@ -854,24 +1148,26 @@ async function runHeadless(argv = process.argv.slice(2)) {
     return controller;
   }
   const pin = generatePin();
-  const tlsIdentity = require("./remote-tls.cjs").ensure(configDir);
+  const remoteTls = require("./remote-tls.cjs");
+  const tlsIdentity = remoteTls.ensureStable(configDir, { create: true });
   setup = createSetupServer({ controller: Object.assign(Object.create(controller), { mode: "setup" }), pin, tlsIdentity, log });
   await new Promise((resolve, reject) => { setup.server.once("error", reject); setup.server.listen(args.setupPort, "0.0.0.0", resolve); });
   const port = setup.server.address().port;
   const banner = `PIN de configuracion RadiCodex: ${pin}`;
   console.log(banner);
-  for (const ip of lanAddresses()) console.log(`Configura la estacion en https://${ip}:${port}/ (huella TLS SHA-256: ${tlsIdentity.fingerprint})`);
+  for (const ip of lanAddresses()) console.log(`Configura la estacion en https://${ip}:${port}/ (huella TLS SHA-256: ${remoteTls.fingerprint(tlsIdentity.cert)})`);
   console.log("El PIN solo sirve una vez: se descarta al guardar y arrancar la estacion.");
   return controller;
 }
 
-if (require.main === module) {
-  runHeadless().catch(error => { console.error(error.message); process.exit(1); });
-}
-
 module.exports = {
-  isValidPort, isValidNetAddress, findHamlibBinary, parseWindowsPnp, parseByIdLinks, parseByIdListing, readSysfsIds, listLinuxPorts,
-  annotatePorts, detectPorts, validateConfig, loadStationConfig, writeStationConfig, redactConfig, rigctldArgs, rotctldArgs, buildPlan,
+  isValidPort, isValidNetAddress, SERIAL_BAUDS, findHamlibBinary, parseWindowsPnp, parseByIdLinks, parseByIdListing, readSysfsIds, listLinuxPorts,
+  annotatePorts, detectPorts, validateConfig, loadStationConfig, writeStationConfig, redactConfig, rigctldArgs, rotctldArgs, rotorAgentConfig, buildPlan,
   createManaged, createStation, createController, handleRemoteApi, createSetupServer, pinAuthorizer, generatePin, parseHeadlessArgs,
   runHeadless, WINDOWS_PNP_COMMAND, SETUP_PORT, DEFAULT_AGENT_PORT, CONFIG_FILE
 };
+
+// After module.exports: the central and radio agent require this file back while the headless station starts.
+if (require.main === module) {
+  runHeadless().catch(error => { console.error(error.message); process.exit(1); });
+}

@@ -221,7 +221,9 @@ profile. Technical details, limits, and protocol:
 6. **Transmit.** The uplink uses the channel's nominal TX: BH Satélite **does
    not correct Doppler on transmit**. CAT PTT for SSTV requires local arming
    with key 9, a 1500 ms lease, and a 120 s limit.
-7. **Exit.** EXIT restores the VFO's RF configuration.
+7. **Exit.** Key 0 opens the list of upcoming passes; EXIT closes it and
+   returns to `SAT RX`. From `SAT RX`, EXIT leaves and restores the VFO's RF
+   configuration.
 
 The UV-K5 can also **listen** to linear transponders in SSB with F4HWN
 firmware. Transmitting through them requires TX SSB and full duplex, which the

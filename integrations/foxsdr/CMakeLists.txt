@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.16)
+project(RadiCodexFoxSDR LANGUAGES CXX)
+add_library(radicodex MODULE radicodex.cpp)
+target_compile_features(radicodex PRIVATE cxx_std_17)
+set_target_properties(radicodex PROPERTIES PREFIX "" CXX_VISIBILITY_PRESET hidden)
+if(MINGW)
+  target_link_options(radicodex PRIVATE -static)
+endif()

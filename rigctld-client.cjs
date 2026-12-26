@@ -22,7 +22,8 @@ const VFO_NAMES = Object.freeze(["VFOA", "VFOB", "Main", "Sub", "MEM"]);
 const METER_NAMES = Object.freeze(["RFPOWER_METER_WATTS", "SWR", "ALC"]);
 // Raw CAT strings: upper-case letters/digits only, and only when the radio entry allows that exact string.
 const RAW_FORMAT = /^[A-Z0-9]{1,8}$/;
-const KEYER_FORMAT = /^(KM[1-5][A-Z0-9 /?,.=+\-():@]{1,50}|KY0[0-5]);$/;
+// FTX-1 (KM, KY0n) and QRP Labs QMX (KS0nn, "KY text", RX) keyer commands of remote-cw.cjs.
+const KEYER_FORMAT = /^(KM[1-5][A-Z0-9 /?,.=+\-():@]{1,50}|KY0[0-5]|KS0\d\d|KY [A-Z0-9 /?,.=+\-():@[_]{1,72}|RX);$/;
 const MORSE_FORMAT = /^[A-Z0-9 /?,.=+\-():@]{1,80}$/;
 // Safety net only: a set normally completes on rigctld's immediate NUL.
 const RAW_IDLE_MS = 1000;
@@ -41,9 +42,33 @@ function isReceiveLine(line, cat = null) {
   const raw = /^W ([A-Z0-9]+); ([;0])$/.exec(line);
   if (!raw || !cat) return false;
   const allowed = raw[2] === ";"
-    ? [cat.txState, cat.power, cat.status, cat.tuner?.read, ...Object.values(cat.meters || {})]
+    ? [cat.txState, cat.power, cat.status, cat.firmware, cat.tuner?.read, ...Object.values(cat.meters || {})]
     : [cat.txOff, cat.tuner?.atas?.stop, cat.tuner?.internal?.stop, cat.tuner?.internal?.off];
   return allowed.includes(raw[1]);
+}
+
+// RF power set (radio-settings.cjs powerCommand): FTX-1 PC<head><www> or Hamlib L RFPOWER <fraction>. Only via sendPower.
+const POWER_SHAPE = /^(?:PC[12]\d{3}|L RFPOWER (?:0(?:\.\d{1,2})?|1(?:\.0{1,2})?))$/;
+
+// Keying mnemonics never allowed on the settings path, with or without the `W ` prefix and trailing `;`:
+// PTT/TX/MX/VX/BI/KY/AC/PS0 CAT writes, radio VOX/MOX/BK-IN/QSK/tuner/tune switches, RF power (Task 5) and tune.
+const KEYING_DENY = /^(?:T [^0]|G |L RFPOWER|U (?:VOX|MOX|TUNER|TUNE|FBKIN|SBKIN|BKIN|QSK|TUNER) [^0]|(?:W )?(?:TX[0-9]|MX\d|VX\d|BI\d|KY\d|AC\d{2}\d|PC\d|PS\d|VOX|MOX|QSK|TUNE|TUNER)(?:[;\d+-]|$))/i;
+// QMX menu set (qmx-menu.cjs): MM<index path>=<value>, no spaces and no ";". QCX menu set (qcx-menu.cjs): QMm.ss<list index>.
+// Menu values without a sourced range: printable ASCII without ";" or "\\" (the radio-settings same-shape writes).
+const SETTING_SHAPE = /^(?:L [A-Z0-9_]+ -?\d+(?:\.\d+)?|U [A-Z0-9_]+ [01]|EX\d{3,7}[ -:<-[\]-~]{0,32}|ME\d{4}\.[ -:<-[\]-~]{1,32}|MP\d{3}|MM\d{1,2}(?:\|\d{1,2}){0,3}=[!-:<-~]{1,16}|QM\d\.\d{2}\d{1,2})$/;
+
+// True only for the exact command the codec built for an authorised item, and never for a keying line.
+// rigctld splits "W" arguments on spaces: "W EX00001 002; 0" would send "EX00001" with no ";" (checked with Hamlib
+// 4.7.2). A line with a space (Kenwood EX set) goes as "\0xNN" bytes, which rigctld sends exactly.
+function rawArgument(line) {
+  if (!line.includes(" ")) return `${line};`;
+  return [...`${line};`].map(char => `\\0x${char.charCodeAt(0).toString(16).padStart(2, "0")}`).join("");
+}
+
+function isSettingsLine(line, approved) {
+  if (typeof line !== "string" || typeof approved !== "string" || line !== approved) return false;
+  if (!SETTING_SHAPE.test(line) || KEYING_DENY.test(line.trim())) return false;
+  return true;
 }
 
 function splitTokens(text) {
@@ -91,6 +116,10 @@ function parseCaps(lines) {
   return caps;
 }
 
+const REALIGN_TRIES = 3;
+const DRAIN_BYTES = 100;
+const DRAIN_TIMEOUT_MS = 8000;
+
 class RigctldClient extends EventEmitter {
   constructor(options = {}) {
     super();
@@ -101,9 +130,15 @@ class RigctldClient extends EventEmitter {
     this.rawAllow = new Set(options.rawAllow || []);
     // Exact-shape matchers for sourced commands longer than RAW_FORMAT (FTX-1 EX menu, see radio-settings.cjs).
     this.rawMatchers = (options.rawMatchers || []).filter(matcher => matcher instanceof RegExp);
+    // Menu write shapes for sendSetting only (the exact line the settings service built); never used by sendRaw.
+    // Direct CAT set commands of the settings service (FTX-1), also for sendSetting only.
+    this.catMatchers = (options.catMatchers || []).filter(matcher => matcher instanceof RegExp);
+    this.settingMatchers = (options.settingMatchers || []).filter(matcher => matcher instanceof RegExp);
     this.rawIdleMs = options.rawIdleMs ?? RAW_IDLE_MS;
     // Called with each line right before it is written. It refuses the line by throwing.
     this.authorize = options.authorize || null;
+    // Agent's TX state: true/false, or null when unknown. The settings path needs a confirmed false.
+    this.isTransmitting = options.isTransmitting || null;
     this.socketFactory = options.socketFactory || ((port, host) => net.connect({ port, host }));
     this.connected = false;
     this.socket = null;
@@ -113,6 +148,10 @@ class RigctldClient extends EventEmitter {
     this.buffer = "";
     this.lines = [];
     this.ghosts = [];
+    // Raw replies one or more steps late (see readAligned): a drain is due.
+    this.shifted = false;
+    this.draining = null;
+    this.unaligned = new Set();
     this.reconnectTimer = null;
   }
 
@@ -197,13 +236,13 @@ class RigctldClient extends EventEmitter {
   // Queue one rigctld command. `priority` jumps ahead of waiting commands (used for PTT off);
   // `block` collects a variable-length reply (`\dump_caps`).
   // `guard` runs right before the command is written, after any wait in the queue. It refuses the command by throwing.
-  send(line, { priority = false, block = false, raw = false, read = false, idleMs = 0, timeoutMs = 0, abandon = false, guard = null } = {}) {
+  send(line, { priority = false, block = false, raw = false, read = false, idleMs = 0, timeoutMs = 0, abandon = false, guard = null, fresh = false, settings = false, expected = GET_LINES[line.split(" ")[0]] || 0 } = {}) {
     return new Promise((resolve, reject) => {
       if (!this.connected) {
         reject(new RigctldError("rigctld not connected", "disconnected"));
         return;
       }
-      const item = { line, block, raw, read, idleMs, timeoutMs, abandon, guard, cmd: raw ? line.split(" ")[1].replace(";", "") : "", queuedAt: Date.now(), expected: GET_LINES[line.split(" ")[0]] || 0, resolve, reject, timer: null, idle: null };
+      const item = { line, block, raw, read, idleMs, timeoutMs, abandon, guard, fresh, settings, cmd: raw ? line.split(" ")[1].replace(";", "") : "", queuedAt: Date.now(), expected, resolve, reject,       timer: null, idle: null };
       if (priority) this.queue.unshift(item); else this.queue.push(item);
       this.pump();
     });
@@ -226,11 +265,11 @@ class RigctldClient extends EventEmitter {
     const item = this.queue.shift();
     this.current = item;
     this.lines = [];
-    if (this.authorize || item.guard) {
+    if ((this.authorize && !item.settings) || item.guard) {
       let allowed = false;
       let refusal = null;
       try {
-        this.authorize?.(item.line);
+        if (!item.settings) this.authorize?.(item.line);
         item.guard?.();
         allowed = true;
       } catch (error) { refusal = error; }
@@ -238,10 +277,19 @@ class RigctldClient extends EventEmitter {
       if (this.current !== item) return;
       if (!allowed) { this.finish(item, refusal || new RigctldError("command refused", "refused")); return; }
     }
-    this.ghosts = this.ghosts.filter(ghost => ghost.cmd !== item.cmd && Date.now() - ghost.at < GHOST_TTL_MS);
+    // A `fresh` read never trusts the stream after an earlier read of its command went unanswered: ghosts of the
+    // same command younger than FRESH_GHOST_MS are kept (their late reply is discarded), an older one means the
+    // reply may be lost or still arriving, so the connection is dropped and resynchronised.
+    const nowMs = Date.now();
+    if (item.fresh && this.ghosts.some(ghost => ghost.cmd === item.cmd && nowMs - ghost.at >= FRESH_GHOST_MS)) {
+      this.dropForTimeout(item, `rigctld pending late reply before "${item.line}"`);
+      return;
+    }
+    this.ghosts = this.ghosts.filter(ghost => nowMs - ghost.at < GHOST_TTL_MS && (item.fresh || ghost.cmd !== item.cmd));
     item.timer = setTimeout(() => {
       if (this.current !== item) return;
-      if (item.abandon && item.raw && item.read) {
+      // A fresh read that timed out never leaves a ghost: a late reply could be read later as a new answer.
+      if (item.abandon && item.raw && item.read && !item.fresh) {
         // The late reply is recognised by its command prefix and discarded; the connection stays up.
         this.ghosts.push({ cmd: item.cmd, at: Date.now() });
         this.buffer = "";
@@ -249,15 +297,19 @@ class RigctldClient extends EventEmitter {
         return;
       }
       // A late answer would desynchronise the stream: drop the connection and reconnect.
-      const socket = this.socket;
-      this.socket = null;
-      this.dropConnection(new RigctldError(`rigctld timeout on "${item.line}"`, "timeout"), true);
-      socket?.destroy();
-      this.scheduleReconnect();
+      this.dropForTimeout(item, `rigctld timeout on "${item.line}"`);
     }, item.timeoutMs || this.timeoutMs);
     this.socket.write(`${item.line}\n`);
     // A raw set the radio does not answer must not drop the connection: it just goes quiet.
     if (item.raw && !item.read) this.armRawIdle(item);
+  }
+
+  dropForTimeout(item, message) {
+    const socket = this.socket;
+    this.socket = null;
+    this.dropConnection(new RigctldError(message, "timeout"), true);
+    socket?.destroy();
+    this.scheduleReconnect();
   }
 
   armRawIdle(item) {
@@ -279,7 +331,8 @@ class RigctldClient extends EventEmitter {
       this.finish(item, code === 0 ? null : new RigctldError(`rigctld error RPRT ${code}`, code), code === 0 ? null : undefined);
       return;
     }
-    const end = this.buffer.indexOf("\0");
+    // A command sent as hex bytes (sendKeyer) is answered with a line end instead of a NUL.
+    const end = this.buffer.search(item.line.includes("\\0x") ? /[\0\n]/ : /\0/);
     if (end >= 0) {
       const text = this.buffer.slice(0, end);
       this.buffer = this.buffer.slice(end + 1);
@@ -386,8 +439,8 @@ class RigctldClient extends EventEmitter {
   setMode(mode, passband = 0) { return this.send(`M ${mode} ${passband}`); }
 
   // `strict` gives null for a reply that is not a valid PTT state, so it is never taken as "receiving".
-  async getPtt({ strict = false } = {}) {
-    const [reply] = await this.send("t");
+  async getPtt({ strict = false, timeoutMs = 0 } = {}) {
+    const [reply] = await this.send("t", { timeoutMs });
     if (strict && !/^[0-3]$/.test(reply.trim())) return null;
     return Number(reply) > 0;
   }
@@ -465,20 +518,80 @@ class RigctldClient extends EventEmitter {
   // Raw CAT through rigctld's `W` command. `read` commands wait for the reply; others resolve with null
   // on rigctld's single NUL (or after a long safety silence). Rejects with code "rejected" on a "?;" reply.
   // `abandon`: a timed-out read is dropped without reconnecting; its late reply is discarded by command prefix.
-  sendRaw(cmd, { priority = false, read = false, idleMs = 0, timeoutMs = 0, abandon = false, guard = null } = {}) {
+  sendRaw(cmd, { priority = false, read = false, idleMs = 0, timeoutMs = 0, abandon = false, guard = null, fresh = false } = {}) {
     const matched = typeof cmd === "string" && cmd.length <= 24 && this.rawMatchers.some(matcher => matcher.test(cmd));
     if (!matched && (typeof cmd !== "string" || !RAW_FORMAT.test(cmd) || !this.rawAllow.has(cmd))) {
       return Promise.reject(new RigctldError("raw command not allowed", "invalid"));
     }
     // Sets use expected reply length 0 ("; 0"): rigctld answers a single NUL at once. The "; ;" terminator form
     // makes it wait ~1.8 s for a reply the radio never sends, blocking every following command.
-    return this.send(read ? `W ${cmd}; ;` : `W ${cmd}; 0`, { priority, raw: true, read, idleMs, timeoutMs, abandon, guard });
+    const send = () => this.send(read ? `W ${cmd}; ;` : `W ${cmd}; 0`, { priority, raw: true, read, idleMs, timeoutMs, abandon, guard, fresh });
+    return read ? this.readAligned(cmd, send) : send();
+  }
+
+  // What the answer to `cmd` must start with.
+  replyHead(cmd) { return cmd; }
+
+  // One reply nobody read (a refused set, a late answer) makes Hamlib 4.7.2 hand out every later raw reply one step late, for
+  // good: ordinary commands and a new connection do not clear it (checked on an FTX-1, 2026-12-24). A reply to another command
+  // is therefore never returned as the answer: in RX the backlog is drained, in TX (no time for that) the question is repeated.
+  async readAligned(cmd, send) {
+    const wrong = reply => typeof reply === "string" && !reply.startsWith(this.replyHead(cmd)) && !this.unaligned.has(cmd);
+    if (this.shifted) await this.drain(cmd);
+    let reply = await send();
+    let drained = false;
+    for (let tries = 0; wrong(reply) && tries < REALIGN_TRIES; tries += 1) {
+      if (!this.shifted) this.emit("shifted", { cmd, reply });
+      this.shifted = true;
+      drained = await this.drain(cmd) || drained;
+      reply = await send();
+    }
+    // Still different right after a drain: this radio simply answers that way.
+    if (wrong(reply) && drained) this.unaligned.add(cmd);
+    return reply;
+  }
+
+  // Asks for more bytes than there can be, so rigctld reads everything pending until its own timeout (2.2 s). It answers nothing,
+  // hence the frequency read behind it. It blocks the radio, so it runs only while the agent confirms RX.
+  drain(cmd) {
+    if (this.draining) return this.draining;
+    if (this.isTransmitting?.() !== false) return Promise.resolve(false);
+    const guard = () => { if (this.isTransmitting() !== false) throw new RigctldError("drain refused", "refused"); };
+    this.draining = this.send(`W ${cmd}; ${DRAIN_BYTES}\nf`, { timeoutMs: DRAIN_TIMEOUT_MS, guard, settings: true, expected: 1 })
+      .then(() => { this.shifted = false; return true; }, () => false)
+      .finally(() => { this.draining = null; });
+    return this.draining;
+  }
+
+  // Settings write that never opens the TX gate: only the exact `approved` command built by the catalog codec,
+  // never a keying line, and only while the agent confirms RX. TX state is checked again when the line is written.
+  sendSetting(line, { approved, timeoutMs = 0, idleMs = 0 } = {}) {
+    const refused = () => new RigctldError("settings-path-refused", "refused");
+    const cat = typeof line === "string" && line === approved && !KEYING_DENY.test(line) && this.catMatchers.some(matcher => matcher.test(line));
+    if (!(cat || isSettingsLine(line, approved)) || !this.isTransmitting || this.isTransmitting() !== false) return Promise.reject(refused());
+    const guard = () => { if (this.isTransmitting() !== false) throw refused(); };
+    if (cat || /^(?:EX|MM|ME|MP)/.test(line)) {
+      if (!cat && ![...this.rawMatchers, ...this.settingMatchers].some(matcher => matcher.test(line))) return Promise.reject(refused());
+      return this.send(`W ${rawArgument(line)} 0`, { raw: true, timeoutMs, idleMs, guard, settings: true });
+    }
+    return this.send(line, { timeoutMs, guard, settings: true });
+  }
+
+  // RF power write: only the exact line the power codec built, only while the agent confirms RX (checked again on write).
+  sendPower(line, { approved, timeoutMs = 0 } = {}) {
+    const refused = () => new RigctldError("power-path-refused", "refused");
+    if (typeof line !== "string" || line !== approved || !POWER_SHAPE.test(line) || !this.isTransmitting || this.isTransmitting() !== false) return Promise.reject(refused());
+    const guard = () => { if (this.isTransmitting() !== false) throw refused(); };
+    if (line.startsWith("PC")) return this.send(`W ${line}; 0`, { raw: true, timeoutMs, guard, settings: true });
+    return this.send(line, { timeoutMs, guard, settings: true });
   }
 
   // CW keyer commands built by remote-cw.cjs: FTX-1 `KM<slot><text>;` / `KY0<slot>;` / `KY00;` as raw CAT (docs/FTX1-KNOWLEDGE.md).
   sendKeyer(cmd, { priority = false, guard = null } = {}) {
     if (typeof cmd !== "string" || !KEYER_FORMAT.test(cmd)) return Promise.reject(new RigctldError("keyer command not allowed", "invalid"));
-    return this.send(`W ${cmd} 0`, { priority, raw: true, guard });
+    // rigctld splits its line at spaces, so a text with spaces reached the radio cut short: its bytes go as \0xNN instead.
+    const line = cmd.includes(" ") ? [...cmd].map(char => `\\0x${char.charCodeAt(0).toString(16).padStart(2, "0")}`).join("") : cmd;
+    return this.send(`W ${line} 0`, { priority, raw: true, guard });
   }
 
   // Hamlib send_morse (`b`), the generic baseline for radios without a sourced native keyer command.
@@ -494,6 +607,7 @@ class RigctldClient extends EventEmitter {
 
 const STOP_IDLE_MS = 100;
 const GHOST_TTL_MS = 10_000;
+const FRESH_GHOST_MS = 3000;
 
 function withinMs(promise, ms) {
   let timer;
@@ -504,12 +618,13 @@ function withinMs(promise, ms) {
 // Stops any transmission, in this order: tuner stop (only when a tune may be active, or the tuner is an ATAS whose
 // stop is harmless), raw txOff, then Hamlib `T 0`. Every step has queue priority and none waits more than `stepMs`
 // for the previous one. Resolves true when all steps were acknowledged.
-async function stopSequence(client, { cat = null, tunerKind = "internal", tuner = false, stepMs = 1000, log = () => {} } = {}) {
+async function stopSequence(client, { cat = null, tunerKind = "internal", tuner = false, stepMs = 1000, log = () => {}, ptt = true } = {}) {
   const steps = [];
   const tunerStop = cat?.tuner?.[tunerKind]?.stop;
   if (tunerStop && (tuner || tunerKind === "atas")) steps.push([tunerStop, () => client.sendRaw(tunerStop, { priority: true, idleMs: STOP_IDLE_MS })]);
-  if (cat?.txOff) steps.push([cat.txOff, () => client.sendRaw(cat.txOff, { priority: true, idleMs: STOP_IDLE_MS })]);
-  steps.push(["T 0", () => client.setPtt(false, { priority: true })]);
+  // `ptt: false` leaves the PTT alone (it may be in-person TX); only the tuner stop is sent.
+  if (ptt && cat?.txOff) steps.push([cat.txOff, () => client.sendRaw(cat.txOff, { priority: true, idleMs: STOP_IDLE_MS })]);
+  if (ptt) steps.push(["T 0", () => client.setPtt(false, { priority: true })]);
   // Every step is queued at once (last first, so the head of the queue keeps the order): no queued meter or tune
   // poll can slip in between two stop commands. Each step still gets its own stepMs once its turn comes.
   const started = [];
@@ -528,4 +643,4 @@ async function stopSequence(client, { cat = null, tunerKind = "internal", tuner 
   return ok;
 }
 
-module.exports = { RigctldClient, RigctldError, parseCaps, stopSequence, isReceiveLine, LEVEL_NAMES, FUNC_NAMES, VFO_NAMES, METER_NAMES };
+module.exports = { RigctldClient, RigctldError, parseCaps, stopSequence, isReceiveLine, isSettingsLine, KEYING_DENY, RECEIVE_LINE, LEVEL_NAMES, FUNC_NAMES, VFO_NAMES, METER_NAMES };

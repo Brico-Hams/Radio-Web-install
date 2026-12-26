@@ -9,8 +9,8 @@ android {
         applicationId = "org.bricohams.radicodex"
         minSdk = 26
         targetSdk = 35
-        versionCode = 23
-        versionName = "1.6.0"
+        versionCode = 26
+        versionName = "1.8.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { buildConfig = true }
@@ -49,6 +49,10 @@ android {
         }
     }
     buildTypes {
+        // Debug builds install beside the signed release app instead of clashing with its signature.
+        getByName("debug") {
+            applicationIdSuffix = ".debug"
+        }
         getByName("release") {
             // TODO: enable isMinifyEnabled once keep rules exist for the reflection/serialization paths (none in the project yet).
             vcsInfo.include = false
@@ -113,6 +117,7 @@ dependencies {
     implementation(project(":station-core"))
     implementation("com.github.mik3y:usb-serial-for-android:3.9.0")
     implementation("org.mozilla:rhino:1.7.15")
+    implementation("com.google.zxing:core:3.5.3")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
     androidTestImplementation("androidx.test:runner:1.6.2")

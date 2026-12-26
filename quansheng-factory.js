@@ -195,9 +195,9 @@
       <div class="operation-buttons"><button id="qs-factory-verify" class="button secondary" type="button">Verificar archivos stock</button><button id="qs-factory-prepare" data-write class="button secondary" type="button" disabled>1. Restaurar Flash stock y verificar</button><button id="qs-factory-dfu" class="button secondary" type="button" disabled>2. Conectar en DFU y grabar stock</button></div>
       <p id="qs-factory-native-status" role="status">Selecciona el modelo exacto. No se ha iniciado ninguna restauracion.</p>`;
     panel.insertAdjacentHTML("beforeend", `<hr><h3>Firmware principal / DFU Bricohams</h3>
-      <p>Protocolo DFU PY32 propio: BIN F4HWN v6.x o paquete v7 FWAT/FWA1 completo, imagen interna hasta 118 KiB. Nunca UV-K5 V1 ni stock arbitrario. SHA-256 y estructura no acreditan autor ni compatibilidad fisica. En v7 es obligatorio instalar los recursos del mismo paquete tras arrancar y crear un respaldo nuevo.</p>
+      <p>Protocolo DFU PY32 propio: BIN F4HWN v6.x o paquete v7/v8 FWAT/FWA1 completo, imagen interna hasta 118 KiB. Nunca UV-K5 V1 ni stock arbitrario. SHA-256 y estructura no acreditan autor ni compatibilidad fisica. En v7/v8 es obligatorio instalar los recursos del mismo paquete tras arrancar y crear un respaldo nuevo.</p>
       <p>Exige respaldo completo de esta conexion (o, si el firmware no admite la copia de Flash externa, copia parcial verificada de calibracion y configuracion) y confirmacion literal. Reemplaza firmware interno; no sincroniza Main externo, no cambia de slot ni SetCfg y no borra canales/calibracion. El multiboot puede restaurar otra imagen al arrancar: revisa el inventario y comprueba el arranque manual. No garantiza rollback ni recuperacion del estado transitorio.</p>
-      <label for="qs-main-firmware-file">Firmware principal BIN v6 o paquete v7</label><input id="qs-main-firmware-file" type="file" accept=".bin">
+      <label for="qs-main-firmware-file">Firmware principal BIN v6 o paquete v7/v8</label><input id="qs-main-firmware-file" type="file" accept=".bin">
       <button id="qs-main-firmware-prepare" data-internal-write class="button secondary" type="button" disabled>Preparar firmware principal y bloquear sesion</button>
       <p id="qs-main-firmware-status" role="status">Sin firmware preparado. No se ejecuta DFU automaticamente.</p>
       <p>Tras preparar, desconecta aqui, entra en DFU manteniendo PTT al encender y usa el boton del paso 2. No cierres esta pagina ni cambies de radio.</p>`);
@@ -227,7 +227,7 @@
     attach("qs-main-firmware-prepare", "Preparar firmware principal", async () => {
       R.assert(!factoryStarted, "Ya hay una operacion DFU pendiente.");
       const file = $("qs-main-firmware-file").files[0];
-      R.assert(file && file.size >= 256 && file.size <= 0x1d800 + 0x4000 + 16, "Selecciona BIN v6 o paquete v7 dentro de limites.");
+      R.assert(file && file.size >= 256 && file.size <= 0x1d800 + 0x4000 + 16, "Selecciona BIN v6 o paquete v7/v8 dentro de limites.");
       R.assert(/\.bin$/i.test(file.name) && !/sa818|beta|development|rolling/i.test(file.name),
         "Selecciona BIN estable para esta radio; no SA818, beta ni desarrollo.");
       const bytes = new Uint8Array(await file.arrayBuffer());

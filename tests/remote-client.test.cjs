@@ -30,15 +30,21 @@ function newClient(t, options = {}) {
 }
 
 // A TLS server with another identity; it counts every byte that reaches it after the handshake.
-async function impostor(t) {
-  const identity = generate({ ips: ["127.0.0.1"] });
+async function impostor(t, options = {}) {
+  const identity = generate({ ips: ["127.0.0.1"], ...options });
+  const sockets = new Set();
   const server = tls.createServer({ key: identity.key, cert: identity.cert }, socket => {
+    sockets.add(socket);
+    socket.once("close", () => sockets.delete(socket));
     socket.on("data", chunk => { server.bytesReceived += chunk.length; });
     socket.on("error", () => {});
   });
   server.bytesReceived = 0;
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-  t.after(() => new Promise(resolve => server.close(resolve)));
+  t.after(() => new Promise(resolve => {
+    for (const socket of sockets) socket.destroy();
+    server.close(resolve);
+  }));
   return { server, host: "127.0.0.1", port: server.address().port, spki: spkiPin(identity.cert) };
 }
 
@@ -74,7 +80,7 @@ function sessionRoutes(state = {}) {
   return {
     "POST /api/v2/session/challenge": (request, body, response) => json(response, 200, { challenge: "c".repeat(43), expiresInMs: 30_000 }),
     "POST /api/v2/session": (request, body, response) => {
-      if (state.failLogin) { json(response, 403, { error: "no" }); return; }
+      if (state.failLogin) { json(response, state.failStatus ?? 503, { error: "no" }); return; }
       state.logins += 1;
       json(response, 200, { token: state.token(), expiresInMs: state.expiresInMs ?? 600_000 });
     }
@@ -82,8 +88,8 @@ function sessionRoutes(state = {}) {
 }
 
 // A saved active station that points to a fake agent, written as the client writes it.
-function saveActive(client, keys, dir, agent, agentId = `agt_${crypto.randomBytes(8).toString("hex")}`) {
-  keys.create(agentId);
+async function saveActive(client, keys, dir, agent, agentId = `agt_${crypto.randomBytes(8).toString("hex")}`) {
+  await keys.create(agentId);
   fs.mkdirSync(path.join(dir, "stations"), { recursive: true });
   fs.writeFileSync(path.join(dir, "stations", `${agentId}.json`), JSON.stringify({
     version: 1, agentId, host: agent.host, port: agent.port, spki: agent.spki, state: "active", clientId: "cli_0123456789abcdef", addedAt: Date.now()
@@ -148,6 +154,12 @@ test("nothing is sent before the agent key is checked", async t => {
   socket.destroy();
 });
 
+test("the pinned client refuses an expired certificate even when its key matches", async t => {
+  const station = await impostor(t, { now: Date.now() - 11 * 365 * 86400_000 });
+  await assert.rejects(connectPinned(station), { code: "CERT_INVALID" });
+  assert.equal(station.server.bytesReceived, 0);
+});
+
 // ---- enrolment ----
 
 test("a client enrols with the link, waits for the number and opens a session", async t => {
@@ -160,29 +172,32 @@ test("a client enrols with the link, waits for the number and opens a session", 
   // The saved station never holds the invitation code.
   assert.ok(!fs.readFileSync(path.join(dir, "stations", `${agentId}.json`), "utf8").includes(invite.code));
   assert.deepEqual(env.agent.auth.pending().map(item => [item.number, item.label]), [[number, "Portatil"]]);
-  assert.deepEqual(client.list(), [{ agentId, host: "127.0.0.1", port: env.port, state: "pending", number }]);
+  assert.deepEqual(client.list(), [{ agentId, host: "127.0.0.1", port: env.port, state: "pending", number, spki: env.spki }]);
   assert.deepEqual(await client.enrollState(agentId), { state: "pending", number });
   env.agent.auth.confirmEnroll(invite.id, number);
   assert.deepEqual(await client.enrollState(agentId), { state: "active" });
-  assert.deepEqual(client.list(), [{ agentId, host: "127.0.0.1", port: env.port, state: "active" }]);
+  assert.deepEqual(client.list(), [{ agentId, host: "127.0.0.1", port: env.port, state: "active", spki: env.spki }]);
   assert.deepEqual(await client.open(agentId), { agentId });
   await assert.rejects(client.enroll(inviteLink(env).link), { code: "ALREADY_ENROLLED" });
 });
 
 test("a wrong serverProof cancels the enrolment, shows no number and saves nothing", async t => {
   const agentId = "agt_0011223344556677";
+  let proof = null;
   const agent = await fakeAgent(t, {
     // The right number, but a proof made without the invitation code.
     "POST /api/v2/enroll/start": (request, body, response) => {
       const fields = JSON.parse(body);
       const serverNonce = crypto.randomBytes(32).toString("base64url");
       const message = enrollMessage({ agentId, spki: agent.spki, inviteId: fields.inviteId, publicKey: fields.publicKey, clientNonce: fields.clientNonce });
-      json(response, 200, { serverNonce, serverProof: crypto.createHmac("sha256", Buffer.from("wrong")).update(message).digest("base64url"), number: compareNumber(message, serverNonce) });
+      json(response, 200, { serverNonce, serverProof: proof ?? crypto.createHmac("sha256", Buffer.from("wrong")).update(message).digest("base64url"), number: compareNumber(message, serverNonce) });
     }
   });
   const { client, keys, dir } = newClient(t);
   const link = `radicodex-remote://pair?v=2&host=127.0.0.1&port=${agent.port}#spki=${agent.spki}&agent=${agentId}&invite=inv_0011223344556677&code=${"A".repeat(22)}`;
   await assert.rejects(client.enroll(link), error => error.code === "SERVER_PROOF_INVALID" && !/\d{6}/.test(error.message));
+  proof = "á".repeat(43);
+  await assert.rejects(client.enroll(link), { code: "SERVER_PROOF_INVALID" });
   assert.deepEqual(client.list(), []);
   assert.equal(keys.has(agentId), false);
   assert.equal(fs.existsSync(path.join(dir, "stations", `${agentId}.json`)), false);
@@ -223,6 +238,25 @@ test("parseLink takes only v=2, local addresses and the known fields, and never 
   assert.equal(parseLink(good.replace("192.168.1.20", "127.0.0.1"), { allowLoopback: true }).host, "127.0.0.1");
 });
 
+test("parseLink reads the optional relay (hostname or IPv4, port default 443) and rejects anything else", () => {
+  const spki = Array(32).fill("AB").join(":");
+  const good = `radicodex-remote://pair?v=2&host=192.168.1.20&port=4600#spki=${spki}&agent=agt_0123456789abcdef&invite=inv_0123456789abcdef&code=${"Q".repeat(22)}`;
+  assert.equal(parseLink(good).relay, undefined);
+  const withRelay = value => parseLink(`${good}&relay=${value}`).relay;
+  assert.equal(withRelay("relay.example.org"), "relay.example.org:443");
+  assert.equal(withRelay("Relay.Example.org:8443"), "relay.example.org:8443");
+  assert.equal(withRelay("203.0.113.9:65535"), "203.0.113.9:65535");
+  assert.equal(parseLink(good.replace("#spki", "#relay=r.example.org&spki")).relay, "r.example.org:443");
+  for (const bad of ["", "a:0", "a:65536", "a:08080", "a:1:2", "1.2.3", "999.1.1.1", "bad_host", "https%3A%2F%2Fr.example", "a/b", "-a.example", "x".repeat(254)]) {
+    assert.throws(() => parseLink(`${good}&relay=${bad}`), error => error.code === "LINK_INVALID" && !error.message.includes("Q".repeat(22)), bad);
+  }
+  assert.throws(() => parseLink(`${good}&relay=a.example&relay=b.example`), { code: "LINK_INVALID" });
+  assert.throws(() => parseLink(good.replace("&port=4600", "&port=4600&relay=a.example")), { code: "LINK_INVALID" });
+  const text = pairLink({ address: { address: "192.168.1.20", port: 4600 }, spki, agentId: "agt_0123456789abcdef", invite: { id: "inv_0123456789abcdef", code: "Q".repeat(22) }, relay: "relay.example.org:8443" });
+  assert.equal(parseLink(text).relay, "relay.example.org:8443");
+  assert.ok(!pairLink({ address: { address: "192.168.1.20", port: 4600 }, spki, agentId: "agt_0123456789abcdef", invite: { id: "inv_0123456789abcdef", code: "Q".repeat(22) } }).includes("relay"));
+});
+
 // ---- saved stations ----
 
 test("a new address keeps the identity, and a different key is refused", async t => {
@@ -250,7 +284,7 @@ test("several agents and stations are kept with different keys", async t => {
   await enrolled(t, one, client);
   await enrolled(t, two, client);
   assert.deepEqual(client.list().map(item => item.agentId), [one.agentId, two.agentId]);
-  assert.notEqual(keys.publicKey(one.agentId), keys.publicKey(two.agentId));
+  assert.notEqual(await keys.publicKey(one.agentId), await keys.publicKey(two.agentId));
   await client.remove(one.agentId);
   assert.deepEqual(client.list().map(item => item.agentId), [two.agentId]);
   assert.equal(keys.has(one.agentId), false);
@@ -259,7 +293,7 @@ test("several agents and stations are kept with different keys", async t => {
 test("a damaged station is shown as an error and the others stay", async t => {
   const agent = await fakeAgent(t, sessionRoutes());
   const { client, keys, dir } = newClient(t);
-  const good = saveActive(client, keys, dir, agent);
+  const good = await saveActive(client, keys, dir, agent);
   fs.writeFileSync(path.join(dir, "stations", "agt_ffffffffffffffff.json"), "{not json");
   const listed = client.list();
   assert.deepEqual(listed.map(item => [item.agentId, item.state]), [[good, "active"], ["agt_ffffffffffffffff", "damaged"]]);
@@ -274,7 +308,7 @@ test("the session is renewed 2 minutes before it ends, once for parallel request
   const agent = await fakeAgent(t, sessionRoutes(state));
   let clock = 1_000_000;
   const { client, keys, dir } = newClient(t, { now: () => clock });
-  const id = saveActive(client, keys, dir, agent);
+  const id = await saveActive(client, keys, dir, agent);
   const first = await client.session(id);
   assert.equal(state.logins, 1);
   clock += 600_000 - RENEW_BEFORE_MS - 1;
@@ -301,6 +335,23 @@ test("the session is renewed 2 minutes before it ends, once for parallel request
   clock += RETRY_AFTER_MS;
   state.failLogin = false;
   assert.notEqual(await client.session(id), parallel[0]);
+});
+
+test("a login refused with 403 is reported as a revoked client and is not retried in a loop", async t => {
+  const state = { failLogin: true, failStatus: 403 };
+  const agent = await fakeAgent(t, sessionRoutes(state));
+  let clock = 1_000_000;
+  const { client, keys, dir } = newClient(t, { now: () => clock });
+  const id = await saveActive(client, keys, dir, agent);
+  const challenges = () => agent.seen.filter(item => item.route === "POST /api/v2/session/challenge").length;
+  await assert.rejects(client.session(id), { code: "CLIENT_REVOKED" });
+  assert.equal(challenges(), 1);
+  await assert.rejects(client.session(id), { code: "CLIENT_REVOKED" });
+  await assert.rejects(client.session(id), { code: "CLIENT_REVOKED" });
+  assert.equal(challenges(), 1, "no new attempt inside the waiting time");
+  clock += RETRY_AFTER_MS;
+  state.failLogin = false;
+  assert.ok(await client.session(id));
 });
 
 // ---- local server and proxy ----
@@ -339,7 +390,7 @@ test("the browser and the agent never see each other's secrets", async t => {
 test("the local API refuses another Host or Origin, or no local key", async t => {
   const agent = await fakeAgent(t, { ...sessionRoutes(), "GET /api/state": (request, body, response) => json(response, 200, { ok: true }) });
   const { client, keys, dir } = newClient(t);
-  const id = saveActive(client, keys, dir, agent);
+  const id = await saveActive(client, keys, dir, agent);
   const { local, key, port } = await localServer(t, client);
   assert.equal((await local("GET", `/remote-client/${id}/api/state`, { key })).status, 200);
   for (const bad of [{ host: "evil.example" }, { origin: "http://evil.example" }, { key: "" }, { key: "x".repeat(43) }, {}]) {
@@ -351,6 +402,9 @@ test("the local API refuses another Host or Origin, or no local key", async t =>
   assert.equal((await local("POST", "/api/remote-client/key", { origin: null })).status, 403);
   assert.equal((await local("GET", "/api/remote-client/stations", {})).status, 403);
   assert.equal((await local("POST", "/api/remote-client/enroll", { body: { link: "x" } })).status, 403);
+  for (const body of [null, [], 42]) {
+    assert.equal((await local("POST", "/api/remote-client/enroll", { key, body })).status, 400);
+  }
   assert.equal((await local("GET", "/api/remote-client/stations", { key })).status, 200);
   assert.equal((await local("POST", `/remote-client/${id}/api/cmd`, { key, origin: null, body: { cmd: "freq", value: 7_100_000 } })).status, 403, "a POST needs an Origin");
   void port;
@@ -363,7 +417,7 @@ test("the proxy only takes agent routes, sends no cookies and never follows a re
     "GET /api/config": (request, body, response) => { response.writeHead(302, { Location: "http://evil.example/" }); response.end(); }
   });
   const { client, keys, dir } = newClient(t);
-  const id = saveActive(client, keys, dir, agent);
+  const id = await saveActive(client, keys, dir, agent);
   const { local, key } = await localServer(t, client);
   const state = await local("GET", `/remote-client/${id}/api/state`, { key, headers: { Cookie: "local=secret" } });
   assert.equal(state.status, 200);
@@ -390,6 +444,82 @@ test("the proxy only takes agent routes, sends no cookies and never follows a re
   assert.ok(!agent.seen.some(item => item.route.startsWith("GET / ") || item.route === "GET /"));
 });
 
+test("the proxy forwards the FT8 send and the rotor read, and the FT8 send takes control first", async t => {
+  const agent = await fakeAgent(t, {
+    ...sessionRoutes(),
+    "POST /api/ftx/tx": (request, body, response) => json(response, 202, { ok: true }),
+    "GET /api/rotor": (request, body, response) => json(response, 503, { error: "rotor_not_configured" })
+  });
+  const { client, keys, dir } = newClient(t);
+  const id = await saveActive(client, keys, dir, agent);
+  const { local, key } = await localServer(t, client);
+  const sent = await local("POST", `/remote-client/${id}/api/ftx/tx`, { key, body: { mode: "FT8", message: "CQ EA1ABC IN80", slot: "even", audioHz: 1500 } });
+  assert.equal(sent.status, 202);
+  const other = await fakeAgent(t, { ...sessionRoutes(), "POST /api/cmd": (request, body, response) => json(response, 200, { ok: true }) });
+  const idOther = await saveActive(client, keys, dir, other);
+  // The FT8 send took the radio on the first agent, which has not confirmed a release: a command to the other agent is refused.
+  const refused = await local("POST", `/remote-client/${idOther}/api/cmd`, { key, body: { cmd: "freq", value: 7_100_000 } });
+  assert.equal(refused.status, 409);
+  const rotor = await local("GET", `/remote-client/${id}/api/rotor?command=position`, { key });
+  assert.equal(rotor.status, 503);
+  assert.equal(rotor.json.error, "rotor_not_configured");
+});
+
+test("the proxy forwards the Radio tab settings routes, keeps only a checked item id, and a settings write takes control like a command", async t => {
+  const agent = await fakeAgent(t, {
+    ...sessionRoutes(),
+    "GET /api/settings": (request, body, response) => json(response, 200, { settings: [] }),
+    "GET /api/settings/value": (request, body, response) => json(response, 200, { ok: true, url: request.url }),
+    "POST /api/settings": (request, body, response) => json(response, 403, { error: "Toma el control del equipo para cambiar ajustes." })
+  });
+  const { client, keys, dir } = newClient(t);
+  const id = await saveActive(client, keys, dir, agent);
+  const { local, key } = await localServer(t, client);
+  assert.equal((await local("GET", `/remote-client/${id}/api/settings?radio=ftx-1`, { key })).status, 200);
+  const value = await local("GET", `/remote-client/${id}/api/settings/value?id=hl%3AL%3AAF&radio=ftx-1`, { key });
+  assert.equal(value.status, 200);
+  assert.match(value.json.url, /radio=ftx-1/);
+  assert.match(value.json.url, /id=hl%3AL%3AAF/);
+  assert.equal((await local("GET", `/remote-client/${id}/api/settings/value?id=bad%20id&radio=ftx-1`, { key })).status, 400);
+  // QMX menu ids carry the index path: "|" and a band column "[n]".
+  const qmxValue = await local("GET", `/remote-client/${id}/api/settings/value?id=${encodeURIComponent("mm-3|0[2]")}&radio=ftx-1`, { key });
+  assert.equal(qmxValue.status, 200);
+  assert.match(qmxValue.json.url, /id=mm-3%7C0%5B2%5D/);
+  const write = await local("POST", `/remote-client/${id}/api/settings?radio=ftx-1`, { key, body: { id: "hl:L:AF", value: "0.5" } });
+  assert.equal(write.status, 403);
+  assert.equal(write.json.error, "Toma el control del equipo para cambiar ajustes.");
+  // A control order: the first agent has not confirmed a release, so a command to another agent is refused.
+  const other = await fakeAgent(t, { ...sessionRoutes(), "POST /api/cmd": (request, body, response) => json(response, 200, { ok: true }) });
+  const idOther = await saveActive(client, keys, dir, other);
+  assert.equal((await local("POST", `/remote-client/${idOther}/api/cmd`, { key, body: { cmd: "freq", value: 7_100_000 } })).status, 409);
+});
+
+test("an events stream through the proxy stays open for a minute with its keep-alives", { timeout: 120_000 }, async t => {
+  const agent = await fakeAgent(t, {
+    ...sessionRoutes(),
+    "GET /api/events": (request, body, response) => {
+      response.writeHead(200, { "Content-Type": "text/event-stream" });
+      const timer = setInterval(() => response.write("event: alive\ndata: 1\n\n"), 2000);
+      request.socket.on("close", () => clearInterval(timer));
+    }
+  });
+  const { client, keys, dir } = newClient(t);
+  const id = await saveActive(client, keys, dir, agent);
+  const { port, key } = await localServer(t, client);
+  let alive = 0;
+  let closedAt = null;
+  const started = Date.now();
+  const request = http.get({ host: "127.0.0.1", port, path: `/remote-client/${id}/api/events?token=${key}`, headers: { Host: `127.0.0.1:${port}` } }, response => {
+    response.on("data", chunk => { alive += chunk.toString().split("event: alive").length - 1; });
+    response.on("close", () => { closedAt ??= Date.now() - started; });
+  });
+  request.on("error", () => { closedAt ??= Date.now() - started; });
+  await sleep(61_000);
+  request.destroy();
+  assert.equal(closedAt, null, "closed after " + closedAt);
+  assert.ok(alive >= 28, `keep-alives received: ${alive}`);
+});
+
 test("the proxy never creates or repeats a ptt, and a closed browser closes the agent's connection", async t => {
   let release;
   const held = new Promise(resolve => { release = resolve; });
@@ -404,7 +534,7 @@ test("the proxy never creates or repeats a ptt, and a closed browser closes the 
     }
   });
   const { client, keys, dir } = newClient(t);
-  const id = saveActive(client, keys, dir, agent);
+  const id = await saveActive(client, keys, dir, agent);
   const { local, key } = await localServer(t, client);
   const reply = await local("POST", `/remote-client/${id}/api/cmd`, { key, body: { cmd: "ptt", value: false } });
   assert.notEqual(reply.status, 200);
@@ -430,8 +560,8 @@ test("one radio per client also across agents: the previous agent must confirm t
   });
   const b = await fakeAgent(t, { ...sessionRoutes(), "POST /api/cmd": (request, body, response) => json(response, 200, { ok: true }) });
   const { client, keys, dir } = newClient(t);
-  const idA = saveActive(client, keys, dir, a);
-  const idB = saveActive(client, keys, dir, b);
+  const idA = await saveActive(client, keys, dir, a);
+  const idB = await saveActive(client, keys, dir, b);
   const { local, key } = await localServer(t, client);
   const freq = { cmd: "freq", value: 7_100_000 };
   assert.equal((await local("POST", `/remote-client/${idA}/api/cmd`, { key, body: freq })).status, 200);
@@ -506,8 +636,8 @@ test("a slow control order to one agent ends before another agent takes control"
     return connectPinned(options);
   };
   const { client, keys, dir } = newClient(t, { connect });
-  const idA = saveActive(client, keys, dir, a);
-  const idB = saveActive(client, keys, dir, b);
+  const idA = await saveActive(client, keys, dir, a);
+  const idB = await saveActive(client, keys, dir, b);
   const { local, key } = await localServer(t, client);
   await client.session(idA);
   await client.session(idB);
@@ -523,6 +653,66 @@ test("a slow control order to one agent ends before another agent takes control"
   assert.equal((await toB).status, 200);
   assert.deepEqual(order, ["A cmd", "A release", "B cmd"]);
   assert.equal(client.controlAgent(), idB);
+});
+
+// T7-5: the agent that holds the control is remembered on disk, so a restart still releases it before another opens.
+test("after a restart the client releases the agent that held the control before another agent takes it", async t => {
+  const order = [];
+  const a = await fakeAgent(t, {
+    ...sessionRoutes(),
+    "POST /api/cmd": (request, body, response) => { order.push("A cmd"); json(response, 200, { ok: true }); },
+    "POST /api/v2/control/release": (request, body, response) => { order.push("A release"); json(response, 200, { ok: true }); }
+  });
+  const b = await fakeAgent(t, {
+    ...sessionRoutes(),
+    "POST /api/cmd": (request, body, response) => { order.push("B cmd"); json(response, 200, { ok: true }); }
+  });
+  const first = newClient(t);
+  const idA = await saveActive(first.client, first.keys, first.dir, a);
+  const idB = await saveActive(first.client, first.keys, first.dir, b);
+  const freq = { cmd: "freq", value: 7_100_000 };
+  const one = await localServer(t, first.client);
+  assert.equal((await one.local("POST", `/remote-client/${idA}/api/cmd`, { key: one.key, body: freq })).status, 200);
+  const file = fs.readdirSync(first.dir).filter(name => /control/.test(name));
+  assert.equal(file.length, 1, "the holder is saved in one file");
+  assert.ok(!fs.readFileSync(path.join(first.dir, file[0]), "utf8").includes("session-"), "no session in the file");
+  order.length = 0;
+  const restarted = newClient(t, { dir: first.dir, keys: first.keys });
+  assert.equal(restarted.client.controlAgent(), idA);
+  const two = await localServer(t, restarted.client);
+  assert.equal((await two.local("POST", `/remote-client/${idB}/api/cmd`, { key: two.key, body: freq })).status, 200);
+  assert.deepEqual(order, ["A release", "B cmd"]);
+  assert.equal(restarted.client.controlAgent(), idB);
+  const again = newClient(t, { dir: first.dir, keys: first.keys });
+  assert.equal(again.client.controlAgent(), idB, "the new holder is saved too");
+});
+
+test("after a restart an agent that cannot confirm its release still blocks the others, and a released one is forgotten", async t => {
+  let releaseStatus = 503;
+  const a = await fakeAgent(t, {
+    ...sessionRoutes(),
+    "POST /api/cmd": (request, body, response) => json(response, 200, { ok: true }),
+    "POST /api/v2/control/release": (request, body, response) => json(response, releaseStatus, {})
+  });
+  const b = await fakeAgent(t, { ...sessionRoutes(), "POST /api/cmd": (request, body, response) => json(response, 200, { ok: true }) });
+  const first = newClient(t);
+  const idA = await saveActive(first.client, first.keys, first.dir, a);
+  const idB = await saveActive(first.client, first.keys, first.dir, b);
+  const freq = { cmd: "freq", value: 7_100_000 };
+  const one = await localServer(t, first.client);
+  assert.equal((await one.local("POST", `/remote-client/${idA}/api/cmd`, { key: one.key, body: freq })).status, 200);
+  const restarted = newClient(t, { dir: first.dir, keys: first.keys });
+  const two = await localServer(t, restarted.client);
+  const refused = await two.local("POST", `/remote-client/${idB}/api/cmd`, { key: two.key, body: freq });
+  assert.deepEqual([refused.status, refused.json.code], [409, "CONTROL_HELD"]);
+  assert.equal(restarted.client.controlAgent(), idA);
+  releaseStatus = 200;
+  assert.equal((await two.local("POST", `/remote-client/${idB}/api/cmd`, { key: two.key, body: freq })).status, 200);
+  assert.equal(newClient(t, { dir: first.dir, keys: first.keys }).client.controlAgent(), idB);
+  // A damaged file never crashes the client.
+  const name = fs.readdirSync(first.dir).find(item => /control/.test(item));
+  fs.writeFileSync(path.join(first.dir, name), "{ not json");
+  assert.doesNotThrow(() => newClient(t, { dir: first.dir, keys: first.keys }));
 });
 
 // Codex review on PR 16: the page allowed names the agent refuses (over 40 characters); the client now cuts them.
@@ -554,7 +744,7 @@ test("a browser that leaves while the agent connection opens sends nothing to th
     return connectPinned(options);
   };
   const { client, keys, dir } = newClient(t, { connect });
-  const id = saveActive(client, keys, dir, agent);
+  const id = await saveActive(client, keys, dir, agent);
   const { local, key } = await localServer(t, client);
   await client.session(id);
   gated = true;
@@ -579,7 +769,7 @@ test("a 401 on the audio upgrade drops the cached session, and the next request 
     socket.end("HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
   });
   const { client, keys, dir } = newClient(t);
-  const id = saveActive(client, keys, dir, agent);
+  const id = await saveActive(client, keys, dir, agent);
   const { port, key } = await localServer(t, client);
   const first = await client.session(id);
   assert.equal(state.logins, 1);
@@ -618,8 +808,8 @@ test("rotor and accessory stops pass even when the previous agent cannot confirm
     "POST /api/devices/cmd": (request, body, response) => json(response, 200, { ok: true })
   });
   const { client, keys, dir } = newClient(t);
-  const idA = saveActive(client, keys, dir, a);
-  const idB = saveActive(client, keys, dir, b);
+  const idA = await saveActive(client, keys, dir, a);
+  const idB = await saveActive(client, keys, dir, b);
   const { local, key } = await localServer(t, client);
   assert.equal((await local("POST", `/remote-client/${idA}/api/cmd`, { key, body: { cmd: "freq", value: 7_100_000 } })).status, 200);
   assert.equal((await local("POST", `/remote-client/${idB}/api/rotor`, { key, body: { operation: "stop" } })).status, 200);
@@ -688,8 +878,8 @@ test("a damaged or removed station in control does not count as released", async
   });
   const b = await fakeAgent(t, { ...sessionRoutes(), "POST /api/cmd": (request, body, response) => json(response, 200, { ok: true }) });
   const { client, keys, dir } = newClient(t, { now: () => clock });
-  const idA = saveActive(client, keys, dir, a);
-  const idB = saveActive(client, keys, dir, b);
+  const idA = await saveActive(client, keys, dir, a);
+  const idB = await saveActive(client, keys, dir, b);
   const { local, key } = await localServer(t, client);
   const freq = { cmd: "freq", value: 7_100_000 };
   assert.equal((await local("POST", `/remote-client/${idA}/api/cmd`, { key, body: freq })).status, 200);

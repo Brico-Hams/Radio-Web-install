@@ -1,0 +1,1 @@
+Station distante : le preflight teste une vraie écriture du menu, et seulement alors l'écriture distante des menus de cette radio s'active. Option pour partager le rapport du preflight avec BricoHams par ton propre courrier, sans indicatif. Gestionnaire CI-V pour les radios Icom en USB.

@@ -1,16 +1,18 @@
 "use strict";
 /*
- * FT8 receive path (plus the transmit-side pieces the tests need), ported to dependency-free CommonJS from the
+ * FT8, FT4 and FT2 receive path (with FT8/FT4 synthesis for transmission), ported to dependency-free CommonJS from the
  * Bricohams Java sources of this repository (android/app/src/main/java/org/bricohams/digital):
  *   ft8/Ft8Decoder, ftx/FtxReceiver, ftx/FtxFrames, ftx/FtxRxProfile, ftx/Unpack77, fec/Ldpc174, fec/Osd174,
  *   fec/Crc14, dsp/Fft, ft8/Ft8Encoder, ftx/Pack77, ftx/GfskSynth.
  * Those Java files carry no licence header of their own; they are Bricohams project code. The LDPC(174,91) matrices
  * are NOT retyped here: they are loaded from data/ftx-ldpc174.json, whose "rights" block (QEX 2020, FT4/FT8
  * protocol description) applies. Its conditions are kept: FT8 naming requires protocol-conforming encoding, FEC and
- * modulation, and robotic or unattended QSOs are disallowed. This module only decodes audio and synthesises test
- * waveforms; it never keys a transmitter.
+ * modulation, and robotic or unattended QSOs are disallowed. This module only decodes audio and synthesises FT8/FT4
+ * waveforms; it never keys a transmitter. A waveform is only ever played by the station agent after the central
+ * keyed the radio for one explicit operator request (one request, one transmission: no auto-reply, no sequencing,
+ * no repeat).
  *
- * Differences from the Java port, all outside the FT8 profile: the FT4/FT2 profiles, the "enhanced" multi-symbol
+ * Differences from the Java port, all outside the FT8 profile: the "enhanced" multi-symbol
  * soft metrics (disabled for FT8) and the a-priori (AP) passes (the Java request leaves them off by default).
  * Belief propagation reports non-convergence with null instead of an exception.
  */
@@ -485,6 +487,8 @@ class Fft {
 // ---- ftx/GfskSynth ----
 
 const RAMP_FT8_EDGE_240 = "FT8_EDGE_240";
+// FT4 frames carry one pad symbol at each end; the raised-cosine ramp spans the whole pad symbol.
+const RAMP_FT4_PAD_SYMBOL = "FT4_PAD_SYMBOL";
 const SQRT_PI = Math.sqrt(Math.PI);
 const pulseCache = new Map();
 
@@ -529,14 +533,15 @@ function pulseTable(sps, bt) {
 class GfskSynth {
   constructor(samplesPerSymbol, bt, toneSpacingHz, sampleRate, rampMode) {
     if (!(samplesPerSymbol >= 8) || !(bt > 0) || !Number.isFinite(bt) || !(toneSpacingHz > 0) ||
-        !Number.isFinite(toneSpacingHz) || !(sampleRate >= 8000) || rampMode !== RAMP_FT8_EDGE_240) {
+        !Number.isFinite(toneSpacingHz) || !(sampleRate >= 8000) ||
+        (rampMode !== RAMP_FT8_EDGE_240 && rampMode !== RAMP_FT4_PAD_SYMBOL)) {
       throw new RangeError("Invalid GFSK parameters");
     }
     this.sps = samplesPerSymbol;
     this.spacingHz = toneSpacingHz;
     this.sampleRate = sampleRate;
     this.pulse = pulseTable(samplesPerSymbol, bt);
-    const length = (samplesPerSymbol / 8) | 0;
+    const length = rampMode === RAMP_FT4_PAD_SYMBOL ? samplesPerSymbol | 0 : (samplesPerSymbol / 8) | 0;
     this.ramp = new Float64Array(length);
     for (let i = 0; i < length; i += 1) this.ramp[i] = 0.5 * (1 - Math.cos((Math.PI * i) / length));
   }
@@ -882,7 +887,60 @@ const FT8 = (() => {
   };
 })();
 
-// ---- ftx/FtxReceiver (FT8 profile) ----
+// FT2 shares the FT4 framing at twice the symbol rate. Verified with the BricoHams FT2 WAV fixture.
+const FT4_XOR = "01001010010111101000100110110100101100001000101001111001010101011011111000101";
+
+const FT4_SAMPLES_PER_SYMBOL = 576;
+const FT4_SYNC = [[0, 1, 3, 2], [1, 0, 2, 3], [2, 3, 1, 0], [3, 2, 0, 1]];
+const FT4_GRAY = [0, 1, 3, 2];
+const FT4_SPACING_HZ = SAMPLE_RATE / FT4_SAMPLES_PER_SYMBOL;
+let ft4Synth = null;
+
+// Message text to 105 * 576 = 60480 samples at 12000 Hz: 103 FT4 symbols plus one ramp symbol at each end.
+function encodeFt4(message, tone0Hz, ldpcTables) {
+  const ldpc = loadLdpc(ldpcTables);
+  const payload = pack77(message).map((bit, i) => bit ^ Number(FT4_XOR[i]));
+  const word = codeword(payload, ldpc);
+  const tones = new Array(105).fill(0);
+  FT4_SYNC.forEach((pattern, i) => pattern.forEach((tone, k) => { tones[1 + 33 * i + k] = tone; }));
+  for (let i = 0; i < 87; i += 1) tones[5 + i + 4 * Math.floor(i / 29)] = FT4_GRAY[word[2 * i] * 2 + word[2 * i + 1]];
+  checkBand(tone0Hz, FT4_SPACING_HZ, 4);
+  if (!ft4Synth) ft4Synth = new GfskSynth(FT4_SAMPLES_PER_SYMBOL, 1, FT4_SPACING_HZ, SAMPLE_RATE, RAMP_FT4_PAD_SYMBOL);
+  return ft4Synth.synth(tones, tone0Hz);
+}
+
+// "FT8" or "FT4" to one transmission's waveform; throws INVALID_MESSAGE for text the encoder cannot carry.
+function encodeFtx(mode, message, tone0Hz, ldpcTables) {
+  if (mode === "FT8") return encodeFt8(message, tone0Hz, ldpcTables);
+  if (mode === "FT4") return encodeFt4(message, tone0Hz, ldpcTables);
+  throw new RangeError("Unsupported TX mode");
+}
+function fastProfile(sps, nominalStartSeconds, startMin, startMax) {
+  const tones = 4;
+  const toneSpacingHz = SAMPLE_RATE / sps;
+  const dataPos = [4, 37, 70].flatMap(start => Array.from({ length: 29 }, (_, i) => start + i));
+  return {
+    ...FT8, tones, sps, symbols: 103, toneSpacingHz, dataPos, bitsPerSymbol: 2,
+    syncStart: [0, 33, 66, 99], syncTones: [[0, 1, 3, 2], [1, 0, 2, 3], [2, 3, 1, 0], [3, 2, 0, 1]],
+    toneToValue: [0, 1, 3, 2], scrambled: true, minSamples: 105 * sps,
+    maxSamples: sps === 576 ? 90000 : 45000, startMin, startMax, minBlocks: 3,
+    firHalf: sps / 8, firCutoffHz: 4 * toneSpacingHz, refineHz: sps === 576 ? 8 : 16,
+    hzStep: sps === 576 ? 0.5 : 1, maxPasses: 1, nominalStartSeconds,
+    hop: sps / 4, fftSize: 2 * sps, binHz: toneSpacingHz / 2, decim: sps / BB_SYM,
+    bbRate: toneSpacingHz * BB_SYM, bandCenterHz: 1.5 * toneSpacingHz, dupRefinedHz: 0.32 * toneSpacingHz
+  };
+}
+const FTX_PROFILES = Object.freeze({ ft8: FT8, ft4: fastProfile(576, 0.5, -12000, 30000), ft2: fastProfile(288, 0.15, -6000, 15000) });
+
+function frameTones(word, p) {
+  if (!p.scrambled) return ft8Tones(word);
+  const tones = Array(p.symbols).fill(0);
+  p.syncStart.forEach((start, i) => p.syncTones[i].forEach((value, j) => { tones[start + j] = value; }));
+  p.dataPos.forEach((at, i) => { tones[at] = p.toneToValue[word[2 * i] * 2 + word[2 * i + 1]]; });
+  return tones;
+}
+
+// ---- ftx/FtxReceiver ----
 
 function makeBudget(options) {
   if (options.budget && typeof options.budget.checkpoint === "function") return options.budget;
@@ -900,7 +958,7 @@ function makeBudget(options) {
 
 class Run {
   constructor(receiver, samples, request) {
-    const p = FT8;
+    const p = request.profile;
     this.receiver = receiver;
     this.p = p;
     this.x = samples;
@@ -1413,13 +1471,14 @@ class Run {
     let crc = 0;
     for (let i = 77; i < 91; i += 1) crc = (crc << 1) | word[i];
     if (Crc14.compute(payload) !== crc) return null;
+    if (p.scrambled) for (let i = 0; i < payload.length; i++) payload[i] ^= Number(FT4_XOR[i]);
     const text = unpack77(payload);
     if (text === null) {
       this.receiver.unsupportedCount += 1;
       this.unsupported = true;
       return null;
     }
-    const tones = ft8Tones(word);
+    const tones = frameTones(word, p);
     const start = bestT;
     return {
       text,
@@ -1532,7 +1591,7 @@ class FtxReceiver {
   }
 
   decode(samples, request) {
-    const p = FT8;
+    const p = request.profile;
     if (samples.length < p.minSamples || samples.length > p.maxSamples) {
       throw codedError("INVALID_AUDIO", `Decoding needs ${p.minSamples}..${p.maxSamples} samples`);
     }
@@ -1547,9 +1606,11 @@ class FtxReceiver {
 // options: minHz (100), maxHz (4500), maxCandidates (40, 1..64), maxIterations (40, 1..100), ldpc (parsed
 // data/ftx-ldpc174.json or an Ldpc174), budget ({checkpoint()}) or maxWorkMs with an injectable now().
 // Returns [{text, frequencyHz, dtSeconds, snrDb}] sorted by time offset, then frequency, then text.
-function decodeFt8(samples12k, options = {}) {
+function decodeFtx(mode, samples12k, options = {}) {
+  if (!Object.hasOwn(FTX_PROFILES, mode)) throw new RangeError("Invalid FTx mode");
   if (!samples12k || typeof samples12k.length !== "number") throw new TypeError("12000 Hz samples required");
   const request = {
+    profile: FTX_PROFILES[mode],
     minAudioHz: options.minHz === undefined ? 100 : options.minHz,
     maxAudioHz: options.maxHz === undefined ? 4500 : options.maxHz,
     maxCandidates: options.maxCandidates === undefined ? 40 : options.maxCandidates,
@@ -1564,6 +1625,8 @@ function decodeFt8(samples12k, options = {}) {
   const samples = samples12k instanceof Float32Array ? samples12k : Float32Array.from(samples12k);
   return new FtxReceiver(loadLdpc(options.ldpc)).decode(samples, request);
 }
+
+function decodeFt8(samples12k, options) { return decodeFtx("ft8", samples12k, options); }
 
 module.exports = {
   SAMPLE_RATE,
@@ -1580,5 +1643,8 @@ module.exports = {
   ft8Tones,
   ft8Waveform,
   encodeFt8,
+  encodeFt4,
+  encodeFtx,
   decodeFt8,
+  decodeFtx,
 };

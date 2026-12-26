@@ -20,6 +20,17 @@ async function waitFor(check, timeout = 3000) {
   assert.fail("waitFor timed out");
 }
 
+// A single "inside" can come from an optimistic update that an in-flight poll of the old mode then overwrites; require it to hold across several polls.
+async function waitStableInside(state, polls = 5) {
+  let streak = 0;
+  const end = Date.now() + 5000;
+  while (streak < polls) {
+    if (Date.now() > end) assert.fail("inhibit never settled inside");
+    streak = (await state()).txInhibit.state === "inside" ? streak + 1 : 0;
+    await sleep(45);
+  }
+}
+
 test("OrphanWatch: a held or idle transmitter is left alone", () => {
   const watch = new OrphanWatch();
   for (let i = 0; i < 10; i += 1) assert.equal(watch.observe(true, true), false);
@@ -114,7 +125,8 @@ const CAPS_LINES = [
 ];
 
 async function fakeRigctld() {
-  const rig = { freq: 7_100_000, mode: "USB", passband: 2400, ptt: 0, modeFails: false, delays: {}, log: [], sockets: new Set(), vfo: "VFOA", otherFreq: 7_100_000, split: 0 };
+  const rig = { freq: 7_100_000, mode: "USB", passband: 2400, ptt: 0, modeFails: false, delays: {}, log: [], sockets: new Set(), vfo: "VFOA", otherFreq: 7_100_000, split: 0, holdF: false, holdFreqAfterMode: false, heldF: [] };
+  rig.releaseF = () => { rig.holdF = false; for (const write of rig.heldF.splice(0)) write(); };
   const server = net.createServer(socket => {
     rig.sockets.add(socket);
     socket.on("close", () => rig.sockets.delete(socket));
@@ -133,13 +145,15 @@ async function fakeRigctld() {
         else if (command === "m") reply = rig.modeFails ? "RPRT -11\n" : `${rig.mode}\n${rig.passband}\n`;
         else if (command === "t") reply = `${rig.ptt}\n`;
         else if (command === "T") rig.ptt = Number(args[0]);
-        else if (command === "M") { rig.mode = args[0]; rig.passband = Number(args[1]); }
+        else if (command === "M") { rig.mode = args[0]; rig.passband = Number(args[1]); if (rig.holdFreqAfterMode) rig.holdF = true; }
         else if (command === "V") { if (args[0] !== rig.vfo) { [rig.freq, rig.otherFreq] = [rig.otherFreq, rig.freq]; rig.vfo = args[0]; } }
         else if (command === "S") rig.split = Number(args[0]);
         else if (command === "l" || command === "u") reply = "RPRT -11\n";
         else if (command === "\\dump_caps") reply = `${CAPS_LINES.join("\n")}\nRPRT 0\n`;
         else if (command === "v") reply = `${rig.vfo}\n`;
         else if (command === "s") reply = `${rig.split}\nVFOB\n`;
+        // Frequency reads after a held mode change wait for the test to release them (no wall-clock race).
+        if (command === "f" && rig.holdF) { rig.heldF.push(() => { if (!socket.destroyed) socket.write(reply); }); continue; }
         const delay = rig.delays[command] || 0;
         if (delay) { const timer = setTimeout(() => { if (!socket.destroyed) socket.write(reply); }, delay); timer.unref(); } else socket.write(reply);
       }
@@ -210,7 +224,7 @@ test("agent with ranges refuses a key-up whose emission leaves them and allows t
     await waitFor(async () => (await state()).txInhibit.state === "outside");
     assert.equal((await cmd({ cmd: "mode", value: "LSB", passband: 2700 })).status, 200);
         rig.mode = "LSB"; // the fake rig does not apply M; mirror the radio's new mode
-        await waitFor(async () => (await state()).txInhibit.state === "inside");
+    await waitStableInside(state);
     assert.equal((await cmd({ cmd: "ptt", value: true })).status, 200);
     assert.equal(rig.ptt, 1);
     assert.equal((await cmd({ cmd: "ptt", value: false })).status, 200);
@@ -303,6 +317,24 @@ test("close() right after a heartbeat cut lets the in-flight stop finish: no 'cl
     await agent.close();
     assert.equal(rig.ptt, 0);
     assert.equal(logs.filter(line => /client stopped/.test(line)).length, 0);
+  } finally { await cleanup(); await rig.close(); }
+});
+
+test("the operations log stamps the end of a key-down when the stop is confirmed, not before", async () => {
+  const rig = await fakeRigctld();
+  const clock = { t: Date.now() };
+  const { agent, cmd, cleanup } = await startAgent(rig, { now: () => clock.t, heartbeatTimeoutMs: 3_600_000, txLimitSeconds: 3600 });
+  try {
+    assert.equal((await cmd({ cmd: "ptt", value: true })).status, 200);
+    await sleep(350);
+    rig.delays.T = 400;
+    clock.t += 31_000;
+    await waitFor(() => rig.ptt === 0);
+    assert.equal(agent.txLog.entries().length, 0, "still open while the stop is unconfirmed");
+    clock.t += 5_000;
+    const confirmedAt = clock.t;
+    await waitFor(() => agent.txLog.entries().length === 1);
+    assert.ok(Date.parse(agent.txLog.entries()[0].end) >= confirmedAt);
   } finally { await cleanup(); await rig.close(); }
 });
 
@@ -416,7 +448,7 @@ test("tune start is checked once with the operator mode; an out-of-band tune is 
     assert.equal(refused.json.code, "tx-out-of-band");
     assert.ok(!rig.log.includes("G TUNE"));
     assert.equal((await cmd({ cmd: "mode", value: "LSB", passband: 2700 })).status, 200);
-    await waitFor(async () => (await state()).txInhibit.state === "inside");
+    await waitStableInside(state);
     assert.equal((await cmd({ cmd: "tune" })).status, 200);
     assert.ok(rig.log.includes("G TUNE"));
   } finally { await cleanup(); await rig.close(); }
@@ -555,13 +587,19 @@ test("a mode not read back yet never authorizes TX; once read, TX works and ther
   const { cmd, state, cleanup } = await startAgent(rig, { txRanges: RANGES });
   try {
     await waitFor(async () => (await state()).txInhibit.state === "outside");
-    rig.delays.f = 300;
+    rig.holdFreqAfterMode = true;
     assert.equal((await cmd({ cmd: "mode", value: "LSB", passband: 2700 })).status, 200);
+    // The mode is sent but no frequency read after it has come back: the held read keeps the radio "not read back yet".
     assert.equal((await cmd({ cmd: "ptt", value: true })).json.code, "tx-range-unknown");
     assert.equal(count(rig, "T 1"), 0);
-    rig.delays.f = 0;
+    rig.holdFreqAfterMode = false;
+    rig.releaseF();
     await waitFor(async () => (await state()).txInhibit.state === "inside");
     assert.equal((await state()).notice, null);
+    // "inside" can already show from a poll that started before the mode change; a key-up needs a poll that covers it:
+    // two frequency reads after the mode command prove one whole poll started after it and finished.
+    const modeAt = () => rig.log.lastIndexOf("M LSB 2700");
+    await waitFor(() => rig.log.slice(modeAt() + 1).filter(line => line === "f").length >= 2);
     assert.equal((await cmd({ cmd: "ptt", value: true })).status, 200);
   } finally { await cleanup(); await rig.close(); }
 });

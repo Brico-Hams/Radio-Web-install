@@ -285,6 +285,46 @@ Calibration, reset, région/limites TX, vitesse/stop bits/timeout CAT et ports U
 Ce qui n'a pas de source apparaît comme « pendiente de fuente » en lecture seule ; les radios à codeplug
 seul renvoient à l'éditeur de bureau. N'émettez jamais sans charge ou antenne adaptée.
 
+### Écriture de tous les menus et déverrouillages par le titulaire
+
+Tous les menus pris en charge peuvent être écrits. Si le manuel donne une plage, elle est vérifiée ;
+sinon la valeur doit avoir la même forme que celle de la radio (même longueur, chiffres là où il y
+avait des chiffres, sans `;` ni `\`). Toute écriture sans plage est marquée « non vérifiée sur cette
+radio » : sauvegarde, écriture, relecture et restauration en cas d'écart. Sur Elecraft
+(K3/K3S/KX3/KX2) la radio ne vérifie pas la plage de `MP` : l'agent n'admet que 000-255 et n'écrit
+jamais si le menu est ouvert sur la radio.
+
+Les réglages à risque restent fermés, par groupe : `tx-region` (limites et bandes TX), `tx-safety`
+(TOT, PTT, linéaire, transverter, tonalités de test), `link-serial` (vitesse et ports CAT/USB/IP),
+`auto-off` (extinction automatique), `calibration-reset` (étalonnage, reset, options), `power`
+(puissance) et `keying` (manipulation, VOX, break-in, coupleur). Seul le titulaire de la station les
+ouvre, en éditant son `remote-agent.json` local, par exemple `"menuUnlocks": ["link-serial"]` ; aucune
+API ne le modifie. Un groupe déverrouillé est traité comme TX : il exige l'autorisation d'émission et
+l'écriture garde sauvegarde et restauration. Les limites TX de l'agent (plages, inhibition, TX-52,
+urgence) ne changent pas avec `menuUnlocks`.
+
+Les Icom IC-7100, IC-7300MK2, IC-7410, IC-7600, IC-7610, IC-7700, IC-7760, IC-7850/7851, IC-905, IC-9100,
+IC-9700 et IC-R8600 ont une carte de menu `1A 05` dans `data/icom-civ-menus/`, tirée de la table des
+commandes CI-V de chaque manuel (`scripts/build-icom-civ-menus.cjs` ; les manuels restent en local). Les
+lignes à valeur de plusieurs champs restent en lecture seule. Elles sont verrouillées par les mêmes groupes
+et en plus : retard TX (protège l'amplificateur), CI-V/transceive/écho (`link-serial`), émission
+automatique GPS/données DV et envoi de mémoires (`keying`), et tout réglage avec une option « TX Limit »
+(`tx-region`). L'IC-7200 n'a pas de table.
+
+**Gestionnaire CI-V (USB).** Pour écrire ces menus, l'agent v2 place un gestionnaire CI-V devant Hamlib : il
+ouvre le port COM (DTR et RTS bas sauf `dtr_state`/`rts_state=ON`) et Hamlib passe par
+`rigctld -r 127.0.0.1:<port>`. Une seule file, une commande à la fois ; la fin de TX passe devant tout, et
+un début de TX de Hamlib attend au plus 1 s la fin d'une écriture de menu (sinon l'écriture est abandonnée
+sans restauration à l'aveugle et journalisée). Avant d'écrire, la radio doit répondre à `1C 00` qu'elle est
+en RX ; la valeur est relue puis restaurée si elle diffère. Seules les trames `1A 05` de la carte partent.
+Utilisé pour les Icom en USB avec carte, PTT par CAT (pas `ptt_type=RTS/DTR`) et le module `serialport`
+installé ; sinon le démarrage ne change pas, les menus restent en lecture seule et le journal donne la raison
+(`ptt-line`, `no-serialport`, `no-map`...). `civaddr=0x..` dans `setConf` change l'adresse CI-V. Ce que
+fait Hamlib (fréquence, mode, PTT) compte comme validé ; les écritures `1A 05` restent « non vérifiées sur
+radio réelle » jusqu'à un essai en présence du titulaire :
+`RADICODEX_HIL_ICOM=COMn RADICODEX_HIL_ICOM_RADIO=icom-ic-7610 node --test tests/icom-civ-hil.test.cjs`
+(lit 3 réglages, en change un puis le remet ; n'émet jamais). Les installeurs incluent `serialport` (Windows, macOS et Linux ; il n'existe pas pour FreeBSD, où Hamlib ouvre toujours le port).
+
 L'agent Python (`remote-station/bricoham_station_agent/menu_settings.py`) expose le même modèle pour le
 FTX-1 via `POST /api/v1/radio-settings` (`menu_list`, `menu_read`, `menu_write`) ; l'écriture exige
 `menu_write_enabled: true` dans `--radio-settings-config` (désactivé par défaut) et le panneau React l'affiche.
@@ -305,7 +345,7 @@ L'agent Node (`remote-agent.cjs` + `remote-ops.cjs`) ajoute des invités avec le
 et des permissions par radio (bandes et puissance maximale appliquées dans l'agent), un journal TX avec
 export CSV, l'extinction à distance uniquement là où elle est sourcée (FTX-1 `PS0`, avec confirmation),
 l'écoute publique optionnelle (désactivée par défaut), des notifications de mise à jour signées
-(sans installation sans consentement) et une PWA installable. Ne jamais émettre sans charge ou antenne adaptée.
+(sans installation sans consentement) et une PWA installable. Ne jamais émettre sans charge ou antenne adaptée.
 
 ## Langues sans interrompre les contrôles actifs
 
@@ -327,6 +367,111 @@ Wheel réinstallé hors de l'arborescence source et APK dédié recompilé avec 
 et signature debug v2 vérifiés. Le même bundle apparaît dans wheel/APK/Android/iOS
 et SHA256SUMS coïncide avec les quatre paquets. ZIPAPP et l'APK RadiCodex ne changent pas.
 Aucune acceptation physique/mobile ni compilation/signature iOS n'est attribuée.
+
+## SDRangel dans la station
+
+Branche le récepteur SDR sur l'ordinateur de la station, connecte-toi au panneau avec le PIN et ouvre **Réglages → SDRangel : récepteur et spectre**. Choisis la radio et appuie sur **Installer et activer SDRangel**. Il reconnaît RTL-SDR, HackRF, Airspy et Airspy HF+. Un SDRplay nécessite d'abord l'API de sdrplay.com.
+
+| Système | Ce que fait l'agent | Fenêtre |
+|---|---|---|
+| Windows | Télécharge la version officielle 8.4.0 (424 Mo), vérifie son empreinte SHA-256, l'installe et ajoute le pilote WinUSB du récepteur | Oui |
+| Ubuntu 22.04, 24.04 et 26.04 avec bureau (PC) ; Ubuntu 26.04 (ARM 64 bits) | Télécharge le paquet officiel 8.4.0, vérifie son empreinte, l'installe et donne accès au récepteur | Oui |
+| Debian testing, Kali et autres avec `sdrangel` dans leur dépôt | Installe le paquet du système et donne accès au récepteur | Non |
+| macOS 15 ou ultérieur avec processeur Apple | Télécharge l'application officielle 8.4.0 (542 Mo), vérifie son empreinte et la copie dans les applications de ton utilisateur. Aucun pilote n'est nécessaire | Oui |
+| Autres Linux, Raspberry Pi OS stable, FreeBSD et Mac Intel | N'installe rien. Installe SDRangel toi-même et appuie sur le bouton : l'agent l'ouvre et le configure | Selon le paquet |
+
+Windows et Linux demandent une fois l'autorisation d'administrateur sur l'écran de l'ordinateur. Un Linux sans écran ne peut pas l'afficher : installe `sdrangel` depuis son terminal, puis appuie sur le bouton. Le paquet `radicodex-station` donne déjà accès aux récepteurs ; débranche le récepteur et rebranche-le après l'installation.
+
+Ensuite, SDRangel s'ouvre et se ferme avec la station. L'agent ouvre le récepteur, suit la fréquence de la radio et affiche le spectre dans la console des opérateurs. L'API et le spectre de SDRangel n'écoutent que sur `127.0.0.1`.
+
+SDRangel et FoxSDR ne peuvent pas utiliser le même récepteur en même temps. L'agent n'ouvre que des récepteurs : ce que tu émets depuis la fenêtre de SDRangel échappe aux limites de la station. Ne connecte pas le récepteur sans protection à l'antenne d'émission.
+
+### Le récepteur comme une radio de plus
+
+Dans **Radios**, appuie sur **Ajouter le récepteur SDR**, redémarre l'agent et donne l'autorisation aux opérateurs dans **Opérateurs**. Choisis ensuite `rtl-sdr` dans **Réglages → SDRangel** et active-le ; si SDRangel était déjà activé pour une autre radio, désactive-le d'abord. Les opérateurs changent la fréquence et le mode (LSB, USB, CW, AM, FM et FM de radiodiffusion) et écoutent le récepteur depuis la console. Il ne fait que recevoir : l'agent refuse toute tentative d'émission avec lui.
+
+SDRangel a besoin d'une sortie audio sur l'ordinateur. L'agent ne choisit jamais la carte son d'une radio, pour que ce son ne parte pas à l'antenne, ni aucune carte USB, car elle pourrait appartenir à une radio ; s'il n'y en a pas d'autre, le récepteur fonctionne sans son. Pour ne pas l'entendre sur l'ordinateur, baisse SDRangel dans le mélangeur de volume.
+
+## Accès à FoxSDR
+
+### FoxSDR géré par l'agent RadiCodex
+
+Sous Windows, connecte-toi au panneau avec le PIN, ouvre **Réglages → FoxSDR**, choisis la radio, accepte la licence et appuie sur **Installer et activer FoxSDR**. L'agent télécharge la version officielle, vérifie son empreinte SHA-256, l'installe pour ton utilisateur, active sa page web uniquement sur `127.0.0.1` et la démarre. Ensuite, FoxSDR s'ouvre et se ferme avec la station. FoxSDR est gratuit uniquement pour un usage non commercial et nécessite un récepteur SDR, connecté au PC ou par le réseau.
+
+Sous Linux, ou si tu préfères le faire à la main, installe l'exécutable officiel de FoxSDR et ouvre FoxSDR une fois avec le compte de l'agent. Dans **EXTEND → Web access**, active HTTP sur `127.0.0.1` et choisis son port. Ferme FoxSDR et enregistre l'exécutable depuis le dossier de RadiCodex :
+
+```sh
+node remote-foxsdr.cjs "<directorio-configuración-agente>" "<ruta-ejecutable-foxsdr>" 8080 "<id-radio>"
+```
+
+Remplace le port par celui sélectionné dans FoxSDR. L'installateur d'intégration enregistre `foxsdr-service.json` dans la configuration de l'agent. Au prochain démarrage, l'agent central lance FoxSDR si la radio appartient à la station et arrête son processus à la fermeture. La console web du réseau local et Desktop interrogent le récepteur dans **Réglages → FoxSDR** via leur session RadiCodex. Le panneau actuel affiche l'état, la fréquence, le mode et le signal.
+
+Ce mode exige une session graphique pour l'exécutable de FoxSDR. Sous Windows, lance l'agent depuis la session de l'utilisateur. Sous Linux, la session qui exécute l'agent doit avoir accès au serveur graphique et au SDR. Le module enregistre un exécutable installé séparément. [Distributions officielles de FoxSDR](https://github.com/wonderingStars/foxsdr/releases).
+
+### Héberger l'agent RadiCodex dans FoxSDR
+
+Le [module natif RadiCodex](../../../integrations/foxsdr/README.md) se charge dans FoxSDR et ajoute son propre panneau. L'agent central est démarré et arrêté depuis FoxSDR. L'agent conserve son processus Node séparé, relié au module par un tube de contrôle qui demande l'arrêt lorsque FoxSDR le décharge.
+
+### Panneau natif de réception
+
+1. Sur l'ordinateur de l'agent central multi-opérateur, lance FoxSDR et active **EXTEND → Web access** sur `127.0.0.1`. Utilise un port dédié.
+2. Définis `RADICODEX_FOXSDR_PORT` avec ce port et `RADICODEX_FOXSDR_RADIO` avec l'identifiant de la radio qui doit autoriser la lecture. Redémarre l'agent avec ces variables dans son environnement.
+3. Dans Desktop ou dans le client web de l'agent sur le réseau local, appaire la station et ouvre cette radio. Dans **Réglages → FoxSDR → Interroger FoxSDR**, l'état, la fréquence, le mode et le niveau s'affichent. L'agent interroge le point d'accès local et le client conserve le transport authentifié de RadiCodex. L'autorisation d'écoute est requise pour la radio assignée.
+
+Le panneau utilise le contrat `GET /api/status` de FoxSDR et affiche la télémétrie de réception. L'audio, le spectre, l'accord et le packaging de l'exécutable FoxSDR restent hors de cette implémentation. [Code source du point d'accès](https://github.com/wonderingStars/foxsdr/blob/f605895b3175f90659a42c088c0642efa15e253b/src/net/web_server.cpp).
+
+Dans FoxSDR, active **EXTEND → Web access** et copie l'URL affichée. Colle-la dans **FoxSDR** dans le panneau de l'agent ou du client de bureau. Les deux acceptent HTTP pour un service en loopback sur le PC où la page est ouverte, ou HTTPS pour accéder depuis un autre ordinateur. FoxSDR conserve sa propre session et présente ses commandes, son audio et son spectre dans un autre onglet. [Manuel de FoxSDR](https://github.com/wonderingStars/foxsdr/blob/main/docs/MANUAL.md).
+
+Dans OpenWebRX+, configure `foxsdrUrl` dans le plugin RadiCodex pour afficher le même accès HTTPS. OpenWebRX+ conserve sa propre source SDR. Partager l'I/Q, synchroniser l'accord et appliquer les autorisations RadiCodex aux actions internes de FoxSDR exigent une intégration supplémentaire.
+
+### Exigences pour intégrer FoxSDR
+
+L'interface web de FoxSDR publie `X-Frame-Options: DENY` et `frame-ancestors 'none'` dans son document principal. Ces en-têtes empêchent de monter l'interface d'origine dans un panneau de l'agent, du bureau ou d'OpenWebRX+. FoxSDR utilise en outre un cookie de session `SameSite=Strict` ; un panneau hébergé sur un autre site doit donc vérifier la connexion en plus du chargement du document. [Serveur web de FoxSDR, révision consultée](https://github.com/wonderingStars/foxsdr/blob/f605895b3175f90659a42c088c0642efa15e253b/src/net/web_server.cpp).
+
+| Composant | Conception de l'intégration embarquée |
+| --- | --- |
+| Agent RadiCodex | Exécuter FoxSDR sur l'ordinateur qui possède le SDR. Servir son interface sur une origine HTTPS dédiée. Pour l'intégrer, utiliser une compilation de FoxSDR avec une liste explicite d'origines parentes et n'autoriser que cette origine dans le `frame-src` de l'agent. |
+| RadiCodex Desktop | Utiliser une vue native isolée, avec FoxSDR comme document principal de cette vue et sa propre session. Le client actuel sert son interface dans le navigateur local ; cette option exige donc un conteneur de bureau. Il peut aussi consommer le FoxSDR hébergé par l'agent depuis macOS. L'amont documente des compilations de FoxSDR pour Windows et Linux. |
+| OpenWebRX+ | Monter un module du récepteur qui charge le panneau de FoxSDR lorsque les deux services sont sur le même site HTTPS, avec des origines distinctes, et que FoxSDR autorise expressément l'origine d'OpenWebRX+. Tester l'accès avec le cookie réel. Le module d'interface et la source I/Q d'OpenWebRX+ sont des composants distincts. |
+
+Pour accepter le panneau intégré, il faut tester la connexion et la déconnexion dans le panneau, l'audio après interaction de l'utilisateur, les autorisations d'accord, la reconnexion et le blocage lorsque le panneau est chargé depuis une origine étrangère. Pour le bureau, il faut vérifier ces parcours avec l'application packagée sous Windows, Linux et macOS. [Compilation de FoxSDR](https://github.com/wonderingStars/foxsdr/blob/main/docs/BUILDING.md).
+
+Pour Hermes‑Lite 2 avec carte N2ADR, le [guide du coupleur LDG AT-1000 Pro II](../../../remote-station/docs/hardware/network-radio-protocols.md#acoplador-ldg-at-1000-pro-ii-con-hl2-io-board) décrit le câblage, le pont Thetis proposé et la validation de l'accord à distance.
+
+## (tr)uSDX : audio par le même câble USB
+
+La (tr)uSDX n'a pas de carte son, mais depuis le firmware 2.00t elle peut envoyer et recevoir l'audio par son port CAT. **Testé avec une vraie (tr)uSDX et une charge fictive : contrôle, son reçu, une tonalité de 12,6 secondes et l'arrêt. Restent à tester un vrai signal avec antenne, la voix et un FT8 décodé par une autre station.**
+
+1. Dans le panneau, ajoutez la radio « DL2MAN (tr)uSDX » en USB, à 115200 bauds.
+2. Dans « Entrée audio RX de l’agent » apparaît `cat:usb`. Laissez-le : il sert à la réception et à l'émission.
+3. Enregistrez et redémarrez l'agent. ffmpeg est nécessaire, comme avec toute autre radio.
+
+- **Un seul propriétaire du port.** L'agent ouvre le port COM avec DTR et RTS bas, et Hamlib passe par lui. N'ouvrez pas un autre programme sur ce port en même temps.
+- **Haut-parleur.** Tant que quelqu'un écoute par la station, le haut-parleur de la radio est muet. Il revient ensuite.
+- **Modes.** La voix, FT8 et FT4 sortent avec la radio en USB ou LSB ; elle n'a pas de mode DATA. La qualité est de 8 bits.
+- **Fin d'émission.** L'agent répète l'ordre de réception jusqu'à ce que le son de la radio revienne, car elle ne l'envoie qu'en réception, même si le câble est débranché puis rebranché. **Si le câble se détache pendant l'émission, la radio peut continuer à émettre : éteignez-la.** Son CAT ne documente aucune limite de temps.
+- **Pas de mesure de ROS.** La radio ne la donne pas par CAT : l'agent ne peut donc pas couper en cas de ROS élevé. Testez avec une charge fictive ou une antenne déjà accordée.
+- **S'il n'y a pas d'audio**, regardez le journal : `no-serialport` (le module `serialport` manque), `baud` (la vitesse n'est pas 115200) ou `ptt-line` (le PTT est sur RTS ou DTR).
+
+Les idées de cette section viennent de [truSDX-Linux](https://github.com/miltonics/truSDX-Linux) (MIT, SQ3SWF, PE1NNZ et contributeurs) et de la [documentation de DL2MAN](https://dl2man.de/5-trusdx-details/).
+
+## QMX et QMX+ : panneau propre, tonalités et CW
+
+Une partie de ce code vient de [QMX Manager](https://qmx-manager.com/) (netVD, HB9HPG, GPL-3.0). La lecture est vérifiée sur un vrai QMX avec le firmware 1_04_010 (fréquence, mode, S-mètre, écran, horloge et menus) ; **le FT8 et le FT4 ont aussi été émis avec cette radio (jusqu'à 3,7 W sur 14,200 MHz, sur charge fictive) ; la voix et la CW ne sont testées qu'avec une radio simulée**.
+
+- **Mode et mesures.** L'agent lit sur la radio elle-même le mode, le S-mètre, la puissance, le ROS, le volume et le gain RF, car Hamlib ne les donne pas pour cette radio. La protection ROS fonctionne désormais avec le QMX.
+- **Panneau du QMX** (onglet Radio) : l'écran de la radio, la CW qu'elle décode, l'atténuation de l'AGC, la protection ROS, le RIT, la position GPS et l'horloge. « Appliquer le RIT » et « Mettre l'horloge à l'heure UTC » demandent le contrôle. La protection ROS est seulement affichée : elle s'enlève sur la radio, après vérification de l'antenne.
+- **CW.** Le texte passe par le manipulateur de la radio (`KS` et `KY`), radio en CW. Cela marche avec le réglage « KY TS480 » activé ou non : l'agent le détecte et utilise le bon format. La CW à distance est désactivée par défaut : dans **Transmisión**, cochez **Permitir CW remota** (Autoriser la CW à distance) et cliquez sur **Activar TX**.
+- **FT8 et WSPR sans câble audio.** En mode DATA, le QMX produit les tonalités par CAT. Le FT4 a besoin d'une sortie audio, car ses tonalités sont trop courtes ; la carte son du QMX ne doit pas être coupée et doit être à 100 % sur le PC, car sous 80 % la radio ne donne aucune puissance (un « E » clignote à l'écran). Le preflight passe lui-même en CW ou en DATA pour chaque essai et revient au mode précédent à la fin. Le QMX n'indique pas la puissance réglée, la station compte donc la puissance nominale : la limite du preflight et celle de l'opérateur doivent être égales ou supérieures.
+- **Coupure de sécurité.** En émission, l'agent active le délai CAT de la radio : si le PC ou l'USB ne répond plus, le QMX repasse seul en réception après 5 secondes. Il faut le firmware 1_02_006 ou plus récent.
+- **Voix par USB.** Dans le menu de la radio, **SSB → Input** doit être sur **Auto** ou **USB**. Avec « Ext. mic », la radio émet le micro et ignore le son du PC.
+- **Blocage ROS.** Si le QMX mesure un ROS supérieur à sa limite, il se bloque et ne donne plus de puissance. Tant que cela dure, la station n'émet pas et l'indique. Vérifie l'antenne ou la charge et lève le blocage sur la radio : éteins-la et rallume-la, ou entre dans son menu puis sors-en.
+
+Avec toutes les radios :
+
+- **WSPR** (onglet Numériques) : saisissez indicatif, locator de 4 caractères et puissance en dBm, par exemple `EA5XXX IM98 37`. Chaque appui émet une seule fois, environ 110 secondes d'affilée. Il n'y a pas de balise automatique. La validation FT8 du preflight s'applique.
+- **Décodeur CW** (onglet CW) : lit dans le navigateur la CW de l'audio reçu.
+- **Copie des réglages** (onglet Radio) : enregistre dans un fichier les réglages modifiables et les restaure ensuite. Avant d'écrire, elle montre les changements et demande confirmation. La puissance et les réglages de mots de passe ou de Wi-Fi ne sont pas inclus.
 
 <!-- remote-parity:start -->
 ## Parité des fonctions distantes par radio
@@ -370,7 +515,9 @@ La matrice `data/remote-feature-parity.json` liste chaque radio du catalogue dis
 | Kenwood TS-590SG | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ |
 | Kenwood TS-890S | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | Kenwood TS-990S | usb | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ |
-| Kenwood TH-D75 | usb | ◐ | ✖ | ◐ | ✖ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
+| Kenwood TH-D7A / TH-D7E (D7G variants unverified) | usb | ◐ | ◐ | – | ◐ | – | – | ✔ | – | ✔ | ✔ | – | ◐ |
+| Kenwood TH-D74A / TH-D74E | usb | ◐ | ◐ | – | ◐ | – | – | ✔ | – | ✔ | ✔ | – | ◐ |
+| Kenwood TH-D75 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | Yaesu FT-710 | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ |
 | Yaesu FT-991A | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ |
 | Yaesu FTDX10 | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ |
@@ -387,22 +534,25 @@ La matrice `data/remote-feature-parity.json` liste chaque radio du catalogue dis
 | Yaesu FTDX5000 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | Yaesu FTDX9000 | usb | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | Yaesu FTX-1 | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
-| Yaesu FT-817 / FT-817ND | usb | ◐ | ◐ | ◐ | ✖ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
-| Yaesu FT-818ND | usb | ◐ | ◐ | ◐ | ✖ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
-| Yaesu FT-857 / FT-857D | usb | ◐ | ◐ | ◐ | ✖ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
-| Yaesu FT-897 / FT-897D | usb | ◐ | ◐ | ◐ | ✖ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
+| Yaesu FT-817 / FT-817ND | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FT-818ND | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FT-857 / FT-857D | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FT-897 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Yaesu FT-897D | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | Elecraft K3S | usb | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Elecraft KX3 | usb | ◐ | ✔ | ◐ | ✔ | ◐ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Elecraft KX2 | usb | ◐ | ✔ | ◐ | ✔ | ◐ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | Elecraft K4 | usb/lan/wifi | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | QRP Labs QMX / QMX+ | usb | ✔ | ◐ | ✔ | ◐ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | QRP Labs QCX / QDX | usb | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ | ✔ | ✔ | ✔ | ✔ | ◐ | ✔ |
 | DL2MAN (tr)uSDX | usb | ✔ | ◐ | ✔ | ◐ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | Hermes Lite 2 Hermes Lite 2 | lan | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
-| Xiegu G90 / G90S | usb | ◐ | ◐ | ✖ | ◐ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
-| Xiegu X6100 | usb | ◐ | ◐ | ✖ | ◐ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
+| Xiegu G90 / G90S | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Xiegu X6100 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
 | Xiegu X6200 | usb | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
-| Xiegu X5105 | usb | ◐ | ◐ | ✖ | ◐ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
-| Xiegu G106 / G106C | usb | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
-| Quansheng UV-K5 / UV-K1 (BricoHams Satellite, F4HWN) | usb | ◐ | ✖ | ◐ | ✖ | ✖ | ✖ | ✔ | ✖ | ✔ | ✔ | ✖ | ✖ |
+| Xiegu X5105 | usb | ◐ | ◐ | ◐ | ✔ | ◐ | ◐ | ✔ | ✔ | ✔ | ✔ | ◐ | ◐ |
+| Xiegu G106 / G106C | usb | ◐ | ✖ | – | ✖ | – | – | ✔ | – | ✔ | ✔ | – | ✖ |
+| Quansheng UV-K5 / UV-K1 (BricoHams Satellite, F4HWN) | usb | ◐ | ✖ | – | ✖ | – | – | ✔ | – | ✔ | ✔ | – | ✖ |
 | `android-opengd77` | Android | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✔ | ✖ | ✖ |
 | `android-rt950` | Android | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✔ | ✖ | ✖ |
 | `android-rt950-ferrite` | Android | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✔ | ✖ | ✖ |
@@ -552,9 +702,7 @@ Les gardes logicielles ne remplacent pas des verrouillages physiques. Vérifiez 
 ## Mode multi-opérateur v2 (phase 1, réception seule)
 
 Le mode v2 permet à plusieurs opérateurs, chacun avec ses propres clients (navigateur, ordinateur ou Android), d’écouter
-une ou plusieurs stations. **En phase 1, la TX est toujours coupée**, même si des permissions de TX sont données ou si
-une option est activée : l’agent la refuse
-(« TX no disponible en este modo. »). Les arrêts (PTT, rotor, accessoires) sont
+une ou plusieurs stations. **La TX est coupée par défaut** : elle ne fonctionne que si le titulaire de la station l’a activée sur cette radio et a donné à l’opérateur l’autorisation d’émettre ; sinon l’agent la refuse (« TX no disponible en este modo. »). Les arrêts (PTT, rotor, accessoires) sont
 toujours acceptés depuis n’importe quelle session valide.
 
 - **Activation.** Elle se fait sur le PC de la station, dans la page d’administration locale, avec un PIN
@@ -578,3 +726,278 @@ toujours acceptés depuis n’importe quelle session valide.
 - **Avertissement.** L’agent n’accepte que les connexions du sous-réseau du LAN choisi, mais **il ne détecte pas les
   redirections depuis un autre appareil de ce LAN** (par exemple un routeur ou un PC qui redirige des ports depuis
   Internet). N’exposez pas le port de l’agent hors du LAN.
+
+## Mode multiopérateur v2 : plusieurs équipements (phase 2a, la TX ne peut toujours pas être activée)
+
+> Remarque : cette section décrit la phase 2a. La TX peut désormais être activée par équipement depuis le panneau ; voir « Émission à distance (v2) ».
+
+Depuis la phase 2a, une station v2 peut avoir **plusieurs équipements** et le PC peut servir **plusieurs stations**. Un processus central gère les clients et chaque équipement fonctionne dans son propre processus interne, avec son propre `rigctld` sur un port libre de `127.0.0.1`. **La TX ne peut toujours pas être activée :** le central la refuse toujours en usage normal, même si l’opérateur est autorisé à émettre. Les arrêts (PTT, CW, rotor, accessoires) sont toujours acceptés.
+
+- **Équipements.** Ils se déclarent dans `remote-station.json` avec `radios: [{ id, model, path, baud, setConf }]`. Sans cette liste, on utilise la radio configurée avec l’id `main`. Les Icom par LAN fonctionnent via un `rigctld` externe (par exemple, celui de wfview) à l’adresse `netAddress` : la station s’y connecte et ne le démarre ni ne le ferme. **FlexRadio (SmartSDR) n’est pas pris en charge en mode multiopérateur.**
+- **États de chaque équipement.** `unknown` au démarrage, `rx` seulement après confirmation de la réception avec deux lectures fraîches du PTT, `rx-only` si le PTT ne peut pas être lu de façon fiable, `tx`, `offline` si son processus ou son `rigctld` ne répond pas, et `blocked` si un arrêt n’a pas pu être confirmé. Un équipement `blocked` ne peut être débloqué que par l’administrateur, et seulement après confirmation de la réception.
+- **Contrôle.** Chaque équipement n’a qu’un seul opérateur au plus avec le contrôle, et chaque client ne contrôle qu’un seul équipement au plus. Le contrôle est conservé tant que le client reste connecté, même s’il écoute seulement ; sans aucune connexion pendant 30 s, il est retiré. Lorsqu’on le relâche, la réception est d’abord confirmée.
+- **Groupes de ressources.** Les équipements qui partagent antenne, amplificateur, accordeur, alimentation ou autre ressource forment un groupe, et dans un groupe, deux ne transmettent jamais en même temps. Si l’on ne sait pas ce qu’un équipement partage, il va dans le groupe commun. Seul l’administrateur peut déclarer un équipement isolé. Un équipement `offline`, `unknown`, `rx-only` ou `blocked` bloque la TX de tout son groupe.
+- **Utilisation en personne.** Si quelqu’un transmet depuis la radio elle-même, le système **ne coupe jamais** : la TX distante de tout son groupe est bloquée, toute TX distante sur un autre équipement du groupe est arrêtée et, à la fin, le groupe attend que chaque équipement confirme la réception. Les protections de l’équipement (ROE élevée, `rigctld` bloqué) coupent toujours.
+- **Ce que fait l’administrateur** (page locale, seulement sur le PC de la station, avec le PIN) : retirer le contrôle d’un équipement (en relâchant d’abord le PTT), débloquer un équipement après confirmation de la réception, marquer ou démarrer un équipement comme « physiquement déconnecté » (en mémoire seulement) et fixer les ressources de chaque équipement. Rien de tout cela n’active la TX.
+- **Premier PIN.** Pour le créer, il faut un code à usage unique qui apparaît dans la console du PC et dans le fichier `admin-setup-code.txt` du dossier de configuration (seul votre utilisateur peut le lire). Cinq codes incorrects l’invalident et un autre est généré.
+- **Audio.** Chaque client ne reçoit qu’un seul audio à la fois, de l’équipement qu’il choisit et seulement s’il a l’autorisation d’écoute.
+- **Clients.** Depuis le poste de travail, ouvrez **Radios** dans la station associée et choisissez l’une des radios attribuées.
+  Cette sélection a été vérifiée avec le client de bureau émulé. Android nécessite sa propre vérification.
+- **Attribution.** Dans **Administration → Opérateurs**, choisissez par station et par radio entre **Aucun accès**,
+  **Écoute** et **Contrôle RX**, puis enregistrez. L’administrateur local gère les rôles avec son PIN. Chaque opérateur
+  applique la même politique sur tous ses clients. Les radios ajoutées exigent une attribution explicite. Les permissions
+  existantes sont conservées. L’agent filtre les radios avant de les afficher et vérifie le rôle avant d’exécuter des
+  commandes CAT.
+  Consultez la [matrice QA et l’état des demandes](../../QA-RADICODEX-2026-12-09.md).
+
+### Pont CAT pour G106 et Quansheng
+
+Pour le G106 et les UV-K5/UV-K1 avec CAT v1/v2, exécutez le pont sur le même ordinateur que l’agent. Installez la dépendance Node avec `npm install --no-save --package-lock=false serialport` si elle manque dans votre copie.
+
+```powershell
+node scripts/native-rigctld.cjs xiegu-g106 COM5 4542
+node scripts/native-rigctld.cjs quansheng-uv-k5 COM6 4543 --usb-cdc
+```
+
+Exécutez chaque commande dans sa propre console si vous voulez utiliser les deux équipements en même temps. Utilisez `--usb-cdc` avec le port USB CDC du Quansheng. Avec un adaptateur série conventionnel, omettez cette option.
+
+Dans Administration → Radios, choisissez l’équipement et sélectionnez **LAN / pont rigctld**. Saisissez `127.0.0.1:4542` pour le G106 ou `127.0.0.1:4543` pour le Quansheng. Enregistrez la configuration et redémarrez l’agent. Le pont prend en charge l’accord en réception, l’interrogation du PTT et, sur le G106, la sélection du mode. Le PTT distant reste désactivé. La variante G106C est en attente de vérification physique.
+
+Le profil QMX/QMX+ interroge l’identifiant du firmware avec la commande CAT de lecture `VN` à la connexion. Si l’équipement répond, l’identifiant apparaît à côté du modèle dans la console. L’interrogation figure dans le [manuel CAT de QRP Labs](https://www.qrp-labs.com/images/qmx/manuals/cat_1_03_000.pdf).
+
+Pour le TH-D75, vérifiez que `rigctl -l` énumère le modèle 2059. Hamlib 4.7.2 ne l’inclut pas. Les compilations de la branche Hamlib-4.7 qui intègrent déjà le pilote l’énumèrent.
+
+### Inventaire CAT de Hamlib
+
+Dans **Administration → Radios**, filtrez par fabricant et par famille et choisissez le modèle. En série, utilisez **Détecter les ports** pour choisir le COM ou saisissez son chemin. Ajustez la vitesse CAT pour qu’elle corresponde à l’équipement. Pour le LAN, indiquez l’IPv4 et le port TCP d’un pont compatible rigctld. L’IP native d’une radio nécessite un pont qui parle son protocole.
+
+Les entrées importées de Hamlib affichent les capacités déclarées par le binaire. Les simulateurs, les appareils avec des transports qui nécessitent un adaptateur supplémentaire et les modèles sans lecture CAT confirmée apparaissent dans l’inventaire avec l’ajout désactivé. L’autorisation de transmission se gère séparément.
+
+L’inventaire distribué est généré avec les commandes suivantes depuis la racine du projet. Remplacez le chemin du binaire selon votre installation. L’audit énumère les modèles et interroge leurs capacités, sans ouvrir le port CAT.
+
+```powershell
+node scripts/audit-wsjtx-radios.cjs 'C:\Program Files\wsjtx\bin\rigctl-wsjtx.exe' > docs/WSJTX-3.0.2-RadiCodex.csv
+node scripts/import-local-hamlib-radios.cjs
+```
+
+### Appairage privé par Tor
+
+Exigence de la station distante. L’agent doit créer et superviser un service onion v3 avec autorisation client X25519 et générer une invitation QR pour cette adresse. Le client Android doit importer l’invitation et se connecter par Tor. L’invitation doit expirer et l’autorisation doit pouvoir être révoquée par client.
+
+Le test de livraison doit être fait depuis un client en dehors du LAN. Le QR Tor ne doit être affiché que lorsque le service onion est prêt. L’invitation LAN actuelle relève d’un flux différent et ne satisfait pas ce test.
+
+### Tours, réservations et guides
+
+La console comprend la carte **Station et tours** (file d’attente et réservations par radio). Guides courts, en espagnol :
+[partager la station](../../MULTIOPERADOR.md), [copies, récupération et renouvellement de la clé](../../RECUPERACION.md),
+[dépannage](../../TROUBLESHOOTING.md), [essais sans RF](../../pruebas/BANCO.md) et [essais avec RF](../../pruebas/RF.md).
+
+## Émission à distance (v2)
+
+Depuis cette version, le titulaire peut activer la TX par équipement sur une station v2, et les opérateurs autorisés peuvent émettre depuis le LAN ou via le relais propre. La TX reste désactivée par défaut et seul le titulaire l'ouvre, depuis le panneau du PC de la station. Les arrêts (PTT, rotor, accessoires) sont toujours acceptés. Les protections logicielles ne remplacent ni une limite de durée ni une coupure physique dans l'équipement lui-même.
+
+### Activer la TX sur un équipement (pas à pas)
+
+1. Sur le PC de la station, ouvrez le panneau d'administration local (`http://127.0.0.1:8789`) et connectez-vous avec votre PIN d'administrateur. La session expire après 10 minutes d'inactivité (elle se renouvelle tant que vous utilisez le panneau) et, au total, après 60 minutes ; il faut ensuite se reconnecter.
+2. Dans **Radios**, choisissez l'équipement et ouvrez l'onglet **Émission**. La page **État** montre en direct la fréquence, le mode, si la radio émet, la puissance, le ROS et qui utilise chaque radio.
+3. Indiquez la **Puissance nominale (W)** (de 1 à 10000). C'est la puissance maximale réelle de l'équipement, pas celle que vous voulez autoriser à chaque opérateur.
+4. Cochez les confirmations qui vous concernent (voir le tableau ci-dessous). Elles ne sont jamais précochées : il faut les cocher à chaque activation.
+5. Cliquez sur **Activar TX** (Activer la TX). La section passe à « TX activée. » et montre qui émet à chaque instant.
+6. Dans **Administration → Opérateurs**, donnez à chaque opérateur la permission d'émettre (voir « Permissions des opérateurs » plus bas).
+
+**Desactivar TX** (Désactiver la TX) l'éteint immédiatement. La TX s'éteint d'elle-même, et doit être reconfirmée, si la configuration de l'équipement change (modèle, port, groupe de ressources ou accessoires), si une sauvegarde est restaurée, si l'équipement est supprimé ou si le relais est modifié ou retiré (cela concerne tous les équipements). Modifier les ressources partagées d'un équipement avec **Guardar recursos** (Enregistrer les ressources) désactive la TX des équipements dont le groupe change. Les réglages de TX sont stockés chiffrés dans le magasin d'accès, jamais dans `remote-agent.json`, et aucune option de fichier ou de ligne de commande ne peut les ouvrir.
+
+### Confirmations et signification de chacune
+
+| Confirmation | Quand elle est obligatoire | Ce que vous déclarez |
+| --- | --- | --- |
+| Limite de durée (TOT) | Toujours | L'équipement a sa propre limite de durée d'émission ou une coupure physique indépendante du PC. Si le PC ou le réseau tombe, l'équipement doit cesser d'émettre seul. |
+| Verrouillage physique (interlock) | Seulement si l'équipement partage une antenne ou un amplificateur avec un autre | Un verrouillage physique empêche deux équipements du groupe d'émettre en même temps. Sans cette confirmation, le panneau refuse d'activer la TX d'un équipement appartenant à un groupe. |
+| Pas d'autres accès à distance | Toujours | Il n'existe pas d'autre accès à distance à ce réseau que le relais de RadiCodex (**« pas d'autres accès à distance »**). Sans cette déclaration, la TX n'est pas activée. |
+
+Chaque confirmation est enregistrée avec sa date et figure dans le journal d'audit. Ce sont vos déclarations : RadiCodex ne peut pas les vérifier.
+
+### Limite de durée (TOT) par équipement
+
+Réglez le TOT dans chaque équipement, dans son menu, ou installez une coupure physique indépendante du PC. C'est la protection qui agit si le PC se bloque. En outre, l'agent de chaque équipement coupe toute émission à 180 s par défaut (`txLimitSeconds`) et relâche le PTT si le contrôle est perdu. Réglez le TOT de l'équipement en dessous de la durée maximale d'émission que vous voulez autoriser.
+
+### Permissions des opérateurs
+
+Dans **Administration → Opérateurs**, par station et équipement :
+
+- Pour émettre, l'opérateur a besoin de la permission d'émettre, des **bandes** autorisées (par exemple `20m, 40m`) et de la **puissance maximale autorisée (W)** (`maxPowerW`). La permission ne peut pas être enregistrée sans puissance maximale.
+- Depuis le LAN, cette permission suffit. Via le relais, il faut aussi **Émettre depuis l'extérieur (relais)** (`transmitRemote`), désactivé par défaut.
+- Si l'opérateur perd la permission ou si le titulaire désactive la TX de l'équipement, la commande TX suivante est rejetée.
+
+### Puissance, voix et modes numériques
+
+- **Puissance.** Sur le FTX-1, la puissance réglée est lue avec la commande CAT `PC` (en tenant compte de l'amplificateur SPA-1) et comparée à la permission de l'opérateur et à la puissance nominale ; elle est aussi consignée dans le journal de TX. **La puissance n'est jamais modifiée à distance.**
+- **Voix.** L'opérateur émet avec le microphone de la console et le PTT. Si le microphone est perdu, ou si aucun audio n'arrive pendant 1 s avec le PTT enfoncé, le PTT est relâché.
+- **FT8 et FT4.** Les tons sont générés à la station, avec sa propre horloge, pas dans le client.
+- Chaque émission est consignée dans le journal des opérations : opérateur, entrée (`lan` ou `relay`), équipement, bande, mode, début et fin. Les coupures (par exemple pour perte d'audio ou de contrôle) sont aussi consignées avec leur motif.
+
+### Déployer son propre relais sur un VPS
+
+Le relais est un petit programme Node (`remote-relay.cjs`) pour les stations derrière CG-NAT ou sans ports ouverts. **Il ne fait que transporter des octets** : il ne termine pas le TLS. Le client et la station réalisent le TLS de la v2 de bout en bout avec l'empreinte épinglée, de sorte que le relais ne voit pas le trafic et ne peut pas usurper la station.
+
+1. Sur un VPS avec Node.js, copiez le projet et enregistrez la station avec l'identifiant de son agent (`agt_…`, la valeur `agent=` d'un lien d'invitation). La commande affiche un secret **une seule fois** ; le relais ne conserve que son hachage :
+
+   ```bash
+   node remote-relay.cjs add-station agt_example
+   node remote-relay.cjs list-stations
+   node remote-relay.cjs remove-station agt_example
+   ```
+
+   Les données sont par défaut dans `~/.radicodex/relay.json` ; changez-le avec `--data relay.json`.
+2. Démarrez le relais derrière TLS. Avec votre propre certificat :
+
+   ```bash
+   node remote-relay.cjs serve --port 8443 --listen 0.0.0.0 --cert fullchain.pem --key privkey.pem
+   ```
+
+   Ou derrière un reverse proxy (Caddy ou nginx) qui termine déjà le TLS pour `relay.example.org` ; dans ce cas le relais n'écoute que sur `127.0.0.1` :
+
+   ```bash
+   node remote-relay.cjs serve --port 8443 --behind-proxy
+   ```
+
+   Exécutez-le comme service (par exemple avec systemd) et n'ouvrez dans le pare-feu que le port du proxy ou du relais.
+3. Dans le panneau du PC, section **Relé** (Relais), saisissez l'adresse (`relay.example.org:443`) et le secret de la station, puis cliquez sur **Guardar relé** (Enregistrer le relais). Le secret est stocké chiffré dans le magasin. Le panneau affiche « Relais connecté. » lorsque la station maintient sa connexion sortante. Enregistrer ou retirer le relais désactive la TX de tous les équipements : réactivez-la.
+
+### Inscription depuis l'extérieur avec le QR
+
+- Avec le relais configuré, le lien d'invitation et le QR incluent `relay=` en plus de l'empreinte et de l'identifiant de l'agent. Ils n'ajoutent aucun secret : le code à usage unique (5 minutes) et l'empreinte continuent de protéger l'inscription.
+- Le client de bureau et Android enregistrent l'adresse du LAN et celle du relais. À la connexion, ils essaient d'abord le LAN pendant 1,5 s puis, s'ils ne voient pas la station, utilisent le relais.
+- Vous pouvez inscrire un client depuis l'extérieur avec ce QR ; l'administrateur confirme sur le PC le numéro à 6 chiffres comme d'habitude.
+- La console Android utilise un pont local, interne à l'application, pour joindre la station via le relais.
+
+### Limite du navigateur
+
+Les navigateurs (la page `remote-client.html` servie par la station) **n'utilisent pas le relais** : ils ne peuvent pas épingler l'empreinte de la station à travers lui. De l'extérieur, seuls le client de bureau et Android peuvent se connecter. Sur le LAN, le navigateur fonctionne comme d'habitude.
+
+### Essais sur banc
+
+Testez la TX uniquement sur **charge fictive**, en présence du titulaire et pendant **2 s au maximum** par essai.
+
+### Dépannage
+
+- **Équipement bloqué.** Si le relâchement du PTT n'a pas pu être confirmé, l'équipement passe à `blocked` et sa TX, ainsi que celle de son groupe, ne fonctionne pas. Vérifiez physiquement qu'il est en réception et cliquez sur **Desbloquear** (Débloquer) dans sa section du panneau.
+- **« La session a expiré ».** La session du panneau expire après 10 minutes d'inactivité et, dans tous les cas, après 60 minutes. Reconnectez-vous avec votre PIN.
+- **« Cet appareil a été retiré par le titulaire de la station » (« equipo retirado »).** Le titulaire a révoqué ce client. Demandez une nouvelle invitation et inscrivez à nouveau l'appareil.
+- **« Aucun relais configuré » ou « Relais configuré, sans connexion ».** Vérifiez que le relais fonctionne, l'adresse, le secret et que l'identifiant de la station est enregistré avec `add-station`.
+- **Je ne peux pas émettre depuis l'extérieur.** Vérifiez que l'opérateur a **Émettre depuis l'extérieur (relais)**, des bandes et une puissance maximale, et que la TX de l'équipement est toujours activée après toute modification.
+
+## Stabilité de l’audio vocal
+
+La console applique des fondus de 2 ms à la reprise de la lecture ou après suppression de l’audio en retard. Elle limite la file de l’encodeur du microphone et cesse d’ajouter des paquets au WebSocket si l’envoi est saturé. Le décodeur numérique reçoit le PCM avant les fondus.
+
+Opus sur WebSocket est le transport disponible. L’intégration de Mumble reste à faire. Pour comparer les transports, utilise la même radio, la même entrée USB et le même gain. Relève les coupures, l’audio écarté et la latence sur le réseau local et via Tor.
+
+## Console web intégrée
+
+Dans **Stations distantes enregistrées**, appuie sur **Radios** et sélectionne une radio pour ouvrir la console intégrée. Le portail utilise la même page de contrôle que le client de bureau. Les commandes visibles dépendent de la radio, de ses capacités et de tes autorisations. Tu peux aussi ouvrir la console dans un autre onglet. Ce parcours utilise le serveur local de RadiCodex et l'appairage existant.
+
+Le panneau de l'agent intègre ce portail dans **Client web → Afficher le client web**. Le portail est servi depuis le même port local que le panneau et possède son propre registre de stations dans le répertoire de configuration de l'agent. Colle une invitation dans **Ajouter une station**, confirme le numéro dans **Invitations** et sélectionne une radio. Le client ouvre une session d'opérateur et vérifie le certificat HTTPS de l'agent distant grâce à l'empreinte enregistrée dans le lien.
+
+En mode multi-opérateur, les champs **CW → F1–F8** enregistrent des modèles personnels. La console récupère les mêmes modèles depuis les radios et appareils associés à cet opérateur. Chaque modification enregistre une seule position. L'agent utilise l'indicatif de l'opérateur pour `{MYCALL}`. Ces routes modifient du texte et l'envoi du CW reste soumis aux fonctions et aux autorisations de la radio.
+
+## Publier la station en HTTPS sur le réseau local
+
+1. Configure la station pour le réseau local et active le mode multi-opérateur.
+2. Depuis l'ordinateur de l'agent, ouvre le panneau d'administration et choisis **Réseau et accès → Publication HTTPS → Publier sur le réseau local**. Si la station est déjà active, le panneau affiche son URL et l'empreinte SHA-256 de sa clé.
+3. Appuie sur **Vérifier la connexion HTTPS**. Le panneau ouvre une connexion vers l'agent, contrôle l'empreinte et affiche la version TLS et la date d'expiration du certificat servi.
+4. Crée une invitation dans **Invitations**. L'opérateur colle le lien dans **Stations distantes enregistrées → Ajouter une station**, ou importe le QR sur Android. Confirme son numéro d'inscription depuis **Invitations**.
+
+L'URL correspond à l'interface du réseau local configurée. Le panneau d'administration reste sur l'ordinateur de l'agent. Le certificat auto-signé est vérifié grâce à l'empreinte incluse dans le lien d'appairage. La vérification du panneau s'effectue depuis l'ordinateur de l'agent et la connectivité depuis un autre ordinateur se vérifie en y terminant l'inscription.
+
+## Accès depuis le navigateur
+
+Un opérateur peut s'inscrire et se connecter à la station v2 depuis un navigateur, sans l'application.
+
+1. Ouvrez `https://<estación>:8788/` dans le navigateur. Sur le réseau local, acceptez l'avertissement du certificat autosigné.
+2. Collez le lien d'invitation que l'administrateur vous a donné.
+3. Saisissez un nom pour l'appareil et appuyez sur **S’inscrire**.
+4. Comparez avec l'administrateur le nombre à 6 chiffres **et** l'empreinte de la station affichée par la page. Les deux doivent correspondre.
+5. Attendez que l'administrateur confirme l'inscription.
+
+Lors des visites suivantes, le navigateur se connecte seul. **Oublier ce navigateur** supprime la clé enregistrée et impose une nouvelle inscription. L'administrateur révoque un navigateur comme n'importe quel autre client.
+
+En dehors de chez vous, publiez la station avec un vrai certificat. Un navigateur ne peut pas épingler le certificat comme le fait l'application ; n'acceptez donc l'avertissement que sur un réseau de confiance.
+
+## Preflight de chaque radio (titulaire présent)
+
+Avant de proposer une radio à distance, son titulaire la teste entièrement depuis le panneau local (`http://127.0.0.1:8789`), dans **Radios**, onglet **Test complet** de chaque radio. Le test passe par le même chemin que les opérateurs distants (permission, bande, puissance, PTT et confirmation de RX) : il valide donc ce qui servira ensuite.
+
+1. Active d'abord la TX de la radio (section **Émission**).
+2. Branche une charge fictive ou une antenne adaptée et règle la puissance **sur la radio elle-même** : le preflight lit seulement la puissance, il ne la change jamais.
+3. Indique la fréquence (dans une bande), la limite de puissance du test (W), le ROS maximal (1,5 à 3 ; 2 par défaut) et les modes. FT8 et FT4 émettent « DE &lt;indicatif&gt; » et demandent donc ton indicatif.
+4. Coche « Je suis devant la station » et la déclaration de la charge. Elles ne sont jamais pré-cochées et se décochent après chaque test.
+5. Appuie sur **Lancer le preflight**. Dans l'ordre, il vérifie : identification, fréquence et mode de RX, audio de RX, lecture réelle de jusqu’à 20 réglages du menu (si aucun ne se lit, cette étape échoue mais les tests d’émission continuent), une écriture réelle d'un réglage de réception du menu (il le change, le relit et remet l'ancienne valeur ; en cas d'échec, les TX continuent) et chaque mode de TX (voix : tonalité de 1 kHz pendant 3 s, 5 s au plus ; CW : « TEST », 10 s au plus ; FT8/FT4 : une période). Après chaque TX, la radio doit revenir en RX en 2 s. Si une TX dépasse la limite de puissance ou de ROS, elle est coupée et les autres ne sont pas faites. **Arrêter**, ou la fin ou l’expiration de la session du panneau, coupe le test immédiatement.
+6. Avec un rapport **complet** et sans échec, appuie sur **Valider**. Seuls les modes validés sont disponibles à distance.
+
+États de la carte :
+
+| État | Signification |
+|---|---|
+| Validée | Il existe un preflight validé et la configuration n'a pas changé. Seuls les modes réussis sont permis. |
+| Sans preflight (avertissement) | Radio qui existait déjà à l'installation de cette version : elle reste disponible, avec un avertissement, jusqu'à ce que tu la valides ou changes sa configuration. |
+| En attente | Radio nouvelle : elle n'est pas proposée à distance avant la validation d'un preflight. |
+| Configuration modifiée | La connexion, le modèle ou les ressources partagées ont changé : refais le preflight. Changer la puissance nominale ne l'invalide pas. |
+
+Les rapports (les 20 derniers par radio) restent uniquement sur ce PC, dans `preflight/` dans la configuration de l'agent. **JSON** et **Markdown** les téléchargent dans ton navigateur ; rien n'est envoyé à l'extérieur sans que tu le fasses. Si tu coches **Quiero compartir informes con BricoHams**, le bouton **Compartir** de chaque rapport télécharge une copie sans ton indicatif et ouvre ton logiciel de courrier avec un résumé pour support@bricohams.org : tu joins le fichier et tu décides de l'envoyer ou non. Ces rapports nous aident à ajouter au code des tests de radios réelles.
+
+L'écriture des menus depuis l'accès distant s'active par radio seulement en validant un preflight dont l'étape d'écriture de menu a réussi ; elle se referme si la configuration change ou si tu valides un autre rapport sans cette étape. Les radios sans preflight (avertissement) ne l'ont pas. Les niveaux du panneau (Hamlib) et la puissance gardent leurs propres règles. Les émissions du preflight sont journalisées comme `preflight-tx-start`/`preflight-tx-end`, sans opérateur.
+
+## Identités administratives et audit
+
+La configuration initiale de l'agent génère `remote-agent-identity.pem`, avec une clé privée P-256 et un certificat auto-signé. L'activation du mode multi-opérateur réutilise cette identité. Renouveler le certificat ou changer l'IP conserve l'empreinte de la clé publique. Une installation multi-opérateur qui perd son identité doit la récupérer depuis sa sauvegarde protégée.
+
+Le lien et le QR de **Ajouter une station** incluent l'empreinte SHA-256 de la clé publique de l'agent. Desktop et Android enregistrent cette empreinte et authentifient la connexion TLS avec elle. Le client crée aussi sa propre clé d'appareil lors de l'inscription. Le code de l'invitation et le numéro confirmé par l'administrateur lient cet appareil à son opérateur. Le client de bureau rejette également les certificats hors période de validité.
+
+La connexion chiffrée couvre le tronçon entre l'agent et le client de bureau ou Android. La console intégrée du bureau utilise un proxy local sur le même ordinateur. Le lien contient un code d'inscription temporaire et se partage par un canal de confiance. La clé privée de l'agent reste sur l'ordinateur qui l'a générée.
+
+Dans le panneau local, connecte-toi avec le PIN de la station et ouvre **Réglages → Utilisateurs**. Crée un compte individuel avec un nom d'utilisateur en minuscules et un mot de passe d'au moins 15 caractères. La personne peut se connecter avec son compte et administrer la station. Le PIN de récupération gère la création et la suppression des comptes locaux. Révoquer un compte ferme ses sessions actives. La console des opérateurs continue d'utiliser l'inscription des appareils et les autorisations par radio existantes.
+
+L'agent enregistre les comptes administratifs dans `remote-identities.sqlite` au sein du répertoire de configuration. Les mots de passe sont stockés sous forme de hachages scrypt avec un sel individuel. Le blocage après cinq échecs dure 15 minutes et persiste après un redémarrage. Le panneau exige une version de Node avec `node:sqlite`. Sous Windows, il protège le répertoire avec des ACL de l'utilisateur de l'agent et sous Unix avec les permissions du propriétaire. La base de données d'identités exige une sauvegarde protégée distincte des sauvegardes existantes.
+
+Les fichiers `audit/admin-AAAA-MM-DD.jsonl` consignent en UTC les écritures HTTP du panneau, le résultat et, lorsqu'il est connu, un identifiant d'acteur. Les créations et révocations de comptes locaux incluent l'identifiant du compte concerné. L'audit exclut les mots de passe, les PIN, les jetons et les corps de requêtes. Le panneau avertit si l'écriture échoue. Définis la conservation et exporte les journaux vers un stockage à accès restreint si tu as besoin de preuves protégées contre toute modification par les utilisateurs du système.
+
+Le panneau d'administration prend en charge Google et les comptes Microsoft personnels, comme Outlook.com et Hotmail, via OpenID Connect. Le compte fédéré hérite de l'autorisation de l'administrateur local auquel il est lié. Les opérateurs radio continuent d'utiliser l'inscription des appareils et les autorisations par radio. Pour les comptes d'entreprise ou de club, comme Microsoft Entra, Okta ou Keycloak, utilise SAML 2.0. Google Workspace exige une URL de réponse `https` pour SAML, ses comptes se connectent donc avec Google (OAuth 2.0). L'accès fédéré depuis les clients distants est hors de ce parcours.
+
+Tout se configure dans le panneau, dans **Réglages → Se connecter avec Google, Microsoft ou SAML**. Seule la personne connectée avec le PIN de la station le voit. Les données sont enregistrées dans `remote-federation.json`, dans le répertoire de configuration. Le secret Google est enregistré chiffré et le panneau ne le réaffiche pas.
+
+Les secrets de Google et du relais sont chiffrés avec AES-256-GCM. La clé se trouve dans `relay.key`, dans le même répertoire. Sous Windows, DPAPI protège cette clé pour le compte qui exécute la station : copier le dossier sur un autre PC ou l'ouvrir avec un autre compte ne permet pas de lire les secrets. Sous Linux et macOS, c'est un fichier que seul son propriétaire peut lire (0600) : qui copie tout le dossier peut les lire. Un programme exécuté avec le même compte peut aussi les lire. Si tu changes de PC ou de compte Windows, arrête la station, supprime `relay.key` et saisis à nouveau les deux secrets dans le panneau. La clé privée de la station (`remote-agent-identity.pem`) et les identifiants saisis à la main dans `remote-agent.json` ne sont pas chiffrés : protège ce dossier.
+
+Le guide [Se connecter au panneau avec Google, Microsoft ou SAML](AYUDA-CUENTAS-PANEL.md) explique pas à pas comment enregistrer l'application chez chaque fournisseur, avec toutes les adresses, puis comment lier le compte et le tester.
+
+### Configurer les fournisseurs avec des variables d'environnement
+
+Tu peux aussi configurer Google et Microsoft avec des variables d'environnement, utiles pour un service. Si un fournisseur est enregistré dans le panneau, ce sont ces données qui comptent. Les variables doivent parvenir au processus de l'agent. Dans une installation de développement, définis-les dans le terminal qui le lancera. Les exemples activent les deux fournisseurs. Omets les variables du fournisseur que tu n'utilises pas.
+
+**Windows, PowerShell**
+
+```powershell
+$env:RADICODEX_GOOGLE_CLIENT_ID = Read-Host "ID de Google"
+$env:RADICODEX_GOOGLE_CLIENT_SECRET = Read-Host "Secreto de Google" -MaskInput
+$env:RADICODEX_MICROSOFT_CLIENT_ID = Read-Host "ID de Microsoft"
+node remote-station.cjs --headless --admin
+```
+
+**Linux et macOS, Bash**
+
+```bash
+read -r -p "ID de Google: " RADICODEX_GOOGLE_CLIENT_ID
+read -r -s -p "Secreto de Google: " RADICODEX_GOOGLE_CLIENT_SECRET
+printf '\n'
+read -r -p "ID de Microsoft: " RADICODEX_MICROSOFT_CLIENT_ID
+export RADICODEX_GOOGLE_CLIENT_ID RADICODEX_GOOGLE_CLIENT_SECRET RADICODEX_MICROSOFT_CLIENT_ID
+node remote-station.cjs --headless --admin
+```
+
+Si ton démarrage habituel inclut `--config-dir`, conserve ce répertoire pour utiliser les comptes de la station existante. Pour les installations en tant que service, définis l'environnement dans le gestionnaire de services et redémarre le processus depuis là.
+
+Si tu utilises des variables, redémarre l'agent pour qu'il les lise ; ce qui est enregistré dans le panneau s'applique aussitôt. Ensuite, [lie le compte et teste-le](AYUDA-CUENTAS-PANEL.md#lier-le-compte-et-tester).
+
+L'agent utilise le code d'autorisation avec PKCE S256, un état et un nonce à usage unique, et valide la signature, l'émetteur, l'audience et la validité du jeton d'ID. L'audit conserve le résultat du retour et les identifiants internes des liens acceptés. Les jetons du fournisseur sont utilisés pendant la validation puis écartés. En SAML, il exige une assertion signée avec le certificat enregistré, destinée à cette station, récente et répondant à une demande de ce même navigateur ; chaque réponse ne sert qu'une fois.
+
+Ces contrôles fournissent des journaux et une gestion des accès pour un système de management ISO/IEC 27001. La conformité exige des processus organisationnels, une évaluation des risques et des preuves opérationnelles.

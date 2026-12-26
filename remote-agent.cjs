@@ -12,12 +12,15 @@ const { RigctldClient, VFO_NAMES, stopSequence, isReceiveLine } = require("./rig
 const { SmartSdrRigClient } = require("./smartsdr-core.cjs");
 const { catAllowList, TUNER_KINDS } = require("./remote-catalog.cjs");
 const radioSettings = require("./radio-settings.cjs");
+const qmxMenu = require("./qmx-menu.cjs");
+const qcxMenu = require("./qcx-menu.cjs");
+const k3Menu = require("./k3-menu.cjs");
 const remoteTls = require("./remote-tls.cjs");
 const remoteWs = require("./remote-ws.cjs");
 const remoteAudio = require("./remote-audio.cjs");
 const { TuneCheck, swrFromRaw, normalizeMeter, normalizeLevel, parsePowerFrame, tunePowerCheck } = require("./remote-meters.cjs");
 const { OrphanWatch, parseTxRanges, createTxInhibit } = require("./remote-txsafety.cjs");
-const { createAccessories, loadCatalog: loadAccessoryCatalog, findDevice: findAccessoryDevice } = require("./station-accessories.cjs");
+const { createAccessories, loadCatalog: loadAccessoryCatalog, findDevice: findAccessoryDevice, normalizeAccessories, legacyAccessories } = require("./station-accessories.cjs");
 const { createAmplifierDriver, createTcpTransport } = require("./station-amplifier-drivers.cjs");
 const stationDevicesLib = require("./station-devices.cjs");
 const { createRotor, RotorError } = require("./remote-rotor.cjs");
@@ -25,12 +28,17 @@ const { createDxCluster, normalizeDxConfig } = require("./remote-dxcluster.cjs")
 const remoteOps = require("./remote-ops.cjs");
 const { planCwSend, createCwGuard, createMemoryStore, CwError } = require("./remote-cw.cjs");
 const remoteQsl = require("./remote-qsl.cjs");
-const { createFtx } = require("./remote-ftx.cjs");
+const { createFtx, isMode: isFtxMode } = require("./remote-ftx.cjs");
+const ftxTxLib = require("./remote-ftx-tx.cjs");
+const qmxLib = require("./remote-qmx.cjs");
 const { createAccessStore } = require("./remote-access.cjs");
 const accessBackup = require("./remote-access-backup.cjs");
 const { createAuth } = require("./remote-auth.cjs");
 const { selectLan, createAddressLimiter, createConnectionGuard } = require("./remote-lan.cjs");
 const { createKeying, validWindow, validPress } = require("./remote-keying.cjs");
+const { confirmRx } = require("./remote-rxconfirm.cjs");
+const { createLeaseHolder, LEASE_TTL_MS } = require("./remote-lease.cjs");
+const { Readable } = require("node:stream");
 
 const isLoopbackHost = value => value === "localhost" || value === "::1" || /^127\./.test(value);
 
@@ -49,15 +57,19 @@ const STEP_MAX = 1_000_000;
 const BODY_LIMIT = 4096;
 const CMD_RATE_LIMIT = 20;
 const HEARTBEAT_TIMEOUT_MS = 1000;
+// Each of the tune's three stop attempts confirms RX within 2 s (stricter than the 5 s maximum).
+const TUNE_CONFIRM_MS = 2000;
 const SLOW_POLL_MS = 10000;
 const CONTROL_IDLE_MS = 30_000;
 const AUDIO_PATH = "/api/audio";
 const AUDIO_AUTH_MS = 5000;
 const AUDIO_MAX_CLIENTS = 8;
 const AUDIO_TX_RATE = 60;
-const AUDIO_BACKLOG_BYTES = 64 * 1024;
+const AUDIO_BACKLOG_BYTES = 4 * 1024;
 const AUDIO_FRAME = Object.freeze({ codec: "opus", sampleRate: 48000, channels: 1, frameMs: 20 });
 const SWR_TRIP_MS = 1000;
+// A remote transmission without any SWR reading for this long is unprotected, so it is released.
+const SWR_BLIND_MS = 3000;
 const TUNE_MAX_SECONDS = Object.freeze({ atas: { default: 45, cap: 60 }, internal: { default: 20, cap: 30 } });
 const TUNE_MAX_SECONDS_CAP = 60;
 const TUNE_POLL_MS = 300;
@@ -75,6 +87,25 @@ const V2_PROTOCOL = "radicodex-v2";
 const V2_MAX_HEADERS = 64;
 const V2_NET_TIMEOUT_MS = 10_000;
 const V2_LAN_CHECK_MS = 3000;
+// ---- radio role (one internal agent process per radio, driven over IPC by the central process) ----
+const RADIO_CALL_ROUTES = Object.freeze(["GET /api/ftx", "POST /api/ftx", "GET /api/state", "POST /api/heartbeat", "POST /api/cmd", "POST /api/v2/control/release",
+  "GET /api/settings", "GET /api/settings/value", "POST /api/settings", "GET /api/qmx"]);
+// One total deadline from the IPC loss to the process exit: stop + RX confirmation, then close, then exit no matter what.
+const RADIO_IPC_EXIT_MS = 5000;
+// Voice uplink: 20 ms Opus frames, a small jitter buffer and the longest silence tolerated while a voice PTT is keyed.
+const TX_FRAME_MS = 20;
+const TX_JITTER_MS = 60;
+const TX_AUDIO_TIMEOUT_MS = 1000;
+const RADIO_IPC_STOP_MS = 3500;
+const RADIO_IPC_CLOSE_MS = 1000;
+// Must stay well under the central's hungMs (1500 ms) so event-loop jitter never looks like a hung agent.
+const RADIO_STATE_EVERY_MS = 500;
+const RADIO_MAX_CALLERS = 256;
+const RADIO_MAX_BANDS = 64;
+// Settings a radio agent may take from remote-agent.json. Nothing else is read: no token, relay, credentials or devices.
+const RADIO_CONFIG_KEYS = Object.freeze([
+  "radioId", "radioLabel", "txLimitSeconds", "txRanges", "swrLimit", "swrRawLimit", "tuneMaxSeconds", "tunerKind", "rigMaxPowerW", "cwMaxSeconds", "menuUnlocks"
+]);
 // A client's oldest stream or socket is closed to make room for a new one, so broken ones never lock it out.
 const V2_STREAMS_PER_CLIENT = 4;
 const V2_AUDIO_PER_CLIENT = 2;
@@ -82,21 +113,8 @@ const V2_MAX_STREAMS = 32;
 const V2_STREAM_BACKLOG_BYTES = 256 * 1024;
 // Every route that exists in v2, and who may use it. Anything else is refused. In /api/cmd, /api/rotor and
 // /api/devices/cmd, "session" only covers stops.
-const V2_ROUTES = Object.freeze({
-  "GET /api/state": "listen", "GET /api/events": "listen", "GET /api/config": "listen", "GET /api/me": "listen",
-  "GET /api/radios": "listen", "POST /api/heartbeat": "listen",
-  "POST /api/cmd": "session", "POST /api/rotor": "session", "POST /api/devices/cmd": "session",
-  "GET /api/v2/stations": "session", "POST /api/v2/control/release": "session",
-  "POST /api/v2/enroll/start": "public", "POST /api/v2/enroll/status": "public",
-  "POST /api/v2/session/challenge": "public", "POST /api/v2/session": "public"
-});
-const V2_PUBLIC_FIELDS = Object.freeze({
-  "POST /api/v2/enroll/start": ["inviteId", "publicKey", "clientNonce", "proof", "signature", "label"],
-  "POST /api/v2/enroll/status": ["inviteId", "signature"],
-  "POST /api/v2/session/challenge": ["clientId"],
-  "POST /api/v2/session": ["challenge", "clientId", "signature"]
-});
-const V2_COMMANDS = Object.freeze(["freq", "mode", "step", "vfo", "split", "level", "func"]);
+const { V2_ROUTES, V2_PUBLIC_FIELDS } = require("./remote-v2-routes.cjs");
+const V2_COMMANDS = Object.freeze(["freq", "mode", "step", "vfo", "split", "level", "func", "rit", "clock"]);
 // Apart from their stops, these key the radio or arm the amplifier, so the gate is checked first.
 const V2_KEYING = Object.freeze(["ptt", "tune", "cw", "amp"]);
 // Commands whose v2 body may carry { window, press }.
@@ -121,7 +139,8 @@ const START_MESSAGES = Object.freeze({
   LAN_CHANGED: "La red elegida ha cambiado antes de arrancar.",
   LISTEN_FAILED: "No se puede escuchar en la interfaz elegida. Comprueba si el puerto está ocupado.",
   RESTORE_PENDING: "Una restauración se interrumpió. Repítela antes de arrancar el agente.",
-  AGENT_RUNNING: "Ya hay un agente en marcha con esta configuración."
+  AGENT_RUNNING: "Ya hay un agente en marcha con esta configuración.",
+  MENU_UNLOCKS_INVALID: "menuUnlocks solo admite una lista con: tx-region, tx-safety, link-serial, auto-off, calibration-reset, power, keying."
 });
 const startError = code => Object.assign(new Error(START_MESSAGES[code]), { code });
 
@@ -132,6 +151,7 @@ const STATIC_FILES = Object.freeze({
   "/": ["remote.html", "text/html; charset=utf-8"],
   "/remote.html": ["remote.html", "text/html; charset=utf-8"],
   "/remote-ui.js": ["remote-ui.js", "text/javascript; charset=utf-8"],
+  "/remote-signup.js": ["remote-signup.js", "text/javascript; charset=utf-8"],
   "/remote-audio-core.js": ["remote-audio-core.js", "text/javascript; charset=utf-8"],
   "/remote-speech-proc.js": ["remote-speech-proc.js", "text/javascript; charset=utf-8"],
   "/remote-vox.js": ["remote-vox.js", "text/javascript; charset=utf-8"],
@@ -140,7 +160,10 @@ const STATIC_FILES = Object.freeze({
   "/remote-rotor-ui.js": ["remote-rotor-ui.js", "text/javascript; charset=utf-8"],
   "/remote-tune-ui.js": ["remote-tune-ui.js", "text/javascript; charset=utf-8"],
   "/remote-dxcluster-ui.js": ["remote-dxcluster-ui.js", "text/javascript; charset=utf-8"],
+  "/remote-qmx-ui.js": ["remote-qmx-ui.js", "text/javascript; charset=utf-8"],
+  "/remote-cw-decode.js": ["remote-cw-decode.js", "text/javascript; charset=utf-8"],
   "/remote-ftx-ui.js": ["remote-ftx-ui.js", "text/javascript; charset=utf-8"],
+  "/remote-dashboard.js": ["remote-dashboard.js", "text/javascript; charset=utf-8"],
   "/spectrum-core.js": ["spectrum-core.js", "text/javascript; charset=utf-8"],
   "/remote-audio-worklet.js": ["remote-audio-worklet.js", "text/javascript; charset=utf-8"],
   "/remote.css": ["remote.css", "text/css; charset=utf-8"],
@@ -161,6 +184,14 @@ function readStoredConfig(dir) {
 }
 
 const radioIdOf = stored => (typeof stored?.radioId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(stored.radioId) ? stored.radioId : "main");
+
+// The radio agent never looks at remote-access.json or the keys: only the allowed settings, always as v2.
+function readRadioConfig(dir) {
+  const stored = readStoredConfig(dir);
+  const picked = { accessMode: "v2" };
+  for (const key of RADIO_CONFIG_KEYS) if (Object.hasOwn(stored, key)) picked[key] = stored[key];
+  return picked;
+}
 
 function checkAccessMode(configDir, config) {
   const mode = config?.accessMode === undefined ? "legacy" : config.accessMode;
@@ -216,6 +247,10 @@ function checkV2Network(options, stored) {
   return lan;
 }
 
+function menuUnlocksOf(list) {
+  try { return radioSettings.normalizeMenuUnlocks(list); } catch { throw startError("MENU_UNLOCKS_INVALID"); }
+}
+
 function loadConfig(dir, stored) {
   const config = {
     accessMode: stored.accessMode ?? "legacy",
@@ -247,6 +282,8 @@ function loadConfig(dir, stored) {
     devices: Array.isArray(stored.devices) ? stored.devices : [],
     // Remote CW through the radio's own keyer: off unless the operator enables it.
     cwEnabled: stored.cwEnabled === true,
+    // Locked menu groups the owner opens for remote writes (TX limits, link, power...). Only this local file sets it.
+    menuUnlocks: menuUnlocksOf(stored.menuUnlocks),
     cwMaxSeconds: Number(stored.cwMaxSeconds) > 0 ? Math.min(120, Number(stored.cwMaxSeconds)) : undefined,
     // QRZ.com lookup (off by default, the operator's own credentials) and LoTW upload through the operator's local TQSL.
     // Both stay in this 0600 file and are never sent to clients.
@@ -265,24 +302,6 @@ function loadConfig(dir, stored) {
     writeConfig(dir, config);
   }
   return config;
-}
-
-// Amplifier operate stays off unless the owner sets operateAllowed true in the local config file.
-// The amplifier link (host/port, serial-to-network or Gemini network port) and the ACOM model are local-only settings.
-function normalizeAccessories(value) {
-  const id = item => (typeof item?.device === "string" && /^[a-z0-9-]{1,48}$/.test(item.device) ? item.device : undefined);
-  const amp = value?.amplifier;
-  return {
-    amplifier: {
-      device: id(amp),
-      operateAllowed: amp?.operateAllowed === true,
-      host: typeof amp?.host === "string" && /^[\w.:-]{1,253}$/.test(amp.host) ? amp.host : undefined,
-      port: Number.isInteger(amp?.port) && amp.port > 0 && amp.port < 65536 ? amp.port : undefined,
-      model: typeof amp?.model === "string" && /^[A-Za-z0-9-]{1,16}$/.test(amp.model) ? amp.model : undefined
-    },
-    // ratedPowerW converts the radio RFPOWER fraction to watts so a tune can be refused above the 10 W cap.
-    tuner: { device: id(value?.tuner), ratedPowerW: Number(value?.tuner?.ratedPowerW) > 0 ? Number(value.tuner.ratedPowerW) : undefined }
-  };
 }
 
 function writeConfig(dir, config) {
@@ -318,7 +337,7 @@ function tokenMatches(expected, supplied) {
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 // Extra keys each command may carry besides "cmd"; anything else is rejected.
-const COMMAND_KEYS = Object.freeze({ level: ["name", "value"], func: ["name", "on"], tune: [], mode: ["value", "passband"], ptt: ["value", "location"], cw: ["text", "wpm", "slot"], cwstop: [] });
+const COMMAND_KEYS = Object.freeze({ level: ["name", "value"], func: ["name", "on"], tune: [], mode: ["value", "passband"], ptt: ["value", "location"], cw: ["text", "wpm", "slot"], cwstop: [], clock: [] });
 
 function validateCommand(body, state) {
   if (!body || typeof body !== "object" || Array.isArray(body)) return { error: "Cuerpo no valido." };
@@ -348,6 +367,10 @@ function validateCommand(body, state) {
       if (typeof body.name !== "string" || !Object.hasOwn(FUNCS, body.name)) return { error: "Funcion no permitida." };
       if (typeof body.on !== "boolean") return { error: "El estado debe ser booleano." };
       return { cmd, name: body.name, on: body.on };
+    case "rit":
+      if (!Number.isSafeInteger(value) || Math.abs(value) > qmxLib.RIT_MAX) return { error: "RIT no válido." };
+      return { cmd, value };
+    case "clock":
     case "tune":
       return { cmd };
     case "cwstop":
@@ -429,32 +452,81 @@ function meterFraction(key, value, raw) {
 }
 
 function createRemoteAgent(options = {}) {
+  const radioRole = options.role === "radio";
   const configDir = options.configDir || defaultConfigDir();
   // Everything that can stop a v2 agent from starting is checked before anything is written, opened or connected.
-  const stored = readStoredConfig(configDir);
-  const lan = checkAccessMode(configDir, stored) === "v2" ? checkV2Network(options, stored) : null;
-  const access = loadAccess(configDir, stored, { ips: lan ? [lan.address] : undefined, radioId: options.radioId });
+  // The radio role never touches the access store, the keys or the network choice: the central process owns them.
+  const stored = radioRole ? readRadioConfig(configDir) : readStoredConfig(configDir);
+  const lan = !radioRole && checkAccessMode(configDir, stored) === "v2" ? checkV2Network(options, stored) : null;
+  const access = radioRole ? null : loadAccess(configDir, stored, { ips: lan ? [lan.address] : undefined, radioId: options.radioId });
+  // Same safety rules as v2 (no relay, no guests, no TX audio), with or without an access store.
+  const v2 = Boolean(access) || radioRole;
   const config = loadConfig(configDir, stored);
+  if (radioRole && !(options.ipc && typeof options.ipc.send === "function" && typeof options.ipc.on === "function")) {
+    throw new Error("El agente de radio necesita un canal IPC.");
+  }
+  if (radioRole && !Number.isInteger(options.rigctldPort)) throw new Error("El agente de radio necesita el puerto de su rigctld.");
+  if (radioRole) {
+    config.relay = null;
+    // v2: each radio's accessories come from its entry in remote-station.json; the old one-radio file only still
+    // speaks for the radio it named.
+    config.accessories = options.accessories !== undefined ? normalizeAccessories(options.accessories)
+      : config.radioId === options.radioId ? legacyAccessories(config) : normalizeAccessories(undefined);
+  }
+  const ipc = radioRole ? options.ipc : null;
+  const monotonic = options.monotonic || (() => performance.now());
+  const leaseHolder = radioRole ? createLeaseHolder({ radioId: options.radioId ?? config.radioId, now: monotonic }) : null;
   // v2 only: remote-agent.lock with this PID, so no backup is restored under a running agent. Taken last among the
   // start checks, so a refused start changes no file.
   let releaseLock = () => {};
   if (access) {
     try { releaseLock = accessBackup.acquireLock(configDir); }
     catch (error) { throw startError(error?.code === "RESTORE_PENDING" ? "RESTORE_PENDING" : "AGENT_RUNNING"); }
+  } else if (!radioRole) {
+    releaseLock = accessBackup.markLegacyRunning(configDir);
   }
+  // Radio role state. `radioState` is one of RADIO_STATES; only "rx" can ever open the TX gate.
+  let radioState = "unknown";
+  let pttReadable = false;
+  let rxConfirmedAt = null;
+  let ipcLost = false;
+  let startupGen = 0;
+  let unreachableTimer = null;
+  let releasing = false;
+  let lastPermit = null;
+  let lastReport = "";
+  let lastReportKey = "";
+  let lastReportAt = -Infinity;
+  // Highest control generation any accepted lease has carried. A lease for an older one never authorises control.
+  let leaseGen = -1;
+  let ipcListeners = null;
+  let stopAudio = null;
+  const radioCallers = new Map();
   // Phase 1 never transmits in v2. Only tests can replace this gate, and legacy mode has none.
-  const txGate = access ? options.txGate ?? (() => TX_UNAVAILABLE) : () => null;
+  // The radio role has its own: the last permit from the central, valid only while the lease and the permit are fresh.
+  const txGate = radioRole ? radioTxGate : access ? options.txGate ?? (() => TX_UNAVAILABLE) : () => null;
+  function radioTxGate() {
+    if (radioState !== "rx" || ipcLost || releasing || leaseHolder.valid() === null) return TX_UNAVAILABLE;
+    if (!lastPermit || monotonic() - lastPermit.at >= LEASE_TTL_MS) return TX_UNAVAILABLE;
+    return lastPermit.verdict;
+  }
   const now = options.now || Date.now;
   const log = options.log || (() => {});
   const txLimitMs = (options.txLimitSeconds ?? config.txLimitSeconds) * 1000;
   const heartbeatTimeoutMs = options.heartbeatTimeoutMs ?? HEARTBEAT_TIMEOUT_MS;
-  const txEnabled = (options.txEnabled ?? config.txEnabled) === true;
+  // The radio role ignores the file: its config cannot open TX. It is open only while a fresh verdict from the central says so
+  // (`options.txEnabled` is the test entry's, which the central never passes).
+  const centralOpen = () => lastPermit !== null && lastPermit.verdict === null && lastPermit.central === true && monotonic() - lastPermit.at < LEASE_TTL_MS;
+  const txEnabledNow = () => (radioRole ? options.txEnabled === true || centralOpen() : (options.txEnabled ?? config.txEnabled) === true);
   const txInhibit = createTxInhibit({ ranges: options.txRanges ?? config.txRanges, log });
   const orphanWatch = new OrphanWatch();
   const pollMs = options.pollMs ?? 250;
   const host = access ? lan.address : options.host || "127.0.0.1";
   const radioScope = SCOPES.includes(options.radioScope) ? options.radioScope : "none";
-  const cat = options.radioCat || null;
+  const canSetMode = options.radio?.setMode !== false && options.radio?.nativeProtocol !== "quansheng-cat";
+  const canReadMode = options.radio?.getMode !== false && options.radio?.nativeProtocol !== "quansheng-cat";
+  const profileCat = options.radioCat || null;
+  const cat = ["qmx", "qcx"].includes(profileCat?.protocol) ? null : profileCat;
   const swrLimit = options.swrLimit ?? config.swrLimit ?? 3;
   const swrRawLimit = options.swrRawLimit ?? config.swrRawLimit ?? cat?.swrRawLimit ?? 100;
   const meterMs = options.meterMs ?? 400;
@@ -470,7 +542,9 @@ function createRemoteAgent(options = {}) {
   const stepMs = options.stopStepMs ?? 1000;
   const meterReadMs = options.meterReadMs ?? 1000;
   const meterPollMs = options.meterPollMs ?? 4000;
-  const wantedKind = TUNER_KINDS.includes(options.tunerKind) ? options.tunerKind : config.tunerKind || "internal";
+  const tunerDriver = config.accessories?.tuner?.device ? findAccessoryDevice(loadAccessoryCatalog(), config.accessories.tuner.device)?.driver : null;
+  const accessoryKind = tunerDriver === "ftx1-atas" ? "atas" : tunerDriver === "ftx1-atu" ? "internal" : undefined;
+  const wantedKind = TUNER_KINDS.includes(options.tunerKind) ? options.tunerKind : accessoryKind || (radioRole ? null : config.tunerKind) || "internal";
   const tunerKind = cat?.tuner?.[wantedKind] ? wantedKind : cat?.tuner?.internal ? "internal" : "atas";
   const tunerSpec = cat?.tuner?.[tunerKind] || null;
   const tuneLimits = TUNE_MAX_SECONDS[tunerKind];
@@ -501,13 +575,19 @@ function createRemoteAgent(options = {}) {
     now, log, swrLimit, tuneMaxSeconds: tuneMaxMs / 1000, config: config.accessories, amplifier: amplifierDriver,
     pollIntervalMs: options.amplifier ? 0 : 1000,
     tuner: options.tuner || tunerBridge,
-    assertTx: access ? assertTx : undefined
+    assertTx: v2 ? assertTx : undefined
   });
-  const useTls = access ? true : options.tls ?? !isLoopbackHost(host);
+  const useTls = access ? true : radioRole ? false : options.tls ?? !isLoopbackHost(host);
   const identity = access ? access.identity : useTls ? remoteTls.ensure(configDir) : null;
   const radioId = options.radioId ?? config.radioId;
+  // In the radio role the radio's rated power is the administrator's value sent by the central; unknown stays the rig maximum.
+  // Never below the declared rig maximum: a smaller rated power would make the same RFPOWER fraction look like fewer watts.
+  const txRatedW = perm => (radioRole && Number.isFinite(perm?.ratedPowerW) && perm.ratedPowerW > 0 ? Math.max(perm.ratedPowerW, Number.isFinite(rigMaxW) ? rigMaxW : 0) : rigMaxW);
+  // The measured watts (PC read) over the rated power; without them, the Hamlib fraction as before. A radio that reports
+  // neither (QMX, truSDX) counts at its full rated power, the same worst case the central's permit uses.
+  const txPowerFraction = ratedW => (Number.isFinite(rfpowerW) && Number.isFinite(ratedW) && ratedW > 0 ? rfpowerW / ratedW : rig.levels.rfpower ?? (radioRole ? 1 : undefined));
   const rigMaxW = options.rigMaxPowerW ?? config.rigMaxPowerW;
-  const guests = access ? null : options.guestStore || remoteOps.createGuestStore({ dir: configDir, now });
+  const guests = v2 ? null : options.guestStore || remoteOps.createGuestStore({ dir: configDir, now });
   const cwMemories = options.cwMemories || createMemoryStore({ dir: configDir });
   const txLog = options.txLog || remoteOps.createTxLog({ file: path.join(configDir, "remote-txlog.jsonl"), now });
   const listenGate = remoteOps.createListenGate({ ...(options.listenLive ?? config.listenLive), now });
@@ -518,15 +598,16 @@ function createRemoteAgent(options = {}) {
   let txLocation = null;
   let updateInfo = null;
   let updateTimer = null;
-  if (options.relay) {
+  if (options.relay && !radioRole) {
     const merged = normalizeRelay({ ...config.relay, ...options.relay });
     if (!merged) throw new Error("Rele no valido: usa --relay <url https>, --station <id> y --station-secret <secreto>.");
     config.relay = merged;
     writeConfig(configDir, config);
   }
   const relayConfig = config.relay;
-  // Without an output device, v2 can never play audio into the radio (VOX could key it).
-  const audio = options.audioService || remoteAudio.createAudio({ ...options.audio, ...(access ? { output: "" } : {}), log });
+  // Without an output device, v2 can never play audio into the radio (VOX could key it). Only the radio agent plays voice
+  // (never from a socket of its own), and only through the output the administrator chose for that radio.
+  const audio = options.audioService || remoteAudio.createAudio({ ...options.audio, ...(v2 && !radioRole ? { output: "" } : {}), log });
   const audioSockets = new Set();
   let audioTalkerSeq = 0;
   // Receive-only FT8 decoder (remote-ftx.cjs): off until the owner enables it; it only lists decodes and never keys the radio.
@@ -538,24 +619,51 @@ function createRemoteAgent(options = {}) {
   const relayState = { connected: false };
   const relayBackoff = { min: options.relayBackoffMinMs ?? 1000, max: options.relayBackoffMaxMs ?? 30_000 };
 
+  // A pure EX menu read (no value) cannot key the radio; menu writes still go through the gate.
+  // The menu family comes from the catalog profile when there is one, else from the radio's name (v1 / tests).
+  const menuFamily = radioSettings.familyOf(options.radio?.id || options.radioId || "");
+  // EX menu reads: the FTX-1 through its catalog CAT block; FT-710/FTDX10/FTDX101 read-only maps need none.
+  const exMenuLive = () => radioSettings.isExMenuFamily(menuFamily) && (menuFamily !== "ftx1-menu" || Boolean(cat));
+  const exMatchers = radioSettings.exMenuMatchers(menuFamily);
+  const isFtx1MenuRead = line => exMenuLive() && exMatchers.readLine.test(line);
+  // Menus read from the radio itself: QMX menu manager (MM<path>?, MM<path>, ML<n>) or QCX QM (QMm?ss, QMm.ss).
+  // These reads only read the configuration menu.
+  const discovered = profileCat?.protocol === "qmx"
+    ? { family: "qmx-mm", prefix: "mm-", name: "QMX", readLine: qmxMenu.MM_READ_LINE, raw: qmxMenu.MM_RAW_MATCHER, discover: qmxMenu.discoverQmxMenu }
+    : profileCat?.protocol === "qcx"
+      ? { family: "qcx-qm", prefix: "qm-", name: "QCX", readLine: qcxMenu.QM_READ_LINE, raw: qcxMenu.QM_RAW_MATCHER, discover: qcxMenu.discoverQcxMenu }
+      : null;
+  const qmxLive = () => discovered !== null;
+  // The QMX and QMX+ have their own client: Hamlib gives neither their real mode nor any meter (remote-qmx.cjs).
+  const isQmx = profileCat?.protocol === "qmx";
+  // Elecraft K3/K3S, KX3, KX2: MN (menu entry) and MP (its value) reads, read-only; MN also selects and leaves an entry.
+  const k3Live = () => k3Menu.isElecraftMenuFamily(menuFamily);
+  const ftx1Cat = menuFamily === "ftx1-menu" && exMenuLive() ? radioSettings.ftx1CatMatchers() : null;
+  const isMenuRead = line => isFtx1MenuRead(line) || Boolean(ftx1Cat?.readLine.test(line)) || (qmxLive() && discovered.readLine.test(line)) || (k3Live() && k3Menu.MN_READ_LINE.test(line));
+
   const client = options.rigClient || (radioScope === "smartsdr" && options.smartsdr
     ? new SmartSdrRigClient({
       host: options.smartsdr.host, port: options.smartsdr.port, udpPort: options.smartsdr.udpPort,
-      allowTx: options.smartsdr.allowTx === true && (!access || options.txGate !== undefined),
-      assertTx: access ? assertTx : undefined, tunePower: options.smartsdr.tunePower, tuneLimit: options.smartsdr.tuneLimit,
+      receiveUdp: !v2,
+      allowTx: options.smartsdr.allowTx === true && (!v2 || (!radioRole && options.txGate !== undefined)),
+      assertTx: v2 ? assertTx : undefined, tunePower: options.smartsdr.tunePower, tuneLimit: options.smartsdr.tuneLimit,
       txCapMs: Math.min(txLimitMs, tuneMaxMs), swrLimit, reconnectMs: options.reconnectMs
     })
-    : new RigctldClient({
-      host: options.rigctldHost || config.rigctldHost,
+    : new (isQmx ? qmxLib.QmxClient : RigctldClient)({
+      host: options.rigctldHost || (radioRole ? "127.0.0.1" : config.rigctldHost),
       port: options.rigctldPort ?? config.rigctldPort,
       socketFactory: options.socketFactory,
       reconnectMs: options.reconnectMs,
       timeoutMs: options.rigTimeoutMs,
-      rawAllow: catAllowList(cat),
-      rawMatchers: options.radioId === "yaesu-ftx-1" && cat ? [radioSettings.EX_RAW_MATCHER] : [],
+      rawAllow: catAllowList(profileCat),
+      rawMatchers: [...(exMenuLive() ? [exMatchers.raw] : []), ...(ftx1Cat ? [ftx1Cat.read] : []), ...(qmxLive() ? [discovered.raw] : []), ...(isQmx ? [qmxLib.RAW_MATCHER] : []), ...(k3Live() ? [k3Menu.MN_RAW_MATCHER] : [])],
+      catMatchers: ftx1Cat ? [ftx1Cat.write] : [],
+      settingMatchers: [...(exMenuLive() ? [exMatchers.write] : []), ...(k3Live() ? [k3Menu.MP_WRITE_MATCHER] : [])],
       rawIdleMs: options.rawIdleMs,
+      isTransmitting: () => (client.connected ? Boolean(rig.ptt || agentTx || tune || swrTripped) : null),
       // Last check, when each command is written: in v2, only known receive commands and stops do not need the gate.
-      authorize: access ? line => { if (!isReceiveLine(line, cat)) assertTx(); } : null
+      // A QMX tone keys nothing: it shapes the transmission this agent already has on the air, for as long as that lives.
+      authorize: v2 ? line => { if (!isReceiveLine(line, profileCat) && !isMenuRead(line) && !(isQmx && (qmxLib.RECEIVE_LINE.test(line) || (qmxLib.TONE_LINE.test(line) && ftxTx.active && agentTx && rig.ptt)))) assertTx(); } : null
     }));
 
   const rig = {
@@ -577,26 +685,79 @@ function createRemoteAgent(options = {}) {
   let agentTx = false;
   let tx = null;
   let swrSince = 0;
+  let swrReadAt = 0;
   let swrTripped = false;
+  let meterTrace = [];
   let tune = null;
   let tuneResult = null;
   let hamlibRun = null;
   let tuneSeq = 0;
   let powerHead = null;
+  // Set power in watts from the raw PC read; undefined while unknown or unparsable (callers keep their conservative path).
+  let rfpowerW;
+  // Hamlib rfpower level at the time of the PC read: a different polled level means the watts are stale.
+  let rfpowerLevel;
+  const dropPowerW = () => { rfpowerW = undefined; rfpowerLevel = undefined; };
+  let powerLogged = false;
   const extraMeters = {};
   let tuneWasActive = false;
+  let keyedBeforeDrop = false;
+  let startupRemoteActivity = options.remoteActivity === true;
   // Remote menu settings: only radios with a sourced CAT menu map (FTX-1) get a live service; others get the read-only model.
-  const settingsFamily = radioSettings.familyOf(options.radioId || "");
+  const settingsFamily = qmxLive() ? discovered.family : menuFamily; // qmx-mm / qcx-qm items come from the radio
+  const menuUnlocks = options.menuUnlocks === undefined ? config.menuUnlocks || [] : menuUnlocksOf(options.menuUnlocks);
+  if (menuUnlocks.length) log(`settings menu unlocks set by the station owner: ${menuUnlocks.join(", ")}`);
+  const ftx1Live = exMenuLive;
+  // QMX / QCX: the menu is read from the radio once per CAT connection; null until discovered.
+  let qmxItems = null;
+  let qmxDiscovering = false;
+  const liveFor = id => (id === "power-w" ? Boolean(powerItem()) : id.startsWith("hl:") ? caps.detected : qmxLive() && id.startsWith(discovered.prefix) ? Array.isArray(qmxItems) : k3Live() && id.startsWith("mn-") ? true : ftx1Live() || civLive());
+  // RF power in watts: FTX-1 PC with the head the radio reports; other radios L RFPOWER over the declared rated watts.
+  let powerRatedW = null;
+  const powerContext = () => ({ pc: cat?.power === "PC", head: powerHead, ratedW: powerRatedW ?? (Number.isFinite(rigMaxW) && rigMaxW > 0 ? rigMaxW : null) });
+  const powerItem = () => (cat?.power === "PC" || caps.level?.RFPOWER?.set ? radioSettings.powerSetting(powerContext) : null);
+  // Icom 1A 05 menus are writable only while the CI-V broker owns the port (remote-radio-agent.cjs passes a getter).
+  const civBrokerOf = () => (typeof options.civBroker === "function" ? options.civBroker() : options.civBroker) || null;
+  const civFamily = radioSettings.familySettings(settingsFamily).some(setting => setting.civ);
+  const civLive = () => civFamily && Boolean(civBrokerOf());
+  let civCodec = null;
+  const civCodecFor = broker => (civCodec?.broker === broker ? civCodec.codec : (civCodec = { broker, codec: radioSettings.brokerCivCodec(broker) }).codec);
   const settingsService = radioSettings.createSettingsService({
-    settings: options.radioId === "yaesu-ftx-1" && cat
-      ? radioSettings.familySettings(settingsFamily)
-      : radioSettings.familySettings(settingsFamily).map(setting => ({ ...setting, writable: false })),
+    settings: () => [
+      // The QMX levels do not go through Hamlib (QmxClient), and its own menu has the rest.
+      ...(isQmx ? [] : radioSettings.frontPanelSettings(caps)),
+      ...[powerItem()].filter(Boolean),
+      ...(qmxItems || []),
+      ...(ftx1Live()
+        ? radioSettings.familySettings(settingsFamily, undefined, { unlocks: menuUnlocks })
+        : civLive()
+          ? radioSettings.familySettings(settingsFamily, undefined, { unlocks: menuUnlocks }).map(setting => (setting.civ ? { ...setting, codec: civCodecFor(civBrokerOf()) } : setting))
+          : radioSettings.familySettings(settingsFamily).map(setting => ({ ...setting, writable: false })))
+    ],
+    menuUnlocks,
     send: async (command, opts) => {
-      // Menu settings can change VOX or keying, so in v2 writing them needs the gate too.
-      if (!opts.read) assertTx();
-      return client.sendRaw(command, { ...opts, timeoutMs: opts.timeoutMs || 2000, abandon: Boolean(opts.read) });
+      // Writes use the narrow settings path: it never opens the TX gate and refuses keying lines and TX.
+      if (opts.read) {
+        if (/^[lLuU] [A-Z0-9_]+/.test(command)) return client.send(command, { read: true, timeoutMs: opts.timeoutMs || 2000 });
+        return client.sendRaw(command, { ...opts, timeoutMs: opts.timeoutMs || 2000, abandon: true });
+      }
+      // K3 menu selection (MNnnn / MN255): no reply and no value, so it takes the read path, not the settings write path.
+      if (opts.menuSelect) {
+        if (!k3Live() || !/^MN\d{3}$/.test(command)) throw new Error("menu selection not allowed");
+        return client.sendRaw(command, { read: false, timeoutMs: opts.timeoutMs || 2000 });
+      }
+      if (opts.power) await client.sendPower(command, { approved: command, timeoutMs: opts.timeoutMs || 2000 });
+      else await client.sendSetting(command, { approved: command, timeoutMs: opts.timeoutMs || 2000 });
+      return null;
     },
     isTransmitting: () => (client.connected ? Boolean(rig.ptt || agentTx || tune || swrTripped) : null),
+    // With the broker the radio itself must answer "not transmitting" (1C 00), inside the section that holds Hamlib's TX.
+    confirmRx: async () => {
+      const broker = civBrokerOf();
+      if (!broker || options.radio?.transmit === false) return true;
+      return (await broker.readPtt()) === false;
+    },
+    exclusive: fn => { const broker = civBrokerOf(); return broker ? broker.settingsSection(fn) : fn(); },
     now, log
   });
   let stopping = 0;
@@ -635,10 +796,93 @@ function createRemoteAgent(options = {}) {
   const sseClients = new Set();
   const commandTimes = [];
 
+  // Voice uplink (radio role only). Frames come from the central over IPC and are played only while this agent's own PTT is
+  // keyed and the central said that key-down is a voice one; silence for TX_AUDIO_TIMEOUT_MS releases the PTT. This is in
+  // addition to the control-loss release and every other watchdog.
+  const txAudioClock = options.txAudioClock || monotonic;
+  const txJitterMs = Number.isFinite(options.txJitterMs) && options.txJitterMs >= 0 ? options.txJitterMs : TX_JITTER_MS;
+  const txVoice = { keyed: false, lastAt: 0, playing: false, queue: [], timer: null };
+  function voiceReset() {
+    clearTimeout(txVoice.timer);
+    Object.assign(txVoice, { keyed: false, lastAt: 0, playing: false, queue: [], timer: null });
+  }
+  function voiceFlush() {
+    clearTimeout(txVoice.timer);
+    txVoice.timer = null;
+    txVoice.playing = true;
+    const queued = txVoice.queue;
+    txVoice.queue = [];
+    for (const packet of queued) audio.txWrite(packet);
+  }
+  function voiceBegin() {
+    if (!radioRole || !(agentTx && rig.ptt) || tune || hamlibRun || cwGuard.active()) return;
+    // Without an output the voice cannot be played: the key-down is undone instead of left on with no audio.
+    if (!audio.tx) { pttOff("sin salida de audio para TX"); return; }
+    voiceReset();
+    txVoice.keyed = true;
+    txVoice.lastAt = txAudioClock();
+  }
+  function voiceFrame(packet) {
+    if (!txVoice.keyed || !(agentTx && rig.ptt)) return;
+    if (!(packet instanceof Uint8Array) || packet.length === 0 || packet.length > 1024) return;
+    txVoice.lastAt = txAudioClock();
+    if (txVoice.playing) { audio.txWrite(packet); return; }
+    txVoice.queue.push(Buffer.from(packet));
+    if (txVoice.queue.length * TX_FRAME_MS >= txJitterMs) voiceFlush();
+    else if (!txVoice.timer) { txVoice.timer = setTimeout(voiceFlush, txJitterMs); txVoice.timer.unref?.(); }
+  }
+  // FT8/FT4 uplink (radio role only): the central keyed this agent's PTT for one operator request and then sends the
+  // order to play it. The waveform is synthesised here, played once and the PTT is released at its end. Any PTT-off before
+  // the end discards what is still queued; nothing is ever repeated.
+  const ftxTimeScale = Number.isFinite(options.ftxTimeScale) && options.ftxTimeScale > 0 ? options.ftxTimeScale : 1;
+  const ftxTx = { active: false, finished: false, timer: null };
+  const qmxIdle = () => client.connected && !rig.ptt && !agentTx && !tune && stopping === 0 && !closing;
+  const qmxPanel = isQmx ? qmxLib.createPanel({ client, now, idle: qmxIdle }) : null;
+  // True until the radio's own CAT timeout is known to be off; a restarted agent does not know how the last one left it.
+  let qmxGuarded = true;
+  let qmxKeying = false; // a key-down is on its way: the poll must not switch the radio's timeout off behind it
+  let firmwareTries = 0;
+  function ftxReset() {
+    clearTimeout(ftxTx.timer);
+    Object.assign(ftxTx, { active: false, finished: false, timer: null });
+  }
+  function ftxBegin(message) {
+    if (!radioRole || !(agentTx && rig.ptt) || tune || hamlibRun || cwGuard.active() || ftxTx.active || txVoice.keyed) return;
+    let rendered;
+    try {
+      const request = ftxTxLib.parseRequest({ mode: message.mode, message: message.message, slot: message.slot, audioHz: message.audioHz });
+      const plan = isQmx && rig.mode === "PKTUSB" ? ftxTxLib.toneSchedule(request.mode, request.message, request.audioHz) : null;
+      if (plan) { ftxTones(plan); return; }
+      if (!audio.tx || typeof audio.txPcm !== "function") { pttOff("sin salida de audio para TX"); return; }
+      // The QMX in its digital mode measures the tone and makes its own signal: sound under 80 % of full scale ("Rise threshold")
+      // gives no power at all, and more of it does not overdrive anything.
+      rendered = ftxTxLib.renderPcm(request.mode, request.message, request.audioHz, isQmx && rig.mode === "PKTUSB" ? 1.9 : 1);
+    } catch { pttOff("mensaje FT8 no válido"); return; }
+    ftxTx.active = true;
+    const lead = rendered.pcm.subarray(0, rendered.lead);
+    if (!audio.txPcm(lead) || !audio.txPcm(rendered.pcm.subarray(rendered.lead))) { pttOff("sin salida de audio para TX"); return; }
+    ftxTx.timer = setTimeout(() => { ftxTx.finished = true; pttOff("fin de la transmisión FT8/FT4"); }, rendered.durationMs / ftxTimeScale);
+    ftxTx.timer.unref?.();
+  }
+  // The QMX in its digital mode makes the tones itself: no sound card and no audio level to set.
+  function ftxTones({ tones, leadMs }) {
+    ftxTx.active = true;
+    const began = txBegins;
+    const live = () => ftxTx.active && txBegins === began && agentTx && rig.ptt && !closing;
+    qmxLib.playTones({ client, tones, leadMs, live, timeScale: ftxTimeScale }).then(done => {
+      if (!done || !live()) return;
+      ftxTx.finished = true;
+      pttOff("fin de la transmisión digital");
+    }, error => {
+      if (!live()) return;
+      log(`Tonos de la QMX: ${error.message}`);
+      pttOff("la radio no acepta los tonos");
+    });
+  }
   const ownerActive = () => owner !== null && now() - ownerSeen < CONTROL_IDLE_MS;
   const isTransmitting = () => Boolean(rig.ptt || agentTx || tune);
   const stationDevices = options.stationDevices || stationDevicesLib.createStationDevices({
-    devices: stationDevicesLib.devicesFromConfig(access ? config.devices.map(entry => ({ ...entry, enabled: false })) : config.devices, { isTransmitting, serialFactory: options.serialFactory }),
+    devices: stationDevicesLib.devicesFromConfig(v2 ? config.devices.map(entry => ({ ...entry, enabled: false })) : config.devices, { isTransmitting, serialFactory: options.serialFactory }),
     isTransmitting
   });
   let rotorLockHeld = false;
@@ -655,16 +899,19 @@ function createRemoteAgent(options = {}) {
       vfo: rig.vfo,
       split: rig.split,
       smeter: rig.smeter,
-      levels: { ...rig.levels },
+      levels: { ...rig.levels, ...(Number.isFinite(rfpowerW) ? { rfpowerW } : {}) },
+      ...(Number.isFinite(rfpowerW) && powerHead ? { powerHead: powerHead === 2 ? "spa1" : "field" } : {}),
       funcs: { ...rig.funcs },
-      caps: capsView(),
+      caps: canSetMode ? capsView() : { ...capsView(), setMode: false },
+      ...(profileCat?.firmware ? { firmware: rig.firmware ?? null } : {}),
+      ...(isQmx ? { panel: "qmx" } : {}),
       txSeconds: rig.ptt ? Math.max(0, Math.floor((now() - txStart) / 1000)) : 0,
       tx: rig.ptt && tx ? { ...tx, fraction: { ...tx.fraction } } : null,
       txAlert: swrTripped ? "swr" : null,
       cw: { enabled: cwGuard.enabled, active: Boolean(cwGuard.active()), maxSeconds: cwMaxSeconds },
       tune: activeTune ? { kind: activeTune.kind, seconds: Math.max(0, Math.floor((now() - activeTune.startedAt) / 1000)), maxSeconds: Math.round(tuneMaxMs / 1000) } : null,
       tuneResult: tuneResult ? { ...tuneResult } : null,
-      txEnabled,
+      txEnabled: txEnabledNow(),
       txInhibit: txInhibit.snapshot(),
       meters: metersView(),
       notice: notice && now() - notice.at < NOTICE_MS ? { id: notice.id, text: notice.text } : null,
@@ -672,18 +919,25 @@ function createRemoteAgent(options = {}) {
       operator: !active ? null : owner === clientId ? "me" : "other",
       relay: { configured: Boolean(relayConfig), connected: relayState.connected }
     };
-    if (!access) return view;
-    // Receive only, whatever the local settings or the permissions say.
+    if (!v2) return view;
     const readOnly = (list, name) => (list[name] ? { ...list, [name]: { ...list[name], set: false } } : list);
+    const amplifier = { ...view.accessories.amplifier, operateAllowed: false };
+    // A v2 agent without a central stays receive only.
+    if (!radioRole) {
+      return {
+        ...view,
+        txEnabled: false,
+        cw: { ...view.cw, enabled: false },
+        caps: { ...view.caps, tune: false, level: readOnly(view.caps.level, "RFPOWER"), func: readOnly(view.caps.func, "TUNER") },
+        accessories: { amplifier, tuner: { ...view.accessories.tuner, supported: false } }
+      };
+    }
+    // Behind the central, power is never changed remotely. Tune, the tuner function and CW are shown as the radio supports them:
+    // the central's per-client verdict (txEnabled/txReason) decides whether they can be used, and CW keeps the agent's own switch.
     return {
       ...view,
-      txEnabled: false,
-      cw: { ...view.cw, enabled: false },
-      caps: { ...view.caps, tune: false, level: readOnly(view.caps.level, "RFPOWER"), func: readOnly(view.caps.func, "TUNER") },
-      accessories: {
-        amplifier: { ...view.accessories.amplifier, operateAllowed: false },
-        tuner: { ...view.accessories.tuner, supported: false }
-      }
+      caps: { ...view.caps, level: readOnly(view.caps.level, "RFPOWER") },
+      accessories: { amplifier, tuner: view.accessories.tuner }
     };
   }
 
@@ -705,8 +959,9 @@ function createRemoteAgent(options = {}) {
   }
 
   // Remote CW (remote-cw.cjs): the radio's own keyer sends the text; the guard is off by default, one message at a time and time capped.
+  let cwAllowed = options.cwEnabled ?? config.cwEnabled === true;
   const cwGuard = createCwGuard({
-    enabled: options.cwEnabled ?? config.cwEnabled === true,
+    enabled: () => cwAllowed,
     now,
     isBlocked: () => swrTripped || emergency || tune !== null || rig.ptt || closing
   });
@@ -718,26 +973,47 @@ function createRemoteAgent(options = {}) {
     dir: configDir, config, now, log, request: options.qslRequest, spawn: options.qslSpawn, tmpdir: options.qslTmpdir
   });
 
-  async function cwHalt() {
+  let cwStops = 0;
+  async function cwHalt({ profileStop = false } = {}) {
+    cwStops += 1;
     clearTimeout(cwTimer);
     cwTimer = null;
     // A CW that ends on its own also ends its v2 press.
     keying.clear();
-    const steps = cwGuard.stop();
+    let steps = cwGuard.stop();
+    // A stop request also reaches a keyer this agent did not start (a restart, another console): the radio profile's
+    // own stop, only for raw CAT radios (the FTX-1 `KY00;`); Hamlib send_morse has none.
+    if (profileStop && !steps.length) {
+      try { const plan = planCwSend(options.radio, "E"); steps = plan.via === "cat" ? plan.stop : []; } catch { steps = []; }
+    }
     if (!client.connected) return;
     for (const step of steps) {
       try { await client.sendKeyer(step, { priority: true }); } catch (error) { log(`CW stop: ${error.message}`); }
     }
   }
 
+  const QMX_LOCKED = "La radio se ha bloqueado por ROE alta. Revisa la antena o la carga y quita el bloqueo en la propia radio: apágala y enciéndela.";
   async function startCw(command, ticket) {
     if (!cwGuard.enabled) return { status: 403, body: { error: "El CW remoto esta desactivado (accion explicita del operador)." } };
+    const radio = options.radio;
+    const stops = cwStops;
+    let style = null;
+    // Asked before the checks below, so nothing can change between them and the first keyer command.
+    if (isQmx) {
+      try {
+        if (await client.swrLocked()) return { status: 409, body: { error: QMX_LOCKED } };
+        style = await client.keyerStyle();
+      } catch (error) { return { status: 502, body: { error: `rigctld: ${error.message}` } }; }
+      if (cwStops !== stops) return { status: 409, body: { error: "Envío de CW cancelado." } };
+      if (inPersonTx()) return { status: 409, body: { error: "La radio se está usando en persona." } };
+    }
     const outOfBand = txRefusal();
     if (outOfBand) return outOfBand;
-    const radio = options.radio;
+    if (isQmx && !["CW", "CWR"].includes(rig.mode)) return { status: 409, body: { error: "Pon la radio en CW para enviar CW." } };
+    if (isQmx && style === null) return { status: 409, body: { error: "La radio está ocupada: espera a que termine de enviar CW." } };
     let plan;
     try {
-      const planOptions = { wpm: command.wpm, slot: command.slot, maxSeconds: cwMaxSeconds };
+      const planOptions = { wpm: command.wpm, slot: command.slot, maxSeconds: cwMaxSeconds, ts480: style === "ts480" };
       plan = planCwSend(radio, command.text, planOptions);
       // The CI-V frame has no transport through rigctld here: Icom models use the Hamlib send_morse baseline.
       if (plan.via === "civ") plan = planCwSend({ ...radio, id: "hamlib-baseline" }, command.text, planOptions);
@@ -749,7 +1025,10 @@ function createRemoteAgent(options = {}) {
     catch (error) { return { status: error.code === "busy" ? 409 : error.code === "blocked" ? 423 : 403, body: { error: error.message } }; }
     try {
       if (plan.via === "hamlib") await keyRadio(ticket, guarded => client.sendMorse(plan.text, guarded));
-      else for (const step of plan.steps) await keyRadio(ticket, guarded => client.sendKeyer(step, guarded));
+      else for (const step of plan.steps) {
+        if (cwStops !== stops) return { status: 409, body: { error: "Envío de CW cancelado." } };
+        await keyRadio(ticket, guarded => client.sendKeyer(step, guarded));
+      }
     } catch (error) {
       await cwHalt();
       if (error.refusal) return error.refusal;
@@ -760,7 +1039,9 @@ function createRemoteAgent(options = {}) {
     return null;
   }
 
-  function setRigPtt(on) {
+  let txBegins = 0;
+  let permitRatedW = null;
+  function setRigPtt(on, { keepLog = false } = {}) {
     // Any PTT edge starts a fresh meter generation so a read left over from the previous transmission cannot block or pollute this one.
     if (on !== rig.ptt) { pttEpoch += 1; meterGen += 1; meterBusy = false; for (const key of Object.keys(extraMeters)) delete extraMeters[key]; }
     if (on && !rig.ptt) {
@@ -768,25 +1049,41 @@ function createRemoteAgent(options = {}) {
       txStart = now();
       tx = { po: null, swr: null, alc: null, powerSetW: null, source: cat ? "raw" : "hamlib", fraction: { po: null, swr: null, alc: null } };
       swrSince = 0;
+      meterTrace = [];
       meterCycle = 0;
       const pct = rig.levels.rfpower;
+      const setW = Number.isFinite(rfpowerW) ? rfpowerW : null;
+      // The permit's rated power (the administrator's, behind the central) is what the central used for the watts.
+      const loggedRatedW = Number.isFinite(permitRatedW) && permitRatedW > 0 ? permitRatedW : rigMaxW;
+      txBegins += 1;
       txLog.begin({
         operator: ownerActive() ? ownerLabel : "local", radio: radioId, freq: rig.freq,
-        powerPct: Number.isFinite(pct) ? pct : null, powerW: Number.isFinite(pct) && rigMaxW ? Math.round(pct * rigMaxW * 10) / 10 : null,
+        powerPct: setW !== null && loggedRatedW > 0 ? round3(setW / loggedRatedW) : Number.isFinite(pct) ? pct : null,
+        powerW: setW !== null ? setW : Number.isFinite(pct) && loggedRatedW ? Math.round(pct * loggedRatedW * 10) / 10 : null,
         location: ownerActive() ? txLocation : null
       });
       setImmediate(pollTxMeters);
     }
     rig.ptt = on;
-    if (!on) { agentTx = false; tx = null; swrSince = 0; txLocation = null; txLog.end(); audio.txRelease?.(); }
+    if (!on) {
+      // An early release discards what is still queued; the normal end lets the tail play out.
+      const abort = ftxTx.active && !ftxTx.finished;
+      // A high SWR only means something next to the power read with it, so that transmission's readings go to the log.
+      if (meterTrace.some(entry => entry.swr > (cat ? swrRawLimit : swrLimit))) {
+        log(`Medidores TX (ms:PO/ROE/ALC): ${meterTrace.map(entry => `${entry.ms}:${entry.po ?? "-"}/${entry.swr ?? "-"}/${entry.alc ?? "-"}${entry.hiSwr ? "!" : ""}`).join(" ")} (! = aviso Hi-SWR de la radio: ${meterTrace.some(entry => typeof entry.hiSwr === "boolean") ? "leído" : "no leído"})`);
+      }
+      meterTrace = [];
+      agentTx = false; tx = null; swrSince = 0; txLocation = null; if (!keepLog) txLog.end(); voiceReset(); ftxReset();
+      if (abort) audio.txBegin?.(); else audio.txRelease?.();
+    }
   }
 
   // Ordered stop (tuner stop, raw txOff, Hamlib T 0); `tuner` says a tune may be active.
   // `guarded` stops (PTT off, tune end) are watched by the hang watchdog; the connect-time one is not.
-  async function runStop({ tuner = false, guarded = true } = {}) {
+  async function runStop({ tuner = false, guarded = true, ptt = true } = {}) {
     stopCount += 1;
     if (guarded) stopping += 1;
-    const run = stopSequence(client, { cat, tunerKind, tuner, stepMs, log });
+    const run = stopSequence(client, { cat, tunerKind, tuner, stepMs, log, ptt });
     stopRuns.add(run);
     try {
       const ok = await run;
@@ -846,19 +1143,25 @@ function createRemoteAgent(options = {}) {
     } catch { return null; } finally { clearTimeout(timer); }
   }
 
-  // True when the radio reports RX (TX0 / no PTT), false when still keyed, null when it cannot be read.
+  // One fresh read of the radio's PTT state: true when it reports RX, false when still keyed, null when it cannot be read.
   async function readTxOff() {
+    // Hamlib answers from its own memory just after a stop; the (tr)uSDX broker knows whether the radio obeyed.
+    if (options.audio?.cable?.onAir()) return false;
     let timer;
     try {
       const read = cat
-        ? client.sendRaw(cat.txState, { read: true, timeoutMs: meterReadMs, abandon: true }).then(reply => {
+        ? client.sendRaw(cat.txState, { read: true, timeoutMs: meterReadMs, abandon: true, fresh: true }).then(reply => {
           const match = /^TX(\d);?$/.exec(reply || "");
           return match ? match[1] === "0" : null;
         })
-        : client.getPtt({ strict: Boolean(access) }).then(ptt => (ptt === null ? null : !ptt));
+        : client.getPtt({ strict: true, timeoutMs: meterReadMs }).then(ptt => (ptt === null ? null : !ptt));
       return await Promise.race([read, new Promise(resolve => { timer = setTimeout(() => resolve(null), meterReadMs + 500); })]);
     } catch { return null; } finally { clearTimeout(timer); }
   }
+
+  // RX is confirmed only by two consecutive fresh reads after the stop order (see remote-rxconfirm.cjs).
+  // `windowMs` may be shorter than the design's 5 s maximum (stricter), e.g. for the tune's three stop attempts.
+  const readTxOffConfirmed = ({ windowMs = Math.max(5000, meterReadMs * 5) } = {}) => confirmRx(readTxOff, { readTimeoutMs: meterReadMs, windowMs });
 
   // Keeps sending the stop sequence until one gets through (a stop that did not take).
   function startStopRetry() {
@@ -909,13 +1212,13 @@ function createRemoteAgent(options = {}) {
       check.stopping();
       setRigPtt(false);
       if (await runStop({ tuner: true })) endEmergency();
-      let off = await readTxOff();
-      for (let attempt = 0; off !== true && attempt < 2 && !closing && client.connected; attempt += 1) {
+      let rx = await readTxOffConfirmed({ windowMs: TUNE_CONFIRM_MS });
+      for (let attempt = 0; !rx.ok && attempt < 2 && !closing && client.connected; attempt += 1) {
         await runStop({ tuner: true });
-        off = await readTxOff();
+        rx = await readTxOffConfirmed({ windowMs: TUNE_CONFIRM_MS });
       }
-      if (off !== true && !closing) startStopRetry();
-      check.verified(off === true);
+      if (!rx.ok && !closing) startStopRetry();
+      check.verified(rx.ok);
       const result = check.result();
       const swrText = Number.isFinite(swrRaw) ? ` (ROE bruta ${Math.round(swrRaw)}/255)` : ratio !== null ? ` (ROE ${ratio.toFixed(1)}:1)` : "";
       let text;
@@ -966,7 +1269,7 @@ function createRemoteAgent(options = {}) {
   }
 
   function ticketRefusal(ticket) {
-    if (!access) return null;
+    if (!v2) return null;
     const refusal = gateRefusal();
     if (refusal) return refusal;
     const valid = ticket && !closing && ticket.stops === stopCount && ticket.control === controlGen &&
@@ -976,7 +1279,7 @@ function createRemoteAgent(options = {}) {
 
   // Every command that keys the radio goes through here. It is checked now, and again when it is written to the radio.
   function keyRadio(ticket, command) {
-    if (!access) return command();
+    if (!v2) return command();
     const guard = () => {
       const refusal = ticketRefusal(ticket);
       if (refusal) throw refusalError(refusal);
@@ -990,7 +1293,7 @@ function createRemoteAgent(options = {}) {
   function txRefusal() {
     const closed = gateRefusal();
     if (closed) return closed;
-    if (!txEnabled) {
+    if (!txEnabledNow()) {
       const error = "TX desactivada en esta estación (solo recepción). Solo se activa en el propio equipo.";
       log(error);
       return { status: 403, body: { error, code: "tx-disabled" } };
@@ -1016,8 +1319,13 @@ function createRemoteAgent(options = {}) {
     if (verdict.state === "outside" && !tuning && ((agentTx && rig.ptt) || cwGuard.active())) pttOff("fuera de banda");
   }
 
-  async function pttOff(reason) {
+  // In-person TX (PTT on that the agent did not key, design 16.3) is never cut by the agent; the radio role refuses to touch it.
+  const inPersonTx = () => radioRole && rig.ptt === true && !agentKeyed() && (radioState !== "blocked" || ipcLost) && !emergency;
+
+  // force is for hardware protections only (design 16.3 exception: TX limits are never weakened, so they still cut in-person TX).
+  async function pttOff(reason, { force = false } = {}) {
     keying.clear();
+    if (!force && inPersonTx()) { log(`PTT off omitido (uso en persona): ${reason}`); return false; }
     stopCount += 1;
     log(`PTT off: ${reason}`);
     if (cwGuard.active()) cwHalt();
@@ -1030,8 +1338,11 @@ function createRemoteAgent(options = {}) {
       if (hamlibRun === run) hamlibRun = null;
       return;
     }
-    setRigPtt(false);
-    if (await runStop({ tuner: false })) endEmergency();
+    // The operations log entry is stamped once the stop is confirmed, so its duration covers the real RF time.
+    const began = txBegins;
+    setRigPtt(false, { keepLog: true });
+    try { if (await runStop({ tuner: false })) endEmergency(); }
+    finally { if (txBegins === began) txLog.end(); }
   }
 
   // Radios with a raw-CAT tuner override are driven through it, whatever Hamlib reports.
@@ -1055,16 +1366,57 @@ function createRemoteAgent(options = {}) {
     }
   }
 
+  const nativeSpectrum = !v2 && radioScope === "smartsdr" && typeof client.startScope === "function";
+  let nativeFrame = null;
+  let nativeFrameAt = -Infinity;
+  let nativeScopeAttemptAt = -Infinity;
+  if (nativeSpectrum) client.on("scope", frame => {
+    if (!client.connected || !Number.isSafeInteger(frame.startHz) || !Number.isSafeInteger(frame.endHz) ||
+        frame.endHz <= frame.startHz || !(frame.levels instanceof Uint8Array) || frame.levels.length < 2 ||
+        frame.levels.length > 16384) return;
+    nativeFrame = {
+      startHz: frame.startHz, endHz: frame.endHz,
+      levels: Array.from(frame.levels, level => -120 + level * (120 / 255))
+    };
+    nativeFrameAt = monotonic();
+  });
+
+  function readNativeSpectrum() {
+    const now = monotonic();
+    if (client.connected && now - nativeFrameAt > 2000 && now - nativeScopeAttemptAt >= 5000) {
+      nativeScopeAttemptAt = now;
+      client.startScope(5).catch(() => { /* An active panadapter may not be available yet. */ });
+    }
+    return client.connected && now - nativeFrameAt <= 2000 ? nativeFrame : null;
+  }
+
   client.on("connect", () => {
     // Whatever happened while the link was down, make sure the rig is not transmitting.
     const tuner = tuneWasActive;
     tuneWasActive = false;
-    runStop({ tuner, guarded: false }).then(ok => { if (ok) endEmergency(); });
+    // The stop is sent only if this agent may have keyed the radio: told at spawn (first connect of a new child) or keyed before the link dropped.
+    const mayHaveKeyed = startupRemoteActivity || keyedBeforeDrop || tuner;
+    startupRemoteActivity = false;
+    keyedBeforeDrop = false;
+    if (radioRole) confirmStartup(tuner, mayHaveKeyed);
+    else runStop({ tuner, guarded: false }).then(ok => { if (ok) endEmergency(); });
     unreadable.clear();
     meterOff.clear();
+    qmxPanel?.reset();
+    qmxGuarded = isQmx;
+    firmwareTries = 0;
+    rig.firmware = undefined;
+    dropPowerW();
     detectCaps().finally(() => schedulePoll(0));
   });
+  client.on("shifted", ({ cmd, reply }) => log(`rigctld entrega las respuestas CAT con retraso (${cmd} -> ${reply}): se vuelve a sincronizar.`));
   client.on("disconnect", () => {
+    nativeFrame = null;
+    nativeFrameAt = nativeScopeAttemptAt = -Infinity;
+    rig.firmware = undefined;
+    dropPowerW();
+    if (agentKeyed()) keyedBeforeDrop = true;
+    if (radioRole && radioState !== "blocked") radioState = "offline";
     cwGuard.stop();
     clearTimeout(cwTimer);
     if (tune) tuneWasActive = true;
@@ -1082,6 +1434,30 @@ function createRemoteAgent(options = {}) {
   // Skipped while transmitting or when a client command is waiting, so it never delays PTT or user actions.
   const controlsBusy = () => rig.ptt || agentTx || client.pending > 0 || closing || !client.connected;
 
+  // Reads the QMX menu in the background; stops at the first sign of TX and tries again later (max once a minute).
+  let qmxRetryAt = 0;
+  async function discoverQmx() {
+    if (now() < qmxRetryAt) return;
+    qmxDiscovering = true;
+    try {
+      const query = command => {
+        if (rig.ptt || agentTx || tune || closing) throw new Error(`TX or shutdown during ${discovered.name} menu discovery.`);
+        return client.sendRaw(command, { read: true, timeoutMs: 800, abandon: true }).catch(error => {
+          if (error.code === "rejected") return null;
+          throw error;
+        });
+      };
+      const items = await discovered.discover(query);
+      qmxItems = items;
+      log(`${discovered.name}: menu leido, ${items.length} ajustes (${items.filter(item => item.writable).length} editables).`);
+    } catch (error) {
+      qmxRetryAt = now() + 60000;
+      log(`${discovered.name}: no se ha podido leer el menu (${error.message}); se reintenta.`);
+    } finally {
+      qmxDiscovering = false;
+    }
+  }
+
   // Reads one control. An RPRT error (null) disables it for the session; a slow reply twice in a row
   // throttles it to SLOW_POLL_MS (and disables it when it also failed).
   async function readControl(id, read, store) {
@@ -1096,12 +1472,28 @@ function createRemoteAgent(options = {}) {
     if (value === null) unreadable.add(id);
   }
 
+  // Read-only PC query: PC P1 nnn; (P1 1 field head, 2 SPA-1). An answer that does not parse leaves the power unknown.
+  async function readSetPower() {
+    try {
+      const reply = await client.sendRaw(cat.power, { read: true, timeoutMs: meterReadMs, abandon: true });
+      const frame = parsePowerFrame(reply);
+      if (!client.connected) return;
+      if (frame) { rfpowerW = frame.watts; rfpowerLevel = rig.levels.rfpower; powerHead = frame.head; return; }
+      dropPowerW();
+      if (!powerLogged) { powerLogged = true; log("La radio no ha dado una potencia PC legible: se usa la potencia nominal."); }
+    } catch (error) {
+      if (error.code !== "rejected") throw error;
+      dropPowerW();
+    }
+  }
+
   async function pollControls() {
     for (const [name, spec] of Object.entries(LEVELS)) {
       if (controlsBusy()) return;
       if (!caps.level[name]?.get || unreadable.has(name)) continue;
       await readControl(name, () => client.getLevel(name), value => {
         rig.levels[spec.key] = value === null ? null : spec.kind === "unit" ? Math.round(value * 1000) / 1000 : Math.round(value);
+        if (spec.key === "rfpower" && Number.isFinite(rfpowerW) && rig.levels.rfpower !== rfpowerLevel) dropPowerW();
       });
     }
     for (const [name, key] of Object.entries(FUNCS)) {
@@ -1138,6 +1530,7 @@ function createRemoteAgent(options = {}) {
         const run = tune;
         const value = parseRawMeter(await client.sendRaw(cmd, { read: true, timeoutMs: meterReadMs, abandon: true }), cmd);
         if (!live()) return;
+        if (key === "swr" && Number.isFinite(value)) swrReadAt = now();
         if (key === "swr" && run && tune === run && Number.isFinite(value)) {
           // A zero read is what the radio reports once it is back in RX (the tuner drops to RX before the tune loop notices), so it never replaces a real TX reading.
           if (value > 0 || !Number.isFinite(run.lastSwr)) { run.lastSwr = value; lastTuneSwr = value; }
@@ -1180,9 +1573,11 @@ function createRemoteAgent(options = {}) {
       if (!caps.level[name]?.get || meterOff.has(key)) continue;
       const value = await client.getLevel(name, { timeoutMs: meterReadMs });
       if (gen !== meterGen || !rig.ptt || !tx) return;
-      if (value === null) meterOff.add(key);
+      // One refused read must never end the SWR protection of a QMX: it is asked again on the next cycle.
+      if (value === null) { if (!isQmx) meterOff.add(key); }
       else {
         setMeter(key, round3(value));
+        if (key === "swr") swrReadAt = now();
         if (key === "swr" && hamlibRun) hamlibRun.lastSwr = value;
       }
     }
@@ -1200,9 +1595,22 @@ function createRemoteAgent(options = {}) {
     if (!swrSince) { swrSince = time; return; }
     if (time - swrSince <= (tuning ? tuneSwrMs : SWR_TRIP_MS)) return;
     swrTripped = true;
+    log(`ROE alta: lectura ${tx.swr} por encima del límite ${limit}.`);
     accessories.standby("swr");
     setNotice(tuning ? "ROE alta: sintonía cortada" : "ROE alta: transmisión cortada");
-    await pttOff("ROE alta");
+    // Hardware protection: cuts even in-person TX (design 16.3 exception).
+    await pttOff("ROE alta", { force: true });
+  }
+
+  // The radio's own Hi-SWR flag tells a real mismatch from a doubtful meter reading. Two reads per transmission at most, after
+  // the check, so they do not hold the trip back.
+  async function readHiSwr(gen) {
+    const entry = meterTrace.at(-1);
+    if (!cat?.status || tune || !tx || gen !== meterGen || !entry || !(entry.swr > swrRawLimit)) return;
+    if (meterTrace.filter(item => item.hiSwr !== undefined).length >= 2) return;
+    entry.hiSwr = null;
+    try { entry.hiSwr = parseRadioInfo(await client.sendRaw(cat.status, { read: true, timeoutMs: meterReadMs, abandon: true }))?.hiSwr ?? null; }
+    catch (error) { if (error.code !== "rejected") throw error; }
   }
 
   // Runs on the same serialized rigctld connection; PTT off keeps queue priority, so it waits for at most one meter read.
@@ -1218,7 +1626,9 @@ function createRemoteAgent(options = {}) {
           if (cat) await readCatMeters(gen); else await readHamlibMeters(gen);
           if (gen !== meterGen) return;
           meterCycle += 1;
+          if (tx && meterTrace.length < 100) meterTrace.push({ ms: now() - txStart, po: tx.po, swr: tx.swr, alc: tx.alc });
           await checkSwr();
+          await readHiSwr(gen);
           if (cat && gen === meterGen && meterCycle % 5 === 1) await readExtraMeters(gen);
         })(),
         new Promise((_, reject) => { timer = setTimeout(() => reject(Object.assign(new Error("meter poll timeout"), { code: "timeout" })), meterPollMs); })
@@ -1296,7 +1706,7 @@ function createRemoteAgent(options = {}) {
       const reply = await client.sendRaw(cat.power, { read: true, timeoutMs: meterReadMs });
       watts = parsePower(reply);
       const frame = parsePowerFrame(reply);
-      if (frame) powerHead = frame.head;
+      if (frame) { powerHead = frame.head; rfpowerW = frame.watts; rfpowerLevel = rig.levels.rfpower; }
     } catch { watts = null; }
     const verdict = tunePowerCheck(watts);
     if (verdict.ok) return null;
@@ -1358,7 +1768,7 @@ function createRemoteAgent(options = {}) {
       const elapsed = now() - run.startedAt;
       const off = await readTxOff();
       if (off === false && !keyed) { keyed = true; run.check.entered(); }
-      if (keyed && off === true) { await endTune(run, null); return; }
+      if (keyed && off === true && (await readTxOffConfirmed()).ok) { await endTune(run, null); return; }
       if (elapsed >= tuneMaxMs) { await endTune(run, "timeout", "time-cap"); return; }
       if (!keyed && elapsed >= tuneWatchMs) { await endTune(run, "fail", "unconfirmed"); return; }
     }
@@ -1389,9 +1799,17 @@ function createRemoteAgent(options = {}) {
     const covered = changesSent;
     try {
       rig.freq = await client.getFreq();
-      const mode = await client.getMode();
-      rig.mode = mode.mode;
-      rig.passband = mode.passband;
+      if (canReadMode) {
+        try {
+          const mode = await client.getMode();
+          rig.mode = mode.mode;
+          rig.passband = mode.passband;
+        } catch (error) {
+          if (error.code !== -11 && error.code !== -4) throw error;
+          rig.mode = null;
+          rig.passband = null;
+        }
+      }
       if (covered === changesSent) {
         changesRead = covered;
         if (wantedFreq && rig.freq !== wantedFreq.value && rig.freq === wantedFreq.before) notify("La radio no ha cambiado de frecuencia. Comprueba si está en una memoria o bloqueada.");
@@ -1416,6 +1834,19 @@ function createRemoteAgent(options = {}) {
         } catch (error) { if (typeof error.code !== "number") throw error; }
       }
       if (pollCount % 4 === 2 && !controlsBusy()) await pollControls();
+      // Read-only and only while idle: never adds CAT traffic during a transmission or a tune.
+      if (cat?.power && (rfpowerW === undefined || pollCount % 8 === 3) && !controlsBusy() && !rig.ptt && !tune && stopping === 0 && !releasing) await readSetPower();
+      if (profileCat?.firmware && rig.firmware === undefined && !controlsBusy()) {
+        // QRP Labs CAT manual, VN: read the reported firmware identifier once per CAT connection.
+        const reply = await client.sendRaw(profileCat.firmware, { read: true, timeoutMs: 400, abandon: true }).catch(error => (error.code === "rejected" ? null : undefined));
+        // A lost answer is asked again on the next polls: the QMX's own transmit timeout depends on it.
+        if (client.connected && (reply !== undefined || ++firmwareTries >= 5)) rig.firmware = /^VN([0-9]+_[0-9]+_[0-9]+QMX(?:\+)?);?$/.exec(reply || "")?.[1] ?? null;
+      }
+      if (isQmx && qmxGuarded && !qmxKeying && qmxIdle() && qmxLib.hasWatchdog(rig.firmware)) {
+        qmxGuarded = false;
+        await client.watchdog(false);
+      }
+      if (qmxLive() && qmxItems === null && !qmxDiscovering && !controlsBusy() && !rig.ptt && !tune && stopping === 0) discoverQmx();
     } catch (error) {
       if (typeof error.code === "number") log(`rigctld: ${error.message}`);
     } finally {
@@ -1433,8 +1864,25 @@ function createRemoteAgent(options = {}) {
     pollTimer.unref?.();
   }
 
+  // The central refreshes the permission with every call: a keyed owner that lost TX or sits outside its bands is released.
+  function ownerLostTx() {
+    const permission = owner === null ? null : radioCallers.get(owner);
+    if (!permission) return false;
+    if (permission.transmit !== true) return true;
+    // A lowered power limit also takes effect during the transmission (unreadable power is left to the key-time check).
+    const ratedW = txRatedW(permission);
+    const fraction = txPowerFraction(ratedW);
+    if (Number.isFinite(permission.maxPowerW) && Number.isFinite(ratedW) && ratedW > 0 && Number.isFinite(fraction) && fraction > Math.min(1, permission.maxPowerW / ratedW) + 1e-9) return true;
+    return permission.bands.length > 0 && Number.isFinite(rig.freq) && !permission.bands.some(band => rig.freq >= band.minHz && rig.freq <= band.maxHz);
+  }
+
   function watchTx() {
-    if (access) reviewLive();
+    if (v2) reviewLive();
+    if (radioRole) {
+      // Without a valid lease, what the agent keyed is released at the next cycle. In-person TX is only reported.
+      if (leaseHolder.valid() === null && !releasing && agentKeyed()) { accessories.standby("lease"); releaseTx("sin autorización del central"); return; }
+      reportState();
+    }
     // Rotors stop when the operator that moved them goes idle or disconnects.
     if (rotorLockHeld && !ownerActive()) { rotorLockHeld = false; stationDevices.safeAll().catch(() => {}); }
     checkHung();
@@ -1451,7 +1899,18 @@ function createRemoteAgent(options = {}) {
     const time = now();
     if (time - lastBeat > heartbeatTimeoutMs) { accessories.standby("lease"); pttOff("sin latido"); }
     else if (ownerGuestId && !guests.isActiveId(ownerGuestId)) { accessories.standby("lease"); pttOff("invitado revocado o caducado"); }
+    else if (radioRole && ownerLostTx()) { accessories.standby("lease"); pttOff("permiso de TX retirado o frecuencia fuera de banda"); }
     else if (time - txStart >= txLimitMs) pttOff("limite de TX");
+    else if ((cat?.meters?.swr || (isQmx && qmxLib.hasWatchdog(rig.firmware))) && !tune && time - Math.max(txStart, swrReadAt) > SWR_BLIND_MS) {
+      accessories.standby("swr");
+      setNotice("Sin lectura de ROE: transmisión cortada");
+      pttOff("sin lectura de ROE");
+    }
+    else if (txVoice.keyed && txAudioClock() - txVoice.lastAt >= TX_AUDIO_TIMEOUT_MS) {
+      log("tx-audio-timeout");
+      accessories.standby("lease");
+      pttOff("tx-audio-timeout");
+    }
     else if (tune && time - tune.startedAt >= tuneMaxMs) pttOff(`tiempo máximo de sintonía (${Math.round(tuneMaxMs / 1000)} s)`);
     else if (tunerKind !== "atas" && tune?.hiSwrSince && time - tune.hiSwrSince > tuneHiSwrMs) pttOff("Hi-SWR de la radio");
   }
@@ -1459,6 +1918,7 @@ function createRemoteAgent(options = {}) {
   // A command pending for too long while transmitting means rigctld hung with the radio possibly keyed.
   // With a supervisor (onRigctldHung) it restarts rigctld; otherwise the stop is retried until it gets through.
   function checkHung() {
+    // checkHung is a hardware protection: it still cuts in-person TX (design 16.3 exception).
     if (emergency || closing || !client.connected) return;
     if (!(rig.ptt || agentTx || tune || stopping > 0) || client.oldestPendingMs() <= hangMs) return;
     if (options.onRigctldHung && Date.now() - lastHangAt < hangCooldownMs) return;
@@ -1498,16 +1958,28 @@ function createRemoteAgent(options = {}) {
     return auth.authenticate(token);
   }
 
+  // Permission of this agent's radio for a client. In the radio role it is what the central sent with the latest call.
+  function permissionOf(clientId) {
+    return radioRole ? radioCallers.get(clientId) ?? null : access.store.permissionOf(clientId, access.station.id, radioId);
+  }
+
   // Live permission for this agent's station and radio. `control` also needs `listen`.
+  // In the radio role, control also needs the central's lease for exactly this client.
   function allows(clientId, need) {
     try {
-      const permission = access.store.permissionOf(clientId, access.station.id, radioId);
-      return permission?.listen === true && permission[need] === true;
+      const permission = permissionOf(clientId);
+      if (!(permission?.listen === true && permission[need] === true)) return false;
+      if (!radioRole || need !== "control") return true;
+      const lease = leaseHolder.valid();
+      return lease?.clientId === clientId && lease.controlGen === leaseGen;
     } catch { return false; }
   }
 
   function hasAccess(clientId, need) {
-    try { return !networkDown && auth.hasSession(clientId) && allows(clientId, need); } catch { return false; }
+    try {
+      if (radioRole) return !ipcLost && !closing && allows(clientId, need);
+      return !networkDown && auth.hasSession(clientId) && allows(clientId, need);
+    } catch { return false; }
   }
 
   // Returns { role: "owner" | "guest", label, guest } or null. Guest tokens are separate per invitation and revocable.
@@ -1574,6 +2046,7 @@ function createRemoteAgent(options = {}) {
     if (acquire || owner === clientId) {
       if (owner !== clientId || !ownerActive()) controlGen += 1;
       owner = clientId;
+      audio.txWarm?.();
       ownerSeen = now();
       if (acquire) { ownerLabel = label; ownerGuestId = guestId; }
     }
@@ -1592,12 +2065,18 @@ function createRemoteAgent(options = {}) {
 
   // Sends the stop before anything else, without waiting for the radio. It never throws.
   function releaseTx(reason) {
-    pttOff(reason).catch(() => log("Error al liberar el PTT."));
+    const done = pttOff(reason);
+    done.catch(() => log("Error al liberar el PTT."));
+    if (radioRole) confirmAfterRelease(done);
     if (accessories.snapshot().amplifier.state === "operate") accessories.standby("lease").catch(() => {});
   }
 
+  // True while something the agent itself keyed is on. A PTT the agent did not start is in-person TX (design 16.3).
+  const agentKeyed = () => Boolean((agentTx && rig.ptt) || tune !== null || hamlibRun !== null || cwGuard.active());
+
   function dropControl(reason) {
-    if (holdsControl(owner)) releaseTx(reason);
+    // In the radio role, losing control never cuts a transmission the agent did not start.
+    if (holdsControl(owner) && (!radioRole || agentKeyed())) releaseTx(reason);
     removeControl();
   }
 
@@ -1641,16 +2120,18 @@ function createRemoteAgent(options = {}) {
   // Control taken again meanwhile, or anything keyed meanwhile, is kept.
   async function releaseControl(clientId) {
     if (!holdsControl(clientId)) return true;
+    // In-person TX is not cut: control is simply removed (nothing the agent keyed is on).
+    if (inPersonTx()) { removeControl(); return true; }
     const control = controlGen;
     const starts = keyStarts;
-    let off = null;
+    let rx = { ok: false };
     try {
       await pttOff("control liberado");
-      off = await readTxOff();
+      rx = await readTxOffConfirmed();
     } catch { /* not confirmed */ }
     if (!holdsControl(clientId)) return true;
     const quiet = keyStarts === starts && keyOps === 0 && !isTransmitting() && hamlibRun === null && !cwGuard.active();
-    if (off !== true || !client.connected || controlGen !== control || !quiet) return false;
+    if (!rx.ok || !client.connected || controlGen !== control || !quiet) return false;
     removeControl();
     return true;
   }
@@ -1660,8 +2141,12 @@ function createRemoteAgent(options = {}) {
     // Stopping CW is never refused.
     if (command.cmd === "cwstop") {
       // In v2 this also sends the general stop, so it works even if the agent did not start the CW.
-      if (access) await Promise.all([cwHalt(), pttOff("parada de CW")]);
-      else await cwHalt();
+      if (inPersonTx()) {
+        if (cwGuard.active()) await cwHalt();
+        return { status: 200, body: { ok: true, sent: false, inPerson: true, state: snapshot(clientId) } };
+      }
+      if (v2) await Promise.all([cwHalt({ profileStop: true }), pttOff("parada de CW")]);
+      else await cwHalt({ profileStop: true });
       return { status: 200, body: { ok: true, state: snapshot(clientId) } };
     }
     if (command.cmd === "amp" && command.value === "standby") {
@@ -1670,14 +2155,19 @@ function createRemoteAgent(options = {}) {
     }
     if (who?.guest) {
       const perm = guestPerm(who);
+      const ratedW = txRatedW(perm);
       const keys = (command.cmd === "ptt" && command.value === true) || command.cmd === "tune" || command.cmd === "cw";
       let refusal = remoteOps.guestCommandRefusal(perm, command);
-      if (!refusal && keys) refusal = remoteOps.guestTxRefusal(perm, { freq: txFreq(), rfpower: rig.levels.rfpower, rigMaxW });
+      if (!refusal && keys) refusal = remoteOps.guestTxRefusal(perm, { freq: txFreq(), rfpower: txPowerFraction(ratedW), rigMaxW: ratedW });
       if (!refusal && command.cmd === "level" && command.name === "RFPOWER") {
-        const cap = remoteOps.powerCapFraction(perm, rigMaxW);
+        const cap = remoteOps.powerCapFraction(perm, ratedW);
         if (cap === null || command.value > cap + 1e-9) refusal = "Potencia por encima del limite del invitado.";
       }
       if (refusal) return { status: 403, body: { error: refusal } };
+    }
+    // Never convert in-person TX into agent TX.
+    if (radioRole && (command.cmd === "tune" || command.cmd === "cw" || (command.cmd === "ptt" && command.value === true)) && inPersonTx()) {
+      return { status: 409, body: { error: "La radio se está usando en persona." } };
     }
     if (command.cmd === "ptt" && command.value === true && !client.connected) {
       return { status: 503, body: { error: "Radio sin conexion." } };
@@ -1698,7 +2188,11 @@ function createRemoteAgent(options = {}) {
           break;
         case "amp": {
           // Standby is always allowed; operate is refused while transmitting, tuning or after a SWR trip.
-          if (command.value === "standby") { await accessories.standby("operator"); break; }
+          if (command.value === "standby") {
+            if (radioRole && inPersonTx()) return { status: 200, body: { ok: true, sent: false, inPerson: true } };
+            await accessories.standby("operator");
+            break;
+          }
           const closed = gateRefusal();
           if (closed) return closed;
           const result = await accessories.operate({ tx: rig.ptt, tuning: tune !== null, swrTripped });
@@ -1706,6 +2200,9 @@ function createRemoteAgent(options = {}) {
           break;
         }
         case "mode":
+          if (!canSetMode) {
+            return { status: 501, body: { error: "La radio no admite cambiar el modo mediante este perfil CAT." } };
+          }
           changesSent += 1;
           await client.setMode(command.value, command.passband);
           rig.mode = command.value;
@@ -1717,6 +2214,7 @@ function createRemoteAgent(options = {}) {
           if (LEVELS[command.name].kind === "steps" && command.value !== 0 && !cap.values?.includes(command.value)) {
             return { status: 400, body: { error: "Valor no admitido por la radio." } };
           }
+          if (command.name === "RFPOWER") dropPowerW();
           await client.setLevel(command.name, command.value);
           rig.levels[LEVELS[command.name].key] = command.value;
           break;
@@ -1761,6 +2259,12 @@ function createRemoteAgent(options = {}) {
             await startHamlibTune(clientId, ticket);
           }
           break;
+        case "rit":
+        case "clock":
+          if (!isQmx) return { status: 501, body: { error: "La radio no admite esta funcion." } };
+          for (const raw of command.cmd === "rit" ? qmxLib.ritCommands(command.value) : [qmxLib.clockCommand(Date.now())]) await client.sendRaw(raw);
+          qmxPanel.changed();
+          break;
         case "cw": {
           const refused = await startCw(command, ticket);
           if (refused) return refused;
@@ -1789,13 +2293,24 @@ function createRemoteAgent(options = {}) {
             if (outOfBand) return outOfBand;
             txLocation = command.location || null;
             if (cwGuard.active()) await cwHalt();
+            if (isQmx) {
+              qmxKeying = true;
+              if (await client.swrLocked()) return { status: 409, body: { error: QMX_LOCKED } };
+              if (qmxLib.hasWatchdog(rig.firmware)) { qmxGuarded = true; await client.watchdog(true); }
+              else log("QMX sin límite de transmisión propio: firmware antiguo o sin leer.");
+              // The radio may have been retuned or keyed in person during those commands.
+              if (inPersonTx()) return { status: 409, body: { error: "La radio se está usando en persona." } };
+              const refusedNow = txRefusal();
+              if (refusedNow) return refusedNow;
+            }
             await keyRadio(ticket, guarded => client.setPtt(true, guarded));
             swrTripped = false;
             setRigPtt(true);
             agentTx = true;
             txStart = now();
             lastBeat = txStart;
-          } else await pttOff("solicitado por el operador");
+          } else if (inPersonTx()) return { status: 200, body: { ok: true, sent: false, inPerson: true, state: snapshot(clientId) } };
+          else await pttOff("solicitado por el operador");
           break;
         default: break;
       }
@@ -1811,6 +2326,8 @@ function createRemoteAgent(options = {}) {
       // A key-down that failed may still have reached the radio.
       if (ticket) await pttOff("error al transmitir").catch(() => {});
       return { status: 502, body: { error: `rigctld: ${error.message}` } };
+    } finally {
+      if (command.cmd === "ptt" && command.value) qmxKeying = false;
     }
     schedulePoll(50);
     return { status: 200, body: { ok: true, state: snapshot(clientId) } };
@@ -1913,9 +2430,10 @@ function createRemoteAgent(options = {}) {
         try { text = await readBody(request); } catch { /* refused below */ }
         if (!stillValid()) { unauthorized(); return; }
         if (text !== "") { send(response, 400, { error: "Esta petición no admite cuerpo." }); return; }
+        const inPerson = inPersonTx();
         const released = await releaseControl(clientId);
         if (!stillValid()) unauthorized();
-        else if (released) send(response, 200, { ok: true });
+        else if (released) send(response, 200, inPerson ? { ok: true, sent: false, inPerson: true } : { ok: true });
         else send(response, 503, { error: "No se ha confirmado la recepción. Se mantiene el control." });
         return;
       }
@@ -1969,10 +2487,16 @@ function createRemoteAgent(options = {}) {
     const closed = keys ? gateRefusal() : null;
     if (closed) { send(response, closed.status, closed.body); return; }
     if (command.error) { send(response, command.status || 400, { error: command.error }); return; }
+    if (keys) permitRatedW = txRatedW(permissionOf(clientId)) ?? null;
     const refusal = keys
-      ? remoteOps.guestTxRefusal(access.store.permissionOf(clientId, access.station.id, radioId), { freq: txFreq(), rfpower: rig.levels.rfpower, rigMaxW })
+      ? remoteOps.guestTxRefusal(permissionOf(clientId), { freq: txFreq(), rfpower: txPowerFraction(txRatedW(permissionOf(clientId))), rigMaxW: txRatedW(permissionOf(clientId)) })
       : remoteOps.guestCommandRefusal({ transmit: false }, command);
-    if (refusal) { forbidden(); return; }
+    if (refusal) {
+      // A keying refusal says why in the radio role; other refusals stay generic.
+      if (keys && radioRole) send(response, 403, { error: refusal });
+      else forbidden();
+      return;
+    }
     if (!commandAllowed()) { send(response, 429, { error: "Demasiados comandos." }); return; }
     // Each key-down reserves one press of one window; a closed, older or foreign press is refused. This comes before
     // claimControl, so a refused key-down never takes the control from anyone (same rule as legacy guests).
@@ -2111,7 +2635,12 @@ function createRemoteAgent(options = {}) {
       return;
     }
     if (route === "GET /api/config") {
-      send(response, 200, { callsign: config.callsign, radioScope, audio: { rx: Boolean(audio.rx), tx: Boolean(audio.tx) } });
+      send(response, 200, { callsign: config.callsign, radioScope, audio: { rx: Boolean(audio.rx), tx: Boolean(audio.tx) },
+        ...(nativeSpectrum ? { rfSpectrum: "smartsdr" } : {}) });
+      return;
+    }
+    if (route === "GET /api/spectrum" && nativeSpectrum) {
+      send(response, 200, { frame: readNativeSpectrum() });
       return;
     }
     if (route === "GET /api/dxcluster") { send(response, 200, dxCluster.snapshot()); return; }
@@ -2122,9 +2651,10 @@ function createRemoteAgent(options = {}) {
       let body;
       try { body = await readJson(request); }
       catch (error) { send(response, error.status || 400, { error: error.message }); return; }
-      if (typeof body?.enabled !== "boolean") { send(response, 400, { error: "Estado no valido." }); return; }
+      if (typeof body?.enabled !== "boolean" || (body.mode !== undefined && !isFtxMode(body.mode))) { send(response, 400, { error: "Estado no valido." }); return; }
       if (body.enabled && !audio.rx) { send(response, 503, { error: "Audio de recepcion no disponible." }); return; }
-      ftx.enable(body.enabled);
+      if (body.enabled && !ftx.enable(true, body.mode)) { send(response, 503, { error: "Decodificador no disponible." }); return; }
+      if (!body.enabled) ftx.enable(false, body.mode);
       send(response, 200, ftx.snapshot());
       return;
     }
@@ -2197,6 +2727,10 @@ function createRemoteAgent(options = {}) {
       send(response, result.status, result.body);
       return;
     }
+    if (route === "GET /api/qmx") {
+      if (qmxPanel) send(response, 200, await qmxPanel.read()); else send(response, 404, { error: "Esta radio no es una QMX." });
+      return;
+    }
     if (route === "GET /api/settings") {
       send(response, 200, {
         radioId: options.radioId || null, family: settingsFamily, settings: settingsService.list(),
@@ -2205,8 +2739,9 @@ function createRemoteAgent(options = {}) {
       return;
     }
     if (route === "GET /api/settings/value") {
-      if (!(options.radioId === "yaesu-ftx-1" && cat)) { send(response, 501, { ok: false, error: "Live settings reads are not wired for this radio on the Node shack (model is read-only)." }); return; }
-      send(response, ...Object.values(await settingsService.read(url.searchParams.get("id") || "")));
+      const settingId = url.searchParams.get("id") || "";
+      if (!liveFor(settingId)) { send(response, 501, { ok: false, error: "Live settings reads are not wired for this radio on the Node shack (model is read-only)." }); return; }
+      send(response, ...Object.values(await settingsService.read(settingId)));
       return;
     }
     if (route === "POST /api/settings") {
@@ -2370,7 +2905,9 @@ function createRemoteAgent(options = {}) {
           packet.copy(frame, 5);
           ws.send(frame);
         },
-        onLevel: rms => { if (mayReceive()) sendJson({ type: "level", rms }); }
+        onLevel: rms => {
+          if (mayReceive() && ws.socket.writableLength <= AUDIO_BACKLOG_BYTES) sendJson({ type: "level", rms });
+        }
       });
     }
 
@@ -2637,7 +3174,315 @@ function createRemoteAgent(options = {}) {
     notify("La red elegida ha cambiado o no está disponible. El acceso remoto queda cerrado hasta que reinicies el agente.");
   }
 
+  // ---- radio role: everything below runs only in the internal agent child; the central process drives it over IPC ----
+  function sendIpc(message) {
+    try { if (ipc.connected !== false) ipc.send(message, () => {}); } catch { /* a dead channel is handled by its "disconnect" event */ }
+  }
+
+  function setRadioState(next) {
+    radioState = next;
+    reportState();
+  }
+
+  // Sent when state, ptt, agentTx or rxConfirmedAt change, and otherwise at most every RADIO_STATE_EVERY_MS (500 ms) for the snapshot.
+  // `agentTx` tells the central whether the agent keyed the radio: `ptt && !agentTx` is TX in person.
+  // The supervisor forks this child with serialization "advanced" so audio Buffers cross the channel intact.
+  function reportState() {
+    if (!radioRole || ipcLost) return;
+    const message = {
+      type: "state", radioId, state: radioState === "rx" && rig.ptt ? "tx" : radioState, ptt: Boolean(rig.ptt),
+      agentTx: agentKeyed(), rxConfirmedAt, snapshot: snapshot("")
+    };
+    const key = JSON.stringify([message.state, message.ptt, message.agentTx, message.rxConfirmedAt]);
+    const at = monotonic();
+    if (key === lastReportKey && at - lastReportAt < RADIO_STATE_EVERY_MS) return;
+    const text = JSON.stringify(message);
+    lastReportKey = key;
+    lastReport = text;
+    lastReportAt = at;
+    sendIpc(message);
+  }
+
+  // A new agent, or a reconnected rigctld, is "unknown" until two fresh reads confirm RX. The PTT stop is sent only when this
+  // agent may have keyed the radio itself (`mayHaveKeyed`); otherwise a PTT that is on is in-person TX (design 16.3), which is
+  // never cut: the agent stays "unknown", reports it and waits until the PTT is off. Tuner stops never touch the PTT.
+  // A radio that cannot be read reliably is "rx-only"; one that does not confirm after the stop is "blocked".
+  async function confirmStartup(tuner, mayHaveKeyed) {
+    const gen = ++startupGen;
+    if (radioState !== "blocked") setRadioState("unknown");
+    try { if (await runStop({ tuner, guarded: false, ptt: mayHaveKeyed }) && mayHaveKeyed) endEmergency(); } catch { /* the reads below decide */ }
+    if (gen !== startupGen || closing || ipcLost) return;
+    let rx;
+    for (;;) {
+      try { rx = await readTxOffConfirmed(); } catch { rx = { ok: false, last: "slow" }; }
+      if (gen !== startupGen || closing || ipcLost || radioState === "blocked") return;
+      if (rx.ok || mayHaveKeyed || rx.last !== "tx") break;
+      await sleep(500);
+      if (gen !== startupGen || closing || ipcLost || radioState === "blocked") return;
+    }
+    if (rx.ok) {
+      rxConfirmedAt = now();
+      pttReadable = true;
+      setRadioState("rx");
+    } else {
+      pttReadable = rx.last !== "unreadable";
+      setRadioState(pttReadable ? "blocked" : "rx-only");
+    }
+    sendIpc({ type: "ready", radioId, pttReadable });
+  }
+
+  // After the agent released its own PTT, RX must be confirmed again; otherwise the radio stays blocked until the
+  // administrator unlocks it. The gate stays closed meanwhile.
+  async function confirmAfterRelease(done) {
+    if (releasing) return;
+    releasing = true;
+    try {
+      await done.catch(() => {});
+      const rx = await readTxOffConfirmed();
+      if (rx.ok) rxConfirmedAt = now();
+      else if (radioState === "rx" && !ipcLost) { setRadioState("blocked"); startStopRetry(); }
+    } catch {
+      if (radioState === "rx") setRadioState("blocked");
+    } finally { releasing = false; }
+  }
+
+  function replyIpc(id, status, body) {
+    sendIpc({ type: "reply", id, status, body });
+  }
+
+  // An open permit is accepted in the radio role only from the central over IPC (the channel is exclusive between the two
+  // processes) and marked `from: "central"`. Other roles accept it only when a test built them with allowOpenTxPermit.
+  function acceptPermit(message) {
+    if (message.radioId !== radioId) return;
+    const { verdict } = message;
+    let central = false;
+    if (verdict === null) {
+      central = radioRole && message.from === "central";
+      if (!central && options.allowOpenTxPermit !== true) { lastPermit = null; return; }
+    } else if (typeof verdict !== "string" || !verdict) return;
+    lastPermit = { verdict, at: monotonic(), central };
+  }
+
+  // Always accepted, whoever is in control and whatever the permit says.
+  async function stopFromCentral(message) {
+    if (inPersonTx()) { replyIpc(message.id, 200, { ok: true, sent: false, inPerson: true }); return; }
+    accessories.standby("operator").catch(() => {});
+    let ok = false;
+    try {
+      await pttOff("parada del central");
+      ok = lastStopOk === true;
+    } catch { /* reported below */ }
+    replyIpc(message.id, ok ? 200 : 503, ok ? { ok: true } : { ok: false, error: "Parada no confirmada." });
+  }
+
+  async function confirmRxFromCentral(message) {
+    let rx = { ok: false };
+    try { rx = await readTxOffConfirmed(); } catch { /* not confirmed */ }
+    if (rx.ok) rxConfirmedAt = now();
+    // Only the administrator's unlock (asked by the central) takes a radio out of "blocked", and only after the reads.
+    if (rx.ok && message.unlock === true && radioState === "blocked" && !ipcLost && !closing) {
+      endEmergency();
+      setRadioState("rx");
+    }
+    replyIpc(message.id, rx.ok ? 200 : 503, rx.ok ? { ok: true } : { ok: false, error: "No se ha confirmado la recepción." });
+  }
+
+  function rememberCaller(clientId, permission) {
+    const bands = Array.isArray(permission.bands)
+      ? permission.bands.slice(0, RADIO_MAX_BANDS).filter(band => band && Number.isFinite(band.minHz) && Number.isFinite(band.maxHz)).map(({ minHz, maxHz }) => ({ minHz, maxHz }))
+      : [];
+    radioCallers.delete(clientId);
+    radioCallers.set(clientId, {
+      listen: permission.listen === true, control: permission.control === true, transmit: permission.transmit === true,
+      bands, maxPowerW: Number.isFinite(permission.maxPowerW) && permission.maxPowerW > 0 ? permission.maxPowerW : null,
+      ratedPowerW: Number.isFinite(permission.ratedPowerW) && permission.ratedPowerW > 0 ? permission.ratedPowerW : null
+    });
+    if (radioCallers.size > RADIO_MAX_CALLERS) radioCallers.delete(radioCallers.keys().next().value);
+  }
+
+  // The central already authenticated the client. The route runs through the same handlers as v2 over a fake request.
+  async function radioCall(message) {
+    const { id, route, clientId, permission, body } = message;
+    if (closing) { replyIpc(id, 503, { error: "Agente cerrándose." }); return; }
+    const plain = permission && typeof permission === "object" && !Array.isArray(permission);
+    if (!RADIO_CALL_ROUTES.includes(route) || typeof clientId !== "string" || !clientId || clientId.length > 128 || !plain) {
+      replyIpc(id, 400, { error: "Petición no válida." });
+      return;
+    }
+    rememberCaller(clientId, permission);
+    const request = Object.assign(Readable.from(body === undefined ? [] : [Buffer.from(JSON.stringify(body))]), {
+      headers: { "content-type": "application/json" }
+    });
+    let finished = false;
+    let captured;
+    const reply = new Promise(resolve => {
+      captured = {
+        status: 500,
+        writeHead(status) { this.status = status; },
+        end(payload) {
+          if (finished) return;
+          finished = true;
+          let parsed = payload;
+          try { parsed = JSON.parse(payload); } catch { /* plain text */ }
+          resolve({ status: this.status, body: parsed });
+        }
+      };
+    });
+    const stillValid = () => !closing && !ipcLost;
+    const unauthorized = () => send(captured, 401, { error: "Sesión no válida." });
+    const forbidden = () => send(captured, 403, { error: "Sin permiso." });
+    try {
+      if (route === "GET /api/ftx" || route === "POST /api/ftx") {
+        if (permission.listen !== true || (route === "POST /api/ftx" && permission.control !== true)) forbidden();
+        else if (route === "POST /api/ftx" && (typeof body?.enabled !== "boolean" || (body.mode !== undefined && !isFtxMode(body.mode)))) send(captured, 400, { error: "Estado no valido." });
+        else if (route === "POST /api/ftx" && body.enabled && !audio.rx) send(captured, 503, { error: "Audio de recepcion no disponible." });
+        else {
+          if (route === "POST /api/ftx" && body.enabled && !ftx.enable(true, body.mode)) {
+            send(captured, 503, { error: "Decodificador no disponible." });
+            return;
+          }
+          if (route === "POST /api/ftx" && !body.enabled) ftx.enable(false, body.mode);
+          send(captured, 200, ftx.snapshot());
+        }
+      } else if (route === "GET /api/settings" || route === "GET /api/settings/value" || route === "POST /api/settings") {
+        await settingsCall(route, clientId, permission, body, captured);
+      } else if (route === "GET /api/qmx") {
+        if (permission.listen !== true) forbidden();
+        else if (!qmxPanel) send(captured, 404, { error: "Esta radio no es una QMX." });
+        else send(captured, 200, await qmxPanel.read());
+      } else if (route.startsWith("GET") || route === "POST /api/heartbeat") {
+        if (!allows(clientId, "listen")) forbidden();
+        else if (route === "GET /api/state") send(captured, 200, snapshot(clientId));
+        else if (ownerActive() && owner !== clientId) send(captured, 409, { error: "Otro operador tiene el control." });
+        else {
+          // Keeps a transmission alive; only the window and press that hold the PTT do (as in v2).
+          if (ownerActive() && owner === clientId && allows(clientId, "control") && await heartbeatOwns(request, clientId) &&
+            ((rig.ptt && agentTx) || hamlibRun || cwGuard.active())) lastBeat = now();
+          send(captured, 200, { ok: true });
+        }
+      } else if (route === "POST /api/v2/control/release") {
+        let text = null;
+        try { text = await readBody(request); } catch { /* refused below */ }
+        if (text !== "") send(captured, 400, { error: "Esta petición no admite cuerpo." });
+        else {
+          const inPerson = inPersonTx();
+          if (await releaseControl(clientId)) send(captured, 200, inPerson ? { ok: true, sent: false, inPerson: true } : { ok: true });
+          else send(captured, 503, { error: "No se ha confirmado la recepción. Se mantiene el control." });
+        }
+      } else await handleV2Command(request, captured, clientId, { stillValid, unauthorized, forbidden });
+    } catch (error) {
+      log(`Error interno al atender una llamada del central (${error?.message || "sin detalle"}).`);
+      send(captured, 500, { error: "Error interno." });
+    }
+    if (!finished) send(captured, 500, { error: "Error interno." });
+    const { status, body: replyBody } = await reply;
+    replyIpc(id, status, replyBody);
+  }
+
+  // Settings behind the central. The central already judged the permit; here the class, the holder and the TX state are checked again.
+  async function settingsCall(route, clientId, permission, body, out) {
+    if (permission.listen !== true) { send(out, 403, { error: "Sin permiso." }); return; }
+    powerRatedW = txRatedW(permission) ?? null;
+    if (route === "GET /api/settings") {
+      send(out, 200, { radioId: options.radioId || null, family: settingsFamily, settings: settingsService.list(), warning: "Settings are refused while transmitting." });
+      return;
+    }
+    const id = typeof body?.id === "string" ? body.id : "";
+    if (route === "GET /api/settings/value") {
+      if (!liveFor(id)) { send(out, 501, { ok: false, error: "Live settings reads are not wired for this radio." }); return; }
+      send(out, ...Object.values(await settingsService.read(id)));
+      return;
+    }
+    const setting = settingsService.list().find(item => item.id === id);
+    const cls = radioSettings.settingClass(setting);
+    if (!setting || body?.class !== cls || !["rx", "tx", "power"].includes(cls)) { send(out, 403, { error: "Ajuste no permitido." }); return; }
+    if (permission.control !== true || leaseHolder?.valid()?.clientId !== clientId) { send(out, 403, { error: "Sin control del equipo." }); return; }
+    if (cls !== "rx" && permission.transmit !== true) { send(out, 403, { error: "Sin permiso de transmisión." }); return; }
+    if (cls === "power") {
+      // Checked again here: raising the power needs a known current value and stays within the operator's limit and the rated watts.
+      const requested = Number(body.value);
+      const current = Number.isFinite(rfpowerW) ? rfpowerW : Number.isFinite(rig.levels.rfpower) && powerRatedW > 0 ? rig.levels.rfpower * powerRatedW : null;
+      const limits = [permission.maxPowerW, powerRatedW].filter(value => Number.isFinite(value) && value > 0);
+      const lowering = Number.isFinite(current) && requested <= current;
+      if (!Number.isFinite(requested) || (!lowering && (!limits.length || requested > Math.min(...limits)))) { send(out, 403, { error: "Potencia por encima del límite permitido." }); return; }
+    }
+    const result = await settingsService.write(id, body.value, { role: radioSettings.OPERATOR_ROLE });
+    if (cls === "power" && result.status === 200) dropPowerW();
+    send(out, result.status, result.body);
+  }
+
+  function handleIpcMessage(message) {
+    if (!message || typeof message !== "object" || ipcLost || closing) return;
+    const hasId = typeof message.id === "string" || Number.isSafeInteger(message.id);
+    if (message.type === "lease") {
+      if (leaseHolder.accept(message) && message.clientId !== null) leaseGen = Math.max(leaseGen, message.controlGen);
+    }
+    else if (message.type === "tx-permit") acceptPermit(message);
+    else if (message.type === "cw-enabled" && message.radioId === radioId && typeof message.enabled === "boolean") {
+      cwAllowed = message.enabled;
+      if (!cwAllowed && cwGuard.active()) releaseTx("CW remota desactivada");
+    }
+    else if (message.type === "tx-voice" && message.radioId === radioId && message.on === true) voiceBegin();
+    else if (message.type === "tx-audio" && message.radioId === radioId) voiceFrame(message.frame);
+    else if (message.type === "tx-ftx" && message.radioId === radioId) ftxBegin(message);
+    else if (message.type === "stop" && hasId) stopFromCentral(message).catch(() => {});
+    else if (message.type === "confirm-rx" && hasId) confirmRxFromCentral(message).catch(() => {});
+    else if (message.type === "call" && hasId) radioCall(message).catch(error => log(`Error interno al atender una llamada del central (${error?.message || "sin detalle"}).`));
+  }
+
+  // The central is gone: release what the agent keyed, send the stop, accept nothing more and leave. One 5 s deadline
+  // counts from the disconnect: stop + RX confirmation up to 3.5 s, close up to 1 s, then exit whatever happened.
+  async function onIpcLost() {
+    if (ipcLost) return;
+    ipcLost = true;
+    radioState = "blocked";
+    lastPermit = null;
+    startupGen += 1;
+    let confirmed = false;
+    let exited = false;
+    const finish = () => {
+      if (exited) return;
+      exited = true;
+      clearTimeout(hardTimer);
+      options.onExit?.({ confirmed });
+    };
+    const hardTimer = setTimeout(finish, RADIO_IPC_EXIT_MS);
+    const within = (promise, ms) => new Promise(resolve => {
+      const timer = setTimeout(resolve, ms);
+      promise.then(() => { clearTimeout(timer); resolve(); }, () => { clearTimeout(timer); resolve(); });
+    });
+    await within((async () => {
+      await pttOff("canal interno perdido");
+      confirmed = inPersonTx() ? false : (await readTxOffConfirmed()).ok;
+    })(), RADIO_IPC_STOP_MS);
+    await within(close(), RADIO_IPC_CLOSE_MS);
+    finish();
+  }
+
+  async function startRadio() {
+    ipcListeners = { message: handleIpcMessage, disconnect: onIpcLost };
+    ipc.on("message", ipcListeners.message);
+    ipc.on("disconnect", ipcListeners.disconnect);
+    reportState();
+    client.start();
+    watchdog = setInterval(watchTx, 100);
+    meterTimer = setInterval(pollTxMeters, meterMs);
+    for (const timer of [watchdog, meterTimer]) timer.unref?.();
+    // A rigctld that never answers leaves the state "unknown", which is not "offline": report it after a grace period.
+    const startedAt = monotonic();
+    unreachableTimer = setInterval(() => {
+      if (radioState === "unknown" && !client.connected && monotonic() - startedAt > (options.unreachableMs ?? 1500)) setRadioState("offline");
+    }, 100);
+    unreachableTimer.unref?.();
+    // Receive audio goes to the central as it is; there is no TX audio path in this role.
+    if (audio.rx) {
+      stopAudio = audio.subscribe({ onPacket: packet => sendIpc({ type: "audio", radioId, frame: Buffer.from(packet) }), onLevel: () => {} });
+    }
+    return { role: "radio", radioId };
+  }
+
   async function start() {
+    if (radioRole) return startRadio();
     if (!access) return open();
     try {
       if (lanChanged()) throw startError("LAN_CHANGED");
@@ -2684,6 +3529,12 @@ function createRemoteAgent(options = {}) {
     clearInterval(aliveTimer);
     clearInterval(updateTimer);
     clearInterval(lanTimer);
+    clearInterval(unreachableTimer);
+    if (radioRole) {
+      stopAudio?.();
+      stopAudio = null;
+      if (ipcListeners) { ipc.off?.("message", ipcListeners.message); ipc.off?.("disconnect", ipcListeners.disconnect); }
+    }
     const wasEmergency = emergency;
     endEmergency();
     // PTT off first; CW, accessories and station devices are made safe even if it fails.
@@ -2748,7 +3599,7 @@ function createRemoteAgent(options = {}) {
   return {
     auth, store: access ? access.store : null, spki: access ? access.identity.spki : null,
     server, client, token: config.token, config, start, close, snapshot, relayLinks, notify, guests, txLog, runUpdateCheck,
-    tls: useTls, fingerprint: identity?.fingerprint || "",
+    tls: useTls, fingerprint: identity?.fingerprint || "", settings: settingsService,
     // Read-only, for diagnostics and tests: which client and press hold the v2 key, never the window id.
     pressHolder: () => { const held = keying.current(); return held ? { clientId: held.clientId, press: held.press } : null; }
   };
@@ -2769,6 +3620,7 @@ function parseArgs(argv, env = process.env) {
   };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === "--tls" || argv[i] === "--no-tls") { args.tls = argv[i] === "--tls"; continue; }
+    if (argv[i] === "--new-identity") { args.newIdentity = true; continue; }
     if (argv[i] === "--allow-tx") { args.allowTx = true; continue; }
     if (argv[i] === "--rotor-motion") { args.rotorMotion = true; continue; }
     if (argv[i] === "--smartsdr-allow-tx") { args.smartsdrAllowTx = true; continue; }
@@ -2858,6 +3710,11 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.restoreAccess && args.leaveAccess) throw new Error("Usa solo una de --restore-access y --leave-access.");
   if (args.restoreAccess || args.leaveAccess) { await runAccessCommand(args); return; }
+  if (args.newIdentity) {
+    accessBackup.renewIdentity({ dir: args.configDir || defaultConfigDir() });
+    console.log("Clave de la estación renovada. Olvida la estación en cada cliente y dalo de alta otra vez con una invitación nueva.");
+    return;
+  }
   const relay = {};
   if (args.relayUrl) relay.url = args.relayUrl;
   if (args.relayStation) relay.station = args.relayStation;

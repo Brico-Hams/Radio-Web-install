@@ -1,37 +1,37 @@
 {
   "format": "bricohams-template-coverage",
   "version": 1,
-  "generatedAt": "2026-11-29T13:40:40.740Z",
+  "generatedAt": "2026-12-25T11:43:26.661Z",
   "countries": [
     {
       "code": "ES",
       "name": "España",
       "status": "ok",
-      "channels": 128,
+      "channels": 129,
       "regions": 52,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "GB",
       "name": "UK",
       "status": "ok",
-      "channels": 1300,
+      "channels": 1311,
       "regions": 232,
-      "rejected": 165,
+      "rejected": 162,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "US",
       "name": "Estados Unidos",
       "status": "ok",
-      "channels": 8690,
+      "channels": 8736,
       "regions": 51,
-      "rejected": 1369,
+      "rejected": 1373,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "DE",
@@ -41,17 +41,17 @@
       "regions": 16,
       "rejected": 3,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "FR",
       "name": "Francia",
       "status": "ok",
-      "channels": 260,
+      "channels": 262,
       "regions": 101,
       "rejected": 14,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "HU",
@@ -61,7 +61,7 @@
       "regions": 43,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "IT",
@@ -71,7 +71,7 @@
       "regions": 110,
       "rejected": 44,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "AL",
@@ -93,7 +93,7 @@
       "regions": 9,
       "rejected": 11,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "BY",
@@ -109,7 +109,7 @@
       "regions": 11,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "BA",
@@ -131,7 +131,7 @@
       "regions": 20,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "CY",
@@ -141,7 +141,7 @@
       "regions": 5,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "CZ",
@@ -151,17 +151,17 @@
       "regions": 14,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "DK",
       "name": "Dinamarca",
       "status": "ok",
-      "channels": 3,
+      "channels": 4,
       "regions": 5,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "EE",
@@ -171,7 +171,7 @@
       "regions": 15,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "FI",
@@ -193,7 +193,7 @@
       "regions": 26,
       "rejected": 3,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "IS",
@@ -239,7 +239,7 @@
       "regions": 68,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "MD",
@@ -261,7 +261,7 @@
       "regions": 21,
       "rejected": 2,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "NL",
@@ -271,7 +271,7 @@
       "regions": 15,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "MK",
@@ -281,7 +281,7 @@
       "regions": 84,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "NO",
@@ -291,7 +291,7 @@
       "regions": 21,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "PL",
@@ -301,7 +301,7 @@
       "regions": 16,
       "rejected": 2,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "PT",
@@ -311,7 +311,7 @@
       "regions": 20,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "RO",
@@ -327,7 +327,7 @@
       "regions": 9,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "RS",
@@ -337,7 +337,7 @@
       "regions": 25,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "SK",
@@ -353,7 +353,7 @@
       "regions": 192,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "SE",
@@ -363,7 +363,7 @@
       "regions": 21,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "CH",
@@ -373,7 +373,7 @@
       "regions": 26,
       "rejected": 3,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "UA",
@@ -388,24 +388,86 @@
       "reason": "HearHam no publica repetidores FM operativos utilizables para este pais."
     },
     {
+      "code": "AM",
+      "name": "Armenia",
+      "status": "pendiente de fuente",
+      "reason": "HearHam no publica repetidores FM operativos utilizables para este pais."
+    },
+    {
+      "code": "AZ",
+      "name": "Azerbaiyán",
+      "status": "pendiente de fuente",
+      "reason": "HearHam no publica repetidores FM operativos utilizables para este pais."
+    },
+    {
+      "code": "FO",
+      "name": "Islas Feroe",
+      "status": "pendiente de fuente",
+      "reason": "HearHam no publica repetidores FM operativos utilizables para este pais."
+    },
+    {
+      "code": "GE",
+      "name": "Georgia",
+      "status": "pendiente de fuente",
+      "reason": "HearHam no publica repetidores FM operativos utilizables para este pais."
+    },
+    {
+      "code": "GG",
+      "name": "Guernsey",
+      "status": "ok",
+      "channels": 1,
+      "regions": 1,
+      "rejected": 0,
+      "source": "https://hearham.com/api/repeaters/v1",
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
+    },
+    {
+      "code": "GI",
+      "name": "Gibraltar",
+      "status": "pendiente de fuente",
+      "reason": "HearHam no publica repetidores FM operativos utilizables para este pais."
+    },
+    {
+      "code": "IM",
+      "name": "Isla de Man",
+      "status": "ok",
+      "channels": 4,
+      "regions": 1,
+      "rejected": 0,
+      "source": "https://hearham.com/api/repeaters/v1",
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
+    },
+    {
+      "code": "JE",
+      "name": "Jersey",
+      "status": "pendiente de fuente",
+      "reason": "HearHam no publica repetidores FM operativos utilizables para este pais."
+    },
+    {
+      "code": "TR",
+      "name": "Turquía",
+      "status": "pendiente de fuente",
+      "reason": "HearHam no publica repetidores FM operativos utilizables para este pais."
+    },
+    {
       "code": "CA",
       "name": "Canadá",
       "status": "ok",
-      "channels": 441,
+      "channels": 454,
       "regions": 13,
-      "rejected": 18,
+      "rejected": 21,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "MX",
       "name": "México",
       "status": "ok",
-      "channels": 96,
+      "channels": 94,
       "regions": 33,
-      "rejected": 4,
+      "rejected": 5,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "BZ",
@@ -415,7 +477,7 @@
       "regions": 6,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "CR",
@@ -443,7 +505,7 @@
       "regions": 18,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "NI",
@@ -459,7 +521,7 @@
       "regions": 12,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "AG",
@@ -469,7 +531,7 @@
       "regions": 8,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "BS",
@@ -480,12 +542,8 @@
     {
       "code": "BB",
       "name": "Barbados",
-      "status": "ok",
-      "channels": 1,
-      "regions": 11,
-      "rejected": 0,
-      "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "status": "pendiente de fuente",
+      "reason": "HearHam no publica repetidores FM operativos utilizables para este pais."
     },
     {
       "code": "CU",
@@ -501,17 +559,17 @@
       "regions": 10,
       "rejected": 1,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "DO",
       "name": "República Dominicana",
       "status": "ok",
-      "channels": 3,
+      "channels": 44,
       "regions": 32,
-      "rejected": 0,
+      "rejected": 2,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "GD",
@@ -533,7 +591,7 @@
       "regions": 14,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "KN",
@@ -543,7 +601,7 @@
       "regions": 14,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "LC",
@@ -559,7 +617,7 @@
       "regions": 6,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "TT",
@@ -569,7 +627,7 @@
       "regions": 16,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "AR",
@@ -579,7 +637,7 @@
       "regions": 24,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "BO",
@@ -595,7 +653,7 @@
       "regions": 27,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "CL",
@@ -605,7 +663,7 @@
       "regions": 16,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "CO",
@@ -615,7 +673,7 @@
       "regions": 33,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "EC",
@@ -625,7 +683,7 @@
       "regions": 24,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "GY",
@@ -635,7 +693,7 @@
       "regions": 10,
       "rejected": 0,
       "source": "https://hearham.com/api/repeaters/v1",
-      "fetchedAt": "2026-11-29T13:40:39.851Z"
+      "fetchedAt": "2026-12-25T11:43:25.903Z"
     },
     {
       "code": "PY",

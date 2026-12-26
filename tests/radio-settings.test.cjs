@@ -46,7 +46,7 @@ test("FTX-1 model carries sourced ranges and hard exclusions", () => {
   for (const setting of settings.ftx1Settings().filter(entry => /^MAX POWER/.test(entry.label))) assert.equal(setting.writable, false, setting.label);
   for (const setting of settings.ftx1Settings()) {
     if (!setting.writable) assert.ok(setting.readOnlyReason, `${setting.id} needs a reason`);
-    else assert.ok(setting.options || (Number.isFinite(setting.min) && Number.isFinite(setting.max)), `${setting.id} needs a sourced range`);
+    else assert.ok(setting.options || (Number.isFinite(setting.min) && Number.isFinite(setting.max)) || (setting.freeform && setting.unverified), `${setting.id} needs a sourced range or a same-shape write`);
   }
 });
 
@@ -306,4 +306,195 @@ test("support matrix has one row per catalog, Android and codeplug radio", () =>
   assert.deepEqual(ic705Row.live, ["android"]);
   assert.ok(ic705Row.writable > 0 && ic705Row.excluded > 0);
   assert.ok(rows.some(row => row.id === "android-kiss-tnc"));
+});
+
+const CLASSES = ["rx", "tx", "power", "never"];
+const FAMILIES = ["ftx1-menu", "ic705-civ", "ic7300-civ", "yaesu-newcat-read"];
+const labelsOf = (family, wanted) => settings.familySettings(family).filter(item => wanted.includes(item.label));
+
+test("every FTX-1 menu item has an explicit class", () => {
+  const items = settings.familySettings("ftx1-menu");
+  assert.ok(items.length > 300);
+  for (const item of items) assert.ok(CLASSES.includes(item.class), `${item.id} ${item.label} lacks a class`);
+});
+
+test("items with an exclusion are never", () => {
+  for (const family of FAMILIES) {
+    const excluded = settings.familySettings(family).filter(item => item.exclusion);
+    for (const item of excluded) assert.equal(settings.settingClass(item), "never", `${family} ${item.label}`);
+  }
+  assert.equal(settings.settingClass({ class: "rx", exclusion: "tx-safety" }), "never");
+  assert.ok(settings.familySettings("ftx1-menu").some(item => item.exclusion));
+});
+
+test("VOX on/off, BK-IN, QSK items are never", () => {
+  const ftx1 = ["VOX SELECT", "CW BK-IN TYPE", "QSK DELAY TIME", "PC KEYING", "TUNER SELECT", "TUNER TYPE SEL ANT1", "TUNER TYPE SEL ANT2"];
+  const found = labelsOf("ftx1-menu", ftx1);
+  assert.deepEqual([...new Set(found.map(item => item.label))].sort(), [...ftx1].sort());
+  for (const item of found) assert.equal(settings.settingClass(item), "never", item.label);
+  const yaesu = labelsOf("yaesu-newcat-read", ["Break-in", "Tuner"]);
+  assert.equal(yaesu.length, 2);
+  for (const item of yaesu) assert.equal(settings.settingClass(item), "never", item.label);
+  // No VOX / break-in / QSK label anywhere may be anything but never, except pure level/delay timings listed as tx elsewhere.
+  for (const family of FAMILIES) {
+    for (const item of settings.familySettings(family).filter(entry => /^(VOX( SELECT)?|BK-IN|QSK|BREAK-IN)$/i.test(entry.label))) {
+      assert.equal(settings.settingClass(item), "never", item.label);
+    }
+  }
+});
+
+test("TX audio, keyer and EQ items present in the catalogs are tx", () => {
+  // The FTX-1 EX menu has no MIC GAIN / PROC LEVEL / VOX GAIN / VOX DELAY / KEYER SPEED entries (those are CAT commands, layer 1).
+  // The equivalent TX-shaping items that do exist in the catalogs must be tx.
+  const ftx1 = ["AMC RELEASE TIME", "PRMTRC EQ1 LEVEL", "PRMTRC EQ2 BWTH", "P PRMTRC EQ3 LEVEL", "TX BPF SEL", "KEYER TYPE", "KEYER DOT/DASH", "CW WEIGHT"];
+  for (const label of ftx1) {
+    const found = labelsOf("ftx1-menu", [label]);
+    assert.ok(found.length > 0, `${label} not found`);
+    for (const item of found) assert.equal(settings.settingClass(item), "tx", `${item.label}`);
+  }
+  for (const label of ["Keyer speed", "Key pitch"]) {
+    const found = labelsOf("yaesu-newcat-read", [label]);
+    assert.equal(found.length, 1, `${label} not found`);
+    assert.equal(settings.settingClass(found[0]), "tx", label);
+  }
+});
+
+test("settingClass defaults to never for missing or invalid classes", () => {
+  assert.equal(settings.settingClass({}), "never");
+  assert.equal(settings.settingClass({ class: "bogus" }), "never");
+  assert.equal(settings.settingClass(null), "never");
+  assert.equal(settings.settingClass({ class: "rx" }), "rx");
+});
+
+test("ic705-civ writable items all have a class", () => {
+  const writable = settings.familySettings("ic705-civ").filter(item => item.writable);
+  assert.ok(writable.length > 0);
+  for (const item of writable) assert.ok(CLASSES.includes(item.class), `${item.id} lacks a class`);
+  for (const family of ["ic705-civ", "ic7300-civ", "yaesu-newcat-read"]) {
+    for (const item of settings.familySettings(family)) assert.ok(CLASSES.includes(item.class), `${family} ${item.label} lacks a class`);
+  }
+});
+
+test("frontPanelSettings maps AF to rx with caps range", () => {
+  const list = settings.frontPanelSettings({ level: { AF: { get: true, set: true, min: 0, max: 2 } }, func: { NB: { get: true, set: true } } });
+  const af = list.find(item => item.id === "hl:L:AF");
+  assert.deepEqual([af.class, af.kind, af.min, af.max, af.writable], ["rx", "level", 0, 2, true]);
+  assert.equal(list.find(item => item.id === "hl:U:NB").class, "rx");
+  assert.equal(settings.settingClass(af), "rx");
+  assert.deepEqual([settings.hamlibCodec.readCommand(af), settings.hamlibCodec.writeCommand(af, "0.5"), settings.hamlibCodec.parse(af, "0.500000\n")], ["l AF", "L AF 0.5", "0.5"]);
+  assert.equal(settings.hamlibCodec.writeCommand(list.find(item => item.id === "hl:U:NB"), "1"), "U NB 1");
+});
+
+test("unknown ext level is never and not writable", async () => {
+  const list = settings.frontPanelSettings({ level: { NEWFW_EXT: { get: true, set: true }, VOX: { get: true, set: true }, RFPOWER: { get: true, set: true } }, func: { MOX: { get: true, set: true } } });
+  for (const item of list.filter(entry => entry.id !== "hl:L:RFPOWER")) assert.equal(settings.settingClass(item), "never", item.id);
+  assert.equal(list.every(item => !item.writable), true);
+  const sent = [];
+  const service = settings.createSettingsService({ settings: () => list, send: async command => { sent.push(command); return "0\n"; }, isTransmitting: () => false, minIntervalMs: 0 });
+  assert.equal(service.list().find(item => item.id === "hl:L:NEWFW_EXT").writable, false);
+  assert.equal((await service.write("hl:L:NEWFW_EXT", 1, { role: settings.OPERATOR_ROLE })).status, 403);
+  assert.deepEqual(sent, []);
+});
+
+test("familyOf resolves both FTX-1 ids", () => {
+  assert.equal(settings.familyOf("ftx-1"), "ftx1-menu");
+  assert.equal(settings.familyOf("yaesu-ftx-1"), "ftx1-menu");
+});
+
+test("hamlib level write: backup, write, read back through the Hamlib codec", async () => {
+  const [af] = settings.frontPanelSettings({ level: { AF: { get: true, set: true } } });
+  const sent = [];
+  let value = "0.2";
+  const service = settings.createSettingsService({
+    settings: () => [af], isTransmitting: () => false, minIntervalMs: 0,
+    send: async (command, opts) => { sent.push(command); if (command.startsWith("L ")) value = command.split(" ")[2]; return opts.read ? `${Number(value).toFixed(6)}\n` : null; }
+  });
+  const result = await service.write("hl:L:AF", 0.7, { role: settings.OPERATOR_ROLE });
+  assert.deepEqual([result.status, result.body.backup, result.body.value], [200, "0.2", "0.7"]);
+  assert.deepEqual(sent, ["l AF", "L AF 0.7", "l AF"]);
+});
+
+test("no catalog item of class never is writable, and the service refuses a never item even if marked writable", async () => {
+  for (const family of ["ftx1-menu", "ic705-civ", "ic7300-civ", "yaesu-newcat-read"]) {
+    const bad = settings.familySettings(family).filter(item => item.class === "never" && item.writable);
+    assert.deepEqual(bad.map(item => item.label), [], family);
+  }
+  const sent = [];
+  const service = settings.createSettingsService({
+    settings: [{ id: "x", label: "CW AUTO MODE", class: "never", writable: true, type: "enum", options: [{ value: "1", label: "ON" }], read: "EX010101;", write: "EX010101<value>;" }],
+    send: async command => { sent.push(command); return "EX0101011;"; },
+    isTransmitting: () => false
+  });
+  const result = await service.write("x", "1", { role: settings.OPERATOR_ROLE });
+  assert.equal(result.status, 403);
+  assert.deepEqual(sent, []);
+});
+
+// Replies of a real FTX-1 (firmware head + SPA-1), read on 2026-12-24.
+const FTX1_CAT_REPLIES = {
+  RA0: "0", PA1: "1", PA2: "1", NA0: "0", NA1: "0", BC1: "1", NL1: "000", RL1: "00", AG1: "004", RG1: "255", SQ1: "064",
+  BP00: "000", CO00: "0000", CO01: "1500", CO02: "0001", CO03: "0025", CS: "0", FN: "0", SS00: "40000", SS01: "00000", SS02: "10000",
+  SS03: "00000", SS04: "+02.0", SS05: "70000", SS06: "00000", CT0: "0", CT1: "1", CN00: "000", CN01: "000", CN10: "004", CN11: "000",
+  PR1: "0", AO: "100", KR: "0", OS0: "0", OS1: "0", CF000: "00000", CF001: "+0000"
+};
+const ftx1Cat = () => settings.familySettings("ftx1-menu").filter(entry => entry.cat);
+
+test("FTX-1 direct CAT items accept the real radio's replies and send exactly the documented form", () => {
+  const { read, write } = settings.ftx1CatMatchers();
+  assert.deepEqual(ftx1Cat().map(entry => entry.read.slice(0, -1)).sort(), Object.keys(FTX1_CAT_REPLIES).sort());
+  for (const entry of ftx1Cat()) {
+    const key = entry.read.slice(0, -1);
+    const value = settings.parseReply(entry, `${key}${FTX1_CAT_REPLIES[key]};`);
+    assert.equal(value.length, entry.digits, key);
+    if (entry.options) assert.ok(entry.options.some(option => option.value === value), `${key} ${value}`);
+    assert.ok(read.test(key) && !read.test(`${key}1`), key);
+    assert.equal(write.test(`${key}${FTX1_CAT_REPLIES[key]}`), entry.writable, key);
+    assert.throws(() => settings.parseReply(entry, "ZZ0;"), /Unexpected/);
+  }
+  const tone = ftx1Cat().find(entry => entry.read === "CN10;");
+  assert.equal(tone.options.length, 50);
+  assert.equal(tone.options[12].label, "100.0 Hz");
+  const dcs = ftx1Cat().find(entry => entry.read === "CN11;");
+  assert.deepEqual([dcs.options.length, dcs.options[0].label, dcs.options[103].label], [104, "023", "754"]);
+});
+
+test("FTX-1 direct CAT never covers keying, power, or a control that moves the transmit frequency", () => {
+  const { write } = settings.ftx1CatMatchers();
+  for (const line of ["TX1", "MX1", "VX1", "BI1", "KY01", "AC103", "PC2100", "PS0", "FA014074000", "OS01", "CF00010000", "CF001+9999", "VS1", "SC01"]) assert.equal(write.test(line), false, line);
+  for (const entry of ftx1Cat().filter(item => /^(?:OS|CF)/.test(item.read))) assert.ok(!entry.writable && entry.readOnlyReason);
+});
+
+test("a direct CAT write is backed up, read back and keeps the fixed digits", async () => {
+  const registers = { SS05: "70000" };
+  const sent = [];
+  const { instance } = service({ send: async (command, { read }) => {
+    sent.push(command);
+    if (read) return `SS05${registers.SS05};\0`;
+    registers.SS05 = command.slice(4);
+    return null;
+  } }, { settings: settings.familySettings("ftx1-menu") });
+  const result = await instance.write("cat-SS05", "5", { role: "operator" });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.backup, "7");
+  assert.deepEqual(sent, ["SS05", "SS0550000", "SS05"]);
+});
+
+test("FTX-1 menu errata confirmed on the real radio", () => {
+  assert.equal(byId("ex-050108"), undefined);
+  assert.equal(byId("ex-050201").label, "MY POSITION");
+  const weight = byId("ex-020203");
+  assert.deepEqual([weight.writable, weight.min, weight.max, settings.encodeValue(weight, 5)], [true, 0, 20, "05"]);
+  const { FTX1_MENU } = require("../ftx1-menu.js");
+  assert.equal(FTX1_MENU.find(item => item.name === "DCS CODE").digits, 3);
+  assert.equal(FTX1_MENU.find(item => item.name === "AUTO POWER OFF").digits, 2);
+});
+
+test("no writable direct CAT item is refused by its label", async () => {
+  for (const entry of ftx1Cat().filter(item => item.writable)) {
+    const key = entry.read.slice(0, -1);
+    const reply = `${key}${FTX1_CAT_REPLIES[key]};`;
+    const { instance } = service({ send: async (command, { read }) => (read ? reply : null) }, { settings: [entry] });
+    const result = await instance.write(entry.id, settings.parseReply(entry, reply), { role: "operator" });
+    assert.equal(result.status, 200, `${key} ${JSON.stringify(result.body)}`);
+  }
 });

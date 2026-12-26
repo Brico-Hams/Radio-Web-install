@@ -5,6 +5,151 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Las entradas se agrupan por fecha de fusión en `main`. Solo se anota lo que consta en las fusiones de Git.
 Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
+## [Unreleased]
+
+## [0.13.0] - 2026-12-25 (Android 1.8.1)
+
+### Añadido
+
+- Estación remota: acceso con cuenta (OAuth y SAML) configurable desde el panel, con sus secretos cifrados; CW remota con un permiso propio por radio; menús de la QRP Labs QMX/QMX+; sonido por USB del (tr)uSDX; receptores RTL-SDR con FoxSDR o SDRangel instalables desde el panel.
+- DM-32UV: «Nivelar voz RX» en los ajustes de sonido iguala el volumen de los corresponsales en los modos digitales (apagado por defecto, sin escuchar todavía en una radio).
+
+### Cambiado
+
+- DM-32UV: base RadioFoundry del 25-12-2026 (`57ce7c3c`), paquete `firmware/dm32/radiofoundry-m17-20261225/`. Beta, sin probar en una radio.
+- Quansheng (v6.3.0, v7.0.0 y v8.0.0) y el candidato Hertzz del RT-950 Pro siguen en la última versión de su origen, comprobado el 25-12-2026.
+
+### Corregido
+
+- Estación remota: guardar una conexión sin cambios ya no apaga la TX, y reactivar la TX con la estación parada ya no pierde el permiso de CW.
+- QMX/QMX+: el nivel de sonido de FT4 era bajo y la radio no daba potencia.
+- Estación remota en Linux y macOS: al parar el sonido quedaba un `ffmpeg` abierto si la entrada estaba en espera (tarjeta apagada, o el cable del (tr)uSDX en silencio), y el agente no terminaba de cerrarse. Ahora se cierra al momento.
+
+## [0.12.0] - 2026-12-24 (Android 1.8.0)
+
+### Añadido
+
+- Estación remota: turnos y reservas, cuadro de la estación en la consola, lista de reservas en la administración y `radicodex.local` opcional en la red local (apagado por defecto).
+- Android: con la estación abierta, notificación permanente con su estado y un botón para desconectar. Permite seguir escuchando con la pantalla apagada y avisa si se pierde la conexión; el PTT se suelta siempre y nunca se vuelve a pulsar solo. Alta escaneando el QR de la invitación.
+- Android: cada estación guardada admite un nombre propio.
+- Estación remota: `--new-identity` renueva la clave de la estación con el agente parado.
+- Guías: compartir la estación, recuperación, solución de problemas, pruebas de banco y pruebas con RF.
+- Quansheng UV-K5 V3 / UV-K1: paquetes v7.0.0 y v8.0.0 firmados en `firmware/quansheng-v7-v8/` (beta, sin arrancar en una radio). La web ya reconoce v8.
+
+### Cambiado
+
+- RT-950 Pro: el candidato de Hertzz pasa a la versión del 15-12-2026 (menús en turco y ruso), con la TX inhibida.
+- La compilación de Quansheng da el mismo archivo desde cualquier copia de las fuentes.
+
+### Corregido
+
+- Consola remota: con varias radios y pantalla ancha, el selector de equipo y el panel CW ocupaban la fila de avisos y dejaban un hueco grande.
+- Cliente de escritorio en Windows: proteger la clave ya no deja el programa sin responder mientras arranca PowerShell.
+- DM-32UV: la radio se reiniciaba al soltar el PTT en M17 y, en compilaciones locales, en D-STAR: a sus tablas de radio les faltaba `tx_failed`. En D-STAR se ha comprobado en una radio que ya no reinicia; M17 lleva el mismo arreglo y falta probarlo en el aire. Las aplicaciones de Herramientas dibujan ya la pantalla completa. Beta firmada en `firmware/dm32/radiofoundry-m17-20261224/`, con las bases al dia (RadioFoundry `d138b46b`, M17Forge v26.12.19); sustituye a las del 21 y el 23-12-2026.
+
+## [0.11.2] - 2026-12-22
+
+### Añadido
+
+- DM-32UV: imagen BricoHams multimodo en beta sobre RadioFoundry oficial (`edec25e2`), con M17 y dPMR portados a mano desde M17Forge, satélites, APRS, SSTV y un receptor PSK31 nuevo en Herramientas. Sin D-STAR ni códec AMBE. El paquete está en `firmware/dm32/radiofoundry-m17-20261221/` y no se ha probado en una radio.
+
+### Corregido
+
+- BH Satellite: EXIT en la lista de pases vuelve a `SAT RX` en vez de cerrar el modo satélite. Comprobado en un UV-K5 V3; la imagen del catálogo se sustituye por la corregida.
+- Quansheng: el permiso de escritura ya no se pierde tras validar la copia de seguridad.
+- CI: los flujos de la web y de los instaladores instalan `ffmpeg`, que necesitan las pruebas del preflight. Su ausencia impidió publicar los instaladores de v0.11.1.
+
+## [0.11.1] - 2026-12-20
+
+### Corregido
+
+- Firmware: las publicaciones `v*` fallaban la comprobación SHA-256 del catálogo desde v0.9.0, porque el catálogo era anterior al último cambio de la receta de compilación. Las nueve imágenes se recompilan en CI y el catálogo vuelve a coincidir.
+
+### Cambiado
+
+- Firmware Bricohams sobre F4HWN v6.3.0 (antes v6.1.0): nueve imágenes recompiladas en CI (Arm GNU 13.3.rel1), publicadas como beta y sin prueba de arranque en radio. El controlador CHIRP pasa al oficial v6.3.0 (SHA-256 verificado), sin cambios y bajo GPL-2.0 o posterior. Las firmas `.sig` deben regenerarse con la clave del titular antes de publicar.
+
+## [0.11.0] - 2026-12-20 (Android 1.7.0)
+
+### Añadido
+
+- Mapas de menú CI-V `1A 05` de 12 Icom (IC-7100, IC-7300MK2, IC-7410, IC-7600, IC-7610, IC-7700, IC-7760, IC-7850/7851, IC-905, IC-9100, IC-9700, IC-R8600), sacados de la tabla de órdenes de cada manual. Se muestran en el catálogo con los mismos bloqueos que el resto; el agente los escribe a través del nuevo gestor CI-V (abajo).
+- Gestor CI-V para Icom por USB (`icom-civ-broker.cjs`): dueño único del COM con Hamlib detrás por TCP local; una cola, fin de TX prioritario, inicio de TX retenido como máximo 1 s durante una escritura de menú, RX confirmado con `1C 00` antes de escribir y relectura con restauración. Necesita el módulo `serialport` (aún no va en los instaladores); sin él los menús siguen en solo lectura. Probado con Hamlib 4.7.2 real contra una IC-7610 simulada; la prueba en radio real (`tests/icom-civ-hil.test.cjs`) espera al titular.
+- Preflight: nuevo paso de escritura real de un ajuste de recepción del menú (cambia, relee y restaura). La escritura de menús desde el acceso remoto se activa por radio solo al validar un preflight con ese paso aprobado. Compartir con BricoHams, opcional: con consentimiento, descarga el informe sin indicativo y abre el correo del titular hacia support@bricohams.org; nada se envía sin que el titular lo haga.
+- Nuevos bloqueos para todos los menús: retardo TX en `tx-safety`; CI-V, transceive, eco y cualquier `BAUD` en `link-serial`; TX automático GPS/datos DV y envío de memorias en `keying`.
+- Menús del Kenwood TS-590S (88 entradas) y TS-590SG (100) en la estación v2, sacados de las tablas EX del manual de órdenes PC: lectura en vivo; la escritura va por la regla de misma forma (el manual no fija el ancho del valor). Sin probar aún en una radio real.
+- Escritura en todos los menús de radio de la estación v2. Sin rango en el manual, el valor debe tener la misma forma que el que tiene la radio, y se escribe con copia, relectura y restauración. Elecraft K3/K3S/KX3/KX2 escribe por `MP` (000-255). La consola muestra una casilla de texto para estos valores.
+- Menú EX del Yaesu FT-450 en la estación v2: sale de la tabla 2 de su propio manual CAT y tiene las mismas 64 entradas que el FT-450D. Sin probar aún en radio real.
+- Los menús `EMERGENCY` y `EMERGENCY CHANNEL` (FT-450/450D, FT-2000, FTDX9000, FT-950), que transmiten fuera de banda, pasan del bloqueo `keying` al de `tx-region`: un desbloqueo de manipulación ya no los abre.
+- Capacidades Hamlib del Elecraft KX3 (modelo 2045) y KX2 (2044) en `data/remote-hamlib-caps.json`, sacadas de Hamlib 4.7.2 (en el K3S y el K4 coincide con lo ya registrado): la tabla de paridad deriva de ellas VFO/split, S-metro y medidores. Sin probar aún en radio real.
+- `menuUnlocks` en el `remote-agent.json` local: solo el titular abre los grupos cerrados (`tx-region`, `tx-safety`, `link-serial`, `auto-off`, `calibration-reset`, `power`, `keying`). Un grupo abierto exige permiso de TX. No hay API que lo cambie.
+- Más bloqueos de seguridad en el catálogo: límites de potencia y de banda, BIAS y ajustes de calibración, velocidad y puertos CAT/IP, apagado automático, DIGOUT, tonos de prueba y opciones del K4/KX3/K3.
+- Elecraft KX3 y KX2 en el catálogo de la estación (Hamlib 2045 y 2044), con su menú en lectura en vivo: 55 entradas del KX3 y 40 del KX2 (tablas 6 y 6A del manual de programación). Solo lectura, como el K3S; algunos valores son campos de bits y se muestran tal como los da la radio.
+- Menú del Elecraft K3/K3S en la estación v2: lectura en vivo de las 15 entradas que el manual marca para MP (cada lectura comprueba que nadie tenga el menú abierto en la radio y siempre sale de él). Solo lectura: Elecraft no documenta los rangos y la radio no los comprueba.
+- El paso de menú del preflight lee valores reales (hasta 20 ajustes) en lugar de contarlos.
+- Preflight de cada radio en la estación v2: el titular, presente y con carga, prueba la RX, los menús y cada modo de TX (voz, CW, FT8, FT4) por el camino remoto, valida el informe y solo los modos validados quedan en remoto. Las radios ya instaladas siguen con aviso; las nuevas esperan al preflight. Los informes quedan en el PC (exportación JSON/Markdown).
+- Alta y acceso a la estación v2 desde un navegador.
+- **TX remota real en estaciones v2.** El titular activa la TX por radio en el panel («Transmisión»): potencia nominal y tres declaraciones (TOT propio o corte físico, bloqueo físico si hay grupo, «no más accesos remotos»); cambiar relé, grupos o configuración de la radio la desactiva. Los operadores necesitan permiso de transmitir, bandas y potencia máxima, y «Transmitir desde fuera (relé)» para entradas no LAN.
+- **Voz y modos digitales.** TX de voz desde el micrófono de la consola (si se pierde, se suelta el PTT) y FT8/FT4 generados en la estación. La potencia de la FTX-1 se lee con la orden CAT `PC` (con SPA-1) para el permiso y el registro de TX; nunca se cambia a distancia.
+- **Relé propio** (`remote-relay.cjs`) como entrada v2 para estaciones tras CG-NAT: se despliega en un VPS con TLS, solo mueve bytes (TLS de punta a punta con huella fijada) y su secreto se guarda cifrado. Las invitaciones y el QR incluyen `relay=`. El cliente de escritorio y Android prueban la LAN 1,5 s y luego el relé; Android usa un puente local en la app. Los navegadores no usan el relé.
+- **Menús de radio en la consola remota:** FTDX9000 (sacado de su manual CAT) y QCX/QCX+ (leído de la propia radio con `QM`; el QDX no tiene menú por CAT). Los ajustes de manipulación, baliza, mensajes y alineación no se cambian a distancia.
+- **Panel de administración.** Recursos compartidos y radio aislada por radio, botón **Desbloquear** tras un PTT sin confirmar, errores en la tarjeta y sesión deslizante (10 min, máximo 60 min).
+
+### Cambiado
+
+- La consola informa con precisión del estado de TX y guía al cliente retirado a pedir una invitación nueva.
+
+### Corregido
+
+- El paquete de la estación incluye los mapas de menú de Kenwood, Yaesu y Elecraft: sin ellos, un agente instalado con esas radios no arrancaba. El empaquetado comprueba ahora que todas las familias de ajustes cargan.
+- El preflight se detiene también cuando la sesión del panel caduca, no solo al cerrarla.
+- Un micrófono perdido suelta el PTT; cada puesta en TX permitida deja un par `tx-start`/`tx-end` en el registro.
+
+## [2026-12-12]
+
+### Añadido
+
+- **Estación remota multioperador, fase 2a** (PR 34). Un agente central supervisa varias radios en una o varias estaciones. Cada radio tiene su propio agente, con puertos libres en 127.0.0.1, grupos de recursos y recepción confirmada.
+  La TX remota sigue cerrada por diseño: el central rechaza las opciones de TX y nunca abre la puerta de producción.
+- **Requisitos de la fase 2b y MD-9600 por rigctld externo** (PR 35). Parada limpia de procesos hijos, liberación del PTT fuera de proceso antes de cerrar un agente colgado y elección de la radio cuando el cliente no la indica.
+- **Perfiles de radio, permisos por radio y selector de radio** (PR 36). Alta por fabricante, familia, modelo y conexión (COM o IP). Roles Escucha y Control por radio y operador. Selector multirradio en la consola web, de escritorio y Android.
+- **Modos digitales en recepción remota y ADIF por operador** (PR 38). FT8, FT4 y FT2 por radio en el agente; BPSK31/63/125 y RTTY en la consola; WSPR, FST4, FST4W, JT4, JT9, JT65, Q65 y MSK144 con los ejecutables de WSJT-X instalados.
+  El libro ADIF se guarda aislado por operador y la importación y la exportación conservan SUBMODE.
+- **SDR** (PR 39). Panadapter RF de SDRangel, puentes I/Q autenticados para SDRangel (RTL-TCP) y SDR++ Server, desplazamiento para QO-100 y retención de picos en el espectro.
+- **Administración y cliente** (PR 40):
+  - acceso de administrador con Google y cuentas personales de Microsoft (OpenID Connect), cuentas locales y registro de auditoría;
+  - consola de operador embebida en el panel;
+  - publicación de la estación por HTTPS en la LAN;
+  - memorias de CW;
+  - integración con FoxSDR.
+
+### Seguridad
+
+- Correcciones de la auditoría del 10 de diciembre (`docs/seguridad/AUDITORIA-RADICODEX-2026-12-10.md`):
+  - el origen de cada escritura del panel debe coincidir con su Host;
+  - la prueba de alta se compara por longitud de bytes;
+  - los cuerpos JSON se decodifican una sola vez y deben ser un objeto;
+  - el estado OIDC cuenta hasta canjear el código;
+  - se comprueba la vigencia del certificado fijado.
+- Correcciones de la revisión independiente del 12 de diciembre:
+  - la consola embebida y su clave local exigen sesión de administrador;
+  - el decodificador FT8 y el puente SDR++ exigen tener el control de la radio;
+  - el PTT se suelta si se retira el permiso de TX o la banda durante una transmisión;
+  - el PTT se suelta fuera de proceso cuando un agente de radio cae;
+  - FoxSDR no arranca dos veces;
+  - los decodificadores de WSJT-X ya no se buscan en un directorio fijo;
+  - solo se admite una importación ADIF por operador a la vez.
+
+### Cambiado
+
+- El agente de estación en Rust queda aparcado fuera de la v1 (rama `archive/rust-agent-wip`, tarea INT-10 del registro).
+
+### Pendiente antes de publicar
+
+- Banco físico con TX en carga ficticia y con el propietario presente: FTX-1, (tr)uSDX, QMX+ y MD-9600.
+- FT8, FT4 y FT2 con audio real, y emparejamiento y prueba de la app Android en un teléfono.
+- Tor, Mumble y SonarQube con un servidor configurado.
+
 ## [2026-12-07]
 
 ### Añadido

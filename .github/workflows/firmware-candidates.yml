@@ -17,7 +17,7 @@ jobs:
     env:
       # Must match the rt950-pro-hertzz entry of firmware/candidates/candidates.json.
       UPSTREAM_REPO: Hertzz58/Radtel-RT950-Pro-Firmware
-      UPSTREAM_COMMIT: 6c4d419b71eba8e227d9c0de322a51bbb1b755fc
+      UPSTREAM_COMMIT: fef7056dea13cfe597ffc3185c1024784b34ba33
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

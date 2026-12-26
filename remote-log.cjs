@@ -8,7 +8,7 @@
 
 const MAX_BYTES = 16 * 1024 * 1024;
 const MAX_RECORDS = 50_000;
-const SUPPORTED = Object.freeze(["CALL", "QSO_DATE", "TIME_ON", "FREQ", "MODE", "RST_SENT", "RST_RCVD", "COMMENT"]);
+const SUPPORTED = Object.freeze(["CALL", "QSO_DATE", "TIME_ON", "FREQ", "MODE", "SUBMODE", "RST_SENT", "RST_RCVD", "COMMENT"]);
 // Extra tags the progress views read; they are kept on the record, never invented.
 const PROGRESS = Object.freeze(["BAND", "DXCC", "COUNTRY", "STATE", "GRIDSQUARE", "POTA_REF", "SIG", "SIG_INFO"]);
 
@@ -104,6 +104,7 @@ function toContact(fields, number) {
     call: need("CALL").toUpperCase(), utc: iso, frequencyMHz: need("FREQ"), mode: need("MODE").toUpperCase(),
     sent: need("RST_SENT"), received: need("RST_RCVD"), notes: fields.COMMENT || ""
   };
+  if (fields.SUBMODE?.trim()) contact.submode = fields.SUBMODE.trim().toUpperCase();
   for (const key of PROGRESS) if (fields[key] !== undefined && key !== "BAND") contact[key.toLowerCase()] = fields[key].trim();
   return contact;
 }
@@ -124,6 +125,7 @@ function exportAdif(contacts, { stationCall = "", myGrid = "" } = {}) {
     const b = band(contact.frequencyMHz);
     if (b) out += field("BAND", b);
     out += field("FREQ", contact.frequencyMHz) + field("MODE", contact.mode) + field("RST_SENT", contact.sent) + field("RST_RCVD", contact.received);
+    if (contact.submode) out += field("SUBMODE", contact.submode);
     if (contact.notes) out += field("COMMENT", contact.notes);
     if (contact.dxcc) out += field("DXCC", contact.dxcc);
     if (contact.country) out += field("COUNTRY", contact.country);
@@ -137,7 +139,7 @@ function exportAdif(contacts, { stationCall = "", myGrid = "" } = {}) {
   return out;
 }
 
-const slot = contact => `${contact.call}|${band(contact.frequencyMHz) || contact.frequencyMHz}|${contact.mode}`;
+const slot = contact => `${contact.call}|${band(contact.frequencyMHz) || contact.frequencyMHz}|${contact.submode || contact.mode}`;
 
 // Earlier contact with the same call, band (or exact frequency outside bands) and mode (Models.kt `duplicateOf`, general log).
 function findDupe(contact, existing) {

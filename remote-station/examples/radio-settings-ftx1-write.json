@@ -1,0 +1,8 @@
+{
+  "power_adjustment_enabled": false,
+  "power_level_max": 30,
+  "tuner_switching_enabled": false,
+  "frequency_adjustment_enabled": true,
+  "mode_adjustment_enabled": true,
+  "menu_write_enabled": true
+}

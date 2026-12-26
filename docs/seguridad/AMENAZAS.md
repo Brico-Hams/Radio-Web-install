@@ -138,7 +138,7 @@ Límites conocidos: DPAPI solo se prueba en el trabajo de CI `client-keys-window
 - Con `txEnabled` en la configuración o `--allow-tx` puede transmitir (`:229`, `:2772`, `:2867`). En ese modo la puerta de TX está abierta (devuelve `null`).
 - Admite relé, invitados y `listenLive`. Todo eso lo rechaza v2.
 - `POST /api/rotor` en modo heredado no comprueba permisos de invitado (traspaso, «Modo actual»; paquete RAD-08).
-- No existe una compilación solo-RX. La decisión sobre este modo está en el paquete SEG-06 (documento planificado `docs/seguridad/MODO-HEREDADO.md`, no existe aún).
+- No existe una compilación solo-RX. La decisión sobre este modo está en el paquete SEG-06 ([propuesta](MODO-HEREDADO.md), sin decidir).
 
 ## 12. Tabla de amenazas
 
@@ -151,7 +151,7 @@ Límites conocidos: DPAPI solo se prueba en el trabajo de CI `client-keys-window
 | Sesión robada | 10 min, solo memoria, revocación inmediata | `tests/remote-auth.test.cjs:921`; `tests/remote-v2-e2e.test.cjs:88` | Token en URL de eventos (F4) | SEG-04 |
 | Cliente revocado sigue transmitiendo | `endClient` corta PTT primero | `tests/remote-agent-v2-keying-review.test.cjs:76`; `tests/remote-agent-v2-review.test.cjs:41` | La TX está cerrada en v2 | SEG-02 |
 | Pérdida de enlace con PTT activo | Vigilante de 1 s | `tests/remote-agent.test.cjs:178` | Sin corte físico independiente | SEG-02 |
-| TX no autorizada por v2 | Puerta cerrada y revisada en cada escritura | `tests/remote-agent-v2.test.cjs:739`, `:753` | Fase 2a no implementada | SEG-01 |
+| TX no autorizada por v2 | Puerta cerrada y revisada en cada escritura | `tests/remote-agent-v2.test.cjs:739`, `:753`; `tests/remote-v2-txgate-open.test.cjs`; `tests/remote-2a-e2e.test.cjs` | Fase 2a hecha solo con equipos simulados; el permiso de TX sigue cerrado en producción | SEG-01 |
 | TX por Tor | Excluida por diseño; no hay código de Tor | sin evidencia (no hay código que probar) | Fase 4 futura | SEG-05 |
 | Escucha en 0.0.0.0 sin TLS (modo heredado) | Solo aviso | sin evidencia de prueba del aviso | Exposición en LAN; con `--allow-tx` puede transmitir | SEG-06 |
 | Rotor sin permisos de invitado (heredado) | Ninguna comprobación | sin evidencia | Invitado puede mover el rotor | RAD-08 |
@@ -168,9 +168,7 @@ Límites conocidos: DPAPI solo se prueba en el trabajo de CI `client-keys-window
 
 ## 13. Lagunas
 
-- No hay lectura ni generación de QR (sin evidencia en código).
-- Sin escáner de secretos en CI (SEG-07 pendiente).
 - Pruebas de Android y de DPAPI no ejecutadas en esta revisión.
-- Pendientes abiertos del inventario: H7, H8, T7-5, T8-1, B1, T9-2.
-- No se ha medido el canal de tiempo.
+- Revisión del 2026-12-24: cerrados H7, H8, T7-5, T7-6, T8-1, T8-2 y B1.
+- Canal de tiempo medido el 2026-12-24 en `openSession` (400 intentos por caso): 0,640 ms de mediana para un cliente real con firma falsa y 0,646 ms para uno inexistente. No distingue los dos casos.
 - Todas las pruebas citadas se leyeron, no se ejecutaron en esta revisión.

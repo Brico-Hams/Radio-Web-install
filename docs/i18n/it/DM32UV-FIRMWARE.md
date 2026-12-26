@@ -58,6 +58,8 @@ collegata a `0x0300C000`. Non è cifrato né firmato.
 
 ## Passo 0: backup
 
+[Apri la verifica dei backup del DM-32UV](../../../dm32-backup.html)
+
 Prima di installare qualsiasi firmware, copia entrambe le flash. Contengono calibrazione RX/TX e
 chiave ALPU, uniche per ciascuna radio:
 
@@ -141,6 +143,37 @@ rimuovi la batteria e rientra in modalità aggiornamento.
 | [jasiek/baocoder](https://github.com/jasiek/baocoder) | Codec AMBE estratto da DM-32: proprietario, **non usare** |
 | [dongrat/HR_C70X0SDKlib](https://github.com/dongrat/HR_C70X0SDKlib) | Presentato come SDK per HR_C7000, ma vuoto al 26-10-2026 |
 | GitFlic, GitLab, Codeberg | Nessun contenuto su DM-32 o HR_C7000 |
+
+## Immagine multimodo BricoHams (beta)
+
+Dal 21-12-2026 Bricohams costruisce una propria immagine per il DM-32UV su **RadioFoundry** ufficiale (`57ce7c3c`).
+Sopra ci sono M17 e dPMR, portati a mano da [M17Forge](https://github.com/pyopower/M17Forge), e lo strato Bricohams:
+schermata d'avvio, applicazioni e ricevitori SSTV e PSK31. **Non provata su una radio.**
+
+| Modo o applicazione | Stato |
+| --- | --- |
+| FM, DMR Tier II/III, P25, NXDN, YSF (quello di RadioFoundry) | Sì |
+| M17 (Codec 2), dPMR | Sì, dal port di M17Forge |
+| APRS, tracciamento satelliti (TLE) | Sì |
+| SSTV | Ricezione Robot 36 in scala di grigi |
+| PSK31 | Solo ricezione, dall'audio FM del canale; portante audio da 500 a 2500 Hz (Su/Giù) |
+| Snake, Resistor, Plasma, Cube3D | Sì, in Strumenti |
+| D-STAR | Non nelle immagini pubblicate: solo build locali |
+| Telecomando OOK a 433 MHz | No |
+| Codec AMBE | Non incluso: l'installatore mantiene quello della radio |
+
+Per farla stare (flash al 91,1 %) sono spenti i servizi di rete HTTP, rigctl e APRS-IS. Il pacchetto è in
+`firmware/dm32/radiofoundry-m17-20261225/` con `build-info.txt`, `SHA256SUMS`, licenze e il codice dello strato.
+La versione del 25-12-2026 aggiorna RadioFoundry (`57ce7c3c`) e porta da M17Forge v26.12.23 il livellatore di voce:
+«Livella voce RX», nelle impostazioni audio, uniforma il volume dei corrispondenti in tutti i modi digitali. Spento per impostazione predefinita. Mantiene le correzioni del
+23-12-2026 (riavvio al rilascio del PTT in M17, disegno delle applicazioni) e la sostituisce. Il `.bin` è firmato (`.sig`).
+Per ricostruirlo su Linux o WSL con la toolchain `csky-elf`:
+
+```text
+python3 firmware/dm32/overlay/tools/build_dm32_base.py --base radiofoundry-m17
+```
+
+Il proprietario la flasha e la prova sulla radio, con l'antenna collegata e senza trasmettere finché non è verificata.
 
 ## Licenze e limiti
 

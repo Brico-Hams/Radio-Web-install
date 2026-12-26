@@ -22,6 +22,7 @@ Las licencias y avisos originales siguen siendo obligatorios.
 | [egzumer/uv-k5-firmware-custom](https://github.com/egzumer/uv-k5-firmware-custom) | Antecedente del firmware F4HWN y su protocolo | Apache-2.0 |
 | [DualTachyon/uv-k5-firmware](https://github.com/DualTachyon/uv-k5-firmware) | Protocolo base Quansheng | Apache-2.0 |
 | [(tr)uSDX · DL2MAN](https://dl2man.de/) y [uSDX · PE1NNZ](https://github.com/threeme3/usdx) | **Coautores del soporte (tr)uSDX** de la APK: Guido (PE1NNZ, concepto, circuito y código del uSDX) y Manuel (DL2MAN, (tr)uSDX, PCB sándwich y LPF clase E). Comandos CAT y streaming de audio según [“(tr)uSDX Details”](https://dl2man.de/5-trusdx-details/). No se reutiliza su código | Proyecto y firmware de sus autores |
+| [truSDX-Linux · miltonics](https://github.com/miltonics/truSDX-Linux) (SQ3SWF, PE1NNZ) | Ideas para el audio de la (tr)uSDX por el cable CAT en la estación remota: orden de parada y silencio CAT al transmitir. No se copia su código | MIT |
 | Manuales de Yaesu (FT-817ND/818ND/857D/897D, FTX-1 CAT 2508-C) e Icom (IC-705 CI-V rev. 6) | CAT multirradio de la APK, escrito desde estos documentos | Documentación del fabricante |
 | Manuales CAT de QRP Labs (QMX firmware 1.04_003, QDX Rev 1.06) | CAT de QMX/QMX+ y QDX/QDX-M en la APK, escrito desde estos documentos | Documentación del fabricante |
 | [icom-custom-firmware · sq6emm](https://github.com/sq6emm/icom-custom-firmware) (Dawid SQ6EMM), [web](https://sq6emm.github.io/icom-custom-firmware/) y [hilo del foro](https://mikrofale.cafe/showthread.php?tid=1296) | Firmware personalizado Icom IC-705/IC-9700 para transversores, distribuido solo como parches. Se incluye sin cambios en `third_party/icom-custom-firmware/` (commit `3d30e461d7bcbd39b782c1823764f305639ee9a8`, licencia en [LICENSE](third_party/icom-custom-firmware/LICENSE)) y la página `icom.html` usa su parcheador del navegador. Bricohams no lo ha probado en una radio | MIT |
@@ -36,6 +37,7 @@ Las licencias y avisos originales siguen siendo obligatorios.
 | [frrojas92/rt950_tak_bridge](https://github.com/frrojas92/rt950_tak_bridge) (Fernando Rojas, CA6FEG) | KISS sobre BLE del RT-950 Pro (tramado y desescape de `ffe1`) en `Aprs.kt` | MIT |
 | [lalmonte/radiochat-aprs@9c7b092](https://github.com/lalmonte/radiochat-aprs/tree/9c7b092) y [erkanz/radtel-RT950PRO@51c84d4](https://github.com/erkanz/radtel-RT950PRO/tree/51c84d4) | Solo referencia en `docs/APRS-CHAT-RADIOS.md` y en el aviso de transmisión del RT-950 Pro (escritura KISS sin PTT en algunos firmwares; TX con v0.29 parcheado; límites AX.25 de 182 bytes, 6 repetidores y 127 bytes de información). No se reutiliza código | Sin licencia consultada |
 | [nivingoonesekera/Radtel-RT-950Pro-BLE-bridge-for-CHIRP-and-CPS](https://github.com/nivingoonesekera/Radtel-RT-950Pro-BLE-bridge-for-CHIRP-and-CPS) `ble_bridge.py` | Desbloqueo, ritmo de escritura en fragmentos de 20 bytes y reconexión BLE del RT-950 Pro en `Rt950Ble.kt` | MIT |
+| [QMX Manager](https://qmx-manager.com/) (netVD, HB9HPG) | Control CAT de la QMX/QMX+, tonos digitales con `TA`, codificador WSPR y decodificador CW: `remote-qmx.cjs`, `remote-wspr.cjs` y `remote-cw-decode.js` son portaciones a JavaScript con cambios; `remote-qmx-ui.js` sigue su idea del panel. No se usan su servidor, su decodificador FT8 ni sus tipos de letra | GPL-3.0 |
 | [OscarWatch · magicbug/OscarWatch-Tracker](https://github.com/magicbug/OscarWatch-Tracker) (© 2026 Peter Goodhall, MM9SQL) | Solo ideas de funciones: exportar pases a calendario `.ics`, pases mutuos con una estación DX por locator y terminador día/noche en el mapa. Se reimplementaron desde cero en Kotlin y JavaScript a partir de RFC 5545 y fórmulas astronómicas estándar; no se copia ni traduce código C#, textos ni recursos | AGPL-3.0-or-later |
 
 ### Yaesu FTX-1 (`third_party/ftx1/`)
@@ -72,6 +74,8 @@ Copias sin modificar, fijadas al commit indicado, usadas como referencia para `d
 | Paquete | Uso | Licencia |
 | --- | --- | --- |
 | [satellite.js](https://github.com/shashwatak/satellite-js) 6.0.1 | Propagación SGP4/SDP4 | MIT |
+| [node-saml](https://github.com/node-saml/node-saml) 5.2.0 | Verificación de respuestas SAML 2.0 en el panel de la estación remota | MIT |
+| [serialport](https://github.com/serialport/node-serialport) 13.0.0 | Puerto serie de las Icom y la (tr)uSDX en la estación remota | MIT |
 
 ## Fuentes de datos
 

@@ -132,7 +132,7 @@ async function commandInfo(connector, info) {
     const slots = await connector.listSlots();
     console.log(`      slots (0x0720): ${slots.map(item => `${item.slot}:${item.status === 1 ? "empty" : item.name || "used"}`).join(" ")}`);
   } catch (error) { console.log(`      slots: not reported (${error.message})`); }
-  if (/F4HWN.*v7\./i.test(info.firmware) && typeof connector.assetInfoRaw === "function") {
+  if (/F4HWN.*v[78]\./i.test(info.firmware) && typeof connector.assetInfoRaw === "function") {
     try {
       const assets = await connector.assetInfoRaw();
       console.log(`      active SLOT: ${assets.slot}; v7 assets loaded: ${assets.loaded}; build ${assets.buildId}`);

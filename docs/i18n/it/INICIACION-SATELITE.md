@@ -221,7 +221,9 @@ Dettagli tecnici, limiti e protocollo: [Firmware Bricohams](BRICOHAMS-FIRMWARE.m
 6. **Trasmissione.** L'uplink usa la TX nominale del canale: BH Satélite **non
    corregge il Doppler in trasmissione**. La PTT CAT per SSTV richiede
    l'attivazione locale con il tasto 9, un lease di 1500 ms e un limite di 120 s.
-7. **Uscita.** EXIT ripristina la configurazione RF del VFO.
+7. **Uscita.** Il tasto 0 apre l'elenco dei prossimi passaggi; EXIT lo chiude
+   e torna a `SAT RX`. Da `SAT RX`, EXIT esce e ripristina la configurazione RF
+   del VFO.
 
 La UV-K5 può anche **ascoltare** i transponder lineari in SSB con firmware
 F4HWN. Per trasmettervi servono SSB in TX e full duplex, funzioni non offerte

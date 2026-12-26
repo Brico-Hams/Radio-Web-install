@@ -9,7 +9,7 @@ const root = path.join(__dirname, "..");
 const read = name => fs.readFileSync(path.join(root, name), "utf8");
 
 test("el empaquetado crea artefactos para Debian/Raspberry Pi, Arch, FreeBSD y Windows", () => {
-  const build = read("scripts/build-installers.sh");
+  const build = (read("scripts/build-installers.sh") + read("scripts/stage-app.sh"));
   for (const marker of [
     "build_deb amd64 x64",
     "build_deb arm64 arm64",
@@ -39,7 +39,7 @@ test("los lanzadores locales conservan Node 22+ y el servidor solo local", () =>
 });
 
 test("los paquetes nuevos reemplazan la instalacion con el nombre anterior", () => {
-  const build = read("scripts/build-installers.sh");
+  const build = (read("scripts/build-installers.sh") + read("scripts/stage-app.sh"));
   for (const field of ["Provides", "Replaces", "Conflicts"]) {
     assert.ok(build.includes(`${field}: bricohams-radio-workspace`), field);
   }
@@ -50,7 +50,7 @@ test("los paquetes nuevos reemplazan la instalacion con el nombre anterior", () 
   assert.match(read("installers/freebsd/install.sh"), /rm -rf \/usr\/local\/libexec\/bricohams-radio-workspace/);
 });
 test("los instalables incluyen avisos legales, estado de entrega y licencia del runtime incluido", () => {
-  const build = read("scripts/build-installers.sh");
+  const build = (read("scripts/build-installers.sh") + read("scripts/stage-app.sh"));
   for (const marker of ["LICENSE AUTHORS.md ACKNOWLEDGEMENTS.md SUPPORT.md SECURITY.md",
     "ayuda-entrega.html", 'runtime/node/LICENSE"', 'windows_root/runtime/LICENSE"']) {
     assert(build.includes(marker), marker);
@@ -58,7 +58,7 @@ test("los instalables incluyen avisos legales, estado de entrega y licencia del 
 });
 
 test("los instalables incluyen el catalogo y todos los recursos web permitidos", () => {
-  const build = read("scripts/build-installers.sh");
+  const build = (read("scripts/build-installers.sh") + read("scripts/stage-app.sh"));
   const files = build.match(/app_files=\(([\s\S]*?)\n\)/)[1].trim().split(/\s+/);
   const { ALLOWED_FILES } = require("../server.cjs");
   for (const file of ALLOWED_FILES) {
@@ -107,9 +107,9 @@ test("los instalables incluyen el catalogo y todos los recursos web permitidos",
 });
 
 test("el .deb incluye la estacion remota con el servicio systemd opcional y sin activarlo", () => {
-  const build = read("scripts/build-installers.sh");
+  const build = (read("scripts/build-installers.sh") + read("scripts/stage-app.sh"));
   const files = build.match(/app_files=\(([\s\S]*?)\n\)/)[1].trim().split(/\s+/);
-  for (const file of ["remote-station.cjs", "remote-catalog.cjs", "remote-parity.cjs", "remote-agent.cjs", "remote-tls.cjs", "remote-files.cjs", "remote-access.cjs", "remote-lan.cjs", "remote-keying.cjs", "remote-access-backup.cjs", "remote-admin.cjs", "remote-client.cjs", "remote-client-keys.cjs", "remote-client.html", "remote-client-ui.js", "remote-auth.cjs", "rigctld-client.cjs", "remote-ops.cjs", "remote-sw.js", "remote.webmanifest", "remoto.webmanifest", "remoto.html", "remoto-ui.js", "remoto.css"]) {
+  for (const file of ["remote-station.cjs", "remote-catalog.cjs", "remote-parity.cjs", "remote-agent.cjs", "remote-tls.cjs", "remote-files.cjs", "remote-access.cjs", "remote-lan.cjs", "remote-keying.cjs", "remote-rxconfirm.cjs", "remote-lease.cjs", "remote-control.cjs", "remote-resources.cjs", "remote-txpermit.cjs", "remote-priority.cjs", "remote-radio-agent.cjs", "remote-central.cjs", "remote-v2-routes.cjs", "remote-access-backup.cjs", "remote-admin.cjs", "remote-secrets.cjs", "remote-client.cjs", "remote-client-keys.cjs", "remote-client.html", "remote-client-ui.js", "remote-auth.cjs", "rigctld-client.cjs", "remote-ops.cjs", "remote-sw.js", "remote.webmanifest", "remoto.webmanifest", "remoto.html", "remoto-ui.js", "remoto.css"]) {
     assert.ok(files.includes(file), file);
     assert.ok(fs.existsSync(path.join(root, file)), file);
   }
@@ -126,9 +126,13 @@ test("el .deb incluye la estacion remota con el servicio systemd opcional y sin 
   assert.match(read("installers/unix/radicodex-station"), /remote-station\.cjs" --headless/);
 });
 
-test("Linux y FreeBSD comparten un unico lanzador y Windows reemplaza la app al actualizar", () => {
-  const build = read("scripts/build-installers.sh");
-  assert.equal(build.match(/installers\/unix\/radicodex"/g).length, 3);
+test("Linux, FreeBSD y macOS comparten lanzadores (cliente y estacion) y Windows reemplaza la app al actualizar", () => {
+  const build = (read("scripts/build-installers.sh") + read("scripts/stage-app.sh"));
+  assert.equal(build.match(/installers\/unix\/radicodex"/g).length, 4, "client: deb, Arch, FreeBSD, macOS");
+  assert.equal(build.match(/installers\/unix\/radicodex-station"/g).length, 4, "station: deb, Arch, FreeBSD, macOS");
+  for (const file of ["installers/macos/install.sh", "installers/macos/install-station.sh", "installers/freebsd/install-station.sh"]) {
+    assert.ok(read(file).includes("/usr/local/libexec/radicodex"), file);
+  }
   assert.ok(!fs.existsSync(path.join(root, "installers/freebsd/radicodex")));
   const launcher = read("installers/unix/radicodex");
   for (const dir of ["/opt/radicodex", "/usr/local/libexec/radicodex"]) {
@@ -186,7 +190,7 @@ test("Studio se incluye fijado por commit y SHA-256, sin versionar su HTML con f
   assert.match(lock.sha256, /^[0-9a-f]{64}$/);
   assert.ok(lock.scriptHashes.length > 0 && lock.scriptHashes.every(hash => /^sha256-[A-Za-z0-9+/]{43}=$/.test(hash)));
   assert.match(read(".gitignore"), /^studio\.html$/m);
-  const build = read("scripts/build-installers.sh");
+  const build = (read("scripts/build-installers.sh") + read("scripts/stage-app.sh"));
   assert.ok(build.indexOf('node "$root/scripts/fetch-studio.cjs"') < build.indexOf("stage_app()"));
   for (const file of ["studio.html", "studio.lock.json", "studio-pin.cjs"]) assert.ok(build.includes(` ${file}`), file);
 });
@@ -223,4 +227,21 @@ test("el servidor local sirve Studio solo si coincide con el lock y con una CSP 
   assert.equal(await response.text(), html.toString());
   fs.writeFileSync(file, Buffer.concat([html, Buffer.from("<script>steal()</script>")]));
   assert.equal((await fetch(url)).status, 500);
+});
+
+test("every local module or script a packaged file loads is packaged too", () => {
+  const stage = read("scripts/stage-app.sh");
+  const start = stage.indexOf("app_files=(");
+  const packaged = new Set(stage.slice(start, stage.indexOf("\n)", start)).split(/\s+/));
+  packaged.add("satellite.min.js"); // stage_app copies it from node_modules/satellite.js
+  const reference = /require\(\s*["`]\.\/([\w.-]+)["`]\s*\)|<script[^>]*\ssrc="([\w.-]+\.m?js)"|from\s+"\.\/([\w.-]+)"|import\(\s*"\.\/([\w.-]+)"/g;
+  const missing = [];
+  for (const file of packaged) {
+    if (!/\.(c?js|mjs|html)$/.test(file) || !fs.existsSync(path.join(root, file))) continue;
+    for (const match of read(file).matchAll(reference)) {
+      const name = match.slice(1).find(Boolean);
+      if (!packaged.has(name)) missing.push(`${name} <- ${file}`);
+    }
+  }
+  assert.deepEqual(missing, []);
 });

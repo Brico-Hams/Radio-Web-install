@@ -67,3 +67,21 @@ test("new slot strings are translated in en, fr and de", () => {
   }
   assert.ok(rows.some(row => row[0].startsWith("Para arrancar esta ranura") && row[1].includes("MENU")));
 });
+
+test("a verified backup unlocks writing and a write-locked one does not", async () => {
+  const source = ui.replace(/\r\n/g, "\n").match(/    async function runBackup\(\) \{\n[\s\S]*?\n    \}\n/)[0];
+  const run = async result => {
+    const stubs = {
+      R: { BackupManager: class { async create() { return result; } }, exportBackup: async () => "" },
+      page: "quansheng", store: {}, connector: { readConfiguration: async () => null }, navigator: {},
+      $: () => ({}), log() {}, download() {}, history: async () => {}, renderCodeplug() {}
+    };
+    return new Function(...Object.keys(stubs), `let permit = null, partialPermit = null, image, originalConfiguration, autoLivePending;
+${source}
+return runBackup().then(() => permit);`)(...Object.values(stubs));
+  };
+  const record = { id: "x", status: "complete", scope: "", files: [] };
+  const permit = Object.freeze({});
+  assert.equal(await run({ record, permit }), permit);
+  assert.equal(await run({ record, permit: null }), null);
+});

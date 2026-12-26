@@ -68,10 +68,10 @@ generation does not certify testing on every physical operating system.
   are downloaded from pinned official links and validated by SHA-256.
   Tested in simulation; the physical unit has not been factory-reset.
 - Own-tools panel with internal shortcuts, without delegating operations
-  to UV Studio: main DFU v6/v7, maintenance, apps, slots, and RF.
-- PY32 main DFU: v6 BIN or v7 FWAT/FWA1 package, with backup and two
+  to UV Studio: main DFU v6/v7/v8, maintenance, apps, slots, and RF.
+- PY32 main DFU: v6 BIN or v7/v8 FWAT/FWA1 package, with backup and two
   confirmations. Does not synchronize external Main or certify startup.
-- External v7 resources: CRC and Build ID must match the active firmware;
+- External v7/v8 resources: CRC and Build ID must match the active firmware;
   header at the end and firmware validation. Installed separately
   after DFU and creating a new backup. Support tested in simulation.
 - Local RF filters by name/frequency/event and CSV/JSON export,
@@ -281,7 +281,7 @@ Check the SHA-256 before installing. Launchers open the default browser and keep
 | DM-32 / UV008 with OpenGD77 | Same operations at 115200 baud with Web Serial | Same: writing blocked | No boot ROM, microcode, or stock firmware flashing. |
 | Quansheng UV-K1 / UV-K5 V3 PY32F071 with F4HWN v6+ | Identification, 512 B calibration, slot query and CRC | Install/delete slots 1-4 and reset banks 1-4, **only after a verified full copy** | Physical Flash backup requires Labs v6.1+ with 0x0738 commands. Other editions preserve calibration and block writes if the backup cannot be completed. |
 
-There is no full parity with grid.radio or UV Studio. The viewer, keyboard, and Quansheng restart, calibration/Flash restore, stock DFU, main DFU, and external resources have their own native implementation. Stock DFU is pinned to hashes/models; main DFU validates a v6 PY32 BIN or v7 FWAT/FWA1 package and does not synchronize external Main. v7 resources are installed separately with a new backup and matching Build ID; there is no automatic installation or resource support in inactive slots. Labs Apps supports cataloging, exporting, installing, moving to an empty slot, and individual/global deletion with verification. Apps are not run automatically, and account or zone editing is not implemented. `.app` file management is described below. Changing firmware in Multiboot or selecting SetCfg is done on the radio itself; no remote command is invented. Third-party binary licenses remain in effect: independent code does not guarantee freedom from legal risks.
+There is no full parity with grid.radio or UV Studio. The viewer, keyboard, and Quansheng restart, calibration/Flash restore, stock DFU, main DFU, and external resources have their own native implementation. Stock DFU is pinned to hashes/models; main DFU validates a v6 PY32 BIN or v7/v8 FWAT/FWA1 package and does not synchronize external Main. v7/v8 resources are installed separately with a new backup and matching Build ID; there is no automatic installation or resource support in inactive slots. Labs Apps supports cataloging, exporting, installing, moving to an empty slot, and individual/global deletion with verification. Apps are not run automatically, and account or zone editing is not implemented. `.app` file management is described below. Changing firmware in Multiboot or selecting SetCfg is done on the radio itself; no remote command is invented. Third-party binary licenses remain in effect: independent code does not guarantee freedom from legal risks.
 
 ## Codeplug: contacts, repeaters, and satellites
 

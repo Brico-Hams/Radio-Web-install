@@ -7,7 +7,7 @@ const childProcess = require("node:child_process");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
-const { writeAtomic } = require("./remote-files.cjs");
+const { writeAtomic, publishExclusive } = require("./remote-files.cjs");
 
 const AGENT_ID = /^agt_[0-9a-f]{16}$/;
 const MESSAGES = Object.freeze({
@@ -29,7 +29,12 @@ const dpapiScript = action => [
   "[Console]::Out.Write([Convert]::ToBase64String($out))"
 ].join("; ");
 
-const defaultSpawn = (command, args, options) => childProcess.spawnSync(command, args, options);
+// Asynchronous: PowerShell can take seconds to start, and the local server must keep answering meanwhile.
+const defaultSpawn = (command, args, { input, ...options }) => new Promise(resolve => {
+  const child = childProcess.execFile(command, args, options, (error, stdout) => resolve({ error, status: error ? 1 : 0, stdout }));
+  child.stdin.on("error", () => { /* the exit status already says that it failed */ });
+  child.stdin.end(input);
+});
 
 function createKeyStore({ dir, platform = process.platform, spawn = defaultSpawn }) {
   const windows = platform === "win32";
@@ -39,8 +44,8 @@ function createKeyStore({ dir, platform = process.platform, spawn = defaultSpawn
     return path.join(dir, `${agentId}.${windows ? "dpapi" : "pem"}`);
   };
 
-  function dpapi(action, bytes) {
-    const result = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", dpapiScript(action)], {
+  async function dpapi(action, bytes) {
+    const result = await spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", dpapiScript(action)], {
       input: bytes.toString("base64"), encoding: "utf8", windowsHide: true, timeout: 30_000
     });
     const text = typeof result?.stdout === "string" ? result.stdout.trim() : "";
@@ -61,15 +66,15 @@ function createKeyStore({ dir, platform = process.platform, spawn = defaultSpawn
     if (!windows) checkPrivate(dir, "dir");
   }
 
-  function create(agentId) {
+  async function create(agentId) {
     const file = fileOf(agentId);
     folder();
     if (fs.existsSync(file)) throw keyError("KEY_EXISTS");
     const { publicKey, privateKey } = crypto.generateKeyPairSync("ec", { namedCurve: "prime256v1" });
     const der = privateKey.export({ type: "pkcs8", format: "der" });
-    const bytes = windows ? Buffer.from(dpapi("Protect", der).toString("base64")) : Buffer.from(privateKey.export({ type: "pkcs8", format: "pem" }));
+    const bytes = windows ? Buffer.from((await dpapi("Protect", der)).toString("base64")) : Buffer.from(privateKey.export({ type: "pkcs8", format: "pem" }));
     try {
-      writeAtomic(file, bytes, fs.linkSync);
+      writeAtomic(file, bytes, publishExclusive());
     } catch (error) {
       if (error?.code === "EEXIST") throw keyError("KEY_EXISTS");
       throw error;
@@ -78,7 +83,7 @@ function createKeyStore({ dir, platform = process.platform, spawn = defaultSpawn
     return { publicKey: publicKey.export({ type: "spki", format: "der" }).toString("base64url") };
   }
 
-  function load(agentId) {
+  async function load(agentId) {
     const file = fileOf(agentId);
     if (cache.has(agentId)) return cache.get(agentId);
     let bytes;
@@ -92,13 +97,15 @@ function createKeyStore({ dir, platform = process.platform, spawn = defaultSpawn
     let key;
     try {
       key = windows
-        ? crypto.createPrivateKey({ key: dpapi("Unprotect", Buffer.from(bytes.toString("utf8").trim(), "base64")), format: "der", type: "pkcs8" })
+        ? crypto.createPrivateKey({ key: await dpapi("Unprotect", Buffer.from(bytes.toString("utf8").trim(), "base64")), format: "der", type: "pkcs8" })
         : crypto.createPrivateKey(bytes);
     } catch (error) {
       if (error?.code === "DPAPI_FAILED") throw error;
       throw keyError("KEY_DAMAGED");
     }
     if (key.asymmetricKeyType !== "ec" || key.asymmetricKeyDetails?.namedCurve !== "prime256v1") throw keyError("KEY_DAMAGED");
+    // Removed while PowerShell was working: it must not come back through the cache.
+    if (!fs.existsSync(file)) throw keyError("KEY_MISSING");
     cache.set(agentId, key);
     return key;
   }
@@ -106,8 +113,8 @@ function createKeyStore({ dir, platform = process.platform, spawn = defaultSpawn
   return {
     create,
     has: agentId => cache.has(agentId) || fs.existsSync(fileOf(agentId)),
-    publicKey: agentId => crypto.createPublicKey(load(agentId)).export({ type: "spki", format: "der" }).toString("base64url"),
-    sign: (agentId, message) => crypto.sign("sha256", Buffer.from(message), load(agentId)).toString("base64url"),
+    publicKey: async agentId => crypto.createPublicKey(await load(agentId)).export({ type: "spki", format: "der" }).toString("base64url"),
+    sign: async (agentId, message) => crypto.sign("sha256", Buffer.from(message), await load(agentId)).toString("base64url"),
     remove(agentId) {
       const file = fileOf(agentId);
       cache.delete(agentId);
@@ -116,4 +123,4 @@ function createKeyStore({ dir, platform = process.platform, spawn = defaultSpawn
   };
 }
 
-module.exports = { createKeyStore, AGENT_ID, dpapiScript };
+module.exports = { createKeyStore, AGENT_ID, dpapiScript, dpapiSpawn: defaultSpawn };

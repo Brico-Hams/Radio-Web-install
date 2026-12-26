@@ -18,11 +18,13 @@ Die nativen Werkzeuge für Viewer/Tastatur, Neustart, Wartung, DFU, App-Verwaltu
 | [egzumer/uv-k5-firmware-custom](https://github.com/egzumer/uv-k5-firmware-custom) | Vorgänger der F4HWN-Firmware und ihres Protokolls | Apache-2.0 |
 | [DualTachyon/uv-k5-firmware](https://github.com/DualTachyon/uv-k5-firmware) | Quansheng-Basisprotokoll | Apache-2.0 |
 | [(tr)uSDX · DL2MAN](https://dl2man.de/) und [uSDX · PE1NNZ](https://github.com/threeme3/usdx) | **Mitautoren der (tr)uSDX-Unterstützung** der APK: Guido (PE1NNZ, Konzept, Schaltung und Code des uSDX) und Manuel (DL2MAN, (tr)uSDX, Sandwich-Platine und Klasse-E-Tiefpass). CAT-Befehle und Audiostreaming nach [„(tr)uSDX Details“](https://dl2man.de/5-trusdx-details/). Ihr Code wird nicht wiederverwendet | Projekt und Firmware ihrer Autoren |
+| [truSDX-Linux · miltonics](https://github.com/miltonics/truSDX-Linux) (SQ3SWF, PE1NNZ) | Ideen für den Ton des (tr)uSDX über das CAT-Kabel in der Fernstation: Stoppbefehl und kein CAT beim Senden. Kein Code übernommen | MIT |
 | Handbücher von Yaesu (FT-817ND/818ND/857D/897D, FTX-1 CAT 2508-C) und Icom (IC-705 CI-V Rev. 6) | Multi-Radio-CAT der APK, nach diesen Dokumenten geschrieben | Herstellerdokumentation |
 | CAT-Handbücher von QRP Labs (QMX Firmware 1.04_003, QDX Rev. 1.06) | QMX/QMX+- und QDX/QDX-M-CAT der APK, nach diesen Dokumenten geschrieben | Herstellerdokumentation |
 | [icom-custom-firmware · sq6emm](https://github.com/sq6emm/icom-custom-firmware) (Dawid SQ6EMM), [Webseite](https://sq6emm.github.io/icom-custom-firmware/) und [Forenthread](https://mikrofale.cafe/showthread.php?tid=1296) | Icom-IC-705/IC-9700-Custom-Firmware für Transverter, nur als Patches verteilt. Unverändert in `third_party/icom-custom-firmware/` enthalten (Commit `3d30e461d7bcbd39b782c1823764f305639ee9a8`, Lizenz in [LICENSE](third_party/icom-custom-firmware/LICENSE)); die Seite `icom.html` nutzt den Browser-Patcher des Projekts. Bricohams hat sie auf keinem Funkgerät getestet | MIT |
 | [ic705-ic9700-ic905-bring-your-own-firmware · sq6emm](https://github.com/sq6emm/ic705-ic9700-ic905-bring-your-own-firmware) (Dawid SQ6EMM) | Reverse-Engineering-Dokumentation der Icom-IC-705/IC-9700/IC-905-Firmware (Containerformat, Flash-Karte, Frequenzbereiche, undokumentiertes CI-V) und Python-Werkzeuge. Unverändert in `third_party/icom-byof/` enthalten (Commit `a91231f64e8afbe34353994786e8276a3b54f1a9`, Lizenz in [LICENSE](third_party/icom-byof/LICENSE)); zusammengefasst in `docs/ICOM-FIRMWARE-INTERNALS.md`. Es ist keine Icom-Firmware enthalten | MIT |
 | [FT8CN](https://github.com/N0BOY/FT8CN) (BG7YOZ) | Nur untersucht, um zu verstehen, wie es CAT, USB-Seriell und Audio unter Android löst; kein Code und keine Ressourcen übernommen | MIT |
+| [QMX Manager](https://qmx-manager.com/) (netVD, HB9HPG) | CAT-Steuerung des QMX/QMX+, digitale Töne mit `TA`, WSPR-Encoder und CW-Decoder: `remote-qmx.cjs`, `remote-wspr.cjs` und `remote-cw-decode.js` sind Portierungen nach JavaScript mit Änderungen; `remote-qmx-ui.js` folgt der Idee seines Bedienfelds. Sein Server, sein FT8-Decoder und seine Schriften werden nicht verwendet | GPL-3.0 |
 | [OscarWatch · magicbug/OscarWatch-Tracker](https://github.com/magicbug/OscarWatch-Tracker) (© 2026 Peter Goodhall, MM9SQL) | Nur Funktionsideen: Überflüge als `.ics`-Kalender exportieren, gemeinsame Überflüge mit einer DX-Station per Locator und Tag/Nacht-Grenze auf der Karte. Von Grund auf in Kotlin und JavaScript nach RFC 5545 und astronomischen Standardformeln neu implementiert; kein C#-Code, Text oder Asset wird kopiert oder übersetzt | AGPL-3.0-or-later |
 
 ### Yaesu FTX-1 (`third_party/ftx1/`)
@@ -59,6 +61,7 @@ Unveränderte Kopien, auf den angegebenen Commit fixiert, als Referenz für `doc
 | Paket | Verwendung | Lizenz |
 | --- | --- | --- |
 | [satellite.js](https://github.com/shashwatak/satellite-js) 6.0.1 | SGP4/SDP4-Bahnberechnung | MIT |
+| [serialport](https://github.com/serialport/node-serialport) 13.0.0 | Serielle Schnittstelle der Icom-Geräte und des (tr)uSDX in der Fernstation | MIT |
 
 ## Datenquellen
 

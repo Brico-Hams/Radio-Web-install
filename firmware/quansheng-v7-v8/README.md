@@ -1,0 +1,36 @@
+# Quansheng UV-K5 V3 / UV-K1: paquetes v7 y v8 (beta)
+
+Edición BricoHams sobre [F4HWN](https://github.com/armel/uv-k1-k5v3-firmware-custom) v7.0.0 (`f6f34cbc`) y v8.0.0 (`11dae87e`).
+**Ninguno se ha arrancado todavía en una radio** (`hardwareBootTested: false`). La versión probada sigue siendo la v6.3.0 de
+`precompiled/`, que es la que ofrece la web por defecto.
+
+| Paquete | Base | Módulo |
+| --- | --- | --- |
+| `bricohams.fusion.v7.0.0.bin` | v7 Fusion | - |
+| `bricohams.service.v7.0.0.bin` | v7 Service | - |
+| `bricohams.service.ardf.v7.0.0.bin` | v7 Service | ARDF |
+| `bricohams.service.satellite.v7.0.0.bin` | v7 Service | Satélites |
+| `bricohams.service.spectrum.v7.0.0.bin` | v7 Service | Espectro |
+| `bricohams.fusion.v8.0.0.bin` | v8 Fusion | - |
+| `bricohams.fusion.ardf.v8.0.0.bin` | v8 Fusion | ARDF |
+| `bricohams.fusion.satellite.v8.0.0.bin` | v8 Fusion | Satélites |
+| `bricohams.fusion.spectrum.v8.0.0.bin` | v8 Fusion | Espectro |
+
+## Instalar
+
+Son paquetes completos (imagen y recursos FWA1), no imágenes sueltas: no los grabes con un programador para v6. En la web,
+**Herramientas propias Bricohams > Firmware principal / DFU propio**, y después **Recursos externos v7/v8** con el mismo
+archivo. Hace falta un respaldo completo. Pasos: `docs/AYUDA-QUANSHENG.md`. Para volver atrás, graba la v6.3.0.
+
+## Verificar
+
+Cada `.bin` lleva su firma Ed25519 (`.sig`), igual que `SHA256SUMS`:
+
+    node scripts/sign-firmware.cjs verify --dir firmware/quansheng-v7-v8 --public-key 1639849d1fae8c6e2c0cd9f78be554a282ac81c11d40dbc02a4ceb8484799fb1
+
+## Reconstruir
+
+El código fuente son esos commits de F4HWN más la integración de este repositorio (`scripts/build-bricohams.cjs`,
+`scripts/bricohams-modules.cjs`, `firmware/`). Con Arm GNU 13.3.rel1 sale el mismo archivo byte a byte; las opciones de cada
+uno están en su `.build-info.json`. Licencias: `LICENSE`, `NOTICE` (Apache-2.0, F4HWN), `BRICOHAMS-LICENSE` (GPL-3.0-or-later)
+y `MODULE-NOTICE.txt`.

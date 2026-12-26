@@ -57,6 +57,8 @@ linked at `0x0300C000`. It is not encrypted or signed.
 
 ## Step 0: backup
 
+[Open the DM-32UV backup verifier](../../../dm32-backup.html)
+
 Before installing any firmware, back up **both** flash chips. They contain each radio's unique RX/TX calibration and ALPU key:
 
 - `OpenUV008_Flasher_v1` by andynvkz ([infotex58, topic 1155](http://infotex58.ru/forum/index.php?topic=1155.0)): radio off, click Read, turn it on when prompted. Repeat for the program flash and the data flash.
@@ -138,6 +140,37 @@ remove the battery and re-enter update mode.
 | [jasiek/baocoder](https://github.com/jasiek/baocoder) | AMBE codec extracted from the DM-32: proprietary, **do not use** |
 | [dongrat/HR_C70X0SDKlib](https://github.com/dongrat/HR_C70X0SDKlib) | Announced as an HR_C7000 SDK, but empty on 26-10-2026 |
 | GitFlic, GitLab, Codeberg | Nothing about the DM-32 or HR_C7000 |
+
+## BricoHams multimode image (beta)
+
+Since 2026-12-21 Bricohams builds its own DM-32UV image on official **RadioFoundry** (`57ce7c3c`). On top come M17
+and dPMR, hand-ported from [M17Forge](https://github.com/pyopower/M17Forge), and the Bricohams layer: startup
+screen, apps, and SSTV and PSK31 receivers. **Not tested on a radio.**
+
+| Mode or app | Status |
+| --- | --- |
+| FM, DMR Tier II/III, P25, NXDN, YSF (RadioFoundry's) | Yes |
+| M17 (Codec 2), dPMR | Yes, from the M17Forge port |
+| APRS, satellite tracking (TLE) | Yes |
+| SSTV | Robot 36 receive, grayscale |
+| PSK31 | Receive only, from the channel's FM audio; audio carrier 500 to 2500 Hz (Up/Down) |
+| Snake, Resistor, Plasma, Cube3D | Yes, under Tools |
+| D-STAR | Not in published images: local builds only |
+| 433 MHz OOK remote | No |
+| AMBE codec | Not included: the installer keeps the radio's own |
+
+To fit (flash at 91.1%), the HTTP, rigctl and APRS-IS network services are off. The package is in
+`firmware/dm32/radiofoundry-m17-20261225/` with its `build-info.txt`, `SHA256SUMS`, licenses and the layer's source.
+The 2026-12-25 version updates RadioFoundry (`57ce7c3c`) and brings the voice leveler from M17Forge v26.12.23:
+Settings > Sound > "Voice leveling" evens out how loud each station sounds in every digital mode. It is off by default. It keeps the 2026-12-23 fixes
+(restart when PTT is released in M17, app drawing) and replaces that version. The `.bin` is signed (`.sig`).
+To rebuild it on Linux or WSL with the `csky-elf` toolchain:
+
+```text
+python3 firmware/dm32/overlay/tools/build_dm32_base.py --base radiofoundry-m17
+```
+
+The owner flashes and tests it on the radio, antenna connected, without transmitting until verified.
 
 ## Licenses and limits
 

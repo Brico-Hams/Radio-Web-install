@@ -10,30 +10,64 @@
   <script src="ui-i18n.js" defer></script>
   <script src="remote-admin-ui.js" defer></script>
 </head>
-<body class="admin-page">
-  <main id="main" class="admin">
-    <header>
-      <h1>Administración de la estación</h1>
-      <p>Solo funciona en este PC. Esta página no controla la radio ni otros equipos: para eso hace falta un cliente dado de alta.</p>
+<body class="admin-page station-page">
+  <main id="main" class="admin station">
+    <header class="station-head">
+      <a class="admin-brand" href="#view-status">RadiCodex</a>
+      <h1>Estación remota</h1>
+      <ul id="station-services" class="station-services" aria-label="Estado de los servicios" hidden></ul>
+      <button id="logout" type="button" hidden>Salir</button>
     </header>
     <p id="admin-status" role="status" aria-live="polite"></p>
+    <div id="admin-session" hidden>
+      <span id="admin-session-left" role="timer"></span>
+      <button id="admin-session-renew" type="button">Mantener la sesión</button>
+    </div>
 
     <section id="admin-setup" hidden aria-labelledby="setup-title">
       <h2 id="setup-title">Crear el PIN de administrador</h2>
       <p>El PIN tiene de 8 a 64 caracteres. Solo se guarda una versión protegida.</p>
+      <p>Escribe el código de un solo uso. Lo encontrarás en la consola o en el archivo <span id="setup-file" translate="no"></span></p>
+      <label for="setup-code">Código de un solo uso</label>
+      <input id="setup-code" type="text" autocomplete="off" maxlength="64" spellcheck="false">
       <label for="setup-pin">PIN nuevo</label>
       <input id="setup-pin" type="password" autocomplete="new-password" minlength="8" maxlength="64">
-      <button id="setup-go" type="button">Crear PIN</button>
+      <button id="setup-go" class="primary" type="button">Crear PIN</button>
     </section>
 
     <section id="admin-login" hidden aria-labelledby="login-title">
       <h2 id="login-title">Entrar</h2>
       <label for="login-pin">PIN de administrador</label>
       <input id="login-pin" type="password" autocomplete="current-password" maxlength="64">
-      <button id="login-go" type="button">Entrar</button>
+      <button id="login-go" class="primary" type="button">Entrar</button>
+      <details class="station-more">
+        <summary>Entrar con otra cuenta</summary>
+      <h3>Cuenta local</h3>
+      <label for="local-login">Usuario</label>
+      <input id="local-login" autocomplete="username" maxlength="64">
+      <label for="local-password">Contraseña</label>
+      <input id="local-password" type="password" autocomplete="current-password" maxlength="256">
+      <button id="local-go" type="button">Entrar con cuenta local</button>
+      <div id="oidc-login" hidden>
+        <h3>Acceso federado</h3>
+        <button id="oidc-google" type="button" hidden>Entrar con Google</button>
+        <button id="oidc-microsoft" type="button" hidden>Entrar con Microsoft</button>
+        <button id="oidc-saml" type="button" hidden>Entrar con SAML</button>
+        <a id="oidc-login-localhost" hidden>Abrir el panel en localhost</a>
+      </div>
+      </details>
     </section>
 
     <div id="admin-panel" hidden>
+      <nav id="admin-navigation" aria-label="Secciones de la estación" hidden>
+        <a id="nav-status" href="#view-status">Estado</a>
+        <a id="nav-radios" href="#view-radios">Radios</a>
+        <a id="nav-operators" href="#view-operators">Operadores</a>
+        <a id="nav-access" href="#view-access">Red y acceso</a>
+        <a id="nav-settings" href="#view-settings">Ajustes</a>
+      </nav>
+      <div class="station-content">
+      <p id="admin-audit-warning" role="alert" hidden>No se pudo escribir el registro de auditoría. Revisa los permisos y el espacio en disco.</p>
       <section id="admin-activate" hidden aria-labelledby="activate-title">
         <h2 id="activate-title">Activar el modo multioperador</h2>
         <p>Se hace una copia cifrada, la TX queda apagada y las claves actuales del propietario y de los invitados dejan de dar acceso. El agente se detiene y no vuelve a arrancar solo.</p>
@@ -52,9 +86,130 @@
         <button id="act-go" type="button">Activar el modo multioperador</button>
       </section>
 
+      <div id="view-status" class="station-view">
+        <p id="sdrangel-notice" hidden><span>Hay un receptor SDR conectado y todavía no se usa.</span> <button id="sdrangel-go" type="button">Preparar el receptor</button></p>
+        <div class="station-view-head">
+          <h2>Estado en directo</h2>
+          <p id="live-note" role="status"></p>
+        </div>
+        <div id="live-radios" class="station-rigs"></div>
+      </div>
+
+      <div id="view-radios" class="station-view" hidden>
+      <section class="admin-radios" aria-labelledby="radios-title">
+        <div class="admin-radio-heading">
+          <h2 id="radios-title">Radios</h2>
+          <button id="radio-new" type="button">Añadir radio</button>
+          <button id="radio-add-sdr" type="button" hidden>Añadir el receptor SDR</button>
+        </div>
+        <p>Elige una radio para ver sus ajustes.</p>
+        <ul id="radios"></ul>
+      </section>
+      <div id="radio-detail" class="station-detail" hidden>
+        <h2 id="radio-editor-title" tabindex="-1">Añadir radio</h2>
+        <div id="radio-live" class="station-rigs"></div>
+        <div id="radio-tabs" class="station-tabs" role="tablist" aria-labelledby="radio-editor-title">
+          <button id="tab-connection" type="button" role="tab" aria-controls="panel-connection">Equipo y conexión</button>
+          <button id="tab-tx" type="button" role="tab" aria-controls="panel-tx">Transmisión</button>
+          <button id="tab-test" type="button" role="tab" aria-controls="panel-test">Prueba completa</button>
+        </div>
+        <p id="radio-tabs-note" hidden>Guarda primero la conexión. Después podrás activar la transmisión y pasar la prueba.</p>
+        <div id="panel-connection" role="tabpanel" aria-labelledby="tab-connection">
+        <p>Los cambios se aplican al reiniciar el agente. Las radios nuevas necesitan permisos en Operadores.</p>
+        <form id="radio-editor" aria-labelledby="radio-editor-title">
+          <fieldset>
+            <legend>Equipo</legend>
+            <label for="radio-id">Identificador de la radio</label>
+            <input id="radio-id" type="text" maxlength="64" autocomplete="off" spellcheck="false" translate="no">
+            <label id="radio-station-label" for="radio-station" hidden>Estación</label>
+            <select id="radio-station" hidden></select>
+            <label for="radio-maker">Fabricante</label>
+            <select id="radio-maker"></select>
+            <label for="radio-family">Familia</label>
+            <select id="radio-family"></select>
+            <label for="radio-profile">Modelo</label>
+            <select id="radio-profile"></select>
+            <p id="radio-profile-info" aria-live="polite"></p>
+          </fieldset>
+          <fieldset id="radio-cat">
+            <legend>Conexión CAT</legend>
+            <label for="radio-transport">Conexión CAT</label>
+            <select id="radio-transport">
+              <option value="usb">USB / puerto serie</option>
+              <option value="bridge">LAN / puente rigctld</option>
+            </select>
+            <div id="radio-usb-fields">
+              <label for="radio-port">Puerto COM o dispositivo serie del agente</label>
+              <input id="radio-port" list="radio-ports" maxlength="200" autocomplete="off" spellcheck="false" placeholder="COM5">
+              <datalist id="radio-ports"></datalist>
+              <label for="radio-detected-port">Puertos detectados</label>
+              <select id="radio-detected-port"><option value="">Detecta los puertos para elegir uno</option></select>
+              <button id="radio-detect" type="button">Detectar puertos</button>
+              <label for="radio-baud">Velocidad CAT (baud)</label>
+              <select id="radio-baud"></select>
+            </div>
+            <div id="radio-lan-fields" hidden>
+              <label for="radio-host">Dirección IPv4 o localhost del puente CAT</label>
+              <input id="radio-host" maxlength="253" autocomplete="off" spellcheck="false" placeholder="192.168.1.25">
+              <label for="radio-lan-port">Puerto TCP del puente CAT</label>
+              <input id="radio-lan-port" type="number" min="1" max="65535" step="1" placeholder="4532">
+              <p>Introduce la direcci&oacute;n del servidor rigctld o compatible. En Icom puede ser el puente de wfview. Para un SDR, usa el puente CAT del software que lo controla.</p>
+              <button id="radio-rigplane" type="button">Usar RigPlane local</button>
+              <button id="radio-probe" type="button">Probar CAT local</button>
+              <p id="radio-probe-result" role="status"></p>
+            </div>
+          </fieldset>
+          <fieldset id="radio-sound">
+            <legend>Audio</legend>
+            <label for="radio-audio">Entrada de audio RX del agente (opcional)</label>
+            <input id="radio-audio" list="radio-audio-devices" maxlength="128" autocomplete="off" spellcheck="false">
+            <datalist id="radio-audio-devices"></datalist>
+            <p id="radio-audio-cable" hidden>La (tr)uSDX lleva el audio de recepci&oacute;n y de transmisi&oacute;n por su propio cable USB a 115200 baudios: deja <code translate="no">cat:usb</code>. No necesita tarjeta de sonido.</p>
+            <button id="radio-detect-audio" type="button">Detectar entradas de audio</button>
+            <details class="station-more">
+              <summary>Opciones de SDR</summary>
+            <label for="radio-iq-port">Puerto local I/Q RTL-TCP</label>
+            <input id="radio-iq-port" type="number" min="1024" max="65535">
+            <label for="radio-spectrum-port">Puerto local de espectro SDRangel</label>
+            <input id="radio-spectrum-port" type="number" min="1024" max="65535">
+            <label for="radio-spectrum-offset">Desplazamiento RF del espectro (Hz)</label>
+            <input id="radio-spectrum-offset" type="number" min="-100000000000" max="100000000000" step="1" placeholder="0">
+            <label><input id="radio-sdrpp" type="checkbox"> SDR++ Server local (puerto 5259)</label>
+            </details>
+          </fieldset>
+          <fieldset id="radio-accessories">
+            <legend>Accesorios</legend>
+            <label for="radio-antenna">Tipo de antena</label>
+            <select id="radio-antenna">
+              <option value="fixed">Fija</option>
+              <option value="dynamic">Dinámica (sintonía por motor, como ATAS)</option>
+            </select>
+            <label for="radio-tuner">Acoplador de antena</label>
+            <select id="radio-tuner"></select>
+            <label for="radio-tuner-watts">Potencia nominal de la radio para la sintonía (W)</label>
+            <input id="radio-tuner-watts" type="number" min="1" max="2000" step="1">
+            <label for="radio-amplifier">Amplificador lineal</label>
+            <select id="radio-amplifier"></select>
+            <label for="radio-amplifier-watts">Potencia de salida del amplificador (W)</label>
+            <input id="radio-amplifier-watts" type="number" min="1" max="2000" step="1">
+            <p>Solo se ofrecen los equipos que encajan con el modelo elegido. Cambiar los accesorios desactiva la TX de esta radio hasta que la vuelvas a activar. El enlace del amplificador y su permiso de OPERATE solo se cambian en el archivo local.</p>
+          </fieldset>
+          <div class="admin-radio-actions">
+            <button id="radio-add" class="primary" type="submit">Guardar radio</button>
+          </div>
+        </form>
+        </div>
+        <div id="panel-tx" role="tabpanel" aria-labelledby="tab-tx" hidden></div>
+        <div id="panel-test" role="tabpanel" aria-labelledby="tab-test" hidden></div>
+      </div>
+      </div>
+
+      <div id="view-operators" class="station-view" hidden>
       <section aria-labelledby="operators-title">
         <h2 id="operators-title">Operadores</h2>
+        <p>Asigna un rol a cada operador por radio. El PIN de administración local gestiona estas asignaciones.</p>
         <ul id="operators"></ul>
+        <h3>Añadir operador</h3>
         <label for="op-callsign">Indicativo</label>
         <input id="op-callsign" type="text" maxlength="16" autocomplete="off">
         <label for="op-name">Nombre (opcional)</label>
@@ -66,10 +221,17 @@
         <h2 id="invite-title">Dar de alta un cliente</h2>
         <label for="invite-operator">Operador</label>
         <select id="invite-operator"></select>
-        <button id="invite-go" type="button">Crear invitación</button>
+        <button id="invite-go" class="primary" type="button">Crear invitación</button>
         <div id="invite-result" hidden>
           <p><strong>Este enlace es secreto.</strong> Sirve para dar de alta un cliente durante 5 minutos. No lo compartas ni lo guardes.</p>
+          <p>Escanea el c&oacute;digo con el cliente de RadiCodex y confirma el alta en esta p&aacute;gina.</p>
+          <img id="invite-qr" alt="C&oacute;digo QR de invitaci&oacute;n privada">
           <code id="invite-link" translate="no"></code>
+          <button id="invite-cancel" type="button">Cancelar invitación</button>
+          <details>
+            <summary>Huella SHA-256 de la clave del agente</summary>
+            <code id="invite-spki" translate="no"></code>
+          </details>
         </div>
         <h3>Altas pendientes</h3>
         <ul id="pending"></ul>
@@ -80,9 +242,184 @@
         <ul id="clients"></ul>
       </section>
 
+      <section id="admin-reservations" aria-labelledby="reservations-title" hidden>
+        <h2 id="reservations-title">Reservas de equipos</h2>
+        <ul id="reservations"></ul>
+      </section>
+      </div>
+
+      <div id="view-access" class="station-view" hidden>
+      <section id="admin-https" aria-labelledby="https-title" hidden>
+        <h2 id="https-title">Publicación HTTPS</h2>
+        <p>La estación escucha en la red local. Comparte una invitación con cada operador para que su cliente compruebe la clave del agente.</p>
+        <p id="https-state" role="status"></p>
+        <div id="https-endpoint" hidden>
+          <label for="https-url">URL de la estación</label>
+          <input id="https-url" type="url" readonly translate="no">
+          <p>Huella SHA-256 de la clave del agente</p>
+          <code id="https-spki" translate="no"></code>
+          <a href="#view-operators">Crear invitación</a>
+        </div>
+        <div class="admin-radio-actions">
+          <button id="https-start" class="primary" type="button" hidden>Publicar en la red local</button>
+          <button id="https-check" type="button" hidden>Verificar conexión HTTPS</button>
+        </div>
+      </section>
+      <section id="admin-relay" aria-labelledby="relay-title" hidden>
+        <h2 id="relay-title">Relé</h2>
+        <p>Un relé permite a los clientes llegar a la estación desde fuera de la red local sin ver su tráfico: la conexión cifrada y la clave del agente se comprueban de extremo a extremo. Cambiar o quitar el relé apaga la TX de todas las radios.</p>
+        <p id="relay-state" role="status"></p>
+        <label for="relay-address">Dirección del relé (nombre o IPv4, con puerto opcional)</label>
+        <input id="relay-address" type="text" maxlength="260" autocomplete="off" spellcheck="false" placeholder="rele.ejemplo.org:443" aria-describedby="relay-error" translate="no">
+        <label for="relay-secret">Secreto de la estación en el relé</label>
+        <input id="relay-secret" type="password" maxlength="128" autocomplete="off" aria-describedby="relay-error">
+        <div class="admin-radio-actions">
+          <button id="relay-save" class="primary" type="button">Guardar relé</button>
+          <button id="relay-remove" type="button" hidden>Quitar relé</button>
+        </div>
+        <p id="relay-error" role="alert" aria-live="assertive" hidden></p>
+      </section>
+      <section id="admin-web-client" aria-labelledby="web-client-title" hidden>
+        <h2 id="web-client-title">Cliente web</h2>
+        <p>Añade una estación con la invitación de un operador. Al seleccionar una radio se abre la consola con sus permisos.</p>
+        <div class="admin-radio-actions">
+          <button id="web-client-toggle" type="button" aria-expanded="false" aria-controls="web-client-frame">Mostrar cliente web</button>
+          <a href="/remote-client.html" target="_blank" rel="noopener noreferrer">Abrir en otra pestaña</a>
+        </div>
+        <iframe id="web-client-frame" title="Cliente web" referrerpolicy="no-referrer" hidden></iframe>
+      </section>
+      </div>
+
+      <div id="view-settings" class="station-view" hidden>
+      <section id="users" aria-labelledby="users-title">
+        <h2 id="users-title" tabindex="-1">Usuarios</h2>
+        <p id="users-owner" hidden>Administradores de este panel y las cuentas con las que entran.</p>
+        <p id="users-self" hidden>Aquí ves solo tus cuentas. Para gestionar usuarios y proveedores, sal y entra con el PIN.</p>
+        <ul id="users-list" aria-labelledby="users-title"></ul>
+        <p id="users-empty" hidden>Todavía no hay administradores. Vincula una cuenta externa más abajo o crea uno con contraseña.</p>
+        <p id="users-alert" role="alert" hidden></p>
+        <details id="local-accounts" hidden>
+          <summary>Añadir un administrador con contraseña</summary>
+          <p>Usa un nombre en minúsculas y una contraseña de al menos 15 caracteres.</p>
+          <label for="local-new-login">Usuario</label>
+          <input id="local-new-login" autocomplete="off" maxlength="64">
+          <label for="local-new-password">Contraseña nueva</label>
+          <input id="local-new-password" type="password" autocomplete="new-password" maxlength="256">
+          <button id="local-add" type="button">Crear administrador</button>
+        </details>
+        <details>
+          <summary>Ayuda: quién puede entrar y qué puede hacer</summary>
+          <ul class="help-list">
+            <li>Propietario: entra con el PIN. Es el único que gestiona los usuarios, los proveedores y el propio PIN.</li>
+            <li>Administradores: entran con su contraseña o con su cuenta de Google, Microsoft o SAML. Gestionan radios, operadores, accesos y copias. Solo pueden entrar en este PC.</li>
+            <li><span>Operadores de radio: usan la radio a distancia desde un dispositivo dado de alta. No entran en este panel. Se gestionan en</span> <a href="#view-operators">Operadores</a></li>
+          </ul>
+        </details>
+        <details>
+          <summary>Ayuda: añadir, desvincular y revocar</summary>
+          <ul class="help-list">
+            <li>Añadir con una cuenta externa: configura el proveedor, escribe el nombre en «2. Vincula la cuenta» y pulsa el botón de su cuenta. El administrador se crea al volver.</li>
+            <li>Añadir otra cuenta a un administrador: pulsa «Vincular otra cuenta» en su ficha. Cada administrador admite una cuenta de cada proveedor.</li>
+            <li>Desvincular: esa cuenta externa deja de entrar. El administrador sigue existiendo y se cierran sus sesiones.</li>
+            <li>Revocar: el administrador no puede entrar de ninguna forma y se cierran sus sesiones. Con «Reactivar» recupera el acceso con sus cuentas y su contraseña.</li>
+            <li>De cada cuenta externa se guardan en este PC un identificador, el correo o nombre que envía el proveedor y la fecha del vínculo. Nunca su contraseña.</li>
+          </ul>
+        </details>
+        <details>
+          <summary>Ayuda: si no puedes entrar</summary>
+          <ul class="help-list">
+            <li>No aparece el botón de Google, Microsoft o SAML: ninguna cuenta de ese proveedor está vinculada, su administrador está revocado o has abierto el panel con 127.0.0.1 en lugar de localhost.</li>
+            <li>La página dice que la cuenta no está vinculada: entra con el PIN y vincúlala.</li>
+            <li>Demasiados intentos con la contraseña: espera 15 minutos. Con «Revocar» y después «Reactivar» se desbloquea antes.</li>
+            <li>Has olvidado el PIN: detén la estación, cambia de nombre el archivo remote-admin.json de su carpeta de configuración y arráncala. Pedirá crear un PIN nuevo. Los administradores y sus cuentas se conservan.</li>
+          </ul>
+          <p><a href="ayuda-cuentas-panel.html" target="_blank">Guía paso a paso, con todas las direcciones</a></p>
+        </details>
+      </section>
+
+      <section id="sdrangel" aria-labelledby="sdrangel-title">
+        <h2 id="sdrangel-title" tabindex="-1">SDRangel: receptor y espectro</h2>
+        <p>El agente instala SDRangel, pone el controlador del receptor, lo abre con la estación y muestra su espectro en la consola de los operadores.</p>
+        <div id="sdrangel-devices"></div>
+        <p id="sdrangel-state" role="status"></p>
+        <p id="sdrangel-reading" translate="no" hidden></p>
+        <p id="sdrangel-alert" role="alert" hidden></p>
+        <p id="sdrangel-owner" hidden>Para instalarlo o cambiarlo, sal y entra con el PIN.</p>
+        <div id="sdrangel-setup" hidden>
+          <label for="sdrangel-radio">Radio que muestra este espectro</label>
+          <select id="sdrangel-radio" translate="no"></select>
+          <label id="sdrangel-follow-row" class="check"><input id="sdrangel-follow" type="checkbox" checked> <span>Seguir la frecuencia de la radio</span></label>
+          <button id="sdrangel-enable" type="button">Instalar y activar SDRangel</button>
+        </div>
+        <div class="admin-radio-actions">
+          <button id="sdrangel-driver" type="button" hidden>Instalar el controlador del receptor</button>
+          <button id="sdrangel-start" type="button" hidden>Volver a abrir SDRangel</button>
+          <button id="sdrangel-disable" type="button" hidden>Desactivar SDRangel</button>
+        </div>
+        <details>
+          <summary>Ayuda: SDRangel paso a paso</summary>
+          <ul class="help-list">
+            <li>Conecta el receptor SDR a este PC. El agente reconoce RTL-SDR, HackRF, Airspy y Airspy HF+. Para un SDRplay instala antes la API de sdrplay.com.</li>
+            <li>Para usar el receptor como una radio más, pulsa «Añadir el receptor SDR» en Radios, reinicia el agente, dale permiso en Operadores y elígelo aquí. Solo recibe.</li>
+            <li>Pulsa el botón. En Windows, Ubuntu y Mac con procesador Apple, el agente descarga la versión 8.4.0 de la página oficial (entre 170 y 550 MB) y comprueba que el archivo es el esperado. En Debian y Kali usa el paquete del propio sistema.</li>
+            <li>Windows y Linux piden permiso de administrador una vez, en la pantalla de este PC. El controlador es WinUSB, el que ya trae Windows; en Linux basta con dar acceso al receptor y en Mac no hace falta nada.</li>
+            <li>Si durante la instalación aparece una pregunta sobre Claude Desktop, puedes responder No.</li>
+            <li>En Windows, Mac y Ubuntu, SDRangel abre su ventana en este PC, porque esos paquetes no traen el servidor sin ventana. Puedes minimizarla, pero no la cierres. En Debian y Kali funciona sin ventana.</li>
+            <li>La primera vez SDRangel puede abrir una ventana de configuraciones: ciérrala. Con un Blog V4L en HF, su ventana marca 24 MHz, pero la frecuencia correcta es la que ves en este panel.</li>
+            <li>Los operadores ven el espectro al abrir la radio en la consola. Su sonido les llega solo si has añadido el receptor como radio. Para no oírlo en este PC, baja SDRangel en el mezclador de volumen.</li>
+            <li>No conectes el receptor a la antena con la que transmites sin una protección: la potencia puede dañarlo.</li>
+            <li>SDRangel también puede transmitir con algunos equipos. El agente solo abre receptores; lo que transmitas desde su ventana queda fuera de los límites de la estación.</li>
+            <li>En otros sistemas (Fedora, Arch, Raspberry Pi OS estable, Mac con Intel) instala SDRangel tú y pulsa el botón: el agente lo abre y lo configura.</li>
+          </ul>
+          <p><a href="ayuda-estacion-remota.html#sdrangel-dentro-de-la-estacion" target="_blank">Guía de SDRangel</a></p>
+        </details>
+      </section>
+
+      <section id="foxsdr" aria-labelledby="foxsdr-title">
+        <h2 id="foxsdr-title" tabindex="-1">FoxSDR</h2>
+        <p>Receptor SDR para ver el espectro y escuchar. El agente lo instala, lo configura, lo arranca con la estación y lo cierra con ella.</p>
+        <p id="foxsdr-state" role="status"></p>
+        <p id="foxsdr-reading" translate="no" hidden></p>
+        <p id="foxsdr-alert" role="alert" hidden></p>
+        <p id="foxsdr-owner" hidden>Para instalarlo o cambiarlo, sal y entra con el PIN.</p>
+        <div id="foxsdr-setup" hidden>
+          <label for="foxsdr-radio">Radio que lo muestra a sus operadores</label>
+          <select id="foxsdr-radio" translate="no"></select>
+          <label class="check"><input id="foxsdr-license" type="checkbox"> <span>Acepto la licencia de FoxSDR: gratis solo para uso no comercial.</span></label>
+          <p><a href="https://github.com/wonderingStars/foxsdr/blob/v0.99.122/LICENSE" target="_blank" rel="noopener noreferrer">Leer la licencia</a></p>
+          <button id="foxsdr-enable" type="button">Instalar y activar FoxSDR</button>
+        </div>
+        <div class="admin-radio-actions">
+          <a id="foxsdr-local" target="_blank" rel="noopener noreferrer" hidden>Abrir FoxSDR en este PC</a>
+          <button id="foxsdr-start" type="button" hidden>Arrancar FoxSDR</button>
+          <button id="foxsdr-disable" type="button" hidden>Desactivar FoxSDR</button>
+        </div>
+        <details>
+          <summary>Ayuda: FoxSDR paso a paso</summary>
+          <ul class="help-list">
+            <li>Necesitas un receptor SDR: conectado a este PC, como un RTL-SDR, Airspy, HackRF o SDRplay, o por red, como un ADALM-Pluto. Una radio como la FTX-1 no sirve de receptor. Sin él, FoxSDR solo muestra una señal de prueba.</li>
+            <li>Al instalar, el agente descarga la versión 0.99.122 (50 MB) de la página oficial de FoxSDR y comprueba que el archivo es el esperado. El instalador no lleva firma digital de su autor.</li>
+            <li>Se instala solo para tu usuario de Windows y su página web se abre solo en este PC. Si ya tenías FoxSDR, se usa el tuyo y se conservan sus ajustes.</li>
+            <li>FoxSDR abre su ventana en el escritorio. La primera vez muestra un asistente: elige en él tu receptor. Después pulsa Start.</li>
+            <li>Con un RTL-SDR en Windows, abre RADIO SETUP en FoxSDR y pulsa INSTALL DRIVER. Un Airspy o HackRF necesita antes el controlador WinUSB con Zadig. Un SDRplay necesita la API de sdrplay.com.</li>
+            <li>Los operadores a distancia ven el estado, la frecuencia, el modo y la señal en los ajustes de su radio. El sonido y el espectro de FoxSDR se ven solo en este PC.</li>
+            <li>Mientras esté activado, el agente cierra FoxSDR al parar la estación, aunque lo hayas abierto tú. Desactivar lo cierra y deja de arrancarlo. Para quitarlo del PC, usa Aplicaciones instaladas de Windows.</li>
+            <li>En Linux el agente no lo instala: sigue la guía.</li>
+          </ul>
+          <p><a href="ayuda-estacion-remota.html#acceso-a-foxsdr" target="_blank">Guía de FoxSDR</a></p>
+        </details>
+        <details>
+          <summary>FoxSDR en otro equipo</summary>
+          <label for="foxsdr-url">URL de FoxSDR</label>
+          <input id="foxsdr-url" type="url" placeholder="http://127.0.0.1:8080/" autocomplete="off">
+          <a id="foxsdr-open" target="_blank" rel="noopener noreferrer" hidden>Abrir FoxSDR</a>
+        </details>
+      </section>
+
       <section aria-labelledby="backup-title">
         <h2 id="backup-title">Copia de seguridad</h2>
         <p>La copia va cifrada. No incluye el PIN ni las claves privadas.</p>
+        <p>Tampoco incluye los administradores, sus cuentas vinculadas ni los proveedores. Si restauras la estación en otro PC, configúralos de nuevo.</p>
         <label for="backup-password">Contraseña de la copia</label>
         <input id="backup-password" type="password" autocomplete="new-password" minlength="12">
         <button id="backup-go" type="button">Hacer copia</button>
@@ -97,7 +434,81 @@
         <button id="pin-go" type="button">Cambiar el PIN</button>
       </section>
 
-      <button id="logout" type="button">Salir</button>
+      <section id="federation" hidden aria-labelledby="federation-title">
+        <h2 id="federation-title" tabindex="-1">Entrar con Google, Microsoft o SAML</h2>
+        <p>Sirve para que un administrador entre en este panel con su cuenta externa. Primero configura el proveedor y después vincula la cuenta. Hasta entonces no aparece el botón para entrar con ella.</p>
+        <p><a href="ayuda-cuentas-panel.html" target="_blank">Guía paso a paso, con todas las direcciones</a></p>
+        <h3>1. Configura el proveedor</h3>
+        <details id="fed-google">
+          <summary><span>Google (OAuth 2.0)</span> <span class="station-flag" id="fed-google-state"></span></summary>
+          <ol>
+            <li><a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noopener noreferrer">Abre Google Auth Platform</a> <span>y elige o crea un proyecto. La primera vez, pulsa «Get started» y rellena los datos.</span></li>
+            <li><a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener noreferrer">Abre los clientes de Google</a> <span>y crea uno de tipo «Desktop app». No pide URI de retorno.</span></li>
+            <li>Copia el ID y el secreto antes de cerrar la ventana: Google solo muestra el secreto una vez.</li>
+            <li>Pégalos aquí y guarda.</li>
+          </ol>
+          <label for="fed-google-client">ID de cliente</label>
+          <input id="fed-google-client" autocomplete="off" spellcheck="false" maxlength="255">
+          <label for="fed-google-secret">Secreto de cliente</label>
+          <input id="fed-google-secret" type="password" autocomplete="new-password" maxlength="255" aria-describedby="fed-google-secret-note">
+          <p id="fed-google-secret-note">El secreto se guarda cifrado y no se vuelve a mostrar. Déjalo vacío para conservar el guardado.</p>
+          <button id="fed-google-save" type="button">Guardar Google</button>
+          <button id="fed-google-remove" type="button" hidden>Quitar Google</button>
+        </details>
+        <details id="fed-microsoft">
+          <summary><span>Microsoft (OAuth 2.0)</span> <span class="station-flag" id="fed-microsoft-state"></span></summary>
+          <ol>
+            <li><a href="https://entra.microsoft.com/" target="_blank" rel="noopener noreferrer">Abre Microsoft Entra</a> <span>y ve a Registros de aplicaciones → Nuevo registro. Necesitas un directorio de Entra; una cuenta personal puede no tenerlo.</span></li>
+            <li>En los tipos de cuenta elige «Solo cuentas personales» y registra la aplicación.</li>
+            <li><span>En Autenticación, agrega una URI de redirección de tipo «Aplicaciones móviles y de escritorio» con esta dirección:</span> <code id="oidc-redirect" translate="no"></code></li>
+            <li>Copia el ID de aplicación (cliente), pégalo aquí y guarda. No hace falta ningún secreto.</li>
+          </ol>
+          <label for="fed-microsoft-client">ID de aplicación (cliente)</label>
+          <input id="fed-microsoft-client" autocomplete="off" spellcheck="false" maxlength="36" placeholder="00000000-0000-0000-0000-000000000000">
+          <button id="fed-microsoft-save" type="button">Guardar Microsoft</button>
+          <button id="fed-microsoft-remove" type="button" hidden>Quitar Microsoft</button>
+        </details>
+        <details id="fed-saml">
+          <summary><span>SAML 2.0 (cuentas de empresa o club)</span> <span class="station-flag" id="fed-saml-state"></span></summary>
+          <p>Google Workspace no acepta por SAML una dirección de este PC: para esas cuentas usa Google (OAuth 2.0).</p>
+          <p>Copia estos dos datos en tu proveedor de identidad:</p>
+          <p>URL de respuesta (ACS)</p>
+          <code id="fed-saml-acs" translate="no"></code>
+          <p>ID de entidad (audiencia)</p>
+          <code id="fed-saml-entity" translate="no"></code>
+          <p>Y copia aquí los que te da el proveedor. Debe firmar la aserción con SHA-256 y enviar un identificador de usuario que no cambie.</p>
+          <label for="fed-saml-entry">URL de inicio de sesión (https)</label>
+          <input id="fed-saml-entry" type="url" autocomplete="off" spellcheck="false" maxlength="2048">
+          <label for="fed-saml-issuer">ID de entidad del proveedor</label>
+          <input id="fed-saml-issuer" autocomplete="off" spellcheck="false" maxlength="1024">
+          <label for="fed-saml-certificate">Certificado de firma (X.509, Base64)</label>
+          <textarea id="fed-saml-certificate" rows="5" autocomplete="off" spellcheck="false" maxlength="16384"></textarea>
+          <p id="fed-saml-fingerprint" translate="no"></p>
+          <button id="fed-saml-save" type="button">Guardar SAML</button>
+          <button id="fed-saml-remove" type="button" hidden>Quitar SAML</button>
+        </details>
+        <h3>2. Vincula la cuenta</h3>
+        <p id="fed-link-none">Guarda antes un proveedor.</p>
+        <div id="oidc-link" hidden>
+          <p>Escribe un nombre para el administrador, por ejemplo su indicativo, o deja la casilla vacía. Después pulsa el botón de su cuenta. Si el administrador no existe, se crea al vincular.</p>
+          <label for="fed-link-login">Nombre del administrador</label>
+          <input id="fed-link-login" autocomplete="off" spellcheck="false" maxlength="64">
+          <button id="oidc-link-google" type="button" hidden>Vincular Google</button>
+          <button id="oidc-link-microsoft" type="button" hidden>Vincular Microsoft</button>
+          <button id="oidc-link-saml" type="button" hidden>Vincular SAML</button>
+          <a id="oidc-link-localhost" hidden>Para vincular, abre el panel en localhost y entra con el PIN</a>
+        </div>
+      </section>
+      <div class="station-stop">
+      <button id="station-stop" type="button" hidden>Detener estación</button>
+      <div id="station-stop-confirm" role="alertdialog" aria-labelledby="station-stop-question" hidden>
+        <p id="station-stop-question">¿Detener la estación? Se cierran la radio, rigctld y las conexiones. Para volver a usarla hay que arrancarla de nuevo en este PC.</p>
+        <button id="station-stop-yes" type="button">Sí, detener</button>
+        <button id="station-stop-no" type="button">Cancelar</button>
+      </div>
+      </div>
+      </div>
+      </div>
     </div>
   </main>
 </body>

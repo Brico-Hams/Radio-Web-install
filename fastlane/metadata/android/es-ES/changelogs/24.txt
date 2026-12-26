@@ -1,0 +1,1 @@
+Estación remota: el preflight prueba una escritura real del menú y solo así se activa la escritura remota de menús de esa radio. Opción de compartir el informe del preflight con BricoHams por tu propio correo, sin indicativo. Gestor CI-V para radios Icom por USB.

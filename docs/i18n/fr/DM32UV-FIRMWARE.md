@@ -50,6 +50,8 @@ Fichier `BFUV32-V2` : en-tête de 256 octets (`BFUV32-V2` ... `END`), suivi de l
 
 ## Étape 0 : sauvegarde
 
+[Ouvrir le vérificateur de sauvegardes du DM-32UV](../../../dm32-backup.html)
+
 Avant tout firmware, sauvegarder les **deux** mémoires flash. Elles contiennent le calibrage RX/TX et la clé ALPU, propres à chaque radio :
 
 - `OpenUV008_Flasher_v1` d'andynvkz ([infotex58, sujet 1155](http://infotex58.ru/forum/index.php?topic=1155.0)) : radio éteinte, choisir Read, puis l'allumer lorsqu'on le demande. Répéter pour la flash programme et celle des données.
@@ -127,6 +129,37 @@ Le bootloader est séparé et survit à un échec d'écriture : si l'image ne d�
 | [jasiek/baocoder](https://github.com/jasiek/baocoder) | Codec AMBE extrait du DM-32 : propriétaire, **ne pas utiliser** |
 | [dongrat/HR_C70X0SDKlib](https://github.com/dongrat/HR_C70X0SDKlib) | Annoncé comme SDK du HR_C7000, mais vide le 26-10-2026 |
 | GitFlic, GitLab, Codeberg | Rien sur le DM-32 ni le HR_C7000 |
+
+## Image multimode BricoHams (bêta)
+
+Depuis le 21-12-2026, Bricohams construit sa propre image DM-32UV sur **RadioFoundry** officiel (`57ce7c3c`). Par-dessus
+viennent M17 et dPMR, portés à la main depuis [M17Forge](https://github.com/pyopower/M17Forge), et la couche Bricohams :
+écran de démarrage, applications et récepteurs SSTV et PSK31. **Non testée sur une radio.**
+
+| Mode ou application | État |
+| --- | --- |
+| FM, DMR Tier II/III, P25, NXDN, YSF (celui de RadioFoundry) | Oui |
+| M17 (Codec 2), dPMR | Oui, du portage de M17Forge |
+| APRS, suivi des satellites (TLE) | Oui |
+| SSTV | Réception Robot 36 en niveaux de gris |
+| PSK31 | Réception seule, par l'audio FM du canal ; porteuse audio de 500 à 2500 Hz (Haut/Bas) |
+| Snake, Resistor, Plasma, Cube3D | Oui, dans Outils |
+| D-STAR | Pas dans les images publiées : compilations locales seulement |
+| Télécommande OOK 433 MHz | Non |
+| Codec AMBE | Non inclus : l'installateur garde celui de la radio |
+
+Pour que tout tienne (flash à 91,1 %), les services réseau HTTP, rigctl et APRS-IS sont coupés. Le paquet est dans
+`firmware/dm32/radiofoundry-m17-20261225/` avec son `build-info.txt`, `SHA256SUMS`, les licences et le code de la couche.
+La version du 25-12-2026 met à jour RadioFoundry (`57ce7c3c`) et reprend de M17Forge v26.12.23 le niveleur de voix :
+« Niveler voix RX », dans les réglages du son, égalise le volume des correspondants dans tous les modes numériques. Désactivé par défaut. Elle garde les corrections du
+23-12-2026 (redémarrage en relâchant le PTT en M17, affichage des applications) et la remplace. Le `.bin` est signé (`.sig`).
+Pour le reconstruire sous Linux ou WSL avec la chaîne `csky-elf` :
+
+```text
+python3 firmware/dm32/overlay/tools/build_dm32_base.py --base radiofoundry-m17
+```
+
+Le propriétaire le flashe et le teste sur la radio, antenne branchée, sans émettre avant vérification.
 
 ## Licences et limites
 

@@ -18,11 +18,13 @@ Les outils natifs de visualisation/clavier, redémarrage, maintenance, DFU, gest
 | [egzumer/uv-k5-firmware-custom](https://github.com/egzumer/uv-k5-firmware-custom) | Prédécesseur du firmware F4HWN et de son protocole | Apache-2.0 |
 | [DualTachyon/uv-k5-firmware](https://github.com/DualTachyon/uv-k5-firmware) | Protocole de base Quansheng | Apache-2.0 |
 | [(tr)uSDX · DL2MAN](https://dl2man.de/) et [uSDX · PE1NNZ](https://github.com/threeme3/usdx) | **Co-auteurs de la prise en charge du (tr)uSDX** dans l’APK : Guido (PE1NNZ, concept, circuit et code de l’uSDX) et Manuel (DL2MAN, (tr)uSDX, PCB sandwich et LPF classe E). Commandes CAT et flux audio selon [« (tr)uSDX Details »](https://dl2man.de/5-trusdx-details/). Aucun de leurs codes n’est réutilisé | Projet et firmware de leurs auteurs |
+| [truSDX-Linux · miltonics](https://github.com/miltonics/truSDX-Linux) (SQ3SWF, PE1NNZ) | Idées pour l'audio de la (tr)uSDX par le câble CAT dans la station distante : ordre d'arrêt et pas de CAT pendant l'émission. Aucun code copié | MIT |
 | Manuels Yaesu (FT-817ND/818ND/857D/897D, FTX-1 CAT 2508-C) et Icom (IC-705 CI-V rév. 6) | CAT multiradio de l’APK, écrit à partir de ces documents | Documentation du fabricant |
 | Manuels CAT de QRP Labs (QMX firmware 1.04_003, QDX rév. 1.06) | CAT QMX/QMX+ et QDX/QDX-M de l’APK, écrit à partir de ces documents | Documentation du fabricant |
 | [icom-custom-firmware · sq6emm](https://github.com/sq6emm/icom-custom-firmware) (Dawid SQ6EMM), [page web](https://sq6emm.github.io/icom-custom-firmware/) et [fil du forum](https://mikrofale.cafe/showthread.php?tid=1296) | Firmware personnalisé Icom IC-705/IC-9700 pour transverters, distribué uniquement sous forme de correctifs. Inclus sans modification dans `third_party/icom-custom-firmware/` (commit `3d30e461d7bcbd39b782c1823764f305639ee9a8`, licence dans [LICENSE](third_party/icom-custom-firmware/LICENSE)) ; la page `icom.html` utilise son patcheur de navigateur. Bricohams ne l’a testé sur aucune radio | MIT |
 | [ic705-ic9700-ic905-bring-your-own-firmware · sq6emm](https://github.com/sq6emm/ic705-ic9700-ic905-bring-your-own-firmware) (Dawid SQ6EMM) | Documentation de rétro-ingénierie du firmware Icom IC-705/IC-9700/IC-905 (format du conteneur, carte de la flash, plages de fréquences, CI-V non documenté) et outils Python. Incluse sans modification dans `third_party/icom-byof/` (commit `a91231f64e8afbe34353994786e8276a3b54f1a9`, licence dans [LICENSE](third_party/icom-byof/LICENSE)) ; résumée dans `docs/ICOM-FIRMWARE-INTERNALS.md`. Aucun firmware Icom n’est inclus | MIT |
 | [FT8CN](https://github.com/N0BOY/FT8CN) (BG7YOZ) | Étudié uniquement pour comprendre sa gestion du CAT, de l’USB série et de l’audio sous Android ; aucun code ni ressource copié | MIT |
+| [QMX Manager](https://qmx-manager.com/) (netVD, HB9HPG) | Contrôle CAT du QMX/QMX+, tonalités numériques avec `TA`, codeur WSPR et décodeur CW : `remote-qmx.cjs`, `remote-wspr.cjs` et `remote-cw-decode.js` sont des portages en JavaScript avec modifications ; `remote-qmx-ui.js` reprend son idée de panneau. Son serveur, son décodeur FT8 et ses polices ne sont pas utilisés | GPL-3.0 |
 | [OscarWatch · magicbug/OscarWatch-Tracker](https://github.com/magicbug/OscarWatch-Tracker) (© 2026 Peter Goodhall, MM9SQL) | Idées de fonctions uniquement : export des passages vers un calendrier `.ics`, passages communs avec une station DX par locator et terminateur jour/nuit sur la carte. Réimplémentées à partir de zéro en Kotlin et JavaScript d’après la RFC 5545 et des formules astronomiques standard ; aucun code C#, texte ni ressource n’est copié ou traduit | AGPL-3.0-or-later |
 
 ### Yaesu FTX-1 (`third_party/ftx1/`)
@@ -59,6 +61,7 @@ Copies non modifiées, figées au commit indiqué, utilisées comme référence 
 | Paquet | Utilisation | Licence |
 | --- | --- | --- |
 | [satellite.js](https://github.com/shashwatak/satellite-js) 6.0.1 | Propagation SGP4/SDP4 | MIT |
+| [serialport](https://github.com/serialport/node-serialport) 13.0.0 | Port série des Icom et de la (tr)uSDX dans la station distante | MIT |
 
 ## Sources de données
 

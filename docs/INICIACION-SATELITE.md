@@ -229,7 +229,9 @@ Satélites. Detalles técnicos, límites y protocolo:
 6. **Transmitir.** La subida usa la TX nominal del canal: BH Satélite **no
    corrige el Doppler en transmisión**. La PTT CAT para SSTV exige armado
    local con la tecla 9, un lease de 1500 ms y un límite de 120 s.
-7. **Salir.** EXIT restaura la configuración RF del VFO.
+7. **Salir.** La tecla 0 abre la lista de próximos pases; EXIT la cierra y
+   vuelve a `SAT RX`. Desde `SAT RX`, EXIT sale y restaura la configuración RF
+   del VFO.
 
 La UV-K5 también puede **escuchar** transpondedores lineales en SSB con los
 firmwares F4HWN. Para transmitir por ellos hacen falta SSB en TX y full

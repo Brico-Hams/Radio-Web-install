@@ -24,7 +24,7 @@
       <nav aria-label="Help"><a href="ayuda-referencias.en.html">Documentation and references</a> · <a href="ayuda-firmwares.en.html">Firmware library</a> · <a href="ayuda-atlas-uv-k5-v3.en.html">Atlas UV-K5 V3</a> · <a href="quansheng.html?lang=en-US">Quansheng</a> · <a href="opengd77.html?lang=en-US">OpenGD77</a></nav>
       <nav class="languages" aria-label="Language"><a href="ayuda-dm32uv.html" hreflang="es" lang="es">Español</a> · <a href="ayuda-dm32uv.en.html" hreflang="en-US" lang="en-US" aria-current="page">English (US)</a> · <a href="ayuda-dm32uv.de.html" hreflang="de" lang="de">Deutsch</a> · <a href="ayuda-dm32uv.it.html" hreflang="it" lang="it">Italiano</a> · <a href="ayuda-dm32uv.fr.html" hreflang="fr" lang="fr">Français</a></nav>
     </header>
-    <nav class="panel" aria-label="Contents of this guide"><h2>In this guide</h2><ul><li><a href="#resumen">Summary</a></li><li><a href="#hardware">Hardware</a></li><li><a href="#familias-de-firmware-de-fabrica">Factory firmware families</a></li><li><a href="#paso-0-copia-de-seguridad">Step 0: backup</a></li><li><a href="#instalar-opengd77-experimental">Install OpenGD77 (experimental)</a></li><li><a href="#construir-firmware-radiofoundry">Build firmware: RadioFoundry</a></li><li><a href="#protocolo-del-bootloader-de-baofeng">Baofeng bootloader protocol</a></li><li><a href="#otros-recursos-encontrados">Other resources found</a></li><li><a href="#licencias-y-limites">Licenses and limits</a></li></ul></nav>
+    <nav class="panel" aria-label="Contents of this guide"><h2>In this guide</h2><ul><li><a href="#resumen">Summary</a></li><li><a href="#hardware">Hardware</a></li><li><a href="#familias-de-firmware-de-fabrica">Factory firmware families</a></li><li><a href="#paso-0-copia-de-seguridad">Step 0: backup</a></li><li><a href="#instalar-opengd77-experimental">Install OpenGD77 (experimental)</a></li><li><a href="#construir-firmware-radiofoundry">Build firmware: RadioFoundry</a></li><li><a href="#protocolo-del-bootloader-de-baofeng">Baofeng bootloader protocol</a></li><li><a href="#otros-recursos-encontrados">Other resources found</a></li><li><a href="#imagen-bricohams-multimodo-beta">BricoHams multimode image (beta)</a></li><li><a href="#licencias-y-limites">Licenses and limits</a></li></ul></nav>
     <article class="panel"><h1 id="baofeng-dm-32uv-firmware-abierto-opengd77-y-como-construirlo">Baofeng DM-32UV: open firmware, OpenGD77, and how to build it</h1>
 <p>Revision: 26-10-2026. Research into source code and how to build firmware for the DM-32UV on GitHub, Codeberg, GitLab, GitFlic, the OpenGD77 website, and the Telegram groups OpenGD77 EA, Baofeng DM-32UV EA, Baofeng DM-32UV RU, and OpenGD77 Rus. Nothing in this guide has been tested on a Bricohams radio: each fact identifies its source.</p>
 <h2 id="resumen">Summary</h2>
@@ -61,6 +61,7 @@
 </tbody></table></div>
 <p>Crossing families soft-bricks the radio: recover in update mode (PTT+SK1). <code>BFUV32-V2</code> file: 256-byte header (<code>BFUV32-V2</code> ... <code>END</code>) followed by the raw image linked at <code>0x0300C000</code>. It is not encrypted or signed.</p>
 <h2 id="paso-0-copia-de-seguridad">Step 0: backup</h2>
+<p><a href="dm32-backup.html">Open the DM-32UV backup verifier</a></p>
 <p>Before installing any firmware, back up <strong>both</strong> flash chips. They contain each radio&#39;s unique RX/TX calibration and ALPU key:</p>
 <ul>
 <li><code>OpenUV008_Flasher_v1</code> by andynvkz (<a href="http://infotex58.ru/forum/index.php?topic=1155.0" target="_blank" rel="noopener noreferrer">infotex58, topic 1155</a>): radio off, click Read, turn it on when prompted. Repeat for the program flash and the data flash.</li>
@@ -124,6 +125,22 @@ tools/serial_loader.py --model dm32 build/dm32/rfoundry_dm32_codec.bin --wrap bu
 <tr><td><a href="https://github.com/dongrat/HR_C70X0SDKlib" target="_blank" rel="noopener noreferrer">dongrat/HR_C70X0SDKlib</a></td><td>Announced as an HR_C7000 SDK, but empty on 26-10-2026</td></tr>
 <tr><td>GitFlic, GitLab, Codeberg</td><td>Nothing about the DM-32 or HR_C7000</td></tr>
 </tbody></table></div>
+<h2 id="imagen-bricohams-multimodo-beta">BricoHams multimode image (beta)</h2>
+<p>Since 2026-12-21 Bricohams builds its own DM-32UV image on official <strong>RadioFoundry</strong> (<code>57ce7c3c</code>). On top come M17 and dPMR, hand-ported from <a href="https://github.com/pyopower/M17Forge" target="_blank" rel="noopener noreferrer">M17Forge</a>, and the Bricohams layer: startup screen, apps, and SSTV and PSK31 receivers. <strong>Not tested on a radio.</strong></p>
+<div class="table-scroll"><table><thead><tr><th scope="col">Mode or app</th><th scope="col">Status</th></tr></thead><tbody>
+<tr><td>FM, DMR Tier II/III, P25, NXDN, YSF (RadioFoundry&#39;s)</td><td>Yes</td></tr>
+<tr><td>M17 (Codec 2), dPMR</td><td>Yes, from the M17Forge port</td></tr>
+<tr><td>APRS, satellite tracking (TLE)</td><td>Yes</td></tr>
+<tr><td>SSTV</td><td>Robot 36 receive, grayscale</td></tr>
+<tr><td>PSK31</td><td>Receive only, from the channel&#39;s FM audio; audio carrier 500 to 2500 Hz (Up/Down)</td></tr>
+<tr><td>Snake, Resistor, Plasma, Cube3D</td><td>Yes, under Tools</td></tr>
+<tr><td>D-STAR</td><td>Not in published images: local builds only</td></tr>
+<tr><td>433 MHz OOK remote</td><td>No</td></tr>
+<tr><td>AMBE codec</td><td>Not included: the installer keeps the radio&#39;s own</td></tr>
+</tbody></table></div>
+<p>To fit (flash at 91.1%), the HTTP, rigctl and APRS-IS network services are off. The package is in <code>firmware/dm32/radiofoundry-m17-20261225/</code> with its <code>build-info.txt</code>, <code>SHA256SUMS</code>, licenses and the layer&#39;s source. The 2026-12-25 version updates RadioFoundry (<code>57ce7c3c</code>) and brings the voice leveler from M17Forge v26.12.23: Settings &gt; Sound &gt; &quot;Voice leveling&quot; evens out how loud each station sounds in every digital mode. It is off by default. It keeps the 2026-12-23 fixes (restart when PTT is released in M17, app drawing) and replaces that version. The <code>.bin</code> is signed (<code>.sig</code>). To rebuild it on Linux or WSL with the <code>csky-elf</code> toolchain:</p>
+<pre><code>python3 firmware/dm32/overlay/tools/build_dm32_base.py --base radiofoundry-m17</code></pre>
+<p>The owner flashes and tests it on the radio, antenna connected, without transmitting until verified.</p>
 <h2 id="licencias-y-limites">Licenses and limits</h2>
 <ul>
 <li>RadioFoundry is MIT; current OpenGD77 prohibits commercial use; OpenDM32 does not publish source code. No code from incompatible licenses is mixed, and third-party firmware is not redistributed.</li>

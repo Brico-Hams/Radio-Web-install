@@ -45,7 +45,7 @@ Unione di `data/remote-station-catalog.json`, dei driver Python e dei profili An
 | FlexRadio AURORA-510, 510M, 520, 520M | SmartSDR CAT tramite Hamlib `b`; keyer nativo pendiente de fuente | partial | partial | pendiente de fuente |
 | Kenwood TS-590S, TS-590SG, TS-890S, TS-990S | Hamlib `b`; `KY` nativo pendiente de fuente | partial | partial | pendiente de fuente |
 | Yaesu FT-710, FT-991A, FTDX10, FTDX101D, FTDX101MP, FTDX3000 | Hamlib `b`; `KY` nativo pendiente de fuente (solo l'FTX-1 ha una fonte) | partial | partial | pendiente de fuente |
-| Elecraft K3S, K4 | Hamlib `b`; `KY` nativo pendiente de fuente | partial | partial | pendiente de fuente |
+| Elecraft K3S, KX3, KX2, K4 | Hamlib `b`; `KY` nativo pendiente de fuente | partial | partial | pendiente de fuente |
 | QRP Labs QMX / QMX+, QCX / QDX | Hamlib `b`; keyer nativo pendiente de fuente | partial | partial | pendiente de fuente |
 | DL2MAN (tr)uSDX | Hamlib `b`; keyer nativo pendiente de fuente | partial | partial | pendiente de fuente |
 | Hermes Lite 2 | CAT piHPSDR tramite Hamlib `b` | partial | partial | pendiente de fuente |

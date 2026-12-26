@@ -13,6 +13,7 @@ Resumen técnico, en español, de lo encontrado en 15 repositorios públicos sob
 | [FIRMWARE-Y-FLASHEO.md](FIRMWARE-Y-FLASHEO.md) | BTF, bootloader, flasher web, copia NAND, nicFW950, OEM parcheado |
 | [RECUPERACION-Y-RIESGOS.md](RECUPERACION-Y-RIESGOS.md) | Qué puede dejarla inservible, qué no cubre una copia, recuperación |
 | [CONTRADICCIONES.md](CONTRADICCIONES.md) | Afirmaciones en conflicto y qué las resolvería |
+| [FIRMWARES-ALTERNATIVOS.md](FIRMWARES-ALTERNATIVOS.md) | Inventario de firmwares (OEM, Ferrite/XL, BricoHams, nicFW, SPARK, BARA, PocketFox, CEC, Erkanz, Hertzz58), identificación y operaciones permitidas |
 
 ## Niveles de evidencia
 

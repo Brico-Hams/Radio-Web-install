@@ -378,7 +378,7 @@ test("FTX-1 is included in the site and installers without unsafe rendering", ()
   const read = name => fs.readFileSync(path.join(__dirname, "..", name), "utf8");
   for (const file of ["ftx1.html", "ftx1-menu.js", "ftx1-core.js", "ftx1-ui.js", "ayuda-ftx1.html"]) {
     assert.ok(ALLOWED_FILES.includes(file), file);
-    assert.ok(read("scripts/build-installers.sh").includes(file), file);
+    assert.ok((read("scripts/build-installers.sh") + read("scripts/stage-app.sh")).includes(file), file);
   }
   assert.match(read("app.js"), /nav\("ftx1"/);
   assert.match(read("ftx1.html"), /ayuda-ftx1\.html/);

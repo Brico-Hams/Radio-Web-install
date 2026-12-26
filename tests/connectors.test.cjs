@@ -1873,6 +1873,42 @@ test("v7 package parser validates nested lengths, vectors, version and both CRCs
   assert.throws(() => R.inspectQuanshengAssetPack(new Uint8Array(0x4001)), /limites/);
   assert.equal(R.inspectQuanshengFirmwarePackage(baseFlash().slice(0x21000, 0x21400)).version, "6.2.0");
 });
+test("v8 packages parse like v7 ones, and a v8 image without its resources is refused", () => {
+  const image = baseFlash().slice(0x21000, 0x21400);
+  image[71] = 56;
+  const pack = assetFixture();
+  const file = new Uint8Array(image.length + pack.length + 16);
+  file.set(image); file.set(pack, image.length);
+  const tail = file.length - 16;
+  [0x54415746, image.length, pack.length].forEach((value, index) => le(file).setUint32(tail + index * 4, value, true));
+  le(file).setUint32(tail + 12, R.crc32(file.subarray(0, tail)), true);
+  assert.equal(R.inspectQuanshengFirmwarePackage(file).version, "8.2.0");
+  assert.throws(() => R.inspectQuanshengFirmwarePackage(image), /paquete v7\/v8/);
+});
+test("the published v7/v8 packages are accepted by the web installer and match their build record", () => {
+  const fs = require("node:fs");
+  const dir = `${__dirname}/../firmware/quansheng-v7-v8`;
+  const names = fs.readdirSync(dir).filter((name) => name.endsWith(".bin"));
+  assert.equal(names.length, 9);
+  for (const name of names) {
+    const info = JSON.parse(fs.readFileSync(`${dir}/${name.replace(/bin$/, "build-info.json")}`, "utf8"));
+    const parsed = R.inspectQuanshengFirmwarePackage(new Uint8Array(fs.readFileSync(`${dir}/${name}`)));
+    assert.equal(info.firmware, name);
+    assert.equal(info.hardwareBootTested, false);
+    assert.equal(parsed.bound, true, name);
+    assert.equal(parsed.assets.buildId, info.package.buildId, name);
+  }
+});
+test("fixed-slot app commands never reach a radio running F4HWN v8", async () => {
+  const connector = new R.QuanshengConnector({});
+  connector.timestamp = 1;
+  connector.info = { firmware: "F4HWN v8.0.0" };
+  connector.exchange = () => assert.fail("no command may be sent");
+  assert.throws(() => connector.authApp(0), /UV Studio/);
+  await assert.rejects(connector.appInfoRaw(0), /UV Studio/);
+  connector.info = { firmware: "F4HWN v7.0.0" };
+  assert.equal(connector.authApp(0).length, 6);
+});
 test("v7 assets enforce identity, consent, header-last ordering and explicit programming/validation failures", async () => {
   for (const scenario of ["wrong-build", "success", "rejected", "not-loaded", "timeout"]) {
     const wrongBuild = scenario === "wrong-build";

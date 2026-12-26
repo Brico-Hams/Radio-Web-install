@@ -42,7 +42,7 @@ test("every available country loads on the web side without a repeater template"
 });
 
 test("desktop installers and the project export bundle every country file", () => {
-  assert.match(read("scripts/build-installers.sh"), /cp "\$root"\/data\/channel-templates\/\*\.json "\$destination\/data\/channel-templates\/"/);
+  assert.match((read("scripts/build-installers.sh") + read("scripts/stage-app.sh")), /cp "\$root"\/data\/channel-templates\/\*\.json "\$destination\/data\/channel-templates\/"/);
   const exporter = read("scripts/export-project.cjs");
   assert.match(exporter, /channel-templates/);
   assert(new RegExp("channel-templates\\\\/\\[A-Za-z-\\]\\+\\\\.json").test(exporter) || /channel-templates\//.test(exporter));

@@ -58,6 +58,8 @@ enlazada en `0x0300C000`. No va cifrado ni firmado.
 
 ## Paso 0: copia de seguridad
 
+[Abrir el verificador de copias del DM-32UV](../dm32-backup.html) para comparar dos lecturas por chip, exportar hashes y contrastar la página candidata de calibración antes y después del cambio de firmware.
+
 Antes de cualquier firmware, copia las **dos** flashes. Contienen la calibracion RX/TX y la
 clave ALPU, unicas de cada radio:
 
@@ -142,6 +144,37 @@ quitar la bateria y volver a entrar en modo actualizacion.
 | [jasiek/baocoder](https://github.com/jasiek/baocoder) | Codec AMBE extraido del DM-32: propietario, **no usar** |
 | [dongrat/HR_C70X0SDKlib](https://github.com/dongrat/HR_C70X0SDKlib) | Anunciado como SDK del HR_C7000, pero vacio el 26-10-2026 |
 | GitFlic, GitLab, Codeberg | Nada sobre el DM-32 ni el HR_C7000 |
+
+## Imagen BricoHams multimodo (beta)
+
+Desde el 21-12-2026 Bricohams construye su propia imagen para el DM-32UV sobre **RadioFoundry** oficial
+(`57ce7c3c`). Encima van M17 y dPMR, portados a mano desde [M17Forge](https://github.com/pyopower/M17Forge), y la
+capa Bricohams: pantalla de inicio, aplicaciones y receptores SSTV y PSK31. **Sin probar en una radio.**
+
+| Modo o aplicacion | Estado |
+| --- | --- |
+| FM, DMR Tier II/III, P25, NXDN, YSF (el de RadioFoundry) | Si |
+| M17 (Codec 2), dPMR | Si, del port de M17Forge |
+| APRS, seguimiento de satelites (TLE) | Si |
+| SSTV | Recepcion Robot 36 en grises |
+| PSK31 | Solo recepcion, por el audio FM del canal; portadora de audio de 500 a 2500 Hz (Arriba/Abajo) |
+| Snake, Resistor, Plasma, Cube3D | Si, en Herramientas |
+| D-STAR | No en las imagenes publicadas: solo en compilaciones locales |
+| Mando OOK de 433 MHz | No |
+| Codec AMBE | No incluido: el instalador conserva el de la radio |
+
+Para que quepa (flash al 91,1 %) van apagados los servicios de red por HTTP, rigctl y APRS-IS. El paquete esta en
+`firmware/dm32/radiofoundry-m17-20261225/` con su `build-info.txt`, `SHA256SUMS`, licencias y el codigo de la capa.
+La version del 25-12-2026 pone al dia RadioFoundry (`57ce7c3c`) y trae de M17Forge v26.12.23 el nivelador de voz:
+Ajustes > Sonido > «Nivelar voz RX» iguala el volumen de los corresponsales en todos los modos digitales. Viene apagado. Conserva los arreglos de la del
+23-12-2026 (reinicio al soltar el PTT en M17 y dibujo de las aplicaciones), a la que sustituye. El `.bin` va firmado (`.sig`).
+Para reconstruirlo en Linux o WSL con el toolchain `csky-elf`:
+
+```text
+python3 firmware/dm32/overlay/tools/build_dm32_base.py --base radiofoundry-m17
+```
+
+Flashear y probar en la radio lo hace el propietario, con antena conectada y sin transmitir hasta verificar.
 
 ## Licencias y limites
 

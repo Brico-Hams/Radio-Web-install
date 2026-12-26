@@ -1,0 +1,1 @@
+Fernstation: Der Preflight prüft ein echtes Schreiben im Menü, erst dann werden Menü-Schreibzugriffe aus der Ferne für dieses Funkgerät freigegeben. Option, den Preflight-Bericht über deine eigene E-Mail ohne Rufzeichen mit BricoHams zu teilen. CI-V-Verwaltung für Icom-Funkgeräte über USB.

@@ -1,4 +1,5 @@
 "use strict";
+
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const S = require("../spectrum-core.js");
@@ -99,4 +100,54 @@ test("parseScopeCivFrame ignores other CI-V traffic", () => {
   assert.equal(S.parseScopeCivFrame([0xfe, 0xfe, 0xe0, 0x94, 0x03, 0xfd]), null);
   assert.equal(S.parseScopeCivFrame(civ(0x01, 0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), { radioAddress: 0xa4 }), null);
   assert.equal(S.parseScopeCivFrame(Uint8Array.from([0xfe, 0xfe, 0xe0, 0x94, 0x27, 0x00, 0x00, 1, 1])), null);
+});
+
+const { parseSdrangelSpectrum } = require("../remote-central.cjs");
+
+test("SDRangel frames yield bounded RF bins and reject malformed or SSB frames", () => {
+  const wire = Buffer.alloc(44);
+  wire.writeBigInt64LE(14074000n, 0);
+  wire.writeUInt32LE(2, 24);
+  wire.writeUInt32LE(48000, 28);
+  wire.writeFloatLE(-86, 36);
+  wire.writeFloatLE(-34, 40);
+  assert.deepEqual(parseSdrangelSpectrum(wire), { startHz: 14050000, endHz: 14098000, levels: [-86, -34] });
+  assert.equal(parseSdrangelSpectrum(wire.subarray(0, 40)), null);
+  wire.writeUInt32LE(4, 32); // What SDRangel sends with its default settings.
+  assert.deepEqual(parseSdrangelSpectrum(wire).levels, [-86, -34]);
+  wire.writeUInt32LE(2, 32);
+  assert.equal(parseSdrangelSpectrum(wire), null);
+});
+
+test("peak hold keeps the strongest bin and restarts when RF geometry changes", () => {
+  const traces = [];
+  const markers = [];
+  let points = [];
+  const ctx = {
+    fillRect() {}, fillText() {}, beginPath() { points = []; },
+    moveTo(x, y) { points.push([x, y]); }, lineTo(x, y) { points.push([x, y]); },
+    stroke() {
+      if (this.strokeStyle === "#70D6DD") traces.push(points);
+      if (this.strokeStyle === "#FFFFFF") markers.push(points);
+    },
+    createImageData(width) { return { width, data: new Uint8ClampedArray(width * 4) }; },
+    drawImage() {}, putImageData() {}
+  };
+  const canvas = { width: 2, height: 100, getContext: () => ctx };
+  const view = S.createRenderer(canvas, canvas);
+  const draw = (columnsDb, startHz) => view.draw({
+    columnsDb, floorDb: -100, ceilDb: 0,
+    axis: { startHz, endHz: startHz + 100, rf: true },
+    lut: S.colorLut("heat"), holdPeak: true, markerHz: 1100
+  });
+  draw([-10, -70], 1000);
+  draw([-80, -55], 1000);
+  assert.equal(traces[1][0][1], traces[0][0][1]);
+  assert.ok(traces[1][1][1] < traces[0][1][1]);
+  draw([-80, -55], 2000);
+  assert.ok(traces[2][0][1] > traces[1][0][1]);
+  view.resetPeak();
+  draw([-90, -55], 2000);
+  assert.ok(traces[3][0][1] > traces[2][0][1]);
+  assert.deepEqual(markers, [[[1, 0], [1, 100]], [[1, 0], [1, 100]]]);
 });

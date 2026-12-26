@@ -424,8 +424,8 @@
         <div class="operation-buttons">${[
           ["qs-factory-native", "Restablecer de fabrica"],
           ["qs-live-panel", "Teclado remoto y reinicio"],
-          ["qs-main-firmware-file", "Firmware principal / DFU v6-v7"],
-          ["qs-assets-file", "Recursos externos v7"],
+          ["qs-main-firmware-file", "Firmware principal / DFU v6-v8"],
+          ["qs-assets-file", "Recursos externos v7/v8"],
           ["qs-calibration-file", "Backup / Restore calibracion"],
           ["qs-logo-file", "Descargar / Instalar logo"],
           ["qs-flash-file", "Backup / Restore Flash externa"],
@@ -434,7 +434,7 @@
           ["slots-heading", "Slots y bancos CFG"],
           ["qs-rf-panel", "Registro RF, filtros y exportacion"]
         ].map(([id, label]) => `<a class="button secondary" href="#${id}">${label}</a>`).join("")}</div>
-        <p>DFU acepta BIN v6 y paquetes v7 FWAT/FWA1. Los recursos v7 se instalan despues, con respaldo nuevo y Build ID igual al firmware activo; no se cargan automaticamente ni en otros slots. No hay validacion fisica v7 en esta unidad. Stock requiere dos archivos originales: no se sustituyen por copias inventadas.</p>
+        <p>DFU acepta BIN v6 y paquetes v7/v8 FWAT/FWA1. Los recursos v7/v8 se instalan despues, con respaldo nuevo y Build ID igual al firmware activo; no se cargan automaticamente ni en otros slots. No hay validacion fisica v7/v8 en esta unidad. Stock requiere dos archivos originales: no se sustituyen por copias inventadas.</p>
         <p>El codigo propio no elimina las licencias de firmware, apps, fuentes o recursos de terceros. Se conservan sus atribuciones y avisos; no se ofrece garantia juridica ni se atribuyen esas obras a Bricohams.</p>`;
       rfPanel.before(toolMenu);
       $("qs-rf-export").addEventListener("click", () => {
@@ -805,13 +805,13 @@
         const file = $("slot-file").files[0];
         if (!file) { setSlotImage(null); return; }
         setSlotImage(null);
-        R.assert(file.size >= 256 && file.size <= 0x1d800 + 0x4000 + 16, "Selecciona una imagen de 256 bytes a 118 KiB o un paquete v7 completo.");
+        R.assert(file.size >= 256 && file.size <= 0x1d800 + 0x4000 + 16, "Selecciona una imagen de 256 bytes a 118 KiB o un paquete v7/v8 completo.");
         const bytes = new Uint8Array(await file.arrayBuffer());
         let edition = "F4HWN";
         if (isFirmwarePackage(bytes)) {
           const parsed = R.inspectQuanshengFirmwarePackage(bytes);
-          R.assert(parsed.version.startsWith("7.") && parsed.bound && /\.bin$/i.test(file.name),
-            "Paquete v7 no verificable: el Build ID de la imagen no coincide con los recursos FWA1.");
+          R.assert(/^[78]\./.test(parsed.version) && parsed.bound && /\.bin$/i.test(file.name),
+            "Paquete v7/v8 no verificable: el Build ID de la imagen no coincide con los recursos FWA1.");
         } else {
           R.assert(bytes.length <= 0x1d800, "Selecciona una imagen de 256 bytes a 118 KiB.");
           edition = R.inspectQuanshengSlotImage(bytes, file.name).edition || edition;
@@ -1823,6 +1823,7 @@
       } else {
         download(`radio-backup-${result.record.id}.rwb.json`, await R.exportBackup(result.record), "application/json");
       }
+      permit = result.permit;
       partialPermit = result.partialPermit || null;
       if (partialPermit) log(R.QUANSHENG_FLASH_UNSUPPORTED_TEXT);
       log("Exportacion automatica solicitada al navegador. Comprueba Descargas; el historial permite repetirla.");

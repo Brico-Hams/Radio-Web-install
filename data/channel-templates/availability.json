@@ -7,7 +7,7 @@
       "code": "ES",
       "name": "España",
       "pmr": true,
-      "repeaters": 128,
+      "repeaters": 129,
       "airports": 94,
       "airportFrequencies": 208,
       "regions": 52,
@@ -18,9 +18,9 @@
       "code": "GB",
       "name": "UK",
       "pmr": true,
-      "repeaters": 1300,
-      "airports": 196,
-      "airportFrequencies": 416,
+      "repeaters": 1311,
+      "airports": 197,
+      "airportFrequencies": 417,
       "regions": 232,
       "noRegionGroup": false,
       "source": "repeaters+airports"
@@ -29,9 +29,9 @@
       "code": "US",
       "name": "Estados Unidos",
       "pmr": false,
-      "repeaters": 8682,
-      "airports": 3860,
-      "airportFrequencies": 11195,
+      "repeaters": 8736,
+      "airports": 3859,
+      "airportFrequencies": 11194,
       "regions": 51,
       "noRegionGroup": false,
       "source": "repeaters+airports"
@@ -51,7 +51,7 @@
       "code": "FR",
       "name": "Francia",
       "pmr": true,
-      "repeaters": 260,
+      "repeaters": 262,
       "airports": 191,
       "airportFrequencies": 426,
       "regions": 101,
@@ -183,7 +183,7 @@
       "code": "DK",
       "name": "Dinamarca",
       "pmr": true,
-      "repeaters": 3,
+      "repeaters": 4,
       "airports": 27,
       "airportFrequencies": 68,
       "regions": 5,
@@ -513,12 +513,12 @@
       "code": "GG",
       "name": "Guernsey",
       "pmr": false,
-      "repeaters": 0,
+      "repeaters": 1,
       "airports": 2,
       "airportFrequencies": 6,
-      "regions": 2,
+      "regions": 1,
       "noRegionGroup": false,
-      "source": "airports"
+      "source": "repeaters+airports"
     },
     {
       "code": "GI",
@@ -535,12 +535,12 @@
       "code": "IM",
       "name": "Isla de Man",
       "pmr": false,
-      "repeaters": 0,
+      "repeaters": 4,
       "airports": 1,
       "airportFrequencies": 5,
       "regions": 1,
       "noRegionGroup": false,
-      "source": "airports"
+      "source": "repeaters+airports"
     },
     {
       "code": "JE",
@@ -568,7 +568,7 @@
       "code": "CA",
       "name": "Canadá",
       "pmr": false,
-      "repeaters": 441,
+      "repeaters": 454,
       "airports": 0,
       "airportFrequencies": 0,
       "regions": 13,
@@ -579,7 +579,7 @@
       "code": "MX",
       "name": "México",
       "pmr": false,
-      "repeaters": 96,
+      "repeaters": 94,
       "airports": 0,
       "airportFrequencies": 0,
       "regions": 33,
@@ -631,17 +631,6 @@
       "source": "repeaters"
     },
     {
-      "code": "BB",
-      "name": "Barbados",
-      "pmr": false,
-      "repeaters": 1,
-      "airports": 0,
-      "airportFrequencies": 0,
-      "regions": 11,
-      "noRegionGroup": false,
-      "source": "repeaters"
-    },
-    {
       "code": "DM",
       "name": "Dominica",
       "pmr": false,
@@ -656,7 +645,7 @@
       "code": "DO",
       "name": "República Dominicana",
       "pmr": false,
-      "repeaters": 3,
+      "repeaters": 44,
       "airports": 0,
       "airportFrequencies": 0,
       "regions": 32,
@@ -733,7 +722,7 @@
       "code": "CL",
       "name": "Chile",
       "pmr": false,
-      "repeaters": 7,
+      "repeaters": 8,
       "airports": 0,
       "airportFrequencies": 0,
       "regions": 16,
@@ -818,6 +807,11 @@
     {
       "code": "BS",
       "name": "Bahamas",
+      "reason": "sin plantilla de repetidores ni datos de aeropuertos"
+    },
+    {
+      "code": "BB",
+      "name": "Barbados",
       "reason": "sin plantilla de repetidores ni datos de aeropuertos"
     },
     {

@@ -70,6 +70,8 @@ Die App sendet nie selbst: Sie senden, und das Messinstrument wird nur gelesen, 
 | Kenwood TS-990S | pendiente de fuente | kein SWR-Lesebefehl im Repository |
 | Kenwood TH-D75 | pendiente de fuente | kein SWR-Lesebefehl im Repository |
 | Elecraft K3S | pendiente de fuente | kein SWR-Lesebefehl im Repository |
+| Elecraft KX3 | pendiente de fuente | kein SWR-Lesebefehl im Repository |
+| Elecraft KX2 | pendiente de fuente | kein SWR-Lesebefehl im Repository |
 | Elecraft K4 | pendiente de fuente | kein SWR-Lesebefehl im Repository |
 | FlexRadio FLEX-6400 | pendiente de fuente | kein SWR-Lesebefehl im Repository |
 | FlexRadio FLEX-6400M | pendiente de fuente | kein SWR-Lesebefehl im Repository |

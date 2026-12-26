@@ -117,33 +117,33 @@ l’écran web et le CSV ont également été vérifiés avec des trames de test
 
 ## Catalogue précompilé sans outils de compilation
 
-Le site inclut neuf dérivés Bricohams Beta v6.1.0 : ARDF, Satellite, Spectrum,
+Le site inclut neuf dérivés Bricohams Beta v6.3.0 : ARDF, Satellite, Spectrum,
 Labs et Fusion, ainsi que les profils de compatibilité Fusion, FieldOps, Transfer et Labs.
 Ce ne sont pas les binaires officiels intacts ; les originaux restent dans
 le catalogue dynamique séparé des publications upstream.
 Aucun dossier n’est à sélectionner. Le même catalogue est disponible sur le serveur local
 et dans l’exportation statique. Il ne s’agit pas d’un téléchargement dynamique depuis une URL quelconque.
 
-### CHIRP v6.1.0
+### CHIRP v6.3.0
 
 CHIRP lit les canaux via la configuration logique ; cela ne prouve pas que le
 firmware actif puisse sauvegarder la Flash physique. Une sauvegarde complète
 exige une compilation avec lecture `0x0738` et CRC `0x073e` ; le nom Labs ou la
-version v6.1.0 ne le garantit pas. Le site vérifie d'abord 128 octets et leur CRC
+version v6.3.0 ne le garantit pas. Le site vérifie d'abord 128 octets et leur CRC
 avant la copie de 2 MiB, puis les 512 secteurs de 4 KiB. Sans réponse, l'étalonnage
 déjà enregistré est conservé et l'écriture reste bloquée. Vérifier la compilation
 et la connexion USB ; ne pas attribuer le délai au seul câble ni forcer les droits
 d'écriture. Ce contrôle a été simulé et ne certifie pas une nouvelle compilation
 sur du matériel réel.
 
-Les neuf images du catalogue utilisent le protocole F4HWN v6.1.0. Choisir
+Les neuf images du catalogue utilisent le protocole F4HWN v6.3.0. Choisir
 **Quansheng / UV-K5** générique dans CHIRP peut identifier la radio mais marquer
 son image comme firmware non pris en charge, bloquant modification et envoi.
 Ce message ne prouve pas un défaut de connexion ; recompiler la même version
 ou falsifier son identité ne corrige pas le choix du pilote.
 
 1. Conserver l'image existante et les sauvegardes de configuration/étalonnage.
-2. Télécharger le [pilote officiel F4HWN v6.1.0](../../../precompiled/chirp/f4hwn.chirp.v6.1.0.py).
+2. Télécharger le [pilote officiel F4HWN v6.3.0](../../../precompiled/chirp/f4hwn.chirp.v6.3.0.py).
    Dans CHIRP, ouvrir ce fichier Python par **Fichier > Charger un module**.
    Ne pas modifier les préférences de sécurité pour charger les modules automatiquement.
 3. Dans **Radio > Télécharger depuis la radio**, sélectionner **Quansheng** et
@@ -156,8 +156,8 @@ ou falsifier son identité ne corrige pas le choix du pilote.
    Ne pas envoyer l'étalonnage ni les réglages avancés pour migrer des canaux.
 
 L'image créée avec le pilote générique reste en lecture seule : changer de
-firmware ou de modèle ne convertit pas son format. Le pilote v6.3.0 des exemples
-appartient à une autre publication ; utiliser v6.1.0 avec ce catalogue.
+firmware ou de modèle ne convertit pas son format. Utiliser le pilote de la
+même version que le catalogue (v6.3.0) ; celui d'une autre publication ne convient pas.
 Le [manifeste](../../../precompiled/chirp/manifest.json) fixe la source et le SHA-256 ;
 le module inchangé est distribué sous GPL-2.0-ou-ultérieure, avec
 [licence](../../../precompiled/chirp/COPYING.txt) et [attribution](../../../precompiled/chirp/NOTICE.txt).
@@ -213,7 +213,7 @@ et [Antennes satellite](ANTENAS-SATELITE.md).
 ### Options avancées et portée de la restauration
 
 Le panneau **Outils propres à Bricohams** contient des accès internes au
-clavier/redémarrage, au firmware principal DFU v6/v7, à la sauvegarde/restauration de l’étalonnage,
+clavier/redémarrage, au firmware principal DFU v6/v7/v8, à la sauvegarde/restauration de l’étalonnage,
 au téléchargement/à l’installation du logo, à la sauvegarde/restauration Flash, au catalogue/tri/suppression des
 apps, aux slots et aux filtres/exportations RF. Il n’ouvre pas UV Studio, ne charge pas ses scripts
 et ne délègue pas ces opérations à un autre site. Les liens de provenance et de licence
@@ -225,17 +225,17 @@ avec des images différentes pour UV-K1/UV-K5 V3, tout en préservant l’étalo
 Des panneaux natifs de maintenance et de restauration usine/DFU utilisent une implémentation propre
 du protocole publié, sans copier l’interface ni le code d’UV Studio.
 La parité n’est pas complète entre les versions : les slots et canaux conservent leur
-flux v6 ; le DFU accepte les BIN v6 et les paquets v7 FWAT/FWA1. Les ressources v7 ne
+flux v6 ; le DFU accepte les BIN v6 et les paquets v7/v8 FWAT/FWA1. Les ressources v7/v8 ne
 s’installent que dans le firmware actif avec un Build ID correspondant et une nouvelle sauvegarde.
-Toute la prise en charge v7 a été testée en simulation, pas sur cette radio physique.
+Toute la prise en charge v7/v8 a été testée en simulation, pas sur cette radio physique.
 Mettre le visualiseur en pause avant de lancer le suivi CAT : ils partagent le port.
 CAT et le visualiseur sont bloqués tant qu’une restauration usine est en attente.
 
 **Firmware principal / DFU propre :** sélectionner un BIN F4HWN v6.x PY32 de
-256 bytes à 118 KiB, ou un paquet v7 avec trailer FWAT et ressources FWA1.
+256 bytes à 118 KiB, ou un paquet v7/v8 avec trailer FWAT et ressources FWA1.
 Le paquet est séparé localement : seule l’image interne est envoyée au DFU.
 Les limites, longueurs exactes, CRC du paquet et CRC des ressources sont vérifiés.
-V7 sans paquet complet et versions inconnues sont refusés.
+v7/v8 sans paquet complet et versions inconnues sont refusés.
 L’image est vérifiée par vecteurs, version et SHA-256,
 mais cela ne garantit ni sa provenance ni sa compatibilité physique. Une sauvegarde complète
 et la phrase `FIRMWARE PRINCIPAL UV-K5-V3` ou `FIRMWARE PRINCIPAL UV-K1` sont requises.
@@ -252,10 +252,10 @@ le numéro de page et l’état de chaque ACK sont vérifiés. Le DFU ne permet 
 des pages n’équivaut pas à valider le démarrage ou la RF. En cas d’échec, conserver la page,
 la sauvegarde et la même radio pour réessayer. Testé en simulation uniquement.
 
-**Ressources externes v7 :** après le DFU, démarrer normalement le firmware v7 et
+**Ressources externes v7/v8 :** après le DFU, démarrer normalement le firmware v7/v8 et
 se connecter avec une nouvelle sauvegarde complète (si elle ne peut pas être achevée,
 l’écriture reste bloquée). L’écran peut rester vide tant que les ressources manquent.
-Sélectionner le même paquet complet ou son FWA1 dans **Ressources externes v7**.
+Sélectionner le même paquet complet ou son FWA1 dans **Ressources externes v7/v8**.
 Vérifier le fichier sans écrire et confirmer `RECURSOS UV-K5-V3` ou
 `RECURSOS UV-K1` pour installer. Le slot actif et le Build ID sont lus via
 `0x0750` ; un Build ID différent arrête le processus avant l’effacement.
@@ -352,8 +352,8 @@ d’étalonnage, de logo ni de Flash n’a été exécutée sur la radio physiqu
 | Apps Labs | Catalogue de six apps, liste, exportation, installation, déplacement vers un emplacement vide, suppression individuelle/globale et vérification natives | Catalogue étendu |
 | Étalonnage | Backup/restore natif, confirmation et relecture | Restore officiel |
 | Flash externe | Backup/restore natif, secteur d’étalonnage protégé | Restore officiel |
-| Firmware principal | DFU natif BIN v6 ou paquet v7 FWAT/FWA1 | Ne synchronise pas Main externe |
-| Assets v7 | Natifs, slot actif uniquement avec Build ID, sauvegarde et validation firmware | Pas de slots inactifs ni de relecture physique |
+| Firmware principal | DFU natif BIN v6 ou paquet v7/v8 FWAT/FWA1 | Ne synchronise pas Main externe |
+| Assets v7/v8 | Natifs, slot actif uniquement avec Build ID, sauvegarde et validation firmware | Pas de slots inactifs ni de relecture physique |
 | Logo | Téléchargement/installation natifs BIN ou PNG 128 x 64 | Éditeur officiel |
 | Restauration usine stock et DFU | Assistant natif, deux étapes et hashs/modèles fixés | Récupération officielle |
 
@@ -744,7 +744,7 @@ le même protocole ni que le port puisse servir à la programmation sur toutes l
 | Stock | Non sélectionné comme F4HWN | Image du fabricant | Non installé dans les slots par cet inspecteur |
 | Karina V1 | Documentation du paquet | RAW et packed V1 | Bloqué pour incompatibilité PY32 |
 | Karina V3/K1 de Dim0s | ZIP inspecté séparément, avec vecteurs PY32 | RAW et packed par matériel | Non activé : multiboot Armel et sources non vérifiés |
-| Bricohams V3 | Constructeur local v6.1.0 | Fusion et Labs générés | Préparation dans les slots, mêmes barrières, expérimental |
+| Bricohams V3 | Constructeur local v6.3.0 | Fusion et Labs générés | Préparation dans les slots, mêmes barrières, expérimental |
 
 Les anciens noms Bandscope, Broadcast, Basic, RescueOps ou Game présents dans
 les anciens documents ne correspondent pas un à un aux presets v6.
@@ -800,7 +800,7 @@ ce tableau n’invente pas de différences fonctionnelles non vérifiées entre 
 | Labs | Apps overlay, diagnostic et lecture/écriture externe lorsqu’elle est activée | Expérimental ; ABI/API et commandes évoluent |
 | Max | Profil présent dans le catalogue d’options v6.3.0 | Ne pas présumer de l’existence d’un binaire release ni de sa capacité après tout changement |
 | Custom | Profil réduit configurable | Multiboot non garanti ; le builder local ne l’accepte pas ici |
-| Bricohams | Identité d’édition propre reposant sur les profils v6.1.0 fixés | Ni Karina ni firmware officiel signé |
+| Bricohams | Identité d’édition propre reposant sur les profils v6.3.0 fixés | Ni Karina ni firmware officiel signé |
 
 Les valeurs ON/OFF exactes sont plus fiables que le nom commercial du profil.
 Par exemple, Labs nécessite les options précises de Flash physique pour la
@@ -1031,3 +1031,10 @@ Pour un firmware stock, UVMOD ou OneOfEleven, consulter le projet et le matérie
 exacts : aucune équivalence des menus/EEPROM n’est garantie avec ce guide.
 Pour les liens ajoutés par l’utilisateur, voir [Egzumer V1](AYUDA-EGZUMER.md) et
 [pack Dim0s avec Karina V3/K1](AYUDA-PACK-DIM0S.md).
+
+## Paquets Bricohams v7 et v8 (bêta)
+
+Le dossier [`firmware/quansheng-v7-v8/`](../../../firmware/quansheng-v7-v8/README.md) contient neuf paquets signés : Fusion et Service v7.0.0,
+Fusion v8.0.0 et les variantes ARDF, satellites et spectre. Leur compilation est reproductible et ce site les reconnaît, mais
+**aucun n'a été démarré sur une radio**. Pour l'usage normal, la v6.3.0 reste la référence. En v8 les applications n'ont plus de
+position fixe : le site ne les gère donc pas et l'indique.

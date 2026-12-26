@@ -6,6 +6,7 @@ const { acceptKey, acceptUpgrade } = require("../remote-ws.cjs");
 const audio = require("../remote-audio.cjs");
 const station = require("../remote-station.cjs");
 const { connectWs } = require("./ws-client.cjs");
+const { scaled } = require("./helpers/time-scale.cjs");
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -252,12 +253,119 @@ test("ffmpeg arguments: device input per platform, opus voip 24k 20 ms, single p
   assert.equal(win.filter(arg => arg === "-i").length, 1);
   assert.deepEqual(audio.playbackArgs("hw:2", "linux").slice(-3), ["-f", "alsa", "hw:2"]);
   assert.ok(audio.playbackArgs("x", "win32").join(" ").endsWith("-f s16le pipe:1"));
+  assert.ok(!audio.playbackArgs("x", "win32").includes("nobuffer"));
   assert.equal(audio.parseRmsLine("[Parsed_ametadata_2 @ 0x1] lavfi.astats.Overall.RMS_level=-42.37"), -42.4);
   assert.equal(audio.parseRmsLine("lavfi.astats.Overall.RMS_level=-inf"), -120);
   assert.equal(audio.parseRmsLine("frame=1 size=0"), null);
 });
 
 // ---- Service ----
+const { EventEmitter: UsrpEmitter } = require("node:events");
+
+function usrpFrame(fill = 7, { length = 352, magic = "USRP" } = {}) {
+  const frame = Buffer.alloc(length, fill);
+  frame.write(magic, 0, "latin1");
+  return frame;
+}
+
+function usrpHarness(input = "usrp:13.32.206.151:32001:12.32.206.151") {
+  const writes = [];
+  const logs = [];
+  const sockets = [];
+  const children = [];
+  const spawn = (cmd, args, options) => {
+    const child = new UsrpEmitter();
+    child.args = args;
+    child.options = options;
+    child.stdout = new UsrpEmitter();
+    child.stderr = new UsrpEmitter();
+    child.stdin = { writable: true, write: chunk => { writes.push(Buffer.from(chunk)); return true; }, on() {}, end() {} };
+    child.kill = () => { child.killed = true; };
+    children.push(child);
+    return child;
+  };
+  const createSocket = type => {
+    const socket = new UsrpEmitter();
+    socket.type = type;
+    socket.sends = 0;
+    socket.closed = false;
+    socket.bind = (port, address) => { socket.bound = { port, address }; };
+    socket.send = () => { socket.sends += 1; };
+    socket.close = () => { socket.closed = true; };
+    sockets.push(socket);
+    return socket;
+  };
+  const capture = audio.createCapture({
+    input, platform: "linux", spawn, ffmpegPath: "ffmpeg", log: line => logs.push(line), createSocket,
+    onPacket() {}, onLevel() {}, backoffMinMs: 10, backoffMaxMs: 10
+  });
+  return { capture, writes, logs, sockets, children };
+}
+
+test("USRP input grammar and frame validation", () => {
+  assert.deepEqual(audio.parseUsrpInput("usrp:13.32.206.151:32001:12.32.206.151"), { bind: "13.32.206.151", port: 32001, radio: "12.32.206.151" });
+  for (const bad of ["usrp:13.32.206.151:32001", "usrp:13.32.206.999:32001:12.32.206.151", "usrp:13.32.206.151:80:12.32.206.151",
+    "usrp:13.32.206.151:70000:12.32.206.151", "usrp:13.32.206.151:32001:radio", "udp:13.32.206.151:32001:12.32.206.151", "Mic (USB)"]) {
+    assert.equal(audio.parseUsrpInput(bad), null, bad);
+  }
+  const frame = usrpFrame(0);
+  for (let i = 0; i < 320; i += 1) frame[32 + i] = i & 0xff;
+  assert.deepEqual(audio.usrpFramePcm(frame), frame.subarray(32));
+  assert.equal(audio.usrpFramePcm(frame).length, 320);
+  assert.equal(audio.usrpFramePcm(usrpFrame(0, { length: 300 })), null);
+  assert.equal(audio.usrpFramePcm(usrpFrame(0, { magic: "XSRP" })), null);
+});
+
+test("USRP capture arguments read raw s16le from stdin and keep the outputs", () => {
+  const args = audio.captureArgs("usrp:13.32.206.151:32001:12.32.206.151", "win32", { pcm: true });
+  const text = args.join(" ");
+  assert.ok(text.includes("-f s16le -ar 8000 -ac 1 -i pipe:0"));
+  assert.ok(!text.includes("dshow") && !text.includes("alsa") && !text.includes("avfoundation"));
+  assert.equal(args.filter(arg => arg === "-i").length, 1);
+  for (const part of ["-c:a libopus", "-f ogg pipe:1", "astats", "-f s16le pipe:3"]) assert.ok(text.includes(part), part);
+});
+
+test("USRP capture writes only valid frames from the radio, feeds silence, never sends", async () => {
+  const { capture, writes, sockets, children } = usrpHarness();
+  capture.start();
+  assert.equal(sockets.length, 1);
+  assert.equal(sockets[0].type, "udp4");
+  assert.deepEqual(sockets[0].bound, { port: 32001, address: "13.32.206.151" });
+  assert.equal(children[0].options.stdio[0], "pipe");
+  const radio = { address: "12.32.206.151", port: 34001 };
+  const good = usrpFrame(9);
+  sockets[0].emit("message", good, radio);
+  assert.deepEqual(writes.at(-1), good.subarray(32));
+  const before = writes.length;
+  sockets[0].emit("message", usrpFrame(9), { address: "12.32.206.152", port: 34001 });
+  sockets[0].emit("message", usrpFrame(9, { length: 300 }), radio);
+  sockets[0].emit("message", usrpFrame(9, { magic: "XSRP" }), radio);
+  assert.equal(writes.length, before);
+  assert.equal(capture.usrpDropped, 3);
+  // Silence between transmissions keeps the Opus stream alive: wait for the blocks to appear instead of a fixed sleep.
+  const silenceOf = () => writes.slice(before).filter(chunk => chunk.length === 320 && chunk.every(byte => byte === 0));
+  const deadline = Date.now() + scaled(15_000);
+  while (silenceOf().length < 4 && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 20));
+  const silence = silenceOf();
+  assert.ok(silence.length >= 4, `silence blocks: ${silence.length}`);
+  capture.stop();
+  assert.equal(sockets[0].closed, true);
+  assert.equal(sockets[0].sends, 0);
+});
+
+test("USRP bind failure is logged once and retried without throwing", async () => {
+  const { capture, logs, sockets } = usrpHarness();
+  capture.start();
+  sockets[0].emit("error", Object.assign(new Error("bind EADDRNOTAVAIL"), { code: "EADDRNOTAVAIL" }));
+  sockets[0].emit("error", Object.assign(new Error("bind EADDRNOTAVAIL"), { code: "EADDRNOTAVAIL" }));
+  assert.equal(logs.filter(line => /EADDRNOTAVAIL/.test(line)).length, 1);
+  assert.equal(sockets[0].closed, true);
+  await new Promise(resolve => setTimeout(resolve, 80));
+  assert.equal(sockets.length, 2);
+  capture.stop();
+  assert.ok(sockets.every(socket => socket.sends === 0));
+});
+
 test("service starts capture on the first subscriber, stops it 10 s (here 40 ms) after the last, and honours TX stop delay", async () => {
   const events = [];
   let handlers;
@@ -292,6 +400,43 @@ test("service starts capture on the first subscriber, stops it 10 s (here 40 ms)
   service.close();
 });
 
+test("Windows TX plays through a player that was started before the transmission", () => {
+  const children = [];
+  const spawn = command => {
+    const child = new UsrpEmitter();
+    child.command = command;
+    child.stdin = Object.assign(new UsrpEmitter(), { writable: true, write() {}, end() {} });
+    child.stdout = Object.assign(new UsrpEmitter(), { pipe: target => { child.pipedTo = target; } });
+    child.kill = () => { child.killed = true; };
+    children.push(child);
+    return child;
+  };
+  const players = () => children.filter(child => child.command === "powershell.exe");
+  const service = audio.createAudio({ output: "Spk", platform: "win32", spawn, ffmpegPath: "ffmpeg" });
+  assert.equal(children.length, 0);
+  service.txWarm();
+  service.txWarm();
+  assert.equal(players().length, 1, "one spare, not one per call");
+  const [first] = players();
+  service.txBegin();
+  service.txPcm(Buffer.alloc(4));
+  assert.equal(players().length, 1, "the key-down starts no player");
+  assert.equal(children.find(child => child.command === "ffmpeg").pipedTo, first.stdin);
+  // The next transmission never reuses a player that may still hold audio of this one.
+  service.txBegin();
+  assert.equal(first.killed, true);
+  assert.equal(players().length, 2);
+  // A spare that died is replaced.
+  players()[1].emit("close", 2);
+  service.txWarm();
+  assert.equal(players().length, 3);
+  service.close();
+  assert.equal(players()[2].killed, true);
+  const linux = audio.createAudio({ output: "hw:1", platform: "linux", spawn });
+  linux.txWarm();
+  assert.equal(players().length, 3);
+});
+
 test("service without devices is disabled; macOS has no TX", () => {
   const none = audio.createAudio({ input: "", output: "", platform: "linux" });
   assert.equal(none.rx, false);
@@ -314,4 +459,31 @@ test("station config validates audio devices", () => {
     assert.throws(() => station.validateConfig({ ...base, audio: { input: bad } }, catalog), /audio|dispositivo/i);
   }
   assert.throws(() => station.validateConfig({ ...base, audio: { other: "x" } }, catalog), /no admitido/);
+});
+
+test("a capture that hangs without data (sound card gone) is restarted, and one that delivers is left alone", async () => {
+  const { EventEmitter } = require("node:events");
+  const children = [];
+  const spawn = () => {
+    const child = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter(), killed: false });
+    child.kill = () => { child.killed = true; setImmediate(() => child.emit("close", null)); };
+    children.push(child);
+    return child;
+  };
+  const lines = [];
+  const capture = audio.createCapture({
+    input: "Radio", platform: "win32", spawn, ffmpegPath: "ffmpeg", log: line => lines.push(line),
+    onPacket() {}, onLevel() {}, backoffMinMs: 10, backoffMaxMs: 10, stallMs: 300
+  });
+  capture.start();
+  for (let i = 0; i < 12; i += 1) { await sleep(50); children[0].stdout.emit("data", Buffer.from("x")); }
+  assert.equal(children.length, 1, "600 ms with data: still the first one");
+  const end = Date.now() + 5000;
+  while (children.length < 2 && Date.now() < end) await sleep(20);
+  assert.equal(children[0].killed, true);
+  assert.equal(children.length, 2);
+  assert.ok(lines.some(line => /Sin audio de RX/.test(line)));
+  capture.stop();
+  await sleep(400);
+  assert.equal(children.length, 2, "stopped: not started again");
 });

@@ -27,16 +27,18 @@
     <string name="remote_stations">Stationen</string>
     <string name="remote_station_direct">Direkt · %1$s:%2$d</string>
     <string name="remote_station_relay">Relais · %1$s · %2$s</string>
-    <string name="remote_station_v2">v2-Station, nur Empfang · %1$s</string>
+    <string name="remote_station_v2">v2-Station · %1$s</string>
     <string name="remote_station_v2_pending">v2-Station · %1$s · wartet auf Freigabe</string>
     <string name="remote_station_remove">Entfernen</string>
     <string name="remote_station_remove_named">%1$s entfernen</string>
+    <string name="remote_station_rename">Umbenennen</string>
+    <string name="remote_station_rename_named">%1$s umbenennen</string>
     <string name="remote_station_address">Adresse ändern</string>
     <string name="remote_station_address_named">Adresse von %1$s ändern</string>
     <string name="remote_address_hint">Private IP oder .local-Name und Port</string>
     <string name="remote_address_save">Speichern</string>
     <string name="remote_address_invalid">Ungültige Adresse: Verwende eine private IP oder einen .local-Namen und einen Port.</string>
-    <string name="remote_detected_v2">Erkannter Modus: v2-Station, nur Empfang (lokales Netz)\nZiel: %1$s:%2$d</string>
+    <string name="remote_detected_v2">Erkannter Modus: v2-Station (lokales Netz oder Relais)\nZiel: %1$s:%2$d</string>
     <string name="remote_enrol">Station beitreten</string>
     <string name="remote_enrol_working">Verbindung zum Agenten…</string>
     <string name="remote_enrol_number">Prüfnummer: %1$s\nPrüfe, dass der Agent dieselbe Nummer zeigt, und gib sie dort frei. Tippe dann auf „Freigabe prüfen“.</string>
@@ -52,4 +54,16 @@
     <string name="remote_session_failed">Keine Sitzung mit dem Agenten möglich. Neuer Versuch in einigen Sekunden.</string>
     <string name="remote_switch_refused">Die vorherige Station hat die Freigabe des Funkgeräts nicht bestätigt. Versuche es in einigen Sekunden erneut.</string>
     <string name="remote_enrol_pending_exists">Für diese Station läuft bereits eine Anmeldung. Brich sie in der Liste ab, bevor du eine andere Einladung verwendest.</string>
+    <string name="remote_scan">QR scannen</string>
+    <string name="remote_scan_help">Auf den Einladungs-QR richten, den der Agent zeigt. Es wird kein Bild gespeichert.</string>
+    <string name="remote_scan_denied">Keine Kameraberechtigung. Der Link kann im vorherigen Bildschirm eingefügt werden.</string>
+    <string name="remote_scan_other">Dieser QR ist keine RadiCodex-Einladung.</string>
+    <string name="remote_scan_failed">Die Kamera konnte nicht verwendet werden. Der Link kann im vorherigen Bildschirm eingefügt werden.</string>
+    <string name="remote_channel_status">Fernstation geöffnet</string>
+    <string name="remote_channel_lost">Warnungen bei Verbindungsverlust</string>
+    <string name="remote_notice_opening">Fernstation wird geöffnet</string>
+    <string name="remote_notice_connected">Fernstation wird gehört</string>
+    <string name="remote_notice_lost">Verbindung zur Station verloren</string>
+    <string name="remote_notice_lost_detail">Die PTT ist losgelassen. Der Empfang kehrt mit dem Netz von selbst zurück; zum Senden erneut drücken.</string>
+    <string name="remote_disconnect_now">Trennen</string>
 </resources>

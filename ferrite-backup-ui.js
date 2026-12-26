@@ -65,7 +65,7 @@
     // Without a UID (bootloader, failed sys) no record is ever matched automatically; reinstall gets the last one only to show it.
     const expectFor = uid => { const all = loadAll(); return uid && all.byUid ? all.byUid[uid] || null : null; };
     let busy = false;
-    const buttons = ["fx-bk-data", "fx-bk-full", "fx-bk-reader-only", "fx-bk-reinstall"];
+    const buttons = ["fx-bk-identify", "fx-bk-data", "fx-bk-full", "fx-bk-reader-only", "fx-bk-reinstall"];
     async function run(label, fn) {
       if (busy) return;
       busy = true; buttons.forEach(id => { $(id).disabled = true; });
@@ -104,6 +104,15 @@
     }
     const describe = r => `Copia completa ${r.manifest.spi.bytes / 1048576} MB de la radio ${r.uid}: SHA-256 ${r.manifest.spi.sha256.slice(0, 16)}..., CRC ${r.radioCrc} (radio) = lectura${r.rereadCrc ? " = relectura" : ""}, calibracion CRC ${r.calibrationCrc32}.` + (r.warnings.length ? " Aviso: " + r.warnings.join(" ") : "");
 
+    const Id = R.Rt950FirmwareId;
+    if (Id && $("fx-bk-declared")) for (const f of Id.FAMILIES) {
+      const o = doc.createElement("option"); o.value = f.id; o.textContent = `${f.name} ${f.version}`; $("fx-bk-declared").append(o);
+    }
+    if (Id && $("fx-bk-identify")) $("fx-bk-identify").addEventListener("click", () => run("Identificando el firmware", async w => {
+      const id = await Id.identify(w, { declared: $("fx-bk-declared").value || null, onStep: s => set("Sonda: " + s) });
+      $("fx-bk-identity").textContent = Id.describe(id, Id.operationsFor(id, { platform: "web" }));
+      set(`Firmware: ${id.name}${id.version ? " " + id.version : ""} (${id.confidence}).`);
+    }));
     $("fx-bk-data").addEventListener("click", () => run("Copia de datos por el cable", async w => {
       const s = new B.LinkSession(w); await s.claim();
       const r = await B.linkDataBackup(s, { onProgress: bar });

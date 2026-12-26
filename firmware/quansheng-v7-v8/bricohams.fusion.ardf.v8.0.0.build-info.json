@@ -1,0 +1,258 @@
+{
+  "format": "bricohams-firmware-build",
+  "version": 1,
+  "firmware": "bricohams.fusion.ardf.v8.0.0.bin",
+  "preset": "Fusion",
+  "edition": "Bricohams",
+  "hardware": [
+    "UV-K5 V3",
+    "UV-K1"
+  ],
+  "upstream": {
+    "repository": "https://github.com/armel/uv-k1-k5v3-firmware-custom",
+    "commit": "11dae87efcb748a23c468ea14e0f73c09c5c9395",
+    "tag": "v8.0.0"
+  },
+  "target": "v8",
+  "package": {
+    "format": "FWAT/FWA1",
+    "packageBytes": 110186,
+    "assetBytes": 9310,
+    "buildId": "424ff62fde3682ebb4c6d64f90cba123"
+  },
+  "hardwareBootTested": false,
+  "options": [
+    "ENABLE_FEAT_F4HWN_FOXHUNT=ON",
+    "ENABLE_FEAT_F4HWN_OVERLAY_APPS=OFF",
+    "ENABLE_FEAT_F4HWN_OVERLAY_BEAM=OFF",
+    "ENABLE_FEAT_F4HWN_OVERLAY_INFO=OFF",
+    "ENABLE_VOX=OFF"
+  ],
+  "effectiveOptions": {
+    "DEV": false,
+    "ENABLE_LTO": true,
+    "ENABLE_NO_HEAP": true,
+    "ENABLE_FMRADIO": true,
+    "ENABLE_UART": true,
+    "ENABLE_USB": true,
+    "ENABLE_AIRCOPY": false,
+    "ENABLE_AIRCOPY_UART": false,
+    "ENABLE_AIRCOPY_FLASH": false,
+    "ENABLE_NOAA": false,
+    "ENABLE_VOICE": false,
+    "ENABLE_VOX": false,
+    "ENABLE_TX1750": true,
+    "ENABLE_PWRON_PASSWORD": false,
+    "ENABLE_DTMF_CALLING": false,
+    "ENABLE_FLASHLIGHT": true,
+    "ENABLE_SPECTRUM": false,
+    "ENABLE_BIG_FREQ": true,
+    "ENABLE_SMALL_BOLD": true,
+    "ENABLE_CUSTOM_MENU_LAYOUT": true,
+    "ENABLE_KEEP_MEM_NAME": true,
+    "ENABLE_WIDE_RX": true,
+    "ENABLE_F_CAL_MENU": false,
+    "ENABLE_CTCSS_TAIL_PHASE_SHIFT": false,
+    "ENABLE_BOOT_BEEPS": false,
+    "ENABLE_SHOW_CHARGE_LEVEL": false,
+    "ENABLE_REVERSE_BAT_SYMBOL": false,
+    "ENABLE_NO_CODE_SCAN_TIMEOUT": false,
+    "ENABLE_SQUELCH_MORE_SENSITIVE": true,
+    "ENABLE_FASTER_CHANNEL_SCAN": true,
+    "ENABLE_RSSI_BAR": true,
+    "ENABLE_AUDIO_BAR": true,
+    "ENABLE_COPY_CHAN_TO_VFO": true,
+    "ENABLE_REDUCE_LOW_MID_TX_POWER": false,
+    "ENABLE_BYP_RAW_DEMODULATORS": false,
+    "ENABLE_SCAN_RANGES": true,
+    "ENABLE_EXTRA_UART_CMD": false,
+    "ENABLE_FEAT_F4HWN": true,
+    "ENABLE_FEAT_F4HWN_FULL_WATCH": true,
+    "ENABLE_FEAT_F4HWN_GAME": false,
+    "ENABLE_FEAT_F4HWN_K5VIEWER": true,
+    "ENABLE_FEAT_F4HWN_SPECTRUM": true,
+    "ENABLE_FEAT_F4HWN_RX_TX_TIMER": true,
+    "ENABLE_FEAT_F4HWN_CHARGING_C": false,
+    "ENABLE_FEAT_F4HWN_SLEEP": true,
+    "ENABLE_FEAT_F4HWN_RESUME_STATE": true,
+    "ENABLE_FEAT_F4HWN_NARROWER": true,
+    "ENABLE_FEAT_F4HWN_INV": true,
+    "ENABLE_FEAT_F4HWN_CTR": true,
+    "ENABLE_FEAT_F4HWN_RESCUE_OPS": true,
+    "ENABLE_FEAT_F4HWN_VOL": true,
+    "ENABLE_FEAT_F4HWN_AUDIO": true,
+    "ENABLE_FEAT_F4HWN_AUDIO_SCOPE": true,
+    "ENABLE_FEAT_F4HWN_RESET_VFO": true,
+    "ENABLE_FEAT_F4HWN_PMR": true,
+    "ENABLE_FEAT_F4HWN_GMRS_FRS_MURS": true,
+    "ENABLE_FEAT_F4HWN_CA": true,
+    "ENABLE_FEAT_F4HWN_DEBUG": false,
+    "ENABLE_FEAT_F4HWN_QRCODE": true,
+    "ENABLE_FEAT_F4HWN_MEM": true,
+    "ENABLE_FEAT_F4HWN_SCAN_PROGRESS": true,
+    "ENABLE_FEAT_F4HWN_SCAN_FASTER": true,
+    "ENABLE_FEAT_F4HWN_SCAN_RSSI": true,
+    "ENABLE_FEAT_F4HWN_SCAN_SUBAUDIBLE": true,
+    "ENABLE_FEAT_F4HWN_BEAM": false,
+    "ENABLE_FEAT_F4HWN_FOXHUNT": true,
+    "ENABLE_FEAT_F4HWN_BEACON": false,
+    "ENABLE_FEAT_F4HWN_APRS": true,
+    "ENABLE_FEAT_F4HWN_ACTION_PICKER": true,
+    "ENABLE_FEAT_F4HWN_RXTX_LOG": true,
+    "ENABLE_FEAT_F4HWN_RXTX_LOG_K5VIEWER": true,
+    "ENABLE_FEAT_F4HWN_LOGO": true,
+    "ENABLE_FEAT_F4HWN_LOGO_SAV": true,
+    "ENABLE_FEAT_F4HWN_MENU_CAT": true,
+    "ENABLE_FEAT_F4HWN_MULTIBOOT": true,
+    "ENABLE_FEAT_F4HWN_MULTIBOOT_HOT_CFG": true,
+    "ENABLE_FEAT_F4HWN_CPY_CFG": false,
+    "ENABLE_FEAT_F4HWN_MULTIBOOT_OVERLAY": true,
+    "ENABLE_FEAT_F4HWN_OVERLAY_APPS": false,
+    "ENABLE_FEAT_F4HWN_FW_ASSETS": true,
+    "ENABLE_FEAT_F4HWN_SET_FNT": true,
+    "ENABLE_AGC_SHOW_DATA": false,
+    "ENABLE_UART_RW_BK_REGS": false,
+    "ENABLE_SWD": true,
+    "ENABLE_FEAT_F4HWN_OVERLAY_BEAM": false,
+    "ENABLE_FEAT_F4HWN_OVERLAY_INFO": false,
+    "ENABLE_FEAT_F4HWN_EXT_FLASH_RW": true
+  },
+  "sourceDateEpoch": 1797974914,
+  "toolchain": {
+    "compiler": "arm-none-eabi-gcc (Arm GNU Toolchain 13.3.Rel1 (Build arm-13.24)) 13.3.1 20240614\nCopyright (C) 2023 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
+    "cmake": "cmake version 4.3.4\n\nCMake suite maintained and supported by Kitware (kitware.com/cmake).",
+    "ninja": "1.13.2"
+  },
+  "imageBytes": 100860,
+  "memory": {
+    "ramUsedBytes": 14056,
+    "ramCapacityBytes": 16384,
+    "ramFreeBytes": 2328,
+    "imageBytes": 100860,
+    "slotCapacityBytes": 120832,
+    "slotFreeBytes": 19972
+  },
+  "sourceChangesIncluded": false,
+  "hardwareTested": false,
+  "derivedFromKarina": false,
+  "modules": [
+    "ardf"
+  ],
+  "moduleSources": [
+    {
+      "file": "App/bricohams/ardf.c",
+      "sha256": "57fdab32a59b61f7b88f5b4be81b971216d97903e6a517eec4b377b090cc2072"
+    },
+    {
+      "file": "App/bricohams/ardf.h",
+      "sha256": "424b2cd30435db8d1440c62aa527407434bc4f2f96d5e70014e86c83e75ad65d"
+    },
+    {
+      "file": "App/bricohams/ardf_foxhunt.inc",
+      "sha256": "b9901c92f18d61ec96ba6e9a2d3c290f42b7943c2d65fdfc9e92f0c0adb9a07a"
+    },
+    {
+      "file": "App/CMakeLists.txt",
+      "sha256": "5ae8841ed6989b5485916c70e991efe64e66f4bf632a96e23c4ca49e546b8cde"
+    },
+    {
+      "file": "App/scheduler.c",
+      "sha256": "80f8796d20fb8e574cf80e31a1837fd9f26a98e09e8e25c2ce25145977f03047"
+    },
+    {
+      "file": "App/scheduler.h",
+      "sha256": "1f739c569c8fde86efe4c591bb10c9f2e7427cc25bc9f53f090f23e30a849f20"
+    },
+    {
+      "file": "App/app/foxhunt.c",
+      "sha256": "ab66e8304715525a57c0cfe71694ba187f21d3902e77d41e54e758b915856abb"
+    },
+    {
+      "file": "App/app/uart.c",
+      "sha256": "b3b68a22c21abf5862fc733bcfb5814fecae13184435d77c9252b91a1412f0ef"
+    }
+  ],
+  "brandingSources": [
+    {
+      "file": "App/ui/welcome.c",
+      "sha256": "d321c6909c1b09b7fd507ab0e88a7a9f004c71ec1324685c2b70f8ea9ed7546c"
+    },
+    {
+      "file": "App/bricohams/bootlogo.h",
+      "sha256": "162e185cc924680a68ba4e83e6b0fb46a863d0996a1501ff68b1008132fbba01"
+    }
+  ],
+  "backupReadIntegration": {
+    "version": 1,
+    "physicalRead": true,
+    "crc": true,
+    "persistentWritesAdded": false,
+    "sources": [
+      {
+        "file": "App/app/uart.c",
+        "sha256": "b3b68a22c21abf5862fc733bcfb5814fecae13184435d77c9252b91a1412f0ef"
+      },
+      {
+        "file": "App/driver/py25q16.h",
+        "sha256": "7be145fefac640f91f1b2566759f5f70ffdfbb73537ee970534a852f3219bcb1"
+      },
+      {
+        "file": "App/driver/mb_flash.h",
+        "sha256": "ac6fe9c6d4c5ba2274b19bc73f7732e088d81d3974145f133d116cb27b8d8a4e"
+      },
+      {
+        "file": "App/driver/mb_flash.c",
+        "sha256": "ad9541fde90f9400e829651d98e30476b483eec562f907843f4cf0dc1fc13d81"
+      }
+    ]
+  },
+  "fastRetuneIntegration": {
+    "version": 1,
+    "audioPathKeptOnFrequencyStep": true,
+    "fullSetupOnBandModeOrTx": true,
+    "hardwareValidated": false,
+    "sources": [
+      {
+        "file": "App/radio.c",
+        "sha256": "6157603943dbe3fc3560c423b017baf2db874fa647961ad9243781b206c6806c"
+      },
+      {
+        "file": "App/radio.h",
+        "sha256": "2fb2ccc787144bfa5260efc10197b4f5345e9cf906d33175198ba7a60faf4fc9"
+      },
+      {
+        "file": "App/app/main.c",
+        "sha256": "0a9658983edc3da446a1126ab1517d0a65894b660d58b51440ca1074353f08e0"
+      },
+      {
+        "file": "App/app/app.c",
+        "sha256": "afe0e7b82fd73333426806eede5e51d287313e1044924f922c571857a33cae6a"
+      }
+    ]
+  },
+  "amateurGuardIntegration": {
+    "version": 1,
+    "enabledByDefault": false,
+    "buildFlag": "ENABLE_BRICOHAMS_AMATEUR_BAND_ONLY",
+    "onlyDeniesTx": true,
+    "hardwareValidated": false,
+    "sources": [
+      {
+        "file": "App/frequencies.c",
+        "sha256": "fc9fbeb66f54e525f0e725ddec6dfd8188b9e56e4244deb895e155a0fe54a406"
+      }
+    ]
+  },
+  "integrationTestedOnHardware": false,
+  "ardfStatistics": {
+    "version": 1,
+    "command": 31520,
+    "reply": 31521,
+    "snapshotBytes": 140,
+    "manualObservationKey": "8",
+    "persistentWrites": false,
+    "hardwareValidated": false
+  },
+  "stability": "beta",
+  "validation": "Structural checks only; physical validation pending"
+}

@@ -154,12 +154,16 @@ test("las lecturas se reintentan tras respuestas perdidas y se descartan bytes b
 });
 
 test("un ?; es rechazo inmediato sin reintentos y la cola serializa las ordenes", async () => {
+  // A long timeout: a stalled event loop must not fire the 60 ms timer before the reply, which would be a timeout retry and not a retry of '?;'.
+  const timeoutMs = 5000;
   const port = fakePort(new FakeRig());
-  const link = new R.RigCatLink("ftx1", { api: fakeApi([port]), sessionOptions: fast });
+  const link = new R.RigCatLink("ftx1", { api: fakeApi([port]), sessionOptions: { ...fast, timeoutMs } });
   await link.connect(port);
   const session = link.session;
   const before = port.rig.received.length;
+  const started = Date.now();
   await assert.rejects(session.command("ZZ;", { answer: true, prefix: "ZZ" }), error => error.code === "RIG_REJECTED");
+  assert.ok(Date.now() - started < timeoutMs, "rejected by the '?;' reply, not by waiting for the timeout");
   assert.equal(port.rig.received.length - before, 1);
   port.rig.received.length = 0;
   const results = await Promise.all([session.setFrequency("A", 145500000), session.getFrequency("A"), session.getFrequency("A")]);

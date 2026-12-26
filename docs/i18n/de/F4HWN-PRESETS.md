@@ -98,11 +98,11 @@ Die Tabellen beschreiben Build-Entscheidungen, nicht den aktuellen Wert der Men√
 | `ENABLE_VOX` | ON | ON | ON | ON | ON | ON |
 | `ENABLE_WIDE_RX` | ON | ON | ON | ON | ON | ON |
 
-## Bricohams local v6.1.0
+## Bricohams local v6.3.0
 
-Festgelegter lokaler Commit: `f556a96e73c3e423a00cf473aeb37f827cac05a5`.
+Festgelegter lokaler Commit: `ca3a4271386049e7b459b215cef0ad0eea1a30ca`.
 Die folgende Tabelle ist eine Momentaufnahme der Original-Presets dieses Commits,
-gespeichert in bricohams-options-v6.1.0.json, nicht die Werte von v6.3.0.
+gespeichert in bricohams-options-v6.3.0.json.
 Die beiden ausgelieferten Fusion/Labs-Images setzen ENABLE_VOX gegen√ºber
 diesen Standardwerten auf OFF. Alle wirksamen Optionen stehen in build-info.json.
 FieldOps und Transfer sind vom Builder akzeptierte Profile, wurden aber

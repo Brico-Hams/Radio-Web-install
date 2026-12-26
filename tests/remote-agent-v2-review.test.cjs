@@ -74,9 +74,10 @@ test("P3 control/release: 200 frees control; 503 keeps it when RX is not confirm
 test("P3b control/release when readTxOff never answers gives 503", async t => {
   const env = await setup(t, {});
   assert.equal((await env.freq(env.a)).status, 200);
-  const hold = env.rig.hold(/^t$/);
+  // Confirmation needs two fresh reads, so every TX-state read is held (the radio never answers) during the request.
+  const holds = Array.from({ length: 40 }, () => env.rig.hold(/^t$/));
   const r = await env.call("POST", "/api/v2/control/release", { token: env.a.token });
-  hold.release();
+  for (const hold of holds) hold.release();
   assert.equal(r.status, 503);
 });
 

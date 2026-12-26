@@ -44,7 +44,7 @@
 <h2 id="adr-003-servidor-node-local-con-una-sola-dependencia">ADR-003 · Lokaler Node-Server mit einer einzigen Abhängigkeit</h2>
 <ul>
 <li><strong>Kontext:</strong> Firmwaredownloads und Anbieterdaten müssen CORS umgehen, Host-Positivlisten durchsetzen und Zugangsdaten verbergen.</li>
-<li><strong>Entscheidung:</strong> <code>server.cjs</code> mit Node-22-Standardmodulen (<code>http</code>, <code>fetch</code>, <code>crypto</code>) und festgeschriebenem <code>satellite.js</code> 6.0.1 als einziger Abhängigkeit.</li>
+<li><strong>Entscheidung:</strong> <code>server.cjs</code> mit Node-22-Standardmodulen (<code>http</code>, <code>fetch</code>, <code>crypto</code>) und festgeschriebenem <code>satellite.js</code> 6.0.1 als einziger Abhängigkeit von <code>server.cjs</code>. Das Panel der Remote-Station ergänzt <code>@node-saml/node-saml</code> 5.2.0, ebenfalls festgeschrieben: XML-Signaturen von Hand zu prüfen wäre ein Sicherheitsrisiko.</li>
 <li><strong>Alternativen:</strong> Express/Fastify (mehr Abhängigkeiten) oder öffentlicher Proxy (legt Daten und Zugangsdaten offen).</li>
 <li><strong>Folgen:</strong> Installation mit <code>npm ci --ignore-scripts</code> und geringeres Lieferkettenrisiko.</li>
 </ul>

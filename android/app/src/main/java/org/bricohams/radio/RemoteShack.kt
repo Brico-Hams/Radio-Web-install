@@ -186,6 +186,7 @@ object RemoteShack {
 object RemoteShackStore {
     private const val PREFERENCES = "remote-shack"
     private const val STATIONS = "remote-shack-v2"
+    private const val CONTROL = "remote-shack-control"
 
     /** Entries without a "mode" key are the original direct pairing and load unchanged. */
     fun load(context: Context): RemoteTarget? {
@@ -223,6 +224,18 @@ object RemoteShackStore {
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().clear().commit()
     }
 
+    fun controlHolder(context: Context): String? {
+        val id = context.getSharedPreferences(CONTROL, Context.MODE_PRIVATE).getString("agentId", null) ?: return null
+        return id.takeIf { RemoteAuthV2.AGENT_ID.matches(it) && agents(context).any { agent -> agent.agentId == it } }
+    }
+
+    /** The agent whose control this app holds, kept so a restart still releases it before another station opens. */
+    fun setControlHolder(context: Context, agentId: String?) {
+        val edit = context.getSharedPreferences(CONTROL, Context.MODE_PRIVATE).edit()
+        if (agentId == null) edit.remove("agentId") else edit.putString("agentId", agentId)
+        edit.commit()
+    }
+
     /** Every saved station: the original one first, then v2 stations in the order they were added. */
     fun all(context: Context): List<RemoteTarget> = listOfNotNull(load(context)) + agents(context)
 
@@ -255,6 +268,7 @@ object RemoteShackStore {
     private fun encode(order: Long, agent: RemoteAgentV2): String {
         val json = JSONObject().put("order", order).put("name", agent.name).put("host", agent.host).put("port", agent.port)
             .put("spki", agent.spki)
+        agent.relay?.let { json.put("relay", it) }
         agent.clientId?.let { json.put("clientId", it) }
         agent.enrolment?.let {
             json.put("inviteId", it.inviteId).put("clientNonce", it.clientNonce).put("serverNonce", it.serverNonce).put("number", it.number)
@@ -269,7 +283,7 @@ object RemoteShackStore {
             RemoteEnrolmentV2(invite, field("clientNonce") ?: "", field("serverNonce") ?: "", field("number") ?: "")
         }
         val agent = RemoteAgentV2(agentId, field("name") ?: "", field("host") ?: "", (json.opt("port") as? Int) ?: 0,
-            field("spki") ?: "", field("clientId"), enrolment)
+            field("spki") ?: "", field("clientId"), enrolment, field("relay"))
         val order = (json.opt("order") as? Number)?.toLong() ?: -1
         if (order >= 0 && RemoteAuthV2.valid(agent)) order to agent else null
     } catch (error: JSONException) { null }

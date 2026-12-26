@@ -248,7 +248,7 @@ class RemoteShackListTest {
             val minimum = (48 * context.resources.displayMetrics.density).toInt()
             val buttons = views(activity.window.decorView).filterIsInstance<android.widget.Button>()
             val direct = activity.getString(R.string.remote_station_direct, "192.168.1.30", 8443)
-            val v2 = activity.getString(R.string.remote_station_v2, agent.hostPort)
+            val v2 = activity.getString(R.string.remote_station_v2, agent.title)
             assertTrue(buttons.any { it.contentDescription == direct })
             assertTrue(buttons.any { it.contentDescription == v2 })
             assertTrue(buttons.any { it.contentDescription == activity.getString(R.string.remote_station_address_named, v2) })

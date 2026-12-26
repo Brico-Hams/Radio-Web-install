@@ -55,6 +55,8 @@
   "yaesu-ftdx9000": { "hamlibModel": 1030, "wired": true },
   "yaesu-ftx-1": { "hamlibModel": 1051, "wired": true },
   "elecraft-k3s": { "hamlibModel": 2043, "wired": true },
+  "elecraft-kx3": { "hamlibModel": 2045, "wired": true },
+  "elecraft-kx2": { "hamlibModel": 2044, "wired": true },
   "elecraft-k4": { "hamlibModel": 2047, "wired": true },
   "qrplabs-qmx": { "hamlibModel": 2057, "wired": true },
   "qrplabs-qcx-qdx": { "hamlibModel": 2052, "wired": true },
@@ -931,6 +933,70 @@
    "status": "STABLE",
    "level": {
     "get": ["STRENGTH", "RAWSTR", "SWR", "ALC", "RFPOWER_METER", "RFPOWER_METER_WATTS", "RFPOWER", "COMP", "AF", "RF", "PREAMP", "ATT", "AGC", "NR"],
+    "set": ["RFPOWER", "COMP", "AF", "RF", "PREAMP", "ATT", "AGC", "NR"]
+   },
+   "func": {
+    "get": ["NB", "LOCK", "RIT", "XIT"],
+    "set": ["NB", "LOCK", "RIT", "XIT"]
+   },
+   "vfoOps": ["TUNE", "UP", "DOWN"],
+   "handlers": {
+    "set_split_vfo": true,
+    "get_split_vfo": true,
+    "set_split_freq": false,
+    "get_split_freq": false,
+    "set_vfo": true,
+    "get_vfo": true,
+    "vfo_op": true,
+    "set_level": true,
+    "get_level": true,
+    "set_func": true,
+    "get_func": true,
+    "set_ptt": true,
+    "get_ptt": true
+   },
+   "cal": {}
+  },
+  "2044": {
+   "caps": "kx2_caps",
+   "file": "rigs/kenwood/k3.c",
+   "line": 854,
+   "modelName": "KX2",
+   "status": "STABLE",
+   "level": {
+    "get": ["STRENGTH", "RAWSTR", "SWR", "RFPOWER_METER", "RFPOWER_METER_WATTS", "RFPOWER", "COMP", "AF", "RF", "PREAMP", "ATT", "AGC", "NR"],
+    "set": ["RFPOWER", "COMP", "AF", "RF", "PREAMP", "ATT", "AGC", "NR"]
+   },
+   "func": {
+    "get": ["NB", "LOCK", "RIT", "XIT"],
+    "set": ["NB", "LOCK", "RIT", "XIT"]
+   },
+   "vfoOps": ["TUNE", "UP", "DOWN"],
+   "handlers": {
+    "set_split_vfo": true,
+    "get_split_vfo": true,
+    "set_split_freq": false,
+    "get_split_freq": false,
+    "set_vfo": true,
+    "get_vfo": true,
+    "vfo_op": true,
+    "set_level": true,
+    "get_level": true,
+    "set_func": true,
+    "get_func": true,
+    "set_ptt": true,
+    "get_ptt": true
+   },
+   "cal": {}
+  },
+  "2045": {
+   "caps": "kx3_caps",
+   "file": "rigs/kenwood/k3.c",
+   "line": 695,
+   "modelName": "KX3",
+   "status": "STABLE",
+   "level": {
+    "get": ["STRENGTH", "RAWSTR", "SWR", "RFPOWER_METER", "RFPOWER_METER_WATTS", "RFPOWER", "COMP", "AF", "RF", "PREAMP", "ATT", "AGC", "NR"],
     "set": ["RFPOWER", "COMP", "AF", "RF", "PREAMP", "ATT", "AGC", "NR"]
    },
    "func": {

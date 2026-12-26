@@ -10,14 +10,19 @@ const os = require("node:os");
 const path = require("node:path");
 const tls = require("node:tls");
 const { Transform } = require("node:stream");
+const { renameWithRetry } = require("./remote-files.cjs");
 
 const STATION_ID = /^[a-z0-9-]{3,32}$/;
+// A v2 station registers under its own agent id; clients ask for it by that id.
+const AGENT_STATION = /^agt_[0-9a-f]{16}$/;
+const isStationId = id => STATION_ID.test(String(id)) || AGENT_STATION.test(String(id));
 const SESSION_ID = /^[A-Za-z0-9_-]{16,64}$/;
 const UPGRADE = "radicodex-tunnel/1";
 const MAX_HEAD = 16 * 1024;
 const HEAD_TIMEOUT_MS = 30_000;
 const DATA_WAIT_MS = 5000;
 const MAX_SESSIONS = 32;
+const MAX_CONNECT_PER_IP = 16;
 const PING_MS = 20_000;
 const PONG_TIMEOUT_MS = 10_000;
 const AUTH_FAILS = 10;
@@ -47,12 +52,12 @@ function writeStations(file, stations) {
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
   const temp = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(temp, `${JSON.stringify({ version: 1, stations }, null, 2)}\n`, { mode: 0o600 });
-  fs.renameSync(temp, file);
+  renameWithRetry(fs, temp, file);
   try { fs.chmodSync(file, 0o600); } catch { /* not supported on every platform */ }
 }
 
 function addStation(file, id) {
-  if (!STATION_ID.test(String(id))) throw new Error("Identificador no valido: 3-32 caracteres [a-z0-9-].");
+  if (!isStationId(id)) throw new Error("Identificador no valido: 3-32 caracteres [a-z0-9-] o el agt_ de una estacion v2.");
   const stations = readStations(file);
   if (Object.hasOwn(stations, id)) throw new Error(`La estacion ${id} ya existe.`);
   const secret = crypto.randomBytes(32).toString("base64url");
@@ -128,6 +133,8 @@ function createRelay(options = {}) {
   const dataWaitMs = options.dataWaitMs ?? DATA_WAIT_MS;
   const headTimeoutMs = options.headTimeoutMs ?? HEAD_TIMEOUT_MS;
   const maxSessions = options.maxSessions ?? MAX_SESSIONS;
+  const maxPerIp = options.maxConnectionsPerIp ?? MAX_CONNECT_PER_IP;
+  const ipSessions = new Map();
   const limiter = new AuthLimiter(now);
   const controls = new Map();
   const sessionCounts = new Map();
@@ -301,7 +308,9 @@ function createRelay(options = {}) {
     clearTimeout(session.timer);
     pending.delete(sessionId);
     socket.write(`HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: ${UPGRADE}\r\n\r\n`);
-    socket.write(session.payload);
+    // A raw session carries the client's own TLS: the relay answers the client and then only moves opaque bytes.
+    if (session.raw) session.client.write(`HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: ${UPGRADE}\r\n\r\n`);
+    else socket.write(session.payload);
     pipeSockets(session.client, socket, session.forward);
   }
 
@@ -322,14 +331,31 @@ function createRelay(options = {}) {
   }
 
   function handleClient(socket, parsed, id, rest, extra) {
+    const built = buildPayload(parsed, id, clientInfo(socket, parsed), rest, extra);
+    openSession(socket, id, { payload: built.payload, forward: built.forward });
+  }
+
+  // The client speaks TLS to the station inside this tunnel (pinned key end to end): the relay never reads it.
+  function handleConnect(socket, parsed, id) {
+    const upgrade = headerOf(parsed, "upgrade").toLowerCase() === UPGRADE
+      && /(^|,)\s*upgrade\s*(,|$)/i.test(headerOf(parsed, "connection"));
+    if (parsed.method !== "GET" || !upgrade) { reply(socket, 426, "Upgrade Required", "Se requiere Upgrade.", { Upgrade: UPGRADE, "Content-Type": "text/plain; charset=utf-8" }); return; }
+    const { ip } = clientInfo(socket, parsed);
+    const open = ipSessions.get(ip) || 0;
+    if (open >= maxPerIp) { reply(socket, 429, "Too Many Requests", "Demasiadas conexiones.", { "Retry-After": "5", "Content-Type": "text/plain; charset=utf-8" }); return; }
+    ipSessions.set(ip, open + 1);
+    socket.once("close", () => { const left = (ipSessions.get(ip) || 1) - 1; if (left > 0) ipSessions.set(ip, left); else ipSessions.delete(ip); });
+    openSession(socket, id, { raw: true });
+  }
+
+  function openSession(socket, id, { payload = null, forward = null, raw = false }) {
     const control = controls.get(id);
     if (!control) { reply(socket, 503, "Service Unavailable", page("Estaci\u00f3n desconectada", "La estaci\u00f3n no est\u00e1 conectada al rel\u00e9 en este momento."), { "Retry-After": "10" }); return; }
     const count = sessionCounts.get(id) || 0;
     if (count >= maxSessions) { reply(socket, 503, "Service Unavailable", page("Estaci\u00f3n ocupada", "Demasiadas sesiones abiertas."), { "Retry-After": "5" }); return; }
     sessionCounts.set(id, count + 1);
     const sessionId = crypto.randomBytes(18).toString("base64url");
-    const built = buildPayload(parsed, id, clientInfo(socket, parsed), rest, extra);
-    const session = { id, client: socket, payload: built.payload, forward: built.forward, timer: null };
+    const session = { id, client: socket, payload, forward, raw, timer: null };
     let released = false;
     const release = () => {
       if (released) return;
@@ -355,8 +381,10 @@ function createRelay(options = {}) {
     const queryAt = parsed.target.indexOf("?");
     const pathname = queryAt < 0 ? parsed.target : parsed.target.slice(0, queryAt);
     if (pathname === "/healthz") { reply(socket, 200, "OK", "ok", { "Content-Type": "text/plain; charset=utf-8" }); return; }
-    let match = /^\/tunnel\/([a-z0-9-]{3,32})(?:\/data\/([A-Za-z0-9_-]{1,64}))?$/.exec(pathname);
+    let match = /^\/tunnel\/([a-z0-9_-]{3,32})(?:\/data\/([A-Za-z0-9_-]{1,64}))?$/.exec(pathname);
     if (match) { handleTunnel(socket, parsed, match[1], match[2] || "", extra); return; }
+    match = /^\/connect\/(agt_[0-9a-f]{16})$/.exec(pathname);
+    if (match && stationExists(match[1])) { handleConnect(socket, parsed, match[1]); return; }
     match = /^\/s\/([^/]+)(\/.*)?$/.exec(pathname);
     if (match && STATION_ID.test(match[1]) && stationExists(match[1])) {
       const id = match[1];

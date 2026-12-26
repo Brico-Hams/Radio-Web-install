@@ -11,14 +11,15 @@ validar RF (`data/third-party/refs/_catalog/METODO_POR_RADIO.md`, `PRUEBAS_Y_LIB
 
 ## 1. UV-K5 / UV-K1 (F4HWN, lo que publicamos)
 
-Fuente: `precompiled/catalog.json` (9 entradas, v6.1.0, distribucion v0.6.0, `hardwareBootTested: true` en UV-K5 V3,
+Fuente: `precompiled/catalog.json` (9 entradas, v6.3.0, `hardwareBootTested: true` en UV-K5 V3,
 EA5KGV 2026-11-17), `scripts/build-bricohams.cjs` (`UPSTREAM`), `.github/workflows/bricohams-firmware.yml`.
 Upstream: `armel/uv-k1-k5v3-firmware-custom`, licencia Apache-2.0 (API de GitHub; NOTICE acredita a DualTachyon y egzumer).
 
 | Concepto | Valor |
 |---|---|
-| Version publicada | v6.1.0, commit `f556a96e73c3e423a00cf473aeb37f827cac05a5` (tag, 2026-10-07) |
-| Upstream disponible | v6.2.0 (2026-10-15, `0ade03c0b1c94514566fadf7ce1c7a1f542a2283`), v6.3.0 (2026-10-22, `ca3a4271386049e7b459b215cef0ad0eea1a30ca`), v7.0.0 (2026-11-18, `f6f34cbc3e10dd688f8348cc7f4300a859064621`); `main` = `73fc66c7ba3ccd9a446afe3585b514c2066f5511`, 313 commits por delante del pin |
+| Version publicada | v6.3.0, commit `ca3a4271386049e7b459b215cef0ad0eea1a30ca` (2026-10-22). Reconstruida el 2026-12-24: las 9 imagenes salen identicas byte a byte |
+| Beta firmada, sin arrancar en radio | v7.0.0 (`f6f34cbc3e10dd688f8348cc7f4300a859064621`) y v8.0.0 (`11dae87efcb748a23c468ea14e0f73c09c5c9395`) en `firmware/quansheng-v7-v8/` |
+| Upstream disponible | v6.2.0 (2026-10-15, `0ade03c0b1c94514566fadf7ce1c7a1f542a2283`), v6.3.0 (2026-10-22, `ca3a4271386049e7b459b215cef0ad0eea1a30ca`), v7.0.0 (2026-11-18, `f6f34cbc3e10dd688f8348cc7f4300a859064621`); v8.0.0 (`11dae87efcb748a23c468ea14e0f73c09c5c9395`) |
 | Licencia | Apache-2.0 (upstream) + GPL-3.0-or-later (nuestro parche): "GPL-3.0-or-later AND Apache-2.0" como en el catalogo |
 | Reconstruible | Si, ya lo es (workflow `bricohams-firmware.yml`, jobs por variante). No se toca en esta tarea |
 | Riesgos | Ver tabla de cambios y de rebase |
@@ -40,7 +41,7 @@ Comprobacion de **anclas** (no es una compilacion) ejecutando `scripts/build-bri
 | Referencia | Presets que usamos | Lectura de backup / retune rapido / bienvenida | Modulos ardf / satelite / espectro |
 |---|---|---|---|
 | v6.2.0 y v6.3.0 | Fusion, FieldOps, Labs, Transfer presentes | Anclas OK | Anclas OK |
-| v7.0.0 y `main` | Solo `default`, `Custom`, `Fusion`, `Service` (FieldOps/Labs/Transfer retirados) | Anclas OK | Anclas OK con guarda `K5VIEWER` en `scheduler.c` (corregido en `bricohams-modules.cjs`); base Service + FOXHUNT; compilacion sin verificar |
+| v7.0.0 y `main` | Solo `default`, `Custom`, `Fusion`, `Service` (FieldOps/Labs/Transfer retirados) | Anclas OK | Anclas OK con guarda `K5VIEWER` en `scheduler.c` (corregido en `bricohams-modules.cjs`); base Service + FOXHUNT; compila (2026-12-24) |
 
 Conclusiones:
 
@@ -48,8 +49,9 @@ Conclusiones:
   efectivas de cada preset, revisar las constantes de `inspectMemoryUsage` y el supuesto de flash externa
   (`slotCapacityBytes 0x1d800`) frente al nuevo mapa, compatibilidad ABI de los `.app` y prueba en radio. v6.2.0 trae
   correcciones de S-metro y teclado que merecen la subida; el cambio de mapa del registro exige aviso a usuarios.
-- **v7.0.0: portado (Beta, sin compilar)**: fast retune, backup, edicion y modulos con anclas; instalador y workflow `bricohams-v7` listos. Labs/FieldOps/Transfer se quedan en v6.1. Detalle y plan de prueba en `docs/BRICOHAMS-FIRMWARE.md` (seccion v7.0.0).
-- No cambia `UPSTREAM` (v6.1.0), el workflow publicado ni el catalogo.
+- **v8.0.0: portado (Beta, compila)**: solo existe el preset Fusion; mismas anclas que v7. Las apps dejan de ir en posiciones fijas y la web rechaza gestionarlas.
+- **v7.0.0: portado (Beta, compila)**: fast retune, backup, edicion y modulos con anclas; instalador y workflow `bricohams-v7` listos. Labs/FieldOps/Transfer se quedan en v6.3. Detalle y plan de prueba en `docs/BRICOHAMS-FIRMWARE.md` (seccion v7.0.0).
+- El catalogo publicado sigue en v6.3.0 hasta que v7 u v8 arranquen en una radio.
 
 ## 2. Radtel RT-950 Pro (AT32F403A)
 
@@ -57,7 +59,7 @@ Conclusiones:
 |---|---|
 | Publicado | Nada (no hay firmware RT-950 en `precompiled/`) |
 | Referencias | `Radtel-RT950-Hertzz` (GPL-3.0, `LICENSE`; upstream `Hertzz58/Radtel-RT950-Pro-Firmware`); `Radtel-RT950-Ferrite` (PolyForm Noncommercial 1.0.0, `LICENSE.md`); `Radtel-RT950-APRS-KISS`, `Radtel-Web-Flasher-nicsure` (sin licencia) |
-| Upstream disponible | Hertzz: el pin del catalogo `6c4d419b71eba8e227d9c0de322a51bbb1b755fc` (2026-11-21, fusion del PR #7) **coincide con HEAD**; sin tags. Ferrite pin `b4d4979bff8fbfb75d9d5b4a669f6f8d6fe43959`; los demas, sin licencia |
+| Upstream disponible | Hertzz: el pin del catalogo `fef7056dea13cfe597ffc3185c1024784b34ba33` (2026-12-15, fusion del PR #4, menus en turco y ruso) **coincide con HEAD** el 2026-12-24; sin tags. Ferrite pin `b4d4979bff8fbfb75d9d5b4a669f6f8d6fe43959`; los demas, sin licencia |
 | Construible | **Hertzz: si (candidato Beta, TX inhibido)**. Ferrite: no (PolyForm NC). APRS-KISS y Web-Flasher: no (sin licencia, solo FACTS) |
 | Receta | Job `rt950-pro-hertzz` de `.github/workflows/firmware-candidates.yml`; local: `node scripts/build-candidate.cjs --id rt950-pro-hertzz --source <checkout al commit> --output <dir>` (receta en `firmware/candidates/candidates.json`) |
 | Riesgos | El README upstream declara el proyecto muy WIP: LCD, LEDs, teclado, encoder y flash SPI confirmados; TX, BK4829 RF, SI4732 y GPS solo parcialmente probados. El arbol upstream contiene binarios OEM (`binary/`, `.BTF`, `bootloader`) y desensamblado (`assembly/`): la receta usa sparse-checkout sin `binary/`, `assembly/` ni `tools/` y el script aborta si aparecen. El objetivo `btf` del Makefile cifra con claves OEM: **no se construye ni se distribuye `.BTF`**, solo `.bin/.hex`. El bootloader OEM solo comprueba el vector en `0x08003000` (README upstream), pero la via de instalacion es **pendiente de fuente** |
@@ -66,8 +68,8 @@ Conclusiones:
 
 Toolchain fijada: ARM GNU 13.3.rel1 (SHA-256 `95c011cee430e64dd6087c75c800f04b9c49832cc1000127a92a97f9c8d83af4`, la
 misma que `bricohams-firmware.yml`). El README de Hertzz pide GCC 12 o superior y el Makefile compila con
-`-Wall -Wextra -Wshadow -Werror`. **La compilacion no se ha ejecutado en esta maquina** (no hay `arm-none-eabi-gcc`): la
-primera ejecucion del workflow es la verificacion de que 13.3 acepta `-Werror`.
+`-Wall -Wextra -Wshadow -Werror`. Compilado en local el 2026-12-24 con esa toolchain y `-Werror`:
+imagen de 42 440 bytes con la TX inhibida. No se ha grabado en ninguna radio.
 
 ## 3. Quansheng UV-K5 V1 / Baofeng UV-K6
 
@@ -86,7 +88,7 @@ Prueba en radio: no aplica (sin candidato). Si algun dia se permitiera, haria fa
 | `OpenGD77-preserved` (GD-77, GD-77S, DM-1801, RD-5R) | `LICENCE`: texto GPL-2.0; no confirmado "or-later" | Repo "preservado", los autores dejaron de publicar en GitHub: pendiente de fuente | **No** | El README indica que el firmware incluye codigo binario del firmware oficial Radioddity (secciones del codec de OEM v3.1.1, que BUILD.md dice que no se pueden incluir por licencia) y la compilacion exige NXP MCUXpresso con SDK bajo EULA. Solo FACTS |
 | `OpenRTX` | `REUSE.toml`: GPL-3.0-or-later con partes Miosix GPL-2.0-or-later, BSD, MIT, Apache, ST Liberty y WTFPL (API de GitHub: licencia nula) | Pin del catalogo (truncado `ada9ba9…`) resuelto a `ada9ba9682df7686259c8ff6e3eee971728fa218` (2026-11-21); ultima etiqueta v0.4.5 `34052ea7119339641ce64429cc3cf2626302a12a` | **Diferido, sin receta** | Legalmente posible por fichero, pero no se puede fijar una receta reproducible: el snapshot local no trae `meson.build`, wraps ni Dockerfile; el Dockerfile upstream compila el compilador (gcc 9.2.0, ~30 min), usa `radio_tool` por tag (v0.3.0) y **clona `open-ham/OpenGD77` sin fijar**; los destinos (CS7000, DM-1701, GDx, MD-3x0/UV3x0, MD-9600, Module17, RT-4D, ttwrplus…) no son hardware que publiquemos. Revisar cuando haya Dockerfile fijado por digest y destino prioritario |
 | `md380tools` | Licencia no verificada en las referencias; pin truncado (`1efea42c…`) | pendiente de fuente | **No** | Parchea el firmware OEM de TYT (requiere imagenes de serie): solo FACTS |
-| `RadioFoundry` | MIT (`LICENSE`, Copyright 2026 The RadioFoundry Authors; `REUSE.toml`, `LICENSES/`) | `radiofoundry/radiofoundry`; el pin truncado `57ded099…` se resuelve a `57ded099a2cedf128b22b5cd8bff91b96d15722c` (2026-11-23), 15 commits por detras de `main` (2026-11-24); sin tags | **Diferido, sin receta** | Legalmente si (MIT). Placas: db25d, dm1701, dm1801pro, dm32 (Baofeng DM-32UV), md380, md9600, mduv380, rt10, uv380_family. stm32f4 usa ARM GCC 13.3.rel1 (SHA-256 identico al nuestro, `platform/stm32f4/platform.toml`), pero ninguna placa stm32f4 es hardware que publiquemos. dm32 (hrc7000) necesita `csky-elf-gcc` 14.2.0 solo via imagen `ghcr.io/radiofoundry/rfoundry-csky-gcc14:20261011b` (referencia por etiqueta, no por digest) o compilar el toolchain (~45 min), mas submodulos (FreeRTOS, TinyUSB, HAL de ST) sin fijar en el snapshot. Ademas falta un inhibidor de TX verificado (existe `tx_inhibit` como ajuste de usuario y `board_can_tx()`, pero no se ha validado un parche que lo fuerce). La imagen base es solo FM; el codec AMBE+2 sale del firmware de serie del usuario y **nunca** debe incluirse en artefactos |
+| `RadioFoundry` (el DM-32UV ya tiene imagen propia: `firmware/dm32/radiofoundry-m17-20261225/`, base `57ce7c3c`) | MIT (`LICENSE`, Copyright 2026 The RadioFoundry Authors; `REUSE.toml`, `LICENSES/`) | `radiofoundry/radiofoundry`; el pin truncado `57ded099…` se resuelve a `57ded099a2cedf128b22b5cd8bff91b96d15722c` (2026-11-23), 15 commits por detras de `main` (2026-11-24); sin tags | **Diferido, sin receta** | Legalmente si (MIT). Placas: db25d, dm1701, dm1801pro, dm32 (Baofeng DM-32UV), md380, md9600, mduv380, rt10, uv380_family. stm32f4 usa ARM GCC 13.3.rel1 (SHA-256 identico al nuestro, `platform/stm32f4/platform.toml`), pero ninguna placa stm32f4 es hardware que publiquemos. dm32 (hrc7000) necesita `csky-elf-gcc` 14.2.0 solo via imagen `ghcr.io/radiofoundry/rfoundry-csky-gcc14:20261011b` (referencia por etiqueta, no por digest) o compilar el toolchain (~45 min), mas submodulos (FreeRTOS, TinyUSB, HAL de ST) sin fijar en el snapshot. Ademas falta un inhibidor de TX verificado (existe `tx_inhibit` como ajuste de usuario y `board_can_tx()`, pero no se ha validado un parche que lo fuerce). La imagen base es solo FM; el codec AMBE+2 sale del firmware de serie del usuario y **nunca** debe incluirse en artefactos |
 | `RadioFoundry-SoapyLR20xx` | MIT con avisos BSD de Semtech | — | No | Snapshot incompleto (enlaces simbolicos ausentes) y hardware (SDR LR20xx) fuera del proyecto; requiere ESP-IDF |
 
 Pruebas en radio si algun dia se activa un candidato DMR: arranque y recuperacion por el cargador, calibracion de fabrica
@@ -104,6 +106,8 @@ La receta del DM-32UV queda **pendiente de fuente** (digest de la imagen csky y 
 
 ### 5.2 reald ARDF v0.6 (2026-11-26)
 
+Revisado el 2026-12-24: `reald` ha publicado `ARDF-K5v3_K1-v0.7`. La web lo ofrece como descarga verificada; no cambia nada de lo portado.
+
 El catalogo ya identifica `ARDF-K5v3_K1-v0.6` (assets `UV_K5v3_K1_ARDF.bin`, `chirp_module_ARDF.py`) como `reald / ARDF`:
 solo descarga verificada, nunca imagen de slot (test en `tests/firmware.test.cjs`). No se anade candidato compilado en
 `firmware-candidates.yml`: el binario oficial sirve para comparar en banco, y reconstruirlo exigiria transformaciones de
@@ -112,6 +116,9 @@ correccion de reloj K1/K2 (ver `docs/BRICOHAMS-FIRMWARE.md`, Apache-2.0 en `docs
 pendiente de fuente en v6.1/v7. El snapshot `data/firmware-catalog-fallback.json` (2026-11-09) es anterior a v0.6 y se regenera con red.
 
 ### 5.1 Scout ARDF v1.3 y Admin/User "MILI" (2026-11-26)
+
+Revisado el 2026-12-24: Scout ARDF sigue en v1.3. El repositorio `jewelux/quansheng-k5-v3-admin-user` ya no existe en GitHub (404), asi que
+`mili-admin-user` no se puede volver a compilar desde su origen; la receta se conserva como registro.
 
 Se construyen con `scripts/build-upstream-ardf.cjs` desde commits fijados (Scout `52c12b6b7fd8`, release v1.3;
 MILI `dc8c1767b1e1`, release v0.4.3-rxonly-experimental), ambos Apache-2.0 con su `LICENSE` (Scout ademas `NOTICE`).

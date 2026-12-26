@@ -308,10 +308,18 @@
       const response = await this.exchange(0x0514, data);
       R.assert(response.length >= 16, "Respuesta de identificacion incompleta.");
       const firmware = R.text(response.subarray(0, 16));
+      // Read-only classification of the hello text (quansheng-firmware-id.js); it never proves the hardware generation.
+      const firmwareId = R.QuanshengFirmwareId ? R.QuanshengFirmwareId.classifyVersionString(firmware) : null;
+      this.firmwareId = firmwareId;
       const match = firmware.match(/F4HWN.*v(\d+)(?:\.(\d+))?/i);
-      R.assert(match && Number(match[1]) >= 6, `Firmware no compatible: ${firmware}. Se requiere F4HWN v6+.`);
+      if (!(match && Number(match[1]) >= 6)) {
+        const detail = firmwareId ? ` ${firmwareId.summary}` +
+          (firmwareId.platforms.length && !firmwareId.platforms.includes("py32f071") ? " Ese firmware no existe para PY32F071 (UV-K5 V3/UV-K1): comprueba el MCU y el modelo elegido." : "") : "";
+        R.assert(false, `Firmware no compatible: ${firmware}. Se requiere F4HWN v6+.${detail} No se ha escrito nada.`);
+      }
       this.info = { family: this.family, model: this.model, firmware, hardwareConfirmed: false,
-        legacyReadOnly: Number(match[1]) === 6 && Number(match[2] || 0) === 0 };
+        legacyReadOnly: Number(match[1]) === 6 && Number(match[2] || 0) === 0,
+        firmwareCandidates: firmwareId ? firmwareId.candidates : [] };
     }
     catError(code, message) {
       const error = new Error(message);
@@ -1141,7 +1149,13 @@
           "CRC verificado, pero el slot no informa una cabecera valida. No arranques el slot sin comprobarlo.");
       }
     }
+    // F4HWN v8 stores apps in a page pool with its own header version: the fixed-slot commands below would damage it.
+    assertFixedAppSlots() {
+      R.assert(!/F4HWN.*v(?:[89]|\d{2,})\./i.test(this.info?.firmware || ""),
+        "F4HWN v8 guarda las apps en otro formato y no acepta las de v6/v7. Instala las apps de v8 con UV Studio.");
+    }
     async appInfoRaw(slot) {
+      this.assertFixedAppSlots();
       const data = await this.exchange(0x0730, Uint8Array.of(slot), 0x0731, 3000);
       R.assert(data.length === 66 && data[0] === slot, "Respuesta de hueco de app incorrecta.");
       return { slot, status: data[1], statusText: APP_STATUS[data[1]] || `Error ${data[1]}`, ...appHeader(data.slice(2)) };
@@ -1161,6 +1175,7 @@
       });
     }
     authApp(slot) {
+      this.assertFixedAppSlots();
       R.assert(Number.isInteger(slot) && slot >= 0 && slot < 64, "Hueco de app invalido.");
       const data = new Uint8Array(6);
       data[0] = slot;

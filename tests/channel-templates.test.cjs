@@ -497,7 +497,14 @@ test("CB 27 MHz: 40 sourced CEPT channels in AM and FM, RX only, Spain only, las
   assert.match(csv, /"?CB01 AM"?,"?26\.96500"?,"?26\.96500"?,"?AM"?,"?Yes"?/);
 });
 test("a country that gains a repeater template re-binds its airport-only airports to the template regions (Guernsey)", () => {
+  // The daily refresh re-binds the stored file, so the state before it is rebuilt here.
   const airports = json("GG-airports");
+  airports.regions = [{ id: "GG-A", name: "Alderney", latitude: 49.7061, longitude: -2.2147 }, { id: "GG-G", name: "Guernsey", latitude: 49.435, longitude: -2.602 }];
+  for (const [ident, airport] of Object.entries(airports.airports)) {
+    airport.regionId = ident === "EGJA" ? "GG-A" : "GG-G";
+    delete airport.sourceRegionId;
+  }
+  R.validateAirportTemplate(airports, "GG");
   const template = R.validateCountryTemplate({ format: "bricohams-country-template", version: 1, country: "GG", name: "Guernsey",
     fetchedAt: "2026-12-05T00:00:00.000Z", source: "s", regions: [{ id: "GG-X01~", name: "Sark", latitude: 49.43, longitude: -2.36 }],
     channels: [{ key: "hearham:1", name: "GU0TEST", callsign: "GU0TEST", rx: "145.60000", tx: "145.00000", mode: 0, rxOnly: true,

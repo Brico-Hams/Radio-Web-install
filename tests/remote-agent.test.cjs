@@ -113,6 +113,28 @@ async function startAgent(rig, extra = {}) {
   return { agent, call, configDir, cleanup: async () => { await agent.close(); fs.rmSync(configDir, { recursive: true, force: true }); } };
 }
 
+test("SmartSDR panadapter is authenticated, starts on demand and expires stale data", async t => {
+  const rig = await fakeRigctld();
+  t.after(() => rig.close());
+  const client = new RigctldClient({ port: rig.port });
+  let attempts = 0;
+  let now = performance.now();
+  client.startScope = async fps => { assert.equal(fps, 5); attempts++; };
+  const { call, cleanup } = await startAgent(rig, { radioScope: "smartsdr", rigClient: client, monotonic: () => now });
+  t.after(cleanup);
+  assert.equal((await call("GET", "/api/config")).json.rfSpectrum, "smartsdr");
+  assert.equal((await call("GET", "/api/spectrum", { token: null })).status, 401);
+  assert.equal(attempts, 0);
+  assert.equal((await call("GET", "/api/spectrum")).json.frame, null);
+  assert.equal(attempts, 1);
+  const frame = { startHz: 14000000, endHz: 14200000 };
+  client.emit("scope", { ...frame, levels: Uint8Array.of(0, 255) });
+  assert.deepEqual((await call("GET", "/api/spectrum")).json.frame, { ...frame, levels: [-120, 0] });
+  now += 2100;
+  assert.equal((await call("GET", "/api/spectrum")).json.frame, null);
+  assert.equal(attempts, 1);
+});
+
 test("rigctld client parses replies and RPRT errors", async () => {
   const rig = await fakeRigctld();
   const client = new RigctldClient({ port: rig.port, reconnectMs: 50 });
@@ -821,7 +843,9 @@ test("a non-owner audio socket closing does not touch the PTT", async () => {
 });
 
 const cwRadio = id => ({ radioId: id, radio: loadCatalog().radios.find(item => item.id === id) });
-const keyerLines = rig => rig.log.filter(line => /^(W (KM|KY)|b )/.test(line));
+// Text with spaces goes to rigctld as \0xNN bytes (Hamlib cuts a plain one at its first space): shown here as the radio gets it.
+const plainRaw = line => line.replace(/(?:\\0x[0-9a-f]{2})+/gi, hex => Buffer.from(hex.replaceAll("\\0x", ""), "hex").toString("latin1"));
+const keyerLines = rig => rig.log.map(plainRaw).filter(line => /^(W (KM|KY)|b )/.test(line));
 
 test("remote CW is refused until the operator enables it and nothing reaches the radio", async () => {
   const rig = await fakeRigctld();
@@ -842,6 +866,7 @@ test("remote CW sends through the FTX-1 keyer (KM5 then KY05) and cwstop sends K
     assert.equal(sent.status, 200);
     assert.equal(sent.json.state.cw.active, true);
     assert.deepEqual(keyerLines(rig), ["W KM5CQ TEST; 0", "W KY05; 0"]);
+    assert.ok(!rig.log.includes("W KM5CQ TEST; 0"), "a plain space would cut the command inside Hamlib");
     assert.equal((await call("POST", "/api/cmd", { body: { cmd: "cw", text: "73" }, ...as("client-a") })).status, 409);
     assert.equal((await call("POST", "/api/cmd", { body: { cmd: "cw", text: "73" }, ...as("client-b") })).status, 409);
     const stopped = await call("POST", "/api/cmd", { body: { cmd: "cwstop" }, ...as("client-b") });
@@ -861,6 +886,25 @@ test("remote CW refuses texts the radio cannot key, messages over the time cap a
     await call("POST", "/api/cmd", { body: { cmd: "ptt", value: true } });
     assert.equal((await call("POST", "/api/cmd", { body: { cmd: "cw", text: "CQ" } })).status, 409);
   } finally { await cleanup(); await rig.close(); }
+});
+
+test("cwstop sends the radio profile's own stop even when this agent started no CW; other radios send none", async () => {
+  const rig = await fakeRigctld();
+  const { call, cleanup } = await startAgent(rig, { ...cwRadio("yaesu-ftx-1"), heartbeatTimeoutMs: 60_000 });
+  try {
+    assert.equal((await call("GET", "/api/state")).json.cw.enabled, false, "CW is off: the stop does not depend on it");
+    assert.deepEqual(keyerLines(rig), []);
+    assert.equal((await call("POST", "/api/cmd", { body: { cmd: "cwstop" }, headers: { "X-Client-Id": "client-b" } })).status, 200);
+    assert.deepEqual(keyerLines(rig), ["W KY00; 0"]);
+  } finally { await cleanup(); await rig.close(); }
+  for (const id of ["kenwood-ts-590s", "icom-ic-705", "yaesu-ft-991a"]) {
+    const other = await fakeRigctld();
+    const env = await startAgent(other, { ...cwRadio(id), heartbeatTimeoutMs: 60_000 });
+    try {
+      assert.equal((await env.call("POST", "/api/cmd", { body: { cmd: "cwstop" } })).status, 200);
+      assert.deepEqual(keyerLines(other), [], `${id} has no raw CAT stop to send`);
+    } finally { await env.cleanup(); await other.close(); }
+  }
 });
 
 test("PTT off pre-empts a running CW message", async () => {

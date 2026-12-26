@@ -125,10 +125,14 @@
   // sampled on a 16-phase symbol grid whose best phase follows the envelope dips of the phase reversals. Each symbol is
   // compared with the previous one (steady = 1, reversal = 0); the squared difference gives the carrier offset, which
   // also drives a slow AFC. Spectral inversion (USB/LSB) does not matter for a differential decision.
-  function createBpsk31Decoder(options) {
+  const PSK_MULTIPLIER = Object.freeze({ bpsk31: 1, bpsk63: 2, bpsk125: 4 });
+
+  function createBpskDecoder(options) {
     const tables = options.tables;
     const sampleRate = Number(options.sampleRate) || 48000;
-    const { symbolRate } = pskSettings(tables);
+    const mode = options.mode ?? "bpsk31";
+    if (!Object.hasOwn(PSK_MULTIPLIER, mode)) throw new Error("Modo BPSK no valido");
+    const symbolRate = pskSettings(tables).symbolRate * PSK_MULTIPLIER[mode];
     const varicode = createVaricodeDecoder(tables);
     const symbolSamples = sampleRate / symbolRate;
     const tickSamples = symbolSamples / PSK_SUBSAMPLES;
@@ -246,7 +250,7 @@
     setCarrier(options.carrierHz);
     return {
       push, reset, setCarrier,
-      status: () => ({ mode: "bpsk31", locked, coherence, carrierHz, offsetHz: correctionHz })
+      status: () => ({ mode, locked, coherence, carrierHz, offsetHz: correctionHz })
     };
   }
 
@@ -449,8 +453,8 @@
     function configure(next) {
       const wanted = next || { mode: "off" };
       try {
-        if (wanted.mode === "bpsk31") {
-          decoder = createBpsk31Decoder({ tables, sampleRate, carrierHz: wanted.carrierHz });
+        if (Object.hasOwn(PSK_MULTIPLIER, wanted.mode)) {
+          decoder = createBpskDecoder({ tables, sampleRate, carrierHz: wanted.carrierHz, mode: wanted.mode });
         } else if (wanted.mode === "rtty") {
           const checked = validateRttySettings(wanted.rtty, sampleRate);
           if (!checked.ok) { decoder = null; config = { mode: "off" }; return { ok: false, errors: checked.errors }; }
@@ -463,7 +467,7 @@
       } catch {
         decoder = null;
         config = { mode: "off" };
-        return { ok: false, errors: [wanted.mode === "bpsk31" ? "Introduce la frecuencia de portadora en Hz." : "Ajustes no validos."] };
+        return { ok: false, errors: [Object.hasOwn(PSK_MULTIPLIER, wanted.mode) ? "Introduce la frecuencia de portadora en Hz." : "Ajustes no validos."] };
       }
       config = { mode: wanted.mode };
       return { ok: true, errors: [] };
@@ -487,7 +491,7 @@
 
   const api = Object.freeze({
     RTTY_USUAL_PRESET, MAX_BUFFER_CHARS,
-    encodeVaricode, createVaricodeDecoder, createBpsk31Decoder,
+    encodeVaricode, createVaricodeDecoder, createBpsk31Decoder: createBpskDecoder, createBpskDecoder,
     encodeIta2, createIta2Decoder, validateRttySettings, createRttyDecoder, createDigitalSession
   });
   root.RemoteDigital = api;

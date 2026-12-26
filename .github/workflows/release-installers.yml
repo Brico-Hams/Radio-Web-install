@@ -8,6 +8,9 @@ on:
       - ".github/workflows/release-installers.yml"
       - "installers/**"
       - "scripts/build-installers.sh"
+      - "scripts/stage-app.sh"
+      - "scripts/build-msix.ps1"
+      - "scripts/sign-release.cjs"
       - "data/ftx-ldpc174.json"
       - "package.json"
       - "package-lock.json"
@@ -28,6 +31,8 @@ permissions:
 jobs:
   build-and-release:
     runs-on: ubuntu-latest
+    outputs:
+      node: ${{ steps.node.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,9 +41,14 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
+      # The remote preflight tests build a real Opus voice tone; the runner image has no ffmpeg.
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - name: Install locked dependencies
         run: npm ci --ignore-scripts
       - name: Verify project
+        # A test that never exits must fail the release, not hold it for six hours.
+        timeout-minutes: 30
         run: npm test && npm run check
       - name: Find latest Node.js 22 runtime
         id: node
@@ -62,6 +72,15 @@ jobs:
             esac
           done
           for package in *.deb; do dpkg-deb --info "$package" >/dev/null; done
+      - name: Sign the release for OTA updates
+        env:
+          RADICODEX_OTA_PRIVATE_KEY: ${{ secrets.RADICODEX_OTA_PRIVATE_KEY }}
+        run: |
+          if [ -n "$RADICODEX_OTA_PRIVATE_KEY" ]; then
+            node scripts/sign-release.cjs --dir dist/installers
+          else
+            echo "::warning::RADICODEX_OTA_PRIVATE_KEY is not set: the release is unsigned and OTA updates will refuse it"
+          fi
       - name: Publish GitHub release
         if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
         env:
@@ -72,3 +91,49 @@ jobs:
           tag="$RELEASE_TAG"
           gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --latest --title "RadiCodex $tag" --generate-notes
           gh release upload "$tag" dist/installers/* --clobber
+
+  # RadiCodex and RadiCodex Station as MSIX, with the .appinstaller files Windows uses to update them.
+  windows-msix:
+    needs: build-and-release
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts
+      - name: Build and sign the MSIX packages
+        id: msix
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || inputs.tag || 'v0.0.0' }}
+          NODE_VERSION: ${{ needs.build-and-release.outputs.node }}
+          MSIX_PFX: ${{ secrets.MSIX_PFX }}
+          MSIX_PFX_PASSWORD: ${{ secrets.MSIX_PFX_PASSWORD }}
+        run: |
+          if (-not $env:MSIX_PFX) {
+            Write-Output "::warning::MSIX_PFX is not set: the MSIX packages are not built (unsigned packages cannot be installed)"
+            exit 0
+          }
+          $pfx = Join-Path $env:RUNNER_TEMP "msix.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:MSIX_PFX))
+          try {
+            $password = ConvertTo-SecureString $env:MSIX_PFX_PASSWORD -AsPlainText -Force
+            $thumbprint = (Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $password).Thumbprint
+          } finally { Remove-Item $pfx -Force }
+          foreach ($flavor in "client", "station") {
+            pwsh -NoProfile -File scripts/build-msix.ps1 -Version $env:RELEASE_TAG -NodeVersion $env:NODE_VERSION -Flavor $flavor -Output dist/msix -CertThumbprint $thumbprint
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+          "built=true" >> $env:GITHUB_OUTPUT
+      - name: Publish the MSIX packages
+        if: steps.msix.outputs.built == 'true' && (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: gh release upload "$RELEASE_TAG" dist/msix/* --clobber

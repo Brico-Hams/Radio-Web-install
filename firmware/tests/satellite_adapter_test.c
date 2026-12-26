@@ -455,7 +455,11 @@ int main(void)
     CHECK(BH_SAT_Key(KEY_DOWN) && bhSatPassFirst == 1);
     BH_SAT_Draw();
     CHECK(strcmp(rows[1], "ISS      +2d00h") == 0);
-    CHECK(BH_SAT_Key(KEY_UP) && bhSatPassFirst == 0 && !BH_SAT_Key(KEY_EXIT));
+    CHECK(BH_SAT_Key(KEY_UP) && bhSatPassFirst == 0);
+    /* EXIT steps back from the pass list to the SAT status, it does not leave SAT RX. */
+    CHECK(BH_SAT_Key(KEY_EXIT) && !bhSatPassView);
+    CHECK(!BH_SAT_Key(KEY_EXIT));
+    CHECK(BH_SAT_Key(KEY_0) && bhSatPassView);
     tick = 6000; /* 60 s later */
     BH_SAT_Draw();
     CHECK(strcmp(rows[0], "PASSES 00:01Z") == 0 && strcmp(rows[1], "AO-91    +01h29m") == 0);

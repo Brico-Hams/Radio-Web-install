@@ -98,11 +98,11 @@ The tables describe build decisions, not the current value of your radio menus.
 | `ENABLE_VOX` | ON | ON | ON | ON | ON | ON |
 | `ENABLE_WIDE_RX` | ON | ON | ON | ON | ON | ON |
 
-## Bricohams local v6.1.0
+## Bricohams local v6.3.0
 
-Pinned local commit: `f556a96e73c3e423a00cf473aeb37f827cac05a5`.
+Pinned local commit: `ca3a4271386049e7b459b215cef0ad0eea1a30ca`.
 The following table is a snapshot of the original presets of that commit,
-stored in bricohams-options-v6.1.0.json, not the v6.3.0 values.
+stored in bricohams-options-v6.3.0.json.
 The two delivered Fusion/Labs images switch ENABLE_VOX to OFF compared
 with these defaults. All their effective options are listed in build-info.json.
 FieldOps and Transfer are profiles accepted by the builder but not compiled

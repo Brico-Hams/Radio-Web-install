@@ -21,6 +21,10 @@
   <script src="remote-tune-ui.js" defer></script>
   <script src="remote-dxcluster-ui.js" defer></script>
   <script src="remote-ftx-ui.js" defer></script>
+  <script src="remote-qmx-ui.js" defer></script>
+  <script src="remote-cw-decode.js" defer></script>
+  <script src="remote-dashboard.js" defer></script>
+  <script src="remote-signup.js" defer></script>
   <script src="remote-ui.js" defer></script>
 </head>
 <body>
@@ -50,6 +54,28 @@
 
   <main class="console">
     <p id="notice" class="notice" role="alert" hidden></p>
+    <section id="signup" class="card" aria-labelledby="signup-title" hidden>
+      <h2 id="signup-title">Darme de alta en esta estación</h2>
+      <form id="signup-form">
+        <p><label for="signup-link">Pega el enlace de invitación que te ha dado el administrador.</label></p>
+        <p><input id="signup-link" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" required></p>
+        <p><label for="signup-label">Nombre de este dispositivo</label></p>
+        <p><input id="signup-label" type="text" maxlength="40" autocomplete="off" required></p>
+        <button id="signup-go" type="submit" class="primary">Dar de alta</button>
+      </form>
+      <div id="signup-wait" hidden>
+        <p>Comprueba que el administrador ve este número:</p>
+        <p id="signup-number" role="status" aria-live="polite" translate="no"></p>
+        <p>Huella de la estación:</p>
+        <p><code id="signup-spki" translate="no"></code></p>
+        <p>Esperando la confirmación del administrador…</p>
+      </div>
+      <button id="signup-forget" type="button" hidden>Olvidar este navegador</button>
+    </section>
+    <div id="console-radio-picker" hidden>
+      <label for="console-radio">Radio</label>
+      <select id="console-radio" translate="no"></select>
+    </div>
 
     <section id="rig" class="card rig" aria-labelledby="rig-title">
       <h2 id="rig-title" class="sr-only">Radio</h2>
@@ -118,11 +144,22 @@
         <button id="spectrum-audio" type="button" class="primary spectrum-audio">Activar audio</button>
       </div>
       <div id="scope" class="scope" hidden>
-        <canvas id="scope-line" class="scope-line" width="640" height="90" role="img" aria-label="Espectro de audio de la banda de paso"></canvas>
-        <canvas id="scope-fall" class="scope-fall" width="640" height="160" role="img" aria-label="Cascada de audio de la banda de paso; pulsa para sintonizar en BLU"></canvas>
+        <canvas id="scope-line" class="scope-line" width="640" height="90" role="img" aria-label="Espectro"></canvas>
+        <canvas id="scope-fall" class="scope-fall" width="640" height="160" role="img" aria-label="Cascada"></canvas>
         <p id="scope-axis" class="hint scope-axis" aria-live="off"></p>
+        <p id="scope-rf-marker" class="hint scope-axis" hidden>Selecciona un punto de la gráfica RF para marcar su frecuencia.</p>
         <div class="scope-controls">
+          <button id="scope-peak" type="button" aria-pressed="false">Retener picos</button>
+          <button id="scope-smooth" type="button" aria-pressed="false">Suavizar traza</button>
           <button id="scope-pause" type="button" aria-pressed="false">Pausar cascada</button>
+          <label>Escala de audio
+            <select id="scope-span">
+              <option value="0">Banda de paso</option>
+              <option value="1000">0–1 kHz</option>
+              <option value="2000">0–2 kHz</option>
+              <option value="3000">0–3 kHz</option>
+            </select>
+          </label>
           <label>Paleta
             <select id="scope-map">
               <option value="heat">Calor</option>
@@ -203,11 +240,11 @@
       <button id="tab-band" type="button" role="tab" aria-selected="true" aria-controls="panel-band">Banda</button>
       <button id="tab-levels" type="button" role="tab" aria-selected="false" aria-controls="panel-levels" tabindex="-1">Niveles</button>
       <button id="tab-cw" type="button" role="tab" aria-selected="false" aria-controls="panel-cw" tabindex="-1">CW</button>
-      <button id="tab-digital" type="button" role="tab" aria-selected="false" aria-controls="panel-digital" tabindex="-1">RTTY/PSK31</button>
+      <button id="tab-digital" type="button" role="tab" aria-selected="false" aria-controls="panel-digital" tabindex="-1">Digitales</button>
       <button id="tab-dx" type="button" role="tab" aria-selected="false" aria-controls="panel-dx" tabindex="-1">Cluster DX</button>
       <button id="tab-log" type="button" role="tab" aria-selected="false" aria-controls="panel-log" tabindex="-1">Registro</button>
       <button id="tab-qso" type="button" role="tab" aria-selected="false" aria-controls="panel-qso" tabindex="-1">Libro QSO</button>
-      <button id="tab-settings" type="button" role="tab" aria-selected="false" aria-controls="panel-settings" tabindex="-1">Ajustes</button>
+      <button id="tab-settings" type="button" role="tab" aria-selected="false" aria-controls="panel-settings" tabindex="-1">Radio</button>
     </div>
 
     <section id="panel-band" class="card panel" role="tabpanel" aria-labelledby="tab-band" data-active="true">
@@ -287,6 +324,14 @@
         <button id="cw-stop" type="button" class="danger" data-idle="true">Parar CW</button>
       </div>
       <p id="cw-reason" class="action-reason" role="status" aria-live="polite" hidden></p>
+      <h3 id="cw-decode-title" class="sub">Decodificador CW</h3>
+      <p class="hint">Lee el CW que se oye en el audio de la radio, con cualquier equipo. Funciona mejor con el filtro estrecho y una sola señal.</p>
+      <div class="cw-actions">
+        <button id="cw-decode-toggle" type="button" class="toggle" aria-pressed="false">Activar decodificador CW</button>
+        <button id="cw-decode-clear" type="button">Borrar texto</button>
+      </div>
+      <p id="cw-decode-status" class="hint">Decodificador apagado.</p>
+      <pre id="cw-decode-text" class="digital-text" translate="no" role="log" aria-labelledby="cw-decode-title" aria-live="off"></pre>
       <h3 class="sub">Memorias F1-F8</h3>
       <label class="slider" for="cw-call">Indicativo del corresponsal</label>
       <input id="cw-call" type="text" maxlength="16" autocomplete="off" spellcheck="false">
@@ -307,6 +352,8 @@
       <label class="slider" for="digital-mode">Modo digital</label>
       <select id="digital-mode">
         <option value="bpsk31">BPSK31</option>
+        <option value="bpsk63">BPSK63</option>
+        <option value="bpsk125">BPSK125</option>
         <option value="rtty">RTTY</option>
       </select>
       <div id="digital-psk">
@@ -335,15 +382,39 @@
       </div>
       <p id="digital-status" class="hint" role="status" aria-live="polite">Decodificador apagado.</p>
       <pre id="digital-text" class="digital-text" translate="no" role="log" aria-label="Texto decodificado" aria-live="off"></pre>
-      <h3 class="panel-title">FT8 (solo recepcion)</h3>
-      <p class="hint">El agente decodifica en ranuras de 15 s el audio de recepcion de la radio. Nunca transmite ni responde por si solo.</p>
+      <h3 class="panel-title">Modos de señal débil</h3>
+      <p class="hint">Decodificación del audio de recepción de la radio seleccionada.</p>
       <div class="cw-actions">
+        <label for="ftx-mode">Modo digital</label>
+        <select id="ftx-mode">
+          <option value="ft8">FT8</option>
+          <option value="ft4">FT4</option>
+          <option value="ft2">FT2</option>
+          <option value="wspr">WSPR</option>
+          <option value="fst4">FST4 (60 s)</option>
+          <option value="fst4w">FST4W (120 s)</option>
+          <option value="jt4">JT4A</option>
+          <option value="jt9">JT9A</option>
+          <option value="jt65">JT65A</option>
+          <option value="q65">Q65A (60 s)</option>
+          <option value="msk144">MSK144</option>
+        </select>
         <button id="ftx-toggle" type="button" class="toggle" aria-pressed="false">Activar FT8</button>
       </div>
       <p id="ftx-status" class="hint" role="status" aria-live="polite">FT8 apagado.</p>
       <p class="hint"><span>Ranuras decodificadas:</span> <span id="ftx-slots">0</span> · <span>Ranuras descartadas:</span> <span id="ftx-dropped">0</span></p>
-      <p class="hint">FT4: todavia no disponible.</p>
       <p id="ftx-clock-warning" class="hint" role="alert" hidden></p>
+      <div class="cw-actions">
+        <input id="ftx-tx-message" type="text" maxlength="40" autocomplete="off" spellcheck="false" aria-label="Mensaje" placeholder="CQ EA5XXX IN80">
+        <select id="ftx-tx-slot" aria-label="Ventana">
+          <option value="even">Par</option>
+          <option value="odd">Impar</option>
+        </select>
+        <input id="ftx-tx-hz" type="number" min="200" max="3000" step="1" value="1500" aria-label="Audio (Hz)">
+        <button id="ftx-tx" type="button" disabled>Transmitir en la próxima ventana</button>
+      </div>
+      <p id="ftx-wspr-hint" class="hint" hidden>WSPR: indicativo, locator de 4 caracteres y potencia en dBm. El audio va de 1400 a 1600 Hz y cada pulsación emite una sola vez, unos 110 segundos seguidos: comprueba antes la antena y la potencia.</p>
+      <p id="ftx-tx-reason" class="hint" role="status" aria-live="polite" hidden></p>
       <div class="ftx-wrap">
         <table class="ftx-table">
           <thead><tr><th scope="col">UTC</th><th scope="col">SNR (dB)</th><th scope="col">DT (s)</th><th scope="col">Audio (Hz)</th><th scope="col">Mensaje</th></tr></thead>
@@ -406,17 +477,63 @@
     </section>
 
     <section id="panel-settings" class="card panel" role="tabpanel" aria-labelledby="tab-settings" data-active="false">
-      <h2 class="panel-title">Ajustes</h2>
+      <h2 class="panel-title">Radio</h2>
       <p class="hint settings-warning" role="note">Nunca transmitas sin una carga o antena adaptada. Los ajustes se rechazan mientras se transmite.</p>
       <p id="settings-summary" class="hint" role="status" aria-live="polite"></p>
+      <section id="qmx-panel" aria-labelledby="qmx-title" hidden>
+        <h3 id="qmx-title" class="sub">Panel de la QMX</h3>
+        <p id="qmx-lcd-title" class="hint">Pantalla de la radio</p>
+        <pre id="qmx-lcd" class="digital-text qmx-lcd" translate="no" role="region" aria-labelledby="qmx-lcd-title"></pre>
+        <p id="qmx-decoded-title" class="hint">Texto decodificado por la radio</p>
+        <pre id="qmx-decoded" class="digital-text qmx-decoded" translate="no" role="log" aria-labelledby="qmx-decoded-title" aria-live="off"></pre>
+        <dl class="qmx-values">
+          <dt>Atenuación del AGC</dt><dd id="qmx-agc">--</dd>
+          <dt>Protección por ROE</dt><dd id="qmx-swr">--</dd>
+          <dt>RIT</dt><dd id="qmx-rit-now">--</dd>
+          <dt>Posición GPS</dt><dd id="qmx-gps">--</dd>
+          <dt>Reloj de la radio y diferencia con UTC</dt><dd id="qmx-clock">--</dd>
+        </dl>
+        <div class="cw-actions">
+          <label for="qmx-rit">RIT (Hz)</label>
+          <input id="qmx-rit" type="number" min="-9999" max="9999" step="10" value="0">
+          <button id="qmx-rit-set" type="button">Aplicar RIT</button>
+          <button id="qmx-rit-off" type="button">Quitar RIT</button>
+          <button id="qmx-clock-set" type="button">Poner el reloj en hora UTC</button>
+        </div>
+      </section>
+      <details id="foxsdr-panel" hidden>
+        <summary>FoxSDR</summary>
+        <button id="foxsdr-refresh" type="button">Consultar FoxSDR</button>
+        <p id="foxsdr-status" role="status"></p>
+        <p id="foxsdr-values" translate="no" hidden></p>
+      </details>
       <div class="settings-tools">
         <button id="settings-load" type="button" class="primary">Leer ajustes</button>
         <label class="settings-search">Buscar ajuste
           <input id="settings-filter" type="search" autocomplete="off" disabled>
         </label>
       </div>
+      <div class="cw-actions">
+        <button id="settings-backup" type="button" disabled>Guardar los ajustes en un archivo</button>
+        <button id="settings-restore" type="button" disabled>Restaurar los ajustes de un archivo</button>
+        <input id="settings-file" type="file" accept="application/json,.json" aria-label="Archivo de ajustes" hidden>
+        <button id="settings-cancel" type="button" hidden>Cancelar</button>
+      </div>
       <p id="settings-note" class="hint" role="status" aria-live="polite"></p>
       <ul id="settings-list" class="settings-list" aria-label="Ajustes de la radio"></ul>
+    </section>
+
+    <section id="station-board" class="card" aria-labelledby="board-title" hidden>
+      <h2 id="board-title">Estación y turnos</h2>
+      <ul id="board-list" class="board-list"></ul>
+      <form id="board-form" class="board-form" hidden>
+        <h3 class="sub">Reservar un equipo</h3>
+        <label>Equipo <select id="board-radio" translate="no"></select></label>
+        <label>Inicio (hora local) <input id="board-start" type="datetime-local" required></label>
+        <label>Duración en minutos <input id="board-minutes" type="number" min="10" max="240" step="5" value="60" required></label>
+        <button type="submit">Reservar</button>
+        <p class="hint">Una reserva da preferencia para tomar el control; no se lo quita a quien ya lo tiene ni permite transmitir.</p>
+      </form>
     </section>
   </main>
 

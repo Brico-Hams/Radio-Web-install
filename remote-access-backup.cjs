@@ -5,7 +5,7 @@
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
-const { writeAtomic } = require("./remote-files.cjs");
+const { writeAtomic, publishExclusive } = require("./remote-files.cjs");
 const { initAccessStore, parseAccessBytes, normalizeText, normalizeTimeZone, FILE_NAME: ACCESS_FILE } = require("./remote-access.cjs");
 const remoteTls = require("./remote-tls.cjs");
 
@@ -14,6 +14,7 @@ const STATION_FILE = "remote-station.json";
 const GUESTS_FILE = "remote-guests.json";
 const ADMIN_FILE = "remote-admin.json";
 const LOCK_FILE = "remote-agent.lock";
+const LEGACY_LOCK_FILE = "remote-agent-legacy.lock";
 const RESTORE_MARKER = "remote-access.restore";
 const EXTENSION = ".radicodex-backup";
 const MAGIC = Buffer.from("RADICODEX-BACKUP\n");
@@ -94,7 +95,7 @@ function withoutSecrets(name, value) {
 }
 
 function writeNew(file, bytes) {
-  writeAtomic(file, bytes, fs.linkSync);
+  writeAtomic(file, bytes, publishExclusive());
 }
 
 function replaceFile(file, bytes) {
@@ -112,16 +113,34 @@ function processAlive(pid) {
   }
 }
 
-function lockOwner(dir) {
-  const bytes = readOptional(dir, LOCK_FILE);
+function lockOwner(dir, name = LOCK_FILE) {
+  const bytes = readOptional(dir, name);
   if (bytes === null) return null;
   const pid = Number(bytes.toString("utf8").trim());
   return Number.isSafeInteger(pid) && pid > 0 ? pid : null;
 }
 
 function agentRunning(dir, { alive = processAlive } = {}) {
-  const pid = lockOwner(dir);
-  return pid !== null && alive(pid);
+  for (const name of [LOCK_FILE, LEGACY_LOCK_FILE]) {
+    const pid = lockOwner(dir, name);
+    if (pid !== null && alive(pid)) return true;
+  }
+  return false;
+}
+
+// Old-mode agents only mark themselves so that activating or restoring from another process is refused while one runs.
+// The mark never refuses a start: the old mode behaves as before. It never throws.
+function markLegacyRunning(dir, { pid = process.pid } = {}) {
+  const file = path.join(dir, LEGACY_LOCK_FILE);
+  try {
+    if (!fs.existsSync(dir)) return () => {};
+    replaceFile(file, Buffer.from(`${pid}\n`));
+  } catch { return () => {}; }
+  return function releaseMark() {
+    try {
+      if (lockOwner(dir, LEGACY_LOCK_FILE) === pid) fs.rmSync(file, { force: true });
+    } catch { /* a mark of a dead process is ignored */ }
+  };
 }
 
 // Taken by a v2 agent when it starts. A lock whose process is gone is replaced; a live one is never removed.
@@ -360,7 +379,19 @@ function restore({ dir, file, password, alive }) {
   const currentBytes = readOptional(dir, ACCESS_FILE);
   // A damaged current store cannot say who was revoked; every client of the backup is suspended anyway.
   if (currentBytes !== null) { try { current = parseAccessBytes(currentBytes); } catch { current = null; } }
-  const accessBytes = jsonBytes(mergeRevocations(restored, current));
+  // No backup can bring a permission to transmit or an enabled radio: TX is opened only by the administrator on this PC.
+  const merged = mergeRevocations(restored, current);
+  for (const operator of merged.operators) {
+    if (operator.deleted === true) continue;
+    for (const permission of operator.permissions) {
+      permission.transmit = false;
+      permission.transmitRemote = false;
+    }
+  }
+  for (const station of merged.stations) delete station.radioTx;
+  // The sealed relay secret is useless without this PC's key file: the relay is set again by the administrator.
+  delete merged.relay;
+  const accessBytes = jsonBytes(merged);
   parseAccessBytes(accessBytes);
   let config;
   try { config = JSON.parse(backup.files[AGENT_FILE]); } catch { config = null; }
@@ -381,6 +412,17 @@ function restore({ dir, file, password, alive }) {
   // Another PC has no identity: it gets a new one, and every client pairs again.
   remoteTls.ensureStable(dir, { create: true });
   fs.rmSync(path.join(dir, RESTORE_MARKER), { force: true });
+}
+
+// ---- new agent identity ----
+
+// The old key is moved aside and every client, pinned to it, has to pair again. Run again if it stops halfway.
+function renewIdentity({ dir, now, alive }) {
+  checkStopped(dir, { alive });
+  check(!exists(dir, RESTORE_MARKER), "RESTORE_PENDING");
+  check(currentKind(dir) === "v2", "NOT_V2");
+  if (exists(dir, remoteTls.STABLE_FILE_NAME)) disable(dir, remoteTls.STABLE_FILE_NAME, now);
+  return { spki: remoteTls.ensureStable(dir, { create: true }).spki };
 }
 
 // ---- back to the old mode from the activation backup ----
@@ -416,6 +458,6 @@ function leaveV2({ dir, file, password, now, randomBytes = crypto.randomBytes, a
 
 module.exports = {
   createBackupAsync, checkActivation,
-  createBackup, readBackup, saveBackup, activate, restore, leaveV2, acquireLock, agentRunning, mergeRevocations,
-  LOCK_FILE, RESTORE_MARKER, EXTENSION, KDF, MIN_PASSWORD, ACTIVATION_STEPS
+  createBackup, readBackup, saveBackup, activate, restore, renewIdentity, leaveV2, acquireLock, agentRunning, mergeRevocations,
+  LOCK_FILE, LEGACY_LOCK_FILE, markLegacyRunning, RESTORE_MARKER, EXTENSION, KDF, MIN_PASSWORD, ACTIVATION_STEPS
 };

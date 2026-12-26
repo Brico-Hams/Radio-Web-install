@@ -347,7 +347,7 @@ test("all four app entry points load same-origin locale assets before app.js und
     for (const file of ["ui-translations.js", "ui-i18n.js"]) {
       assert.ok(ALLOWED_FILES.includes(file));
       assert.ok(html.indexOf(`src="${file}"`) < html.indexOf('src="app.js"'));
-      assert.ok(read("scripts/build-installers.sh").includes(file));
+      assert.ok((read("scripts/build-installers.sh") + read("scripts/stage-app.sh")).includes(file));
     }
     assert.match(html, /script-src 'self'/);
     assert.doesNotMatch(html, /\sonchange=|<script(?![^>]*src=)/);

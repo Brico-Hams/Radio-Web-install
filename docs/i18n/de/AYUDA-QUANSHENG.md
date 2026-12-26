@@ -116,33 +116,33 @@ Test-Frames geprüft. K5Viewer muss in der aktiven Firmware aktiviert sein.
 
 ## Vorgefertigter Katalog ohne Build-Werkzeuge
 
-Die Website enthält neun Bricohams-Beta-Derivate v6.1.0: ARDF, Satellite, Spectrum,
+Die Website enthält neun Bricohams-Beta-Derivate v6.3.0: ARDF, Satellite, Spectrum,
 Labs und Fusion sowie die Kompatibilitätsprofile Fusion, FieldOps, Transfer und Labs.
 Dies sind keine unveränderten offiziellen Binärdateien; die Originale bleiben
 im separaten dynamischen Upstream-Release-Katalog.
 Ein Ordner muss nicht ausgewählt werden. Derselbe Katalog gilt für den lokalen Server
 und den statischen Export. Es handelt sich nicht um einen dynamischen Download beliebiger URLs.
 
-### CHIRP v6.1.0
+### CHIRP v6.3.0
 
 CHIRP liest Kanäle über die logische Konfiguration. Das beweist nicht, dass die
 aktive Firmware den physischen Flash sichern kann. Eine vollständige Sicherung
 erfordert einen Build mit Lesen `0x0738` und CRC `0x073e`; der Name Labs oder die
-Version v6.1.0 garantiert dies nicht. Die Website prüft zuerst 128 Byte samt CRC
+Version v6.3.0 garantiert dies nicht. Die Website prüft zuerst 128 Byte samt CRC
 vor dem 2-MiB-Abbild und danach alle 512 Sektoren zu 4 KiB. Bei fehlender Antwort
 bleibt die bereits gespeicherte Kalibrierung erhalten; Schreiben bleibt gesperrt.
 Build und USB-Verbindung prüfen; einen Timeout nicht allein dem Kabel zuschreiben
 oder Schreibrechte erzwingen. Diese Prüfung wurde simuliert und bestätigt keinen
 neuen Firmware-Build auf echter Hardware.
 
-Alle neun Katalogabbilder verwenden das F4HWN-v6.1.0-Protokoll. Der generische
+Alle neun Katalogabbilder verwenden das F4HWN-v6.3.0-Protokoll. Der generische
 CHIRP-Eintrag **Quansheng / UV-K5** kann das Gerät erkennen, sein Abbild jedoch
 als nicht unterstützte Firmware markieren und Bearbeitung sowie Upload sperren.
 Das beweist keinen Verbindungsfehler. Dieselbe Version neu zu kompilieren oder
 ihre Kennung zu fälschen korrigiert die Treiberauswahl nicht.
 
 1. Vorhandenes Abbild und Sicherungen von Konfiguration/Kalibrierung aufbewahren.
-2. Den [offiziellen F4HWN-v6.1.0-Treiber](../../../precompiled/chirp/f4hwn.chirp.v6.1.0.py) herunterladen.
+2. Den [offiziellen F4HWN-v6.3.0-Treiber](../../../precompiled/chirp/f4hwn.chirp.v6.3.0.py) herunterladen.
    Diese Python-Datei in CHIRP über **Datei > Modul laden** öffnen.
    Keine Sicherheitsoptionen zum automatischen Laden von Modulen ändern.
 3. Unter **Funkgerät > Vom Funkgerät herunterladen** **Quansheng** und
@@ -155,8 +155,8 @@ ihre Kennung zu fälschen korrigiert die Treiberauswahl nicht.
    Zur Kanalmigration weder Kalibrierung noch erweiterte Einstellungen hochladen.
 
 Ein mit dem generischen Treiber erstelltes Abbild bleibt schreibgeschützt:
-Ein Firmware- oder Modellwechsel konvertiert das Format nicht. Der Beispieltreiber
-v6.3.0 gehört zu einer anderen Veröffentlichung; hier v6.1.0 verwenden.
+Ein Firmware- oder Modellwechsel konvertiert das Format nicht. Den Treiber derselben
+Version wie der Katalog (v6.3.0) verwenden; Treiber anderer Releases passen nicht.
 Das [Manifest](../../../precompiled/chirp/manifest.json) legt Quelle und SHA-256 fest;
 das unveränderte Modul steht unter GPL-2.0-oder-später, mit
 [Lizenz](../../../precompiled/chirp/COPYING.txt) und [Urheberangaben](../../../precompiled/chirp/NOTICE.txt).
@@ -213,7 +213,7 @@ und [Satellitenantennen](ANTENAS-SATELITE.md).
 ### Erweiterte Optionen und Umfang der Wiederherstellung
 
 Das Panel **Eigene Bricohams-Werkzeuge** enthält interne Zugänge zu
-Tastatur/Neustart, Hauptfirmware-DFU v6/v7, Sicherung/Wiederherstellung der Kalibrierung,
+Tastatur/Neustart, Hauptfirmware-DFU v6/v7/v8, Sicherung/Wiederherstellung der Kalibrierung,
 Logo-Download/-Installation, Flash-Sicherung/-Wiederherstellung, App-Katalog/-Sortierung/-Löschung,
 Slots und RF-Filter/-Export. Es öffnet UV Studio nicht, lädt dessen Skripte nicht
 und delegiert diese Vorgänge nicht an eine andere Website. Herkunfts- und Lizenzlinks
@@ -225,17 +225,17 @@ Das ist nicht mit **CFG-Bank zurücksetzen** zu verwechseln, das nur eine Bank l
 Es gibt native Wartungs- und Werk/DFU-Panels mit eigener Implementierung
 des veröffentlichten Protokolls, ohne Oberfläche oder Code von UV Studio zu kopieren.
 Zwischen Versionen besteht keine vollständige Funktionsgleichheit: Slots und Kanäle behalten ihren
-v6-Ablauf; DFU unterstützt BIN v6 und v7-Pakete FWAT/FWA1. v7-Ressourcen werden nur in der
+v6-Ablauf; DFU unterstützt BIN v6 und v7/v8-Pakete FWAT/FWA1. v7/v8-Ressourcen werden nur in der
 aktiven Firmware mit übereinstimmender Build ID und neuer Sicherung installiert.
-Die gesamte v7-Unterstützung wurde in Simulation getestet, nicht an diesem physischen Funkgerät.
+Die gesamte v7/v8-Unterstützung wurde in Simulation getestet, nicht an diesem physischen Funkgerät.
 Pausiere den Viewer, bevor du die CAT-Verfolgung startest: Beide teilen sich den Anschluss.
 CAT und Viewer sind gesperrt, solange eine Werkswiederherstellung aussteht.
 
 **Hauptfirmware / eigenes DFU:** F4HWN-v6.x-PY32-BIN von 256 Byte bis 118 KiB
-oder ein v7-Paket mit FWAT-Trailer und FWA1-Ressourcen auswählen.
+oder ein v7/v8-Paket mit FWAT-Trailer und FWA1-Ressourcen auswählen.
 Das Paket wird lokal aufgeteilt: Nur das interne Image wird an DFU gesendet.
 Grenzen, exakte Längen, Paket-CRC und Ressourcen-CRC werden geprüft.
-V7 ohne vollständiges Paket und unbekannte Versionen werden abgelehnt.
+v7/v8 ohne vollständiges Paket und unbekannte Versionen werden abgelehnt.
 Das Image wird anhand von Vektoren, Version und SHA-256 geprüft,
 dies garantiert jedoch weder Herkunft noch physische Kompatibilität. Eine vollständige Sicherung
 und die Eingabe von `FIRMWARE PRINCIPAL UV-K5-V3` oder `FIRMWARE PRINCIPAL UV-K1` sind erforderlich.
@@ -252,10 +252,10 @@ Seitennummer und Status jedes ACK werden geprüft. DFU bietet kein erneutes Ausl
 Seiten belegen weder Start noch RF-Funktion. Bei Fehler die Seite, die Sicherung
 und dasselbe Funkgerät behalten, um es erneut zu versuchen. Nur in Simulation getestet.
 
-**Externe v7-Ressourcen:** Nach DFU die v7-Firmware normal starten und mit neuer vollständiger Sicherung
+**Externe v7/v8-Ressourcen:** Nach DFU die v7/v8-Firmware normal starten und mit neuer vollständiger Sicherung
 verbinden (wenn diese nicht abgeschlossen werden kann, bleibt das Schreiben gesperrt).
 Der Bildschirm kann leer sein, solange Ressourcen fehlen. Dasselbe vollständige Paket oder dessen FWA1
-unter **Externe v7-Ressourcen** auswählen. Datei prüfen, ohne zu schreiben, und
+unter **Externe v7/v8-Ressourcen** auswählen. Datei prüfen, ohne zu schreiben, und
 `RECURSOS UV-K5-V3` oder `RECURSOS UV-K1` zur Installation bestätigen. Aktiver Slot und Build ID werden per
 `0x0750` abgefragt; eine abweichende Build ID stoppt den Vorgang vor dem Löschen.
 
@@ -268,7 +268,7 @@ und geladene Ressourcen melden. Nach jedem Löschversuch wird die Schreibfreigab
 neu verbinden und erneut sichern. Ein physisches erneutes Auslesen eines Bereichs, dessen Adresse hier nicht veröffentlicht ist,
 wird nicht angeboten; das Ergebnis ist Firmware-Validierung, kein Bildschirm- oder Startnachweis.
 Eine Unterbrechung kann unvollständige Ressourcen hinterlassen: Paket und Sicherung für die Wiederherstellung aufbewahren. Es werden keine
-Ressourcen in inaktive Slots installiert und die v6-Speicherkarte wird nicht für v7 verwendet.
+Ressourcen in inaktive Slots installiert und die v6-Speicherkarte wird nicht für v7/v8 verwendet.
 
 **Eigenes RF-Protokoll:** Nach Speichernamen, Frequenz in MHz und RX/TX/Einschalt-Ereignis filtern. Die Filter ändern nur die Ansicht, löschen niemals den empfangenen Verlauf. Auswahl als CSV oder das gesamte Protokoll als JSON `bricohams-rf-log` v1 exportieren. `exportedAt` ist der Exportzeitpunkt, nicht der Ereigniszeitpunkt; `eventUTCProvided` und `calibratedRF` sind falsch. Aus dem Verlauf werden keine UTC-Daten, kalibrierten RSSI-Werte oder Spektrumanalysen erfunden.
 
@@ -311,8 +311,8 @@ heruntergeladen und mit dem Produktionsprüfer validiert. **Während dieser Test
 | Labs-Apps | Katalog mit sechs Apps, native Auflistung, Export, Installation, Verschieben auf leeren Slot, einzeln/alle löschen und prüfen | Erweiterter Katalog |
 | Kalibrierung | Native Sicherung/Wiederherstellung, Bestätigung und erneutes Lesen | Offizielle Wiederherstellung |
 | Externer Flash | Native Sicherung/Wiederherstellung, Kalibrierungssektor geschützt | Offizielle Wiederherstellung |
-| Hauptfirmware | Natives DFU: BIN v6 oder v7-Paket FWAT/FWA1 | Synchronisiert externes Main nicht |
-| v7-Assets | Nativ, nur aktiver Slot mit Build ID, Sicherung und Firmwareprüfung | Keine inaktiven Slots oder physisches erneutes Lesen |
+| Hauptfirmware | Natives DFU: BIN v6 oder v7/v8-Paket FWAT/FWA1 | Synchronisiert externes Main nicht |
+| v7/v8-Assets | Nativ, nur aktiver Slot mit Build ID, Sicherung und Firmwareprüfung | Keine inaktiven Slots oder physisches erneutes Lesen |
 | Logo | Nativ BIN oder PNG 128 x 64 herunterladen/installieren | Offizieller Editor |
 | Stock-Fabrik und DFU | Nativer Assistent, zwei Schritte und festgelegte Hashes/Modelle | Offizielle Wiederherstellung |
 
@@ -692,7 +692,7 @@ noch dass der Anschluss bei allen Revisionen zum Programmieren dient.
 | Stock | Nicht als F4HWN ausgewählt | Hersteller-Image | Wird von diesem Prüfer nicht in Slots installiert |
 | Karina V1 | Paketdokumentation | RAW und packed V1 | Wegen PY32-Inkompatibilität gesperrt |
 | Karina V3/K1 von Dim0s | Separat geprüftes ZIP mit PY32-Vektoren | RAW und packed je Hardware | Nicht freigegeben: Armel-Multiboot und Quellen ungeprüft |
-| Bricohams V3 | Lokaler v6.1.0-Builder | Generierte Fusion und Labs | Slot-Vorbereitung, gleiche Schutzbarrieren, experimentell |
+| Bricohams V3 | Lokaler v6.3.0-Builder | Generierte Fusion und Labs | Slot-Vorbereitung, gleiche Schutzbarrieren, experimentell |
 
 Die historischen Namen Bandscope, Broadcast, Basic, RescueOps oder Game in älteren Dokumenten sind nicht
 1:1 mit v6-Presets gleichzusetzen. Einstellungen nicht anhand der Menüposition übernehmen. Für das genaue Verzeichnis
@@ -746,7 +746,7 @@ Jeder Link enthält die Versionshinweise; diese Tabelle erfindet keine ungeprüf
 | Labs | Overlay-Apps, Diagnose und externer Lese-/Schreibzugriff, sofern aktiviert | Experimentell; ABI/API und Befehle ändern sich |
 | Max | Profil im Optionskatalog v6.3.0 verfügbar | Release-Binärdatei oder Platz bei beliebigen Änderungen nicht voraussetzen |
 | Custom | Konfigurierbares reduziertes Profil | Multiboot nicht garantiert; lokaler Builder akzeptiert es hier nicht |
-| Bricohams | Eigene Editionsidentität auf festgelegten v6.1.0-Profilen | Weder Karina noch offiziell signierte Firmware |
+| Bricohams | Eigene Editionsidentität auf festgelegten v6.3.0-Profilen | Weder Karina noch offiziell signierte Firmware |
 
 Exakte ON/OFF-Werte sind zuverlässiger als der kommerzielle Profilname.
 Zum Beispiel erfordert Labs die konkreten Optionen für physischen Flash,
@@ -977,3 +977,10 @@ Für Stock-Firmware, UVMOD oder OneOfEleven das genaue Projekt und die Hardware 
 Es gibt keine garantierte Gleichwertigkeit von Menüs/EEPROM mit dieser Anleitung.
 Zu vom Benutzer hinzugefügten Links siehe [Egzumer V1](AYUDA-EGZUMER.md) und
 [Dim0s-Pack mit Karina V3/K1](AYUDA-PACK-DIM0S.md).
+
+## Bricohams-Pakete v7 und v8 (Beta)
+
+Der Ordner [`firmware/quansheng-v7-v8/`](../../../firmware/quansheng-v7-v8/README.md) enthält neun signierte Pakete: Fusion und Service v7.0.0,
+Fusion v8.0.0 sowie die Varianten ARDF, Satelliten und Spektrum. Sie lassen sich reproduzierbar bauen und diese Website erkennt
+sie, aber **keines wurde bisher auf einem Funkgerät gestartet**. Für den normalen Einsatz bleibt es bei v6.3.0. In v8 liegen die
+Apps nicht mehr an festen Positionen; die Website verwaltet sie deshalb nicht und weist darauf hin.

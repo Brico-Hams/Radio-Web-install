@@ -28,7 +28,8 @@ const BASE_FILES = [
   ...generatedTemplateFiles(),
   "anytone.html", "anytone-core.js", "anytone-ui.js",
   "ferrite.html", "ferrite-hash.js", "ferrite-fpkg.js", "ferrite-link.js", "ferrite-aprs.js", "ferrite-remote.js", "ferrite-remote-net.js",
-  "ferrite-foxhunt.js", "ferrite-ui.js", "ferrite-translations.js", "ferrite-catalog.json",
+  "ferrite-foxhunt.js", "ferrite-ui.js", "ferrite-translations.js", "ferrite-catalog.json", "ferrite-backup.js", "ferrite-backup-ui.js", "rt950-firmware-id.js",
+  "dm32-backup.html", "dm32-backup.mjs", "dm32-backup-ui.mjs", "data/dm32/BricoHams-DM32-Espana.yaml",
   "md9600-backup.js", "md9600-gate.js", "md9600-ui.js", "md9600-translations.js",
   "ftx1.html", "ftx1-menu.js", "ftx1-core.js", "ftx1-ui.js",
   "icom.html", "icom-ui.js",
@@ -37,7 +38,7 @@ const BASE_FILES = [
     "LICENSE"].map(file => `third_party/icom-custom-firmware/${file}`),  "precompiled-catalog.js", "bricohams-test-catalog.js", "firmware-signature.js", "quansheng-factory.js", "precompiled/catalog.json", "precompiled/LICENSE.txt",
   "precompiled/APACHE-2.0.txt", "precompiled/NOTICE.txt", "precompiled/BRICOHAMS-NOTICE.txt",
   "precompiled/apps/catalog.json",
-  ...["f4hwn.chirp.v6.1.0.py", "manifest.json", "NOTICE.txt", "COPYING.txt"].map(name => `precompiled/chirp/${name}`),
+  ...["f4hwn.chirp.v6.3.0.py", "manifest.json", "NOTICE.txt", "COPYING.txt"].map(name => `precompiled/chirp/${name}`),
   ...["SystemInfo", "BroadcastFM", "Cube3D", "Tetris", "Breakout", "Minesweeper"].map(id => `precompiled/apps/${id}.app`),
   ...["bricohams-ardf", "bricohams-satellite", "bricohams-spectrum", "bricohams-labs", "bricohams-fusion",
     "f4hwn-fusion", "f4hwn-fieldops", "f4hwn-transfer", "f4hwn-labs"].map(id => `precompiled/${id}.bin`),
@@ -45,14 +46,14 @@ const BASE_FILES = [
   "herramientas.html", "tools-core.js", "tools-ui.js", "tools.css",
   "remoto.html", "remoto-ui.js", "remoto.css", "remoto.webmanifest", "remote-sw.js", "remote-client.html", "remote-client-ui.js", "remote.css",
   "index.html", "opengd77.html", "quansheng.html", "ayuda.html", "ayuda.en.html", "ayuda.fr.html", "ayuda.de.html", "bricohams-logo.png", "styles.css", "appearance.js", "app.js", "radio-core.js", "ui-i18n.js", "ui-translations.js",
-  "transports.js", "quansheng-connector.js", "tk11-connector.js", "tk11-ui.js", "quansheng-channels.js", "quansheng-live.js", "quansheng-tools.js", "gd77-connector.js", "backup-store.js",
+  "transports.js", "quansheng-firmware-id.js", "quansheng-connector.js", "tk11-connector.js", "tk11-ui.js", "quansheng-channels.js", "quansheng-live.js", "quansheng-tools.js", "gd77-connector.js", "backup-store.js",
   "codeplug-editor.js", "radio-ui.js", "firmware-core.js", "firmware-catalog.js", "planning-core.js", "radioid-csv.js", "planning-ui.js", "satellite.min.js", "runtime-mode.js", "f4hwn-options.js", "custom-firmware-ui.js",
   "ayuda-firmwares.html", "ayuda-configuracion.html", "ayuda-quansheng.html",
   "ayuda-opciones-f4hwn.html", "ayuda-presets-f4hwn.html", "ayuda-ardf.html", "ayuda-manual-f4hwn.html",
   "ayuda-opengd77.html", "ayuda-opengd77-modelos.html", "ayuda-karina.html",
   "ayuda-anytone.html", "ayuda-ftx1.html", "ayuda-icom.html", "ayuda-icom-internals.html", "ayuda-icom-parches.html", "ayuda-referencias.html", "ayuda-arquitectura.html", "ayuda-marca.html", "ayuda-ftx1-conocimiento.html",
   "ayuda-decisiones.html", "ayuda-despliegue.html",
-  "ayuda-estacion-remota.html", "ayuda-diagnostico.html", "ayuda-rotor.html", "ayuda-aprs-chat-radios.html", "ayuda-karina-v3-k1.html", "ayuda-tk11.html",
+  "ayuda-estacion-remota.html", "ayuda-cuentas-panel.html", "ayuda-diagnostico.html", "ayuda-rotor.html", "ayuda-aprs-chat-radios.html", "ayuda-karina-v3-k1.html", "ayuda-tk11.html",
   "ayuda-bricohams.html", "ayuda-entrega.html", "ayuda-android.html", "ayuda-tutoriales-android.html", "ayuda-validacion-v3-android.html", "help-docs.css",
   "ayuda-egzumer.html", "ayuda-pack-dim0s.html", "ayuda-atlas-uv-k5-v3.html",
   "ayuda-dm32uv.html", "ayuda-enlaces-comunidad.html", "ayuda-binarios-terceros.html", "ayuda-ejemplos.html",
@@ -98,12 +99,18 @@ function sendJson(response, status, value) {
   response.end(body);
 }
 async function readJsonBody(request, limit = 4096) {
-  let text = "";
+  let length = 0;
+  const chunks = [];
   for await (const chunk of request) {
-    text += chunk.toString("utf8");
-    if (Buffer.byteLength(text) > limit) throw Object.assign(new Error("Cuerpo demasiado grande."), { status: 413 });
+    length += chunk.length;
+    if (length > limit) throw Object.assign(new Error("Cuerpo demasiado grande."), { status: 413 });
+    chunks.push(chunk);
   }
-  try { return JSON.parse(text || "{}"); } catch { throw Object.assign(new Error("JSON no valido."), { status: 400 }); }
+  try {
+    const body = JSON.parse(length ? Buffer.concat(chunks).toString("utf8") : "{}");
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new TypeError();
+    return body;
+  } catch { throw Object.assign(new Error("JSON no valido."), { status: 400 }); }
 }
 // The console is served from this PC, never from the agent; the service worker is left out under this path.
 function consoleFile(rest) {
@@ -112,7 +119,7 @@ function consoleFile(rest) {
   return STATIC_FILES[rest];
 }
 // diagnostics (4th) and the rigctld remote shack controller (5th) are optional; the controller is created lazily.
-function createServer(firmware = new FirmwareService(), providers = new DataService(), studio = defaultStudio(), diagnostics = null, remote = null, remoteClientArg = null) {
+function createServer(firmware = new FirmwareService(), providers = new DataService(), studio = defaultStudio(), diagnostics = null, remote = null, remoteClientArg = null, { embeddedClient = false } = {}) {
 let remoteController = remote;
 const remoteStation = () => remoteController || (remoteController = require("./remote-station.cjs").createController({ log: remoteLog }));
 let remoteClientValue = remoteClientArg;
@@ -121,20 +128,25 @@ const remoteClient = () => remoteClientValue || (remoteClientValue = defaultRemo
 // to an agent.
 const localKeyValue = crypto.randomBytes(32).toString("base64url");
 const localKey = supplied => typeof supplied === "string" && supplied.length === localKeyValue.length &&
-  crypto.timingSafeEqual(Buffer.from(supplied), Buffer.from(localKeyValue));
+  /^[A-Za-z0-9_-]+$/.test(supplied) && crypto.timingSafeEqual(Buffer.from(supplied), Buffer.from(localKeyValue));
+const LOCAL_CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const server = http.createServer(async (request, response) => {
-  response.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+  const page = request.url.split("?")[0];
+  const policy = page === "/remote-client.html" ? `${embeddedClient ? LOCAL_CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : LOCAL_CSP}; frame-src 'self'`
+    : /^\/remote-client\/agt_[0-9a-f]{16}\/$/.test(page) ? LOCAL_CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'")
+      : LOCAL_CSP;
+  response.setHeader("Content-Security-Policy", policy);
   response.setHeader("Permissions-Policy", "usb=(self), serial=(self), camera=(), microphone=(), geolocation=(self)");
   response.setHeader("X-Content-Type-Options", "nosniff");
   response.setHeader("Referrer-Policy", "no-referrer");
   response.setHeader("Cache-Control", "no-store");
   // Send localhost navigations to the single supported origin so IndexedDB backups never split.
-  if (/^localhost(?::\d+)?$/i.test(request.headers.host || "") && !request.headers.origin && ["GET", "HEAD"].includes(request.method)) {
+  if (!embeddedClient && /^localhost(?::\d+)?$/i.test(request.headers.host || "") && !request.headers.origin && ["GET", "HEAD"].includes(request.method)) {
     response.writeHead(307, { Location: `http://127.0.0.1:${request.socket.localPort}${request.url}` });
     response.end();
     return;
   }
-  if (!/^127\.0\.0\.1(?::\d+)?$/.test(request.headers.host || "") ||
+  if (!(embeddedClient ? /^(?:127\.0\.0\.1|localhost)(?::\d+)?$/ : /^127\.0\.0\.1(?::\d+)?$/).test(request.headers.host || "") ||
     (request.headers.origin && request.headers.origin !== `http://${request.headers.host}`)) {
     response.writeHead(403);
     response.end("Solo se permite el origen local.");
@@ -201,6 +213,8 @@ const server = http.createServer(async (request, response) => {
       if (request.url === "/api/remote-client/enroll") result = await client.enroll(body.link, { label: body.label });
       else if (request.url === "/api/remote-client/enroll-state") result = await client.enrollState(body.agentId);
       else if (request.url === "/api/remote-client/address") { client.updateAddress(body.agentId, { host: body.host, port: body.port }); result = { ok: true }; }
+      else if (request.url === "/api/remote-client/iq/start") result = await client.startIqBridge(body.agentId, body.radio, body.mode);
+      else if (request.url === "/api/remote-client/iq/stop") { client.stopIqBridge(); result = { ok: true }; }
       else if (request.url === "/api/remote-client/remove") { await client.remove(body.agentId); result = { ok: true }; }
       else { sendJson(response, 404, { error: "No encontrado." }); return; }
       sendJson(response, 200, result);
@@ -351,7 +365,7 @@ const server = http.createServer(async (request, response) => {
       : path.join(__dirname, name);
     const body = await fs.readFile(filename);
     const type = name.endsWith(".bin") ? "application/octet-stream" : name.endsWith(".json") ? "application/json; charset=utf-8" :
-      name.endsWith(".txt") || name.endsWith("/LICENSE") ? "text/plain; charset=utf-8" : name.endsWith(".png") ? "image/png" : name.endsWith(".jpg") ? "image/jpeg" : name.endsWith(".pdf") ? "application/pdf" : name.endsWith(".svg") ? "image/svg+xml" : `${name.endsWith(".html") ? "text/html" : name.endsWith(".css") ? "text/css" : "text/javascript"}; charset=utf-8`;
+      name.endsWith(".txt") || name.endsWith(".yaml") || name.endsWith("/LICENSE") ? "text/plain; charset=utf-8" : name.endsWith(".png") ? "image/png" : name.endsWith(".jpg") ? "image/jpeg" : name.endsWith(".pdf") ? "application/pdf" : name.endsWith(".svg") ? "image/svg+xml" : `${name.endsWith(".html") ? "text/html" : name.endsWith(".css") ? "text/css" : "text/javascript"}; charset=utf-8`;
     if (name.endsWith(".py")) response.setHeader("Content-Disposition", `attachment; filename="${path.basename(name)}"`);
     response.writeHead(200, { "Content-Type": name.endsWith(".py") ? "text/plain; charset=utf-8" : type, "Content-Length": body.length });
     response.end(request.method === "HEAD" ? undefined : body);
@@ -399,6 +413,8 @@ void (async () => {
   const requestedPort = Number(portArg > 0 ? process.argv[portArg + 1] : process.env.PORT);
   const port = Number.isInteger(requestedPort) && requestedPort >= 0 && requestedPort <= 65535 && (portArg > 0 || process.env.PORT) ? requestedPort : 8787;
   server.listen(port, "127.0.0.1", () => console.log(`RadiCodex (BricoHams): http://127.0.0.1:${server.address().port} (solo equipo local)`));
-})().catch(() => { console.error("No se pudo iniciar el servidor o su diagnostico configurado."); process.exitCode = 1; });
+  // Packaged Linux/FreeBSD/macOS client only (the launcher sets it): a signed update is staged and used at the next start.
+  if (process.env.RADICODEX_OTA_STATE) require("./ota-updater.cjs").startOta({ stateDir: process.env.RADICODEX_OTA_STATE, appDir: __dirname, log: message => console.log(message) });
+})().catch(error => { console.error(`No se pudo iniciar el servidor o su diagnostico configurado: ${error && error.message}`); process.exitCode = 1; });
 }
 module.exports = { createServer, ALLOWED_FILES, DESKTOP_ONLY_FILES };

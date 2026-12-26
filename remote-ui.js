@@ -49,6 +49,9 @@
   const LEVEL_KEYS = Object.freeze({ AF: "af", RF: "rf", RFPOWER: "rfpower" });
   const MIC_GAIN_KEY = "bricohams.remote.micgain";
   const MIC_GAIN_DEFAULT = 50;
+  const TX_ENCODE_QUEUE_LIMIT = 5;
+  const MIC_MUTE_GRACE_MS = 500; // a mute this long while transmitting counts as a lost microphone
+  const TX_SOCKET_QUEUE_LIMIT = 2048;
   const TABS = Object.freeze(["band", "levels", "digital", "cw", "dx", "log", "qso", "settings"]);
   const CW_KEY = "bricohams.remote.cwmemories";
   // Placeholders {CALL} (their call, typed in the panel), {MYCALL}, {RST}, {NR} are expanded here and validated again by the agent.
@@ -58,11 +61,14 @@
   const params = new URLSearchParams(location.hash.slice(1));
   // "#v=2" with no token: the Android app hands the v2 session over with window.radicodexSession(). It is kept in
   // memory only, never in the URL or in storage, and replaced in place when Android renews it.
-  const sessionFromApp = params.get("v") === "2" && !params.has("token");
-  if (params.get("token")) sessionStorage.setItem(TOKEN_KEY, params.get("token"));
+  const desktopProxy = /^\/remote-client\/agt_[0-9a-f]{16}\/$/.test(location.pathname);
+  const sessionFromApp = params.get("v") === "2" && !params.has("token") && !desktopProxy;
+  if (!desktopProxy && params.get("token")) sessionStorage.setItem(TOKEN_KEY, params.get("token"));
   // "fp" (certificate fingerprint) is only for the Android app; the browser just drops it.
   if (params.has("token") || params.has("fp")) history.replaceState(null, "", location.pathname + location.search);
-  let token = sessionFromApp ? "" : sessionStorage.getItem(TOKEN_KEY) || "";
+  let token = sessionFromApp || desktopProxy ? "" : sessionStorage.getItem(TOKEN_KEY) || "";
+  // A plain browser with no session signs up (or logs in with its stored key) through remote-signup.js.
+  const browserSignup = !desktopProxy && !sessionFromApp && !token && !!window.RadicodexSignup;
   let waitingForSession = null;
   window.radicodexSession = value => {
     if (!sessionFromApp || typeof value !== "string" || !/^[A-Za-z0-9_-]{16,512}$/.test(value)) return false;
@@ -72,6 +78,8 @@
     else if (!first && view.events) connectEvents();
     return true;
   };
+  // Read by the Android app for its notification; it says nothing else about the session.
+  window.radicodexLink = () => view.linkUp;
   let clientId = sessionStorage.getItem(CLIENT_KEY);
   if (!clientId) {
     clientId = [...crypto.getRandomValues(new Uint8Array(12))].map(byte => byte.toString(16).padStart(2, "0")).join("");
@@ -128,15 +136,96 @@
   const ALIVE_LIMIT_MS = 6000;
   const LATENCY_TIMEOUT_MS = 2500; // shorter than the 3 s between probes, so they never pile up
 
+  let radioId = new URLSearchParams(location.search).get("radio");
+
+  async function bindRadioSelector() {
+    if (!sessionFromApp && !desktopProxy && !browserSignup) return true;
+    const { stations } = await api("api/v2/stations");
+    const selector = $("console-radio");
+    for (const station of stations) {
+      const group = document.createElement("optgroup");
+      group.label = station.name;
+      for (const id of station.radios) {
+        const option = document.createElement("option");
+        option.value = id;
+        option.textContent = id;
+        group.append(option);
+      }
+      selector.append(group);
+    }
+    if (!selector.options.length) {
+      notify("No tienes radios asignadas.");
+      return false;
+    }
+    if (!radioId) {
+      radioId = selector.options[0].value;
+      history.replaceState(null, "", radioPageUrl(radioId));
+    }
+    selector.value = radioId;
+    $("console-radio-picker").hidden = false;
+    selector.addEventListener("change", async () => {
+      if (settingsCopy.busy) {
+        selector.value = radioId;
+        notify("Espera a que termine la copia de ajustes o cancélala antes de cambiar de radio.");
+        return;
+      }
+      if (view.wantPtt || view.ptt || view.state?.tune) {
+        selector.value = radioId;
+        notify("Detén la transmisión o la sintonización antes de cambiar de radio.");
+        return;
+      }
+      const selected = selector.value;
+      selector.disabled = true;
+      try {
+        if (view.state?.operator === "me") await api("api/v2/control/release", { method: "POST" });
+        location.assign(radioPageUrl(selected));
+      } catch (error) {
+        selector.value = radioId;
+        selector.disabled = false;
+        notify(error.message);
+      }
+    });
+    return true;
+  }
+
+  function radioPageUrl(id) {
+    const url = new URL(location.href);
+    url.searchParams.set("radio", id);
+    if (sessionFromApp) url.hash = "v=2";
+    return url.href;
+  }
+  function radioRoute(path) {
+    if (!radioId || path === "api/v2/stations") return path;
+    const url = new URL(path, location.href);
+    url.searchParams.set("radio", radioId);
+    return url.href;
+  }
+
   async function api(path, options = {}) {
-    const response = await fetch(path, {
+    const response = await fetch(radioRoute(path), {
       ...options,
       headers: { Authorization: `Bearer ${token}`, "X-Client-Id": clientId, ...(options.body ? { "Content-Type": "application/json" } : {}) }
     });
     let body = null;
     try { body = await response.json(); } catch { /* empty body */ }
-    if (!response.ok) throw Object.assign(new Error(body?.error || `Error ${response.status}`), { status: response.status });
+    if (!response.ok) {
+      if (body?.code === "CLIENT_REVOKED") {
+        markRevoked();
+        throw Object.assign(new Error(REVOKED_TEXT), { status: response.status, code: body.code });
+      }
+      throw Object.assign(new Error(body?.error || `Error ${response.status}`), { status: response.status });
+    }
     return body;
+  }
+
+  // A revoked client must not keep retrying: the event stream is closed and the polls stop. The operator needs a new invitation.
+  const REVOKED_TEXT = "Este equipo ha sido retirado por el titular de la estación. Para volver a conectarte pide una invitación nueva y vuelve a darte de alta.";
+  function markRevoked() {
+    if (view.revoked) return;
+    view.revoked = true;
+    view.events?.close();
+    linkLost();
+    notify(REVOKED_TEXT);
   }
 
   const command = body => api("api/cmd", { method: "POST", body: JSON.stringify(body) });
@@ -260,7 +349,7 @@
   }
 
   function setFrequency(hz) {
-    if (view.locked || view.ptt) return;
+    if (view.locked || view.ptt || view.state?.controlAllowed === false) return;
     const next = Math.min(FREQ_MAX, Math.max(FREQ_MIN, hz));
     view.freqTarget = next;
     view.freqLockUntil = Date.now() + 800;
@@ -340,12 +429,12 @@
     const target = loadBand(key);
     clearTimeout(view.freqTimer);
     view.freqTarget = null;
-    if (view.state?.mode !== target.mode && !(await run({ cmd: "mode", value: target.mode, passband: 0 }))) return;
+    if (view.state?.caps?.setMode !== false && view.state?.mode !== target.mode && !(await run({ cmd: "mode", value: target.mode, passband: 0 }))) return;
     await run({ cmd: "freq", value: target.freq });
   }
 
   function pickMode(button) {
-    if (view.locked) return;
+    if (view.locked || view.state?.caps?.setMode === false) return;
     let mode = button.dataset.mode;
     if (mode === "DATA") mode = ["LSB", "PKTLSB"].includes(view.state?.mode) ? "PKTLSB" : "PKTUSB";
     run({ cmd: "mode", value: mode, passband: 0 });
@@ -353,7 +442,7 @@
 
   function pickFilter(button) {
     const widths = FILTERS[FILTER_GROUP[view.state?.mode]];
-    if (view.locked || !widths) return;
+    if (view.locked || !widths || view.state?.caps?.setMode === false) return;
     run({ cmd: "mode", value: view.state.mode, passband: widths[Number(button.dataset.filter)] });
   }
 
@@ -384,14 +473,15 @@
 
   // Round trip of the heartbeat endpoint; any HTTP answer counts, only a network failure shows "--".
   async function measureLatency() {
-    if (!token || document.hidden) return;
+    if (!token || document.hidden || view.revoked) return;
     const started = performance.now();
     let ms = null;
     try {
-      await fetch("api/heartbeat", {
+      const reply = await fetch(radioRoute("api/heartbeat"), {
         method: "POST", cache: "no-store", body: "{}", signal: AbortSignal.timeout(LATENCY_TIMEOUT_MS),
         headers: { Authorization: `Bearer ${token}`, "X-Client-Id": clientId, "Content-Type": "application/json" }
       });
+      if (reply.status === 502 && (await reply.json().catch(() => null))?.code === "CLIENT_REVOKED") { markRevoked(); return; }
       ms = Math.max(1, Math.round(performance.now() - started));
     } catch { /* link down: the event stream shows it */ }
     showLatency(view.linkUp ? ms : null);
@@ -545,15 +635,17 @@
     const state = view.state;
     const online = view.linkUp && Boolean(state?.connected);
     const other = state?.operator === "other";
-    const free = online && !other;
+    const free = online && !other && state?.controlAllowed !== false;
     const tuning = free && !view.locked && !view.ptt && !state.ptt;
     const txOff = state?.txEnabled === false;
     $("ptt").disabled = !free || view.locked || txOff;
     $("freq").classList.toggle("locked", view.locked);
     $("tuner").classList.toggle("locked", view.locked || !tuning);
-    for (const button of document.querySelectorAll("#bands button, #modes button, #step-up, #step-down")) button.disabled = !tuning;
+    for (const button of document.querySelectorAll("#bands button, #step-up, #step-down")) button.disabled = !tuning;
+    const modeReady = tuning && state?.caps?.setMode !== false;
+    for (const button of document.querySelectorAll("#modes button")) button.disabled = !modeReady;
     const widths = FILTERS[FILTER_GROUP[state?.mode]];
-    for (const button of document.querySelectorAll("#filters button")) button.disabled = !tuning || !widths;
+    for (const button of document.querySelectorAll("#filters button")) button.disabled = !modeReady || !widths;
     const levels = state?.levels || {};
     const caps = state?.caps || { level: {}, func: {} };
     for (const name of Object.keys(LEVEL_KEYS)) renderSlider(name, state || {}, free);
@@ -674,8 +766,16 @@
     $("rx-meters").hidden = false;
   }
 
+  // Shown once per transition: only the render where txEnabled turns false while this console is keyed.
+  function noteTxWithdrawn(state) {
+    const keyed = Boolean(view.wantPtt || view.ptt || view.state?.ptt);
+    if (!keyed || view.state?.txEnabled === false || state.txEnabled !== false) return;
+    notify(typeof state.txReason === "string" && state.txReason ? state.txReason : "La estación ha desactivado la transmisión.");
+  }
+
   // live: this state came through the event stream. The answer to a command does not prove that stream works.
   function render(state, live = false) {
+    noteTxWithdrawn(state);
     view.state = state;
     if (live) view.linkUp = true;
     if (radioKnown()) view.seenAt = new Date();
@@ -688,7 +788,8 @@
     $("tuner").setAttribute("aria-valuenow", String(known ? state.freq : FREQ_MIN));
     $("tuner").setAttribute("aria-valuetext", known ? `${formatHz(state.freq)} Hz` : "--");
 
-    setText($("rig-model"), state.caps?.model || "Radio");
+    const model = state.caps?.model || "Radio";
+    setText($("rig-model"), state.firmware ? `${model} · ${state.firmware}` : model);
     const tuning = Boolean(state.tune);
     setText($("rig-mode"), state.mode ? `${modeLabel(state.mode)} \u00b7 ${filterText(state.passband)}` : "-- \u00b7 --");
     $("rig-tune").hidden = !tuning;
@@ -755,7 +856,7 @@
     setPressed(button, tx);
     button.classList.toggle("tx", tx);
     setText($("ptt-label"), !known ? "Sin datos de la radio" : tuning ? "Sintonizando..." : tx ? "Transmitiendo..."
-      : view.state?.txEnabled === false ? "Solo recepción: TX desactivada" : "Mantener para hablar");
+      : view.state?.txEnabled === false ? (typeof view.state.txReason === "string" && view.state.txReason ? view.state.txReason : "Solo recepción: TX desactivada") : "Mantener para hablar");
     $("tune-stop").hidden = !tuning;
     if (known && tuning && view.state.operator === "me") startTuneBeat();
     else if (!tuning && !view.tuneBusy) stopTuneBeat();
@@ -778,8 +879,22 @@
     view.wantPtt = true;
     try {
       nextPress();
-      await command(keyed({ cmd: "ptt", value: true }));
+      const voice = txAllowed() && audio.txSupported;
+      if (voice) {
+        audioNote("Permitir micrófono");
+        try { await ensureMic(); } catch (error) {
+          view.wantPtt = false;
+          audioNote(error?.name === "NotFoundError" ? "No se ha encontrado ningún micrófono." : "Para transmitir en voz hace falta un micrófono: permite el acceso al micrófono en el navegador.");
+          return false;
+        }
+        audioNote("");
+        if (!view.wantPtt) return false;
+      }
+      const body = keyed({ cmd: "ptt", value: true });
+      if (voice && windowKeying && Core.voiceTx(audio.hello, windowKeying)) body.voice = true;
+      await command(body);
       if (!view.wantPtt) { pttSendOff(); return false; }
+      view.voicePtt = body.voice === true;
       setPttUi(true);
       startTx();
       notify("");
@@ -799,7 +914,7 @@
   function pttSendOff() {
     clearInterval(view.heartbeat);
     view.heartbeat = null;
-    fetch("api/cmd", {
+    fetch(radioRoute("api/cmd"), {
       method: "POST", keepalive: true,
       headers: { Authorization: `Bearer ${token}`, "X-Client-Id": clientId, "Content-Type": "application/json" },
       body: JSON.stringify(keyed({ cmd: "ptt", value: false }))
@@ -811,6 +926,7 @@
     // Any release that VOX did not ask for (blur, hidden page, link loss...) also disarms it.
     if (!view.voxRelease && (vox.isKeyed() || vox.isPending())) { vox.disarm("release"); return; }
     view.wantPtt = false;
+    view.voicePtt = false;
     setPttUi(false);
     stopTx(false);
     pttSendOff();
@@ -850,9 +966,11 @@
     none: "Activa el audio para ver el espectro de la banda de paso."
   });
 
-  function showSpectrumPlaceholder(scope) {
+  function showSpectrumPlaceholder(scope, rxAvailable) {
     audio.scope = scope;
-    setText($("spectrum-note"), SPECTRUM_TEXT[scope] || SPECTRUM_TEXT.none);
+    $("spectrum-audio").disabled = rxAvailable === false;
+    setText($("spectrum-note"), rxAvailable === false ? "La radio seleccionada no tiene audio RX configurado." :
+      SPECTRUM_TEXT[scope] || SPECTRUM_TEXT.none);
     updateScopeVisibility();
   }
 
@@ -881,13 +999,64 @@
   }
 
   function updateScopeVisibility() {
-    const show = audio.on && Boolean(audio.hello?.rx);
+    const show = rfScopeReady || (audio.on && Boolean(audio.hello?.rx));
     $("scope").hidden = !show;
     $("spectrum-note").hidden = show;
     // Without audio the card collapses to one short row with its action.
     $("spectrum").classList.toggle("collapsed", !show);
     $("spectrum-audio").hidden = audio.on;
-    if (show) startScope(); else stopScope();
+    $("scope-rf-marker").hidden = !rfScopeReady;
+    setAttr($("scope-line"), "aria-label", rfScopeReady ? "Espectro de radiofrecuencia" : "Espectro de audio de la banda de paso");
+    setAttr($("scope-fall"), "aria-label", rfScopeReady ? "Cascada de radiofrecuencia" : "Cascada de audio de la banda de paso, toca para sintonizar en BLU");
+    if (show && !rfScopeReady) startScope(); else stopScope();
+  }
+
+  function clearRfScope() {
+    if (!rfScopeReady) return;
+    rfScopeReady = false;
+    scopeView.frame = null;
+    scopeView.markerHz = null;
+    scopeView.renderer?.clear();
+    setText($("scope-rf-marker"), RF_MARKER_HINT);
+  }
+
+  async function pollRfSpectrum(source) {
+    const native = source === "smartsdr";
+    const label = native ? "SmartSDR" : "SDRangel";
+    try {
+      if (document.hidden || scopeView.paused) return;
+      const { frame } = await api("api/spectrum");
+      if (!frame) {
+        clearRfScope();
+        updateScopeVisibility();
+        setText($("spectrum-note"), `Esperando espectro RF de ${label}.`);
+        return;
+      }
+      const line = $("scope-line");
+      scopeView.renderer ||= Spectrum.createRenderer(line, $("scope-fall"));
+      scopeView.lut ||= Spectrum.colorLut(scopeView.map);
+      const axis = { startHz: frame.startHz, endHz: frame.endHz, rf: true };
+      const previous = scopeView.frame;
+      if (!previous?.rf || previous.startHz !== axis.startHz || previous.endHz !== axis.endHz) {
+        scopeView.renderer.clear();
+      }
+      scopeView.frame = axis;
+      rfScopeReady = true;
+      updateScopeVisibility();
+      scopeView.renderer.draw({
+        columnsDb: Spectrum.resampleRow(frame.levels, 1, frame.levels.length, line.width),
+        floorDb: scopeView.floorDb, ceilDb: scopeView.ceilDb,
+        axis, lut: scopeView.lut, holdPeak: scopeView.holdPeak, markerHz: scopeView.markerHz,
+        relativeScale: native, smoothTrace: scopeView.smoothTrace
+      });
+      setText($("scope-axis"), native ? "SmartSDR · Espectro RF con escala relativa" : "SDRangel · Espectro RF");
+    } catch {
+      clearRfScope();
+      updateScopeVisibility();
+      setText($("spectrum-note"), `Espectro RF de ${label} no disponible.`);
+    } finally {
+      setTimeout(() => pollRfSpectrum(source), 250);
+    }
   }
 
   function startScope() {
@@ -901,7 +1070,9 @@
   }
 
   const Spectrum = window.SpectrumCore;
-  const scopeView = { paused: false, map: "heat", lut: null, renderer: null, floorDb: -100, ceilDb: -20, frame: null };
+  const RF_MARKER_HINT = "Selecciona un punto de la gráfica RF para marcar su frecuencia.";
+  let rfScopeReady = false;
+  const scopeView = { paused: false, holdPeak: false, smoothTrace: false, map: "heat", lut: null, renderer: null, floorDb: -100, ceilDb: -20, spanHz: 0, frame: null, markerHz: null };
 
   // Bounded display: one row every 40 ms (25 fps) at the fixed canvas size; paused keeps the last picture.
   function drawScope(now) {
@@ -913,25 +1084,38 @@
     const analyser = audio.analyser;
     if (!audio.bins || audio.bins.length !== analyser.frequencyBinCount) audio.bins = new Float32Array(analyser.frequencyBinCount);
     analyser.getFloatFrequencyData(audio.bins);
-    const span = Core.passbandHz(view.state?.mode);
+    const passband = Core.passbandHz(view.state?.mode);
+    const span = scopeView.spanHz ? Math.min(scopeView.spanHz, passband) : passband;
     const binHz = analyser.context.sampleRate / analyser.fftSize;
     const line = $("scope-line");
     scopeView.renderer ||= Spectrum.createRenderer(line, $("scope-fall"));
     scopeView.lut ||= Spectrum.colorLut(scopeView.map);
     scopeView.renderer.draw({
       columnsDb: Spectrum.resampleRow(audio.bins, binHz, span, line.width),
-      floorDb: scopeView.floorDb, ceilDb: scopeView.ceilDb, axis: { startHz: 0, endHz: span, rf: false }, lut: scopeView.lut
+      floorDb: scopeView.floorDb, ceilDb: scopeView.ceilDb, axis: { startHz: 0, endHz: span, rf: false }, lut: scopeView.lut, holdPeak: scopeView.holdPeak, smoothTrace: scopeView.smoothTrace
     });
     scopeView.frame = { spanHz: span };
     const freq = view.state?.freq;
     setText($("scope-axis"), `${Number.isFinite(freq) ? Core.formatKhz(freq) : "--"} | 0 - ${span} Hz | ${scopeView.floorDb}..${scopeView.ceilDb} dB`);
   }
 
-  // Click-to-tune reuses setFrequency (which already refuses while locked or transmitting); SSB only, see SpectrumCore.
+  // RF can belong to a separate receiver or use a transverter. A marker only measures the displayed frequency.
   function bindScopeControls() {
+    $("scope-span").addEventListener("change", event => {
+      scopeView.spanHz = Number(event.target.value);
+    });
+    $("scope-peak").addEventListener("click", () => {
+      scopeView.holdPeak = !scopeView.holdPeak;
+      scopeView.renderer?.resetPeak();
+      setPressed($("scope-peak"), scopeView.holdPeak);
+    });
     $("scope-pause").addEventListener("click", () => {
       scopeView.paused = !scopeView.paused;
       setPressed($("scope-pause"), scopeView.paused);
+    });
+    $("scope-smooth").addEventListener("click", () => {
+      scopeView.smoothTrace = !scopeView.smoothTrace;
+      setPressed($("scope-smooth"), scopeView.smoothTrace);
     });
     $("scope-map").addEventListener("change", event => {
       scopeView.map = Spectrum.COLOR_MAPS.includes(event.target.value) ? event.target.value : "heat";
@@ -949,10 +1133,20 @@
     const click = event => {
       const state = view.state;
       const frame = scopeView.frame;
-      if (!frame || !state || !Number.isFinite(state.freq)) return;
+      if (!frame) return;
       const rect = event.currentTarget.getBoundingClientRect();
       if (!rect.width) return;
-      const clickHz = ((event.clientX - rect.left) / rect.width) * frame.spanHz;
+      const fraction = (event.clientX - rect.left) / rect.width;
+      if (frame.rf) {
+        if (scopeView.paused) return;
+        const hz = Spectrum.tuneFromScopeClick({ ...frame, fraction });
+        if (hz === null) return;
+        scopeView.markerHz = hz;
+        setText($("scope-rf-marker"), `Marcador RF · ${(hz / 1e6).toFixed(6)} MHz`);
+        return;
+      }
+      if (!state || !Number.isFinite(state.freq)) return;
+      const clickHz = fraction * frame.spanHz;
       const next = Spectrum.tuneFromAudioClick({ mode: state.mode, dialHz: view.freqTarget ?? state.freq, clickHz, targetHz: frame.spanHz / 2 });
       if (next !== null) setFrequency(next);
     };
@@ -961,7 +1155,7 @@
   }
 
   function audioSocketUrl() {
-    const url = new URL("api/audio", location.href);
+    const url = new URL(radioRoute("api/audio"), location.href);
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
     return url.href;
   }
@@ -981,6 +1175,7 @@
           const pcm = new Float32Array(data.numberOfFrames);
           data.copyTo(pcm, { planeIndex: 0, format: "f32-planar" });
           digitalFeed(pcm);
+          cwDecodeFeed(pcm);
           audio.node?.port.postMessage({ pcm }, [pcm.buffer]);
         } finally { data.close(); }
       },
@@ -989,6 +1184,8 @@
     decoder.configure({ codec: "opus", sampleRate: 48000, numberOfChannels: 1 });
     return decoder;
   }
+
+  let ftxUi = null;
 
   function onAudioMessage(event) {
     if (typeof event.data !== "string") { onRxPacket(event.data); return; }
@@ -1000,6 +1197,13 @@
       audioNote("");
       updateScopeVisibility();
       if (!audio.txSupported) audioNote("Este navegador no permite audio de transmisión");
+    } else if (message.type === "tx") {
+      // The station re-judges this client when control, the TX switch or the permit change.
+      if (audio.hello && message.tx && typeof message.tx === "object") {
+        audio.hello = { ...audio.hello, tx: message.tx };
+        updatePttUi();
+        ftxUi?.render?.(ftxUi.state?.info);
+      }
     } else if (message.type === "level") {
       setMeter("rx", Core.rmsToPercent(Number(message.rms)));
     } else if (message.type === "tx_refused") {
@@ -1047,6 +1251,7 @@
       $("audio-panel").hidden = false;
       audioNote("");
       renderDigital();
+      renderCwDecode();
       if (view.ptt || view.wantPtt) startTx();
     } catch {
       stopAudio();
@@ -1057,6 +1262,8 @@
   }
 
   function stopAudio() {
+    // Losing the audio link while a voice PTT is held releases the key at once.
+    if (view.voicePtt) pttUp();
     stopTx(true);
     stopScope();
     audio.on = false;
@@ -1078,9 +1285,14 @@
     $("audio-panel").hidden = true;
     digital.session?.reset();
     renderDigital();
+    cwDecode.session?.reset();
+    renderCwDecode();
   }
 
-  const txAllowed = () => Boolean(audio.on && audio.hello?.tx?.allowed && audio.ws?.readyState === WebSocket.OPEN);
+  const txAllowed = () => Boolean(audio.on && Core.voiceTx(audio.hello, windowKeying) && audio.ws?.readyState === WebSocket.OPEN);
+
+  // Created once per page; every packet passes its gate (held PTT, voice-capable hello, open socket).
+  audio.uplink = Core.createUplink({ send: frame => audio.ws.send(frame), ready: () => txAllowed(), windowKeying: () => windowKeying });
 
   function sendMicBlock(frames) {
     const encoder = audio.encoder;
@@ -1092,12 +1304,15 @@
       audio.micBuffer[audio.micFill++] = sample;
       sum += sample * sample;
       if (audio.micFill === audio.micBuffer.length) {
-        const pcm = audio.micBuffer.slice();
         audio.micFill = 0;
+        const timestamp = audio.micTimestamp;
+        audio.micTimestamp += 20000;
+        // Keep microphone audio live when the encoder or the network stops draining.
+        if (encoder.encodeQueueSize >= TX_ENCODE_QUEUE_LIMIT || audio.ws?.bufferedAmount >= TX_SOCKET_QUEUE_LIMIT) continue;
+        const pcm = audio.micBuffer.slice();
         // Untouched while the speech processor is off.
         speech.process(pcm);
-        const data = new AudioData({ format: "f32-planar", sampleRate: 48000, numberOfFrames: pcm.length, numberOfChannels: 1, timestamp: audio.micTimestamp, data: pcm });
-        audio.micTimestamp += 20000;
+        const data = new AudioData({ format: "f32-planar", sampleRate: 48000, numberOfFrames: pcm.length, numberOfChannels: 1, timestamp, data: pcm });
         try { encoder.encode(data); } catch { /* encoder closed */ }
         data.close();
       }
@@ -1122,7 +1337,7 @@
 
   async function ensureMic() {
     if (audio.mic) return audio.mic;
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     const source = audio.ctx.createMediaStreamSource(stream);
     const node = new AudioWorkletNode(audio.ctx, "radio-mic", { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 1, channelCountMode: "explicit" });
     node.port.onmessage = event => {
@@ -1130,14 +1345,37 @@
       if (audio.txActive) sendMicBlock(event.data);
     };
     source.connect(node);
-    audio.mic = { stream, source, node };
-    return audio.mic;
+    const mic = { stream, source, node };
+    audio.mic = mic;
+    for (const track of stream.getAudioTracks()) {
+      track.addEventListener("ended", () => micLost(mic));
+      track.addEventListener("mute", () => {
+        clearTimeout(mic.muteTimer);
+        mic.muteTimer = setTimeout(() => micLost(mic), MIC_MUTE_GRACE_MS);
+      });
+      track.addEventListener("unmute", () => clearTimeout(mic.muteTimer));
+    }
+    return mic;
+  }
+
+  // A dead or persistently muted microphone must never keep the line keyed: key up through the normal path.
+  function micLost(mic) {
+    clearTimeout(mic.muteTimer);
+    if (audio.mic !== mic) return;
+    const transmitting = audio.txActive || view.voicePtt;
+    if (transmitting) {
+      pttUp();
+      stopTx(false);
+    }
+    releaseMic();
+    if (transmitting) audioNote("Micrófono desconectado: transmisión detenida.");
   }
 
   function releaseMic() {
     const mic = audio.mic;
     audio.mic = null;
     if (!mic) return;
+    clearTimeout(mic.muteTimer);
     try { mic.node.port.postMessage({ on: false }); mic.source.disconnect(); } catch { /* gone */ }
     for (const track of mic.stream.getTracks()) track.stop();
   }
@@ -1151,23 +1389,25 @@
       if (!audio.txActive) { releaseMic(); return; }
       const config = { codec: "opus", sampleRate: 48000, numberOfChannels: 1, bitrate: 24000, opus: { frameDuration: 20000 } };
       if (!audio.encoder || audio.encoder.state === "closed") {
-        audio.encoder = new AudioEncoder({
+        const encoder = new AudioEncoder({
           output: chunk => {
-            if (!audio.txActive || !txAllowed() || chunk.byteLength > Core.MAX_MESSAGE - 5) return;
+            if (audio.encoder !== encoder || !audio.txActive || audio.ws.bufferedAmount >= TX_SOCKET_QUEUE_LIMIT) return;
             const packet = new Uint8Array(chunk.byteLength);
             chunk.copyTo(packet);
-            const key = keyed({});
-            audio.ws.send(windowKeying ? Core.buildPressFrame(key.press, audio.txSeq++, packet) : Core.buildFrame(Core.TYPE_TX, audio.txSeq++, packet));
+            audio.uplink.push(packet);
           },
-          error: () => { audio.encoder = null; }
+          error: () => { if (audio.encoder === encoder) audio.encoder = null; }
         });
+        audio.encoder = encoder;
         audio.encoder.configure(config);
       }
       audio.micFill = 0;
       audio.micTimestamp = 0;
       $("mic-row").hidden = false;
       mic.node.port.postMessage({ on: true });
-      audioNote("");
+      audio.uplink.start();
+      audio.txNote = Boolean(view.ptt || view.wantPtt);
+      audioNote(audio.txNote ? "Transmitiendo" : "");
     } catch {
       audio.txActive = false;
       releaseMic();
@@ -1177,7 +1417,9 @@
 
   // `release` also closes the microphone (tab hidden, page hidden, audio stopped).
   function stopTx(release) {
+    audio.uplink.stop();
     audio.txActive = false;
+    if (audio.txNote) { audio.txNote = false; audioNote(""); }
     // While VOX is armed the microphone keeps listening (for level only) between transmissions.
     if (!vox.isArmed() || release) audio.mic?.node.port.postMessage({ on: false });
     audio.micFill = 0;
@@ -1246,7 +1488,8 @@
     const state = view.state;
     return {
       guest: Boolean(audio.hello) && !audio.hello.tx?.allowed,
-      transmit: txAllowed() && audio.txSupported,
+      // Remote VOX is not part of v1 on a v2 station: voice always needs the explicit PTT.
+      transmit: !windowKeying && txAllowed() && audio.txSupported,
       linkUp: view.linkUp && Boolean(state?.connected),
       controlLost: state?.operator === "other",
       locked: view.locked,
@@ -1353,6 +1596,36 @@
 
   // RTTY / BPSK31 receive-only decoding of the RX audio, in this browser. It only reads the decoded PCM: it never keys,
   // never touches the TX path, the operator lock or the heartbeat, and stores no credentials.
+  // CW decoder (remote-cw-decode.js): it only reads the audio this browser already plays.
+  const cwDecode = { session: null, statusAt: 0 };
+
+  function renderCwDecode() {
+    const on = cwDecode.session !== null;
+    setPressed($("cw-decode-toggle"), on);
+    setText($("cw-decode-toggle"), on ? "Detener decodificador CW" : "Activar decodificador CW");
+    const { wpm, toneHz } = on ? cwDecode.session.status() : {};
+    setText($("cw-decode-status"), !on ? "Decodificador apagado." : !audio.on ? "Activa el audio de la radio para decodificar." : `Tono ${toneHz} Hz · ${wpm} WPM`);
+  }
+
+  function cwDecodeFeed(pcm) {
+    if (!cwDecode.session) return;
+    if (cwDecode.session.push(pcm)) {
+      const text = $("cw-decode-text");
+      text.textContent = cwDecode.session.text();
+      text.scrollTop = text.scrollHeight;
+    }
+    const now = Date.now();
+    if (now - cwDecode.statusAt > 500) { cwDecode.statusAt = now; renderCwDecode(); }
+  }
+
+  function bindCwDecode() {
+    $("cw-decode-toggle").addEventListener("click", () => {
+      cwDecode.session = cwDecode.session ? null : window.RemoteCwDecode.createCwDecoder();
+      renderCwDecode();
+    });
+    $("cw-decode-clear").addEventListener("click", () => { cwDecode.session?.clear(); $("cw-decode-text").textContent = ""; });
+  }
+
   const Digital = window.RemoteDigital;
   const digital = { on: false, session: null, tables: null, loading: false, error: "", statusAt: 0 };
 
@@ -1369,7 +1642,7 @@
 
   function renderDigital() {
     const mode = $("digital-mode").value;
-    $("digital-psk").hidden = mode !== "bpsk31";
+    $("digital-psk").hidden = !mode.startsWith("bpsk");
     $("digital-rtty").hidden = mode !== "rtty";
     setPressed($("digital-toggle"), digital.on);
     setText($("digital-toggle"), digital.on ? "Detener decodificador" : "Activar decodificador");
@@ -1448,13 +1721,15 @@
   }
 
   // Remote radio settings (GET/POST api/settings): the agent validates, backs up, writes, reads back and audits; this view only lists and sends.
-  const settingsView = { list: [], loaded: false };
+  const settingsView = { list: [], family: null, radio: null, loaded: false, outputs: new Map(), refreshing: false };
   const SETTINGS_ROWS = 60;
+  const SETTINGS_REFRESH_MS = 2000;
+  const CLASS_LABEL = Object.freeze({ rx: "Recepción", tx: "Transmisión", power: "Potencia", never: "Bloqueado" });
 
   function settingValueText(setting, value) {
     if (value === null || value === undefined) return "";
     const option = setting.options?.find(item => item.value === value);
-    return option ? `${value} (${option.label})` : value;
+    return option && option.label !== value ? `${value} (${option.label})` : value;
   }
 
   function settingRange(setting) {
@@ -1472,27 +1747,36 @@
     title.textContent = setting.label;
     const group = document.createElement("span");
     group.className = "hint";
-    group.textContent = [setting.group, setting.read].filter(Boolean).join(" · ");
+    group.textContent = [setting.group, CLASS_LABEL[setting.class], setting.read, setting.unverified ? "sin comprobar en esta radio" : "", setting.freeform ? "sin rango en el manual" : "", setting.unlocked ? `desbloqueado por el titular (${setting.unlocked})` : ""].filter(Boolean).join(" · ");
     const current = document.createElement("output");
     current.className = "setting-value";
     current.setAttribute("aria-live", "polite");
     current.textContent = "--";
+    if (setting.hamlib) settingsView.outputs.set(setting.id, { setting, output: current });
     const readButton = document.createElement("button");
     readButton.type = "button";
     readButton.id = `sr-${setting.id}`;
-    readButton.textContent = "Leer";
+    // "Leer" alone is also German for "empty" and the page translator turned it into "Vacia".
+    readButton.textContent = "Leer valor";
     readButton.setAttribute("aria-labelledby", `${readButton.id} ${title.id}`);
     readButton.addEventListener("click", () => readSetting(setting, current));
     item.append(title, group, current, readButton);
     if (setting.writable) {
       let input;
-      if (setting.options) {
+      if (setting.freeform) {
+        // No range in the manual: the value must have the same form (length, digits) as the one the radio holds.
+        input = document.createElement("input");
+        input.type = "text";
+        input.maxLength = 32;
+        input.spellcheck = false;
+        input.placeholder = "misma forma que el valor leído";
+      } else if (setting.options) {
         input = document.createElement("select");
-        for (const option of setting.options) input.append(new Option(`${option.value} · ${option.label}`, option.value));
+        for (const option of setting.options) input.append(new Option(option.label === option.value ? option.value : `${option.value} · ${option.label}`, option.value));
       } else {
         input = document.createElement("input");
         input.type = "number";
-        input.step = String(setting.step || 1);
+        input.step = String(setting.step || (setting.max - setting.min <= 1 ? 0.01 : 1));
         input.min = String(setting.min);
         input.max = String(setting.max);
         input.placeholder = settingRange(setting);
@@ -1521,9 +1805,10 @@
     const filter = $("settings-filter").value.trim().toLowerCase();
     const matches = settingsView.list.filter(setting => !filter || `${setting.label} ${setting.group || ""} ${setting.read || ""}`.toLowerCase().includes(filter));
     const list = $("settings-list");
+    settingsView.outputs.clear();
     list.replaceChildren(...matches.slice(0, SETTINGS_ROWS).map(settingRow));
     const writable = settingsView.list.filter(setting => setting.writable).length;
-    setText($("settings-summary"), settingsView.list.length ? `${settingsView.list.length} · ${writable}` : "");
+    setText($("settings-summary"), settingsView.list.length ? `${settingsView.list.length} ajustes · ${writable} editables` : "");
     setText($("settings-note"), matches.length > SETTINGS_ROWS ? `${SETTINGS_ROWS} / ${matches.length}` : "");
   }
 
@@ -1531,12 +1816,15 @@
     try {
       const result = await api("api/settings");
       settingsView.list = result.settings || [];
+      settingsView.family = result.family ?? null;
+      settingsView.radio = result.radioId ?? null;
+      renderCopyButtons();
       settingsView.loaded = true;
       $("settings-filter").disabled = false;
       if (!settingsView.list.length) setText($("settings-note"), "Esta radio no tiene protocolo de ajustes remoto con fuente documentada.");
       renderSettings();
       notify("");
-    } catch (error) { notify(error.message); }
+    } catch (error) { if (error.status !== 404) notify(error.message); }
   }
 
   async function readSetting(setting, output) {
@@ -1548,19 +1836,143 @@
   }
 
   async function writeSetting(setting, value, output) {
+    // Items taken from a CAT manual and never checked on this radio: the operator confirms each write.
+    if (setting.unverified && !window.confirm(`Aviso: «${setting.label}» sale del manual CAT y no se ha comprobado en esta radio. Se guarda el valor actual y se restaura si la relectura no coincide. ¿Aplicar ${settingValueText(setting, value)}?`)) return;
     try {
       const result = await api("api/settings", { method: "POST", body: JSON.stringify({ id: setting.id, value }) });
       output.textContent = settingValueText(setting, result.value);
       addLog(`${setting.label}: ${result.backup} → ${result.value}`);
       notify("");
     } catch (error) {
-      notify(error.status === 403 ? "Solo el operador con el control puede cambiar ajustes." : error.message);
+      // The central says why (control, transmit permission, TX off, blocked item); the shown value stays as it was.
+      notify(error.message || "Ajuste no aplicado.");
     }
+  }
+
+  // Copy of the radio's settings to a file and back. It uses the same calls as "Leer valor" and "Aplicar", so the agent still
+  // checks, reads back and audits every change. Power and password settings are never copied.
+  const settingsCopy = { busy: false, cancel: false };
+  const COPY_FORMAT = "radicodex-settings";
+  const COPY_WRITE_GAP_MS = 1100;
+  const copyable = setting => setting.writable && setting.class !== "power" && !/pass(word|phrase)|contraseña|wi-?fi|ssid/i.test(`${setting.label} ${setting.group || ""}`);
+  const copyKey = setting => JSON.stringify([setting.id, setting.label, setting.group || ""]);
+  const pause = ms => new Promise(resolve => { setTimeout(resolve, ms); });
+
+  function renderCopyButtons() {
+    const ready = !settingsCopy.busy && settingsView.list.some(copyable);
+    $("settings-backup").disabled = !ready;
+    $("settings-restore").disabled = !ready || view.state?.controlAllowed === false;
+    $("settings-cancel").hidden = !settingsCopy.busy;
+  }
+
+  async function settingsCopyRun(work) {
+    if (settingsCopy.busy) return;
+    Object.assign(settingsCopy, { busy: true, cancel: false });
+    renderCopyButtons();
+    try { await work(); } catch (error) { notify(error.message); }
+    finally { settingsCopy.busy = false; renderCopyButtons(); }
+  }
+
+  const copyStopped = () => settingsCopy.cancel || view.state?.ptt || view.state?.tune;
+  const settingValue = setting => api(`api/settings/value?id=${encodeURIComponent(setting.id)}`);
+
+  async function backupSettings() {
+    const items = settingsView.list.filter(copyable);
+    const saved = [];
+    for (const [index, setting] of items.entries()) {
+      if (copyStopped()) { setText($("settings-note"), "Copia cancelada."); return; }
+      setText($("settings-note"), `Leyendo los ajustes: ${index + 1} / ${items.length}`);
+      let result = null;
+      try { result = await settingValue(setting); } catch (error) { if (!(error.status >= 500)) throw error; }
+      if (result && result.available !== false && result.value !== null && result.value !== undefined) saved.push({ id: setting.id, label: setting.label, group: setting.group || "", value: result.value });
+    }
+    const file = { format: COPY_FORMAT, version: 1, family: settingsView.family, radio: settingsView.radio, savedAt: new Date().toISOString(), settings: saved };
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }));
+    link.download = `ajustes-${settingsView.family}-${file.savedAt.slice(0, 10)}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+    setText($("settings-note"), `Ajustes guardados: ${saved.length} / ${items.length}`);
+  }
+
+  async function restoreSettings(text) {
+    let file = null;
+    try { file = JSON.parse(text); } catch { /* reported below */ }
+    if (file?.format !== COPY_FORMAT || file.version !== 1 || !Array.isArray(file.settings)) throw new Error("Este archivo no es una copia de ajustes.");
+    if (file.family !== settingsView.family) throw new Error("Esta copia es de otra familia de radios.");
+    // "none" gathers every model without its own menu table: there only the same radio of the station will do.
+    if (file.family === "none" && file.radio !== settingsView.radio) throw new Error("Esta copia es de otra radio.");
+    // Only settings this radio still lists, with the same name and place, and that can be changed.
+    const known = new Map(settingsView.list.filter(copyable).map(setting => [copyKey(setting), setting]));
+    const wanted = file.settings.filter(item => {
+      const setting = item && known.get(copyKey(item));
+      return setting && ["string", "number"].includes(typeof item.value) &&
+        (setting.options || setting.freeform || (String(item.value).trim() !== "" && Number.isFinite(Number(item.value))));
+    });
+    const changes = [];
+    for (const [index, item] of wanted.entries()) {
+      if (copyStopped()) { setText($("settings-note"), "Restauración cancelada."); return; }
+      setText($("settings-note"), `Comparando con la radio: ${index + 1} / ${wanted.length}`);
+      let current = null;
+      try { current = await settingValue(item); } catch (error) { if (!(error.status >= 500)) throw error; }
+      if (current && current.available !== false && String(current.value) !== String(item.value)) changes.push({ setting: known.get(copyKey(item)), from: current.value, to: item.value });
+    }
+    const skipped = file.settings.length - wanted.length;
+    if (!changes.length) { setText($("settings-note"), "La radio ya tiene los ajustes de la copia."); return; }
+    const sample = changes.slice(0, 10).map(({ setting, from, to }) => `${setting.label}: ${from} → ${to}`).join("\n");
+    if (!window.confirm(`Se van a cambiar ${changes.length} ajustes de la radio. Ajustes de la copia que esta radio no tiene o no deja cambiar: ${skipped}.\n\n${sample}${changes.length > 10 ? "\n…" : ""}`)) { setText($("settings-note"), "Restauración cancelada."); return; }
+    let done = 0;
+    const failed = [];
+    for (const { setting, to } of changes) {
+      if (copyStopped()) break;
+      setText($("settings-note"), `Restaurando los ajustes: ${done + failed.length + 1} / ${changes.length}`);
+      try {
+        const result = await api("api/settings", { method: "POST", body: JSON.stringify({ id: setting.id, value: setting.options || setting.freeform ? String(to) : Number(to) }) });
+        addLog(`${setting.label}: ${result.backup} → ${result.value}`);
+        done += 1;
+      } catch (error) {
+        // Without the control or the permission nothing else would be accepted either.
+        if (error.status === 401 || error.status === 409 || (error.status === 403 && setting.class === "rx")) throw error;
+        failed.push(setting.label);
+        addLog(`${setting.label}: ${error.message}`);
+      }
+      await pause(COPY_WRITE_GAP_MS);
+    }
+    setText($("settings-note"), `Ajustes restaurados: ${done} / ${changes.length}${failed.length ? `. Sin aplicar: ${failed.slice(0, 5).join(", ")}` : ""}`);
+  }
+
+  // Live front-panel values: every 2 s while the Radio tab is open, never while transmitting. Only the read-outs change;
+  // the inputs the operator is editing are never touched.
+  async function refreshSettings() {
+    if (settingsCopy.busy || settingsView.refreshing || !settingsView.loaded || $("panel-settings").dataset.active !== "true" || document.hidden) return;
+    if (view.state?.ptt || view.state?.tune) return;
+    settingsView.refreshing = true;
+    try {
+      for (const { setting, output } of [...settingsView.outputs.values()]) {
+        if (view.state?.ptt || view.state?.tune) break;
+        try {
+          const result = await api(`api/settings/value?id=${encodeURIComponent(setting.id)}`);
+          if (result.available !== false) output.textContent = settingValueText(setting, result.value);
+        } catch { break; }
+      }
+    } finally { settingsView.refreshing = false; }
   }
 
   function bindSettings() {
     $("settings-load").addEventListener("click", loadSettings);
     $("settings-filter").addEventListener("input", renderSettings);
+    $("settings-backup").addEventListener("click", () => settingsCopyRun(backupSettings));
+    $("settings-restore").addEventListener("click", () => $("settings-file").click());
+    $("settings-file").addEventListener("change", event => {
+      const [file] = event.target.files;
+      if (file) settingsCopyRun(async () => {
+        if (file.size > 1_000_000) throw new Error("Este archivo no es una copia de ajustes.");
+        await restoreSettings(await file.text());
+      });
+      event.target.value = "";
+    });
+    $("settings-cancel").addEventListener("click", () => { settingsCopy.cancel = true; });
+    setInterval(() => { refreshSettings().catch(() => {}); }, SETTINGS_REFRESH_MS);
   }
 
   function setLocked(on) {
@@ -1672,7 +2084,7 @@
 
   function connectEvents() {
     view.events?.close();
-    const source = new EventSource(`api/events?token=${encodeURIComponent(token)}&cid=${encodeURIComponent(clientId)}`);
+    const source = new EventSource(radioRoute(`api/events?token=${encodeURIComponent(token)}&cid=${encodeURIComponent(clientId)}`));
     view.events = source;
     // Stays null until the agent sends a first "alive", so an older agent is never taken for a dead link.
     const alive = () => { if (view.aliveAt !== null) view.aliveAt = performance.now(); };
@@ -1688,17 +2100,24 @@
 
   // A blocked network can leave the stream open and silent with no error: drop it and open it again.
   function watchLink() {
-    if (view.aliveAt !== null && performance.now() - view.aliveAt > ALIVE_LIMIT_MS) { linkLost(); connectEvents(); }
+    if (!view.revoked && view.aliveAt !== null && performance.now() - view.aliveAt > ALIVE_LIMIT_MS) { linkLost(); connectEvents(); }
   }
 
   // CW goes through the radio's own keyer; the agent refuses it unless the operator enabled it there.
   // F1-F8 memories live in the agent, per operator; the browser keeps nothing.
   async function bindCw(callsign) {
     let memories = [...CW_DEFAULTS];
+    let editable = false;
+    let slotUpdates = false;
     try {
       const stored = await api("api/cw/memories");
-      if (Array.isArray(stored?.memories) && stored.memories.length === 8) memories = stored.memories;
-    } catch (error) { notify(error.message); }
+      if (Array.isArray(stored?.memories) && stored.memories.length === 8) {
+        memories = stored.memories;
+        editable = true;
+        slotUpdates = stored.slotUpdates === true;
+        callsign = stored.callsign || callsign;
+      }
+    } catch (error) { if (error.status !== 404) notify(error.message); }
     const expand = template => template.replace(/\{(CALL|MYCALL|RST|NR)\}/g, (_, key) => ({
       CALL: $("cw-call").value, MYCALL: callsign, RST: $("cw-rst").value, NR: $("cw-nr").value
     })[key].trim().toUpperCase());
@@ -1715,17 +2134,23 @@
       const input = document.createElement("input");
       input.type = "text";
       input.value = memory;
+      input.readOnly = !editable;
       input.maxLength = 50;
       input.setAttribute("aria-label", `F${index + 1}`);
       input.addEventListener("change", async () => {
+        input.readOnly = true;
         const next = [...memories];
         next[index] = input.value;
         try {
-          memories = (await api("api/cw/memories", { method: "POST", body: JSON.stringify({ memories: next }) })).memories;
+          const body = slotUpdates ? { slot: index + 1, text: input.value } : { memories: next };
+          memories = (await api("api/cw/memories", { method: "POST", body: JSON.stringify(body) })).memories;
+          input.value = memories[index];
           notify("");
         } catch (error) {
           input.value = memories[index];
           notify(error.message);
+        } finally {
+          input.readOnly = !editable;
         }
       });
       const button = document.createElement("button");
@@ -1778,7 +2203,7 @@
         time.textContent = item.utc.slice(0, 16).replace("T", " ");
         const text = document.createElement("span");
         text.translate = false;
-        text.textContent = `${item.call} ${item.frequencyMHz} ${item.mode} ${item.sent}/${item.received}${item.lotwSentAt ? " LoTW" : ""}`;
+        text.textContent = `${item.call} ${item.frequencyMHz} ${item.submode || item.mode} ${item.sent}/${item.received}${item.lotwSentAt ? " LoTW" : ""}`;
         row.append(time, text);
         list.append(row);
       }
@@ -1786,7 +2211,7 @@
 
     async function refresh() {
       try { renderQso(await api("api/qso")); }
-      catch (error) { fail(error); }
+      catch (error) { if (error.status !== 404) fail(error); }
     }
 
     $("qso-fill").addEventListener("click", () => {
@@ -1859,6 +2284,139 @@
     return refresh();
   }
 
+  const SIGNUP_MESSAGES = Object.freeze({
+    "invalid-link": "Enlace de invitación no válido.",
+    "invalid-label": "El nombre debe tener entre 1 y 40 caracteres.",
+    expired: "La invitación ha caducado.",
+    rejected: "Solicitud rechazada.",
+    storage: "Este navegador no permite guardar la clave.",
+    network: "No se puede conectar con la estación."
+  });
+  const signupMessage = error => SIGNUP_MESSAGES[error?.code] || SIGNUP_MESSAGES.network;
+  const nextEvent = (node, type) => new Promise(resolve => node.addEventListener(type, resolve, { once: true }));
+  const RENEW_MARGIN_MS = 60_000;
+
+  // Resolves true once a session token is in memory (and renewing itself); false when the console must stay stopped.
+  async function browserSession() {
+    const lib = window.RadicodexSignup;
+    if (!crypto.subtle) { notify(SIGNUP_MESSAGES.storage); return false; }
+    const signup = lib.createSignup({
+      subtle: crypto.subtle,
+      fetchJson: async (path, body) => {
+        const reply = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        let json = null;
+        try { json = await reply.json(); } catch { /* empty body */ }
+        return { status: reply.status, json };
+      },
+      store: lib.idbStore(),
+      randomBytes: size => crypto.getRandomValues(new Uint8Array(size))
+    });
+    const parts = { form: $("signup-form"), wait: $("signup-wait"), forget: $("signup-forget") };
+    const show = visible => {
+      for (const [name, node] of Object.entries(parts)) node.hidden = !visible.includes(name);
+      $("signup").hidden = !visible.length;
+    };
+
+    const adopt = value => {
+      const first = !token;
+      token = value;
+      if (!first && view.events) connectEvents();
+    };
+    const BACKOFF_MIN_MS = 5000;
+    const BACKOFF_MAX_MS = 60_000;
+    let backoff = BACKOFF_MIN_MS;
+    let expiresAt = Infinity;
+    let lost = false;
+    // Console controls stay hidden after a rejection; only the reload from "forget" restores them.
+    // #signup lives inside main.console and holds the "forget" button, so hide its siblings instead of the whole container.
+    const hideConsole = () => {
+      for (const node of document.querySelector("main.console").children) if (node.id !== "signup") node.hidden = true;
+    };
+    const renew = async () => {
+      try {
+        const session = await signup.login();
+        adopt(session.token);
+        backoff = BACKOFF_MIN_MS;
+        expiresAt = Date.now() + session.expiresInMs;
+        if (lost) { lost = false; notify(""); }
+        setTimeout(renew, Math.max(1000, session.expiresInMs - RENEW_MARGIN_MS));
+      } catch (error) {
+        if (error.code !== "rejected") {
+          if (!lost && Date.now() > expiresAt) {
+            lost = true;
+            linkLost();
+            notify(SIGNUP_MESSAGES.network);
+          }
+          setTimeout(renew, backoff);
+          backoff = Math.min(backoff * 2, BACKOFF_MAX_MS);
+          return;
+        }
+        hideConsole();
+        token = "";
+        view.events?.close();
+        view.events = null;
+        view.aliveAt = null;
+        linkLost();
+        notify(SIGNUP_MESSAGES.rejected);
+        show(["forget"]);
+        await nextEvent(parts.forget, "click");
+        try { await signup.forget(); } catch { /* the reload shows the storage error */ }
+        location.reload();
+      }
+    };
+
+    async function enrolScreen() {
+      show(["form"]);
+      for (;;) {
+        parts.form.querySelector("button").disabled = false;
+        await nextEvent(parts.form, "submit");
+        parts.form.querySelector("button").disabled = true;
+        notify("");
+        try {
+          const linkValue = $("signup-link").value;
+          $("signup-link").value = "";
+          const { number, spki, wait } = await signup.enroll(linkValue, $("signup-label").value);
+          $("signup-spki").textContent = spki;
+          $("signup-number").textContent = number;
+          show(["wait"]);
+          const result = await wait();
+          if (result === "active") return;
+          notify(result === "rejected" ? "El administrador ha rechazado el alta." : SIGNUP_MESSAGES.expired);
+        } catch (error) {
+          notify(signupMessage(error));
+        }
+        show(["form"]);
+      }
+    }
+    parts.form.addEventListener("submit", event => event.preventDefault());
+
+    for (;;) {
+      try {
+        const session = await signup.login();
+        adopt(session.token);
+        expiresAt = Date.now() + session.expiresInMs;
+        setTimeout(renew, Math.max(1000, session.expiresInMs - RENEW_MARGIN_MS));
+        show([]);
+        notify("");
+        return true;
+      } catch (error) {
+        if (error.code === "none") {
+          await enrolScreen();
+        } else if (error.code === "rejected") {
+          hideConsole();
+          notify(SIGNUP_MESSAGES.rejected);
+          show(["forget"]);
+          await nextEvent(parts.forget, "click");
+          try { await signup.forget(); } catch (forgetError) { notify(signupMessage(forgetError)); return false; }
+          notify("");
+        } else {
+          notify(signupMessage(error));
+          return false;
+        }
+      }
+    }
+  }
+
   async function init() {
     buildFrequency();
     buildSmeterScale();
@@ -1866,10 +2424,49 @@
     renderLog();
     bindTabs();
     bindSummary();
+    $("foxsdr-refresh")?.addEventListener("click", async event => {
+      const button = event.currentTarget;
+      const output = $("foxsdr-status");
+      const values = $("foxsdr-values");
+      button.disabled = true;
+      output.textContent = "Consultando FoxSDR…";
+      values.hidden = true;
+      try {
+        const status = await api("api/foxsdr/status");
+        output.textContent = status.faulted ? "FoxSDR: fallo" : status.running ? "FoxSDR: activo" : "FoxSDR: detenido";
+        values.textContent = [status.frequencyHz == null ? null : `${status.frequencyHz} Hz`,
+          status.mode, status.signalDb == null ? null : `${status.signalDb} dB`].filter(Boolean).join(" · ");
+        values.hidden = !values.textContent;
+      } catch {
+        output.textContent = "FoxSDR no disponible.";
+      } finally {
+        button.disabled = false;
+      }
+    });
     bindTopbarMenu();
+    if (desktopProxy && !token) {
+      try {
+        // desktopProxy pages live exactly at /remote-client/agt_…/, so ../../ reaches the desktop origin root.
+        const reply = await fetch("../../api/remote-client/key", { method: "POST", cache: "no-store" });
+        if (!reply.ok) throw new Error();
+        const local = (await reply.json()).key;
+        if (!/^[A-Za-z0-9_-]{43}$/.test(typeof local === "string" ? local : "")) throw new Error();
+        token = local;
+      } catch {
+        notify("No se pudo iniciar el cliente local.");
+        return;
+      }
+    }
     if (!token && sessionFromApp) await new Promise(resolve => { waitingForSession = resolve; });
+    if (!token && browserSignup && !(await browserSession())) return;
     if (!token) {
       notify("Falta el token. Abre la direccion completa que muestra el agente (con #token=...).");
+      return;
+    }
+    try {
+      if (!(await bindRadioSelector())) return;
+    } catch (error) {
+      notify(error.message);
       return;
     }
     $("step-up").addEventListener("click", () => changeFreq(stepSize()));
@@ -1891,6 +2488,7 @@
     bindAudio();
     bindScopeControls();
     bindDigital();
+    bindCwDecode();
     bindTuner();
     bindLevels();
     bindSettings();
@@ -1898,13 +2496,16 @@
     setLocked(read(sessionStorage, LOCK_KEY) === "1");
     try {
       const config = await api("api/config");
+      const foxPanel = $("foxsdr-panel");
+      if (foxPanel) foxPanel.hidden = config.foxsdr !== true;
       windowKeying = config.keying === "window";
       if (config.callsign) {
         setText($("callsign"), config.callsign);
         $("callsign").hidden = false;
       }
       await bindCw(config.callsign || "");
-      showSpectrumPlaceholder(config.radioScope);
+      showSpectrumPlaceholder(config.radioScope, config.audio?.rx);
+      if (["sdrangel", "smartsdr"].includes(config.rfSpectrum)) void pollRfSpectrum(config.rfSpectrum);
     } catch (error) {
       notify(error.status === 401 ? "Token no valido." : error.message);
       return;
@@ -1913,7 +2514,9 @@
     if (globalThis.RemoteRotorUI) globalThis.RemoteRotorUI.mount({ doc: document, api, token: () => token, clientId, notify });
     // Click-to-tune uses the same freq command as the frequency display; the panel can never key the radio.
     if (globalThis.RemoteDxUI) globalThis.RemoteDxUI.mount({ doc: document, api, notify, tune: hz => run({ cmd: "freq", value: hz }) });
-    if (globalThis.RemoteFtxUI) globalThis.RemoteFtxUI.mount({ doc: document, api, notify });
+    if (globalThis.RemoteFtxUI) ftxUi = globalThis.RemoteFtxUI.mount({ doc: document, api, notify, canTransmit: () => Boolean(audio.on && Core.digitalTx(audio.hello, windowKeying) && audio.ws?.readyState === WebSocket.OPEN), txReason: () => audio.hello?.tx?.reason || "" });
+    if (globalThis.RemoteQmxUI) globalThis.RemoteQmxUI.mount({ doc: document, api, run, notify, getState: () => view.state });
+    if (globalThis.RemoteDashboard) globalThis.RemoteDashboard.mount({ doc: document, api, notify });
     measureLatency();
     setInterval(measureLatency, 3000);
     setInterval(watchLink, 1000);

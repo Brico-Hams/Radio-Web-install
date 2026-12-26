@@ -9,6 +9,7 @@ import android.util.Log
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
+import android.webkit.JsResult
 import android.webkit.PermissionRequest
 import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
@@ -121,6 +122,9 @@ class RemoteStationActivity : LocalizedActivity() {
             }
         }
         browser.webChromeClient = object : WebChromeClient() {
+            override fun onJsConfirm(view: WebView, url: String?, message: String?, result: JsResult) =
+                WebConfirm.show(this@RemoteStationActivity, message, result)
+
             override fun onPermissionRequest(request: PermissionRequest) {
                 val permitted = foreground &&
                     origin?.let { RemoteStationUrl.sameOrigin(request.origin.toString(), it) } == true &&

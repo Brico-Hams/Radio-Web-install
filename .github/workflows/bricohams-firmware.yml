@@ -15,7 +15,7 @@ permissions:
 env:
   # Must match UPSTREAM in scripts/build-bricohams.cjs.
   UPSTREAM_REPO: armel/uv-k1-k5v3-firmware-custom
-  UPSTREAM_COMMIT: f556a96e73c3e423a00cf473aeb37f827cac05a5
+  UPSTREAM_COMMIT: ca3a4271386049e7b459b215cef0ad0eea1a30ca
   ARM_GCC: arm-gnu-toolchain-13.3.rel1-x86_64-arm-none-eabi
   ARM_GCC_SHA256: 95c011cee430e64dd6087c75c800f04b9c49832cc1000127a92a97f9c8d83af4
 
@@ -120,7 +120,13 @@ jobs:
             variant=${dir#firmware/bricohams-firmware-}
             (cd "$dir" && sha256sum --check --quiet SHA256SUMS)
             (cd "$dir" && zip -q -r "$GITHUB_WORKSPACE/upload/bricohams-firmware-$variant-$TAG.zip" .)
-            cp "$dir"/bricohams.*.bin upload/
+            # Fusion, Labs and FieldOps exist with and without the BricoHams changes and build to the same file name.
+            for file in "$dir"/bricohams.*.bin; do
+              name=${file##*/}
+              case $variant in f4hwn-*) name="f4hwn.${name#bricohams.}" ;; esac
+              [ ! -e "upload/$name" ] || { echo "Nombre de firmware repetido: $name"; exit 1; }
+              cp "$file" "upload/$name"
+            done
           done
           (cd upload && sha256sum -- * > SHA256SUMS-firmware && cat SHA256SUMS-firmware)
       - name: Attach to the release created by the installer workflow

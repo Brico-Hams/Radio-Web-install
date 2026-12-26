@@ -241,3 +241,92 @@ test("sink: the tail of a released talker is discarded when the next transmissio
   assert.deepEqual(sinks[1].writes, [[2]]);
   service.close();
 });
+
+// ---- voice uplink at the radio agent: in-process agent, simulated rigctld and a fake playback sink ----
+const { EventEmitter } = require("node:events");
+const { createRemoteAgent } = require("../remote-agent.cjs");
+const { fakeRigctld, tempDir, waitFor, sleep, WINDOW } = require("./helpers/remote-v2.cjs");
+
+const FULL = { listen: true, control: true, transmit: true, bands: [], maxPowerW: null };
+
+async function voiceAgent(body) {
+  const rig = await fakeRigctld();
+  const dir = tempDir();
+  fs.writeFileSync(path.join(dir, "remote-agent.json"), JSON.stringify({ rigMaxPowerW: 100 }));
+  const ipc = new EventEmitter();
+  const sent = [];
+  ipc.send = message => { sent.push(message); return true; };
+  const sunk = [];
+  const logs = [];
+  const clock = { at: 1_000_000 };
+  const agent = createRemoteAgent({
+    role: "radio", radioId: "main", configDir: dir, rigctldPort: rig.port, ipc, reconnectMs: 50, pollMs: 20, meterMs: 100,
+    heartbeatTimeoutMs: 600_000, log: text => logs.push(text), txAudioClock: () => clock.at,
+    audio: { output: "Fake out", createSink: () => ({ write: frame => sunk.push(Buffer.from(frame).toString()), end() {} }) }
+  });
+  let seq = Date.now();
+  const deliver = message => ipc.emit("message", message);
+  const grant = () => {
+    seq += 1;
+    deliver({ type: "lease", radioId: "main", clientId: "c1", controlGen: 1, seq });
+    deliver({ type: "tx-permit", radioId: "main", verdict: null, from: "central" });
+  };
+  const timer = setInterval(grant, 300);
+  try {
+    await agent.start();
+    await waitFor(() => sent.some(message => message.type === "state" && message.state === "rx"), 4000);
+    grant();
+    const key = async () => {
+      let reply = null;
+      const before = sent.length;
+      deliver({ type: "call", id: "key", route: "POST /api/cmd", method: "POST", clientId: "c1", permission: FULL, body: { cmd: "ptt", value: true, window: WINDOW, press: 1 } });
+      await waitFor(() => (reply = sent.slice(before).find(message => message.type === "reply" && message.id === "key")), 4000);
+      assert.equal(reply.status, 200, JSON.stringify(reply.body));
+      await waitFor(() => rig.ptt === 1, 2000);
+    };
+    await body({ rig, deliver, key, sunk, logs, clock, frame: text => deliver({ type: "tx-audio", radioId: "main", frame: Buffer.from(text) }) });
+  } finally {
+    clearInterval(timer);
+    await agent.close();
+    await rig.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("agent plays only a voice-keyed holder's frames, in order, and ignores the rest", { timeout: 20_000 }, async () => {
+  await voiceAgent(async ({ rig, deliver, key, sunk, frame }) => {
+    frame("early");
+    await key();
+    frame("not-voice");
+    await sleep(150);
+    assert.deepEqual(sunk, []);
+    deliver({ type: "tx-voice", radioId: "main", on: true });
+    ["a", "b", "c", "d", "e"].forEach(frame);
+    await waitFor(() => sunk.length === 5, 2000);
+    assert.deepEqual(sunk, ["a", "b", "c", "d", "e"]);
+    assert.equal(rig.ptt, 1);
+  });
+});
+
+test("audio gap of 1 s releases PTT", { timeout: 20_000 }, async () => {
+  await voiceAgent(async ({ rig, deliver, key, sunk, logs, clock, frame }) => {
+    await key();
+    deliver({ type: "tx-voice", radioId: "main", on: true });
+    frame("one");
+    await waitFor(() => sunk.length === 1, 2000);
+    clock.at += 900;
+    await sleep(350);
+    assert.equal(rig.ptt, 1);
+    frame("two");
+    await waitFor(() => sunk.length === 2, 2000);
+    clock.at += 999;
+    await sleep(350);
+    assert.equal(rig.ptt, 1);
+    clock.at += 1;
+    await waitFor(() => rig.ptt === 0, 1000);
+    assert.ok(logs.some(text => text.includes("tx-audio-timeout")), logs.join("\n"));
+    frame("late");
+    await sleep(150);
+    assert.deepEqual(sunk, ["one", "two"]);
+  });
+});

@@ -2,6 +2,10 @@
 
 Fecha: 2026-12-07. Borrador generado desde la lectura del repositorio (rama `docs/radicodex-inventory`, base `origin/main` `116e9b7d`). **Solo se afirma lo que prueban el código, las pruebas o la documentación del repositorio**; lo demás figura como «sin evidencia». Ningún dato de este documento procede de comunicarse con una radio.
 
+> **Actualización 2026-12-22.** Este borrador describe el repositorio del 2026-12-07 y se conserva por la programación de
+> canales y el firmware. Para el control remoto por CAT manda
+> [MATRIZ-CONEXION-REMOTA.md](MATRIZ-CONEXION-REMOTA.md), generada desde el catálogo.
+
 ## 1. Cómo leer la matriz
 
 - **Control remoto por CAT** (leer/cambiar frecuencia, modo, VFO): protocolos en `rigctld-client.cjs`, `smartsdr-core.cjs`, Hamlib (`data/remote-station-catalog.json`) y el CAT local de Android (`android/app/src/main/java/org/bricohams/radio/RigProtocols.kt`, `RigCat.kt`).
@@ -90,6 +94,14 @@ Fecha: 2026-12-07. Borrador generado desde la lectura del repositorio (rama `doc
 | planificado | 12 | M-01, M-07, M-15, M-16, M-17, M-18, M-22, M-23, M-24, M-25, M-27, M-28 |
 | no compatible (sin evidencia) | 3 | M-03, M-05, M-12 |
 | **Total** | **28** | 12 del mandato + 16 adicionales |
+
+## 5bis. Firmware Quansheng por generación (2026-12-21)
+
+Las filas M-09 (UV-K5 V3) y M-10 (UV-K1) cubren solo PY32F071. UV-K5 V1 (DP32G030) y UV-K5 V2 (PY32F030) no tienen
+programación en esta web; sus firmwares alternativos e identificación están en
+[QUANSHENG-FIRMWARES-ALTERNATIVOS.md](QUANSHENG-FIRMWARES-ALTERNATIVOS.md). `quansheng-firmware-id.js` identifica la
+familia por el texto del saludo CPS y la generación solo por el bootloader PY32F071 o por declaración; nunca ofrece imágenes
+de otra plataforma. Lectura en radio real: NOT RUN.
 
 ## 6. Pendiente de confirmar
 

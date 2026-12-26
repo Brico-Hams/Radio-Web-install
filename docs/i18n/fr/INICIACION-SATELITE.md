@@ -227,7 +227,9 @@ renouvelée. Les touches 4, 5 et 6 rendent la commande au mode manuel.
 6. **Émission.** La montée utilise le TX nominal du canal : BH Satélite **ne
 corrige pas le Doppler en émission**. La PTT CAT pour la SSTV exige un armement
 local avec la touche 9, un lease de 1500 ms et une limite de 120 s.
-7. **Quitter.** EXIT restaure la configuration RF du VFO.
+7. **Quitter.** La touche 0 ouvre la liste des prochains passages ; EXIT la
+   ferme et revient à `SAT RX`. Depuis `SAT RX`, EXIT quitte et restaure la
+   configuration RF du VFO.
 
 L’UV-K5 peut également **écouter** des transpondeurs linéaires en SSB avec les
 firmwares F4HWN. Pour émettre sur ceux-ci, il faut la SSB en TX et le full duplex,

@@ -18,7 +18,7 @@ const commands = {
     agent = createRemoteAgent({
       configDir, port: listen, rigctldPort: rig.port, reconnectMs: 50, pollMs: 20, interfaces: () => loopback(),
       log: text => { logs.push(text); process.stdout.write(`${text}\n`); },
-      ...(txTest ? { txEnabled: true, txGate: () => null } : {})
+      ...(txTest ? { txEnabled: true, txGate: () => null, rigMaxPowerW: 100 } : {})
     });
     ({ port } = await agent.start());
     const data = agent.store.data();
@@ -26,7 +26,7 @@ const commands = {
   },
   operator: ({ callsign }) => agent.store.addOperator({ callsign }).id,
   permit: ({ operatorId, transmit = false }) => {
-    agent.store.setPermission(operatorId, agent.store.data().stations[0].id, { radios: ["main"], listen: true, control: true, ...(transmit ? { transmit } : {}) });
+    agent.store.setPermission(operatorId, agent.store.data().stations[0].id, { radios: ["main"], listen: true, control: true, ...(transmit ? { transmit, maxPowerW: 10_000 } : {}) });
     return true;
   },
   invite: ({ operatorId }) => {

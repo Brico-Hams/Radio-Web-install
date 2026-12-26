@@ -257,6 +257,20 @@ test("leaving v2 checks the backup first, keeps the v2 files aside, makes a new 
   agent.close();
 });
 
+test("a new identity needs a stopped v2 agent, changes the pinned key and keeps the old file aside", t => {
+  const { dir } = activated(t);
+  const { ensureStable } = require("../remote-tls.cjs");
+  const before = ensureStable(dir).spki;
+  const release = backup.acquireLock(dir);
+  assert.throws(() => backup.renewIdentity({ dir, alive: () => true }), { code: "AGENT_RUNNING" });
+  release();
+  const { spki } = backup.renewIdentity({ dir });
+  assert.notEqual(spki, before);
+  assert.equal(ensureStable(dir).spki, spki);
+  assert.equal(fs.readdirSync(dir).filter(name => name.startsWith("remote-") && name.endsWith(".disabled") && name.includes("identity")).length, 1);
+  assert.throws(() => backup.renewIdentity({ dir: legacyInstall(t) }), { code: "NOT_V2" });
+});
+
 test("a backup file is never overwritten", t => {
   const dir = temp(t);
   const fixed = { now: () => 0, randomBytes: size => Buffer.alloc(size, 7) };
@@ -280,6 +294,51 @@ test("a v2 agent takes the lock, refuses a live one and an interrupted restore, 
   assert.throws(() => backup.restore({ dir, file: "unused", password: PASSWORD }), { code: "AGENT_RUNNING" });
   await agent.close();
   assert.ok(!fs.existsSync(lock));
+});
+
+test("a running old-mode agent blocks activation, restore and leaving v2 until it closes", async t => {
+  const dir = legacyInstall(t);
+  const agent = createRemoteAgent({ configDir: dir });
+  assert.throws(() => backup.activate({ ...options, dir }), { code: "AGENT_RUNNING" });
+  assert.ok(!fs.existsSync(path.join(dir, "remote-agent.lock")), "the v2 lock is not the old mode's");
+  assert.deepEqual(Object.keys(readConfig(dir)).includes("accessMode"), false, "nothing was activated");
+  await agent.close();
+  assert.ok(backup.activate({ ...options, dir }).backupFile);
+  const v2 = createRemoteAgent({ configDir: dir, interfaces: () => loopback(), socketFactory: () => assert.fail("no radio") });
+  await v2.close();
+  const buffer = backup.createBackup({ dir, password: PASSWORD });
+  const legacy = createRemoteAgent({ configDir: temp(t) });
+  await legacy.close();
+  // A mark of a live process that is not ours also blocks, and a dead one does not.
+  fs.writeFileSync(path.join(dir, backup.LEGACY_LOCK_FILE), `${process.ppid}\n`);
+  assert.throws(() => backup.restore({ dir, file: save(t, buffer), password: PASSWORD }), { code: "AGENT_RUNNING" });
+  assert.throws(() => backup.leaveV2({ dir, file: save(t, buffer), password: PASSWORD }), { code: "AGENT_RUNNING" });
+  assert.equal(backup.agentRunning(dir, { alive: () => false }), false);
+  fs.rmSync(path.join(dir, backup.LEGACY_LOCK_FILE));
+  backup.restore({ dir, file: save(t, buffer), password: PASSWORD });
+});
+
+test("restore saves transmit: true of a backup as false and keeps the other permission flags", t => {
+  const { dir } = activated(t);
+  let store = createAccessStore({ dir });
+  const operator = store.addOperator({ callsign: "EA5OPR" }).id;
+  const station = store.data().stations[0].id;
+  store.setPermission(operator, station, { listen: true, control: true, transmit: true, transmitRemote: true, reserve: true, bands: ["20m"], maxPowerW: 5, radios: ["main"] });
+  store.setRadioTx(station, "main", { enabled: true, ratedPowerW: 100, confirmations: { tot: "2026-01-01T00:00:00.000Z", interlock: null, noForwarding: "2026-01-01T00:00:00.000Z" } });
+  assert.equal(store.data().operators.find(item => item.id === operator).permissions[0].transmit, true, "the fixture really has transmit");
+  assert.equal(store.radioTx(station, "main").enabled, true, "the fixture really has TX enabled");
+  const buffer = backup.createBackup({ dir, password: PASSWORD });
+  backup.restore({ dir, file: save(t, buffer), password: PASSWORD });
+  store = createAccessStore({ dir });
+  const [permission] = store.data().operators.find(item => item.id === operator).permissions;
+  assert.equal(permission.transmit, false);
+  assert.equal(permission.transmitRemote, false);
+  assert.equal(store.radioTx(station, "main").enabled, false, "restore switches TX off");
+  assert.equal(store.radioTx(station, "main").ratedPowerW, null);
+  assert.equal(permission.listen, true);
+  assert.equal(permission.control, true);
+  assert.equal(permission.reserve, true);
+  assert.equal(readConfig(dir).txEnabled, false);
 });
 
 test("the old mode never uses the lock", async t => {

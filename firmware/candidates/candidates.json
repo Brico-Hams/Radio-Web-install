@@ -11,7 +11,7 @@
       "id": "rt950-pro-hertzz",
       "radio": "Radtel RT-950 Pro (Artery AT32F403A)",
       "upstream": "https://github.com/Hertzz58/Radtel-RT950-Pro-Firmware.git",
-      "commit": "6c4d419b71eba8e227d9c0de322a51bbb1b755fc",
+      "commit": "fef7056dea13cfe597ffc3185c1024784b34ba33",
       "licence": "GPL-3.0",
       "licenceSource": "LICENSE in the upstream repository root",
       "sparsePaths": ["/Makefile", "/linker.ld", "/src/", "/include/", "/LICENSE", "/README.md", "/CHANGELOG.md", "!/binary/", "!/assembly/", "!/tools/"],

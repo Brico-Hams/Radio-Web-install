@@ -5,7 +5,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { writeAtomic } = require("./remote-files.cjs");
+const { writeAtomic, publishExclusive } = require("./remote-files.cjs");
 
 const COMMON_NAME = "RadiCodex Remote Shack";
 const DAY_MS = 86_400_000;
@@ -186,7 +186,7 @@ function ensureStable(dir, { now = Date.now(), ips = localIPv4(), create = false
     const fresh = generate({ now, ips });
     try {
       // A hard link fails with EEXIST instead of replacing a file that appeared meanwhile.
-      writeAtomic(file, fresh.pem, fs.linkSync);
+      writeAtomic(file, fresh.pem, publishExclusive());
     } catch (error) {
       if (error?.code !== "EEXIST") throw error;
     }

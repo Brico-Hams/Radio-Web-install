@@ -14,6 +14,15 @@ P1_NAMES = {"RADIO SETTING", "CW SETTING", "OPERATION SETTING", "DISPLAY SETTING
 READ_ONLY = {"CAT-1 RATE", "CAT-1 TIME OUT TIMER", "CAT-1 CAT-3 STOP BIT", "CAT-2 RATE", "CAT-2 TIME OUT TIMER",
              "CAT-3 RATE", "CAT-3 TIME OUT TIMER", "TUN/LIN PORT SELECT", "REF FREQ ADJ", "APRS DESTINATION", "Device Name : Status"}
 
+# Errors of the manual, keyed by its printed address. Confirmed on a real FTX-1 in "FTX-1 CAT Manual Errors.md" of
+# github.com/captobie/ftx1-remote (MIT); the three widths also in this project's own radio reads (tests/radio-settings.test.cjs).
+ERRATA = {
+    "010322": {"digits": 3},
+    "020203": {"desc": "2.5 - 4.5 (P4 = 00 - 20)"},
+    "040107": {"digits": 2},
+    "050108": {"p2": "02", "p3": "01"},
+}
+
 p1 = p1name = p2 = p2name = None
 items, pending = [], None
 skip = re.compile(r"^(CAT \(Computer|Table 3|P1 P2 P3 Function)")
@@ -44,6 +53,7 @@ def finish(item, digits):
     else:
         item["kind"] = "number"
     item["readOnly"] = item["name"] in READ_ONLY
+    item.update(ERRATA.get(item["p1"] + item["p2"] + item["p3"], {}))
     items.append(item)
 
 
