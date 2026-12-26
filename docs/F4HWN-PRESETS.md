@@ -11,7 +11,7 @@ Las tablas describen decisiones de compilacion, no el valor actual de los menus 
 
 [Explicacion de cada opcion y dependencias](AYUDA-OPCIONES-F4HWN.md).
 
-| Opcion | Custom | FieldOps | Fusion | Labs | Max | Transfer |
+| Opción | Custom | FieldOps | Fusion | Labs | Max | Transfer |
 | --- | --- | --- | --- | --- | --- | --- |
 | `DEV` | OFF | OFF | OFF | OFF | OFF | OFF |
 | `ENABLE_AGC_SHOW_DATA` | OFF | OFF | OFF | OFF | OFF | OFF |
@@ -108,7 +108,7 @@ a estos defaults. Todas sus opciones efectivas constan en build-info.json.
 FieldOps y Transfer son perfiles admitidos por el builder pero no compilados
 en la validacion inicial. Ver [guia Bricohams](BRICOHAMS-FIRMWARE.md).
 
-| Opcion | Fusion | Labs | FieldOps | Transfer |
+| Opción | Fusion | Labs | FieldOps | Transfer |
 | --- | --- | --- | --- | --- |
 | `DEV` | OFF | OFF | OFF | OFF |
 | `ENABLE_AGC_SHOW_DATA` | OFF | OFF | OFF | OFF |
@@ -212,7 +212,7 @@ Commit: `77adba2afc1406abd2bb8dc8f963f2ded07067f5`. [Fuente exacta](https://gith
 
 SHA-256 del archivo de presets: `0754d753c93de0d9b7d44a4b5a8d20a987f21689461d596c42c9d9865684ce54`.
 
-| Opcion | Custom | Bandscope | Broadcast | Basic | RescueOps | Game | Fusion |
+| Opción | Custom | Bandscope | Broadcast | Basic | RescueOps | Game | Fusion |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `ENABLE_AGC_SHOW_DATA` | OFF | OFF | OFF | OFF | OFF | OFF | OFF |
 | `ENABLE_AIRCOPY` | OFF | ON | ON | OFF | ON | ON | ON |
@@ -281,7 +281,7 @@ Commit: `15d97316112876c239020c86f967f56accc6200b`. [Fuente exacta](https://gith
 
 SHA-256 del archivo de presets: `7ce7ffcdc9d4a61bcc00ff3dff9787aa4a8d7c2a4a3b74c01c60b0afafdd8d2d`.
 
-| Opcion | Custom | Bandscope | Broadcast | Basic | RescueOps | Game | Fusion |
+| Opción | Custom | Bandscope | Broadcast | Basic | RescueOps | Game | Fusion |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `ENABLE_AGC_SHOW_DATA` | OFF | OFF | OFF | OFF | OFF | OFF | OFF |
 | `ENABLE_AIRCOPY` | OFF | ON | ON | OFF | ON | ON | ON |
@@ -350,7 +350,7 @@ Commit: `e0ac4de1efa671145ebd6148c43aeb13a21cf4d4`. [Fuente exacta](https://gith
 
 SHA-256 del archivo de presets: `d1eba4626ad9ad644edbb8810e720b5255947c75d1409aaec83b7ddf76a831cb`.
 
-| Opcion | Custom | Bandscope | Broadcast | Basic | RescueOps | Game | Fusion |
+| Opción | Custom | Bandscope | Broadcast | Basic | RescueOps | Game | Fusion |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `ENABLE_AGC_SHOW_DATA` | OFF | OFF | OFF | OFF | OFF | OFF | OFF |
 | `ENABLE_AIRCOPY` | OFF | ON | ON | OFF | ON | ON | ON |
@@ -419,7 +419,7 @@ Commit: `086858945bd7d1c936f4cee4eac3df64169e78d9`. [Fuente exacta](https://gith
 
 SHA-256 del archivo de presets: `4833001f52337c9a74d7fdbb6db16f09a92a6d39ead6d0ee405fbb6dda0ea70f`.
 
-| Opcion | Custom | Bandscope | Broadcast | Basic | RescueOps | Game | Fusion |
+| Opción | Custom | Bandscope | Broadcast | Basic | RescueOps | Game | Fusion |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `ENABLE_AGC_SHOW_DATA` | OFF | OFF | OFF | OFF | OFF | OFF | OFF |
 | `ENABLE_AIRCOPY` | OFF | ON | ON | OFF | ON | ON | ON |
@@ -487,7 +487,7 @@ Commit: `8a8752f80c58716e6bf28d774a19f49ad5b8f6bc`. [Fuente exacta](https://gith
 
 SHA-256 del archivo de presets: `0e4aad35f1094b11d3393e2063dfc3ec84fc4896d7406284a40a5ee40987c363`.
 
-| Opcion | Custom | Bandscope | Broadcast | Basic | RescueOps | Game | Fusion |
+| Opción | Custom | Bandscope | Broadcast | Basic | RescueOps | Game | Fusion |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `ENABLE_AGC_SHOW_DATA` | OFF | OFF | OFF | OFF | OFF | OFF | OFF |
 | `ENABLE_AIRCOPY` | OFF | ON | ON | OFF | ON | ON | ON |
@@ -556,7 +556,7 @@ Commit: `064a203db0236ce024475462024aa953a4e14944`. [Fuente exacta](https://gith
 
 SHA-256 del archivo de presets: `ffe74b7ca981db800cfaeec93fce08068efa650aee3b0baa5c46f5ca6f6f2019`.
 
-| Opcion | Custom | Bandscope | Broadcast | Basic | RescueOps | Game | Fusion |
+| Opción | Custom | Bandscope | Broadcast | Basic | RescueOps | Game | Fusion |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `ENABLE_AGC_SHOW_DATA` | OFF | OFF | OFF | OFF | OFF | OFF | OFF |
 | `ENABLE_AIRCOPY` | OFF | ON | ON | OFF | ON | ON | ON |
@@ -626,7 +626,7 @@ Commit: `61aa14cd8656cbf5aa1f16b08972a02107961cb3`. [Fuente exacta](https://gith
 
 SHA-256 del archivo de presets: `57f34fa8580021acb9f3bb20343ca0691de726c9a06b508aa5e0858b1508698a`.
 
-| Opcion | Custom | Bandscope | Broadcast | Basic | RescueOps | Game | Fusion |
+| Opción | Custom | Bandscope | Broadcast | Basic | RescueOps | Game | Fusion |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `ENABLE_AGC_SHOW_DATA` | OFF | OFF | OFF | OFF | OFF | OFF | OFF |
 | `ENABLE_AIRCOPY` | OFF | ON | ON | OFF | ON | ON | ON |
@@ -696,7 +696,7 @@ Commit: `786318453f7421cb06792ec0990e2ba00353a476`. [Fuente exacta](https://gith
 
 SHA-256 del archivo de presets: `1624065e5bd87581b458b61fa08c669a3800501c8e6905a32d975621d283b66c`.
 
-| Opcion | Custom | Bandscope | Broadcast | Basic | RescueOps | Game | Fusion |
+| Opción | Custom | Bandscope | Broadcast | Basic | RescueOps | Game | Fusion |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `ENABLE_AGC_SHOW_DATA` | OFF | OFF | OFF | OFF | OFF | OFF | OFF |
 | `ENABLE_AIRCOPY` | OFF | ON | ON | OFF | ON | ON | ON |
@@ -768,7 +768,7 @@ Commit: `e21d47260915174f358f1033564844148d5c6590`. [Fuente exacta](https://gith
 
 SHA-256 del archivo de presets: `cd36ec8941b08e0d9280aed854938d7c25c959a28fa1bea2f34473c9197c8d18`.
 
-| Opcion | Custom | Bandscope | Broadcast | Basic | RescueOps | Game | Fusion |
+| Opción | Custom | Bandscope | Broadcast | Basic | RescueOps | Game | Fusion |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `ENABLE_AGC_SHOW_DATA` | OFF | OFF | OFF | OFF | OFF | OFF | OFF |
 | `ENABLE_AIRCOPY` | OFF | ON | ON | OFF | ON | ON | ON |
@@ -843,7 +843,7 @@ Commit: `504a2b0fb041db3b072429347d42f45112b9ec47`. [Fuente exacta](https://gith
 
 SHA-256 del archivo de presets: `467deb167e46e3fead0c5eea098e02717d2ae2e08e04d24bdf5115b686a4026d`.
 
-| Opcion | Custom | Bandscope | Broadcast | Basic | RescueOps | Game | Fusion |
+| Opción | Custom | Bandscope | Broadcast | Basic | RescueOps | Game | Fusion |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `ENABLE_AGC_SHOW_DATA` | OFF | OFF | OFF | OFF | OFF | OFF | OFF |
 | `ENABLE_AIRCOPY` | OFF | ON | ON | OFF | ON | ON | ON |
@@ -921,7 +921,7 @@ Commit: `5b4b3e2a71f1f752014634e3a195add1d8a2f6f9`. [Fuente exacta](https://gith
 
 SHA-256 del archivo de presets: `5ab2e68170e6bae3cdf50383daaa38f7ae183d481a22c073d1dc59257759912f`.
 
-| Opcion | Custom | Bandscope | Broadcast | Basic | RescueOps | Game | Fusion |
+| Opción | Custom | Bandscope | Broadcast | Basic | RescueOps | Game | Fusion |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `ENABLE_AGC_SHOW_DATA` | OFF | OFF | OFF | OFF | OFF | OFF | OFF |
 | `ENABLE_AIRCOPY` | OFF | ON | ON | OFF | ON | ON | ON |
@@ -999,7 +999,7 @@ Commit: `3bd3ebba2ceb553edc88c3f087ce0c7f420433b2`. [Fuente exacta](https://gith
 
 SHA-256 del archivo de presets: `913a5538eb246f846b08c21e246f5a7bcc3decf5a12e266cc1f67204816cb106`.
 
-| Opcion | Custom | Bandscope | Broadcast | Basic | RescueOps | Game | Fusion |
+| Opción | Custom | Bandscope | Broadcast | Basic | RescueOps | Game | Fusion |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `ENABLE_AGC_SHOW_DATA` | OFF | OFF | OFF | OFF | OFF | OFF | OFF |
 | `ENABLE_AIRCOPY` | OFF | ON | ON | OFF | ON | ON | ON |
@@ -1079,7 +1079,7 @@ Commit: `fe9c4e9432694b50aea651084a043aae0b58673d`. [Fuente exacta](https://gith
 
 SHA-256 del archivo de presets: `e2bb0d74d331099857b97efd4aab2203ef08b2e404503dc1abd06d709ff36dfd`.
 
-| Opcion | Custom | Bandscope | Broadcast | Basic | RescueOps | Game | Fusion |
+| Opción | Custom | Bandscope | Broadcast | Basic | RescueOps | Game | Fusion |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `DEV` | OFF | OFF | OFF | OFF | OFF | OFF | OFF |
 | `ENABLE_AGC_SHOW_DATA` | OFF | OFF | OFF | OFF | OFF | OFF | OFF |
@@ -1161,7 +1161,7 @@ Commit: `435192e3bf78a208ba9f3c1dc9ad20ddcd3b4684`. [Fuente exacta](https://gith
 
 SHA-256 del archivo de presets: `839bc565eec103d2201c44f1fea86fa510205b436cc9218e35d60820d9f1dcba`.
 
-| Opcion | Custom | Bandscope | Broadcast | Basic | RescueOps | Game | Fusion |
+| Opción | Custom | Bandscope | Broadcast | Basic | RescueOps | Game | Fusion |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `DEV` | OFF | OFF | OFF | OFF | OFF | OFF | OFF |
 | `ENABLE_AGC_SHOW_DATA` | OFF | OFF | OFF | OFF | OFF | OFF | OFF |
@@ -1245,7 +1245,7 @@ Commit: `345535de4ca67764bf958c5aa8ab3918b2e7e113`. [Fuente exacta](https://gith
 
 SHA-256 del archivo de presets: `156f91956b7ae1bd48886efdebc92d569a4089ce0f2a49f4d435f2f830175d74`.
 
-| Opcion | Custom | Fusion | FieldOps | Transfer | Labs | Max |
+| Opción | Custom | Fusion | FieldOps | Transfer | Labs | Max |
 | --- | --- | --- | --- | --- | --- | --- |
 | `DEV` | OFF | OFF | OFF | OFF | OFF | OFF |
 | `ENABLE_AGC_SHOW_DATA` | OFF | OFF | OFF | OFF | OFF | OFF |
@@ -1333,7 +1333,7 @@ Commit: `f556a96e73c3e423a00cf473aeb37f827cac05a5`. [Fuente exacta](https://gith
 
 SHA-256 del archivo de presets: `519f845c3c83fe1d29d44e1bd537d7f6ed994cc1a004557d3731f1c582ee7f0e`.
 
-| Opcion | Custom | Fusion | FieldOps | Transfer | Labs | Max |
+| Opción | Custom | Fusion | FieldOps | Transfer | Labs | Max |
 | --- | --- | --- | --- | --- | --- | --- |
 | `DEV` | OFF | OFF | OFF | OFF | OFF | OFF |
 | `ENABLE_AGC_SHOW_DATA` | OFF | OFF | OFF | OFF | OFF | OFF |
@@ -1426,7 +1426,7 @@ Commit: `0ade03c0b1c94514566fadf7ce1c7a1f542a2283`. [Fuente exacta](https://gith
 
 SHA-256 del archivo de presets: `5529a75555192d6568456d946add43837234759ef07306f4cd05e77225f96cf3`.
 
-| Opcion | Custom | Fusion | FieldOps | Transfer | Labs | Max |
+| Opción | Custom | Fusion | FieldOps | Transfer | Labs | Max |
 | --- | --- | --- | --- | --- | --- | --- |
 | `DEV` | OFF | OFF | OFF | OFF | OFF | OFF |
 | `ENABLE_AGC_SHOW_DATA` | OFF | OFF | OFF | OFF | OFF | OFF |
@@ -1519,7 +1519,7 @@ Commit: `ca3a4271386049e7b459b215cef0ad0eea1a30ca`. [Fuente exacta](https://gith
 
 SHA-256 del archivo de presets: `8feff43c5f6c6ccf2a7f4188d2854dff40c7892a644e9bc2dcaec70a5eb7e969`.
 
-| Opcion | Custom | Fusion | FieldOps | Transfer | Labs | Fusion_ | Service_ | Max |
+| Opción | Custom | Fusion | FieldOps | Transfer | Labs | Fusion_ | Service_ | Max |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `DEV` | OFF | OFF | OFF | OFF | OFF | OFF | OFF | OFF |
 | `ENABLE_AGC_SHOW_DATA` | OFF | OFF | OFF | OFF | OFF | OFF | OFF | OFF |

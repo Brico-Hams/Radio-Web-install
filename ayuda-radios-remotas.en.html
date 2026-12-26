@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Radio and client features: Bricohams help by model and version.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Radio and client features | Bricohams Radio Workspace</title>
+  <link rel="icon" href="bricohams-logo.png" type="image/png">
+  <link rel="stylesheet" href="styles.css">
+  <script src="appearance.js" defer></script>
+  <link rel="stylesheet" href="help-docs.css">
+  <link rel="alternate" hreflang="es" href="ayuda-radios-remotas.html">
+  <link rel="alternate" hreflang="en-US" href="ayuda-radios-remotas.en.html">
+  <link rel="alternate" hreflang="de" href="ayuda-radios-remotas.de.html">
+  <link rel="alternate" hreflang="it" href="ayuda-radios-remotas.it.html">
+  <link rel="alternate" hreflang="fr" href="ayuda-radios-remotas.fr.html">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <main id="main" class="firmware-help">
+    <header><a href="index.html?lang=en-US"><img src="bricohams-logo.png" alt="Bricohams" width="240" height="89"></a>
+      <nav aria-label="Help"><a href="ayuda-referencias.en.html">Documentation and references</a> · <a href="ayuda-firmwares.en.html">Firmware library</a> · <a href="ayuda-atlas-uv-k5-v3.en.html">Atlas UV-K5 V3</a> · <a href="quansheng.html?lang=en-US">Quansheng</a> · <a href="opengd77.html?lang=en-US">OpenGD77</a></nav>
+      <nav class="languages" aria-label="Language"><a href="ayuda-radios-remotas.html" hreflang="es" lang="es">Español</a> · <a href="ayuda-radios-remotas.en.html" hreflang="en-US" lang="en-US" aria-current="page">English (US)</a> · <a href="ayuda-radios-remotas.de.html" hreflang="de" lang="de">Deutsch</a> · <a href="ayuda-radios-remotas.it.html" hreflang="it" lang="it">Italiano</a> · <a href="ayuda-radios-remotas.fr.html" hreflang="fr" lang="fr">Français</a></nav>
+    </header>
+    <nav class="panel" aria-label="Contents of this guide"><h2>In this guide</h2><ul><li><a href="#como-se-ha-comprobado">How it was tested</a></li><li><a href="#por-radio">By radio</a></li><li><a href="#modos-de-cada-radio">Modes of each radio</a></li><li><a href="#por-cliente">By client</a></li></ul></nav>
+    <article class="panel"><h1 id="caracteristicas-por-radio-y-por-cliente">Radio and client features</h1>
+<p>Review of December 26, 2026: RadiCodex 0.13.1 and Android 1.8.2. Complements the <a href="ayuda-estacion-remota.en.html">feature parity</a> with the new console controls.</p>
+<h2 id="como-se-ha-comprobado">How it was tested</h2>
+<p>For each radio in the catalog, the agent started with what its driver declares in Hamlib 4.7.2 and a <strong>simulated radio</strong>. Every command shown by the console was sent and verified to be accepted, that readings return, and that no receive command triggers transmission. Result: 68 radios without failures and 3 unsimulated.</p>
+<p><strong>This is not a test on real radios.</strong> The driver may declare something that your unit or its firmware does not support. Results with real equipment are in <a href="https://github.com/Brico-Hams/Radio-Web-install/blob/main/docs/PRUEBAS-Y-RESULTADOS.md" target="_blank" rel="noopener noreferrer">Testing and results</a>.</p>
+<ul>
+<li>&quot;TX frequency&quot; is reading and setting the transmission frequency in SPLIT.</li>
+<li>&quot;VFO B&quot; is viewing its frequency without switching the radio.</li>
+<li>The dial, meters, audio waterfall, memories, channels, map, digital messages, cluster, and rotor map do not depend on the model.</li>
+</ul>
+<h2 id="por-radio">By radio</h2>
+<div class="table-scroll"><table><thead><tr><th scope="col">Radio</th><th scope="col">SPLIT</th><th scope="col">TX frequency</th><th scope="col">SAT</th><th scope="col">Dual receive</th><th scope="col">VFO B</th><th scope="col">Copy and swap VFO</th><th scope="col">Filters and squelch</th></tr></thead><tbody>
+<tr><td>Icom IC-705</td><td>yes</td><td>yes</td><td>–</td><td>–</td><td>yes</td><td>yes</td><td>squelch, PBT, notch, NB, ANF, NR, MN</td></tr>
+<tr><td>Icom IC-7100</td><td>yes</td><td>yes</td><td>–</td><td>–</td><td>yes</td><td>yes</td><td>squelch, shift, PBT, notch, NB, ANF, NR, MN</td></tr>
+<tr><td>Icom IC-7200</td><td>yes</td><td>–</td><td>–</td><td>–</td><td>–</td><td>yes</td><td>squelch, PBT, notch, NB, ANF, NR, MN</td></tr>
+<tr><td>Icom IC-7300</td><td>yes</td><td>yes</td><td>–</td><td>–</td><td>yes</td><td>yes</td><td>squelch, PBT, notch, NB, ANF, NR, MN</td></tr>
+<tr><td>Icom IC-7300MK2</td><td>yes</td><td>yes</td><td>–</td><td>–</td><td>yes</td><td>yes</td><td>squelch, PBT, notch, NB, ANF, NR, MN</td></tr>
+<tr><td>Icom IC-7410</td><td>yes</td><td>–</td><td>–</td><td>–</td><td>–</td><td>yes</td><td>squelch, PBT, notch, NB, ANF, NR, MN</td></tr>
+<tr><td>Icom IC-7600</td><td>yes</td><td>yes</td><td>–</td><td>yes</td><td>–</td><td>yes</td><td>squelch, PBT, notch, NB, ANF, NR, APF, MN</td></tr>
+<tr><td>Icom IC-7610</td><td>yes</td><td>yes</td><td>–</td><td>yes</td><td>–</td><td>yes</td><td>squelch, PBT, notch, NB, ANF, NR, APF, MN</td></tr>
+<tr><td>Icom IC-7700</td><td>yes</td><td>yes</td><td>–</td><td>–</td><td>yes</td><td>yes</td><td>squelch, PBT, notch, NB, ANF, NR, APF, MN</td></tr>
+<tr><td>Icom IC-7760</td><td>yes</td><td>yes</td><td>–</td><td>–</td><td>–</td><td>yes</td><td>squelch, PBT, notch, NB, ANF, NR, APF, MN</td></tr>
+<tr><td>Icom IC-7800</td><td>yes</td><td>yes</td><td>–</td><td>yes</td><td>–</td><td>yes</td><td>squelch, PBT, notch, NB, ANF, NR, APF, MN</td></tr>
+<tr><td>Icom IC-7850 / IC-7851</td><td>yes</td><td>yes</td><td>–</td><td>yes</td><td>–</td><td>yes</td><td>squelch, PBT, notch, NB, ANF, NR, APF, MN</td></tr>
+<tr><td>Icom IC-905</td><td>yes</td><td>yes</td><td>–</td><td>–</td><td>yes</td><td>A = B</td><td>squelch, PBT, notch, NB, ANF, NR, MN</td></tr>
+<tr><td>Icom IC-9100</td><td>yes</td><td>–</td><td>yes</td><td>yes</td><td>–</td><td>yes</td><td>squelch, PBT, notch, NB, ANF, NR, MN</td></tr>
+<tr><td>Icom IC-9700</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>squelch, PBT, notch, NB, ANF, NR, MN</td></tr>
+<tr><td>Icom IC-R8600</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>squelch, PBT, NB, ANF, NR, MN</td></tr>
+<tr><td>FlexRadio FLEX-6400</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<tr><td>FlexRadio FLEX-6400M</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<tr><td>FlexRadio FLEX-6600</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<tr><td>FlexRadio FLEX-6600M</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<tr><td>FlexRadio FLEX-6700</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<tr><td>FlexRadio FLEX-8400</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<tr><td>FlexRadio FLEX-8400M</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<tr><td>FlexRadio FLEX-8600</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<tr><td>FlexRadio FLEX-8600M</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<tr><td>FlexRadio AURORA-510</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<tr><td>FlexRadio AURORA-510M</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<tr><td>FlexRadio AURORA-520</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<tr><td>FlexRadio AURORA-520M</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<tr><td>Kenwood TS-590S</td><td>yes</td><td>yes</td><td>–</td><td>–</td><td>–</td><td>A = B</td><td>squelch, NB, NR</td></tr>
+<tr><td>Kenwood TS-590SG</td><td>yes</td><td>yes</td><td>–</td><td>–</td><td>–</td><td>A = B</td><td>squelch, NB, NR</td></tr>
+<tr><td>Kenwood TS-890S</td><td>yes</td><td>yes</td><td>–</td><td>–</td><td>yes</td><td>A = B</td><td>squelch, NB, NR</td></tr>
+<tr><td>Kenwood TS-990S</td><td>yes</td><td>yes</td><td>–</td><td>yes</td><td>–</td><td>–</td><td>squelch, NB, ANF, NR</td></tr>
+<tr><td>Yaesu FT-710</td><td>yes</td><td>yes</td><td>–</td><td>–</td><td>yes</td><td>yes</td><td>squelch, shift, notch, NB, ANF, NR, APF, MN</td></tr>
+<tr><td>Yaesu FT-991A</td><td>yes</td><td>yes</td><td>–</td><td>–</td><td>–</td><td>yes</td><td>squelch, shift, notch, NB, ANF, NR, APF, MN</td></tr>
+<tr><td>Yaesu FTDX10</td><td>yes</td><td>yes</td><td>–</td><td>–</td><td>yes</td><td>yes</td><td>squelch, shift, notch, NB, ANF, NR, APF, MN</td></tr>
+<tr><td>Yaesu FTDX101D</td><td>yes</td><td>yes</td><td>–</td><td>yes</td><td>–</td><td>yes</td><td>squelch, shift, notch, NB, ANF, NR, APF, MN</td></tr>
+<tr><td>Yaesu FTDX101MP</td><td>yes</td><td>yes</td><td>–</td><td>yes</td><td>–</td><td>yes</td><td>squelch, shift, notch, NB, ANF, NR, APF, MN</td></tr>
+<tr><td>Yaesu FTDX3000</td><td>yes</td><td>yes</td><td>–</td><td>–</td><td>–</td><td>yes</td><td>squelch, shift, notch, NB, ANF, NR, APF, MN</td></tr>
+<tr><td>Yaesu FT-891</td><td>yes</td><td>–</td><td>–</td><td>–</td><td>–</td><td>yes</td><td>squelch, shift, notch, NB, ANF, NR, APF, MN</td></tr>
+<tr><td>Yaesu FT-991</td><td>yes</td><td>yes</td><td>–</td><td>–</td><td>–</td><td>yes</td><td>squelch, shift, notch, NB, ANF, NR, APF, MN</td></tr>
+<tr><td>Yaesu FT-450</td><td>yes</td><td>yes</td><td>–</td><td>–</td><td>–</td><td>yes</td><td>squelch, shift, notch, NB, NR, MN</td></tr>
+<tr><td>Yaesu FT-450D</td><td>yes</td><td>yes</td><td>–</td><td>–</td><td>–</td><td>yes</td><td>squelch, shift, notch, NB, NR, MN</td></tr>
+<tr><td>Yaesu FT-950</td><td>yes</td><td>yes</td><td>–</td><td>–</td><td>–</td><td>yes</td><td>squelch, shift, notch, NB, ANF, NR, MN</td></tr>
+<tr><td>Yaesu FT-2000</td><td>yes</td><td>yes</td><td>–</td><td>yes</td><td>yes</td><td>yes</td><td>squelch, shift, notch, NB, ANF, NR, APF, MN</td></tr>
+<tr><td>Yaesu FTDX1200</td><td>yes</td><td>yes</td><td>–</td><td>–</td><td>–</td><td>yes</td><td>squelch, shift, notch, NB, ANF, NR, MN</td></tr>
+<tr><td>Yaesu FTDX5000</td><td>yes</td><td>yes</td><td>–</td><td>yes</td><td>–</td><td>yes</td><td>squelch, shift, notch, NB, ANF, NR, APF, MN</td></tr>
+<tr><td>Yaesu FTDX9000</td><td>yes</td><td>yes</td><td>–</td><td>–</td><td>yes</td><td>yes</td><td>squelch, shift, notch, NB, ANF, NR</td></tr>
+<tr><td>Yaesu FTX-1</td><td>yes</td><td>yes</td><td>–</td><td>yes</td><td>yes</td><td>yes</td><td>squelch, shift, notch, NB, ANF, NR, APF, MN</td></tr>
+<tr><td>Elecraft K3S</td><td>yes</td><td>yes</td><td>–</td><td>yes</td><td>yes</td><td>–</td><td>squelch, NB, APF</td></tr>
+<tr><td>Elecraft KX3</td><td>yes</td><td>yes</td><td>–</td><td>yes</td><td>yes</td><td>–</td><td>squelch, NB, APF</td></tr>
+<tr><td>Elecraft KX2</td><td>yes</td><td>yes</td><td>–</td><td>yes</td><td>yes</td><td>–</td><td>squelch, NB, APF</td></tr>
+<tr><td>Elecraft K4</td><td>yes</td><td>yes</td><td>–</td><td>yes</td><td>yes</td><td>–</td><td>squelch, NB, APF</td></tr>
+<tr><td>QRP Labs QMX / QMX+</td><td>yes</td><td>yes</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<tr><td>QRP Labs QCX / QDX</td><td>yes</td><td>yes</td><td>–</td><td>–</td><td>–</td><td>A = B</td><td>squelch, NB, NR</td></tr>
+<tr><td>DL2MAN (tr)uSDX</td><td>yes</td><td>yes</td><td>–</td><td>–</td><td>–</td><td>A = B</td><td>squelch, NB, NR</td></tr>
+<tr><td>Hermes Lite 2 Hermes Lite 2</td><td>yes</td><td>yes</td><td>–</td><td>–</td><td>–</td><td>–</td><td>squelch, NB, ANF, NR</td></tr>
+<tr><td>Xiegu G90 / G90S</td><td>yes</td><td>yes</td><td>–</td><td>–</td><td>yes</td><td>yes</td><td>squelch, PBT, notch, NB, ANF, NR, MN</td></tr>
+<tr><td>Xiegu X6100</td><td>yes</td><td>yes</td><td>–</td><td>–</td><td>yes</td><td>yes</td><td>squelch, PBT, notch, NB, ANF, NR, MN</td></tr>
+<tr><td>Xiegu X6200</td><td>yes</td><td>yes</td><td>–</td><td>–</td><td>yes</td><td>yes</td><td>squelch, PBT, notch, NB, ANF, NR, MN</td></tr>
+<tr><td>Xiegu X5105</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>yes</td><td>squelch, PBT, notch, NB, ANF, NR, MN</td></tr>
+<tr><td>Xiegu G106 / G106C</td><td>not simulated</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td>Yaesu FT-817 / FT-817ND</td><td>yes</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<tr><td>Yaesu FT-818ND</td><td>yes</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<tr><td>Yaesu FT-857 / FT-857D</td><td>yes</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<tr><td>Yaesu FT-897</td><td>yes</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<tr><td>Yaesu FT-897D</td><td>yes</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<tr><td>Kenwood TH-D7A / TH-D7E (D7G variants unverified)</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>squelch</td></tr>
+<tr><td>Kenwood TH-D74A / TH-D74E</td><td>yes</td><td>yes</td><td>–</td><td>–</td><td>–</td><td>–</td><td>squelch</td></tr>
+<tr><td>Kenwood TH-D75</td><td>not simulated</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td>Quansheng UV-K5 / UV-K1 (BricoHams Satellite, F4HWN)</td><td>not simulated</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+</tbody></table></div>
+<p>Not simulated:</p>
+<ul>
+<li><strong>Xiegu G106 and Quansheng UV-K5 / UV-K1:</strong> use a custom bridge, not Hamlib. Frequency, mode, or status only; no remote transmission.</li>
+<li><strong>Kenwood TH-D75:</strong> Hamlib 4.7.2 does not include it. Requires a later build.</li>
+</ul>
+<h2 id="modos-de-cada-radio">Modes of each radio</h2>
+<p>These are the modes declared by the driver of each radio, and the ones the console offers as buttons. A declared mode does not guarantee that your unit has it enabled. For the FTX-1, the modes that radio does not have were removed. Its C4FM cannot be chosen from the console: it still has to be tested with the radio.</p>
+<div class="table-scroll"><table><thead><tr><th scope="col">Radio</th><th scope="col">Modes</th></tr></thead><tbody>
+<tr><td>Icom IC-705</td><td>LSB, USB, CW, CW-R, AM, FM, WFM, RTTY, RTTY-R, DATA-L, DATA-U, DATA-FM, DATA-AM, D-STAR</td></tr>
+<tr><td>Icom IC-7100</td><td>LSB, USB, CW, CW-R, AM, FM, RTTY, RTTY-R, DATA-L, DATA-U, DATA-FM, DATA-AM, D-STAR</td></tr>
+<tr><td>Icom IC-7200</td><td>LSB, USB, CW, CW-R, AM, RTTY, RTTY-R, DATA-L, DATA-U</td></tr>
+<tr><td>Icom IC-7300</td><td>LSB, USB, CW, CW-R, AM, FM, RTTY, RTTY-R, DATA-L, DATA-U, DATA-FM, DATA-AM</td></tr>
+<tr><td>Icom IC-7300MK2</td><td>LSB, USB, CW, CW-R, AM, FM, RTTY, RTTY-R, DATA-L, DATA-U, DATA-FM, DATA-AM</td></tr>
+<tr><td>Icom IC-7410</td><td>LSB, USB, CW, CW-R, AM, FM, RTTY, RTTY-R, DATA-L, DATA-U, DATA-FM</td></tr>
+<tr><td>Icom IC-7600</td><td>LSB, USB, CW, CW-R, AM, FM, RTTY, RTTY-R, DATA-L, DATA-U, DATA-FM, DATA-AM, PSK, PSK-R</td></tr>
+<tr><td>Icom IC-7610</td><td>LSB, USB, CW, CW-R, AM, FM, RTTY, RTTY-R, DATA-L, DATA-U, DATA-FM, DATA-AM, PSK, PSK-R</td></tr>
+<tr><td>Icom IC-7700</td><td>LSB, USB, CW, CW-R, AM, FM, RTTY, RTTY-R, DATA-L, DATA-U, DATA-FM, DATA-AM, PSK, PSK-R</td></tr>
+<tr><td>Icom IC-7760</td><td>LSB, USB, CW, CW-R, AM, FM, RTTY, RTTY-R, DATA-L, DATA-U, DATA-FM, DATA-AM, PSK, PSK-R</td></tr>
+<tr><td>Icom IC-7800</td><td>LSB, USB, CW, CW-R, AM, FM, RTTY, RTTY-R, DATA-L, DATA-U, DATA-FM, DATA-AM, PSK, PSK-R</td></tr>
+<tr><td>Icom IC-7850 / IC-7851</td><td>LSB, USB, CW, CW-R, AM, FM, RTTY, RTTY-R, DATA-L, DATA-U, DATA-FM, DATA-AM, PSK, PSK-R</td></tr>
+<tr><td>Icom IC-905</td><td>LSB, USB, CW, CW-R, AM, FM, WFM, RTTY, RTTY-R, DATA-L, DATA-U, DATA-FM, DATA-AM, D-STAR</td></tr>
+<tr><td>Icom IC-9100</td><td>LSB, USB, CW, CW-R, AM, FM, RTTY, RTTY-R, DATA-L, DATA-U</td></tr>
+<tr><td>Icom IC-9700</td><td>LSB, USB, CW, CW-R, AM, FM, RTTY, RTTY-R, D-STAR</td></tr>
+<tr><td>Icom IC-R8600</td><td>LSB, USB, CW, CW-R, AM, SAM, SAM-L, SAM-U, FM, WFM, RTTY, RTTY-R, D-STAR, P25, dPMR, NXDN, NXDN-N, DCR</td></tr>
+<tr><td>FlexRadio FLEX-6400</td><td>LSB, USB, CW, AM, SAM, FM, FM-N, DATA-L, DATA-U</td></tr>
+<tr><td>FlexRadio FLEX-6400M</td><td>LSB, USB, CW, AM, SAM, FM, FM-N, DATA-L, DATA-U</td></tr>
+<tr><td>FlexRadio FLEX-6600</td><td>LSB, USB, CW, AM, SAM, FM, FM-N, DATA-L, DATA-U</td></tr>
+<tr><td>FlexRadio FLEX-6600M</td><td>LSB, USB, CW, AM, SAM, FM, FM-N, DATA-L, DATA-U</td></tr>
+<tr><td>FlexRadio FLEX-6700</td><td>LSB, USB, CW, AM, SAM, FM, FM-N, DATA-L, DATA-U</td></tr>
+<tr><td>FlexRadio FLEX-8400</td><td>LSB, USB, CW, AM, SAM, FM, FM-N, DATA-L, DATA-U</td></tr>
+<tr><td>FlexRadio FLEX-8400M</td><td>LSB, USB, CW, AM, SAM, FM, FM-N, DATA-L, DATA-U</td></tr>
+<tr><td>FlexRadio FLEX-8600</td><td>LSB, USB, CW, AM, SAM, FM, FM-N, DATA-L, DATA-U</td></tr>
+<tr><td>FlexRadio FLEX-8600M</td><td>LSB, USB, CW, AM, SAM, FM, FM-N, DATA-L, DATA-U</td></tr>
+<tr><td>FlexRadio AURORA-510</td><td>LSB, USB, CW, AM, SAM, FM, FM-N, DATA-L, DATA-U</td></tr>
+<tr><td>FlexRadio AURORA-510M</td><td>LSB, USB, CW, AM, SAM, FM, FM-N, DATA-L, DATA-U</td></tr>
+<tr><td>FlexRadio AURORA-520</td><td>LSB, USB, CW, AM, SAM, FM, FM-N, DATA-L, DATA-U</td></tr>
+<tr><td>FlexRadio AURORA-520M</td><td>LSB, USB, CW, AM, SAM, FM, FM-N, DATA-L, DATA-U</td></tr>
+<tr><td>Kenwood TS-590S</td><td>LSB, USB, CW, CW-R, AM, FM, RTTY, RTTY-R, DATA-L, DATA-U, DATA-FM, DATA-AM</td></tr>
+<tr><td>Kenwood TS-590SG</td><td>LSB, USB, CW, CW-R, AM, FM, RTTY, RTTY-R, DATA-L, DATA-U, DATA-FM, DATA-AM</td></tr>
+<tr><td>Kenwood TS-890S</td><td>LSB, USB, CW, CW-R, AM, FM, RTTY, RTTY-R, DATA-L, DATA-U, DATA-FM, DATA-AM, PSK, PSK-R</td></tr>
+<tr><td>Kenwood TS-990S</td><td>LSB, USB, CW, CW-R, AM, FM, FM-N, RTTY, RTTY-R, DATA-L, DATA-U, D1-L, D1-U, D2-L, D2-U, D3-L, D3-U</td></tr>
+<tr><td>Yaesu FT-710</td><td>LSB, USB, CW, CW-R, AM, AM-N, FM, FM-N, RTTY, RTTY-R, DATA-L, DATA-U, DATA-FM, DATA-FM-N</td></tr>
+<tr><td>Yaesu FT-991A</td><td>LSB, USB, CW, CW-R, AM, AM-N, FM, FM-N, RTTY, RTTY-R, DATA-L, DATA-U, DATA-FM, C4FM</td></tr>
+<tr><td>Yaesu FTDX10</td><td>LSB, USB, CW, CW-R, AM, AM-N, FM, FM-N, RTTY, RTTY-R, DATA-L, DATA-U, DATA-FM, DATA-FM-N</td></tr>
+<tr><td>Yaesu FTDX101D</td><td>LSB, USB, CW, CW-R, AM, AM-N, FM, FM-N, RTTY, RTTY-R, DATA-L, DATA-U, DATA-FM, DATA-FM-N</td></tr>
+<tr><td>Yaesu FTDX101MP</td><td>LSB, USB, CW, CW-R, AM, AM-N, FM, FM-N, RTTY, RTTY-R, DATA-L, DATA-U, DATA-FM, DATA-FM-N</td></tr>
+<tr><td>Yaesu FTDX3000</td><td>LSB, USB, CW, CW-R, AM, AM-N, FM, FM-N, RTTY, RTTY-R, DATA-L, DATA-U, DATA-FM</td></tr>
+<tr><td>Yaesu FT-891</td><td>LSB, USB, CW, CW-R, AM, FM, FM-N, RTTY, RTTY-R, DATA-L, DATA-U</td></tr>
+<tr><td>Yaesu FT-991</td><td>LSB, USB, CW, CW-R, AM, AM-N, FM, FM-N, RTTY, RTTY-R, DATA-L, DATA-U, DATA-FM, C4FM</td></tr>
+<tr><td>Yaesu FT-450</td><td>LSB, USB, CW, CW-R, AM, RTTY, RTTY-R, DATA-L, DATA-U, DATA-FM</td></tr>
+<tr><td>Yaesu FT-450D</td><td>LSB, USB, CW, CW-R, AM, RTTY, RTTY-R, DATA-L, DATA-U, DATA-FM</td></tr>
+<tr><td>Yaesu FT-950</td><td>LSB, USB, CW, CW-R, AM, FM-N, RTTY, RTTY-R, DATA-L, DATA-U, DATA-FM</td></tr>
+<tr><td>Yaesu FT-2000</td><td>LSB, USB, CW, CW-R, AM, AM-N, FM, FM-N, RTTY, RTTY-R, DATA-L, DATA-U, DATA-FM</td></tr>
+<tr><td>Yaesu FTDX1200</td><td>LSB, USB, CW, CW-R, AM, FM, FM-N, RTTY, RTTY-R, DATA-L, DATA-U, DATA-FM</td></tr>
+<tr><td>Yaesu FTDX5000</td><td>LSB, USB, CW, CW-R, AM, AM-N, FM, FM-N, RTTY, RTTY-R, DATA-L, DATA-U, DATA-FM</td></tr>
+<tr><td>Yaesu FTDX9000</td><td>LSB, USB, CW, CW-R, AM, RTTY, RTTY-R, DATA-L, DATA-U, DATA-FM</td></tr>
+<tr><td>Yaesu FTX-1</td><td>LSB, USB, CW, CW-R, AM, AM-N, FM, FM-N, RTTY, RTTY-R, DATA-L, DATA-U, DATA-FM, PSK</td></tr>
+<tr><td>Elecraft K3S</td><td>LSB, USB, CW, CW-R, AM, FM, RTTY, RTTY-R, DATA-L, DATA-U</td></tr>
+<tr><td>Elecraft KX3</td><td>LSB, USB, CW, CW-R, AM, FM, RTTY, RTTY-R, DATA-L, DATA-U</td></tr>
+<tr><td>Elecraft KX2</td><td>LSB, USB, CW, CW-R, AM, FM, RTTY, RTTY-R, DATA-L, DATA-U</td></tr>
+<tr><td>Elecraft K4</td><td>LSB, USB, CW, CW-R, AM, FM, RTTY, RTTY-R, DATA-L, DATA-U</td></tr>
+<tr><td>QRP Labs QMX / QMX+</td><td>CW, CW-R, DATA-L, DATA-U</td></tr>
+<tr><td>QRP Labs QCX / QDX</td><td>LSB, USB, CW, CW-R, AM, FM, RTTY, RTTY-R</td></tr>
+<tr><td>DL2MAN (tr)uSDX</td><td>LSB, USB, CW, CW-R, AM, FM, RTTY, RTTY-R</td></tr>
+<tr><td>Hermes Lite 2 Hermes Lite 2</td><td>LSB, USB, CW, AM, FM, RTTY</td></tr>
+<tr><td>Xiegu G90 / G90S</td><td>LSB, USB, CW, CW-R, AM, FM, FM-N, WFM, DATA-L, DATA-U</td></tr>
+<tr><td>Xiegu X6100</td><td>LSB, USB, CW, CW-R, AM, FM, FM-N, WFM, DATA-L, DATA-U</td></tr>
+<tr><td>Xiegu X6200</td><td>LSB, USB, CW, CW-R, AM, FM, FM-N, WFM, DATA-L, DATA-U</td></tr>
+<tr><td>Xiegu X5105</td><td>LSB, USB, CW, CW-R, AM, FM, FM-N, WFM, DATA-L, DATA-U</td></tr>
+<tr><td>Xiegu G106 / G106C</td><td>LSB, USB, CW, AM</td></tr>
+<tr><td>Yaesu FT-817 / FT-817ND</td><td>LSB, USB, CW, CW-R, AM, FM, RTTY, DATA-L, DATA-U, DATA-FM, PSK, PSK-R</td></tr>
+<tr><td>Yaesu FT-818ND</td><td>LSB, USB, CW, CW-R, AM, FM, RTTY, DATA-L, DATA-U, DATA-FM, PSK, PSK-R</td></tr>
+<tr><td>Yaesu FT-857 / FT-857D</td><td>LSB, USB, CW, CW-R, AM, FM, RTTY, DATA-U</td></tr>
+<tr><td>Yaesu FT-897</td><td>LSB, USB, CW, CW-R, AM, FM, RTTY, DATA-U</td></tr>
+<tr><td>Yaesu FT-897D</td><td>LSB, USB, CW, CW-R, AM, FM, RTTY, DATA-U</td></tr>
+<tr><td>Kenwood TH-D7A / TH-D7E (D7G variants unverified)</td><td>AM, FM</td></tr>
+<tr><td>Kenwood TH-D74A / TH-D74E</td><td>LSB, USB, CW, CW-R, AM, FM, FM-N, WFM</td></tr>
+<tr><td>Kenwood TH-D75</td><td>cannot be chosen from the station</td></tr>
+<tr><td>Quansheng UV-K5 / UV-K1 (BricoHams Satellite, F4HWN)</td><td>cannot be chosen from the station</td></tr>
+</tbody></table></div>
+<h2 id="por-cliente">By client</h2>
+<div class="table-scroll"><table><thead><tr><th scope="col">Feature</th><th scope="col">Desktop (Windows, Linux, macOS)</th><th scope="col">Browser</th><th scope="col">Android</th></tr></thead><tbody>
+<tr><td>Full remote console</td><td>yes</td><td>yes</td><td>yes</td></tr>
+<tr><td>Administration panel</td><td>on the station computer</td><td>on the station computer</td><td>–</td></tr>
+<tr><td>Local radio control</td><td>yes</td><td>USB, depending on browser</td><td>yes</td></tr>
+<tr><td>Ferrite: Bluetooth control and SSTV images</td><td>yes</td><td>yes</td><td>yes</td></tr>
+<tr><td>Ferrite: satellites and Doppler</td><td>–</td><td>–</td><td>yes</td></tr>
+<tr><td>FM satellites to the DM-32UV BricoHams</td><td>–</td><td>–</td><td>yes</td></tr>
+<tr><td>Track and point at satellites with the phone</td><td>–</td><td>–</td><td>yes</td></tr>
+<tr><td>Signed update</td><td>yes</td><td>web updates automatically</td><td>yes</td></tr>
+</tbody></table></div>
+<p>All three clients display the console sent by the station. <strong>To see the new controls, you must update the station agent</strong>, not just the client.</p></article>
+    <footer><p class="translation-note">Translation of the Spanish original. If there is any discrepancy, the Spanish version prevails.</p><p>Document generated from the versioned Markdown. Check the sources and limits of each guide. <a href="ayuda-firmwares.en.html">Back to the index</a>.</p></footer>
+  </main>
+</body>
+</html>

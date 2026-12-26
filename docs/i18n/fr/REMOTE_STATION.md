@@ -868,6 +868,8 @@ Le relais est un petit programme Node (`remote-relay.cjs`) pour les stations der
 
 - Avec le relais configuré, le lien d'invitation et le QR incluent `relay=` en plus de l'empreinte et de l'identifiant de l'agent. Ils n'ajoutent aucun secret : le code à usage unique (5 minutes) et l'empreinte continuent de protéger l'inscription.
 - Le client de bureau et Android enregistrent l'adresse du LAN et celle du relais. À la connexion, ils essaient d'abord le LAN pendant 1,5 s puis, s'ils ne voient pas la station, utilisent le relais.
+- **Si vous avez enregistré l’appareil avant de configurer le relais**, ouvrez la station une fois depuis son réseau local : le client apprend alors l’adresse du relais. Il en va de même si vous changez de relais.
+- **Sans relais, pas de connexion depuis l’extérieur.** L’adresse du LAN ne sert que sur le réseau de la station.
 - Vous pouvez inscrire un client depuis l'extérieur avec ce QR ; l'administrateur confirme sur le PC le numéro à 6 chiffres comme d'habitude.
 - La console Android utilise un pont local, interne à l'application, pour joindre la station via le relais.
 
@@ -902,6 +904,52 @@ Le panneau de l'agent intègre ce portail dans **Client web → Afficher le clie
 En mode multi-opérateur, les champs **CW → F1–F8** enregistrent des modèles personnels. La console récupère les mêmes modèles depuis les radios et appareils associés à cet opérateur. Chaque modification enregistre une seule position. L'agent utilise l'indicatif de l'opérateur pour `{MYCALL}`. Ces routes modifient du texte et l'envoi du CW reste soumis aux fonctions et aux autorisations de la radio. Sur la FTX-1, le champ de vitesse (WPM) change aussi la vitesse du manipulateur de la radio à l'envoi.
 
 **Double réception.** Le bouton **Double veille** apparaît sous le S-mètre uniquement si la radio prend en charge cette fonction. Sur la FTX-1, son activation affiche la fréquence, le mode et le signal du récepteur SUB, et permet de régler son volume et son squelch. En mode multi-opérateur, ces deux réglages exigent que le titulaire ait réussi le preflight des menus. L'audio distant est un seul canal : selon la radio, SUB peut être mélangé à MAIN ou ne pas être audible. Si SUB est choisi comme émetteur ou si le split est activé sur la FTX-1, la station ne connaît pas la fréquence d'émission et refuse la TX lorsque des plages d'émission ou des bandes d'opérateur sont configurées.
+
+### Façade de la radio
+
+La console se présente comme la façade d’un transceiver. Seules les commandes acceptées par la radio connectée apparaissent ; la liste par modèle se trouve dans [Fonctions par radio](CARACTERISTICAS-POR-RADIO.md).
+
+![Façade de la console distante avec une radio simulée : fréquence, indicateur à deux aiguilles, spectre et cascade](../../atlas/remota-frontal.jpg)
+
+Les captures d'écran de cette section utilisent une radio simulée. Les commandes changent selon l'appareil.
+
+- **Bande et mode.** Deux listes à côté du cadran. Chaque bande mémorise sa dernière fréquence. Les modes sont ceux que déclare le pilote de la radio : LSB, USB, CW, AM, FM, WFM, RTTY, DATA et, s’ils existent, D-STAR, C4FM, PSK et d’autres.
+- **Spectre et cascade.** Si la station reçoit le spectre radio d'un SDR ou de la radio elle-même, le panneau avant affiche son échelle de fréquences et indique en bleu ce que laisse passer le filtre. Faites rouler la molette de la souris sur la cascade pour syntoniser.
+- **Molettes.** La grande molette déplace le VFO A à la souris, au doigt, à la roulette ou avec les flèches. Celle du VFO B fonctionne avec **SPLIT** ou **SAT** et déplace la fréquence d’émission. Des boutons règlent le volume, le gain RF et le squelch.
+- **Accès rapide.** VFO A, VFO B, SPLIT, SAT, A = B, A ⇄ B, préamplificateur, atténuateur, AGC, NB et NR.
+- **Recevoir sur une fréquence et émettre sur une autre.** Activez **SPLIT** et fixez la fréquence d’émission. Sur l’IC-9700, SPLIT fonctionne dans une même bande ; entre bandes, comme sur QO-100, utilisez **SAT** : MAIN reçoit et SUB émet. Les plages d’émission et les bandes de l’opérateur sont vérifiées avec la fréquence d’émission. Si elle est inconnue, la station n’émet pas.
+- **Écouter sur une autre radio.** Recevez avec une autre radio ou un SDR de la station et émettez avec celle-ci.
+- **VFO B en attente.** Affiché quand Hamlib peut le lire sans changer le VFO de la radio.
+- **Indicateur à aiguilles croisées.** Puissance directe, réfléchie et ROS. La réfléchie est calculée à partir de la puissance et du ROS fournis par la radio.
+- **Cascade.** Elle utilise le spectre de la radio s’il existe. Sinon, activez l’audio.
+- **Filtres.** Largeur, décalage, PBT, notch, ANF, MN et APF, selon la radio.
+- **Mémoires rapides et canaux enregistrés.** Fréquence et mode restent dans ce navigateur, jusqu’à 200 canaux nommés par radio.
+
+![Console en émission avec une radio simulée : 62 W, 4,2 W réfléchis et ROS 1,7](../../atlas/remota-tx.jpg)
+
+![La même console sur un téléphone](../../atlas/remota-movil.jpg)
+
+### Modes numériques : carte et messages
+
+![Carte des stations reçues et messages de contact préparés](../../atlas/remota-digitales.jpg)
+
+La carte éclaire les stations décodées pendant les 30 dernières minutes selon leur locator. Elle marque aussi la station choisie, celles que vous notez et les spots du cluster DX.
+
+Touchez une station dans la liste ou sur la carte. La console prépare les messages du contact comme WSJT-X : réponse avec locator, rapport, R avec rapport, RR73 et 73. Elle choisit le suivant selon la réponse reçue, et le créneau opposé. **Vous appuyez sur émettre pour chaque message.** Il n’y a ni réponse automatique ni répétition. Le bouton du journal enregistre le contact dans votre propre carnet.
+
+**FT8, FT4, FT2 et WSPR.** On les choisit avec leurs boutons. FT8 et WSPR peuvent sortir par CAT sur le QMX ; FT4 et FT2 ont besoin d’une sortie audio. FT2 utilise des fenêtres de 3,75 secondes et la validation FT4 du preflight. WSPR se reçoit sans rien installer d’autre et prépare un seul message : indicatif, locator et puissance en dBm. Corrigez la puissance avant d’émettre. FT2 et la réception WSPR ont été testés avec des signaux simulés, pas en conditions réelles.
+
+### Cluster DX
+
+![Section Cluster DX du panneau d’administration](../../atlas/remota-cluster.jpg)
+
+Le titulaire le configure dans le panneau, section **Cluster DX** des réglages, avec serveur, port et indicatif. L’indicatif circule sans chiffrement, comme dans tout programme de cluster. Les opérateurs voient les spots dans l’onglet **DX** et sur la carte, et s’accordent d’une touche. « Nouveau » ou « contacté » vient du carnet de chaque opérateur. La station refuse ce même ordinateur comme serveur.
+
+### Carte du rotor
+
+![Carte du rotor centrée sur la station, antenne pointée à 125 degrés](../../atlas/remota-rotor.jpg)
+
+Saisissez le locator de la station dans l’onglet du rotor. La carte du monde est centrée dessus et l’aiguille montre où pointe l’antenne. Touchez un lieu pour voir son azimut et sa distance. Le rotor ne tourne que lorsque vous appuyez sur le bouton de déplacement.
 
 ## Publier la station en HTTPS sur le réseau local
 
@@ -1002,4 +1050,4 @@ Si tu utilises des variables, redémarre l'agent pour qu'il les lise ; ce qui es
 
 L'agent utilise le code d'autorisation avec PKCE S256, un état et un nonce à usage unique, et valide la signature, l'émetteur, l'audience et la validité du jeton d'ID. L'audit conserve le résultat du retour et les identifiants internes des liens acceptés. Les jetons du fournisseur sont utilisés pendant la validation puis écartés. En SAML, il exige une assertion signée avec le certificat enregistré, destinée à cette station, récente et répondant à une demande de ce même navigateur ; chaque réponse ne sert qu'une fois.
 
-Ces contrôles fournissent des journaux et une gestion des accès pour un système de management ISO/IEC 27001. La conformité exige des processus organisationnels, une évaluation des risques et des preuves opérationnelles.
+Ces contrôles fournissent des journaux et une gestion des accès pour un système de management ISO/IEC 27001. La conformité exige des processus organisationnels, une évaluation des risques et des preuves opérationnelles. L’état de chaque contrôle figure dans [Contrôles techniques ISO/IEC 27001](CONTROLES-ISO27001.md).

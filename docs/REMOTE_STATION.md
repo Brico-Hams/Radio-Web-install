@@ -885,6 +885,8 @@ El relé es un programa Node pequeño (`remote-relay.cjs`) para estaciones tras 
 
 - Con el relé configurado, el enlace de invitación y el QR incluyen `relay=` además de la huella y el identificador del agente. No añaden ningún secreto: el código de un solo uso (5 minutos) y la huella siguen protegiendo el alta.
 - El cliente de escritorio y Android guardan la dirección de la LAN y la del relé. Al conectar prueban primero la LAN durante 1,5 s y, si no ven la estación, usan el relé.
+- **Si diste de alta el equipo antes de configurar el relé**, abre la estación una vez desde su red local: el cliente aprende entonces la dirección del relé. Lo mismo si cambias de relé.
+- **Sin relé no hay conexión desde fuera.** La dirección de la LAN solo sirve en la red de la estación.
 - Puedes dar de alta un cliente desde fuera de casa con ese QR; el administrador confirma el número de 6 cifras en el PC como siempre.
 - La consola de Android usa un puente local dentro de la propia app para llegar a la estación por el relé.
 
@@ -919,6 +921,52 @@ El panel del agente incorpora ese portal en **Cliente web → Mostrar cliente we
 En modo multioperador, los campos **CW → F1–F8** guardan plantillas personales. La consola recupera las mismas plantillas desde las radios y dispositivos asociados a ese operador. Cada edición guarda una sola posición. El agente usa el indicativo del operador para `{MYCALL}`. Estas rutas editan texto y el envío de CW sigue sujeto a las funciones y permisos de la radio. En la FTX-1, el campo de velocidad (WPM) también cambia la velocidad del manipulador de la radio al enviar.
 
 **Doble escucha.** El botón **Doble escucha** aparece bajo el S-meter solo si la radio admite esa función. En la FTX-1, al activarla se ven la frecuencia, el modo y la señal del receptor SUB, y se ajustan su volumen y su silenciador. En modo multioperador, esos dos ajustes necesitan que el titular haya superado el preflight de menús. El audio remoto es un solo canal: según la radio, SUB puede oírse mezclado con MAIN o no oírse. Si en la FTX-1 se elige SUB como transmisor o se activa el split, la estación no conoce la frecuencia de emisión y rechaza la TX cuando hay rangos de emisión o bandas de operador configurados.
+
+### Frontal de la radio
+
+La consola se presenta como el frontal de un equipo. Solo aparecen los mandos que admite la radio conectada; la lista por modelo está en [Características por radio](CARACTERISTICAS-POR-RADIO.md).
+
+![Frontal de la consola remota con una radio simulada: frecuencia, medidor de doble aguja, espectro y cascada](atlas/remota-frontal.jpg)
+
+Las capturas de esta sección usan una radio simulada. Los mandos cambian según el equipo.
+
+- **Banda y modo.** Dos listas junto al dial. Cada banda recuerda su última frecuencia. Los modos son los que declara el controlador de la radio: LSB, USB, CW, AM, FM, WFM, RTTY, DATA y, si los tiene, D-STAR, C4FM, PSK y otros.
+- **Espectro y cascada.** Si la estación recibe el espectro de radio de un SDR o de la propia radio, el frontal muestra su escala de frecuencias y marca en azul lo que deja pasar el filtro. Gira la rueda del ratón sobre la cascada para sintonizar.
+- **Diales.** El dial grande mueve el VFO A con el ratón, el dedo, la rueda o las flechas del teclado. El dial del VFO B se activa con **SPLIT** o **SAT** y mueve la frecuencia de emisión. Hay mandos para el volumen, la ganancia de RF y el silenciador.
+- **Acceso rápido.** VFO A, VFO B, SPLIT, SAT, A = B, A ⇄ B, preamplificador, atenuador, AGC, NB y NR.
+- **Recibir en una frecuencia y transmitir en otra.** Activa **SPLIT** y fija la frecuencia de emisión. En la IC-9700, SPLIT sirve dentro de una banda; entre bandas, como en QO-100, usa **SAT**: recibe MAIN y transmite SUB. Los rangos de emisión y las bandas del operador se comprueban con la frecuencia de emisión. Si no se conoce, la estación no transmite.
+- **Escuchar en otra radio.** Permite recibir con otra radio o un SDR de la estación y transmitir con esta.
+- **VFO B en espera.** Se muestra cuando Hamlib puede leerlo sin mover la radio de VFO.
+- **Medidor de agujas cruzadas.** Muestra potencia directa, potencia reflejada y ROE. La reflejada se calcula con la potencia y la ROE que da la radio.
+- **Cascada.** Usa el espectro de la radio si lo ofrece. En las demás, pulsa **Activar audio**.
+- **Filtros.** Ancho, desplazamiento, PBT, ranura, ANF, MN y APF, según la radio.
+- **Memorias rápidas y canales guardados.** Guardan frecuencia y modo en este navegador, hasta 200 canales con nombre por radio.
+
+![Consola transmitiendo con una radio simulada: 62 W, 4,2 W reflejados y ROE 1,7](atlas/remota-tx.jpg)
+
+![La misma consola en un móvil](atlas/remota-movil.jpg)
+
+### Digitales: mapa y mensajes
+
+![Mapa de estaciones recibidas y mensajes del contacto preparados](atlas/remota-digitales.jpg)
+
+En **Digitales**, el mapa ilumina las estaciones decodificadas en los últimos 30 minutos según su locator. También señala la estación elegida, las que anotas en el log y los avisos del cluster DX.
+
+Toca una estación de la lista o del mapa. La consola prepara los mensajes del contacto como WSJT-X: respuesta con locator, informe, R con informe, RR73 y 73. Elige el siguiente según lo que ha contestado la otra estación y la ranura contraria a la suya. **Tú pulsas transmitir en cada mensaje.** No hay respuesta automática ni repetición. **Anotar en el log** guarda el contacto en tu libro.
+
+**FT8, FT4, FT2 y WSPR.** Se eligen con sus botones. FT8 y WSPR pueden salir por CAT en la QMX; FT4 y FT2 necesitan una salida de audio. FT2 usa ventanas de 3,75 segundos y la validación FT4 del preflight. WSPR se recibe sin instalar nada más y prepara un solo mensaje: indicativo, locator y potencia en dBm. Corrige la potencia antes de transmitir. FT2 y la recepción de WSPR están probados con señales simuladas, no en el aire.
+
+### Cluster DX
+
+![Sección Cluster DX del panel de administración](atlas/remota-cluster.jpg)
+
+El titular lo configura en el panel: **Ajustes → Cluster DX**, con servidor, puerto e indicativo. El indicativo viaja sin cifrar, como en cualquier programa de cluster. Los operadores ven los avisos en la pestaña **DX** y en el mapa, y sintonizan con un toque. «Nuevo» o «trabajado» sale del libro de cada operador. La estación no acepta este mismo equipo como servidor.
+
+### Mapa del rotor
+
+![Mapa del rotor centrado en la estación, con la antena apuntando a 125 grados](atlas/remota-rotor.jpg)
+
+Escribe el locator de la estación en la pestaña del rotor. El mapa del mundo queda centrado en ella y la aguja muestra hacia dónde apunta la antena. Toca un punto para ver su rumbo y su distancia. El rotor gira solo al pulsar **Mover**.
 
 ## Publicar la estación por HTTPS en la LAN
 
@@ -1019,4 +1067,4 @@ Si usas variables, reinicia el agente para que las lea; lo guardado en el panel 
 
 El agente usa código de autorización con PKCE S256, estado y nonce de un solo uso, y valida la firma, el emisor, la audiencia y la vigencia del ID token. La auditoría conserva el resultado del retorno y los identificadores internos de los vínculos aceptados. Los tokens del proveedor se usan durante la validación y se descartan. En SAML exige una aserción firmada con el certificado guardado, dirigida a esta estación, reciente y que responda a una petición de ese mismo navegador; cada respuesta sirve una sola vez.
 
-Estos controles aportan registros y gestión de acceso para un sistema de gestión ISO/IEC 27001. La conformidad requiere procesos organizativos, evaluación de riesgos y evidencias operativas.
+Estos controles aportan registros y gestión de acceso para un sistema de gestión ISO/IEC 27001. La conformidad requiere procesos organizativos, evaluación de riesgos y evidencias operativas. El estado de cada control está en [Controles técnicos de ISO/IEC 27001](CONTROLES-ISO27001.md).

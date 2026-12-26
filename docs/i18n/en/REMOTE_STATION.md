@@ -881,6 +881,8 @@ The relay is a small Node program (`remote-relay.cjs`) for stations behind CG-NA
 
 - With the relay configured, the invitation link and QR include `relay=` in addition to the fingerprint and the agent identifier. They add no secret: the one-time code (5 minutes) and the fingerprint still protect the sign-up.
 - The desktop client and Android store the LAN address and the relay address. When connecting, they try the LAN first for 1.5 s and, if they do not see the station, use the relay.
+- **If you enrolled the device before setting up the relay**, open the station once from its local network: the client then learns the relay address. The same applies if you change relay.
+- **Without a relay there is no connection from outside.** The LAN address only works on the network of the station.
 - You can sign up a client away from home with that QR; the administrator confirms the 6-digit number on the PC as usual.
 - The Android console uses a local bridge inside the app itself to reach the station through the relay.
 
@@ -915,6 +917,52 @@ The agent panel embeds that portal under **Web client → Show web client**. The
 In multi-operator mode, the **CW → F1–F8** fields store personal templates. The console retrieves the same templates from the radios and devices associated with that operator. Each edit saves a single slot. The agent uses the operator's callsign for `{MYCALL}`. These routes edit text and CW sending remains subject to the radio's features and permissions. On the FTX-1, the speed field (WPM) also changes the radio's keyer speed when you send.
 
 **Dual receive.** The **Dual watch** button appears below the S-meter only if the radio supports it. On the FTX-1, turning it on shows the frequency, mode and signal of the SUB receiver and lets you set its volume and squelch. In multi-operator mode, those two settings need the owner to have passed the menu preflight. Remote audio is a single channel: depending on the radio, SUB may be heard mixed with MAIN or not at all. If SUB is chosen as the transmitter or split is turned on at the FTX-1, the station does not know the transmit frequency and refuses TX when transmit ranges or operator bands are configured.
+
+### Radio front panel
+
+The console looks like the front of a transceiver. Only the controls the connected radio supports are shown; the list per model is in [Features per radio](CARACTERISTICAS-POR-RADIO.md).
+
+![Front of the remote console with a simulated radio: frequency, dual-needle meter, spectrum and waterfall](../../atlas/remota-frontal.jpg)
+
+The screenshots in this section use a simulated radio. The controls change depending on the equipment.
+
+- **Band and mode.** Two lists next to the dial. Each band remembers its last frequency. The modes are the ones declared by the radio driver: LSB, USB, CW, AM, FM, WFM, RTTY, DATA and, where present, D-STAR, C4FM, PSK and others.
+- **Spectrum and waterfall.** If the station receives the radio spectrum from an SDR or from the radio itself, the front panel shows its frequency scale and marks in blue what the filter lets through. Scroll the mouse wheel over the waterfall to tune.
+- **Dials.** The large dial moves VFO A with the mouse, a finger, the wheel or the arrow keys. The VFO B dial works with **SPLIT** or **SAT** and moves the transmit frequency. There are knobs for volume, RF gain and squelch.
+- **Quick access.** VFO A, VFO B, SPLIT, SAT, A = B, A ⇄ B, preamplifier, attenuator, AGC, NB and NR.
+- **Receive on one frequency and transmit on another.** Turn on **SPLIT** and set the transmit frequency. On the IC-9700, SPLIT works inside one band; between bands, as on QO-100, use **SAT**: MAIN receives and SUB transmits. Transmit ranges and operator bands are checked against the transmit frequency. If it is unknown, the station does not transmit.
+- **Listen on another radio.** Receive with another radio or SDR of the station and transmit with this one.
+- **VFO B on standby.** Shown when Hamlib can read it without switching the radio's VFO.
+- **Cross-needle meter.** Shows forward power, reflected power and SWR. Reflected power is calculated from the power and SWR the radio reports.
+- **Waterfall.** Uses the radio's own spectrum when available. On other radios, turn the audio on.
+- **Filters.** Width, shift, PBT, notch, ANF, MN and APF, depending on the radio.
+- **Quick memories and saved channels.** They keep frequency and mode in this browser, up to 200 named channels per radio.
+
+![Console transmitting with a simulated radio: 62 W, 4.2 W reflected and SWR 1.7](../../atlas/remota-tx.jpg)
+
+![The same console on a phone](../../atlas/remota-movil.jpg)
+
+### Digital modes: map and messages
+
+![Map of received stations and prepared contact messages](../../atlas/remota-digitales.jpg)
+
+The map lights up the stations decoded in the last 30 minutes by their locator. It also marks the station you chose, the ones you log and the DX cluster spots.
+
+Tap a station in the list or on the map. The console prepares the messages of the contact like WSJT-X: reply with locator, report, R with report, RR73 and 73. It picks the next one from what the other station answered, and the opposite time slot. **You press transmit for every message.** There is no automatic reply or repetition. The log button saves the contact in your own book.
+
+**FT8, FT4, FT2 and WSPR.** Choose them with their buttons. FT8 and WSPR can go out over CAT on the QMX; FT4 and FT2 need an audio output. FT2 uses 3.75-second slots and the FT4 validation of the preflight. WSPR is received without installing anything else and prepares a single message: callsign, locator and power in dBm. Correct the power before transmitting. FT2 and WSPR reception were tested with simulated signals, not on the air.
+
+### DX cluster
+
+![DX cluster section of the administration panel](../../atlas/remota-cluster.jpg)
+
+The owner sets it in the panel, in the **DX cluster** section of the settings, with server, port and callsign. The callsign travels unencrypted, as in any cluster program. Operators see the spots in the **DX** tab and on the map, and tune with one tap. "New" or "worked" comes from each operator's own book. The station does not accept this same computer as the server.
+
+### Rotator map
+
+![Rotator map centred on the station, with the antenna pointing at 125 degrees](../../atlas/remota-rotor.jpg)
+
+Enter the station locator in the rotator tab. The world map is centred on it and the needle shows where the antenna points. Tap a place to see its bearing and distance. The rotator only turns when you press the move button.
 
 ## Publishing the station over HTTPS on the LAN
 
@@ -1015,4 +1063,4 @@ If you use variables, restart the agent so it reads them; what you save in the p
 
 The agent uses the authorization code flow with PKCE S256, single-use state and nonce, and validates the signature, issuer, audience and validity of the ID token. The audit keeps the result of the return and the internal identifiers of accepted links. The provider's tokens are used during validation and discarded. For SAML it requires an assertion signed with the saved certificate, addressed to this station, recent and answering a request from that same browser; each response works only once.
 
-These controls provide records and access management for an ISO/IEC 27001 management system. Compliance requires organizational processes, risk assessment and operational evidence.
+These controls provide records and access management for an ISO/IEC 27001 management system. Compliance requires organizational processes, risk assessment and operational evidence. The status of each control is in [ISO/IEC 27001 technical controls](CONTROLES-ISO27001.md).

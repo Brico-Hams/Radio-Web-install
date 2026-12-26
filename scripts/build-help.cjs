@@ -45,6 +45,8 @@ const pages = Object.freeze({
   "DEPLOYMENT.md": "ayuda-despliegue.html",
   "REMOTE_STATION.md": "ayuda-estacion-remota.html",
   "AYUDA-CUENTAS-PANEL.md": "ayuda-cuentas-panel.html",
+  "CARACTERISTICAS-POR-RADIO.md": "ayuda-radios-remotas.html",
+  "CONTROLES-ISO27001.md": "ayuda-iso27001.html",
   "DIAGNOSTICS.md": "ayuda-diagnostico.html",
   "ROTOR.md": "ayuda-rotor.html",
   "APRS-CHAT-RADIOS.md": "ayuda-aprs-chat-radios.html",
@@ -190,7 +192,7 @@ function allOptionNames() {
 }
 const PRESET_TEXT = Object.freeze({
   es: { title: "F4HWN: valores de todas las opciones por preset", generated: "Documento generado por `npm run build:help`; no editar las filas a mano.",
-    version: "Version", source: "Fuente", sourceLink: "presets del commit", na: "N/D", option: "Opcion",
+    version: "Version", source: "Fuente", sourceLink: "presets del commit", na: "N/D", option: "Opción",
     legend: ["ON = incluido por defecto; OFF = desactivado; N/D = no expuesto en ese preset.",
       "N/D no significa OFF ni permite inferir el default interno de CMake.",
       "Las tablas describen decisiones de compilacion, no el valor actual de los menus de tu radio."],

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Contrôles techniques ISO/IEC 27001: aide Bricohams par modèle et version.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Contrôles techniques ISO/IEC 27001 | Bricohams Radio Workspace</title>
+  <link rel="icon" href="bricohams-logo.png" type="image/png">
+  <link rel="stylesheet" href="styles.css">
+  <script src="appearance.js" defer></script>
+  <link rel="stylesheet" href="help-docs.css">
+  <link rel="alternate" hreflang="es" href="ayuda-iso27001.html">
+  <link rel="alternate" hreflang="en-US" href="ayuda-iso27001.en.html">
+  <link rel="alternate" hreflang="de" href="ayuda-iso27001.de.html">
+  <link rel="alternate" hreflang="it" href="ayuda-iso27001.it.html">
+  <link rel="alternate" hreflang="fr" href="ayuda-iso27001.fr.html">
+</head>
+<body>
+  <a class="skip" href="#main">Aller au contenu</a>
+  <main id="main" class="firmware-help">
+    <header><a href="index.html?lang=fr"><img src="bricohams-logo.png" alt="Bricohams" width="240" height="89"></a>
+      <nav aria-label="Aide"><a href="ayuda-referencias.fr.html">Documentation et références</a> · <a href="ayuda-firmwares.fr.html">Bibliothèque de firmware</a> · <a href="ayuda-atlas-uv-k5-v3.fr.html">Atlas UV-K5 V3</a> · <a href="quansheng.html?lang=fr">Quansheng</a> · <a href="opengd77.html?lang=fr">OpenGD77</a></nav>
+      <nav class="languages" aria-label="Langue"><a href="ayuda-iso27001.html" hreflang="es" lang="es">Español</a> · <a href="ayuda-iso27001.en.html" hreflang="en-US" lang="en-US">English (US)</a> · <a href="ayuda-iso27001.de.html" hreflang="de" lang="de">Deutsch</a> · <a href="ayuda-iso27001.it.html" hreflang="it" lang="it">Italiano</a> · <a href="ayuda-iso27001.fr.html" hreflang="fr" lang="fr" aria-current="page">Français</a></nav>
+    </header>
+    <nav class="panel" aria-label="Contenu de ce guide"><h2>Dans ce guide</h2><ul><li><a href="#corregido-en-esta-revision">Corrigé dans cette révision</a></li><li><a href="#pendiente">En suspens</a></li><li><a href="#a-cargo-de-la-organizacion">À la charge de l&#39;organisation</a></li></ul></nav>
+    <article class="panel"><h1 id="controles-tecnicos-de-iso-iec-27001">Contrôles techniques ISO/IEC 27001</h1>
+<p>Révision du 26 décembre 2026 de RadiCodex 0.13.1 et Android 1.8.2 face aux contrôles techniques de l&#39;Annexe A de l&#39;ISO/IEC 27001:2022.</p>
+<p><strong>Un logiciel ne se certifie pas ISO/IEC 27001.</strong> C&#39;est l&#39;organisation qui est certifiée, avec son analyse des risques, ses politiques et ses audits. Ce document indique quels contrôles sont assurés par le logiciel et lesquels manquent. Il s&#39;agit d&#39;une révision interne du code, non d&#39;un audit indépendant.</p>
+<div class="table-scroll"><table><thead><tr><th scope="col">Contrôle</th><th scope="col">État</th><th scope="col">Ce qu&#39;il fait et ce qui manque</th><th scope="col">Preuve</th></tr></thead><tbody>
+<tr><td>A.5.15, A.8.3 Contrôle d&#39;accès</td><td>Conforme</td><td>Refus par défaut ; autorisations par opérateur, station et radio à chaque requête.</td><td><code>remote-access.cjs</code>, <code>remote-central.cjs</code></td></tr>
+<tr><td>A.5.16 Identités</td><td>Partiel</td><td>Identifiants uniques. Les administrateurs du panneau partagent le client radio inclus ; le journal indique qui a ouvert la console.</td><td><code>remote-admin.cjs</code></td></tr>
+<tr><td>A.5.17 Informations d&#39;authentification</td><td>Partiel</td><td>PIN et mots de passe avec scrypt. Un mot de passe administrateur local ne peut pas être modifié : il faut révoquer le compte et en créer un autre.</td><td><code>remote-admin.cjs</code></td></tr>
+<tr><td>A.5.18, A.8.2 Permissions et privilèges</td><td>Conforme</td><td>La révocation est immédiate et ferme les consoles. Les comptes, fournisseurs, logiciels et cluster DX ne sont modifiés que par le titulaire.</td><td><code>tests/remote-central-admin.test.cjs</code></td></tr>
+<tr><td>A.5.21 Chaîne d&#39;approvisionnement</td><td>Partiel</td><td>Actions GitHub épinglées par hachage et dépendances npm verrouillées. Gradle et les outils F-Droid ne vérifient pas le hachage de chaque dépendance.</td><td><code>.github/workflows/</code></td></tr>
+<tr><td>A.5.34 Données personnelles</td><td>Partiel</td><td>Pas de télémétrie et journaux sans secrets. La révocation d&#39;un opérateur conserve son nom et son indicatif ; la suppression est manuelle.</td><td><code>remote-access.cjs</code></td></tr>
+<tr><td>A.8.5 Authentification sécurisée</td><td>Conforme</td><td>Défis signés à usage unique, sessions courtes, verrouillage en cas d&#39;échecs, OIDC avec PKCE et SAML signé.</td><td><code>remote-auth.cjs</code>, <code>remote-federation.cjs</code></td></tr>
+<tr><td>A.8.8 Vulnérabilités</td><td>Conforme</td><td>Dependabot et audit hebdomadaire. <code>npm audit</code> du 26-12-2026 : 0 avis dans le programme et dans la console.</td><td><code>.github/dependabot.yml</code>, <code>dependency-audit.yml</code></td></tr>
+<tr><td>A.8.9 Configuration</td><td>Conforme</td><td>Validation stricte. Modifier la connexion d&#39;une radio coupe sa TX.</td><td><code>remote-central.cjs</code></td></tr>
+<tr><td>A.8.10 Suppression</td><td>Partiel</td><td>L&#39;audit des accès expire au bout de 12 mois. Les journaux du panneau sont conservés jusqu&#39;à ce que le titulaire les supprime.</td><td><code>remote-access.cjs</code></td></tr>
+<tr><td>A.8.12 Fuite de données</td><td>Conforme</td><td>Erreurs sans valeurs internes et recherche d&#39;identifiants dans le dépôt.</td><td><code>scripts/check-secrets.cjs</code></td></tr>
+<tr><td>A.8.13 Sauvegardes</td><td>Partiel</td><td>Copie chiffrée avec AES-256-GCM. N&#39;inclut pas les carnets de trafic, et le panneau le signale.</td><td><code>remote-access-backup.cjs</code></td></tr>
+<tr><td>A.8.15 Journalisation</td><td>Conforme</td><td>Qui, quoi, sur qui et avec quel résultat, en UTC.</td><td><code>tests/remote-central-admin.test.cjs</code></td></tr>
+<tr><td>A.8.19 Installation de programmes</td><td>Partiel</td><td>Mises à jour signées. Sur Linux et macOS, la mise à jour automatique ne renouvelle pas Node.js : il faut réinstaller le paquet.</td><td><code>ota-updater.cjs</code></td></tr>
+<tr><td>A.8.20 à A.8.22 Réseaux</td><td>Conforme</td><td>Le panneau n&#39;écoute que sur la propre machine. TLS avec empreinte épinglée en mode multi-opérateur. L&#39;ancien mode reste le mode par défaut.</td><td><code>MODO-HEREDADO.md</code></td></tr>
+<tr><td>A.8.24 Cryptographie</td><td>Conforme</td><td>TLS, P-256, AES-256-GCM et scrypt. Sur Android, trois identifiants de connexions anciennes restent dans le stockage privé de l&#39;application sans chiffrement supplémentaire.</td><td><code>remote-tls.cjs</code></td></tr>
+<tr><td>A.8.25 à A.8.29 Développement</td><td>Conforme</td><td>Tests automatiques avant la publication. Les clés de signature ne sont pas disponibles pendant les tests.</td><td><code>release-installers.yml</code>, <code>android.yml</code></td></tr>
+<tr><td>A.8.31, A.8.32 Environnements et changements</td><td>Partiel</td><td>Chaque modification reste dans Git. La publication n&#39;exige pas l&#39;approbation d&#39;une deuxième personne.</td><td>GitHub</td></tr>
+</tbody></table></div>
+<h2 id="corregido-en-esta-revision">Corrigé dans cette révision</h2>
+<ul>
+<li>Le cluster DX pouvait pointer vers cette même machine et écrire dans la commande de la radio. C&#39;est désormais rejeté, et seul le titulaire le configure.</li>
+<li>L&#39;amplificateur pouvait rester en OPERATE sur une autre bande lors de l&#39;utilisation de SPLIT ou SAT.</li>
+<li>Après une reconnexion, l&#39;émission pouvait être évaluée avec le VFO A avant la lecture du SPLIT.</li>
+<li>Le journal n&#39;indiquait pas qui était concerné par un changement de permissions.</li>
+<li>Les consoles ouvertes restaient actives après une révocation ou une déconnexion.</li>
+<li>La clé de signature des mises à jour était disponible dans les propositions de modification, et celle d&#39;Android pendant les tests.</li>
+<li>Le navigateur partagé conservait l&#39;indicatif de l&#39;opérateur précédent dans les messages numériques.</li>
+<li>Il n&#39;y avait pas de surveillance automatique des vulnérabilités.</li>
+</ul>
+<h2 id="pendiente">En suspens</h2>
+<div class="table-scroll"><table><thead><tr><th scope="col">Risque</th><th scope="col">Niveau</th><th scope="col">En attendant</th></tr></thead><tbody>
+<tr><td>Les administrateurs partagent le client radio inclus dans le panneau</td><td>Moyen</td><td>Donner à chaque opérateur son propre accès</td></tr>
+<tr><td>Node.js ne se renouvelle pas tout seul sur Linux et macOS</td><td>Moyen</td><td>Réinstaller le paquet à chaque version</td></tr>
+<tr><td>Gradle et les outils F-Droid ne vérifient pas le hachage de chaque dépendance</td><td>Moyen</td><td>Versions principales épinglées et clés hors des tests</td></tr>
+<tr><td>Les signatures sont effectuées sur la même machine GitHub qui a exécuté les tests</td><td>Moyen</td><td>Dépendances verrouillées et clés remises uniquement lors de l&#39;étape de signature</td></tr>
+<tr><td>Impossible de modifier le mot de passe d&#39;un administrateur local</td><td>Bas</td><td>Révoquer le compte et en créer un autre</td></tr>
+<tr><td>Suppression des données d&#39;un opérateur</td><td>Bas</td><td>Effacer à la main son dossier <code>operator-logs</code></td></tr>
+<tr><td>Deux adresses peuvent épuiser les connexions du relais</td><td>Bas</td><td>Le réseau local (LAN) n&#39;est pas affecté</td></tr>
+<tr><td>Anciens identifiants Android sans chiffrement supplémentaire</td><td>Bas</td><td>Utiliser l&#39;accès multi-opérateur, qui enregistre sa clé dans le stockage sécurisé</td></tr>
+<tr><td>L&#39;APK de débogage est publié avec les programmes d&#39;installation</td><td>Bas</td><td>N&#39;installer que <code>RadiCodex-X.Y.Z.apk</code></td></tr>
+</tbody></table></div>
+<h2 id="a-cargo-de-la-organizacion">À la charge de l&#39;organisation</h2>
+<p>Analyse des risques, déclaration d&#39;applicabilité, politiques, formation, fournisseurs, sauvegardes hors de la machine, révision des journaux, heure du système, réponse aux incidents et audits.</p></article>
+    <footer><p class="translation-note">Traduction de l&#39;original espagnol. En cas de divergence, la version espagnole fait foi.</p><p>Document généré à partir du Markdown versionné. Consultez les sources et les limites de chaque guide. <a href="ayuda-firmwares.fr.html">Retour à l&#39;index</a>.</p></footer>
+  </main>
+</body>
+</html>

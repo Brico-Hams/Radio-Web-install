@@ -479,6 +479,8 @@ node scripts/import-local-hamlib-radios.cjs</code></pre>
 <ul>
 <li>Con el relé configurado, el enlace de invitación y el QR incluyen <code>relay=</code> además de la huella y el identificador del agente. No añaden ningún secreto: el código de un solo uso (5 minutos) y la huella siguen protegiendo el alta.</li>
 <li>El cliente de escritorio y Android guardan la dirección de la LAN y la del relé. Al conectar prueban primero la LAN durante 1,5 s y, si no ven la estación, usan el relé.</li>
+<li><strong>Si diste de alta el equipo antes de configurar el relé</strong>, abre la estación una vez desde su red local: el cliente aprende entonces la dirección del relé. Lo mismo si cambias de relé.</li>
+<li><strong>Sin relé no hay conexión desde fuera.</strong> La dirección de la LAN solo sirve en la red de la estación.</li>
 <li>Puedes dar de alta un cliente desde fuera de casa con ese QR; el administrador confirma el número de 6 cifras en el PC como siempre.</li>
 <li>La consola de Android usa un puente local dentro de la propia app para llegar a la estación por el relé.</li>
 </ul>
@@ -502,6 +504,36 @@ node scripts/import-local-hamlib-radios.cjs</code></pre>
 <p>El panel del agente incorpora ese portal en <strong>Cliente web → Mostrar cliente web</strong>. El portal se sirve desde el mismo puerto local del panel y tiene su propio registro de estaciones en el directorio de configuración del agente. Pega una invitación en <strong>Añadir una estación</strong>, confirma el número en <strong>Invitaciones</strong> y selecciona una radio. El cliente abre una sesión de operador y verifica el certificado HTTPS del agente remoto mediante la huella registrada en el enlace.</p>
 <p>En modo multioperador, los campos <strong>CW → F1–F8</strong> guardan plantillas personales. La consola recupera las mismas plantillas desde las radios y dispositivos asociados a ese operador. Cada edición guarda una sola posición. El agente usa el indicativo del operador para <code>{MYCALL}</code>. Estas rutas editan texto y el envío de CW sigue sujeto a las funciones y permisos de la radio. En la FTX-1, el campo de velocidad (WPM) también cambia la velocidad del manipulador de la radio al enviar.</p>
 <p><strong>Doble escucha.</strong> El botón <strong>Doble escucha</strong> aparece bajo el S-meter solo si la radio admite esa función. En la FTX-1, al activarla se ven la frecuencia, el modo y la señal del receptor SUB, y se ajustan su volumen y su silenciador. En modo multioperador, esos dos ajustes necesitan que el titular haya superado el preflight de menús. El audio remoto es un solo canal: según la radio, SUB puede oírse mezclado con MAIN o no oírse. Si en la FTX-1 se elige SUB como transmisor o se activa el split, la estación no conoce la frecuencia de emisión y rechaza la TX cuando hay rangos de emisión o bandas de operador configurados.</p>
+<h3 id="frontal-de-la-radio">Frontal de la radio</h3>
+<p>La consola se presenta como el frontal de un equipo. Solo aparecen los mandos que admite la radio conectada; la lista por modelo está en <a href="ayuda-radios-remotas.html">Características por radio</a>.</p>
+<figure><a href="docs/atlas/remota-frontal.jpg"><img src="docs/atlas/remota-frontal.jpg" alt="Frontal de la consola remota con una radio simulada: frecuencia, medidor de doble aguja, espectro y cascada" loading="lazy"></a><figcaption>Frontal de la consola remota con una radio simulada: frecuencia, medidor de doble aguja, espectro y cascada</figcaption></figure>
+<p>Las capturas de esta sección usan una radio simulada. Los mandos cambian según el equipo.</p>
+<ul>
+<li><strong>Banda y modo.</strong> Dos listas junto al dial. Cada banda recuerda su última frecuencia. Los modos son los que declara el controlador de la radio: LSB, USB, CW, AM, FM, WFM, RTTY, DATA y, si los tiene, D-STAR, C4FM, PSK y otros.</li>
+<li><strong>Espectro y cascada.</strong> Si la estación recibe el espectro de radio de un SDR o de la propia radio, el frontal muestra su escala de frecuencias y marca en azul lo que deja pasar el filtro. Gira la rueda del ratón sobre la cascada para sintonizar.</li>
+<li><strong>Diales.</strong> El dial grande mueve el VFO A con el ratón, el dedo, la rueda o las flechas del teclado. El dial del VFO B se activa con <strong>SPLIT</strong> o <strong>SAT</strong> y mueve la frecuencia de emisión. Hay mandos para el volumen, la ganancia de RF y el silenciador.</li>
+<li><strong>Acceso rápido.</strong> VFO A, VFO B, SPLIT, SAT, A = B, A ⇄ B, preamplificador, atenuador, AGC, NB y NR.</li>
+<li><strong>Recibir en una frecuencia y transmitir en otra.</strong> Activa <strong>SPLIT</strong> y fija la frecuencia de emisión. En la IC-9700, SPLIT sirve dentro de una banda; entre bandas, como en QO-100, usa <strong>SAT</strong>: recibe MAIN y transmite SUB. Los rangos de emisión y las bandas del operador se comprueban con la frecuencia de emisión. Si no se conoce, la estación no transmite.</li>
+<li><strong>Escuchar en otra radio.</strong> Permite recibir con otra radio o un SDR de la estación y transmitir con esta.</li>
+<li><strong>VFO B en espera.</strong> Se muestra cuando Hamlib puede leerlo sin mover la radio de VFO.</li>
+<li><strong>Medidor de agujas cruzadas.</strong> Muestra potencia directa, potencia reflejada y ROE. La reflejada se calcula con la potencia y la ROE que da la radio.</li>
+<li><strong>Cascada.</strong> Usa el espectro de la radio si lo ofrece. En las demás, pulsa <strong>Activar audio</strong>.</li>
+<li><strong>Filtros.</strong> Ancho, desplazamiento, PBT, ranura, ANF, MN y APF, según la radio.</li>
+<li><strong>Memorias rápidas y canales guardados.</strong> Guardan frecuencia y modo en este navegador, hasta 200 canales con nombre por radio.</li>
+</ul>
+<figure><a href="docs/atlas/remota-tx.jpg"><img src="docs/atlas/remota-tx.jpg" alt="Consola transmitiendo con una radio simulada: 62 W, 4,2 W reflejados y ROE 1,7" loading="lazy"></a><figcaption>Consola transmitiendo con una radio simulada: 62 W, 4,2 W reflejados y ROE 1,7</figcaption></figure>
+<figure><a href="docs/atlas/remota-movil.jpg"><img src="docs/atlas/remota-movil.jpg" alt="La misma consola en un móvil" loading="lazy"></a><figcaption>La misma consola en un móvil</figcaption></figure>
+<h3 id="digitales-mapa-y-mensajes">Digitales: mapa y mensajes</h3>
+<figure><a href="docs/atlas/remota-digitales.jpg"><img src="docs/atlas/remota-digitales.jpg" alt="Mapa de estaciones recibidas y mensajes del contacto preparados" loading="lazy"></a><figcaption>Mapa de estaciones recibidas y mensajes del contacto preparados</figcaption></figure>
+<p>En <strong>Digitales</strong>, el mapa ilumina las estaciones decodificadas en los últimos 30 minutos según su locator. También señala la estación elegida, las que anotas en el log y los avisos del cluster DX.</p>
+<p>Toca una estación de la lista o del mapa. La consola prepara los mensajes del contacto como WSJT-X: respuesta con locator, informe, R con informe, RR73 y 73. Elige el siguiente según lo que ha contestado la otra estación y la ranura contraria a la suya. <strong>Tú pulsas transmitir en cada mensaje.</strong> No hay respuesta automática ni repetición. <strong>Anotar en el log</strong> guarda el contacto en tu libro.</p>
+<p><strong>FT8, FT4, FT2 y WSPR.</strong> Se eligen con sus botones. FT8 y WSPR pueden salir por CAT en la QMX; FT4 y FT2 necesitan una salida de audio. FT2 usa ventanas de 3,75 segundos y la validación FT4 del preflight. WSPR se recibe sin instalar nada más y prepara un solo mensaje: indicativo, locator y potencia en dBm. Corrige la potencia antes de transmitir. FT2 y la recepción de WSPR están probados con señales simuladas, no en el aire.</p>
+<h3 id="cluster-dx">Cluster DX</h3>
+<figure><a href="docs/atlas/remota-cluster.jpg"><img src="docs/atlas/remota-cluster.jpg" alt="Sección Cluster DX del panel de administración" loading="lazy"></a><figcaption>Sección Cluster DX del panel de administración</figcaption></figure>
+<p>El titular lo configura en el panel: <strong>Ajustes → Cluster DX</strong>, con servidor, puerto e indicativo. El indicativo viaja sin cifrar, como en cualquier programa de cluster. Los operadores ven los avisos en la pestaña <strong>DX</strong> y en el mapa, y sintonizan con un toque. «Nuevo» o «trabajado» sale del libro de cada operador. La estación no acepta este mismo equipo como servidor.</p>
+<h3 id="mapa-del-rotor">Mapa del rotor</h3>
+<figure><a href="docs/atlas/remota-rotor.jpg"><img src="docs/atlas/remota-rotor.jpg" alt="Mapa del rotor centrado en la estación, con la antena apuntando a 125 grados" loading="lazy"></a><figcaption>Mapa del rotor centrado en la estación, con la antena apuntando a 125 grados</figcaption></figure>
+<p>Escribe el locator de la estación en la pestaña del rotor. El mapa del mundo queda centrado en ella y la aguja muestra hacia dónde apunta la antena. Toca un punto para ver su rumbo y su distancia. El rotor gira solo al pulsar <strong>Mover</strong>.</p>
 <h2 id="publicar-la-estacion-por-https-en-la-lan">Publicar la estación por HTTPS en la LAN</h2>
 <ol>
 <li>Configura la estación para la red local y activa el modo multioperador.</li>
@@ -568,7 +600,7 @@ node remote-station.cjs --headless --admin</code></pre>
 <p>Si tu arranque habitual incluye <code>--config-dir</code>, conserva ese directorio para utilizar las cuentas de la estación existente. En instalaciones como servicio, configura el entorno en el gestor del servicio y reinicia el proceso desde allí.</p>
 <p>Si usas variables, reinicia el agente para que las lea; lo guardado en el panel vale al momento. Después <a href="ayuda-cuentas-panel.html#vincular-la-cuenta-y-probar">vincula la cuenta y pruébala</a>.</p>
 <p>El agente usa código de autorización con PKCE S256, estado y nonce de un solo uso, y valida la firma, el emisor, la audiencia y la vigencia del ID token. La auditoría conserva el resultado del retorno y los identificadores internos de los vínculos aceptados. Los tokens del proveedor se usan durante la validación y se descartan. En SAML exige una aserción firmada con el certificado guardado, dirigida a esta estación, reciente y que responda a una petición de ese mismo navegador; cada respuesta sirve una sola vez.</p>
-<p>Estos controles aportan registros y gestión de acceso para un sistema de gestión ISO/IEC 27001. La conformidad requiere procesos organizativos, evaluación de riesgos y evidencias operativas.</p></article>
+<p>Estos controles aportan registros y gestión de acceso para un sistema de gestión ISO/IEC 27001. La conformidad requiere procesos organizativos, evaluación de riesgos y evidencias operativas. El estado de cada control está en <a href="ayuda-iso27001.html">Controles técnicos de ISO/IEC 27001</a>.</p></article>
     <footer><p>Documento generado desde el Markdown versionado. Consulta las fuentes y limites de cada guia. <a href="ayuda-firmwares.html">Volver al indice</a>.</p></footer>
   </main>
 </body>

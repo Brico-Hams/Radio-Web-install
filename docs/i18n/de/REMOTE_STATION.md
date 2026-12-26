@@ -889,6 +889,8 @@ Das Relay ist ein kleines Node-Programm (`remote-relay.cjs`) für Stationen hint
 
 - Ist das Relay konfiguriert, enthalten Einladungslink und QR-Code zusätzlich zu Fingerabdruck und Agentenkennung `relay=`. Sie enthalten kein neues Geheimnis: Der Einmalcode (5 Minuten) und der Fingerabdruck schützen die Anmeldung weiterhin.
 - Desktop-Client und Android speichern die LAN-Adresse und die Relay-Adresse. Beim Verbinden versuchen sie zuerst 1,5 s lang das LAN und nutzen, wenn sie die Station nicht sehen, das Relay.
+- **Wenn Sie das Gerät vor dem Einrichten des Relays angemeldet haben**, öffnen Sie die Station einmal in ihrem lokalen Netz: Der Client lernt dann die Relay-Adresse. Das gilt auch, wenn Sie das Relay wechseln.
+- **Ohne Relay gibt es keine Verbindung von außen.** Die LAN-Adresse gilt nur im Netz der Station.
 - Mit diesem QR-Code kannst du einen Client von unterwegs anmelden; der Administrator bestätigt wie gewohnt die 6-stellige Nummer am PC.
 - Die Android-Konsole erreicht die Station über das Relay mit einer lokalen Brücke innerhalb der App.
 
@@ -923,6 +925,52 @@ Das Panel des Agenten bindet dieses Portal unter **Webclient → Webclient anzei
 Im Multioperator-Modus speichern die Felder **CW → F1–F8** persönliche Vorlagen. Die Konsole ruft dieselben Vorlagen von den Funkgeräten und Geräten ab, die diesem Operator zugeordnet sind. Jede Änderung speichert nur einen Platz. Der Agent verwendet das Rufzeichen des Operators für `{MYCALL}`. Diese Routen bearbeiten Text, und das Senden von CW unterliegt weiterhin den Funktionen und Berechtigungen des Funkgeräts. Beim FTX-1 ändert das Geschwindigkeitsfeld (WPM) beim Senden auch die Geschwindigkeit der Tastelektronik im Funkgerät.
 
 **Doppelempfang.** Die Schaltfläche **Doppelempfang** erscheint nur dann unter dem S-Meter, wenn das Funkgerät diese Funktion unterstützt. Beim FTX-1 zeigt sie nach dem Einschalten Frequenz, Betriebsart und Signal des SUB-Empfängers und erlaubt das Einstellen von Lautstärke und Rauschsperre. Im Multioperator-Modus muss der Inhaber für diese beiden Einstellungen den Menü-Preflight bestanden haben. Das Fernaudio ist ein einziger Kanal: Je nach Funkgerät ist SUB mit MAIN gemischt oder gar nicht zu hören. Wird am FTX-1 SUB als Sender gewählt oder Split eingeschaltet, kennt die Station die Sendefrequenz nicht und verweigert TX, wenn Sendebereiche oder Operatorbänder konfiguriert sind.
+
+### Gerätefront
+
+Die Konsole sieht aus wie die Front eines Transceivers. Es erscheinen nur Bedienelemente, die das verbundene Funkgerät unterstützt; die Liste je Modell steht in [Funktionen je Funkgerät](CARACTERISTICAS-POR-RADIO.md).
+
+![Front der Remote-Konsole mit simuliertem Funkgerät: Frequenz, Doppelzeigerinstrument, Spektrum und Wasserfall](../../atlas/remota-frontal.jpg)
+
+Die Screenshots in diesem Abschnitt zeigen ein simuliertes Radio. Die Bedienelemente variieren je nach Gerät.
+
+- **Band und Betriebsart.** Zwei Listen neben dem VFO-Dial. Jedes Band merkt sich seine letzte Frequenz. Angeboten werden die Betriebsarten, die der Treiber des Funkgeräts angibt: LSB, USB, CW, AM, FM, WFM, RTTY, DATA und, falls vorhanden, D-STAR, C4FM, PSK und andere.
+- **Spektrum und Wasserfall.** Wenn die Station das Funkspektrum von einem SDR oder dem Radio selbst empfängt, zeigt die Benutzeroberfläche dessen Frequenzskala an und markiert den vom Filter durchgelassenen Bereich in Blau. Drehen Sie das Mausrad über dem Wasserfall, um abzustimmen.
+- **Drehknöpfe.** Der große Knopf bewegt VFO A mit Maus, Finger, Mausrad oder Pfeiltasten. Der Knopf für VFO B arbeitet mit **SPLIT** oder **SAT** und bewegt die Sendefrequenz. Weitere Regler: Lautstärke, HF-Verstärkung und Rauschsperre.
+- **Schnellzugriff.** VFO A, VFO B, SPLIT, SAT, A = B, A ⇄ B, Vorverstärker, Abschwächer, AGC, NB und NR.
+- **Auf einer Frequenz empfangen, auf einer anderen senden.** Schalten Sie **SPLIT** ein und setzen Sie die Sendefrequenz. Beim IC-9700 gilt SPLIT innerhalb eines Bandes; zwischen Bändern, etwa bei QO-100, verwenden Sie **SAT**: MAIN empfängt, SUB sendet. Sendebereiche und Operatorbänder werden mit der Sendefrequenz geprüft. Ist sie unbekannt, sendet die Station nicht.
+- **Auf einem anderen Funkgerät hören.** Empfang mit einem anderen Funkgerät oder SDR der Station, Senden mit diesem.
+- **VFO B in Bereitschaft.** Wird angezeigt, wenn Hamlib ihn lesen kann, ohne den VFO umzuschalten.
+- **Kreuzzeigerinstrument.** Vorlauf, Rücklauf und SWR. Der Rücklauf wird aus Leistung und SWR des Funkgeräts berechnet.
+- **Wasserfall.** Nutzt das Spektrum des Funkgeräts, falls vorhanden. Sonst schalten Sie den Ton ein.
+- **Filter.** Breite, Shift, PBT, Notch, ANF, MN und APF, je nach Funkgerät.
+- **Schnellspeicher und gespeicherte Kanäle.** Frequenz und Betriebsart bleiben in diesem Browser, bis zu 200 benannte Kanäle je Funkgerät.
+
+![Konsole beim Senden mit simuliertem Funkgerät: 62 W, 4,2 W Rücklauf und SWR 1,7](../../atlas/remota-tx.jpg)
+
+![Dieselbe Konsole auf einem Smartphone](../../atlas/remota-movil.jpg)
+
+### Digitale Betriebsarten: Karte und Meldungen
+
+![Karte der empfangenen Stationen und vorbereitete Meldungen](../../atlas/remota-digitales.jpg)
+
+Die Karte zeigt die in den letzten 30 Minuten dekodierten Stationen nach Locator. Sie markiert auch die gewählte Station, Ihre Logeinträge und die Spots des DX-Clusters.
+
+Tippen Sie auf eine Station in der Liste oder auf der Karte. Die Konsole bereitet die Meldungen wie WSJT-X vor: Antwort mit Locator, Rapport, R mit Rapport, RR73 und 73. Sie wählt die nächste nach der Antwort der Gegenstation und den entgegengesetzten Zeitschlitz. **Sie drücken für jede Meldung selbst auf Senden.** Es gibt keine automatische Antwort oder Wiederholung. Die Log-Schaltfläche speichert den Kontakt in Ihrem eigenen Logbuch.
+
+**FT8, FT4, FT2 und WSPR.** Sie werden mit ihren Tasten gewählt. FT8 und WSPR können beim QMX über CAT gesendet werden; FT4 und FT2 brauchen einen Audioausgang. FT2 nutzt Zeitfenster von 3,75 Sekunden und die FT4-Validierung des Preflights. WSPR wird ohne weitere Installation empfangen und bereitet eine einzige Nachricht vor: Rufzeichen, Locator und Leistung in dBm. Korrigieren Sie die Leistung vor dem Senden. FT2 und der WSPR-Empfang wurden mit simulierten Signalen getestet, nicht auf dem Band.
+
+### DX-Cluster
+
+![Abschnitt DX-Cluster im Verwaltungspanel](../../atlas/remota-cluster.jpg)
+
+Der Inhaber richtet ihn im Panel ein, Abschnitt **DX-Cluster** der Einstellungen, mit Server, Port und Rufzeichen. Das Rufzeichen wird wie bei jedem Clusterprogramm unverschlüsselt übertragen. Operatoren sehen die Spots im Reiter **DX** und auf der Karte und stimmen mit einem Tipp ab. „Neu“ oder „gearbeitet“ stammt aus dem Logbuch des jeweiligen Operators. Die Station akzeptiert diesen Computer nicht als Server.
+
+### Rotorkarte
+
+![Rotorkarte mit der Station im Zentrum, Antenne auf 125 Grad](../../atlas/remota-rotor.jpg)
+
+Geben Sie im Rotor-Reiter den Locator der Station ein. Die Weltkarte ist darauf zentriert, der Zeiger zeigt die Antennenrichtung. Tippen Sie auf einen Ort, um Richtung und Entfernung zu sehen. Der Rotor dreht erst, wenn Sie die Schaltfläche zum Bewegen drücken.
 
 ## Die Station per HTTPS im LAN veröffentlichen
 
@@ -1023,4 +1071,4 @@ Wenn du Variablen verwendest, starte den Agenten neu, damit er sie liest; im Pan
 
 Der Agent verwendet den Autorisierungscode-Ablauf mit PKCE S256, einmalig verwendbarem State und Nonce und validiert Signatur, Aussteller, Zielgruppe und Gültigkeit des ID-Tokens. Das Audit bewahrt das Ergebnis der Rückkehr und die internen Kennungen der akzeptierten Verknüpfungen auf. Die Tokens des Anbieters werden während der Validierung verwendet und verworfen. Bei SAML verlangt er eine mit dem gespeicherten Zertifikat signierte, an diese Station gerichtete, aktuelle Assertion, die eine Anfrage desselben Browsers beantwortet; jede Antwort gilt nur einmal.
 
-Diese Kontrollen liefern Protokolle und Zugriffsverwaltung für ein Managementsystem nach ISO/IEC 27001. Die Konformität erfordert organisatorische Prozesse, Risikobewertung und betriebliche Nachweise.
+Diese Kontrollen liefern Protokolle und Zugriffsverwaltung für ein Managementsystem nach ISO/IEC 27001. Die Konformität erfordert organisatorische Prozesse, Risikobewertung und betriebliche Nachweise. Den Stand jeder Kontrolle zeigt [Technische Kontrollen nach ISO/IEC 27001](CONTROLES-ISO27001.md).

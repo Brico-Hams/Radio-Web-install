@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Technical Controls of ISO/IEC 27001: Bricohams help by model and version.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Technical Controls of ISO/IEC 27001 | Bricohams Radio Workspace</title>
+  <link rel="icon" href="bricohams-logo.png" type="image/png">
+  <link rel="stylesheet" href="styles.css">
+  <script src="appearance.js" defer></script>
+  <link rel="stylesheet" href="help-docs.css">
+  <link rel="alternate" hreflang="es" href="ayuda-iso27001.html">
+  <link rel="alternate" hreflang="en-US" href="ayuda-iso27001.en.html">
+  <link rel="alternate" hreflang="de" href="ayuda-iso27001.de.html">
+  <link rel="alternate" hreflang="it" href="ayuda-iso27001.it.html">
+  <link rel="alternate" hreflang="fr" href="ayuda-iso27001.fr.html">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <main id="main" class="firmware-help">
+    <header><a href="index.html?lang=en-US"><img src="bricohams-logo.png" alt="Bricohams" width="240" height="89"></a>
+      <nav aria-label="Help"><a href="ayuda-referencias.en.html">Documentation and references</a> · <a href="ayuda-firmwares.en.html">Firmware library</a> · <a href="ayuda-atlas-uv-k5-v3.en.html">Atlas UV-K5 V3</a> · <a href="quansheng.html?lang=en-US">Quansheng</a> · <a href="opengd77.html?lang=en-US">OpenGD77</a></nav>
+      <nav class="languages" aria-label="Language"><a href="ayuda-iso27001.html" hreflang="es" lang="es">Español</a> · <a href="ayuda-iso27001.en.html" hreflang="en-US" lang="en-US" aria-current="page">English (US)</a> · <a href="ayuda-iso27001.de.html" hreflang="de" lang="de">Deutsch</a> · <a href="ayuda-iso27001.it.html" hreflang="it" lang="it">Italiano</a> · <a href="ayuda-iso27001.fr.html" hreflang="fr" lang="fr">Français</a></nav>
+    </header>
+    <nav class="panel" aria-label="Contents of this guide"><h2>In this guide</h2><ul><li><a href="#corregido-en-esta-revision">Fixed in this review</a></li><li><a href="#pendiente">Pending</a></li><li><a href="#a-cargo-de-la-organizacion">Responsibility of the organization</a></li></ul></nav>
+    <article class="panel"><h1 id="controles-tecnicos-de-iso-iec-27001">Technical Controls of ISO/IEC 27001</h1>
+<p>Review of December 26, 2026 of RadiCodex 0.13.1 and Android 1.8.2 against the technical controls of Annex A of ISO/IEC 27001:2022.</p>
+<p><strong>A software program cannot be certified in ISO/IEC 27001.</strong> The organization is certified, along with its risk analysis, policies, and audits. This document shows which controls the program provides and which ones are missing. This is an internal code review, not an independent audit.</p>
+<div class="table-scroll"><table><thead><tr><th scope="col">Control</th><th scope="col">Status</th><th scope="col">What it does and what is missing</th><th scope="col">Evidence</th></tr></thead><tbody>
+<tr><td>A.5.15, A.8.3 Access control</td><td>Compliant</td><td>Denied by default; permissions per operator, station, and radio on each request.</td><td><code>remote-access.cjs</code>, <code>remote-central.cjs</code></td></tr>
+<tr><td>A.5.16 Identity management</td><td>Partial</td><td>Unique identifiers. Panel administrators share the included radio client; the log indicates who opened the console.</td><td><code>remote-admin.cjs</code></td></tr>
+<tr><td>A.5.17 Authentication information</td><td>Partial</td><td>PIN and passwords with scrypt. A local administrator password cannot be changed: the account must be revoked and another created.</td><td><code>remote-admin.cjs</code></td></tr>
+<tr><td>A.5.18, A.8.2 Access rights</td><td>Compliant</td><td>Revocation is immediate and closes the consoles. Accounts, providers, programs, and DX cluster are changed only by the station owner.</td><td><code>tests/remote-central-admin.test.cjs</code></td></tr>
+<tr><td>A.5.21 Supply chain</td><td>Partial</td><td>GitHub actions pinned by hash and locked npm dependencies. Gradle and F-Droid tools do not verify the hash of each dependency.</td><td><code>.github/workflows/</code></td></tr>
+<tr><td>A.5.34 Privacy and protection of PII</td><td>Partial</td><td>No telemetry and logs without secrets. Revoking an operator keeps their name and callsign; deletion is manual.</td><td><code>remote-access.cjs</code></td></tr>
+<tr><td>A.8.5 Secure authentication</td><td>Compliant</td><td>Signed single-use challenges, short sessions, lockout on failures, OIDC with PKCE, and signed SAML.</td><td><code>remote-auth.cjs</code>, <code>remote-federation.cjs</code></td></tr>
+<tr><td>A.8.8 Vulnerabilities</td><td>Compliant</td><td>Dependabot and weekly audit. <code>npm audit</code> of 12-26-2026: 0 warnings in the program and in the console.</td><td><code>.github/dependabot.yml</code>, <code>dependency-audit.yml</code></td></tr>
+<tr><td>A.8.9 Configuration</td><td>Compliant</td><td>Strict validation. Changing a radio&#39;s connection turns off its TX.</td><td><code>remote-central.cjs</code></td></tr>
+<tr><td>A.8.10 Deletion</td><td>Partial</td><td>Access audit expires at 12 months. Panel logs are kept until the station owner deletes them.</td><td><code>remote-access.cjs</code></td></tr>
+<tr><td>A.8.12 Data leakage</td><td>Compliant</td><td>Errors without internal values and credential search in the repository.</td><td><code>scripts/check-secrets.cjs</code></td></tr>
+<tr><td>A.8.13 Backup</td><td>Partial</td><td>Encrypted backup with AES-256-GCM. Does not include logbooks, and the panel warns about it.</td><td><code>remote-access-backup.cjs</code></td></tr>
+<tr><td>A.8.15 Logging</td><td>Compliant</td><td>Who, what, on whom, and with what result, in UTC.</td><td><code>tests/remote-central-admin.test.cjs</code></td></tr>
+<tr><td>A.8.19 Installation of software</td><td>Partial</td><td>Signed updates. On Linux and macOS, the automatic update does not renew Node.js: the package must be reinstalled.</td><td><code>ota-updater.cjs</code></td></tr>
+<tr><td>A.8.20 to A.8.22 Networks</td><td>Compliant</td><td>The panel only listens on the local machine. TLS with pinned fingerprint in multi-operator mode. The old mode remains the default.</td><td><code>MODO-HEREDADO.md</code></td></tr>
+<tr><td>A.8.24 Cryptography</td><td>Compliant</td><td>TLS, P-256, AES-256-GCM, and scrypt. On Android, three credentials from old connections remain in the app&#39;s private store without added encryption.</td><td><code>remote-tls.cjs</code></td></tr>
+<tr><td>A.8.25 to A.8.29 Development</td><td>Compliant</td><td>Automated tests before publishing. Signing keys are not available during tests.</td><td><code>release-installers.yml</code>, <code>android.yml</code></td></tr>
+<tr><td>A.8.31, A.8.32 Environments and changes</td><td>Partial</td><td>All changes remain in Git. Publishing does not require the approval of a second person.</td><td>GitHub</td></tr>
+</tbody></table></div>
+<h2 id="corregido-en-esta-revision">Fixed in this review</h2>
+<ul>
+<li>The DX cluster could point to this same machine and write to the radio control. Now it is rejected, and only the station owner configures it.</li>
+<li>The amplifier could remain in OPERATE with another band when using SPLIT or SAT.</li>
+<li>After a reconnection, transmission could be judged with VFO A before reading the SPLIT.</li>
+<li>The log did not state who was affected by a permission change.</li>
+<li>Open consoles remained alive after revocation or logout.</li>
+<li>The key that signs updates was available in pull requests, and the Android key during tests.</li>
+<li>The shared browser kept the previous operator&#39;s callsign in digital messages.</li>
+<li>There was no automatic vulnerability monitoring.</li>
+</ul>
+<h2 id="pendiente">Pending</h2>
+<div class="table-scroll"><table><thead><tr><th scope="col">Risk</th><th scope="col">Level</th><th scope="col">In the meantime</th></tr></thead><tbody>
+<tr><td>Administrators share the radio client included in the panel</td><td>Medium</td><td>Give each operator their own access</td></tr>
+<tr><td>Node.js does not renew itself on Linux and macOS</td><td>Medium</td><td>Reinstall the package with each version</td></tr>
+<tr><td>Gradle and F-Droid tools do not verify the hash of each dependency</td><td>Medium</td><td>Main versions pinned and keys out of tests</td></tr>
+<tr><td>Signatures are made on the same GitHub machine that ran the tests</td><td>Medium</td><td>Locked dependencies and keys delivered only to the signing step</td></tr>
+<tr><td>The password of a local administrator cannot be changed</td><td>Low</td><td>Revoke the account and create another</td></tr>
+<tr><td>Deleting an operator&#39;s data</td><td>Low</td><td>Manually delete their <code>operator-logs</code> folder</td></tr>
+<tr><td>Two addresses can exhaust the relay connections</td><td>Low</td><td>The LAN is not affected</td></tr>
+<tr><td>Old Android credentials without added encryption</td><td>Low</td><td>Use multi-operator access, which stores its key in the secure store</td></tr>
+<tr><td>The debug APK is published alongside the installers</td><td>Low</td><td>Install only <code>RadiCodex-X.Y.Z.apk</code></td></tr>
+</tbody></table></div>
+<h2 id="a-cargo-de-la-organizacion">Responsibility of the organization</h2>
+<p>Risk analysis, statement of applicability, policies, training, suppliers, off-site backups, log review, system time, incident response, and audits.</p></article>
+    <footer><p class="translation-note">Translation of the Spanish original. If there is any discrepancy, the Spanish version prevails.</p><p>Document generated from the versioned Markdown. Check the sources and limits of each guide. <a href="ayuda-firmwares.en.html">Back to the index</a>.</p></footer>
+  </main>
+</body>
+</html>

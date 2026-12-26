@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Technische Kontrollen von ISO/IEC 27001: Bricohams-Hilfe nach Modell und Version.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Technische Kontrollen von ISO/IEC 27001 | Bricohams Radio Workspace</title>
+  <link rel="icon" href="bricohams-logo.png" type="image/png">
+  <link rel="stylesheet" href="styles.css">
+  <script src="appearance.js" defer></script>
+  <link rel="stylesheet" href="help-docs.css">
+  <link rel="alternate" hreflang="es" href="ayuda-iso27001.html">
+  <link rel="alternate" hreflang="en-US" href="ayuda-iso27001.en.html">
+  <link rel="alternate" hreflang="de" href="ayuda-iso27001.de.html">
+  <link rel="alternate" hreflang="it" href="ayuda-iso27001.it.html">
+  <link rel="alternate" hreflang="fr" href="ayuda-iso27001.fr.html">
+</head>
+<body>
+  <a class="skip" href="#main">Zum Inhalt springen</a>
+  <main id="main" class="firmware-help">
+    <header><a href="index.html?lang=de"><img src="bricohams-logo.png" alt="Bricohams" width="240" height="89"></a>
+      <nav aria-label="Hilfe"><a href="ayuda-referencias.de.html">Dokumentation und Referenzen</a> · <a href="ayuda-firmwares.de.html">Firmware-Bibliothek</a> · <a href="ayuda-atlas-uv-k5-v3.de.html">Atlas UV-K5 V3</a> · <a href="quansheng.html?lang=de">Quansheng</a> · <a href="opengd77.html?lang=de">OpenGD77</a></nav>
+      <nav class="languages" aria-label="Sprache"><a href="ayuda-iso27001.html" hreflang="es" lang="es">Español</a> · <a href="ayuda-iso27001.en.html" hreflang="en-US" lang="en-US">English (US)</a> · <a href="ayuda-iso27001.de.html" hreflang="de" lang="de" aria-current="page">Deutsch</a> · <a href="ayuda-iso27001.it.html" hreflang="it" lang="it">Italiano</a> · <a href="ayuda-iso27001.fr.html" hreflang="fr" lang="fr">Français</a></nav>
+    </header>
+    <nav class="panel" aria-label="Inhalt dieser Anleitung"><h2>In dieser Anleitung</h2><ul><li><a href="#corregido-en-esta-revision">In dieser Revision behoben</a></li><li><a href="#pendiente">Ausstehend</a></li><li><a href="#a-cargo-de-la-organizacion">Verantwortung der Organisation</a></li></ul></nav>
+    <article class="panel"><h1 id="controles-tecnicos-de-iso-iec-27001">Technische Kontrollen von ISO/IEC 27001</h1>
+<p>Prüfung vom 26. Dezember 2026 von RadiCodex 0.13.1 und Android 1.8.2 anhand der technischen Kontrollen des Anhangs A von ISO/IEC 27001:2022.</p>
+<p><strong>Ein Programm wird nicht nach ISO/IEC 27001 zertifiziert.</strong> Zertifiziert wird die Organisation mit ihrer Risikoanalyse, ihren Richtlinien und ihren Audits. Hier ist festgehalten, welche Kontrollen das Programm beisteuert und welche fehlen. Dies ist eine interne Überprüfung des Codes, kein unabhängiges Audit.</p>
+<div class="table-scroll"><table><thead><tr><th scope="col">Kontrolle</th><th scope="col">Status</th><th scope="col">Was sie tut und was fehlt</th><th scope="col">Nachweis</th></tr></thead><tbody>
+<tr><td>A.5.15, A.8.3 Zugriffskontrolle</td><td>Erfüllt</td><td>Standardmäßig verweigert; Berechtigungen pro Operator, Station und Funkgerät bei jeder Anfrage.</td><td><code>remote-access.cjs</code>, <code>remote-central.cjs</code></td></tr>
+<tr><td>A.5.16 Identitäten</td><td>Teilweise</td><td>Eindeutige Kennungen. Die Administratoren des Panels teilen sich den mitgelieferten Funkclient; das Protokoll zeigt, wer die Konsole geöffnet hat.</td><td><code>remote-admin.cjs</code></td></tr>
+<tr><td>A.5.17 Authentifizierungsinformationen</td><td>Teilweise</td><td>PIN und Passwörter mit scrypt. Ein lokales Administratorpasswort kann nicht geändert werden: Das Konto muss widerrufen und ein neues erstellt werden.</td><td><code>remote-admin.cjs</code></td></tr>
+<tr><td>A.5.18, A.8.2 Berechtigungen und Privilegien</td><td>Erfüllt</td><td>Der Widerruf erfolgt sofort und schließt die Konsolen. Konten, Anbieter, Programme und DX-Cluster werden nur vom Inhaber geändert.</td><td><code>tests/remote-central-admin.test.cjs</code></td></tr>
+<tr><td>A.5.21 Lieferkette</td><td>Teilweise</td><td>GitHub Actions nach Hash festgelegt und npm-Abhängigkeiten gesperrt. Gradle und F-Droid-Tools überprüfen nicht den Hash jeder Abhängigkeit.</td><td><code>.github/workflows/</code></td></tr>
+<tr><td>A.5.34 Personenbezogene Daten</td><td>Teilweise</td><td>Keine Telemetrie und Protokolle ohne Geheimnisse. Beim Widerruf eines Operators bleiben sein Name und Rufzeichen erhalten; das Löschen erfolgt manuell.</td><td><code>remote-access.cjs</code></td></tr>
+<tr><td>A.8.5 Sichere Authentifizierung</td><td>Erfüllt</td><td>Signierte Einmal-Challenges, kurze Sitzungen, Sperre bei Fehlern, OIDC mit PKCE und signiertes SAML.</td><td><code>remote-auth.cjs</code>, <code>remote-federation.cjs</code></td></tr>
+<tr><td>A.8.8 Schwachstellen</td><td>Erfüllt</td><td>Dependabot und wöchentliches Audit. <code>npm audit</code> vom 26.12.2026: 0 Warnungen im Programm und in der Konsole.</td><td><code>.github/dependabot.yml</code>, <code>dependency-audit.yml</code></td></tr>
+<tr><td>A.8.9 Konfiguration</td><td>Erfüllt</td><td>Strenge Validierung. Das Ändern der Verbindung eines Funkgeräts schaltet dessen TX ab.</td><td><code>remote-central.cjs</code></td></tr>
+<tr><td>A.8.10 Löschung</td><td>Teilweise</td><td>Das Zugriffsaudit läuft nach 12 Monaten ab. Panel-Protokolle werden aufbewahrt, bis der Inhaber sie löscht.</td><td><code>remote-access.cjs</code></td></tr>
+<tr><td>A.8.12 Datenleck</td><td>Erfüllt</td><td>Fehler ohne interne Werte und Suche nach Anmeldedaten im Repository.</td><td><code>scripts/check-secrets.cjs</code></td></tr>
+<tr><td>A.8.13 Sicherungen</td><td>Teilweise</td><td>Verschlüsselte Kopie mit AES-256-GCM. Enthält keine Logbücher, und das Panel weist darauf hin.</td><td><code>remote-access-backup.cjs</code></td></tr>
+<tr><td>A.8.15 Protokollierung</td><td>Erfüllt</td><td>Wer, was, wen betrifft es und mit welchem Ergebnis, in UTC.</td><td><code>tests/remote-central-admin.test.cjs</code></td></tr>
+<tr><td>A.8.19 Programminstallation</td><td>Teilweise</td><td>Signierte Updates. Unter Linux und macOS erneuert das automatische Update Node.js nicht: Das Paket muss neu installiert werden.</td><td><code>ota-updater.cjs</code></td></tr>
+<tr><td>A.8.20 bis A.8.22 Netze</td><td>Erfüllt</td><td>Das Panel hört nur auf dem eigenen Gerät. TLS mit festgelegtem Fingerabdruck im Mehrfachoperator-Modus. Der alte Modus bleibt die Standardeinstellung.</td><td><code>MODO-HEREDADO.md</code></td></tr>
+<tr><td>A.8.24 Kryptografie</td><td>Erfüllt</td><td>TLS, P-256, AES-256-GCM und scrypt. Unter Android verbleiben drei Anmeldedaten alter Verbindungen im privaten Speicher der App ohne zusätzliche Verschlüsselung.</td><td><code>remote-tls.cjs</code></td></tr>
+<tr><td>A.8.25 bis A.8.29 Entwicklung</td><td>Erfüllt</td><td>Automatische Tests vor der Veröffentlichung. Die Signierschlüssel stehen während der Tests nicht zur Verfügung.</td><td><code>release-installers.yml</code>, <code>android.yml</code></td></tr>
+<tr><td>A.8.31, A.8.32 Umgebungen und Änderungen</td><td>Teilweise</td><td>Jede Änderung bleibt in Git. Die Veröffentlichung erfordert nicht die Genehmigung einer zweiten Person.</td><td>GitHub</td></tr>
+</tbody></table></div>
+<h2 id="corregido-en-esta-revision">In dieser Revision behoben</h2>
+<ul>
+<li>Das DX-Cluster konnte auf denselben Computer zeigen und in die Funkgerätesteuerung schreiben. Dies wird nun abgelehnt, und nur der Inhaber konfiguriert es.</li>
+<li>Die Endstufe konnte bei Verwendung von SPLIT oder SAT auf einer anderen Band in OPERATE verbleiben.</li>
+<li>Nach einer Wiederverbindung konnte die Aussendung mit dem VFO A beurteilt werden, bevor SPLIT gelesen wurde.</li>
+<li>Das Protokoll zeigte nicht an, wen eine Berechtigungsänderung betraf.</li>
+<li>Geöffnete Konsolen blieben nach dem Widerruf oder Abmelden aktiv.</li>
+<li>Der Schlüssel zum Signieren von Updates war in Pull Requests verfügbar und der von Android während der Tests.</li>
+<li>Der gemeinsam genutzte Browser behielt das Rufzeichen des vorherigen Operators in digitalen Nachrichten.</li>
+<li>Es gab keine automatische Überwachung von Schwachstellen.</li>
+</ul>
+<h2 id="pendiente">Ausstehend</h2>
+<div class="table-scroll"><table><thead><tr><th scope="col">Risiko</th><th scope="col">Stufe</th><th scope="col">In der Zwischenzeit</th></tr></thead><tbody>
+<tr><td>Administratoren teilen sich den im Panel enthaltenen Funkclient</td><td>Mittel</td><td>Jedem Operator einen eigenen Zugang geben</td></tr>
+<tr><td>Node.js erneuert sich unter Linux und macOS nicht von selbst</td><td>Mittel</td><td>Paket bei jeder Version neu installieren</td></tr>
+<tr><td>Gradle und F-Droid-Tools überprüfen nicht den Hash jeder Abhängigkeit</td><td>Mittel</td><td>Hauptversionen festgelegt und Schlüssel außerhalb der Tests</td></tr>
+<tr><td>Signaturen werden auf derselben GitHub-Maschine erstellt, die die Tests ausgeführt hat</td><td>Mittel</td><td>Gesperrte Abhängigkeiten und Schlüssel werden erst beim Signierschritt übergeben</td></tr>
+<tr><td>Das Passwort eines lokalen Administrators kann nicht geändert werden</td><td>Niedrig</td><td>Widerrufen Sie das Konto und erstellen Sie ein neues</td></tr>
+<tr><td>Löschung der Daten eines Operators</td><td>Niedrig</td><td>Löschen Sie den Ordner von <code>operator-logs</code> manuell</td></tr>
+<tr><td>Zwei Adressen können die Verbindungen des Relais erschöpfen</td><td>Niedrig</td><td>Das LAN ist nicht betroffen</td></tr>
+<tr><td>Alte Android-Anmeldedaten ohne zusätzliche Verschlüsselung</td><td>Niedrig</td><td>Den Mehrfachoperator-Zugang verwenden, der seinen Schlüssel im sicheren Speicher ablegt</td></tr>
+<tr><td>Das Debug-APK wird zusammen mit den Installern veröffentlicht</td><td>Niedrig</td><td>Nur <code>RadiCodex-X.Y.Z.apk</code> installieren</td></tr>
+</tbody></table></div>
+<h2 id="a-cargo-de-la-organizacion">Verantwortung der Organisation</h2>
+<p>Risikoanalyse, Anwendbarkeitserklärung, Richtlinien, Schulung, Anbieter, Kopien außerhalb des Geräts, Protokollprüfung, Systemzeit, Vorfallreaktion und Audits.</p></article>
+    <footer><p class="translation-note">Übersetzung des spanischen Originals. Bei Abweichungen gilt die spanische Fassung.</p><p>Aus dem versionierten Markdown erzeugtes Dokument. Beachte die Quellen und Grenzen jeder Anleitung. <a href="ayuda-firmwares.de.html">Zurück zum Index</a>.</p></footer>
+  </main>
+</body>
+</html>
