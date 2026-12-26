@@ -48,9 +48,17 @@ abstract class FerriteScreen : LocalizedActivity() {
             val padding = Brand.dp(this@FerriteScreen, 16)
             setPadding(padding, padding, padding, padding)
         }
-        val scroll = ScrollView(this).apply {
+        // Outside the scrolling part: the result of a button further down must be seen without scrolling back.
+        val gutter = Brand.dp(this, 16)
+        notice = Brand.text(this, 14f, colors.accent).apply {
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            setPadding(gutter, gutter / 2, gutter, gutter / 2)
+        }
+        val screen = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             setBackgroundColor(colors.background)
-            addView(body)
+            addView(ScrollView(context).apply { addView(body) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(notice)
             setOnApplyWindowInsetsListener { view, insets ->
                 if (Build.VERSION.SDK_INT >= 30) {
                     val bars = insets.getInsets(WindowInsets.Type.systemBars())
@@ -65,10 +73,8 @@ abstract class FerriteScreen : LocalizedActivity() {
         }
         body.addView(BrandUi.sectionHeader(this, getString(titleRes), getString(helpRes), large = true))
         BrandUi.firstRunTip(this, tipKey, getString(helpRes))?.let { body.addView(it) }
-        notice = Brand.text(this, 14f, colors.accent).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
-        body.addView(notice)
         buildContent()
-        setContentView(scroll)
+        setContentView(screen)
     }
 
     override fun onDestroy() {

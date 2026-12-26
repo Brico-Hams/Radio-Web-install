@@ -38,6 +38,9 @@ public final class PassSession {
     public State state() { return state; }
     public int writes() { return writes; }
     public String reason() { return reason; }
+    /** Last frequencies written to the radio, -1 before the first one. */
+    public long rxHz() { return lastRx; }
+    public long txHz() { return lastTx; }
     public boolean holdsCatPriority() { return acquired; }
 
     public synchronized void tick(long now) {

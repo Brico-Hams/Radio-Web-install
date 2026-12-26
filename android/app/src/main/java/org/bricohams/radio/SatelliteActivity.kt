@@ -57,6 +57,7 @@ class SatelliteActivity : LocalizedActivity() {
         private const val DEFAULT_DOWNLINK = 145800000L
         private const val CATALOG_REFRESH_MS = 86400000L
         private const val RETRY_DELAY_MS = 900000L
+        private const val PASS_REDRAW_MS = 5000L
         private const val REQUEST_CALENDAR = 62
         private const val DM32_PERMISSION = "org.bricohams.radio.DM32_USB_PERMISSION"
         const val EXTRA_OPEN_PLAN = "open-pass-plan"
@@ -106,6 +107,9 @@ class SatelliteActivity : LocalizedActivity() {
     private var liveStatus: TextView? = null
     private var moreExpanded = false
     private var pendingScroll: Int? = null
+    private var touching = false
+    private var redrawPasses = false
+    private var passesDrawnAt = 0L
     private var openRequest: OpenRequest? = null
     private var liveCountdown: TextView? = null
     private var liveValues: TextView? = null
@@ -290,6 +294,18 @@ class SatelliteActivity : LocalizedActivity() {
         applyOpenRequest()
     }
 
+    /** Rebuilding the list under the finger loses the tap: wait until the finger is up. */
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) touching = true
+        val handled = super.dispatchTouchEvent(event)
+        if (event.actionMasked == android.view.MotionEvent.ACTION_UP || event.actionMasked == android.view.MotionEvent.ACTION_CANCEL)
+            window.decorView.post { // after the click, which the card posts as well
+                touching = false
+                if (redrawPasses) { redrawPasses = false; if (page == Page.PASSES) renderPasses() }
+            }
+        return handled
+    }
+
     private fun page(key: Page, build: LinearLayout.() -> Unit) {
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -322,7 +338,13 @@ class SatelliteActivity : LocalizedActivity() {
         navigation.removeAllViews()
         for ((key, label) in listOf(Page.PASSES to R.string.satellite_tab_passes, Page.MAP to R.string.satellite_tab_map,
             Page.SATELLITES to R.string.satellite_tab_satellites, Page.SETTINGS to R.string.satellite_tab_settings)) {
-            navigation.addView(Brand.chip(this, getString(label), key == target || (target == Page.DETAIL && key == Page.PASSES)) { show(key) })
+            navigation.addView(Brand.chip(this, getString(label), key == target || (target == Page.DETAIL && key == Page.PASSES)) { show(key) }.apply {
+                // One line whatever the font size of the phone: a tab name must not break inside a word.
+                maxLines = 1
+                setPadding(Brand.dp(context, 6), paddingTop, Brand.dp(context, 6), paddingBottom)
+                compoundDrawablePadding = Brand.dp(context, 2)
+                setAutoSizeTextTypeUniformWithConfiguration(9, 16, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+            })
         }
         syncSensor()
         tick()
@@ -409,7 +431,11 @@ class SatelliteActivity : LocalizedActivity() {
                         status.text = if (done < chosen.size) getString(R.string.satellite_progress, done, chosen.size)
                             else getString(R.string.satellite_results, snapshot.size, chosen.size, errors.size,
                                 errors.firstOrNull() ?: "")
-                        if (page == Page.PASSES) renderPasses()
+                        // Cards just rebuilt have no place on the screen yet and miss taps, so not for every satellite.
+                        if (page == Page.PASSES && (done == chosen.size || cards.isEmpty() && snapshot.isNotEmpty() ||
+                                android.os.SystemClock.uptimeMillis() - passesDrawnAt >= PASS_REDRAW_MS)) {
+                            if (touching) redrawPasses = true else renderPasses()
+                        }
                         if (done == chosen.size) finishRecompute(snapshot)
                     }
                 }
@@ -443,7 +469,8 @@ class SatelliteActivity : LocalizedActivity() {
                     })
                     setPadding(0, Brand.dp(this@SatelliteActivity, 24), 0, 0)
                 })
-                if (catalog.isEmpty()) addView(Brand.button(this@SatelliteActivity, getString(R.string.satellite_download), true) { download() })
+                // Also with a catalogue: an out-of-date one gives no passes either.
+                addView(Brand.button(this@SatelliteActivity, getString(R.string.satellite_download), true) { download() })
             } else {
                 addView(Brand.button(this@SatelliteActivity, getString(R.string.satellite_export_calendar)) {
                     pendingCalendar = upcoming
@@ -491,6 +518,7 @@ class SatelliteActivity : LocalizedActivity() {
                 addView(card)
             }
         }
+        passesDrawnAt = android.os.SystemClock.uptimeMillis()
         tick()
     }
 
@@ -517,6 +545,11 @@ class SatelliteActivity : LocalizedActivity() {
                 setPadding(0, Brand.dp(this@SatelliteActivity, 8), 0, 0); markHeading()
             }.also { addView(it) }
             liveCountdown = Brand.text(this@SatelliteActivity, 34f, colors.accent, bold = true).apply { tabular() }.also { addView(it) }
+            // Above the radar, so that it is on screen without scrolling; two lines always, so that the radar does not jump.
+            livePoint = Brand.text(this@SatelliteActivity, 22f, colors.accent, true).apply {
+                minLines = 2
+                setPadding(0, Brand.dp(this@SatelliteActivity, 8), 0, Brand.dp(this@SatelliteActivity, 8))
+            }.also { addView(it) }
             val view = PassRadarView(this@SatelliteActivity).apply {
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
                 cardinals = getString(R.string.live_cardinals).split(',').toTypedArray()
@@ -529,9 +562,6 @@ class SatelliteActivity : LocalizedActivity() {
             }
             liveRadar = view
             addView(view)
-            livePoint = Brand.text(this@SatelliteActivity, 22f, colors.accent, true).apply {
-                setPadding(0, Brand.dp(this@SatelliteActivity, 8), 0, Brand.dp(this@SatelliteActivity, 8))
-            }.also { addView(it) }
             liveHeadingNote = Brand.text(this@SatelliteActivity, 13f, colors.muted).also { addView(it) }
             liveModes = Brand.row(this@SatelliteActivity).also { addView(it) }
             buildModeChips()
@@ -707,6 +737,7 @@ class SatelliteActivity : LocalizedActivity() {
                         startActivity(Intent(this@SatelliteActivity, FerriteSatelliteActivity::class.java)
                             .putExtra(FerriteSatelliteActivity.EXTRA_TLE, "${tle.name}\n${tle.line1}\n${tle.line2}")
                             .putExtra(FerriteSatelliteActivity.EXTRA_DOWN, downlink)
+                            .putExtra(FerriteSatelliteActivity.EXTRA_LOS, track.plan.pass.los.time)
                             .putExtra(FerriteSatelliteActivity.EXTRA_UP, list.firstOrNull { it.downlinkHz == downlink && it.uplinkHz != null }?.uplinkHz ?: 0L))
                     } catch (error: NumberFormatException) { report(error) }
                     catch (error: ArithmeticException) { report(error) }

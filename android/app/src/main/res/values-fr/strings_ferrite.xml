@@ -142,7 +142,7 @@
     <string name="ferrite_sat_help">Prédiction des passages à partir d’un TLE. Le suivi Doppler par CAT n’est disponible qu’avec le profil RT-950 (Ferrite) et après votre confirmation.</string>
     <string name="ferrite_sat_section_input">Données du passage</string>
     <string name="ferrite_sat_help_input">Collez le TLE (2 ou 3 lignes), votre position et les fréquences du transpondeur.</string>
-    <string name="ferrite_sat_tle_note">Le modèle d’orbite est approximatif : suffisant pour le Doppler, pas pour un pointage précis.</string>
+    <string name="ferrite_sat_tle_note">L\'orbite est calculée avec SGP4, comme dans la liste des passages. Choisissez un satellite FM ou collez son TLE.</string>
     <string name="ferrite_sat_tle">TLE</string>
     <string name="ferrite_sat_lat">Latitude (°)</string>
     <string name="ferrite_sat_lon">Longitude (°)</string>
@@ -165,6 +165,9 @@
     <string name="ferrite_sat_confirm_title">Commande CAT</string>
     <string name="ferrite_sat_confirm">L’application prendra le contrôle de la fréquence de la radio pendant le passage. Elle n’active pas l’émetteur. Vous pouvez arrêter à tout moment.</string>
     <string name="ferrite_sat_following">Suivi du passage en cours.</string>
+    <string name="ferrite_sat_doppler">RX %1$s MHz · TX %2$s MHz (Doppler corrigé)</string>
+    <string name="ferrite_sat_pick">Choisir un satellite FM</string>
+    <string name="ferrite_sat_computing">Calcul des passages…</string>
     <string name="ferrite_sat_state">État %1$s · écritures %2$d · %3$s</string>
     <string name="ferrite_sat_send_list">Envoyer le TLE à la radio</string>
 

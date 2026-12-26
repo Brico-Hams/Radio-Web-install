@@ -76,6 +76,29 @@ class SatelliteActivityTest {
         SatelliteActivity.fetch = { _, _ -> throw AssertionError("Unexpected network request") }
     }
 
+    @Test fun theCardUnderTheFingerSurvivesWhileMorePassesAreCalculated() {
+        observer()
+        val tle = freshTle()
+        SatelliteActivity.fetch = { url, _ ->
+            if (url == SatelliteSources.TLE_URL) "${tle.name}\n${tle.line1}\n${tle.line2}\n".toByteArray() else "[]".toByteArray()
+        }
+        val controller = Robolectric.buildActivity(SatelliteActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            idle(activity)
+            fun card() = all(activity).first { it.isClickable && it.contentDescription?.startsWith("ISS (ZARYA) (25544)") == true }
+            fun touch(action: Int) = activity.dispatchTouchEvent(android.view.MotionEvent.obtain(0, 0, action, 1f, 1f, 0))
+            val pressed = card()
+            touch(android.view.MotionEvent.ACTION_DOWN)
+            ReflectionHelpers.callInstanceMethod<Unit>(activity, "recompute")
+            idle(activity)
+            assertSame(pressed, card())
+            touch(android.view.MotionEvent.ACTION_UP)
+            idle(activity)
+            assertNotSame("the held-back list is drawn once the finger is up", pressed, card())
+        } finally { controller.pause().stop().destroy() }
+    }
+
     @Test fun downloadedCatalogGivesPassCardsRadarAndCatPlanWithSatnogsDownlink() {
         observer()
         val tle = freshTle()

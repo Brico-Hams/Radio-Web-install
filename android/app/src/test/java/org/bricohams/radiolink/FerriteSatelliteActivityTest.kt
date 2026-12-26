@@ -84,7 +84,7 @@ class FerriteSatelliteActivityTest {
         app.getSharedPreferences("satellite-observer", Context.MODE_PRIVATE).edit().putString("latitude", "40.4").putString("longitude", "-3.7").commit()
         app.getSharedPreferences("profile", Context.MODE_PRIVATE).edit().putString("radio", ProfileRadio.RT950_FERRITE.name).commit()
         val controller = Robolectric.buildActivity(FerriteSatelliteActivity::class.java, intent).setup()
-        try { task(controller.get()) } finally { controller.pause().stop().destroy() }
+        try { idle(controller.get()); task(controller.get()) } finally { controller.pause().stop().destroy() }
     }
     private fun pass() = Intent().putExtra(FerriteSatelliteActivity.EXTRA_TLE, tle(27607))
         .putExtra(FerriteSatelliteActivity.EXTRA_DOWN, 436_795_000L).putExtra(FerriteSatelliteActivity.EXTRA_UP, 145_850_000L)
@@ -98,10 +98,29 @@ class FerriteSatelliteActivityTest {
 
     @Test fun passesNeedNoFrequencyButSendingDoes() = run(Intent().putExtra(FerriteSatelliteActivity.EXTRA_TLE, tle(25544))) {
         connect()
-        click(it, R.string.ferrite_sat_compute)
+        click(it, R.string.ferrite_sat_compute); idle(it)
         assertTrue(text(it), text(it).contains("elevación máx."))
         click(it, R.string.ferrite_sat_send_list); idle(it)
         assertTrue(text(it).contains(it.getString(R.string.ferrite_sat_err_freq)))
+    }
+
+    @Test fun theOpenedPassIsAlreadyChosen() {
+        val chosen = Regex("Paso elegido: (.*)")
+        lateinit var labels: List<String>
+        run(pass()) { activity ->
+            labels = views(activity.window.decorView).filterIsInstance<Button>().map { it.text.toString() }.filter { it.contains("elevación máx.") }
+            assertEquals("the current or next one", labels.first(), chosen.find(text(activity))!!.groupValues[1])
+        }
+        // The same precise orbit as the pass list, not an approximation.
+        val (name, one, two) = tle(27607).lines()
+        val orbit = org.bricohams.radio.SatelliteOrbit(org.bricohams.radio.Tle(name, one, two), org.bricohams.radio.ObserverPosition(40.4, -3.7, 0.0),
+            File("src/main/assets/satellite-6.0.1.js").readText(), File("src/main/assets/orbital-engine.js").readText())
+        val passes = orbit.use { it.predict(System.currentTimeMillis(), 48) }
+        val format = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.MEDIUM)
+        assertTrue(labels[2], labels[2].startsWith(format.format(java.util.Date(passes[2].aos.time)).dropLast(1)))
+        run(pass().putExtra(FerriteSatelliteActivity.EXTRA_LOS, passes[2].los.time + 4_000)) { activity ->
+            assertEquals("the one opened in the list", labels[2], chosen.find(text(activity))!!.groupValues[1])
+        }
     }
 
     @Test fun followingKeepsTheScreenOnAndGivesTheLinkBack() = run(pass()) { activity ->
@@ -110,8 +129,6 @@ class FerriteSatelliteActivityTest {
         val before = { told++; Unit }
         link.onClosed = before
         fun kept() = activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
-        click(activity, R.string.ferrite_sat_compute)
-        views(activity.window.decorView).filterIsInstance<Button>().first { it.text.contains("elevación máx.") }.performClick()
         assertFalse(kept())
         click(activity, R.string.ferrite_sat_follow)
         ShadowAlertDialog.getLatestAlertDialog().getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick()
@@ -134,6 +151,19 @@ class FerriteSatelliteActivityTest {
         assertEquals(744, FerriteProtocol.u16(radio.satellites.getValue(1), 82))
         assertEquals(FerriteProtocol.CLOCK, radio.types.last())
         assertTrue(text(activity).contains(activity.getString(R.string.ferrite_sat_list_sent, 0, 2, 0, 0)))
+        directory.deleteRecursively()
+    }
+
+    @Test fun pickingAnFmSatelliteFillsEverything() = run { activity ->
+        val directory = File(activity.filesDir, "satellites").apply { mkdirs() }
+        File(directory, "catalog.tle").writeText(listOf(7530, 27607, 25544).joinToString("\n") { tle(it) } + "\n")
+        click(activity, R.string.ferrite_sat_pick)
+        shadowOf(ShadowAlertDialog.getLatestAlertDialog()).clickOnItem(1)
+        idle(activity)
+        assertEquals(tle(27607), field(activity, R.string.ferrite_sat_tle).text.toString())
+        assertEquals("436.795000", field(activity, R.string.ferrite_sat_down).text.toString())
+        assertEquals("145.850000", field(activity, R.string.ferrite_sat_up).text.toString())
+        assertTrue(text(activity), text(activity).contains("Paso elegido: "))
         directory.deleteRecursively()
     }
 

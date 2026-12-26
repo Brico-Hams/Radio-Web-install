@@ -142,7 +142,7 @@
     <string name="ferrite_sat_help">Pass prediction from a TLE. CAT Doppler tracking is available only with the RT-950 (Ferrite) profile and after you confirm it.</string>
     <string name="ferrite_sat_section_input">Pass data</string>
     <string name="ferrite_sat_help_input">Paste the TLE (2 or 3 lines), your position and the transponder frequencies.</string>
-    <string name="ferrite_sat_tle_note">The orbit model is approximate: fine for Doppler, not for precise pointing.</string>
+    <string name="ferrite_sat_tle_note">The orbit is calculated with SGP4, as in the pass list. Choose an FM satellite or paste its TLE.</string>
     <string name="ferrite_sat_tle">TLE</string>
     <string name="ferrite_sat_lat">Latitude (°)</string>
     <string name="ferrite_sat_lon">Longitude (°)</string>
@@ -165,6 +165,9 @@
     <string name="ferrite_sat_confirm_title">CAT control</string>
     <string name="ferrite_sat_confirm">The app will take control of the radio frequency during the pass. It does not key the transmitter. You can stop at any time.</string>
     <string name="ferrite_sat_following">Following the pass.</string>
+    <string name="ferrite_sat_doppler">RX %1$s MHz · TX %2$s MHz (Doppler corrected)</string>
+    <string name="ferrite_sat_pick">Choose FM satellite</string>
+    <string name="ferrite_sat_computing">Calculating passes…</string>
     <string name="ferrite_sat_state">State %1$s · writes %2$d · %3$s</string>
     <string name="ferrite_sat_send_list">Send TLE to the radio</string>
 

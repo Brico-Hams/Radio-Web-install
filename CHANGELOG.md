@@ -30,6 +30,8 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 - Android, Ferrite: seguir un pase ya no se corta al pulsar PTT ni al apagarse la pantalla, y pone el tono de subida del satélite. Al terminar devuelve el que tenía la radio.
 - Estación remota, FTX-1: si en la radio se elige split o transmitir por SUB, la estación lo detecta y no transmite cuando hay rangos de emisión o bandas por operador configurados.
 - Estación remota, FTX-1: la telegrafía remota usa la velocidad indicada en la consola. Antes podía cortar el final del mensaje.
+- Android, Ferrite: el Doppler se calculaba con una órbita aproximada que podía desviarse más de un minuto. Ahora usa SGP4, como la lista de pases. La pantalla permite elegir un satélite FM de la lista, deja ya elegido el pase actual o el que se abrió y muestra las frecuencias que escribe en la radio. Comprobado en una RT-950 Pro con la 0.9.16 y con el simulador de Ferrite 0.9.18.
+- Android: mientras se calculaban los pases, tocar uno no hacía nada. Los avisos de las pantallas de Ferrite quedaban fuera de la vista. Con un catálogo caducado, la lista vacía no ofrecía actualizarlo.
 
 ## [0.13.0] - 2026-12-25 (Android 1.8.1)
 

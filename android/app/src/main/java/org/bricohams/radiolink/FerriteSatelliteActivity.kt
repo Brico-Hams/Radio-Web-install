@@ -6,19 +6,21 @@ import android.text.InputType
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
-import org.bricohams.ferrite.sat.KeplerJ2Propagator
-import org.bricohams.ferrite.sat.Observer
+import org.bricohams.ferrite.sat.DopplerSource
 import org.bricohams.ferrite.sat.PassPredictor
 import org.bricohams.ferrite.sat.PassSession
-import org.bricohams.ferrite.sat.Tle
 import org.bricohams.radio.LocalizedArgumentException
 import org.bricohams.radio.LocalizedIOException
+import org.bricohams.radio.ObserverPosition
+import org.bricohams.radio.OrbitalEngine
 import org.bricohams.radio.PhoneLocation
 import org.bricohams.radio.ProfileActivity
 import org.bricohams.radio.ProfileRadio
 import org.bricohams.radio.ProfileStore
 import org.bricohams.radio.R
+import org.bricohams.radio.SatelliteOrbit
 import org.bricohams.radio.SatelliteStore
+import org.bricohams.radio.Tle
 import org.bricohams.radio.UiText
 import org.bricohams.radio.errorText
 import java.io.File
@@ -29,8 +31,8 @@ import java.util.Locale
 /**
  * Satellite passes and Doppler for the Ferrite radio. CAT control (frequency writes through the SLOT request) is offered only
  * while the Ferrite profile is active, needs an explicit confirmation, never keys the transmitter and always ends released
- * (end of pass, stop button, link loss, screen closed, refused or implausible write). The orbit model is an approximate
- * Kepler + J2 propagator; it is good enough for Doppler steps, not for pointing.
+ * (end of pass, stop button, link loss, screen closed, refused or implausible write). Orbits come from the same SGP4 engine as
+ * the pass list; it belongs to [worker], the only thread that may touch it.
  */
 class FerriteSatelliteActivity : FerriteScreen() {
     companion object {
@@ -38,6 +40,7 @@ class FerriteSatelliteActivity : FerriteScreen() {
         const val EXTRA_TLE = "ferrite-tle"
         const val EXTRA_DOWN = "ferrite-down"
         const val EXTRA_UP = "ferrite-up"
+        const val EXTRA_LOS = "ferrite-los"
         private fun mhz(hz: Long) = String.format(Locale.ROOT, "%.6f", hz / 1e6)
     }
     override val titleRes = R.string.ferrite_sat_title
@@ -51,7 +54,9 @@ class FerriteSatelliteActivity : FerriteScreen() {
     private lateinit var upEdit: android.widget.EditText
     private lateinit var passList: LinearLayout
     private lateinit var trackState: TextView
-    private var predictor: PassPredictor? = null
+    private var engine: OrbitalEngine? = null // worker only
+    private var search = 0
+    private var predictor: DopplerSource? = null
     private var chosen: PassPredictor.Pass? = null
     @Volatile private var pass: PassSession? = null
     /** Gives the followed session its previous close listener back (the link screen's). */
@@ -78,6 +83,7 @@ class FerriteSatelliteActivity : FerriteScreen() {
         val observer = getSharedPreferences("satellite-observer", MODE_PRIVATE)
         section(R.string.ferrite_sat_section_input, R.string.ferrite_sat_help_input) { card ->
             note(card, R.string.ferrite_sat_tle_note)
+            button(card, R.string.ferrite_sat_pick, true) { pickSatellite() }
             tleBox = field(card, R.string.ferrite_sat_tle, intent.getStringExtra(EXTRA_TLE) ?: "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
             val decimal = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
             latEdit = field(card, R.string.ferrite_sat_lat, observer.getString("latitude", "") ?: "", decimal)
@@ -85,7 +91,7 @@ class FerriteSatelliteActivity : FerriteScreen() {
             button(card, R.string.next_pass_set_location) { startActivity(Intent(this, ProfileActivity::class.java)) }
             downEdit = field(card, R.string.ferrite_sat_down, intent.getLongExtra(EXTRA_DOWN, 0L).let { if (it > 0) mhz(it) else "" }, decimal)
             upEdit = field(card, R.string.ferrite_sat_up, intent.getLongExtra(EXTRA_UP, 0L).let { if (it > 0) mhz(it) else "0" }, decimal)
-            button(card, R.string.ferrite_sat_compute, true) { compute() }
+            button(card, R.string.ferrite_sat_compute) { compute() }
             passList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             card.addView(passList)
         }
@@ -99,6 +105,7 @@ class FerriteSatelliteActivity : FerriteScreen() {
             button(card, R.string.ferrite_sat_send_fm, true) { sendCatalogue() }
             button(card, R.string.ferrite_sat_send_list) { sendToRadio() }
         }
+        if (tleBox.text.isNotBlank()) compute()
     }
 
     /** Blank coordinates take the profile/observer position, which may have just been saved, or the last phone position. */
@@ -115,18 +122,23 @@ class FerriteSatelliteActivity : FerriteScreen() {
         }
     }
 
+    override fun onDestroy() {
+        if (!worker.isShutdown) worker.execute { engine?.close(); engine = null }
+        super.onDestroy()
+    }
+
     override fun onStop() {
         // Never leave CAT priority behind when the screen goes away.
         stopFollowing()
         super.onStop()
     }
 
-    private fun inputs(needFrequency: Boolean = true): Triple<Tle, Observer, Pair<Long, Long>> {
+    private fun inputs(needFrequency: Boolean = true): Triple<Tle, ObserverPosition, Pair<Long, Long>> {
         val lines = tleBox.text.toString().lines().map { it.trim() }.filter { it.isNotEmpty() }
         val name = if (lines.size >= 3) lines[0] else "SAT"
         val rest = if (lines.size >= 3) lines.drop(1) else lines
         if (rest.size < 2) throw LocalizedArgumentException(UiText(R.string.ferrite_sat_err_tle))
-        val tle = try { Tle.parse(name, rest[0], rest[1]) } catch (e: IllegalArgumentException) {
+        val tle = try { Tle(name, rest[0], rest[1]).validated() } catch (e: IllegalArgumentException) {
             throw LocalizedArgumentException(UiText(R.string.ferrite_sat_err_tle), e)
         }
         val lat = latEdit.text.toString().replace(',', '.').toDoubleOrNull()
@@ -135,31 +147,65 @@ class FerriteSatelliteActivity : FerriteScreen() {
         val down = downEdit.text.toString().replace(',', '.').toDoubleOrNull() ?: 0.0
         val up = upEdit.text.toString().replace(',', '.').toDoubleOrNull() ?: 0.0
         if (needFrequency && (down < 64 || down > 1300 || up < 0 || up > 1300)) throw LocalizedArgumentException(UiText(R.string.ferrite_sat_err_freq))
-        return Triple(tle, Observer(lat, lon, 0.0), Math.round(down * 1e6) to Math.round(up * 1e6))
+        return Triple(tle, ObserverPosition(lat, lon, 0.0), Math.round(down * 1e6) to Math.round(up * 1e6))
+    }
+
+    /** An FM satellite of the downloaded catalogue: elements, frequencies and its current or next pass in one step. */
+    private fun pickSatellite() {
+        val catalogue = SatelliteStore(File(filesDir, "satellites")).catalog().associateBy { it.norad }
+        val known = FM_SATELLITES.mapNotNull { sat -> catalogue[sat.norad]?.let { sat to it } }
+        if (known.isEmpty()) { notice.setText(R.string.ferrite_sat_err_no_catalogue); return }
+        AlertDialog.Builder(this).setTitle(R.string.ferrite_sat_pick)
+            .setItems(known.map { it.second.name }.toTypedArray()) { _, index ->
+                val (sat, tle) = known[index]
+                stopFollowing()
+                intent.removeExtra(EXTRA_LOS)
+                tleBox.setText("${tle.name}\n${tle.line1}\n${tle.line2}")
+                downEdit.setText(mhz(sat.rxHz)); upEdit.setText(mhz(sat.txHz))
+                compute()
+            }.setNegativeButton(R.string.action_cancel, null).show()
     }
 
     private fun compute() {
-        try {
-            val (tle, observer, _) = inputs(needFrequency = false)
-            val model = PassPredictor(KeplerJ2Propagator(tle), observer)
-            val now = System.currentTimeMillis()
-            val passes = model.predict(now, now + 48 * 3_600_000L, 10.0)
-            predictor = model
-            passList.removeAllViews()
-            if (passes.isEmpty()) { notice.setText(R.string.ferrite_sat_none); return }
-            val format = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM)
-            passes.take(10).forEach { p ->
-                val label = getString(R.string.ferrite_sat_pass, format.format(Date(p.aosMillis)), p.maxElevationDeg, (p.losMillis - p.aosMillis) / 60_000)
-                passList.addView(org.bricohams.radio.Brand.button(this, label, false) {
-                    chosen = p
-                    chosenText?.text = getString(R.string.ferrite_sat_chosen, label)
-                })
-            }
-            notice.text = ""
-        } catch (error: Exception) {
-            notice.text = errorText(error)
+        val (tle, observer, _) = try { inputs(needFrequency = false) } catch (error: Exception) { notice.text = errorText(error); return }
+        val token = ++search
+        chosen = null; predictor = null
+        chosenText?.text = ""
+        passList.removeAllViews()
+        notice.setText(R.string.ferrite_sat_computing)
+        work {
+            val shared = engine ?: OrbitalEngine(assets.open("satellite-6.0.1.js").bufferedReader().use { it.readText() },
+                assets.open("orbital-engine.js").bufferedReader().use { it.readText() }).also { engine = it }
+            val orbit = SatelliteOrbit(tle, observer, shared)
+            val passes = orbit.predict(System.currentTimeMillis(), 48).map { PassPredictor.Pass(it.aos.time, it.maximum.time, it.los.time, it.maximum.elevation) }
+            ui.post { if (token == search && !isDestroyed) showPasses(OrbitDoppler(orbit), passes) }
         }
     }
+
+    private fun showPasses(source: DopplerSource, passes: List<PassPredictor.Pass>) {
+        if (passes.isEmpty()) { notice.setText(R.string.ferrite_sat_none); return }
+        predictor = source
+        val format = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM)
+        fun choose(p: PassPredictor.Pass) {
+            chosen = p
+            chosenText?.text = getString(R.string.ferrite_sat_chosen, label(p, format))
+        }
+        passes.take(10).forEach { p -> passList.addView(org.bricohams.radio.Brand.button(this, label(p, format), false) { choose(p) }) }
+        // The pass opened in the satellite list, or the current or next one.
+        val los = intent.getLongExtra(EXTRA_LOS, 0L)
+        choose(if (los > 0) passes.minByOrNull { Math.abs(it.losMillis - los) }!! else passes.first())
+        notice.text = ""
+    }
+
+    /** Worker thread only, like the orbit behind it. */
+    private class OrbitDoppler(private val orbit: SatelliteOrbit) : DopplerSource {
+        private fun shift(hz: Long, sign: Int, time: Long) = Math.round(hz * (1 + sign * orbit.rangeRateKmS(time) / 299792.458))
+        override fun rxHz(downHz: Long, utcMillis: Long) = shift(downHz, -1, utcMillis)
+        override fun txHz(upHz: Long, utcMillis: Long) = shift(upHz, 1, utcMillis)
+    }
+
+    private fun label(p: PassPredictor.Pass, format: DateFormat) =
+        getString(R.string.ferrite_sat_pass, format.format(Date(p.aosMillis)), p.maxElevationDeg, (p.losMillis - p.aosMillis) / 60_000)
 
     private fun confirmFollow() {
         if (!ferriteActive) { notice.setText(R.string.ferrite_sat_cat_profile); return }
@@ -206,7 +252,9 @@ class FerriteSatelliteActivity : FerriteScreen() {
 
     private fun showTrack(current: PassSession) {
         val state = current.state().name
-        trackState.text = getString(R.string.ferrite_sat_state, state, current.writes(), current.reason())
+        val line = getString(R.string.ferrite_sat_state, state, current.writes(), current.reason())
+        trackState.text = if (current.rxHz() <= 0) line
+            else getString(R.string.ferrite_sat_doppler, mhz(current.rxHz()), if (current.txHz() > 0) mhz(current.txHz()) else "-") + "\n" + line
     }
 
     /** Sends to the radio linked by Bluetooth or, without one, over the programming cable. */
