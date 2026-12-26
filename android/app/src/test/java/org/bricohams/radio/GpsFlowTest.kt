@@ -196,6 +196,20 @@ class GpsFlowTest {
 
     // ---- Shared search ----
 
+    @Test fun aCoarseFixDoesNotWaitForAGpsThatIsOff() {
+        grant()
+        for ((gps, wait) in listOf(true to 60_000L, false to 10_000L)) {
+            val activity = Robolectric.buildActivity(Activity::class.java).also { open += it }.setup().get()
+            locations(activity).setProviderEnabled(LocationManager.GPS_PROVIDER, gps)
+            locations(activity).setProviderEnabled(LocationManager.NETWORK_PROVIDER, true)
+            var left = -1L
+            val search = PhoneLocation(activity, { left = it.remainingMs }, { _, _ -> })
+            search.start()
+            simulate(activity, location(accuracy = 800f).apply { provider = LocationManager.NETWORK_PROVIDER })
+            search.stop()
+            assertTrue("GPS $gps: $left ms", left in wait - 2_000..wait)
+        }
+    }
     @Test fun searchKeepsTheScreenOnUntilItEnds() {
         grant()
         val activity = start(Activity::class.java).get()

@@ -38,7 +38,9 @@ internal data class FerriteHello(
 
 /** What a radio slot (A, B, C) is on. [channel] is null on the VFO; [txHz] is the transmit frequency it would use. */
 internal data class FerriteSlot(
-    val slot: Int, val active: Boolean, val channel: Int?, val rxHz: Long, val mode: Int, val txHz: Long, val split: Boolean
+    val slot: Int, val active: Boolean, val channel: Int?, val rxHz: Long, val mode: Int, val txHz: Long, val split: Boolean,
+    /** The tone sent: CTCSS in tenths of Hz, bit 15 for DCS, 0 none. */
+    val txTone: Int = 0
 )
 
 internal data class FerriteDownload<T>(val announced: Int, val records: List<T>) {
@@ -74,6 +76,7 @@ internal class FerriteSession(private val transport: FerriteTransport, private v
         val MODES = linkedMapOf("FM" to 0, "NFM" to 1, "AM" to 2, "NAM" to 7, "WFM" to 6)
         const val MASK_FREQ = 1
         const val MASK_MODE = 2
+        const val MASK_TX_TONE = 16
         const val MASK_VFO = 32
         const val MASK_ACTIVE = 64
         const val MASK_OFFSET = 128
@@ -228,19 +231,22 @@ internal class FerriteSession(private val transport: FerriteTransport, private v
     fun readSlot(slot: Int): FerriteSlot = slotRequest(FerriteProtocol.SLOT, byteArrayOf(slot.toByte()), slot)
 
     /** Tunes the slot's VFO; with [txHz] it transmits there (split), with 0 it is simplex, with null the shift is left alone. */
-    fun tuneSlot(slot: Int, rxHz: Long, mode: Int? = null, txHz: Long? = null): FerriteSlot {
+    fun tuneSlot(slot: Int, rxHz: Long, mode: Int? = null, txHz: Long? = null, txTone: Int? = null): FerriteSlot {
         require(rxHz in 100_000L..1_300_000_000L && (txHz == null || txHz in 0..1_300_000_000L)) { "frequency" }
         val split = txHz != null && txHz > 0
         val out = ByteArrayOutputStream()
         val word = ByteArray(4)
         out.write(slot)
-        out.write(MASK_VFO or MASK_ACTIVE or MASK_FREQ or (if (mode != null) MASK_MODE else 0) or (if (txHz != null) MASK_OFFSET else 0))
+        out.write(MASK_VFO or MASK_ACTIVE or MASK_FREQ or (if (mode != null) MASK_MODE else 0) or
+            (if (txTone != null) MASK_TX_TONE else 0) or (if (txHz != null) MASK_OFFSET else 0))
         FerriteProtocol.putU32(word, 0, rxHz / 10); out.write(word)
         if (mode != null) out.write(mode)
+        if (txTone != null) { out.write(txTone); out.write(txTone ushr 8) }
         if (txHz != null) { FerriteProtocol.putU32(word, 0, txHz / 10); out.write(word); out.write(if (split) 1 else 0) }
         val back = slotRequest(FerriteProtocol.SLOT, out.toByteArray(), slot)
         val wantedTx = if (split) txHz!! / 10 * 10 else rxHz / 10 * 10
         if (back.channel != null || back.rxHz != rxHz / 10 * 10 || (mode != null && back.mode != mode) ||
+            (txTone != null && back.txTone != txTone) ||
             (txHz != null && (back.split != split || back.txHz != wantedTx))) throw FerriteVerifyException("SLOT read-back differs")
         return back
     }
@@ -252,6 +258,10 @@ internal class FerriteSession(private val transport: FerriteTransport, private v
         if (back.channel != index) throw FerriteVerifyException("channel differs")
         return back
     }
+
+    /** Only the tone sent, with nothing else of the slot. */
+    fun setTxTone(slot: Int, tone: Int): FerriteSlot =
+        slotRequest(FerriteProtocol.SLOT, byteArrayOf(slot.toByte(), MASK_TX_TONE.toByte(), tone.toByte(), (tone ushr 8).toByte()), slot)
 
     /** Selects the slot and moves it to its VFO without touching the frequency. */
     fun selectVfo(slot: Int): FerriteSlot =
@@ -268,7 +278,7 @@ internal class FerriteSession(private val transport: FerriteTransport, private v
         val offset = FerriteProtocol.u32(data, 14).toInt()
         val tx = if (split) offset.toLong() else rx + offset
         val back = FerriteSlot(data[0].toInt() and 255, data[1].toInt() != 0, channel.takeIf { it != 0xffff }, rx * 10,
-            data[8].toInt() and 255, tx * 10, split)
+            data[8].toInt() and 255, tx * 10, split, FerriteProtocol.u16(data, 12))
         if (back.slot != slot) throw FerriteVerifyException("another slot answered")
         return back
     }

@@ -175,9 +175,9 @@ class FerriteSatelliteActivity : FerriteScreen() {
 
     private fun startFollowing(s: FerriteSession) {
         try {
-            val (_, _, freqs) = inputs()
+            val (tle, _, freqs) = inputs()
             stopFollowing()
-            val port = FerriteCatPort(s)
+            val port = FerriteCatPort(s, tone = FM_SATELLITES.find { it.norad == tle.norad }?.tone)
             val config = PassSession.Config()
             val tracking = PassSession(predictor!!, chosen!!, port, freqs.first, freqs.second, config)
             cat = port

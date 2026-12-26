@@ -16,7 +16,7 @@ class FerriteSessionTest {
         var authorised = pin == null
         val requests = ArrayList<List<Int>>()
         val channels = HashMap<Int, ByteArray>()
-        var channel = 3; var freq = 14_552_000L; var mode = 0; var offset = 0; var split = 0
+        var channel = 3; var freq = 14_552_000L; var mode = 0; var offset = 0; var split = 0; var tone = 0
         val flash = ByteArray(0x210000) { 0x5a }
         val satellites = java.util.TreeMap<Int, ByteArray>(); var info: ByteArray? = null; var clock = 0L; var forget = false
         var refusal: String? = null
@@ -91,12 +91,13 @@ class FerriteSessionTest {
             if (m and 32 != 0) channel = 0xffff
             if (m and 1 != 0) { freq = FerriteProtocol.u32(p, o); o += 4 }
             if (m and 2 != 0) mode = p[o++].toInt()
+            if (m and 16 != 0) { tone = FerriteProtocol.u16(p, o); o += 2 }
             if (m and 128 != 0) { offset = FerriteProtocol.u32(p, o).toInt(); split = p[o + 4].toInt(); o += 5 }
             return if (o != p.size) byteArrayOf(3) else state(p[0])
         }
         private fun state(slot: Byte) = ByteArray(20).also {
             it[1] = slot; it[2] = 1; FerriteProtocol.putU16(it, 3, channel); FerriteProtocol.putU32(it, 5, freq)
-            it[9] = mode.toByte(); FerriteProtocol.putU32(it, 15, offset.toLong() and 0xffffffffL); it[19] = split.toByte()
+            it[9] = mode.toByte(); FerriteProtocol.putU16(it, 13, tone); FerriteProtocol.putU32(it, 15, offset.toLong() and 0xffffffffL); it[19] = split.toByte()
         }
         // Bluetooth
         override fun send(wire: ByteArray) { take(wire)?.let(session::onBytes) }
@@ -145,6 +146,23 @@ class FerriteSessionTest {
         assertEquals(0, radio.offset); assertEquals(0, radio.split)
         port.release()
         assertThrows(IOException::class.java) { port.tune(145_800_000, 0) }
+    }
+
+    @Test fun satellitePortSendsTheToneAndPutsTheOldOneBack() {
+        val radio = Radio().apply { tone = 885 }
+        val session = connect(radio).also { it.negotiate() }
+        val port = FerriteCatPort(session, tone = 670)
+        assertTrue(port.acquire())
+        port.tune(436_795_000, 145_850_000)
+        assertEquals(670, radio.tone)
+        port.release()
+        assertEquals(885, radio.tone); assertEquals(43_679_500L, radio.freq)
+        FerriteCatPort(session).let { it.acquire(); it.tune(436_795_000, 145_850_000); it.release() }
+        assertEquals("unknown satellite: the tone is left alone", 885, radio.tone)
+        port.acquire(); port.tune(436_795_000, 145_850_000)
+        radio.channel = 3 // the operator went to a channel: its tone is not ours
+        port.release()
+        assertEquals(670, radio.tone)
     }
 
     @Test fun aRejectedPinIsNotReady() {

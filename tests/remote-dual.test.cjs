@@ -26,7 +26,7 @@ async function setup({ dual = true, side = true, extra = {} } = {}) {
   const agent = createRemoteAgent({ configDir: fs.mkdtempSync(path.join(os.tmpdir(), "dual-")), port: 0, rigctldPort: server.address().port, reconnectMs: 50, pollMs: 20, txEnabled: true, radio: findRadio("yaesu-ftx-1"), radioCat: findRadio("yaesu-ftx-1").cat, ...extra });
   const { port } = await agent.start();
   const call = (method, url, body) => new Promise((resolve, reject) => { const r = http.request({ host: "127.0.0.1", port, method, path: url, headers: { Authorization: `Bearer ${agent.token}`, "X-Client-Id": "a", "Content-Type": "application/json" } }, s => { let t = ""; s.on("data", c => { t += c; }); s.on("end", () => resolve({ status: s.statusCode, json: JSON.parse(t) })); }); r.on("error", reject); r.end(body && JSON.stringify(body)); });
-  return { rig, call, state: async () => (await call("GET", "/api/state")).json, end: async () => { await (agent.close || agent.stop).call(agent); for (const s of sockets) s.destroy(); await new Promise(r => server.close(r)); } };
+  return { rig, sockets, call, state: async () => (await call("GET", "/api/state")).json, end: async () => { await (agent.close || agent.stop).call(agent); for (const s of sockets) s.destroy(); await new Promise(r => server.close(r)); } };
 }
 test("dual receive: on, the SUB values, off", async () => {
   const { rig, call, state, end } = await setup();
@@ -66,6 +66,28 @@ for (const [name, raw] of [["SUB transmitter", { FT: "FT1;" }], ["ST split", { S
     await call("POST", "/api/cmd", { cmd: "split", value: false });
     assert.equal((await call("POST", "/api/cmd", { cmd: "ptt", value: true })).json.code, "tx-range-unknown");
     assert.ok(!rig.log.includes("T 1"));
+  } finally { await end(); }
+});
+test("after a reconnection there is no TX until the transmit side is read again", async () => {
+  const { rig, sockets, call, state, end } = await setup({ extra: { pollMs: 150, txRanges: [{ startHz: 14000000, endHz: 14350000 }] } });
+  try {
+    rig.raw.ST = "ST1;";
+    await waitFor(async () => (await state()).split === true);
+    // Right after a side read: the scheduled one is then three polls away.
+    const reads = () => rig.log.filter(line => line === "W ST; ;").length;
+    const before = reads();
+    await waitFor(() => reads() > before);
+    for (const s of sockets) s.destroy();
+    await waitFor(async () => (await state()).freq === null);
+    const replies = [];
+    // Ask as fast as possible while the first readings come back.
+    await waitFor(async () => { replies.push((await call("POST", "/api/cmd", { cmd: "ptt", value: true })).status); return (await state()).split === true; });
+    assert.ok(replies.every(status => status !== 200), replies.join());
+    assert.ok(!rig.log.includes("T 1"));
+    rig.raw.ST = "ST0;";
+    await waitFor(async () => (await state()).split === false);
+    assert.equal((await call("POST", "/api/cmd", { cmd: "ptt", value: true })).status, 200, "a radio in simplex transmits again");
+    await call("POST", "/api/cmd", { cmd: "ptt", value: false });
   } finally { await end(); }
 });
 test("a radio that does not answer the side reads is asked rarely and keeps its previous behaviour", async () => {

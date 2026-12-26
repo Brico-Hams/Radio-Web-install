@@ -13,6 +13,9 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 - FTX-1 en la estación remota: activar la doble escucha (MAIN y SUB a la vez) y ver si el SPLIT está puesto, a partir del código de Bitácora 26 de EA4IXR (GPL-3.0). Sin probar todavía en la radio.
 - Android: enviar SSTV con el altavoz del móvil junto al micrófono de la radio. Con Ferrite conectada por Bluetooth, la app puede manejar también el PTT.
 - Android: apuntar la parábola a QO-100 con la brújula del móvil, que indica en vivo cuánto girar y subir. Antes la pantalla solo daba los grados.
+- Android, RT-950 Pro con Ferrite: «Enviar satélites FM y actualizar TLE», por Bluetooth o con el cable. Los satélites que ya tiene la radio conservan nombre, frecuencias y tonos; los que faltan van a sitios libres.
+- Android, DM-32UV con firmware BricoHams: «Enviar satélites FM al DM-32UV» por el cable de programación. Reemplaza la lista de la radio tras confirmarlo; si el envío falla, se conserva la anterior.
+- Estación remota: botón de doble escucha en las radios cuyo controlador la admite. En la FTX-1 se ven también la frecuencia, el modo y la señal de SUB, con su volumen y su silenciador.
 
 ### Corregido
 
@@ -23,6 +26,10 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 - Preflight: si empezaba antes de que la estación leyera el modo de la radio, al terminar no lo reponía y el informe decía que sí. Ahora espera a leerlo, reintenta la reposición y avisa si no pudo saberlo.
 - Ferrite por Bluetooth: la web no llegaba a conectar porque descartaba todas las respuestas; Android perdía las órdenes tras 10 segundos de pausa y enviaba mal las de control. La web numera los canales desde 1, como la radio.
 - Android: la app no ofrecía ninguna versión posterior a la 1.1.0, porque el aviso de actualización no se firmaba al publicar. Ahora se firma solo en cada versión y la web sirve siempre el último.
+- Android, GPS: la búsqueda empieza al dar el permiso, mantiene la pantalla encendida, espera más a un GPS en frío y no se queda con una posición aproximada si puede afinar. La caza del zorro ya no se cierra al denegar la ubicación precisa.
+- Android, Ferrite: seguir un pase ya no se corta al pulsar PTT ni al apagarse la pantalla, y pone el tono de subida del satélite. Al terminar devuelve el que tenía la radio.
+- Estación remota, FTX-1: si en la radio se elige split o transmitir por SUB, la estación lo detecta y no transmite cuando hay rangos de emisión o bandas por operador configurados.
+- Estación remota, FTX-1: la telegrafía remota usa la velocidad indicada en la consola. Antes podía cortar el final del mensaje.
 
 ## [0.13.0] - 2026-12-25 (Android 1.8.1)
 

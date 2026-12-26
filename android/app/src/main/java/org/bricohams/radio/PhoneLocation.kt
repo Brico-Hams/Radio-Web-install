@@ -202,8 +202,8 @@ class PhoneLocation(
         if (!hasPermission(context)) { onResult(null, false); return }
         active = true
         visible = null; used = null
-        collector = FixCollector(System.currentTimeMillis(), precise(context))
         val enabled = providers(manager).filter { manager.isProviderEnabled(it) }
+        collector = FixCollector(System.currentTimeMillis(), precise(context) && LocationManager.GPS_PROVIDER in enabled)
         networkEnabled = LocationManager.NETWORK_PROVIDER in enabled
         for (provider in providers(manager)) {
             try { manager.getLastKnownLocation(provider)?.let { collector.addLastKnown(toFix(it)) } } catch (_: RuntimeException) { }

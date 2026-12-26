@@ -683,6 +683,8 @@ function createRemoteAgent(options = {}) {
   let txAway = false;
   // Unanswered `cat.side` reads in a row; each one holds the rigctld queue, so after SIDE_MISSES_MAX they are only tried every SIDE_RETRY_POLLS.
   let sideMisses = 0;
+  // Not read yet since the start, a reconnection or a dual receive change: no known transmit frequency until then.
+  let sideUnread = Boolean(cat?.side);
   let caps = emptyCaps();
   let capsDone = false;
   let capsAttempts = 0;
@@ -1258,7 +1260,7 @@ function createRemoteAgent(options = {}) {
 
   // Frequency a new key-up would use; null when unknown.
   // shortcut: in split the other VFO transmits and is not read, so it counts as unknown; read it (rigctld "i"/"x") to allow split here
-  const txFreq = () => (rig.split || txAway || changesSent !== changesRead ? null : rig.freq);
+  const txFreq = () => (rig.split || txAway || sideUnread || changesSent !== changesRead ? null : rig.freq);
 
   // The v2 transmit gate. Only `null` allows TX: another value, or an error, refuses it. Stops never ask.
   function gateRefusal() {
@@ -1441,6 +1443,7 @@ function createRemoteAgent(options = {}) {
     sub = null;
     txAway = false;
     sideMisses = 0;
+    sideUnread = Boolean(cat?.side);
     Object.assign(rig, {
       freq: null, mode: null, passband: null, vfo: null, split: false, smeter: null,
       levels: emptyReadings(LEVELS), funcs: emptyReadings(FUNCS)
@@ -1532,12 +1535,14 @@ function createRemoteAgent(options = {}) {
       const match = /^[A-Z]{2}([01]);?$/.exec(await readCat(cat.side[key]) || "");
       if (!match) {
         sideMisses += 1;
+        if (sideMisses >= SIDE_MISSES_MAX) sideUnread = false;
         if (sideMisses === SIDE_MISSES_MAX) log("La radio no dice con que VFO transmite: el split puesto en la radio no se detecta.");
         return;
       }
       digits[key] = match[1];
     }
     sideMisses = 0;
+    sideUnread = false;
     txAway = digits.split === "1" || digits.rx !== digits.tx;
   }
 
@@ -1890,7 +1895,7 @@ function createRemoteAgent(options = {}) {
           rig.split = split.split;
         } catch (error) { if (typeof error.code !== "number") throw error; }
       }
-      if (cat?.side && (sideMisses < SIDE_MISSES_MAX ? pollCount % 4 === 1 : pollCount % SIDE_RETRY_POLLS === 1) && !controlsBusy() && !tune) await readTxSide();
+      if (cat?.side && (sideUnread || sideMisses < SIDE_MISSES_MAX && pollCount % 4 === 1 || pollCount % SIDE_RETRY_POLLS === 1) && !controlsBusy() && !tune) await readTxSide();
       if (pollCount % 4 === 2 && !controlsBusy()) await pollControls();
       if (cat?.sub && !rig.funcs.dual) sub = null;
       else if (cat?.sub && pollCount % 4 === 3 && !controlsBusy() && !tune) await readSub();
@@ -2286,6 +2291,7 @@ function createRemoteAgent(options = {}) {
             // The change may move the receive or transmit side: no key-up until the frequency is read again.
             changesSent += 1;
             pollCount = 0;
+            sideUnread = Boolean(cat?.side);
             await client.setFunc("DUAL_WATCH", command.on);
             rig.funcs.dual = await client.getFunc("DUAL_WATCH");
             if (cat?.side) await readTxSide();
