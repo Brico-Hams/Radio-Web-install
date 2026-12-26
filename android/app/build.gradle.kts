@@ -119,7 +119,7 @@ dependencies {
     implementation("org.mozilla:rhino:1.7.15")
     implementation("com.google.zxing:core:3.5.3")
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("org.robolectric:robolectric:4.18.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }
