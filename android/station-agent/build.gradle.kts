@@ -36,5 +36,5 @@ dependencies {
     implementation("org.java-websocket:Java-WebSocket:1.6.0")
     runtimeOnly("org.slf4j:slf4j-nop:2.0.6")
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("org.robolectric:robolectric:4.18.1")
 }
