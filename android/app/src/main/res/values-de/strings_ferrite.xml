@@ -125,14 +125,24 @@
     <string name="ferrite_aprs_send">Senden</string>
     <string name="ferrite_aprs_refresh">Nachrichten lesen</string>
     <string name="ferrite_aprs_empty">Keine Nachrichten.</string>
-    <string name="ferrite_aprs_in">← %1$s [%2$d] %3$s</string>
-    <string name="ferrite_aprs_out">→ %1$s [%2$d] %3$s</string>
+    <string name="ferrite_aprs_in">← %1$s [%2$s] %3$s</string>
+    <string name="ferrite_aprs_out">→ %1$s [%2$s] %3$s</string>
     <string name="ferrite_aprs_need_callsign">Lege vor dem Senden dein Rufzeichen im Profil fest.</string>
     <string name="ferrite_aprs_cooldown">Warte %1$d s, bevor du eine weitere Nachricht sendest.</string>
     <string name="ferrite_aprs_confirm_title">Über Funk senden</string>
     <string name="ferrite_aprs_confirm">Das Funkgerät soll diese Nachricht an %1$s senden:\n\n%2$s</string>
     <string name="ferrite_aprs_queued">Das Funkgerät hat die Nachricht angenommen.</string>
-    <string name="ferrite_aprs_refused">Das Funkgerät hat die Nachricht abgelehnt.</string>
+    <string name="ferrite_aprs_waiting">Das Funkgerät hat die Nachricht gespeichert, aber sein APRS-Modus ist aus. Es sendet sie, sobald du ihn unter MENU 0 5 3 einschaltest.</string>
+    <string-array name="ferrite_aprs_states">
+        <item>ungelesen</item>
+        <item>gelesen</item>
+        <item>ausstehend</item>
+        <item>bestätigt</item>
+        <item>neuer Versuch</item>
+        <item>keine Antwort</item>
+        <item>abgelehnt</item>
+        <item>abgebrochen</item>
+    </string-array>
     <string name="ferrite_section_more">Weitere Ferrite-Werkzeuge</string>
     <string name="ferrite_help_more">Satelliten, App-Pakete und Fox Hunt.</string>
     <string name="ferrite_open_satellite">Satelliten und Doppler</string>

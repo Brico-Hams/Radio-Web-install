@@ -8,7 +8,7 @@
   const MAX_TEXT = 67;
   const ADDRESSEE = /^[A-Z0-9-]{1,9}$/;
   const STATE = Object.freeze({ QUEUED: "queued", SENT: "sent", ACKED: "acked", REJECTED: "rejected", FAILED: "failed", RECEIVED: "received" });
-  const RADIO_STATE = Object.freeze({ 0: "unread", 1: "read", 2: "pending", 3: "confirmed", 4: "retrying", 5: "failed", 6: "rejected" });
+  const RADIO_STATE = Object.freeze({ 0: "unread", 1: "read", 2: "pending", 3: "confirmed", 4: "retrying", 5: "failed", 6: "rejected", 7: "cancelled" });
 
   class AprsError extends Error { constructor(code, msg) { super(msg); this.code = code; } }
   function normalizeAddressee(value) {
@@ -89,7 +89,11 @@
     async pump(transport) {
       for (const item of this.due()) {
         item.tries++;
-        try { await transport.send(buildSendPayload(item.peer, item.text)); item.state = STATE.SENT; item.lastError = ""; }
+        try {
+          const answer = await transport.send(buildSendPayload(item.peer, item.text));
+          item.state = STATE.SENT;
+          item.lastError = answer && answer[0] === 0 ? "guardado en la radio hasta que actives su modo APRS (MENU 0 5 3)" : ""; // 0: it waits for APRS mode
+        }
         catch (e) {
           item.lastError = e.message || String(e);
           if (item.tries >= this.maxTries) item.state = STATE.FAILED;
@@ -108,9 +112,11 @@
       const item = this.items.find(i => i.dir === "out" && i.peer === peer && i.text === text && (i.state === STATE.SENT || i.state === STATE.QUEUED));
       if (!item) return false;
       const name = RADIO_STATE[radioState];
-      if (name === "confirmed") item.state = STATE.ACKED;
+      if (name === "confirmed") { item.state = STATE.ACKED; item.lastError = ""; }
       else if (name === "failed") { item.state = STATE.FAILED; item.lastError = "El radio agoto los reintentos."; }
       else if (name === "rejected") { item.state = STATE.REJECTED; item.lastError = "El destinatario rechazo el mensaje."; }
+      else if (name === "cancelled") { item.state = STATE.FAILED; item.lastError = "Cancelado en la radio."; }
+      else if (name === "retrying") item.lastError = ""; // on the air: it no longer waits for APRS mode
       return true;
     }
     conversation(peer) { const p = String(peer).toUpperCase(); return this.items.filter(i => i.peer === p); }

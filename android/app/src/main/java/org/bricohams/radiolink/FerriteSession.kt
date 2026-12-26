@@ -384,7 +384,7 @@ internal class FerriteSession(private val transport: FerriteTransport, private v
         return parseMessages(data)
     }
 
-    /** Queues one APRS message in the radio. The firmware owns PTT; this only hands the text over. */
+    /** Queues one APRS message in the radio, or throws. True: APRS mode is on and it goes now; false: it waits there for APRS mode. */
     fun sendMessage(to: String, text: String): Boolean {
         requireReady()
         val payload = try { FerriteProtocol.msgSendPayload(to, text) } catch (e: IllegalArgumentException) {

@@ -441,7 +441,8 @@ class FerriteLinkActivity : FerriteScreen() {
             if (list.isEmpty()) notice.setText(R.string.ferrite_aprs_empty)
             list.forEach { m ->
                 messageList.addView(TextView(this).apply {
-                    text = getString(if (m.incoming) R.string.ferrite_aprs_in else R.string.ferrite_aprs_out, m.who, m.state, m.text)
+                    text = getString(if (m.incoming) R.string.ferrite_aprs_in else R.string.ferrite_aprs_out, m.who,
+                        resources.getStringArray(R.array.ferrite_aprs_states).getOrElse(m.state) { m.state.toString() }, m.text)
                     setTextColor(colors.text)
                 })
             }
@@ -461,9 +462,9 @@ class FerriteLinkActivity : FerriteScreen() {
             .setPositiveButton(R.string.ferrite_aprs_send) { _, _ ->
                 lastSendAt = System.currentTimeMillis()
                 work {
-                    val queued = ready().sendMessage(to, text)
-                    runOnUiThread { if (queued) input.setText(""); notice.setText(if (queued) R.string.ferrite_aprs_queued else R.string.ferrite_aprs_refused) }
-                    if (queued) readMessages()
+                    val goesNow = ready().sendMessage(to, text)
+                    runOnUiThread { input.setText(""); notice.setText(if (goesNow) R.string.ferrite_aprs_queued else R.string.ferrite_aprs_waiting) }
+                    readMessages()
                 }
             }.show()
     }

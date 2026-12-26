@@ -125,14 +125,24 @@
     <string name="ferrite_aprs_send">Envoyer</string>
     <string name="ferrite_aprs_refresh">Lire les messages</string>
     <string name="ferrite_aprs_empty">Aucun message.</string>
-    <string name="ferrite_aprs_in">← %1$s [%2$d] %3$s</string>
-    <string name="ferrite_aprs_out">→ %1$s [%2$d] %3$s</string>
+    <string name="ferrite_aprs_in">← %1$s [%2$s] %3$s</string>
+    <string name="ferrite_aprs_out">→ %1$s [%2$s] %3$s</string>
     <string name="ferrite_aprs_need_callsign">Indiquez votre indicatif dans le profil avant d’envoyer.</string>
     <string name="ferrite_aprs_cooldown">Attendez %1$d s avant d’envoyer un autre message.</string>
     <string name="ferrite_aprs_confirm_title">Envoyer par radio</string>
     <string name="ferrite_aprs_confirm">La radio devra émettre ce message vers %1$s :\n\n%2$s</string>
     <string name="ferrite_aprs_queued">La radio a accepté le message.</string>
-    <string name="ferrite_aprs_refused">La radio a refusé le message.</string>
+    <string name="ferrite_aprs_waiting">La radio a enregistré le message, mais son mode APRS est désactivé. Elle l’enverra quand vous l’activerez dans MENU 0 5 3.</string>
+    <string-array name="ferrite_aprs_states">
+        <item>non lu</item>
+        <item>lu</item>
+        <item>en attente</item>
+        <item>confirmé</item>
+        <item>nouvel essai</item>
+        <item>sans réponse</item>
+        <item>refusé</item>
+        <item>annulé</item>
+    </string-array>
     <string name="ferrite_section_more">Autres outils Ferrite</string>
     <string name="ferrite_help_more">Satellites, paquets d’application et Fox Hunt.</string>
     <string name="ferrite_open_satellite">Satellites et Doppler</string>

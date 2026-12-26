@@ -76,3 +76,22 @@ test("MSGS tray records parse and truncated data is refused", () => {
   assert.deepEqual(A.parseTray(rec), [{ incoming: false, state: "confirmed", tries: 1, ageS: 5, who: "EA4XYZ", text: "hi" }]);
   assert.throws(() => A.parseTray(rec.subarray(0, rec.length - 1)), /truncada/);
 });
+
+test("a message the radio keeps for APRS mode says so until it is confirmed", async () => {
+  const book = new A.ChatBook();
+  const item = book.queue("EA5XXX", "73");
+  await book.pump({ send: async () => Uint8Array.of(0) });
+  assert.equal(item.state, "sent");
+  assert.match(item.lastError, /modo APRS/);
+  book.applyRadioState("EA5XXX", "73", 2);
+  assert.match(item.lastError, /modo APRS/);
+  book.applyRadioState("EA5XXX", "73", 4);
+  assert.equal(item.lastError, "");
+  book.applyRadioState("EA5XXX", "73", 3);
+  assert.deepEqual([item.state, item.lastError], ["acked", ""]);
+  const now = book.queue("EA5XXX", "ok");
+  await book.pump({ send: async () => Uint8Array.of(1) });
+  assert.equal(now.lastError, "");
+  book.applyRadioState("EA5XXX", "ok", 7);
+  assert.deepEqual([now.state, now.lastError], ["failed", "Cancelado en la radio."]);
+});
