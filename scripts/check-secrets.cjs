@@ -7,6 +7,8 @@ const ROOT = path.join(__dirname, "..");
 const ALLOWLIST_FILE = path.join(__dirname, "secrets-allowlist.json");
 const SKIP_DIRS = new Set([".git", "node_modules", "third_party", "graphify-out", "dist", "build", "coverage", "tmp", ".playwright-mcp", "firmware-builds"]);
 const BINARY_EXT = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".bmp", ".pdf", ".zip", ".gz", ".tgz", ".7z", ".bin", ".hex", ".exe", ".dll", ".so", ".woff", ".woff2", ".ttf", ".otf", ".mp3", ".wav", ".ogg", ".mp4", ".webm", ".apk", ".aab", ".jar", ".jks", ".keystore", ".g77", ".fpkg", ".wasm", ".sqlite", ".db"]);
+// Containers of private keys are refused by name: their content is binary.
+const KEY_FILE = /\.(?:pfx|p12|jks|keystore)$/i;
 const MIN_REGISTERED_LENGTH = 4;
 const INLINE_ALLOW = /secrets-scan:\s*allow\s+\S/;
 
@@ -14,6 +16,9 @@ const RULES = [
   { kind: "pem-private-key", re: /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/ },
   { kind: "pair-link", re: /radicodex-remote:\/\/pair[^\s"'`<>]*#\S/ },
   { kind: "bearer-token", re: /\bBearer\s+[A-Za-z0-9._~+/=-]{21,}/ },
+  { kind: "github-token", re: /\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,})/ },
+  { kind: "google-client-secret", re: /\bGOCSPX-[A-Za-z0-9_-]{20,}/ },
+  { kind: "repeaterbook-token", re: /\brbuapp_[A-Za-z0-9]{16,}/ },
   { kind: "remer-marker", re: /\bREMER[-_ ]?DATA\b/i }
 ];
 
@@ -68,6 +73,7 @@ function scanPaths(paths, { root = ROOT, secrets = [], allowlist } = {}) {
   const out = [];
   for (const start of paths) {
     for (const file of walk(path.resolve(start))) {
+      if (KEY_FILE.test(file)) { out.push({ name: path.relative(root, file).split(path.sep).join("/"), line: 0, kind: "key-file" }); continue; }
       if (BINARY_EXT.has(path.extname(file).toLowerCase())) continue;
       const buf = fs.readFileSync(file);
       if (buf.includes(0)) continue;

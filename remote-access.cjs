@@ -376,7 +376,7 @@ function createAccessStore({
       if (!Object.hasOwn(station.radioTx ?? {}, radioId)) continue;
       const wasEnabled = station.radioTx[radioId].enabled;
       delete station.radioTx[radioId];
-      if (wasEnabled) next.audit.push({ event: "tx-disabled", at: now(), stationId: station.id });
+      if (wasEnabled) next.audit.push({ event: "tx-disabled", at: now(), stationId: station.id, radioId });
     }
     if (station.radioTx && Object.keys(station.radioTx).length === 0) delete station.radioTx;
   }
@@ -544,7 +544,7 @@ function createAccessStore({
         check(isResourceKey(radioId) && station.radios.includes(radioId));
         if (normalized.enabled) check(normalized.confirmations.interlock !== null || !isGrouped(station, radioId));
         station.radioTx = { ...(station.radioTx ?? {}), [radioId]: normalized };
-        next.audit.push({ event: "radio-tx", at: now(), stationId: station.id });
+        next.audit.push({ event: "radio-tx", at: now(), stationId: station.id, radioId });
         return [];
       });
     },

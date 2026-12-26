@@ -13,6 +13,8 @@ const AGENT_FILE = "remote-agent.json";
 const STATION_FILE = "remote-station.json";
 const GUESTS_FILE = "remote-guests.json";
 const ADMIN_FILE = "remote-admin.json";
+// The other administrators and their sign-in providers: a new PIN must not bring them back.
+const IDENTITY_FILES = ["remote-identities.sqlite", "remote-identities.sqlite-wal", "remote-identities.sqlite-shm", "remote-federation.json"];
 const LOCK_FILE = "remote-agent.lock";
 const LEGACY_LOCK_FILE = "remote-agent-legacy.lock";
 const RESTORE_MARKER = "remote-access.restore";
@@ -448,7 +450,7 @@ function leaveV2({ dir, file, password, now, randomBytes = crypto.randomBytes, a
     stationBytes = jsonBytes(withoutSecrets(STATION_FILE, station));
   }
   const moved = [];
-  for (const name of [ACCESS_FILE, remoteTls.STABLE_FILE_NAME, ADMIN_FILE, GUESTS_FILE, AGENT_FILE, ...(stationBytes ? [STATION_FILE] : [])]) {
+  for (const name of [ACCESS_FILE, remoteTls.STABLE_FILE_NAME, ADMIN_FILE, ...IDENTITY_FILES, GUESTS_FILE, AGENT_FILE, ...(stationBytes ? [STATION_FILE] : [])]) {
     if (exists(dir, name)) moved.push(disable(dir, name, now));
   }
   writeNew(path.join(dir, AGENT_FILE), jsonBytes(legacy));

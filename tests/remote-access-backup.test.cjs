@@ -235,6 +235,8 @@ test("leaving v2 checks the backup first, keeps the v2 files aside, makes a new 
   const v2 = backup.createBackup({ dir, password: PASSWORD });
   // A guests file of the old mode, wherever it came from, must not come back to life.
   fs.writeFileSync(path.join(dir, "remote-guests.json"), JSON.stringify({ guests: [{ token: "guest-secret-token" }] }));
+  fs.writeFileSync(path.join(dir, "remote-identities.sqlite"), "accounts");
+  fs.writeFileSync(path.join(dir, "remote-federation.json"), "{}");
   const before = snapshotDir(dir);
   assert.throws(() => backup.leaveV2({ dir, file: backupFile, password: "another password" }), { code: "BACKUP_INVALID" });
   assert.throws(() => backup.leaveV2({ dir, file: save(t, v2), password: PASSWORD }), { code: "BACKUP_KIND" });
@@ -249,6 +251,7 @@ test("leaving v2 checks the backup first, keeps the v2 files aside, makes a new 
   assert.equal(config.relay, undefined);
   assert.ok(!fs.existsSync(path.join(dir, "remote-access.json")));
   assert.ok(!fs.existsSync(path.join(dir, "remote-guests.json")), "guests do not come back");
+  for (const name of ["remote-identities.sqlite", "remote-federation.json"]) assert.ok(!fs.existsSync(path.join(dir, name)), "a new PIN does not bring the old administrators back");
   assert.ok(disabled.length >= 3 && disabled.every(file => file.endsWith(".disabled") && fs.existsSync(file)));
   for (const name of Object.keys(before)) {
     if (name.endsWith(backup.EXTENSION)) assert.ok(fs.existsSync(path.join(dir, name)), "backups are never removed");

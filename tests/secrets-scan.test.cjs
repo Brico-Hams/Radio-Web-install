@@ -34,6 +34,16 @@ test("Bearer tokens longer than 20 characters are detected", () => {
   assert.deepEqual(scanText("Authorization: Bearer " + "A".repeat(20), { name: "n" }), []);
 });
 
+test("tokens of the services this project uses and key containers are detected", t => {
+  for (const [value, kind] of [["ghp_" + "a1".repeat(18), "github-token"], ["GOCSPX-" + "a".repeat(28), "google-client-secret"], ["rbuapp_" + "a1".repeat(12), "repeaterbook-token"]]) {
+    assert.deepEqual(kinds(scanText(`x = "${value}"`, { name: "n" })), [kind]);
+  }
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "keys-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(dir, "cert.pfx"), Buffer.from([0, 1, 2]));
+  assert.deepEqual(scanPaths([dir], { root: dir }), [{ name: "cert.pfx", line: 0, kind: "key-file" }]);
+});
+
 test("registered secret values are detected and never echoed", () => {
   const secret = "s3cr3t-value-for-test";
   const r = scanText("log line " + secret, { name: "n", secrets: [secret, "ab"] });

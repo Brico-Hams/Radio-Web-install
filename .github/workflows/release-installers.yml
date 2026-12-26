@@ -72,7 +72,9 @@ jobs:
             esac
           done
           for package in *.deb; do dpkg-deb --info "$package" >/dev/null; done
+      # Never on a pull request: its branch could change the signing script and read the key.
       - name: Sign the release for OTA updates
+        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
         env:
           RADICODEX_OTA_PRIVATE_KEY: ${{ secrets.RADICODEX_OTA_PRIVATE_KEY }}
         run: |

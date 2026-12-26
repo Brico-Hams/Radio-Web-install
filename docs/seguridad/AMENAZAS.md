@@ -172,3 +172,13 @@ Límites conocidos: DPAPI solo se prueba en el trabajo de CI `client-keys-window
 - Revisión del 2026-12-24: cerrados H7, H8, T7-5, T7-6, T8-1, T8-2 y B1.
 - Canal de tiempo medido el 2026-12-24 en `openSession` (400 intentos por caso): 0,640 ms de mediana para un cliente real con firma falsa y 0,646 ms para uno inexistente. No distingue los dos casos.
 - Todas las pruebas citadas se leyeron, no se ejecutaron en esta revisión.
+
+## 14. Entradas nuevas de la 0.13.1 (2026-12-26)
+
+- **Cluster DX.** Conexión TCP saliente sin cifrar al servidor que elige el titular. Solo se envía el indicativo, y después de que salude el servidor. No se admite este mismo equipo, ni por nombre ni por dirección. Líneas de 512 caracteres y 200 avisos como máximo; se muestran como texto. Un servidor falso puede enseñar avisos falsos, pero no manejar la radio. Pruebas: `tests/remote-dx-service.test.cjs`, `tests/remote-dxcluster.test.cjs`.
+- **SPLIT, SAT y VFO B.** Los límites se aplican a la frecuencia de emisión; si no se conoce, no se transmite. Prueba: `tests/remote-split.test.cjs`.
+- **Mapa y mensajes digitales.** Solo escriben en la pantalla. No hay respuesta ni repetición automática. Pruebas: `tests/remote-ftx-qso.test.cjs`, `tests/remote-ftx.test.cjs`.
+- **Mapa del rotor.** Tocar el mapa solo rellena el rumbo. El rotor se mueve con su botón y sus permisos.
+- **Canales y memorias.** Se quedan en el navegador, por radio. En un navegador compartido los ven todos sus usuarios.
+
+Estado de los controles y riesgos pendientes: [Controles técnicos de ISO/IEC 27001](../CONTROLES-ISO27001.md).
