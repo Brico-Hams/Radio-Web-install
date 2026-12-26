@@ -107,12 +107,13 @@ class GeoPointingActivity : LocalizedActivity() {
         refresh()
     }
 
-    override fun onPause() { foreground = false; syncAim(null); phoneLocation?.stop(); clearGpsStatus(); super.onPause() }
+    override fun onResume() { super.onResume(); foreground = true; refresh() }
 
-    override fun onResume() { super.onResume(); foreground = true; refresh(); clearGpsStatus() }
-
-    private fun clearGpsStatus() {
-        if (::gpsStatus.isInitialized) { gpsStatus.text = ""; gpsStatus.visibility = View.GONE }
+    override fun onPause() {
+        foreground = false
+        syncAim(null)
+        if (phoneLocation?.running == true) { phoneLocation?.stop(); gpsStatus.text = ""; gpsStatus.visibility = View.GONE }
+        super.onPause()
     }
     override fun onDestroy() { phoneLocation?.stop(); super.onDestroy() }
 

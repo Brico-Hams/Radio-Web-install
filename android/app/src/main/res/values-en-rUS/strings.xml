@@ -141,15 +141,15 @@
     <string name="main_database_error">Could not save or read the local database: %1$s</string>
     <string name="main_invalid_state">Invalid operation state.</string>
     <string name="main_permission_denied">Permission denied: %1$s</string>
-    <string name="gps_timeout">No recent position after 30 s. Check for open sky and GPS; no location has been made up.</string>
+    <string name="gps_timeout">No recent position after 180 s. Check for open sky and GPS; no location has been made up.</string>
     <string name="gps_fix">Position obtained; accuracy %1$d m. Valid for 30 s. Save an observation now.</string>
     <string name="gps_disabled">GPS disabled. Observations can be saved without coordinates.</string>
     <string name="gps_not_authorized">Precise GPS not authorized. You can save without coordinates.</string>
     <string name="gps_enable_required">Enable GPS before requesting a position.</string>
-    <string name="gps_waiting">Waiting for a recent GPS position (30 s maximum)...</string>
+    <string name="gps_waiting">Waiting for a recent GPS position (180 s maximum)...</string>
     <string name="gps_return_to_ardf">Go back to ARDF and request a position when you are ready.</string>
     <string name="location_title">Position for ARDF</string>
-    <string name="location_message">A phone position is requested for up to 30 s. It is only saved when you record an observation and is included in the exported JSON. There is no background tracking.</string>
+    <string name="location_message">A phone position is requested for up to 180 s. It is only saved when you record an observation and is included in the exported JSON. There is no background tracking.</string>
     <string name="home_offline">Available offline: local logbook with search, ADIF import with preview, ADIF/JSON export, ARDF sessions and one-off GPS observations, text Morse and experimental PCM WAV.</string>
     <string name="home_features">Experimental CAT RX over USB OTG, CDC and recognized USB-serial adapters. Offline SGP4 satellites with imported TLEs, manual observer, passes and Doppler RX tracking. SSTV Robot36 from WAV with PNG. Morse/Robot36 microphone capture of up to 60 s with later decoding. Beta Quansheng F4HWN v6 channel editor (frequency, sub-tones and power) with full backup and read-back. Pending: signed LoTW upload.</string>
     <string name="home_ardf_note">ARDF observations are manual. The position is the phone\'s, not a beacon\'s. No track is recorded and there is no background location.</string>
@@ -215,7 +215,7 @@
     <string name="ardf_fox_label">Beacon (1-10)</string>
     <string name="ardf_notes_label">Observation notes</string>
     <string name="ardf_coordinate_note">The coordinate is only saved when you press Save. Without a recent position it is explicitly saved without GPS. No coordinate represents the beacon location.</string>
-    <string name="ardf_gps_once">Get GPS position once (30 s)</string>
+    <string name="ardf_gps_once">Get GPS position once (180 s)</string>
     <string name="ardf_save">Save manual observation</string>
     <string name="ardf_fox_invalid">Enter a beacon between 1 and 10.</string>
     <string name="ardf_saved_without">Observation saved WITHOUT coordinates.</string>
@@ -619,7 +619,7 @@
     <string name="satellite_gps_none">No recent position. Open a GPS app or enter coordinates.</string>
     <string name="satellite_gps_fix">Position from %1$d min ago, accuracy %2$.0f m. Review and save.</string>
     <string name="satellite_gps_retry">Permission granted. Tap Get phone position again.</string>
-    <string name="satellite_gps_denied">No location permission: enter coordinates manually.</string>
+    <string name="satellite_gps_denied">No location permission: enter coordinates manually or allow it in Settings &gt; Apps &gt; this app &gt; Permissions.</string>
     <string name="satellite_data">Satellite data</string>
     <string name="satellite_data_state">%1$d satellites and %2$d RX frequencies; updated %3$s UTC.</string>
     <string name="satellite_download">Update TLE and frequencies</string>

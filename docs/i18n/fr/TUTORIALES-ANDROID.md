@@ -100,7 +100,7 @@ Seul l'ADIF ASCII jusqu'à 16 MiB et 50000 contacts est accepté. Faites d'abord
 
 1. Dans l'onglet « ARDF », saisissez « Nom de la nouvelle session » et appuyez sur « Créer une session ARDF » (ou sélectionnez une session).
 2. Indiquez « Balise (1-10) » et « Notes d'observation ».
-3. Appuyez sur « Obtenir une position GPS une fois (30 s) » et acceptez la boîte « Position pour l'ARDF ». Attendez la position.
+3. Appuyez sur « Obtenir une position GPS une fois (180 s) » et acceptez la boîte « Position pour l'ARDF ». Attendez la position.
 4. Appuyez sur « Enregistrer une observation manuelle ».
 5. Appuyez sur « Statistiques et observations de la session » pour vérifier et sur « Exporter sessions et contacts en JSON » pour sauvegarder.
 
@@ -108,7 +108,7 @@ Seul l'ADIF ASCII jusqu'à 16 MiB et 50000 contacts est accepté. Faites d'abord
 
 **Erreurs courantes :**
 
-- « Pas de position récente après 30 s » : cherchez un ciel dégagé ou activez le GPS.
+- « Pas de position récente après 180 s » : cherchez un ciel dégagé ou activez le GPS.
 - GPS désactivé ou sans autorisation : l'observation est enregistrée sans coordonnées.
 
 ### 3. CAT RX USB (F4HWN, expérimental)

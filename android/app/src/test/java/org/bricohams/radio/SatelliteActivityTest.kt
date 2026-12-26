@@ -52,7 +52,7 @@ class SatelliteActivityTest {
             shadowOf(Looper.getMainLooper()).idle()
         }
     }
-    private fun freshTle(daysAgo: Long = 0): Tle {
+    internal fun freshTle(daysAgo: Long = 0): Tle {
         val today = LocalDate.now(ZoneOffset.UTC).minusDays(daysAgo)
         val epoch = "%02d%03d.00000000".format(java.util.Locale.ROOT, today.year % 100, today.dayOfYear)
         val base = SatellitesTest.tle.line1.substring(0, 18) + epoch + SatellitesTest.tle.line1.substring(32, 68)

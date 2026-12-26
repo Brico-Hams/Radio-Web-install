@@ -302,6 +302,7 @@ class SatelliteActivity : LocalizedActivity() {
         scroll.addView(body)
     }
     private fun show(target: Page) {
+        if (target != Page.SETTINGS) cancelGps()
         if (target == Page.PASSES && dirty) recompute()
         page = target
         when (target) {
@@ -933,9 +934,10 @@ class SatelliteActivity : LocalizedActivity() {
             field("minimum", R.id.satellite_minimum, R.string.satellite_minimum, "10")
             field("dx-locator", View.generateViewId(), R.string.satellite_dx_locator, "", numeric = false)
             val dxInput = fields.remove("dx-locator")!!.apply { contentDescription = getString(R.string.satellite_dx_locator_description) }
+            gpsFields = fields
             addView(Brand.button(this@SatelliteActivity, getString(R.string.satellite_use_gps)) { useGps(fields) })
             gpsCancel = Brand.button(this@SatelliteActivity, getString(R.string.satellite_gps_cancel)) { phoneLocation?.finishNow() }
-                .apply { visibility = View.GONE }
+                .apply { visibility = if (phoneLocation?.running == true) View.VISIBLE else View.GONE }
             addView(gpsCancel)
             gpsSettings = Brand.button(this@SatelliteActivity, getString(R.string.satellite_gps_open_settings)) {
                 runCatching { startActivity(Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
@@ -1078,7 +1080,7 @@ class SatelliteActivity : LocalizedActivity() {
                 runOnUiThread {
                     if (isDestroyed) return@runOnUiThread
                     loadCatalog()
-                    if (page != Page.DETAIL) show(page)
+                    if (page != Page.DETAIL && page != Page.SETTINGS) show(page) // Settings holds unsaved coordinates.
                     status.text = getString(R.string.satellite_downloaded, catalog.size, transmitters.values.sumOf { it.size },
                         listOf(sourceText, result.warning).filter { it.isNotBlank() }.joinToString(" "))
                 }
@@ -1096,6 +1098,7 @@ class SatelliteActivity : LocalizedActivity() {
 
     /** Requests FINE+COARSE together (Android 12+ lets the user pick approximate only, which is enough for passes). */
     private fun useGps(fields: Map<String, EditText>) {
+        phoneLocation?.takeIf { it.running }?.let { it.finishNow(); return }
         gpsFields = fields
         if (!PhoneLocation.hasPermission(this)) {
             status.setText(R.string.satellite_gps_asking)
@@ -1114,6 +1117,11 @@ class SatelliteActivity : LocalizedActivity() {
         }
         phoneLocation = search
         search.start()
+    }
+
+    private fun cancelGps() {
+        if (phoneLocation?.running == true) { phoneLocation?.stop(); status.text = "" }
+        gpsCancel?.visibility = View.GONE
     }
 
     private fun showProgress(progress: SearchProgress) {
@@ -1418,8 +1426,7 @@ class SatelliteActivity : LocalizedActivity() {
         handler.post(ticker)
     }
     override fun onPause() {
-        phoneLocation?.stop()
-        gpsCancel?.visibility = View.GONE
+        cancelGps()
         updating = false
         handler.removeCallbacks(ticker)
         syncSensor()
@@ -1472,7 +1479,7 @@ class SatelliteActivity : LocalizedActivity() {
                 runOnUiThread {
                     if (isDestroyed) return@runOnUiThread
                     loadCatalog()
-                    if (page != Page.DETAIL) show(page)
+                    if (page != Page.DETAIL && page != Page.SETTINGS) show(page) // Settings holds unsaved coordinates.
                     status.text = getString(R.string.satellite_imported, catalog.size)
                 }
             } catch (error: IllegalArgumentException) { report(error) }

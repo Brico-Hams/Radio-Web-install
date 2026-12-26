@@ -95,7 +95,7 @@
 <li>Create a session or select an existing one.</li>
 <li>Enter beacon 1-10 and notes.</li>
 <li>Optionally, tap Get position and accept the privacy notice and Android precise location permission. You can continue without GPS if permission is denied.</li>
-<li>With GPS enabled, wait for a recent fix; the request runs for up to 30 seconds. A historical provider position is not used.</li>
+<li>With GPS enabled, wait for a recent fix; the request runs for up to 180 seconds. A historical provider position is not used.</li>
 <li>Save the observation. A fix is accepted only if it is no more than 30 seconds old, using a monotonic clock; its accuracy and GPS UTC are stored separately from the observation&#39;s recording time.</li>
 </ol>
 <p>Saving without a recent fix explicitly creates an observation WITHOUT coordinates and reports that fact. It does not fabricate a position. Leaving the screen, hiding/closing the activity, or ending the request cancels updates. Positions marked as simulated by Android are discarded. Each fix is used at most once for one observation; request another if you need another measurement.</p>

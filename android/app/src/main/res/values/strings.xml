@@ -104,7 +104,7 @@
     <string name="satellite_gps_none">Sin posición reciente. Abre una app GPS o escribe las coordenadas.</string>
     <string name="satellite_gps_fix">Posición de hace %1$d min, precisión %2$.0f m. Revisa y guarda.</string>
     <string name="satellite_gps_retry">Permiso concedido. Pulsa de nuevo Obtener posición del teléfono.</string>
-    <string name="satellite_gps_denied">Sin permiso de ubicación: escribe las coordenadas a mano.</string>
+    <string name="satellite_gps_denied">Sin permiso de ubicación: escribe las coordenadas a mano o concédelo en Ajustes &gt; Aplicaciones &gt; esta app &gt; Permisos.</string>
     <string name="satellite_data">Datos de satélites</string>
     <string name="satellite_data_state">%1$d satélites y %2$d frecuencias RX; actualizado %3$s UTC.</string>
     <string name="satellite_download">Actualizar TLE y frecuencias</string>
@@ -291,15 +291,15 @@
     <string name="main_database_error">No se pudo guardar o leer la base local: %1$s</string>
     <string name="main_invalid_state">Estado de operación no válido.</string>
     <string name="main_permission_denied">Permiso denegado: %1$s</string>
-    <string name="gps_timeout">Sin posición reciente tras 30 s. Comprueba cielo abierto y GPS; no se ha inventado una ubicación.</string>
+    <string name="gps_timeout">Sin posición reciente tras 180 s. Comprueba cielo abierto y GPS; no se ha inventado una ubicación.</string>
     <string name="gps_fix">Posición obtenida; precisión %1$d m. Válida durante 30 s. Guarda ahora una observación.</string>
     <string name="gps_disabled">GPS desactivado. Se pueden guardar observaciones sin coordenadas.</string>
     <string name="gps_not_authorized">GPS preciso no autorizado. Puedes guardar sin coordenadas.</string>
     <string name="gps_enable_required">Activa GPS antes de solicitar posición.</string>
-    <string name="gps_waiting">Esperando posición GPS reciente (máximo 30 s)...</string>
+    <string name="gps_waiting">Esperando posición GPS reciente (máximo 180 s)...</string>
     <string name="gps_return_to_ardf">Vuelve a ARDF y solicita posición cuando estés preparado.</string>
     <string name="location_title">Posición para ARDF</string>
-    <string name="location_message">Se solicita una posición del teléfono durante un máximo de 30 s. Solo se guarda al registrar una observación y se incluye en el JSON exportado. No hay seguimiento en segundo plano.</string>
+    <string name="location_message">Se solicita una posición del teléfono durante un máximo de 180 s. Solo se guarda al registrar una observación y se incluye en el JSON exportado. No hay seguimiento en segundo plano.</string>
     <string name="home_offline">Disponible sin red: libro de guardia local con búsqueda, importación ADIF con vista previa, exportación ADIF/JSON, sesiones ARDF y observaciones GPS puntuales, Morse de texto y WAV PCM experimental.</string>
     <string name="home_features">CAT RX experimental por USB OTG, CDC y adaptadores USB-serie reconocidos. Satélites SGP4 offline con TLE importados, observador manual, pases y seguimiento Doppler RX. SSTV Robot36 desde WAV con PNG. Captura de micrófono Morse/Robot36 de hasta 60 s y decodificación posterior. Editor Beta de canales Quansheng F4HWN v6 (frecuencia, subtonos y potencia) con respaldo completo y relectura. Pendiente: subida firmada a LoTW.</string>
     <string name="home_ardf_note">Las observaciones ARDF son manuales. La posición es la del teléfono, no la de una baliza. No se graba un recorrido ni se localiza en segundo plano.</string>
@@ -365,7 +365,7 @@
     <string name="ardf_fox_label">Baliza (1-10)</string>
     <string name="ardf_notes_label">Notas de observación</string>
     <string name="ardf_coordinate_note">La coordenada se guarda solo al pulsar Guardar. Sin posición reciente se guarda explícitamente sin GPS. Ninguna coordenada representa la ubicación de la baliza.</string>
-    <string name="ardf_gps_once">Obtener posición GPS una vez (30 s)</string>
+    <string name="ardf_gps_once">Obtener posición GPS una vez (180 s)</string>
     <string name="ardf_save">Guardar observación manual</string>
     <string name="ardf_fox_invalid">Introduce una baliza entre 1 y 10.</string>
     <string name="ardf_saved_without">Observación guardada SIN coordenadas.</string>

@@ -178,7 +178,7 @@ added. This is not a destructive restore or a complete database replacement.
 3. Optionally, tap Get position and accept the privacy notice and Android
    precise location permission. You can continue without GPS if permission is denied.
 4. With GPS enabled, wait for a recent fix; the request runs for up to
-   30 seconds. A historical provider position is not used.
+   180 seconds. A historical provider position is not used.
 5. Save the observation. A fix is accepted only if it is no more than
    30 seconds old, using a monotonic clock; its accuracy and GPS UTC are
    stored separately from the observation's recording time.

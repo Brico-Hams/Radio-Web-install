@@ -193,7 +193,7 @@ Ersatz der Datenbank.
    sowie die Android-Berechtigung für den präzisen Standort. Ohne Berechtigung
    kannst du ohne GPS fortfahren.
 4. Warte bei aktiviertem GPS auf einen aktuellen Fix; er wird höchstens
-   30 Sekunden lang angefordert. Eine historische Position des Anbieters wird
+   180 Sekunden lang angefordert. Eine historische Position des Anbieters wird
    nicht verwendet.
 5. Speichere die Beobachtung. Ein Fix wird nur bis zu 30 Sekunden akzeptiert,
    gemessen mit einer monotonen Uhr; seine Genauigkeit und GPS-UTC werden

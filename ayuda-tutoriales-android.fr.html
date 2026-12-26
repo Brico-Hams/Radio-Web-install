@@ -107,14 +107,14 @@
 <ol>
 <li>Dans l&#39;onglet « ARDF », saisissez « Nom de la nouvelle session » et appuyez sur « Créer une session ARDF » (ou sélectionnez une session).</li>
 <li>Indiquez « Balise (1-10) » et « Notes d&#39;observation ».</li>
-<li>Appuyez sur « Obtenir une position GPS une fois (30 s) » et acceptez la boîte « Position pour l&#39;ARDF ». Attendez la position.</li>
+<li>Appuyez sur « Obtenir une position GPS une fois (180 s) » et acceptez la boîte « Position pour l&#39;ARDF ». Attendez la position.</li>
 <li>Appuyez sur « Enregistrer une observation manuelle ».</li>
 <li>Appuyez sur « Statistiques et observations de la session » pour vérifier et sur « Exporter sessions et contacts en JSON » pour sauvegarder.</li>
 </ol>
 <p><strong>Résultat attendu :</strong> l&#39;observation est enregistrée avec la position du téléphone (pas celle de la balise) s&#39;il y a une position récente ; sinon elle est enregistrée sans coordonnées. Chaque position ne sert qu&#39;à une observation et les positions simulées sont écartées. Les statistiques additionnent des segments GPS de précision 50 m ou mieux, d&#39;âge 30 s ou moins et d&#39;écart 120 s ou moins ; ce n&#39;est pas un parcours complet.</p>
 <p><strong>Erreurs courantes :</strong></p>
 <ul>
-<li>« Pas de position récente après 30 s » : cherchez un ciel dégagé ou activez le GPS.</li>
+<li>« Pas de position récente après 180 s » : cherchez un ciel dégagé ou activez le GPS.</li>
 <li>GPS désactivé ou sans autorisation : l&#39;observation est enregistrée sans coordonnées.</li>
 </ul>
 <h3 id="3-usb-cat-rx-f4hwn-experimental">3. CAT RX USB (F4HWN, expérimental)</h3>

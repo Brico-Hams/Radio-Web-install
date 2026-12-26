@@ -56,6 +56,7 @@ public final class FoxHuntActivity extends LocalizedActivity implements NfcAdapt
     private EditText player, tags, url, gameId;
     private volatile Location lastLocation;
     private volatile long lastLocationElapsedMs;
+    private boolean locationAsked;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -133,7 +134,11 @@ public final class FoxHuntActivity extends LocalizedActivity implements NfcAdapt
 
     private void startLocation() {
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[] {Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOC);
+            // Ask once per screen: a refusal comes back through onResume and would ask again forever.
+            if (!locationAsked) {
+                locationAsked = true;
+                requestPermissions(new String[] {Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOC);
+            }
             return;
         }
         LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);

@@ -2,6 +2,7 @@ package org.bricohams.radio
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
@@ -12,6 +13,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 
 /** One position candidate, independent of the Android Location class so the selection logic is unit-testable. */
 data class PositionFix(
@@ -48,12 +50,16 @@ data class SearchProgress(val remainingMs: Long, val visibleSatellites: Int?, va
 
 /**
  * Pure timing/selection rules of one search (no Android types, clock injected): the first live fix of any provider is accepted,
- * then [REFINE_MS] more are allowed for a better accuracy; without any fix the search ends at [TIMEOUT_MS].
+ * then [REFINE_MS] more are allowed for a better accuracy ([COARSE_REFINE_MS] while it is only a coarse one and [precise] location
+ * is allowed); without any fix the search ends at [TIMEOUT_MS].
  */
-class FixCollector(private val startMs: Long) {
+class FixCollector(private val startMs: Long, private val precise: Boolean = true) {
     companion object {
         const val TIMEOUT_MS = 180_000L
         const val REFINE_MS = 10_000L
+        /** A cell/Wi-Fi fix must not end the search before a cold GPS can lock. */
+        const val COARSE_REFINE_MS = 60_000L
+        const val COARSE_ACCURACY_M = 100f
         /** Without a network fix after this long, the user is told to enable Google Location Accuracy / Wi-Fi scanning. */
         const val NETWORK_HINT_MS = 15_000L
         /** Good enough: no reason to keep refining. */
@@ -74,7 +80,12 @@ class FixCollector(private val startMs: Long) {
         if (firstFixMs == null) firstFixMs = now
     }
 
-    fun deadlineMs(): Long = firstFixMs?.let { minOf(it + REFINE_MS, startMs + TIMEOUT_MS) } ?: (startMs + TIMEOUT_MS)
+    fun deadlineMs(): Long {
+        val first = firstFixMs ?: return startMs + TIMEOUT_MS
+        val best = live.mapNotNull { it.accuracyM }.minOrNull() ?: Float.MAX_VALUE
+        val refine = if (precise && best > COARSE_ACCURACY_M) COARSE_REFINE_MS else REFINE_MS
+        return minOf(first + refine, startMs + TIMEOUT_MS)
+    }
 
     fun finished(now: Long): Boolean {
         val bestAccuracy = live.mapNotNull { it.accuracyM }.minOrNull()
@@ -138,7 +149,9 @@ class PhoneLocation(
         fun toFix(location: Location) = PositionFix(
             location.provider ?: "?", location.latitude, location.longitude,
             if (location.hasAltitude()) location.altitude else null,
-            if (location.hasAccuracy()) location.accuracy else null, location.time
+            if (location.hasAccuracy()) location.accuracy else null,
+            // Age from the monotonic clock: GPS time against a wrong phone clock would discard live fixes.
+            System.currentTimeMillis() - (SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos) / 1_000_000
         )
     }
 
@@ -180,13 +193,16 @@ class PhoneLocation(
         onProgress(SearchProgress(collector.remainingMs(now), visible, used, collector.networkHint(now, networkEnabled), collector.haveLiveFix))
     }
 
+    /** A view attribute, not the window flag: SatelliteActivity.syncSensor clears that flag. */
+    private fun keepScreenOn(on: Boolean) { (context as? Activity)?.window?.decorView?.keepScreenOn = on }
+
     @SuppressLint("MissingPermission")
     fun start() {
         stop()
         if (!hasPermission(context)) { onResult(null, false); return }
         active = true
         visible = null; used = null
-        collector = FixCollector(System.currentTimeMillis())
+        collector = FixCollector(System.currentTimeMillis(), precise(context))
         val enabled = providers(manager).filter { manager.isProviderEnabled(it) }
         networkEnabled = LocationManager.NETWORK_PROVIDER in enabled
         for (provider in providers(manager)) {
@@ -201,6 +217,7 @@ class PhoneLocation(
         }
         if (requested == 0) { finish(false); return }
         if (precise(context)) try { manager.registerGnssStatusCallback(gnss, handler) } catch (_: RuntimeException) { }
+        keepScreenOn(true)
         publish()
         handler.postDelayed(tick, 1000L)
     }
@@ -217,6 +234,7 @@ class PhoneLocation(
     /** Must be called from onPause: location updates never outlive the screen. */
     fun stop() {
         active = false
+        keepScreenOn(false)
         handler.removeCallbacks(tick)
         try { manager.removeUpdates(listener) } catch (_: RuntimeException) { }
         try { manager.unregisterGnssStatusCallback(gnss) } catch (_: RuntimeException) { }

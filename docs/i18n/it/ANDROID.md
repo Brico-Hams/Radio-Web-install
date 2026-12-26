@@ -185,7 +185,7 @@ ripristino distruttivo né una sostituzione completa del database.
 3. Facoltativamente, premi Ottieni posizione e accetta l'avviso sulla privacy e
    il permesso Android per la posizione precisa. Senza permesso puoi continuare senza GPS.
 4. Con il GPS attivato, attendi una posizione recente; viene richiesta per un
-   massimo di 30 secondi. Non viene usata una posizione storica del provider.
+   massimo di 180 secondi. Non viene usata una posizione storica del provider.
 5. Salva l'osservazione. La posizione viene accettata solo entro 30 secondi,
    usando un orologio monotono; la sua precisione e l'UTC GPS vengono salvati
    separatamente dall'ora di registrazione dell'osservazione.

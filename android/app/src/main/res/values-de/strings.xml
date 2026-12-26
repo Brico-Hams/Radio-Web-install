@@ -141,15 +141,15 @@
     <string name="main_database_error">Lokale Datenbank konnte nicht gespeichert oder gelesen werden: %1$s</string>
     <string name="main_invalid_state">Ungültiger Vorgangsstatus.</string>
     <string name="main_permission_denied">Berechtigung verweigert: %1$s</string>
-    <string name="gps_timeout">Keine aktuelle Position nach 30 s. Freien Himmel und GPS prüfen; es wurde kein Standort erfunden.</string>
+    <string name="gps_timeout">Keine aktuelle Position nach 180 s. Freien Himmel und GPS prüfen; es wurde kein Standort erfunden.</string>
     <string name="gps_fix">Position erhalten; Genauigkeit %1$d m. 30 s gültig. Jetzt eine Beobachtung speichern.</string>
     <string name="gps_disabled">GPS deaktiviert. Beobachtungen können ohne Koordinaten gespeichert werden.</string>
     <string name="gps_not_authorized">Genaues GPS nicht erlaubt. Speichern ohne Koordinaten ist möglich.</string>
     <string name="gps_enable_required">GPS vor der Positionsanfrage aktivieren.</string>
-    <string name="gps_waiting">Warte auf aktuelle GPS-Position (maximal 30 s)...</string>
+    <string name="gps_waiting">Warte auf aktuelle GPS-Position (maximal 180 s)...</string>
     <string name="gps_return_to_ardf">Zu ARDF zurückkehren und die Position anfordern, wenn du bereit bist.</string>
     <string name="location_title">Position für ARDF</string>
-    <string name="location_message">Eine Position des Telefons wird für maximal 30 s angefordert. Sie wird nur beim Erfassen einer Beobachtung gespeichert und ist im exportierten JSON enthalten. Keine Verfolgung im Hintergrund.</string>
+    <string name="location_message">Eine Position des Telefons wird für maximal 180 s angefordert. Sie wird nur beim Erfassen einer Beobachtung gespeichert und ist im exportierten JSON enthalten. Keine Verfolgung im Hintergrund.</string>
     <string name="home_offline">Ohne Netz verfügbar: lokales Logbuch mit Suche, ADIF-Import mit Vorschau, ADIF/JSON-Export, ARDF-Sitzungen und einzelne GPS-Beobachtungen, Text-Morse und experimentelles PCM-WAV.</string>
     <string name="home_features">Experimentelles CAT RX über USB OTG, CDC und erkannte USB-Seriell-Adapter. Offline-SGP4-Satelliten mit importierten TLE, manuellem Beobachter, Überflügen und Doppler-RX-Verfolgung. SSTV Robot36 aus WAV mit PNG. Mikrofonaufnahme Morse/Robot36 bis 60 s mit anschließender Dekodierung. Beta-Kanaleditor für Quansheng F4HWN v6 (Frequenz, Subtöne und Leistung) mit vollständiger Sicherung und Rücklesen. Ausstehend: signierter LoTW-Upload.</string>
     <string name="home_ardf_note">ARDF-Beobachtungen sind manuell. Die Position ist die des Telefons, nicht die eines Senders. Es wird keine Strecke aufgezeichnet und nicht im Hintergrund geortet.</string>
@@ -215,7 +215,7 @@
     <string name="ardf_fox_label">Sender (1-10)</string>
     <string name="ardf_notes_label">Beobachtungsnotizen</string>
     <string name="ardf_coordinate_note">Die Koordinate wird nur beim Tippen auf Speichern gesichert. Ohne aktuelle Position wird ausdrücklich ohne GPS gespeichert. Keine Koordinate stellt den Standort des Senders dar.</string>
-    <string name="ardf_gps_once">GPS-Position einmal abrufen (30 s)</string>
+    <string name="ardf_gps_once">GPS-Position einmal abrufen (180 s)</string>
     <string name="ardf_save">Manuelle Beobachtung speichern</string>
     <string name="ardf_fox_invalid">Einen Sender zwischen 1 und 10 eingeben.</string>
     <string name="ardf_saved_without">Beobachtung OHNE Koordinaten gespeichert.</string>
@@ -619,7 +619,7 @@
     <string name="satellite_gps_none">Keine aktuelle Position. GPS-App öffnen oder Koordinaten eingeben.</string>
     <string name="satellite_gps_fix">Position vor %1$d min, Genauigkeit %2$.0f m. Prüfen und speichern.</string>
     <string name="satellite_gps_retry">Berechtigung erteilt. Erneut auf Telefonposition abrufen tippen.</string>
-    <string name="satellite_gps_denied">Keine Standortberechtigung: Koordinaten manuell eingeben.</string>
+    <string name="satellite_gps_denied">Keine Standortberechtigung: Koordinaten manuell eingeben oder unter Einstellungen &gt; Apps &gt; diese App &gt; Berechtigungen erlauben.</string>
     <string name="satellite_data">Satellitendaten</string>
     <string name="satellite_data_state">%1$d Satelliten und %2$d RX-Frequenzen; aktualisiert %3$s UTC.</string>
     <string name="satellite_download">TLE und Frequenzen aktualisieren</string>

@@ -1,6 +1,7 @@
 package org.bricohams.radiolink
 
 import android.app.AlertDialog
+import android.content.Intent
 import android.text.InputType
 import android.view.WindowManager
 import android.widget.LinearLayout
@@ -12,6 +13,8 @@ import org.bricohams.ferrite.sat.PassSession
 import org.bricohams.ferrite.sat.Tle
 import org.bricohams.radio.LocalizedArgumentException
 import org.bricohams.radio.LocalizedIOException
+import org.bricohams.radio.PhoneLocation
+import org.bricohams.radio.ProfileActivity
 import org.bricohams.radio.ProfileRadio
 import org.bricohams.radio.ProfileStore
 import org.bricohams.radio.R
@@ -79,6 +82,7 @@ class FerriteSatelliteActivity : FerriteScreen() {
             val decimal = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
             latEdit = field(card, R.string.ferrite_sat_lat, observer.getString("latitude", "") ?: "", decimal)
             lonEdit = field(card, R.string.ferrite_sat_lon, observer.getString("longitude", "") ?: "", decimal)
+            button(card, R.string.next_pass_set_location) { startActivity(Intent(this, ProfileActivity::class.java)) }
             downEdit = field(card, R.string.ferrite_sat_down, intent.getLongExtra(EXTRA_DOWN, 0L).let { if (it > 0) mhz(it) else "" }, decimal)
             upEdit = field(card, R.string.ferrite_sat_up, intent.getLongExtra(EXTRA_UP, 0L).let { if (it > 0) mhz(it) else "0" }, decimal)
             button(card, R.string.ferrite_sat_compute, true) { compute() }
@@ -94,6 +98,20 @@ class FerriteSatelliteActivity : FerriteScreen() {
             note(card, R.string.ferrite_sat_list_note)
             button(card, R.string.ferrite_sat_send_fm, true) { sendCatalogue() }
             button(card, R.string.ferrite_sat_send_list) { sendToRadio() }
+        }
+    }
+
+    /** Blank coordinates take the profile/observer position, which may have just been saved, or the last phone position. */
+    override fun onResume() {
+        super.onResume()
+        if (latEdit.text.isNotBlank() || lonEdit.text.isNotBlank()) return
+        val observer = getSharedPreferences("satellite-observer", MODE_PRIVATE)
+        val lat = observer.getString("latitude", null)
+        val lon = observer.getString("longitude", null)
+        if (!lat.isNullOrBlank() && !lon.isNullOrBlank()) { latEdit.setText(lat); lonEdit.setText(lon) }
+        else PhoneLocation.loadLast(this)?.let {
+            latEdit.setText(String.format(Locale.ROOT, "%.5f", it.latitude))
+            lonEdit.setText(String.format(Locale.ROOT, "%.5f", it.longitude))
         }
     }
 

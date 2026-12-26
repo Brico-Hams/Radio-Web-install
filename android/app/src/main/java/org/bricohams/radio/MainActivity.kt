@@ -855,14 +855,22 @@ class MainActivity : LocalizedActivity() {
         render()
     }
     private fun startHuntLocation() {
-        huntLocation?.stop()
+        huntLocation?.takeIf { it.running }?.let { it.finishNow(); return }
+        stopLocation()
+        if (!PhoneLocation.servicesEnabled(this)) { message(getString(R.string.satellite_gps_off)); return }
         message(getString(R.string.tri_gps_waiting))
-        huntLocation = PhoneLocation(this, onResult = { fix, _ ->
-            if (fix == null) message(getString(R.string.tri_gps_none)) else {
+        huntLocation = PhoneLocation(this, { progress ->
+            message(getString(if (progress.haveFix) R.string.satellite_gps_refining else R.string.satellite_gps_searching,
+                ((progress.remainingMs + 999) / 1000).toInt()))
+        }) { fix, _ ->
+            val age = fix?.ageMs(System.currentTimeMillis())
+            // A bearing needs where the operator is now, not the last-known fallback.
+            if (fix == null || age == null || age > LocationSelector.FRESH_MS) message(getString(R.string.tri_gps_none)) else {
                 huntLat?.setText(f(fix.latitude, 6)); huntLon?.setText(f(fix.longitude, 6))
-                message(getString(R.string.tri_gps_fix, (fix.accuracyM ?: 0f).toInt()))
+                message(fix.accuracyM?.let { getString(R.string.tri_gps_fix, it.toInt()) }
+                    ?: getString(R.string.satellite_gps_fix_detail, fix.source, "?", age / 1000))
             }
-        }).also { it.start() }
+        }.also { it.start() }
     }
     /** First press starts the sensor (declination applied for the observer position, so the azimuth is true); the second takes it. */
     private fun toggleCompass(lat: EditText, lon: EditText, bearing: EditText) {
@@ -932,12 +940,16 @@ class MainActivity : LocalizedActivity() {
         require(locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) { getString(R.string.gps_enable_required) }
         locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, locationListener, Looper.getMainLooper())
         listening = true
-        handler.postDelayed(timeout, 30000L)
+        window.decorView.keepScreenOn = true
+        handler.postDelayed(timeout, FixCollector.TIMEOUT_MS)
         message(getString(R.string.gps_waiting))
     }
+    /** Stops both position searches: they share the status line and the screen-on attribute. */
     private fun stopLocation() {
         handler.removeCallbacks(timeout)
+        huntLocation?.stop()
         if (listening) {
+            window.decorView.keepScreenOn = false
             locationManager.removeUpdates(locationListener)
             listening = false
         }
@@ -945,10 +957,11 @@ class MainActivity : LocalizedActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 10) userAction {
-            if (tab == TAB_ARDF && hasWindowFocus()) startLocation()
+            if (tab == TAB_ARDF) startLocation()
         }
         if (requestCode == 11) userAction {
-            if (tab == TAB_ARDF && hasWindowFocus() && PhoneLocation.hasPermission(this)) startHuntLocation()
+            if (!PhoneLocation.hasPermission(this)) message(getString(R.string.satellite_gps_denied))
+            else if (tab == TAB_ARDF) startHuntLocation()
             else message(getString(R.string.gps_return_to_ardf))
         }
     }
@@ -1188,8 +1201,7 @@ class MainActivity : LocalizedActivity() {
     }
     override fun onStop() {
         super.onStop()
-        stopLocation()
-        huntLocation?.stop()
+        if (listening || huntLocation?.running == true) { stopLocation(); message("") }
         compass?.stop(); compass = null
         fix = null
     }

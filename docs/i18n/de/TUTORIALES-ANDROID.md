@@ -100,7 +100,7 @@ Akzeptiert wird nur ASCII-ADIF bis 16 MiB und 50000 Kontakte. Mache vorher eine 
 
 1. Tippe im Reiter „ARDF" bei „Name der neuen Sitzung" einen Namen ein und drücke „ARDF-Sitzung erstellen" (oder wähle eine Sitzung).
 2. Gib „Sender (1-10)" und „Beobachtungsnotizen" ein.
-3. Drücke „GPS-Position einmal abrufen (30 s)" und bestätige den Dialog „Position für ARDF". Warte auf die Position.
+3. Drücke „GPS-Position einmal abrufen (180 s)" und bestätige den Dialog „Position für ARDF". Warte auf die Position.
 4. Drücke „Manuelle Beobachtung speichern".
 5. Drücke „Statistik und Beobachtungen der Sitzung" zum Prüfen und „Sitzungen und Kontakte als JSON exportieren" zum Sichern.
 
@@ -108,7 +108,7 @@ Akzeptiert wird nur ASCII-ADIF bis 16 MiB und 50000 Kontakte. Mache vorher eine 
 
 **Häufige Fehler:**
 
-- „Keine aktuelle Position nach 30 s": Suche freien Himmel oder aktiviere das GPS.
+- „Keine aktuelle Position nach 180 s": Suche freien Himmel oder aktiviere das GPS.
 - GPS deaktiviert oder keine Berechtigung: Die Beobachtung wird ohne Koordinaten gespeichert.
 
 ### 3. USB-CAT-RX (F4HWN, experimentell)

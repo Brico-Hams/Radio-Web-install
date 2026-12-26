@@ -107,14 +107,14 @@
 <ol>
 <li>En la pestaña &quot;ARDF&quot;, escribe &quot;Nombre de nueva sesion&quot; y pulsa &quot;Crear sesion ARDF&quot; (o &quot;Seleccionar sesion&quot;).</li>
 <li>Indica &quot;Baliza (1-10)&quot; y &quot;Notas de observacion&quot;.</li>
-<li>Pulsa &quot;Obtener posicion GPS una vez (30 s)&quot; y acepta el diálogo &quot;Posicion para ARDF&quot;. Espera la posición.</li>
+<li>Pulsa &quot;Obtener posicion GPS una vez (180 s)&quot; y acepta el diálogo &quot;Posicion para ARDF&quot;. Espera la posición.</li>
 <li>Pulsa &quot;Guardar observacion manual&quot;.</li>
 <li>Pulsa &quot;Estadisticas y observaciones de la sesion&quot; para revisar y &quot;Exportar sesiones y contactos JSON&quot; para guardar.</li>
 </ol>
 <p><strong>Resultado esperado:</strong> la observación se guarda con la posición del móvil (no la de la baliza) si hay posición reciente; si no, se guarda sin coordenadas. Cada posición sirve para una sola observación y las simuladas se descartan. Las estadísticas suman segmentos GPS con precisión de 50 m o mejor, edad de 30 s o menos y separación de 120 s o menos; no son un recorrido completo.</p>
 <p><strong>Errores comunes:</strong></p>
 <ul>
-<li>&quot;Sin posicion reciente tras 30 s&quot;: busca cielo abierto o activa el GPS.</li>
+<li>&quot;Sin posicion reciente tras 180 s&quot;: busca cielo abierto o activa el GPS.</li>
 <li>GPS desactivado o sin permiso: la observación se guarda sin coordenadas.</li>
 </ul>
 <h3 id="3-usb-cat-rx-f4hwn-experimental">3. USB CAT RX (F4HWN, experimental)</h3>

@@ -16,12 +16,30 @@ class FixCollectorTest {
         assertNull(c.result(start + 180_000))
     }
 
-    @Test fun firstFixOfAnyProviderStartsTenSecondRefinement() {
+    @Test fun coarseFixLeavesAColdGpsOneMinuteOnlyWithPreciseLocation() {
+        for ((precise, wait) in listOf(true to 60_000L, false to 10_000L)) {
+            val c = FixCollector(start, precise)
+            c.addLive(fix("network", 800f, start + 40_000), start + 40_000)
+            assertFalse(c.finished(start + 40_000 + wait - 1))
+            assertTrue(c.finished(start + 40_000 + wait))
+            assertEquals("network", c.result(start + 40_000 + wait)?.source)
+        }
+    }
+
+    @Test fun usableFixStartsTenSecondRefinement() {
         val c = FixCollector(start)
-        c.addLive(fix("network", 800f, start + 40_000), start + 40_000)
+        c.addLive(fix("gps", 40f, start + 40_000), start + 40_000)
         assertFalse(c.finished(start + 49_999))
         assertTrue(c.finished(start + 50_000))
-        assertEquals("network", c.result(start + 50_000)?.source)
+    }
+
+    @Test fun gpsLockAfterACoarseFixWins() {
+        val c = FixCollector(start)
+        c.addLive(fix("network", 800f, start + 5_000), start + 5_000)
+        assertFalse(c.finished(start + 34_999))
+        c.addLive(fix("gps", 40f, start + 35_000), start + 35_000)
+        assertTrue(c.finished(start + 35_000))
+        assertEquals("gps", c.result(start + 35_000)?.source)
     }
 
     @Test fun betterAccuracyWithinRefinementWins() {

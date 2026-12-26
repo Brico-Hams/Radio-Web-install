@@ -107,14 +107,14 @@
 <ol>
 <li>In the &quot;ARDF&quot; tab, type &quot;New session name&quot; and press &quot;Create ARDF session&quot; (or &quot;Select session&quot;).</li>
 <li>Enter &quot;Beacon (1-10)&quot; and &quot;Observation notes&quot;.</li>
-<li>Press &quot;Get GPS position once (30 s)&quot; and accept the &quot;Position for ARDF&quot; dialog. Wait for the position.</li>
+<li>Press &quot;Get GPS position once (180 s)&quot; and accept the &quot;Position for ARDF&quot; dialog. Wait for the position.</li>
 <li>Press &quot;Save manual observation&quot;.</li>
 <li>Press &quot;Session statistics and observations&quot; to review and &quot;Export sessions and contacts as JSON&quot; to save.</li>
 </ol>
 <p><strong>Expected result:</strong> the observation is saved with the phone position (not the beacon position) if there is a recent fix; otherwise it is saved without coordinates. Each position is used for one observation only and simulated ones are discarded. The statistics add GPS segments with accuracy of 50 m or better, age of 30 s or less and separation of 120 s or less; they are not a complete track.</p>
 <p><strong>Common errors:</strong></p>
 <ul>
-<li>&quot;No recent position after 30 s&quot;: look for open sky or enable the GPS.</li>
+<li>&quot;No recent position after 180 s&quot;: look for open sky or enable the GPS.</li>
 <li>GPS disabled or no permission: the observation is saved without coordinates.</li>
 </ul>
 <h3 id="3-usb-cat-rx-f4hwn-experimental">3. USB CAT RX (F4HWN, experimental)</h3>

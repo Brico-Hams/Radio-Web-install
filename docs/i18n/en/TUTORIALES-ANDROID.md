@@ -100,7 +100,7 @@ Only ASCII ADIF up to 16 MiB and 50000 contacts is accepted. Make a JSON backup 
 
 1. In the "ARDF" tab, type "New session name" and press "Create ARDF session" (or "Select session").
 2. Enter "Beacon (1-10)" and "Observation notes".
-3. Press "Get GPS position once (30 s)" and accept the "Position for ARDF" dialog. Wait for the position.
+3. Press "Get GPS position once (180 s)" and accept the "Position for ARDF" dialog. Wait for the position.
 4. Press "Save manual observation".
 5. Press "Session statistics and observations" to review and "Export sessions and contacts as JSON" to save.
 
@@ -108,7 +108,7 @@ Only ASCII ADIF up to 16 MiB and 50000 contacts is accepted. Make a JSON backup 
 
 **Common errors:**
 
-- "No recent position after 30 s": look for open sky or enable the GPS.
+- "No recent position after 180 s": look for open sky or enable the GPS.
 - GPS disabled or no permission: the observation is saved without coordinates.
 
 ### 3. USB CAT RX (F4HWN, experimental)

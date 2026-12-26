@@ -150,7 +150,7 @@ class ProfileActivity : LocalizedActivity() {
     }
 
     override fun onPause() {
-        phoneLocation?.stop()
+        if (phoneLocation?.running == true) { phoneLocation?.stop(); message("") }
         super.onPause()
     }
 

@@ -141,15 +141,15 @@
     <string name="main_database_error">Impossible d\'enregistrer ou de lire la base locale : %1$s</string>
     <string name="main_invalid_state">État d\'opération non valide.</string>
     <string name="main_permission_denied">Autorisation refusée : %1$s</string>
-    <string name="gps_timeout">Aucune position récente après 30 s. Vérifiez le ciel dégagé et le GPS ; aucune position n\'a été inventée.</string>
+    <string name="gps_timeout">Aucune position récente après 180 s. Vérifiez le ciel dégagé et le GPS ; aucune position n\'a été inventée.</string>
     <string name="gps_fix">Position obtenue ; précision %1$d m. Valable pendant 30 s. Enregistrez maintenant une observation.</string>
     <string name="gps_disabled">GPS désactivé. Les observations peuvent être enregistrées sans coordonnées.</string>
     <string name="gps_not_authorized">GPS précis non autorisé. Vous pouvez enregistrer sans coordonnées.</string>
     <string name="gps_enable_required">Activez le GPS avant de demander une position.</string>
-    <string name="gps_waiting">En attente d\'une position GPS récente (30 s maximum)...</string>
+    <string name="gps_waiting">En attente d\'une position GPS récente (180 s maximum)...</string>
     <string name="gps_return_to_ardf">Revenez à ARDF et demandez une position quand vous êtes prêt.</string>
     <string name="location_title">Position pour l\'ARDF</string>
-    <string name="location_message">Une position du téléphone est demandée pendant 30 s maximum. Elle n\'est enregistrée qu\'avec une observation et figure dans le JSON exporté. Aucun suivi en arrière-plan.</string>
+    <string name="location_message">Une position du téléphone est demandée pendant 180 s maximum. Elle n\'est enregistrée qu\'avec une observation et figure dans le JSON exporté. Aucun suivi en arrière-plan.</string>
     <string name="home_offline">Disponible hors ligne : carnet de trafic local avec recherche, importation ADIF avec aperçu, exportation ADIF/JSON, sessions ARDF et observations GPS ponctuelles, Morse texte et WAV PCM expérimental.</string>
     <string name="home_features">CAT RX expérimental par USB OTG, CDC et adaptateurs USB-série reconnus. Satellites SGP4 hors ligne avec TLE importés, observateur manuel, passages et suivi Doppler RX. SSTV Robot36 depuis WAV avec PNG. Capture micro Morse/Robot36 jusqu\'à 60 s et décodage ultérieur. Éditeur Bêta de canaux Quansheng F4HWN v6 (fréquence, sous-tons et puissance) avec sauvegarde complète et relecture. À venir : envoi signé vers LoTW.</string>
     <string name="home_ardf_note">Les observations ARDF sont manuelles. La position est celle du téléphone, pas celle d\'une balise. Aucun parcours n\'est enregistré et aucune localisation en arrière-plan.</string>
@@ -215,7 +215,7 @@
     <string name="ardf_fox_label">Balise (1-10)</string>
     <string name="ardf_notes_label">Notes d\'observation</string>
     <string name="ardf_coordinate_note">La coordonnée n\'est enregistrée qu\'en appuyant sur Enregistrer. Sans position récente, l\'observation est explicitement enregistrée sans GPS. Aucune coordonnée ne représente la position de la balise.</string>
-    <string name="ardf_gps_once">Obtenir une position GPS une fois (30 s)</string>
+    <string name="ardf_gps_once">Obtenir une position GPS une fois (180 s)</string>
     <string name="ardf_save">Enregistrer une observation manuelle</string>
     <string name="ardf_fox_invalid">Saisissez une balise entre 1 et 10.</string>
     <string name="ardf_saved_without">Observation enregistrée SANS coordonnées.</string>
@@ -619,7 +619,7 @@
     <string name="satellite_gps_none">Aucune position récente. Ouvrez une app GPS ou saisissez les coordonnées.</string>
     <string name="satellite_gps_fix">Position datant de %1$d min, précision %2$.0f m. Vérifiez et enregistrez.</string>
     <string name="satellite_gps_retry">Autorisation accordée. Appuyez à nouveau sur Obtenir la position du téléphone.</string>
-    <string name="satellite_gps_denied">Sans autorisation de localisation : saisissez les coordonnées.</string>
+    <string name="satellite_gps_denied">Sans autorisation de localisation : saisissez les coordonnées ou autorisez-la dans Paramètres &gt; Applications &gt; cette app &gt; Autorisations.</string>
     <string name="satellite_data">Données des satellites</string>
     <string name="satellite_data_state">%1$d satellites et %2$d fréquences RX ; mise à jour %3$s UTC.</string>
     <string name="satellite_download">Actualiser TLE et fréquences</string>

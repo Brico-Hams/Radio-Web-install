@@ -100,7 +100,7 @@ Si accetta solo ADIF ASCII fino a 16 MiB e 50000 contatti. Fai prima una copia J
 
 1. Nella scheda "ARDF" digita "New session name" e premi "Create ARDF session" (oppure seleziona una sessione).
 2. Indica "Beacon (1-10)" e "Observation notes".
-3. Premi "Get GPS position once (30 s)" e accetta la finestra "Position for ARDF". Attendi la posizione.
+3. Premi "Get GPS position once (180 s)" e accetta la finestra "Position for ARDF". Attendi la posizione.
 4. Premi "Save manual observation".
 5. Premi "Session statistics and observations" per controllare e "Export sessions and contacts as JSON" per salvare.
 
@@ -108,7 +108,7 @@ Si accetta solo ADIF ASCII fino a 16 MiB e 50000 contatti. Fai prima una copia J
 
 **Errori comuni:**
 
-- "No recent position after 30 s": cerca il cielo aperto o attiva il GPS.
+- "No recent position after 180 s": cerca il cielo aperto o attiva il GPS.
 - GPS disattivato o senza permesso: l'osservazione viene salvata senza coordinate.
 
 ### 3. USB CAT RX (F4HWN, sperimentale)

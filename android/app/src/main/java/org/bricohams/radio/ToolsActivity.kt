@@ -117,7 +117,7 @@ class ToolsActivity : LocalizedActivity() {
     }
 
     override fun onPause() {
-        phoneLocation?.stop()
+        if (phoneLocation?.running == true) { phoneLocation?.stop(); gpsStatus.visibility = View.GONE }
         super.onPause()
     }
 

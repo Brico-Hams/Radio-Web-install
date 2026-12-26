@@ -219,7 +219,7 @@ restauracion destructiva ni una sustitucion completa de la base.
 3. Opcionalmente, pulsa Obtener posicion y acepta el aviso de privacidad y
    el permiso de ubicacion precisa Android. Sin permiso se puede seguir sin GPS.
 4. Con GPS activado, espera una fijacion reciente; se solicita durante un
-   maximo de 30 segundos. No se usa una posicion historica del proveedor.
+   maximo de 180 segundos. No se usa una posicion historica del proveedor.
 5. Guarda la observacion. Solo acepta la fijacion durante 30 segundos,
    usando reloj monotono; guarda su precision y UTC de GPS por separado
    de la hora de registro de la observacion.

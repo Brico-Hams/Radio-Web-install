@@ -183,7 +183,7 @@ complet de la base.
 3. Si vous le souhaitez, appuyez sur Obtenir la position et acceptez l’avis de confidentialité
    ainsi que l’autorisation Android de localisation précise. Sans autorisation, vous pouvez continuer sans GPS.
 4. Lorsque le GPS est activé, attendez une position récente ; une acquisition est demandée pendant
-   un maximum de 30 secondes. Aucune position historique du fournisseur n’est utilisée.
+   un maximum de 180 secondes. Aucune position historique du fournisseur n’est utilisée.
 5. Enregistrez l’observation. Seule une position acquise depuis 30 secondes au plus est acceptée,
    selon l’horloge monotone ; sa précision et son heure UTC GPS sont enregistrées séparément
    de l’heure d’enregistrement de l’observation.
