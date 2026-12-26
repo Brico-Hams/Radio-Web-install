@@ -16,6 +16,7 @@ const tls = require("node:tls");
 const { createRelayLink } = require("./remote-relay-link.cjs");
 const http = require("node:http");
 const foxsdr = require("./remote-foxsdr.cjs");
+const { createDxService } = require("./remote-dxcluster.cjs");
 const sdrangel = require("./remote-sdrangel.cjs");
 const { PROFILE: SDR_PROFILE } = require("./remote-sdr-radio.cjs");
 const os = require("node:os");
@@ -37,7 +38,7 @@ const { loadCaps } = require("./remote-hamlib-caps.cjs");
 const { onLocalTx } = require("./remote-priority.cjs");
 const { CENTRAL_ROUTES, V2_PUBLIC_FIELDS } = require("./remote-v2-routes.cjs");
 const radioSettings = require("./radio-settings.cjs");
-const { createQslService, IMPORT_LIMIT_BYTES } = require("./remote-qsl.cjs");
+const { createQslService, createQsoStore, IMPORT_LIMIT_BYTES } = require("./remote-qsl.cjs");
 const { createMemoryStore, CwError } = require("./remote-cw.cjs");
 const { isMode: isFtxMode } = require("./remote-ftx.cjs");
 const ftxTx = require("./remote-ftx-tx.cjs");
@@ -615,7 +616,7 @@ const STREAMS_PER_CLIENT = 4;
 const MAX_STREAMS = 32;
 const CENTRAL_CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const KEYING_COMMANDS = Object.freeze(["ptt", "tune", "cw", "amp"]);
-const PLAIN_COMMANDS = Object.freeze(["freq", "mode", "step", "vfo", "split", "level", "func", "rit", "clock"]);
+const PLAIN_COMMANDS = Object.freeze(["freq", "mode", "step", "vfo", "split", "txfreq", "vfoop", "level", "func", "rit", "clock"]);
 const NO_PERMISSION = Object.freeze({ listen: false, control: false, transmit: false, bands: [], maxPowerW: null });
 const DEFAULT_RIG_MAX_W = 100;
 const CENTRAL_PORT = 8788;
@@ -661,8 +662,18 @@ function createCentral(options = {}) {
     supervisor: supervisorOptions = {}, authNow = () => performance.now(), monotonic = () => performance.now()
   } = options;
   if (typeof configDir !== "string" || !configDir) throw new Error("Falta la carpeta de configuración.");
+  const dxCluster = createDxService({ configDir, log, connect: options.dxConnect });
   const fox = foxsdr.createService({ configDir, log, startProcess: options.foxsdrStart });
   const importsInFlight = new Set();
+  // Whole book of each operator, read again only when the file changes: the consoles ask for the spots every few seconds.
+  const workedBooks = new Map();
+  function workedBy(operatorId) {
+    const dir = path.join(configDir, "operator-logs", operatorId);
+    const stat = fs.statSync(path.join(dir, "qso-log.json"), { throwIfNoEntry: false });
+    const key = stat ? `${stat.size}:${stat.mtimeMs}` : "";
+    if (workedBooks.get(operatorId)?.key !== key) workedBooks.set(operatorId, { key, contacts: stat ? createQsoStore({ dir }).all().map(({ call, frequencyMHz }) => ({ call, frequencyMHz })) : [] });
+    return workedBooks.get(operatorId).contacts;
+  }
   function foxPortFor(radioId) {
     const port = fox.config()?.port ?? Number(process.env.RADICODEX_FOXSDR_PORT);
     const radio = fox.config()?.radio ?? process.env.RADICODEX_FOXSDR_RADIO;
@@ -725,9 +736,9 @@ function createCentral(options = {}) {
     if (clientId === PREFLIGHT_CLIENT + radioId) return null;
     const status = preflightStatusOf(radioId);
     if (status.state !== "validated" && status.state !== "legacy") return PREFLIGHT_PENDING;
-    // FT modes arrive as "FT8"/"FT4"; WSPR has no preflight step of its own and needs the FT8 one, the same path.
+    // WSPR and FT2 have no preflight step of their own: they need the FT8 and FT4 ones, the same path.
     const step = String(mode).toLowerCase();
-    if (mode && !status.modes.includes(step === "wspr" ? "ft8" : step)) return PREFLIGHT_MODE;
+    if (mode && !status.modes.includes({ wspr: "ft8", ft2: "ft4" }[step] ?? step)) return PREFLIGHT_MODE;
     return null;
   }
   try {
@@ -776,7 +787,7 @@ function createCentral(options = {}) {
   const makesTones = radioId => configured.find(radio => radio.id === radioId)?.profile === QMX_PROFILE;
   function digitalRefusal(radioId, mode) {
     if (txAudio.has(radioId)) return null;
-    if (!makesTones(radioId) || mode === "FT4") return NO_AUDIO_OUTPUT;
+    if (!makesTones(radioId) || mode === "FT4" || mode === "FT2") return NO_AUDIO_OUTPUT;
     return info.get(radioId)?.snapshot?.mode === "PKTUSB" ? null : "Pon la radio en modo DATA para transmitir en digital.";
   }
 
@@ -1154,6 +1165,7 @@ function createCentral(options = {}) {
   const groupTransmits = members => members.some(transmitting);
 
   const admin = {
+    dxCluster,
     // Absent when FoxSDR itself hosts this agent: it must not start a second copy.
     foxsdr: options.foxsdrHosted === true ? null : {
       state: async () => ({ ...await fox.state(), radios: [...stationOf.keys()] }), disable: fox.disable,
@@ -1627,9 +1639,9 @@ function createCentral(options = {}) {
     const isRelayed = relayed.has(request.socket);
     if (!isRelayed && !publicLimiter.allow(request.socket.remoteAddress)) { send(response, 429, { error: "Demasiadas peticiones." }); return; }
     let body;
-    try { body = await readJson(request); } catch (error) { send(response, error.status || 400, { error: error.status ? error.message : "Cuerpo no valido." }); return; }
+    try { body = await readJson(request); } catch (error) { send(response, error.status || 400, { error: error.status ? error.message : "Cuerpo no válido." }); return; }
     const fields = V2_PUBLIC_FIELDS[route];
-    if (!hasExactly(body, fields) || fields.some(field => typeof body[field] !== "string")) { send(response, 400, { error: "Cuerpo no valido." }); return; }
+    if (!hasExactly(body, fields) || fields.some(field => typeof body[field] !== "string")) { send(response, 400, { error: "Cuerpo no válido." }); return; }
     if (isRelayed) {
       let known = false;
       try { known = typeof body.clientId === "string" && !!store.getClient(body.clientId); } catch { /* unknown */ }
@@ -1642,6 +1654,8 @@ function createCentral(options = {}) {
       else if (route === "POST /api/v2/session/challenge") result = auth.challenge(body.clientId);
       else result = auth.openSession(body);
       const { expiresAt, ...reply } = result;
+      // A client enrolled before the relay was set up learns it here, inside its pinned TLS; null means there is none any more.
+      if (route === "POST /api/v2/session") reply.relay = store.relay()?.address ?? null;
       if (expiresAt !== undefined) reply.expiresInMs = Math.max(0, Math.floor(expiresAt - authNow())) || 0;
       send(response, 200, reply);
     } catch (error) {
@@ -1661,6 +1675,9 @@ function createCentral(options = {}) {
   }
 
   const bandName = (permission, freq) => (Number.isFinite(freq) ? permission?.bands?.find(band => freq >= band.minHz && freq <= band.maxHz)?.name ?? null : null);
+
+  // In split or satellite mode the transmit frequency is another one; null while the agent does not know it.
+  const emissionFreq = snapshot => (snapshot?.split ? snapshot.txFreq : snapshot?.freq);
 
   // The radio's rated power, set by the administrator. A test that injects the TX fields keeps the fixed rig maximum.
   // The catalog's maximum output for the radio's profile is a floor: an owner who types less cannot make the watts look smaller.
@@ -1699,7 +1716,7 @@ function createCentral(options = {}) {
       radio: reservedFields(radioId), groupShared: groupOf(radioId).length > 1, entry,
       client: { active: true, id: clientId, operatorId }, controlHolder: control.holder(radioId)?.clientId ?? (wouldClaim ? clientId : null),
       permission: { transmit: permission?.transmit, bands: (permission?.bands ?? []).map(band => band.name), maxPowerW: permission?.maxPowerW, transmitRemote: permission?.transmitRemote },
-      request: { band: bandName(permission, snapshot?.freq), powerW: rated === null ? null : known ? setW : Number.isFinite(level) ? level * rated : rated, ...(rated !== null && !known && !Number.isFinite(level) ? { powerUnknown: true } : {}) },
+      request: { band: bandName(permission, emissionFreq(snapshot)), powerW: rated === null ? null : known ? setW : Number.isFinite(level) ? level * rated : rated, ...(rated !== null && !known && !Number.isFinite(level) ? { powerUnknown: true } : {}) },
       groupTx: groupResult,
       // The internal agent applies its own guards to the command itself.
       existingGuards: null
@@ -1944,7 +1961,7 @@ function createCentral(options = {}) {
     let logged = false;
     if (keysDown) {
       const snapshot = info.get(radioId)?.snapshot;
-      logged = beginTxLog(radioId, { operatorId: who.operatorId, clientId, entry, band: bandName(permission, snapshot?.freq), mode: typeof snapshot?.mode === "string" ? snapshot.mode : null });
+      logged = beginTxLog(radioId, { operatorId: who.operatorId, clientId, entry, band: bandName(permission, emissionFreq(snapshot)), mode: typeof snapshot?.mode === "string" ? snapshot.mode : null });
     }
     const reply = await callRadio(radioId, { type: "call", route: "POST /api/cmd", clientId, permission: permissionView(permission, radioId), body });
     if (reply.status === 504) {
@@ -2038,6 +2055,15 @@ function createCentral(options = {}) {
         }
       }
       send(response, 200, { memories, callsign: operator?.callsign || "", slotUpdates: true });
+      return;
+    }
+
+    if (route === "GET /api/dxcluster") {
+      // New or worked is told from this operator's own book, never from another's.
+      let contacts = null;
+      try { contacts = workedBy(who.operatorId); }
+      catch (error) { log(`dxcluster: libro no disponible (${error.message})`); }
+      send(response, 200, dxCluster.snapshot(contacts));
       return;
     }
 
@@ -2157,7 +2183,7 @@ function createCentral(options = {}) {
         const reply = await call({ route });
         if (reply.status === 200) {
           const txReason = txRefusalFor(clientId, who.operatorId, radioId, entryOf(request.socket), true);
-          reply.body = { ...reply.body, preflight: preflightStatusOf(radioId), txEnabled: txReason === null, txReason, controlAllowed: permission.control === true };
+          reply.body = { ...reply.body, preflight: preflightStatusOf(radioId), txEnabled: txReason === null, txReason, controlAllowed: permission.control === true, receiver: isReceiver(radioId) };
         }
         relay(reply);
         return;
@@ -2177,10 +2203,10 @@ function createCentral(options = {}) {
         let body;
         if (request.method === "POST") {
           if (!controlAllowed) { forbid(response); return; }
-          try { body = JSON.parse(await readBody(request)); } catch { send(response, 400, { error: "Cuerpo no valido." }); return; }
+          try { body = JSON.parse(await readBody(request)); } catch { send(response, 400, { error: "Cuerpo no válido." }); return; }
           if (typeof body?.enabled !== "boolean" || Object.keys(body).some(key => key !== "enabled" && key !== "mode") ||
               (body.mode !== undefined && !isFtxMode(body.mode))) {
-            send(response, 400, { error: "Estado no valido." });
+            send(response, 400, { error: "Estado no válido." });
             return;
           }
           if (!still()) { expired(); return; }
@@ -2199,7 +2225,7 @@ function createCentral(options = {}) {
         if (permission.control !== true) { forbid(response); return; }
         let parsed;
         try { parsed = ftxTx.parseRequest(JSON.parse(await readBody(request))); }
-        catch (error) { send(response, 400, { error: error instanceof ftxTx.TxRequestError ? error.message : "Cuerpo no valido." }); return; }
+        catch (error) { send(response, 400, { error: error instanceof ftxTx.TxRequestError ? error.message : "Cuerpo no válido." }); return; }
         if (!still()) { expired(); return; }
         // Everything below is synchronous: two requests cannot both pass the single-session check.
         const grant = permissionOf(clientId, radioId);
@@ -2248,7 +2274,7 @@ function createCentral(options = {}) {
       case "GET /api/events": startStream(response, clientId, radioId, who.operatorId, entryOf(request.socket)); return;
       case "POST /api/heartbeat": {
         let body;
-        try { const text = await readBody(request); body = text === "" ? undefined : JSON.parse(text); } catch { send(response, 400, { error: "Cuerpo no valido." }); return; }
+        try { const text = await readBody(request); body = text === "" ? undefined : JSON.parse(text); } catch { send(response, 400, { error: "Cuerpo no válido." }); return; }
         const holder = control.holder(radioId);
         if (holder && holder.clientId !== clientId) { send(response, 409, { error: "Otro operador tiene el control." }); return; }
         clientBeatAt.set(clientId, monotonic());
@@ -2418,16 +2444,18 @@ function createCentral(options = {}) {
     }
     if (permission?.listen !== true && hidden) { hidden(); return; }
     if (permission?.listen !== true || permission.control !== true) { forbid(response); return; }
-    if (failure) { send(response, failure.status || 400, { error: failure.status ? failure.message : "Cuerpo no valido." }); return; }
+    if (failure) { send(response, failure.status || 400, { error: failure.status ? failure.message : "Cuerpo no válido." }); return; }
     const keys = plain && KEYING_COMMANDS.includes(body.cmd);
     if (!keys && !(plain && PLAIN_COMMANDS.includes(body.cmd))) { forbid(response); return; }
     // Phase 1 clients never claim: the first command takes control, as in the single-radio agent.
-    if (control.holder(radioId)?.clientId !== clientId) {
+    // A receiver cannot transmit: whoever drives another radio may also tune it while nobody holds it, without giving up theirs.
+    const second = !keys && isReceiver(radioId) && control.holder(radioId) === null && (control.radioOf(clientId) ?? radioId) !== radioId;
+    if (!second && control.holder(radioId)?.clientId !== clientId) {
       const claimed = claimFor(clientId, radioId);
       if (claimed.reason === "preflight") { send(response, 403, { error: PREFLIGHT_PENDING }); return; }
       if (!claimed.ok) { send(response, 409, { error: TURN_REFUSALS[claimed.reason] ?? "Otro operador tiene el control." }); return; }
     }
-    const reply = keys ? await keyRadio(clientId, who, radioId, permission, body, request, still) : await call({ route: "POST /api/cmd", body });
+    const reply = keys ? await keyRadio(clientId, who, radioId, permission, body, request, still) : await call({ route: "POST /api/cmd", body, ...(second ? { unclaimed: true } : {}) });
     if (still()) send(response, reply.status, reply.body ?? {}); else expired();
   }
 
@@ -2469,7 +2497,7 @@ function createCentral(options = {}) {
     return emit.call(this, event, ...args);
   };
 
-  // ---- audio (/api/audio?radio=): receive only; one stream per client in the whole central ----
+  // ---- audio (/api/audio?radio=): receive only; one stream per client on each of two radios at most ----
   const AUDIO_PROTOCOL = "radicodex-v2";
   const AUDIO_FRAME = Object.freeze({ codec: "opus", sampleRate: 48_000, channels: 1, frameMs: 20 });
   const TX_UNAVAILABLE = "TX no disponible en este modo.";
@@ -2642,8 +2670,10 @@ function createCentral(options = {}) {
     const target = resolveRadio(url);
     if (target.error) { reject(target.status); return; }
     if (permissionOf(clientId, target.radioId)?.listen !== true) { reject(404); return; }
-    // One audio stream per client: a new one replaces the older, wherever it was.
-    for (const entry of [...audioSockets]) if (entry.clientId === clientId && entry.ws.open) entry.ws.fail(4408, "replaced");
+    // One audio stream per client and radio, and two radios at most: one to listen on and one to transmit with.
+    const own = [...audioSockets].filter(entry => entry.clientId === clientId && entry.ws.open);
+    const others = own.filter(entry => entry.radioId !== target.radioId);
+    for (const entry of own) if (entry.radioId === target.radioId || others.indexOf(entry) < others.length - 1) entry.ws.fail(4408, "replaced");
     if (audioSockets.size >= AUDIO_MAX_CLIENTS) { reject(429); return; }
     const ws = remoteWs.acceptUpgrade(request, socket, head, { maxPayload: 4096, protocol: AUDIO_PROTOCOL });
     if (ws) handleAudioSocket(ws, clientId, target.radioId, who.operatorId, entryOf(request.socket));
@@ -2665,7 +2695,7 @@ function createCentral(options = {}) {
     else if (radioId && transmitting(radioId)) {
       // Still in control but no longer allowed to transmit here (or the frequency left its bands): the PTT goes off now.
       const grant = permissionOf(clientId, radioId);
-      if (grant?.transmit !== true || bandName(grant, info.get(radioId)?.snapshot?.freq) === null) {
+      if (grant?.transmit !== true || bandName(grant, emissionFreq(info.get(radioId)?.snapshot)) === null) {
         stopRadio(radioId).then(reply => { if (reply.status !== 200) holdUnconfirmed(radioId); }, () => holdUnconfirmed(radioId));
       }
     }
@@ -2706,6 +2736,7 @@ function createCentral(options = {}) {
           if (!relayLink) log("El secreto del relé no se puede abrir: vuelve a guardarlo en el panel.");
         }).catch(() => log("El secreto del relé no se puede abrir: vuelve a guardarlo en el panel."));
       }
+      dxCluster.mount();
       if (stationOf.has(fox.config()?.radio) && options.foxsdrHosted !== true) await fox.mount();
       if (stationOf.has(angel.config()?.radio) && options.foxsdrHosted !== true) { feedFromSdrangel(angel.config()); await angel.mount(); }
       return address;
@@ -2718,6 +2749,7 @@ function createCentral(options = {}) {
   async function close() {
     if (closing) return;
     closing = true;
+    dxCluster.close();
     await mdns?.close();
     for (const timer of timers) clearInterval(timer);
     for (const timer of idleTimers.values()) clearTimeout(timer);

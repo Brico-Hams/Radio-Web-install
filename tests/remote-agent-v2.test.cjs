@@ -837,7 +837,7 @@ test("task 5: the server never creates presses, and legacy mode keeps rejecting 
   assert.equal(env.agent.snapshot("").ptt, false);
   const reply = await env.cmd({ cmd: "freq", value: 7_100_000, window: WINDOW, press: 1 });
   assert.equal(reply.status, 400, "only key-downs carry a press");
-  assert.equal(remoteAgent.validateCommand({ cmd: "ptt", value: true, window: WINDOW, press: 1 }, {}).error, "Cuerpo no valido.");
+  assert.equal(remoteAgent.validateCommand({ cmd: "ptt", value: true, window: WINDOW, press: 1 }, {}).error, "Cuerpo no válido.");
 });
 
 test("v2 agent with radioId \"ftx-1\" serves live menu reads", async t => {

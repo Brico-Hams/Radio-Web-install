@@ -1,6 +1,7 @@
 "use strict";
 // DX cluster telnet client for the remote agent: plain TCP, off by default, read-only.
-// The only bytes ever written are the login callsign line; the module has no path to PTT, tune, CW or any radio command.
+// The only bytes ever written are the login callsign line, after the server has greeted and never to this same computer:
+// rigctld listens here, never greets and would take a line such as "T1A" as a transmit order; the module has no path to PTT, tune, CW or any radio command.
 // "DX de" line format and the connect/login/backoff behaviour follow the sourced clients in the repo:
 //   third_party/ftx1/rigplane-rigplane-core/src/rigplane/web/dx_cluster.py (+ tests/test_dx_cluster.py) and
 //   third_party/ftx1/Eugen68-Yaesu-FTX1-CAT-Control/.../ClusterManager.java.
@@ -8,6 +9,7 @@
 
 const fs = require("node:fs");
 const net = require("node:net");
+const path = require("node:path");
 const { parseAdif, band, MAX_BYTES } = require("./remote-log.cjs");
 
 const MAX_LINE = 512;
@@ -40,7 +42,7 @@ function normalizeDxConfig(stored, configDir) {
   const host = typeof stored.host === "string" ? stored.host.trim() : "";
   const callsign = typeof stored.callsign === "string" ? stored.callsign.trim().toUpperCase() : "";
   const port = Number(stored.port);
-  if (!/^[A-Za-z0-9.-]{1,253}$/.test(host) || !Number.isInteger(port) || port < 1 || port > 65535 || !/^[A-Z0-9/-]{3,16}$/.test(callsign)) return off;
+  if (!/^[A-Za-z0-9.-]{1,253}$/.test(host) || !Number.isInteger(port) || port < 1 || port > 65535 || !/^[A-Z0-9/-]{3,16}$/.test(callsign) || /^(?:localhost\.?|127\..*|0(?:\..*)?)$/i.test(host)) return off;
   const logFile = typeof stored.logFile === "string" && stored.logFile ? stored.logFile : `${configDir}/remote-log.adi`;
   return { enabled: true, host, port, callsign, logFile };
 }
@@ -68,6 +70,12 @@ function markSpot(spot, contacts) {
   if (!mine.length) return "new";
   const wanted = band(spot.freqHz / 1e6);
   return mine.some(contact => band(contact.frequencyMHz) === wanted) ? "worked" : "new";
+}
+
+// The address actually reached, not the text typed: a name may lead to this computer too.
+function isThisComputer(socket) {
+  const address = String(socket.remoteAddress || "").replace(/^::ffff:/i, "");
+  return !address || address === "::1" || address === "::" || /^(?:127|0)\./.test(address) || address === String(socket.localAddress || "").replace(/^::ffff:/i, "");
 }
 
 function createDxCluster({ config, connect, now = Date.now, setTimer = setTimeout, clearTimer = clearTimeout, log = () => {}, logbook } = {}) {
@@ -126,11 +134,12 @@ function createDxCluster({ config, connect, now = Date.now, setTimer = setTimeou
     connectTimer.unref?.();
     current.on("connect", () => {
       clearTimer(connectTimer);
+      if (!connect && isThisComputer(current)) { lastError = "own_address"; current.destroy(); return; }
       connected = true;
       attempt = 0;
       lastError = "";
-      current.write(`${wanted.callsign}\r\n`);
     });
+    current.once("data", () => { if (connected && socket === current) current.write(`${wanted.callsign}\r\n`); });
     current.on("data", feed);
     current.on("error", error => { lastError = String(error?.code || "error").slice(0, 32); });
     current.on("close", () => {
@@ -162,10 +171,10 @@ function createDxCluster({ config, connect, now = Date.now, setTimer = setTimeou
   }
 
   // Spots newest first, expired ones dropped; host, port and login are never included.
-  function snapshot() {
+  function snapshot(book) {
     const cutoff = now() - SPOT_TTL_MS;
     while (spots.length && spots[0].at < cutoff) spots.shift();
-    const contacts = wanted.enabled ? readLog() : null;
+    const contacts = wanted.enabled ? book ?? readLog() : null;
     const list = spots.map(spot => {
       const status = markSpot(spot, contacts);
       return { id: spot.id, spotter: spot.spotter, call: spot.call, freqHz: spot.freqHz, band: band(spot.freqHz / 1e6), comment: spot.comment, time: spot.time, at: spot.at, status, needed: status === "new" };
@@ -176,4 +185,39 @@ function createDxCluster({ config, connect, now = Date.now, setTimer = setTimeou
   return { start, stop, snapshot, feed, parseSpot };
 }
 
-module.exports = { parseSpot, normalizeDxConfig, createDxCluster, createLogbook, markSpot, MAX_LINE, MAX_SPOTS, SPOT_TTL_MS };
+// Cluster of the multi-operator station: set from the admin page, kept in its own file and shared by every operator.
+// There is no password: a cluster only asks for a callsign.
+function createDxService({ configDir, log = () => {}, connect } = {}) {
+  const file = path.join(configDir, "remote-dxcluster.json");
+  const load = () => { try { return normalizeDxConfig(JSON.parse(fs.readFileSync(file, "utf8")), configDir); } catch { return { enabled: false }; } };
+  let config = load();
+  let cluster = null;
+  let mounted = false;
+  function restart() {
+    cluster?.stop();
+    cluster = createDxCluster({ config, log, connect, logbook: () => null });
+    if (mounted) cluster.start();
+  }
+  function save(next) {
+    const temp = `${file}.${process.pid}.tmp`;
+    fs.writeFileSync(temp, `${JSON.stringify(next)}\n`, { mode: 0o600 });
+    fs.renameSync(temp, file);
+    config = normalizeDxConfig(next, configDir);
+    restart();
+  }
+  restart();
+  return {
+    state: () => ({ enabled: config.enabled, host: config.host ?? "", port: config.port ?? null, callsign: config.callsign ?? "", connected: cluster.snapshot().connected, spots: cluster.snapshot().spots.length }),
+    enable({ host, port, callsign }) {
+      const next = { enabled: true, host, port, callsign };
+      if (!normalizeDxConfig(next, configDir).enabled) throw Object.assign(new Error("DXCLUSTER_INVALID"), { code: "DXCLUSTER_INVALID", status: 400 });
+      save(next);
+    },
+    disable() { save({ enabled: false }); },
+    snapshot: book => cluster.snapshot(book),
+    mount() { mounted = true; cluster.start(); },
+    close() { mounted = false; cluster.stop(); }
+  };
+}
+
+module.exports = { createDxService, isThisComputer, parseSpot, normalizeDxConfig, createDxCluster, createLogbook, markSpot, MAX_LINE, MAX_SPOTS, SPOT_TTL_MS };

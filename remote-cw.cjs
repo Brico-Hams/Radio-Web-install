@@ -130,7 +130,7 @@ function qmxKeyer(text, ts480) {
 
 // F1-F8 memories: placeholders {CALL} (their call), {MYCALL}, {RST}, {NR}; values must already be valid CW characters.
 function expandMemory(template, values = {}) {
-  if (typeof template !== "string") throw new CwError("Memoria no valida.", "memory");
+  if (typeof template !== "string") throw new CwError("Memoria no válida.", "memory");
   return template.replace(/\{(CALL|MYCALL|RST|NR)\}/g, (_, key) => String(values[key] ?? "").toUpperCase());
 }
 

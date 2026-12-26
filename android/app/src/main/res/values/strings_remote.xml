@@ -50,7 +50,7 @@
     <string name="remote_enrol_proof_failed">El agente no demostró conocer la invitación. Se canceló el alta y se borró la clave.</string>
     <string name="remote_enrol_refused">El agente rechazó la invitación.</string>
     <string name="remote_already_saved">Esta estación ya está guardada.</string>
-    <string name="remote_connect_failed">No se pudo conectar con el agente. Comprueba la red y la dirección.</string>
+    <string name="remote_connect_failed">No se pudo conectar con el agente. Comprueba la red y la dirección. Fuera de la red de la estación hace falta un relé: el titular lo configura en el panel y después abre la estación una vez desde su red.</string>
     <string name="remote_session_failed">No se pudo abrir la sesión con el agente. Se reintentará en unos segundos.</string>
     <string name="remote_switch_refused">La estación anterior no confirmó que soltó la radio. Inténtalo de nuevo en unos segundos.</string>
     <string name="remote_enrol_pending_exists">Esta estación tiene un alta pendiente. Cancélala en la lista antes de usar otra invitación.</string>

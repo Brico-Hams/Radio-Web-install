@@ -87,6 +87,16 @@ test("swrSample solo entrega SWR mientras la radio informa TX y nunca transmite"
   await station.stop();
 });
 
+test("an update waits while any radio of the station transmits, not only the first", async () => {
+  const { centralAsAgent } = require("../remote-station.cjs");
+  const states = { one: { ptt: false }, two: { ptt: true } };
+  const agent = centralAsAgent({ snapshotOf: id => states[id] ?? null, stateOf: () => "rx" }, ["one", "two"]);
+  assert.equal(agent.snapshot().ptt, false);
+  assert.equal(agent.transmitting(), true);
+  states.two.ptt = false;
+  assert.equal(agent.transmitting(), false);
+});
+
 test("POST exige Origin igual al host, JSON y 4 KB como maximo", async t => {
   const { send } = await withServer(t);
   assert.equal((await send("POST", "/api/remote/config", { body: goodConfig, headers: json, origin: null })).status, 403);

@@ -304,7 +304,7 @@ test("control expires after 30 s of inactivity (injected clock)", async () => {
 test("parseCaps keeps only supported, whitelisted levels/functions and TUNE", () => {
   const caps = parseCaps([...CAPS_LINES, "Get level: BOGUS(0..1/1) AF(0..1/0.01)"]);
   assert.equal(caps.model, "Yaesu FTX-1");
-  assert.deepEqual(Object.keys(caps.level).sort(), ["AF", "AGC", "ATT", "PREAMP", "RF", "RFPOWER"]);
+  assert.deepEqual(Object.keys(caps.level).sort(), ["AF", "AGC", "ATT", "PREAMP", "RF", "RFPOWER", "SQL"]);
   assert.deepEqual(caps.level.PREAMP, { get: true, set: true, values: [10, 20] });
   assert.deepEqual(caps.level.ATT.values, [12]);
   assert.equal(caps.level.AF.values, undefined);
@@ -325,8 +325,8 @@ test("agent detects caps once and reports levels/functions, null when the rig ca
     assert.equal(state.caps.detected, true);
     assert.equal(state.caps.tune, true);
     assert.deepEqual(state.caps.level.PREAMP.values, [10, 20]);
-    assert.deepEqual(state.levels, { af: 0.5, rf: 1, rfpower: 0.4, preamp: 0, att: 0, agc: 2 });
-    assert.deepEqual(state.funcs, { nb: false, nr: null, tuner: false, dual: null });
+    assert.deepEqual(state.levels, { af: 0.5, rf: 1, rfpower: 0.4, preamp: 0, att: 0, agc: 2, sql: null, shift: null, pbtin: null, pbtout: null, notch: null, notchraw: null });
+    assert.deepEqual(state.funcs, { nb: false, nr: null, anf: null, mn: null, apf: null, tuner: false, dual: null, sat: null });
     assert.equal(rig.log.filter(line => line === "\\dump_caps").length, 1);
   } finally { await cleanup(); await rig.close(); }
 });

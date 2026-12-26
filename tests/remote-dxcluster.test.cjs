@@ -209,8 +209,8 @@ test("console helpers: tune target, needed alerts and status texts", () => {
   assert.deepEqual(ui.newNeeded(spots, null), []);
   assert.deepEqual(ui.newNeeded(spots, 1).map(spot => spot.id), [3]);
   assert.deepEqual(ui.newNeeded(spots, 3), []);
-  assert.match(ui.statusText({ enabled: false }), /desactivado/);
-  assert.match(ui.statusText({ enabled: true, connected: false }), /sin conexion/);
+  assert.match(ui.statusText({ enabled: false }), /sin configurar/);
+  assert.match(ui.statusText({ enabled: true, connected: false }), /sin conexión/);
 });
 
 function fakeDoc(ids) {

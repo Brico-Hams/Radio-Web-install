@@ -100,10 +100,10 @@ test("settings path refuses while TX or unknown, and when TX starts before the w
   assert.equal(rig.log.includes("L AF 0.3"), false);
 });
 
-test("normal sends still go through authorize; RECEIVE_LINE unchanged", async t => {
+test("normal sends still go through authorize; RECEIVE_LINE holds receive orders only", async t => {
   const { client } = await setup(t);
   await assert.rejects(client.send("L MICGAIN 0.3"), /gate closed/);
-  assert.equal(RECEIVE_LINE.source, "^(?:[fmtvs]|\\\\dump_caps|[lu] [A-Z_]+|F \\d+|M [A-Z]+ \\d+|V [A-Za-z]+|S [01] [A-Za-z]+|T 0|L (?:AF|RF|PREAMP|ATT|AGC) \\d+(?:\\.\\d+)?|U (?:NB|NR|DUAL_WATCH) [01]|U TUNER 0|W KY00; 0)$");
+  assert.equal(RECEIVE_LINE.source, "^(?:[fmtvsi]|\\\\dump_caps|[lu] [A-Z_]+|F \\d+|M [A-Z][A-Z0-9-]* \\d+|V [A-Za-z]+|S [01] [A-Za-z]+|I \\d+|G (?:CPY|XCHG)|T 0|\\\\get_vfo_info VFO[AB]|L (?:AF|RF|PREAMP|ATT|AGC|SQL|PBT_IN|PBT_OUT|NOTCHF|NOTCHF_RAW) \\d+(?:\\.\\d+)?|L IF -?\\d+|U (?:NB|NR|ANF|MN|APF|DUAL_WATCH|SATMODE) [01]|U TUNER 0|W KY00; 0)$");
 });
 
 test("direct CAT settings go out as raw CAT, only in the listed form and never while transmitting", async t => {

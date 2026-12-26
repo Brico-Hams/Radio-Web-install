@@ -1,6 +1,6 @@
 "use strict";
-// Phase 2a task 8: audio and events of the central process (design 5.5): one audio stream per client in the whole
-// central, frames of each radio relayed from its child over IPC, and every radio filtered by permission.
+// Phase 2a task 8: audio and events of the central process (design 5.5): one audio stream per client on each of two
+// radios at most, frames of each radio relayed from its child over IPC, and every radio filtered by permission.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { startCentral, THREE_RADIOS_TWO_STATIONS, keyingLines, waitFor, sleep } = require("./helpers/remote-2a.cjs");
@@ -39,15 +39,19 @@ test("each radio's audio reaches the listeners of that radio, with the frame hea
   }
 }));
 
-test("a client has one audio stream in the whole central: a new one replaces the older", LIMIT, withEnv(AUDIO, async env => {
+test("a client listens to two radios at most, once each: a new stream replaces the older of its radio", LIMIT, withEnv(AUDIO, async env => {
   const first = await env.openAudio(env.a, "s1r1");
   await nextFrame(first);
   const second = await env.openAudio(env.a, "s2r1");
-  assert.equal(await first.waitClose(EVENT_WAIT_MS), 4408);
   assert.match(frameText(await nextFrame(second)), /^s2r1:/);
+  assert.match(frameText(await nextFrame(first)), /^s1r1:/, "the first radio is still heard");
   const again = await env.openAudio(env.a, "s2r1");
   assert.equal(await second.waitClose(EVENT_WAIT_MS), 4408);
   assert.equal(again.status, 101);
+  assert.equal(first.closed, false);
+  const third = await env.openAudio(env.a, "s1r2");
+  assert.equal(await first.waitClose(EVENT_WAIT_MS), 4408, "a third radio replaces the oldest");
+  assert.equal(third.status, 101);
   // Another client is not affected.
   const other = await env.openAudio(env.b, "s1r1");
   assert.match(frameText(await nextFrame(other)), /^s1r1:/);

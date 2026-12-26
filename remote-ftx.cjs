@@ -18,7 +18,7 @@ const SLOT_SAMPLES = SAMPLE_RATE * 15;
 const MIN_SLOT_SAMPLES = 151_680;
 const MODES = {
   ft8: { ms: SLOT_MS, min: MIN_SLOT_SAMPLES }, ft4: { ms: 7500, min: 60480 }, ft2: { ms: 3750, min: 30240 },
-  wspr: { ms: 120000, tool: "wsprd" },
+  wspr: { ms: 120000, tool: "wsprd", builtIn: true },
   fst4: { ms: 60000, tool: "jt9", flag: "-7" }, fst4w: { ms: 120000, tool: "jt9", flag: "-W" },
   jt4: { ms: 60000, tool: "jt9", flag: "-4" }, jt9: { ms: 60000, tool: "jt9", flag: "-9" },
   jt65: { ms: 60000, tool: "jt9", flag: "-6" }, q65: { ms: 60000, tool: "jt9", flag: "-3" },
@@ -97,7 +97,8 @@ if (!isMainThread && workerData && workerData.ftxWorker) {
   const ldpc = core.loadLdpc();
   parentPort.on("message", ({ id, samples, mode, utcMs }) => {
     try {
-      const results = MODES[mode].tool ? decodeExternal(mode, samples, utcMs) : core.decodeFtx(mode, samples, { ldpc, maxWorkMs: DECODE_WORK_MS });
+      const results = MODES[mode].builtIn && !findDecoder(MODES[mode].tool) ? require("./remote-wspr-decode.cjs").decodeWspr(samples, { maxWorkMs: DECODE_WORK_MS }) :
+        MODES[mode].tool ? decodeExternal(mode, samples, utcMs) : core.decodeFtx(mode, samples, { ldpc, maxWorkMs: DECODE_WORK_MS });
       parentPort.postMessage({ id, ok: true, results });
     } catch (error) {
       parentPort.postMessage({ id, ok: false, error: String(error && error.code || "DECODE_FAILED") });
@@ -118,7 +119,7 @@ function createFtx(options = {}) {
   const setTimer = options.setTimer || setTimeout;
   const clearTimer = options.clearTimer || clearTimeout;
 
-  const availableModes = Object.fromEntries(Object.entries(MODES).map(([id, profile]) => [id, !profile.tool || Boolean(findDecoder(profile.tool))]));
+  const availableModes = Object.fromEntries(Object.entries(MODES).map(([id, profile]) => [id, !profile.tool || Boolean(profile.builtIn) || Boolean(findDecoder(profile.tool))]));
   let enabled = false;
   let mode = "ft8";
   let slotMs = SLOT_MS;

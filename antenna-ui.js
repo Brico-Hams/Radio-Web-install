@@ -52,13 +52,13 @@
 
   <section class="ant-card" aria-labelledby="ant-wires-title">
     <h2 id="ant-wires-title">Hilos y cargas</h2>
-    <div class="ant-scroll"><table class="ant-table" id="ant-wire-table"><caption>Tabla de hilos</caption><thead><tr><th scope="col">N.</th><th scope="col">x1 (m)</th><th scope="col">y1 (m)</th><th scope="col">z1 (m)</th><th scope="col">x2 (m)</th><th scope="col">y2 (m)</th><th scope="col">z2 (m)</th><th scope="col">Radio (m)</th><th scope="col">Segmentos</th><th scope="col">Accion</th></tr></thead><tbody></tbody></table></div>
+    <div class="ant-scroll"><table class="ant-table" id="ant-wire-table"><caption>Tabla de hilos</caption><thead><tr><th scope="col">N.</th><th scope="col">x1 (m)</th><th scope="col">y1 (m)</th><th scope="col">z1 (m)</th><th scope="col">x2 (m)</th><th scope="col">y2 (m)</th><th scope="col">z2 (m)</th><th scope="col">Radio (m)</th><th scope="col">Segmentos</th><th scope="col">Acción</th></tr></thead><tbody></tbody></table></div>
     <div class="ant-row"><button type="button" id="ant-add-wire" class="ant-btn">Anadir hilo</button></div>
     <div class="ant-fields">
       <div class="ant-field"><label for="ant-feed-row">Hilo de alimentacion</label><input id="ant-feed-row" type="number" min="1" step="1" value="1"></div>
       <div class="ant-field"><label for="ant-feed-pos">Posicion de la alimentacion (0 a 1)</label><input id="ant-feed-pos" type="number" min="0" max="1" step="any" value="0.5"></div>
     </div>
-    <div class="ant-scroll"><table class="ant-table" id="ant-load-table"><caption>Tabla de cargas</caption><thead><tr><th scope="col">Hilo</th><th scope="col">Posicion</th><th scope="col">Tipo</th><th scope="col">R (ohm)</th><th scope="col">L (uH)</th><th scope="col">C (pF)</th><th scope="col">Accion</th></tr></thead><tbody></tbody></table></div>
+    <div class="ant-scroll"><table class="ant-table" id="ant-load-table"><caption>Tabla de cargas</caption><thead><tr><th scope="col">Hilo</th><th scope="col">Posición</th><th scope="col">Tipo</th><th scope="col">R (ohm)</th><th scope="col">L (uH)</th><th scope="col">C (pF)</th><th scope="col">Acción</th></tr></thead><tbody></tbody></table></div>
     <div class="ant-row"><button type="button" id="ant-add-load" class="ant-btn">Anadir carga</button></div>
     <p id="ant-dims" class="ant-hint" aria-live="polite"></p>
   </section>

@@ -34,6 +34,16 @@ const linkLogin = text => typeof text !== "string" ? "" : text.trim().split("@")
 const ACCOUNT_PASSWORD = value => typeof value === "string" && value.length <= 256 && [...value].length >= 15;
 const auditActor = Symbol("auditActor");
 const auditTarget = Symbol("auditTarget");
+// Which operator, client, station or radio a change was about, and the permissions it left: identifiers and switches only,
+// never names, addresses or secrets.
+function auditedIds(body) {
+  if (!isObject(body)) return null;
+  const found = ["operatorId", "clientId", "inviteId", "stationId", "radioId"].filter(key => typeof body[key] === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(body[key])).map(key => `${key}=${body[key]}`);
+  for (const [key, value] of Object.entries({ enabled: body.enabled, cw: body.cw, ...(isObject(body.permission) ? body.permission : {}) })) {
+    if (/^[A-Za-z]{1,24}$/.test(key) && (typeof value === "boolean" || Number.isFinite(value))) found.push(`${key}=${value}`);
+  }
+  return found.length ? found.join(" ").slice(0, 400) : null;
+}
 const auditReason = Symbol("auditReason");
 // Why an external sign-in stopped, in words the owner can act on. Only someone at this PC who chose an account sees them.
 const FEDERATED_REASONS = Object.freeze({
@@ -290,7 +300,13 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
   if (!Number.isInteger(port) || port < 1 || port > 65535 || RIGCTLD_PORTS.includes(port)) throw adminError("PORT_INVALID");
   const sessions = new Map();
   let embedded;
-  const upgraded = new Set();
+  // Open console connections and the panel session each belongs to: they end with it.
+  const upgraded = new Map();
+  function dropClosedConsoles() {
+    const open = new Set(sessions.values());
+    for (const [connection, session] of upgraded) if (!open.has(session)) connection.destroy();
+    if (!open.size) embedded?.client.stopIqBridge();
+  }
   function webClient() {
     if (!embedded) {
       const { createRemoteClient } = require("./remote-client.cjs");
@@ -517,6 +533,7 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
 
   function closeSessionsOf(actor) {
     for (const [token, session] of sessions) if (session.actor === actor) sessions.delete(token);
+    dropClosedConsoles();
   }
 
   function openSession(response, actor = "local-pin") {
@@ -808,6 +825,7 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
     } },
     "POST /api/admin/logout": { auth: true, run: async (request, response) => {
       sessions.delete(cookieOf(request));
+      dropClosedConsoles();
       // The owner leaves: a preflight they started must not keep transmitting without them.
       controller.access?.()?.central?.admin?.preflight?.stopAll?.();
       send(response, 200, { ok: true }, { "Set-Cookie": `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0` });
@@ -816,6 +834,7 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       if (session.actor !== "local-pin") throw adminError("LOCAL_PIN_REQUIRED", 403);
       await changePin(configDir, body.current, body.pin, now);
       sessions.clear();
+      dropClosedConsoles();
       send(response, 200, { ok: true });
     } },
     "GET /api/admin/access": { auth: true, run: async (request, response) => send(response, 200, accessView()) },
@@ -997,6 +1016,26 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       const service = controller.access?.()?.central?.admin?.sdrangel;
       if (!service) throw adminError("AGENT_STOPPED", 409);
       try { await service.disable(); } catch (error) { throw adminError(error.code, error.status); }
+      send(response, 200, { ok: true });
+    } },
+    "GET /api/admin/dxcluster": { auth: true, run: async (request, response, session) => {
+      const service = controller.access?.()?.central?.admin?.dxCluster;
+      send(response, 200, service ? { available: true, owner: session.actor === "local-pin", ...service.state() } : { available: false });
+    } },
+    "POST /api/admin/dxcluster/enable": { auth: true, run: async (request, response, session, body) => {
+      if (session.actor !== "local-pin") throw adminError("LOCAL_PIN_REQUIRED", 403);
+      if (Object.keys(body).length !== 3 || typeof body.host !== "string" || !Number.isInteger(body.port) || typeof body.callsign !== "string") throw adminError("DXCLUSTER_INVALID");
+      const service = controller.access?.()?.central?.admin?.dxCluster;
+      if (!service) throw adminError("AGENT_STOPPED", 409);
+      try { service.enable(body); } catch (error) { throw adminError(error.code, error.status); }
+      send(response, 200, { ok: true });
+    } },
+    "POST /api/admin/dxcluster/disable": { auth: true, run: async (request, response, session, body) => {
+      if (session.actor !== "local-pin") throw adminError("LOCAL_PIN_REQUIRED", 403);
+      if (Object.keys(body).length) throw adminError("DXCLUSTER_INVALID");
+      const service = controller.access?.()?.central?.admin?.dxCluster;
+      if (!service) throw adminError("AGENT_STOPPED", 409);
+      service.disable();
       send(response, 200, { ok: true });
     } },
     "GET /api/admin/foxsdr": { auth: true, run: async (request, response, session) => {
@@ -1275,6 +1314,9 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       renewSession(request, response, session);
       try {
         if (clientPage || consolePage) response.removeHeader("X-Frame-Options");
+        // Every administrator uses the radio through the same enrolled client, so the panel log says who opened the console.
+        if (consolePage && request.method === "GET") { response[auditTarget] = url.pathname.split("/")[2]; audit(response, "console-open", session.actor); }
+        if (url.pathname.endsWith("/api/events")) { upgraded.set(response, session); response.once("close", () => upgraded.delete(response)); }
         await webClient().router.listeners("request")[0](request, response);
       } catch {
         if (!response.headersSent) send(response, 500, { error: "Cliente web no disponible." });
@@ -1321,6 +1363,8 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
     try {
       // Base64 and form encoding make the answer larger than the XML limit.
       const body = request.method === "GET" ? {} : samlAnswer ? await readBody(request, 2 * MAX_SAML, text => new URLSearchParams(text)) : await readBody(request);
+      const affected = auditedIds(body);
+      if (affected) response[auditTarget] = affected;
       await route.run(request, response, session, body);
     } catch (error) {
       fail(response, error);
@@ -1331,9 +1375,10 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
   server.on("upgrade", (request, socket, head) => {
     if (!["127.0.0.1", "::ffff:127.0.0.1"].includes(socket.remoteAddress) ||
         !hosts.has(request.headers.host) || !request.url?.startsWith("/remote-client/")) return socket.destroy();
-            if (!sessionOf(request)) return socket.destroy();
+    const session = sessionOf(request);
+    if (!session) return socket.destroy();
     try {
-      upgraded.add(socket);
+      upgraded.set(socket, session);
       socket.once("close", () => upgraded.delete(socket));
       webClient().router.emit("upgrade", request, socket, head);
     } catch { socket.destroy(); }
@@ -1357,7 +1402,7 @@ function createAdminServer({ configDir, controller, port, now = Date.now, networ
       checkPreflightOwners();
       oidcFlows.clear();
       embedded?.client.stopIqBridge();
-      for (const socket of upgraded) socket.destroy();
+      for (const connection of upgraded.keys()) connection.destroy();
       removeSetupFile();
       server.close(() => resolve(auditQueue));
       server.closeAllConnections?.();

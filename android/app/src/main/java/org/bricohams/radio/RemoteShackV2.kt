@@ -479,7 +479,10 @@ class PinnedRelayHttpsV2(private val allowLoopback: Boolean = false) : RemoteRel
     }
 }
 
-data class RemoteSessionV2(val token: String, val expiresInMs: Long)
+data class RemoteSessionV2(val token: String, val expiresInMs: Long, private val relaySent: Boolean = false, private val relay: String? = null) {
+    /** [agent] with the relay the station uses now. An older station says nothing, and the saved address stays. */
+    fun applied(agent: RemoteAgentV2): RemoteAgentV2 = if (relaySent) agent.copy(relay = relay) else agent
+}
 
 sealed interface RemoteEnrolStateV2 {
     object Pending : RemoteEnrolStateV2
@@ -586,7 +589,9 @@ class RemoteClientV2(
         val expires = (opened.json?.opt("expiresInMs") as? Number)?.toLong()
         if (opened.status != 200 || session == null || !token.matches(session) || expires == null || expires <= 0)
             throw RemoteV2Exception("SESSION_FAILED")
-        return RemoteSessionV2(session, expires)
+        val said = opened.json?.opt("relay")
+        val relay = (said as? String)?.let { RemoteAuthV2.parseRelay(it) }
+        return RemoteSessionV2(session, expires, relay != null || said == JSONObject.NULL, relay)
     }
 
     /** True only when the agent answered 200 to the release of this client's control. */

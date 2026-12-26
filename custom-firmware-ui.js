@@ -63,7 +63,7 @@
       <p class="card-note"><strong>Bricohams:</strong> modulos seleccionados al compilar, no plugins universales. Verificacion de estructura no equivale a prueba fisica. Elige solo las opciones necesarias para tu hardware; las protecciones del protocolo y los respaldos siguen siendo obligatorios.</p>
       <label for="fw-preset">Edicion base</label><select id="fw-preset">${Object.keys(catalog.presets).map(name => `<option${name === "Labs" ? " selected" : ""}>${name}</option>`).join("")}</select>
       <label for="fw-search">Filtrar opciones</label><input id="fw-search" type="search" placeholder="APRS, SPECTRUM, VOX...">
-      <div class="table-scroll"><table><thead><tr><th>Activa</th><th>Opcion</th><th>En la edicion</th></tr></thead><tbody id="fw-options"></tbody></table></div>
+      <div class="table-scroll"><table><thead><tr><th>Activa</th><th>Opción</th><th>En la edicion</th></tr></thead><tbody id="fw-options"></tbody></table></div>
       <label for="fw-request">Valor para el campo options del workflow</label><textarea id="fw-request" rows="2" readonly></textarea>
       <label for="fw-repo">Repositorio de compilacion</label><input id="fw-repo" value="Brico-Hams/bricohams-firmware">
       <div class="operation-buttons"><button id="fw-copy" class="button secondary" type="button">Copiar peticion</button><a id="fw-run" class="button secondary" target="_blank" rel="noopener noreferrer">Abrir el workflow &nearr;</a></div>

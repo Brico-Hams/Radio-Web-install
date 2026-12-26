@@ -19,6 +19,9 @@
   <script src="spectrum-core.js" defer></script>
   <script src="remote-rotor-ui.js" defer></script>
   <script src="remote-tune-ui.js" defer></script>
+  <script src="remote-map.js" defer></script>
+  <script src="remote-ftx-qso.js" defer></script>
+  <script src="remote-front.js" defer></script>
   <script src="remote-dxcluster-ui.js" defer></script>
   <script src="remote-ftx-ui.js" defer></script>
   <script src="remote-qmx-ui.js" defer></script>
@@ -35,7 +38,7 @@
       <span id="callsign" class="callsign" translate="no" hidden></span>
     </div>
     <div class="conn-chip">
-      <span id="status" class="pill" role="status" aria-live="polite">Sin conexion</span>
+      <span id="status" class="pill" role="status" aria-live="polite">Sin conexión</span>
       <span id="latency" class="pill lat" role="status" aria-live="off">Latencia: --</span>
     </div>
     <button id="topbar-menu" type="button" class="topbar-menu" aria-expanded="false" aria-controls="topbar-panel">Men&uacute;</button>
@@ -87,42 +90,36 @@
         <span id="operator" class="chip chip-op">Control sin confirmar</span>
       </div>
       <p id="stale-note" class="action-reason" role="status" hidden><span>Datos antiguos. No se sabe si la radio está en RX o en TX. Última lectura:</span> <time id="stale-time" translate="no"></time></p>
-      <div id="freq" class="freq" role="group" aria-label="Frecuencia en Hz. Flechas arriba y abajo cambian el digito."></div>
-      <div class="tune-row">
-        <button id="step-down" type="button" class="big" aria-label="Bajar un paso">&minus;</button>
-        <div id="tuner" class="tuner" role="slider" tabindex="0" aria-label="Sintonia por arrastre"
-             aria-valuemin="30000" aria-valuemax="3000000000" aria-valuenow="30000" aria-valuetext="--"></div>
-        <button id="step-up" type="button" class="big" aria-label="Subir un paso">+</button>
-        <label class="step-field">Paso
-          <select id="step">
-            <option value="10">10 Hz</option>
-            <option value="100">100 Hz</option>
-            <option value="1000" selected>1 kHz</option>
-            <option value="5000">5 kHz</option>
-            <option value="10000">10 kHz</option>
-            <option value="100000">100 kHz</option>
-          </select>
-        </label>
-      </div>
+      <div class="front">
+        <div class="front-knobs">
+          <div class="knob-box">
+            <div class="knob" data-knob-for="audio-volume" role="slider" tabindex="0" aria-label="Volumen de escucha en este equipo" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-disabled="true"><i></i></div>
+            <span>Volumen</span>
+          </div>
+          <div class="knob-box">
+            <div class="knob" data-knob-for="lvl-af" role="slider" tabindex="0" aria-label="Volumen del altavoz de la radio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-disabled="true"><i></i></div>
+            <span>Altavoz de la radio</span>
+          </div>
+          <div class="knob-box">
+            <div class="knob" data-knob-for="lvl-rf" role="slider" tabindex="0" aria-label="Ganancia RF" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-disabled="true"><i></i></div>
+            <span>Ganancia RF</span>
+          </div>
+          <div class="knob-box">
+            <div class="knob" data-knob-for="lvl-sql" role="slider" tabindex="0" aria-label="Silenciador" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-disabled="true"><i></i></div>
+            <span>Silenciador</span>
+          </div>
+        </div>
+        <div class="front-screen">
+        <div class="front-display">
+      <p class="vfo-tags"><span id="tag-a" class="vfo-tag" translate="no">VFO A</span> <span id="tag-mode" translate="no">--</span></p>
+      <div id="freq" class="freq" role="group" aria-label="Frecuencia en Hz. Flechas arriba y abajo cambian el dígito."></div>
       <div id="rx-meters" class="smeter">
-        <div id="smeter" class="smeter-bar" role="meter" aria-label="Senal recibida"
+        <div id="smeter" class="smeter-bar" role="meter" aria-label="Señal recibida"
              aria-valuemin="0" aria-valuemax="114" aria-valuenow="0" aria-valuetext="--">
           <div id="smeter-fill" class="smeter-fill"></div>
         </div>
         <output id="smeter-text" class="smeter-text" aria-live="off">--</output>
         <div id="smeter-scale" class="smeter-scale" aria-hidden="true"></div>
-      </div>
-      <div id="dual" class="dual" role="group" aria-label="Doble escucha" hidden>
-        <button id="btn-dual" type="button" class="toggle" aria-pressed="false" disabled>Doble escucha</button>
-        <div id="dual-sub" class="dual-sub" hidden>
-          <p class="dual-line"><span>Receptor SUB</span> <output id="sub-freq" translate="no" aria-live="off">--</output> <output id="sub-mode" translate="no" aria-live="off">--</output> <output id="sub-smeter" translate="no" aria-live="off">--</output></p>
-          <div id="sub-meter" class="level-meter" role="meter" aria-label="Señal del receptor SUB" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="--"><div id="sub-meter-fill" class="level-fill"></div></div>
-          <label class="slider" for="sub-af">Volumen SUB <output id="out-sub-af" for="sub-af">--</output></label>
-          <input id="sub-af" type="range" min="0" max="255" step="1" value="0" disabled>
-          <label class="slider" for="sub-squelch">Silenciador SUB <output id="out-sub-squelch" for="sub-squelch">--</output></label>
-          <input id="sub-squelch" type="range" min="0" max="255" step="1" value="0" disabled>
-          <p class="hint">El audio remoto es un solo canal: según la radio, SUB puede oírse mezclado con MAIN o no oírse.</p>
-        </div>
       </div>
       <div id="tx-meters" class="tx-meters" role="group" aria-label="Medidores de transmisión" hidden>
         <div class="tx-meter">
@@ -141,10 +138,185 @@
           <output id="txm-alc-text" aria-live="off">--</output>
         </div>
       </div>
+        </div>
+        <div id="front-b" class="front-b">
+          <span id="tag-b" class="vfo-tag" translate="no">VFO B</span> <output id="freq-b" class="freq-b" translate="no" aria-live="off">--</output> <span id="note-b" class="note-b">SPLIT apagado</span>
+        </div>
+        <figure id="cross-meter" class="cross-meter">
+          <svg id="cross-svg" viewBox="28 6 264 172" role="img" aria-labelledby="cross-title" aria-describedby="cross-text">
+            <title id="cross-title">Medidor de agujas cruzadas: potencia y ROE</title>
+            <g id="cross-scale" aria-hidden="true"></g>
+            <line id="cross-fwd" class="needle" aria-hidden="true"></line>
+            <line id="cross-ref" class="needle" aria-hidden="true"></line>
+          </svg>
+          <figcaption id="cross-text" class="cross-read" aria-live="off" translate="no">
+            <span>PO <output id="cross-po" aria-live="off">--</output></span>
+            <span>REF <output id="cross-back" aria-live="off">--</output></span>
+            <span>ROE <output id="cross-roe" aria-live="off">--</output></span>
+          </figcaption>
+        </figure>
+        <div class="front-fall">
+        <div class="fall-box" data-live="false">
+          <canvas id="front-line" class="line-copy" width="640" height="80" aria-hidden="true"></canvas>
+          <canvas id="front-fall" class="fall-copy" width="640" height="160" role="img" aria-label="Cascada, toca para sintonizar"></canvas>
+          <button type="button" class="fall-start">Activar audio para ver la cascada</button>
+        </div>
+        </div>
+        </div>
+        <div class="front-dial">
+      <div class="front-picks">
+        <label>Banda <select id="front-band" disabled></select></label>
+        <label>Modo <select id="front-mode" disabled></select></label>
+      </div>
+      <div class="tune-row">
+        <button id="step-down" type="button" class="big" aria-label="Bajar un paso">&minus;</button>
+        <div id="tuner" class="tuner" role="slider" tabindex="0" aria-label="Rueda de sintonía: gírala con el dedo, el ratón o las flechas"
+             aria-valuemin="30000" aria-valuemax="3000000000" aria-valuenow="30000" aria-valuetext="--"><i class="dial-face"></i></div>
+        <button id="step-up" type="button" class="big" aria-label="Subir un paso">+</button>
+        <label class="step-field">Paso
+          <select id="step">
+            <option value="10">10 Hz</option>
+            <option value="100">100 Hz</option>
+            <option value="1000" selected>1 kHz</option>
+            <option value="5000">5 kHz</option>
+            <option value="10000">10 kHz</option>
+            <option value="100000">100 kHz</option>
+          </select>
+        </label>
+      </div>
+      <div class="dial-b">
+        <div id="tuner-b" class="tuner" role="slider" tabindex="0" aria-label="Dial del VFO B: mueve la frecuencia de emisión" aria-valuemin="30000" aria-valuemax="3000000000" aria-valuenow="30000" aria-valuetext="--"><i class="dial-face"></i></div>
+        <p id="dial-b-note" class="dial-note">Dial VFO B: activa SPLIT o SAT para usarlo.</p>
+      </div>
+        </div>
+        <div class="front-lower">
+        <div class="front-keys">
+      <h3 id="quick-title" class="quick-title">Acceso rápido</h3>
+      <div id="vfo-row" class="toggles quick" role="group" aria-labelledby="quick-title">
+        <button id="btn-vfo-a" type="button" class="toggle" aria-pressed="false" disabled>VFO A</button>
+        <button id="btn-vfo-b" type="button" class="toggle" aria-pressed="false" disabled>VFO B</button>
+        <button id="btn-split" type="button" class="toggle" aria-pressed="false" disabled>SPLIT</button>
+        <button id="btn-sat" type="button" class="toggle" aria-pressed="false" aria-label="Modo satélite: recibe en una banda y transmite en otra" hidden disabled>SAT</button>
+        <button id="btn-vfo-copy" type="button" class="toggle" aria-label="Copiar el VFO activo al otro" hidden disabled>A = B</button>
+        <button id="btn-vfo-swap" type="button" class="toggle" aria-label="Intercambiar los dos VFO" hidden disabled>A ⇄ B</button>
+        <button id="btn-preamp" type="button" class="toggle" aria-pressed="false" aria-label="Preamplificador" disabled>P.AMP</button>
+        <button id="btn-att" type="button" class="toggle" aria-pressed="false" aria-label="Atenuador" disabled>ATT</button>
+        <button id="btn-agc" type="button" class="toggle" aria-pressed="false" aria-label="AGC apagado" disabled>AGC</button>
+        <button id="btn-nb" type="button" class="toggle" aria-pressed="false" aria-label="Supresor de ruido impulsivo (NB)" disabled>NB</button>
+        <button id="btn-nr" type="button" class="toggle" aria-pressed="false" aria-label="Reduccion de ruido (NR)" disabled>NR</button>
+      </div>
+        </div>
+        <div class="front-dsp">
+          <h3 id="dsp-title" class="quick-title">Filtros</h3>
+          <svg id="dsp-shape" class="dsp-shape" viewBox="0 0 400 60" preserveAspectRatio="none" aria-hidden="true"><path id="dsp-path" d=""></path></svg>
+          <div class="dsp-knobs" role="group" aria-labelledby="dsp-title">
+          <div class="knob-box">
+            <div class="knob" data-knob-for="lvl-width" role="slider" tabindex="0" aria-label="Ancho del filtro" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-disabled="true"><i></i></div>
+            <span>Ancho</span>
+            <output class="knob-value" data-out="width" translate="no" aria-live="off">--</output>
+          </div>
+          <div class="knob-box">
+            <div class="knob" data-knob-for="lvl-shift" role="slider" tabindex="0" aria-label="Desplazamiento del filtro" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-disabled="true"><i></i></div>
+            <span>Desplazar</span>
+            <output class="knob-value" data-out="shift" translate="no" aria-live="off">--</output>
+          </div>
+          <div class="knob-box">
+            <div class="knob" data-knob-for="lvl-pbtin" role="slider" tabindex="0" aria-label="PBT interior" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-disabled="true"><i></i></div>
+            <span>PBT 1</span>
+            <output class="knob-value" data-out="pbtin" translate="no" aria-live="off">--</output>
+          </div>
+          <div class="knob-box">
+            <div class="knob" data-knob-for="lvl-pbtout" role="slider" tabindex="0" aria-label="PBT exterior" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-disabled="true"><i></i></div>
+            <span>PBT 2</span>
+            <output class="knob-value" data-out="pbtout" translate="no" aria-live="off">--</output>
+          </div>
+          <div class="knob-box">
+            <div class="knob" data-knob-for="lvl-notch" role="slider" tabindex="0" aria-label="Frecuencia del filtro de ranura" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-disabled="true"><i></i></div>
+            <span>Ranura</span>
+            <output class="knob-value" data-out="notch" translate="no" aria-live="off">--</output>
+          </div>
+          <div class="knob-box">
+            <div class="knob" data-knob-for="lvl-notchraw" role="slider" tabindex="0" aria-label="Posición del filtro de ranura" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-disabled="true"><i></i></div>
+            <span>Ranura</span>
+            <output class="knob-value" data-out="notchraw" translate="no" aria-live="off">--</output>
+          </div>
+          </div>
+          <div class="toggles quick" role="group" aria-label="Filtros de audio de la radio">
+        <button id="btn-anf" type="button" class="toggle" aria-pressed="false" aria-label="Filtro de ranura automático (ANF)" hidden disabled>ANF</button>
+        <button id="btn-mn" type="button" class="toggle" aria-pressed="false" aria-label="Filtro de ranura manual (MN)" hidden disabled>MN</button>
+        <button id="btn-apf" type="button" class="toggle" aria-pressed="false" aria-label="Pico de audio para CW (APF)" hidden disabled>APF</button>
+          </div>
+        </div>
+        </div>
+        <div class="front-mem">
+          <h3 id="mem-title" class="quick-title">Memorias rápidas</h3>
+          <div id="quick-mem" class="quick-mem" role="group" aria-labelledby="mem-title">
+            <button id="mem-store" type="button" class="toggle" aria-pressed="false" aria-describedby="mem-hint">Guardar</button>
+          </div>
+          <p id="mem-hint" class="hint">Pulsa un hueco vacío para guardar la frecuencia y el modo. Para cambiar uno ocupado, pulsa antes Guardar. Se quedan en este navegador.</p>
+          <details class="channels">
+            <summary>Canales guardados (<span id="chan-count">0</span>)</summary>
+            <form id="chan-form" class="freq-set">
+              <label for="chan-name">Nombre del canal</label>
+              <input id="chan-name" type="text" maxlength="24" autocomplete="off" required>
+              <button id="chan-save" type="submit" class="toggle" disabled>Guardar la frecuencia actual</button>
+            </form>
+            <ul id="chan-list" class="chan-list" aria-label="Canales guardados"></ul>
+          </details>
+        </div>
+      </div>
+      <form id="split-tx" class="dual" hidden>
+        <p class="dual-line"><span>Transmite en</span> <output id="tx-freq" translate="no" aria-live="off">--</output></p>
+        <div id="tx-freq-set" class="freq-set">
+          <label for="tx-freq-new">Nueva frecuencia de emisión (MHz)</label>
+          <input id="tx-freq-new" type="text" inputmode="decimal" autocomplete="off">
+          <button id="btn-tx-freq" type="submit" class="toggle" disabled>Fijar</button>
+        </div>
+        <p class="hint">Si no se conoce la frecuencia de emisión y la estación tiene rangos permitidos, no se transmite.</p>
+      </form>
+      <details id="second" class="second" hidden>
+        <summary>Escuchar en otra radio</summary>
+        <p class="hint">Recibe con otra radio o un SDR de la estación y transmite con esta. Usa auriculares: puedes oírte a ti mismo.</p>
+        <label class="step-field" for="second-radio">Radio para escuchar
+          <select id="second-radio"></select>
+        </label>
+        <button id="second-listen" type="button" class="toggle" aria-pressed="false">Escuchar</button>
+        <p id="second-note" class="hint" role="status"></p>
+        <div id="second-on" class="dual" hidden>
+          <p class="dual-line"><span>Recibe en</span> <output id="second-freq" translate="no" aria-live="off">--</output> <output id="second-mode" translate="no" aria-live="off">--</output></p>
+          <label class="slider" for="second-volume"><span>Volumen de la otra radio</span></label>
+          <input id="second-volume" type="range" min="0" max="100" step="1" value="80">
+          <form id="second-tune" hidden>
+            <div class="toggles">
+              <button id="second-down" type="button" class="toggle" aria-label="Bajar un paso la otra radio">−</button>
+              <button id="second-up" type="button" class="toggle" aria-label="Subir un paso la otra radio">+</button>
+              <button id="second-link" type="button" class="toggle" aria-pressed="false" aria-describedby="second-link-hint">Mover las dos</button>
+            </div>
+            <div class="freq-set">
+              <label for="second-freq-new">Nueva frecuencia de recepción (MHz)</label>
+              <input id="second-freq-new" type="text" inputmode="decimal" autocomplete="off">
+              <button type="submit" class="toggle">Sintonizar</button>
+            </div>
+            <p id="second-link-hint" class="hint">Con «Mover las dos», la emisión de esta radio cambia lo mismo que la recepción de la otra. Mientras transmites no se mueve ninguna.</p>
+          </form>
+        </div>
+      </details>
+      <div id="dual" class="dual" role="group" aria-label="Doble escucha" hidden>
+        <button id="btn-dual" type="button" class="toggle" aria-pressed="false" disabled>Doble escucha</button>
+        <div id="dual-sub" class="dual-sub" hidden>
+          <p class="dual-line"><span>Receptor SUB</span> <output id="sub-freq" translate="no" aria-live="off">--</output> <output id="sub-mode" translate="no" aria-live="off">--</output> <output id="sub-smeter" translate="no" aria-live="off">--</output></p>
+          <div id="sub-meter" class="level-meter" role="meter" aria-label="Señal del receptor SUB" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="--"><div id="sub-meter-fill" class="level-fill"></div></div>
+          <label class="slider" for="sub-af">Volumen SUB <output id="out-sub-af" for="sub-af">--</output></label>
+          <input id="sub-af" type="range" min="0" max="255" step="1" value="0" disabled>
+          <label class="slider" for="sub-squelch">Silenciador SUB <output id="out-sub-squelch" for="sub-squelch">--</output></label>
+          <input id="sub-squelch" type="range" min="0" max="255" step="1" value="0" disabled>
+          <p class="hint">El audio remoto es un solo canal: según la radio, SUB puede oírse mezclado con MAIN o no oírse.</p>
+        </div>
+      </div>
       <p id="swr-alert" class="swr-alert" role="alert" hidden>ROE alta</p>
       <p id="tx-extra" class="hint" hidden></p>
       <p class="hint">Nunca transmitas sin una carga adaptada o una antena conectada.</p>
-      <p class="hint">Al soltar, perder la conexion o cambiar de pestana se corta la transmision.</p>
+      <p class="hint">Al soltar, perder la conexión o cambiar de pestaña se corta la transmisión.</p>
     </section>
 
     <section id="spectrum" class="card spectrum collapsed" aria-labelledby="spectrum-title">
@@ -223,29 +395,49 @@
 
     <section id="rotor" class="card rotor" aria-labelledby="rotor-title" hidden>
       <h2 id="rotor-title">Rotor</h2>
-      <p class="hint">Pendiente de validar con hardware real. El rotor solo se mueve con una orden tuya y se para al cerrar o perder la conexion.</p>
+      <p class="hint">Pendiente de validar con hardware real. El rotor solo se mueve con una orden tuya y se para al cerrar o perder la conexión.</p>
+      <div class="rotor-layout">
+      <div class="rotor-view">
+        <svg id="rotor-map" class="rotor-map" viewBox="-205 -205 410 410" role="img" aria-label="Mapa del mundo centrado en la estación, con la dirección de la antena">
+          <circle class="rotor-sea" r="180"></circle>
+          <path id="rotor-land" class="map-land" fill-rule="evenodd" d=""></path>
+          <g class="rotor-rings"><circle r="45"></circle><circle r="90"></circle><circle r="135"></circle><path d="M0-180V180M-180 0H180"></path></g>
+          <g id="rotor-beam" class="rotor-beam"><path d="M0 0L-46.6-173.9A180 180 0 0 1 46.6-173.9Z"></path><path class="rotor-axis" d="M0 0V-180"></path></g>
+          <path id="rotor-aim" class="rotor-aim" d="M0 0V-180M-7-168L0-180L7-168"></path>
+          <circle class="rotor-home" r="4"></circle>
+          <circle class="rotor-rim" r="180"></circle>
+          <g class="rotor-marks" translate="no"><text y="-187">0°</text><text x="184" y="4" text-anchor="start">90</text><text y="197">180°</text><text x="-184" y="4" text-anchor="end">270</text></g>
+        </svg>
+        <p id="rotor-map-note" class="hint"></p>
+        <p id="rotor-target" class="rotor-target" role="status" translate="no"></p>
+        <label for="rotor-home">Locator de la estación (se guarda solo en este navegador)</label>
+        <input id="rotor-home" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="IM98">
+      </div>
+      <div>
       <p><span id="rotor-label" translate="no">--</span> &middot; <span id="rotor-mode">Solo lectura</span></p>
-      <p>Posicion (azimut / elevacion): <output id="rotor-position">--</output></p>
-      <p>Limites (azimut / elevacion): <output id="rotor-limits">--</output></p>
-      <p>Calibracion (azimut / elevacion): <output id="rotor-offset">--</output></p>
+      <p>Posición (azimut / elevación): <output id="rotor-position">--</output></p>
+      <p>Límites (azimut / elevación): <output id="rotor-limits">--</output></p>
+      <p>Calibración (azimut / elevación): <output id="rotor-offset">--</output></p>
       <p class="hint">Velocidad y finales de carrera: pendiente de fuente</p>
       <p id="rotor-stop-warning" class="swr-alert" role="alert" hidden>La parada del rotor no esta confirmada: pulsa Parar.</p>
       <div class="rotor-row">
         <label>Azimut objetivo <input id="rotor-az" type="number" step="any" inputmode="decimal"></label>
-        <label>Elevacion objetivo <input id="rotor-el" type="number" step="any" inputmode="decimal"></label>
+        <label>Elevación objetivo <input id="rotor-el" type="number" step="any" inputmode="decimal"></label>
       </div>
       <div class="rotor-row">
-        <button id="rotor-read" type="button">Leer posicion</button>
+        <button id="rotor-read" type="button">Leer posición</button>
         <button id="rotor-go" type="button" class="primary" disabled>Mover</button>
         <button id="rotor-park" type="button" disabled>Aparcar</button>
         <button id="rotor-stop" type="button" class="tune-stop">Parar</button>
       </div>
-      <h3 class="sub">Seguimiento de satelite</h3>
+      <h3 class="sub">Seguimiento de satélite</h3>
       <label class="rotor-file">Archivo de pase del planificador <input id="rotor-file" type="file" accept="application/json,.json"></label>
       <div class="rotor-row">
         <button id="rotor-track" type="button" disabled>Seguir el pase</button>
       </div>
       <p id="rotor-track-info" class="hint" role="status" aria-live="polite"></p>
+      </div>
+      </div>
     </section>
 
     <div class="tabs" role="tablist" aria-label="Paneles de control">
@@ -304,13 +496,36 @@
         <input id="lvl-rf" data-level="RF" type="range" min="0" max="100" step="1" value="0" disabled>
         <label class="slider" for="lvl-rfpower">Potencia TX <output id="out-rfpower" for="lvl-rfpower">--</output></label>
         <input id="lvl-rfpower" data-level="RFPOWER" type="range" min="0" max="100" step="1" value="0" disabled>
+        <div class="extra-level" data-extra="sql" hidden>
+          <label class="slider" for="lvl-sql">Silenciador <output id="out-sql" for="lvl-sql">--</output></label>
+          <input id="lvl-sql" data-level="SQL" type="range" min="0" max="100" step="1" value="0" disabled>
+        </div>
+        <div class="extra-level" data-extra="width" hidden>
+          <label class="slider" for="lvl-width">Ancho del filtro <output id="out-width" for="lvl-width">--</output></label>
+          <input id="lvl-width" type="range" min="50" max="4000" step="50" value="50" disabled>
+        </div>
+        <div class="extra-level" data-extra="shift" hidden>
+          <label class="slider" for="lvl-shift">Desplazamiento del filtro <output id="out-shift" for="lvl-shift">--</output></label>
+          <input id="lvl-shift" data-level="IF" type="range" min="-1200" max="1200" step="20" value="0" disabled>
+        </div>
+        <div class="extra-level" data-extra="pbtin" hidden>
+          <label class="slider" for="lvl-pbtin">PBT interior <output id="out-pbtin" for="lvl-pbtin">--</output></label>
+          <input id="lvl-pbtin" data-level="PBT_IN" type="range" min="0" max="100" step="1" value="0" disabled>
+        </div>
+        <div class="extra-level" data-extra="pbtout" hidden>
+          <label class="slider" for="lvl-pbtout">PBT exterior <output id="out-pbtout" for="lvl-pbtout">--</output></label>
+          <input id="lvl-pbtout" data-level="PBT_OUT" type="range" min="0" max="100" step="1" value="0" disabled>
+        </div>
+        <div class="extra-level" data-extra="notch" hidden>
+          <label class="slider" for="lvl-notch">Frecuencia del filtro de ranura <output id="out-notch" for="lvl-notch">--</output></label>
+          <input id="lvl-notch" data-level="NOTCHF" type="range" min="10" max="3200" step="10" value="10" disabled>
+        </div>
+        <div class="extra-level" data-extra="notchraw" hidden>
+          <label class="slider" for="lvl-notchraw">Posición del filtro de ranura <output id="out-notchraw" for="lvl-notchraw">--</output></label>
+          <input id="lvl-notchraw" data-level="NOTCHF_RAW" type="range" min="0" max="100" step="1" value="0" disabled>
+        </div>
       </div>
-      <div id="toggles" class="toggles" role="group" aria-label="Funciones del receptor">
-        <button id="btn-preamp" type="button" class="toggle" aria-pressed="false" aria-label="Preamplificador" disabled>P.AMP</button>
-        <button id="btn-att" type="button" class="toggle" aria-pressed="false" aria-label="Atenuador" disabled>ATT</button>
-        <button id="btn-agc" type="button" class="toggle" aria-pressed="false" aria-label="AGC apagado" disabled>AGC</button>
-        <button id="btn-nb" type="button" class="toggle" aria-pressed="false" aria-label="Supresor de ruido impulsivo (NB)" disabled>NB</button>
-        <button id="btn-nr" type="button" class="toggle" aria-pressed="false" aria-label="Reduccion de ruido (NR)" disabled>NR</button>
+      <div id="toggles" class="toggles" role="group" aria-label="Acoplador de antena">
         <button id="btn-atu" type="button" class="toggle" aria-pressed="false" aria-label="Acoplador de antena (ATU)" disabled>ATU</button>
         <button id="btn-tune" type="button" class="danger" aria-label="Sintonizar el acoplador (TUNE)" disabled>TUNE</button>
       </div>
@@ -325,7 +540,7 @@
 
     <section id="panel-cw" class="card panel" role="tabpanel" aria-labelledby="tab-cw" data-active="false">
       <h2 class="panel-title">CW por el manipulador de la radio</h2>
-      <p class="hint">El CW remoto esta desactivado hasta que el operador lo active en el agente. Transmite solo con una carga o antena adaptada. Esc lo para.</p>
+      <p class="hint">El CW remoto está desactivado hasta que el operador lo active en el agente. Transmite solo con una carga o antena adaptada. Esc lo para.</p>
       <p id="cw-status" class="hint" aria-live="polite"></p>
       <label class="slider" for="cw-text">Texto</label>
       <input id="cw-text" type="text" maxlength="50" autocomplete="off" spellcheck="false">
@@ -349,14 +564,14 @@
       <input id="cw-call" type="text" maxlength="16" autocomplete="off" spellcheck="false">
       <label class="slider" for="cw-rst">Control RST</label>
       <input id="cw-rst" type="text" maxlength="3" value="599" autocomplete="off">
-      <label class="slider" for="cw-nr">Numero</label>
+      <label class="slider" for="cw-nr">Número</label>
       <input id="cw-nr" type="text" maxlength="6" value="001" autocomplete="off">
       <div id="cw-memories" class="cw-memories"></div>
     </section>
 
     <section id="panel-digital" class="card panel" role="tabpanel" aria-labelledby="tab-digital" data-active="false">
-      <h2 class="panel-title">RTTY y PSK31 (solo recepcion)</h2>
-      <p class="hint">Decodifica en este navegador el audio de recepcion de la radio. Nunca transmite.</p>
+      <h2 class="panel-title">RTTY y PSK31 (solo recepción)</h2>
+      <p class="hint">Decodifica en este navegador el audio de recepción de la radio. Nunca transmite.</p>
       <div class="cw-actions">
         <button id="digital-toggle" type="button" class="toggle" aria-pressed="false">Activar decodificador</button>
         <button id="digital-clear" type="button">Borrar texto decodificado</button>
@@ -396,6 +611,12 @@
       <pre id="digital-text" class="digital-text" translate="no" role="log" aria-label="Texto decodificado" aria-live="off"></pre>
       <h3 class="panel-title">Modos de señal débil</h3>
       <p class="hint">Decodificación del audio de recepción de la radio seleccionada.</p>
+      <div id="ftx-quick" class="cw-actions" role="group" aria-label="Modos digitales más usados">
+        <button type="button" class="toggle" data-ftx="ft8" aria-pressed="true" translate="no">FT8</button>
+        <button type="button" class="toggle" data-ftx="ft4" aria-pressed="false" translate="no">FT4</button>
+        <button type="button" class="toggle" data-ftx="ft2" aria-pressed="false" translate="no">FT2</button>
+        <button type="button" class="toggle" data-ftx="wspr" aria-pressed="false" translate="no">WSPR</button>
+      </div>
       <div class="cw-actions">
         <label for="ftx-mode">Modo digital</label>
         <select id="ftx-mode">
@@ -416,8 +637,52 @@
       <p id="ftx-status" class="hint" role="status" aria-live="polite">FT8 apagado.</p>
       <p class="hint"><span>Ranuras decodificadas:</span> <span id="ftx-slots">0</span> · <span>Ranuras descartadas:</span> <span id="ftx-dropped">0</span></p>
       <p id="ftx-clock-warning" class="hint" role="alert" hidden></p>
+      <div class="ftx-layout">
+      <div>
+      <div class="fall-box" data-live="false">
+        <canvas id="ftx-fall" class="fall-copy" width="640" height="160" role="img" aria-label="Cascada del audio recibido, toca para elegir la frecuencia de audio"></canvas>
+        <button type="button" class="fall-start">Activar audio para ver la cascada</button>
+      </div>
+      <figure id="ftx-map" class="ftx-map">
+        <figcaption>Mapa de estaciones recibidas (<span id="map-count">0</span>)</figcaption>
+        <svg id="map-svg" viewBox="0 20 720 300" role="group" aria-label="Mapa de estaciones recibidas">
+          <path id="map-land" class="map-land" d=""></path>
+          <g id="map-routes" aria-hidden="true"></g>
+          <g id="map-stations" translate="no"></g>
+        </svg>
+        <ul class="map-key">
+          <li class="heard">Recibida</li><li class="cq">Llama CQ</li><li class="calling">La estás llamando</li><li class="logged">En tu libro</li><li class="spot">DX cluster</li>
+        </ul>
+        <p id="map-note" class="hint">Cada estación se ilumina donde está al recibirla. Sin locator, el lugar es aproximado y sale del indicativo.</p>
+        <div id="map-picked" class="map-picked" hidden>
+          <strong id="map-picked-text" translate="no"></strong> <span id="map-rough">Lugar aproximado</span>
+          <button id="map-tune" type="button" hidden>Sintonizar</button>
+          <button id="map-log" type="button">Anotar en el libro</button>
+        </div>
+        <label class="check"><input id="map-spots" type="checkbox" checked> Mostrar DX cluster</label>
+        <p id="map-cluster" class="hint" role="status"></p>
+        <label for="map-home">Locator de la estación (se guarda solo en este navegador)</label>
+        <input id="map-home" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="IM98">
+      </figure>
+      </div>
+      <div>
+      <div class="ftx-wrap">
+        <table class="ftx-table">
+          <thead><tr><th scope="col">UTC</th><th scope="col">SNR (dB)</th><th scope="col">DT (s)</th><th scope="col">Audio (Hz)</th><th scope="col">Mensaje</th></tr></thead>
+          <tbody id="ftx-list" translate="no"></tbody>
+        </table>
+      </div>
+      <div class="ftx-contact" role="group" aria-label="Contacto en curso">
+        <label for="ftx-my-call">Tu indicativo<input id="ftx-my-call" type="text" maxlength="13" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+        <label for="ftx-dx">Estación DX<input id="ftx-dx" type="text" maxlength="13" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+        <label for="ftx-dx-grid">Locator DX<input id="ftx-dx-grid" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+        <label for="ftx-report">Informe (dB)<input id="ftx-report" type="text" maxlength="3" value="-10" autocomplete="off"></label>
+      </div>
+      <p class="hint">Elige una estación en la lista o en el mapa: los mensajes se escriben solos y queda marcado el que toca. Cada uno sale solo cuando pulsas Transmitir.</p>
+      <p id="ftx-qso-note" class="hint">Escribe tu indicativo para preparar los mensajes.</p>
+      <div id="ftx-messages" class="ftx-messages" role="group" aria-label="Mensajes preparados"></div>
       <div class="cw-actions">
-        <input id="ftx-tx-message" type="text" maxlength="40" autocomplete="off" spellcheck="false" aria-label="Mensaje" placeholder="CQ EA5XXX IN80">
+        <input id="ftx-tx-message" class="ftx-line" type="text" maxlength="40" autocomplete="off" spellcheck="false" aria-label="Mensaje" placeholder="CQ EA5XXX IN80">
         <select id="ftx-tx-slot" aria-label="Ventana">
           <option value="even">Par</option>
           <option value="odd">Impar</option>
@@ -427,31 +692,28 @@
       </div>
       <p id="ftx-wspr-hint" class="hint" hidden>WSPR: indicativo, locator de 4 caracteres y potencia en dBm. El audio va de 1400 a 1600 Hz y cada pulsación emite una sola vez, unos 110 segundos seguidos: comprueba antes la antena y la potencia.</p>
       <p id="ftx-tx-reason" class="hint" role="status" aria-live="polite" hidden></p>
-      <div class="ftx-wrap">
-        <table class="ftx-table">
-          <thead><tr><th scope="col">UTC</th><th scope="col">SNR (dB)</th><th scope="col">DT (s)</th><th scope="col">Audio (Hz)</th><th scope="col">Mensaje</th></tr></thead>
-          <tbody id="ftx-list" translate="no"></tbody>
-        </table>
+      <button id="ftx-log" type="button" disabled>Anotar en el libro</button>
+      </div>
       </div>
     </section>
 
     <section id="panel-dx" class="card panel" role="tabpanel" aria-labelledby="tab-dx" data-active="false">
       <h2 class="panel-title">Cluster DX</h2>
-      <p id="dx-status" class="hint" role="status">Cluster DX desactivado en el agente.</p>
+      <p id="dx-status" class="hint" role="status">Cluster DX sin configurar: se activa en el panel de la estación, en Ajustes.</p>
       <label class="check"><input id="dx-alert" type="checkbox"> Avisar de spots necesarios</label>
       <ol id="dx-list" class="log" aria-label="Spots del cluster DX"></ol>
     </section>
 
     <section id="panel-log" class="card panel" role="tabpanel" aria-labelledby="tab-log" data-active="false">
       <h2 class="panel-title">Registro</h2>
-      <ol id="log" class="log" aria-label="Ultimos cambios de esta sesion">
-        <li class="empty">Sin eventos todavia.</li>
+      <ol id="log" class="log" aria-label="Últimos cambios de esta sesión">
+        <li class="empty">Sin eventos todavía.</li>
       </ol>
     </section>
 
     <section id="panel-qso" class="card panel" role="tabpanel" aria-labelledby="tab-qso" data-active="false">
       <h2 class="panel-title">Libro de QSO</h2>
-      <p class="hint">Los datos de QRZ.com y de LoTW se guardan solo en el agente. Nada se sube sin que pulses el boton.</p>
+      <p class="hint">Los datos de QRZ.com y de LoTW se guardan solo en el agente. Nada se sube sin que pulses el botón.</p>
       <label class="slider" for="qso-call">Indicativo del corresponsal</label>
       <input id="qso-call" type="text" maxlength="16" autocomplete="off" spellcheck="false">
       <label class="slider" for="qso-freq">Frecuencia (MHz)</label>
@@ -475,8 +737,8 @@
       <p id="qso-lookup-result" class="hint" role="status" aria-live="polite"></p>
       <p id="qso-status" class="hint" role="status" aria-live="polite"></p>
       <p id="qso-progress" class="hint" role="status" aria-live="polite"></p>
-      <ol id="qso-list" class="log" aria-label="Ultimos contactos">
-        <li class="empty">Sin contactos todavia.</li>
+      <ol id="qso-list" class="log" aria-label="Últimos contactos">
+        <li class="empty">Sin contactos todavía.</li>
       </ol>
       <h3 class="sub">ADIF y LoTW</h3>
       <label class="slider" for="qso-import">Importar ADIF</label>
@@ -574,7 +836,7 @@
       <span id="ptt-label">Mantener para hablar</span>
       <span id="tx-timer" class="tx-timer" aria-hidden="true" hidden>0:00</span>
     </button>
-    <button id="lock" type="button" class="lock" aria-pressed="false" aria-label="Bloquear PTT y sintonia">Bloquear</button>
+    <button id="lock" type="button" class="lock" aria-pressed="false" aria-label="Bloquear PTT y sintonía">Bloquear</button>
   </footer>
 </body>
 </html>

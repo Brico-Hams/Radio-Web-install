@@ -8,7 +8,7 @@
     OTHER: "Otro AnyTone: capacidades verificadas manualmente"
   });
   function validateChannel(input, airband = false, fmBroadcast = false) {
-    R.assert(input && typeof input === "object", "Canal no valido.");
+    R.assert(input && typeof input === "object", "Canal no válido.");
     R.assert(typeof input.name === "string" && input.name.trim().length > 0, "Falta el nombre del canal.");
     const mode = input.mode === 0 ? "FM" : input.mode === 1 ? "DMR" : input.mode;
     R.assert(["FM", "DMR", "AM"].includes(mode), "Modo no admitido.");

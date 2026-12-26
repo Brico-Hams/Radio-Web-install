@@ -267,6 +267,7 @@
   ["Todavía no hay estaciones guardadas.", "There are no saved stations yet.", "Aucune station enregistrée pour l’instant.", "Noch keine gespeicherten Stationen."],
   ["El enlace no es válido. Pide uno nuevo al administrador.", "The link is not valid. Ask the administrator for a new one.", "Le lien n’est pas valide. Demandez-en un nouveau à l’administrateur.", "Der Link ist ungültig. Bitten Sie den Administrator um einen neuen."],
   ["La clave de la estación no coincide con la guardada. No se ha enviado nada.", "The station's key does not match the saved one. Nothing was sent.", "La clé de la station ne correspond pas à celle enregistrée. Rien n’a été envoyé.", "Der Schlüssel der Station stimmt nicht mit dem gespeicherten überein. Es wurde nichts gesendet."],
+  ["No se puede conectar con la estación. Si estás fuera de su red local, la estación necesita un relé: el titular lo configura en el panel y después hay que abrirla una vez desde su red.", "Cannot connect to the station. If you are outside its local network, the station needs a relay: the owner sets it up in the panel, then open it once from its network.", "Impossible de se connecter à la station. Hors de son réseau local, la station a besoin d’un relais : le titulaire le configure dans le panneau, puis il faut l’ouvrir une fois depuis son réseau.", "Keine Verbindung zur Station möglich. Außerhalb ihres lokalen Netzes braucht die Station ein Relay: Der Inhaber richtet es im Panel ein, danach muss man sie einmal in ihrem Netz öffnen."],
   ["No se puede conectar con la estación.", "Cannot connect to the station.", "Impossible de se connecter à la station.", "Keine Verbindung zur Station möglich."],
   ["La estación ha rechazado la invitación. Puede haber caducado.", "The station refused the invitation. It may have expired.", "La station a refusé l’invitation. Elle a peut-être expiré.", "Die Station hat die Einladung abgelehnt. Sie ist vielleicht abgelaufen."],
   ["La estación no ha demostrado conocer la invitación. El alta se ha cancelado.", "The station did not prove it knows the invitation. The enrolment was cancelled.", "La station n’a pas prouvé qu’elle connaît l’invitation. L’inscription a été annulée.", "Die Station hat nicht nachgewiesen, dass sie die Einladung kennt. Die Anmeldung wurde abgebrochen."],
@@ -600,7 +601,7 @@
     ["SIN CUENTA · SIN SUBIDAS", "NO ACCOUNT · NO UPLOADS", "SANS COMPTE · SANS TÉLÉVERSEMENT", "OHNE KONTO · OHNE UPLOADS"],
     ["Local · instalado", "Local · installed", "Local · installé", "Lokal · installiert"],
     ["Conectar", "Connect", "Connecter", "Verbinden"],
-    ["Sin conexion.", "Disconnected.", "Déconnecté.", "Nicht verbunden."],
+    ["Sin conexión.", "Disconnected.", "Déconnecté.", "Nicht verbunden."],
     ["/ GPL-3.0-or-later / Sin garantia", "/ GPL-3.0-or-later / No warranty", "/ GPL-3.0-or-later / Sans garantie", "/ GPL-3.0-or-later / Ohne Gewährleistung"],
     ["Instalar en local", "Install locally", "Installer en local", "Lokal installieren"],
     ["Codigo fuente", "Source code", "Code source", "Quellcode"],
@@ -766,7 +767,7 @@
     ["Comprobar enlace", "Check link", "Vérifier la liaison", "Verbindung prüfen"],
     ["Refrescar la pantalla cada 2 s mientras este conectada", "Refresh the screen every 2 s while connected", "Rafraîchir l'écran toutes les 2 s pendant la connexion", "Bildschirm alle 2 s aktualisieren, solange verbunden"],
     ["Pantalla de la radio OpenGD77", "OpenGD77 radio screen", "Écran de la radio OpenGD77", "Bildschirm des OpenGD77-Funkgeräts"],
-    ["Sin conexion en vivo.", "No live connection.", "Aucune connexion en direct.", "Keine Live-Verbindung."],
+    ["Sin conexión en vivo.", "No live connection.", "Aucune connexion en direct.", "Keine Live-Verbindung."],
     ["Funciones de radio por USB para el modelo detectado", "Radio functions over USB for the detected model", "Fonctions radio par USB pour le modèle détecté", "Funkfunktionen über USB für das erkannte Modell"],
     ["Motivo", "Reason", "Raison", "Grund"],
     ["Conecta para ver el modelo detectado. La matriz completa por modelo esta en la ayuda OpenGD77.", "Connect to see the detected model. The full per-model matrix is in the OpenGD77 help.", "Connectez-vous pour voir le modèle détecté. La matrice complète par modèle se trouve dans l'aide OpenGD77.", "Verbinde dich, um das erkannte Modell zu sehen. Die vollständige Matrix je Modell steht in der OpenGD77-Hilfe."],
@@ -1011,7 +1012,7 @@ Bricohams:|Bricohams:|Bricohams :|Bricohams:
 Edicion base|Base edition|Édition de base|Basisausgabe
 Filtrar opciones|Filter options|Filtrer les options|Optionen filtern
 Activa|Enabled|Activée|Aktiv
-Opcion|Option|Option|Option
+Opción|Option|Option|Option
 En la edicion|In this edition|Dans l’édition|In der Ausgabe
 Valor para el campo options del workflow|Value for the workflow options field|Valeur du champ options du workflow|Wert für das Workflow-Feld options
 Repositorio de compilacion|Build repository|Dépôt de compilation|Build-Repository
@@ -1238,7 +1239,7 @@ Anade contactos privados (max. 1024 en total), canales y satelites (lista SAT, m
 . Sigue las instrucciones del README; es una base distinta del catalogo online v6.3.0, no Karina. Los artefactos locales se comprueban tambien en el formulario inferior.|. Follow the README instructions; this is a different base from the online v6.3.0 catalog, not Karina. Local artifacts are also checked in the form below.|. Suivez les instructions du README ; base différente du catalogue en ligne v6.3.0, pas Karina. Les artefacts locaux sont aussi vérifiés dans le formulaire ci-dessous.|. README-Anleitung befolgen; andere Basis als Online-Katalog v6.3.0, nicht Karina. Lokale Artefakte werden auch im Formular unten geprüft.
 Elige una edicion de F4HWN {0} y activa o desactiva funciones. Se genera la peticion para el workflow|Choose an F4HWN {0} edition and enable or disable features. A request is generated for the workflow|Choisissez une édition F4HWN {0} et activez ou désactivez les fonctions. Une demande est générée pour le workflow|F4HWN-Ausgabe {0} wählen und Funktionen aktivieren oder deaktivieren. Anforderung wird für den Workflow erstellt
 {0} bytes · SHA-256 {1} · No validado mediante arranque en esta unidad.|{0} bytes · SHA-256 {1} · Not validated by booting on this unit.|{0} octets · SHA-256 {1} · Non validé par démarrage sur cette unité.|{0} Bytes · SHA-256 {1} · Nicht durch Start an diesem Gerät validiert.
-Sin conexion. Al conectar comenzara el respaldo automatico.|Disconnected. Automatic backup starts when connecting.|Déconnecté. La sauvegarde automatique commencera à la connexion.|Nicht verbunden. Automatische Sicherung beginnt beim Verbinden.
+Sin conexión. Al conectar comenzara el respaldo automatico.|Disconnected. Automatic backup starts when connecting.|Déconnecté. La sauvegarde automatique commencera à la connexion.|Nicht verbunden. Automatische Sicherung beginnt beim Verbinden.
 Escritura bloqueada: respaldo o conexion invalidados. Reconecta para crear una nueva copia.|Writing blocked: backup or connection invalidated. Reconnect to create a new backup.|Écriture bloquée : sauvegarde ou connexion invalidée. Reconnectez-vous pour créer une nouvelle sauvegarde.|Schreiben gesperrt: Sicherung oder Verbindung ungültig. Neu verbinden und Sicherung erstellen.
 Pausando visor antes de la operacion...|Pausing viewer before the operation…|Mise en pause de la visualisation avant l’opération…|Anzeige wird vor dem Vorgang pausiert…
 Visor pausado. La ultima captura no es una imagen en directo.|Viewer paused. The last capture is not a live image.|Visualisation en pause. La dernière capture n’est pas une image en direct.|Anzeige pausiert. Letzte Aufnahme ist kein Livebild.
@@ -1334,7 +1335,7 @@ Borrar del archivo|Delete from file|Supprimer du fichier|Aus Datei löschen
 `.trim().split("\n").map(line => line.split("|")));
   entries.push(...`
 ERROR: {0}|ERROR: {0}|ERREUR : {0}|FEHLER: {0}
-Canal no valido.|Invalid channel.|Canal invalide.|Ungültiger Kanal.
+Canal no válido.|Invalid channel.|Canal invalide.|Ungültiger Kanal.
 Falta el nombre del canal.|Channel name is missing.|Nom du canal manquant.|Kanalname fehlt.
 Modo no admitido.|Unsupported mode.|Mode non pris en charge.|Nicht unterstützter Modus.
 FM comercial 87.5-108 requiere capacidad confirmada en el perfil del modelo.|Broadcast FM 87.5–108 requires confirmed capability in the model profile.|La FM commerciale 87.5–108 nécessite une capacité confirmée dans le profil du modèle.|UKW-Rundfunk 87.5–108 erfordert bestätigte Fähigkeit im Modellprofil.
@@ -1373,6 +1374,8 @@ Error al guardar y cerrar el archivo local.|Error saving and closing local file.
 Completa el DFU pendiente; no ejecutes otras operaciones entre la preparacion y la programacion.|Complete pending DFU; do not perform other operations between preparation and programming.|Terminez le DFU en attente ; aucune autre opération entre préparation et programmation.|Ausstehendes DFU abschließen; keine anderen Vorgänge zwischen Vorbereitung und Programmierung.
 Deten primero el seguimiento CAT con Detener seguimiento CAT.|Stop CAT tracking first using Stop CAT tracking.|Arrêtez d’abord le suivi CAT avec Arrêter le suivi CAT.|Zuerst CAT-Nachführung mit CAT-Nachführung stoppen beenden.
 Error de operacion y de liberacion del puerto. Pulsa Desconectar antes de reintentar.|Operation and port release error. Click Disconnect before retrying.|Erreur d’opération et de libération du port. Cliquez sur Déconnecter avant de réessayer.|Vorgangs- und Portfreigabefehler. Vor erneutem Versuch Trennen anklicken.
+Tampoco incluye el libro de contactos de los operadores: cada uno lo exporta en ADIF desde su consola.|It does not include the operators' contact logs either: each operator exports their own as ADIF from the console.|Elle n’inclut pas non plus le carnet de contacts des opérateurs : chacun exporte le sien en ADIF depuis sa console.|Auch die Kontaktbücher der Operatoren sind nicht enthalten: Jeder exportiert sein eigenes als ADIF aus der Konsole.
+Para cambiarlo, sal y entra con el PIN.|To change it, sign out and sign in with the PIN.|Pour le modifier, déconnectez-vous et entrez avec le code PIN.|Zum Ändern abmelden und mit der PIN anmelden.
 La copia ya no existe.|The backup no longer exists.|La sauvegarde n’existe plus.|Sicherung nicht mehr vorhanden.
 Archivo ausente o corrupto.|File missing or corrupt.|Fichier absent ou corrompu.|Datei fehlt oder ist beschädigt.
 Reinicio cancelado.|Restart canceled.|Redémarrage annulé.|Neustart abgebrochen.
@@ -1718,7 +1721,7 @@ Escritura de configuracion verificada: {0} ajustes. Descarga una copia nueva ant
 Frecuencia MHz no valida: usa hasta 6 decimales.|Invalid MHz frequency: use up to 6 decimals.|Fréquence MHz invalide : utilisez jusqu’à 6 décimales.|Ungültige MHz-Frequenz: höchstens 6 Dezimalstellen verwenden.
 Canal fuera de rango 1-999.|Channel out of range 1-999.|Canal hors plage 1-999.|Kanal außerhalb des Bereichs 1-999.
 Rango de canales no valido (1-999).|Invalid channel range (1-999).|Plage de canaux invalide (1-999).|Ungültiger Kanalbereich (1-999).
-Memoria no valida.|Invalid memory.|Mémoire invalide.|Ungültiger Speicher.
+Memoria no válida.|Invalid memory.|Mémoire invalide.|Ungültiger Speicher.
 Frecuencia fuera de 30000 Hz - 470000000 Hz.|Frequency outside 30000 Hz - 470000000 Hz.|Fréquence hors de 30000 Hz - 470000000 Hz.|Frequenz außerhalb von 30000 Hz - 470000000 Hz.
 Direccion de clarificador no valida.|Invalid clarifier direction.|Direction du clarificateur invalide.|Ungültige Clarifier-Richtung.
 Offset de clarificador fuera de 0-9990 Hz.|Clarifier offset outside 0-9990 Hz.|Décalage du clarificateur hors de 0-9990 Hz.|Clarifier-Offset außerhalb von 0-9990 Hz.
@@ -1831,7 +1834,7 @@ Ranuras de firmware de la radio: Main y ranuras 1 a 4|Radio firmware slots: Main
 #|#|N°|Nr.
 Edicion|Edition|Édition|Ausgabe
 Tamano (KiB)|Size (KiB)|Taille (Kio)|Größe (KiB)
-Vacia|Empty|Vide|Leer
+Vacía|Empty|Vide|Leer
 Error CRC|CRC error|Erreur CRC|CRC-Fehler
 Error|Error|Erreur|Fehler
 Sin consultar|Not queried|Non consulté|Nicht abgefragt
@@ -2001,7 +2004,7 @@ Datos del pase|Pass data|Données du passage|Überflugdaten
 Selecciona un pase de la lista.|Select a pass from the list.|Sélectionnez un passage dans la liste.|Wähle einen Überflug aus der Liste.
 Posicion actual|Current position|Position actuelle|Aktuelle Position
 Azimut|Azimuth|Azimut|Azimut
-Elevacion|Elevation|Élévation|Elevation
+Elevación|Elevation|Élévation|Elevation
 Distancia|Distance|Distance|Entfernung
 Frecuencias|Frequencies|Fréquences|Frequenzen
 Frecuencias no disponibles en la lista|Frequencies not available in the list|Fréquences non disponibles dans la liste|Frequenzen in der Liste nicht verfügbar
@@ -2039,7 +2042,6 @@ AOS en|AOS in|AOS dans|AOS in
 En curso, LOS en|In progress, LOS in|En cours, LOS dans|Läuft, LOS in
 Elev. max.|Max elev.|Élév. max.|Max. Elev.
 Elevacion maxima|Maximum elevation|Élévation maximale|Maximale Elevation
-Estacion|Station|Station|Station
 RX / bajada|RX / downlink|RX / descente|RX / Downlink
 TX / subida|TX / uplink|TX / montée|TX / Uplink
 Sin bajada|No downlink|Pas de descente|Kein Downlink
@@ -2067,7 +2069,6 @@ Calcular apuntado|Calculate pointing|Calculer le pointage|Ausrichtung berechnen
 Azimut (norte verdadero)|Azimuth (true north)|Azimut (nord vrai)|Azimut (rechtweisend Nord)
 Giro del LNB (skew)|LNB skew|Rotation du LNB (skew)|LNB-Drehung (Skew)
 Valor de partida: ajusta el giro fino buscando la máxima S/N de la baliza|Starting value: fine-tune the skew for maximum beacon S/N|Valeur de départ : affinez la rotation pour le meilleur S/B de la balise|Startwert: Drehung fein auf maximales S/N der Bake einstellen
-Elevación|Elevation|Élévation|Elevation
 Nota|Note|Note|Hinweis
 No visible: el satélite está bajo el horizonte desde tu posición.|Not visible: the satellite is below the horizon from your position.|Non visible : le satellite est sous l’horizon depuis votre position.|Nicht sichtbar: Der Satellit steht von deiner Position aus unter dem Horizont.
 Posición no válida: latitud -90..90, longitud -180..180.|Invalid position: latitude -90..90, longitude -180..180.|Position non valide : latitude -90..90, longitude -180..180.|Ungültige Position: Breite -90..90, Länge -180..180.
@@ -2215,12 +2216,12 @@ Plan de bandas de la region {0}: {1} MHz esta en la banda {2}|Band plan for regi
 Plan de bandas de la region {0}: {1} MHz esta fuera de las bandas|Band plan for region {0}: {1} MHz is outside the bands|Plan de bandes de la région {0} : {1} MHz est hors des bandes|Bandplan der Region {0}: {1} MHz liegt außerhalb der Bänder
 E|E|E|O
 O|W|O|W
-Frecuencia en Hz. Flechas arriba y abajo cambian el digito.|Frequency in Hz. Up and down arrows change the digit.|Fréquence en Hz. Les flèches haut et bas modifient le chiffre.|Frequenz in Hz. Pfeil hoch und runter ändern die Ziffer.
+Frecuencia en Hz. Flechas arriba y abajo cambian el dígito.|Frequency in Hz. Up and down arrows change the digit.|Fréquence en Hz. Les flèches haut et bas modifient le chiffre.|Frequenz in Hz. Pfeil hoch und runter ändern die Ziffer.
 Bajar un paso|Step down|Descendre d’un pas|Einen Schritt tiefer
 Subir un paso|Step up|Monter d’un pas|Einen Schritt höher
 Paso|Step|Pas|Schritt
 Senal (S-meter)|Signal (S-meter)|Signal (S-mètre)|Signal (S-Meter)
-Senal recibida|Received signal|Signal reçu|Empfangenes Signal
+Señal recibida|Received signal|Signal reçu|Empfangenes Signal
 Transmision|Transmission|Émission|Senden
 Mantener para hablar|Hold to talk|Maintenir pour parler|Zum Sprechen halten
 Solo recepción: TX desactivada|Receive only: TX is off|Réception seule : TX désactivée|Nur Empfang: TX ist aus
@@ -2261,7 +2262,7 @@ ROE {0}:1|SWR {0}:1|ROS {0}:1|SWR {0}:1
 TX apagado verificado|TX off verified|Émission coupée vérifiée|Senden aus bestätigt
 TX sin verificar: la radio puede seguir transmitiendo|TX not verified: the radio may still be transmitting|Émission non vérifiée : la radio peut encore émettre|Senden nicht bestätigt: Das Funkgerät sendet möglicherweise noch
 {0}/255 (pendiente de fuente)|{0}/255 (pending source)|{0}/255 (source en attente)|{0}/255 (Quelle ausstehend)
-Al soltar, perder la conexion o cambiar de pestana se corta la transmision.|Releasing, losing the connection or switching tabs stops the transmission.|Relâcher, perdre la connexion ou changer d’onglet coupe l’émission.|Loslassen, Verbindungsverlust oder Tabwechsel beendet das Senden.
+Al soltar, perder la conexión o cambiar de pestaña se corta la transmisión.|Releasing, losing the connection or switching tabs stops the transmission.|Relâcher, perdre la connexion ou changer d’onglet coupe l’émission.|Loslassen, Verbindungsverlust oder Tabwechsel beendet das Senden.
 Sin operador|No operator|Aucun opérateur|Kein Bediener
 Tienes el control|You have control|Vous avez le contrôle|Du hast die Kontrolle
 Otro operador tiene el control|Another operator has control|Un autre opérateur a le contrôle|Ein anderer Bediener hat die Kontrolle
@@ -2298,16 +2299,15 @@ Reserva no encontrada.|Booking not found.|Réservation introuvable.|Reservierung
 Reservas de equipos|Radio bookings|Réservations d’équipements|Funkgerät-Reservierungen
 Otro operador tiene el control.|Another operator has control.|Un autre opérateur a le contrôle.|Ein anderer Bediener hat die Kontrolle.
 Radio conectada|Radio connected|Radio connectée|Funkgerät verbunden
-Radio sin conexion|Radio offline|Radio hors ligne|Funkgerät offline
-Sin conexion|Offline|Hors ligne|Offline
+Radio sin conexión|Radio offline|Radio hors ligne|Funkgerät offline
 Reconectando...|Reconnecting...|Reconnexion...|Verbinde neu...
 Espectro de la radio|Radio spectrum|Spectre de la radio|Funkgerät-Spektrum
 Disponible próximamente para este modelo|Coming soon for this model|Bientôt disponible pour ce modèle|Demnächst für dieses Modell verfügbar
 Espectro Flex: pendiente de fuente (usa el audio para la cascada)|Flex spectrum: pending source (use audio for the waterfall)|Spectre Flex : source en attente (utilisez l’audio pour la cascade)|Flex-Spektrum: Quelle ausstehend (Audio für das Wasserfall nutzen)
 Llegará con el audio remoto (banda de paso)|Coming with remote audio (passband)|Arrivera avec l’audio distant (bande passante)|Kommt mit dem Remote-Audio (Durchlassbereich)
 Este modelo no ofrece espectro|This model offers no spectrum|Ce modèle n’offre pas de spectre|Dieses Modell bietet kein Spektrum
-Token no valido.|Invalid token.|Jeton non valide.|Ungültiges Token.
-Falta el token. Abre la direccion completa que muestra el agente (con #token=...).|Token missing. Open the full address shown by the agent (with #token=...).|Jeton manquant. Ouvrez l’adresse complète affichée par l’agent (avec #token=...).|Token fehlt. Öffne die vollständige vom Agenten angezeigte Adresse (mit #token=...).
+Token no válido.|Invalid token.|Jeton non valide.|Ungültiges Token.
+Falta el token. Abre la dirección completa que muestra el agente (con #token=...).|Token missing. Open the full address shown by the agent (with #token=...).|Jeton manquant. Ouvrez l’adresse complète affichée par l’agent (avec #token=...).|Token fehlt. Öffne die vollständige vom Agenten angezeigte Adresse (mit #token=...).
 Darme de alta en esta estación|Sign up on this station|M’inscrire sur cette station|Auf dieser Station registrieren
 Pega el enlace de invitación que te ha dado el administrador.|Paste the invitation link the administrator gave you.|Collez le lien d’invitation donné par l’administrateur.|Füge den Einladungslink ein, den du vom Administrator erhalten hast.
 Nombre de este dispositivo|Name of this device|Nom de cet appareil|Name dieses Geräts
@@ -2361,10 +2361,115 @@ Potencia TX|TX power|Puissance TX|Sendeleistung
 Preamplificador|Preamplifier|Préamplificateur|Vorverstärker
 Atenuador|Attenuator|Atténuateur|Abschwächer
 AGC apagado|AGC off|AGC désactivé|AGC aus
-AGC rapido|AGC fast|AGC rapide|AGC schnell
+AGC rápido|AGC fast|AGC rapide|AGC schnell
 AGC medio|AGC medium|AGC moyen|AGC mittel
 AGC lento|AGC slow|AGC lent|AGC langsam
 AGC activo|AGC active|AGC actif|AGC aktiv
+Medidor de agujas cruzadas: potencia y ROE|Cross-needle meter: power and SWR|Mesureur à aiguilles croisées : puissance et ROS|Kreuzzeigerinstrument: Leistung und SWR
+Volumen de escucha en este equipo|Listening volume on this device|Volume d’écoute sur cet appareil|Hörlautstärke auf diesem Gerät
+Volumen del altavoz de la radio|Radio speaker volume|Volume du haut-parleur de la radio|Lautstärke des Funkgerätelautsprechers
+Altavoz de la radio|Radio speaker|Haut-parleur de la radio|Lautsprecher des Funkgeräts
+Rueda de sintonía: gírala con el dedo, el ratón o las flechas|Tuning dial: turn it with your finger, the mouse or the arrow keys|Molette d’accord : tournez-la avec le doigt, la souris ou les flèches|Abstimmrad: mit Finger, Maus oder Pfeiltasten drehen
+Cascada, toca para sintonizar|Waterfall, tap to tune|Cascade, touchez pour accorder|Wasserfall, zum Abstimmen antippen
+Cascada del audio recibido, toca para elegir la frecuencia de audio|Waterfall of the received audio, tap to choose the audio frequency|Cascade de l’audio reçu, touchez pour choisir la fréquence audio|Wasserfall des empfangenen Tons, zum Wählen der Audiofrequenz antippen
+Activar audio para ver la cascada|Turn on audio to see the waterfall|Activer l’audio pour voir la cascade|Ton einschalten, um den Wasserfall zu sehen
+Mapa de estaciones recibidas|Map of received stations|Carte des stations reçues|Karte der empfangenen Stationen
+Mapa de estaciones recibidas (|Map of received stations (|Carte des stations reçues (|Karte der empfangenen Stationen (
+Recibida|Received|Reçue|Empfangen
+Llama CQ|Calling CQ|Appelle CQ|Ruft CQ
+La estás llamando|You are calling it|Vous l’appelez|Sie rufen sie
+En tu libro|In your log|Dans votre carnet|In Ihrem Logbuch
+Cada estación se ilumina donde está al recibirla. Sin locator, el lugar es aproximado y sale del indicativo.|Each station lights up where it is when you receive it. Without a locator the place is approximate and comes from the callsign.|Chaque station s’allume à sa position quand vous la recevez. Sans locator, le lieu est approximatif et vient de l’indicatif.|Jede Station leuchtet beim Empfang an ihrem Ort auf. Ohne Locator ist der Ort ungefähr und stammt aus dem Rufzeichen.
+Lugar aproximado|Approximate place|Lieu approximatif|Ungefährer Ort
+Anotar en el libro|Add to the log|Noter dans le carnet|Ins Logbuch eintragen
+Locator de la estación (se guarda solo en este navegador)|Station locator (kept only in this browser)|Locator de la station (conservé uniquement dans ce navigateur)|Locator der Station (nur in diesem Browser gespeichert)
+No se pudo cargar el contorno de los continentes; las estaciones se ven igual.|The outline of the continents could not be loaded; the stations are still shown.|Le contour des continents n’a pas pu être chargé ; les stations restent visibles.|Die Umrisse der Kontinente konnten nicht geladen werden; die Stationen werden trotzdem angezeigt.
+Silenciador|Squelch|Silencieux|Rauschsperre
+SPLIT apagado|SPLIT off|SPLIT désactivé|SPLIT aus
+Transmite aquí|Transmits here|Émet ici|Sendet hier
+Escuchando|Listening|En écoute|Empfängt
+Dial del VFO B: mueve la frecuencia de emisión|VFO B dial: moves the transmit frequency|Molette du VFO B : déplace la fréquence d’émission|Rad für VFO B: verändert die Sendefrequenz
+Dial VFO B: activa SPLIT o SAT para usarlo.|VFO B dial: turn on SPLIT or SAT to use it.|Molette VFO B : activez SPLIT ou SAT pour l’utiliser.|Rad VFO B: zum Benutzen SPLIT oder SAT einschalten.
+Dial VFO B: frecuencia de emisión|VFO B dial: transmit frequency|Molette VFO B : fréquence d’émission|Rad VFO B: Sendefrequenz
+Esta radio no deja mover el VFO B a distancia.|This radio does not let VFO B be moved remotely.|Cette radio ne permet pas de déplacer le VFO B à distance.|Dieses Funkgerät erlaubt keine Fernabstimmung von VFO B.
+Ancho del filtro|Filter width|Largeur du filtre|Filterbreite
+Ancho|Width|Largeur|Breite
+Desplazamiento del filtro|Filter shift|Décalage du filtre|Filterverschiebung
+Desplazar|Shift|Décalage|Shift
+PBT interior|Inner PBT|PBT intérieur|Inneres PBT
+PBT exterior|Outer PBT|PBT extérieur|Äußeres PBT
+Frecuencia del filtro de ranura|Notch frequency|Fréquence du filtre coupe-bande|Notch-Frequenz
+Posición del filtro de ranura|Notch position|Position du filtre coupe-bande|Notch-Position
+Ranura|Notch|Coupe-bande|Notch
+Filtros de audio de la radio|Radio audio filters|Filtres audio de la radio|Audiofilter des Funkgeräts
+Memorias rápidas|Quick memories|Mémoires rapides|Schnellspeicher
+Pulsa un hueco vacío para guardar la frecuencia y el modo. Para cambiar uno ocupado, pulsa antes Guardar. Se quedan en este navegador.|Press an empty slot to save the frequency and mode. To change a used one, press Save first. They stay in this browser.|Touchez un emplacement vide pour enregistrer la fréquence et le mode. Pour en modifier un occupé, touchez d’abord Enregistrer. Ils restent dans ce navigateur.|Drücken Sie einen leeren Platz, um Frequenz und Betriebsart zu speichern. Um einen belegten zu ändern, zuerst Speichern drücken. Sie bleiben in diesem Browser.
+Cluster DX sin configurar: se activa en el panel de la estación, en Ajustes.|DX cluster not set up: turn it on in the station panel, under Settings.|Cluster DX non configuré : activez-le dans le panneau de la station, dans Réglages.|DX-Cluster nicht eingerichtet: im Panel der Station unter Einstellungen einschalten.
+En espera|On standby|En attente|In Bereitschaft
+DX cluster|DX cluster|Cluster DX|DX-Cluster
+Mostrar DX cluster|Show DX cluster|Afficher le cluster DX|DX-Cluster anzeigen
+Contacto en curso|Current contact|Contact en cours|Aktueller Kontakt
+Tu indicativo|Your callsign|Votre indicatif|Ihr Rufzeichen
+Estación DX|DX station|Station DX|DX-Station
+Locator DX|DX locator|Locator DX|DX-Locator
+Informe (dB)|Report (dB)|Report (dB)|Rapport (dB)
+Elige una estación en la lista o en el mapa: los mensajes se escriben solos y queda marcado el que toca. Cada uno sale solo cuando pulsas Transmitir.|Pick a station in the list or on the map: the messages are written for you and the one that comes next is marked. Each one goes out only when you press Transmit.|Choisissez une station dans la liste ou sur la carte : les messages s’écrivent tout seuls et le suivant est marqué. Chacun n’est émis que lorsque vous appuyez sur Transmettre.|Wählen Sie eine Station in der Liste oder auf der Karte: Die Nachrichten werden geschrieben und die nächste ist markiert. Jede wird nur gesendet, wenn Sie auf Senden drücken.
+Escribe tu indicativo para preparar los mensajes.|Enter your callsign to prepare the messages.|Saisissez votre indicatif pour préparer les messages.|Geben Sie Ihr Rufzeichen ein, um die Nachrichten vorzubereiten.
+Mensajes preparados|Prepared messages|Messages préparés|Vorbereitete Nachrichten
+Canales guardados|Saved channels|Canaux enregistrés|Gespeicherte Kanäle
+Canales guardados (|Saved channels (|Canaux enregistrés (|Gespeicherte Kanäle (
+Nombre del canal|Channel name|Nom du canal|Kanalname
+Guardar la frecuencia actual|Save the current frequency|Enregistrer la fréquence actuelle|Aktuelle Frequenz speichern
+No caben más canales: borra alguno.|No room for more channels: delete one.|Plus de place pour des canaux : supprimez-en un.|Kein Platz für weitere Kanäle: Löschen Sie einen.
+Avisos de estaciones DX en directo. Los operadores los ven en la pestaña DX y en el mapa de digitales, y sintonizan con un toque.|Live DX station spots. Operators see them in the DX tab and on the digital modes map, and tune with one tap.|Annonces de stations DX en direct. Les opérateurs les voient dans l’onglet DX et sur la carte des modes numériques, et s’accordent d’une touche.|DX-Meldungen live. Operatoren sehen sie im Reiter DX und auf der Karte der Digimodes und stimmen mit einem Tippen ab.
+Servidor|Server|Serveur|Server
+El indicativo se envía al servidor sin cifrar, como hace cualquier programa de cluster. Usa el tuyo.|The callsign is sent to the server unencrypted, as any cluster program does. Use your own.|L’indicatif est envoyé au serveur sans chiffrement, comme le fait tout programme de cluster. Utilisez le vôtre.|Das Rufzeichen wird unverschlüsselt an den Server gesendet, wie bei jedem Clusterprogramm. Verwenden Sie Ihr eigenes.
+Guardar y conectar|Save and connect|Enregistrer et connecter|Speichern und verbinden
+Desactivar cluster DX|Turn off DX cluster|Désactiver le cluster DX|DX-Cluster ausschalten
+Revisa el servidor, el puerto y el indicativo del cluster DX.|Check the DX cluster server, port and callsign.|Vérifiez le serveur, le port et l’indicatif du cluster DX.|Prüfen Sie Server, Port und Rufzeichen des DX-Clusters.
+Activa el modo multioperador para usar el cluster DX.|Turn on multi-operator mode to use the DX cluster.|Activez le mode multi-opérateur pour utiliser le cluster DX.|Schalten Sie den Multioperator-Modus ein, um den DX-Cluster zu nutzen.
+Arranca la estación para usar el cluster DX.|Start the station to use the DX cluster.|Démarrez la station pour utiliser le cluster DX.|Starten Sie die Station, um den DX-Cluster zu nutzen.
+Cluster DX sin configurar.|DX cluster not set up.|Cluster DX non configuré.|DX-Cluster nicht eingerichtet.
+Conectando con el cluster DX…|Connecting to the DX cluster…|Connexion au cluster DX…|Verbindung zum DX-Cluster…
+Mapa del mundo centrado en la estación, con la dirección de la antena|World map centred on the station, with the antenna heading|Carte du monde centrée sur la station, avec la direction de l’antenne|Weltkarte mit der Station in der Mitte und der Antennenrichtung
+Toca el lugar del mundo al que quieres apuntar y pulsa Mover.|Tap the part of the world you want to point at and press Move.|Touchez l’endroit du monde vers lequel pointer, puis appuyez sur Déplacer.|Tippen Sie auf den Ort der Welt, auf den die Antenne zeigen soll, und drücken Sie auf Bewegen.
+Escribe el locator de la estación para ver el mapa centrado en ella.|Enter the station locator to see the map centred on it.|Saisissez le locator de la station pour voir la carte centrée sur elle.|Geben Sie den Locator der Station ein, um die Karte darauf zu zentrieren.
+No se pudo cargar el contorno de los continentes.|The outline of the continents could not be loaded.|Impossible de charger le contour des continents.|Die Umrisse der Kontinente konnten nicht geladen werden.
+Azimut fuera de los límites del rotor.|Azimuth outside the rotor limits.|Azimut hors des limites du rotor.|Azimut außerhalb der Rotorgrenzen.
+PBT 1|PBT 1|PBT 1|PBT 1
+PBT 2|PBT 2|PBT 2|PBT 2
+Acceso rápido|Quick access|Accès rapide|Schnellzugriff
+Modo satélite: recibe en una banda y transmite en otra|Satellite mode: receives on one band and transmits on another|Mode satellite : reçoit sur une bande et émet sur une autre|Satellitenbetrieb: empfängt auf einem Band und sendet auf einem anderen
+Copiar el VFO activo al otro|Copy the active VFO to the other one|Copier le VFO actif vers l’autre|Aktiven VFO in den anderen kopieren
+Intercambiar los dos VFO|Swap the two VFOs|Permuter les deux VFO|Beide VFO tauschen
+Filtro de ranura automático (ANF)|Automatic notch filter (ANF)|Filtre coupe-bande automatique (ANF)|Automatisches Notchfilter (ANF)
+Filtro de ranura manual (MN)|Manual notch filter (MN)|Filtre coupe-bande manuel (MN)|Manuelles Notchfilter (MN)
+Pico de audio para CW (APF)|Audio peak filter for CW (APF)|Filtre de crête audio pour la CW (APF)|Audio-Peak-Filter für CW (APF)
+Transmite en|Transmits on|Émet sur|Sendet auf
+Nueva frecuencia de emisión (MHz)|New transmit frequency (MHz)|Nouvelle fréquence d’émission (MHz)|Neue Sendefrequenz (MHz)
+Fijar|Set|Régler|Einstellen
+Si no se conoce la frecuencia de emisión y la estación tiene rangos permitidos, no se transmite.|If the transmit frequency is not known and the station has allowed ranges, it does not transmit.|Si la fréquence d’émission est inconnue et que la station a des plages autorisées, elle n’émet pas.|Ist die Sendefrequenz unbekannt und hat die Station erlaubte Bereiche, wird nicht gesendet.
+Escuchar en otra radio|Listen on another radio|Écouter sur une autre radio|Auf einem anderen Funkgerät hören
+Recibe con otra radio o un SDR de la estación y transmite con esta. Usa auriculares: puedes oírte a ti mismo.|Receive with another radio or an SDR of the station and transmit with this one. Use headphones: you may hear yourself.|Recevez avec une autre radio ou un SDR de la station et émettez avec celle-ci. Utilisez un casque : vous pouvez vous entendre.|Empfangen Sie mit einem anderen Funkgerät oder SDR der Station und senden Sie mit diesem. Verwenden Sie Kopfhörer: Sie können sich selbst hören.
+Radio para escuchar|Radio to listen on|Radio d’écoute|Funkgerät zum Hören
+Dejar de escuchar|Stop listening|Arrêter l’écoute|Hören beenden
+Recibe en|Receives on|Reçoit sur|Empfängt auf
+Volumen de la otra radio|Volume of the other radio|Volume de l’autre radio|Lautstärke des anderen Funkgeräts
+Bajar un paso la otra radio|Tune the other radio one step down|Baisser l’autre radio d’un pas|Anderes Funkgerät einen Schritt tiefer
+Subir un paso la otra radio|Tune the other radio one step up|Monter l’autre radio d’un pas|Anderes Funkgerät einen Schritt höher
+Mover las dos|Move both|Déplacer les deux|Beide verstellen
+Nueva frecuencia de recepción (MHz)|New receive frequency (MHz)|Nouvelle fréquence de réception (MHz)|Neue Empfangsfrequenz (MHz)
+Sintonizar|Tune|Accorder|Abstimmen
+Con «Mover las dos», la emisión de esta radio cambia lo mismo que la recepción de la otra. Mientras transmites no se mueve ninguna.|With “Move both”, this radio’s transmit frequency changes by the same amount as the other radio’s receive frequency. Neither moves while you transmit.|Avec « Déplacer les deux », l’émission de cette radio change autant que la réception de l’autre. Aucune ne bouge pendant l’émission.|Mit „Beide verstellen“ ändert sich die Sendefrequenz dieses Geräts um denselben Betrag wie die Empfangsfrequenz des anderen. Während des Sendens bewegt sich keines.
+Todavía no se conocen las dos frecuencias.|The two frequencies are not known yet.|Les deux fréquences ne sont pas encore connues.|Die beiden Frequenzen sind noch nicht bekannt.
+Este navegador no permite recibir audio.|This browser cannot receive audio.|Ce navigateur ne permet pas de recevoir l’audio.|Dieser Browser kann kein Audio empfangen.
+Se ha cortado el audio de la otra radio.|The other radio’s audio was cut off.|L’audio de l’autre radio a été coupé.|Der Ton des anderen Funkgeräts wurde unterbrochen.
+La radio no admite cambiar de VFO.|The radio does not support changing VFO.|La radio ne permet pas de changer de VFO.|Das Funkgerät unterstützt keinen VFO-Wechsel.
+La radio no admite SPLIT.|The radio does not support SPLIT.|La radio ne prend pas en charge le SPLIT.|Das Funkgerät unterstützt kein SPLIT.
+La radio no admite esta orden de VFO.|The radio does not support this VFO command.|La radio ne prend pas en charge cette commande de VFO.|Das Funkgerät unterstützt diesen VFO-Befehl nicht.
+La radio no admite fijar la frecuencia de emisión.|The radio does not support setting the transmit frequency.|La radio ne permet pas de régler la fréquence d’émission.|Das Funkgerät erlaubt kein Einstellen der Sendefrequenz.
+Activa SPLIT o SAT para usar otra frecuencia de emisión.|Turn on SPLIT or SAT to use another transmit frequency.|Activez SPLIT ou SAT pour utiliser une autre fréquence d’émission.|Schalten Sie SPLIT oder SAT ein, um eine andere Sendefrequenz zu nutzen.
+La radio no ha cambiado el modo satélite.|The radio did not change satellite mode.|La radio n’a pas changé le mode satellite.|Das Funkgerät hat den Satellitenbetrieb nicht geändert.
 Supresor de ruido impulsivo (NB)|Noise blanker (NB)|Réducteur de bruit impulsif (NB)|Störaustaster (NB)
 Reduccion de ruido (NR)|Noise reduction (NR)|Réduction de bruit (NR)|Rauschminderung (NR)
 Acoplador de antena (ATU)|Antenna tuner (ATU)|Boîte d’accord (ATU)|Antennentuner (ATU)
@@ -2380,8 +2485,8 @@ Nunca transmitas sin una carga o antena adaptada.|Never transmit without a match
 Acoplador: pendiente de fuente|Tuner: pendiente de fuente (no protocol source)|Coupleur : pendiente de fuente (aucune source de protocole)|Tuner: pendiente de fuente (keine Protokollquelle)
 Acoplador: en reposo|Tuner: idle|Coupleur : au repos|Tuner: Ruhe
 Acoplador: sintonizando|Tuner: tuning|Coupleur : accord en cours|Tuner: Abstimmung läuft
-Ultimos cambios de esta sesion|Latest changes this session|Derniers changements de cette session|Letzte Änderungen dieser Sitzung
-Sin eventos todavia.|No events yet.|Aucun événement pour l’instant.|Noch keine Ereignisse.
+Últimos cambios de esta sesión|Latest changes this session|Derniers changements de cette session|Letzte Änderungen dieser Sitzung
+Sin eventos todavía.|No events yet.|Aucun événement pour l’instant.|Noch keine Ereignisse.
 Modo cambiado a {0}|Mode changed to {0}|Mode changé en {0}|Betriebsart geändert auf {0}
 Sintonizada {0} Hz|Tuned to {0} Hz|Accordé sur {0} Hz|Abgestimmt auf {0} Hz
 TX iniciado|TX started|TX démarré|TX gestartet
@@ -2400,10 +2505,10 @@ Buscar ajuste|Search setting|Rechercher un réglage|Einstellung suchen
 Esta radio no tiene protocolo de ajustes remoto con fuente documentada.|This radio has no remote settings protocol with a documented source.|Cette radio n’a pas de protocole de réglages à distance avec source documentée.|Dieses Funkgerät hat kein Fern-Einstellungsprotokoll mit dokumentierter Quelle.
 Valor no disponible (la radio responde ?;)|Value not available (the radio answers ?;)|Valeur indisponible (la radio répond ?;)|Wert nicht verfügbar (das Funkgerät antwortet ?;)
 Solo el operador con el control puede cambiar ajustes.|Only the operator in control can change settings.|Seul l’opérateur ayant le contrôle peut modifier les réglages.|Nur der Bediener mit Kontrolle kann Einstellungen ändern.
-Bloquear PTT y sintonia|Lock PTT and tuning|Verrouiller le PTT et l’accord|PTT und Abstimmung sperren
+Bloquear PTT y sintonía|Lock PTT and tuning|Verrouiller le PTT et l’accord|PTT und Abstimmung sperren
 Sintonia por arrastre|Drag to tune|Accord par glissement|Abstimmen durch Ziehen
 Frecuencia en MHz (o con k, m, Hz)|Frequency in MHz (or with k, m, Hz)|Fréquence en MHz (ou avec k, m, Hz)|Frequenz in MHz (oder mit k, m, Hz)
-Frecuencia no valida.|Invalid frequency.|Fréquence non valide.|Ungültige Frequenz.
+Frecuencia no válida.|Invalid frequency.|Fréquence non valide.|Ungültige Frequenz.
 Volver a RadiCodex|Back to RadiCodex|Retour à RadiCodex|Zurück zu RadiCodex
 Activa JavaScript para configurar la estacion remota.|Enable JavaScript to set up the remote station.|Activez JavaScript pour configurer la station distante.|Aktiviere JavaScript, um die Fernstation einzurichten.
 Radio de la estacion|Station radio|Radio de la station|Funkgerät der Station
@@ -2445,9 +2550,9 @@ Rele|Relay|Relais|Relais
 Sin rele|No relay|Sans relais|Kein Relais
 Consola web|Web console|Console web|Web-Konsole
 Enlaces de emparejamiento|Pairing links|Liens d’appairage|Kopplungslinks
-PIN de configuracion|Setup PIN|PIN de configuration|Einrichtungs-PIN
+PIN de configuración|Setup PIN|PIN de configuration|Einrichtungs-PIN
 Entrar|Sign in|Entrer|Anmelden
-Escribe el PIN de configuracion que aparece en la consola de la estacion.|Enter the setup PIN shown on the station console.|Saisissez le PIN de configuration affiché sur la console de la station.|Gib die Einrichtungs-PIN ein, die auf der Konsole der Station angezeigt wird.
+Escribe el PIN de configuración que aparece en la consola de la estacion.|Enter the setup PIN shown on the station console.|Saisissez le PIN de configuration affiché sur la console de la station.|Gib die Einrichtungs-PIN ein, die auf der Konsole der Station angezeigt wird.
 Activar audio de la radio|Turn on radio audio|Activer l’audio de la radio|Funkgerät-Audio einschalten
 Detener audio de la radio|Turn off radio audio|Arrêter l’audio de la radio|Funkgerät-Audio ausschalten
 Audio no configurado|Audio not configured|Audio non configuré|Audio nicht konfiguriert
@@ -2522,12 +2627,12 @@ y2 (m)|y2 (m)|y2 (m)|y2 (m)
 z2 (m)|z2 (m)|z2 (m)|z2 (m)
 Radio (m)|Radius (m)|Rayon (m)|Radius (m)
 Segmentos|Segments|Segments|Segmente
-Accion|Action|Action|Aktion
+Acción|Action|Action|Aktion
 Anadir hilo|Add wire|Ajouter un fil|Draht hinzufügen
 Hilo de alimentacion|Feed wire|Fil d’alimentation|Speisedraht
 Posicion de la alimentacion (0 a 1)|Feed position (0 to 1)|Position de l’alimentation (0 à 1)|Speiseposition (0 bis 1)
 Hilo|Wire|Fil|Draht
-Posicion|Position|Position|Position
+Posición|Position|Position|Position
 R (ohm)|R (ohm)|R (ohm)|R (Ohm)
 L (uH)|L (uH)|L (uH)|L (uH)
 C (pF)|C (pF)|C (pF)|C (pF)
@@ -2597,7 +2702,7 @@ Calculando la radiacion...|Computing the radiation...|Calcul du rayonnement...|S
 Radiacion calculada.|Radiation computed.|Rayonnement calculé.|Strahlung berechnet.
 Calcula primero el barrido.|Run the sweep first.|Calculez d’abord le balayage.|Zuerst die Wobbelung berechnen.
 CW por el manipulador de la radio|CW through the radio's own keyer|CW par le manipulateur de la radio|CW über den Tastgeber des Funkgeräts
-El CW remoto esta desactivado hasta que el operador lo active en el agente. Transmite solo con una carga o antena adaptada. Esc lo para.|Remote CW stays disabled until the operator enables it at the agent. Transmit only into a matched load or antenna. Esc stops it.|Le CW distant reste désactivé tant que l’opérateur ne l’active pas sur l’agent. N’émettez que sur une charge ou une antenne adaptée. Échap l’arrête.|Remote-CW bleibt deaktiviert, bis der Operator es am Agenten aktiviert. Nur auf eine angepasste Last oder Antenne senden. Esc stoppt es.
+El CW remoto está desactivado hasta que el operador lo active en el agente. Transmite solo con una carga o antena adaptada. Esc lo para.|Remote CW stays disabled until the operator enables it at the agent. Transmit only into a matched load or antenna. Esc stops it.|Le CW distant reste désactivé tant que l’opérateur ne l’active pas sur l’agent. N’émettez que sur une charge ou une antenne adaptée. Échap l’arrête.|Remote-CW bleibt deaktiviert, bis der Operator es am Agenten aktiviert. Nur auf eine angepasste Last oder Antenne senden. Esc stoppt es.
 Texto|Text|Texte|Text
 CW remoto: desactivado en el agente|Remote CW: disabled at the agent|CW distant : désactivé sur l’agent|Remote-CW: am Agenten deaktiviert
 CW remoto: listo|Remote CW: ready|CW distant : prêt|Remote-CW: bereit
@@ -2617,40 +2722,40 @@ Trampa de {0} MHz: L y C resuenan en {1} MHz; con C = {2} pF usa L = {3} uH.|Tra
 Red L a {0} MHz para Z = {1} ohm hacia Z0 = {2} ohm: serie {3}, paralelo {4}.|L-network at {0} MHz for Z = {1} ohm to Z0 = {2} ohm: series {3}, shunt {4}.|Réseau en L à {0} MHz pour Z = {1} ohm vers Z0 = {2} ohm : série {3}, parallèle {4}.|L-Netzwerk bei {0} MHz für Z = {1} Ohm auf Z0 = {2} Ohm: Reihe {3}, parallel {4}.
 SWR {0} a {1} MHz (limite {2}): no hay correcciones que proponer.|SWR {0} at {1} MHz (limit {2}): no corrections to suggest.|ROS {0} à {1} MHz (limite {2}) : aucune correction à proposer.|SWR {0} bei {1} MHz (Grenze {2}): keine Korrekturen vorzuschlagen.
 SWR minimo {0} en {1} MHz, fuera de la banda {2}-{3} MHz.|Minimum SWR {0} at {1} MHz, outside the {2}-{3} MHz band.|ROS minimal {0} à {1} MHz, hors de la bande {2}-{3} MHz.|Minimales SWR {0} bei {1} MHz, außerhalb des Bandes {2}-{3} MHz.
-Pendiente de validar con hardware real. El rotor solo se mueve con una orden tuya y se para al cerrar o perder la conexion.|Not yet validated on real hardware. The rotator only moves on your command and stops when you close or lose the connection.|Pas encore validé sur du matériel réel. Le rotor ne bouge que sur votre ordre et s’arrête à la fermeture ou à la perte de connexion.|Noch nicht an echter Hardware geprüft. Der Rotor bewegt sich nur auf deinen Befehl und stoppt beim Schließen oder Verbindungsverlust.
-Posicion (azimut / elevacion):|Position (azimuth / elevation):|Position (azimut / élévation) :|Position (Azimut / Elevation):
-Limites (azimut / elevacion):|Limits (azimuth / elevation):|Limites (azimut / élévation) :|Grenzen (Azimut / Elevation):
-Calibracion (azimut / elevacion):|Calibration (azimuth / elevation):|Étalonnage (azimut / élévation) :|Kalibrierung (Azimut / Elevation):
+Pendiente de validar con hardware real. El rotor solo se mueve con una orden tuya y se para al cerrar o perder la conexión.|Not yet validated on real hardware. The rotator only moves on your command and stops when you close or lose the connection.|Pas encore validé sur du matériel réel. Le rotor ne bouge que sur votre ordre et s’arrête à la fermeture ou à la perte de connexion.|Noch nicht an echter Hardware geprüft. Der Rotor bewegt sich nur auf deinen Befehl und stoppt beim Schließen oder Verbindungsverlust.
+Posición (azimut / elevación):|Position (azimuth / elevation):|Position (azimut / élévation) :|Position (Azimut / Elevation):
+Límites (azimut / elevación):|Limits (azimuth / elevation):|Limites (azimut / élévation) :|Grenzen (Azimut / Elevation):
+Calibración (azimut / elevación):|Calibration (azimuth / elevation):|Étalonnage (azimut / élévation) :|Kalibrierung (Azimut / Elevation):
 Velocidad y finales de carrera: pendiente de fuente|Speed and limit switches: pending a source|Vitesse et fins de course : en attente de source|Geschwindigkeit und Endschalter: Quelle ausstehend
 La parada del rotor no esta confirmada: pulsa Parar.|The rotator stop is not confirmed: press Stop.|L’arrêt du rotor n’est pas confirmé : appuyez sur Arrêter.|Der Rotor-Stopp ist nicht bestätigt: Stopp drücken.
 Azimut objetivo|Target azimuth|Azimut cible|Zielazimut
-Elevacion objetivo|Target elevation|Élévation cible|Zielelevation
-Leer posicion|Read position|Lire la position|Position lesen
+Elevación objetivo|Target elevation|Élévation cible|Zielelevation
+Leer posición|Read position|Lire la position|Position lesen
 Aparcar|Park|Parquer|Parken
-Seguimiento de satelite|Satellite tracking|Suivi de satellite|Satellitenverfolgung
+Seguimiento de satélite|Satellite tracking|Suivi de satellite|Satellitenverfolgung
 Archivo de pase del planificador|Pass file from the planner|Fichier de passage du planificateur|Passdatei des Planers
 Seguir el pase|Follow the pass|Suivre le passage|Überflug verfolgen
 Dejar de seguir|Stop following|Arrêter le suivi|Verfolgung beenden
 Tienes el control del rotor|You control the rotator|Vous contrôlez le rotor|Du steuerst den Rotor
 Movimiento activado|Motion enabled|Mouvement activé|Bewegung aktiviert
 Otro operador tiene el control del rotor.|Another operator controls the rotator.|Un autre opérateur contrôle le rotor.|Ein anderer Bediener steuert den Rotor.
-El movimiento del rotor esta desactivado en la estacion.|Rotator motion is disabled at the station.|Le mouvement du rotor est désactivé à la station.|Die Rotorbewegung ist an der Station deaktiviert.
+El movimiento del rotor está desactivado en la estación.|Rotator motion is disabled at the station.|Le mouvement du rotor est désactivé à la station.|Die Rotorbewegung ist an der Station deaktiviert.
 Se perdio el control del rotor.|Rotator control was lost.|Le contrôle du rotor a été perdu.|Die Rotorsteuerung ging verloren.
 No se puede hablar con rotctld.|Cannot talk to rotctld.|Impossible de communiquer avec rotctld.|Kommunikation mit rotctld nicht möglich.
-Respuesta no valida de rotctld.|Invalid reply from rotctld.|Réponse non valide de rotctld.|Ungültige Antwort von rotctld.
-Posicion del rotor no valida.|Invalid rotator position.|Position du rotor non valide.|Ungültige Rotorposition.
+Respuesta no válida de rotctld.|Invalid reply from rotctld.|Réponse non valide de rotctld.|Ungültige Antwort von rotctld.
+Posición del rotor no válida.|Invalid rotator position.|Position du rotor non valide.|Ungültige Rotorposition.
 rotctld ha rechazado la orden.|rotctld rejected the command.|rotctld a refusé la commande.|rotctld hat den Befehl abgelehnt.
-Orden de rotor no valida.|Invalid rotator command.|Commande de rotor non valide.|Ungültiger Rotorbefehl.
-No hay posicion de aparcado configurada.|No park position is configured.|Aucune position de parcage n’est configurée.|Keine Parkposition konfiguriert.
+Orden de rotor no válida.|Invalid rotator command.|Commande de rotor non valide.|Ungültiger Rotorbefehl.
+No hay posición de aparcado configurada.|No park position is configured.|Aucune position de parcage n’est configurée.|Keine Parkposition konfiguriert.
 Orden repetida o cancelada.|Repeated or cancelled command.|Commande répétée ou annulée.|Wiederholter oder abgebrochener Befehl.
-El rotor esta cerrado.|The rotator is closed.|Le rotor est fermé.|Der Rotor ist geschlossen.
+El rotor está cerrado.|The rotator is closed.|Le rotor est fermé.|Der Rotor ist geschlossen.
 Error del rotor.|Rotator error.|Erreur du rotor.|Rotorfehler.
 Este equipo ha sido retirado por el titular de la estación. Para volver a conectarte pide una invitación nueva y vuelve a darte de alta.|This device was removed by the station owner. To connect again, ask for a new invitation and enrol again.|Cet appareil a été retiré par le titulaire de la station. Pour vous reconnecter, demandez une nouvelle invitation et inscrivez-vous de nouveau.|Dieses Gerät wurde vom Stationsinhaber entfernt. Um dich wieder zu verbinden, fordere eine neue Einladung an und melde dich erneut an.
-Archivo de pase no valido.|Invalid pass file.|Fichier de passage non valide.|Ungültige Passdatei.
+Archivo de pase no válido.|Invalid pass file.|Fichier de passage non valide.|Ungültige Passdatei.
 El pase dura mas de 30 minutos.|The pass lasts more than 30 minutes.|Le passage dure plus de 30 minutes.|Der Überflug dauert mehr als 30 Minuten.
 Pase terminado.|Pass finished.|Passage terminé.|Überflug beendet.
-Satelite bajo el horizonte: el rotor espera.|Satellite below the horizon: the rotator waits.|Satellite sous l’horizon : le rotor attend.|Satellit unter dem Horizont: der Rotor wartet.
-Azimut fuera de los limites del rotor: el rotor espera.|Azimuth outside the rotator limits: the rotator waits.|Azimut hors des limites du rotor : le rotor attend.|Azimut außerhalb der Rotorgrenzen: der Rotor wartet.
+Satélite bajo el horizonte: el rotor espera.|Satellite below the horizon: the rotator waits.|Satellite sous l’horizon : le rotor attend.|Satellit unter dem Horizont: der Rotor wartet.
+Azimut fuera de los límites del rotor: el rotor espera.|Azimuth outside the rotator limits: the rotator waits.|Azimut hors des limites du rotor : le rotor attend.|Azimut außerhalb der Rotorgrenzen: der Rotor wartet.
 Exportar pase para el rotor (.json)|Export pass for the rotator (.json)|Exporter le passage pour le rotor (.json)|Überflug für den Rotor exportieren (.json)
 Archivo de pase para el rotor generado.|Rotator pass file generated.|Fichier de passage pour le rotor généré.|Passdatei für den Rotor erzeugt.
 No hay ningun pase seleccionado.|No pass is selected.|Aucun passage n’est sélectionné.|Es ist kein Überflug ausgewählt.
@@ -2688,20 +2793,20 @@ Parada por el operador|Stopped by the operator|Arrêt par l’opérateur|Vom Bed
 Motivo no indicado|Reason not given|Motif non indiqué|Grund nicht angegeben
 Libro QSO|QSO book|Carnet QSO|QSO-Buch
 Libro de QSO|QSO book|Carnet de QSO|QSO-Buch
-Los datos de QRZ.com y de LoTW se guardan solo en el agente. Nada se sube sin que pulses el boton.|QRZ.com and LoTW data are kept only at the agent. Nothing is uploaded unless you press the button.|Les données QRZ.com et LoTW restent uniquement sur l’agent. Rien n’est envoyé sans que vous appuyiez sur le bouton.|QRZ.com- und LoTW-Daten bleiben nur im Agenten. Ohne Tastendruck wird nichts hochgeladen.
+Los datos de QRZ.com y de LoTW se guardan solo en el agente. Nada se sube sin que pulses el botón.|QRZ.com and LoTW data are kept only at the agent. Nothing is uploaded unless you press the button.|Les données QRZ.com et LoTW restent uniquement sur l’agent. Rien n’est envoyé sans que vous appuyiez sur le bouton.|QRZ.com- und LoTW-Daten bleiben nur im Agenten. Ohne Tastendruck wird nichts hochgeladen.
 RST enviado|RST sent|RST envoyé|RST gesendet
 RST recibido|RST received|RST reçu|RST empfangen
 Locator del corresponsal|Other station locator|Locator du correspondant|Locator der Gegenstation
 Usar frecuencia y modo de la radio|Use the radio's frequency and mode|Utiliser la fréquence et le mode de la radio|Frequenz und Modus des Funkgeräts übernehmen
 Consultar QRZ.com|Look up on QRZ.com|Consulter QRZ.com|Auf QRZ.com abfragen
 Guardar QSO|Save QSO|Enregistrer le QSO|QSO speichern
-Sin contactos todavia.|No contacts yet.|Aucun contact pour l’instant.|Noch keine Kontakte.
-Ultimos contactos|Latest contacts|Derniers contacts|Letzte Kontakte
+Sin contactos todavía.|No contacts yet.|Aucun contact pour l’instant.|Noch keine Kontakte.
+Últimos contactos|Latest contacts|Derniers contacts|Letzte Kontakte
 ADIF y LoTW|ADIF and LoTW|ADIF et LoTW|ADIF und LoTW
 Importar ADIF|Import ADIF|Importer ADIF|ADIF importieren
 Exportar ADIF|Export ADIF|Exporter ADIF|ADIF exportieren
 Subir a LoTW con TQSL|Upload to LoTW with TQSL|Envoyer vers LoTW avec TQSL|Mit TQSL zu LoTW hochladen
-La consulta QRZ.com esta desactivada: se activa en el agente con tus credenciales.|QRZ.com lookup is off: enable it at the agent with your credentials.|La consultation QRZ.com est désactivée : activez-la sur l’agent avec vos identifiants.|Die QRZ.com-Abfrage ist aus: im Agenten mit deinen Zugangsdaten aktivieren.
+La consulta QRZ.com está desactivada: se activa en el agente con tus credenciales.|QRZ.com lookup is off: enable it at the agent with your credentials.|La consultation QRZ.com est désactivée : activez-la sur l’agent avec vos identifiants.|Die QRZ.com-Abfrage ist aus: im Agenten mit deinen Zugangsdaten aktivieren.
 Pendientes de subir a LoTW: {0}|Pending upload to LoTW: {0}|En attente d’envoi vers LoTW : {0}|Ausstehender LoTW-Upload: {0}
 Subida a LoTW: pendiente de fuente. Se activa en el agente con la ruta de TQSL y sus argumentos.|LoTW upload: pending a source. Enable it at the agent with the TQSL path and its arguments.|Envoi LoTW : en attente de source. Activez-le sur l’agent avec le chemin de TQSL et ses arguments.|LoTW-Upload: Quelle ausstehend. Im Agenten mit TQSL-Pfad und Argumenten aktivieren.
 Contactos: {0}. DXCC: {1}. WAS: {2}/{3}. Locators: {4}. POTA: {5}.|Contacts: {0}. DXCC: {1}. WAS: {2}/{3}. Locators: {4}. POTA: {5}.|Contacts : {0}. DXCC : {1}. WAS : {2}/{3}. Locators : {4}. POTA : {5}.|Kontakte: {0}. DXCC: {1}. WAS: {2}/{3}. Locators: {4}. POTA: {5}.
@@ -2711,45 +2816,44 @@ ADIF importado: {0} nuevos, {1} ya estaban.|ADIF imported: {0} new, {1} already 
 TQSL ha terminado correctamente: {0} QSO.|TQSL finished successfully: {0} QSOs.|TQSL s’est terminé correctement : {0} QSO.|TQSL erfolgreich beendet: {0} QSOs.
 ¿Subir a LoTW los contactos pendientes con tu TQSL local? TQSL gestiona tu certificado y su contraseña; esta consola no los ve.|Upload the pending contacts to LoTW with your local TQSL? TQSL handles your certificate and its password; this console never sees them.|Envoyer les contacts en attente vers LoTW avec votre TQSL local ? TQSL gère votre certificat et son mot de passe ; cette console ne les voit jamais.|Ausstehende Kontakte mit deinem lokalen TQSL zu LoTW hochladen? TQSL verwaltet dein Zertifikat und dessen Passwort; diese Konsole sieht sie nie.
 Solo el propietario.|Owner only.|Réservé au propriétaire.|Nur für den Besitzer.
-Cuerpo no valido.|Invalid request body.|Corps de requête non valide.|Ungültiger Anfragetext.
+Cuerpo no válido.|Invalid request body.|Corps de requête non valide.|Ungültiger Anfragetext.
 Error interno.|Internal error.|Erreur interne.|Interner Fehler.
-Indicativo no valido.|Invalid callsign.|Indicatif non valide.|Ungültiges Rufzeichen.
-Fecha UTC no valida.|Invalid UTC date.|Date UTC non valide.|Ungültiges UTC-Datum.
-Frecuencia no valida (MHz).|Invalid frequency (MHz).|Fréquence non valide (MHz).|Ungültige Frequenz (MHz).
-Modo no valido.|Invalid mode.|Mode non valide.|Ungültiger Modus.
-Control RST no valido.|Invalid RST report.|Report RST non valide.|Ungültiger RST-Rapport.
+Fecha UTC no válida.|Invalid UTC date.|Date UTC non valide.|Ungültiges UTC-Datum.
+Frecuencia no válida (MHz).|Invalid frequency (MHz).|Fréquence non valide (MHz).|Ungültige Frequenz (MHz).
+Modo no válido.|Invalid mode.|Mode non valide.|Ungültiger Modus.
+Control RST no válido.|Invalid RST report.|Report RST non valide.|Ungültiger RST-Rapport.
 Las notas solo admiten ASCII (200 caracteres).|Notes accept ASCII only (200 characters).|Les notes n’acceptent que l’ASCII (200 caractères).|Notizen erlauben nur ASCII (200 Zeichen).
-Texto no valido.|Invalid text.|Texte non valide.|Ungültiger Text.
-Locator no valido.|Invalid locator.|Locator non valide.|Ungültiger Locator.
+Texto no válido.|Invalid text.|Texte non valide.|Ungültiger Text.
+Locator no válido.|Invalid locator.|Locator non valide.|Ungültiger Locator.
 El libro de QSO esta lleno.|The QSO book is full.|Le carnet de QSO est plein.|Das QSO-Buch ist voll.
 Falta el texto ADIF.|The ADIF text is missing.|Le texte ADIF est manquant.|Der ADIF-Text fehlt.
 ADIF demasiado grande.|ADIF file too large.|Fichier ADIF trop volumineux.|ADIF-Datei zu groß.
 ADIF solo admite ASCII.|ADIF accepts ASCII only.|ADIF n’accepte que l’ASCII.|ADIF erlaubt nur ASCII.
-Texto sobrante tras el ultimo registro.|Extra text after the last record.|Texte superflu après le dernier enregistrement.|Überschüssiger Text nach dem letzten Datensatz.
+Texto sobrante tras el último registro.|Extra text after the last record.|Texte superflu après le dernier enregistrement.|Überschüssiger Text nach dem letzten Datensatz.
 Texto suelto entre campos.|Loose text between fields.|Texte isolé entre les champs.|Loser Text zwischen den Feldern.
 Etiqueta truncada.|Truncated tag.|Balise tronquée.|Abgeschnittenes Tag.
 Cabecera fuera de sitio.|Header out of place.|En-tête mal placé.|Kopfbereich an falscher Stelle.
-Registro vacio.|Empty record.|Enregistrement vide.|Leerer Datensatz.
+Registro vacío.|Empty record.|Enregistrement vide.|Leerer Datensatz.
 Demasiados registros.|Too many records.|Trop d’enregistrements.|Zu viele Datensätze.
 Etiqueta ADIF no admitida: {0}|Unsupported ADIF tag: {0}|Balise ADIF non prise en charge : {0}|Nicht unterstütztes ADIF-Tag: {0}
 Demasiados campos en un registro.|Too many fields in one record.|Trop de champs dans un enregistrement.|Zu viele Felder in einem Datensatz.
 Campo truncado: {0}|Truncated field: {0}|Champ tronqué : {0}|Abgeschnittenes Feld: {0}
 Campo duplicado: {0}|Duplicate field: {0}|Champ en double : {0}|Doppeltes Feld: {0}
 Registro {0}: falta {1}.|Record {0}: {1} is missing.|Enregistrement {0} : {1} manque.|Datensatz {0}: {1} fehlt.
-Registro {0}: fecha u hora no validas.|Record {0}: invalid date or time.|Enregistrement {0} : date ou heure non valide.|Datensatz {0}: ungültiges Datum oder ungültige Uhrzeit.
-Falta <EOR> en el ultimo registro.|<EOR> is missing in the last record.|<EOR> manque dans le dernier enregistrement.|<EOR> fehlt im letzten Datensatz.
+Registro {0}: fecha u hora no válidas.|Record {0}: invalid date or time.|Enregistrement {0} : date ou heure non valide.|Datensatz {0}: ungültiges Datum oder ungültige Uhrzeit.
+Falta <EOR> en el último registro.|<EOR> is missing in the last record.|<EOR> manque dans le dernier enregistrement.|<EOR> fehlt im letzten Datensatz.
 El ADIF no contiene contactos.|The ADIF file contains no contacts.|Le fichier ADIF ne contient aucun contact.|Die ADIF-Datei enthält keine Kontakte.
-QRZ.com ha devuelto una respuesta no valida.|QRZ.com returned an invalid reply.|QRZ.com a renvoyé une réponse non valide.|QRZ.com hat eine ungültige Antwort geliefert.
+QRZ.com ha devuelto una respuesta no válida.|QRZ.com returned an invalid reply.|QRZ.com a renvoyé une réponse non valide.|QRZ.com hat eine ungültige Antwort geliefert.
 Solo se permite HTTPS.|Only HTTPS is allowed.|Seul HTTPS est autorisé.|Nur HTTPS ist erlaubt.
 No se puede contactar con QRZ.com.|Cannot reach QRZ.com.|Impossible de joindre QRZ.com.|QRZ.com ist nicht erreichbar.
 QRZ.com no ha respondido a tiempo.|QRZ.com did not answer in time.|QRZ.com n’a pas répondu à temps.|QRZ.com hat nicht rechtzeitig geantwortet.
 QRZ.com ha rechazado las credenciales.|QRZ.com rejected the credentials.|QRZ.com a refusé les identifiants.|QRZ.com hat die Zugangsdaten abgelehnt.
 Indicativo no encontrado en QRZ.com.|Callsign not found on QRZ.com.|Indicatif introuvable sur QRZ.com.|Rufzeichen auf QRZ.com nicht gefunden.
 QRZ.com ha devuelto un error.|QRZ.com returned an error.|QRZ.com a renvoyé une erreur.|QRZ.com hat einen Fehler gemeldet.
-La consulta QRZ.com esta desactivada (accion explicita del operador).|QRZ.com lookup is disabled (explicit operator action).|La consultation QRZ.com est désactivée (action explicite de l’opérateur).|Die QRZ.com-Abfrage ist deaktiviert (ausdrückliche Aktion des Operators).
+La consulta QRZ.com está desactivada (acción explicita del operador).|QRZ.com lookup is disabled (explicit operator action).|La consultation QRZ.com est désactivée (action explicite de l’opérateur).|Die QRZ.com-Abfrage ist deaktiviert (ausdrückliche Aktion des Operators).
 Demasiadas consultas.|Too many lookups.|Trop de consultations.|Zu viele Abfragen.
 No se puede ejecutar TQSL.|Cannot run TQSL.|Impossible d’exécuter TQSL.|TQSL kann nicht ausgeführt werden.
-La subida a LoTW esta desactivada: configura TQSL y sus argumentos en el agente (pendiente de fuente).|LoTW upload is disabled: configure TQSL and its arguments at the agent (pending a source).|L’envoi vers LoTW est désactivé : configurez TQSL et ses arguments sur l’agent (en attente de source).|Der LoTW-Upload ist deaktiviert: TQSL und seine Argumente im Agenten konfigurieren (Quelle ausstehend).
+La subida a LoTW está desactivada: configura TQSL y sus argumentos en el agente (pendiente de fuente).|LoTW upload is disabled: configure TQSL and its arguments at the agent (pending a source).|L’envoi vers LoTW est désactivé : configurez TQSL et ses arguments sur l’agent (en attente de source).|Der LoTW-Upload ist deaktiviert: TQSL und seine Argumente im Agenten konfigurieren (Quelle ausstehend).
 Confirma la subida a LoTW.|Confirm the LoTW upload.|Confirmez l’envoi vers LoTW.|LoTW-Upload bestätigen.
 Ya hay una subida a LoTW en curso.|A LoTW upload is already running.|Un envoi vers LoTW est déjà en cours.|Ein LoTW-Upload läuft bereits.
 No hay contactos pendientes de subir.|No contacts are pending upload.|Aucun contact en attente d’envoi.|Keine Kontakte zum Hochladen ausstehend.
@@ -2758,8 +2862,8 @@ TQSL ha terminado con error.|TQSL finished with an error.|TQSL s’est terminé 
 `.trim().split("\n").map(line => line.split("|")));
   entries.push(...`
 RTTY/PSK31|RTTY/PSK31|RTTY/PSK31|RTTY/PSK31
-RTTY y PSK31 (solo recepcion)|RTTY and PSK31 (receive only)|RTTY et PSK31 (réception seule)|RTTY und PSK31 (nur Empfang)
-Decodifica en este navegador el audio de recepcion de la radio. Nunca transmite.|Decodes the radio receive audio in this browser. It never transmits.|Décode dans ce navigateur l’audio de réception de la radio. Ne transmet jamais.|Dekodiert den Empfangston des Funkgeräts in diesem Browser. Sendet niemals.
+RTTY y PSK31 (solo recepción)|RTTY and PSK31 (receive only)|RTTY et PSK31 (réception seule)|RTTY und PSK31 (nur Empfang)
+Decodifica en este navegador el audio de recepción de la radio. Nunca transmite.|Decodes the radio receive audio in this browser. It never transmits.|Décode dans ce navigateur l’audio de réception de la radio. Ne transmet jamais.|Dekodiert den Empfangston des Funkgeräts in diesem Browser. Sendet niemals.
 Activar decodificador|Start decoder|Activer le décodeur|Dekoder starten
 Detener decodificador|Stop decoder|Arrêter le décodeur|Dekoder stoppen
 Borrar texto decodificado|Clear decoded text|Effacer le texte décodé|Dekodierten Text löschen
@@ -2776,9 +2880,9 @@ Polaridad invertida|Reversed polarity|Polarité inversée|Invertierte Polarität
 Cargar preset RTTY: valor habitual, pendiente de cita|Load RTTY preset: usual value, citation pending|Charger le préréglage RTTY : valeur habituelle, citation en attente|RTTY-Voreinstellung laden: üblicher Wert, Quelle ausstehend
 Decodificador apagado.|Decoder off.|Décodeur arrêté.|Dekoder aus.
 Activa el audio de la radio para decodificar.|Turn on the radio audio to decode.|Activez l’audio de la radio pour décoder.|Schalte den Ton des Funkgeräts ein, um zu dekodieren.
-Escuchando: sin senal digital detectada.|Listening: no digital signal detected.|À l’écoute : aucun signal numérique détecté.|Hört zu: kein Digitalsignal erkannt.
-Senal digital detectada.|Digital signal detected.|Signal numérique détecté.|Digitalsignal erkannt.
-No se pudieron cargar las tablas de codigos.|The code tables could not be loaded.|Les tables de codes n’ont pas pu être chargées.|Die Codetabellen konnten nicht geladen werden.
+Escuchando: sin señal digital detectada.|Listening: no digital signal detected.|À l’écoute : aucun signal numérique détecté.|Hört zu: kein Digitalsignal erkannt.
+Señal digital detectada.|Digital signal detected.|Signal numérique détecté.|Digitalsignal erkannt.
+No se pudieron cargar las tablas de códigos.|The code tables could not be loaded.|Les tables de codes n’ont pas pu être chargées.|Die Codetabellen konnten nicht geladen werden.
 Introduce la velocidad en baudios (mayor que 0).|Enter the speed in baud (greater than 0).|Saisissez la vitesse en bauds (supérieure à 0).|Geschwindigkeit in Baud eingeben (größer als 0).
 La velocidad es demasiado alta para el audio recibido.|The speed is too high for the received audio.|La vitesse est trop élevée pour l’audio reçu.|Die Geschwindigkeit ist für den empfangenen Ton zu hoch.
 Introduce el desplazamiento en Hz (mayor que 0).|Enter the shift in Hz (greater than 0).|Saisissez le décalage en Hz (supérieur à 0).|Hub in Hz eingeben (größer als 0).
@@ -2787,32 +2891,52 @@ Marca y espacio deben quedar dentro de la banda de audio recibida.|Mark and spac
 Los bits de parada deben estar entre 1 y 2.|Stop bits must be between 1 and 2.|Les bits d’arrêt doivent être compris entre 1 et 2.|Stoppbits müssen zwischen 1 und 2 liegen.
 Elige polaridad normal o invertida.|Choose normal or reversed polarity.|Choisissez la polarité normale ou inversée.|Normale oder invertierte Polarität wählen.
 Introduce la frecuencia de portadora en Hz.|Enter the carrier frequency in Hz.|Saisissez la fréquence porteuse en Hz.|Trägerfrequenz in Hz eingeben.
-Ajustes no validos.|Invalid settings.|Réglages non valides.|Ungültige Einstellungen.
+Ajustes no válidos.|Invalid settings.|Réglages non valides.|Ungültige Einstellungen.
 Cluster DX|DX cluster|Cluster DX|DX-Cluster
 Spots del cluster DX|DX cluster spots|Spots du cluster DX|DX-Cluster-Spots
 Avisar de spots necesarios|Alert on needed spots|Alerter pour les spots nécessaires|Bei benötigten Spots warnen
 Spot necesario en el cluster DX.|Needed spot on the DX cluster.|Spot nécessaire sur le cluster DX.|Benötigter Spot im DX-Cluster.
 Cluster DX desactivado en el agente.|DX cluster is off at the agent.|Le cluster DX est désactivé sur l’agent.|DX-Cluster ist am Agent deaktiviert.
-Cluster DX sin conexion. Reintentando.|DX cluster not connected. Retrying.|Cluster DX non connecté. Nouvelle tentative.|DX-Cluster nicht verbunden. Neuer Versuch.
+Cluster DX sin conexión. Reintentando.|DX cluster not connected. Retrying.|Cluster DX non connecté. Nouvelle tentative.|DX-Cluster nicht verbunden. Neuer Versuch.
 Cluster DX conectado.|DX cluster connected.|Cluster DX connecté.|DX-Cluster verbunden.
 Cluster DX conectado. Sin registro en el agente: no se marca nuevo ni trabajado.|DX cluster connected. No log at the agent: spots are not marked new or worked.|Cluster DX connecté. Pas de journal sur l’agent : les spots ne sont pas marqués nouveau ou travaillé.|DX-Cluster verbunden. Kein Log am Agent: Spots werden nicht als neu oder gearbeitet markiert.
-Sin spots todavia.|No spots yet.|Aucun spot pour l’instant.|Noch keine Spots.
+Sin spots todavía.|No spots yet.|Aucun spot pour l’instant.|Noch keine Spots.
 Nuevo|New|Nouveau|Neu
 Trabajado|Worked|Travaillé|Gearbeitet
 Sin registro|No log|Pas de journal|Kein Log
 FT8 (solo recepcion)|FT8 (receive only)|FT8 (réception seule)|FT8 (nur Empfang)
-El agente decodifica en ranuras de 15 s el audio de recepcion de la radio. Nunca transmite ni responde por si solo.|The agent decodes the radio receive audio in 15 s slots. It never transmits or replies by itself.|L’agent décode l’audio de réception de la radio par créneaux de 15 s. Il ne transmet ni ne répond jamais seul.|Der Agent dekodiert den Empfangston des Funkgeräts in 15-s-Slots. Er sendet und antwortet niemals selbstständig.
+El agente decodifica en ranuras de 15 s el audio de recepción de la radio. Nunca transmite ni responde por si solo.|The agent decodes the radio receive audio in 15 s slots. It never transmits or replies by itself.|L’agent décode l’audio de réception de la radio par créneaux de 15 s. Il ne transmet ni ne répond jamais seul.|Der Agent dekodiert den Empfangston des Funkgeräts in 15-s-Slots. Er sendet und antwortet niemals selbstständig.
 Activar FT8|Start FT8|Activer FT8|FT8 starten
 Detener FT8|Stop FT8|Arrêter FT8|FT8 stoppen
 FT8 apagado.|FT8 off.|FT8 désactivé.|FT8 aus.
 FT8 activo: esperando la primera ranura completa de 15 s.|FT8 on: waiting for the first complete 15 s slot.|FT8 actif : en attente du premier créneau complet de 15 s.|FT8 an: warte auf den ersten vollständigen 15-s-Slot.
 FT8 activo: escuchando.|FT8 on: listening.|FT8 actif : à l’écoute.|FT8 an: hört zu.
-FT8 no disponible: el agente no tiene audio de recepcion.|FT8 not available: the agent has no receive audio.|FT8 indisponible : l’agent n’a pas d’audio de réception.|FT8 nicht verfügbar: Der Agent hat keinen Empfangston.
+FT8 no disponible: el agente no tiene audio de recepción.|FT8 not available: the agent has no receive audio.|FT8 indisponible : l’agent n’a pas d’audio de réception.|FT8 nicht verfügbar: Der Agent hat keinen Empfangston.
 Ranuras decodificadas:|Slots decoded:|Créneaux décodés :|Dekodierte Slots:
 Ranuras descartadas:|Slots dropped:|Créneaux abandonnés :|Verworfene Slots:
 FT4: todavia no disponible.|FT4: not available yet.|FT4 : pas encore disponible.|FT4: noch nicht verfügbar.
 Sin decodificaciones FT8 todavia.|No FT8 decodes yet.|Aucun décodage FT8 pour l’instant.|Noch keine FT8-Dekodierungen.
-Aviso: el reloj del PC de la estacion probablemente esta desajustado (la mediana del DT absoluto supera 1 s). Sincronizalo con un servidor de hora; el decodificador no corrige el DT ni el reloj.|Warning: the station PC clock is probably off (the median absolute DT is above 1 s). Synchronize it with a time server; the decoder does not correct DT or the clock.|Avertissement : l’horloge du PC de la station est probablement décalée (la médiane du DT absolu dépasse 1 s). Synchronisez-la avec un serveur de temps ; le décodeur ne corrige ni le DT ni l’horloge.|Warnung: Die Uhr des Stations-PCs geht wahrscheinlich falsch (der mittlere absolute DT liegt über 1 s). Mit einem Zeitserver synchronisieren; der Dekoder korrigiert weder DT noch die Uhr.
+Modos digitales más usados|Most used digital modes|Modes numériques les plus utilisés|Meistgenutzte digitale Betriebsarten
+Sin decodificaciones FT8 todavía.|No FT8 decodes yet.|Aucun décodage FT8 pour l’instant.|Noch keine FT8-Dekodierungen.
+Sin decodificaciones FT4 todavía.|No FT4 decodes yet.|Aucun décodage FT4 pour l’instant.|Noch keine FT4-Dekodierungen.
+Activar FT4|Start FT4|Activer FT4|FT4 starten
+Detener FT4|Stop FT4|Arrêter FT4|FT4 stoppen
+FT4 apagado.|FT4 off.|FT4 désactivé.|FT4 aus.
+FT4 activo: escuchando.|FT4 on: listening.|FT4 actif : à l’écoute.|FT4 an: hört zu.
+FT4 activo: esperando la primera ranura completa de 7.5 s.|FT4 on: waiting for the first complete 7.5 s slot.|FT4 actif : en attente du premier créneau complet de 7,5 s.|FT4 an: warte auf den ersten vollständigen 7,5-s-Slot.
+Sin decodificaciones FT2 todavía.|No FT2 decodes yet.|Aucun décodage FT2 pour l’instant.|Noch keine FT2-Dekodierungen.
+Activar FT2|Start FT2|Activer FT2|FT2 starten
+Detener FT2|Stop FT2|Arrêter FT2|FT2 stoppen
+FT2 apagado.|FT2 off.|FT2 désactivé.|FT2 aus.
+FT2 activo: escuchando.|FT2 on: listening.|FT2 actif : à l’écoute.|FT2 an: hört zu.
+FT2 activo: esperando la primera ranura completa de 3.75 s.|FT2 on: waiting for the first complete 3.75 s slot.|FT2 actif : en attente du premier créneau complet de 3,75 s.|FT2 an: warte auf den ersten vollständigen 3,75-s-Slot.
+Sin decodificaciones WSPR todavía.|No WSPR decodes yet.|Aucun décodage WSPR pour l’instant.|Noch keine WSPR-Dekodierungen.
+Activar WSPR|Start WSPR|Activer WSPR|WSPR starten
+Detener WSPR|Stop WSPR|Arrêter WSPR|WSPR stoppen
+WSPR apagado.|WSPR off.|WSPR désactivé.|WSPR aus.
+WSPR activo: escuchando.|WSPR on: listening.|WSPR actif : à l’écoute.|WSPR an: hört zu.
+WSPR activo: esperando la primera ranura completa de 120 s.|WSPR on: waiting for the first complete 120 s slot.|WSPR actif : en attente du premier créneau complet de 120 s.|WSPR an: warte auf den ersten vollständigen 120-s-Slot.
+Aviso: el reloj del PC de la estación probablemente está desajustado (la mediana del DT absoluto supera 1 s). Sincronizalo con un servidor de hora; el decodificador no corrige el DT ni el reloj.|Warning: the station PC clock is probably off (the median absolute DT is above 1 s). Synchronize it with a time server; the decoder does not correct DT or the clock.|Avertissement : l’horloge du PC de la station est probablement décalée (la médiane du DT absolu dépasse 1 s). Synchronisez-la avec un serveur de temps ; le décodeur ne corrige ni le DT ni l’horloge.|Warnung: Die Uhr des Stations-PCs geht wahrscheinlich falsch (der mittlere absolute DT liegt über 1 s). Mit einem Zeitserver synchronisieren; der Dekoder korrigiert weder DT noch die Uhr.
 UTC|UTC|UTC|UTC
 SNR (dB)|SNR (dB)|SNR (dB)|SNR (dB)
 DT (s)|DT (s)|DT (s)|DT (s)
@@ -2824,26 +2948,26 @@ Ventana|Window|Fenêtre|Zeitfenster
 Par|Even|Paire|Gerade
 Impar|Odd|Impaire|Ungerade
 Transmisión programada para la próxima ventana.|Transmission scheduled for the next window.|Émission programmée pour la prochaine fenêtre.|Sendung für das nächste Zeitfenster geplant.
-Estado no valido.|Invalid state.|État non valide.|Ungültiger Zustand.
-Audio de recepcion no disponible.|Receive audio not available.|Audio de réception indisponible.|Empfangston nicht verfügbar.
+Estado no válido.|Invalid state.|État non valide.|Ungültiger Zustand.
+Audio de recepción no disponible.|Receive audio not available.|Audio de réception indisponible.|Empfangston nicht verfügbar.
 Menú|Menu|Menu|Menü
 Activar audio|Turn on audio|Activer l’audio|Audio einschalten
 Frecuencia y estado de la radio|Radio frequency and state|Fréquence et état de la radio|Frequenz und Zustand des Funkgeräts
-Motivo: el CW remoto esta desactivado en el agente.|Reason: remote CW is disabled at the agent.|Motif : le CW distant est désactivé sur l’agent.|Grund: Remote-CW ist am Agenten deaktiviert.
+Motivo: el CW remoto está desactivado en el agente.|Reason: remote CW is disabled at the agent.|Motif : le CW distant est désactivé sur l’agent.|Grund: Remote-CW ist am Agenten deaktiviert.
 Motivo: ya se esta enviando CW. Usa Parar CW.|Reason: CW is already being sent. Use Stop CW.|Motif : du CW est déjà en cours d’envoi. Utilisez Arrêter CW.|Grund: CW wird bereits gesendet. CW stoppen verwenden.
-Motivo: la TX esta desactivada en la estacion.|Reason: TX is off at the station.|Motif : la TX est désactivée à la station.|Grund: TX ist an der Station ausgeschaltet.
-Motivo: el panel esta bloqueado.|Reason: the panel is locked.|Motif : le panneau est verrouillé.|Grund: das Bedienfeld ist gesperrt.
-Motivo: la radio esta transmitiendo o sintonizando.|Reason: the radio is transmitting or tuning.|Motif : la radio émet ou règle l’accord.|Grund: das Funkgerät sendet oder stimmt ab.
-Motivo: sin conexion con la radio o con el control de otro operador.|Reason: no connection to the radio, or another operator has control.|Motif : pas de connexion à la radio, ou un autre opérateur a le contrôle.|Grund: keine Verbindung zum Funkgerät oder ein anderer Operator hat die Kontrolle.
+Motivo: la TX está desactivada en la estación.|Reason: TX is off at the station.|Motif : la TX est désactivée à la station.|Grund: TX ist an der Station ausgeschaltet.
+Motivo: el panel está bloqueado.|Reason: the panel is locked.|Motif : le panneau est verrouillé.|Grund: das Bedienfeld ist gesperrt.
+Motivo: la radio está transmitiendo o sintonizando.|Reason: the radio is transmitting or tuning.|Motif : la radio émet ou règle l’accord.|Grund: das Funkgerät sendet oder stimmt ab.
+Motivo: sin conexión con la radio o con el control de otro operador.|Reason: no connection to the radio, or another operator has control.|Motif : pas de connexion à la radio, ou un autre opérateur a le contrôle.|Grund: keine Verbindung zum Funkgerät oder ein anderer Operator hat die Kontrolle.
 El backend Hamlib del modelo no declara lectura y escritura de split: pendiente de fuente.|The model's Hamlib backend does not declare split read and write: pending source.|Le backend Hamlib du modèle ne déclare pas la lecture et l’écriture du split : source en attente.|Das Hamlib-Backend des Modells deklariert kein Lesen und Schreiben von Split: Quelle ausstehend.
 El backend Hamlib del modelo no declara el nivel STRENGTH: pendiente de fuente.|The model's Hamlib backend does not declare the STRENGTH level: pending source.|Le backend Hamlib du modèle ne déclare pas le niveau STRENGTH : source en attente.|Das Hamlib-Backend des Modells deklariert den Pegel STRENGTH nicht: Quelle ausstehend.
 El backend Hamlib del modelo no declara los tres medidores PO, ROE y ALC: pendiente de fuente.|The model's Hamlib backend does not declare all three PO, SWR and ALC meters: pending source.|Le backend Hamlib du modèle ne déclare pas les trois mesures PO, ROS et ALC : source en attente.|Das Hamlib-Backend des Modells deklariert nicht alle drei Messwerte PO, SWR und ALC: Quelle ausstehend.
-El backend Hamlib del modelo no declara la operacion TUNE: pendiente de fuente.|The model's Hamlib backend does not declare the TUNE operation: pending source.|Le backend Hamlib du modèle ne déclare pas l’opération TUNE : source en attente.|Das Hamlib-Backend des Modells deklariert die Operation TUNE nicht: Quelle ausstehend.
+El backend Hamlib del modelo no declara la operación TUNE: pendiente de fuente.|The model's Hamlib backend does not declare the TUNE operation: pending source.|Le backend Hamlib du modèle ne déclare pas l’opération TUNE : source en attente.|Das Hamlib-Backend des Modells deklariert die Operation TUNE nicht: Quelle ausstehend.
 El backend Hamlib del modelo no declara todos los ajustes PREAMP, ATT, AGC, NB y NR: pendiente de fuente.|The model's Hamlib backend does not declare all the PREAMP, ATT, AGC, NB and NR settings: pending source.|Le backend Hamlib du modèle ne déclare pas tous les réglages PREAMP, ATT, AGC, NB et NR : source en attente.|Das Hamlib-Backend des Modells deklariert nicht alle Einstellungen PREAMP, ATT, AGC, NB und NR: Quelle ausstehend.
-Backend Hamlib con split completo, pero beta o sin prueba fisica.|Hamlib backend with full split, but beta or without a physical test.|Backend Hamlib avec split complet, mais bêta ou sans essai physique.|Hamlib-Backend mit vollständigem Split, aber Beta oder ohne physischen Test.
-Backend Hamlib con PO, ROE y ALC, pero beta o sin prueba fisica.|Hamlib backend with PO, SWR and ALC, but beta or without a physical test.|Backend Hamlib avec PO, ROS et ALC, mais bêta ou sans essai physique.|Hamlib-Backend mit PO, SWR und ALC, aber Beta oder ohne physischen Test.
-Backend Hamlib con TUNE, pero beta o sin prueba fisica; siempre explicito, con limite de tiempo y corte por ROE.|Hamlib backend with TUNE, but beta or without a physical test; always explicit, time-limited and cut by SWR.|Backend Hamlib avec TUNE, mais bêta ou sans essai physique ; toujours explicite, limité dans le temps et coupé par le ROS.|Hamlib-Backend mit TUNE, aber Beta oder ohne physischen Test; immer ausdrücklich, zeitbegrenzt und per SWR abgeschaltet.
-Backend Hamlib con todos los ajustes, pero beta o sin prueba fisica.|Hamlib backend with all settings, but beta or without a physical test.|Backend Hamlib avec tous les réglages, mais bêta ou sans essai physique.|Hamlib-Backend mit allen Einstellungen, aber Beta oder ohne physischen Test.
+Backend Hamlib con split completo, pero beta o sin prueba física.|Hamlib backend with full split, but beta or without a physical test.|Backend Hamlib avec split complet, mais bêta ou sans essai physique.|Hamlib-Backend mit vollständigem Split, aber Beta oder ohne physischen Test.
+Backend Hamlib con PO, ROE y ALC, pero beta o sin prueba física.|Hamlib backend with PO, SWR and ALC, but beta or without a physical test.|Backend Hamlib avec PO, ROS et ALC, mais bêta ou sans essai physique.|Hamlib-Backend mit PO, SWR und ALC, aber Beta oder ohne physischen Test.
+Backend Hamlib con TUNE, pero beta o sin prueba física; siempre explicito, con límite de tiempo y corte por ROE.|Hamlib backend with TUNE, but beta or without a physical test; always explicit, time-limited and cut by SWR.|Backend Hamlib avec TUNE, mais bêta ou sans essai physique ; toujours explicite, limité dans le temps et coupé par le ROS.|Hamlib-Backend mit TUNE, aber Beta oder ohne physischen Test; immer ausdrücklich, zeitbegrenzt und per SWR abgeschaltet.
+Backend Hamlib con todos los ajustes, pero beta o sin prueba física.|Hamlib backend with all settings, but beta or without a physical test.|Backend Hamlib avec tous les réglages, mais bêta ou sans essai physique.|Hamlib-Backend mit allen Einstellungen, aber Beta oder ohne physischen Test.
 Reducción de ganancia|Gain reduction|Réduction de gain|Verstärkungsreduktion
 Procesador de voz|Speech processor|Processeur de voix|Sprachprozessor
 Umbral del compresor|Compressor threshold|Seuil du compresseur|Kompressor-Schwelle

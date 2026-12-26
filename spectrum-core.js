@@ -296,13 +296,16 @@
         for (const hz of ticks(axis.startHz, axis.endHz)) {
           const x = Math.min(width - 1, Math.round(((hz - axis.startHz) / (axis.endHz - axis.startHz)) * width));
           lineCtx.beginPath(); lineCtx.moveTo(x, 0); lineCtx.lineTo(x, height); lineCtx.stroke();
-          lineCtx.fillText(axis.rf ? formatRfHz(hz) : formatAudioHz(hz), Math.min(x + 3, width - 30), height - 4);
+          const label = axis.rf ? formatRfHz(hz) : formatAudioHz(hz);
+          if (x > 48 && x + 3 + label.length * 7 < width) lineCtx.fillText(label, x + 3, height - 4); // Clear of the dB scale and of the edge.
         }
         const dbStep = ceilDb - floorDb >= 60 ? 20 : 10;
+        let lastY = Infinity;
         for (let db = Math.ceil(floorDb / dbStep) * dbStep; db <= ceilDb; db += dbStep) {
           const y = Math.round((1 - (db - floorDb) / (ceilDb - floorDb)) * (height - 2)) + 1;
           lineCtx.beginPath(); lineCtx.moveTo(0, y); lineCtx.lineTo(width, y); lineCtx.stroke();
-          lineCtx.fillText(relativeScale ? String(db + 120) : `${db} dB`, 3, Math.max(11, y - 2));
+          const labelY = Math.max(11, y - 2);
+          if (lastY - labelY >= 14) { lineCtx.fillText(relativeScale ? String(db + 120) : `${db} dB`, 3, labelY); lastY = labelY; }
         }
         lineCtx.strokeStyle = "#FFB52E";
         lineCtx.beginPath();

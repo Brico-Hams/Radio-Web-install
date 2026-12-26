@@ -64,14 +64,14 @@ function normalizeLotwConfig(value) {
 // Minimal flat reader, same idea as the sourced helper: element name -> last non-empty text. Entities are never expanded
 // beyond the five predefined ones, so DOCTYPE/ENTITY tricks have no effect.
 function parseQrzXml(text) {
-  if (typeof text !== "string" || text.length > QRZ_MAX_BYTES) throw new QslError(502, "QRZ.com ha devuelto una respuesta no valida.");
+  if (typeof text !== "string" || text.length > QRZ_MAX_BYTES) throw new QslError(502, "QRZ.com ha devuelto una respuesta no válida.");
   const decode = raw => raw.replace(/&(lt|gt|quot|apos|amp);/g, (_, name) => ({ lt: "<", gt: ">", quot: "\"", apos: "'", amp: "&" })[name]);
   const out = {};
   for (const match of text.matchAll(/<([A-Za-z][A-Za-z0-9_]*)(?:\s[^>]*)?>([^<]*)<\/\1>/g)) {
     const value = decode(match[2]).trim();
     if (value) out[match[1]] = value;
   }
-  if (!("Key" in out) && !("Error" in out) && !("call" in out)) throw new QslError(502, "QRZ.com ha devuelto una respuesta no valida.");
+  if (!("Key" in out) && !("Error" in out) && !("call" in out)) throw new QslError(502, "QRZ.com ha devuelto una respuesta no válida.");
   return out;
 }
 
@@ -89,7 +89,7 @@ function httpsGet(url, { timeoutMs = QRZ_TIMEOUT_MS, maxBytes = QRZ_MAX_BYTES, l
       let size = 0;
       response.on("data", chunk => {
         size += chunk.length;
-        if (size > maxBytes) { request.destroy(); finish(reject, new QslError(502, "QRZ.com ha devuelto una respuesta no valida.")); return; }
+        if (size > maxBytes) { request.destroy(); finish(reject, new QslError(502, "QRZ.com ha devuelto una respuesta no válida.")); return; }
         chunks.push(chunk);
       });
       response.on("end", () => finish(resolve, { status: response.statusCode, body: Buffer.concat(chunks).toString("utf8") }));
@@ -134,7 +134,7 @@ function createQrzClient({ username, password, request = httpsGet, timeoutMs = Q
   return {
     async lookup(callsign) {
       const call = String(callsign || "").trim().toUpperCase();
-      if (!CALL_RE.test(call)) throw new QslError(400, "Indicativo no valido.");
+      if (!CALL_RE.test(call)) throw new QslError(400, "Indicativo no válido.");
       if (!sessionKey) await login();
       let reply = await query(call);
       // An expired session returns no Key: log in once more and retry once.
@@ -170,30 +170,30 @@ const normalizeText = (value, max) => {
 
 // Validates one manually entered QSO. Returns { contact } or { error }.
 function normalizeContact(body, nowMs) {
-  if (!body || typeof body !== "object" || Array.isArray(body)) return { error: "Cuerpo no valido." };
+  if (!body || typeof body !== "object" || Array.isArray(body)) return { error: "Cuerpo no válido." };
   const call = String(body.call ?? "").trim().toUpperCase();
-  if (!CALL_RE.test(call)) return { error: "Indicativo no valido." };
+  if (!CALL_RE.test(call)) return { error: "Indicativo no válido." };
   const when = body.utc === undefined || body.utc === "" ? new Date(nowMs) : new Date(String(body.utc));
-  if (Number.isNaN(when.getTime())) return { error: "Fecha UTC no valida." };
+  if (Number.isNaN(when.getTime())) return { error: "Fecha UTC no válida." };
   const freq = String(body.frequencyMHz ?? "").trim();
-  if (!/^[0-9]{1,5}(\.[0-9]{1,6})?$/.test(freq) || !(Number(freq) > 0)) return { error: "Frecuencia no valida (MHz)." };
+  if (!/^[0-9]{1,5}(\.[0-9]{1,6})?$/.test(freq) || !(Number(freq) > 0)) return { error: "Frecuencia no válida (MHz)." };
   const mode = String(body.mode ?? "").trim().toUpperCase();
-  if (!/^[A-Z0-9-]{1,12}$/.test(mode)) return { error: "Modo no valido." };
+  if (!/^[A-Z0-9-]{1,12}$/.test(mode)) return { error: "Modo no válido." };
   const report = value => String(value ?? "").trim();
   const sent = report(body.sent);
   const received = report(body.received);
-  if (!/^[A-Za-z0-9+-]{1,6}$/.test(sent) || !/^[A-Za-z0-9+-]{1,6}$/.test(received)) return { error: "Control RST no valido." };
+  if (!/^[A-Za-z0-9+-]{1,6}$/.test(sent) || !/^[A-Za-z0-9+-]{1,6}$/.test(received)) return { error: "Control RST no válido." };
   const notes = normalizeText(body.notes, 200);
   if (notes === null) return { error: "Las notas solo admiten ASCII (200 caracteres)." };
   const contact = { call, utc: when.toISOString(), frequencyMHz: freq, mode, sent, received, notes };
   for (const key of ["state", "country"]) {
     const value = normalizeText(body[key], 40);
-    if (value === null) return { error: "Texto no valido." };
+    if (value === null) return { error: "Texto no válido." };
     if (value) contact[key] = value;
   }
   const grid = String(body.gridsquare ?? "").trim();
   if (grid) {
-    if (!GRID_RE.test(grid)) return { error: "Locator no valido." };
+    if (!GRID_RE.test(grid)) return { error: "Locator no válido." };
     contact.gridsquare = grid.toUpperCase();
   }
   return { contact };
@@ -305,7 +305,7 @@ function createQslService({
       return { status: 200, body: text, headers: { "Content-Type": "text/plain; charset=us-ascii", "Content-Disposition": 'attachment; filename="radicodex.adi"' } };
     }),
     lookup: callsign => wrap(async () => {
-      if (!qrz) return fixed(403, "La consulta QRZ.com esta desactivada (accion explicita del operador).");
+      if (!qrz) return fixed(403, "La consulta QRZ.com está desactivada (acción explicita del operador).");
       const time = now();
       while (lookups.length && time - lookups[0] >= 60_000) lookups.shift();
       if (lookups.length >= QRZ_RATE_PER_MINUTE) return fixed(429, "Demasiadas consultas.");
@@ -316,7 +316,7 @@ function createQslService({
     }),
     // Needs { confirm: true } from an explicit click; uploads only the QSOs not sent before. Exit code 0 is taken as sent.
     uploadLotw: body => wrap(async () => {
-      if (!lotw) return fixed(403, "La subida a LoTW esta desactivada: configura TQSL y sus argumentos en el agente (pendiente de fuente).");
+      if (!lotw) return fixed(403, "La subida a LoTW está desactivada: configura TQSL y sus argumentos en el agente (pendiente de fuente).");
       if (body?.confirm !== true) return fixed(400, "Confirma la subida a LoTW.");
       if (uploading) return fixed(409, "Ya hay una subida a LoTW en curso.");
       const pending = store.all().filter(item => !item.lotwSentAt);

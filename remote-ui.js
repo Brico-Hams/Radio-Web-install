@@ -8,7 +8,9 @@
   const FREQ_MIN = 30_000;
   const FREQ_MAX = 3_000_000_000;
   const DIGITS = 10;
-  const PX_PER_STEP = 12;
+  const DIAL_DEGREES = 10; // One step of the tuning dial.
+  const KNOB_DEGREES = 270; // A volume knob from end to end.
+  const Front = window.RemoteFront;
   const LOG_MAX = 50;
   // IARU Region 1 SSB/CW calling areas used until a band has a remembered frequency.
   const BANDS = Object.freeze({
@@ -32,21 +34,33 @@
     fm: [15000, 12000, 9000], data: [3000, 2400, 500], rtty: [2400, 500, 250]
   });
   const FILTER_GROUP = Object.freeze({
-    LSB: "ssb", USB: "ssb", CW: "cw", CWR: "cw", AM: "am", FM: "fm", WFM: "fm", PKTFM: "fm",
+    LSB: "ssb", USB: "ssb", CW: "cw", CWR: "cw", AM: "am", FM: "fm", WFM: "fm", PKTFM: "fm", RTTYR: "rtty", AMN: "am", SAM: "am", SAL: "am", SAH: "am", FMN: "fm", "FM-D": "fm", PKTFMN: "fm",
     PKTUSB: "data", PKTLSB: "data", RTTY: "rtty"
   });
   const MODE_BUTTON = Object.freeze({
     LSB: "LSB", USB: "USB", CW: "CW", CWR: "CWR", AM: "AM", FM: "FM", WFM: "FM", RTTY: "RTTY",
     PKTUSB: "DATA", PKTLSB: "DATA", PKTFM: "DATA"
   });
-  const MODE_LABEL = Object.freeze({ CWR: "CW-R", PKTUSB: "DATA", PKTLSB: "DATA", PKTFM: "DATA", WFM: "WFM" });
+  const MODE_LABEL = Object.freeze({
+    CWR: "CW-R", PKTUSB: "DATA", PKTLSB: "DATA", PKTFM: "DATA-FM", WFM: "WFM", RTTYR: "RTTY-R", "FM-D": "DATA-FM", PKTFMN: "DATA-FM-N", "AM-D": "DATA-AM",
+    AMN: "AM-N", FMN: "FM-N", SAL: "SAM-L", SAH: "SAM-U", LSBD1: "D1-L", USBD1: "D1-U", LSBD2: "D2-L", USBD2: "D2-U", LSBD3: "D3-L", USBD3: "D3-U", PSKR: "PSK-R", DPMR: "dPMR", "NXDN-VN": "NXDN", "NXDN-N": "NXDN-N"
+  });
   // Hamlib AGC enum values for the OFF/FAST/MID/SLOW cycle, and names for the ones it does not cycle through.
   const AGC_CYCLE = Object.freeze([
-    { value: 0, text: "OFF", label: "AGC apagado" }, { value: 2, text: "FAST", label: "AGC rapido" },
+    { value: 0, text: "OFF", label: "AGC apagado" }, { value: 2, text: "FAST", label: "AGC rápido" },
     { value: 5, text: "MID", label: "AGC medio" }, { value: 3, text: "SLOW", label: "AGC lento" }
   ]);
   const AGC_NAMES = Object.freeze({ 1: "SUPER", 4: "USER", 6: "AUTO" });
-  const LEVEL_KEYS = Object.freeze({ AF: "af", RF: "rf", RFPOWER: "rfpower" });
+  const LEVEL_KEYS = Object.freeze({
+    AF: "af", RF: "rf", RFPOWER: "rfpower", SQL: "sql", IF: "shift", PBT_IN: "pbtin", PBT_OUT: "pbtout", NOTCHF: "notch", NOTCHF_RAW: "notchraw"
+  });
+  const HERTZ_LEVELS = Object.freeze(["IF", "NOTCHF"]);
+  // Filter width by kind of mode: [narrowest, widest, step]. FM widths are fixed steps of each radio.
+  const WIDTHS = Object.freeze({ ssb: [200, 4000, 100], data: [200, 4000, 100], cw: [50, 3000, 50], rtty: [50, 3000, 50], am: [3000, 10000, 500] });
+  const MEM_KEY = "bricohams.remote.quickmem.";
+  const MEM_SLOTS = 6;
+  const CHAN_KEY = "bricohams.remote.channels.";
+  const CHAN_MAX = 200;
   const MIC_GAIN_KEY = "bricohams.remote.micgain";
   const MIC_GAIN_DEFAULT = 50;
   const TX_ENCODE_QUEUE_LIMIT = 5;
@@ -194,15 +208,15 @@
     if (sessionFromApp) url.hash = "v=2";
     return url.href;
   }
-  function radioRoute(path) {
-    if (!radioId || path === "api/v2/stations") return path;
+  function radioRoute(path, id = radioId) {
+    if (!id || path === "api/v2/stations") return path;
     const url = new URL(path, location.href);
-    url.searchParams.set("radio", radioId);
+    url.searchParams.set("radio", id);
     return url.href;
   }
 
-  async function api(path, options = {}) {
-    const response = await fetch(radioRoute(path), {
+  async function api(path, { radio, ...options } = {}) {
+    const response = await fetch(radioRoute(path, radio), {
       ...options,
       headers: { Authorization: `Bearer ${token}`, "X-Client-Id": clientId, ...(options.body ? { "Content-Type": "application/json" } : {}) }
     });
@@ -223,6 +237,7 @@
   function markRevoked() {
     if (view.revoked) return;
     view.revoked = true;
+    stopSecond();
     view.events?.close();
     linkLost();
     notify(REVOKED_TEXT);
@@ -237,7 +252,7 @@
       notify("");
       return true;
     } catch (error) {
-      notify(error.status === 409 ? "Otro operador tiene el control." : error.message);
+      notify(error.message);
       return false;
     }
   }
@@ -252,7 +267,7 @@
       digit.setAttribute("role", "button");
       digit.dataset.power = String(10 ** position);
       digit.dataset.index = String(DIGITS - 1 - position);
-      digit.setAttribute("aria-label", `Digito de ${(10 ** position).toLocaleString("es")} Hz`);
+      digit.setAttribute("aria-label", `Dígito de ${(10 ** position).toLocaleString("es")} Hz`);
       digit.textContent = "0";
       container.append(digit);
       if (position > 0 && position % 3 === 0) {
@@ -336,7 +351,7 @@
       display.hidden = false;
       if (commit) {
         const hz = parseFrequency(text);
-        if (hz === null) notify("Frecuencia no valida.");
+        if (hz === null) notify("Frecuencia no válida.");
         else setFrequency(hz);
       }
       if (view.state) showFrequency(view.freqTarget ?? view.state.freq);
@@ -369,36 +384,179 @@
     setFrequency(base + delta);
   }
 
-  // Drag strip: every PX_PER_STEP pixels of horizontal drag moves one step; arrows work for keyboard users.
-  function bindTuner() {
-    const tuner = $("tuner");
-    let drag = null;
-    let offset = 0;
-    tuner.addEventListener("pointerdown", event => {
-      if (view.locked || event.button > 0) return;
-      tuner.setPointerCapture?.(event.pointerId);
-      drag = { x: event.clientX };
-      tuner.classList.add("dragging");
-      tuner.focus();
+  // Turning with a pointer: calls back with the degrees moved round the centre of the element, clockwise positive.
+  function bindTurn(element, onTurn, allowed) {
+    let last = null;
+    element.addEventListener("pointerdown", event => {
+      if (!allowed() || event.button > 0) return;
+      element.setPointerCapture?.(event.pointerId);
+      last = { x: event.clientX, y: event.clientY };
+      element.classList.add("dragging");
+      element.focus({ preventScroll: true });
     });
-    tuner.addEventListener("pointermove", event => {
-      if (!drag) return;
-      const steps = Math.trunc((event.clientX - drag.x) / PX_PER_STEP);
-      if (!steps) return;
-      drag.x += steps * PX_PER_STEP;
-      offset = (offset + steps * PX_PER_STEP) % PX_PER_STEP;
-      tuner.style.backgroundPosition = `${offset}px 0`;
-      changeFreq(steps * stepSize());
+    element.addEventListener("pointermove", event => {
+      if (!last) return;
+      const box = element.getBoundingClientRect();
+      const center = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+      const point = { x: event.clientX, y: event.clientY };
+      // Next to the centre a tiny movement is a huge angle.
+      if (Math.hypot(point.x - center.x, point.y - center.y) > box.width / 10) onTurn(Front.turn(center, last, point));
+      last = point;
     });
-    const end = () => { drag = null; tuner.classList.remove("dragging"); };
-    for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) tuner.addEventListener(name, end);
-    tuner.addEventListener("keydown", event => {
-      const direction = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[event.key];
-      const page = { PageUp: 1, PageDown: -1 }[event.key];
-      if (!direction && !page) return;
+    const end = () => { last = null; element.classList.remove("dragging"); };
+    for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) element.addEventListener(name, end);
+  }
+
+  const KEY_STEPS = Object.freeze({ ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 });
+
+  // Tuning dial: 10 degrees or one notch of the wheel is one step.
+  function bindDial(id, change) {
+    const tuner = $(id);
+    const steps = Front.stepper(DIAL_DEGREES);
+    const movable = () => !tuner.classList.contains("locked");
+    let angle = 0;
+    const turned = degrees => {
+      angle = (angle + degrees) % 360;
+      tuner.style.setProperty("--turn", `${angle}deg`);
+    };
+    const move = count => { if (count && movable()) change(count * stepSize()); };
+    bindTurn(tuner, degrees => { if (movable()) { turned(degrees); move(steps.add(degrees)); } }, movable);
+    tuner.addEventListener("pointerdown", () => steps.reset());
+    tuner.addEventListener("wheel", event => {
       event.preventDefault();
-      changeFreq(direction ? direction * stepSize() : page * stepSize() * 10);
+      if (!event.deltaY || !movable()) return;
+      const direction = event.deltaY < 0 ? 1 : -1;
+      turned(direction * DIAL_DEGREES);
+      move(direction);
+    }, { passive: false });
+    tuner.addEventListener("keydown", event => {
+      const count = KEY_STEPS[event.key];
+      if (!count) return;
+      event.preventDefault();
+      if (movable()) turned(Math.sign(count) * DIAL_DEGREES);
+      move(count);
     });
+  }
+
+  function bindTuner() {
+    bindDial("tuner", changeFreq);
+    bindDial("tuner-b", changeTxFreq);
+  }
+
+  // Dial B moves the transmit frequency; the same coalescing as the main dial.
+  function changeTxFreq(delta) {
+    const base = view.txTarget ?? view.state?.txFreq;
+    if (!Number.isSafeInteger(base)) return;
+    view.txTarget = Math.min(FREQ_MAX, Math.max(FREQ_MIN, base + delta));
+    setText($("freq-b"), formatHz(view.txTarget));
+    clearTimeout(view.txTimer);
+    view.txTimer = setTimeout(async () => {
+      const sent = view.txTarget;
+      await run({ cmd: "txfreq", value: sent });
+      if (view.txTarget === sent) view.txTarget = null;
+    }, 120);
+  }
+
+  // A knob is another way to move an existing slider: it writes the slider and fires its events, so the slider's own limits and sending apply.
+  function bindKnobs() {
+    for (const knob of document.querySelectorAll("[data-knob-for]")) {
+      const input = $(knob.dataset.knobFor);
+      // Coarse ranges turn in whole steps of the slider, fine ones in hundredths of the range.
+      const span = () => Number(input.max) - Number(input.min);
+      const unit = () => Math.max(Number(input.step), Math.round(span() / 100 / Number(input.step)) * Number(input.step));
+      const steps = Front.stepper(1);
+      const usable = () => !input.disabled;
+      const set = (count, done) => {
+        if (!usable()) return;
+        const before = input.value;
+        input.value = String(Math.max(Number(input.min), Math.min(Number(input.max), Number(input.value) + count * unit())));
+        if (input.value !== before) input.dispatchEvent(new Event("input", { bubbles: true }));
+        if (done) input.dispatchEvent(new Event("change", { bubbles: true }));
+        showKnobs();
+      };
+      bindTurn(knob, degrees => { const count = steps.add(degrees / KNOB_DEGREES * span() / unit()); if (count) set(count, false); }, usable);
+      knob.addEventListener("pointerdown", () => steps.reset());
+      knob.addEventListener("pointerup", () => set(0, true));
+      knob.addEventListener("wheel", event => {
+        event.preventDefault();
+        if (event.deltaY) set(event.deltaY < 0 ? 2 : -2, true);
+      }, { passive: false });
+      knob.addEventListener("keydown", event => {
+        const count = KEY_STEPS[event.key] ?? { Home: -Infinity, End: Infinity }[event.key];
+        if (!count) return;
+        event.preventDefault();
+        set(count, true);
+      });
+      input.addEventListener("input", showKnobs);
+    }
+    showKnobs();
+  }
+
+  function showKnobs() {
+    for (const knob of document.querySelectorAll("[data-knob-for]")) {
+      const input = $(knob.dataset.knobFor);
+      const value = Number(input.value), min = Number(input.min), max = Number(input.max);
+      const key = input.id.replace("lvl-", "");
+      const text = $(`out-${key}`)?.textContent ?? `${value} %`;
+      const own = knob.parentElement.querySelector("[data-out]");
+      if (own) setText(own, text);
+      knob.style.setProperty("--turn", `${((value - min) / (max - min) - 0.5) * KNOB_DEGREES}deg`);
+      setAttr(knob, "aria-valuemin", input.min);
+      setAttr(knob, "aria-valuemax", input.max);
+      setAttr(knob, "aria-valuenow", String(value));
+      setAttr(knob, "aria-valuetext", text);
+      setAttr(knob, "aria-disabled", String(input.disabled));
+    }
+  }
+
+  // Cross-needle meter: forward power on the left scale, reflected on the right one; where the needles cross is the SWR.
+  const cross = { full: 0, peak: 0 };
+  const CROSS_SEGMENTS = 22;
+
+  function drawCrossScale(full) {
+    cross.full = full;
+    const parts = [];
+    const text = (point, label, name = "") => parts.push(`<text x="${point.x.toFixed(1)}" y="${point.y.toFixed(1)}" class="${name}">${label}</text>`);
+    const line = (points, name) => parts.push(`<path class="${name}" d="M${points.map(p => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join("L")}"/>`);
+    for (const [side, max] of [["forward", full], ["reflected", full * Front.REFLECTED_SHARE]]) {
+      for (let i = 0; i < CROSS_SEGMENTS; i += 1) {
+        const at = (i + 0.5) / CROSS_SEGMENTS;
+        line([Front.tip(side, at, Front.NEEDLE - 14), Front.tip(side, at, Front.NEEDLE - 3)], `cross-seg ${side}`);
+      }
+      for (const share of [0.1, 0.3, 0.6, 1]) text(Front.tip(side, Front.deflection(share, 1), Front.NEEDLE + 9), String(Math.round(share * max * 100) / 100), side);
+    }
+    for (const swr of [1.5, 2, 3]) {
+      const points = Front.swrLine(swr);
+      line(points, swr >= 3 ? "cross-swr high" : "cross-swr");
+      text(points[Math.floor(points.length * 0.85)], String(swr), swr >= 3 ? "cross-label high" : "cross-label");
+    }
+    $("cross-scale").innerHTML = parts.join("");
+    cross.segments = Object.fromEntries(["forward", "reflected"].map(side => [side, [...$("cross-scale").querySelectorAll(`.cross-seg.${side}`)]]));
+  }
+
+  function pointNeedle(id, side, share) {
+    const end = Front.tip(side, share);
+    const line = $(id);
+    for (const [name, value] of [["x1", side === "forward" ? Front.RIGHT : Front.LEFT], ["y1", Front.BASE], ["x2", end.x], ["y2", end.y]]) line.setAttribute(name, String(value));
+    cross.segments[side].forEach((segment, i) => segment.classList.toggle("on", i < Math.round(share * CROSS_SEGMENTS)));
+  }
+
+  function renderCrossMeter(state) {
+    const tx = state?.ptt ? state.tx : null;
+    const watts = tx && state.meters?.po?.unit === "W" ? state.meters.po.value : tx?.source === "hamlib" ? tx.po : null;
+    const swr = tx ? state.meters?.swr?.text?.startsWith("\u221e") ? Infinity : state.meters?.swr?.unit === "" ? state.meters.swr.value : tx.source === "hamlib" ? tx.swr : null : null;
+    if (Number.isFinite(watts)) cross.peak = Math.max(cross.peak, watts);
+    const full = cross.peak ? Front.rangeFor(cross.peak) : 100;
+    if (full !== cross.full) drawCrossScale(full);
+    const shown = Front.reading({ watts, share: tx?.fraction?.po ?? null, swr, full });
+    pointNeedle("cross-fwd", "forward", shown.forward);
+    pointNeedle("cross-ref", "reflected", shown.reflected);
+    $("cross-meter").classList.toggle("tx", Boolean(tx));
+    const number = value => (value < 10 ? value.toFixed(1) : String(Math.round(value)));
+    setText($("cross-po"), !tx ? "--" : Number.isFinite(watts) ? `${number(watts)} W` : txMeterText("po", tx, state.meters?.po));
+    setText($("cross-back"), tx && shown.reflectedWatts !== null ? `${number(shown.reflectedWatts)} W` : "--");
+    setText($("cross-roe"), !tx || swr === null ? "--" : swr === Infinity ? "\u221e" : Number.isFinite(swr) ? swr.toFixed(1) : "--");
+    $("cross-roe").dataset.level = !tx || !(swr >= 1) ? "" : swr >= 3 ? "bad" : swr >= 2 ? "warn" : "ok";
   }
 
   function bandOf(freq) {
@@ -431,6 +589,124 @@
     view.freqTarget = null;
     if (view.state?.caps?.setMode !== false && view.state?.mode !== target.mode && !(await run({ cmd: "mode", value: target.mode, passband: 0 }))) return;
     await run({ cmd: "freq", value: target.freq });
+  }
+
+  // Mode first: some radios move the frequency a little when the mode changes.
+  async function recall(item) {
+    clearTimeout(view.freqTimer);
+    view.freqTarget = null;
+    if (view.state?.caps?.setMode !== false && !(await run({ cmd: "mode", value: item.mode, passband: item.passband || 0 }))) return;
+    await run({ cmd: "freq", value: item.freq });
+  }
+
+  const validChannel = item => Boolean(item) && Number.isSafeInteger(item.freq) && item.freq >= FREQ_MIN && item.freq <= FREQ_MAX && Object.hasOwn(MODE_BUTTON, item.mode);
+  const hereNow = () => {
+    const { freq, mode, passband } = view.state || {};
+    return validChannel({ freq, mode }) ? { freq, mode, passband: Number.isSafeInteger(passband) ? passband : 0 } : null;
+  };
+
+  // Saved channels with a name, as many as needed, also for this radio and in this browser.
+  function bindChannels() {
+    const key = CHAN_KEY + (radioId || "local"), list = $("chan-list");
+    let items = [];
+    try { items = JSON.parse(localStorage.getItem(key)) || []; } catch { /* unreadable: start empty */ }
+    items = (Array.isArray(items) ? items : []).filter(item => validChannel(item) && typeof item.name === "string").slice(0, CHAN_MAX);
+    const save = () => { items.sort((a, b) => a.freq - b.freq); write(localStorage, key, JSON.stringify(items)); show(); };
+    const show = () => {
+      setText($("chan-count"), String(items.length));
+      list.replaceChildren(...items.map(item => {
+        const row = document.createElement("li"), tune = document.createElement("button"), remove = document.createElement("button");
+        const name = document.createElement("b"), text = document.createElement("span");
+        tune.type = remove.type = "button";
+        tune.dataset.slot = "";
+        tune.translate = false;
+        tune.disabled = $("chan-save").disabled;
+        name.textContent = item.name;
+        text.textContent = `${(item.freq / 1e6).toFixed(4)} ${modeLabel(item.mode)}`;
+        tune.append(name, text);
+        tune.addEventListener("click", () => recall(item));
+        remove.textContent = "Borrar";
+        remove.addEventListener("click", () => { items = items.filter(other => other !== item); save(); $("chan-name").focus(); });
+        row.append(tune, remove);
+        return row;
+      }));
+    };
+    $("chan-form").addEventListener("submit", event => {
+      event.preventDefault();
+      const name = $("chan-name").value.trim(), here = hereNow();
+      if (!name || !here) return;
+      if (items.length >= CHAN_MAX) { notify("No caben más canales: borra alguno."); return; }
+      items.push({ name, ...here });
+      $("chan-name").value = "";
+      save();
+    });
+    show();
+  }
+
+  // One-touch memories: frequency, mode and filter, for this radio and in this browser.
+  function bindQuickMemories() {
+    const holder = $("quick-mem"), store = $("mem-store"), key = MEM_KEY + (radioId || "local");
+    let slots = [];
+    try { slots = JSON.parse(localStorage.getItem(key)) || []; } catch { /* unreadable: start empty */ }
+    slots = Array.from({ length: MEM_SLOTS }, (_, i) => (Array.isArray(slots) && validChannel(slots[i]) ? slots[i] : null));
+    const buttons = slots.map((_, index) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.slot = String(index);
+      button.disabled = true;
+      button.translate = false;
+      const name = document.createElement("b"), text = document.createElement("span");
+      name.textContent = `M${index + 1}`;
+      button.append(name, text);
+      button.addEventListener("click", async () => {
+        const item = slots[index];
+        if (item && store.getAttribute("aria-pressed") !== "true") {
+          await recall(item);
+          return;
+        }
+        const here = hereNow();
+        if (!here) return;
+        slots[index] = here;
+        write(localStorage, key, JSON.stringify(slots));
+        setPressed(store, false);
+        show();
+      });
+      holder.append(button);
+      return button;
+    });
+    const show = () => buttons.forEach((button, i) => {
+      const item = slots[i];
+      button.classList.toggle("empty", !item);
+      button.lastChild.textContent = item ? `${(item.freq / 1e6).toFixed(3)} ${modeLabel(item.mode)}` : "+";
+      setAttr(button, "aria-label", item ? `M${i + 1}: ${(item.freq / 1e6).toFixed(3)} MHz ${modeLabel(item.mode)}` : `M${i + 1}: +`);
+    });
+    store.addEventListener("click", () => setPressed(store, store.getAttribute("aria-pressed") !== "true"));
+    show();
+  }
+
+  // Band and mode at hand on the front: the same buttons of the band card, as two lists.
+  function bindFrontPicks() {
+    for (const [id, group, key] of [["front-band", "bands", "band"], ["front-mode", "modes", "mode"]]) {
+      const select = $(id), all = () => [...document.querySelectorAll(`#${group} button`)], buttons = all();
+      select.append(new Option("--", ""), ...buttons.map(button => new Option(key === "band" ? (button.dataset.band === "70" ? "70 cm" : `${button.dataset.band} m`) : button.textContent.trim(), button.dataset[key])));
+      select.addEventListener("change", () => { all().find(button => button.dataset[key] === select.value)?.click(); });
+    }
+  }
+
+  // One button per mode the radio declares (USB, LSB, CW, AM, FM, WFM, D-STAR...); the common ones when it declares none.
+  const COMMON_MODES = Object.freeze(["LSB", "USB", "CW", "CWR", "AM", "FM", "RTTY", "DATA"]);
+  const buttonLabel = mode => ({ PKTUSB: "DATA-U", PKTLSB: "DATA-L" })[mode] || modeLabel(mode);
+  function showRadioModes(modes) {
+    const list = modes?.length ? modes : COMMON_MODES, wanted = list.join(" ");
+    if ((view.radioModes ??= COMMON_MODES.join(" ")) === wanted) return;
+    view.radioModes = wanted;
+    $("modes").replaceChildren(...list.map(mode => {
+      const button = document.createElement("button");
+      button.type = "button"; button.disabled = true; button.textContent = buttonLabel(mode); button.translate = false; button.dataset.mode = mode;
+      return button;
+    }));
+    const [empty] = $("front-mode").options;
+    $("front-mode").replaceChildren(...(empty?.value === "" ? [empty] : []), ...list.map(mode => new Option(buttonLabel(mode), mode)));
   }
 
   function pickMode(button) {
@@ -507,7 +783,7 @@
     if (!view.log.length) {
       const empty = document.createElement("li");
       empty.className = "empty";
-      empty.textContent = "Sin eventos todavia.";
+      empty.textContent = "Sin eventos todavía.";
       list.append(empty);
       return;
     }
@@ -591,13 +867,15 @@
   }
 
   function renderTxMeters(state) {
+    renderCrossMeter(state);
     const active = Boolean(state.ptt);
     $("rx-meters").hidden = active;
     $("tx-meters").hidden = !active;
     const tx = active ? state.tx : null;
     for (const key of ["po", "swr", "alc"]) {
       const fraction = tx?.fraction?.[key];
-      const percent = fraction === null || fraction === undefined ? 0 : Math.round(fraction * 100);
+      const watts = key === "po" && tx?.source === "hamlib" && Number.isFinite(tx.po) ? Math.min(1, tx.po / Front.rangeFor(Math.max(cross.peak, tx.po))) : null; // Same scale as the needles.
+      const percent = Math.round((watts ?? fraction ?? 0) * 100);
       const text = tx ? txMeterText(key, tx, state.meters?.[key]) : "--";
       $(`txm-${key}-fill`).style.width = `${percent}%`;
       setAttr($(`txm-${key}`), "aria-valuenow", String(percent));
@@ -623,14 +901,94 @@
     const value = state.levels?.[key];
     const usable = enabled && value !== null && value !== undefined && Boolean(state.caps?.level?.[name]?.set);
     input.disabled = !usable;
+    showExtra(key, Boolean(state.caps?.level?.[name]?.set));
+    const range = state.caps?.level?.[name]?.range;
+    if (range) for (const [index, side] of ["min", "max", "step"].entries()) setAttr(input, side, String(range[index]));
     if (value === null || value === undefined) { setText($(`out-${key}`), "--"); return; }
     if (Date.now() >= (view.sliderHold[name] || 0) && document.activeElement !== input) {
-      input.value = String(Math.round(value * 100));
-      setText($(`out-${key}`), `${Math.round(value * 100)} %`);
+      input.value = String(HERTZ_LEVELS.includes(name) ? value : Math.round(value * 100));
+      setText($(`out-${key}`), levelText(name, Number(input.value)));
     }
   }
 
+  // Twin PBT is centred at half its travel: shown as a shift to either side.
+  function levelText(name, value) {
+    if (HERTZ_LEVELS.includes(name)) return `${name === "IF" && value > 0 ? "+" : ""}${value} Hz`;
+    if (name.startsWith("PBT")) return `${value > 50 ? "+" : ""}${(value - 50) * 2} %`;
+    return `${value} %`;
+  }
+
+  // A control the radio does not have is not shown, neither its slider nor its knob.
+  function showExtra(key, shown) {
+    const row = document.querySelector(`[data-extra="${key}"]`);
+    if (!row) return;
+    row.hidden = !shown;
+    document.querySelector(`[data-knob-for="lvl-${key}"]`).parentElement.hidden = !shown;
+  }
+
+  function renderWidth(state, ready) {
+    const input = $("lvl-width");
+    const range = WIDTHS[FILTER_GROUP[state.mode]];
+    const known = Number.isFinite(state.passband) && state.passband > 0;
+    showExtra("width", Boolean(range && known && state.caps?.setMode !== false));
+    input.disabled = !(ready && range && known);
+    if (range && known && Date.now() >= (view.sliderHold.width || 0) && document.activeElement !== input) {
+      const [min, max, step] = range;
+      for (const [side, value] of [["min", Math.min(min, state.passband)], ["max", Math.max(max, state.passband)], ["step", step]]) setAttr(input, side, String(value));
+      input.value = String(state.passband);
+      setText($("out-width"), filterText(state.passband));
+    }
+    const { levels = {} } = state;
+    const twin = [levels.pbtin, levels.pbtout].map(value => (Number.isFinite(value) ? (value - 0.5) * state.passband : 0));
+    setAttr($("dsp-path"), "d", known ? Front.filterPath({
+      cw: ["cw", "rtty"].includes(FILTER_GROUP[state.mode]), width: state.passband, shift: levels.shift ?? 0, twin, notch: state.funcs?.mn ? levels.notch : null
+    }) : "");
+  }
+
+  const RX_FILTERS = Object.freeze([["ANF", "anf"], ["MN", "mn"], ["APF", "apf"]]);
+  const VFO_OPS = Object.freeze([["btn-vfo-copy", "CPY"], ["btn-vfo-swap", "XCHG"]]);
   const SUB_CONTROLS = Object.freeze({ af: "cat-AG1", squelch: "cat-SQ1" });
+
+  // Main/Sub radios name their two sides that way on the front panel.
+  function renderVfo(state, free) {
+    const { vfo, split, func } = state.caps || {};
+    const idle = free && !state.ptt;
+    $("btn-sat").hidden = !func?.SATMODE?.set;
+    $("btn-sat").disabled = !idle || typeof state.funcs?.sat !== "boolean";
+    setPressed($("btn-sat"), Boolean(state.funcs?.sat));
+    $("split-tx").hidden = !state.split;
+    setText($("tx-freq"), Number.isSafeInteger(state.txFreq) ? `${formatHz(state.txFreq)} Hz` : "--");
+    $("tx-freq-set").hidden = !(split?.freq && split.setFreq);
+    $("btn-tx-freq").disabled = !idle;
+    for (const [id, op] of VFO_OPS) {
+      $(id).hidden = !state.caps?.vfoOps?.includes(op);
+      $(id).disabled = !idle;
+    }
+    for (const [id, names, label] of [["btn-vfo-a", ["VFOA", "Main"], vfo?.sides ? "MAIN" : "VFO A"], ["btn-vfo-b", ["VFOB", "Sub"], vfo?.sides ? "SUB" : "VFO B"]]) {
+      const button = $(id);
+      button.hidden = !vfo?.set;
+      button.disabled = !idle;
+      setText(button, label);
+      setPressed(button, names.includes(state.vfo));
+    }
+    const sides = vfo?.sides, onB = ["VFOB", "Sub"].includes(state.vfo);
+    setText($("tag-a"), sides ? (onB ? "SUB" : "MAIN") : onB ? "VFO B" : "VFO A");
+    setText($("tag-mode"), state.mode ? `${modeLabel(state.mode)} · ${filterText(state.passband)}` : "--");
+    setText($("tag-b"), sides || state.sub ? (onB ? "MAIN" : "SUB") : onB ? "VFO A" : "VFO B");
+    const other = state.split ? state.txFreq : state.sub?.freq ?? state.otherFreq;
+    if (!view.txTarget) setText($("freq-b"), Number.isSafeInteger(other) ? formatHz(other) : "--");
+    setText($("note-b"), state.split ? "Transmite aquí" : state.sub ? "Escuchando" : Number.isSafeInteger(other) ? "En espera" : "SPLIT apagado");
+    $("front-b").classList.toggle("on", Boolean(state.split || state.sub));
+    const dialB = idle && Boolean(state.split && split?.freq && split.setFreq && Number.isSafeInteger(state.txFreq));
+    $("tuner-b").classList.toggle("locked", !dialB);
+    setAttr($("tuner-b"), "aria-disabled", String(!dialB));
+    if (Number.isSafeInteger(state.txFreq)) setAttr($("tuner-b"), "aria-valuenow", String(state.txFreq));
+    setAttr($("tuner-b"), "aria-valuetext", Number.isSafeInteger(state.txFreq) ? `${formatHz(state.txFreq)} Hz` : "--");
+    setText($("dial-b-note"), dialB ? "Dial VFO B: frecuencia de emisión" : split?.freq && split.setFreq ? "Dial VFO B: activa SPLIT o SAT para usarlo." : "Esta radio no deja mover el VFO B a distancia.");
+    $("btn-split").hidden = !split?.set;
+    $("btn-split").disabled = !idle;
+    setPressed($("btn-split"), Boolean(state.split && !state.funcs?.sat));
+  }
 
   function renderDual(state, free) {
     $("dual").hidden = !state.caps?.func?.DUAL_WATCH?.set;
@@ -671,6 +1029,8 @@
     for (const button of document.querySelectorAll("#bands button, #step-up, #step-down")) button.disabled = !tuning;
     const modeReady = tuning && state?.caps?.setMode !== false;
     for (const button of document.querySelectorAll("#modes button")) button.disabled = !modeReady;
+    $("front-band").disabled = !tuning;
+    $("front-mode").disabled = !modeReady;
     const widths = FILTERS[FILTER_GROUP[state?.mode]];
     for (const button of document.querySelectorAll("#filters button")) button.disabled = !modeReady || !widths;
     const levels = state?.levels || {};
@@ -683,9 +1043,17 @@
     $("btn-att").disabled = !stepsReady("ATT", "att");
     $("btn-agc").disabled = !(free && settable("level", "AGC") && levels.agc !== null && levels.agc !== undefined);
     const funcReady = (name, key) => free && settable("func", name) && state.funcs?.[key] !== null && state.funcs?.[key] !== undefined;
+    renderWidth(state || {}, modeReady);
+    showKnobs();
+    for (const button of document.querySelectorAll("#quick-mem [data-slot], #chan-list [data-slot], #chan-save")) button.disabled = !tuning;
+    renderVfo(state || {}, free && !view.locked);
     renderDual(state || {}, free);
     $("btn-nb").disabled = !funcReady("NB", "nb");
     $("btn-nr").disabled = !funcReady("NR", "nr");
+    for (const [name, key] of RX_FILTERS) {
+      $(`btn-${key}`).hidden = !settable("func", name);
+      $(`btn-${key}`).disabled = !funcReady(name, key);
+    }
     $("btn-atu").disabled = !funcReady("TUNER", "tuner");
     $("btn-tune").disabled = !(tuning && caps.tune) || view.tuneBusy || txOff;
     const cwReady = free && !txOff && Boolean(state?.cw?.enabled) && !view.locked && !state.ptt && !state.tune;
@@ -694,12 +1062,12 @@
     for (const button of document.querySelectorAll("#cw-memories button")) button.disabled = !cwReady || Boolean(state.cw.active);
     // Presentation only: say why the send actions are off, and keep the stop button calm until CW is being sent.
     const cwActive = Boolean(state?.cw?.enabled && state.cw.active);
-    const cwReason = txOff ? "Motivo: la TX esta desactivada en la estacion."
-      : !state?.cw?.enabled ? "Motivo: el CW remoto esta desactivado en el agente."
+    const cwReason = txOff ? "Motivo: la TX está desactivada en la estación."
+      : !state?.cw?.enabled ? "Motivo: el CW remoto está desactivado en el agente."
       : cwActive ? "Motivo: ya se esta enviando CW. Usa Parar CW."
-        : view.locked ? "Motivo: el panel esta bloqueado."
-          : state.ptt || state.tune ? "Motivo: la radio esta transmitiendo o sintonizando."
-            : !free ? "Motivo: sin conexion con la radio o con el control de otro operador." : "";
+        : view.locked ? "Motivo: el panel está bloqueado."
+          : state.ptt || state.tune ? "Motivo: la radio está transmitiendo o sintonizando."
+            : !free ? "Motivo: sin conexión con la radio o con el control de otro operador." : "";
     setText($("cw-reason"), cwReason);
     $("cw-reason").hidden = !cwReason;
     setAttr($("cw-stop"), "data-idle", String(!cwActive));
@@ -792,6 +1160,7 @@
     setText($("sum-smeter"), "--");
     $("tx-meters").hidden = true;
     $("rx-meters").hidden = false;
+    renderCrossMeter(null);
   }
 
   // Shown once per transition: only the render where txEnabled turns false while this console is keyed.
@@ -808,7 +1177,7 @@
     if (live) view.linkUp = true;
     if (radioKnown()) view.seenAt = new Date();
     const status = $("status");
-    if (view.linkUp) setText(status, state.connected ? "Radio conectada" : "Radio sin conexion");
+    if (view.linkUp) setText(status, state.connected ? "Radio conectada" : "Radio sin conexión");
     status.classList.toggle("on", radioKnown());
     renderRelay(state.relay);
     if (Date.now() >= view.freqLockUntil && !view.editing) showFrequency(state.freq);
@@ -826,8 +1195,10 @@
     voxSync(state);
     setText($("operator"), state.operator === "me" ? "Tienes el control" : state.operator === "other" ? "Otro operador tiene el control" : "Sin operador");
 
-    const modeButton = tuning ? null : MODE_BUTTON[state.mode];
+    showRadioModes(state.caps?.modes);
+    const modeButton = tuning ? null : state.caps?.modes?.includes(state.mode) ? state.mode : MODE_BUTTON[state.mode];
     for (const button of document.querySelectorAll("#modes button")) setPressed(button, button.dataset.mode === modeButton);
+    if (document.activeElement !== $("front-mode")) $("front-mode").value = modeButton || "";
     const widths = FILTERS[FILTER_GROUP[state.mode]];
     document.querySelectorAll("#filters button").forEach((button, index) => {
       setPressed(button, Boolean(widths) && widths[index] === state.passband);
@@ -835,6 +1206,7 @@
     });
     const band = known ? bandOf(state.freq) : null;
     for (const button of document.querySelectorAll("#bands button")) setPressed(button, button.dataset.band === band);
+    if (document.activeElement !== $("front-band")) $("front-band").value = band || "";
 
     const meter = $("smeter");
     const hasSignal = state.smeter !== null && state.smeter !== undefined;
@@ -854,6 +1226,7 @@
     setPressed($("btn-att"), Boolean(state.levels?.att));
     setPressed($("btn-nb"), Boolean(state.funcs?.nb));
     setPressed($("btn-nr"), Boolean(state.funcs?.nr));
+    for (const [, key] of RX_FILTERS) setPressed($(`btn-${key}`), Boolean(state.funcs?.[key]));
     setPressed($("btn-atu"), Boolean(state.funcs?.tuner));
     renderAccessories(state.accessories);
 
@@ -934,7 +1307,7 @@
       return true;
     } catch (error) {
       view.wantPtt = false;
-      notify(error.status === 409 ? "Otro operador tiene el control." : error.message);
+      notify(error.message);
       return false;
     }
   }
@@ -1036,7 +1409,25 @@
     $("scope-rf-marker").hidden = !rfScopeReady;
     setAttr($("scope-line"), "aria-label", rfScopeReady ? "Espectro de radiofrecuencia" : "Espectro de audio de la banda de paso");
     setAttr($("scope-fall"), "aria-label", rfScopeReady ? "Cascada de radiofrecuencia" : "Cascada de audio de la banda de paso, toca para sintonizar en BLU");
+    for (const box of document.querySelectorAll(".fall-box")) setAttr(box, "data-live", String(show));
     if (show && !rfScopeReady) startScope(); else stopScope();
+  }
+
+  // The same waterfall on the set's front and beside the digital modes.
+  function copyFall() {
+    if (scopeView.paused) return;
+    for (const canvas of document.querySelectorAll(".fall-copy")) canvas.getContext("2d").drawImage($("scope-fall"), 0, 0, canvas.width, canvas.height);
+    const line = $("front-line"), context = line.getContext("2d"), { rf, startHz, endHz } = scopeView.frame || {};
+    context.drawImage($("scope-line"), 0, 0, line.width, line.height);
+    const { freq, mode, passband } = view.state || {};
+    if (!rf || !(freq > startHz && freq < endHz)) return;
+    // What the filter lets through, at its place on the frequency scale.
+    const at = hz => (hz - startHz) / (endHz - startHz) * line.width, width = passband > 0 ? passband : 0;
+    const low = /LSB/.test(mode) ? freq - width : /USB/.test(mode) ? freq : freq - width / 2;
+    context.fillStyle = "rgba(127,200,255,.25)";
+    context.fillRect(at(low), 0, Math.max(1, at(low + width) - at(low)), line.height);
+    context.fillStyle = "#FF6B5E";
+    context.fillRect(Math.round(at(freq)) - 1, 0, 2, line.height);
   }
 
   function clearRfScope() {
@@ -1077,6 +1468,7 @@
         axis, lut: scopeView.lut, holdPeak: scopeView.holdPeak, markerHz: scopeView.markerHz,
         relativeScale: native, smoothTrace: scopeView.smoothTrace
       });
+      copyFall();
       setText($("scope-axis"), native ? "SmartSDR · Espectro RF con escala relativa" : "SDRangel · Espectro RF");
     } catch {
       clearRfScope();
@@ -1124,6 +1516,7 @@
     });
     scopeView.frame = { spanHz: span };
     const freq = view.state?.freq;
+    copyFall();
     setText($("scope-axis"), `${Number.isFinite(freq) ? Core.formatKhz(freq) : "--"} | 0 - ${span} Hz | ${scopeView.floorDb}..${scopeView.ceilDb} dB`);
   }
 
@@ -1179,6 +1572,18 @@
       if (next !== null) setFrequency(next);
     };
     fall.addEventListener("click", click);
+    for (const canvas of [fall, $("front-fall")]) canvas.addEventListener("wheel", event => {
+      if (!event.deltaY || $("step-up").disabled) return; // Without control the page scrolls as usual.
+      event.preventDefault();
+      changeFreq(event.deltaY < 0 ? stepSize() : -stepSize());
+    }, { passive: false });
+    $("front-fall").addEventListener("click", click);
+    // On the digital tab it picks the audio frequency to answer on; it never moves the radio.
+    $("ftx-fall").addEventListener("click", event => {
+      const box = event.currentTarget.getBoundingClientRect(), span = scopeView.frame?.rf ? null : scopeView.frame?.spanHz;
+      if (span && box.width) $("ftx-tx-hz").value = String(Math.round(Math.max(200, Math.min(3000, (event.clientX - box.left) / box.width * span))));
+    });
+    for (const button of document.querySelectorAll(".fall-start")) button.addEventListener("click", () => { if (!audio.on) startAudio(); });
     line.addEventListener("click", click);
   }
 
@@ -1214,6 +1619,7 @@
   }
 
   let ftxUi = null;
+  let stationMap = null;
 
   function onAudioMessage(event) {
     if (typeof event.data !== "string") { onRxPacket(event.data); return; }
@@ -1287,6 +1693,141 @@
     } finally {
       audio.starting = false;
     }
+  }
+
+  // ---- Listening on another radio of the station while this one transmits (QO-100: an SDR down, the IC-9700 up) ----
+  const second = { id: null, ws: null, ctx: null, decoder: null, gain: null, seq: 0, state: null, timer: null, offset: null, busy: false };
+
+  async function bindSecond() {
+    let stations;
+    try { ({ stations } = await api("api/v2/stations")); } catch { return; }
+    const others = stations.flatMap(station => station.radios).filter(id => id !== radioId);
+    if (!radioId || !others.length) return;
+    for (const id of others) $("second-radio").append(new Option(id, id));
+    $("second").hidden = false;
+    $("second-listen").addEventListener("click", () => { if (second.id) stopSecond(); else startSecond($("second-radio").value); });
+    $("second-radio").addEventListener("change", event => { if (second.id) { stopSecond(); startSecond(event.target.value); } });
+    $("second-volume").addEventListener("input", event => { if (second.gain) second.gain.gain.value = Number(event.target.value) / 100; });
+    $("second-link").addEventListener("click", () => {
+      const on = $("second-link").getAttribute("aria-pressed") !== "true";
+      if (on && secondOffset() === null) { notify("Todavía no se conocen las dos frecuencias."); return; }
+      setPressed($("second-link"), on);
+    });
+    $("second-down").addEventListener("click", () => tuneSecond(second.state?.freq - stepSize()));
+    $("second-up").addEventListener("click", () => tuneSecond(second.state?.freq + stepSize()));
+    $("second-tune").addEventListener("submit", async event => {
+      event.preventDefault();
+      const hz = parseFrequency($("second-freq-new").value);
+      if (hz === null) notify("Frecuencia no válida.");
+      else if (await tuneSecond(hz)) $("second-freq-new").value = "";
+    });
+  }
+
+  // Difference between what this radio transmits on and what the other one receives; the last known one while the radio reads it again.
+  function secondOffset() {
+    const tx = view.state?.split ? view.state.txFreq : view.state?.freq;
+    if (Number.isSafeInteger(tx) && Number.isSafeInteger(second.state?.freq)) second.offset = tx - second.state.freq;
+    return second.offset;
+  }
+
+  async function tuneSecond(hz) {
+    if (!Number.isSafeInteger(hz) || second.busy || !second.id) return false;
+    second.busy = true;
+    try {
+      if ($("second-link").getAttribute("aria-pressed") === "true") {
+        const offset = secondOffset();
+        if (offset === null || !(await run({ cmd: view.state?.split ? "txfreq" : "freq", value: hz + offset }))) return false;
+      }
+      const radio = second.id;
+      const { state } = await api("api/cmd", { radio, method: "POST", body: JSON.stringify({ cmd: "freq", value: hz }) });
+      if (second.id === radio && state) renderSecond({ ...second.state, ...state });
+      return true;
+    } catch (error) {
+      notify(error.message);
+      return false;
+    } finally {
+      second.busy = false;
+    }
+  }
+
+  function renderSecond(state) {
+    second.state = state;
+    setText($("second-freq"), Number.isSafeInteger(state.freq) ? `${formatHz(state.freq)} Hz` : "--");
+    setText($("second-mode"), state.mode || "--");
+    // The station lets one operator drive one radio, and beside it only a receiver.
+    $("second-tune").hidden = !(state.receiver && state.controlAllowed);
+  }
+
+  async function pollSecond() {
+    const radio = second.id;
+    if (!second.busy) {
+      try {
+        const state = await api("api/state", { radio });
+        if (second.id === radio && !second.busy) renderSecond(state);
+      } catch { /* the next reading tells */ }
+    }
+    if (second.id === radio) second.timer = setTimeout(pollSecond, 1000);
+  }
+
+  async function startSecond(id) {
+    if (second.id) return;
+    if (!window.AudioContext || !window.AudioWorkletNode || !window.AudioDecoder) { setText($("second-note"), "Este navegador no permite recibir audio."); return; }
+    Object.assign(second, { id, seq: 0, state: null, offset: null });
+    setPressed($("second-listen"), true);
+    setText($("second-listen"), "Dejar de escuchar");
+    setText($("second-note"), "");
+    $("second-on").hidden = false;
+    try {
+      const ctx = new AudioContext({ sampleRate: 48000, latencyHint: "interactive" });
+      second.ctx = ctx;
+      await ctx.resume();
+      await ctx.audioWorklet.addModule("remote-audio-worklet.js");
+      if (second.ctx !== ctx) return;
+      const node = new AudioWorkletNode(ctx, "radio-rx", { numberOfInputs: 0, outputChannelCount: [1], processorOptions: { targetMs: 160, maxMs: 300 } });
+      second.gain = ctx.createGain();
+      second.gain.gain.value = Number($("second-volume").value) / 100;
+      node.connect(second.gain).connect(ctx.destination);
+      const decoder = new AudioDecoder({
+        output: data => {
+          const pcm = new Float32Array(data.numberOfFrames);
+          try { data.copyTo(pcm, { planeIndex: 0, format: "f32-planar" }); } finally { data.close(); }
+          node.port.postMessage({ pcm }, [pcm.buffer]);
+        },
+        error: () => { if (second.decoder === decoder) stopSecond("Se ha cortado el audio de la otra radio."); }
+      });
+      decoder.configure({ codec: "opus", sampleRate: 48000, numberOfChannels: 1 });
+      second.decoder = decoder;
+      const url = new URL(radioRoute("api/audio", id), location.href);
+      url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+      const ws = new WebSocket(url.href, [V2_AUDIO_PROTOCOL, `auth.${token}`]);
+      ws.binaryType = "arraybuffer";
+      second.ws = ws;
+      ws.onopen = () => ws.send(JSON.stringify({ type: "auth", window: presses.id }));
+      ws.onmessage = event => {
+        if (typeof event.data === "string") return;
+        const frame = Core.parseFrame(event.data);
+        if (frame?.type !== Core.TYPE_RX || decoder.state !== "configured") return;
+        try { decoder.decode(new EncodedAudioChunk({ type: "key", timestamp: second.seq++ * 20000, data: frame.packet })); } catch { /* corrupt packet: skip */ }
+      };
+      ws.onclose = () => { if (second.ws === ws) stopSecond("Se ha cortado el audio de la otra radio."); };
+      pollSecond();
+    } catch {
+      if (second.id === id) stopSecond("No se pudo conectar el audio.");
+    }
+  }
+
+  function stopSecond(note = "") {
+    const { ws, ctx, decoder } = second;
+    clearTimeout(second.timer);
+    Object.assign(second, { id: null, ws: null, ctx: null, decoder: null, gain: null, state: null, offset: null });
+    try { ws?.close(); } catch { /* already closed */ }
+    try { if (decoder && decoder.state !== "closed") decoder.close(); } catch { /* closed */ }
+    ctx?.close().catch(() => {});
+    setPressed($("second-listen"), false);
+    setPressed($("second-link"), false);
+    setText($("second-listen"), "Escuchar");
+    setText($("second-note"), note);
+    $("second-on").hidden = true;
   }
 
   function stopAudio() {
@@ -1678,7 +2219,7 @@
     if (digital.on) {
       if (digital.error) message = digital.error;
       else if (!audio.on) message = "Activa el audio de la radio para decodificar.";
-      else message = digital.session?.status().locked ? "Senal digital detectada." : "Escuchando: sin senal digital detectada.";
+      else message = digital.session?.status().locked ? "Señal digital detectada." : "Escuchando: sin señal digital detectada.";
     }
     setText($("digital-status"), message);
   }
@@ -1696,6 +2237,8 @@
     if (digital.session.push(pcm)) {
       const view = $("digital-text");
       view.textContent = digital.session.text();
+      const heard = [...view.textContent.toUpperCase().matchAll(/\bDE\s+([A-Z0-9/]{3,12})\s/g)].at(-1)?.[1];
+      if (heard && heard !== digital.heard) { digital.heard = heard; stationMap?.heardCall(heard); }
       view.scrollTop = view.scrollHeight;
     }
     const now = Date.now();
@@ -1722,7 +2265,7 @@
       configureDigital();
     } catch {
       digital.on = true;
-      digital.error = "No se pudieron cargar las tablas de codigos.";
+      digital.error = "No se pudieron cargar las tablas de códigos.";
       renderDigital();
     } finally {
       digital.loading = false;
@@ -1784,7 +2327,7 @@
     const readButton = document.createElement("button");
     readButton.type = "button";
     readButton.id = `sr-${setting.id}`;
-    // "Leer" alone is also German for "empty" and the page translator turned it into "Vacia".
+    // "Leer" alone is also German for "empty" and the page translator turned it into "Vacía".
     readButton.textContent = "Leer valor";
     readButton.setAttribute("aria-labelledby", `${readButton.id} ${title.id}`);
     readButton.addEventListener("click", () => readSetting(setting, current));
@@ -2056,12 +2599,19 @@
       const name = input.dataset.level;
       const key = LEVEL_KEYS[name];
       input.addEventListener("input", () => {
-        setText($(`out-${key}`), `${input.value} %`);
+        setText($(`out-${key}`), levelText(name, Number(input.value)));
         view.sliderHold[name] = Date.now() + 1200;
         clearTimeout(view.sliderTimers[name]);
-        view.sliderTimers[name] = setTimeout(() => run({ cmd: "level", name, value: Number(input.value) / 100 }), 120);
+        view.sliderTimers[name] = setTimeout(() => run({ cmd: "level", name, value: HERTZ_LEVELS.includes(name) ? Number(input.value) : Number(input.value) / 100 }), 120);
       });
     }
+    $("lvl-width").addEventListener("input", event => {
+      const passband = Number(event.target.value);
+      setText($("out-width"), filterText(passband));
+      view.sliderHold.width = Date.now() + 1200;
+      clearTimeout(view.sliderTimers.width);
+      view.sliderTimers.width = setTimeout(() => { if (view.state?.mode) run({ cmd: "mode", value: view.state.mode, passband }); }, 200);
+    });
     const toggleLevel = (name, key) => () => {
       const state = view.state;
       if (!state) return;
@@ -2091,6 +2641,18 @@
     }
     $("btn-nb").addEventListener("click", toggleFunc("NB", "nb"));
     $("btn-nr").addEventListener("click", toggleFunc("NR", "nr"));
+    for (const [name, key] of RX_FILTERS) $(`btn-${key}`).addEventListener("click", toggleFunc(name, key));
+    $("btn-vfo-a").addEventListener("click", () => run({ cmd: "vfo", value: "A" }));
+    $("btn-vfo-b").addEventListener("click", () => run({ cmd: "vfo", value: "B" }));
+    $("btn-split").addEventListener("click", () => run({ cmd: "split", value: $("btn-split").getAttribute("aria-pressed") !== "true" }));
+    for (const [id, op] of VFO_OPS) $(id).addEventListener("click", () => run({ cmd: "vfoop", value: op }));
+    $("btn-sat").addEventListener("click", toggleFunc("SATMODE", "sat"));
+    $("split-tx").addEventListener("submit", async event => {
+      event.preventDefault();
+      const hz = parseFrequency($("tx-freq-new").value);
+      if (hz === null) notify("Frecuencia no válida.");
+      else if (await run({ cmd: "txfreq", value: hz })) $("tx-freq-new").value = "";
+    });
     $("btn-atu").addEventListener("click", toggleFunc("TUNER", "tuner"));
     $("btn-amp-operate").addEventListener("click", () => run({ cmd: "amp", value: "operate" }));
     $("btn-amp-standby").addEventListener("click", () => run({ cmd: "amp", value: "standby" }));
@@ -2159,6 +2721,7 @@
         callsign = stored.callsign || callsign;
       }
     } catch (error) { if (error.status !== 404) notify(error.message); }
+    view.operatorCall = callsign;
     const expand = template => template.replace(/\{(CALL|MYCALL|RST|NR)\}/g, (_, key) => ({
       CALL: $("cw-call").value, MYCALL: callsign, RST: $("cw-rst").value, NR: $("cw-nr").value
     })[key].trim().toUpperCase());
@@ -2223,18 +2786,19 @@
     function renderQso(data) {
       $("qso-lookup").disabled = !data.qrz.enabled;
       $("qso-lotw").disabled = !data.lotw.configured || data.pendingLotw === 0;
-      setText($("qso-qrz-hint"), data.qrz.enabled ? "" : "La consulta QRZ.com esta desactivada: se activa en el agente con tus credenciales.");
+      setText($("qso-qrz-hint"), data.qrz.enabled ? "" : "La consulta QRZ.com está desactivada: se activa en el agente con tus credenciales.");
       setText($("qso-lotw-hint"), data.lotw.configured
         ? `Pendientes de subir a LoTW: ${data.pendingLotw}`
         : "Subida a LoTW: pendiente de fuente. Se activa en el agente con la ruta de TQSL y sus argumentos.");
       const { progress } = data;
       setText($("qso-progress"), `Contactos: ${data.total}. DXCC: ${progress.dxcc}. WAS: ${progress.was.worked}/${progress.was.total}. Locators: ${progress.grids}. POTA: ${progress.pota}.`);
+      stationMap?.known(data.contacts.map(item => item.call));
       const list = $("qso-list");
       list.replaceChildren();
       if (!data.contacts.length) {
         const empty = document.createElement("li");
         empty.className = "empty";
-        empty.textContent = "Sin contactos todavia.";
+        empty.textContent = "Sin contactos todavía.";
         list.append(empty);
         return;
       }
@@ -2279,6 +2843,7 @@
       };
       try {
         const result = await api("api/qso", { method: "POST", body: JSON.stringify(body) });
+        stationMap?.logged(body.call, body.gridsquare);
         status(result.dupe ? "QSO guardado. Repetido: ya contactado en esta banda y modo." : "QSO guardado.");
         notify("");
         for (const id of ["qso-call", "qso-notes", "qso-grid"]) $(id).value = "";
@@ -2501,7 +3066,7 @@
     if (!token && sessionFromApp) await new Promise(resolve => { waitingForSession = resolve; });
     if (!token && browserSignup && !(await browserSession())) return;
     if (!token) {
-      notify("Falta el token. Abre la direccion completa que muestra el agente (con #token=...).");
+      notify("Falta el token. Abre la dirección completa que muestra el agente (con #token=...).");
       return;
     }
     try {
@@ -2510,6 +3075,9 @@
       notify(error.message);
       return;
     }
+    bindQuickMemories();
+    bindFrontPicks();
+    bindChannels();
     $("step-up").addEventListener("click", () => changeFreq(stepSize()));
     $("step-down").addEventListener("click", () => changeFreq(-stepSize()));
     $("bands").addEventListener("click", event => {
@@ -2531,6 +3099,8 @@
     bindDigital();
     bindCwDecode();
     bindTuner();
+    bindKnobs();
+    renderCrossMeter(null);
     bindLevels();
     bindSettings();
     bindQso();
@@ -2540,6 +3110,7 @@
       const foxPanel = $("foxsdr-panel");
       if (foxPanel) foxPanel.hidden = config.foxsdr !== true;
       windowKeying = config.keying === "window";
+      if (windowKeying) bindSecond();
       if (config.callsign) {
         setText($("callsign"), config.callsign);
         $("callsign").hidden = false;
@@ -2548,14 +3119,32 @@
       showSpectrumPlaceholder(config.radioScope, config.audio?.rx);
       if (["sdrangel", "smartsdr"].includes(config.rfSpectrum)) void pollRfSpectrum(config.rfSpectrum);
     } catch (error) {
-      notify(error.status === 401 ? "Token no valido." : error.message);
+      notify(error.status === 401 ? "Token no válido." : error.message);
       return;
     }
     connectEvents();
     if (globalThis.RemoteRotorUI) globalThis.RemoteRotorUI.mount({ doc: document, api, token: () => token, clientId, notify });
     // Click-to-tune uses the same freq command as the frequency display; the panel can never key the radio.
-    if (globalThis.RemoteDxUI) globalThis.RemoteDxUI.mount({ doc: document, api, notify, tune: hz => run({ cmd: "freq", value: hz }) });
-    if (globalThis.RemoteFtxUI) ftxUi = globalThis.RemoteFtxUI.mount({ doc: document, api, notify, canTransmit: () => Boolean(audio.on && Core.digitalTx(audio.hello, windowKeying) && audio.ws?.readyState === WebSocket.OPEN), txReason: () => audio.hello?.tx?.reason || "" });
+    // Opens the log with the contact filled in; saving it is still the operator's press.
+    const toLog = ({ call, grid, sent, received, freqHz }) => {
+      $("qso-call").value = call;
+      $("qso-call").dispatchEvent(new Event("input"));
+      $("qso-grid").value = grid || "";
+      $("qso-fill").click();
+      if (freqHz) $("qso-freq").value = String(freqHz / 1e6);
+      if (sent) { $("qso-mode").value = $("ftx-mode").value.toUpperCase(); $("qso-sent").value = sent; $("qso-rcvd").value = received || ""; }
+      selectTab("qso", false, true);
+      $("qso-call").focus();
+    };
+    let ftxQso = null;
+    if (globalThis.RemoteMap) stationMap = globalThis.RemoteMap.mount({
+      doc: document, storage: localStorage, onTune: hz => run({ cmd: "freq", value: hz }), onPick: item => ftxQso?.pick(item, $("ftx-mode").value),
+      onLog: item => toLog({ call: item.call, grid: item.grid, freqHz: item.freqHz, sent: Number.isFinite(item.snr) ? String(item.snr) : "" })
+    });
+    if (globalThis.RemoteFtxQso) ftxQso = globalThis.RemoteFtxQso.mount({ doc: document, storage: localStorage, grid: () => stationMap?.grid() || "", gridOf: call => stationMap?.book.get(call)?.grid, callsign: view.operatorCall || "", notify, onLog: toLog });
+    $("map-home").addEventListener("change", () => ftxQso?.show());
+    if (globalThis.RemoteFtxUI) ftxUi = globalThis.RemoteFtxUI.mount({ doc: document, api, notify, canTransmit: () => Boolean(audio.on && Core.digitalTx(audio.hello, windowKeying) && audio.ws?.readyState === WebSocket.OPEN), txReason: () => audio.hello?.tx?.reason || "", onDecodes: (rows, mode) => { stationMap?.heard(rows, mode); ftxQso?.heard(rows, mode); }, onMode: mode => ftxQso?.setMode(mode), onPick: (row, mode) => ftxQso?.pick(row, mode), rowKind: message => ftxQso?.kind(message) || "", onSent: (message, mode) => stationMap?.sent(message, mode) });
+    if (globalThis.RemoteDxUI) globalThis.RemoteDxUI.mount({ doc: document, api, notify, tune: hz => run({ cmd: "freq", value: hz }), onSpots: (spots, status) => stationMap?.spots(spots, status) });
     if (globalThis.RemoteQmxUI) globalThis.RemoteQmxUI.mount({ doc: document, api, run, notify, getState: () => view.state });
     if (globalThis.RemoteDashboard) globalThis.RemoteDashboard.mount({ doc: document, api, notify });
     measureLatency();

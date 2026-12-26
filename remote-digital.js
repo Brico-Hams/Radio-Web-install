@@ -467,7 +467,7 @@
       } catch {
         decoder = null;
         config = { mode: "off" };
-        return { ok: false, errors: [Object.hasOwn(PSK_MULTIPLIER, wanted.mode) ? "Introduce la frecuencia de portadora en Hz." : "Ajustes no validos."] };
+        return { ok: false, errors: [Object.hasOwn(PSK_MULTIPLIER, wanted.mode) ? "Introduce la frecuencia de portadora en Hz." : "Ajustes no válidos."] };
       }
       config = { mode: wanted.mode };
       return { ok: true, errors: [] };

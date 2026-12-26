@@ -42,6 +42,8 @@ class OrphanWatch {
 }
 
 const UPPER_MODES = new Set(["USB", "DIGU", "DATAU", "RTTYU", "RTTYR", "PKTUSB"]);
+// Digital voice fills its channel; the side a PSK signal goes to depends on the radio, so both are counted.
+const CHANNEL_MODES = new Set(["DSTAR", "P25", "DPMR", "NXDNVN", "NXDNN", "DCR"]);
 const LOWER_MODES = new Set(["LSB", "DIGL", "DATAL", "RTTYL", "RTTY", "PKTLSB"]);
 
 // Occupied spectrum {low, high} in Hz for a carrier (the displayed frequency) in a mode.
@@ -55,6 +57,8 @@ function occupiedSpan(carrierHz, mode, passbandHz) {
     if (name.includes("CW")) width = 200;
     else if (name.startsWith("AM")) width = 6000;
     else if (name.includes("FM")) width = 12000;
+    else if (CHANNEL_MODES.has(name)) width = 12500;
+    else if (name.startsWith("PSK")) width = 5400;
     else width = 2700;
   }
   if (UPPER_MODES.has(name) || name.includes("USB")) return { low: carrierHz, high: carrierHz + width };

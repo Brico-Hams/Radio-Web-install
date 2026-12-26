@@ -1,5 +1,5 @@
 "use strict";
-// FT8/FT4/WSPR transmit helpers shared by the central (request validation and slot timing) and the radio agent (waveform).
+// FT8/FT4/FT2/WSPR transmit helpers shared by the central (request validation and slot timing) and the radio agent (waveform).
 // Licence rule of data/ftx-ldpc174.json: no robotic or unattended QSOs. One explicit operator request is exactly one
 // transmission: nothing here replies, sequences or repeats, and nothing here keys a radio.
 const { encodeFtx, SAMPLE_RATE, ft8Tones, codeword, pack77, loadLdpc } = require("./ftx-core.js");
@@ -12,6 +12,8 @@ const MESSAGE_ERROR = "Mensaje FT8 no válido";
 const TX_MODES = Object.freeze({
   FT8: Object.freeze({ slotMs: 15_000, maxSamples: 151_680 }),
   FT4: Object.freeze({ slotMs: 7_500, maxSamples: 60_480 }),
+  // Half the length of FT4 in a slot of 3.75 s; receivers take 0.15 s as the nominal start.
+  FT2: Object.freeze({ slotMs: 3_750, maxSamples: 30_240, leadMs: 150 }),
   // One 110.6 s frame that starts 1 s into an even UTC minute, inside the 200 Hz every WSPR receiver listens to.
   WSPR: Object.freeze({ slotMs: 120_000, maxSamples: SYMBOLS * SYMBOL_SAMPLES, leadMs: 1000, minHz: 1400, maxHz: 1600 })
 });
@@ -67,10 +69,10 @@ function renderPcm(mode, message, audioHz, gain = 1) {
   return { pcm, lead: lead * 2, samples: wave.length, durationMs: leadMs + (wave.length * 1000) / SAMPLE_RATE + TAIL_MS };
 }
 
-// The same transmission as a list of tones, for a radio that makes them itself (QMX, TA). Null for FT4: its 48 ms symbols are
+// The same transmission as a list of tones, for a radio that makes them itself (QMX, TA). Null for FT4 and FT2: their symbols are
 // too short to be sent one by one over CAT.
 function toneSchedule(mode, message, audioHz) {
-  if (mode === "FT4") return null;
+  if (mode === "FT4" || mode === "FT2") return null;
   const wspr = mode === "WSPR";
   const symbols = wspr ? wsprTones(message) : ft8Tones(codeword(pack77(message), loadLdpc()));
   const spacing = wspr ? TONE_SPACING_HZ : 6.25;

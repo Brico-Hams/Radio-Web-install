@@ -219,7 +219,7 @@
     /** Tunes a slot's VFO and checks what the radio says it has now. Never keys the transmitter. */
     async tuneSlot(slot, { rxHz, mode }) {
       if (!Number.isInteger(rxHz) || rxHz % 10 !== 0 || rxHz < PROFILE.frequencyRangeHz[0] || rxHz > PROFILE.frequencyRangeHz[1]) throw new LinkError("bad_freq", "Frecuencia fuera de rango (0,1-1300 MHz, pasos de 10 Hz).");
-      if (!(mode in MODES)) throw new LinkError("bad_mode", "Modo no valido.");
+      if (!(mode in MODES)) throw new LinkError("bad_mode", "Modo no válido.");
       const v = rxHz / 10;
       const s = parseSlot(await this.ok(OP.SLOT, Uint8Array.from([slot, SLOT.FREQ | SLOT.MODE | SLOT.VFO | SLOT.ACTIVE, ...p16(v & 0xffff), ...p16(v >>> 16), MODES[mode]])));
       if (s.slot !== slot || s.rxHz !== rxHz || s.mode !== mode) throw new LinkError("verify_failed", "La radio no quedo en la frecuencia o el modo pedidos.");

@@ -58,7 +58,7 @@ test("panel keeps the UV Studio layout, safety prompts and accessible status reg
 test("new slot strings are translated in en, fr and de", () => {
   for (const locale of ["en-US", "fr", "de"]) {
     for (const label of ["Ranuras de firmware", "Actualizar ranuras", "Instalar aqui", "Verificar CRC", "Vaciar",
-      "Vacia", "Error CRC", "o cargar un archivo local", "Elegir archivo", "Archivo de firmware (.bin)"]) {
+      "Vacía", "Error CRC", "o cargar un archivo local", "Elegir archivo", "Archivo de firmware (.bin)"]) {
       assert.notEqual(I.translate(label, locale), label, `${locale}: ${label}`);
     }
     assert.ok(I.translate("Ranura 2 instalada y verificada (CRC 1a2b3c4d).", locale).includes("1a2b3c4d"));

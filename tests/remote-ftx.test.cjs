@@ -280,8 +280,10 @@ test("the decoder and its list have no path to PTT, no reply button and no auto-
   }
   const html = read("remote.html");
   const section = html.slice(html.lastIndexOf("<button", html.indexOf('id="ftx-toggle"')), html.indexOf('id="panel-dx"'));
-  // The toggle and the single operator-driven transmit button; there is no reply or answer control.
-  assert.deepEqual(section.match(/<button[^>]*>/g).map(tag => /id="([^"]+)"/.exec(tag)[1]), ["ftx-toggle", "ftx-tx"]);
+  // The toggle and the single operator-driven transmit button; the others start listening, tune to a spot or open the log.
+  assert.deepEqual(section.match(/<button[^>]*>/g).map(tag => /(?:id|class)="([^"]+)"/.exec(tag)[1]), ["ftx-toggle", "fall-start", "map-tune", "map-log", "ftx-tx", "ftx-log"]);
+  // What writes the messages of a contact can neither send them nor press the transmit button.
+  assert.doesNotMatch(read("remote-ftx-qso.js").replace(/\/\/.*$/gm, ""), /\bapi\(|fetch\(|ftx-tx"|\.click\(|ptt/i);
 });
 
 test("console helper: status texts and mounted list rendering", async () => {
@@ -326,7 +328,7 @@ test("clock warning: shown only when the median |DT| of recent decodes is above 
   for (const id of ["ftx-toggle", "ftx-status", "ftx-list", "ftx-clock-warning"]) {
     nodes[id] = { textContent: "", hidden: true, setAttribute() {}, addEventListener() {}, replaceChildren() {} };
   }
-  const doc = { getElementById: id => nodes[id], createElement: () => ({ textContent: "", children: [], append(...items) { this.children.push(...items); } }) };
+  const doc = { getElementById: id => nodes[id], querySelectorAll: () => [], createElement: () => ({ textContent: "", children: [], append(...items) { this.children.push(...items); } }) };
   const mounted = ui.mount({ doc, api: async () => ({ enabled: true, available: true, stats: {}, decodes: rows([-1.5, -1.6, -1.2]) }), notify() {} });
   try {
     mounted.render({ enabled: true, available: true, stats: {}, decodes: rows([-1.5, -1.6, -1.2]) });
@@ -346,7 +348,7 @@ test("transmit request: exact body, uppercase message validated by the encoder, 
   const good = { mode: "FT8", message: "cq  ea1abc in80", slot: "odd", audioHz: 1500 };
   assert.deepEqual(tx.parseRequest(good), { mode: "FT8", message: "CQ EA1ABC IN80", slot: "odd", audioHz: 1500 });
   assert.throws(() => tx.parseRequest({ ...good, message: "hello there general" }), { message: "Mensaje FT8 no válido", status: 400 });
-  for (const bad of [null, [], { ...good, extra: 1 }, { ...good, mode: "FT2" }, { ...good, slot: "now" }, { ...good, audioHz: 199 }, { ...good, audioHz: 3001 }, { ...good, audioHz: "1500" }]) {
+  for (const bad of [null, [], { ...good, extra: 1 }, { ...good, mode: "JT65" }, { ...good, slot: "now" }, { ...good, audioHz: 199 }, { ...good, audioHz: 3001 }, { ...good, audioHz: "1500" }]) {
     assert.throws(() => tx.parseRequest(bad), { status: 400 });
   }
   const base = 1_900_000_020_000; // multiple of 30 s: an even FT8 slot starts here
@@ -365,7 +367,7 @@ test("console transmit button: one POST per click, enabled only with tx.allowed 
   nodes["ftx-tx-message"].value = "CQ EA1ABC IN80";
   nodes["ftx-tx-slot"].value = "odd";
   nodes["ftx-tx-hz"].value = "1200";
-  const doc = { getElementById: id => nodes[id], createElement: () => ({ textContent: "", children: [], append(...items) { this.children.push(...items); } }) };
+  const doc = { getElementById: id => nodes[id], querySelectorAll: () => [], createElement: () => ({ textContent: "", children: [], append(...items) { this.children.push(...items); } }) };
   const calls = [];
   const notes = [];
   let fail = null;
@@ -408,7 +410,7 @@ test("console transmit button: without control it stays clickable (the send clai
   const nodes = Object.fromEntries(["ftx-toggle", "ftx-status", "ftx-list", "ftx-mode", "ftx-tx", "ftx-tx-message", "ftx-tx-slot", "ftx-tx-hz", "ftx-tx-reason"].map(id => [id, make()]));
   nodes["ftx-mode"].value = "ft8";
   nodes["ftx-tx-message"].value = "CQ EA1ABC IN80";
-  const doc = { getElementById: id => nodes[id], createElement: () => ({ textContent: "", children: [], append(...items) { this.children.push(...items); } }) };
+  const doc = { getElementById: id => nodes[id], querySelectorAll: () => [], createElement: () => ({ textContent: "", children: [], append(...items) { this.children.push(...items); } }) };
   const calls = [];
   const api = async (route, options) => {
     if (route === "api/ftx/tx") { calls.push(route); return { ok: true }; }
@@ -461,4 +463,53 @@ test("WSJT-X CLI output keeps weak-signal messages and audio frequency", () => {
   assert.deepEqual(parseDecoderOutput("1200 -12 0.2 0.001500 0 K1JT FN20 37", "wspr"), [
     { snrDb: -12, dtSeconds: 0.2, frequencyHz: 1500, text: "K1JT FN20 37" }
   ]);
+});
+
+test("FT2 is sent in its own slot and read back by the receiver", () => {
+  const core = require("../ftx-core.js"), tx = require("../remote-ftx-tx.cjs");
+  const request = tx.parseRequest({ mode: "FT2", message: "cq ea5xxx im98", slot: "odd", audioHz: 1200 });
+  const base = Date.UTC(2026, 0, 1);
+  assert.equal(tx.nextSlotStart(base + 10, "FT2", "odd"), base + 3_750);
+  assert.ok(tx.maxKeyedMs("FT2") < 3_750, "the radio is back in receive before the next slot");
+  assert.equal(tx.toneSchedule("FT2", request.message, 1200), null);
+  const { pcm } = tx.renderPcm("FT2", request.message, 1200);
+  const samples = new Float32Array(45_000);
+  for (let i = 0; i < pcm.length / 2; i += 1) samples[i] = pcm.readInt16LE(i * 2) / 32768;
+  const [heard] = core.decodeFtx("ft2", samples, { ldpc: core.loadLdpc() });
+  assert.equal(heard.text, "CQ EA5XXX IM98");
+  assert.ok(Math.abs(heard.dtSeconds) < 0.05 && Math.abs(heard.frequencyHz - 1200) < 3);
+});
+
+test("WSPR is decoded without WSJT-X: two weak stations in noise, and nothing in noise alone", () => {
+  const { encodeWspr } = require("../remote-wspr.cjs"), { decodeWspr, unpack } = require("../remote-wspr-decode.cjs");
+  let seed = 7;
+  const uniform = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return (seed + 0.5) / 2 ** 32; };
+  const noise = Float32Array.from({ length: 1_440_000 }, () => 0.05 * Math.sqrt(-2 * Math.log(uniform())) * Math.cos(2 * Math.PI * uniform()));
+  assert.deepEqual(decodeWspr(noise), []);
+  const add = (text, hz, snr, seconds) => { const gain = Math.sqrt(2 * 0.0025 * (2500 / 6000) * 10 ** (snr / 10)); encodeWspr(text, hz).forEach((value, i) => { noise[i + Math.round(seconds * 12_000)] += gain * value; }); };
+  add("EA5XXX IM98 37", 1450, -20, 1);
+  add("K1ABC FN42 33", 1530, -24, 1.6);
+  const found = decodeWspr(noise);
+  assert.deepEqual(found.map(item => item.text).sort(), ["EA5XXX IM98 37", "K1ABC FN42 33"]);
+  const own = found.find(item => item.text.startsWith("EA5XXX"));
+  assert.ok(Math.abs(own.snrDb + 20) < 2 && Math.abs(own.dtSeconds) < 0.3 && Math.abs(own.frequencyHz - 1452.2) < 1);
+  assert.equal(unpack(new Uint8Array(50).fill(1)), null);
+});
+
+test("the quick buttons change mode while receiving, with one order", async () => {
+  const { mount } = require("../remote-ftx-ui.js");
+  const make = extra => ({ dataset: {}, attrs: {}, listeners: {}, options: [], selectedOptions: [], setAttribute(name, value) { this.attrs[name] = value; }, addEventListener(type, fn) { this.listeners[type] = fn; }, replaceChildren() {}, append() {}, ...extra });
+  const quick = ["ft8", "ft4", "ft2", "wspr"].map(ftx => make({ dataset: { ftx } }));
+  const nodes = { "ftx-toggle": make(), "ftx-status": make(), "ftx-list": make(), "ftx-mode": make({ value: "ft8" }) };
+  const doc = { getElementById: id => nodes[id] ?? null, querySelectorAll: () => quick, createElement: () => make() };
+  let info = { enabled: true, available: true, controlAllowed: true, mode: "ft8", modes: { ft8: true, ft4: true, ft2: true, wspr: false }, decodes: [] };
+  const sent = [], chosen = [];
+  const mounted = mount({ doc, notify() {}, onMode: mode => chosen.push(mode), api: async (path, options) => { if (options) { const body = JSON.parse(options.body); sent.push(body); info = { ...info, ...body }; } return info; } });
+  try {
+    await mounted.poll();
+    assert.deepEqual(quick.map(button => button.disabled), [false, false, false, true]);
+    await quick[2].listeners.click();
+    assert.deepEqual(sent, [{ enabled: true, mode: "ft2" }]);
+    assert.deepEqual([chosen, nodes["ftx-mode"].value, quick[2].attrs["aria-pressed"]], [["ft2"], "ft2", "true"]);
+  } finally { clearInterval(mounted.state.timer); }
 });

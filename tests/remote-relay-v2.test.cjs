@@ -217,6 +217,45 @@ test("the LAN host is unreachable, so the client enrols and logs in through the 
   } finally { await link.close(); await env.cleanup(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test("a client enrolled at home learns the relay set up later, and outside it stops waiting for the LAN", LIMIT, async () => {
+  const env = await startCentral(ONE_RADIO);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "radicodex-relay2-late-"));
+  let link = null;
+  try {
+    let outside = false, lanTries = 0, time = Date.now();
+    const options = { dir, keys: createKeyStore({ dir: path.join(dir, "keys") }), allowLoopback: true, now: () => time };
+    const { connectPinned } = require("../remote-client.cjs");
+    const client = createRemoteClient({ ...options, connect: async args => {
+      lanTries += 1;
+      if (outside) { await sleep(300); throw Object.assign(new Error("no route"), { code: "CONNECT_FAILED" }); }
+      return connectPinned({ ...args, port: env.port });
+    } });
+    const operatorId = env.central.store.addOperator({ callsign: "EA5REL" }).id;
+    const invite = env.central.auth.createInvite({ operatorId });
+    const text = admin.pairLink({ address: { address: "127.0.0.1", port: await freePort() }, spki: env.spki, agentId: env.central.store.data().agentId, invite });
+    const { agentId, number } = await client.enroll(text, { label: "Portatil" });
+    env.central.auth.confirmEnroll(invite.id, number);
+    assert.deepEqual(await client.enrollState(agentId), { state: "active" });
+    await client.session(agentId);
+    assert.equal(client.list()[0].relay, undefined);
+    link = await withRelay(env);
+    time += 599_000; // the session is renewed at home, after the owner has set the relay up
+    await client.session(agentId);
+    assert.equal(client.list()[0].relay, `127.0.0.1:${link.port}`);
+    outside = true;
+    await client.open(agentId);
+    lanTries = 0;
+    const began = performance.now();
+    for (let i = 0; i < 5; i += 1) await client.open(agentId);
+    assert.equal(lanTries, 0);
+    assert.ok(performance.now() - began < 1400, "no request waits for the LAN any more");
+    time += 31_000;
+    outside = false; // back home: found beside the request
+    await client.open(agentId);
+    await waitFor(async () => { const before = lanTries; await client.open(agentId); return lanTries > before; }, 5_000);
+  } finally { await link?.close(); await env.cleanup(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test("relay impersonation is refused: another spki fails before any number is shown", LIMIT, async () => {
   const env = await startCentral(ONE_RADIO);
   const other = await startCentral(ONE_RADIO);

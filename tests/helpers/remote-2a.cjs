@@ -29,7 +29,7 @@ const BANDS = [{ name: "40m", minHz: 7_000_000, maxHz: 7_300_000 }];
 // rigctld is unreachable.
 async function startCentral({
   stations = THREE_RADIOS_TWO_STATIONS.stations, resources = {}, permission = {}, testTxPermit = false, hung = [],
-  supervisor = {}, controlIdleMs, testOptions = {}, rotorService, stationDevices,   external = [], deadExternal = [], audioInputs = {},   audioOutputs = {}, configured = null, centralOptions = {}, models = {}, profiles = {}, agentConfig = {}
+  supervisor = {}, controlIdleMs, testOptions = {}, rotorService, stationDevices,   external = [], deadExternal = [], audioInputs = {},   audioOutputs = {}, configured = null, centralOptions = {}, models = {}, profiles = {}, receivers = [], agentConfig = {}
 } = {}) {
   const dir = tempDir();
   const radioIds = stations.flatMap(station => station.radios);
@@ -103,7 +103,7 @@ async function startCentral({
   const logs = [];
   const build = () => createCentral({
     configDir: dir, port: 0, interfaces: () => loopback(), log: text => logs.push(text), fork, controlIdleMs, rotorService, stationDevices,
-    radios: radioIds.map((id, index) => ({ id, index })).filter(({ id }) => !configured || configured.includes(id)).map(({ id, index }) => ({ ...(endpoints[id] ? { id, external: endpoints[id] } : { id, model: models[id] ?? 1, path: `COM${index + 1}`, ...(profiles[id] ? { profile: profiles[id] } : {}) }), ...(audioInputs[id] ? { audioInput: audioInputs[id] } : {}), ...(audioOutputs[id] ? { audioOutput: audioOutputs[id] } : {}) })),
+    radios: radioIds.map((id, index) => ({ id, index })).filter(({ id }) => !configured || configured.includes(id)).map(({ id, index }) => ({ ...(endpoints[id] ? { id, external: endpoints[id], ...(receivers.includes(id) ? { profile: "rtl-sdr" } : {}) } : { id, model: models[id] ?? 1, path: `COM${index + 1}`, ...(profiles[id] ? { profile: profiles[id] } : {}) }), ...(audioInputs[id] ? { audioInput: audioInputs[id] } : {}), ...(audioOutputs[id] ? { audioOutput: audioOutputs[id] } : {}) })),
     supervisor: { backoffMinMs: 60_000, backoffMaxMs: 60_000, releasePtt: async () => true, ...supervisor },
     ...(testTxPermit ? { txPermit: () => OPEN_FIELDS } : {}), ...centralOptions
   });
@@ -118,7 +118,7 @@ async function startCentral({
     } finally {
       for (const child of children) { try { child.kill("SIGKILL"); } catch { /* already gone */ } }
       for (const rig of Object.values(rigs)) await rig.close();
-      fs.rmSync(dir, { recursive: true, force: true });
+      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
     }
   };
   env.cleanup = cleanup;

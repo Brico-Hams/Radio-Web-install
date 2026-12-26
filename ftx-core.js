@@ -893,26 +893,28 @@ const FT4_XOR = "010010100101111010001001101101001011000010001010011110010101010
 const FT4_SAMPLES_PER_SYMBOL = 576;
 const FT4_SYNC = [[0, 1, 3, 2], [1, 0, 2, 3], [2, 3, 1, 0], [3, 2, 0, 1]];
 const FT4_GRAY = [0, 1, 3, 2];
-const FT4_SPACING_HZ = SAMPLE_RATE / FT4_SAMPLES_PER_SYMBOL;
-let ft4Synth = null;
+const FT2_SAMPLES_PER_SYMBOL = 288;
+const fastSynths = {};
 
-// Message text to 105 * 576 = 60480 samples at 12000 Hz: 103 FT4 symbols plus one ramp symbol at each end.
-function encodeFt4(message, tone0Hz, ldpcTables) {
+// Message text to 105 symbols at 12000 Hz (103 FT4 symbols plus one ramp symbol at each end): 576 samples each in FT4, 288 in FT2.
+function encodeFast(sps, message, tone0Hz, ldpcTables) {
   const ldpc = loadLdpc(ldpcTables);
   const payload = pack77(message).map((bit, i) => bit ^ Number(FT4_XOR[i]));
   const word = codeword(payload, ldpc);
   const tones = new Array(105).fill(0);
   FT4_SYNC.forEach((pattern, i) => pattern.forEach((tone, k) => { tones[1 + 33 * i + k] = tone; }));
   for (let i = 0; i < 87; i += 1) tones[5 + i + 4 * Math.floor(i / 29)] = FT4_GRAY[word[2 * i] * 2 + word[2 * i + 1]];
-  checkBand(tone0Hz, FT4_SPACING_HZ, 4);
-  if (!ft4Synth) ft4Synth = new GfskSynth(FT4_SAMPLES_PER_SYMBOL, 1, FT4_SPACING_HZ, SAMPLE_RATE, RAMP_FT4_PAD_SYMBOL);
-  return ft4Synth.synth(tones, tone0Hz);
+  const spacing = SAMPLE_RATE / sps;
+  checkBand(tone0Hz, spacing, 4);
+  fastSynths[sps] ||= new GfskSynth(sps, 1, spacing, SAMPLE_RATE, RAMP_FT4_PAD_SYMBOL);
+  return fastSynths[sps].synth(tones, tone0Hz);
 }
 
-// "FT8" or "FT4" to one transmission's waveform; throws INVALID_MESSAGE for text the encoder cannot carry.
+// "FT8", "FT4" or "FT2" to one transmission's waveform; throws INVALID_MESSAGE for text the encoder cannot carry.
 function encodeFtx(mode, message, tone0Hz, ldpcTables) {
   if (mode === "FT8") return encodeFt8(message, tone0Hz, ldpcTables);
-  if (mode === "FT4") return encodeFt4(message, tone0Hz, ldpcTables);
+  if (mode === "FT4") return encodeFast(FT4_SAMPLES_PER_SYMBOL, message, tone0Hz, ldpcTables);
+  if (mode === "FT2") return encodeFast(FT2_SAMPLES_PER_SYMBOL, message, tone0Hz, ldpcTables);
   throw new RangeError("Unsupported TX mode");
 }
 function fastProfile(sps, nominalStartSeconds, startMin, startMax) {
@@ -1643,7 +1645,7 @@ module.exports = {
   ft8Tones,
   ft8Waveform,
   encodeFt8,
-  encodeFt4,
+  encodeFt4: (message, tone0Hz, ldpcTables) => encodeFast(FT4_SAMPLES_PER_SYMBOL, message, tone0Hz, ldpcTables),
   encodeFtx,
   decodeFt8,
   decodeFtx,

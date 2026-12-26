@@ -127,7 +127,7 @@ function createSdrRadio({ call, setsOf, until, retune, radioCards = [], log = ()
       case "t": return "0";
       case "v": return "VFOA";
       case "s": return "0\nVFOA";
-      case "\\dump_caps": return "Model name:\tRTL-SDR\nMfg name:\tSDRangel\nRPRT 0";
+      case "\\dump_caps": return `Model name:\tRTL-SDR\nMfg name:\tSDRangel\nMode list: ${Object.keys(MODES).join(" ")}\nRPRT 0`;
       case "F": {
         const frequency = Number(value);
         if (!Number.isSafeInteger(frequency) || !range || frequency < range[0] || frequency > range[1]) return "RPRT -1";

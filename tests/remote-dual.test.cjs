@@ -53,7 +53,7 @@ test("a radio without DUAL_WATCH refuses it", async () => {
     assert.ok(!rig.log.some(line => /DUAL_WATCH/.test(line)));
   } finally { await end(); }
 });
-for (const [name, raw] of [["SUB transmitter", { FT: "FT1;" }], ["ST split", { ST: "ST1;" }]]) test(`${name} chosen on the radio blocks TX with configured ranges`, async () => {
+for (const [name, raw] of [["SUB transmitter without a known frequency", { FT: "FT1;", FB: "?;" }], ["ST split", { ST: "ST1;" }]]) test(`${name} chosen on the radio blocks TX with configured ranges`, async () => {
   const { rig, call, state, end } = await setup({ extra: { txRanges: [{ startHz: 14000000, endHz: 14350000 }] } });
   try {
     Object.assign(rig.raw, raw);
@@ -66,6 +66,19 @@ for (const [name, raw] of [["SUB transmitter", { FT: "FT1;" }], ["ST split", { S
     await call("POST", "/api/cmd", { cmd: "split", value: false });
     assert.equal((await call("POST", "/api/cmd", { cmd: "ptt", value: true })).json.code, "tx-range-unknown");
     assert.ok(!rig.log.includes("T 1"));
+  } finally { await end(); }
+});
+test("a SUB transmitter is judged by the SUB frequency", async () => {
+  const { rig, call, state, end } = await setup({ extra: { txRanges: [{ startHz: 14000000, endHz: 14350000 }] } });
+  try {
+    rig.raw.FT = "FT1;";
+    await waitFor(async () => (await state()).txFreq === 145500000);
+    assert.equal((await call("POST", "/api/cmd", { cmd: "ptt", value: true })).json.code, "tx-out-of-band");
+    assert.ok(!rig.log.includes("T 1"));
+    rig.raw.FB = "FB014200000;";
+    await waitFor(async () => (await state()).txFreq === 14200000);
+    assert.equal((await call("POST", "/api/cmd", { cmd: "ptt", value: true })).status, 200);
+    await call("POST", "/api/cmd", { cmd: "ptt", value: false });
   } finally { await end(); }
 });
 test("after a reconnection there is no TX until the transmit side is read again", async () => {
@@ -118,24 +131,24 @@ function dualConsole() {
       const tag = new RegExp(`<[a-z]+ [^>]*id="${id}"[^>]*>`).exec(html);
       assert.ok(tag, `missing #${id}`);
       const listeners = {};
-      elements.set(id, { hidden: / hidden[ >]/.test(tag[0]), disabled: / disabled[ >]/.test(tag[0]), value: "0", textContent: "", style: {}, attrs: {}, addEventListener: (type, fn) => { listeners[type] = fn; }, fire: type => listeners[type]?.() });
+      elements.set(id, { hidden: / hidden[ >]/.test(tag[0]), disabled: / disabled[ >]/.test(tag[0]), value: "0", textContent: "", style: {}, attrs: {}, classList: { toggle() {} }, addEventListener: (type, fn) => { listeners[type] = fn; }, fire: (type, event) => listeners[type]?.(event), getAttribute(name) { return name === "aria-pressed" ? String(Boolean(this.pressed)) : this.attrs[name]; } });
     }
     return elements.get(id);
   };
   const cut = (start, end) => { const from = ui.indexOf(start); assert.ok(from > 0, start); return ui.slice(from, ui.indexOf(end, from) + end.length); };
-  const body = [cut("  const SUB_CONTROLS", "\n"), cut("  function renderDual(", "\n  }\n"), cut("  function bindLevels(", "\n  }\n")].join("\n");
+  const body = [cut("  const RX_FILTERS", "\n"), cut("  const VFO_OPS", "\n"), cut("  const SUB_CONTROLS", "\n"), cut("  function renderVfo(", "\n  }\n"), cut("  function renderDual(", "\n  }\n"), cut("  function bindLevels(", "\n  }\n")].join("\n");
   const view = { state: null, sliderHold: {}, sliderTimers: {} };
   const sent = [], posted = [], notices = [];
   const stubs = {
     $, view, run: command => sent.push(command), notify: text => notices.push(text), document: { querySelectorAll: () => [] }, LEVEL_KEYS: {}, AGC_CYCLE: [],
     api: async (url, options) => { posted.push([url, options.method, options.body]); },
     setText: (el, text) => { el.textContent = text; }, setAttr: (el, name, value) => { el.attrs[name] = value; },
-    setPressed: (el, on) => { el.pressed = on; }, formatHz: hz => String(hz), refreshControls() {}
+    setPressed: (el, on) => { el.pressed = on; }, formatHz: hz => String(hz), parseFrequency: text => (Number(text) ? Number(text) * 1e6 : null), refreshControls() {}
   };
   const names = Object.keys(stubs);
-  const api = new Function(...names, `${body}\nreturn { renderDual, bindLevels };`)(...names.map(name => stubs[name]));
+  const api = new Function(...names, `${body}\nreturn { renderVfo, renderDual, bindLevels };`)(...names.map(name => stubs[name]));
   api.bindLevels();
-  return { $, sent, posted, render: (state, free = true) => { view.state = state; api.renderDual(state, free); } };
+  return { $, sent, posted, render: (state, free = true) => { view.state = state; api.renderVfo(state, free); api.renderDual(state, free); } };
 }
 const dualCaps = { func: { DUAL_WATCH: { get: true, set: true } } };
 test("console: the dual receive button follows the capability and sends the exact command", () => {
@@ -171,4 +184,40 @@ test("console: every new text is translated", () => {
   for (const text of ["Doble escucha", "Receptor SUB", "Señal del receptor SUB", "Volumen SUB", "Silenciador SUB", "El audio remoto es un solo canal: según la radio, SUB puede oírse mezclado con MAIN o no oírse.", "La radio no ha cambiado la doble escucha."]) {
     assert.equal(rows.filter(row => row[0] === text).length, 1, text);
   }
+});
+test("console: quick access shows what the radio has and sends the exact orders", async () => {
+  const { $, sent, render } = dualConsole();
+  const caps = { func: { SATMODE: { get: true, set: true } }, vfo: { set: true, sides: false }, split: { set: true, setFreq: true, freq: true }, vfoOps: ["CPY"] };
+  render({ caps, funcs: { sat: false }, vfo: "VFOA", split: false });
+  assert.deepEqual(["btn-vfo-a", "btn-split", "btn-sat", "btn-vfo-copy", "btn-vfo-swap", "split-tx"].map(id => $(id).hidden), [false, false, false, false, true, true]);
+  for (const id of ["btn-vfo-b", "btn-split", "btn-sat", "btn-vfo-copy"]) $(id).fire("click");
+  assert.deepEqual(sent, [{ cmd: "vfo", value: "B" }, { cmd: "split", value: true }, { cmd: "func", name: "SATMODE", on: true }, { cmd: "vfoop", value: "CPY" }]);
+  render({ caps, funcs: { sat: true }, split: true, txFreq: 435100000 });
+  assert.deepEqual([$("split-tx").hidden, $("tx-freq").textContent, $("btn-sat").pressed, $("btn-split").pressed], [false, "435100000 Hz", true, false]);
+  $("tx-freq-new").value = "435.2";
+  await $("split-tx").fire("submit", { preventDefault() {} });
+  assert.deepEqual(sent.at(-1), { cmd: "txfreq", value: 435200000 });
+  render({ caps, funcs: { sat: true }, split: true, ptt: true });
+  assert.ok(["btn-vfo-a", "btn-split", "btn-sat", "btn-vfo-copy", "btn-tx-freq"].every(id => $(id).disabled), "nothing moves while transmitting");
+  render({ caps: { func: {}, vfo: { set: false }, split: { set: false } }, funcs: {} });
+  assert.ok(["btn-vfo-a", "btn-vfo-b", "btn-split", "btn-sat"].every(id => $(id).hidden));
+});
+test("console: every new quick access text is translated", () => {
+  const lines = fs.readFileSync(path.join(__dirname, "..", "ui-translations.js"), "utf8").split(/\r?\n/);
+  const html = fs.readFileSync(path.join(__dirname, "..", "remote.html"), "utf8").replace(/\r\n/g, "\n");
+  const block = html.slice(html.indexOf('id="quick-title"'), html.indexOf('</details>', html.indexOf('id="second"')));
+  const texts = [...block.matchAll(/aria-label="([^"]+)"/g)].map(m => m[1]).concat([...block.matchAll(/<(?:p|span|label|summary|h3)[^>]*>([^<]{4,})</g)].map(m => m[1].trim()));
+  const known = text => lines.some(line => line.split("|").filter(Boolean).length === 4 && line.startsWith(`${text}|`)) || lines.some(line => line.includes(`["${text}",`));
+  assert.deepEqual(texts.filter(text => !known(text)), []);
+});
+
+test("the modes of each radio come from its driver, and the FTX-1 only gets the ones it has", () => {
+  const { parseCaps, isReceiveLine } = require("../rigctld-client.cjs");
+  const { validateCommand } = require("../remote-agent.cjs");
+  const { occupiedSpan } = require("../remote-txsafety.cjs");
+  assert.deepEqual(parseCaps(["Mfg name: Icom", "Mode list: AM CW USB LSB RTTY FM CWR RTTYR D-STAR"]).modes, ["LSB", "USB", "CW", "CWR", "AM", "FM", "RTTY", "RTTYR", "D-STAR"]);
+  assert.deepEqual(parseCaps(["Model name: FTX-1", "Mfg name: Yaesu", "Mode list: AM USB RTTYR FM-D P25 D-STAR NXDN-N PSK"]).modes, ["USB", "AM", "RTTYR", "FM-D", "PSK"]);
+  for (const mode of ["D-STAR", "NXDN-VN", "P25", "USB"]) assert.ok(isReceiveLine(`M ${mode} 0`) && !validateCommand({ cmd: "mode", value: mode }).error, mode);
+  assert.ok(!isReceiveLine("M D-STAR 0\nT 1") && validateCommand({ cmd: "mode", value: "T 1" }).error);
+  assert.deepEqual(occupiedSpan(145_670_000, "D-STAR", 0), { low: 145_663_750, high: 145_676_250 });
 });

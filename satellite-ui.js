@@ -107,7 +107,7 @@
         <div id="sat-live" class="sat-live-box" hidden>
           <h3>Posicion actual</h3>
           <p><span class="sat-lbl">Azimut</span> <span id="sat-live-az" class="sat-num"></span></p>
-          <p><span class="sat-lbl">Elevacion</span> <span id="sat-live-el" class="sat-num"></span></p>
+          <p><span class="sat-lbl">Elevación</span> <span id="sat-live-el" class="sat-num"></span></p>
           <p><span class="sat-lbl">Distancia</span> <span id="sat-live-range" class="sat-num"></span></p>
         </div>
         <h3>Frecuencias</h3>
@@ -464,7 +464,7 @@
       const [sx, sy] = mapXY(state.station.longitude, state.station.latitude);
       const far = sx > 600;
       group.append(svg("circle", { class: "sat-station", cx: sx.toFixed(1), cy: sy.toFixed(1), r: 4 }),
-        svg("text", { class: "sat-mark-text", x: (far ? sx - 8 : sx + 8).toFixed(1), y: (sy - 6).toFixed(1), "text-anchor": far ? "end" : "start" }, "Estacion"));
+        svg("text", { class: "sat-mark-text", x: (far ? sx - 8 : sx + 8).toFixed(1), y: (sy - 6).toFixed(1), "text-anchor": far ? "end" : "start" }, "Estación"));
       const dot = svg("circle", { class: "sat-live-dot", cx: 0, cy: 0, r: 6 });
       const text = svg("text", { class: "sat-mark-text", x: 0, y: 0 }, pass.name);
       group.append(dot, text);

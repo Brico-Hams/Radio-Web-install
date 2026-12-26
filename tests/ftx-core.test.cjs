@@ -258,7 +258,7 @@ test("encodeFtx synthesises FT8 (12.64 s) and FT4 (5.04 s) with ramped edges and
   }
   assert.throws(() => F.encodeFtx("FT4", "NOT A MESSAGE AT ALL", 1500), { code: "INVALID_MESSAGE" });
   assert.throws(() => F.encodeFtx("FT8", "NOT A MESSAGE AT ALL", 1500), { code: "INVALID_MESSAGE" });
-  assert.throws(() => F.encodeFtx("FT2", "CQ EA1ABC IN80", 1500), RangeError);
+  assert.throws(() => F.encodeFtx("JT65", "CQ EA1ABC IN80", 1500), RangeError);
   assert.throws(() => F.encodeFtx("FT4", "CQ EA1ABC IN80", 4990), RangeError);
 });
 

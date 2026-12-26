@@ -8,7 +8,7 @@ const http = require("node:http");
 const https = require("node:https");
 const os = require("node:os");
 const path = require("node:path");
-const { RigctldClient, VFO_NAMES, stopSequence, isReceiveLine } = require("./rigctld-client.cjs");
+const { RigctldClient, RADIO_MODES, VFO_NAMES, stopSequence, isReceiveLine } = require("./rigctld-client.cjs");
 const { SmartSdrRigClient } = require("./smartsdr-core.cjs");
 const { catAllowList, TUNER_KINDS } = require("./remote-catalog.cjs");
 const radioSettings = require("./radio-settings.cjs");
@@ -43,12 +43,14 @@ const { Readable } = require("node:stream");
 const isLoopbackHost = value => value === "localhost" || value === "::1" || /^127\./.test(value);
 
 const MODES = Object.freeze(["USB", "LSB", "CW", "CWR", "AM", "FM", "WFM", "RTTY", "PKTUSB", "PKTLSB", "PKTFM"]);
-// Level kinds: unit = 0..1 float, steps = 0 (off) or one of the rig's own values, enum = Hamlib AGC enum.
+// Level kinds: unit = 0..1 float, steps = 0 (off) or one of the rig's own values, enum = Hamlib AGC enum, hertz = within the rig's own limits.
 const LEVELS = Object.freeze({
   AF: { key: "af", kind: "unit" }, RF: { key: "rf", kind: "unit" }, RFPOWER: { key: "rfpower", kind: "unit" },
-  PREAMP: { key: "preamp", kind: "steps" }, ATT: { key: "att", kind: "steps" }, AGC: { key: "agc", kind: "enum" }
+  PREAMP: { key: "preamp", kind: "steps" }, ATT: { key: "att", kind: "steps" }, AGC: { key: "agc", kind: "enum" },
+  SQL: { key: "sql", kind: "unit" }, IF: { key: "shift", kind: "hertz" }, PBT_IN: { key: "pbtin", kind: "unit" }, PBT_OUT: { key: "pbtout", kind: "unit" },
+  NOTCHF: { key: "notch", kind: "hertz" }, NOTCHF_RAW: { key: "notchraw", kind: "unit" }
 });
-const FUNCS = Object.freeze({ NB: "nb", NR: "nr", TUNER: "tuner", DUAL_WATCH: "dual" });
+const FUNCS = Object.freeze({ NB: "nb", NR: "nr", ANF: "anf", MN: "mn", APF: "apf", TUNER: "tuner", DUAL_WATCH: "dual", SATMODE: "sat" });
 // MD P2 codes of the FTX-1 (docs/FTX1-KNOWLEDGE.md, MD row).
 const SUB_MODES = Object.freeze({ 1: "LSB", 2: "USB", 3: "CW-U", 4: "FM", 5: "AM", 6: "RTTY-L", 7: "CW-L", 8: "DATA-L", 9: "RTTY-U", A: "DATA-FM", B: "FM-N", C: "DATA-U", D: "AM-N", E: "PSK", F: "DATA-FM-N", H: "C4FM-DN", I: "C4FM-VW" });
 const SIDE_MISSES_MAX = 2;
@@ -118,7 +120,7 @@ const V2_STREAM_BACKLOG_BYTES = 256 * 1024;
 // Every route that exists in v2, and who may use it. Anything else is refused. In /api/cmd, /api/rotor and
 // /api/devices/cmd, "session" only covers stops.
 const { V2_ROUTES, V2_PUBLIC_FIELDS } = require("./remote-v2-routes.cjs");
-const V2_COMMANDS = Object.freeze(["freq", "mode", "step", "vfo", "split", "level", "func", "rit", "clock"]);
+const V2_COMMANDS = Object.freeze(["freq", "mode", "step", "vfo", "split", "txfreq", "vfoop", "level", "func", "rit", "clock"]);
 // Apart from their stops, these key the radio or arm the amplifier, so the gate is checked first.
 const V2_KEYING = Object.freeze(["ptt", "tune", "cw", "amp"]);
 // Commands whose v2 body may carry { window, press }.
@@ -162,6 +164,10 @@ const STATIC_FILES = Object.freeze({
   "/remote-digital.js": ["remote-digital.js", "text/javascript; charset=utf-8"],
   "/digital-code-tables.json": ["data/digital-code-tables.json", "application/json; charset=utf-8"],
   "/remote-rotor-ui.js": ["remote-rotor-ui.js", "text/javascript; charset=utf-8"],
+  "/remote-ftx-qso.js": ["remote-ftx-qso.js", "text/javascript; charset=utf-8"],
+  "/remote-map.js": ["remote-map.js", "text/javascript; charset=utf-8"],
+  "/world-land-110m.txt": ["data/world-land-110m.txt", "text/plain; charset=utf-8"],
+  "/remote-front.js": ["remote-front.js", "text/javascript; charset=utf-8"],
   "/remote-tune-ui.js": ["remote-tune-ui.js", "text/javascript; charset=utf-8"],
   "/remote-dxcluster-ui.js": ["remote-dxcluster-ui.js", "text/javascript; charset=utf-8"],
   "/remote-qmx-ui.js": ["remote-qmx-ui.js", "text/javascript; charset=utf-8"],
@@ -344,16 +350,17 @@ const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 's
 const COMMAND_KEYS = Object.freeze({ level: ["name", "value"], func: ["name", "on"], tune: [], mode: ["value", "passband"], ptt: ["value", "location"], cw: ["text", "wpm", "slot"], cwstop: [], clock: [] });
 
 function validateCommand(body, state) {
-  if (!body || typeof body !== "object" || Array.isArray(body)) return { error: "Cuerpo no valido." };
+  if (!body || typeof body !== "object" || Array.isArray(body)) return { error: "Cuerpo no válido." };
   const allowed = Object.hasOwn(COMMAND_KEYS, body.cmd) ? COMMAND_KEYS[body.cmd] : ["value"];
-  if (Object.keys(body).some(key => key !== "cmd" && !allowed.includes(key))) return { error: "Cuerpo no valido." };
+  if (Object.keys(body).some(key => key !== "cmd" && !allowed.includes(key))) return { error: "Cuerpo no válido." };
   const { cmd, value } = body;
   switch (cmd) {
     case "freq":
+    case "txfreq":
       if (!Number.isSafeInteger(value) || value < FREQ_MIN || value > FREQ_MAX) return { error: "Frecuencia fuera de rango (30 kHz-3 GHz)." };
       return { cmd, value };
     case "mode": {
-      if (typeof value !== "string" || !MODES.includes(value)) return { error: "Modo no permitido." };
+      if (typeof value !== "string" || !(MODES.includes(value) || RADIO_MODES.includes(value))) return { error: "Modo no permitido." };
       const { passband = 0 } = body;
       if (!Number.isSafeInteger(passband) || passband < 0 || passband > PASSBAND_MAX) return { error: "Ancho de filtro no valido." };
       return { cmd, value, passband };
@@ -364,6 +371,7 @@ function validateCommand(body, state) {
       if (typeof value !== "number" || !Number.isFinite(value)) return { error: "Valor de nivel no valido." };
       if (spec.kind === "unit" && (value < 0 || value > 1)) return { error: "El nivel debe estar entre 0 y 1." };
       if (spec.kind === "steps" && (!Number.isSafeInteger(value) || value < 0 || value > 1000)) return { error: "Valor de nivel no valido." };
+      if (spec.kind === "hertz" && (!Number.isSafeInteger(value) || Math.abs(value) > PASSBAND_MAX)) return { error: "Valor de nivel no valido." };
       if (spec.kind === "enum" && (!Number.isSafeInteger(value) || value < 0 || value > AGC_MAX)) return { error: "Valor de AGC no valido." };
       return { cmd, name: body.name, value: spec.kind === "unit" ? Math.round(value * 1000) / 1000 : value };
     }
@@ -402,6 +410,8 @@ function validateCommand(body, state) {
       const vfo = { A: "VFOA", B: "VFOB", VFOA: "VFOA", VFOB: "VFOB" }[value];
       return vfo ? { cmd, value: vfo } : { error: "VFO no valido." };
     }
+    case "vfoop":
+      return value === "CPY" || value === "XCHG" ? { cmd, value } : { error: "Orden de VFO no válida." };
     case "split":
       if (typeof value !== "boolean") return { error: "Split debe ser booleano." };
       return { cmd, value };
@@ -642,6 +652,7 @@ function createRemoteAgent(options = {}) {
       : null;
   const qmxLive = () => discovered !== null;
   // The QMX and QMX+ have their own client: Hamlib gives neither their real mode nor any meter (remote-qmx.cjs).
+  const dualCat = options.radio?.dualCat || null;
   const isQmx = profileCat?.protocol === "qmx";
   // Elecraft K3/K3S, KX3, KX2: MN (menu entry) and MP (its value) reads, read-only; MN also selects and leaves an entry.
   const k3Live = () => k3Menu.isElecraftMenuFamily(menuFamily);
@@ -662,7 +673,7 @@ function createRemoteAgent(options = {}) {
       socketFactory: options.socketFactory,
       reconnectMs: options.reconnectMs,
       timeoutMs: options.rigTimeoutMs,
-      rawAllow: catAllowList(profileCat),
+      rawAllow: [...catAllowList(profileCat), ...Object.values(dualCat || {})],
       rawMatchers: [...(exMenuLive() ? [exMatchers.raw] : []), ...(ftx1Cat ? [ftx1Cat.read] : []), ...(qmxLive() ? [discovered.raw] : []), ...(isQmx ? [qmxLib.RAW_MATCHER] : []), ...(k3Live() ? [k3Menu.MN_RAW_MATCHER] : [])],
       catMatchers: ftx1Cat ? [ftx1Cat.write] : [],
       settingMatchers: [...(exMenuLive() ? [exMatchers.write] : []), ...(k3Live() ? [k3Menu.MP_WRITE_MATCHER] : [])],
@@ -670,17 +681,21 @@ function createRemoteAgent(options = {}) {
       isTransmitting: () => (client.connected ? Boolean(rig.ptt || agentTx || tune || swrTripped) : null),
       // Last check, when each command is written: in v2, only known receive commands and stops do not need the gate.
       // A QMX tone keys nothing: it shapes the transmission this agent already has on the air, for as long as that lives.
-      authorize: v2 ? line => { if (!isReceiveLine(line, profileCat) && !isMenuRead(line) && !(isQmx && (qmxLib.RECEIVE_LINE.test(line) || (qmxLib.TONE_LINE.test(line) && ftxTx.active && agentTx && rig.ptt)))) assertTx(); } : null
+      authorize: v2 ? line => { if (!isReceiveLine(line, profileCat, dualCat) && !isMenuRead(line) && !(isQmx && (qmxLib.RECEIVE_LINE.test(line) || (qmxLib.TONE_LINE.test(line) && ftxTx.active && agentTx && rig.ptt)))) assertTx(); } : null
     }));
 
   const rig = {
-    freq: null, mode: null, passband: null, ptt: false, vfo: null, split: false, smeter: null,
+    freq: null, mode: null, passband: null, ptt: false, vfo: null, split: false, txFreq: null, smeter: null,
     levels: emptyReadings(LEVELS), funcs: emptyReadings(FUNCS)
   };
+  let otherFreq = null;
   // Second receiver of a radio with `cat.sub` (FTX-1); null while single receive.
   let sub = null;
   // The radio transmits on another VFO than the one `rig.freq` reads (`cat.side`).
   let txAway = false;
+  // Whether it transmits on SUB (`cat.side`), and whether split has been read since the last change that may move it.
+  let txOnSub = false;
+  let splitUnread = false;
   // Unanswered `cat.side` reads in a row; each one holds the rigctld queue, so after SIDE_MISSES_MAX they are only tried every SIDE_RETRY_POLLS.
   let sideMisses = 0;
   // Not read yet since the start, a reconnection or a dual receive change: no known transmit frequency until then.
@@ -902,6 +917,9 @@ function createRemoteAgent(options = {}) {
   });
   let rotorLockHeld = false;
 
+  // Satellite mode is a split between bands: it also transmits on another frequency than the one shown.
+  const inSplit = () => rig.split || txAway || rig.funcs.sat === true;
+
   function snapshot(clientId) {
     const active = ownerActive();
     const activeTune = tune || hamlibRun;
@@ -912,7 +930,8 @@ function createRemoteAgent(options = {}) {
       passband: rig.passband,
       ptt: rig.ptt,
       vfo: rig.vfo,
-      split: rig.split || txAway,
+      split: inSplit(),
+      ...(inSplit() ? { txFreq: rig.txFreq } : Number.isSafeInteger(otherFreq) ? { otherFreq } : {}),
       smeter: rig.smeter,
       levels: { ...rig.levels, ...(Number.isFinite(rfpowerW) ? { rfpowerW } : {}) },
       ...(Number.isFinite(rfpowerW) && powerHead ? { powerHead: powerHead === 2 ? "spa1" : "field" } : {}),
@@ -1073,7 +1092,7 @@ function createRemoteAgent(options = {}) {
       const loggedRatedW = Number.isFinite(permitRatedW) && permitRatedW > 0 ? permitRatedW : rigMaxW;
       txBegins += 1;
       txLog.begin({
-        operator: ownerActive() ? ownerLabel : "local", radio: radioId, freq: rig.freq,
+        operator: ownerActive() ? ownerLabel : "local", radio: radioId, freq: emissionFreq(),
         powerPct: setW !== null && loggedRatedW > 0 ? round3(setW / loggedRatedW) : Number.isFinite(pct) ? pct : null,
         powerW: setW !== null ? setW : Number.isFinite(pct) && loggedRatedW ? Math.round(pct * loggedRatedW * 10) / 10 : null,
         location: ownerActive() ? txLocation : null
@@ -1259,8 +1278,10 @@ function createRemoteAgent(options = {}) {
   }
 
   // Frequency a new key-up would use; null when unknown.
-  // shortcut: in split the other VFO transmits and is not read, so it counts as unknown; read it (rigctld "i"/"x") to allow split here
-  const txFreq = () => (rig.split || txAway || sideUnread || changesSent !== changesRead ? null : rig.freq);
+  const emissionFreq = () => (inSplit() ? rig.txFreq : rig.freq);
+  const txFreq = () => (sideUnread || splitUnread || changesSent !== changesRead ? null : emissionFreq());
+  // The transmit side's own mode is not read in split, so it is judged as FM: wide, and to both sides of the carrier.
+  const emissionMode = () => (inSplit() ? ["FM", 0] : [rig.mode, rig.passband]);
 
   // The v2 transmit gate. Only `null` allows TX: another value, or an error, refuses it. Stops never ask.
   function gateRefusal() {
@@ -1314,10 +1335,10 @@ function createRemoteAgent(options = {}) {
       log(error);
       return { status: 403, body: { error, code: "tx-disabled" } };
     }
-    const verdict = txInhibit.evaluate(txFreq(), rig.mode, rig.passband);
+    const verdict = txInhibit.evaluate(txFreq(), ...emissionMode());
     if (verdict.state === "inside" || verdict.state === "not-configured") return null;
     const unknown = verdict.state === "unknown";
-    const error = unknown && (rig.split || txAway)
+    const error = unknown && inSplit()
       ? "Split activo: no se conoce la frecuencia de emisión. Desactívalo para transmitir con rangos de emisión permitidos."
       : unknown
       ? "Frecuencia o modo desconocidos: no se transmite sin comprobar los rangos de emisión permitidos."
@@ -1331,7 +1352,7 @@ function createRemoteAgent(options = {}) {
   function checkTxRange() {
     if (!txInhibit.configured) return;
     const tuning = tune !== null || hamlibRun !== null;
-    const verdict = txInhibit.observe(rig.freq, rig.mode, rig.passband, { tuning });
+    const verdict = txInhibit.observe(emissionFreq(), ...emissionMode(), { tuning });
     if (verdict.state === "outside" && !tuning && ((agentTx && rig.ptt) || cwGuard.active())) pttOff("fuera de banda");
   }
 
@@ -1362,9 +1383,10 @@ function createRemoteAgent(options = {}) {
   }
 
   // Radios with a raw-CAT tuner override are driven through it, whatever Hamlib reports.
-  const withCatCaps = value => cat?.tuner
-    ? { ...value, func: { ...value.func, TUNER: { get: true, set: true } }, tune: true }
-    : value;
+  const withCatCaps = value => {
+    const func = { ...value.func, ...(cat?.tuner ? { TUNER: { get: true, set: true } } : {}), ...(dualCat ? { DUAL_WATCH: { get: true, set: true } } : {}) };
+    return { ...value, func, tune: value.tune || Boolean(cat?.tuner) };
+  };
 
   async function detectCaps() {
     if (capsDone) return;
@@ -1442,10 +1464,14 @@ function createRemoteAgent(options = {}) {
     accessories.standby("disconnect");
     sub = null;
     txAway = false;
+    txOnSub = false;
+    // The next connection reads the split again before anything is judged on VFO A.
+    splitUnread = true;
+    pollCount = 0;
     sideMisses = 0;
     sideUnread = Boolean(cat?.side);
     Object.assign(rig, {
-      freq: null, mode: null, passband: null, vfo: null, split: false, smeter: null,
+      freq: null, mode: null, passband: null, vfo: null, split: false, txFreq: null, smeter: null,
       levels: emptyReadings(LEVELS), funcs: emptyReadings(FUNCS)
     });
   });
@@ -1518,7 +1544,8 @@ function createRemoteAgent(options = {}) {
     }
     for (const [name, key] of Object.entries(FUNCS)) {
       if (controlsBusy()) return;
-      if (!caps.func[name]?.get || unreadable.has(name)) continue;
+      if (!caps.func[name]?.get || unreadable.has(name) || name === "SATMODE") continue;
+      if (name === "DUAL_WATCH") { await readControl(name, readDual, value => { rig.funcs[key] = value; }); continue; }
       if (name === "TUNER" && cat?.tuner) { await readControl(name, readCatTuner, value => { rig.funcs[key] = value; }); continue; }
       await readControl(name, () => client.getFunc(name), value => { rig.funcs[key] = value; });
     }
@@ -1544,6 +1571,23 @@ function createRemoteAgent(options = {}) {
     sideMisses = 0;
     sideUnread = false;
     txAway = digits.split === "1" || digits.rx !== digits.tx;
+    txOnSub = digits.tx === "1";
+  }
+
+  // Both are safe to repeat on every poll: they never move the radio to another VFO.
+  async function readSplitFreq() {
+    if (cat?.side) {
+      const reply = txOnSub && cat.sub ? await readCat(cat.sub.freq) : null;
+      return Number(/^FB(\d{9});?$/.exec(reply || "")?.[1]) || null;
+    }
+    if (!caps.split?.freq) return null;
+    try { return await client.getSplitFreq(); } catch (error) { if (typeof error.code !== "number") throw error; return null; }
+  }
+
+  async function readDual() {
+    if (!dualCat) return client.getFunc("DUAL_WATCH");
+    const reply = String(await readCat(dualCat.read) || "").replace(/;$/, "");
+    return reply === dualCat.on ? true : reply.startsWith(dualCat.read) && reply.length === dualCat.on.length ? false : null;
   }
 
   // shortcut: always the SUB side; if the operator selects SUB on the radio, this repeats it instead of showing MAIN.
@@ -1564,6 +1608,15 @@ function createRemoteAgent(options = {}) {
       af: number(value(/^AG1(\d{3});?$/, replies.af)),
       squelch: number(value(/^SQ1(\d{3});?$/, replies.squelch))
     };
+  }
+
+  // The VFO that is neither received nor transmitted on, only to show it; null when reading it would move the radio.
+  async function readOtherFreq() {
+    if (inSplit() || rig.funcs.dual) return null;
+    if (cat?.sub) return Number(/^FB(\d{9});?$/.exec(await readCat(cat.sub.freq) || "")?.[1]) || null;
+    if (!caps.split?.both || caps.vfo?.sides || !["VFOA", "VFOB"].includes(rig.vfo)) return null;
+    try { return await client.getOtherFreq(rig.vfo === "VFOA" ? "VFOB" : "VFOA"); }
+    catch (error) { if (typeof error.code !== "number") throw error; return null; }
   }
 
   // AC10x: x=1 tuner on, 0 off. Null when the radio refuses or answers something else.
@@ -1848,7 +1901,7 @@ function createRemoteAgent(options = {}) {
   }
 
   const rigVfoName = letter => {
-    const named = rig.vfo === "Main" || rig.vfo === "Sub";
+    const named = rig.vfo ? rig.vfo === "Main" || rig.vfo === "Sub" : Boolean(caps.vfo?.sides);
     return named ? (letter === "A" ? "Main" : "Sub") : (letter === "A" ? "VFOA" : "VFOB");
   };
   const isFirstVfo = () => !rig.vfo || rig.vfo === "VFOA" || rig.vfo === "Main";
@@ -1891,12 +1944,34 @@ function createRemoteAgent(options = {}) {
           if (VFO_NAMES.includes(vfo)) rig.vfo = vfo;
         } catch (error) { if (typeof error.code !== "number") throw error; }
         try {
-          const split = await client.getSplit();
-          rig.split = split.split;
-        } catch (error) { if (typeof error.code !== "number") throw error; }
+          const sat = caps.func.SATMODE?.get ? await client.getFunc("SATMODE") : false;
+          // In satellite mode Hamlib only knows the transmit side after a split order, which changes nothing on the radio then.
+          if (sat && rig.txFreq === null && !controlsBusy()) await client.setSplit(true, "Sub");
+          const split = sat ? { split: false } : await client.getSplit();
+          if (covered === changesSent) {
+            rig.funcs.sat = caps.func.SATMODE?.get ? sat : null;
+            rig.split = split.split;
+            splitUnread = false;
+          }
+        } catch (error) {
+          if (typeof error.code !== "number") throw error;
+          // A radio that cannot tell its split keeps working as before.
+          if (covered === changesSent) splitUnread = false;
+        }
       }
       if (cat?.side && (sideUnread || sideMisses < SIDE_MISSES_MAX && pollCount % 4 === 1 || pollCount % SIDE_RETRY_POLLS === 1) && !controlsBusy() && !tune) await readTxSide();
+      if (!inSplit()) rig.txFreq = null;
+      else if (!controlsBusy() && !tune) {
+        const value = await readSplitFreq();
+        if (covered === changesSent && !rig.ptt) rig.txFreq = value;
+      }
+      // The amplifier follows the frequency really transmitted on, whoever changed it; with an unknown one it goes to standby.
+      if (covered === changesSent && !splitUnread && !controlsBusy() && !tune) await accessories.followBand(emissionFreq());
       if (pollCount % 4 === 2 && !controlsBusy()) await pollControls();
+      if (pollCount % 4 === 0 && !controlsBusy() && !tune && !rig.ptt) {
+        const value = await readOtherFreq();
+        if (covered === changesSent) otherFreq = value;
+      }
       if (cat?.sub && !rig.funcs.dual) sub = null;
       else if (cat?.sub && pollCount % 4 === 3 && !controlsBusy() && !tune) await readSub();
       // Read-only and only while idle: never adds CAT traffic during a transmission or a tune.
@@ -1938,7 +2013,7 @@ function createRemoteAgent(options = {}) {
     const ratedW = txRatedW(permission);
     const fraction = txPowerFraction(ratedW);
     if (Number.isFinite(permission.maxPowerW) && Number.isFinite(ratedW) && ratedW > 0 && Number.isFinite(fraction) && fraction > Math.min(1, permission.maxPowerW / ratedW) + 1e-9) return true;
-    return permission.bands.length > 0 && Number.isFinite(rig.freq) && !permission.bands.some(band => rig.freq >= band.minHz && rig.freq <= band.maxHz);
+    return permission.bands.length > 0 && Number.isFinite(emissionFreq()) && !permission.bands.some(band => emissionFreq() >= band.minHz && emissionFreq() <= band.maxHz);
   }
 
   function watchTx() {
@@ -2249,6 +2324,16 @@ function createRemoteAgent(options = {}) {
           await client.setFreq(command.value);
           wantedFreq = { value: command.value, before: readFreq };
           rig.freq = command.value;
+          if (!inSplit()) await accessories.followBand(command.value, { tx: rig.ptt });
+          break;
+        case "txfreq":
+          if (rig.ptt) return { status: 409, body: { error: "Cambio bloqueado durante TX." } };
+          if (!caps.split?.setFreq || !caps.split.freq) return { status: 501, body: { error: "La radio no admite fijar la frecuencia de emisión." } };
+          if (!inSplit()) return { status: 409, body: { error: "Activa SPLIT o SAT para usar otra frecuencia de emisión." } };
+          changesSent += 1;
+          rig.txFreq = null;
+          pollCount = 0;
+          await client.setSplitFreq(command.value);
           await accessories.followBand(command.value, { tx: rig.ptt });
           break;
         case "amp": {
@@ -2268,6 +2353,7 @@ function createRemoteAgent(options = {}) {
           if (!canSetMode) {
             return { status: 501, body: { error: "La radio no admite cambiar el modo mediante este perfil CAT." } };
           }
+          if (!MODES.includes(command.value) && !caps.modes?.includes(command.value)) return { status: 400, body: { error: "La radio no tiene ese modo." } };
           changesSent += 1;
           await client.setMode(command.value, command.passband);
           rig.mode = command.value;
@@ -2279,6 +2365,9 @@ function createRemoteAgent(options = {}) {
           if (LEVELS[command.name].kind === "steps" && command.value !== 0 && !cap.values?.includes(command.value)) {
             return { status: 400, body: { error: "Valor no admitido por la radio." } };
           }
+          if (cap.range && (command.value < cap.range[0] || command.value > cap.range[1])) {
+            return { status: 400, body: { error: "Valor no admitido por la radio." } };
+          }
           if (command.name === "RFPOWER") dropPowerW();
           await client.setLevel(command.name, command.value);
           rig.levels[LEVELS[command.name].key] = command.value;
@@ -2286,14 +2375,27 @@ function createRemoteAgent(options = {}) {
         }
         case "func":
           if (!caps.func[command.name]?.set) return { status: 501, body: { error: "La radio no admite esta funcion." } };
+          if (command.name === "SATMODE") {
+            if (rig.ptt) return { status: 409, body: { error: "Cambio bloqueado durante TX." } };
+            // It moves the transmit side to another band: nothing read before may authorize a key-up.
+            changesSent += 1;
+            pollCount = 0;
+            splitUnread = true;
+            rig.txFreq = null;
+            await client.setFunc("SATMODE", command.on);
+            if (await client.getFunc("SATMODE") === !command.on) return { status: 409, body: { error: "La radio no ha cambiado el modo satélite." } };
+            break;
+          }
           if (command.name === "DUAL_WATCH") {
             if (rig.ptt) return { status: 409, body: { error: "Cambio bloqueado durante TX." } };
             // The change may move the receive or transmit side: no key-up until the frequency is read again.
             changesSent += 1;
             pollCount = 0;
             sideUnread = Boolean(cat?.side);
-            await client.setFunc("DUAL_WATCH", command.on);
-            rig.funcs.dual = await client.getFunc("DUAL_WATCH");
+            splitUnread = true;
+            if (dualCat) await client.sendRaw(command.on ? dualCat.on : dualCat.off);
+            else await client.setFunc("DUAL_WATCH", command.on);
+            rig.funcs.dual = await readDual();
             if (cat?.side) await readTxSide();
             if (rig.funcs.dual === !command.on) return { status: 409, body: { error: "La radio no ha cambiado la doble escucha." } };
             break;
@@ -2348,8 +2450,11 @@ function createRemoteAgent(options = {}) {
           break;
         }
         case "vfo": {
+          if (caps.vfo?.set === false) return { status: 501, body: { error: "La radio no admite cambiar de VFO." } };
+          if (rig.ptt) return { status: 409, body: { error: "Cambio bloqueado durante TX." } };
           const name = rigVfoName(command.value === "VFOA" ? "A" : "B");
           changesSent += 1;
+          rig.txFreq = null;
           await client.setVfo(name);
           wantedFreq = null;
           rig.vfo = name;
@@ -2359,7 +2464,23 @@ function createRemoteAgent(options = {}) {
           rig.passband = null;
           break;
         }
+        case "vfoop":
+          if (!caps.vfoOps?.includes(command.value)) return { status: 501, body: { error: "La radio no admite esta orden de VFO." } };
+          if (rig.ptt) return { status: 409, body: { error: "Cambio bloqueado durante TX." } };
+          changesSent += 1;
+          pollCount = 0;
+          splitUnread = true;
+          wantedFreq = null;
+          rig.txFreq = null;
+          if (command.value === "XCHG") Object.assign(rig, { freq: null, mode: null, passband: null });
+          await client.vfoOp(command.value);
+          break;
         case "split":
+          if (caps.split?.set === false) return { status: 501, body: { error: "La radio no admite SPLIT." } };
+          if (rig.ptt) return { status: 409, body: { error: "Cambio bloqueado durante TX." } };
+          changesSent += 1;
+          pollCount = 0;
+          rig.txFreq = null;
           await client.setSplit(command.value, rigVfoName(isFirstVfo() ? "B" : "A"));
           rig.split = command.value;
           break;
@@ -2427,10 +2548,10 @@ function createRemoteAgent(options = {}) {
     if (!publicLimiter.allow(request.socket.remoteAddress)) { send(response, 429, { error: "Demasiadas peticiones." }); return; }
     let body;
     try { body = await readJson(request); }
-    catch (error) { send(response, error.status || 400, { error: error.status ? error.message : "Cuerpo no valido." }); return; }
+    catch (error) { send(response, error.status || 400, { error: error.status ? error.message : "Cuerpo no válido." }); return; }
     const fields = V2_PUBLIC_FIELDS[route];
     if (!hasExactly(body, fields) || fields.some(field => typeof body[field] !== "string")) {
-      send(response, 400, { error: "Cuerpo no valido." });
+      send(response, 400, { error: "Cuerpo no válido." });
       return;
     }
     try {
@@ -2538,7 +2659,7 @@ function createRemoteAgent(options = {}) {
     }
   }
 
-  async function handleV2Command(request, response, clientId, { stillValid, unauthorized, forbidden }) {
+  async function handleV2Command(request, response, clientId, { stillValid, unauthorized, forbidden, unclaimed = false }) {
     let body = null;
     let failure = null;
     try { body = await readJson(request); } catch (error) { failure = error; }
@@ -2557,8 +2678,10 @@ function createRemoteAgent(options = {}) {
       send(response, status, state && stillValid() && allows(clientId, "listen") ? { ...result, state } : result);
       return;
     }
-    if (!allows(clientId, "control")) { forbidden(); return; }
-    if (failure) { send(response, failure.status || 400, { error: failure.status ? failure.message : "Cuerpo no valido." }); return; }
+    // `unclaimed`: the central lets the operator of another radio tune this receiver without holding it; keying always needs the lease.
+    const free = unclaimed && permissionOf(clientId)?.control === true && !V2_KEYING.includes(body?.cmd) && !ownerActive();
+    if (!free && !allows(clientId, "control")) { forbidden(); return; }
+    if (failure) { send(response, failure.status || 400, { error: failure.status ? failure.message : "Cuerpo no válido." }); return; }
     const keys = V2_KEYING.includes(body?.cmd);
     if (!keys && !V2_COMMANDS.includes(body?.cmd)) { forbidden(); return; }
     const closed = keys ? gateRefusal() : null;
@@ -2581,7 +2704,7 @@ function createRemoteAgent(options = {}) {
     if (pressed && !(validWindow(pressKey?.windowId) && validPress(pressKey?.press))) { send(response, 400, { error: "Falta la ventana o la pulsacion." }); return; }
     const idle = keyOps === 0 && !isTransmitting() && hamlibRun === null && !cwGuard.active();
     if (pressed && !keying.start(pressKey, { idle })) { send(response, 409, { error: "Pulsacion no valida para esta ventana." }); return; }
-    if (!claimControl(clientId, { label: clientId })) {
+    if (!free && !claimControl(clientId, { label: clientId })) {
       if (pressed) keying.release(pressKey);
       send(response, 409, { error: "Otro operador tiene el control." });
       return;
@@ -2621,7 +2744,7 @@ function createRemoteAgent(options = {}) {
     }
     const who = identify(request, url);
     if (!who) {
-      send(response, 401, { error: "Token no valido." }, { "WWW-Authenticate": "Bearer" });
+      send(response, 401, { error: "Token no válido." }, { "WWW-Authenticate": "Bearer" });
       return;
     }
     const owner_ = who.role === "owner";
@@ -2662,7 +2785,7 @@ function createRemoteAgent(options = {}) {
         return;
       }
       if (route === "POST /api/power") {
-        if (body?.on !== false && body?.on !== true) { send(response, 400, { error: "Estado no valido." }); return; }
+        if (body?.on !== false && body?.on !== true) { send(response, 400, { error: "Estado no válido." }); return; }
         if (body.on || !powerOffCmd) { send(response, 501, { error: "Orden de encendido/apagado pendiente de fuente para esta radio." }); return; }
         if (body.confirm !== true) { send(response, 400, { error: "Confirma el apagado de la radio." }); return; }
         if (rig.ptt || agentTx || tune) { send(response, 409, { error: "Apagado bloqueado durante TX." }); return; }
@@ -2728,8 +2851,8 @@ function createRemoteAgent(options = {}) {
       let body;
       try { body = await readJson(request); }
       catch (error) { send(response, error.status || 400, { error: error.message }); return; }
-      if (typeof body?.enabled !== "boolean" || (body.mode !== undefined && !isFtxMode(body.mode))) { send(response, 400, { error: "Estado no valido." }); return; }
-      if (body.enabled && !audio.rx) { send(response, 503, { error: "Audio de recepcion no disponible." }); return; }
+      if (typeof body?.enabled !== "boolean" || (body.mode !== undefined && !isFtxMode(body.mode))) { send(response, 400, { error: "Estado no válido." }); return; }
+      if (body.enabled && !audio.rx) { send(response, 503, { error: "Audio de recepción no disponible." }); return; }
       if (body.enabled && !ftx.enable(true, body.mode)) { send(response, 503, { error: "Decodificador no disponible." }); return; }
       if (!body.enabled) ftx.enable(false, body.mode);
       send(response, 200, ftx.snapshot());
@@ -3411,8 +3534,8 @@ function createRemoteAgent(options = {}) {
     try {
       if (route === "GET /api/ftx" || route === "POST /api/ftx") {
         if (permission.listen !== true || (route === "POST /api/ftx" && permission.control !== true)) forbidden();
-        else if (route === "POST /api/ftx" && (typeof body?.enabled !== "boolean" || (body.mode !== undefined && !isFtxMode(body.mode)))) send(captured, 400, { error: "Estado no valido." });
-        else if (route === "POST /api/ftx" && body.enabled && !audio.rx) send(captured, 503, { error: "Audio de recepcion no disponible." });
+        else if (route === "POST /api/ftx" && (typeof body?.enabled !== "boolean" || (body.mode !== undefined && !isFtxMode(body.mode)))) send(captured, 400, { error: "Estado no válido." });
+        else if (route === "POST /api/ftx" && body.enabled && !audio.rx) send(captured, 503, { error: "Audio de recepción no disponible." });
         else {
           if (route === "POST /api/ftx" && body.enabled && !ftx.enable(true, body.mode)) {
             send(captured, 503, { error: "Decodificador no disponible." });
@@ -3446,7 +3569,7 @@ function createRemoteAgent(options = {}) {
           if (await releaseControl(clientId)) send(captured, 200, inPerson ? { ok: true, sent: false, inPerson: true } : { ok: true });
           else send(captured, 503, { error: "No se ha confirmado la recepción. Se mantiene el control." });
         }
-      } else await handleV2Command(request, captured, clientId, { stillValid, unauthorized, forbidden });
+      } else await handleV2Command(request, captured, clientId, { stillValid, unauthorized, forbidden, unclaimed: message.unclaimed === true });
     } catch (error) {
       log(`Error interno al atender una llamada del central (${error?.message || "sin detalle"}).`);
       send(captured, 500, { error: "Error interno." });

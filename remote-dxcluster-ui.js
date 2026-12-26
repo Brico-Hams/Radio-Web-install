@@ -25,12 +25,12 @@
   const STATUS = Object.freeze({ new: "Nuevo", worked: "Trabajado", unknown: "Sin registro" });
 
   function statusText(info) {
-    if (!info || !info.enabled) return "Cluster DX desactivado en el agente.";
-    if (!info.connected) return "Cluster DX sin conexion. Reintentando.";
+    if (!info || !info.enabled) return "Cluster DX sin configurar: se activa en el panel de la estación, en Ajustes.";
+    if (!info.connected) return "Cluster DX sin conexión. Reintentando.";
     return info.logbook ? "Cluster DX conectado." : "Cluster DX conectado. Sin registro en el agente: no se marca nuevo ni trabajado.";
   }
 
-  function mount({ doc, api, notify, tune }) {
+  function mount({ doc, api, notify, tune, onSpots = () => {} }) {
     const list = doc.getElementById("dx-list");
     const status = doc.getElementById("dx-status");
     const alertBox = doc.getElementById("dx-alert");
@@ -61,13 +61,14 @@
     function render(info) {
       status.textContent = statusText(info);
       const spots = Array.isArray(info?.spots) ? info.spots : [];
-      list.replaceChildren(...(spots.length ? spots.map(row) : [Object.assign(doc.createElement("li"), { className: "empty", textContent: "Sin spots todavia." })]));
+      list.replaceChildren(...(spots.length ? spots.map(row) : [Object.assign(doc.createElement("li"), { className: "empty", textContent: "Sin spots todavía." })]));
     }
 
     async function poll() {
       let info;
       try { info = await api("api/dxcluster"); } catch { return; }
       render(info);
+      onSpots(Array.isArray(info.spots) ? info.spots : [], statusText(info));
       if (!info.enabled) { root.clearInterval(state.timer); state.timer = null; return; }
       if (alertBox.checked && newNeeded(info.spots, state.seen).length) notify("Spot necesario en el cluster DX.");
       state.seen = maxId(info.spots, state.seen);

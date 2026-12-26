@@ -25,6 +25,8 @@ const COMMAND_HOLD_MS = 15_000;
 const CONNECT_TIMEOUT_MS = 10_000;
 // With a relay saved, the LAN host gets this long before the relay is tried.
 const LAN_TIMEOUT_MS = 1_500;
+// While the relay is in use, the LAN is looked for this often, beside the requests and never in front of them.
+const LAN_LOOK_MS = 30_000;
 const RELAY_UPGRADE = "radicodex-tunnel/1";
 const RESPONSE_LIMIT = 64 * 1024;
 const { IMPORT_LIMIT_BYTES } = require("./remote-qsl.cjs");
@@ -39,7 +41,7 @@ const PROTOCOL = "radicodex-v2";
 const PROXY_ROUTES = Object.freeze(new Set([
   "GET /api/state", "GET /api/events", "GET /api/config", "GET /api/me", "GET /api/radios", "POST /api/heartbeat", "GET /api/foxsdr/status",
   "GET /api/qso", "POST /api/qso", "POST /api/qso/import", "GET /api/qso.adif",
-  "GET /api/cw/memories", "POST /api/cw/memories",
+  "GET /api/dxcluster", "GET /api/cw/memories", "POST /api/cw/memories",
   "GET /api/spectrum", "GET /api/ftx", "POST /api/ftx", "POST /api/ftx/tx", "GET /api/rotor", "POST /api/cmd", "POST /api/rotor", "POST /api/devices/cmd", "GET /api/v2/stations", "POST /api/v2/control/release",
   "GET /api/qmx", "GET /api/settings", "GET /api/settings/value", "POST /api/settings", "GET /api/v2/turns", "POST /api/v2/turns"
 ]));
@@ -241,14 +243,30 @@ function createRemoteClient({ dir, keys, connect = connectPinned, connectRelay =
   } catch { /* no file, or a damaged one */ }
 
   // LAN first, with a short wait when a relay is saved; the relay only when the LAN host cannot be reached at all.
-  // A wrong key on the LAN is never retried through the relay.
+  // A wrong key on the LAN is never retried through the relay. Once the relay has answered, the next requests go straight to
+  // it: waiting for the LAN every time would delay each order, and the 1 s heartbeat that keeps the control and the PTT.
+  const away = new Map();
+  const viaLan = station => connect({ host: station.host, port: station.port, spki: station.spki, ...(station.relay ? { timeoutMs: LAN_TIMEOUT_MS } : {}) });
   async function reach(station) {
-    try {
-      return await connect({ host: station.host, port: station.port, spki: station.spki, ...(station.relay ? { timeoutMs: LAN_TIMEOUT_MS } : {}) });
-    } catch (error) {
+    const route = `${station.host}:${station.port} ${station.relay}`;
+    const known = station.relay && away.get(station.agentId);
+    if (known?.route === route) {
+      if (now() - known.lookedAt >= LAN_LOOK_MS) {
+        known.lookedAt = now();
+        viaLan(station).then(socket => { socket.destroy(); if (away.get(station.agentId) === known) away.delete(station.agentId); }, () => {});
+      }
+      try { return await connectRelay({ relay: station.relay, agentId: station.agentId, spki: station.spki }); } catch (error) {
+        if (error?.code !== "CONNECT_FAILED") throw error;
+        away.delete(station.agentId);
+        return viaLan(station);
+      }
+    }
+    try { return await viaLan(station); } catch (error) {
       if (!station.relay || error?.code !== "CONNECT_FAILED") throw error;
     }
-    return connectRelay({ relay: station.relay, agentId: station.agentId, spki: station.spki });
+    const socket = await connectRelay({ relay: station.relay, agentId: station.agentId, spki: station.spki });
+    away.set(station.agentId, { route, lookedAt: now() });
+    return socket;
   }
 
   const fileOf = agentId => {
@@ -398,10 +416,18 @@ function createRemoteClient({ dir, keys, connect = connectPinned, connectRelay =
     if (challenged.status !== 200 || typeof challenge !== "string") throw clientError("SESSION_FAILED");
     const message = sessionMessage({ challenge, clientId: station.clientId, agentId: station.agentId, spki: station.spki });
     const opened = await call(station, "POST", "/api/v2/session", { body: { challenge, clientId: station.clientId, signature: await keys.sign(station.agentId, message) } });
-    const { token, expiresInMs } = opened.json ?? {};
+    const { token, expiresInMs, relay } = opened.json ?? {};
     // The agent answers the same 403 to every refused login; for a saved, active station that means this client was removed.
     if (opened.status === 403) throw clientError("CLIENT_REVOKED");
     if (opened.status !== 200 || typeof token !== "string" || !Number.isFinite(expiresInMs)) throw clientError("SESSION_FAILED");
+    // The station says which relay it uses now. An older one says nothing and the saved address stays.
+    const address = typeof relay === "string" ? parseRelay(relay) : relay === null ? null : undefined;
+    if (address !== undefined && !(typeof relay === "string" && address === null) && address !== (station.relay ?? null)) {
+      try {
+        const { relay: old, ...saved } = readStation(station.agentId);
+        saveStation({ ...saved, ...(address ? { relay: address } : {}) });
+      } catch { /* removed meanwhile, or the disk refuses: the session is still good */ }
+    }
     return { token, expiresAt: now() + expiresInMs };
   }
 

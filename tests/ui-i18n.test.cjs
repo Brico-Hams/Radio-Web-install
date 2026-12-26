@@ -72,7 +72,7 @@ test("dynamic catalog messages preserve parameter values and Spanish is lossless
     "3 contacts sélectionnés (conservés entre les pages).");
   assert.equal(I.translate("1 de 42 registros recibidos. Sin fechas UTC ni valores RF calibrados.", "de"),
     "1 von 42 Einträgen empfangen. Keine UTC-Zeitangaben oder kalibrierten RF-Werte.");
-  assert.equal(I.translate(" \nSin conexion.\n ", "es"), " \nSin conexion.\n ");
+  assert.equal(I.translate(" \nSin conexión.\n ", "es"), " \nSin conexión.\n ");
   assert.equal(I.translate("Copiar comando Bricohams: finalizado.", "en-US"), "Copy Bricohams command: completed.");
   const connection = "WebUSB. En Windows, comprueba el controlador WinUSB indicado por el CPS. Este navegador expone la API requerida; se solicitaran permisos al conectar.";
   assert.equal(I.translate(connection, "en-US"),
@@ -324,7 +324,7 @@ test("text inside translate=\"no\" is left unchanged while plain text is transla
 test("new DOM content and character changes are localized; native confirmation tokens stay literal", () => {
   const f = fixture("?lang=de");
   f.context.BricohamsUI.mount(f.document);
-  const status = new Node("p"); status.textContent = "Sin conexion.";
+  const status = new Node("p"); status.textContent = "Sin conexión.";
   f.document.body.append(status);
   f.observer.callback([{ type: "childList", addedNodes: [status] }]);
   assert.equal(status.textContent, "Nicht verbunden.");

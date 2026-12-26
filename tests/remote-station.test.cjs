@@ -372,7 +372,7 @@ test("la configuracion se guarda con permisos 0600 y sin exponer el secreto", ()
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test("el PIN de configuracion se bloquea tras cinco fallos y los argumentos headless se validan", () => {
+test("el PIN de configuración se bloquea tras cinco fallos y los argumentos headless se validan", () => {
   let now = 0;
   const authorize = station.pinAuthorizer("12345678", () => now);
   assert.equal(authorize({ headers: { "x-setup-pin": "12345678" } }), null);

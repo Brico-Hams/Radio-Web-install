@@ -28,6 +28,17 @@ function parseMessage(text) {
   return { call, grid: match[2], dbm: Number(match[3]) };
 }
 
+// Place in the frame of each coded bit: the bit-reversed count, without the places past the end.
+function interleaved() {
+  const places = [];
+  for (let i = 0; i < 256; i += 1) {
+    let j = 0;
+    for (let k = 0; k < 8; k += 1) j |= ((i >> k) & 1) << (7 - k);
+    if (j < SYMBOLS) places.push(j);
+  }
+  return places;
+}
+
 function wsprTones(text) {
   const { call, grid, dbm } = parseMessage(text);
   let n = code(call[0]) * 36 + code(call[1]);
@@ -45,12 +56,7 @@ function wsprTones(text) {
     coded.push(parity((register & 0xf2d05351) >>> 0), parity((register & 0xe4613c47) >>> 0));
   }
   const mixed = new Array(SYMBOLS).fill(0);
-  let next = 0;
-  for (let i = 0; i < 256 && next < SYMBOLS; i += 1) {
-    let j = 0;
-    for (let k = 0; k < 8; k += 1) j |= ((i >> k) & 1) << (7 - k);
-    if (j < SYMBOLS) mixed[j] = coded[next++];
-  }
+  interleaved().forEach((place, i) => { mixed[place] = coded[i]; });
   return mixed.map((bit, i) => Number(SYNC[i]) + 2 * bit);
 }
 
@@ -69,4 +75,4 @@ function encodeWspr(text, tone0Hz) {
   return wave;
 }
 
-module.exports = { DBM, SYMBOLS, SYMBOL_SAMPLES, SYMBOL_MS, TONE_SPACING_HZ, wsprTones, encodeWspr };
+module.exports = { SYNC, interleaved, DBM, SYMBOLS, SYMBOL_SAMPLES, SYMBOL_MS, TONE_SPACING_HZ, wsprTones, encodeWspr };

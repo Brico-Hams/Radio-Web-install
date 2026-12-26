@@ -546,7 +546,8 @@ class RemoteShackActivity : LocalizedActivity() {
         val labels = arrayOf(getString(R.string.remote_reload), getString(R.string.remote_forget), getString(R.string.remote_stations))
         AlertDialog.Builder(this).setItems(labels) { _, which ->
             when (which) {
-                0 -> web?.reload()
+                0 -> { val view = web; val agent = pairing
+                    if (view != null && agent is RemoteAgentV2 && agent.relay != null && !viaRelay) loadConsole(view, agent) else web?.reload() }
                 1 -> pairing?.let { confirmForget(it) }
                 else -> { pairing = null; render() }
             }
@@ -609,7 +610,14 @@ class RemoteShackActivity : LocalizedActivity() {
                 else RemoteAuthV2.mayReceiveSession(agent, view.url, cert)
             if (!trusted) { showStatus(getString(R.string.remote_cert_mismatch)); return@background }
             view.evaluateJavascript("window.radicodexSession && window.radicodexSession(${JSONObject.quote(session.token)})", null)
-            renewLater(view, agent, maxOf(session.expiresInMs - RENEW_BEFORE_MS, RETRY_MS))
+            // The relay may have been set up, changed or removed after this phone was enrolled.
+            val current = session.applied(agent)
+            if (current != agent) {
+                RemoteShackStore.put(this, current)
+                pairing = current
+                if (controlAgent?.agentId == current.agentId) controlAgent = current
+            }
+            renewLater(view, current, maxOf(session.expiresInMs - RENEW_BEFORE_MS, RETRY_MS))
         }
     }
 
@@ -762,6 +770,12 @@ class RemoteShackActivity : LocalizedActivity() {
         val view = web
         val agent = pairing
         if (view != null && agent is RemoteAgentV2 && viaRelay && bridge == null) { loadConsole(view, agent); return }
+        // Opened at home and resumed away from it: the page still points at the LAN, so it is opened again through the relay.
+        if (view != null && agent is RemoteAgentV2 && agent.relay != null && !viaRelay && pageLoaded) {
+            background({ lanReachable(agent) }) { result ->
+                if (web === view && pairing == agent && !viaRelay && !result.getOrDefault(true)) loadConsole(view, agent)
+            }
+        }
         if (view != null && pageLoaded && agent is RemoteAgentV2 && renewTask == null) deliverSession(view, agent)
     }
 

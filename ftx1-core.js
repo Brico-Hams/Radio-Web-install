@@ -32,7 +32,7 @@
     return name.trimEnd();
   }
   function normalizeMemory(input, forWrite = true) {
-    R.assert(input && typeof input === "object", "Memoria no valida.");
+    R.assert(input && typeof input === "object", "Memoria no válida.");
     const channel = checkChannel(input.channel);
     R.assert(Number.isInteger(input.frequencyHz) && input.frequencyHz >= MIN_HZ && input.frequencyHz <= MAX_HZ,
       "Frecuencia fuera de 30000 Hz - 470000000 Hz.");

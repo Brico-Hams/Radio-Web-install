@@ -54,7 +54,7 @@
   }
 
   function createModel(frequencyHz, options = {}) {
-    if (!(frequencyHz > 0)) fail("Frecuencia no valida.");
+    if (!(frequencyHz > 0)) fail("Frecuencia no válida.");
     return { f: frequencyHz, k: 2 * Math.PI * frequencyHz / C0, omega: 2 * Math.PI * frequencyHz, wires: [], ground: Boolean(options.ground) };
   }
 

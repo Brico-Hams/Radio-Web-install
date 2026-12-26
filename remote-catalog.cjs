@@ -46,6 +46,8 @@ function validateRadio(radio, where) {
   if (serial.openDelayMs !== undefined && (!Number.isInteger(serial.openDelayMs) || serial.openDelayMs < 0 || serial.openDelayMs > 10_000)) fail("serial.openDelayMs no valido");
   if (serial.setConf !== undefined && (typeof serial.setConf !== "string" || !SET_CONF.test(serial.setConf))) fail("serial.setConf no valido");
   if (radio.cat !== undefined) validateCat(radio.cat, fail);
+  // Dual receive of a radio whose Hamlib backend lacks it: exact set and read strings from the maker's CAT manual.
+  if (radio.dualCat !== undefined && (!radio.dualCat || ["on", "off", "read"].some(key => typeof radio.dualCat[key] !== "string" || !CAT_COMMAND.test(radio.dualCat[key])))) fail("dualCat no valido");
   return radio;
 }
 

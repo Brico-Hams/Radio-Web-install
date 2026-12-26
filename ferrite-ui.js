@@ -102,7 +102,7 @@
     $("fx-ctl-read").addEventListener("click", control(slot => client.readSlot(slot)));
     $("fx-ctl-set").addEventListener("click", control(slot => {
       const rxHz = parseMHz($("fx-ctl-mhz").value);
-      if (rxHz === null) throw new Error("Frecuencia no valida.");
+      if (rxHz === null) throw new Error("Frecuencia no válida.");
       return client.tuneSlot(slot, { rxHz, mode: $("fx-ctl-mode").value });
     }));
     $("fx-ctl-go").addEventListener("click", control(slot => {
@@ -127,7 +127,7 @@
         const index = Number($("fx-ch-index").value) - 1, old = channels.find(c => c.index === index);
         if (!old) throw new Error("Lee y elige un canal existente.");
         const rxHz = parseMHz($("fx-ch-rx").value);
-        if (rxHz === null) throw new Error("Frecuencia no valida.");
+        if (rxHz === null) throw new Error("Frecuencia no válida.");
         const raw = L.editChannel(H.fromHex(old.native), { name: $("fx-ch-name").value, rxHz });
         if (!root.confirm(`Canal ${index}: ${old.name} ${formatMHz(old.rxHz)} -> ${$("fx-ch-name").value} ${formatMHz(rxHz)} MHz. Escribir?`)) return;
         const res = await client.writeChannels([{ index, raw }]);

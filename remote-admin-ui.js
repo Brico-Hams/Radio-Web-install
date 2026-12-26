@@ -74,6 +74,7 @@
     SDRANGEL_HF: "Este receptor no recibe por debajo de 24 MHz y no puede seguir a la radio en esta banda. Los RTL-SDR Blog V4 y V4L sí pueden.",
     SDRANGEL_START: "SDRangel no ha podido arrancar.",
     SDRANGEL_FAILED: "No se ha podido preparar SDRangel. Mira el registro de la estación.",
+    DXCLUSTER_INVALID: "Revisa el servidor, el puerto y el indicativo del cluster DX.",
     FOXSDR_INVALID: "Elige una radio y acepta la licencia de FoxSDR.",
     FOXSDR_RADIO: "Esa radio no está en esta estación.",
     FOXSDR_UNSUPPORTED: "El agente solo instala FoxSDR en Windows.",
@@ -975,7 +976,7 @@
       $(id).closest("section").hidden = !state.v2;
     }
     $("station-stop").hidden = !(state.loggedIn && state.canStopStation);
-    if (!state.loggedIn) { clearTimeout(foxTimer); clearTimeout(angelTimer); clearInvite(); shownUsers = ""; $("users-list").replaceChildren(); return; }
+    if (!state.loggedIn) { clearTimeout(foxTimer); clearTimeout(angelTimer); clearTimeout(dxTimer); clearInvite(); shownUsers = ""; $("users-list").replaceChildren(); return; }
     $("admin-activate").hidden = state.v2;
     if (!state.v2) {
       const lan = $("act-lan");
@@ -985,6 +986,7 @@
     await loadAccess(state.v2);
     await loadRelay(state.v2);
     try { await loadSdrangel(state.v2); } catch (error) { showAlert($("sdrangel-alert"), error.message); }
+    try { await loadDxCluster(state.v2); } catch (error) { showAlert($("dxcluster-alert"), error.message); }
     try { await loadFoxsdr(state.v2); } catch (error) { showAlert($("foxsdr-alert"), error.message); }
     // Its own failure stays in its own section: the rest of the page, and what was just saved, are fine.
     try { await loadUsers(); showAlert($("users-alert"), ""); } catch (error) { shownUsers = ""; showAlert($("users-alert"), error.message); }
@@ -1049,7 +1051,24 @@
     silent: "FoxSDR está abierto, pero su web no responde. Revisa Web access en FoxSDR.",
     password: "FoxSDR está en marcha con contraseña: el agente no puede leer su estado."
   };
+  let dxTimer = null;
   let foxTimer = null;
+  async function loadDxCluster(v2 = true) {
+    clearTimeout(dxTimer);
+    const dx = await api("GET", "/api/admin/dxcluster");
+    $("dxcluster-state").textContent = !v2 ? "Activa el modo multioperador para usar el cluster DX." : !dx.available ? "Arranca la estación para usar el cluster DX."
+      : !dx.enabled ? "Cluster DX sin configurar." : dx.connected ? "Cluster DX conectado." : "Conectando con el cluster DX…";
+    $("dxcluster-form").hidden = !dx.available || !dx.owner;
+    $("dxcluster-owner").hidden = !dx.available || dx.owner;
+    $("dxcluster-disable").hidden = !dx.enabled;
+    if (dx.enabled && !$("dxcluster-form").contains(document.activeElement)) {
+      $("dxcluster-host").value = dx.host;
+      $("dxcluster-port").value = dx.port;
+      $("dxcluster-call").value = dx.callsign;
+    }
+    if (dx.enabled && !dx.connected) dxTimer = setTimeout(() => { loadDxCluster().catch(() => {}); }, 3000);
+  }
+
   async function loadFoxsdr(v2 = true) {
     clearTimeout(foxTimer);
     const fox = await api("GET", "/api/admin/foxsdr");
@@ -1332,6 +1351,17 @@
     $("sdrangel-driver").addEventListener("click", angelAct(() => api("POST", "/api/admin/sdrangel/driver", {})));
     $("sdrangel-disable").addEventListener("click", angelAct(() => api("POST", "/api/admin/sdrangel/disable", {})));
     $("sdrangel-go").addEventListener("click", () => { location.hash = "view-settings"; setTimeout(() => $("sdrangel-title").focus(), 0); });
+    const dxAct = action => () => run(async () => {
+      showAlert($("dxcluster-alert"), "");
+      try { await action(); } catch (error) { showAlert($("dxcluster-alert"), error.message); throw error; }
+      $("dxcluster-title").focus();
+      await loadDxCluster();
+    });
+    $("dxcluster-form").addEventListener("submit", event => {
+      event.preventDefault();
+      dxAct(() => api("POST", "/api/admin/dxcluster/enable", { host: $("dxcluster-host").value.trim(), port: Number($("dxcluster-port").value), callsign: $("dxcluster-call").value.trim().toUpperCase() }))();
+    });
+    $("dxcluster-disable").addEventListener("click", dxAct(() => api("POST", "/api/admin/dxcluster/disable", {})));
     const foxAct = action => () => run(async () => {
       showAlert($("foxsdr-alert"), "");
       try { await action(); } catch (error) { showAlert($("foxsdr-alert"), error.message); throw error; }

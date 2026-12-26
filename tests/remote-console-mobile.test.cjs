@@ -33,7 +33,8 @@ test("tab row scrolls inside its own container", () => {
 test("flex and grid children involved can shrink below their content", () => {
   assert.equal(decl(".ptt", "min-width"), "0");
   assert.equal(decl(".card", "min-width"), "0");
-  assert.equal(decl(".tuner", "min-width"), "0");
+  // The dial has no content to overflow; its floor is only the touch size.
+  assert.equal(decl(".tuner", "min-width"), "48px");
   assert.equal(decl(".brand", "min-width"), "0");
   // Base (mobile) rule is the first declaration; wider media queries override it later.
   assert.match(css, /main\.console\{[^}]*grid-template-columns:minmax\(0,1fr\)\}/);

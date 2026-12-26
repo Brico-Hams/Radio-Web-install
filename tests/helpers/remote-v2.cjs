@@ -164,7 +164,7 @@ async function startV2({ permission = {}, config, dir, rig: givenRig, ...options
   } catch (error) {
     await agent?.close();
     await rig.close();
-    fs.rmSync(configDir, { recursive: true, force: true });
+    fs.rmSync(configDir, { recursive: true, force: true, maxRetries: 5 });
     throw error;
   }
   const env = { agent, rig, port, configDir, logs, agentId, station, spki: agent.spki };
@@ -295,7 +295,7 @@ async function startV2({ permission = {}, config, dir, rig: givenRig, ...options
       await agent.close();
     } finally {
       await rig.close();
-      fs.rmSync(configDir, { recursive: true, force: true });
+      fs.rmSync(configDir, { recursive: true, force: true, maxRetries: 5 });
     }
   };
 

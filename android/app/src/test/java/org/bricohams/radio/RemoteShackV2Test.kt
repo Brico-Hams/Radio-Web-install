@@ -363,6 +363,12 @@ class RemoteClientV2Test {
         gate.cancel()
         assertFalse(gate.accept(renewal, agentOne))
     }
+    @Test fun theStationTellsTheRelayItUsesNow() {
+        val agent = agentOne.copy(relay = null)
+        assertEquals("relay.example.org:443", RemoteSessionV2("t", 1, true, "relay.example.org:443").applied(agent).relay)
+        assertNull(RemoteSessionV2("t", 1, true, null).applied(agent.copy(relay = "old.example.org:443")).relay)
+        assertEquals("an older station says nothing", "old.example.org:443", RemoteSessionV2("t", 1).applied(agent.copy(relay = "old.example.org:443")).relay)
+    }
     @Test fun aLanHostThatCannotBeReachedFallsBackToTheRelay() {
         val keys = FakeKeys()
         val agent = FakeAgent(code)

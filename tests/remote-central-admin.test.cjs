@@ -3,7 +3,9 @@
 // physical-disconnect mark and the radios' resources. None of it opens TX.
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
 const http = require("node:http");
+const path = require("node:path");
 const admin = require("../remote-admin.cjs");
 const { startCentral, THREE_RADIOS_TWO_STATIONS, keyingLines, waitFor } = require("./helpers/remote-2a.cjs");
 
@@ -327,4 +329,31 @@ test("the live page shows each radio's frequency, state and transmission, only t
   assert.deepEqual([reply.json.running, reply.json.relay], [true, { configured: false, connected: false }]);
   assert.equal(reply.headers["set-cookie"], undefined);
   assert.equal(/token|csrf|secret/i.test(reply.text), false);
+}));
+
+test("the panel log says which operator, station and permissions a change was about", LIMIT, withPage(THREE_RADIOS_TWO_STATIONS, async (env, page) => {
+  const stationId = Object.values(env.stationIds)[0];
+  const permission = { radios: ["s1r1"], listen: true, control: true, transmit: true, bands: [], maxPowerW: 25 };
+  assert.equal((await page.page("POST", "/api/admin/permissions", { operatorId: env.a.operatorId, stationId, permission })).status, 200);
+  const dir = path.join(env.dir, "audit");
+  const lines = () => (fs.existsSync(dir) ? fs.readdirSync(dir).filter(name => name.startsWith("admin-")).flatMap(name => fs.readFileSync(path.join(dir, name), "utf8").split("\n").slice(0, -1)).map(JSON.parse) : []);
+  await waitFor(() => lines().some(line => line.action === "POST /api/admin/permissions"), 5000);
+  const line = lines().find(item => item.action === "POST /api/admin/permissions");
+  assert.equal(line.actor, "local-pin");
+  for (const part of [`operatorId=${env.a.operatorId}`, `stationId=${stationId}`, "transmit=true", "maxPowerW=25"]) assert.ok(line.target.includes(part), part);
+  assert.doesNotMatch(JSON.stringify(lines()), new RegExp(PIN));
+}));
+
+test("only the owner changes the DX cluster, and its state never needs more than a session", LIMIT, withPage(THREE_RADIOS_TWO_STATIONS, async (env, page) => {
+  assert.equal((await page.call("GET", "/api/admin/dxcluster")).status, 401);
+  assert.deepEqual((await page.page("GET", "/api/admin/dxcluster")).json, { available: true, owner: true, enabled: false, host: "", port: null, callsign: "", connected: false, spots: 0 });
+  assert.equal((await page.page("POST", "/api/admin/dxcluster/enable", { host: "127.0.0.1", port: 4532, callsign: "T1A" })).status, 400);
+  assert.equal((await page.page("POST", "/api/admin/dxcluster/enable", { host: "dx.example.net", port: 23, callsign: "EA5XXX", extra: 1 })).status, 400);
+  assert.equal((await page.page("POST", "/api/admin/dxcluster/disable", {})).status, 200);
+  await page.page("POST", "/api/admin/local/accounts", { login: "second", password: "another horse battery" });
+  const login = await page.call("POST", "/api/admin/local/login", { body: { login: "second", password: "another horse battery" } });
+  assert.equal(login.status, 200);
+  const other = { cookie: login.headers["set-cookie"][0].split(";")[0], csrf: login.json.csrf };
+  assert.equal((await page.call("GET", "/api/admin/dxcluster", other)).json.owner, false);
+  assert.equal((await page.call("POST", "/api/admin/dxcluster/enable", { ...other, body: { host: "dx.example.net", port: 23, callsign: "EA5XXX" } })).json.code, "LOCAL_PIN_REQUIRED");
 }));

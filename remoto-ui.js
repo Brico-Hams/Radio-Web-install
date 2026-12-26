@@ -121,9 +121,9 @@
       }
     };
     main.append(el("section", { class: "rm-card" },
-      el("h2", { text: "PIN de configuracion" }),
-      el("p", { text: "Escribe el PIN de configuracion que aparece en la consola de la estacion." }),
-      field("rm-pin", "PIN de configuracion", input),
+      el("h2", { text: "PIN de configuración" }),
+      el("p", { text: "Escribe el PIN de configuración que aparece en la consola de la estacion." }),
+      field("rm-pin", "PIN de configuración", input),
       el("div", { class: "rm-row" }, el("button", { class: "rm-btn rm-btn-primary", type: "button", text: "Entrar", on: { click: submit } })),
       msg));
     input.addEventListener("keydown", event => { if (event.key === "Enter") submit(); });
@@ -321,7 +321,7 @@
     if (!status) return;
     const relay = status.agent?.relay;
     $.status.append(el("dl", { class: "rm-status" },
-      statusRow("Estacion", onOff(status.running, "Activo", "Parado")),
+      statusRow("Estación", onOff(status.running, "Activo", "Parado")),
       statusRow("rigctld", onOff(status.rigctld?.running, "Activo", "Parado")),
       statusRow("Agente remoto", onOff(status.agent?.running, "Activo", "Parado")),
       statusRow("Radio", onOff(status.agent?.rigConnected, "Conectado", "Desconectado")),

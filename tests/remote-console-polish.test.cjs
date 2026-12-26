@@ -170,9 +170,9 @@ test("every new visible text has a complete es/en/fr/de entry", () => {
   const entries = require("../ui-translations.js");
   const sources = [
     "Menú", "Activar audio", "Frecuencia y estado de la radio",
-    "Motivo: el CW remoto esta desactivado en el agente.", "Motivo: ya se esta enviando CW. Usa Parar CW.",
-    "Motivo: el panel esta bloqueado.", "Motivo: la radio esta transmitiendo o sintonizando.",
-    "Motivo: sin conexion con la radio o con el control de otro operador."
+    "Motivo: el CW remoto está desactivado en el agente.", "Motivo: ya se esta enviando CW. Usa Parar CW.",
+    "Motivo: el panel está bloqueado.", "Motivo: la radio está transmitiendo o sintonizando.",
+    "Motivo: sin conexión con la radio o con el control de otro operador."
   ];
   for (const source of sources) {
     const matches = entries.filter(entry => entry[0] === source);
@@ -190,7 +190,7 @@ test("with transmit off at the station, talk, tune and CW are disabled and say w
   assert.match(ui, /\$\("btn-tune"\)\.disabled = !\(tuning && caps\.tune\) \|\| view\.tuneBusy \|\| txOff;/);
   assert.match(ui, /const cwReady = free && !txOff && /);
   const translations = read("ui-translations.js");
-  for (const text of ["Solo recepción: TX desactivada", "Motivo: la TX esta desactivada en la estacion."]) {
+  for (const text of ["Solo recepción: TX desactivada", "Motivo: la TX está desactivada en la estación."]) {
     assert.ok(ui.includes(`"${text}"`), text);
     const line = translations.split(/\r?\n/).find(entry => entry.startsWith(`${text}|`));
     assert.equal(line?.split("|").filter(Boolean).length, 4, `${text}: es, en, fr and de`);

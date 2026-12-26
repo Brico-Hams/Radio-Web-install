@@ -37,7 +37,7 @@
     if (!ACTIONS.includes(binding.action)) throw new Error("Accion desconocida.");
     if (!["cc", "noteon"].includes(binding.type)) throw new Error("Tipo de mensaje no valido.");
     if (!Number.isInteger(binding.data1) || binding.data1 < 0 || binding.data1 > 127) throw new Error("Control no valido.");
-    if (binding.channel !== undefined && !(Number.isInteger(binding.channel) && binding.channel >= 0 && binding.channel <= 15)) throw new Error("Canal no valido.");
+    if (binding.channel !== undefined && !(Number.isInteger(binding.channel) && binding.channel >= 0 && binding.channel <= 15)) throw new Error("Canal no válido.");
     if (binding.action === "tune-step" && !RELATIVE.includes(binding.relative)) throw new Error("tune-step necesita relative twos o signbit.");
     if (binding.action === "cw-memory" && !(Number.isInteger(binding.memory) && binding.memory >= 1 && binding.memory <= 8)) throw new Error("Memoria CW 1-8.");
     return binding;

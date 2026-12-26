@@ -23,7 +23,7 @@ async function dispatch(rig, profile, line) {
     return [
       "Model name: " + profile.model, "Can get Frequency: Y", "Can set Frequency: Y",
       "Can get Mode: " + (g106 ? "Y" : "N"), "Can set Mode: " + (g106 ? "Y" : "N"),
-      "Can get PTT: Y", "Can set PTT: N", "RPRT 0", ""
+      "Can get PTT: Y", "Can set PTT: N", ...(g106 ? ["Mode list: " + [...modeNames].join(" ")] : []), "RPRT 0", ""
     ].join("\n");
   }
   if (["f", "m", "t"].includes(command) && !args.length) return handleRigctldLine(rig, command);

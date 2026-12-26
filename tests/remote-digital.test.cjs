@@ -204,5 +204,5 @@ test("registration: the module, tables and tests are listed where the repo lists
   assert.match(read("scripts/export-project.cjs"), /digital-code-tables/);
   assert.match(read(".github/workflows/remote-station.yml"), /digital-code-tables\.json/);
   assert.match(read(".github/workflows/remote-station.yml"), /remote-digital\.test\.cjs/);
-  assert.match(read("ui-translations.js"), /RTTY y PSK31 \(solo recepcion\)\|RTTY and PSK31 \(receive only\)\|/);
+  assert.match(read("ui-translations.js"), /RTTY y PSK31 \(solo recepción\)\|RTTY and PSK31 \(receive only\)\|/);
 });

@@ -44,7 +44,7 @@ function consoleHarness(reply) {
   const view = { events: { closed: false, close() { this.closed = true; } }, revoked: false };
   const stubs = {
     fetch: async () => reply, radioRoute: route => route, token: "t", clientId: "c", view,
-    notify: text => notices.push(text), linkLost: () => notices.push("link-lost")
+    notify: text => notices.push(text), stopSecond: () => {}, linkLost: () => notices.push("link-lost")
   };
   const names = Object.keys(stubs);
   const parts = new Function(...names, `${body}\nreturn { api, markRevoked, REVOKED_TEXT };`)(...names.map(name => stubs[name]));

@@ -174,7 +174,7 @@ test("end to end: agent reaches the relay, console API works through /s/<id>/, a
 
     const anonymous = await get(port, "/s/ea5kao/api/state");
     assert.equal(anonymous.status, 401);
-    assert.equal(anonymous.json.error, "Token no valido.");
+    assert.equal(anonymous.json.error, "Token no válido.");
     assert.equal(anonymous.headers["www-authenticate"], "Bearer");
 
     const html = await get(port, "/s/ea5kao/");

@@ -375,6 +375,27 @@
         </details>
       </section>
 
+      <section id="dxcluster" aria-labelledby="dxcluster-title">
+        <h2 id="dxcluster-title" tabindex="-1">Cluster DX</h2>
+        <p>Avisos de estaciones DX en directo. Los operadores los ven en la pestaña DX y en el mapa de digitales, y sintonizan con un toque.</p>
+        <p id="dxcluster-state" role="status"></p>
+        <p id="dxcluster-alert" role="alert" hidden></p>
+        <p id="dxcluster-owner" hidden>Para cambiarlo, sal y entra con el PIN.</p>
+        <form id="dxcluster-form" hidden>
+          <label for="dxcluster-host">Servidor</label>
+          <input id="dxcluster-host" type="text" maxlength="253" autocomplete="off" spellcheck="false" placeholder="dxc.ve7cc.net" required>
+          <label for="dxcluster-port">Puerto</label>
+          <input id="dxcluster-port" type="number" min="1" max="65535" step="1" placeholder="23" required>
+          <label for="dxcluster-call">Tu indicativo</label>
+          <input id="dxcluster-call" type="text" maxlength="16" autocomplete="off" spellcheck="false" required>
+          <p>El indicativo se envía al servidor sin cifrar, como hace cualquier programa de cluster. Usa el tuyo.</p>
+          <div class="admin-radio-actions">
+            <button type="submit">Guardar y conectar</button>
+            <button id="dxcluster-disable" type="button" hidden>Desactivar cluster DX</button>
+          </div>
+        </form>
+      </section>
+
       <section id="foxsdr" aria-labelledby="foxsdr-title">
         <h2 id="foxsdr-title" tabindex="-1">FoxSDR</h2>
         <p>Receptor SDR para ver el espectro y escuchar. El agente lo instala, lo configura, lo arranca con la estación y lo cierra con ella.</p>
@@ -419,6 +440,7 @@
       <section aria-labelledby="backup-title">
         <h2 id="backup-title">Copia de seguridad</h2>
         <p>La copia va cifrada. No incluye el PIN ni las claves privadas.</p>
+        <p>Tampoco incluye el libro de contactos de los operadores: cada uno lo exporta en ADIF desde su consola.</p>
         <p>Tampoco incluye los administradores, sus cuentas vinculadas ni los proveedores. Si restauras la estación en otro PC, configúralos de nuevo.</p>
         <label for="backup-password">Contraseña de la copia</label>
         <input id="backup-password" type="password" autocomplete="new-password" minlength="12">

@@ -50,7 +50,7 @@
     <string name="remote_enrol_proof_failed">Der Agent konnte nicht beweisen, dass er die Einladung kennt. Die Anmeldung wurde abgebrochen und der Schlüssel gelöscht.</string>
     <string name="remote_enrol_refused">Der Agent hat die Einladung abgelehnt.</string>
     <string name="remote_already_saved">Diese Station ist bereits gespeichert.</string>
-    <string name="remote_connect_failed">Der Agent ist nicht erreichbar. Prüfe Netz und Adresse.</string>
+    <string name="remote_connect_failed">Der Agent ist nicht erreichbar. Prüfe Netz und Adresse. Außerhalb des Stationsnetzes ist ein Relay nötig: Der Inhaber richtet es im Panel ein, danach öffnest du die Station einmal in ihrem Netz.</string>
     <string name="remote_session_failed">Keine Sitzung mit dem Agenten möglich. Neuer Versuch in einigen Sekunden.</string>
     <string name="remote_switch_refused">Die vorherige Station hat die Freigabe des Funkgeräts nicht bestätigt. Versuche es in einigen Sekunden erneut.</string>
     <string name="remote_enrol_pending_exists">Für diese Station läuft bereits eine Anmeldung. Brich sie in der Liste ab, bevor du eine andere Einladung verwendest.</string>

@@ -159,7 +159,7 @@
         dynamic.replaceChildren();
         if (!data) { frame.setAttribute("aria-label", MAP_EMPTY); return; }
         dynamic.append(svg("path", { class: "tl-route", d: routePath(arcPoints(data.a, data.b)) }),
-          ...marker("tl-pt-a", data.a, "Estacion"), ...marker("tl-pt-b", data.b, "Otra estacion"));
+          ...marker("tl-pt-a", data.a, "Estación"), ...marker("tl-pt-b", data.b, "Otra estacion"));
         frame.setAttribute("aria-label", `Mapa del camino entre ${data.mine} y ${data.other}: ${fmt(data.result.distanceKm, 0)} km, rumbo ${bearingText(data.result.bearing)}`);
       }
     };

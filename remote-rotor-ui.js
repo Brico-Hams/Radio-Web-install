@@ -17,13 +17,13 @@
   // Strict parser for the planner export: {format, version: 1, name, samples: [{t (ms UTC), az, el}]} with increasing t.
   function parsePassTrack(text) {
     let data;
-    try { data = JSON.parse(text); } catch { throw new Error("Archivo de pase no valido."); }
-    if (!data || data.format !== TRACK_FORMAT || data.version !== 1 || !Array.isArray(data.samples)) throw new Error("Archivo de pase no valido.");
+    try { data = JSON.parse(text); } catch { throw new Error("Archivo de pase no válido."); }
+    if (!data || data.format !== TRACK_FORMAT || data.version !== 1 || !Array.isArray(data.samples)) throw new Error("Archivo de pase no válido.");
     const samples = data.samples;
-    if (samples.length < 2 || samples.length > MAX_SAMPLES) throw new Error("Archivo de pase no valido.");
+    if (samples.length < 2 || samples.length > MAX_SAMPLES) throw new Error("Archivo de pase no válido.");
     let previous = -Infinity;
     for (const sample of samples) {
-      if (!sample || !finite(sample.t) || !finite(sample.az) || !finite(sample.el) || sample.t <= previous || sample.el < -90 || sample.el > 90) throw new Error("Archivo de pase no valido.");
+      if (!sample || !finite(sample.t) || !finite(sample.az) || !finite(sample.el) || sample.t <= previous || sample.el < -90 || sample.el > 90) throw new Error("Archivo de pase no válido.");
       previous = sample.t;
     }
     if (samples[samples.length - 1].t - samples[0].t > MAX_TRACK_MS) throw new Error("El pase dura mas de 30 minutos.");
@@ -64,17 +64,17 @@
 
   const ERRORS = Object.freeze({
     rotor_busy: "Otro operador tiene el control del rotor.",
-    rotor_motion_disabled: "El movimiento del rotor esta desactivado en la estacion.",
+    rotor_motion_disabled: "El movimiento del rotor está desactivado en la estación.",
     rotor_lease_expired: "Se perdio el control del rotor.",
     rotor_stop_unconfirmed: "La parada del rotor no esta confirmada: pulsa Parar.",
     rotor_transport_failed: "No se puede hablar con rotctld.",
-    rotor_invalid_response: "Respuesta no valida de rotctld.",
-    rotor_invalid_position: "Posicion del rotor no valida.",
+    rotor_invalid_response: "Respuesta no válida de rotctld.",
+    rotor_invalid_position: "Posición del rotor no válida.",
     rotor_backend_error: "rotctld ha rechazado la orden.",
-    rotor_invalid_operation: "Orden de rotor no valida.",
-    rotor_park_not_configured: "No hay posicion de aparcado configurada.",
+    rotor_invalid_operation: "Orden de rotor no válida.",
+    rotor_park_not_configured: "No hay posición de aparcado configurada.",
     rotor_request_cancelled_or_repeated: "Orden repetida o cancelada.",
-    rotor_closed: "El rotor esta cerrado."
+    rotor_closed: "El rotor está cerrado."
   });
   const errorText = error => ERRORS[error?.message] || "Error del rotor.";
 
@@ -82,6 +82,50 @@
     const bytes = root.crypto.getRandomValues(new Uint8Array(16));
     return [...bytes].map(byte => byte.toString(16).padStart(2, "0")).join("");
   };
+
+  // World map behind the antenna heading, centred on the station. A tap only fills in the target; "Mover" turns the rotor.
+  const MAP_R = 180;
+  function mountMap({ doc, limits, onTarget }) {
+    const $ = id => doc.getElementById(id);
+    const svg = $("rotor-map"), geo = root.RemoteMap;
+    if (!svg?.getScreenCTM || !geo) return null;
+    const home = $("rotor-home"), shared = $("map-home");
+    const state = { view: null, text: "", now: null };
+    const line = (id, azimuth) => { $(id).style.display = azimuth === null ? "none" : ""; if (azimuth !== null) $(id).setAttribute("transform", `rotate(${azimuth})`); };
+    const target = () => { const text = $("rotor-az").value.trim(); return text === "" || !Number.isFinite(Number(text)) ? null : Number(text); };
+    const draw = () => {
+      const place = geo.gridPlace(home.value.trim());
+      state.view = place ? geo.around(place) : null;
+      $("rotor-land").setAttribute("d", state.view && state.text ? state.view.land(state.text, MAP_R).join("") : "");
+      $("rotor-map-note").textContent = place ? "Toca el lugar del mundo al que quieres apuntar y pulsa Mover." : "Escribe el locator de la estación para ver el mapa centrado en ella.";
+      if (!place) $("rotor-target").textContent = "";
+    };
+    fetch("world-land-110m.txt").then(reply => (reply.ok ? reply.text() : Promise.reject(new Error("land")))).then(text => { state.text = text; draw(); })
+      .catch(() => { $("rotor-map-note").textContent = "No se pudo cargar el contorno de los continentes."; });
+    svg.addEventListener("click", event => {
+      const { x, y } = new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse());
+      const range = limits();
+      if (!range || Math.hypot(x, y) > MAP_R || Math.hypot(x, y) < 3) return;
+      const { azimuth, km } = geo.around({ lat: 0, lon: 0 }).back(x / MAP_R, y / MAP_R);
+      const fitted = fitAzimuth(Math.round(azimuth), range, state.now ?? 0);
+      if (fitted === null) { $("rotor-target").textContent = "Azimut fuera de los límites del rotor."; return; }
+      onTarget(fitted);
+      $("rotor-target").textContent = state.view ? `${Math.round(azimuth)}\u00b0 \u00b7 ${Math.round(km / 10) * 10} km` : `${Math.round(azimuth)}\u00b0`;
+      line("rotor-aim", fitted);
+    });
+    $("rotor-az").addEventListener("input", () => { $("rotor-target").textContent = ""; line("rotor-aim", target()); });
+    // One locator for this map and the one of the digital modes.
+    try { home.value = localStorage.getItem(geo.HOME_KEY) || ""; } catch { /* storage may be denied */ }
+    home.addEventListener("change", () => {
+      home.value = home.value.trim().toUpperCase();
+      if (shared) { shared.value = home.value; shared.dispatchEvent(new Event("change")); }
+      draw();
+    });
+    shared?.addEventListener("change", () => { if (home.value !== shared.value) { home.value = shared.value; draw(); } });
+    line("rotor-aim", null);
+    draw();
+    return { show(azimuth) { state.now = azimuth; line("rotor-beam", azimuth); } };
+  }
 
   // `api(path, options)` resolves with the parsed JSON or rejects with Error(code) (+ status).
   // `token` is the session text, or a function that returns the current one (Android renews v2 sessions in place).
@@ -92,6 +136,12 @@
     if (!panel) return null;
     const state = { info: null, lease: "", track: null, pass: null, timer: null, busy: false, last: null };
     const setText = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
+
+    const map = mountMap({ doc, limits: () => state.info?.limits, onTarget: azimuth => {
+      $("rotor-az").value = String(azimuth);
+      const { elevation_min: low, elevation_max: high } = state.info.limits;
+      if ($("rotor-el").value.trim() === "") $("rotor-el").value = String(Math.min(high, Math.max(low, 0)));
+    } });
 
     const render = () => {
       const info = state.info;
@@ -105,6 +155,7 @@
       setText("rotor-mode", info.motion_enabled ? (holds ? "Tienes el control del rotor" : "Movimiento activado") : "Solo lectura");
       setText("rotor-limits", `${info.limits.azimuth_min}\u00b0 - ${info.limits.azimuth_max}\u00b0 / ${info.limits.elevation_min}\u00b0 - ${info.limits.elevation_max}\u00b0`);
       setText("rotor-offset", `${info.calibration_offset.azimuth_deg}\u00b0 / ${info.calibration_offset.elevation_deg}\u00b0`);
+      map?.show(info.position?.azimuth_deg ?? null);
       $("rotor-go").disabled = !move || state.track !== null;
       $("rotor-park").disabled = !move || !info.park || state.track !== null;
       $("rotor-track").disabled = !move || !state.pass;
@@ -167,12 +218,15 @@
             setText("rotor-track-info", `${state.track.name || "Pase"}: ${target.azimuth.toFixed(1)}\u00b0 / ${target.elevation.toFixed(1)}\u00b0`);
           } else {
             await send({ operation: "renew", lease_id: state.lease });
-            if (target.phase === "below") setText("rotor-track-info", "Satelite bajo el horizonte: el rotor espera.");
-            if (target.phase === "limits") setText("rotor-track-info", "Azimut fuera de los limites del rotor: el rotor espera.");
+            if (target.phase === "below") setText("rotor-track-info", "Satélite bajo el horizonte: el rotor espera.");
+            if (target.phase === "limits") setText("rotor-track-info", "Azimut fuera de los límites del rotor: el rotor espera.");
           }
         } else {
           await send({ operation: "renew", lease_id: state.lease });
         }
+        // Only to draw the antenna while it turns: a failed reading does not stop it, a failed renewal above does.
+        const reading = await api("api/rotor?command=position").catch(() => null);
+        if (reading?.position) state.info.position = reading.position;
         notify("");
       } catch (error) {
         fail(error);
@@ -225,7 +279,7 @@
       state.pass = null;
       try {
         if (file) {
-          if (file.size > 512 * 1024) throw new Error("Archivo de pase no valido.");
+          if (file.size > 512 * 1024) throw new Error("Archivo de pase no válido.");
           state.pass = parsePassTrack(await file.text());
           setText("rotor-track-info", `${state.pass.name || "Pase"}: ${new Date(state.pass.samples[0].t).toLocaleTimeString()} - ${new Date(state.pass.samples[state.pass.samples.length - 1].t).toLocaleTimeString()}`);
         }

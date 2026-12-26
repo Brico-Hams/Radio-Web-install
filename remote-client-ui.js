@@ -9,7 +9,7 @@
   const ERRORS = {
     LINK_INVALID: "El enlace no es válido. Pide uno nuevo al administrador.",
     PIN_MISMATCH: "La clave de la estación no coincide con la guardada. No se ha enviado nada.",
-    CONNECT_FAILED: "No se puede conectar con la estación.",
+    CONNECT_FAILED: "No se puede conectar con la estación. Si estás fuera de su red local, la estación necesita un relé: el titular lo configura en el panel y después hay que abrirla una vez desde su red.",
     CERT_INVALID: "El certificado de la estación está caducado o todavía no es válido.",
     AGENT_REFUSED: "La estación ha rechazado la invitación. Puede haber caducado.",
     SERVER_PROOF_INVALID: "La estación no ha demostrado conocer la invitación. El alta se ha cancelado.",

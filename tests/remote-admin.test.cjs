@@ -34,7 +34,7 @@ function onCleanup(t, fn) {
 
 function temp(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "radicodex-admin-"));
-  onCleanup(t, () => fs.rmSync(dir, { recursive: true, force: true }));
+  onCleanup(t, () => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
   return dir;
 }
 
@@ -48,7 +48,7 @@ async function startAdmin(t, { configDir, controller = { status: () => ({ runnin
   await server.start();
   onCleanup(t, async () => {
     await server.close();
-    if (owned) fs.rmSync(configDir, { recursive: true, force: true });
+    if (owned) fs.rmSync(configDir, { recursive: true, force: true, maxRetries: 5 });
   });
   const call = (method, route, { body, host = `127.0.0.1:${port}`, origin = `http://127.0.0.1:${port}`, cookie, csrf } = {}) => new Promise((resolve, reject) => {
     const headers = { Host: host };

@@ -169,7 +169,7 @@ test("all targets are at least 48px with 16px labels and at least 8px between th
   assert.ok(px(decl("input[type=range]", "min-height")) >= 48);
   assert.ok(px(decl(".ui-language select", "min-height")) >= 48);
   assert.ok(px(decl(".freq .digit", "min-height")) >= 48);
-  assert.ok(px(decl(".tuner", "height")) >= 48);
+  assert.ok(px(decl(".tuner", "min-width")) >= 48);
   assert.ok(px(decl("input[type=checkbox]", "width")) >= 24 && px(decl("label.check", "min-height")) >= 48);
   for (const selector of [".grid", ".toggles", ".cw-actions", ".tabs", ".rotor-row", ".dock", ".tune-row", ".scope-controls", ".settings-tools"]) {
     const gap = decl(selector, "gap");

@@ -43,7 +43,7 @@ function parseAdif(input) {
   while (offset < text.length) {
     const open = text.indexOf("<", offset);
     if (open < 0) {
-      if (!(text.slice(offset).trim() === "" || (!headerEnded && !contacts.length && empty()))) fail("Texto sobrante tras el ultimo registro.");
+      if (!(text.slice(offset).trim() === "" || (!headerEnded && !contacts.length && empty()))) fail("Texto sobrante tras el último registro.");
       break;
     }
     if (!(text.slice(offset, open).trim() === "" || (!headerEnded && !contacts.length && empty()))) fail("Texto suelto entre campos.");
@@ -58,7 +58,7 @@ function parseAdif(input) {
       continue;
     }
     if (tag === "EOR") {
-      if (empty()) fail("Registro vacio.");
+      if (empty()) fail("Registro vacío.");
       if (contacts.length >= MAX_RECORDS) fail("Demasiados registros.");
       contacts.push(toContact(fields, contacts.length + 1));
       const derived = (fields.BAND || "").trim().toLowerCase() === (band(fields.FREQ) || "").toLowerCase();
@@ -82,7 +82,7 @@ function parseAdif(input) {
     offset += length;
     recordEnded = false;
   }
-  if (!empty()) fail("Falta <EOR> en el ultimo registro.");
+  if (!empty()) fail("Falta <EOR> en el último registro.");
   if (!contacts.length) fail("El ADIF no contiene contactos.");
   return { contacts, ignoredFields: [...ignored].sort() };
 }
@@ -95,11 +95,11 @@ function toContact(fields, number) {
   };
   const date = need("QSO_DATE");
   const time = need("TIME_ON");
-  if (!/^[0-9]{8}$/.test(date) || !/^[0-9]{4}([0-9]{2})?$/.test(time)) fail(`Registro ${number}: fecha u hora no validas.`);
+  if (!/^[0-9]{8}$/.test(date) || !/^[0-9]{4}([0-9]{2})?$/.test(time)) fail(`Registro ${number}: fecha u hora no válidas.`);
   const padded = time.padEnd(6, "0");
   const utc = new Date(Date.UTC(+date.slice(0, 4), +date.slice(4, 6) - 1, +date.slice(6, 8), +padded.slice(0, 2), +padded.slice(2, 4), +padded.slice(4, 6)));
   const iso = utc.toISOString();
-  if (iso.slice(0, 10).replace(/-/g, "") !== date || +padded.slice(0, 2) > 23 || +padded.slice(2, 4) > 59 || +padded.slice(4, 6) > 59) fail(`Registro ${number}: fecha u hora no validas.`);
+  if (iso.slice(0, 10).replace(/-/g, "") !== date || +padded.slice(0, 2) > 23 || +padded.slice(2, 4) > 59 || +padded.slice(4, 6) > 59) fail(`Registro ${number}: fecha u hora no válidas.`);
   const contact = {
     call: need("CALL").toUpperCase(), utc: iso, frequencyMHz: need("FREQ"), mode: need("MODE").toUpperCase(),
     sent: need("RST_SENT"), received: need("RST_RCVD"), notes: fields.COMMENT || ""
@@ -119,7 +119,7 @@ function exportAdif(contacts, { stationCall = "", myGrid = "" } = {}) {
   let out = "RadiCodex by BricoHams\n<ADIF_VER:5>3.1.4<PROGRAMID:9>RadiCodex<EOH>\n";
   for (const contact of contacts) {
     const when = new Date(contact.utc);
-    if (Number.isNaN(when.getTime())) fail("Fecha UTC no valida.");
+    if (Number.isNaN(when.getTime())) fail("Fecha UTC no válida.");
     const iso = when.toISOString();
     out += field("CALL", contact.call) + field("QSO_DATE", iso.slice(0, 10).replace(/-/g, "")) + field("TIME_ON", iso.slice(11, 19).replace(/:/g, ""));
     const b = band(contact.frequencyMHz);

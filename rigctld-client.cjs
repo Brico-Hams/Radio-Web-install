@@ -13,10 +13,13 @@ class RigctldError extends Error {
 }
 
 // Number of reply lines for each "get" command when the rig answers successfully (errors are a single RPRT line).
-const GET_LINES = Object.freeze({ f: 1, m: 2, t: 1, l: 1, u: 1, v: 1, s: 2 });
+const GET_LINES = Object.freeze({ f: 1, m: 2, t: 1, l: 1, u: 1, v: 1, s: 2, i: 1, "\\get_vfo_info": 5 });
 // Levels/functions the console may touch; anything else is never sent to rigctld.
-const LEVEL_NAMES = Object.freeze(["AF", "RF", "RFPOWER", "PREAMP", "ATT", "AGC"]);
-const FUNC_NAMES = Object.freeze(["NB", "NR", "TUNER", "DUAL_WATCH"]);
+const LEVEL_NAMES = Object.freeze(["AF", "RF", "RFPOWER", "PREAMP", "ATT", "AGC", "SQL", "IF", "PBT_IN", "PBT_OUT", "NOTCHF", "NOTCHF_RAW"]);
+// Levels in hertz: their limits differ from one radio to another.
+const HERTZ_LEVELS = Object.freeze(["IF", "NOTCHF"]);
+const FUNC_NAMES = Object.freeze(["NB", "NR", "ANF", "MN", "APF", "TUNER", "DUAL_WATCH", "SATMODE"]);
+const VFO_OPS = Object.freeze(["CPY", "XCHG"]);
 const VFO_NAMES = Object.freeze(["VFOA", "VFOB", "Main", "Sub", "MEM"]);
 // Read-only transmit meters, polled while the PTT is on.
 const METER_NAMES = Object.freeze(["RFPOWER_METER_WATTS", "SWR", "ALC"]);
@@ -33,13 +36,14 @@ const BLOCK_IDLE_MS = 250;
 // Lines that cannot key the radio: reads, receive settings and stops. Every other line needs the v2 transmit gate,
 // including RF power, the tuner, raw strings and anything added later.
 const RECEIVE_LINE = new RegExp(`^(?:${[
-  "[fmtvs]", "\\\\dump_caps", "[lu] [A-Z_]+", "F \\d+", "M [A-Z]+ \\d+", "V [A-Za-z]+", "S [01] [A-Za-z]+", "T 0",
-  "L (?:AF|RF|PREAMP|ATT|AGC) \\d+(?:\\.\\d+)?", "U (?:NB|NR|DUAL_WATCH) [01]", "U TUNER 0", "W KY00; 0"
+  "[fmtvsi]", "\\\\dump_caps", "[lu] [A-Z_]+", "F \\d+", "M [A-Z][A-Z0-9-]* \\d+", "V [A-Za-z]+", "S [01] [A-Za-z]+", "I \\d+", "G (?:CPY|XCHG)", "T 0", "\\\\get_vfo_info VFO[AB]",
+  "L (?:AF|RF|PREAMP|ATT|AGC|SQL|PBT_IN|PBT_OUT|NOTCHF|NOTCHF_RAW) \\d+(?:\\.\\d+)?", "L IF -?\\d+", "U (?:NB|NR|ANF|MN|APF|DUAL_WATCH|SATMODE) [01]", "U TUNER 0", "W KY00; 0"
 ].join("|")})$`);
 
-function isReceiveLine(line, cat = null) {
+function isReceiveLine(line, cat = null, dual = null) {
   if (RECEIVE_LINE.test(line)) return true;
   const raw = /^W ([A-Z0-9]+); ([;0])$/.exec(line);
+  if (raw && dual && (raw[2] === ";" ? [dual.read] : [dual.on, dual.off]).includes(raw[1])) return true;
   if (!raw || !cat) return false;
   const allowed = raw[2] === ";"
     ? [cat.txState, cat.power, cat.status, cat.firmware, cat.tuner?.read, ...Object.values(cat.meters || {}), ...Object.values(cat.sub || {}), ...Object.values(cat.side || {})]
@@ -75,6 +79,12 @@ function splitTokens(text) {
   return text.trim().split(/\s+(?![^(]*\))/).filter(Boolean);
 }
 
+// Modes a radio can offer, with the names of Hamlib 4.7 and in the order of the console. The FTX-1 backend declares modes
+// that radio does not have (P25, D-STAR, NXDN) and leaves its C4FM out, so only the real ones are taken.
+const RADIO_MODES = Object.freeze(["LSB", "USB", "CW", "CWR", "AM", "AMN", "SAM", "SAL", "SAH", "FM", "FMN", "WFM", "RTTY", "RTTYR", "PKTLSB", "PKTUSB",
+  "LSBD1", "USBD1", "LSBD2", "USBD2", "LSBD3", "USBD3", "PKTFM", "FM-D", "PKTFMN", "AM-D", "PSK", "PSKR", "D-STAR", "C4FM", "P25", "DPMR", "NXDN-VN", "NXDN-N", "DCR"]);
+const FTX1_MODES = Object.freeze(["LSB", "USB", "CW", "CWR", "AM", "AMN", "FM", "FMN", "RTTY", "RTTYR", "PKTLSB", "PKTUSB", "FM-D", "PSK"]);
+
 // Parses the output of `\dump_caps` into the capabilities the console cares about.
 function parseCaps(lines) {
   const caps = { model: "", level: {}, func: {}, tune: false };
@@ -91,7 +101,17 @@ function parseCaps(lines) {
     const rest = field[2];
     if (key === "model name") caps.model = rest.replace(/[^\x20-\x7e]/g, "").slice(0, 40);
     else if (key === "mfg name") maker = rest.replace(/[^\x20-\x7e]/g, "").slice(0, 24);
-    else if (key === "vfo ops" || key === "vfo op") caps.tune = splitTokens(rest).includes("TUNE");
+    else if (key === "mode list") { const names = splitTokens(rest); caps.modes = RADIO_MODES.filter(name => names.includes(name)); }
+    else if (key === "vfo ops" || key === "vfo op") {
+      caps.tune = splitTokens(rest).includes("TUNE");
+      caps.vfoOps = splitTokens(rest).filter(name => VFO_OPS.includes(name));
+    }
+    else if (key === "can set vfo") (caps.vfo ||= {}).set = /^[YE]/.test(rest);
+    else if (key === "vfo list") (caps.vfo ||= {}).sides = /\bMain\b/.test(rest) && !/\bVFOA\b/.test(rest);
+    else if (key === "can set split vfo") (caps.split ||= {}).set = /^[YE]/.test(rest);
+    else if (key === "can set split freq") (caps.split ||= {}).setFreq = /^[YE]/.test(rest);
+    // Without a targetable frequency Hamlib reads it by moving the radio to the other VFO: never done here.
+    else if (key === "targetable features") caps.split = { ...caps.split, freq: splitTokens(rest).includes("FREQ"), both: ["FREQ", "MODE"].every(name => splitTokens(rest).includes(name)) };
     else if (key === "get level" || key === "set level") {
       const mode = key.startsWith("get") ? "get" : "set";
       for (const token of splitTokens(rest)) {
@@ -99,6 +119,8 @@ function parseCaps(lines) {
         const item = parsed && entry(caps.level, [...LEVEL_NAMES, ...METER_NAMES], parsed[1]);
         if (!item) continue;
         item[mode] = true;
+        const limits = HERTZ_LEVELS.includes(parsed[1]) && /^(-?\d+)\.\.(-?\d+)\/(\d+)$/.exec(parsed[2] || "");
+        if (limits) item.range = limits.slice(1).map(Number);
         if (parsed[2] && !parsed[2].includes("..")) {
           const values = parsed[2].split(/[,\s]+/).map(part => Number.parseInt(part, 10)).filter(value => Number.isInteger(value) && value > 0);
           if (values.length) item.values = [...new Set([...(item.values || []), ...values])];
@@ -112,6 +134,7 @@ function parseCaps(lines) {
       }
     }
   }
+  if (caps.modes && /^FTX-1\b/.test(caps.model)) caps.modes = caps.modes.filter(name => FTX1_MODES.includes(name));
   caps.model = [maker, caps.model].filter(Boolean).join(" ");
   return caps;
 }
@@ -469,6 +492,11 @@ class RigctldClient extends EventEmitter {
     return this.send(`V ${vfo}`);
   }
 
+  vfoOp(op) {
+    if (!VFO_OPS.includes(op)) throw new RigctldError(`vfo op "${op}" not allowed`, "invalid");
+    return this.send(`G ${op}`);
+  }
+
   async getSplit() {
     const [split, txVfo] = await this.send("s");
     return { split: Number(split) > 0, txVfo: txVfo.trim() };
@@ -476,6 +504,25 @@ class RigctldClient extends EventEmitter {
 
   setSplit(on, txVfo = "VFOB") {
     if (!VFO_NAMES.includes(txVfo)) throw new RigctldError(`vfo "${txVfo}" not allowed`, "invalid"); return this.send(`S ${on ? 1 : 0} ${txVfo}`); }
+
+  // Transmit frequency in split. Hamlib answers 0 while it does not know it.
+  async getSplitFreq() {
+    const [reply] = await this.send("i");
+    const value = Number(reply);
+    return Number.isSafeInteger(value) && value > 0 ? value : null;
+  }
+
+  // Frequency of the VFO not in use. Only for radios where Hamlib reads frequency and mode without changing VFO (caps.split.both).
+  async getOtherFreq(vfo) {
+    if (!["VFOA", "VFOB"].includes(vfo)) throw new RigctldError("VFO not allowed", "invalid");
+    const value = Number((await this.send(`\\get_vfo_info ${vfo}`))[0]);
+    return Number.isSafeInteger(value) && value > 0 ? value : null;
+  }
+
+  setSplitFreq(freq) {
+    if (!Number.isSafeInteger(freq) || freq <= 0) throw new RigctldError("split frequency not allowed", "invalid");
+    return this.send(`I ${freq}`);
+  }
 
   // Level value, or null when the rig does not support/answer it (RPRT error).
   async getLevel(name, { timeoutMs = 0 } = {}) {
@@ -643,4 +690,4 @@ async function stopSequence(client, { cat = null, tunerKind = "internal", tuner 
   return ok;
 }
 
-module.exports = { RigctldClient, RigctldError, parseCaps, stopSequence, isReceiveLine, isSettingsLine, KEYING_DENY, RECEIVE_LINE, LEVEL_NAMES, FUNC_NAMES, VFO_NAMES, METER_NAMES };
+module.exports = { RigctldClient, RigctldError, parseCaps, stopSequence, isReceiveLine, isSettingsLine, KEYING_DENY, RECEIVE_LINE, RADIO_MODES, LEVEL_NAMES, FUNC_NAMES, VFO_NAMES, METER_NAMES };

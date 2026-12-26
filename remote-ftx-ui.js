@@ -1,6 +1,6 @@
 "use strict";
 // FT8 list of the "digital" tab of the remote shack console (remote.html). It reads and toggles /api/ftx (remote-ftx.cjs).
-// The list has no reply button and no auto-sequence. The only transmit control is one button: each click asks the central
+// Picking a row only writes the messages of that contact (remote-ftx-qso.js). There is no auto-sequence. The only transmit control is one button: each click asks the central
 // for exactly one transmission in the next slot (POST api/ftx/tx); nothing is queued, repeated or answered automatically.
 (function (root) {
   const POLL_MS = 3000;
@@ -11,7 +11,7 @@
   const RECENT_DECODES = 20;
   const MIN_DECODES = 3;
   const DT_WARN_SECONDS = 1;
-  const CLOCK_WARNING = "Aviso: el reloj del PC de la estacion probablemente esta desajustado (la mediana del DT absoluto supera 1 s). Sincronizalo con un servidor de hora; el decodificador no corrige el DT ni el reloj.";
+  const CLOCK_WARNING = "Aviso: el reloj del PC de la estación probablemente está desajustado (la mediana del DT absoluto supera 1 s). Sincronizalo con un servidor de hora; el decodificador no corrige el DT ni el reloj.";
 
   const clock = utc => String(utc || "").slice(11, 19);
 
@@ -32,13 +32,13 @@
 
   function statusText(info) {
     if (!info) return "No se pudo consultar el decodificador FT8.";
-    if (info.available === false) return "FT8 no disponible: el agente no tiene audio de recepcion.";
+    if (info.available === false) return "FT8 no disponible: el agente no tiene audio de recepción.";
     const mode = (info.mode || "ft8").toUpperCase();
     if (!info.enabled) return mode + " apagado.";
     return info.stats && info.stats.slots > 0 ? mode + " activo: escuchando." : mode + " activo: esperando la primera ranura completa de " + (info.slotSeconds || 15) + " s.";
   }
 
-  function mount({ doc, api, notify, canTransmit, txReason }) {
+  function mount({ doc, api, notify, canTransmit, txReason, onDecodes = () => {}, onSent = () => {}, onMode = () => {}, onPick = null, rowKind = () => "" }) {
     const toggle = doc.getElementById("ftx-toggle");
     const status = doc.getElementById("ftx-status");
     const modeSelect = doc.getElementById("ftx-mode");
@@ -53,6 +53,7 @@
     const sendHz = doc.getElementById("ftx-tx-hz");
     const sendReason = doc.getElementById("ftx-tx-reason");
     const wsprHint = doc.getElementById("ftx-wspr-hint");
+    const quick = modeSelect ? [...doc.querySelectorAll("#ftx-quick button")] : [];
     const state = { info: null, timer: null, sending: false };
 
     // Enabled while the audio link says this operator may transmit and the radio has an audio output (tx.allowed and tx.voice).
@@ -63,7 +64,7 @@
       const allowed = typeof canTransmit === "function" && canTransmit();
       const reason = !allowed && typeof txReason === "function" ? String(txReason() || "") : "";
       const needsControl = reason === NEEDS_CONTROL;
-      sendButton.disabled = state.sending || !(allowed || needsControl) || !["ft8", "ft4", "wspr"].includes(mode);
+      sendButton.disabled = state.sending || !(allowed || needsControl) || !["ft8", "ft4", "ft2", "wspr"].includes(mode);
       if (sendSlot) sendSlot.disabled = mode === "wspr";
       if (sendMessage) sendMessage.placeholder = mode === "wspr" ? "EA5XXX IM98 37" : "CQ EA5XXX IN80";
       if (wsprHint) wsprHint.hidden = mode !== "wspr";
@@ -83,6 +84,7 @@
       try {
         await api("api/ftx/tx", { method: "POST", body: JSON.stringify({ mode: (modeSelect ? modeSelect.value : "ft8").toUpperCase(), message, slot: sendSlot && sendSlot.value === "odd" ? "odd" : "even", audioHz: Number(sendHz ? sendHz.value : 1500) }) });
         notify(TX_SCHEDULED);
+        onSent(message, modeSelect ? modeSelect.value : "ft8");
       } catch (error) { notify(error && error.message ? error.message : TX_INVALID); }
       finally { state.sending = false; renderSend(); }
     }
@@ -95,7 +97,17 @@
 
     function row(item) {
       const tr = doc.createElement("tr");
-      tr.append(cell(clock(item.utc)), cell(String(item.snr)), cell(String(item.dt)), cell(String(item.hz)), cell(item.message));
+      const text = cell(onPick ? "" : item.message);
+      if (onPick) {
+        const button = doc.createElement("button");
+        button.type = "button";
+        button.className = "ftx-pick";
+        button.textContent = item.message;
+        button.addEventListener("click", () => onPick(item, state.info?.mode || "ft8"));
+        text.append(button);
+      }
+      tr.className = rowKind(item.message);
+      tr.append(cell(clock(item.utc)), cell(String(item.snr)), cell(String(item.dt)), cell(String(item.hz)), text);
       return tr;
     }
 
@@ -104,10 +116,16 @@
       const on = Boolean(info && info.enabled);
       toggle.setAttribute("aria-pressed", String(on));
       if (modeSelect) {
-        for (const option of modeSelect.options) option.disabled = info?.modes?.[option.value] === false && option.value !== "wspr"; // WSPR is sent without the decoder
+        for (const option of modeSelect.options) option.disabled = info?.modes?.[option.value] === false;
         if (modeSelect.selectedOptions[0]?.disabled) modeSelect.value = info?.mode || "ft8";
         modeSelect.disabled = !info || info.available === false || info.controlAllowed === false || on;
         if (on || !modeSelect.value) modeSelect.value = info?.mode || "ft8";
+      }
+      // These also switch while receiving: only a mode the station lacks, or no control at all, turns one off.
+      const blocked = !info || info.available === false || info.controlAllowed === false;
+      for (const button of quick) {
+        button.setAttribute("aria-pressed", String(modeSelect.value === button.dataset.ftx));
+        button.disabled = blocked || info.modes?.[button.dataset.ftx] === false;
       }
       const mode = (on ? info?.mode || "ft8" : modeSelect?.value || "ft8").toUpperCase();
       toggle.textContent = (on ? "Detener " : "Activar ") + mode;
@@ -122,10 +140,11 @@
         warning.textContent = text;
         warning.hidden = !text;
       }
+      onDecodes(decodes, info?.mode || "ft8");
       if (decodes.length) list.replaceChildren(...decodes.map(row));
       else {
         const tr = doc.createElement("tr");
-        const td = cell("Sin decodificaciones " + mode + " todavia.");
+        const td = cell("Sin decodificaciones " + mode + " todavía.");
         td.colSpan = 5;
         tr.append(td);
         list.replaceChildren(tr);
@@ -143,7 +162,17 @@
       } catch (error) { notify(error.message); }
     }
 
-    modeSelect?.addEventListener("change", () => render(state.info));
+    modeSelect?.addEventListener("change", () => { render(state.info); onMode(modeSelect.value); });
+    async function choose(mode) {
+      if (!state.info?.enabled) { modeSelect.value = mode; render(state.info); onMode(mode); return; }
+      if (state.info.mode === mode) return;
+      try {
+        render(await api("api/ftx", { method: "POST", body: JSON.stringify({ enabled: true, mode }) }));
+        onMode(modeSelect.value);
+        notify("");
+      } catch (error) { notify(error.message); }
+    }
+    for (const button of quick) button.addEventListener("click", () => choose(button.dataset.ftx));
     toggle.addEventListener("click", flip);
     sendButton?.addEventListener("click", transmit);
     poll();

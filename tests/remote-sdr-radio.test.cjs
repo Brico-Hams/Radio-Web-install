@@ -135,8 +135,7 @@ test("an operator tunes the receiver through the real agent and can never key it
   const env = await startCentral({ stations: [{ id: "s1", radios: ["s1r1"] }], deadExternal: ["s1r1"], centralOptions: { fork: undefined,
     radios: [{ id: "s1r1", external: `127.0.0.1:${port}`, profile: "rtl-sdr", ...(audio ? { audioInput: `udp:127.0.0.1:${audio}` } : {}) }] } });
   t.after(() => env.cleanup());
-  await waitFor(() => env.central.snapshotOf("s1r1")?.freq === 100_000_000, 40_000); // A slow disk takes long to start the agent.
-  assert.equal(env.central.snapshotOf("s1r1").mode, "WFM");
+  await waitFor(() => env.central.snapshotOf("s1r1")?.freq === 100_000_000 && env.central.snapshotOf("s1r1").mode === "WFM", 40_000); // A slow disk takes long to start the agent; the mode is read after the frequency.
   assert.equal((await env.claim(env.a, "s1r1")).status, 200);
   for (const body of [{ cmd: "mode", value: "USB" }, { cmd: "freq", value: 14_200_000 }]) { const reply = await env.cmd(body, env.a, { radio: "s1r1" }); assert.equal(reply.status, 200, `${body.cmd}: ${reply.text}`); }
   await waitFor(() => env.central.snapshotOf("s1r1").freq === 14_200_000 && env.central.snapshotOf("s1r1").mode === "USB", 15_000);
@@ -152,4 +151,23 @@ test("an operator tunes the receiver through the real agent and can never key it
   let bytes = 0;
   for (let n = 0; n < 20; n += 1) bytes += (await ws.next(message => message.data?.length > 20 || message.binary?.length > 20, 10_000)) ? 1 : 0;
   t.diagnostic(`audio frames received by the operator: ${bytes}`);
+});
+
+test("the operator of one radio also tunes a free receiver, and keeps their radio", { timeout: 60_000 }, async t => {
+  const { startCentral, waitFor } = require("./helpers/remote-2a.cjs");
+  const env = await startCentral({ stations: [{ id: "s1", radios: ["s1r1", "s1r2", "s1r3"] }], external: ["s1r2"], profiles: {}, centralOptions: {} , configured: null,
+    receivers: ["s1r2"] });
+  t.after(() => env.cleanup());
+  const freq = (radio, value, client) => env.cmd({ cmd: "freq", value }, client, { radio });
+  await waitFor(() => ["s1r1", "s1r2", "s1r3"].every(id => env.central.stateOf(id) === "rx"), 40_000);
+  assert.equal((await freq("s1r1", 7_110_000, env.a)).status, 200);
+  { const reply = await freq("s1r2", 7_120_000, env.a); assert.equal(reply.status, 200, `the receiver, beside the radio they drive: ${reply.text}`); }
+  assert.equal(env.radio("s1r2").freq, 7_120_000);
+  assert.equal((await freq("s1r3", 7_130_000, env.a)).status, 409, "still one transceiver per operator");
+  assert.equal((await freq("s1r1", 7_140_000, env.a)).status, 200, "their radio is still theirs");
+  const state = await env.get("/api/state?radio=s1r2", env.a);
+  assert.deepEqual([state.json.receiver, (await env.get("/api/state?radio=s1r1", env.a)).json.receiver], [true, false]);
+  assert.notEqual((await env.ptt(env.a, "s1r2")).status, 200, "a receiver is never keyed");
+  assert.equal((await env.claim(env.b, "s1r2")).status, 200);
+  assert.equal((await freq("s1r2", 7_150_000, env.a)).status, 409, "not while another operator holds it");
 });

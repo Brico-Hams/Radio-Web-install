@@ -641,7 +641,7 @@
         const result = await connector.writeSpectrumPresets(new Uint8Array(await file.arrayBuffer()));
         $("spectrum-presets-status").textContent = `${result.entries.length} presets importados y releidos en RAM. Sin EEPROM ni cambio de sintonia; 9 recupera un preset, 4 reanuda. Conserva el archivo para la proxima sesion.`;
       }));
-      const slotStates = { valid: "Valida", empty: "Vacia", crc: "Error CRC", error: "Error", protected: "Protegido", unknown: "Sin consultar" };
+      const slotStates = { valid: "Valida", empty: "Vacía", crc: "Error CRC", error: "Error", protected: "Protegido", unknown: "Sin consultar" };
       const slotButton = (text, label, kind, permission, handler) => {
         const button = document.createElement("button");
         button.type = "button";

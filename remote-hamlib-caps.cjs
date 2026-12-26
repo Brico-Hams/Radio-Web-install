@@ -21,14 +21,14 @@ const REASONS = Object.freeze({
   vfoSplit: "El backend Hamlib del modelo no declara lectura y escritura de split: pendiente de fuente.",
   smeter: "El backend Hamlib del modelo no declara el nivel STRENGTH: pendiente de fuente.",
   txMeters: "El backend Hamlib del modelo no declara los tres medidores PO, ROE y ALC: pendiente de fuente.",
-  tune: "El backend Hamlib del modelo no declara la operacion TUNE: pendiente de fuente.",
+  tune: "El backend Hamlib del modelo no declara la operación TUNE: pendiente de fuente.",
   settings: "El backend Hamlib del modelo no declara todos los ajustes PREAMP, ATT, AGC, NB y NR: pendiente de fuente."
 });
 const BETA_REASONS = Object.freeze({
-  vfoSplit: "Backend Hamlib con split completo, pero beta o sin prueba fisica.",
-  txMeters: "Backend Hamlib con PO, ROE y ALC, pero beta o sin prueba fisica.",
-  tune: "Backend Hamlib con TUNE, pero beta o sin prueba fisica; siempre explicito, con limite de tiempo y corte por ROE.",
-  settings: "Backend Hamlib con todos los ajustes, pero beta o sin prueba fisica."
+  vfoSplit: "Backend Hamlib con split completo, pero beta o sin prueba física.",
+  txMeters: "Backend Hamlib con PO, ROE y ALC, pero beta o sin prueba física.",
+  tune: "Backend Hamlib con TUNE, pero beta o sin prueba física; siempre explicito, con límite de tiempo y corte por ROE.",
+  settings: "Backend Hamlib con todos los ajustes, pero beta o sin prueba física."
 });
 const UNPROVEN_BACKEND = Object.freeze(["ALPHA", "BETA", "UNTESTED"]);
 

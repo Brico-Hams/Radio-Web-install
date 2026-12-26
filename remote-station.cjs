@@ -588,7 +588,8 @@ function centralRadios(config, plan, configDir) {
 }
 
 // The station only needs a few members of the single agent; the central provides them for its first radio.
-function centralAsAgent(central, radioId) {
+function centralAsAgent(central, radioIds) {
+  const [radioId] = radioIds;
   return {
     central, start: () => central.start(), close: () => central.close(),
     get spki() { return central.spki; }, get auth() { return central.auth; }, get store() { return central.store; },
@@ -597,6 +598,7 @@ function centralAsAgent(central, radioId) {
       const base = central.snapshotOf(radioId) ?? {};
       return { ...base, connected: central.stateOf(radioId) !== "offline" && base.connected !== false, relay: null };
     },
+    transmitting: () => radioIds.some(id => central.snapshotOf(id)?.ptt === true),
     relayLinks: () => null
   };
 }
@@ -700,7 +702,7 @@ function createStation(options = {}) {
           rotor: plan.rotor ? rotorAgentConfig(config.rotor, catalog, plan.rotorPort) : undefined,
           supervisor: { reservedPorts: [config.agentPort, config.agentPort + 1, ...(plan.rotorPort ? [plan.rotorPort] : [])] }
         });
-        agent = centralAsAgent(central, radios[0].id);
+        agent = centralAsAgent(central, radios.map(radio => radio.id));
       } else agent = createAgent({
         configDir, host: lan ? "0.0.0.0" : "127.0.0.1", tls: lan, port: config.agentPort,
         rigctldHost: plan.agent.rigctldHost, rigctldPort: plan.agent.rigctldPort,
@@ -791,7 +793,10 @@ function createStation(options = {}) {
     return { auth: agent.auth, store: agent.store, spki: agent.spki, agentId: agent.store.data().agentId, address, central: agent.central ?? null };
   }
 
-  return { start, stop, status, swrSample, access, get running() { return running; } };
+  // Any radio of the station, not only the first: an update must not restart the station under an operator.
+  const transmitting = () => Boolean(agent && (agent.transmitting ? agent.transmitting() : agent.snapshot().ptt));
+
+  return { start, stop, status, swrSample, transmitting, access, get running() { return running; } };
 }
 
 // ---- Controller: configuration file + supervisor + detection ----
@@ -923,6 +928,7 @@ function createController(options = {}) {
       writeStationConfig(configDir, config);
       return redactConfig(config);
     },
+    transmitting: () => station.transmitting?.() === true,
     swrSample: () => (station.swrSample ? station.swrSample() : { running: false, connected: false, ptt: false, radioId: null, freqHz: null, swr: null, source: null }),
     async start() {
       const config = readConfig();
@@ -1054,7 +1060,7 @@ function pinAuthorizer(pin, now = Date.now) {
       failures += 1;
       if (failures >= 5) { failures = 0; lockedUntil = now() + 60_000; }
     }
-    return { status: 401, message: "PIN de configuracion necesario." };
+    return { status: 401, message: "PIN de configuración necesario." };
   };
 }
 
@@ -1139,7 +1145,7 @@ async function runHeadless(argv = process.argv.slice(2)) {
   process.on("SIGTERM", shutdown);
   // Packaged service only (the launcher sets it): signed OTA, applied by restarting while the radio is not transmitting.
   if (process.env.RADICODEX_OTA_STATE) require("./ota-updater.cjs").startOta({
-    stateDir: process.env.RADICODEX_OTA_STATE, appDir: __dirname, log, isIdle: () => !controller.swrSample().ptt, restart: () => { void shutdown(); }
+    stateDir: process.env.RADICODEX_OTA_STATE, appDir: __dirname, log, isIdle: () => !controller.transmitting(), restart: () => { void shutdown(); }
   });
   if (controller.hasConfig()) {
     printLinks(await controller.start());
@@ -1153,7 +1159,7 @@ async function runHeadless(argv = process.argv.slice(2)) {
   setup = createSetupServer({ controller: Object.assign(Object.create(controller), { mode: "setup" }), pin, tlsIdentity, log });
   await new Promise((resolve, reject) => { setup.server.once("error", reject); setup.server.listen(args.setupPort, "0.0.0.0", resolve); });
   const port = setup.server.address().port;
-  const banner = `PIN de configuracion RadiCodex: ${pin}`;
+  const banner = `PIN de configuración RadiCodex: ${pin}`;
   console.log(banner);
   for (const ip of lanAddresses()) console.log(`Configura la estacion en https://${ip}:${port}/ (huella TLS SHA-256: ${remoteTls.fingerprint(tlsIdentity.cert)})`);
   console.log("El PIN solo sirve una vez: se descarta al guardar y arrancar la estacion.");
@@ -1163,7 +1169,7 @@ async function runHeadless(argv = process.argv.slice(2)) {
 module.exports = {
   isValidPort, isValidNetAddress, SERIAL_BAUDS, findHamlibBinary, parseWindowsPnp, parseByIdLinks, parseByIdListing, readSysfsIds, listLinuxPorts,
   annotatePorts, detectPorts, validateConfig, loadStationConfig, writeStationConfig, redactConfig, rigctldArgs, rotctldArgs, rotorAgentConfig, buildPlan,
-  createManaged, createStation, createController, handleRemoteApi, createSetupServer, pinAuthorizer, generatePin, parseHeadlessArgs,
+  createManaged, centralAsAgent, createStation, createController, handleRemoteApi, createSetupServer, pinAuthorizer, generatePin, parseHeadlessArgs,
   runHeadless, WINDOWS_PNP_COMMAND, SETUP_PORT, DEFAULT_AGENT_PORT, CONFIG_FILE
 };
 
