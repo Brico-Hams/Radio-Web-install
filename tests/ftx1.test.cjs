@@ -387,10 +387,12 @@ test("FTX-1 is included in the site and installers without unsafe rendering", ()
 });
 
 test("remote control commands and answers are byte exact", () => {
-  assert.equal(R.ftx1SmeterReadCommand(1), "SM1;");
-  assert.equal(R.parseFtx1Smeter("SM0128;", 0), 128);
-  assert.throws(() => R.parseFtx1Smeter("SM1128;", 0), /otro lado/);
-  assert.throws(() => R.parseFtx1Smeter("SM0256;", 0), /0-255/);
+  assert.equal(R.ftx1SmeterReadCommand(0), "RM1;");
+  assert.equal(R.ftx1SmeterReadCommand(1), "RM2;");
+  assert.equal(R.parseFtx1Smeter("RM2109000;", 1), 109);
+  assert.throws(() => R.parseFtx1Smeter("RM2109000;", 0), /otro medidor/);
+  assert.throws(() => R.parseFtx1Smeter("RM1256000;", 0), /0-255/);
+  assert.equal(R.parseFtx1Meter("RM6000200;", 6), 200, "transmitting on SUB");
   assert.equal(R.ftx1MeterReadCommand(6), "RM6;");
   assert.equal(R.parseFtx1Meter("RM6010000;", 6), 10);
   assert.throws(() => R.ftx1MeterReadCommand(9), /1-8/);
@@ -498,10 +500,10 @@ test("readControls and readMeters read every documented command and setControl v
   const port = new RemotePort(remoteState());
   const cat = new R.Ftx1Cat(port);
   const controls = await cat.readControls(0);
-  assert.deepEqual(controls, { smeter: 42, af: 128, rf: 255, sql: 0, width: 5, ifShift: 200, agc: 5,
+  assert.deepEqual(controls, { smeter: 10, af: 128, rf: 255, sql: 0, width: 5, ifShift: 200, agc: 5,
     preamp: { 0: 1, 1: 0, 2: 1 }, att: false, power: { head: 1, watts: 5, min: 5, max: 10 }, nb: 3, dnr: 7, anotch: false,
     notchOn: false, notchHz: 1500, narrow: true, clar: false, clarHz: -250, keySpeed: 20, lock: false });
-  assert.deepEqual(port.commands, ["PA0;", "PA1;", "PA2;", "SM0;", "AG0;", "RG0;", "SQ0;", "SH0;", "IS0;", "GT0;", "RA0;", "PC;",
+  assert.deepEqual(port.commands, ["PA0;", "PA1;", "PA2;", "RM1;", "AG0;", "RG0;", "SQ0;", "SH0;", "IS0;", "GT0;", "RA0;", "PC;",
     "NL0;", "RL0;", "BC0;", "BP00;", "BP01;", "NA0;", "CF000;", "CF001;", "KS;", "LK;"]);
   const unavailable = new R.Ftx1Cat(new RemotePort(remoteState()));
   const original = unavailable.command.bind(unavailable);

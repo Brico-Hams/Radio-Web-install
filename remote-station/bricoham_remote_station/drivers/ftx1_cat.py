@@ -297,17 +297,20 @@ def parse_meter_reply(frame: bytes) -> Ftx1MeterReading:
     payload = parse_ascii_cat_reply("RM", frame)
     if len(payload) != 7 or not payload.isdigit() or int(payload[:1]) not in FTX1_METER_KEYS:
         raise ValueError("Invalid FTX-1 RM meter response.")
-    raw = int(payload[1:4])
-    if raw > 255 or payload[4:] != b"000":
+    selector, main, sub = int(payload[:1]), int(payload[1:4]), int(payload[4:])
+    # The TX meters (3-8) answer MAIN then SUB and the side that is not transmitting reads 0, so the higher one counts
+    # (reported by EA4IXR, Bitacora 26 valorRm, GPL-3.0; rigplane RM{type}{main}{sub}).
+    if max(main, sub) > 255 or (selector < 3 and sub):
         raise ValueError("FTX-1 RM meter value outside 0-255 or non-zero reserved field.")
-    return Ftx1MeterReading(FTX1_METER_KEYS[int(payload[:1])], raw)
+    return Ftx1MeterReading(FTX1_METER_KEYS[selector], max(main, sub))
 
 
-def parse_smeter_reply(frame: bytes) -> Ftx1MeterReading:
+def parse_smeter_reply(frame: bytes, sub: bool = False) -> Ftx1MeterReading:
     payload = parse_ascii_cat_reply("SM", frame)
     if len(payload) != 4 or payload[:1] not in (b"0", b"1") or not payload.isdigit() or int(payload[1:]) > 255:
         raise ValueError("Invalid FTX-1 SM S-meter response.")
-    return Ftx1MeterReading("smeter" if payload[:1] == b"0" else "smeter-sub", int(payload[1:]))
+    # A real FTX-1 answers SM1; with the SUB value under the MAIN digit (SM0nnn;), so what was asked decides the side.
+    return Ftx1MeterReading("smeter-sub" if sub or payload[:1] == b"1" else "smeter", int(payload[1:]))
 
 
 def swr_from_raw(raw: int) -> float:

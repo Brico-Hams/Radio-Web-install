@@ -432,6 +432,7 @@ test("no catalog item of class never is writable, and the service refuses a neve
 
 // Replies of a real FTX-1 (firmware head + SPA-1), read on 2026-12-24.
 const FTX1_CAT_REPLIES = {
+  FR: "01", ST: "0",
   RA0: "0", PA1: "1", PA2: "1", NA0: "0", NA1: "0", BC1: "1", NL1: "000", RL1: "00", AG1: "004", RG1: "255", SQ1: "064",
   BP00: "000", CO00: "0000", CO01: "1500", CO02: "0001", CO03: "0025", CS: "0", FN: "0", SS00: "40000", SS01: "00000", SS02: "10000",
   SS03: "00000", SS04: "+02.0", SS05: "70000", SS06: "00000", CT0: "0", CT1: "1", CN00: "000", CN01: "000", CN10: "004", CN11: "000",
@@ -460,8 +461,8 @@ test("FTX-1 direct CAT items accept the real radio's replies and send exactly th
 
 test("FTX-1 direct CAT never covers keying, power, or a control that moves the transmit frequency", () => {
   const { write } = settings.ftx1CatMatchers();
-  for (const line of ["TX1", "MX1", "VX1", "BI1", "KY01", "AC103", "PC2100", "PS0", "FA014074000", "OS01", "CF00010000", "CF001+9999", "VS1", "SC01"]) assert.equal(write.test(line), false, line);
-  for (const entry of ftx1Cat().filter(item => /^(?:OS|CF)/.test(item.read))) assert.ok(!entry.writable && entry.readOnlyReason);
+  for (const line of ["TX1", "MX1", "VX1", "BI1", "KY01", "AC103", "PC2100", "PS0", "FA014074000", "OS01", "CF00010000", "CF001+9999", "VS1", "SC01", "ST1", "FT1"]) assert.equal(write.test(line), false, line);
+  for (const entry of ftx1Cat().filter(item => /^(?:OS|CF|ST)/.test(item.read))) assert.ok(!entry.writable && entry.readOnlyReason);
 });
 
 test("a direct CAT write is backed up, read back and keeps the fixed digits", async () => {

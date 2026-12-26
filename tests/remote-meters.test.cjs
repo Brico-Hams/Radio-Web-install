@@ -44,6 +44,8 @@ test("FTX-1 bench frames (PC2100, RX) normalize with one shared conversion", () 
 test("parsers reject foreign frames and tune power is refused above the limit", () => {
   assert.deepEqual(parseMeterFrame("RM8201000;"), { key: "vdd", raw: 201, side: null });
   assert.deepEqual(parseMeterFrame("SM0128;"), { key: "smeter", raw: 128, side: 0 });
+  assert.equal(parseMeterFrame("RM6000200;").raw, 200, "transmitting on SUB");
+  assert.equal(parseMeterFrame("RM1010099;").raw, 10, "RM1 is only MAIN");
   assert.equal(parseMeterFrame("RM9000000;"), null);
   assert.deepEqual(parsePowerFrame("PC2100;"), { head: 2, watts: 100 });
   assert.equal(parsePowerFrame("PC3010;"), null);

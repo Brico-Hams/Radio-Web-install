@@ -9,6 +9,7 @@ from bricoham_remote_station.drivers.ftx1_cat import (
     build_meter_query,
     comp_db,
     drain_amps,
+    Ftx1MeterReading,
     parse_meter_reply,
     parse_smeter_reply,
     po_watts,
@@ -32,6 +33,14 @@ class Ftx1MeterTests(unittest.TestCase):
         self.assertEqual(parse_smeter_reply(b"SM0000;").key, "smeter")
         self.assertEqual(build_meter_query(6), b"RM6;")
 
+    def test_sub_side_values_are_not_lost(self) -> None:
+        # Transmitting on SUB, MAIN reads 0 and the real value comes second.
+        self.assertEqual(parse_meter_reply(b"RM6000200;").raw, 200)
+        self.assertEqual(parse_meter_reply(b"RM6200000;").raw, 200)
+        queries = read_profiles()["FTX-1"].queries
+        self.assertEqual(queries["SM1"].decoder(b"SM0109;"), Ftx1MeterReading("smeter-sub", 109))
+        self.assertEqual(queries["SM0"].decoder(b"SM0109;").key, "smeter")
+
     def test_meter_reads_are_in_the_ftx1_allowlist(self) -> None:
         queries = read_profiles()["FTX-1"].queries
         for command in [f"RM{n}" for n in range(1, 9)] + ["SM0", "SM1"]:
@@ -42,7 +51,7 @@ class Ftx1MeterTests(unittest.TestCase):
         self.assertLessEqual(len(queries), 32)
 
     def test_invalid_frames_are_rejected(self) -> None:
-        for frame in (b"RM9000000;", b"RM4300000;", b"RM4000001;", b"RM400;"):
+        for frame in (b"RM9000000;", b"RM4300000;", b"RM4000256;", b"RM1000001;", b"RM400;"):
             with self.assertRaises(ValueError):
                 parse_meter_reply(frame)
         with self.assertRaises(ValueError):

@@ -169,6 +169,7 @@ test("catalog: FTX-1 carries a validated cat override and bad ones are refused",
 test("raw meter and power parsing", () => {
   assert.equal(parseRawMeter("RM4255000;", "RM4"), 255);
   assert.equal(parseRawMeter("RM5128000;", "RM5"), 128);
+  assert.equal(parseRawMeter("RM5000128;", "RM5"), 128);
   assert.equal(parseRawMeter("RM6040000;", "RM5"), null);
   assert.equal(parseRawMeter("?;", "RM6"), null);
   assert.equal(parsePower("PC2010;"), 10);
@@ -225,9 +226,10 @@ test("FTX-1 TX meters: raw values, fractions and the configured power", async ()
   } finally { await cleanup(); await rig.close(); }
 });
 
-test("FTX-1 high raw SWR for over 1 s cuts the PTT and tells the console", async () => {
+// The FTX-1 answers MAIN then SUB: the second frame is a high SWR while SUB transmits.
+for (const [side, frame] of [["MAIN", "RM6200000;"], ["SUB", "RM6000200;"]]) test(`FTX-1 high raw SWR on ${side} for over 1 s cuts the PTT and tells the console`, async () => {
   const rig = await fakeRigctld();
-  rig.raw.RM6 = "RM6200000;";
+  rig.raw.RM6 = frame;
   const logs = [];
   const { cmd, call, state, cleanup } = await startAgent(rig, { radioCat: ftx1(), rawIdleMs: 60, log: message => logs.push(message), txLimitSeconds: 60 });
   let stopBeat = () => {};

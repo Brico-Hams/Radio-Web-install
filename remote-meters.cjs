@@ -149,7 +149,9 @@ function parseCivMeterFrame(frame, radioAddress = 0xA4) {
 // One CAT reply -> { key, raw, side } for RM P1 nnn 000 and SM P1 nnn; null for anything else.
 function parseMeterFrame(reply) {
   const rm = /^RM([1-8])(\d{3})(\d{3});?$/.exec(reply || "");
-  if (rm) return { key: RM_KEYS[rm[1]], raw: Math.min(255, Number(rm[2])), side: null };
+  // The TX meters (3-8) answer MAIN then SUB and the side that is not transmitting reads 0, so the higher one counts
+  // (reported by EA4IXR, Bitacora 26 valorRm, GPL-3.0; rigplane RM{type}{main}{sub}).
+  if (rm) return { key: RM_KEYS[rm[1]], raw: Math.min(255, Number(rm[1]) >= 3 ? Math.max(Number(rm[2]), Number(rm[3])) : Number(rm[2])), side: null };
   const sm = /^SM([01])(\d{3});?$/.exec(reply || "");
   if (sm) return { key: sm[1] === "0" ? "smeter" : "smeter-sub", raw: Math.min(255, Number(sm[2])), side: Number(sm[1]) };
   return null;

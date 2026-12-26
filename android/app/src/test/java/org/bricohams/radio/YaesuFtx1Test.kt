@@ -215,6 +215,8 @@ class YaesuFtx1Test {
         assertEquals(200, YaesuFtx1.parseMeter("RM1200000;", 1))
         assertEquals("RM6;", YaesuFtx1.readMeter(6))
         assertEquals(96, YaesuFtx1.parseMeter("RM6096000;", 6))
+        assertEquals(200, YaesuFtx1.parseMeter("RM6000200;", 6))
+        assertEquals(10, YaesuFtx1.parseMeter("RM1010099;", 1))
         assertFalse(YaesuFtx1.parseTxState("TX0;"))
         assertTrue(YaesuFtx1.parseTxState("TX1;"))
         assertTrue(YaesuFtx1.parseTxState("TX2;"))

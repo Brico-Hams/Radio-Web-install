@@ -425,7 +425,10 @@ function emptyCaps() {
 function parseRawMeter(reply, cmd) {
   const match = /^RM(\d)(\d{3})(\d{3});?$/.exec(reply || "");
   if (!match || `RM${match[1]}` !== cmd) return null;
-  return Math.min(255, Number(match[2]));
+  // The TX meters (3-8) answer MAIN then SUB and the side that is not transmitting reads 0, so the higher one counts
+  // (reported by EA4IXR, Bitacora 26 valorRm, GPL-3.0; rigplane RM{type}{main}{sub}). Reading only MAIN would hide a high SWR while SUB transmits.
+  const raw = Number(match[1]) >= 3 ? Math.max(Number(match[2]), Number(match[3])) : Number(match[2]);
+  return Math.min(255, raw);
 }
 
 function parsePower(reply) {

@@ -10,9 +10,11 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 ### Añadido
 
 - Ferrite (RT-950 Pro): enviar imágenes SSTV a la radio por el cable de programación, y controlar frecuencia, modo y canal por Bluetooth, en la web y en Android. Sin probar todavía en una radio.
+- FTX-1 en la estación remota: activar la doble escucha (MAIN y SUB a la vez) y ver si el SPLIT está puesto, a partir del código de Bitácora 26 de EA4IXR (GPL-3.0). Sin probar todavía en la radio.
 
 ### Corregido
 
+- FTX-1: si la radio transmitía por SUB, la estación leía la ROE, la potencia y el ALC de MAIN, que en ese caso es cero según los datos de Bitácora 26, y la protección por ROE alta de la estación no podía actuar. Ahora cuenta el lado que transmite. También se corrige la señal de SUB, que en la radio real daba error.
 - Ferrite por Bluetooth: la web no llegaba a conectar porque descartaba todas las respuestas; Android perdía las órdenes tras 10 segundos de pausa y enviaba mal las de control. La web numera los canales desde 1, como la radio.
 - Android: la app no ofrecía ninguna versión posterior a la 1.1.0, porque el aviso de actualización no se firmaba al publicar. Ahora se firma solo en cada versión y la web sirve siempre el último.
 

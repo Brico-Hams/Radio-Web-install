@@ -136,20 +136,19 @@
     R.assert(match, `Respuesta ${code} no valida.`);
     return match;
   }
-  const smeterReadCommand = side => `SM${checkSide(side)};`;
-  function parseSmeter(answer, side) {
-    const match = answerOf("SM", answer, "([01])(\\d{3})");
-    R.assert(Number(match[1]) === checkSide(side), "Respuesta SM de otro lado.");
-    return checkLevel(Number(match[2]));
-  }
   function meterReadCommand(p1) {
     return `RM${checkInt(p1, 1, 8, "Medidor RM fuera de rango 1-8.")};`;
   }
   function parseMeter(answer, p1) {
     const match = answerOf("RM", answer, "([1-8])(\\d{3})(\\d{3})");
     R.assert(Number(match[1]) === checkInt(p1, 1, 8, "Medidor RM fuera de rango 1-8."), "Respuesta RM de otro medidor.");
-    return checkLevel(Number(match[2]));
+    // The TX meters (3-8) answer MAIN then SUB and the side that is not transmitting reads 0, so the higher one counts
+    // (reported by EA4IXR, Bitacora 26 valorRm, GPL-3.0; rigplane RM{type}{main}{sub}).
+    return checkLevel(p1 >= 3 ? Math.max(Number(match[2]), Number(match[3])) : Number(match[2]));
   }
+  // RM1/RM2 instead of SM0/SM1: a real FTX-1 answers SM1; as "SM0nnn;" or not at all (docs/FTX1-KNOWLEDGE.md, SM row).
+  const smeterReadCommand = side => meterReadCommand(checkSide(side) + 1);
+  const parseSmeter = (answer, side) => parseMeter(answer, checkSide(side) + 1);
   // FTX-1 CAT Operation Reference Manual 2508-C "TX" (p.25): read TX; answers TX0 = RX, TX1 = CAT TX, TX2 = radio TX (still transmitting).
   // Real bench answer (read only, RX): "TX0;". Only reads are built here: nothing in this file keys the transmitter.
   const txReadCommand = () => "TX;";

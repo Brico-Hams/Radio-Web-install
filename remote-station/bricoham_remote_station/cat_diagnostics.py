@@ -98,7 +98,7 @@ def read_profiles() -> dict[str, ReadProfile]:
         )
     for side in (0, 1):
         ftx_queries[f"SM{side}"] = ReadQuery(
-            f"SM{side};".encode("ascii"), ftx1.parse_smeter_reply, "meter"
+            f"SM{side};".encode("ascii"), partial(ftx1.parse_smeter_reply, sub=side == 1), "meter"
         )
     profiles["FTX-1"] = ReadProfile("CAT ASCII", ftx_queries)
 

@@ -566,7 +566,11 @@ object YaesuFtx1 {
     }
     fun parseMeter(reply: String, meter: Int): Int {
         if (!Regex("RM$meter[0-9]{6};").matches(reply)) invalidReply()
-        return reply.substring(3, 6).toInt().also { if (it > 255) invalidReply() }
+        // The TX meters (3-8) answer MAIN then SUB and the side that is not transmitting reads 0, so the higher one counts
+        // (reported by EA4IXR, Bitacora 26 valorRm, GPL-3.0; rigplane RM{type}{main}{sub}).
+        val main = reply.substring(3, 6).toInt()
+        val raw = if (meter >= 3) maxOf(main, reply.substring(6, 9).toInt()) else main
+        return raw.also { if (it > 255) invalidReply() }
     }
     // FTX-1 CAT Operation Reference Manual 2508-C "TX" (p.25): TX0 = RX, TX1 = CAT TX, TX2 = radio TX (still transmitting)
     fun parseTxState(reply: String): Boolean = when (reply) {
