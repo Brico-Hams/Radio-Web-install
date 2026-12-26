@@ -7,6 +7,11 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
 ## [Sin publicar]
 
+### Corregido
+
+- Android, Ferrite Link: con más de 100 canales o contactos aparece un buscador. Antes solo se mostraban los 200 primeros y el resto no se podía ver ni editar.
+- Android, Ferrite Link: al editar un canal, la lista se actualiza con lo que ha guardado la radio.
+
 ### Cambiado
 
 - Dependencias al día: herramientas de Android (Gradle 9.9.4, AGP 9.5.3, Kotlin 2.5.0), ZXing 3.6.0, Robolectric 4.18.1, Capacitor 9.2.1, Vite, Vitest, sharp y las acciones de GitHub.

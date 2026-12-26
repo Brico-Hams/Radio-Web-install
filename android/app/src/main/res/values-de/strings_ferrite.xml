@@ -98,6 +98,8 @@
     <string name="ferrite_progress">%1$d von %2$d</string>
     <string name="ferrite_channels_done">%1$d von %2$d Kanälen gelesen.</string>
     <string name="ferrite_incomplete">Unvollständig gelesen (%1$d von %2$d). Schreiben ist nicht erlaubt.</string>
+    <string name="ferrite_search">Nach Nummer, Name oder Frequenz suchen</string>
+    <string name="ferrite_showing">%1$d von %2$d werden angezeigt.</string>
     <string name="ferrite_need_complete">Lies zuerst vollständig.</string>
     <string name="ferrite_channel_name">Name</string>
     <string name="ferrite_channel_mhz">RX-Frequenz (MHz)</string>

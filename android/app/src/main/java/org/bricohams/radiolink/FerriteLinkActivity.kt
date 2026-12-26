@@ -334,13 +334,17 @@ class FerriteLinkActivity : FerriteScreen() {
         val download = s.readChannels { done, total -> say(getString(R.string.ferrite_progress, done, total)) }
         channels = if (download.complete) download else null
         runOnUiThread {
-            channelList.removeAllViews()
-            download.records.take(200).forEach { record ->
-                channelList.addView(org.bricohams.radio.Brand.button(this, record.label(), false) { editChannelDialog(record) })
-            }
+            showChannels(download)
             notice.text = getString(if (download.complete) R.string.ferrite_channels_done else R.string.ferrite_incomplete,
                 download.records.size, download.announced)
         }
+    }
+
+    /** The label is padded for a fixed-width font; here the padding only breaks the line. */
+    private fun row(record: RadioRecords.Channel) = record.label().replace(Regex(" {2,}"), " ")
+
+    private fun showChannels(download: FerriteDownload<RadioRecords.Channel>) = browse(channelList, download.records, ::row) { record ->
+        org.bricohams.radio.Brand.button(this, row(record), false) { editChannelDialog(record) }
     }
 
     private fun editChannelDialog(record: RadioRecords.Channel) {
@@ -359,6 +363,11 @@ class FerriteLinkActivity : FerriteScreen() {
                         throw org.bricohams.radio.LocalizedArgumentException(UiText(R.string.ferrite_err_channel_input), e)
                     }
                     val back = ready().writeChannel(record.index, raw)
+                    // The next edit of this channel must start from what the radio holds now.
+                    runOnUiThread {
+                        channels?.let { all -> all.copy(records = all.records.map { if (it.index == back.index) back else it }) }
+                            ?.let { channels = it; showChannels(it) }
+                    }
                     say(getString(R.string.ferrite_write_verified, back.label()))
                 }
             }.show()
@@ -375,8 +384,7 @@ class FerriteLinkActivity : FerriteScreen() {
     }
 
     private fun showContacts(download: FerriteDownload<RadioRecords.Contact>) = runOnUiThread {
-        contactList.removeAllViews()
-        download.records.take(200).forEach { contactList.addView(TextView(this).apply { text = it.label(); setTextColor(colors.text) }) }
+        browse(contactList, download.records, { it.label() }) { TextView(this).apply { text = it.label(); setTextColor(colors.text) } }
         notice.text = getString(if (download.complete) R.string.ferrite_contacts_done else R.string.ferrite_incomplete,
             download.records.size, download.announced)
     }

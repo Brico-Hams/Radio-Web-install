@@ -8,7 +8,9 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.Editable
 import android.text.InputType
+import android.text.TextWatcher
 import android.view.View
 import android.view.WindowInsets
 import android.widget.Button
@@ -28,7 +30,10 @@ import java.util.concurrent.Executors
 
 /** Shared scaffolding of the Ferrite screens: scrolling body, header, live notice line, background worker and form helpers. */
 abstract class FerriteScreen : LocalizedActivity() {
-    private companion object { const val USB_PERMISSION = "org.bricohams.radiolink.USB_PERMISSION" }
+    private companion object {
+        const val USB_PERMISSION = "org.bricohams.radiolink.USB_PERMISSION"
+        const val LIST_ROWS = 100 // buttons drawn at once: a thousand make the screen crawl
+    }
     protected val colors by lazy { Brand.Palette(this) }
     protected val worker = Executors.newSingleThreadExecutor()
     protected val ui = Handler(Looper.getMainLooper())
@@ -97,6 +102,28 @@ abstract class FerriteScreen : LocalizedActivity() {
 
     protected fun button(parent: LinearLayout, label: Int, primary: Boolean = false, action: () -> Unit): Button =
         Brand.button(this, getString(label), primary, action).also { parent.addView(it) }
+
+    /** Lists up to [LIST_ROWS] records; a longer list gets a search box, so that every record can be reached. */
+    protected fun <T> browse(list: LinearLayout, records: List<T>, label: (T) -> String, row: (T) -> View) {
+        list.removeAllViews()
+        if (records.size <= LIST_ROWS) { list.tag = null; records.forEach { list.addView(row(it)) }; return }
+        val search = field(list, R.string.ferrite_search, list.tag as? String ?: "")
+        val count = live(list)
+        val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; list.addView(this) }
+        fun show(query: String) {
+            val hits = records.filter { label(it).contains(query.trim(), ignoreCase = true) }
+            list.tag = query
+            count.text = getString(R.string.ferrite_showing, minOf(hits.size, LIST_ROWS), hits.size)
+            rows.removeAllViews()
+            hits.take(LIST_ROWS).forEach { rows.addView(row(it)) }
+        }
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable) = show(s.toString())
+        })
+        show(search.text.toString())
+    }
 
     protected fun field(parent: LinearLayout, label: Int, initial: String = "", type: Int = InputType.TYPE_CLASS_TEXT): EditText {
         note(parent, label)
