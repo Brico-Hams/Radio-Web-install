@@ -172,7 +172,7 @@ Automatisch bedeutet, das Batch beim Drücken auszuführen, keine stillen Downlo
   oder periodische Synchronisation. RadioID und die authentifizierte API RepeaterBook
   benötigen den installierten Server. BrandMeister unterstützt auch direkte Abfragen
   in Pages; RepeaterBook erlaubt das Importieren von JSON autorisiert ohne Installation.
-Erfordert Node.js 22+.. Die einzige Laufzeitabhängigkeit ist `satellite.js` 6.0.1 (MIT), für die Orbitale Ausbreitung SGP4; wird vom Rechner bereitgestellt, nicht von einem CDN. In einer neuen Kopie des Repositories:
+Erfordert Node.js 22+.. Die einzige Laufzeitabhängigkeit ist `satellite.js` 7.2.0 (MIT), für die Orbitale Ausbreitung SGP4; wird vom Rechner bereitgestellt, nicht von einem CDN. In einer neuen Kopie des Repositories:
 
 ```powershell
 npm ci --ignore-scripts

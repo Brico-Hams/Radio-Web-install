@@ -5,6 +5,14 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Las entradas se agrupan por fecha de fusión en `main`. Solo se anota lo que consta en las fusiones de Git.
 Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
+## [Sin publicar]
+
+### Cambiado
+
+- Dependencias al día: herramientas de Android (Gradle 9.9.4, AGP 9.5.3, Kotlin 2.5.0), ZXing 3.6.0, Robolectric 4.18.1, Capacitor 9.2.1, Vite, Vitest, sharp y las acciones de GitHub.
+- La web y la estación calculan los satélites con satellite.js 7.2.0. La app Android sigue con la 6.0.1.
+- La consola móvil experimental pide ahora Android 8 o iOS 16 como mínimo, por Capacitor 9.
+
 ## [0.13.1] - 2026-12-26 (Android 1.8.2)
 
 ### Añadido

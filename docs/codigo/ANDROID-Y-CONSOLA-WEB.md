@@ -64,7 +64,7 @@ Otras opciones del build (todas en `build.gradle.kts`):
 - `minSdk = 26`, `targetSdk = 35`, `compileSdk = 35`.
 - `dependenciesInfo { includeInApk = false }` y `vcsInfo.include = false`: builds reproducibles.
 - `isMinifyEnabled` sigue sin activarse (hay un `TODO` por falta de reglas *keep*).
-- Las tareas `syncChannelTemplates`, `syncAntennaAssets` y `syncRepeaterTemplates` copian datos del repositorio a `build/generated/…` en tiempo de build; no se versionan dentro de `assets`.
+- La tarea `syncBundledAssets` copia datos del repositorio a `build/generated/…` en tiempo de build; no se versionan dentro de `assets`.
 
 ### 1.3 Firma en CI (`.github/workflows/android.yml`)
 

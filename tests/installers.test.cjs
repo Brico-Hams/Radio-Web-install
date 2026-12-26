@@ -63,7 +63,7 @@ test("los instalables incluyen el catalogo y todos los recursos web permitidos",
   const { ALLOWED_FILES } = require("../server.cjs");
   for (const file of ALLOWED_FILES) {
     if (files.includes(file) || /^ayuda-.+\.(en|de|it|fr)\.html$/.test(file) ||
-      /^docs\/atlas\/.+\.(jpg|svg)$/.test(file) || file === "satellite.min.js") continue;
+      /^docs\/atlas\/.+\.(jpg|svg)$/.test(file)) continue;
     if (/^docs\/manuals\/.+\.pdf$/.test(file)) {
       assert(build.includes('"$root"/docs/manuals/*.pdf'));
       continue;
@@ -233,7 +233,6 @@ test("every local module or script a packaged file loads is packaged too", () =>
   const stage = read("scripts/stage-app.sh");
   const start = stage.indexOf("app_files=(");
   const packaged = new Set(stage.slice(start, stage.indexOf("\n)", start)).split(/\s+/));
-  packaged.add("satellite.min.js"); // stage_app copies it from node_modules/satellite.js
   const reference = /require\(\s*["`]\.\/([\w.-]+)["`]\s*\)|<script[^>]*\ssrc="([\w.-]+\.m?js)"|from\s+"\.\/([\w.-]+)"|import\(\s*"\.\/([\w.-]+)"/g;
   const missing = [];
   for (const file of packaged) {

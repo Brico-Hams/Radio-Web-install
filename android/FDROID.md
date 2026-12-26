@@ -13,7 +13,7 @@
 ## Compilacion reproducible
 
 - Sin marcas de tiempo en `BuildConfig`; `vcsInfo` y `dependenciesInfo` desactivados.
-- Dependencias con version fija; Gradle 8.9 con `distributionSha256Sum` en `gradle-wrapper.properties`.
+- Dependencias con version fija; Gradle 9.9.4 con `distributionSha256Sum` en `gradle-wrapper.properties`.
 - Pendiente (propietario): `./gradlew --write-verification-metadata sha256 help` para generar `gradle/verification-metadata.xml`.
 
 ## Binarios precompilados en el arbol

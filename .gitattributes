@@ -23,3 +23,4 @@ firmware/dm32/overlay/m17forge-port/*.patch -text
 firmware/dm32/radiofoundry-*/** -text
 # Signed Quansheng v7/v8 packages: SHA256SUMS covers every file byte for byte
 firmware/quansheng-*/** -text
+satellite.min.js text eol=lf

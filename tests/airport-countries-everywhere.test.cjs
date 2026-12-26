@@ -51,7 +51,7 @@ test("desktop installers and the project export bundle every country file", () =
 test("Android bundles every country file and knows every available country", () => {
   const gradle = read("android/app/build.gradle.kts");
   assert.match(gradle, /include\("\*\.json"\)/);
-  const excluded = /exclude\(([^)]*)\)/.exec(gradle.slice(gradle.indexOf("syncChannelTemplates")))[1];
+  const excluded = /exclude\(([^)]*)\)/.exec(gradle.slice(gradle.indexOf("data/channel-templates")))[1];
   assert.equal(excluded.replace(/\s/g, ""), '"*-passes.json","satellites.json"');
   const kotlin = read("android/app/src/main/java/org/bricohams/radio/ChannelTemplates.kt");
   for (const code of available) assert(new RegExp(`[(\\s]"${code}" to |Country\\("${code}"`).test(kotlin), `${code} missing from ChannelTemplates.kt countries`);

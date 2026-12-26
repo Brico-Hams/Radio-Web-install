@@ -1,6 +1,5 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
 }
 android {
     namespace = "org.bricohams.radio"
@@ -63,7 +62,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
     testOptions {
         unitTests.isReturnDefaultValues = false
         unitTests.isIncludeAndroidResources = true
@@ -73,46 +71,43 @@ android {
         }
     }
 }
-// The regional template datasets live once in data/channel-templates; they are copied at build time, never committed under assets.
-val syncChannelTemplates by tasks.registering(Sync::class) {
-    from(rootProject.projectDir.resolve("../data/channel-templates")) {
-        include("*.json")
-        exclude("*-passes.json", "satellites.json")
+/** Repository files that ship in the APK: copied at build time, never committed under assets. */
+abstract class SyncBundledAssets : DefaultTask() {
+    @get:Internal abstract val repository: DirectoryProperty
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val sources: ConfigurableFileCollection
+    @get:OutputDirectory abstract val output: DirectoryProperty
+    @get:Inject abstract val files: FileSystemOperations
+
+    @TaskAction fun sync() {
+        files.sync {
+            into(output)
+            // The regional template datasets live once in data/channel-templates.
+            from(repository.dir("data/channel-templates")) {
+                into("channel-templates")
+                include("*.json")
+                exclude("*-passes.json", "satellites.json")
+            }
+            // Prebuilt per-radio repeater files; README.md stays out of the APK.
+            from(repository.dir("templates/repeaters")) {
+                into("repeater-templates")
+                exclude("README.md")
+            }
+            // The antenna designer is the desktop one; antenna-android.html is its offline host page (served as antenna/index.html).
+            from(repository) {
+                into("antenna")
+                include("antenna-core.js", "antenna-ui.js", "antenna-worker.js", "antenna.css", "styles.css", "ui-i18n.js", "ui-translations.js", "antenna-android.html")
+                rename("antenna-android.html", "index.html")
+            }
+        }
     }
-    into(layout.buildDirectory.dir("generated/channelTemplates/channel-templates"))
 }
-android.sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/channelTemplates"))
-// The antenna designer engine and UI are the desktop files (antenna-core.js, antenna-ui.js, ...): bundled once, never copied into the repo.
-// antenna-android.html is the offline host page of the APK (served as antenna/index.html); the rest comes from the repository root.
-val syncAntennaAssets by tasks.registering(Sync::class) {
-    from(rootProject.projectDir.resolve("../")) {
-        include("antenna-core.js", "antenna-ui.js", "antenna-worker.js", "antenna.css", "styles.css", "ui-i18n.js", "ui-translations.js")
-    }
-    from(rootProject.projectDir.resolve("../")) {
-        include("antenna-android.html")
-        rename("antenna-android.html", "index.html")
-    }
-    into(layout.buildDirectory.dir("generated/antennaAssets/antenna"))
+val syncBundledAssets by tasks.registering(SyncBundledAssets::class) {
+    val root = rootProject.projectDir.resolve("..")
+    repository.set(root)
+    sources.from(root.resolve("data/channel-templates"), root.resolve("templates/repeaters"))
+    sources.from(listOf("antenna-core.js", "antenna-ui.js", "antenna-worker.js", "antenna.css", "styles.css", "ui-i18n.js", "ui-translations.js", "antenna-android.html").map(root::resolve))
 }
-android.sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/antennaAssets"))
-// Prebuilt per-radio repeater files (templates/repeaters) are bundled the same way; README.md stays out of the APK.
-val syncRepeaterTemplates by tasks.registering(Sync::class) {
-    from(rootProject.projectDir.resolve("../templates/repeaters")) { exclude("README.md") }
-    into(layout.buildDirectory.dir("generated/channelTemplates/repeater-templates"))
-}
-tasks.configureEach {
-    if (name.startsWith("merge") && name.endsWith("Assets")) dependsOn(syncChannelTemplates, syncRepeaterTemplates)
-    if (name.startsWith("lintAnalyze") || name.startsWith("lintVitalAnalyze") || name.startsWith("generate") && name.endsWith("ReportModel") && name.contains("Lint")) dependsOn(syncRepeaterTemplates)
-}
-tasks.configureEach {
-    if (name.startsWith("merge") && name.endsWith("Assets")) dependsOn(syncChannelTemplates)
-    // Every lint analysis/model task reads the generated assets folder (lint, lintVital, *LintReportModel, *LintVitalReportModel).
-    if (name.startsWith("lintAnalyze") || name.startsWith("lintVitalAnalyze") || name.startsWith("generate") && name.endsWith("ReportModel") && name.contains("Lint")) dependsOn(syncChannelTemplates)
-}
-tasks.configureEach {
-    if (name.startsWith("merge") && name.endsWith("Assets")) dependsOn(syncAntennaAssets)
-    if (name.startsWith("lintAnalyze") || name.startsWith("lintVitalAnalyze") || name.startsWith("generate") && name.endsWith("ReportModel") && name.contains("Lint")) dependsOn(syncAntennaAssets)
-}
+androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(syncBundledAssets, SyncBundledAssets::output) }
 dependencies {
     implementation(project(":station-core"))
     implementation("com.github.mik3y:usb-serial-for-android:3.9.0")

@@ -131,7 +131,7 @@ Consultez [fonctions, autorisations, compilation et limites](docs/i18n/fr/ANDROI
 
 « Automatique » signifie que le lot est exécuté au clic ; il n’y a ni téléchargement silencieux au démarrage ni synchronisation périodique. RadioID et l’API RepeaterBook authentifiée nécessitent le serveur installé. BrandMeister permet aussi une consultation directe dans Pages ; RepeaterBook accepte l’import d’un JSON autorisé sans installation.
 
-Node.js 22+ est requis. L’unique dépendance d’exécution est `satellite.js` 6.0.1 (MIT), utilisée pour la propagation orbitale SGP4 ; elle est servie depuis l’ordinateur, pas depuis un CDN. Dans une nouvelle copie du dépôt :
+Node.js 22+ est requis. L’unique dépendance d’exécution est `satellite.js` 7.2.0 (MIT), utilisée pour la propagation orbitale SGP4 ; elle est servie depuis l’ordinateur, pas depuis un CDN. Dans une nouvelle copie du dépôt :
 
 ```powershell
 npm ci --ignore-scripts

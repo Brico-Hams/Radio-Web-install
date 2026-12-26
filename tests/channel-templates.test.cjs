@@ -343,7 +343,7 @@ test("UV-K5 V3 loads template AM as RX-only extended memories and the import pat
 });
 test("Android bundles the shared template datasets through Gradle and never from a copied directory", () => {
   const gradle = read("android/app/build.gradle.kts");
-  assert.match(gradle, /syncChannelTemplates/);
+  assert.match(gradle, /syncBundledAssets/);
   assert.match(gradle, /data\/channel-templates/);
   assert.match(gradle, /exclude\("\*-passes\.json", "satellites\.json"\)/);
   assert(!fs.existsSync(path.join(root, "android/app/src/main/assets/channel-templates")));

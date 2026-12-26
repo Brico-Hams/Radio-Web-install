@@ -56,7 +56,7 @@ jobs:
           key: robolectric-${{ runner.os }}-${{ hashFiles('android/**/build.gradle.kts', 'android/gradle/libs.versions.toml') }}
           restore-keys: robolectric-${{ runner.os }}-
       - name: Check wrapper integrity
-        run: echo "498495120a03b9a6ab5d155f5de3c8f0d986a449153702fb80fc80e134484f17  android/gradle/wrapper/gradle-wrapper.jar" | sha256sum --check
+        run: echo "621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8  android/gradle/wrapper/gradle-wrapper.jar" | sha256sum --check
       - name: Check Android store metadata and release tag
         env:
           REF_TYPE: ${{ github.ref_type }}

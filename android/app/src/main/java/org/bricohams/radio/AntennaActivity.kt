@@ -32,7 +32,7 @@ object AntennaWeb {
     /** No network, no inline code, no frames: the page only runs files bundled in the APK. */
     const val CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; worker-src 'self'; " +
         "connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
-    /** Files copied by the syncAntennaAssets Gradle task; anything else is a 404. */
+    /** Files copied by the syncBundledAssets Gradle task; anything else is a 404. */
     val FILES = mapOf(
         "index.html" to "text/html", "antenna-core.js" to "text/javascript", "antenna-ui.js" to "text/javascript",
         "antenna-worker.js" to "text/javascript", "ui-i18n.js" to "text/javascript", "ui-translations.js" to "text/javascript",

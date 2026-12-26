@@ -60,7 +60,7 @@ Copies non modifiées, figées au commit indiqué, utilisées comme référence 
 
 | Paquet | Utilisation | Licence |
 | --- | --- | --- |
-| [satellite.js](https://github.com/shashwatak/satellite-js) 6.0.1 | Propagation SGP4/SDP4 | MIT |
+| [satellite.js](https://github.com/shashwatak/satellite-js) 7.2.0 (web), 6.0.1 (Android) | Propagation SGP4/SDP4 | MIT |
 | [serialport](https://github.com/serialport/node-serialport) 13.0.0 | Port série des Icom et de la (tr)uSDX dans la station distante | MIT |
 
 ## Sources de données

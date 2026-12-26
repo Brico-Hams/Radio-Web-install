@@ -361,9 +361,7 @@ const server = http.createServer(async (request, response) => {
     return;
   }
   try {
-    const filename = name === "satellite.min.js"
-      ? path.join(path.dirname(require.resolve("satellite.js/package.json")), "dist", "satellite.min.js")
-      : path.join(__dirname, name);
+    const filename = path.join(__dirname, name);
     const body = await fs.readFile(filename);
     const type = name.endsWith(".bin") ? "application/octet-stream" : name.endsWith(".json") ? "application/json; charset=utf-8" :
       name.endsWith(".txt") || name.endsWith(".yaml") || name.endsWith("/LICENSE") ? "text/plain; charset=utf-8" : name.endsWith(".png") ? "image/png" : name.endsWith(".jpg") ? "image/jpeg" : name.endsWith(".pdf") ? "application/pdf" : name.endsWith(".svg") ? "image/svg+xml" : `${name.endsWith(".html") ? "text/html" : name.endsWith(".css") ? "text/css" : "text/javascript"}; charset=utf-8`;

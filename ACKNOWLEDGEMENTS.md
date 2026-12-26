@@ -73,7 +73,7 @@ Copias sin modificar, fijadas al commit indicado, usadas como referencia para `d
 
 | Paquete | Uso | Licencia |
 | --- | --- | --- |
-| [satellite.js](https://github.com/shashwatak/satellite-js) 6.0.1 | Propagación SGP4/SDP4 | MIT |
+| [satellite.js](https://github.com/shashwatak/satellite-js) 7.2.0 (web), 6.0.1 (Android) | Propagación SGP4/SDP4 | MIT |
 | [node-saml](https://github.com/node-saml/node-saml) 5.2.0 | Verificación de respuestas SAML 2.0 en el panel de la estación remota | MIT |
 | [serialport](https://github.com/serialport/node-serialport) 13.0.0 | Puerto serie de las Icom y la (tr)uSDX en la estación remota | MIT |
 

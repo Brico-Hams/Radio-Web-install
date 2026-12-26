@@ -60,7 +60,7 @@ Unveränderte Kopien, auf den angegebenen Commit fixiert, als Referenz für `doc
 
 | Paket | Verwendung | Lizenz |
 | --- | --- | --- |
-| [satellite.js](https://github.com/shashwatak/satellite-js) 6.0.1 | SGP4/SDP4-Bahnberechnung | MIT |
+| [satellite.js](https://github.com/shashwatak/satellite-js) 7.2.0 (web), 6.0.1 (Android) | SGP4/SDP4-Bahnberechnung | MIT |
 | [serialport](https://github.com/serialport/node-serialport) 13.0.0 | Serielle Schnittstelle der Icom-Geräte und des (tr)uSDX in der Fernstation | MIT |
 
 ## Datenquellen

@@ -362,8 +362,8 @@ Look4sat con diseno y codigo propios (no reutiliza su codigo ni recursos) y
 los colores y el logo de Bricohams: cabecera con cuenta atras al siguiente
 AOS o LOS y cuatro pestanas, **Pases**, **Mapa**, **Satelites** y **Ajustes**.
 
-El motor es **satellite.js 6.0.1** (MIT), la misma distribucion UMD usada en
-la web, ejecutada mediante **Rhino 1.7.15** (MPL 2.0). Las licencias, avisos
+El motor es **satellite.js 6.0.1** (MIT), en su distribucion UMD,
+ejecutada mediante **Rhino 1.7.15** (MPL 2.0). Las licencias, avisos
 y enlaces al codigo fuente estan incluidos. El archivo del motor tiene SHA-256
 `91fdd46e9523c6b232d24ff69fd5e9cade8471d20624a154df7d9c91dc212639`.
 Un solo contexto Rhino sirve a todos los satelites; solo se evalua codigo
@@ -684,8 +684,8 @@ $env:ANDROID_HOME = 'C:\ruta\android-sdk'
 .\android\gradlew.bat -p android :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
 ```
 
-El wrapper usa Gradle 8.9 con SHA-256 oficial fijado. AGP 8.7.3 y Kotlin
-2.0.21 estan fijados. La aplicacion utiliza vistas Android y SQLite de
+El wrapper usa Gradle 9.9.4 con SHA-256 oficial fijado. AGP 9.5.3 y Kotlin
+2.5.0 estan fijados. La aplicacion utiliza vistas Android y SQLite de
 plataforma, sin Compose, Room ni backend: reduce dependencias de ejecucion
 y permite comprobar primero el almacenamiento y permisos reales.
 Las bibliotecas de ejecucion son usb-serial-for-android 3.9.0 y sus

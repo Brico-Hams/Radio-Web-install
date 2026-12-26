@@ -342,7 +342,7 @@ gegen Stromausfall abgesichert. Starte das Funkgerät nach dem Schreiben neu.
 
 Unter Start Satelliten öffnen. Die neue Oberfläche nutzt eigenen Bricohams-Code und -Farben, keine Look4sat-Ressourcen: AOS/LOS-Countdown und **Überflüge**, **Karte**, **Satelliten**, **Einstellungen**.
 
-Engine: **satellite.js 6.0.1** (MIT), dieselbe UMD-Distribution wie im Web, über **Rhino 1.7.15** (MPL 2.0). Lizenzen und Quelllinks sind enthalten. SHA-256:
+Engine: **satellite.js 6.0.1** (MIT), als UMD-Distribution, über **Rhino 1.7.15** (MPL 2.0). Lizenzen und Quelllinks sind enthalten. SHA-256:
 `91fdd46e9523c6b232d24ff69fd5e9cade8471d20624a154df7d9c91dc212639`.
 Ein gemeinsamer Rhino-Kontext führt nur feste Assets aus, nie heruntergeladenen Code, ohne Java-Zugriff.
 
@@ -620,8 +620,8 @@ $env:ANDROID_HOME = 'C:\ruta\android-sdk'
 .\android\gradlew.bat -p android :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
 ```
 
-Der Wrapper verwendet Gradle 8.9 mit festgelegtem offiziellem SHA-256. AGP
-8.7.3 und Kotlin 2.0.21 sind festgelegt. Die App verwendet Android-Views und
+Der Wrapper verwendet Gradle 9.9.4 mit festgelegtem offiziellem SHA-256. AGP
+9.5.3 und Kotlin 2.5.0 sind festgelegt. Die App verwendet Android-Views und
 SQLite der Plattform, ohne Compose, Room oder Backend: Dadurch sinken die
 Laufzeitabhängigkeiten und realer Speicher sowie Berechtigungen lassen sich
 zuerst prüfen. Die Laufzeitbibliotheken sind usb-serial-for-android 3.9.0 und

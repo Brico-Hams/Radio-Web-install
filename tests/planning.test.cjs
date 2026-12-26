@@ -1007,3 +1007,13 @@ test("OpenGD77 SAT list rejects corrupt/unknown regions, invalid TLE, out-of-ban
   assert.throws(() => R.writeSatellites(full, [{ ...satellite, name: "EXTRA" }]), /25/);
   assert.deepEqual(image, snapshot);
 });
+
+test("satellite.min.js is rebuilt with every satellite.js update and gives the same positions", () => {
+  // If this fails after an update: node scripts/build-satellite-bundle.cjs
+  const { version } = require("../package-lock.json").packages["node_modules/satellite.js"];
+  assert.ok(require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "satellite.min.js"), "utf8").startsWith(`/*! satellite.js ${version}\n`));
+  const bundle = require("../satellite.min.js");
+  const tle = ["1 25544U 98067A   24001.50000000  .00016717  00000-0  10270-3 0  9005", "2 25544  51.6400 208.9163 0006703  69.9862  25.2906 15.49560722 10007"];
+  const at = new Date("2024-01-01T18:00:00Z");
+  assert.deepEqual(bundle.propagate(bundle.twoline2satrec(...tle), at).position, S.propagate(S.twoline2satrec(...tle), at).position);
+});

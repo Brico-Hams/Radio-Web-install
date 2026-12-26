@@ -323,7 +323,7 @@ transactionnelle face à une coupure d’alimentation. Redémarrez la radio apr�
 
 Depuis Accueil ouvrez Satellites. L’interface redessinée utilise le code et les couleurs Bricohams, sans ressources Look4sat : compte à rebours AOS/LOS et onglets **Passages**, **Carte**, **Satellites**, **Réglages**.
 
-Le moteur **satellite.js 6.0.1** (MIT), distribution UMD de la web, fonctionne avec **Rhino 1.7.15** (MPL 2.0). Licences et liens source inclus. SHA-256 :
+Le moteur **satellite.js 6.0.1** (MIT), en distribution UMD, fonctionne avec **Rhino 1.7.15** (MPL 2.0). Licences et liens source inclus. SHA-256 :
 `91fdd46e9523c6b232d24ff69fd5e9cade8471d20624a154df7d9c91dc212639`.
 Un seul contexte Rhino partagé exécute les assets fixes, jamais du code téléchargé, sans accès Java.
 
@@ -575,8 +575,8 @@ $env:ANDROID_HOME = 'C:\ruta\android-sdk'
 .\android\gradlew.bat -p android :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
 ```
 
-Le wrapper utilise Gradle 8.9 avec SHA-256 officiel figé. AGP 8.7.3 et Kotlin
-2.0.21 sont figés. L’application utilise les vues Android et SQLite de la
+Le wrapper utilise Gradle 9.9.4 avec SHA-256 officiel figé. AGP 9.5.3 et Kotlin
+2.5.0 sont figés. L’application utilise les vues Android et SQLite de la
 plateforme, sans Compose, Room ni backend : cela réduit les dépendances d’exécution
 et permet de vérifier en priorité le stockage et les permissions réels.
 Les bibliothèques d’exécution sont usb-serial-for-android 3.9.0 et ses

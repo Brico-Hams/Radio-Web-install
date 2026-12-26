@@ -1,8 +1,8 @@
 # Clientes Android, iPhone e iPad
 
-La consola HTML5/JavaScript es compartida con proyectos Capacitor 8.6.2.
-Android apunta a móviles y tablets (Android 7/API 24 o posterior); el proyecto
-Apple es universal para iPhone/iPad y requiere iOS/iPadOS 15 o posterior.
+La consola HTML5/JavaScript es compartida con proyectos Capacitor 9.2.1.
+Android apunta a móviles y tablets (Android 8/API 26 o posterior); el proyecto
+Apple es universal para iPhone/iPad y requiere iOS/iPadOS 16 o posterior.
 
 Esto prepara **clientes del host**, no un agente Android USB OTG. No equivale
 a audio, transmisión digital, fonía ni CW remoto terminados.

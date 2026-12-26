@@ -314,7 +314,7 @@ loss. Restart the radio after writing.
 
 From Home open Satellites. The redesigned interface uses original Bricohams styling and code, not Look4sat assets: an AOS/LOS countdown header and **Passes**, **Map**, **Satellites**, **Settings** tabs.
 
-The engine is **satellite.js 6.0.1** (MIT), the same UMD distribution as the web, run through **Rhino 1.7.15** (MPL 2.0). Licenses and source links are included. Engine SHA-256:
+The engine is **satellite.js 6.0.1** (MIT), in its UMD distribution, run through **Rhino 1.7.15** (MPL 2.0). Licenses and source links are included. Engine SHA-256:
 `91fdd46e9523c6b232d24ff69fd5e9cade8471d20624a154df7d9c91dc212639`.
 One shared Rhino context runs fixed assets only, never downloaded code, without Java access.
 
@@ -570,8 +570,8 @@ $env:ANDROID_HOME = 'C:\ruta\android-sdk'
 .\android\gradlew.bat -p android :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
 ```
 
-The wrapper uses Gradle 8.9 with the official SHA-256 pinned. AGP 8.7.3 and
-Kotlin 2.0.21 are pinned. The application uses Android views and platform
+The wrapper uses Gradle 9.9.4 with the official SHA-256 pinned. AGP 9.5.3 and
+Kotlin 2.5.0 are pinned. The application uses Android views and platform
 SQLite, without Compose, Room, or a backend: this reduces runtime dependencies
 and allows real storage and permissions to be checked first. Runtime libraries
 are usb-serial-for-android 3.9.0 and its AndroidX annotations, Rhino 1.7.15,

@@ -1,7 +1,7 @@
 (function (root) {
   "use strict";
   const R = root.RadioWorkspace;
-  const S = typeof module !== "undefined" ? require("satellite.js") : root.satellite;
+  const S = typeof module !== "undefined" ? require("./satellite.min.js") : root.satellite;
   const norm = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
   function bricohamsRepeaterChannels() {
     return [

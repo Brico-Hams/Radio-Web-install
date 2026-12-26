@@ -32,7 +32,7 @@ app_files=(
   ayuda-iniciacion-satelite.html ayuda-antenas-satelite.html ayuda-antenas-hf.html
   app.js appearance.js ui-i18n.js ui-translations.js radio-core.js transports.js quansheng-firmware-id.js quansheng-connector.js tk11-connector.js tk11-ui.js quansheng-channels.js gd77-connector.js
   backup-store.js codeplug-editor.js radio-ui.js firmware-core.js firmware-catalog.js
-  planning-core.js radioid-csv.js planning-ui.js runtime-mode.js server.cjs studio-pin.cjs studio.html studio.lock.json
+  satellite.min.js planning-core.js radioid-csv.js planning-ui.js runtime-mode.js server.cjs studio-pin.cjs studio.html studio.lock.json
   firmware-service.cjs data-service.cjs f4hwn-options.js custom-firmware-ui.js
   precompiled-catalog.js quansheng-factory.js quansheng-live.js quansheng-tools.js
   channel-templates.js channel-template-ui.js channel-template-worker.js
@@ -94,7 +94,7 @@ stage_app() {
   mkdir -p "$destination/scripts"
   # Windows audio helper spawned by remote-audio.cjs.
   cp "$root/scripts/winaudio-out.ps1" "$root/scripts/native-rigctld.cjs" "$destination/scripts/"
-  # Every runtime dependency in the lock file (satellite.js, serialport and the SAML library with their own), without the type packages.
+  # Every runtime dependency in the lock file (serialport and the SAML library with their own), without the type packages.
   node - "$root" "$destination" <<'NODE'
 const fs = require("node:fs");
 const path = require("node:path");
@@ -117,8 +117,7 @@ const { createHash } = require("node:crypto");
 const destination = path.resolve(process.argv[2]);
 const { ALLOWED_FILES } = require(path.join(destination, "server.cjs"));
 for (const name of ALLOWED_FILES) {
-  const file = name === "satellite.min.js" ? "node_modules/satellite.js/dist/satellite.min.js" : name;
-  assert(fs.statSync(path.join(destination, file)).isFile(), `Missing installer asset: ${name}`);
+  assert(fs.statSync(path.join(destination, name)).isFile(), `Missing installer asset: ${name}`);
 }
 // The panel's SAML sign-in must load with only the packaged dependencies.
 require(require.resolve("@node-saml/node-saml", { paths: [destination] }));

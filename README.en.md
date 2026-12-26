@@ -228,7 +228,7 @@ startup or periodic synchronization. RadioID and the authenticated RepeaterBook 
 require the installed server. BrandMeister also supports direct lookup
 in Pages; RepeaterBook allows authorized JSON import without installation.
 
-Requires Node.js 22+. The only runtime dependency is `satellite.js` 6.0.1 (MIT), for SGP4 orbital propagation; it is served from the computer, not a CDN. In a fresh repository checkout:
+Requires Node.js 22+. The only runtime dependency is `satellite.js` 7.2.0 (MIT), for SGP4 orbital propagation; it is served from the computer, not a CDN. In a fresh repository checkout:
 
 ```powershell
 npm ci --ignore-scripts

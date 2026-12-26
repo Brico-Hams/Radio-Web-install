@@ -60,7 +60,7 @@ Unmodified copies pinned to the listed commit, used as reference for `docs/FTX1-
 
 | Package | Use | License |
 | --- | --- | --- |
-| [satellite.js](https://github.com/shashwatak/satellite-js) 6.0.1 | SGP4/SDP4 propagation | MIT |
+| [satellite.js](https://github.com/shashwatak/satellite-js) 7.2.0 (web), 6.0.1 (Android) | SGP4/SDP4 propagation | MIT |
 | [serialport](https://github.com/serialport/node-serialport) 13.0.0 | Serial port of the Icom radios and the (tr)uSDX in the remote station | MIT |
 
 ## Data sources

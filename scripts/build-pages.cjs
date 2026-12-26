@@ -9,9 +9,7 @@ function build(outDir = path.join(root, "dist")) {
   fs.mkdirSync(outDir, { recursive: true });
   for (const name of ALLOWED_FILES) {
     if (DESKTOP_ONLY_FILES.includes(name)) continue;
-    const source = name === "satellite.min.js"
-      ? path.join(path.dirname(require.resolve("satellite.js/package.json")), "dist", name)
-      : path.join(root, name);
+    const source = path.join(root, name);
     fs.mkdirSync(path.dirname(path.join(outDir, name)), { recursive: true });
     fs.copyFileSync(source, path.join(outDir, name));
   }

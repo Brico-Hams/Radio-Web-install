@@ -172,7 +172,7 @@ Builds:
 MaintainerNotes: |-
     Submission candidate, not an accepted F-Droid listing. Publish the Android
     tag before submission and resolve the initial commit to its full SHA in
-    fdroiddata. JDK 17, SDK 35, AGP 8.7.3 and Gradle 8.9.
+    fdroiddata. JDK 17, SDK 35, AGP 9.5.3 and Gradle 9.9.4.
     Historical APKs and unrelated radio firmware are removed only from the
     F-Droid build checkout; none are used by this Android application.
     satellite-6.0.1.js is a readable, unminified satellite.js UMD distribution,
