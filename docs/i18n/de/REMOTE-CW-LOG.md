@@ -6,7 +6,7 @@ Eigenes Design; die RemoteMyShack-Liste (`data/third-party/RMS-2026-11-22.md`) d
 
 | Funkgerät | Befehl | Quelle |
 | --- | --- | --- |
-| Yaesu FTX-1 | `KM{slot}{TEXT};` dann `KY0{slot};`, Stopp `KY00;`, bis 50 Zeichen | `docs/FTX1-KNOWLEDGE.md` Zeilen KM/KY |
+| Yaesu FTX-1 | `KS{wpm};`, `KM{slot}{TEXT};` dann `KY0{slot};`, Stopp `KY00;`, bis 50 Zeichen | `docs/FTX1-KNOWLEDGE.md` Zeilen KS/KM/KY |
 | Icom IC-705 | CI-V `FE FE A4 E0 17 <ASCII> FD`, bis 30 Zeichen, Stopp = Daten `FF` | IC-705 CI-V-Handbuch S.3, S.5, S.18 |
 | Andere sendefähige Katalog-Funkgeräte | Hamlib `rigctl b` / `\send_morse` | Nur Hamlib-Name; Unterstützung je Modell nicht belegt (teilweise) |
 | Nativer Keyer Kenwood KY, Elecraft KY, QMX, (tr)uSDX, Flex, Hermes Lite 2 | pendiente de fuente | keine Quelle im Repository |

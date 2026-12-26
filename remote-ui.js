@@ -630,6 +630,33 @@
     }
   }
 
+  const SUB_CONTROLS = Object.freeze({ af: "cat-AG1", squelch: "cat-SQ1" });
+
+  function renderDual(state, free) {
+    $("dual").hidden = !state.caps?.func?.DUAL_WATCH?.set;
+    setPressed($("btn-dual"), Boolean(state.funcs?.dual));
+    $("btn-dual").disabled = !free || state.ptt || typeof state.funcs?.dual !== "boolean";
+    const { sub } = state;
+    $("dual-sub").hidden = !sub;
+    if (!sub) return;
+    setText($("sub-freq"), Number.isSafeInteger(sub.freq) ? `${formatHz(sub.freq)} Hz` : "--");
+    setText($("sub-mode"), sub.mode || "--");
+    const text = sub.smeter?.text ?? "--";
+    const percent = Math.round((sub.smeter?.fraction ?? 0) * 100);
+    setText($("sub-smeter"), text);
+    $("sub-meter-fill").style.width = `${percent}%`;
+    setAttr($("sub-meter"), "aria-valuenow", String(percent));
+    setAttr($("sub-meter"), "aria-valuetext", text);
+    for (const key of Object.keys(SUB_CONTROLS)) {
+      const input = $(`sub-${key}`);
+      const known = Number.isInteger(sub[key]);
+      input.disabled = !free || state.ptt || !known;
+      if (known && Date.now() < (view.sliderHold[`sub-${key}`] || 0)) continue;
+      if (known) input.value = String(sub[key]);
+      setText($(`out-sub-${key}`), known ? `${Math.round(sub[key] / 2.55)} %` : "--");
+    }
+  }
+
   // Which controls are usable right now: link, other operator, TX and the lock all matter.
   function refreshControls() {
     const state = view.state;
@@ -656,6 +683,7 @@
     $("btn-att").disabled = !stepsReady("ATT", "att");
     $("btn-agc").disabled = !(free && settable("level", "AGC") && levels.agc !== null && levels.agc !== undefined);
     const funcReady = (name, key) => free && settable("func", name) && state.funcs?.[key] !== null && state.funcs?.[key] !== undefined;
+    renderDual(state || {}, free);
     $("btn-nb").disabled = !funcReady("NB", "nb");
     $("btn-nr").disabled = !funcReady("NR", "nr");
     $("btn-atu").disabled = !funcReady("TUNER", "tuner");
@@ -2048,6 +2076,19 @@
       run({ cmd: "level", name: "AGC", value: AGC_CYCLE[(index + 1) % AGC_CYCLE.length].value });
     });
     const toggleFunc = (name, key) => () => run({ cmd: "func", name, on: !view.state?.funcs?.[key] });
+    $("btn-dual").addEventListener("click", toggleFunc("DUAL_WATCH", "dual"));
+    for (const [key, id] of Object.entries(SUB_CONTROLS)) {
+      const input = $(`sub-${key}`);
+      input.addEventListener("input", () => {
+        view.sliderHold[`sub-${key}`] = Date.now() + 4000;
+        setText($(`out-sub-${key}`), `${Math.round(Number(input.value) / 2.55)} %`);
+      });
+      // One write when the slider is released: each one is backed up, read back and logged by the station.
+      input.addEventListener("change", async () => {
+        try { await api("api/settings", { method: "POST", body: JSON.stringify({ id, value: Number(input.value) }) }); notify(""); }
+        catch (error) { view.sliderHold[`sub-${key}`] = 0; notify(error.message); }
+      });
+    }
     $("btn-nb").addEventListener("click", toggleFunc("NB", "nb"));
     $("btn-nr").addEventListener("click", toggleFunc("NR", "nr"));
     $("btn-atu").addEventListener("click", toggleFunc("TUNER", "tuner"));

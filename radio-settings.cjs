@@ -62,7 +62,7 @@ function settingsRefusal({ holder, permission, txEnabled, cls, requestedW = null
 const FRONT_CLASS = Object.freeze({
   AF: "rx", RF: "rx", SQL: "rx", PREAMP: "rx", ATT: "rx", AGC: "rx", NR: "rx", NB: "rx", NOTCHF: "rx", ANF: "rx", APF: "rx", IF: "rx",
   PBT_IN: "rx", PBT_OUT: "rx", CWPITCH: "tx", KEYSPD: "tx", MICGAIN: "tx", COMP: "tx", VOXGAIN: "tx", VOXDELAY: "tx", MONITOR_GAIN: "rx",
-  RFPOWER: "power", VOX: "never", COMP_FUNC: "tx", TUNER: "never", MOX: "never"
+  RFPOWER: "power", VOX: "never", DUAL_WATCH: "rx", COMP_FUNC: "tx", TUNER: "never", MOX: "never"
 });
 // Hamlib levels that are plain 0..1 fractions; any other level needs a range from the caps or stays read-only.
 const UNIT_LEVELS = new Set(["AF", "RF", "SQL", "NR", "NB", "APF", "MICGAIN", "COMP", "VOXGAIN", "MONITOR_GAIN", "RFPOWER"]);

@@ -916,7 +916,9 @@ En **Estaciones remotas guardadas**, pulsa **Radios** y selecciona una radio par
 
 El panel del agente incorpora ese portal en **Cliente web → Mostrar cliente web**. El portal se sirve desde el mismo puerto local del panel y tiene su propio registro de estaciones en el directorio de configuración del agente. Pega una invitación en **Añadir una estación**, confirma el número en **Invitaciones** y selecciona una radio. El cliente abre una sesión de operador y verifica el certificado HTTPS del agente remoto mediante la huella registrada en el enlace.
 
-En modo multioperador, los campos **CW → F1–F8** guardan plantillas personales. La consola recupera las mismas plantillas desde las radios y dispositivos asociados a ese operador. Cada edición guarda una sola posición. El agente usa el indicativo del operador para `{MYCALL}`. Estas rutas editan texto y el envío de CW sigue sujeto a las funciones y permisos de la radio.
+En modo multioperador, los campos **CW → F1–F8** guardan plantillas personales. La consola recupera las mismas plantillas desde las radios y dispositivos asociados a ese operador. Cada edición guarda una sola posición. El agente usa el indicativo del operador para `{MYCALL}`. Estas rutas editan texto y el envío de CW sigue sujeto a las funciones y permisos de la radio. En la FTX-1, el campo de velocidad (WPM) también cambia la velocidad del manipulador de la radio al enviar.
+
+**Doble escucha.** El botón **Doble escucha** aparece bajo el S-meter solo si la radio admite esa función. En la FTX-1, al activarla se ven la frecuencia, el modo y la señal del receptor SUB, y se ajustan su volumen y su silenciador. En modo multioperador, esos dos ajustes necesitan que el titular haya superado el preflight de menús. El audio remoto es un solo canal: según la radio, SUB puede oírse mezclado con MAIN o no oírse. Si en la FTX-1 se elige SUB como transmisor o se activa el split, la estación no conoce la frecuencia de emisión y rechaza la TX cuando hay rangos de emisión o bandas de operador configurados.
 
 ## Publicar la estación por HTTPS en la LAN
 

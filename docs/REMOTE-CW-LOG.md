@@ -6,7 +6,7 @@ Own design; the RemoteMyShack list (`data/third-party/RMS-2026-11-22.md`) is ref
 
 | Radio | Command | Source |
 | --- | --- | --- |
-| Yaesu FTX-1 | `KM{slot}{TEXT};` then `KY0{slot};`, stop `KY00;`, up to 50 characters | `docs/FTX1-KNOWLEDGE.md` rows KM/KY |
+| Yaesu FTX-1 | `KS{wpm};`, `KM{slot}{TEXT};` then `KY0{slot};`, stop `KY00;`, up to 50 characters | `docs/FTX1-KNOWLEDGE.md` rows KS/KM/KY |
 | Icom IC-705 | CI-V `FE FE A4 E0 17 <ASCII> FD`, up to 30 characters, stop = data `FF` | IC-705 CI-V guide p.3, p.5, p.18 |
 | Other transmit-capable catalog radios | Hamlib `rigctl b` / `\send_morse` | Hamlib name only; per-model support not sourced (partial) |
 | Kenwood KY, Elecraft KY, QMX, (tr)uSDX, Flex, Hermes Lite 2 native keyer | pendiente de fuente | no source in the repo |

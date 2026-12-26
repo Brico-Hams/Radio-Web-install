@@ -912,7 +912,9 @@ Under **Saved remote stations**, press **Radios** and select a radio to open the
 
 The agent panel embeds that portal under **Web client → Show web client**. The portal is served from the same local port as the panel and has its own station registry in the agent's configuration directory. Paste an invitation under **Add a station**, confirm the number under **Invitations** and select a radio. The client opens an operator session and verifies the remote agent's HTTPS certificate using the fingerprint recorded in the link.
 
-In multi-operator mode, the **CW → F1–F8** fields store personal templates. The console retrieves the same templates from the radios and devices associated with that operator. Each edit saves a single slot. The agent uses the operator's callsign for `{MYCALL}`. These routes edit text and CW sending remains subject to the radio's features and permissions.
+In multi-operator mode, the **CW → F1–F8** fields store personal templates. The console retrieves the same templates from the radios and devices associated with that operator. Each edit saves a single slot. The agent uses the operator's callsign for `{MYCALL}`. These routes edit text and CW sending remains subject to the radio's features and permissions. On the FTX-1, the speed field (WPM) also changes the radio's keyer speed when you send.
+
+**Dual receive.** The **Dual watch** button appears below the S-meter only if the radio supports it. On the FTX-1, turning it on shows the frequency, mode and signal of the SUB receiver and lets you set its volume and squelch. In multi-operator mode, those two settings need the owner to have passed the menu preflight. Remote audio is a single channel: depending on the radio, SUB may be heard mixed with MAIN or not at all. If SUB is chosen as the transmitter or split is turned on at the FTX-1, the station does not know the transmit frequency and refuses TX when transmit ranges or operator bands are configured.
 
 ## Publishing the station over HTTPS on the LAN
 

@@ -85,6 +85,12 @@ function validateCat(cat, fail) {
   for (const key of ["alc", "po", "swr"]) command(cat.meters[key], `meters.${key}`);
   for (const key of ["comp", "id", "vdd"]) if (cat.meters[key] !== undefined) command(cat.meters[key], `meters.${key}`);
   command(cat.power, "power");
+  // Read-only strings: the second receiver, and which side receives and transmits.
+  for (const [group, keys] of [["sub", ["freq", "mode", "smeter", "af", "squelch"]], ["side", ["rx", "tx", "split"]]]) {
+    if (cat[group] === undefined) continue;
+    if (!cat[group] || typeof cat[group] !== "object") fail(`cat.${group} no valido`);
+    for (const key of keys) command(cat[group][key], `${group}.${key}`);
+  }
   if (!Number.isInteger(cat.swrRawLimit) || cat.swrRawLimit < 1 || cat.swrRawLimit > 255) fail("cat.swrRawLimit debe estar entre 1 y 255");
 }
 
@@ -92,7 +98,7 @@ function validateCat(cat, fail) {
 function catAllowList(cat) {
   if (!cat) return [];
   const tuner = cat.tuner ? [cat.tuner.read, ...Object.values(cat.tuner.atas || {}), ...Object.values(cat.tuner.internal || {})] : [];
-  const list = [cat.txState, cat.power, cat.status, cat.firmware, cat.txOff, cat.powerOff, ...Object.values(cat.meters || {}), ...tuner].filter(Boolean);
+  const list = [cat.txState, cat.power, cat.status, cat.firmware, cat.txOff, cat.powerOff, ...Object.values(cat.meters || {}), ...Object.values(cat.sub || {}), ...Object.values(cat.side || {}), ...tuner].filter(Boolean);
   return [...new Set(list)];
 }
 

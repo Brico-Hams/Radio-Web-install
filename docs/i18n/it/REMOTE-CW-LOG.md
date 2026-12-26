@@ -6,7 +6,7 @@ Progetto proprio; l'elenco RemoteMyShack (`data/third-party/RMS-2026-11-22.md`) 
 
 | Radio | Comando | Fonte |
 | --- | --- | --- |
-| Yaesu FTX-1 | `KM{slot}{TEXT};` poi `KY0{slot};`, arresto `KY00;`, fino a 50 caratteri | `docs/FTX1-KNOWLEDGE.md` righe KM/KY |
+| Yaesu FTX-1 | `KS{wpm};`, `KM{slot}{TEXT};` poi `KY0{slot};`, arresto `KY00;`, fino a 50 caratteri | `docs/FTX1-KNOWLEDGE.md` righe KS/KM/KY |
 | Icom IC-705 | CI-V `FE FE A4 E0 17 <ASCII> FD`, fino a 30 caratteri, arresto = dati `FF` | Guida CI-V IC-705 p.3, p.5, p.18 |
 | Altre radio del catalogo capaci di trasmettere | Hamlib `rigctl b` / `\send_morse` | Solo nome Hamlib; supporto per modello non documentato (parziale) |
 | Keyer nativo Kenwood KY, Elecraft KY, QMX, (tr)uSDX, Flex, Hermes Lite 2 | pendiente de fuente | nessuna fonte nel repository |

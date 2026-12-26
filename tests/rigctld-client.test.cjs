@@ -103,7 +103,7 @@ test("settings path refuses while TX or unknown, and when TX starts before the w
 test("normal sends still go through authorize; RECEIVE_LINE unchanged", async t => {
   const { client } = await setup(t);
   await assert.rejects(client.send("L MICGAIN 0.3"), /gate closed/);
-  assert.equal(RECEIVE_LINE.source, "^(?:[fmtvs]|\\\\dump_caps|[lu] [A-Z_]+|F \\d+|M [A-Z]+ \\d+|V [A-Za-z]+|S [01] [A-Za-z]+|T 0|L (?:AF|RF|PREAMP|ATT|AGC) \\d+(?:\\.\\d+)?|U (?:NB|NR) [01]|U TUNER 0|W KY00; 0)$");
+  assert.equal(RECEIVE_LINE.source, "^(?:[fmtvs]|\\\\dump_caps|[lu] [A-Z_]+|F \\d+|M [A-Z]+ \\d+|V [A-Za-z]+|S [01] [A-Za-z]+|T 0|L (?:AF|RF|PREAMP|ATT|AGC) \\d+(?:\\.\\d+)?|U (?:NB|NR|DUAL_WATCH) [01]|U TUNER 0|W KY00; 0)$");
 });
 
 test("direct CAT settings go out as raw CAT, only in the listed form and never while transmitting", async t => {

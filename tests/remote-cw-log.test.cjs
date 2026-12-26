@@ -26,10 +26,10 @@ const radio = id => loadCatalog().radios.find(item => item.id === id);
 
 test("FTX-1 types CW through KM then KY (frames from the cited FTX-1 CAT excerpts)", () => {
   const plan = cw.planCwSend(radio("yaesu-ftx-1"), "cq test");
-  assert.deepEqual(plan.steps, ["KM5CQ TEST;", "KY05;"]);
+  assert.deepEqual(plan.steps, ["KS020;", "KM5CQ TEST;", "KY05;"]);
   assert.deepEqual(plan.stop, ["KY00;"]);
   assert.equal(plan.via, "cat");
-  assert.deepEqual(cw.planCwSend(radio("yaesu-ftx-1"), "cq", { slot: 2 }).steps, ["KM2CQ;", "KY02;"]);
+  assert.deepEqual(cw.planCwSend(radio("yaesu-ftx-1"), "cq", { slot: 2, wpm: 8 }).steps, ["KS008;", "KM2CQ;", "KY02;"]);
 });
 
 test("FTX-1 refuses text a CAT parameter cannot carry, over 50 characters and bad slots", () => {

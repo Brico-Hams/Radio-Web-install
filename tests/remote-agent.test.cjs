@@ -326,7 +326,7 @@ test("agent detects caps once and reports levels/functions, null when the rig ca
     assert.equal(state.caps.tune, true);
     assert.deepEqual(state.caps.level.PREAMP.values, [10, 20]);
     assert.deepEqual(state.levels, { af: 0.5, rf: 1, rfpower: 0.4, preamp: 0, att: 0, agc: 2 });
-    assert.deepEqual(state.funcs, { nb: false, nr: null, tuner: false });
+    assert.deepEqual(state.funcs, { nb: false, nr: null, tuner: false, dual: null });
     assert.equal(rig.log.filter(line => line === "\\dump_caps").length, 1);
   } finally { await cleanup(); await rig.close(); }
 });
@@ -845,7 +845,7 @@ test("a non-owner audio socket closing does not touch the PTT", async () => {
 const cwRadio = id => ({ radioId: id, radio: loadCatalog().radios.find(item => item.id === id) });
 // Text with spaces goes to rigctld as \0xNN bytes (Hamlib cuts a plain one at its first space): shown here as the radio gets it.
 const plainRaw = line => line.replace(/(?:\\0x[0-9a-f]{2})+/gi, hex => Buffer.from(hex.replaceAll("\\0x", ""), "hex").toString("latin1"));
-const keyerLines = rig => rig.log.map(plainRaw).filter(line => /^(W (KM|KY)|b )/.test(line));
+const keyerLines = rig => rig.log.map(plainRaw).filter(line => /^(W (KS|KM|KY)|b )/.test(line));
 
 test("remote CW is refused until the operator enables it and nothing reaches the radio", async () => {
   const rig = await fakeRigctld();
@@ -857,15 +857,15 @@ test("remote CW is refused until the operator enables it and nothing reaches the
   } finally { await cleanup(); await rig.close(); }
 });
 
-test("remote CW sends through the FTX-1 keyer (KM5 then KY05) and cwstop sends KY00 without needing control", async () => {
+test("remote CW sends through the FTX-1 keyer (KS, KM5 then KY05) and cwstop sends KY00 without needing control", async () => {
   const rig = await fakeRigctld();
   const { call, cleanup } = await startAgent(rig, { ...cwRadio("yaesu-ftx-1"), cwEnabled: true, heartbeatTimeoutMs: 60_000 });
   const as = id => ({ headers: { "X-Client-Id": id } });
   try {
-    const sent = await call("POST", "/api/cmd", { body: { cmd: "cw", text: "cq test", wpm: 20 }, ...as("client-a") });
+    const sent = await call("POST", "/api/cmd", { body: { cmd: "cw", text: "cq test", wpm: 18 }, ...as("client-a") });
     assert.equal(sent.status, 200);
     assert.equal(sent.json.state.cw.active, true);
-    assert.deepEqual(keyerLines(rig), ["W KM5CQ TEST; 0", "W KY05; 0"]);
+    assert.deepEqual(keyerLines(rig), ["W KS018; 0", "W KM5CQ TEST; 0", "W KY05; 0"]);
     assert.ok(!rig.log.includes("W KM5CQ TEST; 0"), "a plain space would cut the command inside Hamlib");
     assert.equal((await call("POST", "/api/cmd", { body: { cmd: "cw", text: "73" }, ...as("client-a") })).status, 409);
     assert.equal((await call("POST", "/api/cmd", { body: { cmd: "cw", text: "73" }, ...as("client-b") })).status, 409);
@@ -970,7 +970,7 @@ test("listen-only guests get no CW and no memories; transmit guests keep their o
     assert.equal((await call("POST", "/api/cw/memories", { body: { memories: memories("O") }, headers: { "Content-Type": "text/plain" }, raw: "x" })).status, 415);
 
     assert.equal((await call("POST", "/api/cmd", { token: talker.token, body: { cmd: "cw", text: "CQ" } })).status, 200);
-    assert.deepEqual(keyerLines(rig), ["W KM5CQ; 0", "W KY05; 0"]);
+    assert.deepEqual(keyerLines(rig), ["W KS020; 0", "W KM5CQ; 0", "W KY05; 0"]);
   } finally { await cleanup(); await rig.close(); }
 });
 

@@ -112,6 +112,18 @@
         <output id="smeter-text" class="smeter-text" aria-live="off">--</output>
         <div id="smeter-scale" class="smeter-scale" aria-hidden="true"></div>
       </div>
+      <div id="dual" class="dual" role="group" aria-label="Doble escucha" hidden>
+        <button id="btn-dual" type="button" class="toggle" aria-pressed="false" disabled>Doble escucha</button>
+        <div id="dual-sub" class="dual-sub" hidden>
+          <p class="dual-line"><span>Receptor SUB</span> <output id="sub-freq" translate="no" aria-live="off">--</output> <output id="sub-mode" translate="no" aria-live="off">--</output> <output id="sub-smeter" translate="no" aria-live="off">--</output></p>
+          <div id="sub-meter" class="level-meter" role="meter" aria-label="Señal del receptor SUB" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="--"><div id="sub-meter-fill" class="level-fill"></div></div>
+          <label class="slider" for="sub-af">Volumen SUB <output id="out-sub-af" for="sub-af">--</output></label>
+          <input id="sub-af" type="range" min="0" max="255" step="1" value="0" disabled>
+          <label class="slider" for="sub-squelch">Silenciador SUB <output id="out-sub-squelch" for="sub-squelch">--</output></label>
+          <input id="sub-squelch" type="range" min="0" max="255" step="1" value="0" disabled>
+          <p class="hint">El audio remoto es un solo canal: según la radio, SUB puede oírse mezclado con MAIN o no oírse.</p>
+        </div>
+      </div>
       <div id="tx-meters" class="tx-meters" role="group" aria-label="Medidores de transmisión" hidden>
         <div class="tx-meter">
           <span id="txm-po-label">PO</span>

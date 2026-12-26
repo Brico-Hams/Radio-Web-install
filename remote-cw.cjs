@@ -7,6 +7,7 @@
 //    `KM P1 P2;` writes keyer memory 1-5 (up to 50 chars), `KY P1 P2;` P1 0 = CW TEXT memory, P2 1-5 plays, 0 stops.
 //    There is no free-text KY, so typed CW is KM on one slot and then KY (same sequence as
 //    third_party/ftx1/rigplane-rigplane-core/tests/test_ftx1_send_cw_text_wire.py: "KM5CQ;" then "KY05;", stop "KY00;").
+//    `KS nnn;` sets the keyer speed (row KS, 4-60 WPM): without it the radio keeps its own speed and the stop timer can cut the text.
 //  - IC-705: data/third-party/IC-705_ENG_CI-V_6.txt (local, not committed). Frame FE FE A4 E0 Cn Sc Data FD (PDF p.3, A4 =
 //    transceiver, E0 = controller), command 17 "Send CW messages" (command table, PDF p.5), up to 30 characters, character
 //    codes and "FF stops sending CW messages" on PDF p.18 (printed p.17). Only the IC-705 guide is in the repo: the other
@@ -101,7 +102,7 @@ function planCwSend(radio, text, { wpm = 20, maxSeconds = MAX_SECONDS_DEFAULT, t
   if (family === "ftx1") {
     if (!Number.isInteger(slot) || slot < 1 || slot > 5) throw new CwError("Memoria de manipulador no valida (1-5).", "slot");
     const value = cleanText(text, family, FTX1_MAX);
-    plan = { via: "cat", family, text: value, steps: [`KM${slot}${value};`, `KY0${slot};`], stop: ["KY00;"] };
+    plan = { via: "cat", family, text: value, steps: [`KS${String(wpm).padStart(3, "0")};`, `KM${slot}${value};`, `KY0${slot};`], stop: ["KY00;"] };
   } else if (family === "icom705") {
     const value = cleanText(text, family, ICOM_MAX);
     const data = [...value].map(char => char.charCodeAt(0));

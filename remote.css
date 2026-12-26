@@ -171,6 +171,10 @@ input[type=range]{width:100%;min-height:48px;accent-color:var(--accent)}
 .meter-row{display:grid;gap:4px;margin-top:12px;font-size:.9375rem;color:var(--muted)}
 .level-meter{position:relative;height:10px;border-radius:5px;background:var(--bg);border:1px solid var(--control-border);overflow:hidden}
 .level-fill{height:100%;width:0;background:var(--ok);transition:width .1s linear}
+.dual{margin-top:12px;display:grid;gap:8px}
+.dual[hidden],.dual-sub[hidden]{display:none}
+.dual-line{margin:0 0 6px;display:flex;flex-wrap:wrap;gap:4px 12px;font-weight:600}
+.dual input[type=range]{width:100%}
 .tx-meters{margin-top:12px;display:grid;gap:8px}
 .tx-meter{display:grid;grid-template-columns:3rem minmax(0,1fr) 8ch;gap:12px;align-items:center;font-size:.9375rem}
 .tx-meter output{font-family:ui-monospace,Consolas,monospace;font-weight:700;color:var(--amber);text-align:right}

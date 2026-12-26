@@ -2350,6 +2350,12 @@ Filtro 1|Filter 1|Filtre 1|Filter 1
 Filtro 2|Filter 2|Filtre 2|Filter 2
 Filtro 3|Filter 3|Filtre 3|Filter 3
 Volumen|Volume|Volume|Lautstärke
+Receptor SUB|SUB receiver|Récepteur SUB|SUB-Empfänger
+Señal del receptor SUB|SUB receiver signal|Signal du récepteur SUB|Signal des SUB-Empfängers
+Volumen SUB|SUB volume|Volume SUB|SUB-Lautstärke
+Silenciador SUB|SUB squelch|Squelch SUB|SUB-Rauschsperre
+El audio remoto es un solo canal: según la radio, SUB puede oírse mezclado con MAIN o no oírse.|Remote audio is a single channel: depending on the radio, SUB may be heard mixed with MAIN or not at all.|L'audio distant est un seul canal : selon la radio, SUB peut être mélangé à MAIN ou ne pas être audible.|Das Fernaudio ist ein einziger Kanal: Je nach Funkgerät ist SUB mit MAIN gemischt oder gar nicht zu hören.
+La radio no ha cambiado la doble escucha.|The radio did not change dual receive.|La radio n'a pas changé la double réception.|Das Funkgerät hat den Doppelempfang nicht geändert.
 Ganancia RF|RF gain|Gain RF|HF-Verstärkung
 Potencia TX|TX power|Puissance TX|Sendeleistung
 Preamplificador|Preamplifier|Préamplificateur|Vorverstärker

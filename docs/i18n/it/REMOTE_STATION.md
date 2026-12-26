@@ -895,7 +895,9 @@ In **Stazioni remote salvate**, premi **Radio** e seleziona una radio per aprire
 
 Il pannello dell'agente incorpora quel portale in **Client web → Mostra client web**. Il portale è servito dalla stessa porta locale del pannello e ha un proprio registro di stazioni nella directory di configurazione dell'agente. Incolla un invito in **Aggiungi una stazione**, conferma il numero in **Inviti** e seleziona una radio. Il client apre una sessione di operatore e verifica il certificato HTTPS dell'agente remoto tramite l'impronta registrata nel link.
 
-In modalità multioperatore, i campi **CW → F1–F8** salvano modelli personali. La console recupera gli stessi modelli dalle radio e dai dispositivi associati a quell'operatore. Ogni modifica salva una sola posizione. L'agente usa il nominativo dell'operatore per `{MYCALL}`. Questi percorsi modificano testo e l'invio del CW resta soggetto alle funzioni e ai permessi della radio.
+In modalità multioperatore, i campi **CW → F1–F8** salvano modelli personali. La console recupera gli stessi modelli dalle radio e dai dispositivi associati a quell'operatore. Ogni modifica salva una sola posizione. L'agente usa il nominativo dell'operatore per `{MYCALL}`. Questi percorsi modificano testo e l'invio del CW resta soggetto alle funzioni e ai permessi della radio. Sulla FTX-1, il campo della velocità (WPM) cambia anche la velocità del manipolatore della radio all'invio.
+
+**Doppio ascolto.** Il pulsante **Doble escucha** compare sotto l'S-meter solo se la radio supporta questa funzione. Sulla FTX-1, attivandolo si vedono frequenza, modo e segnale del ricevitore SUB e si regolano il suo volume e il suo squelch. In modalità multioperatore, queste due regolazioni richiedono che il titolare abbia superato il preflight dei menu. L'audio remoto è un solo canale: a seconda della radio, SUB può sentirsi mescolato a MAIN o non sentirsi. Se sulla FTX-1 si sceglie SUB come trasmettitore o si attiva lo split, la stazione non conosce la frequenza di emissione e rifiuta la TX quando sono configurati intervalli di emissione o bande dell'operatore.
 
 ## Pubblicare la stazione via HTTPS nella LAN
 

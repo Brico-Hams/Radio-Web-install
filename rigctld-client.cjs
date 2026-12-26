@@ -16,7 +16,7 @@ class RigctldError extends Error {
 const GET_LINES = Object.freeze({ f: 1, m: 2, t: 1, l: 1, u: 1, v: 1, s: 2 });
 // Levels/functions the console may touch; anything else is never sent to rigctld.
 const LEVEL_NAMES = Object.freeze(["AF", "RF", "RFPOWER", "PREAMP", "ATT", "AGC"]);
-const FUNC_NAMES = Object.freeze(["NB", "NR", "TUNER"]);
+const FUNC_NAMES = Object.freeze(["NB", "NR", "TUNER", "DUAL_WATCH"]);
 const VFO_NAMES = Object.freeze(["VFOA", "VFOB", "Main", "Sub", "MEM"]);
 // Read-only transmit meters, polled while the PTT is on.
 const METER_NAMES = Object.freeze(["RFPOWER_METER_WATTS", "SWR", "ALC"]);
@@ -34,7 +34,7 @@ const BLOCK_IDLE_MS = 250;
 // including RF power, the tuner, raw strings and anything added later.
 const RECEIVE_LINE = new RegExp(`^(?:${[
   "[fmtvs]", "\\\\dump_caps", "[lu] [A-Z_]+", "F \\d+", "M [A-Z]+ \\d+", "V [A-Za-z]+", "S [01] [A-Za-z]+", "T 0",
-  "L (?:AF|RF|PREAMP|ATT|AGC) \\d+(?:\\.\\d+)?", "U (?:NB|NR) [01]", "U TUNER 0", "W KY00; 0"
+  "L (?:AF|RF|PREAMP|ATT|AGC) \\d+(?:\\.\\d+)?", "U (?:NB|NR|DUAL_WATCH) [01]", "U TUNER 0", "W KY00; 0"
 ].join("|")})$`);
 
 function isReceiveLine(line, cat = null) {
@@ -42,7 +42,7 @@ function isReceiveLine(line, cat = null) {
   const raw = /^W ([A-Z0-9]+); ([;0])$/.exec(line);
   if (!raw || !cat) return false;
   const allowed = raw[2] === ";"
-    ? [cat.txState, cat.power, cat.status, cat.firmware, cat.tuner?.read, ...Object.values(cat.meters || {})]
+    ? [cat.txState, cat.power, cat.status, cat.firmware, cat.tuner?.read, ...Object.values(cat.meters || {}), ...Object.values(cat.sub || {}), ...Object.values(cat.side || {})]
     : [cat.txOff, cat.tuner?.atas?.stop, cat.tuner?.internal?.stop, cat.tuner?.internal?.off];
   return allowed.includes(raw[1]);
 }

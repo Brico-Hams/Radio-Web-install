@@ -36,7 +36,7 @@ const BASE_CAPS = [
 async function fakeRigctld(capsLines = BASE_CAPS) {
   const rig = {
     freq: 28500000, ptt: 0, log: [], sockets: new Set(), connections: 0, rawDelay: 0, levels: {},
-    raw: { AC: "AC100;", PC: "PC2010;", TX: "TX0;", RI0: "RI00000000;", RM3: "RM3000000;", RM4: "RM4000000;", RM5: "RM5000000;", RM6: "RM6000000;", RM7: "RM7000000;", RM8: "RM8201000;" }
+    raw: { AC: "AC100;", PC: "PC2010;", TX: "TX0;", VS: "VS0;", FT: "FT0;", ST: "ST0;", RI0: "RI00000000;", RM3: "RM3000000;", RM4: "RM4000000;", RM5: "RM5000000;", RM6: "RM6000000;", RM7: "RM7000000;", RM8: "RM8201000;" }
   };
   const server = net.createServer(socket => {
     rig.connections += 1;

@@ -48,7 +48,11 @@ const LEVELS = Object.freeze({
   AF: { key: "af", kind: "unit" }, RF: { key: "rf", kind: "unit" }, RFPOWER: { key: "rfpower", kind: "unit" },
   PREAMP: { key: "preamp", kind: "steps" }, ATT: { key: "att", kind: "steps" }, AGC: { key: "agc", kind: "enum" }
 });
-const FUNCS = Object.freeze({ NB: "nb", NR: "nr", TUNER: "tuner" });
+const FUNCS = Object.freeze({ NB: "nb", NR: "nr", TUNER: "tuner", DUAL_WATCH: "dual" });
+// MD P2 codes of the FTX-1 (docs/FTX1-KNOWLEDGE.md, MD row).
+const SUB_MODES = Object.freeze({ 1: "LSB", 2: "USB", 3: "CW-U", 4: "FM", 5: "AM", 6: "RTTY-L", 7: "CW-L", 8: "DATA-L", 9: "RTTY-U", A: "DATA-FM", B: "FM-N", C: "DATA-U", D: "AM-N", E: "PSK", F: "DATA-FM-N", H: "C4FM-DN", I: "C4FM-VW" });
+const SIDE_MISSES_MAX = 2;
+const SIDE_RETRY_POLLS = 64;
 const AGC_MAX = 6;
 const PASSBAND_MAX = 50_000;
 const FREQ_MIN = 30_000;
@@ -673,6 +677,12 @@ function createRemoteAgent(options = {}) {
     freq: null, mode: null, passband: null, ptt: false, vfo: null, split: false, smeter: null,
     levels: emptyReadings(LEVELS), funcs: emptyReadings(FUNCS)
   };
+  // Second receiver of a radio with `cat.sub` (FTX-1); null while single receive.
+  let sub = null;
+  // The radio transmits on another VFO than the one `rig.freq` reads (`cat.side`).
+  let txAway = false;
+  // Unanswered `cat.side` reads in a row; each one holds the rigctld queue, so after SIDE_MISSES_MAX they are only tried every SIDE_RETRY_POLLS.
+  let sideMisses = 0;
   let caps = emptyCaps();
   let capsDone = false;
   let capsAttempts = 0;
@@ -900,11 +910,12 @@ function createRemoteAgent(options = {}) {
       passband: rig.passband,
       ptt: rig.ptt,
       vfo: rig.vfo,
-      split: rig.split,
+      split: rig.split || txAway,
       smeter: rig.smeter,
       levels: { ...rig.levels, ...(Number.isFinite(rfpowerW) ? { rfpowerW } : {}) },
       ...(Number.isFinite(rfpowerW) && powerHead ? { powerHead: powerHead === 2 ? "spa1" : "field" } : {}),
       funcs: { ...rig.funcs },
+      ...(rig.funcs.dual && sub ? { sub: { ...sub } } : {}),
       caps: canSetMode ? capsView() : { ...capsView(), setMode: false },
       ...(profileCat?.firmware ? { firmware: rig.firmware ?? null } : {}),
       ...(isQmx ? { panel: "qmx" } : {}),
@@ -1247,7 +1258,7 @@ function createRemoteAgent(options = {}) {
 
   // Frequency a new key-up would use; null when unknown.
   // shortcut: in split the other VFO transmits and is not read, so it counts as unknown; read it (rigctld "i"/"x") to allow split here
-  const txFreq = () => (rig.split || changesSent !== changesRead ? null : rig.freq);
+  const txFreq = () => (rig.split || txAway || changesSent !== changesRead ? null : rig.freq);
 
   // The v2 transmit gate. Only `null` allows TX: another value, or an error, refuses it. Stops never ask.
   function gateRefusal() {
@@ -1304,7 +1315,7 @@ function createRemoteAgent(options = {}) {
     const verdict = txInhibit.evaluate(txFreq(), rig.mode, rig.passband);
     if (verdict.state === "inside" || verdict.state === "not-configured") return null;
     const unknown = verdict.state === "unknown";
-    const error = unknown && rig.split
+    const error = unknown && (rig.split || txAway)
       ? "Split activo: no se conoce la frecuencia de emisión. Desactívalo para transmitir con rangos de emisión permitidos."
       : unknown
       ? "Frecuencia o modo desconocidos: no se transmite sin comprobar los rangos de emisión permitidos."
@@ -1427,6 +1438,9 @@ function createRemoteAgent(options = {}) {
     hamlibRun = null;
     setRigPtt(false);
     accessories.standby("disconnect");
+    sub = null;
+    txAway = false;
+    sideMisses = 0;
     Object.assign(rig, {
       freq: null, mode: null, passband: null, vfo: null, split: false, smeter: null,
       levels: emptyReadings(LEVELS), funcs: emptyReadings(FUNCS)
@@ -1505,6 +1519,46 @@ function createRemoteAgent(options = {}) {
       if (name === "TUNER" && cat?.tuner) { await readControl(name, readCatTuner, value => { rig.funcs[key] = value; }); continue; }
       await readControl(name, () => client.getFunc(name), value => { rig.funcs[key] = value; });
     }
+  }
+
+  const readCat = cmd => client.sendRaw(cmd, { read: true, timeoutMs: meterReadMs, abandon: true }).catch(() => null);
+
+  // Hamlib keeps the FTX-1 split as its own flag, so a split (ST) or a SUB transmitter (FT) chosen on the radio is read here.
+  // An unanswered read keeps the last known state.
+  async function readTxSide() {
+    const digits = {};
+    for (const key of ["rx", "tx", "split"]) {
+      if (controlsBusy()) return;
+      const match = /^[A-Z]{2}([01]);?$/.exec(await readCat(cat.side[key]) || "");
+      if (!match) {
+        sideMisses += 1;
+        if (sideMisses === SIDE_MISSES_MAX) log("La radio no dice con que VFO transmite: el split puesto en la radio no se detecta.");
+        return;
+      }
+      digits[key] = match[1];
+    }
+    sideMisses = 0;
+    txAway = digits.split === "1" || digits.rx !== digits.tx;
+  }
+
+  // shortcut: always the SUB side; if the operator selects SUB on the radio, this repeats it instead of showing MAIN.
+  async function readSub() {
+    const replies = {};
+    for (const key of ["freq", "mode", "smeter", "af", "squelch"]) {
+      // A key-up must not wait behind these reads.
+      if (controlsBusy()) return;
+      replies[key] = await readCat(cat.sub[key]);
+    }
+    const value = (pattern, reply) => pattern.exec(reply || "")?.[1] ?? null;
+    const number = text => (text === null ? null : Number(text));
+    const raw = parseRawMeter(replies.smeter, cat.sub.smeter);
+    if (client.connected) sub = {
+      freq: number(value(/^FB(\d{9});?$/, replies.freq)),
+      mode: SUB_MODES[value(/^MD1([0-9A-Z]);?$/, replies.mode)] ?? null,
+      smeter: raw === null ? null : normalizeMeter("smeter-sub", raw),
+      af: number(value(/^AG1(\d{3});?$/, replies.af)),
+      squelch: number(value(/^SQ1(\d{3});?$/, replies.squelch))
+    };
   }
 
   // AC10x: x=1 tuner on, 0 off. Null when the radio refuses or answers something else.
@@ -1836,7 +1890,10 @@ function createRemoteAgent(options = {}) {
           rig.split = split.split;
         } catch (error) { if (typeof error.code !== "number") throw error; }
       }
+      if (cat?.side && (sideMisses < SIDE_MISSES_MAX ? pollCount % 4 === 1 : pollCount % SIDE_RETRY_POLLS === 1) && !controlsBusy() && !tune) await readTxSide();
       if (pollCount % 4 === 2 && !controlsBusy()) await pollControls();
+      if (cat?.sub && !rig.funcs.dual) sub = null;
+      else if (cat?.sub && pollCount % 4 === 3 && !controlsBusy() && !tune) await readSub();
       // Read-only and only while idle: never adds CAT traffic during a transmission or a tune.
       if (cat?.power && (rfpowerW === undefined || pollCount % 8 === 3) && !controlsBusy() && !rig.ptt && !tune && stopping === 0 && !releasing) await readSetPower();
       if (profileCat?.firmware && rig.firmware === undefined && !controlsBusy()) {
@@ -2224,6 +2281,17 @@ function createRemoteAgent(options = {}) {
         }
         case "func":
           if (!caps.func[command.name]?.set) return { status: 501, body: { error: "La radio no admite esta funcion." } };
+          if (command.name === "DUAL_WATCH") {
+            if (rig.ptt) return { status: 409, body: { error: "Cambio bloqueado durante TX." } };
+            // The change may move the receive or transmit side: no key-up until the frequency is read again.
+            changesSent += 1;
+            pollCount = 0;
+            await client.setFunc("DUAL_WATCH", command.on);
+            rig.funcs.dual = await client.getFunc("DUAL_WATCH");
+            if (cat?.side) await readTxSide();
+            if (rig.funcs.dual === !command.on) return { status: 409, body: { error: "La radio no ha cambiado la doble escucha." } };
+            break;
+          }
           if (command.name === "TUNER" && cat?.tuner) {
             if (!cat.tuner.internal) return { status: 501, body: { error: "La radio no admite esta funcion." } };
             if (command.on) await keyRadio(ticket, guarded => client.sendRaw(cat.tuner.internal.on, guarded));

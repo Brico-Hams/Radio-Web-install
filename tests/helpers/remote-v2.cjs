@@ -51,7 +51,7 @@ async function fakeRigctld() {
     levels: { AF: 0.5, RF: 1, RFPOWER: 0.4, PREAMP: 0, ATT: 0, AGC: 2 }, funcs: { NB: 0, NR: 0, TUNER: 0 }, noCaps: false,
     vfoName: "VFOA", connections: 0, holds: [], pttReply: null, stuckPtt: false, delays: { t: 0, TX: 0 }, errors: { t: null }, nth: [],
     raw: {
-      AC: "AC100;", PC: "PC2010;", TX: "TX0;", RI0: "RI00000000;", RM3: "RM3000000;", RM4: "RM4000000;", RM5: "RM5000000;",
+      AC: "AC100;", PC: "PC2010;", TX: "TX0;", VS: "VS0;", FT: "FT0;", ST: "ST0;", RI0: "RI00000000;", RM3: "RM3000000;", RM4: "RM4000000;", RM5: "RM5000000;",
       RM6: "RM6000000;", RM7: "RM7000000;", RM8: "RM8201000;"
     }
   };
@@ -128,7 +128,7 @@ async function fakeRigctld() {
 // Written independently of the agent: every other line could key the radio, so it counts as keying.
 const RECEIVE_LINE = new RegExp([
   "[fmtvs]", "\\\\dump_caps", "[lu] \\w+", "[FV] \\w+", "M \\w+ \\d+", "S [01] \\w+", "L (?:AF|RF|PREAMP|ATT|AGC) [\\d.]+",
-  "U (?:NB|NR) [01]", "U TUNER 0", "T 0", "W (?:TX|PC|RI0|AC|RM\\d); ;", "W (?:TX0|AC100|AC120|KY00); 0"
+  "U (?:NB|NR|DUAL_WATCH) [01]", "U TUNER 0", "T 0", "W (?:TX|PC|RI0|AC|RM\\d|FB|MD1|AG1|SQ1|VS|FT|ST); ;", "W (?:TX0|AC100|AC120|KY00); 0"
 ].map(part => `^${part}$`).join("|"));
 const keyingLines = rig => rig.log.filter(line => !RECEIVE_LINE.test(line));
 
