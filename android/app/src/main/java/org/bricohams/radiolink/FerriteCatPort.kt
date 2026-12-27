@@ -15,12 +15,15 @@ internal class FerriteCatPort(private val session: FerriteSession, private val s
     private var previous: FerriteSlot? = null
     private var previousChannel: Int? = null
     private var lastRx = 0L
+    /** Sent last, answered or not: the radio may have taken a tuning whose answer was lost. */
+    private var sentRx = 0L
 
     @Volatile var held = false
         private set
 
     override fun acquire(): Boolean {
         lastRx = 0L
+        sentRx = 0L
         held = try {
             previousChannel = session.readSlot(slot).channel
             session.selectVfo(slot).also { previous = it }.let { it.active && it.channel == null }
@@ -31,6 +34,7 @@ internal class FerriteCatPort(private val session: FerriteSession, private val s
     @Throws(IOException::class)
     override fun tune(rxHz: Long, txHz: Long) {
         if (!held || !session.ready) throw LocalizedIOException(UiText(R.string.ferrite_err_disconnected))
+        sentRx = rxHz / 10 * 10
         try {
             lastRx = session.tuneSlot(slot, rxHz, FerriteSession.MODES["FM"], txHz, tone).rxHz
         } catch (error: FerriteStatusException) {
@@ -44,13 +48,13 @@ internal class FerriteCatPort(private val session: FerriteSession, private val s
 
     /** There is no CAT-release request: releasing means we stop writing. Never throws, also with the link gone. */
     override fun release() {
-        val back = previous.takeIf { held && lastRx > 0 }
+        val back = previous.takeIf { held && sentRx > 0 }
         held = false
         previous = null
         if (back != null) try {
             val now = session.readSlot(slot)
             // Only our own tuning is undone: the operator may have moved the radio already.
-            if (now.channel == null && now.rxHz == lastRx) {
+            if (now.channel == null && (now.rxHz == lastRx || now.rxHz == sentRx)) {
                 session.tuneSlot(slot, back.rxHz, back.mode, back.txHz, back.txTone, shift = !back.split)
                 previousChannel?.let { session.tuneChannel(slot, it) }
             }

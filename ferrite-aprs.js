@@ -122,7 +122,7 @@
     /** Applies the radio's own status for a sent message (from the MSGS tray) matched by peer, text and time: the same
      *  text sent before ("73") has its own entry in the tray. */
     applyRadioState(peer, text, radioState, ageS = 0) {
-      const created = this.now() - ageS * 1000 + AGE_SLACK_MS;
+      const created = ageS === UNKNOWN_AGE ? Infinity : this.now() - ageS * 1000 + AGE_SLACK_MS;
       const item = this.items.filter(i => i.dir === "out" && i.peer === peer && i.text === text && i.tries > 0 && (i.sentMs || i.createdMs) <= created).pop();
       if (!item || (item.state !== STATE.SENT && item.state !== STATE.QUEUED)) return false;
       const name = RADIO_STATE[radioState];

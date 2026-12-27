@@ -207,6 +207,19 @@ class FerriteSessionTest {
         assertEquals("nothing was tuned: nothing is written", before, radio.freq)
     }
 
+    @Test fun aTuningWhoseAnswerIsLostIsUndoneToo() {
+        val radio = Radio().apply { channel = 0xffff; freq = 14_550_000; tone = 885 }
+        val port = FerriteCatPort(connect(radio).also { it.negotiate() }, tone = 670)
+        fun lost(rxHz: Long) {
+            radio.lose = FerriteProtocol.SLOT; radio.losses = 1
+            assertThrows(IOException::class.java) { port.tune(rxHz, 145_990_000) }
+            port.release()
+            assertEquals(14_550_000L, radio.freq); assertEquals(0, radio.split); assertEquals(885, radio.tone)
+        }
+        assertTrue(port.acquire()); lost(436_795_000)
+        assertTrue(port.acquire()); port.tune(436_795_000, 145_990_000); lost(436_794_000)
+    }
+
     @Test fun aRejectedPinIsNotReady() {
         val link = connect(Radio(pin = "4321")).also { it.negotiate() }
         assertThrows(FerriteStatusException::class.java) { link.authenticate("1111") }

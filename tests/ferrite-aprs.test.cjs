@@ -70,6 +70,13 @@ test("radio tray states map to message states and history is bounded and validat
   assert.throws(() => A.ChatBook.fromJSON({ schema: 1, items: [{ dir: "out", state: "bogus", peer: "A", text: "x" }] }));
 });
 
+test("a sent message whose age the radio does not know still gets its state", () => {
+  const book = new A.ChatBook();
+  const m = book.queue("EA5XXX", "hola"); m.state = "sent"; m.tries = 1;
+  assert.equal(book.applyRadioState("EA5XXX", "hola", 3, 0xffffffff), true);
+  assert.equal(m.state, "acked");
+});
+
 test("MSGS tray records parse and truncated data is refused", () => {
   const who = Buffer.from("EA4XYZ"), text = Buffer.from("hi");
   const rec = Uint8Array.from([0, 3, 1, 5, 0, 0, 0, who.length, ...who, text.length, ...text]);
