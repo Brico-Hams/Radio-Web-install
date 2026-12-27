@@ -83,7 +83,6 @@
     <string name="rt950_sat_computing">Calcul…</string>
     <string name="rt950_sat_empty">vide</string>
     <string name="rt950_sat_slot_line">Zone %1$d, canal %2$d : %3$s (avant : %4$s)</string>
-    <string name="rt950_sat_confirm_title">Écrire les 5 canaux ?</string>
     <string name="rt950_sat_confirm_body">Les canaux existants dans ces emplacements seront écrasés :\n%1$s</string>
     <string name="rt950_sat_write">Écrire les canaux</string>
     <string name="rt950_sat_written">%1$d canaux écrits et vérifiés (%2$d blocs)</string>

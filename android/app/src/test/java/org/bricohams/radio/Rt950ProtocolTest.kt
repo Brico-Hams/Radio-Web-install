@@ -257,7 +257,11 @@ class Rt950ProtocolTest {
         val plan = Rt950ZoneWriter.plan(zonePlan(1, "Z1", listOf(template("A", "145.60000"))), backupOf(radio), Rt950Variant.UNKNOWN)
         val results = Rt950ZoneWriter.write(session(radio), plan, false)
         assertEquals(Rt950ZoneWriter.Status.MISMATCH, results.single().status)
-        assertEquals(setOf(1), Rt950ZoneWriter.affectedZones(results))
+        // Sector 0 holds channels 1-128: zone 1 and the start of zone 2.
+        assertEquals(setOf(1, 2), Rt950ZoneWriter.affectedZones(results))
+        assertEquals(setOf(1, 2), Rt950ZoneWriter.zonesSharingSectors(1, listOf(1)))
+        assertEquals(setOf(2, 3), Rt950ZoneWriter.zonesSharingSectors(2, listOf(50)))
+        assertEquals(setOf(1, 2, 3), Rt950ZoneWriter.zonesSharingSectors(2))
 
         val good = Radio()
         val goodPlan = Rt950ZoneWriter.plan(zonePlan(1, "Z1", listOf(template("A", "145.60000"))), backupOf(good), Rt950Variant.UNKNOWN)
@@ -266,6 +270,59 @@ class Rt950ProtocolTest {
         assertTrue(Rt950ZoneWriter.verifyZone(live, goodPlan.zones.single()).isEmpty())
         good.block(0x0000)[0] = (good.block(0x0000)[0].toInt() xor 1).toByte()
         assertEquals(listOf(1), Rt950ZoneWriter.verifyZone(live, goodPlan.zones.single()))
+    }
+
+    @Test fun occupancyFollowsVerifiedWritesOfTheSameSession() {
+        val radio = Radio()
+        val before = backupOf(radio)
+        val plan = Rt950ZoneWriter.plan(zonePlan(1, "Z1", listOf(template("A", "145.60000"))), before, Rt950Variant.UNKNOWN)
+        val results = Rt950ZoneWriter.write(session(radio), plan, false)
+        val after = Rt950ZoneWriter.stateAfter(before, plan, results)
+        assertArrayEquals(backupOf(radio).image(), after.image())
+        val again = Rt950ZoneWriter.plan(zonePlan(1, "Z1", listOf(template("B", "145.70000"))), after, Rt950Variant.UNKNOWN)
+        assertEquals(1, again.zones.single().occupied)
+        assertThrows(IllegalArgumentException::class.java) { Rt950ZoneWriter.check(again, Rt950Variant.UNKNOWN, false) }
+        assertEquals(2, Rt950ZoneWriter.defaultFirstZone(after, Rt950Variant.UNKNOWN))
+        // A failed zone keeps the last known contents.
+        val failed = listOf(Rt950ZoneWriter.ZoneResult(1, Rt950ZoneWriter.Status.ERROR))
+        assertArrayEquals(before.image(), Rt950ZoneWriter.stateAfter(before, plan, failed).image())
+        session(radio).restoreChannels(before, setOf(1))
+        assertArrayEquals(backupOf(radio).image(), after.withRestored(before, setOf(1)).image())
+    }
+
+    @Test fun oneEditedChannelIsWrittenReadBackAndKeepsUnmodelledBytes() {
+        val radio = Radio()
+        put(radio, 2, 7, Rt950Channel(145_600_000, 145_000_000, txTone = Rt950Tone.Ctcss(885), name = "REPE", scrambler = 3, pttId = 2))
+        val saved = backupOf(radio)
+        val old = Rt950Channels.decode(saved.channelRecord(2, 7))!!
+        val edited = old.copy(name = "REPE NEW", rxTone = Rt950Tone.parse("D023N"), powerIndex = 2)
+        Rt950Channels.check(edited, old)
+        session(radio).writeChannels(2, mapOf(7 to edited))
+        assertEquals(edited, Rt950Channels.decode(backupOf(radio).channelRecord(2, 7)))
+        assertArrayEquals(backupOf(radio).image(), saved.withChannels(2, mapOf(7 to edited)).image())
+        fun refuse(channel: Rt950Channel, previous: Rt950Channel? = null) =
+            assertThrows(IllegalArgumentException::class.java) { Rt950Channels.check(channel, previous) }
+        refuse(old.copy(txHz = 160_000_000))
+        refuse(old.copy(txHz = null))
+        refuse(old.copy(am = true), old)
+        refuse(old.copy(rxHz = 700_000_000))
+        refuse(old.copy(name = "THIRTEEN CHAR"))
+        Rt950Channels.check(old.copy(txHz = null, txEnabled = false))
+        // A TX frequency the radio already had is kept; moving to another one outside the bands is not.
+        val previous = old.copy(txHz = 160_000_000)
+        Rt950Channels.check(previous.copy(name = "X"), previous)
+        refuse(previous.copy(txHz = 161_000_000), previous)
+    }
+
+    @Test fun channelsRoundTripThroughCsv() {
+        val radio = Radio()
+        val shift = Rt950Channel(145_600_000, 145_000_000, Rt950Tone.Dcs(23, true), Rt950Tone.Ctcss(885), 2, narrow = true, name = "REPE")
+        val air = Rt950Channel(118_100_000, 118_100_000, powerIndex = 2, txEnabled = false, am = true, name = "TWR")
+        put(radio, 1, 1, shift); put(radio, 3, 4, air)
+        val (rows, omitted) = Rt950Channels.toChirp(backupOf(radio))
+        assertEquals(0, omitted)
+        assertEquals(listOf(1, 2 * 99 + 4), rows.map { it.number })
+        assertEquals(listOf(shift, air), ChirpCsv.parse(ChirpCsv.write(rows)).map(Rt950Channels::fromChirp))
     }
 
     private fun sector(start: Int) = (0 until 32).map { start + it * 0x80 }

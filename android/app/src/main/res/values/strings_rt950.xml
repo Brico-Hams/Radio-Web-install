@@ -83,7 +83,6 @@
     <string name="rt950_sat_computing">Calculando…</string>
     <string name="rt950_sat_empty">vacío</string>
     <string name="rt950_sat_slot_line">Zona %1$d, canal %2$d: %3$s (antes: %4$s)</string>
-    <string name="rt950_sat_confirm_title">¿Escribir los 5 canales?</string>
     <string name="rt950_sat_confirm_body">Se sobrescribirán los canales existentes en esos huecos:\n%1$s</string>
     <string name="rt950_sat_write">Escribir canales</string>
     <string name="rt950_sat_written">%1$d canales escritos y verificados (%2$d bloques)</string>

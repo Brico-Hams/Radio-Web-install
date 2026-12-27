@@ -27,6 +27,83 @@ class QuanshengChannelsTest {
         }
     }
 
+    private fun image(version: String) = image().also {
+        it.fill(0, 0xa160, 0xa170); version.toByteArray().copyInto(it, 0xa160)
+    }
+
+    @Test fun v7AndV8UseTheV6RecordsAndUnknownVersionsAreRefused() {
+        for (version in listOf("v6.1.0", "v7.0.0", "v8.0.0", "v8.1.2")) {
+            val before = image(version)
+            assertEquals(version, QuanshengChannels.version(before))
+            assertEquals(QuanshengChannels.read(image()), QuanshengChannels.read(before))
+            val edited = QuanshengChannels.read(before).single().copy(name = "EDIT")
+            assertEquals(edited, QuanshengChannels.read(QuanshengChannels.update(before, edited)).single())
+        }
+        for (version in listOf("v5.9.0", "v9.0.0", "v10.0.0", "v80.0.0", "v8.0", "v8.0.0-dev", "")) {
+            assertThrows(version, IllegalArgumentException::class.java) { QuanshengChannels.version(image(version)) }
+        }
+    }
+
+    private val simplex = QuanshengChannel(3, "NEW", 14550000, 14550000, 0, QuanshengTone.Off, QuanshengTone.Off, 1, true, false)
+
+    @Test fun addCopyAndDeleteTouchOnlyTheirMemory() {
+        val before = image("v8.0.0")
+        val added = QuanshengChannels.add(before, simplex)
+        assertEquals(listOf(3), QuanshengChannels.changed(before, added))
+        assertEquals(simplex, QuanshengChannels.read(added).last())
+        assertEquals(4, added[2 * 16 + 14].toInt()) // 12.5 kHz step
+        assertEquals(0x1902, ByteBuffer.wrap(added).order(ByteOrder.LITTLE_ENDIAN).getShort(0x8004).toInt())
+        assertThrows(IllegalArgumentException::class.java) { QuanshengChannels.add(added, simplex) }
+        assertThrows(IllegalArgumentException::class.java) { QuanshengChannels.add(before, simplex.copy(number = 1025)) }
+
+        val copied = QuanshengChannels.copy(added, 1, 1024)
+        assertArrayEquals(added.copyOfRange(0, 16), copied.copyOfRange(1023 * 16, 1024 * 16))
+        assertEquals(QuanshengChannels.read(added).first().copy(number = 1024), QuanshengChannels.read(copied).last())
+        assertThrows(IllegalArgumentException::class.java) { QuanshengChannels.copy(added, 1, 3) }
+        assertThrows(IllegalArgumentException::class.java) { QuanshengChannels.copy(added, 2, 4) }
+
+        val deleted = QuanshengChannels.delete(copied, 1)
+        assertEquals(listOf(3, 1024), QuanshengChannels.read(deleted).map { it.number })
+        assertEquals(listOf(1), QuanshengChannels.changed(copied, deleted))
+        assertThrows(IllegalArgumentException::class.java) { QuanshengChannels.delete(deleted, 1) }
+    }
+
+    @Test fun severalChannelsUseFreeMemoriesAndNeverReplaceOne() {
+        val before = QuanshengChannels.add(image(), simplex)
+        val more = listOf(simplex.copy(name = "A"), simplex, simplex.copy(name = "B"), simplex.copy(name = "A"))
+        val result = QuanshengChannels.addAll(before, more, 1)
+        assertEquals(listOf(2, 4), result.numbers)
+        assertEquals(2, result.duplicates)
+        assertEquals(listOf("REPE R1", "A", "NEW", "B"), QuanshengChannels.read(result.image).map { it.name })
+        assertThrows(IllegalArgumentException::class.java) { QuanshengChannels.addAll(before, more, 1024) }
+        assertThrows(IllegalArgumentException::class.java) { QuanshengChannels.addAll(before, more, 0) }
+        // AM only as a locked airband channel.
+        val air = QuanshengChannel(0, "TWR", 11810000, 11810000, 1, QuanshengTone.Off, QuanshengTone.Off, 1, false, true)
+        assertEquals(air.copy(number = 2), QuanshengChannels.read(QuanshengChannels.addAll(before, listOf(air), 1).image)[1])
+        assertThrows(IllegalArgumentException::class.java) { QuanshengChannels.addAll(before, listOf(air.copy(txLock = false)), 1) }
+    }
+
+    @Test fun restoreBringsBackOnlyTheChosenMemories() {
+        val backup = QuanshengChannels.add(image("v6.1.0"), simplex)
+        val current = QuanshengChannels.delete(QuanshengChannels.delete(QuanshengChannels.add(backup, simplex.copy(number = 9)), 3), 1)
+            .also { "v8.0.0".toByteArray().copyInto(it, 0xa160) }
+        assertEquals(listOf(1, 3, 9), QuanshengChannels.changed(current, backup))
+        val restored = QuanshengChannels.restore(backup, current, listOf(3))
+        assertEquals(listOf(3, 9), QuanshengChannels.read(restored).map { it.number })
+        assertEquals(simplex, QuanshengChannels.read(restored).first())
+        assertEquals("v8.0.0", QuanshengChannels.version(restored))
+        assertThrows(IllegalArgumentException::class.java) { QuanshengChannels.restore(backup, current, listOf(1025)) }
+    }
+
+    @Test fun channelsRoundTripThroughCsvWithTheTxLock() {
+        val channels = listOf(QuanshengChannels.read(image()).single().copy(power = 1),
+            simplex.copy(name = "-SPLIT", tx10Hz = 14610000, rxTone = QuanshengTone.parse("D023I"), txTone = QuanshengTone.parse("D754N"), txLock = true),
+            simplex.copy(number = 4, rxTone = QuanshengTone.parse("88.5"), txTone = QuanshengTone.parse("88.5"), narrow = false))
+        val rows = ChirpCsv.parse(ChirpCsv.write(channels.map { QuanshengChannels.toChirp(it)!! }))
+        assertEquals(channels, rows.map { QuanshengChannels.fromChirp(it).copy(number = it.number) })
+        assertNull(QuanshengChannels.toChirp(simplex.copy(mode = 2)))
+    }
+
     @Test fun readsTonesPowerAndFlags() {
         val channel = QuanshengChannels.read(image()).single()
         assertEquals(1, channel.number)

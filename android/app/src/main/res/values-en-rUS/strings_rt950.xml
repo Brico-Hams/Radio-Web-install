@@ -83,7 +83,6 @@
     <string name="rt950_sat_computing">Computing…</string>
     <string name="rt950_sat_empty">empty</string>
     <string name="rt950_sat_slot_line">Zone %1$d, channel %2$d: %3$s (was: %4$s)</string>
-    <string name="rt950_sat_confirm_title">Write the 5 channels?</string>
     <string name="rt950_sat_confirm_body">Existing channels in these slots will be overwritten:\n%1$s</string>
     <string name="rt950_sat_write">Write channels</string>
     <string name="rt950_sat_written">%1$d channels written and verified (%2$d blocks)</string>

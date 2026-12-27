@@ -298,7 +298,7 @@
     <string name="cat_tracking_failed">Verfolgung gestoppt: %1$s.</string>
     <string name="cat_tracking_cleanup_failed">STOP/Schließen nicht bestätigt: %1$s. Nominales RX prüfen.</string>
     <string name="cat_suspended">CAT angehalten. Zum Fortsetzen USB erneut wählen und verbinden.</string>
-    <string name="channel_intro">Kanaleditor für Quansheng F4HWN v6 (Beta). Nur vorhandene FM-Kanäle: Frequenz, Subtöne und Leistung. Schritte: verbinden, vollständige Sicherung, lesen, bearbeiten, übernehmen und mit Rücklesen schreiben.</string>
+    <string name="channel_intro">Kanaleditor für Quansheng F4HWN v6, v7 und v8 (Beta). FM-Kanäle bearbeiten, hinzufügen, kopieren und löschen; Vorlagen und CSV kommen in freie Speicher. Schritte: verbinden, vollständige Sicherung, lesen, bearbeiten, übernehmen und mit Rücklesen schreiben.</string>
     <string name="channel_choose_device">1. USB-Gerät wählen und verbinden</string>
     <string name="channel_backup">2. Vollständige Sicherung (Flash 2 MiB, 10-20 min)</string>
     <string name="channel_read">3. Kanäle aus dem Funkgerät lesen</string>
@@ -330,7 +330,7 @@
     <string name="channel_connected">Verbunden: %1$s. Vor dem Lesen und Schreiben von Kanälen die vollständige Sicherung erstellen.</string>
     <string name="channel_connect_first">Zuerst das Funkgerät verbinden.</string>
     <string name="channel_progress">%1$s: %2$d %%</string>
-    <string name="channel_backup_saved">Vollständige Sicherung gespeichert und geprüft in %1$s (Kalibrierung, Flash 2 MiB mit CRC des Funkgeräts und Main). Diesen Ordner außerhalb des Telefons kopieren, wenn er erhalten bleiben soll.</string>
+    <string name="channel_backup_saved">Vollständige Sicherung gespeichert und geprüft in %1$s (Kalibrierung, Flash 2 MiB mit CRC des Funkgeräts und Main). Mit „Sicherung außerhalb der App speichern“ dauerhaft aufbewahren.</string>
     <string name="channel_reading_progress">Konfiguration wird gelesen: %1$d %%</string>
     <string name="channel_read_done">Konfiguration %1$s gelesen: %2$d Kanäle. Einen zum Bearbeiten wählen.</string>
     <string name="channel_read_first">Zuerst die Kanäle aus dem Funkgerät lesen.</string>
@@ -452,7 +452,7 @@
     <string name="err_tone_format">Ton: OFF, CTCSS in Hz (88.5) oder DCS (D023N/D023I).</string>
     <string name="err_ctcss_unsupported">CTCSS-Ton %1$s Hz wird von F4HWN nicht unterstützt.</string>
     <string name="err_config_size">Die F4HWN-v6-Konfiguration muss genau %1$s Bytes groß sein.</string>
-    <string name="err_config_version">Die Konfiguration enthält keine erkannte F4HWN-v6-Version.</string>
+    <string name="err_config_version">Die Konfiguration enthält keine erkannte F4HWN-Version v6, v7 oder v8.</string>
     <string name="err_channel_frequency_format">Frequenz: MHz mit bis zu 5 Dezimalstellen.</string>
     <string name="err_channel_frequency_band">Frequenzen auf 136-174 und 400-470 MHz begrenzt.</string>
     <string name="err_channel_ctcss_corrupt">Kanal %1$s: beschädigter CTCSS-Index.</string>
@@ -472,7 +472,7 @@
     <string name="err_identification_incomplete">Unvollständige Identifikationsantwort.</string>
     <string name="err_firmware_v6_required">Inkompatible Firmware: %1$s. F4HWN v6+ erforderlich.</string>
     <string name="err_identify_first">Zuerst das Funkgerät identifizieren.</string>
-    <string name="err_channels_v6_only">Die Kanalverwaltung unterstützt nur F4HWN v6.x.</string>
+    <string name="err_channels_v6_only">Die Kanalverwaltung unterstützt nur F4HWN v6, v7 und v8. Es wurde nichts gelesen oder geschrieben.</string>
     <string name="err_config_response">Falsche Konfigurationsantwort bei 0x%1$s.</string>
     <string name="err_calibration_response">Falsche Kalibrierungsantwort.</string>
     <string name="err_flash_read_range">Ungültiger Flash-Lesebereich.</string>

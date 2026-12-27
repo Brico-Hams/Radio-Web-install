@@ -27,6 +27,10 @@ class QuanshengMemoryTest {
         var crcResponse: (ByteArray) -> ByteArray = { it }
         val flashRequests = ArrayList<Pair<Int, Int>>()
         var flashReader = true
+        /** Requests (type to address) whose reply is lost this many times; [late] sends it before the next reply instead. */
+        val lost = HashMap<Pair<Int, Int>, Int>()
+        var late = false
+        private val delayed = ArrayList<ByteArray>()
         init {
             calibration.copyInto(flash, 0x10000)
             val main = ByteArray(4096) { (it % 251).toByte() }
@@ -34,7 +38,15 @@ class QuanshengMemoryTest {
             ByteBuffer.wrap(flash).order(ByteOrder.LITTLE_ENDIAN).putInt(0x20000, 0x31424d46).putShort(0x20004, 1)
                 .putShort(0x20006, 1).putInt(0x20008, main.size).putInt(0x2000c, QuanshengMemory.crc32(main).toInt())
         }
-        private fun reply(type: Int, data: ByteArray) = QuanshengFrames.encode(type, data).forEach(buffer::add)
+        private fun reply(type: Int, data: ByteArray) {
+            val view = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
+            val key = type - 1 to if (type == 0x051c) view.getShort(0).toInt() and 65535 else if (type == 0x0739 || type == 0x073f) view.getInt(0) else -1
+            val frame = QuanshengFrames.encode(type, data)
+            val left = lost[key] ?: 0
+            if (left > 0) { lost[key] = left - 1; if (late) delayed.add(frame); return }
+            delayed.forEach { it.forEach(buffer::add) }; delayed.clear()
+            frame.forEach(buffer::add)
+        }
         override fun write(bytes: ByteArray, timeoutMs: Int) {
             val (type, request) = QuanshengFrames.decode(bytes)
             val view = ByteBuffer.wrap(request).order(ByteOrder.LITTLE_ENDIAN)
@@ -111,6 +123,81 @@ class QuanshengMemoryTest {
         assertThrows(IOException::class.java) { QuanshengMemory(noReader, clock = sequence()).backup() }
         val badMain = Radio().apply { flash[0x21000] = (flash[0x21000] + 1).toByte() }
         assertThrows(IllegalArgumentException::class.java) { QuanshengMemory(badMain).backup() }
+    }
+
+    @Test fun backupRepeatsALostBlockAndKeepsEverythingElse() {
+        for (late in listOf(false, true)) {
+            val radio = Radio().apply {
+                this.late = late
+                lost[0x0738 to 0x4000] = QuanshengMemory.LOST_REPLY_RETRIES
+                lost[0x073e to 0x5000] = 1
+            }
+            val files = QuanshengMemory(radio, clock = sequence()).backup()
+            assertArrayEquals(radio.flash, files["external-flash.bin"])
+            assertEquals(1 + QuanshengMemory.LOST_REPLY_RETRIES, radio.flashRequests.count { it.first == 0x4000 })
+        }
+        val dead = Radio().apply { lost[0x0738 to 0x4000] = 99 }
+        assertThrows(IOException::class.java) { QuanshengMemory(dead, clock = sequence()).backup() }
+        assertEquals(1 + QuanshengMemory.LOST_REPLY_RETRIES, dead.flashRequests.count { it.first == 0x4000 })
+    }
+
+    @Test fun v7AndV8AreReadAndWrittenAndOtherMajorsAskForNothing() {
+        for (version in listOf("v7.0.0", "v8.0.0")) {
+            val radio = Radio("F4HWN $version").apply { version.toByteArray().copyInto(config, 0xa160) }
+            val memory = QuanshengMemory(radio)
+            memory.identify()
+            assertTrue(memory.channelsSupported)
+            val original = memory.readConfiguration()
+            // Add, copy and delete in one write: the radio ends with exactly the previewed image.
+            val channel = QuanshengChannels.read(original).single()
+            val image = QuanshengChannels.delete(QuanshengChannels.copy(QuanshengChannels.add(original, channel.copy(number = 9)), 1, 500), 1)
+            memory.writeConfiguration(image, original)
+            assertArrayEquals(image, radio.config)
+        }
+        val radio = Radio("F4HWN v9.0.0")
+        val memory = QuanshengMemory(radio)
+        memory.identify()
+        assertFalse(memory.channelsSupported)
+        assertThrows(IllegalArgumentException::class.java) { memory.readConfiguration() }
+        assertTrue(radio.writes.isEmpty())
+    }
+
+    @Test fun exportedBackupComesBackOnlyWhenEveryByteAgrees() {
+        val radio = Radio()
+        val memory = QuanshengMemory(radio)
+        val files = memory.backup()
+        val root = folder.newFolder("phone")
+        val backups = QuanshengBackups(root)
+        val saved = backups.save(memory.firmware, files + (QuanshengBackups.CONFIGURATION to memory.readConfiguration()), now = 1_000)
+        val zip = java.io.ByteArrayOutputStream().also { RadioBackupArchive.write(backups.files(saved), it) }.toByteArray()
+        assertTrue(RadioBackupArchive.matches(zip.inputStream(), backups.files(saved)))
+
+        val other = QuanshengBackups(folder.newFolder("other"))
+        val unpacked = RadioBackupArchive.read(zip.inputStream())
+        val imported = other.import(unpacked, now = 5_000)
+        assertEquals(1_000L, imported.created)
+        assertEquals(saved.sha256, imported.sha256)
+        assertEquals(listOf(imported), other.list())
+        assertArrayEquals(radio.config, other.configuration(imported))
+        for (name in saved.sha256.keys) {
+            val damaged = unpacked + (name to unpacked.getValue(name).copyOf().also { it[it.size - 1] = (it.last() + 1).toByte() })
+            assertThrows(name, IllegalArgumentException::class.java) { other.import(damaged, now = 6_000) }
+            assertThrows(name, IllegalArgumentException::class.java) { other.import(unpacked - name, now = 6_000) }
+        }
+        assertEquals(1, other.list().size)
+        val old = other.save("F4HWN v6.1.0", files, now = 7_000)
+        assertThrows(IllegalArgumentException::class.java) { other.configuration(old) }
+    }
+
+    @Test fun archiveRefusesPathsRepeatsAndOversizedContent() {
+        fun zip(vararg names: String, size: Int = 1) = java.io.ByteArrayOutputStream().also { out ->
+            java.util.zip.ZipOutputStream(out).use { zip -> for (name in names) { zip.putNextEntry(java.util.zip.ZipEntry(name)); zip.write(ByteArray(size)); zip.closeEntry() } }
+        }.toByteArray().inputStream()
+        assertEquals(setOf("a.bin"), RadioBackupArchive.read(zip("a.bin")).keys)
+        for (bad in listOf(zip("../a.bin"), zip("dir/a.bin"), zip("a.bin", size = 5 shl 20), "no zip".byteInputStream(),
+            zip(*Array(9) { "f$it.bin" }))) {
+            assertThrows(IllegalArgumentException::class.java) { RadioBackupArchive.read(bad) }
+        }
     }
 
     private fun sequence(): () -> Long { var time = 0L; return { time += 500; time } }

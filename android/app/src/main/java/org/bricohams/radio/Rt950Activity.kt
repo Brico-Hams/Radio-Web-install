@@ -2,7 +2,10 @@ package org.bricohams.radio
 
 import android.Manifest
 import android.app.AlertDialog
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -43,6 +46,8 @@ class Rt950Activity : LocalizedActivity() {
         const val EXTRA_PLAN = "rt950-plan"
         const val EXTRA_TRANSMITTERS = "rt950-transmitters"
         private const val PERMISSION_REQUEST = 95
+        private const val DOCUMENT_REQUEST = 96
+        private val POWER = listOf("HIGH", "MID", "LOW")
         private const val PREFERENCES = "rt950"
         private const val SCAN_MS = 15_000L
     }
@@ -92,8 +97,11 @@ class Rt950Activity : LocalizedActivity() {
     private lateinit var ctcssEdit: EditText
     @Volatile private var variant = Rt950Variant.UNKNOWN
     @Volatile private var backupManifest: File? = null
-    @Volatile private var preWriteManifest: File? = null
-    @Volatile private var failedZones: Set<Int> = emptySet()
+    /** Survives a lost link and a closed app: zones an unfinished write may have damaged and the backup made before it. */
+    @Volatile private var recovery: Rt950Recovery? = null
+    private var onDocument: ((Uri) -> Unit)? = null
+    private lateinit var editZone: EditText
+    private lateinit var editSlot: EditText
     private lateinit var zpCountry: Spinner
     private lateinit var zpRegion: Spinner
     private lateinit var zpAirports: CheckBox
@@ -147,6 +155,7 @@ class Rt950Activity : LocalizedActivity() {
         buildBackup(body)
         buildAprs(body)
         buildMessages(body)
+        buildChannels(body)
         buildSatellite(body)
         buildZonePlan(body)
         setContentView(scroll)
@@ -174,6 +183,7 @@ class Rt950Activity : LocalizedActivity() {
             R.string.rt950_section_aprs -> R.string.rt950_help_aprs
             R.string.rt950_section_messages -> R.string.rt950_help_messages
             R.string.rt950_section_sat -> R.string.rt950_help_sat
+            R.string.rt950_ed_section -> R.string.rt950_ed_help
             else -> R.string.rt950_help_zone
         }
         card.addView(BrandUi.sectionHeader(this, getString(title), getString(help)))
@@ -286,8 +296,8 @@ class Rt950Activity : LocalizedActivity() {
         status.setText(R.string.rt950_connecting)
         backupDone = false
         backupManifest = null
-        preWriteManifest = null
-        failedZones = emptySet()
+        val pending = Rt950Recovery(preferences, address)
+        recovery = pending
         work {
             transport?.close()
             val link = BleRt950Transport(this, address)
@@ -301,7 +311,9 @@ class Rt950Activity : LocalizedActivity() {
             link.onLost = { runOnUiThread { if (transport === link) { transport = null; kissLink?.linkLost(); kissLink = null; status.setText(R.string.rt950_link_lost) } } }
             kissLink = Rt950BleKissLink.over(link) { Rt950Safety.txEnabled(safety) }.also { it.onFrame = chat::onFrame }
             transport = link
-            runOnUiThread { status.setText(R.string.rt950_connected); notice.text = "" }
+            runOnUiThread { status.setText(R.string.rt950_connected)
+                notice.text = if (pending.zones.isEmpty()) "" else getString(R.string.rt950_recovery_pending, pending.zones.sorted().joinToString(", "))
+            }
         }
     }
 
@@ -338,6 +350,8 @@ class Rt950Activity : LocalizedActivity() {
         button(card, R.string.rt950_backup_read, true) { readBackup() }
         backupStatus = live(Brand.text(this, 14f, colors.accent)).apply { setText(R.string.rt950_backup_required) }
         card.addView(backupStatus)
+        button(card, R.string.chan_backup_export) { exportBackup() }
+        button(card, R.string.chan_backup_import) { importBackup() }
         cloneBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = if (Rt950Safety.needsPowerCycle(safety)) View.VISIBLE else View.GONE
@@ -356,11 +370,61 @@ class Rt950Activity : LocalizedActivity() {
         }
         val stamp = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss", Locale.ROOT).withZone(ZoneId.systemDefault()).format(Instant.now())
         // The in-memory copy is replaced by the one reloaded from disk, which proves every part against the manifest SHA-256.
-        val saved = Rt950BackupStore.write(File(filesDir, "backups"), result, stamp)
+        val saved = Rt950BackupStore.write(backups, result, stamp)
         backup = saved.backup
         backupManifest = saved.manifest
         backupDone = true
         runOnUiThread { backupStatus.text = getString(R.string.rt950_backup_saved, result.model, saved.hash) }
+    }
+
+    private val backups get() = File(filesDir, "backups")
+
+    @Suppress("DEPRECATION")
+    private fun pick(intent: Intent, then: (Uri) -> Unit) {
+        onDocument = then
+        try { startActivityForResult(intent.addCategory(Intent.CATEGORY_OPENABLE), DOCUMENT_REQUEST) }
+        catch (_: ActivityNotFoundException) { onDocument = null; notice.setText(R.string.chan_no_picker) }
+    }
+
+    private fun create(title: String, type: String, then: (Uri) -> Unit) =
+        pick(Intent(Intent.ACTION_CREATE_DOCUMENT).setType(type).putExtra(Intent.EXTRA_TITLE, title), then)
+    // Providers label CSV and ZIP files in many ways, so the content is checked instead of the type.
+    private fun open(then: (Uri) -> Unit) = pick(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*"), then)
+
+    @Deprecated("Platform callback")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != DOCUMENT_REQUEST) return
+        val uri = data?.data
+        val then = onDocument
+        onDocument = null
+        if (resultCode != RESULT_OK || uri == null || then == null) notice.setText(R.string.chan_cancelled) else then(uri)
+    }
+
+    private fun exportBackup() {
+        val entries = Rt950BackupStore.list(backups)
+        if (entries.isEmpty()) { notice.setText(R.string.chan_no_backups); return }
+        AlertDialog.Builder(this).setTitle(R.string.chan_backup_choose)
+            .setItems(entries.map { getString(R.string.rt950_restore_pick_item, it.createdAt, it.hash.take(8)) }.toTypedArray()) { _, index ->
+                AlertDialog.Builder(this).setTitle(R.string.chan_backup_export).setMessage(R.string.rt950_backup_warning)
+                    .setNegativeButton(R.string.action_cancel, null)
+                    .setPositiveButton(R.string.action_continue) { _, _ ->
+                        val manifest = entries[index].manifest
+                        create("${manifest.nameWithoutExtension}.zip", "application/zip") { uri ->
+                            work {
+                                RadioBackupArchive.export(this, uri, Rt950BackupStore.files(manifest))
+                                runOnUiThread { notice.setText(R.string.chan_backup_exported) }
+                            }
+                        }
+                    }.show()
+            }.setNegativeButton(R.string.action_cancel, null).show()
+    }
+
+    private fun importBackup() = open { uri ->
+        work {
+            val saved = Rt950BackupStore.import(backups, RadioBackupArchive.import(this, uri))
+            runOnUiThread { notice.text = getString(R.string.chan_backup_imported, saved.manifest.nameWithoutExtension) }
+        }
     }
 
     // (c) APRS configuration
@@ -468,6 +532,144 @@ class Rt950Activity : LocalizedActivity() {
         chat.build(card, R.string.rt950_msg_help)
     }
 
+    // Single channels and CSV
+
+    private fun buildChannels(body: LinearLayout) = section(body, R.string.rt950_ed_section) { card ->
+        note(card, R.string.rt950_ed_help)
+        editZone = field(card, R.string.rt950_sat_zone, "1", numeric)
+        button(card, R.string.rt950_ed_list, true) { attempt { listChannels() } }
+        editSlot = field(card, R.string.rt950_ed_first, "1", numeric)
+        button(card, R.string.chan_csv_import) { attempt { importCsv() } }
+        button(card, R.string.chan_csv_export) { attempt { exportCsv() } }
+    }
+
+    private fun attempt(action: () -> Unit) {
+        try { action() } catch (error: IllegalArgumentException) { notice.text = errorText(error) }
+        catch (error: IllegalStateException) { notice.text = errorText(error) }
+    }
+
+    private fun currentBackup(): Rt950Backup {
+        requireBackup()
+        return backup ?: throw LocalizedStateException(UiText(R.string.err_rt950_need_backup))
+    }
+
+    private fun chosenZone() = (editZone.text.toString().trim().toIntOrNull() ?: 0)
+        .also { requireUi(it in 1..Rt950Protocol.ZONES) { UiText(R.string.err_rt950_slot) } }
+
+    private fun listChannels() {
+        val saved = currentBackup()
+        val zone = chosenZone()
+        val slots = (1..Rt950Protocol.ZONE_SLOTS).filter { Rt950Protocol.isWritableSlot(zone, it) }
+        if (slots.isEmpty()) throw LocalizedArgumentException(UiText(R.string.err_rt950_variant_range))
+        AlertDialog.Builder(this).setTitle(getString(R.string.rt950_ed_title, zone))
+            .setItems(slots.map { "$it. ${describe(Rt950Channels.decode(saved.channelRecord(zone, it)))}" }.toTypedArray()) { _, index ->
+                attempt { editChannel(zone, slots[index]) }
+            }.setNegativeButton(R.string.action_close, null).show()
+    }
+
+    private fun editChannel(zone: Int, slot: Int) {
+        val record = currentBackup().channelRecord(zone, slot)
+        val old = Rt950Channels.decode(record)
+        requireUi(old != null || Rt950Channels.isBlank(record)) { UiText(R.string.err_rt950_ed_unknown) }
+        val start = old ?: Rt950Channel(0, null, powerIndex = 2, narrow = true, txEnabled = false)
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val padding = Brand.dp(this@Rt950Activity, 20)
+            setPadding(padding, padding / 2, padding, 0)
+            setBackgroundColor(colors.background)
+        }
+        val decimal = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+        val name = field(card, R.string.rt950_ed_name, start.name)
+        val rx = field(card, R.string.channel_rx_label, if (old == null) "" else mhz(start.rxHz), decimal)
+        val tx = field(card, R.string.channel_tx_label, start.txHz?.let { mhz(it) } ?: "", decimal)
+        val rxTone = field(card, R.string.channel_rx_tone_label, start.rxTone.label)
+        val txTone = field(card, R.string.channel_tx_tone_label, start.txTone.label)
+        val power = spinner(card, R.string.rt950_ed_power, POWER).apply { setSelection(start.powerIndex) }
+        val narrow = check(card, R.string.channel_narrow_label, start.narrow)
+        val am = check(card, R.string.rt950_ed_am, start.am)
+        val transmit = check(card, R.string.rt950_ed_tx, start.txEnabled)
+        AlertDialog.Builder(this).setTitle(getString(R.string.rt950_ed_channel, zone, slot))
+            .setView(ScrollView(this).apply { addView(card) })
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.action_continue) { _, _ ->
+                attempt {
+                    // An untouched tone is kept as read: the radio may hold one outside the standard tables.
+                    fun tone(edit: EditText, before: Rt950Tone) =
+                        edit.text.toString().trim().let { if (it == before.label) before else Rt950Tone.parse(it) }
+                    val edited = start.copy(rxHz = hz(rx), txHz = if (tx.text.isBlank()) null else hz(tx), rxTone = tone(rxTone, start.rxTone),
+                        txTone = tone(txTone, start.txTone), powerIndex = power.selectedItemPosition, narrow = narrow.isChecked,
+                        am = am.isChecked, txEnabled = transmit.isChecked, name = name.text.toString().trim())
+                    Rt950Channels.check(edited, old)
+                    if (edited == old) notice.setText(R.string.rt950_aprs_no_changes)
+                    else confirmChannels(zone, mapOf(slot to edited)) { notice.text = it }
+                }
+            }.show()
+    }
+
+    private fun hz(edit: EditText): Long {
+        val text = edit.text.toString().trim().replace(',', '.')
+        requireUi(Regex("\\d{1,3}(\\.\\d{1,5})?").matches(text)) { UiText(R.string.err_channel_frequency_format) }
+        return text.toBigDecimal().movePointRight(6).longValueExact()
+    }
+
+    private fun importCsv() {
+        val saved = currentBackup()
+        val zone = chosenZone()
+        val first = editSlot.text.toString().trim().toIntOrNull() ?: 0
+        requireUi(first in 1..Rt950Protocol.ZONE_SLOTS) { UiText(R.string.err_rt950_slot) }
+        val free = (first..Rt950Protocol.ZONE_SLOTS).filter {
+            Rt950Protocol.isWritableSlot(zone, it) && Rt950Channels.isBlank(saved.channelRecord(zone, it))
+        }
+        open { uri ->
+            work {
+                val channels = ChirpCsv.parse(RadioBackupArchive.readText(this, uri)).map { row ->
+                    try { Rt950Channels.fromChirp(row).also { Rt950Channels.check(it) } } catch (error: IllegalArgumentException) {
+                        throw LocalizedArgumentException(UiText(R.string.err_chan_item, row.name, error), error)
+                    }
+                }
+                requireUi(channels.size <= free.size) { UiText(R.string.err_chan_no_space, channels.size, first, free.size) }
+                runOnUiThread { if (!isDestroyed) attempt { confirmChannels(zone, free.zip(channels).toMap()) { notice.text = it } } }
+            }
+        }
+    }
+
+    private fun exportCsv() {
+        val saved = currentBackup()
+        create("rt950pro-channels.csv", "text/csv") { uri ->
+            work {
+                val (rows, omitted) = Rt950Channels.toChirp(saved)
+                RadioBackupArchive.writeText(this, uri, ChirpCsv.write(rows))
+                runOnUiThread { notice.text = getString(R.string.chan_csv_exported, rows.size, omitted) }
+            }
+        }
+    }
+
+    /** Shows old and new contents of [slots], then writes them with read-back; every write outside the zone plan ends here. */
+    private fun confirmChannels(zone: Int, slots: Map<Int, Rt950Channel>, report: (String) -> Unit) {
+        val saved = currentBackup()
+        val lines = slots.entries.joinToString("\n") { (slot, channel) ->
+            getString(R.string.rt950_sat_slot_line, zone, slot, describe(channel), describe(Rt950Channels.decode(saved.channelRecord(zone, slot))))
+        }
+        AlertDialog.Builder(this).setTitle(getString(R.string.rt950_ed_confirm, slots.size))
+            .setMessage(getString(R.string.rt950_sat_confirm_body, lines))
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.action_write) { _, _ ->
+                work {
+                    requireBackup()
+                    val count = guarded(Rt950ZoneWriter.zonesSharingSectors(zone, slots.keys)) { clone { it.writeChannels(zone, slots) } }
+                    backup = backup?.withChannels(zone, slots)
+                    runOnUiThread { report(getString(R.string.rt950_sat_written, slots.size, count)) }
+                }
+            }.show()
+    }
+
+    /** Runs a channel write with [zones] marked for recovery from the backup of this session until it succeeds. */
+    private fun <T> guarded(zones: Set<Int>, damaged: (T) -> Set<Int> = { emptySet() }, write: () -> T): T {
+        val pending = recovery ?: throw LocalizedStateException(UiText(R.string.err_rt950_not_connected))
+        val manifest = backupManifest ?: throw LocalizedStateException(UiText(R.string.err_rt950_need_backup))
+        return pending.guard(zones, manifest.name, damaged, write)
+    }
+
     // (e) Satellites: Doppler channel plan
 
     private fun parseTransmitters(norad: Int): List<Transmitter> {
@@ -491,7 +693,8 @@ class Rt950Activity : LocalizedActivity() {
 
     private fun describe(channel: Rt950Channel?) =
         if (channel == null) getString(R.string.rt950_sat_empty)
-        else "RX ${mhz(channel.rxHz)} TX ${channel.txHz?.let { mhz(it) } ?: "-"} ${channel.name}".trim()
+        else "RX ${mhz(channel.rxHz)} ${channel.rxTone.label} ${if (channel.am) "AM " else ""}" +
+            "${if (channel.txEnabled) "TX ${channel.txHz?.let { mhz(it) } ?: "-"} ${channel.txTone.label} ${POWER[channel.powerIndex]}" else getString(R.string.chan_tx_locked)} ${channel.name}".trim()
 
     private fun buildSatellite(body: LinearLayout) = section(body, R.string.rt950_section_sat) { card ->
         note(card, R.string.rt950_sat_help)
@@ -550,7 +753,10 @@ class Rt950Activity : LocalizedActivity() {
                     assets.open("satellite-6.0.1.js").bufferedReader().use { it.readText() },
                     assets.open("orbital-engine.js").bufferedReader().use { it.readText() })
                 val channels = Rt950Doppler.channels(current.tle.name, transmitter.downlinkHz, transmitter.uplinkHz, ctcss, times, engine::rangeRateKmS)
-                runOnUiThread { satStatus.text = ""; confirmDoppler(zone, first, channels) }
+                runOnUiThread {
+                    satStatus.text = ""
+                    attempt { confirmChannels(zone, channels.mapIndexed { index, c -> first + index to c }.toMap()) { satStatus.text = it } }
+                }
             }
         } catch (error: ArithmeticException) {
             notice.text = errorText(error)
@@ -559,25 +765,6 @@ class Rt950Activity : LocalizedActivity() {
         } catch (error: IllegalStateException) {
             notice.text = errorText(error)
         }
-    }
-
-    private fun confirmDoppler(zone: Int, first: Int, channels: List<Rt950Channel>) {
-        val saved = backup
-        val lines = channels.mapIndexed { index, channel ->
-            val slot = first + index
-            val old = saved?.channelRecord(zone, slot)?.let { Rt950Channels.decode(it) }
-            getString(R.string.rt950_sat_slot_line, zone, slot, describe(channel), describe(old))
-        }.joinToString("\n")
-        AlertDialog.Builder(this).setTitle(R.string.rt950_sat_confirm_title)
-            .setMessage(getString(R.string.rt950_sat_confirm_body, lines))
-            .setNegativeButton(R.string.action_cancel, null)
-            .setPositiveButton(R.string.rt950_sat_write) { _, _ ->
-                work {
-                    requireBackup()
-                    val count = clone { it.writeChannels(zone, channels.mapIndexed { index, c -> first + index to c }.toMap()) }
-                    runOnUiThread { satStatus.text = getString(R.string.rt950_sat_written, channels.size, count) }
-                }
-            }.show()
     }
 
     // (f) Template zones written to the radio
@@ -634,7 +821,7 @@ class Rt950Activity : LocalizedActivity() {
         }
     }
 
-    /** Needs the in-session backup: occupancy is judged on the backup, never on a fresh read. */
+    /** Needs the in-session backup: occupancy is judged on the backup plus the writes verified since. */
     private fun currentZonePlan(): Rt950ZoneWriter.Plan {
         requireBackup()
         val saved = backup ?: throw LocalizedStateException(UiText(R.string.err_rt950_need_backup))
@@ -692,9 +879,10 @@ class Rt950Activity : LocalizedActivity() {
 
     private fun writeZonePlan(plan: Rt950ZoneWriter.Plan, overwrite: Boolean) = work {
         requireBackup()
-        preWriteManifest = backupManifest
-        val results = clone(plan.variant) { Rt950ZoneWriter.write(it, plan, overwrite) }
-        failedZones = Rt950ZoneWriter.affectedZones(results)
+        val results = guarded(plan.zones.flatMap { Rt950ZoneWriter.zonesSharingSectors(it.zone, it.slots.keys) }.toSet(), Rt950ZoneWriter::affectedZones) {
+            clone(plan.variant) { Rt950ZoneWriter.write(it, plan, overwrite) }
+        }
+        backup = backup?.let { Rt950ZoneWriter.stateAfter(it, plan, results) }
         val text = results.joinToString("\n") {
             when (it.status) {
                 Rt950ZoneWriter.Status.OK -> getString(R.string.rt950_zp_result_ok, it.zone)
@@ -702,17 +890,17 @@ class Rt950Activity : LocalizedActivity() {
                 Rt950ZoneWriter.Status.ERROR -> getString(R.string.rt950_zp_result_error, it.zone, it.detail ?: "")
                 Rt950ZoneWriter.Status.NOT_ATTEMPTED -> getString(R.string.rt950_zp_result_skipped, it.zone)
             }
-        } + if (failedZones.isEmpty()) "" else "\n" + getString(R.string.rt950_zp_failed_hint)
+        } + if (Rt950ZoneWriter.affectedZones(results).isEmpty()) "" else "\n" + getString(R.string.rt950_zp_failed_hint)
         runOnUiThread { zpStatus.text = text }
     }
 
     private fun confirmRestore() {
         try {
             requireBackup()
-            val entries = Rt950BackupStore.list(File(filesDir, "backups"))
+            val entries = Rt950BackupStore.list(backups)
             if (entries.isEmpty()) throw LocalizedStateException(UiText(R.string.err_rt950_need_backup))
             val labels = entries.map { getString(R.string.rt950_restore_pick_item, it.createdAt, it.hash.take(8)) }.toTypedArray()
-            var index = entries.indexOfFirst { it.manifest == preWriteManifest }.takeIf { it >= 0 } ?: 0
+            var index = entries.indexOfFirst { it.manifest.name == recovery?.manifest }.takeIf { it >= 0 } ?: 0
             AlertDialog.Builder(this).setTitle(R.string.rt950_restore_pick_title)
                 .setSingleChoiceItems(labels, index) { _, which -> index = which }
                 .setNegativeButton(R.string.action_cancel, null)
@@ -723,12 +911,13 @@ class Rt950Activity : LocalizedActivity() {
     }
 
     private fun previewRestore(entry: Rt950BackupStore.Entry) = work {
-        val zones = failedZones
+        val zones = recovery?.zones.orEmpty()
         val chosen = variant
         val saved = Rt950BackupStore.load(entry.manifest)
         val diff = clone(chosen) { it.channelDiff(saved, zones.ifEmpty { null }) }
         runOnUiThread {
             if (diff.blocks.isEmpty()) {
+                if (entry.manifest.name == recovery?.manifest) attempt { recovery?.clear() }
                 zpStatus.setText(R.string.rt950_restore_none)
                 return@runOnUiThread
             }
@@ -747,8 +936,9 @@ class Rt950Activity : LocalizedActivity() {
     private fun restoreBackup(manifest: File, zones: Set<Int>, chosen: Rt950Variant) = work {
         requireBackup()
         val saved = Rt950BackupStore.load(manifest)
-        val written = clone(chosen) { it.restoreChannels(saved, zones.ifEmpty { null }) }
-        failedZones = emptySet()
+        val written = guarded(zones.ifEmpty { (1..Rt950Protocol.ZONES).toSet() }) { clone(chosen) { it.restoreChannels(saved, zones.ifEmpty { null }) } }
+        recovery?.clear()
+        backup = backup?.withRestored(saved, zones.ifEmpty { null })
         runOnUiThread {
             zpStatus.text = if (written.isEmpty()) getString(R.string.rt950_restore_none) else getString(R.string.rt950_restore_done, written.size)
         }

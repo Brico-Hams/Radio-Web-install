@@ -125,7 +125,23 @@ object Rt950ZoneWriter {
         return results
     }
 
-    /** Zones whose flash content may differ from the backup after [results] (written but not OK). */
+    /** [saved] with the zones that were written and verified, so the next plan sees them as occupied. */
+    fun stateAfter(saved: Rt950Backup, plan: Plan, results: List<ZoneResult>): Rt950Backup =
+        plan.zones.filter { zone -> results.any { it.zone == zone.zone && it.status == Status.OK } }
+            .fold(saved) { state, zone -> state.withChannels(zone.zone, zone.slots) }
+
+    /**
+     * Zones whose flash content may differ from the backup after [results] (written but not OK), with every zone that shares
+     * a sector with them: a failed write leaves the whole erased sector damaged, not only the zone being written.
+     */
     fun affectedZones(results: List<ZoneResult>): Set<Int> =
-        results.filter { it.status == Status.MISMATCH || it.status == Status.ERROR }.map { it.zone }.toSet()
+        results.filter { it.status == Status.MISMATCH || it.status == Status.ERROR }.flatMap { zonesSharingSectors(it.zone) }.toSet()
+
+    /** [zone] and the zones with a channel in any flash sector that holds [slots] of it. */
+    fun zonesSharingSectors(zone: Int, slots: Iterable<Int> = 1..Rt950Protocol.ZONE_SLOTS): Set<Int> {
+        val perSector = Rt950Protocol.SECTOR / Rt950Protocol.CHANNEL_SIZE
+        return slots.map { Rt950Channels.index(zone, it) / perSector }.distinct().flatMap { sector ->
+            sector * perSector / Rt950Protocol.ZONE_SLOTS + 1..((sector + 1) * perSector - 1) / Rt950Protocol.ZONE_SLOTS + 1
+        }.filter { it <= Rt950Protocol.ZONES }.toSet()
+    }
 }

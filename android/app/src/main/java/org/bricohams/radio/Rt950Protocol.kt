@@ -150,6 +150,24 @@ class Rt950Backup(val model: String, val parts: List<Part>) {
         val offset = Rt950Channels.index(zone, slot) * Rt950Protocol.CHANNEL_SIZE
         return part("channels").data.copyOfRange(offset, offset + Rt950Protocol.CHANNEL_SIZE)
     }
+
+    private fun withChannelTable(edit: (ByteArray) -> Unit) = Rt950Backup(model, parts.map {
+        if (it.name == "channels") Part(it.name, it.cmd, it.address, it.data.copyOf().also(edit)) else it
+    })
+
+    /** What the radio holds after [slots] of [zone] were written and verified on top of this state. */
+    fun withChannels(zone: Int, slots: Map<Int, Rt950Channel>) = withChannelTable { table ->
+        for ((slot, channel) in slots) Rt950Channels.encode(channel, channelRecord(zone, slot))
+            .copyInto(table, Rt950Channels.index(zone, slot) * Rt950Protocol.CHANNEL_SIZE)
+    }
+
+    /** What the radio holds after [Rt950Session.restoreChannels] of [saved] for [zones] (null: the whole writable table). */
+    fun withRestored(saved: Rt950Backup, zones: Set<Int>?) = withChannelTable { table ->
+        for (zone in zones ?: (1..Rt950Protocol.ZONES).toSet()) for (slot in 1..Rt950Protocol.ZONE_SLOTS) {
+            if (Rt950Protocol.isWritableSlot(zone, slot)) saved.channelRecord(zone, slot)
+                .copyInto(table, Rt950Channels.index(zone, slot) * Rt950Protocol.CHANNEL_SIZE)
+        }
+    }
 }
 
 class Rt950Session(
@@ -381,7 +399,21 @@ sealed class Rt950Tone {
         }
     }
 
+    /** Same text as [QuanshengTone.label]: OFF, "88.5" or "D023N" / "D023I". */
+    val label: String get() = when (this) {
+        Off -> "OFF"
+        is Ctcss -> "%.1f".format(java.util.Locale.ROOT, tenthsHz / 10.0)
+        is Dcs -> "D%03d%s".format(java.util.Locale.ROOT, code, if (inverted) "I" else "N")
+    }
+
     companion object {
+        /** Limited to the tones the Quansheng tables also have: the standard CTCSS and DCS sets. */
+        fun parse(text: String): Rt950Tone = when (val tone = QuanshengTone.parse(text)) {
+            QuanshengTone.Off -> Off
+            is QuanshengTone.Ctcss -> Ctcss(QuanshengChannels.CTCSS[tone.index])
+            is QuanshengTone.Dcs -> Dcs("%o".format(QuanshengChannels.DCS[tone.index]).toInt(), tone.inverted)
+        }
+
         fun fromBytes(low: Int, high: Int): Rt950Tone = when {
             low == 0 && high == 0 || low == 0xFF && high == 0xFF -> Off
             high == 0 -> {
@@ -422,6 +454,42 @@ object Rt950Channels {
         requireUi(zone in 1..Rt950Protocol.ZONES && slot in 1..Rt950Protocol.ZONE_SLOTS) { UiText(R.string.err_rt950_slot) }
         return (zone - 1) * Rt950Protocol.ZONE_SLOTS + (slot - 1)
     }
+
+    /**
+     * Checks a channel typed by the user or read from a file. TX is only enabled where the satellite plan already allows it,
+     * unless the radio already transmits on that same frequency in this memory ([previous]).
+     */
+    fun check(channel: Rt950Channel, previous: Rt950Channel? = null) {
+        requireUi(channel.rxHz in Rt950Doppler.RX_MIN_HZ..Rt950Doppler.RX_MAX_HZ) { UiText(R.string.err_rt950_rx_range, mhz(channel.rxHz)) }
+        if (channel.txEnabled && !(previous != null && previous.txEnabled && previous.txHz == channel.txHz && previous.am == channel.am)) {
+            requireUi(!channel.am) { UiText(R.string.err_chan_am_tx) }
+            requireUi(channel.txHz != null && Rt950Doppler.txAllowed(channel.txHz)) {
+                UiText(R.string.err_rt950_tx_range, channel.txHz?.let { mhz(it) } ?: "-")
+            }
+        }
+        encode(channel)
+    }
+
+    fun fromChirp(channel: ChirpChannel) = Rt950Channel(channel.rxHz, channel.txHz, Rt950Tone.parse(channel.rxTone),
+        Rt950Tone.parse(channel.txTone), powerIndex = 2, narrow = channel.narrow, txEnabled = !channel.txOff, am = channel.am, name = channel.name)
+
+    /** Channels of [saved] as CHIRP rows numbered 1-990, plus how many non-blank records could not be represented. */
+    fun toChirp(saved: Rt950Backup): Pair<List<ChirpChannel>, Int> {
+        var omitted = 0
+        val rows = ArrayList<ChirpChannel>()
+        for (zone in 1..Rt950Protocol.ZONES) for (slot in 1..Rt950Protocol.ZONE_SLOTS) {
+            val record = saved.channelRecord(zone, slot)
+            if (isBlank(record)) continue
+            val channel = decode(record)
+            if (channel == null) { omitted++; continue }
+            val number = index(zone, slot) + 1
+            rows.add(ChirpChannel(number, channel.name.ifBlank { "CH$number" }, channel.rxHz, channel.txHz ?: channel.rxHz,
+                !channel.txEnabled || channel.txHz == null, channel.am, channel.narrow, channel.rxTone.label, channel.txTone.label))
+        }
+        return rows to omitted
+    }
+
+    fun mhz(hz: Long): String = "%.5f".format(java.util.Locale.ROOT, hz / 1e6)
 
     /** True for an empty slot: RX frequency bytes all 0xFF (or 0x00). */
     fun isBlank(record: ByteArray) = (0 until 4).all { record[it] == 0xFF.toByte() } || (0 until 4).all { record[it] == 0.toByte() }

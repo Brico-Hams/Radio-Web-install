@@ -452,7 +452,7 @@
     <string name="cat_suspended">CAT suspendido. Volver requiere elegir y conectar USB de nuevo.</string>
 
     <!-- ChannelActivity -->
-    <string name="channel_intro">Editor de canales Quansheng F4HWN v6 (Beta). Solo canales FM existentes: frecuencia, subtonos y potencia. Pasos: conectar, respaldo completo, leer, editar, aplicar y escribir con relectura.</string>
+    <string name="channel_intro">Editor de canales Quansheng F4HWN v6, v7 y v8 (Beta). Edita, añade, copia y borra canales FM; las plantillas y los CSV van a memorias libres. Pasos: conectar, respaldo completo, leer, editar, aplicar y escribir con relectura.</string>
     <string name="channel_choose_device">1. Elegir dispositivo USB y conectar</string>
     <string name="channel_backup">2. Respaldo completo (Flash 2 MiB, 10-20 min)</string>
     <string name="channel_read">3. Leer canales de la radio</string>
@@ -484,7 +484,7 @@
     <string name="channel_connected">Conectado: %1$s. Haz el respaldo completo antes de leer y escribir canales.</string>
     <string name="channel_connect_first">Conecta primero la radio.</string>
     <string name="channel_progress">%1$s: %2$d %%</string>
-    <string name="channel_backup_saved">Respaldo completo guardado y verificado en %1$s (calibración, Flash 2 MiB con CRC de la radio y Main). Copia esa carpeta fuera del teléfono si quieres conservarla.</string>
+    <string name="channel_backup_saved">Respaldo completo guardado y verificado en %1$s (calibración, Flash 2 MiB con CRC de la radio y Main). Usa «Guardar un respaldo fuera de la app» para conservarlo.</string>
     <string name="channel_reading_progress">Leyendo configuración: %1$d %%</string>
     <string name="channel_read_done">Configuración %1$s leida: %2$d canales. Elige uno para editarlo.</string>
     <string name="channel_read_first">Lee primero los canales de la radio.</string>
@@ -608,7 +608,7 @@
     <string name="err_tone_format">Tono: OFF, CTCSS en Hz (88.5) o DCS (D023N/D023I).</string>
     <string name="err_ctcss_unsupported">Tono CTCSS %1$s Hz no admitido por F4HWN.</string>
     <string name="err_config_size">La configuración F4HWN v6 debe tener exactamente %1$s bytes.</string>
-    <string name="err_config_version">La configuración no contiene una versión F4HWN v6 reconocida.</string>
+    <string name="err_config_version">La configuración no contiene una versión F4HWN v6, v7 o v8 reconocida.</string>
     <string name="err_channel_frequency_format">Frecuencia: MHz con hasta 5 decimales.</string>
     <string name="err_channel_frequency_band">Frecuencias limitadas a 136-174 y 400-470 MHz.</string>
     <string name="err_channel_ctcss_corrupt">Canal %1$s: índice CTCSS corrupto.</string>
@@ -628,7 +628,7 @@
     <string name="err_identification_incomplete">Respuesta de identificación incompleta.</string>
     <string name="err_firmware_v6_required">Firmware no compatible: %1$s. Se requiere F4HWN v6+.</string>
     <string name="err_identify_first">Identifica primero la radio.</string>
-    <string name="err_channels_v6_only">La gestion de canales solo admite F4HWN v6.x.</string>
+    <string name="err_channels_v6_only">La gestion de canales solo admite F4HWN v6, v7 y v8. No se ha leído ni escrito nada.</string>
     <string name="err_config_response">Respuesta de configuración incorrecta en 0x%1$s.</string>
     <string name="err_calibration_response">Respuesta de calibración incorrecta.</string>
     <string name="err_flash_read_range">Rango de lectura Flash inválido.</string>
