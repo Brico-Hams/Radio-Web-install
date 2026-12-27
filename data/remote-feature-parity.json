@@ -288,6 +288,7 @@
     {"id": "android-rt950-ferrite", "family": "android-local","androidProfile":"RT950_FERRITE"},
     {"id": "android-rts10", "family": "android-local","androidProfile":"RTS10"},
     {"id": "android-d878", "family": "android-local","androidProfile":"D878"},
+    {"id": "android-dm32uv", "family": "android-local","androidProfile":"DM32UV"},
     {"id": "android-kiss-tnc", "family": "android-local","androidProfile":"KISS_TNC"}
   ]
 }

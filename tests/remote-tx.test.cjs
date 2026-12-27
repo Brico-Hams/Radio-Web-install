@@ -442,7 +442,8 @@ test("FTX-1 ATAS tune with TX ranges: the temporary CW-L is never evaluated, the
   const { cmd, call, state, cleanup } = await startAgent(rig, atasOptions({ txRanges, meterMs: 50, tuneMaxSeconds: 20 }));
   let stopBeat = () => {};
   try {
-    await waitFor(async () => (await state()).txInhibit?.state === "inside");
+    // The set power is the last thing the first poll reads; until the split is known the agent rightly refuses to transmit.
+    await waitFor(async () => { const { txInhibit, levels } = await state(); return txInhibit?.state === "inside" && levels.rfpowerW === 10; });
     stopBeat = keepAlive(call);
     assert.equal((await cmd({ cmd: "tune" })).status, 200);
     await waitFor(async () => (await state()).mode === "CWR");
