@@ -3,6 +3,9 @@ package org.bricohams.radio
 import org.junit.Assert.*
 import org.junit.Test
 import java.util.Random
+import java.util.concurrent.Callable
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -46,22 +49,32 @@ class SstvTest {
         assertTrue("$label ${mode.name}@$rate mean error $error lost=${image.lostCount}", error <= limit)
     }
 
-    @Test fun everyModeRoundTripsCleanAtThreeRates() {
-        for (mode in SstvModes.ALL) for (rate in rates) check(mode, rate, "clean", 12.0)
+    /** Runs [test] for every mode, four at a time: one after another they take several minutes. */
+    private fun everyMode(test: (SstvMode) -> Unit) {
+        val pool = Executors.newFixedThreadPool(4)
+        try {
+            for (result in pool.invokeAll(SstvModes.ALL.map { mode -> Callable { test(mode) } })) {
+                try { result.get() } catch (error: ExecutionException) { throw error.cause ?: error }
+            }
+        } finally { pool.shutdownNow() }
     }
 
-    @Test fun everyModeSurvivesWhiteNoiseAt15Db() {
-        for (mode in SstvModes.ALL) for (rate in rates)
+    @Test fun everyModeRoundTripsCleanAtThreeRates() = everyMode { mode ->
+        for (rate in rates) check(mode, rate, "clean", 12.0)
+    }
+
+    @Test fun everyModeSurvivesWhiteNoiseAt15Db() = everyMode { mode ->
+        for (rate in rates)
             check(mode, rate, "noise", 40.0, transform = { addNoise(it, 15.0, 7L + rate) })
     }
 
-    @Test fun everyModeSurvivesClockDriftOfHalfPerMille() {
-        for (mode in SstvModes.ALL) for (rate in rates)
+    @Test fun everyModeSurvivesClockDriftOfHalfPerMille() = everyMode { mode ->
+        for (rate in rates)
             check(mode, rate, "drift", 15.0, encodeRate = (rate * 1.0005).roundToInt())
     }
 
-    @Test fun everyModeSurvivesPlus60HzToneOffset() {
-        for (mode in SstvModes.ALL) for (rate in rates) check(mode, rate, "offset", 15.0, offset = 60.0)
+    @Test fun everyModeSurvivesPlus60HzToneOffset() = everyMode { mode ->
+        for (rate in rates) check(mode, rate, "offset", 15.0, offset = 60.0)
     }
 
     @Test fun visIsDetectedForEveryCode() {
@@ -142,20 +155,18 @@ class SstvTest {
     }
 
     /** A person starts listening when the picture is already being heard: there is no VIS header to rely on. */
-    @Test fun aPictureThatHadAlreadyStartedIsStillDecoded() {
-        for (mode in SstvModes.ALL) {
-            val pixels = gradient(mode)
-            val audio = Sstv.encode(pixels, 16000, mode)
-            val skipped = 21
-            val start = ((1.01 + (skipped - 0.4) * mode.lineMs / 1000) * 16000).roundToInt()
-            val image = Sstv.decode(PcmAudio(16000, audio.copyOfRange(start, audio.size)))
-            assertEquals(mode, image.mode)
-            val perLine = mode.height / mode.lines
-            // Robot36 pairs its lines, so an odd first line leaves an empty row on top.
-            val top = (if (mode == SstvModes.ROBOT36) 20 else 21) * perLine
-            assertTrue("${mode.name} error", shiftedError(pixels, image, top) < 25)
-            assertFalse(image.complete)
-        }
+    @Test fun aPictureThatHadAlreadyStartedIsStillDecoded() = everyMode { mode ->
+        val pixels = gradient(mode)
+        val audio = Sstv.encode(pixels, 16000, mode)
+        val skipped = 21
+        val start = ((1.01 + (skipped - 0.4) * mode.lineMs / 1000) * 16000).roundToInt()
+        val image = Sstv.decode(PcmAudio(16000, audio.copyOfRange(start, audio.size)))
+        assertEquals(mode, image.mode)
+        val perLine = mode.height / mode.lines
+        // Robot36 pairs its lines, so an odd first line leaves an empty row on top.
+        val top = (if (mode == SstvModes.ROBOT36) 20 else 21) * perLine
+        assertTrue("${mode.name} error", shiftedError(pixels, image, top) < 25)
+        assertFalse(image.complete)
     }
 
     @Test fun strongRoomEchoDoesNotHideThePicture() {
