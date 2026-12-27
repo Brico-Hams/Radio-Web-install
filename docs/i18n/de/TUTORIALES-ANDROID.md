@@ -15,7 +15,7 @@ Schritt-für-Schritt-Anleitung zur einzigen RadiCodex-by-BricoHams-APK (`org.bri
 3. Die APK wird nicht über Google Play verteilt. Debug-APKs nutzen den Debug-Schlüssel; die Release-APK `RadiCodex-1.1.0.apk` ist nur dann mit dem Release-Schlüssel signiert, wenn die Release sie enthält (prüfe ihren SHA-256).
 4. Öffne RadiCodex. Du siehst den Hinweis „Lokale Daten. Daten vor dem Deinstallieren exportieren."
 
-**Erwartetes Ergebnis:** der Startbildschirm mit den Bereichen „Deine Funkstation", „Funk und Empfang", „Deine Daten und Sicherungen" und „Umfang und Datenschutz".
+**Erwartetes Ergebnis:** der Startbildschirm mit Bereichen wie „Station", „Funkgerät und CAT", „Satelliten", „Digitale Betriebsarten", „Kanäle und Vorlagen", „Logbuch" und „Werkzeuge".
 
 **Häufige Fehler:**
 
@@ -28,10 +28,11 @@ RadiCodex sammelt und sendet keine Daten. Das sind die Berechtigungen des Manife
 
 | Berechtigung | Wofür sie verwendet wird |
 | --- | --- |
-| Standort (genau und ungefähr) | Eine einmalige GPS-Position im ARDF und „Letzte GPS-Position verwenden" bei Satelliten. Keine Verfolgung im Hintergrund |
-| Mikrofon | Nur wenn du „Audioaufnahme starten" drückst oder SSTV in CAT Multi-Radio empfängst. Die Erlaubnis startet keine Aufnahme |
-| Internet und Netzwerkstatus | HTTPS-Download von TLEs (CelesTrak) und Frequenzen (SatNOGS) und WLAN-Verbindung zum Rotor (192.168.4.1) |
-| Bluetooth (Suchen und Verbinden) | AZ/EL-Rotor über BLE |
+| Standort (genau und ungefähr) | Eine einmalige Position für die ARDF-Beobachtungen, die Triangulation, das Profil und „Telefonposition abrufen" bei Satelliten. Durchgehendes GPS nur, während du mit „Strecke aufzeichnen" eine Strecke aufzeichnest und der ARDF-Reiter sichtbar ist. Keine Verfolgung im Hintergrund |
+| Mikrofon | Nur wenn du eine Aufnahme startest: „Audioaufnahme starten", die Aufnahme in CAT, die digitalen Betriebsarten oder die Sprache der Remote-Station. Die Erlaubnis startet keine Aufnahme |
+| Internet und Netzwerkstatus | HTTPS-Download von TLEs (CelesTrak und bei Ausfall SatNOGS oder AMSAT) und Frequenzen (SatNOGS), WLAN-Verbindung zum Rotor (192.168.4.1) und die Netzwerkfunktionen, die du wählst: Updates, Remote-Station, APRS-Chat, Fox Hunt und TCP-Bridge |
+| Bluetooth (Suchen und Verbinden) | AZ/EL-Rotor, RT-950 Pro und Ferrite Link sowie weitere Bluetooth-Geräte |
+| Vibration | Hinweis des Fuchs-Timers vor jedem Wechsel |
 | USB-Host | Funkgeräte über OTG-Kabel. Android fragt für jedes Gerät nach und verbindet nie von selbst beim Anstecken |
 
 Mikrofon, GPS, USB-Host, BLE und Kompass sind für die Installation nicht erforderlich: Ohne sie sind nur die zugehörigen Funktionen deaktiviert.
@@ -55,7 +56,7 @@ Mikrofon, GPS, USB-Host, BLE und Kompass sind für die Installation nicht erford
 
 1. Öffne den Reiter „Logbuch". Für ein POTA- oder SOTA-Logbuch lege unter „Logbücher" eines an: Fülle den Logbuchnamen, „Park- oder Gipfelreferenz (leer bei Allgemein)" (Beispiele EA-0123 und EA4/MD-001) und „Mein Stationsrufzeichen" aus und drücke „Logbuch erstellen".
 2. Gib „Rufzeichen" ein (3 bis 20 Zeichen: Buchstaben, Ziffern und /).
-3. Lass das Feld „UTC ISO" leer, um beim Speichern die aktuelle Zeit zu verwenden, oder gib das Datum ein.
+3. Lass „ISO-UTC (leer = aktuelle Zeit beim Speichern)" leer oder gib das Datum ein.
 4. Fülle „Frequenz MHz", die Betriebsart, „Rapport gesendet", „Rapport empfangen" und „Notizen" aus.
 5. Drücke „Neuen Kontakt speichern".
 
@@ -71,7 +72,7 @@ Es werden die 50 neuesten Treffer angezeigt; Exporte enthalten das ganze Logbuch
 **ADIF mit Vorschau importieren**
 
 1. Drücke „ADIF in dieses Logbuch importieren (Vorschau)" und wähle die Datei.
-2. Prüfe die Vorschau: Sie listet die „Felder NICHT übernommen" und überspringt identische Kontakte. Nichts wird gespeichert, bevor du bestätigst.
+2. Prüfe die Vorschau: Sie listet die „NICHT übernommenen Felder" und überspringt identische Kontakte. Nichts wird gespeichert, bevor du bestätigst.
 3. Bestätige, um in einer einzigen Transaktion zu importieren.
 
 Akzeptiert wird nur ASCII-ADIF bis 16 MiB und 50000 Kontakte. Mache vorher eine JSON-Sicherung.
@@ -94,11 +95,11 @@ Akzeptiert wird nur ASCII-ADIF bis 16 MiB und 50000 Kontakte. Mache vorher eine 
 
 ### 2. ARDF und GPS
 
-**Ziel:** Sender-Beobachtungen mit der Handyposition festhalten.
+**Ziel:** Sender-Beobachtungen mit der Handyposition festhalten, den Sendezeiten der Füchse folgen, den Pegel messen und Peilungen kreuzen.
 
 **Du brauchst:** Standortberechtigung und freien Himmel für das GPS (optional: Speichern ohne Koordinaten ist möglich).
 
-1. Tippe im Reiter „ARDF" bei „Name der neuen Sitzung" einen Namen ein und drücke „ARDF-Sitzung erstellen" (oder wähle eine Sitzung).
+1. Tippe im Reiter „ARDF" bei „Name der neuen Sitzung" einen Namen ein und drücke „ARDF-Sitzung erstellen" (oder „Sitzung wählen").
 2. Gib „Sender (1-10)" und „Beobachtungsnotizen" ein.
 3. Drücke „GPS-Position einmal abrufen (180 s)" und bestätige den Dialog „Position für ARDF". Warte auf die Position.
 4. Drücke „Manuelle Beobachtung speichern".
@@ -106,10 +107,44 @@ Akzeptiert wird nur ASCII-ADIF bis 16 MiB und 50000 Kontakte. Mache vorher eine 
 
 **Erwartetes Ergebnis:** Die Beobachtung wird mit der Handyposition (nicht der des Senders) gespeichert, wenn eine aktuelle Position vorliegt; sonst ohne Koordinaten. Jede Position gilt nur für eine Beobachtung, simulierte Positionen werden verworfen. Die Statistik summiert GPS-Segmente mit Genauigkeit von 50 m oder besser, Alter von höchstens 30 s und Abstand von höchstens 120 s; sie ist keine vollständige Strecke.
 
+**Fuchs-Timer**
+
+1. Gib unter „Fuchs-Timer" die „Anzahl der Füchse (1-10)" und „Sekunden pro Fuchs (5-999)" ein.
+2. Drücke „Synchronisieren: Fuchs 1 beginnt" genau dann, wenn Fuchs 1 zu senden beginnt. Du siehst den sendenden Fuchs und seine Restzeit.
+3. Das Handy vibriert 10 s vor jedem Wechsel (bei kurzen Sendezeiten weniger), ohne Ton. Das Senderfeld füllt sich mit dem sendenden Fuchs, solange du es nicht von Hand ausfüllst.
+4. Drücke am Ende „Timer stoppen".
+
+**Signalpegel live**
+
+1. Verbinde per USB einen Yaesu FTX-1 oder einen Icom IC-705, den du vorher im CAT-Bildschirm gewählt hast. Bei anderen Funkgeräten trägst du den Pegel von Hand ein.
+2. Drücke „Pegel vom Funkgerät lesen". Du siehst den Pegel, ob er steigt oder fällt, und Maximum und Minimum der letzten Minute. Es ist kein kalibriertes Messgerät.
+3. „Pegel des Funkgeräts übernehmen" kopiert ihn in die Triangulationsbeobachtung. „Lesen stoppen" beendet das Lesen.
+
+**Triangulation**
+
+1. Gib „Name der Suche" ein und drücke „Suche anlegen".
+2. Gib deine Position mit „Handy-GPS verwenden", von Hand oder mit dem Locator an.
+3. Gib die Peilung zum Signal ein oder nutze „Kompass: ausrichten und Peilung übernehmen" und drücke „Beobachtung speichern".
+4. Wiederhole das an einem anderen Ort: Nötig sind mindestens 2 Peilungen, die nicht fast parallel sind. Die Zeichnung zeigt Beobachter, Peilungen und die geschätzte Position, ohne Kartendaten.
+5. „Schätzung in einer Karte öffnen" nutzt die Karten-App des Handys.
+6. Exportiere mit „Suche als CSV exportieren", „Suche als JSON exportieren", „GPX exportieren (Beobachter und Schätzung)" oder „KML exportieren (Peilungen und Schätzung)". Die Dateien enthalten Positionen: Überlege, mit wem du sie teilst.
+
+**Gelaufene Strecke**
+
+1. Drücke bei geöffneter Suche „Strecke aufzeichnen" und erteile den genauen Standort.
+2. Lass den ARDF-Reiter sichtbar: Die Aufzeichnung pausiert, wenn du den Bildschirm ausblendest, und endet, wenn du den Reiter wechselst. Im Hintergrund wird nie aufgezeichnet.
+3. Drücke „Aufzeichnung stoppen". Die Strecke bleibt auf dem Handy und ist in „GPX exportieren (Beobachter, Schätzung und Strecke)" enthalten. „Strecke löschen" entfernt sie.
+
+**Statistik des Quansheng**
+
+1. Verbinde per USB einen Quansheng mit der BricoHams-ARDF-Firmware und drücke unter „ARDF-Statistik des Quansheng" „Statistik vom Funkgerät lesen".
+2. Drücke „CSV speichern". Das Funkgerät verliert diese Daten beim Ausschalten; die App schreibt nichts hinein.
+
 **Häufige Fehler:**
 
 - „Keine aktuelle Position nach 180 s": Suche freien Himmel oder aktiviere das GPS.
 - GPS deaktiviert oder keine Berechtigung: Die Beobachtung wird ohne Koordinaten gespeichert.
+- „Mindestens 2 Peilungen sind nötig.": Füge eine Beobachtung von einem anderen Ort hinzu.
 
 ### 3. USB-CAT-RX (F4HWN, experimentell)
 
@@ -117,8 +152,8 @@ Akzeptiert wird nur ASCII-ADIF bis 16 MiB und 50000 Kontakte. Mache vorher eine 
 
 **Du brauchst:** ein USB-OTG-Datenkabel (CDC ACM oder ein Einzelport-Adapter CH34x, CP210x, FTDI oder Prolific). CAT läuft nur über USB, nicht über Bluetooth.
 
-1. Aktiviere am Funkgerät SAT RX und drücke Taste 8 (`CAT READY RX`).
-2. Öffne in der App „Experimentelles USB-CAT-RX öffnen" (Bildschirm „USB / CAT-Funkgerät") und drücke „USB-Gerät wählen".
+1. Aktiviere am Funkgerät SAT RX und drücke F+8 (bei der alten Firmware Taste 8, `CAT READY RX`).
+2. Öffne in der App „Quansheng UV-K5 CAT" (Bildschirm „USB / CAT-Funkgerät") und drücke „USB-Gerät wählen".
 3. Bestätige die USB-Berechtigung von Android.
 4. Drücke „CAT RX abfragen", um den Zustand zu bestätigen.
 5. Gib „RX-Frequenz MHz (bis zu 5 Dezimalstellen)" ein (10-Hz-Schritte, VHF 136-174 oder UHF 400-470) und drücke „RX abstimmen (wird bis STOP erneuert)".
@@ -136,24 +171,29 @@ Akzeptiert wird nur ASCII-ADIF bis 16 MiB und 50000 Kontakte. Mache vorher eine 
 
 ### 4. Quansheng-Kanaleditor (Beta)
 
-**Ziel:** Name, Frequenzen, Subtöne und Leistung vorhandener FM-Kanäle auf F4HWN v6 ändern.
+**Ziel:** FM-Kanäle auf F4HWN v6, v7 und v8 bearbeiten, hinzufügen, kopieren und löschen. Andere Versionen werden beim Verbinden abgelehnt.
 
 **Du brauchst:** ein USB-OTG-Kabel, Labs-Firmware v6.1 oder neuer (F4HWN v6.0 ist nur lesbar) und 10 bis 20 Minuten für die Sicherung.
 
-1. Öffne „Quansheng-Kanäle über USB bearbeiten (Beta)" („Quansheng-Kanäle") und drücke „1. USB-Gerät wählen und verbinden".
-2. Drücke „2. Vollständige Sicherung (Flash 2 MiB, 10-20 min)". Die Sicherung wird im privaten Speicher der App mit SHA256SUMS gespeichert und geprüft; kopiere sie vom Handy herunter.
+1. Öffne „Quansheng-Kanäle" und drücke „1. USB-Gerät wählen und verbinden".
+2. Drücke „2. Vollständige Sicherung (Flash 2 MiB, 10-20 min)". Die Sicherung wird im privaten Speicher der App mit SHA256SUMS gespeichert und geprüft. „Sicherung außerhalb der App speichern" erstellt ein ZIP und „Gespeicherte Sicherung einlesen" holt es zurück. Es enthält die Kalibrierung dieses Funkgeräts: Bewahre es privat auf und nutze es nicht für ein anderes.
 3. Drücke „3. Kanäle aus dem Funkgerät lesen".
 4. Drücke „4. Kanal wählen" und bearbeite Name (1-10 ASCII), RX (MHz), TX (MHz), RX-Ton und TX-Ton (OFF, CTCSS in Hz wie 88.5, oder DCS wie D023N / D023I), Leistung (USER, LOW1-LOW5, MID, HIGH), Schmalband (12,5 kHz) und „TX auf diesem Kanal sperren".
-5. Drücke „5. Änderungen auf die lokale Kopie anwenden".
+5. Drücke „5. Änderungen auf die lokale Kopie anwenden". Ebenfalls nur in der lokalen Kopie kannst du:
+   - „Als neuen Kanal hinzufügen" oder „Gewählten Kanal kopieren" in einen freien Speicher (1-1024), oder „Gewählten Kanal löschen".
+   - „Ländervorlage hinzufügen": Die Kanäle kommen mit gesperrtem TX in freie Speicher.
+   - „Kanäle aus CSV importieren" (CHIRP-Format) in freie Speicher und „Kanäle als CSV exportieren" (ohne die Leistung).
+   - „Kanäle aus einer Sicherung wiederherstellen", um einzelne Kanäle einer früheren Sicherung zu wählen.
 6. Drücke „6. Ins Funkgerät schreiben und zurücklesen" und bestätige den Dialog „Kanäle ins Funkgerät schreiben".
 7. Starte das Funkgerät danach neu.
 
-**Erwartetes Ergebnis:** „Schreiben durch Zurücklesen verifiziert". Das Schreiben ist nicht gegen Stromausfall gesichert: Trenne das Funkgerät nicht und schalte es nicht aus.
+**Erwartetes Ergebnis:** „Schreiben durch Rücklesen bestätigt". Das Schreiben ist nicht gegen Stromausfall gesichert: Trenne das Funkgerät nicht und schalte es nicht aus.
 
 **Häufige Fehler:**
 
-- „Schreiben blockiert": Die vollständige, geprüfte Sicherung dieser Sitzung fehlt.
-- Jeder Fehler, jede Trennung oder das Verlassen des Bildschirms macht die Sitzung ungültig: neu verbinden und die Sicherung wiederholen.
+- „Schreiben gesperrt": Die vollständige, geprüfte Sicherung dieser Sitzung fehlt.
+- Ein Fehler des Funkgeräts, die Trennung oder das Verlassen des Bildschirms macht die Sitzung ungültig: neu verbinden und die Sicherung wiederholen. Der Dateiauswahldialog und eine ungültige Datei beenden sie nicht.
+- Nicht genug freie Speicher: Wähle einen anderen Startspeicher oder lösche Kanäle.
 - RX und TX müssen im selben Band liegen (136-174 oder 400-470 MHz).
 - Prüfe, dass Frequenzen, Töne und Leistung für dich zulässig sind.
 
@@ -163,7 +203,7 @@ Akzeptiert wird nur ASCII-ADIF bis 16 MiB und 50000 Kontakte. Mache vorher eine 
 
 **Du brauchst:** ein OpenGD77-Funkgerät und ein OTG-Datenkabel.
 
-1. Öffne „OpenGD77 über USB: Bildschirm und Uhr" und drücke „USB-Gerät wählen"; bestätige die Berechtigung.
+1. Öffne „OpenGD77" und drücke „USB-Gerät wählen"; bestätige die Berechtigung.
 2. Die App zeigt Modell, Firmware und „USB-Funktionen" mit „Unterstützt" oder „Nicht unterstützt".
 3. Drücke „Bildschirm erfassen", um den Bildschirm des Funkgeräts zu sehen.
 4. Drücke „UTC-Uhr synchronisieren" und öffne das Satellitenmenü des Funkgeräts erneut, um die Überflüge neu zu berechnen.
@@ -180,11 +220,11 @@ Akzeptiert wird nur ASCII-ADIF bis 16 MiB und 50000 Kontakte. Mache vorher eine 
 
 **Ziel:** Frequenz, Betriebsart, Speicher, Satelliten und digitale Betriebsarten eines Funkgeräts über USB steuern.
 
-**Du brauchst:** ein USB-OTG-Kabel oder die Schnittstelle des Funkgeräts. Modelle in der Liste „Gerätemodell": Yaesu FT-817/FT-817ND, FT-818ND, FT-857/FT-857D, FT-897/FT-897D (4800 Baud), Icom IC-705 (115200, CI-V-Adresse standardmäßig A4), Yaesu FTX-1 (38400, MAIN-Firmware 1.08 oder neuer, Port Enhanced COM CAT-1) und (tr)uSDX (115200 mit Firmware 2.00t oder neuer; 38400 als Rückfall). Die physischen Tests stehen aus: Diese Geräte sind nicht zertifiziert.
+**Du brauchst:** ein USB-OTG-Kabel oder die Schnittstelle des Funkgeräts. Modelle in der Liste „Gerätemodell": Yaesu FT-817/FT-817ND, FT-818ND, FT-857/FT-857D, FT-897/FT-897D (4800 Baud), Icom IC-705 (115200, CI-V-Adresse standardmäßig A4), Yaesu FTX-1 (38400, MAIN-Firmware 1.08 oder neuer, Port Enhanced COM CAT-1), (tr)uSDX (115200 mit Firmware 2.00t oder neuer; 38400 als Rückfall), QRP Labs QMX / QMX+ (38400), QRP Labs QDX / QDX-M und Kenwood TH-D75 (virtueller USB-Port). Die physischen Tests stehen aus: Diese Geräte sind nicht zertifiziert.
 
 **Verbinden und abstimmen**
 
-1. Öffne „CAT Multi-Radio (FT-817, FT-857, IC-705, FTX-1, (tr)uSDX)" („Bricohams CAT Multi-Radio").
+1. Öffne „Multi-Funk-CAT" („Bricohams CAT Multi-Radio").
 2. Wähle unter „Funkgerät" das „Gerätemodell", prüfe „Baudrate" (beim IC-705 auch „CI-V-Adresse (hex)"), drücke „USB-Gerät wählen" und „Verbinden".
 3. Gib unter „Frequenz und Betriebsart" die „Frequenz (MHz)" ein und drücke „VFO A setzen" oder „VFO B setzen".
 4. Wähle „Betriebsart" (LSB, USB, CW, CW_R, AM, FM, FM_N, WFM, RTTY, RTTY_R, DATA_L, DATA_U, DATA_FM, DV) und drücke „Betriebsart setzen"; „Lesen" aktualisiert die Anzeige.
@@ -192,10 +232,10 @@ Akzeptiert wird nur ASCII-ADIF bis 16 MiB und 50000 Kontakte. Mache vorher eine 
 
 **Speicher**
 
-1. Gib unter „Speicher" „Von Kanal" und „Bis Kanal" an (höchstens 100 pro Lesevorgang; Grenzen IC-705 0..99, FTX-1 1..999, übrige 1..99) und drücke „Speicher lesen".
-2. Nur IC-705 und FTX-1 können Speicher lesen. FT-817/857/897 und (tr)uSDX nicht.
-3. Das Antippen einer Zeile bietet „Abstimmen" (wirkt auf VFO A) und, nur beim FTX-1, „Bearbeiten".
-4. Speicher schreiben (nur FTX-1): „Neuer Kanal" oder „Bearbeiten" öffnet „Speicherkanal" mit Kanal, RX-Frequenz (MHz), Betriebsart, „Name (max. 12 Zeichen)" und „Split-TX-Frequenz (MHz, leer = Simplex)". Drücke „Speichern"; enthält der Kanal schon Daten, musst du das Ersetzen bestätigen.
+1. Gib unter „Speicher" „Von Kanal" und „Bis Kanal" an (höchstens 100 pro Lesevorgang; Grenzen IC-705 0..99, FTX-1 1..999, TH-D75 0..999) und drücke „Speicher lesen".
+2. IC-705, FTX-1 und TH-D75 können Speicher lesen. Die übrigen nicht.
+3. Das Antippen einer Zeile bietet „Abstimmen" (wirkt auf VFO A) und, bei FTX-1 und TH-D75, „Bearbeiten". Beim TH-D75 werden nur RX-Frequenz und Name vorhandener Kanäle geändert.
+4. Speicher schreiben (nur FTX-1): „Neuer Kanal" oder „Bearbeiten" öffnet „Speicherkanal" mit Kanal, RX-Frequenz (MHz), Betriebsart, „Name (max. 12 Zeichen)" und „Split-TX-Frequenz (MHz, leer = Simplex)". Drücke „Speichern"; enthält der Kanal schon Daten, musst du das Ersetzen bestätigen. Bei „Neuer Kanal" sucht die App im Funkgerät einen leeren Kanal (mit „Stopp" kannst du sie anhalten) und prüft ihn vor dem Schreiben.
 
 **Erwartetes Ergebnis:** „Kanal N gespeichert und geprüft." nach dem Zurücklesen.
 
@@ -203,12 +243,33 @@ Akzeptiert wird nur ASCII-ADIF bis 16 MiB und 50000 Kontakte. Mache vorher eine 
 
 1. Drücke bei einem Überflug in Satelliten „In CAT Multi-Radio öffnen", oder gib „Downlink (MHz)", „Uplink (MHz, optional)" und „Doppler-Schritt (Hz)" ein (1 bis 5000, Standard 100).
 2. Drücke „Verfolgung starten"; „Verfolgung stoppen" beendet sie. Mit Uplink wird Split verwendet; die FT-817-Familie programmiert den Uplink auf VFO B höchstens alle 5 s neu.
-3. Nur FTX-1: „Transponder im Speicher ablegen" öffnet den Editor mit Downlink, Uplink und Satellitenname (höchstens 12 Zeichen) im ersten freien Kanal.
+   - Zu Beginn setzt es die Betriebsart für Downlink und Uplink bei Funkgeräten, die das erlauben (FT-817-Familie, IC-705, FTX-1 und TH-D75). „Uplink-CTCSS-Ton (Hz, leer = nicht ändern)" wird nur an IC-705 und FTX-1 gesendet. Was die App nicht setzen kann, nennt sie dir, damit du es von Hand einstellst. Am Ende stellt sie wieder her, was sie geändert hat, sofern das Funkgerät das Lesen erlaubt.
+   - Bei einem linearen Transponder ändert „Im Durchlassbereich bewegen (Downlink-kHz; der Uplink wird berechnet)" den Downlink während der Verfolgung und berechnet den Uplink.
+3. Nur FTX-1: „Transponder im Speicher ablegen" öffnet den Editor mit Downlink, Uplink und Satellitenname (höchstens 12 Zeichen) in einem leeren Kanal des Funkgeräts.
+
+**Icom IC-705: Einstellung am Funkgerät und Funktionen**
+
+Einstellung im Set-Modus des Funkgeräts (CI-V-Handbuch des IC-705, Rev. 6, S. 2 „Preparing": Adresse, Übertragungsgeschwindigkeit und Transceive-Funktion müssen vor der Steuerung festgelegt werden; die Namen der Einstellungen „CI-V Transceive" und „CI-V USB Echo Back" stehen in der Befehlstabelle, S. 8):
+
+- Kabel: USB an die seitliche microUSB-Buchse. Mit dem auf einem PC installierten Icom-Treiber erscheinen „IC-705 Serial Port A (CI-V)" und „IC-705 Serial Port B" (S. 2); wähle in der APK den Port, der auf CAT antwortet (normalerweise A, „Port 0"). Nutze ein kurzes Kabel: Das Handbuch warnt, dass ein langes Kabel die Erkennung verhindern kann (S. 2).
+- CI-V-Adresse: standardmäßig A4 (S. 2); änderst du sie am Funkgerät, gib dieselbe unter „CI-V-Adresse (hex)" ein.
+- Geschwindigkeit: in der APK standardmäßig 115200 Baud; sie muss mit der CI-V-Geschwindigkeit des Funkgeräts übereinstimmen (das Handbuch legt den Wert nicht fest, S. 2).
+- „CI-V USB Echo Back": Die APK ignoriert das Echo und funktioniert mit ON und OFF. „CI-V Transceive": Telegramme, die das Funkgerät beim Drehen des Abstimmknopfs sendet, werden ignoriert.
+- Beim Verbinden liest die APK die Kennung des Funkgeräts (Befehl 19 00, S. 5) und zeigt sie neben der Adresse an.
+
+Bei verbundenem Funkgerät erscheint die Karte „Anzeige und Senden" (nur bei Funkgeräten, die das unterstützen: IC-705 und FTX-1; die genannten Befehle sind die des IC-705):
+
+- S-Signal: Balken 0 bis 255 (0 = S0, 120 = S9, 241 = S9+60 dB; S. 4, Befehl 15 02). Er wird beim Verbinden, beim Drücken von „Lesen" und während einer Satellitenverfolgung jede Sekunde aktualisiert.
+- Sendestatus: „Status: Empfang" oder „Status: Senden" (S. 14, Befehl 1C 00). Er wird nur gelesen; das PTT bleibt auf „PTT-Test 3 s" und SSTV beschränkt.
+- Ausgangsleistung: Schieberegler 0 bis 255, angezeigt in % (S. 4, Befehl 14 0A, Leistung des gewählten Bands). Sie wird durch Zurücklesen bestätigt.
+- „DATA-Modus ein" (nur IC-705): schaltet DATA mit Filter FIL1 ein oder aus (S. 22, Befehl 1A 06).
+
+Satellit mit dem IC-705: Das Handbuch beschreibt keinen Satellitenmodus im Funkgerät, daher wird Split verwendet (S. 3, Befehl 0F): VFO A = Downlink mit Doppler und VFO B = Uplink mit Doppler, geschrieben in den nicht gewählten VFO (S. 27, Befehl 25 01), ohne die Anzeige zu verändern. Der Uplink wird nur berechnet und gesendet, wenn du „Uplink (MHz, optional)" ausfüllst; die APK schaltet nie von sich aus auf Senden. Änderungen werden nur gesendet, wenn sie den „Doppler-Schritt (Hz)" überschreiten.
 
 **Karte „Digitale Betriebsarten"**
 
 1. Wähle „Digitale Betriebsart", „Band und Frequenz" und „Periode".
-2. Drücke „Abstimmen": Das setzt VFO A auf die Dial-Frequenz und die Datenbetriebsart (DATA_U bei FT-817/818/857/897 und FTX-1; USB bei IC-705 und (tr)uSDX; beim IC-705 aktiviere DATA ON am Funkgerät).
+2. Drücke „Abstimmen": Das setzt VFO A auf die Dial-Frequenz und die Datenbetriebsart (DATA_U bei FT-817/818/857/897 und FTX-1; USB bei IC-705 und (tr)uSDX; beim IC-705 schalte DATA ON am Funkgerät ein).
 3. Die UTC-Uhrzeile zeigt den nächsten geraden oder ungeraden Slot. Erscheint „Automatische Zeit ist aus: FT8 braucht die Uhr auf ±1 s genau.", aktiviere die automatische Zeit von Android.
 4. Für ein externes Modem (FT8CN, JS8Call oder eine andere App) drücke „Port für eine Digital-App freigeben" und wähle in dieser App dasselbe Funkgerät.
 
@@ -230,7 +291,7 @@ Digitale Betriebsarten und Speicher sind als noch nicht auf einem echten Handy v
 
 **Häufige Fehler:**
 
-- „Dieses Gerät erlaubt kein Lesen der Speicher": Dieses Funkgerät unterstützt das Lesen nicht.
+- „Dieses Gerät kann keine Speicher lesen": Dieses Funkgerät unterstützt das Lesen nicht.
 - Frequenz außerhalb des Bereichs des Funkgeräts: Die Meldung nennt den unterstützten Bereich.
 - Die Verbindung wird beim Verlassen des Bildschirms oder Abziehen des USB geschlossen: neu verbinden.
 - IC-705: Es stellt zwei serielle Ports bereit; wähle den richtigen („Port N").
@@ -241,16 +302,16 @@ Digitale Betriebsarten und Speicher sind als noch nicht auf einem echten Handy v
 
 **Du brauchst:** die Beobachterposition und, um den Katalog zu aktualisieren, eine Internetverbindung. Danach funktioniert es offline, solange die TLEs höchstens 7 Tage alt sind.
 
-1. Öffne „SGP4-Satelliten und Überflüge öffnen" („Bricohams Satelliten"). Fehlt der Katalog oder ist er 24 h oder älter, aktualisiert er sich selbst (HTTPS mit CelesTrak und SatNOGS; dein Standort wird nicht gesendet). Von Hand geht es mit „TLE und Frequenzen aktualisieren" oder „TLE-Datei importieren" im Reiter „Einstellungen", wo sich auch die automatische Aktualisierung abschalten lässt.
-2. Gib in „Einstellungen" Breite, Länge, Höhe (km, WGS84-Ellipsoid) und Mindesthöhe (0-60) ein, oder drücke „Letzte GPS-Position verwenden", dann „Speichern und Überflüge berechnen".
-3. Wähle in „Satelliten" mit „Nach Name oder NORAD suchen", „Alle", „Mit RX" oder „Keine".
-4. In „Überflüge" siehst du die nächsten 24 h mit dem Countdown zu AOS und LOS. Öffne einen Überflug, um das Polarradar (grün AOS, rot LOS, orange aktuelle Position) und die Liste der Downlinks („Downlink für CAT RX", „Andere Frequenz (MHz)") zu sehen.
+1. Öffne „Satelliten" („Bricohams Satelites"). Fehlt der Katalog oder ist er 24 h oder älter, aktualisiert er sich selbst (HTTPS mit CelesTrak und SatNOGS, bei Ausfall AMSAT; dein Standort wird nicht gesendet). Von Hand geht es mit „TLE und Frequenzen aktualisieren" oder „TLE-Datei importieren" im Reiter „Einstellungen", wo sich auch die automatische Aktualisierung abschalten lässt.
+2. Gib in „Einstellungen" Breite, Länge, Höhe (km, WGS84-Ellipsoid) und Mindestelevation (0-60) ein, oder drücke „Telefonposition abrufen", dann „Speichern und Überflüge berechnen". „Zu berechnende Stunden" nimmt 1 bis 240 an (standardmäßig 24); jeder Satellit wird höchstens bis 7 Tage nach dem Datum seines TLE berechnet. „Überflugzeiten in UTC anzeigen (sonst in der Zeit des Telefons)" ändert die Zeiten der Liste.
+3. Wähle in „Katalog" mit „Nach Name oder NORAD suchen", „Alle", „Mit RX" oder „Keine". „Nach Betriebsart filtern" lässt nur die Satelliten mit den markierten Betriebsarten übrig.
+4. In „Überflüge" siehst du die Überflüge des gewählten Zeitraums mit dem Countdown zu AOS und LOS; sind es viele, nutze „Weitere Überflüge anzeigen". Öffne einen Überflug, um das Polarradar (grün AOS, rot LOS, orange aktuelle Position) und die Liste der Downlinks („Downlink für CAT RX", „Andere Frequenz (MHz)") zu sehen.
 5. In „Karte" erscheinen Satelliten, Footprint und eine Spur von ±45 min, alle 5 s aktualisiert; tippe einen Satelliten an, um ihn zu wählen.
 6. Zum Empfangen: „CAT verbinden: Doppler, SSTV und Aufnahme" (Quansheng, siehe Anleitung 3) oder „In CAT Multi-Radio öffnen" (Anleitung 6).
 7. Einen Überflug aufnehmen: Drücke im verbundenen CAT „Ganzen Überflug aufnehmen (WAV bis LOS)" und „Überflugaufnahme stoppen"; das WAV ist 16 kHz mono und endet bei LOS, nach 2 h oder beim Verlassen des Bildschirms.
-8. SSTV suchen: Öffne in „Einstellungen" „Überflugaufnahmen" und drücke „SSTV" (es durchsucht 60-s-Fenster alle 23 s nach Robot36-Bildern); es gibt auch „Exportieren" und „Löschen" mit Bestätigung.
+8. SSTV suchen: Öffne in „Einstellungen" „Überflugaufnahmen" und drücke „SSTV" (es sucht Bilder in den 15 SSTV-Modi, auch lange); es gibt auch „Exportieren" und „Löschen" mit Bestätigung.
 
-**Erwartetes Ergebnis:** Überflüge mit AOS, Maximum und LOS. Doppler über CAT korrigiert nur den Empfang (Quansheng); es gibt keine Uplink-Korrektur bei der Quansheng.
+**Erwartetes Ergebnis:** Überflüge mit AOS, Maximum und LOS. Bei der Quansheng korrigiert der Doppler den Empfang, den Uplink nur, wenn du einen eingibst und das Funkgerät CAT RX v2 mit aktiviertem TX hat. Das Multi-Radio-CAT korrigiert auch den Uplink.
 
 **Häufige Fehler:**
 
@@ -279,7 +340,7 @@ Beim Öffnen eines Überflugs (oder Antippen der Countdown-Karte des nächsten) 
 1. Drücke im Detail eines Überflugs „AZ/EL-Rotor: diesen Überflug vorbereiten und verfolgen".
 2. Wähle WLAN oder Bluetooth, gib Token oder PIN ein und drücke „Verbinden".
 3. Drücke „Referenzfahrt (Endschalter suchen)".
-4. Drücke „Nord und Waage mit dem Handy kalibrieren": Mit dem Handy flach auf dem Boom und der Oberseite zu den Elementen nutze „Kompasskurs übernehmen" oder gib den rechtweisenden Azimut der Antenne (0-359,9°) ein, bestätige, dass der Mast waagerecht ist, und drücke „Kalibrieren".
+4. Drücke „Nord und Waage mit dem Handy kalibrieren": Mit dem Handy flach auf dem Boom und der Oberseite zu den Elementen nutze „Kompasskurs übernehmen" oder gib „Rechtweisender Azimut der Antenne (0-359,9°)" ein, markiere „Ich bestätige, dass der Mast waagerecht ist" und drücke „Kalibrieren".
 5. Drücke „Zeit und Standort des Handys senden" (die Firmware 0.3.0-prototype unterstützt das; die API-1-Firmware nutzt GNSS-Zeit).
 6. Drücke „Überflug vorbereiten: TLE laden und auf AOS richten" und lies die Warnung zum Kabelschnitt.
 7. Drücke „Ab AOS automatisch verfolgen"; „Automatische Verfolgung abbrechen" stoppt sie.
@@ -292,22 +353,26 @@ Beim Öffnen eines Überflugs (oder Antippen der Countdown-Karte des nächsten) 
 - BLE-Verbindung in Bewegung verloren: Der Rotor geht in einen Fehler; nutze „Fehler löschen (neue Referenzfahrt nötig)".
 - Der Rotor stoppt am Kabelanschlag, über 89° oder wenn der Satellit schneller ist als der Motor.
 - „Motoren STOPPEN" hält die Bewegung jederzeit an. Details stehen in der Rotor-Anleitung im Repository (docs/ROTOR.md, nur auf Spanisch).
-- Zum Zielen mit dem Telefon zeigen die Überflugdetails, wie weit du drehen und neigen musst. Ziele mit der Oberkante oder halte es wie eine Kamera hoch. Der Bildschirm zum Ausrichten der Schüssel (QO-100 / geostationär) macht dasselbe für einen festen Satelliten. Halte das Telefon von Metall fern und kalibriere den Kompass bei Aufforderung.
+- Zum Zielen mit dem Telefon zeigen die Überflugdetails, wie weit du drehen und neigen musst. Ziele mit der Oberkante oder halte es wie eine Kamera hoch. „Schüssel ausrichten (QO-100 / geostationär)" macht dasselbe für einen festen Satelliten. Halte das Telefon von Metall fern und kalibriere den Kompass bei Aufforderung.
 
 ### 9. Live-Audioempfang
 
-**Ziel:** Audio mit dem Mikrofon aufnehmen und danach als Morse oder SSTV dekodieren.
+**Ziel:** Audio mit dem Mikrofon aufnehmen und als Morse oder SSTV dekodieren sowie ein SSTV-Bild über den Lautsprecher senden.
 
 **Du brauchst:** die Mikrofonberechtigung und das Audio des Funkgeräts nahe am Mikrofon.
 
-1. Öffne „Morse / Robot36 mit Mikrofon empfangen" („Audioempfang").
-2. Wähle Morse oder SSTV. Bei Morse werden Ton und Geschwindigkeit automatisch erkannt; fülle die Felder nur aus, um sie festzulegen.
-3. Drücke „Audioaufnahme starten". Fragt Android nach der Berechtigung, erteile sie und drücke erneut: Die Berechtigung startet keine Aufnahme.
+1. Öffne „Morse und Robot36 live".
+2. Wähle Morse oder SSTV. Bei Morse werden Ton und Geschwindigkeit automatisch erkannt; fülle die Felder nur aus, um sie festzulegen. Bei SSTV ist „SSTV-Modus beim Empfang" automatisch oder der von dir gewählte, und „SSTV: ein Bild nach dem anderen empfangen, bis ich stoppe" schaltet den Dauerempfang ein.
+3. Drücke „Audioaufnahme starten". Fragt Android nach der Berechtigung, erteile sie und drücke erneut: Die Berechtigung startet keine Aufnahme. Pegelanzeige und Wasserfall zeigen, ob Audio ankommt.
 4. Drücke „Stoppen und dekodieren" (oder „Abbrechen und Audio verwerfen").
 
-**Erwartetes Ergebnis:** Text oder Bild erscheinen schon während des Empfangs. Bei SSTV wartet die Aufnahme bis zu 30 Minuten und endet mit dem Bild von selbst; bei Morse dauert sie bis zu 60 s. Das Audio bleibt nur im Speicher. Das Verlassen des Bildschirms bricht die Aufnahme ab.
+**Erwartetes Ergebnis:** Text oder Bild erscheinen schon während des Empfangs. Bei SSTV wartet die Aufnahme bis zu 30 Minuten und endet mit dem Bild von selbst; beim Dauerempfang läuft sie weiter, bis du sie stoppst, und die Bilder kommen in eine Liste. Bei Morse dauert sie bis zu 60 s. Das Audio bleibt nur im Speicher. Das Verlassen des Bildschirms bricht die Aufnahme ab.
 
-**SSTV mit dem Lautsprecher senden:** Wähle Betriebsart und Bild, halte den Telefonlautsprecher ans Mikrofon des Funkgeräts, drücke dessen PTT und dann „Abspielen". Das Rufzeichen des Profils ist nötig und wird auf das Bild gedruckt. Ist ein RT-950 Pro mit Ferrite über Bluetooth verbunden, sendet es mit „Ferrite-PTT" auf seinem aktiven Slot und wird am Ende losgelassen.
+**Speichern und teilen:** Ab Android 10 werden fertige Bilder automatisch in `Pictures/RadiCodex` gespeichert, wenn „Fertige Bilder automatisch in der Galerie speichern (Pictures/RadiCodex)" markiert bleibt. Die Galerie kann sie in eine Cloud hochladen: Wähle das Kästchen ab, wenn du das nicht willst. „Bild teilen" verschickt das Bild und „PNG-Bild speichern" legt es am gewählten Ort ab.
+
+**SSTV mit dem Lautsprecher senden:** Wähle „SSTV-Betriebsart zum Senden" und drücke „Bild zum Senden wählen". Du kannst „Zu sendendes Bild um 90° drehen" nutzen und einen kurzen Text hinzufügen. Drücke „Bild über den Lautsprecher senden", halte den Telefonlautsprecher ans Mikrofon des Funkgeräts, drücke dessen PTT und dann „Abspielen". Das Rufzeichen des Profils ist nötig und wird auf das Bild gedruckt. Ist ein RT-950 Pro mit Ferrite über Bluetooth verbunden, sendet es mit „Ferrite-PTT" auf seinem aktiven Slot und wird am Ende losgelassen. „Signal als WAV speichern" erstellt eine Datei mit 16 kHz mono, ohne etwas zu senden.
+
+**Akku des RT-950 mit Ferrite:** Drücke in „Ferrite Link (RT-950)" „Funkgerät suchen", verbinde und gib die PIN ein. Der Status zeigt den Akku des Funkgeräts in Prozent und Volt, zum Beispiel „Akku des Funkgeräts: 80 % (7.90 V)". Er wird jede Minute aktualisiert und warnt bei Bedarf mit „Laden: Akku schwach.".
 
 **Häufige Fehler:**
 
@@ -321,31 +386,32 @@ Beim Öffnen eines Überflugs (oder Antippen der Countdown-Karte des nächsten) 
 1. Tippe im Reiter „Morse" Punkte und Striche ein (Leerzeichen zwischen Buchstaben, `/` zwischen Wörtern, `?` für einen unbekannten Code) und drücke „Morse-Text auswerten".
 2. Für eine Datei (experimentell): Drücke „Morse-WAV importieren und dekodieren". Lass Ton (300-1200 Hz) und Geschwindigkeit (5-45 Wörter/Minute) leer, um sie zu erkennen, oder gib ganze Zahlen ein, um sie festzulegen.
 
-**Erwartetes Ergebnis:** der dekodierte Text. Die WAV muss Mono-16-Bit-PCM sein, 8 bis 48 kHz, 0,1 bis 60 s und bis 8 MiB. Schwache Signale oder ungleichmäßiges Tasten können Fehler verursachen: Prüfe das Ergebnis.
+**Erwartetes Ergebnis:** der dekodierte Text. Die WAV darf PCM mit 8, 16, 24 oder 32 Bit oder Float sein, mono oder stereo, 8 bis 96 kHz, 0,1 bis 60 s und bis 8 MiB. Bei Stereo wird der Kanal mit dem stärkeren Signal verwendet. Schwache Signale oder ungleichmäßiges Tasten können Fehler verursachen: Prüfe das Ergebnis.
 
 **Häufige Fehler:**
 
 - Ton oder Geschwindigkeit außerhalb des Bereichs oder keine ganzen Zahlen.
-- Stereo-WAV oder ein anderes Format.
+- FLAC-, MP3- oder andere Datei: Bei Morse wird nur WAV angenommen.
 
 ### 11. SSTV Robot36 (WAV, Mikrofon und Senden)
 
 **Ziel:** SSTV-Bilder dekodieren und optional eines per CAT-PTT senden (experimentell).
 
-**Eine WAV dekodieren**
+**Eine Audiodatei dekodieren**
 
-1. Drücke „SSTV Robot36 aus WAV öffnen" („SSTV aus Audiodateien") und „SSTV-WAV dekodieren".
-2. Wähle eine Mono-16-Bit-PCM-WAV, 8000-48000 Hz, bis 310 s und 32 MiB (Modi Robot36/72, Martin M1/M2, Scottie S1/S2/DX, Wraase SC2-180, PD50/90/120/160/180/240/290).
-3. Drücke „PNG-Bild speichern", bevor du den Bildschirm verlässt oder drehst: Das Bild lebt nur im Speicher.
+1. Öffne „SSTV aus WAV" und drücke „SSTV-Audio dekodieren (WAV, FLAC, MP3)".
+2. Wähle eine WAV (PCM mit 8, 16, 24 oder 32 Bit oder Float, mono oder stereo, 8000-96000 Hz), eine FLAC oder eine MP3, bis 310 s und 32 MiB (Modi Robot36/72, Martin M1/M2, Scottie S1/S2/DX, Wraase SC2-180, PD50/90/120/160/180/240/290). FLAC und MP3 hängen von den Codecs des Handys ab. Der Modus wird automatisch erkannt oder von Hand festgelegt.
+3. Ab Android 10 wird das fertige Bild automatisch in `Pictures/RadiCodex` gespeichert, wenn du das Kästchen nicht abwählst; die Galerie kann es in eine Cloud hochladen. „Bild teilen" verschickt es.
+4. Unter Android 8 oder 9 oder mit abgewähltem Kästchen drücke „PNG-Bild speichern", bevor du den Bildschirm verlässt oder drehst: Sonst geht das Bild verloren.
 
-**Mit dem Mikrofon empfangen:** nutze Anleitung 9 mit SSTV, oder im CAT-RX-Bildschirm „SSTV aufnehmen (CAT stimmt weiter ab)" und „Aufnahme stoppen und dekodieren".
+**Mit dem Mikrofon empfangen:** nutze Anleitung 9 mit SSTV, oder im CAT-RX-Bildschirm „SSTV aufnehmen (CAT stimmt weiter ab)" und „Aufnahme stoppen und dekodieren". Nutze in CAT „Empfangenes Bild speichern (PNG)": Dieser Bildschirm speichert es nicht automatisch.
 
 **Mit CAT TX und PTT senden (experimentell, ohne HF-Validierung)**
 
 1. Du brauchst eine Lizenz, eine für SSTV zugelassene Frequenz und ein Audiokabel vom Handy zum Mikrofoneingang des Funkgeräts.
 2. Aktiviere am Funkgerät in SAT RX das PTT mit Taste 9 (`CAT TX ARMED`).
 3. Gib im CAT-Bildschirm „Rufzeichen (erforderlich)" ein: Es wird ins Bild gedruckt.
-4. Wähle die Betriebsart unter „SSTV-Modus (nur solche, die in das Sendelimit von 110 s passen)" (TX: Robot36/72, Martin M2, Scottie S2, PD50/90).
+4. Wähle die Betriebsart unter „SSTV-Modus (nur solche, die in das 110-s-Sendelimit passen)" (TX: Robot36/72, Martin M2, Scottie S2, PD50/90).
 5. Drücke „SSTV über CAT-PTT senden" und bestätige „Senden" im Dialog „SSTV senden".
 6. Zum Stoppen „TX abbrechen / stoppen (löst PTT)" oder eine beliebige Taste am Funkgerät.
 
@@ -361,9 +427,9 @@ Beim Öffnen eines Überflugs (oder Antippen der Countdown-Karte des nächsten) 
 
 **Ziel:** `FT8`, `FT4` und `FT2` mit dem RadiCodex-Decoder empfangen und erzeugen, ohne weitere Apps.
 
-1. Tippe auf „Digitale Modi FT8 / FT4 / FT2“ im Hauptbildschirm oder auf „Eigener Decoder und TX“ in der Karte der digitalen Modi im CAT.
+1. Tippe auf „FT8 und digitale Betriebsarten“ im Hauptbildschirm oder auf „Eigener Decoder und TX“ in der Karte der digitalen Modi im CAT.
 2. Wähle den Modus: `FT8` (Slot von 15 s), `FT4` (7,5 s) oder `FT2` (3,75 s, Kandidat). Du siehst die UTC-Uhr und den Slot.
-3. Zum Empfangen tippe auf „Hören“ (Mikrofon oder USB-Audioeingang von Android) oder „WAV dekodieren“. Der Empfang von `FT4` und `FT2` ist noch nicht verfügbar.
+3. Zum Empfangen tippe auf „Hören“ (Mikrofon oder USB-Audioeingang von Android) oder „WAV dekodieren“. Der Empfang funktioniert in allen drei Modi; der von `FT2` ist der des Legacy-Kandidaten.
 4. Zum Senden gib dein Rufzeichen und eine Nachricht mit diesem Rufzeichen ein und tippe auf „WAV speichern“ oder „Im nächsten Slot senden“. Die App schaltet kein PTT: Nutze das PTT des Bedieners oder VOX. „TX stoppen“ beendet sofort.
 
 **Erwartetes Ergebnis:** Die Liste zeigt UTC, SNR, DT, Hz und Nachricht; die Aussendung läuft einmal, 0,5 s nach Slot-Beginn.

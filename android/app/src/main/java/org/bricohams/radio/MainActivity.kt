@@ -79,6 +79,7 @@ class MainActivity : LocalizedActivity() {
     private var foxLive: TextView? = null
     private var foxStop: Button? = null
     private var foxField: EditText? = null
+    private var foxNotes: EditText? = null
     /** Number the timer last wrote in the fox field: a number typed by hand is never overwritten. */
     private var foxFilled = ""
     private var foxWarned: Long? = null
@@ -87,7 +88,7 @@ class MainActivity : LocalizedActivity() {
     private var signalModel: RigModel? = null
     private var signalText: TextView? = null
     private var signalButton: Button? = null
-    private var deviceStats: Pair<ArdfDeviceStats, Instant>? = null
+    private var deviceStats: String? = null
     /** Hunt whose walked route is being recorded; kept across a rotation, paused while the screen is hidden. */
     private var trackHunt: String? = null
     private val trackListener = object : LocationListener {
@@ -156,6 +157,7 @@ class MainActivity : LocalizedActivity() {
         audioTone = savedInstanceState?.getInt("tone")?.takeIf { it > 0 }
         audioSpeed = savedInstanceState?.getInt("speed")?.takeIf { it > 0 }
         audioResult = savedInstanceState?.getString("audioResult")
+        deviceStats = savedInstanceState?.getString("deviceStats")
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(12), dp(16), dp(12))
@@ -674,6 +676,7 @@ class MainActivity : LocalizedActivity() {
         val count = input(R.string.fox_timer_count, View.generateViewId(), foxTimers.foxes.toString(), true)
         val seconds = input(R.string.fox_timer_seconds, View.generateViewId(), foxTimers.seconds.toString(), true)
         foxField = null
+        foxNotes = null
         foxTimer = foxTimers.load(System.currentTimeMillis())
         val live = text("")
         foxLive = live
@@ -691,6 +694,9 @@ class MainActivity : LocalizedActivity() {
         }
         foxTick.run()
     }
+    /** The operator has begun this observation: its fox number stays until it is saved. */
+    private fun observing() = listening || fix != null || foxField?.hasFocus() == true ||
+        foxNotes?.let { it.hasFocus() || it.text.isNotEmpty() } == true
     private fun showFoxTurn(nowMs: Long) {
         val timer = foxTimer
         foxStop?.visibility = if (timer == null) View.GONE else View.VISIBLE
@@ -701,7 +707,7 @@ class MainActivity : LocalizedActivity() {
         val line = getString(R.string.fox_timer_live, turn.fox, timer.foxes, ((turn.remainingMs + 999) / 1000).toInt(), timer.next(turn.fox))
         if (live.text.toString() != line) live.text = line
         foxField?.let {
-            if (it.text.toString() == foxFilled && foxFilled != turn.fox.toString()) {
+            if (it.text.toString() == foxFilled && !observing() && foxFilled != turn.fox.toString()) {
                 foxFilled = turn.fox.toString()
                 it.setText(foxFilled)
             }
@@ -756,12 +762,12 @@ class MainActivity : LocalizedActivity() {
         text(R.string.ardf_device_help)
         button(R.string.ardf_device_read) {
             message(getString(R.string.ardf_device_reading))
-            ardfRadio.value.ardfStats { stats ->
+            ardfRadio.value.ardfStats({ stats ->
                 if (stats == null) message(getString(R.string.diag_ardf_no_session)) else {
                     message("")
                     showDeviceStats(stats, Instant.now().truncatedTo(ChronoUnit.SECONDS))
                 }
-            }
+            }) { showSignal() }
             showSignal()
         }
     }
@@ -777,7 +783,7 @@ class MainActivity : LocalizedActivity() {
         AlertDialog.Builder(this).setTitle(R.string.ardf_device_title).setMessage(report)
             .setNegativeButton(R.string.action_close, null)
             .setPositiveButton(R.string.ardf_device_save) { _, _ ->
-                deviceStats = Pair(stats, received)
+                deviceStats = ardfDeviceCsv(stats, received)
                 startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE); type = "text/csv"
                     putExtra(Intent.EXTRA_TITLE, "ardf-quansheng-${stats.session}.csv")
@@ -872,6 +878,7 @@ class MainActivity : LocalizedActivity() {
         foxFilled = "1"
         foxTick.run()
         val notes = input(R.string.ardf_notes_label, R.id.observation_notes)
+        foxNotes = notes
         text(R.string.ardf_coordinate_note)
         button(R.string.ardf_gps_once) { requestLocation() }
         button(R.string.ardf_save) {
@@ -1350,7 +1357,7 @@ class MainActivity : LocalizedActivity() {
             deviceStats = null
             val uri = data?.data
             if (resultCode != RESULT_OK || uri == null || stats == null) message(getString(R.string.export_cancelled))
-            else writeDocument(uri, ardfDeviceCsv(stats.first, stats.second))
+            else writeDocument(uri, stats)
             return
         }
         if (requestCode != 20) return
@@ -1434,7 +1441,14 @@ class MainActivity : LocalizedActivity() {
         outState.putString("contactSearch", contactSearch)
         outState.putString("logbook", logbookId); outState.putString("lastFrequency", lastFrequency); outState.putString("lastMode", lastMode)
         outState.putInt("tone", audioTone ?: 0); outState.putInt("speed", audioSpeed ?: 0); outState.putString("audioResult", audioResult)
+        outState.putString("deviceStats", deviceStats); outState.putString("foxFilled", foxFilled)
         super.onSaveInstanceState(outState)
+    }
+    override fun onRestoreInstanceState(savedInstanceState: Bundle) {
+        super.onRestoreInstanceState(savedInstanceState)
+        // Tells a proposed fox from one typed by hand after the field got its old text back.
+        foxFilled = savedInstanceState.getString("foxFilled") ?: foxFilled
+        if (tab == TAB_ARDF) foxTick.run()
     }
     override fun onResume() {
         super.onResume()

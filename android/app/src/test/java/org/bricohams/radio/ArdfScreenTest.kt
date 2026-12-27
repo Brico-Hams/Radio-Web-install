@@ -101,6 +101,12 @@ class ArdfScreenTest {
         startedAgo(31_000)
         assertEquals("2", fox.text.toString())
         assertFalse(vibrator.isVibrating)
+        // An observation already begun keeps its fox when the turn changes.
+        val notes = activity.findViewById<EditText>(R.id.observation_notes)
+        notes.setText("north")
+        startedAgo(61_000)
+        assertEquals("2", fox.text.toString())
+        notes.setText("")
         startedAgo(52_000)
         assertNotNull(vibrator.pattern)
         fox.setText("1")

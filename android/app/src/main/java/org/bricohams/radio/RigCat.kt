@@ -35,7 +35,11 @@ enum class RigModel(
     THD75("Kenwood TH-D75", 9600, 1, 100_000L..524_000_000L, airbandRx = true, airbandVfo = Vfo.B, satDownlinkVfo = Vfo.B)
 }
 
-data class RigMemory(val channel: Int, val frequencyHz: Long, val mode: RigMode?, val name: String, val txHz: Long? = null)
+data class RigMemory(
+    val channel: Int, val frequencyHz: Long, val mode: RigMode?, val name: String, val txHz: Long? = null,
+    /** The channel uses a tone whose frequency CAT does not report. */
+    val tone: Boolean = false
+)
 data class RigStatus(val frequencyHz: Long, val mode: RigMode?)
 
 interface Rig {
@@ -235,6 +239,7 @@ class RigTracker(
         val heldForTx: Boolean = false
     )
     private var splitOn = false
+    private var silent = 0
     private var lastDownlink: Long? = null
     private var lastUplink: Long? = null
     private var lastUplinkAt: Long? = null
@@ -329,11 +334,20 @@ class RigTracker(
     }
     /**
      * Turns split off and puts back the modes and the tone that [start] changed, trying every one before reporting the first failure;
-     * returns false (and changes nothing, so a later call retries) while the radio is transmitting.
+     * returns false (and changes nothing, so a later call retries) while the radio is transmitting. A radio that does not
+     * answer is asked [SILENT_TRIES] times and then reported, so a session never waits for one that was switched off.
      */
     fun stop(): Boolean {
         if (!splitOn && undos.isEmpty()) return true
-        if (transmitting()) return false
+        if (pttOn()) return false
+        if (rig.supportsTxStatus) {
+            val sending = try { rig.isTransmitting() } catch (_: LocalizedUnsupportedException) { false } catch (error: IOException) {
+                if (++silent < SILENT_TRIES) return false
+                throw error
+            }
+            silent = 0
+            if (sending) return false
+        }
         val steps = undos.asReversed().toMutableList()
         if (splitOn) steps.add(0) { rig.setSplit(false) }
         splitOn = false
@@ -347,5 +361,6 @@ class RigTracker(
     }
     companion object {
         const val TOGGLE_INTERVAL_MS = 5000L
+        const val SILENT_TRIES = 3
     }
 }

@@ -95,6 +95,7 @@ internal class LiveAudio(
     private var used = false
     private val buffered = Any()
     private var dropped = 0L
+    private var returned = false
     private var unfinished: SstvImage? = null
     private var unfinishedStart = 0.0
     /** Hears every block on the capture thread, for level meters. */
@@ -114,6 +115,10 @@ internal class LiveAudio(
         samples.copyInto(samples, 0, gone, captured)
         captured -= gone
         dropped += gone
+    }
+    /** Like [dropOldest], but false (and nothing dropped) once [record] has returned that audio to its caller. */
+    private fun claim(count: Int): Boolean = synchronized(buffered) {
+        if (returned) false else { dropOldest(count); true }
     }
     /**
      * SSTV picture received so far, or null while none has been recognised. Ends the capture once the last line has been heard
@@ -138,10 +143,14 @@ internal class LiveAudio(
             unfinished?.let { if (start > unfinishedStart + 5) finished(it) }
             unfinished = if (over) null else image
             unfinishedStart = start
-            if (over) finished(image)
+            if (over) {
+                // Forgotten before the slow hand-over: a capture that ends meanwhile must not return the same picture again.
+                if (!claim(((image.startSeconds + image.mode.imageSeconds) * SAMPLE_RATE).toInt())) return image
+                finished(image)
+                return image
+            }
         }
-        if (over && finished == null) stop()
-        else if (over) dropOldest(((image.startSeconds + image.mode.imageSeconds) * SAMPLE_RATE).toInt())
+        if (over) stop()
         else dropOldest(((image.startSeconds - 3) * SAMPLE_RATE).toInt())
         return image
     }
@@ -207,6 +216,7 @@ internal class LiveAudio(
         }
         if (cancelled) throw LocalizedCancellationException(UiText(R.string.err_capture_cancelled_discarded))
         return synchronized(buffered) {
+            returned = true
             requireUi(captured >= SAMPLE_RATE / 10) { UiText(R.string.err_capture_too_short) }
             PcmAudio(SAMPLE_RATE, samples.copyOf(captured))
         }

@@ -223,7 +223,7 @@
     <string name="morse_text_help">Morse texte : espaces entre les lettres et / entre les mots ; ? indique un code inconnu.</string>
     <string name="morse_code_label">Points et traits</string>
     <string name="morse_interpret">Interpréter le texte Morse</string>
-    <string name="morse_audio_help">Audio expérimental : importez un WAV PCM mono 16 bits, 8-48 kHz, 0,1-60 s et jusqu\'à 8 Mio. La tonalité et la vitesse sont détectées si les champs sont vides. Pour utiliser le microphone, ouvrez Morse et Robot36 en direct. Vérifiez le résultat.</string>
+    <string name="morse_audio_help">Audio expérimental : importez un WAV PCM 8 à 32 bits ou virgule flottante, mono ou stéréo, 8-96 kHz, 0,1-60 s et jusqu\'à 8 Mio. La tonalité et la vitesse sont détectées si les champs sont vides. Pour utiliser le microphone, ouvrez Morse et Robot36 en direct. Vérifiez le résultat.</string>
     <string name="morse_tone_label">Tonalité (300-1200 Hz ; vide = automatique)</string>
     <string name="morse_speed_label">Vitesse (5-45 mots/minute ; vide = automatique)</string>
     <string name="morse_import_wav">Importer et décoder un WAV Morse</string>
@@ -335,8 +335,8 @@
     <string name="channel_read_done">Configuration %1$s lue : %2$d canaux. Choisissez-en un pour le modifier.</string>
     <string name="channel_read_first">Lisez d\'abord les canaux de la radio.</string>
     <string name="channel_invalid_configuration">Configuration non valide : %1$s</string>
-    <string name="channel_no_fm">Aucun canal FM existant à modifier.</string>
-    <string name="channel_choose_title">Canal FM à modifier</string>
+    <string name="channel_no_fm">Aucun canal enregistré.</string>
+    <string name="channel_choose_title">Canal</string>
     <string name="channel_editing">Modification du canal %1$d. Appuyez sur 5 pour appliquer à la copie locale.</string>
     <string name="channel_select_before_apply">Lisez les canaux et choisissez-en un avant d\'appliquer.</string>
     <string name="channel_updated">Canal %1$d mis à jour dans la copie locale (%2$d blocs de 8 octets en attente). La radio n\'a pas encore été écrite.</string>

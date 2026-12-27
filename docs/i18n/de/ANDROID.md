@@ -21,37 +21,43 @@ und **Deutsch**. Die Auswahl wird lokal gespeichert und gilt für alle Ansichten
 einschließlich USB-Kanäle, CAT, Satelliten und SSTV. Rufzeichen, Kanalnamen und
 Benutzerdateien werden nicht übersetzt; die Marke bleibt Bricohams.
 
-Beim Öffnen von Satelliten werden TLE/Frequenzen von CelesTrak und SatNOGS per HTTPS automatisch aktualisiert, wenn der Katalog fehlt oder mindestens 24 h alt ist. In Einstellungen lässt sich dies abschalten. Gespeicherter Standort und Funkkanäle werden nicht gesendet; die Server erhalten die normale HTTPS-Anfrage einschließlich IP-Adresse. Offline-Import bleibt verfügbar. Diese Revision bewahrt die Funktionen von 0.8.0 und bereitet APKs 0.9.0-beta mit versionCode 13 vor. Tests, Lint und Build benötigen JDK 17 und SDK 35 und sind lokal mit Java 8 nicht ausführbar. CI muss die neue APK vor der Verteilung prüfen.
-
-Ohne gespeicherten Beobachter öffnet sich die Offline-Weltkarte ohne GPS-Berechtigung oder erfundenen Standort. Satelliten, Abdeckungen und ausgewählte Flugbahn erscheinen mit gültigen TLE und werden bei sichtbarer Karte alle 5 s aktualisiert. Der gespeicherte Katalog funktioniert offline bis zum TLE-Verfall. Beim ersten Laden werden empfangbare Satelliten ausgewählt (bis zu 20 Einträge ohne Frequenzen); die gespeicherte Auswahl einschließlich Keine bleibt erhalten. Überflugberechnungen benötigen weiterhin den Standort in Einstellungen. Fehler werden angezeigt.
-
-Beim späteren Push des Tags v0.5.2 hängt Android Beta beide APKs 0.9.0-beta (Debug-App und instrumentierte Tests) sowie SHA256SUMS-android an die vom Installer-Workflow erstellte Release an. Keine lokale Veröffentlichung.
-
 Die [integrierte Validierung V3/Android](VALIDACION-INTEGRAL-V3-ANDROID.md) unterscheidet
 Host-Tests von Tests mit Telefon/Funkgerät und enthält die Matrix für Kontakte,
 Kanäle je Slot und CAT. Das Audit läuft noch und ist nicht zertifiziert.
 
 Native Kotlin-Anwendung für Android 8.0/API 26 oder höher, ohne Server
-oder Konten. Es handelt sich um eine unabhängige
+oder Konten. Beim Öffnen von Satelliten werden TLE und Frequenzen per HTTPS
+automatisch aktualisiert, wenn der Katalog fehlt oder mindestens 24 h alt ist;
+in Einstellungen lässt sich dies abschalten. Dein Standort wird nicht an
+CelesTrak oder SatNOGS gesendet. Es handelt sich um eine unabhängige
 Implementierung: Sie enthält weder Code noch Ressourcen von Look4sat, Robot36
 oder HAMRS. Die Version `0.9.0-beta` ersetzt deren vollständigen Funktionsumfang nicht.
 
+Diese Revision bewahrt die Funktionen von 0.8.0 und bereitet neue APKs mit
+versionCode 13 vor. Build, Lint und Android-Tests dieser Integration benötigen
+JDK 17 und SDK 35; in der lokalen Umgebung mit Java 8 wurden sie nicht
+erfolgreich ausgeführt. Die CI muss sie vor der Verteilung der APK prüfen.
+Beim späteren Veröffentlichen des Tags v0.5.2 hängt Android Beta die Debug-APK
+und die instrumentierte APK 0.9.0-beta mit SHA256SUMS-android an die vom
+Installer-Workflow erstellte Release an. Aus der lokalen Umgebung wird nichts
+veröffentlicht.
+
 | Funktion | Status |
 | --- | --- |
-| Kontakte im Logbuch | Erstellen, suchen, anzeigen, bearbeiten und nach Bestätigung löschen; lokale SQLite-Datenbank |
-| Kontaktaustausch | ADIF ASCII-Export/-Import mit Vorschau, JSON UTF-8 und Wiederherstellung einer JSON-Sicherung |
+| Kontakte im Logbuch | Logbücher je Aktivität (Allgemein, POTA, SOTA) mit Schnelleingabe: Rufzeichen, Frequenz/Band, Modus und RST, UTC automatisch; suchen, bearbeiten und nach Bestätigung löschen; lokale SQLite-Datenbank |
+| Kontaktaustausch | ADIF ASCII je Logbuch (BAND, STATION_CALLSIGN, MY_POTA_REF/MY_SOTA_REF), Import mit Vorschau ins aktuelle Logbuch, JSON UTF-8 und Wiederherstellung einer JSON-Sicherung |
 | LoTW | ADIF-Export für TQSL am Computer; keine Signatur und kein Upload von Android |
-| ARDF | Dauerhafte Sitzungen, Peiler 1-10, Verlauf, Zähler, Intervalle je Peiler und gefilterte Summe der GPS-Segmente |
-| GPS | Einzelne Telefonposition mit Genauigkeit und Zeitpunkt des Fixes, nach vorheriger Genehmigung |
-| ARDF-Export | JSON mit Sitzungen, Beobachtungen, Kontakten und Koordinaten, sofern vorhanden |
+| ARDF | Dauerhafte Sitzungen, Peiler 1-10, Verlauf, Zähler, Intervalle je Peiler und gefilterte Summe der GPS-Segmente; Fuchs-Timer, Signalpegel live (FTX-1 und IC-705), Triangulation und optionale gelaufene Strecke |
+| GPS | Nach vorheriger Genehmigung: einzelne Telefonposition mit Genauigkeit und Zeitpunkt des Fixes für die Beobachtungen; durchgehendes GPS nur, während du bei sichtbarem Tab eine ARDF-Strecke aufzeichnest |
+| ARDF-Export | JSON mit Sitzungen, Beobachtungen, Kontakten und Koordinaten, sofern vorhanden; Triangulationssuchen als CSV, JSON, GPX (mit der Strecke) und KML; Quansheng-Statistik als CSV |
 | Morse aus Text | Punkte/Striche; Leerzeichen zwischen Buchstaben und `/` zwischen Wörtern |
-| Morse aus Audiodatei | Experimentell: WAV PCM mono 16 Bit, konfigurierbarer Ton und Geschwindigkeit |
-| Mikrofon | Aufnahme im Vordergrund bis zu 60 s und anschließende Morse-/Robot36-Decodierung; kein Mithören oder kontinuierliches Decodieren |
+| Morse aus Audiodatei | WAV PCM mit 8 bis 32 Bit oder Float, mono oder stereo, experimentell; Ton und Geschwindigkeit automatisch oder von Hand festgelegt |
+| Mikrofon | Aufnahme im Vordergrund: Morse bis zu 60 s und SSTV in 15 Modi, ein Bild oder mehrere nacheinander bis zum Stoppen; Pegel und Spektrum live |
 | USB/CAT RX | CDC ACM und erkannte USB-Seriell-Adapter mit einem Port, Identifikation F4HWN v6+, Abfrage, bestätigte temporäre Abstimmung und STOP; experimentell |
-| CAT TX (PTT) | Robot36-Senden über eine am Funkgerät (Taste 9) aktivierte Lease, Rufzeichen erforderlich, Begrenzung auf 120 s, Ablehnung bei TX-Sperre und außerhalb der Bänder; experimentell |
-| Satelliten | SGP4 offline, importierter TLE-Katalog, manueller Beobachter, Vorhersage für 24 h und Doppler-RX-Tracking über CAT während des ausgewählten Überflugs |
-| SSTV Robot36 | Decodierung von WAV oder Mikrofonaufnahme, auch mit Abstimmung per CAT, sowie Robot36-Codierer zum Senden per PTT CAT; experimentell |
-| Kanäle, Subtöne und Leistung schreiben | F4HWN-v6-Editor für FM-Kanäle per USB mit vollständiger Sicherung und erneutem Einlesen |
+| CAT TX (PTT) | SSTV-Senden (Modi, die in 110 s passen) über eine am Funkgerät (Taste 9) aktivierte PTT-Lease, Rufzeichen erforderlich, Begrenzung auf 120 s, Ablehnung bei TX-Sperre und außerhalb der Bänder; experimentell |
+| Satelliten | Bricohams-Ansicht im Stil von Look4sat: TLE von CelesTrak (bei Ausfall von SatNOGS oder AMSAT) und Frequenzen von SatNOGS mit optionaler automatischer Aktualisierung (oder importierte TLE), Überflüge der gewählten Satelliten (standardmäßig 24 h; erweiterbar, bis 7 Tage nach dem TLE-Datum) mit Countdown, Polarradar, Offline-Weltkarte mit Abdeckungen und Bahnspuren, Doppler-RX per CAT, Aufnahme des Überflugs als WAV und Suche nach SSTV-Bildern in der Aufnahme |
+| SSTV | 15 Modi (Robot, Martin, Scottie, Wraase SC2-180 und PD): WAV-/FLAC-/MP3-Dateien, Mikrofon, CAT mit Abstimmung und Senden per Lautsprecher oder PTT; experimentell |
+| Kanäle, Subtöne und Leistung schreiben | Editor für FM-Kanäle von F4HWN v6-v8 per USB mit vollständiger Sicherung und erneutem Einlesen; einzelne Kanäle und CSV des RT-950 Pro per Bluetooth |
 
 Die Oberfläche verwendet das originale Bricohams-PNG und einen orangefarbenen
 Akzent auf dunklem Hintergrund. Das Symbol behält die Originalmarke bei,
@@ -73,34 +79,67 @@ Optionale CAT-RX-Befehle ändern vorübergehend die Empfangsfrequenz, nicht die
 dauerhafte Programmierung des Funkgeräts.
 
 Die Daten werden in einer privaten SQLite-Datenbank der App gespeichert. Es
-gibt keine Telemetrie, Hintergrund-Standortdienste oder
-Daten-Uploads. Die automatische Sicherung und System-Datenübertragung sind im
-Manifest/den Extraktionsregeln deaktiviert. **Exportiere die Daten vor der
-Deinstallation:** Durch die Deinstallation werden lokale Daten gelöscht.
+gibt keine Telemetrie, keinen Hintergrund-Standortdienst und keinen
+automatischen Daten-Upload. Die Berechtigung INTERNET dient dazu, TLE
+(CelesTrak, SatNOGS oder AMSAT) und die Frequenzen von SatNOGS per HTTPS zu
+laden, auf Knopfdruck oder automatisch, wenn du es nicht abschaltest, sowie für
+die Netzwerkfunktionen, die du wählst: App-Updates, Rotor, Remote-Station,
+APRS-Chat über das Netz, Fox Hunt und TCP-Bridge. Die automatische Sicherung und
+System-Datenübertragung sind im Manifest/den Extraktionsregeln deaktiviert.
+**Exportiere die Daten vor der Deinstallation:** Durch die Deinstallation werden
+lokale Daten gelöscht. Beim Update von einer Version ohne Logbücher
+(SQLite-Schema 1) kopiert die App zuerst die unveränderte Datenbank nach
+`bricohams-v1-backup.db` in ihren privaten Ordner und migriert dann in einer
+Transaktion: Vorhandene Kontakte kommen ins Logbuch Allgemein. Schlägt die
+Migration fehl, bleibt die Datenbank unverändert in Version 1.
 Die JSON-Wiederherstellung startet von der Startseite und löscht niemals
 vorhandene Daten.
 
 Für Exporte wird der Android-Dateiauswahldialog verwendet; ein allgemeiner
-Speicherzugriff ist nicht erforderlich. Der ausgewählte Anbieter kann entfernt
+Speicherzugriff ist nicht erforderlich. Die Ausnahme sind empfangene SSTV-Bilder:
+Ab Android 10 werden sie automatisch in der Galerie gespeichert, wenn du das
+Kästchen nicht abwählst. Der ausgewählte Anbieter kann entfernt
 sein: Wenn du eine Cloud auswählst, teilst du den Inhalt mit diesem Anbieter.
 Das JSON enthält personenbezogene Daten und Standorte; prüfe das Ziel und
 veröffentliche es nicht. Es wird kein LoTW-Zertifikat angefordert oder gespeichert.
 
-Vor der Migration von SQLite-Schema 1 wird die unveränderte Datenbank privat nach `bricohams-v1-backup.db` kopiert. Die Migration ist transaktional: Kontakte kommen ins allgemeine Logbuch; bei Fehlern bleibt Schema 1 unverändert.
-
 ## Logbuch
 
-Kontakte sind in Aktivitätslogbüchern organisiert: Allgemein (immer vorhanden), POTA und SOTA. Logbuch wechseln wählt das aktive Buch. Erstelle ein Buch mit ASCII-Name, Vorlage, Referenz (POTA `EA-0123`, SOTA `EA4/MD-001`; bei Allgemein leer) und Stationsrufzeichen, für POTA/SOTA erforderlich. Schnelleingabe behält Frequenz und Modus; unverändertes RST wechselt zwischen 59 und 599 für Sprache/CW-RTTY. Leeres UTC verwendet die Zeit beim Speichern. Suche und ADIF-Import/Export gelten für das gewählte Buch; JSON enthält alle Bücher. POTA schlägt `INDICATIVO@PARQUE-AAAAMMDD.adi` vor.
+Kontakte sind nach Aktivität in Logbüchern gruppiert, wie in einem Feldheft:
+ein Logbuch Allgemein (immer vorhanden) und die, die du mit der Vorlage
+Allgemein, POTA oder SOTA anlegst. Es ist eine eigene Implementierung; sie nutzt
+weder Code noch Ressourcen von HAMRS und beansprucht keine Gleichwertigkeit.
 
-Vor dem Speichern vergleicht die Duplikatwarnung Rufzeichen, ADIF-Band (oder Frequenz außerhalb der Bänder), Modus und bei POTA/SOTA den UTC-Tag. Nicht speichern bewahrt das Formular; Trotzdem speichern fügt den Kontakt hinzu. `EA2XYZ` und `EA2XYZ/P` sind verschieden. ADIF-Import überspringt nur Kontakte mit identischen erhaltenen Feldern. ADIF exportiert bei Bedarf BAND, STATION_CALLSIGN und MY_POTA_REF/MY_SOTA_REF; importierte Aktivitätsfelder und widersprüchliches BAND werden als nicht erhalten gemeldet. Keine Online-Rufzeichensuche oder POTA/SOTA-Uploads; Bücher lassen sich nicht umbenennen oder löschen.
+1. Öffne Logbuch. Oben steht das aktuelle Logbuch; Logbuch wechseln wählt ein anderes.
+2. Für eine Aktivierung lege am Ende des Bereichs ein Logbuch an: Name,
+   Vorlage, Referenz (POTA `EA-0123`, SOTA `EA4/MD-001`; bei Allgemein leer)
+   und dein Stationsrufzeichen, bei POTA/SOTA erforderlich. Es wird danach ausgewählt.
+3. Schnelleingabe: Rufzeichen, Frequenz in MHz, Modus und RST. Beim Wechsel des
+   Modus wird ein unverändertes RST zu 59 (Sprache) oder 599 (CW/RTTY). Lass UTC
+   leer, dann gilt die aktuelle Zeit beim Tippen auf Speichern, in Sekunden. Nach
+   dem Speichern werden Rufzeichen und Notizen geleert; Frequenz und Modus
+   bleiben für das nächste QSO erhalten.
+4. Die Liste zeigt die letzten 50 Kontakte des Logbuchs mit ihrem ADIF-Band; der
+   Export enthält das ganze Logbuch. Bearbeiten öffnet den Kontakt mit seiner
+   ursprünglichen ID; beim Speichern entsteht kein Duplikat. Löschen erfordert
+   eine Bestätigung und kann nicht rückgängig gemacht werden.
+5. Exportiere ADIF dieses Logbuchs für Austausch/TQSL/POTA/SOTA oder das
+   vollständige JSON, um den gesamten Text aufzubewahren. Bei POTA lautet der
+   vorgeschlagene Name `INDICATIVO@PARQUE-AAAAMMDD.adi`.
 
-1. Öffne Logbuch und gib Rufzeichen, UTC ISO, Frequenz in MHz, Modus,
-   gesendete/empfangene Reports und Notizen ein.
-2. Speichere den Kontakt. Die Liste zeigt die letzten 50; der Export enthält alle.
-3. Beim Bearbeiten wird der Kontakt mit seiner ursprünglichen ID geöffnet;
-   beim Speichern entsteht kein Duplikat. Löschen erfordert eine Bestätigung
-   und kann nicht rückgängig gemacht werden.
-4. Exportiere ADIF zum Austausch/TQSL oder JSON, um den gesamten Text aufzubewahren.
+Duplikate: Enthält das Logbuch beim Speichern schon dasselbe Rufzeichen im selben
+ADIF-Band (oder auf derselben Frequenz außerhalb der Bänder) und mit demselben
+Modus, erscheint eine Warnung, bevor etwas geschrieben wird. Bei POTA/SOTA zählt
+es nur am selben UTC-Tag als Duplikat, bei Allgemein im ganzen Logbuch. Nicht
+speichern verwirft diesen Eintrag und behält das Formular; Trotzdem speichern
+fügt ihn hinzu (zum Beispiel, um einen unsicheren Kontakt zu wiederholen). Das
+Rufzeichen wird exakt verglichen: `EA2XYZ` und `EA2XYZ/P` sind verschieden. Der
+ADIF-Import nutzt nicht diese Regel, sondern die unten beschriebene Regel der
+identischen Felder.
+
+Es gibt keine Karten, keine Online-Rufzeichensuche und keinen Upload zu
+POTA/SOTA: Die Datei lädst du von Hand hoch. Logbücher lassen sich nicht
+umbenennen oder löschen, ihre Kontakte schon.
 
 Das Datum wird als ISO-Zeitpunkt interpretiert; ADIF wandelt es in UTC um.
 Die im Formular zulässigen Frequenzen von 0.1-1300 MHz sind keine
@@ -109,7 +148,10 @@ sie unterstützt. Noch nicht gespeicherte Formulare werden beim Wechsel des
 Bereichs verworfen. Die Rotation erhält die Felder des aktuellen Bereichs
 über den Android-Status.
 
-ADIF enthält CALL, QSO_DATE, TIME_ON, FREQ, MODE, RST_SENT, RST_RCVD und COMMENT.
+ADIF enthält CALL, QSO_DATE, TIME_ON, BAND, FREQ, MODE, RST_SENT, RST_RCVD und
+COMMENT; in Logbüchern mit Stationsrufzeichen auch STATION_CALLSIGN und bei POTA
+oder SOTA MY_POTA_REF oder MY_SOTA_REF. BAND wird mit der Tabelle ADIF 3.1.4 aus
+FREQ abgeleitet und außerhalb der Bänder weggelassen (zum Beispiel 149 MHz).
 Der ASCII-Export lehnt Notizen mit Akzenten, Zeilenumbrüchen oder anderen
 unzulässigen Zeichen ab: Er entfernt oder ersetzt sie nicht stillschweigend.
 JSON erhält UTF-8. Der Export bestätigt nicht, dass LoTW einen Kontakt annimmt;
@@ -117,19 +159,20 @@ Signatur, Upload, Antwort des Dienstes und Bestätigung sind getrennte Schritte.
 
 ### Kontakte suchen
 
-Gib in Logbuch einen Teil des Rufzeichens, der Notizen, des Modus, der Frequenz
-oder der UTC-Zeit ein und tippe auf Kontakte suchen. Beim Vergleich wird die
+Gib in Logbuch, innerhalb des aktuellen Logbuchs, einen Teil des Rufzeichens, der
+Notizen, des Modus, der Frequenz oder der UTC-Zeit ein und tippe auf Kontakte suchen. Beim Vergleich wird die
 Groß-/Kleinschreibung ignoriert; Akzente werden nicht entfernt und Bereiche/
 reguläre Ausdrücke nicht interpretiert. Angezeigt werden die Anzahl der Treffer
 und die letzten 50 passenden Kontakte. Alle Kontakte anzeigen entfernt den
 Filter. Die angewandte Suche bleibt bei Rotation erhalten; durch Tippen auf
 Suchen wird das Formular neu erstellt und noch nicht gespeicherte Änderungen
-an der Bearbeitung werden verworfen. Exportieren enthält immer alle Kontakte,
-nicht nur die Treffer.
+an der Bearbeitung werden verworfen. Der ADIF-Export enthält immer das ganze
+Logbuch, nicht nur die Treffer.
 
 ### ADIF mit Vorschau importieren
 
-Tippe in Logbuch auf ADIF importieren (Vorschau). Der Dateiauswahldialog lässt
+Tippe in Logbuch auf ADIF in dieses Logbuch importieren (Vorschau); die Kontakte
+kommen in das ausgewählte Logbuch. Der Dateiauswahldialog lässt
 beliebige Dateien zu, geprüft wird jedoch ADIF-Text in ASCII mit höchstens
 16 MiB und 50000 Kontakten. Pro Header oder Datensatz sind höchstens 512 Felder zulässig.
 ADX/XML, UTF-8 und andere Binärformate werden nicht unterstützt. Das Lesen
@@ -144,6 +187,10 @@ dieselben Kontaktgrenzen wie bei der manuellen Eingabe; Modi wie FT8 werden
 nicht stillschweigend in andere Modi umgewandelt. Eine Zeitangabe HHMM erhält
 die Sekunden 00. Beim Export bleiben Sekundenbruchteile nicht erhalten.
 Die Frequenz wird nicht aus BAND abgeleitet und fehlende Reports werden nicht erfunden.
+Ein BAND, das mit dem aus FREQ abgeleiteten übereinstimmt, gilt als übernommen;
+widerspricht es FREQ, wird es als nicht übernommenes Feld gemeldet. MY_POTA_REF,
+MY_SOTA_REF und STATION_CALLSIGN werden als nicht übernommen gemeldet: Wähle
+vorher das passende Logbuch.
 
 Die Vorschau zeigt die Anzahl der Kontakte und **nicht übernommene Felder**,
 beispielsweise BAND, SUBMODE, GRIDSQUARE oder LoTW-Bestätigungsdaten.
@@ -156,7 +203,7 @@ Bezeichnungen, unmögliche Datumsangaben und abgeschnittene Längen sind explizi
 Nach Bestätigung wird alles in einer SQLite-Transaktion hinzugefügt. Schlägt
 ein Einfügevorgang fehl, wird der gesamte Satz zurückgerollt. Datensätze,
 deren übernommene Felder mit einem vorhandenen Kontakt oder einem Datensatz
-derselben Datei übereinstimmen, werden übersprungen: Rufzeichen, UTC-Zeitpunkt,
+derselben Datei übereinstimmen, werden übersprungen: Logbuch, Rufzeichen, UTC-Zeitpunkt,
 numerisch normalisierte Frequenz, Modus, beide Reports und Notizen. Weicht
 eines davon ab, wird ein neuer Kontakt angelegt; es wird niemals nach
 Rufzeichen/Zeit überschrieben. Interne IDs werden neu generiert; externe
@@ -171,8 +218,11 @@ Bildschirm geschlossen wird; prüfe das Logbuch, bevor du ihn wiederholst.
 Es gibt keinen dauerhaften Importdienst.
 
 ### JSON-Sicherung wiederherstellen
+
 Tippe auf der Startseite auf Bricohams-JSON-Sicherung importieren und wähle
-eine von dieser App exportierte Sicherung der Version 1 aus. Die Datei darf
+eine von dieser App exportierte Sicherung der Version 2 (mit Logbüchern) oder
+der älteren Version 1 (ihre Kontakte kommen ins Logbuch Allgemein) aus. Der
+aktuelle Export hat Version 2. Die Datei darf
 bis zu 16 MiB und 50000 Datensätze je Tabelle enthalten. UTF-8, Format, Felder,
 IDs, Kontakte, Datumsangaben, Koordinaten und Verweise zwischen Sitzungen und
 Beobachtungen werden geprüft. ADIF oder JSON anderer Anwendungen wird nicht importiert.
@@ -216,9 +266,11 @@ Derselbe Tab enthält:
   jedem Wechsel, ohne Ton, und schlägt den sendenden Fuchs vor.
 - Signalpegel live per USB nur mit Yaesu FTX-1 und Icom IC-705 (im CAT-Bildschirm
   gewählt), nicht kalibriert. Bei anderen Funkgeräten wird er von Hand eingetragen.
-- Triangulation mit Peilungen, Öffnen der Schätzung in einer Karten-App sowie
-  Export als CSV, GPX und KML. Eine eigene Karte gibt es nicht.
-- Gelaufene Strecke: nur nach dem Start und solange der Tab sichtbar ist.
+- Triangulation mit Peilungen (mindestens zwei sind nötig), lokale Zeichnung der
+  Beobachter und Peilungen, Öffnen der Schätzung in einer Karten-App sowie Export
+  als CSV, JSON, GPX und KML. Die Zeichnung enthält keine Kartendaten.
+- Gelaufene Strecke: nutzt das GPS durchgehend, aber nur nach dem Start und solange
+  der Tab sichtbar ist. Sie bleibt auf dem Telefon, bis du das GPX der Suche exportierst.
 - Lesen der ARDF-Statistik aus dem RAM eines Quansheng mit BricoHams-Firmware per
   USB, mit CSV-Export.
 
@@ -278,10 +330,11 @@ zertifiziert das Kabel der physischen UV-K5 V3 noch nicht; OpenGD77 und AnyTone
 verwenden dieses CAT-Protokoll nicht.
 
 Erforderlich ist das Bricohams-Satelliten-Image mit CAT RX v1 auf Basis von
-F4HWN v6+. Die Originalversion von F4HWN enthält dieses Modul nicht; sie wird
-anhand ihrer Version erkannt. Über diesen Bildschirm wird keine Firmware installiert:
+F4HWN v6+. Die Originalversion von F4HWN enthält dieses Modul nicht, auch wenn
+ihre Version erkannt wird. Über diesen Bildschirm wird keine Firmware installiert:
 
-1. Starte SAT RX am Funkgerät und aktiviere CAT physisch mit Taste 8.
+1. Starte SAT RX am Funkgerät und aktiviere CAT physisch mit F+8 (Taste 8 bei
+   der alten Firmware).
 2. Wähle das richtige Gerät und erteile die Android-Berechtigung.
 3. Die App konfiguriert CDC auf 38400, 8N1, identifiziert sich über
    `0x0514/0x0515` und fragt `0x7B00/0x7B01` ab.
@@ -320,9 +373,12 @@ werden geprüft. Für diese Korrektur muss die APK neu erstellt und installiert
 werden; eine bereits heruntergeladene Version ändert sie nicht. Siehe den
 [Validierungsbericht](VALIDACION-INTEGRAL-V3-ANDROID.md).
 
-Bildschirm „Quansheng-Kanäle per USB bearbeiten (Beta)“. Es ist der Android-Port
-des Webeditors: dieselben F4HWN-v6-Befehle, dieselbe Sicherung und derselbe
-Schreibvorgang mit erneutem Einlesen. Bearbeitet werden nur vorhandene FM-Kanäle.
+Bildschirm „Quansheng-Kanäle über USB bearbeiten (Beta)“. Es ist der Android-Port
+des Webeditors: dieselben Befehle für F4HWN v6, v7 und v8, dieselbe Sicherung und
+derselbe Schreibvorgang mit erneutem Einlesen. FM-Kanäle lassen sich bearbeiten,
+hinzufügen, kopieren und löschen. Andere Versionen werden gleich beim Verbinden
+abgelehnt. Die Kanaldatensätze sind in den Firmware-Tags v6.1.0, v7.0.0 und
+v8.0.0 gleich; v7 wurde nicht an einem echten Funkgerät getestet.
 
 1. Kabel auswählen (OTG mit CDC oder erkannter USB-Seriell-Adapter) und
    verbinden. Das Funkgerät wird über `0x0514` identifiziert. F4HWN v6.0 bleibt schreibgeschützt.
@@ -331,12 +387,17 @@ Schreibvorgang mit erneutem Einlesen. Bearbeitet werden nur vorhandene FM-Kanäl
    und Main-Firmware, validiert anhand Header `FMB1` und CRC. Bei 38400 Baud
    dauert es 10-20 Minuten; der Bildschirm bleibt eingeschaltet. Gespeichert
    wird im privaten Speicher der App mit `SHA256SUMS`. Labs v6.1+ erforderlich.
+   Geht die Antwort auf einen Block verloren, wird er bis zu 3-mal wiederholt.
 3. Kanäle lesen: logische Konfiguration von 41344 Byte (`0x051B`).
 4. Kanal wählen und Name, RX, TX, RX- und TX-Ton bearbeiten (OFF, CTCSS in Hz
    wie `88.5` oder DCS wie `D023N` / `D023I`), Leistung (USER, LOW1-LOW5, MID, HIGH),
    Schmalband und TX-Sperre. Frequenzen 136-174 und 400-470 MHz innerhalb
-desselben Bands, wie im Web. Die übrigen Kanalbits bleiben erhalten.
-5. Auf die lokale Kopie anwenden: Das Funkgerät wird noch nicht beschrieben.
+   desselben Bands, wie im Web. Die übrigen Kanalbits bleiben erhalten.
+5. Auf die lokale Kopie anwenden: Das Funkgerät wird noch nicht beschrieben. Du
+   kannst auch eine Ländervorlage oder eine CHIRP-CSV in freie Speicher einfügen
+   (nie über einen vorhandenen Kanal; Vorlagen kommen mit gesperrtem TX) und
+   einzelne Kanäle aus einer Sicherung wiederherstellen, die mit dieser Version
+   erstellt wurde.
 6. Schreiben: bestätigen, die Sicherung erneut anhand SHA-256 prüfen und
    sicherstellen, dass das Funkgerät seit dem Einlesen unverändert ist.
    Betroffene Kanäle ausblenden, 8-Byte-Blöcke (`0x051D`) schreiben, wieder
@@ -344,25 +405,100 @@ desselben Bands, wie im Web. Die übrigen Kanalbits bleiben erhalten.
    wird ein Fehler gemeldet und der Vorgang nicht als erfolgreich gewertet.
    VFO, Einstellungen, Kalibrierung und Bänke sind geschützt.
 
-Durch Trennen, Verlassen des Bildschirms oder einen Fehler wird die Sitzung
-beendet: Vor dem Schreiben erneut verbinden und sichern. Der Vorgang ist nicht
-gegen Stromausfall abgesichert. Starte das Funkgerät nach dem Schreiben neu.
+Durch Trennen, Verlassen des Bildschirms oder einen Fehler des Funkgeräts wird
+die Sitzung beendet: Vor dem Schreiben erneut verbinden und sichern. Der
+Dateiauswahldialog des Bildschirms beendet sie nicht. Eine Sicherung lässt sich
+als ZIP außerhalb der App speichern und mit geprüften Prüfsummen zurückholen: Sie
+enthält die Kalibrierung dieses Funkgeräts und erlaubt für sich allein kein
+Schreiben. Der Vorgang ist nicht gegen Stromausfall abgesichert. Starte das
+Funkgerät nach dem Schreiben neu.
+
 ## Satelliten-SGP4 und Überflug-Tracking
 
-Unter Start Satelliten öffnen. Die neue Oberfläche nutzt eigenen Bricohams-Code und -Farben, keine Look4sat-Ressourcen: AOS/LOS-Countdown und **Überflüge**, **Karte**, **Satelliten**, **Einstellungen**.
+Öffne auf der Startseite Satelliten. Der Bildschirm folgt dem Ablauf von Look4sat
+mit eigenem Design und Code (weder Code noch Ressourcen werden übernommen) und
+den Farben und dem Logo von Bricohams: Kopfzeile mit Countdown zum nächsten AOS
+oder LOS und vier Tabs, **Überflüge**, **Karte**, **Katalog** und **Einstellungen**.
 
-Engine: **satellite.js 6.0.1** (MIT), als UMD-Distribution, über **Rhino 1.7.15** (MPL 2.0). Lizenzen und Quelllinks sind enthalten. SHA-256:
+Die Engine ist **satellite.js 6.0.1** (MIT) als UMD-Distribution, ausgeführt mit
+**Rhino 1.7.15** (MPL 2.0). Lizenzen, Hinweise und Links zum Quellcode sind
+enthalten. Die Datei der Engine hat den SHA-256
 `91fdd46e9523c6b232d24ff69fd5e9cade8471d20624a154df7d9c91dc212639`.
-Ein gemeinsamer Rhino-Kontext führt nur feste Assets aus, nie heruntergeladenen Code, ohne Java-Zugriff.
+Ein einziger Rhino-Kontext bedient alle Satelliten; ausgeführt wird nur fester
+Code aus den Assets, nie heruntergeladener Inhalt, und die Engine hat keinen
+Java-Zugriff.
 
-1. **Daten:** Einstellungen lädt CelesTrak-Amateur-TLE (maximal 256 KiB) und SatNOGS-DB-Sender (16 MiB, CC BY-SA 4.0) per HTTPS. Die optionale automatische Aktualisierung erfolgt beim Öffnen oder Zurückkehren, wenn der Katalog fehlt oder mindestens 24 h alt ist. Nach Fehlern wird frühestens nach 15 min automatisch erneut versucht; die Schaltfläche erlaubt sofortige Wiederholung ohne doppelte Downloads. Kein periodischer Hintergrunddienst. Lebende, aktive Sender müssen zum Katalog gehören und einen Downlink in 136-174 oder 400-470 MHz in 10-Hz-Schritten haben. Bei SatNOGS-Fehlern behalten neue TLE bisherige Frequenzen mit Warnung. Offline-TLE-Import bleibt verfügbar. Private Dateien werden atomar geschrieben. 69 Zeichen, Prüfsumme und NORAD werden geprüft; Alpha-5 und doppelte NORAD werden abgelehnt. TLE verfallen nach sieben Tagen; Epochen über 24 h in der Zukunft werden abgelehnt, das ganze Vorhersagefenster muss gültig sein.
-2. **Beobachter:** Breite/Länge in Grad, WGS84-Höhe in **km** (-0.5 bis 9). Letzte GPS-Position verwenden fordert Standortzugriff an und kopiert den letzten GPS-/Netzpunkt mit Alter und Genauigkeit. Prüfen und Speichern und Überflüge berechnen wählen. Mindestelevation 0-60 Grad.
-3. **Satelliten:** Name/NORAD-Suche, Kontrollkästchen und Alle, Mit RX, Keine. Beim ersten Download werden Satelliten mit RX im Funkbereich ausgewählt.
-4. **Überflüge:** die nächsten **24 h** erscheinen fortlaufend. Karten zeigen NORAD, Name, maximale Elevation, lokalen Tag/AOS/LOS, Azimute, Modi, Countdown und Fortschritt. Abtastung alle 5 s, Übergänge auf 500 ms verfeinert; unter dem Horizont adaptive Vielfache von 5 s zur Erhaltung des Webrasters und Begrenzung der Elevation, damit kein Übergang übersprungen wird (unter 0.3 Grad/s selbst bei 200 km). AOS/LOS beziehen sich auf die gewählte Schwelle; Maxima werden abgetastet, nicht kontinuierlich optimiert.
-5. **Detail:** Karte oder Kopf antippen: Polarradar (Norden oben, Horizont am Rand, Zenit mittig; AOS grün, LOS rot, aktuelle Position orange zwischen 60 SGP4-Punkten interpoliert), Live-Azimut/Elevation/Entfernung/Doppler, UTC und SatNOGS-Downlink oder manuelle MHz. CAT verbinden: Doppler, SSTV und Aufnahme öffnet CAT mit diesem Überflug.
-6. **Karte:** offline Natural-Earth-Küsten 1:110m, gemeinfrei, Satelliten, Abdeckung oberhalb 0 Grad, Beobachter und gewählte Flugbahn 45 min davor/danach. Antippen wählt aus; Aktualisierung alle 5 s bei sichtbarer Karte.
+1. **Daten.** In Einstellungen lädt **TLE und Frequenzen aktualisieren** per HTTPS
+   die Amateurgruppe von CelesTrak (bis 256 KiB) und die Sender der SatNOGS DB
+   (bis 16 MiB; CC BY-SA 4.0). Fällt CelesTrak aus, werden die TLE von SatNOGS und
+   danach von AMSAT geholt. Beim Öffnen oder Zurückkehren wird automatisch
+   aktualisiert, wenn der Katalog fehlt oder mindestens 24 h alt ist. Nach einem
+   Fehler wird 15 min bis zum nächsten automatischen Versuch gewartet; die
+   Schaltfläche erlaubt sofortige Wiederholung ohne doppelte Downloads. Die
+   automatische Aktualisierung lässt sich in Einstellungen abschalten; es gibt
+   keinen periodischen Hintergrunddienst. Die Server erhalten die übliche
+   HTTPS-Anfrage (einschließlich IP), nie deinen gespeicherten Standort oder die
+   Kanäle. Übernommen werden lebende, aktive Sender von Satelliten des Katalogs.
+   Sender mit einem Downlink außerhalb von 136-174 und 400-470 MHz werden nur
+   angezeigt und keinem Funkgerät angeboten. Fällt SatNOGS aus, werden die neuen
+   TLE mit den bisherigen Frequenzen gespeichert und es erscheint ein Hinweis.
+   **TLE-Datei importieren** bleibt ohne Netz verfügbar. Beides wird atomar in
+   privaten Dateien der App gespeichert. Geprüft werden Länge 69, Prüfsumme und
+   NORAD; Alpha-5 und doppelte NORAD werden nicht angenommen. TLE verfallen nach
+   sieben Tagen.
+2. **Beobachter.** Breite und Länge in Grad und Höhe über WGS84 in **km**
+   (-0.5 bis 9). **Telefonposition abrufen** fragt nach der Standortberechtigung
+   und sucht bis zu 180 s mit GPS und Netz; **Zuletzt gespeicherte Position
+   verwenden** holt die vorherige zurück. Prüfe Alter und Genauigkeit und tippe
+   auf **Speichern und Überflüge berechnen**. Mindestelevation von 0 bis 60 Grad.
+   **Zu berechnende Stunden**: 1 bis 240, standardmäßig 24. Ein Kästchen zeigt die
+   Überflugzeiten in UTC statt in der Zeit des Telefons.
+3. **Katalog.** Liste mit Suche nach Name oder NORAD, Kontrollkästchen und den
+   Schaltflächen **Alle**, **Mit RX** (Satelliten mit einem Downlink im Band des
+   Funkgeräts) und **Keine**. Nach dem ersten Download werden die mit RX-Downlink
+   ausgewählt (bis zu 20 des Katalogs, wenn keine Frequenzen vorliegen). Die
+   gespeicherte Auswahl, einschließlich **Keine**, bleibt beim Aktualisieren oder
+   erneuten Öffnen erhalten. **Nach Betriebsart filtern** lässt in der Liste und
+   bei den Überflügen nur Satelliten übrig, die einen Downlink in den gewählten
+   Betriebsarten haben.
+4. **Überflüge.** Berechnet werden die in Einstellungen gewählten Stunden, Tag für
+   Tag und höchstens bis sieben Tage nach der Epoche des jeweiligen TLE; die Liste
+   füllt sich Satellit für Satellit. Jede Karte zeigt NORAD, Name, maximale
+   Elevation, Tag und Uhrzeit von AOS und LOS in der Zeitzone des Telefons oder in
+   UTC, Azimut beim Auf- und Untergang, Modi von SatNOGS, Countdown und während
+   des Überflugs einen Fortschrittsbalken. Abgetastet wird alle 5 s, Übergänge
+   werden auf 500 ms verfeinert; weit unter dem Horizont wächst der Schritt,
+   begrenzt, damit die Elevation die Schwelle nicht innerhalb eines Sprungs
+   überqueren kann (unter dem Horizont ändert sie sich selbst bei 200 km um
+   weniger als 0.3 Grad/s), und in Vielfachen von 5 s, um das Raster der Website
+   zu erhalten. AOS und LOS beziehen sich auf die gewählte Elevationsschwelle.
+5. **Detail des Überflugs.** Beim Antippen einer Karte oder der Kopfzeile:
+   Polarradar (Norden oben, Horizont am Rand, Zenit in der Mitte; grün AOS, rot
+   LOS, orange die aktuelle Position, zwischen 60 SGP4-Punkten interpoliert),
+   Azimut, Elevation, Entfernung und ungefährer Doppler live, Zeitpunkte mit ihrer
+   Zeitzone und die Liste der SatNOGS-Downlinks zur Auswahl oder eine von Hand
+   eingegebene Frequenz. **CAT verbinden: Doppler, SSTV und Aufnahme** öffnet CAT
+   mit diesem Überflug und Downlink.
+6. **Karte.** Offline-Weltkarte (Küsten von Natural Earth 1:110m, gemeinfrei),
+   sichtbar ab dem ersten Start ohne GPS-Berechtigung oder Beobachter. Satelliten
+   erscheinen, sobald gültige TLE vorliegen; ohne Netz wird der gespeicherte
+   Katalog genutzt, solange seine TLE gültig sind. Ohne Beobachter wird weder ein
+   erfundener Standort gezeichnet noch ein Überflug berechnet. TLE-Fehler werden
+   angezeigt. Die Karte zeigt die gewählten Satelliten, ihre Abdeckung (wo sie
+   über 0 Grad stehen), deine Position und die Bahnspur des ausgewählten Satelliten
+   45 min davor und danach. Tippe einen Satelliten an, um ihn auszuwählen. Sie
+   wird alle 5 s aktualisiert, solange sie sichtbar ist.
 
-Position, Auswahl und letzter Downlink je Satellit werden privat gespeichert, außerhalb des Feld-JSON. Kein abgeleiteter Uplink; keine linearen Transponder.
+Position, Satellitenauswahl und der zuletzt gewählte Downlink je Satellit werden
+in privaten Einstellungen gespeichert; JSON-Exporte aus dem Feld enthalten sie
+nicht. Das CAT der Quansheng korrigiert den Downlink, den Uplink nur, wenn du
+einen eingibst und das Funkgerät CAT RX v2 mit aktiviertem TX hat. Das
+Multi-Radio-CAT korrigiert auch den von SatNOGS veröffentlichten Uplink und
+erlaubt während der Verfolgung, sich im Band eines linearen Transponders zu
+bewegen; der Uplink wird dabei berechnet (auch bei invertierenden). Zu Beginn
+setzt es Betriebsart und Uplink-Subton bei Funkgeräten, deren Protokoll das
+erlaubt, nennt, was von Hand einzustellen ist, und stellt am Ende wieder her, was
+es geändert hat. **Nicht an echten Funkgeräten validiert.**
 
 ### Überflugdiagramm und Zielmodus
 
@@ -372,20 +508,22 @@ Mit **Zielen** nutzt du die Handysensoren: Das Diagramm dreht sich so, dass oben
 
 ### Doppler-RX des ausgewählten Überflugs
 
-Mit der Auswahl eines Überflugs wird CAT mit einer Momentaufnahme von TLE,
-Beobachter, Downlink und Zeitfenster geöffnet. Dabei wird weder USB verbunden
-noch ein Befehl gesendet. Verbinde das Gerät, rufe SAT RX auf und aktiviere
-CAT am Funkgerät mit Taste 8. Tippe erst dann, wenn du dich im Zeitfenster
-befindest, auf **Doppler für ausgewählten Überflug starten**. Es gibt keinen
-geplanten Start im Hintergrund.
+**CAT verbinden: Doppler, SSTV und Aufnahme** im Detail des Überflugs öffnet CAT
+mit einer Momentaufnahme von TLE, Beobachter, Downlink und Zeitfenster. Dabei
+wird weder USB verbunden noch ein Befehl gesendet. Verbinde das Gerät, rufe
+SAT RX auf und aktiviere CAT am Funkgerät mit F+8 (8 bei der alten Firmware).
+Tippe erst dann, wenn du dich im Zeitfenster befindest, auf **Doppler für den
+gewählten Überflug starten**. Es gibt keinen geplanten Start im Hintergrund.
 
 Die Umlaufbahn wird für den aktuellen Zeitpunkt propagiert; die radiale
 Geschwindigkeit wird als zentrierte Bereichsdifferenz über eine Sekunde
 berechnet. Die Empfangskorrektur lautet
 `f_rx = f_nominal * (1 - velocidad_radial / 299792.458 km/s)`, gerundet
 auf 10 Hz. Erforderlich sind eine Elevation von mindestens null, gültiger
-TLE und eine RX-Frequenz im Band. Gesendet werden ausschließlich temporäre
-SET-RX-Befehle, niemals TX/PTT, Kanäle oder EEPROM.
+TLE und eine RX-Frequenz im Band. Gesendet werden temporäre SET-Befehle,
+niemals PTT, Kanäle oder EEPROM. Gibst du optional einen Uplink ein, erhält ein
+Funkgerät mit CAT RX v2 und aktiviertem TX auch diese korrigierte Frequenz; mit
+anderer Firmware oder ohne Aktivierung wird nur der Empfang korrigiert.
 
 Nach jeder Bestätigung wird 750 ms bis zur nächsten Aktualisierung gewartet,
 auch wenn die Rundung die Frequenz nicht ändert; dadurch wird die 3-s-Lease
@@ -407,9 +545,22 @@ muss noch im Feld validiert werden.
 
 ### Überflug aufnehmen und SSTV suchen
 
-In CAT nimmt Ganzen Überflug aufnehmen (WAV bis LOS) das Mikrofon bei aktivem Doppler auf. Funklautsprecher mit dem Telefon verbinden. Aufnahme bei 48 kHz, 3:1-Mittelung zu privatem **WAV 16 kHz mono**, etwa 1.9 MB/min. Stopp bei LOS, nach zwei Stunden, manuell oder beim Verlassen; WAV-Kopf bleibt auch bei Fehlern gültig. Nicht gleichzeitig mit dem 60-s-Robot36-Empfang.
+Im CAT-Bildschirm eines Überflugs nimmt **Ganzen Überflug aufnehmen (WAV bis LOS)**
+das Mikrofon auf (verbinde den Lautsprecher des Funkgeräts), während der Doppler
+weiterläuft. Das Audio wird mit 48 kHz erfasst und 3:1 reduziert (Mittelwert aus
+drei Samples) als **WAV 16 kHz mono** im privaten Speicher der App abgelegt, etwa
+1.9 MB pro Minute. Die Aufnahme endet bei LOS, nach zwei Stunden, mit
+**Überflugaufnahme stoppen** oder beim Verlassen des Bildschirms; der WAV-Header
+bleibt auch bei einem Fehler gültig. Sie ist nicht gleichzeitig mit dem
+Live-SSTV-Empfang möglich.
 
-Satelliten, Einstellungen, Überflugaufnahmen zeigt Dauer und Größe. SSTV prüft 60-s-Fenster alle 23 s, damit ein ganzes 37-s-Bild hineinpasst, verwirft Duplikate mit weniger als 10 s Abstand und speichert PNG neben WAV. Exportieren kopiert WAV zum gewählten Ziel. Löschen entfernt WAV und zugehörige PNG nach Bestätigung unwiderruflich. Synthetische Tests zertifizieren weder HF-Empfang noch reale AudioRecord-Hardware.
+In Satelliten, Einstellungen, listet **Überflugaufnahmen** jede WAV mit Dauer und
+Größe. **SSTV** durchsucht die Aufnahme in Fenstern von 60 s alle 23 s nach kurzen
+Bildern und von 350 s alle 60 s nach langen, in allen 15 Modi. Erscheint ein Bild
+in mehreren Fenstern, bleibt die Kopie mit den meisten Zeilen. Die PNG-Bilder
+werden neben der WAV gespeichert. **Exportieren** kopiert die WAV an den gewählten
+Ort, **PNG-Bild speichern** kopiert ein Bild und **Löschen** entfernt die WAV und
+ihre PNG nach Bestätigung. Die Signalqualität wird nicht gemessen.
 
 ### Bricohams-AZ/EL-Rotor
 
@@ -425,69 +576,60 @@ Firmware-Patch und günstige Bauvariante in
 
 ## Experimentelles Morse-WAV
 
-Der Dateiauswahldialog lässt Audio zu, der Parser verlangt jedoch RIFF/WAVE
-PCM linear mono mit 16 Bit, 8-48 kHz, 0.1-60 Sekunden und maximal 8 MiB.
-Float, Stereo, MP3, abgeschnittene Daten und widersprüchliche Längen werden abgelehnt.
+Der Dateiauswahldialog lässt Audio zu, der Morse-Leser verlangt jedoch RIFF/WAVE
+PCM mit 8, 16, 24 oder 32 Bit oder Float, mono oder stereo, 8-96 kHz,
+0.1-60 Sekunden und maximal 8 MiB. Bei Stereo wird der Kanal mit dem stärkeren
+Signal verwendet. FLAC, MP3, abgeschnittene Daten und widersprüchliche Längen
+werden abgelehnt.
 
-Stelle den tatsächlichen Ton zwischen 300 und 1200 Hz und die Geschwindigkeit
-zwischen 5 und 45 Wörtern pro Minute ein. Der Detektor verwendet Fenster von
-etwa 5 ms und Goertzel-Tonenergie; Marke- und Pausenzeiten werden anhand der
-eingestellten Geschwindigkeit interpretiert. Geschwindigkeit und Frequenz
-werden nicht automatisch geschätzt. Es handelt sich weder um Spracherkennung
-noch um ein statistisches Konfidenzmaß. Die Ausgabe zeigt Text, Punkte/Striche
-und einen Unsicherheitshinweis; `?` kennzeichnet nicht erkannte Codes, nicht
-alle möglichen Fehler.
+Lass Ton und Geschwindigkeit leer, um sie zu erkennen. Kennst du sie, lege den Ton
+zwischen 300 und 1200 Hz fest (gesucht wird bei +-100 Hz) und die Geschwindigkeit
+zwischen 5 und 45 Wörtern pro Minute (25 % Abweichung sind zulässig). Das Ergebnis
+nennt den verwendeten Ton und die Geschwindigkeit. Es handelt sich weder um
+Spracherkennung noch um ein statistisches Konfidenzmaß. Die Ausgabe zeigt Text,
+Punkte/Striche und einen Unsicherheitshinweis; `?` kennzeichnet nicht erkannte
+Codes, nicht alle möglichen Fehler.
 
 Schwache Aufnahmen, Rauschen, Fading, Tonverschiebung, unregelmäßige Zeitgebung
-oder falsche Einstellungen können zu falschem Text führen, auch wenn kein `?`
+oder falsch festgelegte Werte können zu falschem Text führen, auch wenn kein `?`
 erscheint. Vergleiche das Ergebnis mit dem Audio. Lass den Bildschirm während
 der Berechnung geöffnet: Eine Einstellungsänderung oder das Schließen der
 Aktivität kann das laufende Ergebnis verwerfen. Über den WAV-Import wird kein
 Mikrofon aufgenommen und es wird nichts gesendet.
 
-## SSTV Robot36 aus WAV
+## SSTV aus einer Audiodatei
 
-Öffne auf der Startseite SSTV Robot36 aus WAV und tippe auf Robot36-WAV
-decodieren. Wähle RIFF/WAVE PCM linear mono mit 16 Bit, bis zu 8 MiB,
-37-60 Sekunden und einer Abtastrate von **8/16/24/32/40/48 kHz**. 44.1 kHz,
-MP3, Float und Stereo werden nicht unterstützt. Bilder zum Senden werden
-nicht ausgewählt. Das Audio muss den vollständigen Header enthalten:
-1900-Hz-Vorlauf, 1200-Hz-Break, VIS **8** mit gerader Parität, Stop und die
-240 Robot36-Zeilen. Der Modus wird nicht aus einem Teilbild erraten und andere
-VIS werden nicht akzeptiert.
+Öffne auf der Startseite SSTV aus WAV und tippe auf SSTV-Audio dekodieren.
+Unterstützt wird RIFF/WAVE PCM mit 8, 16, 24 oder 32 Bit oder Float, mono oder
+stereo, von 8000 bis 96000 Hz; FLAC, MP3 und andere Formate werden mit den Codecs
+des Telefons gelesen. Die Grenze liegt bei 310 s und 32 MiB. Bei Stereo wird der
+Kanal mit dem stärkeren Signal verwendet.
 
-Die eigene Implementierung verwendet eine FIR-Hilbert-Transformation zur
-Schätzung der Momentanfrequenz und richtet den ersten Porch aus. Das Timing
-beträgt 150 ms je Zeile: Sync 9 ms, Porch 3 ms, Luminanz 88 ms,
-Farbtrennung 4.5 ms, Porch 1.5 ms und Chrominanz 44 ms. Luminanz hat 320
-Abtastwerte je Zeile; Chrominanz 160 Abtastwerte und teilt Cr/Cb zwischen
-Zeilenpaaren. YCbCr mit vollem Wertebereich wird in RGB umgewandelt und das
-Ergebnis auf 0-255 begrenzt. Herangezogene technische Referenz:
+Modi: Robot36/72, Martin M1/M2, Scottie S1/S2/DX, Wraase SC2-180 und
+PD50/90/120/160/180/240/290. Der Modus wird am VIS-Header mit Parität erkannt
+oder, wenn dieser fehlt oder beschädigt ist, an der Zeilensynchronisierung. Du
+kannst ihn auch von Hand festlegen: Dann werden Header anderer Modi ignoriert.
+Dekodiert wird das erste Bild der Datei.
+
+Die eigene Implementierung demoduliert die Momentanfrequenz, korrigiert bis zu
++-100 Hz Tonabweichung und die Taktdrift und markiert verlorene Zeilen. Robot und
+PD verwenden die Videopegel nach ITU-R BT.601 (Luminanz 16-235 und Farbdifferenzen
+16-240) wie andere SSTV-Programme; Martin, Scottie und Wraase verwenden RGB mit
+vollem Wertebereich. Herangezogene technische Referenz:
 [Robot36 von Ahmet Inan, fester Stand](https://github.com/xdsopl/robot36/tree/5860ded4716170b562c3e915c7eebb879742dcd4),
 veröffentlicht unter CC0. C-Code und Bilder dieses Projekts sind nicht enthalten.
 Es ist weder eine Neukompilierung noch eine Kopie der Android-App Robot36.
+Das Erkennen von Header oder Zeilen beweist nicht, dass alle Pixel korrekt sind.
 
-Unterstützte Abtastraten werden durch Mittelung von Blöcken auf 8 kHz
-reduziert. Es handelt sich weder um einen professionellen Audio-Frontend noch
-um vollständige Alias-/Rauschunterdrückung. Eine Driftkorrektur des Takts,
-Schräglage, Doppler, Rauschen, beschnittenes Audio oder die Wiederherstellung
-von Zeilen sind nicht vorhanden. Sync und Farbtrennung jeder Zeile werden
-geprüft. Fehlen Daten oder geht die Synchronisierung verloren, schlägt der
-Vorgang fehl; ein vollständiges Bild oder ein früheres PNG wird nicht
-angeboten. Das Erkennen von Header/Zeilen beweist nicht, dass alle Pixel korrekt sind.
+Ab Android 10 werden fertige Bilder automatisch in der Galerie gespeichert
+(`Pictures/RadiCodex`), wenn du das Kästchen nicht abwählst; Bild teilen
+verschickt sie von dort. In älteren Versionen nutze PNG-Bild speichern, das den
+Android-Dateiauswahldialog öffnet. Die Galerie oder der gewählte Anbieter kann
+sich mit einer Cloud synchronisieren: Bedenke das bei privaten Inhalten.
 
-Nach der Decodierung wird ein Bild mit **320x240** angezeigt. Bild als PNG
-speichern öffnet den Android-Dateiauswahldialog. Der ausgewählte Anbieter
-kann eine Cloud sein: Berücksichtige beim Ziel den privaten Inhalt des Bildes.
-Es wird nicht automatisch in der Galerie gespeichert. Das Bild bleibt im RAM;
-Rotation oder Schließen verwirft die Vorschau. Exportiere es vorher. Bei
-Fehlern beim Schreiben des PNG wird die Teildatei verworfen.
-
-Der WAV-Import verwendet kein Mikrofon, USB-Audio oder PTT und sendet nichts;
-die Funkfrequenz wird über diesen Bildschirm nicht geändert. Die optionale
-Aufnahme wird wie folgt separat geöffnet. Das Verhalten mit HF-Aufnahmen und
-physischen Audioverbindungen muss noch validiert werden. Synthetische Tests
-ersetzen diese Prüfungen nicht.
+Dieser Bildschirm verwendet kein Mikrofon, USB-Audio oder PTT und ändert die
+Frequenz des Funkgeräts nicht. Das Verhalten mit HF-Aufnahmen und physischen
+Audioverbindungen muss noch validiert werden; synthetische Tests ersetzen das nicht.
 
 ## SSTV Robot36 per CAT: abgestimmter Empfang und Senden mit PTT
 
@@ -495,22 +637,27 @@ Im CAT-Bildschirm gibt es unter der USB-Verbindung drei SSTV-Aktionen.
 
 **Empfang.** Starte Doppler für den Überflug oder stimme manuell ab, verbinde
 den Lautsprecher des Funkgeräts mit dem Audioeingang des Mobiltelefons und
-tippe auf *Robot36 aufnehmen (CAT stimmt weiter ab)*. Die Aufnahme verwendet
-dieselbe 60-s-Aufnahme wie der Mikrofonbildschirm und stoppt das CAT-Tracking
-nicht; dieses läuft in einem anderen Thread. Tippe nach Ende des Bildes auf
-*Aufnahme stoppen und decodieren*.
+tippe auf *SSTV aufnehmen (CAT stimmt weiter ab)*. Alle 15 Modi werden erkannt.
+Die Aufnahme verwendet dieselbe Erfassung wie der Mikrofonbildschirm und stoppt
+das CAT-Tracking nicht; dieses läuft in einem anderen Thread. Tippe nach Ende des
+Bildes auf *Aufnahme stoppen und dekodieren*. Liegt ein Bild vor, öffnet
+*Empfangenes Bild speichern (PNG)* den Dateiauswahldialog; auf diesem Bildschirm
+wird die CAT-Verbindung geschlossen, während du das Ziel wählst.
 
 **Senden.** Erforderlich ist das Bricohams-Satelliten-Image mit CAT TX v1
 (Befehl `0x7B02`, siehe `BRICOHAMS-FIRMWARE.md`). Schritte:
 
 1. Gib das Rufzeichen ein. **Es ist erforderlich**: Ohne gültiges Rufzeichen
-   wird der Dateiauswahldialog nicht geöffnet; es wird in den unteren Bildstreifen gedruckt.
+   wird der Dateiauswahldialog nicht geöffnet; es wird unten links mit schwarzem
+   Rand gedruckt, ohne das Foto zu verdecken.
 2. Verbinde den Audioausgang des Mobiltelefons mit dem Mikrofoneingang des
    Funkgeräts. USB-C am Funkgerät bleibt für CAT; das Mobiltelefon benötigt
    eine 3,5-mm-Buchse oder einen OTG-Hub mit Audio.
 3. Drücke am Funkgerät in SAT RX Taste 9: `CAT TX ARMED`.
-4. Tippe auf *Robot36 per PTT CAT senden*, wähle das Bild (wird auf 320x240
-   skaliert) und bestätige den Dialog mit Frequenz, Rufzeichen und Dauer (~37 s).
+4. Wähle den Modus (Robot36/72, Martin M2, Scottie S2 oder PD50/90), tippe auf
+   *SSTV über CAT-PTT senden*, wähle das Bild (es wird aufgerichtet und mittig
+   zugeschnitten) und bestätige den Dialog mit Frequenz, Rufzeichen und Dauer, die
+   vom Modus abhängt.
 
 Die App fragt den PTT-Status ab und sendet nicht, wenn das Funkgerät nicht
 aktiviert ist, das Limit erreicht ist oder TX abgelehnt wird. Sie aktiviert
@@ -526,12 +673,13 @@ Gesendet wird auf der TX-Frequenz des VFO im Funkgerät, ohne Doppler-Korrektur
 für den Uplink; während des Trackings eines Überflugs ist das nicht möglich.
 Du brauchst eine Lizenz und eine für SSTV zugelassene Frequenz. **Nicht am
 Funkgerät oder per HF validiert.**
-## Morse- und Robot36-Mikrofonaufnahme
 
-Tippe auf der Startseite auf Morse / Robot36 mit Mikrofon empfangen. Wähle
-den Modus; für Morse gib den Ton zwischen 300 und 1200 Hz und die
-Geschwindigkeit zwischen 5 und 45 ppm ein. Robot36 ignoriert diese beiden
-Felder. Die Berechtigung `RECORD_AUDIO` wird erst angefordert, wenn du auf
+## Morse- und SSTV-Mikrofonaufnahme
+
+Öffne auf der Startseite Morse und Robot36 live. Wähle den Modus; bei Morse werden
+Ton und Geschwindigkeit automatisch erkannt, oder du legst sie zwischen 300 und
+1200 Hz und zwischen 5 und 45 WPM fest. SSTV ignoriert diese beiden Felder. Die
+Berechtigung `RECORD_AUDIO` wird erst angefordert, wenn du auf
 Audioaufnahme starten tippst. **Die Berechtigung zu erteilen startet keine
 Aufnahme**: Du musst erneut auf Starten tippen. Eine Ablehnung verhindert
 weder den WAV-Import noch die übrigen Funktionen. Beim Öffnen der App startet
@@ -542,28 +690,36 @@ Die Eingabe erfolgt über AudioRecord/MIC des Systems, PCM mono mit 16 Bit bei
 Audioverbindung, keine Lautstärkeregelung des Funkgeräts und keine Garantie
 für Kompatibilität mit einem USB-Audioadapter. Das CAT-Kabel überträgt nicht
 automatisch Audio. Unterstützt die Hardware dieses Format nicht, schlägt das
-Öffnen fehl oder verschwindet die Eingabe; ein Fehler wird angezeigt und die
+Öffnen fehl oder verschwindet die Eingabe, wird ein Fehler angezeigt und die
 Ressource freigegeben. Audio wird nicht erfunden. Teste zunächst ein bekanntes
 Signal und prüfe Pegel, Übersteuerung und Signalweg.
 
-Starte vor dem Robot36-Header. Erforderlich sind mindestens 37 s und ein
-vollständiges Bild mit denselben Sync-Grenzen wie beim WAV-Import. Tippe nach
-Ende des Signals auf Stoppen und decodieren. Die Aufnahme endet automatisch
-nach **60 Sekunden**, begrenzt durch die Anzahl der Samples und den Timer;
-Stille wird nicht aufgefüllt. Das Audio bleibt während des Vorgangs nur im
-Speicher. Es wird keine WAV-Datei geschrieben und nichts über das Netzwerk
-gesendet. Das Robot36-Bild kann über den Android-Dateiauswahldialog als PNG
-gespeichert werden; Morse-Audio zeigt Text, Punkte/Striche und einen
-experimentellen Hinweis.
+Bei SSTV erscheint das Bild, während es eintrifft, und die Aufnahme endet mit der
+letzten Zeile von selbst; sie wartet bis zu 30 Minuten. Hast du zu spät begonnen,
+wird das Bild ab dem Beginn des Mithörens empfangen. Mit *SSTV: ein Bild nach dem
+anderen empfangen, bis ich stoppe* gibt es keine Wartegrenze: Jedes fertige Bild
+kommt in die Liste und die Aufnahme läuft weiter, bis du stoppst. Pegelanzeige und
+Wasserfall (300-2700 Hz, mit Marken bei 1200, 1500 und 2300 Hz) zeigen, ob Audio
+ankommt, zu schwach ist oder übersteuert. Der Modus lässt sich festlegen. Morse
+endet nach **60 Sekunden**. Das Audio bleibt nur im Speicher; vom Empfangenen wird
+weder eine WAV-Datei geschrieben noch etwas über das Netzwerk gesendet.
+
+Bilder werden wie im Bildschirm für Dateien in der Galerie oder als PNG
+gespeichert; Morse zeigt Text, Punkte/Striche und einen experimentellen Hinweis.
+
+Zum Senden wähle ein Bild: Es wird gemäß seinem EXIF aufgerichtet, mittig
+zugeschnitten und mit dem Rufzeichen angezeigt; du kannst es um 90 Grad drehen und
+einen Text hinzufügen. Von dort wird es, immer erst nach Bestätigung, über den
+Lautsprecher abgespielt, oder das Signal wird als WAV mono mit 16 kHz gespeichert,
+ohne etwas zu senden.
 
 Durch Abbrechen und Verwerfen des Audios, Verlassen, Sperren des Telefons,
 Öffnen einer anderen Aktivität oder Rotation wird die Aufnahme beim Verlust
 des Vordergrunds angehalten, das Mikrofon freigegeben und das ausstehende
 Ergebnis verworfen. **Bei der Rückkehr wird nicht fortgesetzt.** Die Bildvorschau
-bleibt bei Rotation nicht erhalten. Es gibt weder Dienst, Hintergrundaufnahme,
-PTT, TX noch kontinuierliche Streaming-Decodierung: Zuerst wird aufgenommen,
-danach decodiert. Ein korrektes synthetisches Ergebnis validiert weder den
-realen HF-Empfang noch den Mikrofonpfad eines Telefons.
+bleibt bei Rotation nicht erhalten. Es gibt weder Dienst noch Aufnahme im
+Hintergrund, und der Empfang aktiviert nie die PTT. Ein korrektes synthetisches
+Ergebnis validiert weder den realen HF-Empfang noch den Mikrofonpfad eines Telefons.
 
 ## Leitfaden nach Modul und CAT-Funkgeräten (1.1.0)
 
@@ -585,15 +741,17 @@ Die übrigen Funkgeräte im Multi-Radio-CAT-Menü (FT-817/818, FT-857/897, IC-70
 | Modul | Zweck | Schritte |
 | --- | --- | --- |
 | Logbuch | General-, POTA- und SOTA-Kontakte mit ADIF und JSON erfassen. | Logbuch anlegen, Kontakte hinzufügen, suchen, ADIF mit Vorschau importieren oder exportieren. |
-| ARDF | Fuchsjagd-Sitzungen mit GPS. | Sitzung starten, Beobachtungen notieren, Statistik und Verlauf prüfen. |
+| ARDF | Fuchsjagd-Sitzungen mit GPS, Fuchs-Timer, Pegel live, Triangulation und Strecke. | Sitzung starten, Timer synchronisieren, Beobachtungen und Peilungen notieren, Statistik prüfen und exportieren. |
 | Morse | Text zu Morse und experimentelles WAV-Audio. | Punkte und Striche eingeben oder ein WAV importieren und das Ergebnis prüfen. |
-| SSTV | Robot36-Bilder aus WAV, Mikrofon oder CAT. | Modus wählen, empfangen oder importieren und das PNG speichern; für TX dein Rufzeichen und eine Kunstlast verwenden. |
+| SSTV | SSTV-Bilder aus einer Datei, per Mikrofon oder CAT. | Empfangen oder importieren (der Modus wird erkannt oder festgelegt) und das Bild speichern oder teilen; für TX dein Rufzeichen und eine Kunstlast verwenden. |
 | Quansheng-CAT | Fernabstimmung des Empfangs der UV-K5. | Per OTG verbinden, Gerät wählen, CAT am Gerät aktivieren (Tabelle), abstimmen und am Ende STOP drücken. |
 | Multi-Radio-CAT | Steuerung von FTX-1, (tr)uSDX, QMX+ und anderen Geräten. | Modell und Baudrate wählen, verbinden, Frequenz und Modus lesen oder ändern; PTT nur mit bestätigter Kunstlast und nie mit der QMX+. |
 | Digitale Modi | FT8, FT4 und FT2 mit eigenem Decoder (OSD und A-priori-Dekodierung). | Modus und Band wählen, USB-Audio oder ein WAV hören und die Dekodierungen prüfen. |
-| Live-Empfänger | Morse und Robot36 mit dem Mikrofon. | Berechtigung erteilen, bis zu 60 s aufnehmen und dekodieren. |
-| Satelliten | SGP4-Überflüge, RX-Doppler und Karte. | TLEs aktualisieren, Position festlegen, Überflug wählen und dem Doppler folgen. |
-| Quansheng-Kanaleditor | UV-K5-Kanäle lesen und bearbeiten. | Vollständige Sicherung anlegen, bearbeiten, schreiben und das Zurücklesen prüfen. |
+| Live-Empfänger | Morse und SSTV mit dem Mikrofon. | Berechtigung erteilen, aufnehmen und dekodieren; auf den Pegel achten. |
+| Satelliten | SGP4-Überflüge für 1 bis 240 Stunden, Doppler und Karte. | TLEs aktualisieren, Position festlegen, bei Bedarf nach Betriebsart filtern, Überflug wählen und dem Doppler folgen. |
+| Quansheng-Kanaleditor | Kanäle der UV-K5 (F4HWN v6, v7 und v8) lesen, bearbeiten, hinzufügen, kopieren und löschen, mit Vorlagen, CSV und ZIP-Sicherungen. | Vollständige Sicherung anlegen, lesen, bearbeiten, schreiben und das Zurücklesen prüfen. |
+| RT-950 Pro per Bluetooth | Vollständige Sicherung, einzelne Kanäle, CSV, Zonen und APRS des RT-950 Pro. | Vollständige Sicherung lesen, Zone wählen, einen Kanal bearbeiten oder eine CSV in freie Plätze importieren und bestätigen; die App liest das Geschriebene zurück. Die Sicherung lässt sich als ZIP speichern und zurückholen. |
+| Ferrite Link | Kanäle, Kontakte, Uhr und APRS eines RT-950 mit Ferrite-Firmware per Bluetooth LE. Zeigt den Akku des Funkgeräts in Prozent und Volt. | Funkgerät suchen drücken, verbinden, PIN eingeben und den Status ansehen: Der Akkustand wird jede Minute aktualisiert und warnt, wenn er niedrig ist. |
 | OpenGD77 | Bildschirm und UTC-Uhr eines OpenGD77-Geräts. | Verbinden, Gerät wählen und Bildschirm, Uhr oder Ping nutzen. |
 | Diagnose und Bridge | Funkgeräte und Module ohne Senden testen. | Suchen drücken und dann Testen oder Alles testen. |
 | Updates | App aktualisieren (nur GitHub-Build). | Prüfen, ansehen und die Installation bestätigen. |
@@ -611,7 +769,7 @@ Die TLEs kommen von CelesTrak und bei Ausfall von SatNOGS und danach AMSAT; du k
 
 ### GPS-Standort
 
-In Satelliten fragt Handyposition holen die Standortberechtigung ab, genau oder ungefähr. Es sucht bis zu 180 s mit GPS, Netz und Fused, zeigt gesehene und genutzte Satelliten und verfeinert die Genauigkeit, bevor du prüfst und speicherst. Mit ungefährer Berechtigung beträgt die Genauigkeit mehrere km, genug für Überflüge. Kommt keine Position, geh ins Freie, prüfe die Standorteinstellung, nutze die zuletzt gespeicherte Position oder gib die Koordinaten ein. Die Position bleibt auf dem Handy.
+In Satelliten fragt Telefonposition abrufen die Standortberechtigung ab, genau oder ungefähr. Es sucht bis zu 180 s mit GPS, Netz und Fused, zeigt gesehene und genutzte Satelliten und verfeinert die Genauigkeit, bevor du prüfst und speicherst. Mit ungefährer Berechtigung beträgt die Genauigkeit mehrere km, genug für Überflüge. Kommt keine Position, geh ins Freie, prüfe die Standorteinstellung, nutze die zuletzt gespeicherte Position oder gib die Koordinaten ein. Die Position bleibt auf dem Handy.
 
 ### Updates (OTA)
 
@@ -671,13 +829,18 @@ Datenbank. Die Test-APK ist nicht für den normalen Gebrauch bestimmt.
 
 ## Durchgeführte und ausstehende Validierung
 
-Die ursprüngliche historische Validierung umfasste 84 Host-Tests: fünf zu
-Modellen/ADIF, vier zum ADIF-Import, drei zu Audio, acht zu Speicherung/UI,
-acht zum CAT-Protokoll, zwei zum CAT-Bildschirm, fünf zum Kanalcodec, fünf zu
-Quansheng-Speicher/Sicherung/Schreiben und acht zu simuliertem USB CDC/seriell,
-vier zum Robot36-Kern (einschließlich Hin- und Rückweg des Codierers), zwei
-zum SSTV-Bildschirm, vier zum SSTV-Senden per PTT CAT mit simuliertem
-Funkgerät, drei zu SGP4/TLE, vier zum Tracking, zwei zum Satellitenbildschirm,
+Die ursprüngliche historische Validierung umfasste 84 Host-Tests; die folgende
+Übersicht über hundert Tests gehört zur Upstream-Basis 0.8.0 und bestätigt nicht,
+dass diese Integration und ihre neuen Tests mit Java 8 ausgeführt wurden.
+
+Hundert Host-Tests: sieben zu Modellen/ADIF, vier zum ADIF-Import, drei zu Audio,
+zwölf zu Speicherung/UI, acht zum CAT-Protokoll, zwei zum CAT-Bildschirm, fünf
+zum Kanalcodec, fünf zu Quansheng-Speicher/Sicherung/Schreiben und acht zu
+simuliertem USB CDC/seriell, vier zum Robot36-Kern (einschließlich Hin- und
+Rückweg des Codierers), zwei zum SSTV-Bildschirm, vier zum SSTV-Senden per PTT CAT
+mit simuliertem Funkgerät, vier zu SGP4/TLE und gemeinsamer Engine, vier zum
+Tracking, zwei zum Satellitenbildschirm, drei zu Liste und Radar der Überflüge,
+zwei zu Download und Katalog, zwei zur Karte, zwei zur Überflugaufnahme,
 fünf zur PCM-Aufnahme, sechs zum Mikrofonbildschirm und sechs zu ARDF-Statistiken.
 Geprüft werden SQLite nach Schließen/erneutem Öffnen, Aktualisierung/Löschen,
 JSON-Export, fehlende/gültige Koordinaten, Bildschirmstart, Speichern und
@@ -729,10 +892,17 @@ und eine neue Verbindung ist nötig; erneutes Tippen auf Sicherung genügt nicht
 Aktuelle Ergebnisse, getrennt von veröffentlichtem main und physischen Tests,
 stehen in der [Validierungsmatrix](VALIDACION-INTEGRAL-V3-ANDROID.md).
 ADIF prüft Roundtrip, Bezeichnungen in Kommentaren, optionalen Header, Zeiten
-in Minuten, nicht übernommene Felder, UTC, Deduplizierung, abgeschnittene/
-ungültige Datensätze und ASCII. SQLite prüft Duplikate und Rollback mit einem
-eingespeisten echten Einfügefehler. Die Oberfläche testet Suche nach Rotation
-und Vorschau mit Abbrechen/Bestätigen.
+in Minuten, nicht übernommene Felder, abgeschnittene/ungültige Datensätze und
+ASCII. SQLite prüft Duplikate und Rollback mit einem eingespeisten echten
+Einfügefehler, die Migration einer Datenbank der Version 1 mit vorheriger
+Sicherung, eine fehlgeschlagene Migration, die Version 1 unverändert lässt, nach
+Logbuch getrennte Kontakte, Fremdschlüssel und JSON-Sicherungen der Versionen 1
+und 2. Bei den Logbüchern werden POTA/SOTA-Referenzen, BAND und die
+Aktivierungsfelder in ADIF geprüft; bei der Schnelleingabe automatisches UTC, RST
+je Modus, beibehaltene Frequenz, das Logbuch nach Rotation und die
+Duplikatwarnung mit Nicht speichern und Trotzdem speichern. Die Duplikatregel
+wird nach Rufzeichen, Band, Modus, UTC-Tag und Logbuch geprüft.
+Die Oberfläche testet Suche nach Rotation und Vorschau mit Abbrechen/Bestätigen.
 SSTV prüft Geometrie 320x240, zeitlichen Start, Graustufen bei 8/16/48 kHz
 und RGB/CMY-Balken bei 8 kHz: maximaler Fehler von 12 Pegeln je Kanal an den
 inneren Graupunkten und 15 an den geprüften Farbpunkten. Abweichender VIS,
@@ -746,17 +916,37 @@ Maximum und Doppler in 10-Hz-Schritten. Prüfsumme, Alter, Bänder, Zeitfenster,
 Erneuerung ohne Frequenzänderung, Abbruch, unregelmäßige Uhr, verspätete/
 ausstehende Antwort und USB-Fehler werden geprüft. Der kombinierte Test
 wendet den berechneten Doppler auf ein simuliertes CAT-Funkgerät an und stellt
-mit STOP die Nennfrequenz wieder her. Die Oberfläche importiert einen Katalog,
-berechnet Überflüge offline, übergibt die ausgewählte Momentaufnahme und
-weist einen abgelaufenen Überflug ohne SET ab und schließt USB.
+mit STOP die Nennfrequenz wieder her.
+Das Radar prüft die Polarprojektion (Norden, Osten, Zenit und unter dem Horizont),
+die Interpolation des Azimuts beim Überqueren von Norden, die abgetastete Bahn
+gegen SGP4 (0.5 Grad zwischen den Punkten) und die Countdowns der Karten.
+Die gemeinsame Engine prüft zwei Beobachter im selben Rhino-Kontext, den
+Subsatellitenpunkt (Höhe und Breite der ISS) und dass die Überflüge nach dem
+adaptiven Schritt weiter mit der Website übereinstimmen. Beim Download werden das
+Kürzen der CelesTrak-Namen, das Filtern von SatNOGS (lebend, aktiv, im Band,
+NORAD des Katalogs), defektes JSON, nur HTTPS sowie Hin- und Rückweg der privaten
+Dateien geprüft. Die Karte prüft Projektion, Abdeckung der ISS (20.4 Grad Bogen
+bei 420 km), Schnitt am Antimeridian und die enthaltene Küstenlinie.
+Die Aufnahme nutzt eine simulierte PCM-Quelle: Sie stoppt bei LOS, reduziert 3:1,
+hinterlässt einen gültigen WAV-Header und findet ein Robot36-Bild, das bei 50 s in
+eine Aufnahme von 125 s eingefügt wurde; auch die Fenster und eine fremde WAV
+werden geprüft.
+Die Oberfläche lädt einen simulierten Katalog, berechnet Überflüge, öffnet das
+Detail mit Radar und SatNOGS-Downlinks, übergibt den Plan an CAT, lehnt einen
+Downlink außerhalb des Bands ab, zeigt die Karte, filtert und wählt Satelliten ab,
+validiert den Beobachter und löscht eine Aufnahme und ihre PNG nach Bestätigung.
+CAT weist einen abgelaufenen Überflug ohne SET ab und schließt USB. In den Tests
+wurde weder von den echten Servern geladen noch die Aufnahme mit einem echten
+AudioRecord geprüft.
 
 Die APK und die instrumentierte APK werden kompiliert. Lint wird ohne Fehler
 abgeschlossen; Warnungen zu neueren Versionen von Testabhängigkeiten, zur Form
-des Originalsymbols und zur Typografie bleiben bestehen. Sie werden weder
+des Originalsymbols, zur Typografie, zu Pluralformen und zu Wörtern ohne
+Akzent bleiben bestehen. Sie werden weder
 unterdrückt noch als Funktionsfehler eingestuft.
 
-Bei dieser Validierung war weder ein Android-Telefon noch ein Emulator
-verbunden. Die instrumentierten Tests sind kompiliert, **nicht ausgeführt**.
+Bei dieser Validierung war kein Android-Telefon verbunden und kein Emulator
+wurde ausgeführt. Die instrumentierten Tests sind kompiliert, **nicht ausgeführt**.
 Installation, Bedienbarkeit und Berechtigungen auf dem Telefon, echtes GPS,
 reale Audioverbindungen und alle als nicht implementiert markierten Funktionen
 bleiben ausstehend.

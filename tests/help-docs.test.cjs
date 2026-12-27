@@ -297,10 +297,10 @@ test("Android documenta las funciones reales, permisos y limites de la APK", () 
     for (const marker of ["0.9.0-beta", "SQLite", "WAV PCM", "LoTW", "no ejecutadas",
       "GPS", "No se fusionan sesiones", "rollback", "Cien pruebas host", "instrumentation-", "cancelacion de respaldo/escritura", "no hace rollback", "CelesTrak", "SatNOGS DB", "Natural Earth", "WAV 16 kHz mono", "Grabaciones de pases", "0x7B02", "Editor de canales Quansheng por USB", "0x051D", "D023N", "60 segundos",
       "Estadisticas e historial ARDF", "Haversine", "No es recorrido completo", "222.39016",
-      "Captura de microfono Morse y Robot36", "RECORD_AUDIO", "Conceder permiso no graba",
+      "Captura de microfono Morse y SSTV", "RECORD_AUDIO", "Conceder permiso no graba",
       "2880000", "No se reanuda", "no valida recepcion RF real",
       "Importar ADIF con vista previa", "campos no conservados", "Buscar contactos", "no duplica",
-      "SSTV Robot36 desde WAV", "320x240", "VIS", "paridad par", "No admite 44.1 kHz", "15 en los de color",
+      "SSTV desde un archivo de audio", "320x240", "VIS", "cabecera VIS con", "Pictures/RadiCodex", "Rechaza FLAC, MP3", "15 en los de color",
       "Satelites SGP4 y seguimiento de pases", "Rhino 1.7.15", "satellite.js 6.0.1", "500 ms", "no reanuda",
       "CDC ACM", "usb-serial-for-android 3.9.0", "3000 ms", "0x7B00", "no son cifrado ni autenticacion"]) {
       assert(value.includes(marker), `${name}: ${marker}`);

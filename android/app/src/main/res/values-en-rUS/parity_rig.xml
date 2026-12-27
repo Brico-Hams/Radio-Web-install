@@ -32,4 +32,5 @@
     <string name="live_tx_display_only">For information only: outside the radios’ V/U range.</string>
     <string name="rig_save_picture">Save the received picture (PNG)</string>
     <string name="cat_save_picture_busy">First stop tracking, receiving or transmitting: saving closes the connection to the radio.</string>
+    <string name="rig_mem_check_tone">This channel uses a tone: check its frequency on the radio, because CAT does not report it.</string>
 </resources>

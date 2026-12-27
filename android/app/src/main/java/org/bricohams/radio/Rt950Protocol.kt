@@ -180,6 +180,8 @@ class Rt950Session(
         private set
     private var key: ByteArray? = null
     private var aprsCommitted = false
+    /** Called before the first write of every channel sector; an exception stops it with nothing erased. */
+    var beforeWrite: () -> Unit = {}
     val open get() = key != null
 
     private fun step(label: String, request: ByteArray, replyLength: Int): ByteArray = try {
@@ -297,6 +299,7 @@ class Rt950Session(
             if (target.contentEquals(current)) continue
             blocks += addresses
             if (!write) continue
+            beforeWrite()
             addresses.forEachIndexed { i, address ->
                 sendBlock(Rt950Protocol.CMD_WRITE, address, target.copyOfRange(i * Rt950Protocol.BLOCK, (i + 1) * Rt950Protocol.BLOCK))
             }

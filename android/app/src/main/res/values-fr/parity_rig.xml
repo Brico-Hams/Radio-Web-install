@@ -32,4 +32,5 @@
     <string name="live_tx_display_only">À titre indicatif : hors de la plage V/U des radios.</string>
     <string name="rig_save_picture">Enregistrer l’image reçue (PNG)</string>
     <string name="cat_save_picture_busy">Arrêtez d’abord le suivi, la réception ou l’émission : l’enregistrement ferme la connexion à la radio.</string>
+    <string name="rig_mem_check_tone">Ce canal utilise une tonalité : vérifiez sa fréquence sur la radio, car le CAT ne la donne pas.</string>
 </resources>

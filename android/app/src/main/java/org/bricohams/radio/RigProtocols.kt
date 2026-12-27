@@ -590,7 +590,7 @@ object YaesuFtx1 {
     fun parseMemory(reply: String): RigMemory {
         if (reply.length != 30 || !reply.startsWith("MR") || !reply.endsWith(";") ||
             !reply.substring(2, 16).all { it in '0'..'9' }) invalidReply()
-        return RigMemory(reply.substring(2, 7).toInt(), reply.substring(7, 16).toLong(), mode(reply[23]), "")
+        return RigMemory(reply.substring(2, 7).toInt(), reply.substring(7, 16).toLong(), mode(reply[23]), "", tone = reply[25] != '0')
     }
     // FTX-1 CAT Operation Reference Manual 2508-C, p.20 "MT MEMORY CHANNEL TAG"
     fun readTag(channel: Int): String {
@@ -1220,7 +1220,7 @@ class TruSdxRig(
         }
         primary?.let { throw it }
     }
-    /** Listens to the CAT audio stream for [seconds] (at most 300) and returns the decoded RX audio at 7825 Hz. */
+    /** Listens to the CAT audio stream for [seconds] (at most [Sstv.MAX_SECONDS]) and returns the decoded RX audio at 7825 Hz. */
     fun receiveAudio(seconds: Int, keepGoing: () -> Boolean): PcmAudio {
         val decoder = TruSdxStream.decoder()
         var samples = ShortArray(KenwoodTs480Subset.RX_RATE * 8)
@@ -1228,7 +1228,7 @@ class TruSdxRig(
         transport.discardPending()
         transport.write(KenwoodTs480Subset.AUDIO_ON_SPEAKER_OFF.toByteArray(Charsets.US_ASCII), AUDIO_WRITE_MS)
         try {
-            val deadline = clock() + seconds.coerceIn(1, 300) * 1000L
+            val deadline = clock() + seconds.coerceIn(1, Sstv.MAX_SECONDS) * 1000L
             var silent = 0
             while (clock() < deadline && keepGoing()) {
                 val chunk = try {

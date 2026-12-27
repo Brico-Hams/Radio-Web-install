@@ -356,10 +356,10 @@ class RemoteShackActivity : LocalizedActivity() {
 
     /** Only a file created by the console itself: the blob must belong to the station's origin and the page must still be its own. */
     private fun download(view: WebView, url: String, current: RemoteTarget) {
-        if (view !== web || !url.startsWith("blob:") || !allowed(view.url, current) ||
+        if (pendingSave != null || view !== web || !url.startsWith("blob:") || !allowed(view.url, current) ||
             !originAllowed(current, url.removePrefix("blob:").substringBeforeLast('/'))) return
         view.evaluateJavascript("window.radicodexDownload ? window.radicodexDownload(${JSONObject.quote(url)}) : null") { answer ->
-            if (view !== web) return@evaluateJavascript
+            if (view !== web || pendingSave != null) return@evaluateJavascript
             val file = offeredFile(answer)
             if (file == null) { showStatus(getString(R.string.remote_save_unsupported)); return@evaluateJavascript }
             pendingSave = file.second

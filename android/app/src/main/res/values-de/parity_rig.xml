@@ -32,4 +32,5 @@
     <string name="live_tx_display_only">Nur zur Information: außerhalb des V/U-Bereichs der Funkgeräte.</string>
     <string name="rig_save_picture">Empfangenes Bild speichern (PNG)</string>
     <string name="cat_save_picture_busy">Zuerst Verfolgung, Empfang oder Senden beenden: Beim Speichern wird die Verbindung zum Funkgerät geschlossen.</string>
+    <string name="rig_mem_check_tone">Dieser Kanal nutzt einen Ton: Prüfe dessen Frequenz am Funkgerät, weil CAT sie nicht meldet.</string>
 </resources>

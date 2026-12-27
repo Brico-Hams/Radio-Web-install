@@ -162,6 +162,18 @@ class RigTrackerTest {
         val unknown = FakeRig(silentVfoB = true)
         assertFalse(tracker(unknown).step().heldForTx)
     }
+    @Test fun aRadioThatStopsAnsweringEndsTheSessionInsteadOfLookingLikeATransmission() {
+        var answers = true
+        val rig = object : Rig by FakeRig(model = RigModel.IC705, silentVfoB = true) {
+            override val supportsTxStatus = true
+            override fun isTransmitting(): Boolean = if (answers) false else throw java.io.IOException("timeout")
+        }
+        val tracker = tracker(rig)
+        tracker.start()
+        answers = false
+        repeat(RigTracker.SILENT_TRIES - 1) { assertFalse(tracker.stop()) }
+        assertThrows(java.io.IOException::class.java) { tracker.stop() }
+    }
     @Test fun satelliteExampleUplinkAndDownlinkAtSevenKmPerSecond() {
         for ((rr, downExpected, upExpected) in listOf(
             Triple(7.0, 436_888_000.0 * (1 - 7.0 / Doppler.C_KM_S), 145_925_000.0 / (1 - 7.0 / Doppler.C_KM_S)),

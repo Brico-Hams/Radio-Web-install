@@ -56,4 +56,5 @@
     <string name="rt950_backup_warning">Elle contient les canaux, les réglages et l\'indicatif APRS de cette radio. Elle n\'inclut pas son étalonnage. Gardez-la en privé.</string>
     <string name="rt950_ed_power">Puissance</string>
     <string name="rt950_ed_first">Premier emplacement pour le CSV (1-99)</string>
+    <string name="chan_not_fm">non FM : copier ou supprimer</string>
 </resources>

@@ -108,6 +108,14 @@ class ChannelActivityTest {
         } finally { controller.destroy() }
     }
 
+    @Test fun aNewChannelStartsWithTheTransmitterLocked() {
+        val controller = Robolectric.buildActivity(ChannelActivity::class.java).setup()
+        try {
+            assertTrue(ReflectionHelpers.getField<android.widget.CheckBox>(controller.get(), "txLock").isChecked)
+            assertEquals("LOW1", ReflectionHelpers.getField<android.widget.Spinner>(controller.get(), "power").selectedItem)
+        } finally { controller.pause().stop().destroy() }
+    }
+
     @Test fun deletingNeedsConfirmationAndTheWriteDialogListsTheChange() {
         val controller = Robolectric.buildActivity(ChannelActivity::class.java).setup()
         try {

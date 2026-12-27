@@ -223,7 +223,7 @@
     <string name="morse_text_help">Text-Morse: Leerzeichen zwischen Buchstaben und / zwischen Wörtern; ? kennzeichnet einen unbekannten Code.</string>
     <string name="morse_code_label">Punkte und Striche</string>
     <string name="morse_interpret">Morse-Text auswerten</string>
-    <string name="morse_audio_help">Experimentelles Audio: WAV PCM mono 16 Bit, 8-48 kHz, 0,1-60 s und bis 8 MiB importieren. Ton und Geschwindigkeit werden erkannt, wenn die Felder leer sind. Für das Mikrofon Morse und Robot36 live öffnen. Ergebnis prüfen.</string>
+    <string name="morse_audio_help">Experimentelles Audio: WAV PCM 8 bis 32 Bit oder Gleitkomma, mono oder stereo, 8-96 kHz, 0,1-60 s und bis 8 MiB importieren. Ton und Geschwindigkeit werden erkannt, wenn die Felder leer sind. Für das Mikrofon Morse und Robot36 live öffnen. Ergebnis prüfen.</string>
     <string name="morse_tone_label">Ton (300-1200 Hz; leer = automatisch)</string>
     <string name="morse_speed_label">Geschwindigkeit (5-45 Wörter/Minute; leer = automatisch)</string>
     <string name="morse_import_wav">Morse-WAV importieren und dekodieren</string>
@@ -335,8 +335,8 @@
     <string name="channel_read_done">Konfiguration %1$s gelesen: %2$d Kanäle. Einen zum Bearbeiten wählen.</string>
     <string name="channel_read_first">Zuerst die Kanäle aus dem Funkgerät lesen.</string>
     <string name="channel_invalid_configuration">Ungültige Konfiguration: %1$s</string>
-    <string name="channel_no_fm">Keine vorhandenen FM-Kanäle zum Bearbeiten.</string>
-    <string name="channel_choose_title">Zu bearbeitender FM-Kanal</string>
+    <string name="channel_no_fm">Keine gespeicherten Kanäle.</string>
+    <string name="channel_choose_title">Kanal</string>
     <string name="channel_editing">Kanal %1$d wird bearbeitet. Auf 5 tippen, um ihn auf die lokale Kopie anzuwenden.</string>
     <string name="channel_select_before_apply">Vor dem Anwenden Kanäle lesen und einen wählen.</string>
     <string name="channel_updated">Kanal %1$d in der lokalen Kopie aktualisiert (%2$d ausstehende 8-Byte-Blöcke). Das Funkgerät wurde noch nicht beschrieben.</string>

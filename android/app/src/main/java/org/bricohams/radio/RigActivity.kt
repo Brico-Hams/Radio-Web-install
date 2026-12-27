@@ -1536,7 +1536,7 @@ class RigActivity : LocalizedActivity() {
 
     /** Asks the radio, not the last list read, whether the channel is occupied; only an empty one is written without a dialog. */
     private fun saveMemory(r: Rig, memory: RigMemory, target: TextView, source: Int?) {
-        val write = {
+        val write = { before: RigMemory? ->
             r.writeMemory(memory, source)
             val stored = r.memories(memory.channel..memory.channel).firstOrNull()
             runOnUiThread {
@@ -1544,17 +1544,19 @@ class RigActivity : LocalizedActivity() {
                     showMemories((lastMemories.filter { it.channel != memory.channel } + listOfNotNull(stored)).sortedBy { it.channel })
                 }
             }
-            getString(R.string.rig_mem_saved, memory.channel)
+            val rewritten = source != memory.channel || before?.frequencyHz != memory.frequencyHz || before.mode != memory.mode
+            getString(R.string.rig_mem_saved, memory.channel) +
+                if (stored?.tone == true && rewritten) " " + getString(R.string.rig_mem_check_tone) else ""
         }
         val token = generation
         operation(target, R.string.rig_mem_checking) {
             val existing = r.memories(memory.channel..memory.channel).firstOrNull()
-            if (existing == null) write() else {
+            if (existing == null) write(null) else {
                 runOnUiThread {
                     if (token == generation && !isDestroyed && foreground) AlertDialog.Builder(this).setTitle(R.string.rig_mem_edit_title)
                         .setMessage(getString(R.string.rig_mem_overwrite, memory.channel, memoryText(existing)))
                         .setNegativeButton(R.string.action_cancel, null)
-                        .setPositiveButton(R.string.rig_mem_save) { _, _ -> operation(target, R.string.rig_mem_writing) { write() } }.show()
+                        .setPositiveButton(R.string.rig_mem_save) { _, _ -> operation(target, R.string.rig_mem_writing) { write(existing) } }.show()
                 }
                 getString(R.string.rig_mem_occupied, memory.channel)
             }

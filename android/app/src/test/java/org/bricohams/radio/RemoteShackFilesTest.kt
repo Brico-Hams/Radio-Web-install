@@ -98,6 +98,19 @@ class RemoteShackFilesTest {
         assertEquals("<CALL:6>EA1ABC <EOR>\né", out.toString("UTF-8"))
     }
 
+    @Test fun aSecondFileWaitsForTheFirstToBeSaved() {
+        open()
+        offer("blob:$origin/1", """{"name":"a.adi","text":"first"}""")
+        val request = requireNotNull(started())
+        offer("blob:$origin/2", """{"name":"b.adi","text":"second"}""")
+        assertNull(started())
+        val out = ByteArrayOutputStream()
+        shadowOf(app.contentResolver).registerOutputStream(picked, out)
+        answer(request, picked)
+        ReflectionHelpers.getField<ExecutorService>(activity, "worker").submit {}.get(10, TimeUnit.SECONDS)
+        assertEquals("first", out.toString("UTF-8"))
+    }
+
     @Test fun blobsOfAnotherOriginAndOrdinaryLinksAreIgnored() {
         open()
         for (url in listOf("blob:https://evil.example/1", "blob:$origin.evil.example/1", "$origin/file.adi", "blob:null/1")) {

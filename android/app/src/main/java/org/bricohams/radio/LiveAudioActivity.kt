@@ -112,8 +112,11 @@ class LiveAudioActivity : LocalizedActivity() {
     }
 
     private fun picture(recording: LiveAudio): Unit? {
-        val result = recording.picture(lockedMode, if (keepReceiving) { over -> keep(bitmapOf(over)) } else null) ?: return null
-        val decoded = bitmapOf(result)
+        var kept: Pair<SstvImage, Bitmap>? = null
+        val result = recording.picture(lockedMode, if (keepReceiving) { over -> bitmapOf(over).let { kept = over to it; keep(it) } } else null)
+            ?: return null
+        // The same Bitmap as the saved one: sharing looks its gallery entry up by it.
+        val decoded = kept?.takeIf { it.first === result }?.second ?: bitmapOf(result)
         live(recording) {
             bitmap = decoded; image.setImageBitmap(decoded)
             status.text = getString(R.string.sstv_progress, result.mode.name, result.decodedRows, result.height)

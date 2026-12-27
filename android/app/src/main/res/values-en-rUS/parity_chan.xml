@@ -56,4 +56,5 @@
     <string name="rt950_backup_warning">It holds the channels, settings and APRS callsign of this radio. It does not include its calibration. Keep it private.</string>
     <string name="rt950_ed_power">Power</string>
     <string name="rt950_ed_first">First slot for the CSV (1-99)</string>
+    <string name="chan_not_fm">not FM: copy or delete only</string>
 </resources>

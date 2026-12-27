@@ -223,7 +223,7 @@
     <string name="morse_text_help">Text Morse: spaces between letters and / between words; ? marks an unknown code.</string>
     <string name="morse_code_label">Dots and dashes</string>
     <string name="morse_interpret">Interpret Morse text</string>
-    <string name="morse_audio_help">Experimental audio: import mono 16-bit PCM WAV, 8-48 kHz, 0.1-60 s and up to 8 MiB. Tone and speed are detected when left empty. To use the microphone open Morse and Robot36 live. Verify the result.</string>
+    <string name="morse_audio_help">Experimental audio: import mono or stereo WAV, 8 to 32-bit PCM or float, 8-96 kHz, 0.1-60 s and up to 8 MiB. Tone and speed are detected when left empty. To use the microphone open Morse and Robot36 live. Verify the result.</string>
     <string name="morse_tone_label">Tone (300-1200 Hz; empty = automatic)</string>
     <string name="morse_speed_label">Speed (5-45 words/minute; empty = automatic)</string>
     <string name="morse_import_wav">Import and decode Morse WAV</string>
@@ -335,8 +335,8 @@
     <string name="channel_read_done">Configuration %1$s read: %2$d channels. Choose one to edit it.</string>
     <string name="channel_read_first">Read the channels from the radio first.</string>
     <string name="channel_invalid_configuration">Invalid configuration: %1$s</string>
-    <string name="channel_no_fm">There are no existing FM channels to edit.</string>
-    <string name="channel_choose_title">FM channel to edit</string>
+    <string name="channel_no_fm">There are no stored channels.</string>
+    <string name="channel_choose_title">Channel</string>
     <string name="channel_editing">Editing channel %1$d. Press 5 to apply to the local copy.</string>
     <string name="channel_select_before_apply">Read the channels and choose one before applying.</string>
     <string name="channel_updated">Channel %1$d updated in the local copy (%2$d pending 8-byte blocks). The radio has not been written yet.</string>

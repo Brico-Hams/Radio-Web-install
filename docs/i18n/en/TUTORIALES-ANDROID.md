@@ -15,7 +15,7 @@ Step-by-step guide to the single RadiCodex by BricoHams APK (`org.bricohams.radi
 3. The APK is not distributed through Google Play. Debug APKs use the debug key; the release APK `RadiCodex-1.1.0.apk` is signed with the release key only if the release includes it (check its SHA-256).
 4. Open RadiCodex. You will see the notice "Local data. Export your data before uninstalling."
 
-**Expected result:** the main screen with the sections "Your radio workspace", "Radio and reception", "Your data and backups" and "Scope and privacy".
+**Expected result:** the main screen with sections such as "Station", "Radio and CAT", "Satellites", "Digital modes", "Channels and templates", "Logbook" and "Tools".
 
 **Common errors:**
 
@@ -28,10 +28,11 @@ RadiCodex does not collect or send data. These are the manifest permissions and 
 
 | Permission | What it is used for |
 | --- | --- |
-| Location (precise and approximate) | A one-off GPS position in ARDF and "Use last GPS position" in Satellites. There is no background tracking |
-| Microphone | Only when you press "Start audio capture" or receive SSTV in CAT multi-radio. Granting it does not start recording |
-| Internet and network state | HTTPS download of TLEs (CelesTrak) and frequencies (SatNOGS) and the Wi-Fi link to the rotor (192.168.4.1) |
-| Bluetooth (scan and connect) | AZ/EL rotor over BLE |
+| Location (precise and approximate) | A one-off position for the ARDF observations, the triangulation, the profile and "Get phone position" in Satellites. Continuous GPS only while you record a route with "Record route" and the ARDF tab is visible. There is no background tracking |
+| Microphone | Only when you press a capture: "Start audio capture", recording in CAT, the digital modes or the voice of the remote station. Granting it does not start recording |
+| Internet and network state | HTTPS download of TLEs (CelesTrak and, if it fails, SatNOGS or AMSAT) and frequencies (SatNOGS), the Wi-Fi link to the rotor (192.168.4.1) and the network features you choose: updates, remote station, APRS chat, Fox Hunt and TCP bridge |
+| Bluetooth (scan and connect) | AZ/EL rotor, RT-950 Pro and Ferrite Link, among other Bluetooth devices |
+| Vibration | Warning of the fox timer before every change |
 | USB host | Radios over an OTG cable. Android asks for permission for each device and never connects by itself when you plug it in |
 
 Microphone, GPS, USB host, BLE and compass are not required to install the app: without them only the matching features are disabled.
@@ -55,7 +56,7 @@ Microphone, GPS, USB host, BLE and compass are not required to install the app: 
 
 1. Open the "Logbook" tab. For a POTA or SOTA logbook, create one under "Logbooks": fill in "Logbook name", "Park or summit reference (blank for General)" (examples EA-0123 and EA4/MD-001), "My station call" and press "Create logbook".
 2. Type "Callsign" (3 to 20 characters: letters, numbers and /).
-3. Leave "UTC ISO (example 2026-10-25T16:00:00Z)" empty to use the current time when saving, or type the date.
+3. Leave "ISO UTC (blank = current time when saving)" empty or type the date.
 4. Fill in "Frequency MHz", the mode, "Report sent", "Report received" and "Notes".
 5. Press "Save new contact".
 
@@ -94,7 +95,7 @@ Only ASCII ADIF up to 16 MiB and 50000 contacts is accepted. Make a JSON backup 
 
 ### 2. ARDF and GPS
 
-**Goal:** note beacon observations with the phone position.
+**Goal:** note beacon observations with the phone position, follow the fox turns, measure the level and cross bearings.
 
 **You need:** location permission and open sky for the GPS (optional: you can save without coordinates).
 
@@ -106,10 +107,44 @@ Only ASCII ADIF up to 16 MiB and 50000 contacts is accepted. Make a JSON backup 
 
 **Expected result:** the observation is saved with the phone position (not the beacon position) if there is a recent fix; otherwise it is saved without coordinates. Each position is used for one observation only and simulated ones are discarded. The statistics add GPS segments with accuracy of 50 m or better, age of 30 s or less and separation of 120 s or less; they are not a complete track.
 
+**Fox timer**
+
+1. Under "Fox timer" type "Number of foxes (1-10)" and "Seconds per fox (5-999)".
+2. Press "Sync: fox 1 starts now" just when fox 1 starts transmitting. You will see the fox on the air and the time it has left.
+3. The phone vibrates 10 s before every change (less if the turn is short), with no sound. The beacon box fills in by itself with the fox on the air if you do not type it by hand.
+4. Press "Stop timer" when you finish.
+
+**Live signal level**
+
+1. Connect over USB a Yaesu FTX-1, or an Icom IC-705 chosen beforehand in the CAT screen. With other radios, type the level by hand.
+2. Press "Read level from the radio". You will see the level, whether it goes up or down, and the maximum and minimum of the last minute. It is not a calibrated meter.
+3. "Use the level from the radio" copies it to the triangulation observation. "Stop reading" ends it.
+
+**Triangulation**
+
+1. Type "Hunt name" and press "Create hunt".
+2. Enter your position with "Use phone GPS", by hand or with the locator.
+3. Type the bearing towards the signal, or use "Compass: point and capture bearing", and press "Save observation".
+4. Repeat from another place: at least 2 bearings that are not almost parallel are needed. The drawing shows the observers, the bearings and the estimated position, without cartography.
+5. "Open the estimate in a map" uses the phone's map app.
+6. Export with "Export hunt as CSV", "Export hunt as JSON", "Export GPX (observers and estimate)" or "Export KML (bearings and estimate)". The files contain positions: check who you share them with.
+
+**Walked route**
+
+1. With a hunt open press "Record route" and grant the precise location.
+2. Keep the ARDF tab visible: recording pauses if you hide the screen and ends if you change tab. It never records in the background.
+3. Press "Stop recording". The route stays on the phone and is included in "Export GPX (observers, estimate and route)". "Delete route" removes it.
+
+**Quansheng statistics**
+
+1. Connect over USB a Quansheng with the BricoHams ARDF firmware and press "Read statistics from the radio" under "Quansheng ARDF statistics".
+2. Press "Save CSV". The radio loses that data when it is switched off; the app writes nothing to it.
+
 **Common errors:**
 
 - "No recent position after 180 s": look for open sky or enable the GPS.
 - GPS disabled or no permission: the observation is saved without coordinates.
+- "At least 2 bearings are needed.": add an observation from another place.
 
 ### 3. USB CAT RX (F4HWN, experimental)
 
@@ -117,8 +152,8 @@ Only ASCII ADIF up to 16 MiB and 50000 contacts is accepted. Make a JSON backup 
 
 **You need:** USB OTG data cable (CDC ACM or a single-port CH34x, CP210x, FTDI or Prolific adapter). CAT works over USB only, not Bluetooth.
 
-1. On the radio enable SAT RX and press key 8 (`CAT READY RX`).
-2. In the app open "Open experimental USB CAT RX" (screen "USB / CAT radio") and press "Choose USB device".
+1. On the radio enable SAT RX and press F+8 (on the old firmware, key 8, `CAT READY RX`).
+2. In the app open "Quansheng UV-K5 CAT" (screen "USB / CAT radio") and press "Choose USB device".
 3. Accept the Android USB permission.
 4. Press "Query CAT RX" to confirm the state.
 5. Type "RX frequency MHz (up to 5 decimals)" (10 Hz steps, VHF 136-174 or UHF 400-470) and press "Tune RX (renewed until STOP)".
@@ -136,15 +171,19 @@ Only ASCII ADIF up to 16 MiB and 50000 contacts is accepted. Make a JSON backup 
 
 ### 4. Quansheng channel editor (Beta)
 
-**Goal:** change the name, frequencies, sub-tones and power of existing FM channels on F4HWN v6.
+**Goal:** edit, add, copy and delete FM channels on F4HWN v6, v7 and v8. Other versions are rejected when connecting.
 
 **You need:** USB OTG cable, Labs v6.1 or later firmware (F4HWN v6.0 is read-only) and 10 to 20 minutes for the backup.
 
-1. Open "Edit Quansheng channels over USB (Beta)" ("Quansheng channels") and press "1. Choose USB device and connect".
-2. Press "2. Full backup (2 MiB Flash, 10-20 min)". The backup is saved and verified in the app's private storage with SHA256SUMS; copy it off the phone.
+1. Open "Quansheng channels" and press "1. Choose USB device and connect".
+2. Press "2. Full backup (2 MiB Flash, 10-20 min)". The backup is saved and verified in the app's private storage with SHA256SUMS. "Save a backup outside the app" creates a ZIP and "Bring back a saved backup" recovers it. It contains the calibration of that radio: keep it private and do not use it on another one.
 3. Press "3. Read channels from the radio".
 4. Press "4. Choose channel" and edit Name (1-10 ASCII), RX (MHz), TX (MHz), RX tone and TX tone (OFF, CTCSS in Hz such as 88.5, or DCS such as D023N / D023I), Power (USER, LOW1-LOW5, MID, HIGH), Narrow band (12.5 kHz) and "Lock TX on this channel".
-5. Press "5. Apply changes to the local copy".
+5. Press "5. Apply changes to the local copy". You can also, always in the local copy:
+   - "Add as a new channel" or "Copy the chosen channel" into a free memory (1-1024), or "Delete the chosen channel".
+   - "Add a country template": the channels go to free memories with TX locked.
+   - "Import channels from a CSV" (CHIRP format) into free memories and "Export channels to CSV" (without the power).
+   - "Restore channels from a backup" to choose single channels from an earlier copy.
 6. Press "6. Write to the radio and read back" and confirm the "Write channels to the radio" dialog.
 7. Restart the radio when it finishes.
 
@@ -153,7 +192,8 @@ Only ASCII ADIF up to 16 MiB and 50000 contacts is accepted. Make a JSON backup 
 **Common errors:**
 
 - "Write blocked": the complete verified backup for this session is missing.
-- Any error, disconnection or leaving the screen invalidates the session: reconnect and repeat the backup.
+- A radio error, disconnection or leaving the screen invalidates the session: reconnect and repeat the backup. The file picker and an invalid file do not close it.
+- Not enough free memories: choose another first memory or delete channels.
 - RX and TX must be in the same band (136-174 or 400-470 MHz).
 - Check that frequencies, tones and power are legal for you.
 
@@ -163,7 +203,7 @@ Only ASCII ADIF up to 16 MiB and 50000 contacts is accepted. Make a JSON backup 
 
 **You need:** an OpenGD77 radio and an OTG data cable.
 
-1. Open "OpenGD77 over USB: screen and clock" and press "Choose USB device"; accept the permission.
+1. Open "OpenGD77" and press "Choose USB device"; accept the permission.
 2. The app shows the model, the firmware and "USB functions" with "Supported" or "Not supported".
 3. Press "Capture screen" to see the radio screen.
 4. Press "Sync UTC clock" and reopen the radio's Satellite menu to recalculate the passes.
@@ -180,11 +220,11 @@ Only ASCII ADIF up to 16 MiB and 50000 contacts is accepted. Make a JSON backup 
 
 **Goal:** control frequency, mode, memories, satellites and digital modes of a radio over USB.
 
-**You need:** USB OTG cable or the radio's interface. Models in the "Radio model" list: Yaesu FT-817/FT-817ND, FT-818ND, FT-857/FT-857D, FT-897/FT-897D (4800 baud), Icom IC-705 (115200, CI-V address A4 by default), Yaesu FTX-1 (38400, MAIN firmware 1.08 or later, Enhanced COM CAT-1 port) and (tr)uSDX (115200 with firmware 2.00t or later; 38400 as fallback). Physical tests are pending: these radios are not certified.
+**You need:** USB OTG cable or the radio's interface. Models in the "Radio model" list: Yaesu FT-817/FT-817ND, FT-818ND, FT-857/FT-857D, FT-897/FT-897D (4800 baud), Icom IC-705 (115200, CI-V address A4 by default), Yaesu FTX-1 (38400, MAIN firmware 1.08 or later, Enhanced COM CAT-1 port), (tr)uSDX (115200 with firmware 2.00t or later; 38400 as fallback), QRP Labs QMX / QMX+ (38400), QRP Labs QDX / QDX-M and Kenwood TH-D75 (virtual USB port). Physical tests are pending: these radios are not certified.
 
 **Connect and tune**
 
-1. Open "CAT multi-radio (FT-817, FT-857, IC-705, FTX-1, (tr)uSDX)" ("Bricohams CAT multi-radio").
+1. Open "Multi-radio CAT" ("Bricohams CAT multi-radio").
 2. Under "Radio" choose "Radio model", check "Baud rate" (on the IC-705 also "CI-V address (hex)"), press "Choose USB device" and "Connect".
 3. Under "Frequency and mode" type "Frequency (MHz)" and press "Set VFO A" or "Set VFO B".
 4. Choose "Mode" (LSB, USB, CW, CW_R, AM, FM, FM_N, WFM, RTTY, RTTY_R, DATA_L, DATA_U, DATA_FM, DV) and press "Set mode"; "Read" refreshes the reading.
@@ -192,10 +232,10 @@ Only ASCII ADIF up to 16 MiB and 50000 contacts is accepted. Make a JSON backup 
 
 **Memories**
 
-1. Under "Memories" enter "From channel" and "To channel" (maximum 100 per read; limits IC-705 0..99, FTX-1 1..999, others 1..99) and press "Read memories".
-2. Only the IC-705 and FTX-1 can read memories. The FT-817/857/897 and the (tr)uSDX cannot.
-3. Tapping a row offers "Tune" (applies to VFO A) and, on the FTX-1 only, "Edit".
-4. Memory writing (FTX-1 only): "New channel" or "Edit" opens "Memory channel" with Channel, RX frequency (MHz), Mode, "Name (max. 12 characters)" and "Split TX frequency (MHz, empty = simplex)". Press "Save"; if the channel already has data, you must confirm the replacement.
+1. Under "Memories" enter "From channel" and "To channel" (maximum 100 per read; limits IC-705 0..99, FTX-1 1..999, TH-D75 0..999) and press "Read memories".
+2. The IC-705, FTX-1 and TH-D75 can read memories. The others cannot.
+3. Tapping a row offers "Tune" (applies to VFO A) and, on the FTX-1 and TH-D75, "Edit". On the TH-D75 only the RX frequency and the name of channels that already exist can be changed.
+4. Memory writing (FTX-1 only): "New channel" or "Edit" opens "Memory channel" with Channel, RX frequency (MHz), Mode, "Name (max. 12 characters)" and "Split TX frequency (MHz, empty = simplex)". Press "Save"; if the channel already has data, you must confirm the replacement. With "New channel" the app looks for an empty channel on the radio (you can stop it with "Stop") and checks it before writing.
 
 **Expected result:** "Channel N saved and verified." after a read-back.
 
@@ -203,7 +243,28 @@ Only ASCII ADIF up to 16 MiB and 50000 contacts is accepted. Make a JSON backup 
 
 1. From a pass in Satellites press "Open in CAT multi-radio", or type "Downlink (MHz)", "Uplink (MHz, optional)" and "Doppler step (Hz)" (1 to 5000, default 100).
 2. Press "Start tracking"; "Stop tracking" ends it. With an uplink, split is used; the FT-817 family reprograms the uplink on VFO B at most every 5 s.
-3. FTX-1 only: "Save transponder to memory" opens the editor with the downlink, uplink and satellite name (maximum 12 characters) in the first free channel.
+   - At the start it sets the downlink and uplink mode on the radios that allow it (FT-817 family, IC-705, FTX-1 and TH-D75). "Uplink CTCSS tone (Hz, empty = leave it)" is only sent to the IC-705 and FTX-1. It tells you what it cannot set so that you do it by hand. At the end it restores what it changed, if the radio lets it be read.
+   - On a linear transponder, "Move inside the passband (downlink kHz; the uplink is computed)" changes the downlink during tracking and computes the uplink.
+3. FTX-1 only: "Save transponder to memory" opens the editor with the downlink, uplink and satellite name (maximum 12 characters) in an empty channel of the radio.
+
+**Icom IC-705: radio setup and functions**
+
+Setup in the radio's Set mode (IC-705 CI-V guide, rev. 6, p. 2 "Preparing": address, communication speed and transceive function must be set before controlling it; the setting names "CI-V Transceive" and "CI-V USB Echo Back" are in the command table, p. 8):
+
+- Cable: USB to the microUSB connector on the side. With the Icom driver installed on a PC, "IC-705 Serial Port A (CI-V)" and "IC-705 Serial Port B" appear (p. 2); in the APK choose the port that answers CAT (normally A, "port 0"). Use a short cable: the guide warns that a long cable may prevent recognition (p. 2).
+- CI-V address: A4 by default (p. 2); if you change it on the radio, type the same one in "CI-V address (hex)".
+- Speed: 115200 baud by default in the APK; it must match the CI-V speed of the radio (the guide does not set the value, p. 2).
+- "CI-V USB Echo Back": the APK ignores the echo and works with ON and OFF. "CI-V Transceive": the frames the radio sends when you turn the dial are ignored.
+- On connecting, the APK reads the radio identifier (command 19 00, p. 5) and shows it next to the address.
+
+With the radio connected, the "Meter and transmit" card appears (only on radios that support it: IC-705 and FTX-1; the commands quoted are those of the IC-705):
+
+- S signal: bar from 0 to 255 (0 = S0, 120 = S9, 241 = S9+60 dB; p. 4, command 15 02). It is updated on connecting, when you press "Read" and every second during satellite tracking.
+- Transmit status: "Status: receiving" or "Status: transmitting" (p. 14, command 1C 00). It only reads; PTT is still limited to "PTT test 3 s" and SSTV.
+- Output power: slider from 0 to 255 shown in % (p. 4, command 14 0A, power of the selected band). It is confirmed by reading it back.
+- "DATA mode on" (IC-705 only): switches DATA on or off with the FIL1 filter (p. 22, command 1A 06).
+
+Satellite with the IC-705: the guide does not describe a satellite mode on the radio, so split is used (p. 3, command 0F): VFO A = downlink with Doppler and VFO B = uplink with Doppler, written to the unselected VFO (p. 27, command 25 01) without moving the display. The uplink is only calculated and sent if you fill in "Uplink (MHz, optional)"; the APK never starts transmitting by itself. Changes are sent only when they exceed the "Doppler step (Hz)".
 
 **"Digital modes" card**
 
@@ -241,16 +302,16 @@ Digital modes and memories are listed as pending validation on a real phone.
 
 **You need:** the observer position and, to update the catalog, an Internet connection. Afterwards it works offline while the TLEs are no older than 7 days.
 
-1. Open "Open SGP4 satellites and passes" ("Bricohams Satellites"). If the catalog is missing or 24 h old or more, it updates by itself (HTTPS with CelesTrak and SatNOGS; your location is not sent). To do it by hand use "Update TLE and frequencies" or "Import TLE file" in the "Settings" tab, where automatic updating can also be disabled.
-2. In "Settings" enter latitude, longitude, height (km, WGS84 ellipsoid) and minimum elevation (0-60), or press "Use last GPS position", then "Save and calculate passes".
-3. In "Satellites" choose with "Search by name or NORAD", "All", "With RX" or "None".
-4. In "Passes" you will see the next 24 h with the AOS and LOS countdown. Open a pass to see the polar radar (green AOS, red LOS, orange current position) and the list of downlinks ("Downlink for CAT RX", "Other frequency (MHz)").
+1. Open "Satellites" ("Bricohams Satelites"). If the catalog is missing or 24 h old or more, it updates by itself (HTTPS with CelesTrak and SatNOGS, or AMSAT if they fail; your location is not sent). To do it by hand use "Update TLE and frequencies" or "Import TLE file" in the "Settings" tab, where automatic updating can also be disabled.
+2. In "Settings" enter latitude, longitude, height (km, WGS84 ellipsoid) and minimum elevation (0-60), or press "Get phone position", then "Save and calculate passes". "Hours to calculate" accepts 1 to 240 (24 by default); each satellite is calculated at most up to 7 days after the date of its TLE. "Show pass times in UTC (otherwise in the phone’s time)" changes the times in the list.
+3. In "Catalog" choose with "Search by name or NORAD", "All", "With RX" or "None". "Filter by mode" leaves only the satellites with the modes you tick.
+4. In "Passes" you will see the passes of the chosen period with the AOS and LOS countdown; if there are many, use "Show more passes". Open a pass to see the polar radar (green AOS, red LOS, orange current position) and the list of downlinks ("Downlink for CAT RX", "Other frequency (MHz)").
 5. In "Map" satellites, footprint and a ±45 min track appear, refreshed every 5 s; tap a satellite to select it.
 6. To receive: "Connect CAT: Doppler, SSTV and recording" (Quansheng, see tutorial 3) or "Open in CAT multi-radio" (tutorial 6).
 7. To record a pass: on the connected CAT press "Record full pass (WAV until LOS)" and "Stop pass recording"; the WAV is 16 kHz mono and stops at LOS, after 2 h or when you leave the screen.
-8. To search for SSTV: in "Settings" open "Pass recordings" and press "SSTV" (it scans 60 s windows every 23 s for Robot36 images); there are also "Export" and "Delete" with confirmation.
+8. To search for SSTV: in "Settings" open "Pass recordings" and press "SSTV" (it looks for pictures in the 15 SSTV modes, including the long ones); there are also "Export" and "Delete" with confirmation.
 
-**Expected result:** passes with AOS, maximum and LOS. Doppler over CAT only corrects reception (Quansheng); there is no uplink correction on the Quansheng.
+**Expected result:** passes with AOS, maximum and LOS. On the Quansheng, Doppler corrects reception; the uplink only if you type one and the radio has CAT RX v2 with TX armed. The multi-radio CAT also corrects the uplink.
 
 **Common errors:**
 
@@ -274,15 +335,15 @@ Opening a pass (or tapping the next-pass countdown card) shows "Live tracking": 
 
 **Goal:** point a rotor at the selected pass.
 
-**You need:** the Bricohams rotor over Wi-Fi (192.168.4.1) or "secure Bluetooth" (6-digit PIN, BLE), the 24 to 128 ASCII character token set over USB on the rotor, and the physical emergency stop within reach. There is no test with a physical rotor.
+**You need:** the Bricohams rotor over Wi-Fi (192.168.4.1) or "Secure Bluetooth" (6-digit PIN, BLE), the 24 to 128 ASCII character token set over USB on the rotor, and the physical emergency stop within reach. There is no test with a physical rotor.
 
 1. In a pass detail press "AZ/EL rotor: prepare and track this pass".
 2. Choose Wi-Fi or Bluetooth, enter the token or the PIN and press "Connect".
 3. Press "Homing (find limit switches)".
-4. Press "Calibrate north and level with the phone": with the phone flat on the boom and its top towards the elements, use "Use compass heading" or type "True azimuth of the antenna (0-359.9°)", tick "I confirm the mast is level" and press "Calibrate".
+4. Press "Calibrate north and level with the phone": with the phone flat on the boom and its top towards the elements, use "Use compass heading" or type "Antenna true azimuth (0-359.9°)", tick "I confirm the mast is level" and press "Calibrate".
 5. Press "Send phone time and location" (firmware 0.3.0-prototype supports it; the API 1 firmware uses GNSS time).
 6. Press "Prepare pass: load TLE and point at AOS" and read the cable-cut warning.
-7. Press "Follow automatically from AOS"; "Cancel automatic tracking" stops it.
+7. Press "Track automatically from AOS"; "Cancel automatic tracking" stops it.
 
 **Expected result:** the rotor points at AOS and follows the pass with the screen kept on.
 
@@ -292,22 +353,26 @@ Opening a pass (or tapping the next-pass countdown card) shows "Live tracking": 
 - BLE link lost while moving: the rotor enters a fault; use "Clear fault (requires new homing)".
 - The rotor stops at the cable stop, above 89° or if the satellite is faster than the motor.
 - "STOP motors" halts the movement at any time. Details are in the rotor guide in the repository (docs/ROTOR.md, Spanish only).
-- To aim with the phone, the pass detail tells you how far to turn and tilt. Point its top edge, or hold it up like a camera. The dish pointing screen (QO-100 / geostationary) does the same for a fixed satellite. Keep the phone away from metal and calibrate the compass if asked.
+- To aim with the phone, the pass detail tells you how far to turn and tilt. Point its top edge, or hold it up like a camera. "Dish pointing (QO-100 / geostationary)" does the same for a fixed satellite. Keep the phone away from metal and calibrate the compass if asked.
 
 ### 9. Live audio reception
 
-**Goal:** capture audio with the microphone and decode it afterwards as Morse or SSTV.
+**Goal:** capture audio with the microphone and decode it as Morse or SSTV, and send an SSTV picture through the speaker.
 
 **You need:** microphone permission and the radio audio playing near the microphone.
 
-1. Open "Receive Morse / Robot36 with microphone" ("Audio reception").
-2. Choose Morse or SSTV. For Morse, tone and speed are detected automatically; fill in their boxes only to fix them.
-3. Press "Start audio capture". If Android asks for permission, grant it and press again: the permission does not start recording.
+1. Open "Live Morse and Robot36".
+2. Choose Morse or SSTV. For Morse, tone and speed are detected automatically; fill in their boxes only to fix them. For SSTV, "SSTV mode to receive" is automatic or the one you choose, and "SSTV: keep receiving one picture after another until I press stop" turns on continuous reception.
+3. Press "Start audio capture". If Android asks for permission, grant it and press again: the permission does not start recording. The level bar and the waterfall show whether audio is arriving.
 4. Press "Stop and decode" (or "Cancel and discard audio").
 
-**Expected result:** you see the text or the picture as it arrives. For SSTV the capture waits up to 30 minutes and ends by itself when the picture does; for Morse it lasts up to 60 s. The audio stays in memory only. Leaving the screen cancels the capture.
+**Expected result:** you see the text or the picture as it arrives. For SSTV the capture waits up to 30 minutes and ends by itself when the picture does; with continuous reception it goes on until you stop it and the pictures are added to a list. For Morse it lasts up to 60 s. The audio stays in memory only. Leaving the screen cancels the capture.
 
-**Send SSTV with the speaker:** choose the mode and the picture, hold the phone speaker next to the radio microphone, press its PTT and then "Play". The profile callsign is required and is printed on the picture. With an RT-950 Pro running Ferrite connected over Bluetooth, "Ferrite PTT" makes it transmit on its active slot and releases it at the end.
+**Save and share:** on Android 10 or later, finished pictures are saved by themselves to `Pictures/RadiCodex` if you leave "Save finished pictures to the gallery automatically (Pictures/RadiCodex)" ticked. The gallery may upload them to a cloud: untick the box if you do not want that. "Share picture" sends the picture and "Save PNG image" saves it wherever you choose.
+
+**Send SSTV with the speaker:** choose "SSTV mode to send" and press "Choose picture to send". You can use "Rotate the picture to send by 90°" and add a short text. Press "Send picture through the speaker", hold the phone speaker next to the radio microphone, press its PTT and then "Play". The profile callsign is required and is printed on the picture. If you have an RT-950 Pro running Ferrite connected over Bluetooth, "Ferrite PTT" makes it transmit on its active slot and releases it at the end. "Save the signal as WAV" creates a 16 kHz mono file without transmitting anything.
+
+**Battery of the RT-950 with Ferrite:** in "Ferrite Link (RT-950)" press "Scan for radio", connect and type the PIN. The status shows the radio battery in percent and volts, for example "Radio battery: 80% (7.90 V)". It is updated every minute and warns with "Charge it: battery low." when needed.
 
 **Common errors:**
 
@@ -321,31 +386,32 @@ Opening a pass (or tapping the next-pass countdown card) shows "Live tracking": 
 1. In the "Morse" tab type dots and dashes (space between letters, `/` between words, `?` for an unknown code) and press "Interpret Morse text".
 2. For a file (experimental): press "Import and decode Morse WAV". Leave the tone (300-1200 Hz) and speed (5-45 words/minute) empty to detect them, or type whole numbers to fix them.
 
-**Expected result:** the decoded text. The WAV must be mono 16-bit PCM, 8 to 48 kHz, 0.1 to 60 s and up to 8 MiB. Weak signals or irregular keying can cause errors: verify the result.
+**Expected result:** the decoded text. The WAV can be 8, 16, 24 or 32-bit PCM or float, mono or stereo, 8 to 96 kHz, 0.1 to 60 s and up to 8 MiB. In stereo the channel with the strongest signal is used. Weak signals or irregular keying can cause errors: verify the result.
 
 **Common errors:**
 
 - Tone or speed out of range or not whole numbers.
-- Stereo WAV or another format.
+- FLAC, MP3 or another format: Morse accepts WAV only.
 
 ### 11. SSTV Robot36 (WAV, microphone and transmission)
 
 **Goal:** decode SSTV images and, optionally, transmit one with CAT PTT (experimental).
 
-**Decode a WAV**
+**Decode an audio file**
 
-1. Press "Open SSTV Robot36 from WAV" ("SSTV from audio") and "Decode SSTV WAV".
-2. Choose a mono 16-bit PCM WAV, 8000-48000 Hz, up to 310 s and 32 MiB (modes Robot36/72, Martin M1/M2, Scottie S1/S2/DX, Wraase SC2-180, PD50/90/120/160/180/240/290).
-3. Press "Save PNG image" before leaving or rotating the screen: the image only lives in memory.
+1. Open "SSTV from WAV" and press "Decode SSTV audio (WAV, FLAC, MP3)".
+2. Choose a WAV (8, 16, 24 or 32-bit PCM or float, mono or stereo, 8000-96000 Hz), a FLAC or an MP3, up to 310 s and 32 MiB (modes Robot36/72, Martin M1/M2, Scottie S1/S2/DX, Wraase SC2-180, PD50/90/120/160/180/240/290). FLAC and MP3 depend on the phone's codecs. The mode is recognized by itself or fixed by hand.
+3. On Android 10 or later the finished picture is saved by itself to `Pictures/RadiCodex`, unless you untick the box; the gallery may upload it to a cloud. "Share picture" sends it.
+4. On Android 8 or 9, or with the box unticked, press "Save PNG image" before leaving or rotating the screen: otherwise it is lost.
 
-**Receive with the microphone:** use tutorial 9 with SSTV, or on the CAT RX screen "Record SSTV (CAT keeps tuning)" and "Stop recording and decode".
+**Receive with the microphone:** use tutorial 9 with SSTV, or on the CAT RX screen "Record SSTV (CAT keeps tuning)" and "Stop recording and decode". In CAT use "Save the received picture (PNG)": that screen does not save it by itself.
 
 **Transmit with CAT TX and PTT (experimental, no RF validation)**
 
 1. You need a license, a frequency authorized for SSTV and an audio cable from the phone to the radio microphone input.
 2. On the radio, in SAT RX, arm PTT with key 9 (`CAT TX ARMED`).
 3. On the CAT screen type "Callsign (required)": it is printed on the image.
-4. Choose the mode in "SSTV mode (only those that fit the 110 s transmission limit)" (TX: Robot36/72, Martin M2, Scottie S2, PD50/90).
+4. Choose the mode in "SSTV mode (only those that fit the 110 s transmit limit)" (TX: Robot36/72, Martin M2, Scottie S2, PD50/90).
 5. Press "Send SSTV via CAT PTT" and confirm "Transmit" in the "Transmit SSTV" dialog.
 6. To stop, "Cancel / Stop TX (releases PTT)" or any key on the radio.
 
@@ -361,9 +427,9 @@ Opening a pass (or tapping the next-pass countdown card) shows "Live tracking": 
 
 **Goal:** receive and generate `FT8`, `FT4` and `FT2` with the RadiCodex decoder, with no other apps.
 
-1. Press "Digital modes FT8 / FT4 / FT2" on the main screen, or "Built-in decoder and TX" in the CAT digital modes card.
+1. Open "FT8 and digital modes" on the main screen, or "Built-in decoder and TX" in the CAT digital modes card.
 2. Choose the mode: `FT8` (15 s slot), `FT4` (7.5 s) or `FT2` (3.75 s, candidate). You will see the UTC clock and the slot.
-3. To receive press "Listen" (microphone or Android USB audio input) or "Decode WAV". `FT4` and `FT2` receive is not available yet.
+3. To receive press "Listen" (microphone or Android USB audio input) or "Decode WAV". Reception works in all three modes; for `FT2` it is that of the legacy candidate.
 4. To transmit enter your callsign and a message containing it, then press "Save WAV" or "Transmit in the next slot". The app does not key PTT: use the operator's PTT or VOX. "Stop TX" stops at once.
 
 **Expected result:** the list shows UTC, SNR, DT, Hz and message; the transmission plays once, 0.5 s after the slot starts.

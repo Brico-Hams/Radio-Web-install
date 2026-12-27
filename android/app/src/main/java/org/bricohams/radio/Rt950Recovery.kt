@@ -13,15 +13,16 @@ class Rt950Recovery(private val preferences: SharedPreferences, address: String)
     val zones: Set<Int> get() = preferences.getStringSet(zonesKey, null).orEmpty().mapNotNull { it.toIntOrNull() }.toSet()
 
     /**
-     * Runs [write] with [atRisk] marked. An exception leaves them marked; otherwise only what [damaged] reports stays. The
+     * Runs [write], which calls its argument right before the first flash write: [atRisk] is marked then, so a refusal before
+     * it marks nothing. A later exception leaves them marked; otherwise only what [damaged] reports stays. The
      * backup of an earlier, still unrepaired failure is never replaced by a newer one, which already holds the damage.
      */
-    fun <T> guard(atRisk: Set<Int>, backup: String, damaged: (T) -> Set<Int> = { emptySet() }, write: () -> T): T {
+    fun <T> guard(atRisk: Set<Int>, backup: String, damaged: (T) -> Set<Int> = { emptySet() }, write: (begin: () -> Unit) -> T): T {
         val pending = zones
         val source = manifest ?: backup
-        save(source, pending + atRisk)
-        val result = write()
-        save(source, pending + damaged(result))
+        var begun = false
+        val result = write { if (!begun) { save(source, pending + atRisk); begun = true } }
+        if (begun) save(source, pending + damaged(result))
         return result
     }
 

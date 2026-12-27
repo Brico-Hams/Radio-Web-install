@@ -37,7 +37,7 @@
 <li>La APK no se distribuye por Google Play. Las APK de depuración usan la clave debug; la APK de publicación <code>RadiCodex-1.1.0.apk</code> solo está firmada con la clave de publicación si la release la incluye (comprueba su SHA-256).</li>
 <li>Abre RadiCodex. Verás el aviso &quot;Datos locales. Exporta tus datos antes de desinstalar.&quot;</li>
 </ol>
-<p><strong>Resultado esperado:</strong> pantalla principal con las secciones &quot;Tu estación de radio&quot;, &quot;Radio y recepción&quot;, &quot;Tus datos y copias&quot; y &quot;Alcance y privacidad&quot;.</p>
+<p><strong>Resultado esperado:</strong> pantalla principal con secciones como &quot;Estación&quot;, &quot;Radio y CAT&quot;, &quot;Satélites&quot;, &quot;Modos digitales&quot;, &quot;Canales y plantillas&quot;, &quot;Libro de guardia&quot; y &quot;Herramientas&quot;.</p>
 <p><strong>Errores comunes:</strong></p>
 <ul>
 <li>Android bloquea la instalación: falta autorizar la instalación desde la aplicación que abre el APK.</li>
@@ -46,10 +46,11 @@
 <h3 id="permisos-y-para-que-se-piden">Permisos y para qué se piden</h3>
 <p>RadiCodex no recopila ni envía datos. Estos son los permisos del manifiesto y su motivo:</p>
 <div class="table-scroll"><table><thead><tr><th scope="col">Permiso</th><th scope="col">Para qué se usa</th></tr></thead><tbody>
-<tr><td>Ubicación (precisa y aproximada)</td><td>Una posición GPS puntual en ARDF y &quot;Usar ultima posicion GPS&quot; en Satélites. No hay seguimiento en segundo plano</td></tr>
-<tr><td>Micrófono</td><td>Solo al pulsar &quot;Iniciar captura de audio&quot; o recibir SSTV en CAT multiradio. Concederlo no inicia la grabación</td></tr>
-<tr><td>Internet y estado de red</td><td>Descarga HTTPS de TLE (CelesTrak) y frecuencias (SatNOGS) y conexión Wi-Fi con el rotor (192.168.4.1)</td></tr>
-<tr><td>Bluetooth (buscar y conectar)</td><td>Rotor AZ/EL por BLE</td></tr>
+<tr><td>Ubicación (precisa y aproximada)</td><td>Una posición puntual para las observaciones ARDF, la triangulación, el perfil y &quot;Obtener posición del teléfono&quot; en Satélites. GPS continuo solo mientras grabas un recorrido con &quot;Grabar recorrido&quot; y la pestaña ARDF está a la vista. No hay seguimiento en segundo plano</td></tr>
+<tr><td>Micrófono</td><td>Solo al pulsar una captura: &quot;Iniciar captura de audio&quot;, la grabación en CAT, los modos digitales o la voz de la estación remota. Concederlo no inicia la grabación</td></tr>
+<tr><td>Internet y estado de red</td><td>Descarga HTTPS de TLE (CelesTrak y, si falla, SatNOGS o AMSAT) y frecuencias (SatNOGS), conexión Wi-Fi con el rotor (192.168.4.1) y las funciones de red que elijas: actualizaciones, estación remota, chat APRS, Fox Hunt y puente TCP</td></tr>
+<tr><td>Bluetooth (buscar y conectar)</td><td>Rotor AZ/EL, RT-950 Pro y Ferrite Link, entre otros equipos por Bluetooth</td></tr>
+<tr><td>Vibración</td><td>Aviso del temporizador de zorros antes de cada cambio</td></tr>
 <tr><td>USB host</td><td>Radios por cable OTG. Android pide permiso por cada dispositivo y nunca conecta solo al enchufar</td></tr>
 </tbody></table></div>
 <p>El micrófono, el GPS, el USB host, el BLE y la brújula no son obligatorios para instalar la app: sin ellos solo se desactivan las funciones correspondientes.</p>
@@ -65,13 +66,13 @@
 <p><strong>Necesitas:</strong> solo el móvil. Funciona sin conexión.</p>
 <p><strong>Añadir un contacto</strong></p>
 <ol>
-<li>Abre la pestaña &quot;Guardia&quot;. Si quieres un libro POTA o SOTA, crea uno en &quot;Libros de guardia&quot;: rellena &quot;Nombre del libro&quot;, &quot;Referencia de parque o cumbre (vacio en General)&quot; (ejemplos EA-0123 y EA4/MD-001), &quot;Mi indicativo de estacion&quot; y pulsa &quot;Crear libro&quot;.</li>
+<li>Abre la pestaña &quot;Cuaderno&quot;. Si quieres un libro POTA o SOTA, crea uno en &quot;Libros de guardia&quot;: rellena &quot;Nombre del libro&quot;, &quot;Referencia de parque o cumbre (vacío en General)&quot; (ejemplos EA-0123 y EA4/MD-001), &quot;Mi indicativo de estación&quot; y pulsa &quot;Crear libro&quot;.</li>
 <li>Escribe &quot;Indicativo&quot; (3 a 20 caracteres: letras, números y /).</li>
-<li>Deja &quot;UTC ISO (vacio = hora actual al guardar)&quot; vacío o escribe la fecha.</li>
+<li>Deja &quot;UTC ISO (vacío = hora actual al guardar)&quot; vacío o escribe la fecha.</li>
 <li>Rellena &quot;Frecuencia MHz&quot;, el modo, &quot;Informe enviado&quot;, &quot;Informe recibido&quot; y &quot;Notas&quot;.</li>
 <li>Pulsa &quot;Guardar nuevo contacto&quot;.</li>
 </ol>
-<p><strong>Resultado esperado:</strong> el contacto queda guardado en el móvil; se limpian indicativo y notas y se conservan frecuencia y modo. Si ya existe el mismo indicativo, banda y modo, aparece un aviso con &quot;No guardar&quot; o &quot;Guardar igualmente&quot;. Para editar, pulsa el contacto, usa &quot;Guardar cambios del contacto&quot;, &quot;Cancelar edicion&quot; o &quot;Eliminar este contacto&quot; (pide confirmación).</p>
+<p><strong>Resultado esperado:</strong> el contacto queda guardado en el móvil; se limpian indicativo y notas y se conservan frecuencia y modo. Si ya existe el mismo indicativo, banda y modo, aparece un aviso con &quot;No guardar&quot; o &quot;Guardar igualmente&quot;. Para editar, pulsa el contacto, usa &quot;Guardar cambios del contacto&quot;, &quot;Cancelar edición&quot; o &quot;Eliminar este contacto&quot; (pide confirmación).</p>
 <p><strong>Buscar</strong></p>
 <ol>
 <li>Escribe en &quot;Buscar en este libro: indicativo, notas, modo o frecuencia&quot;.</li>
@@ -102,27 +103,61 @@
 <li>ADIF con UTF-8 o caracteres de control: no se admite; conserva el original.</li>
 </ul>
 <h3 id="2-ardf-y-gps">2. ARDF y GPS</h3>
-<p><strong>Objetivo:</strong> anotar observaciones de balizas con la posición del móvil.</p>
+<p><strong>Objetivo:</strong> anotar observaciones de balizas con la posición del móvil, seguir los turnos de los zorros, medir el nivel y cruzar rumbos.</p>
 <p><strong>Necesitas:</strong> permiso de ubicación y cielo abierto para el GPS (opcional: puedes guardar sin coordenadas).</p>
 <ol>
-<li>En la pestaña &quot;ARDF&quot;, escribe &quot;Nombre de nueva sesion&quot; y pulsa &quot;Crear sesion ARDF&quot; (o &quot;Seleccionar sesion&quot;).</li>
-<li>Indica &quot;Baliza (1-10)&quot; y &quot;Notas de observacion&quot;.</li>
-<li>Pulsa &quot;Obtener posicion GPS una vez (180 s)&quot; y acepta el diálogo &quot;Posicion para ARDF&quot;. Espera la posición.</li>
-<li>Pulsa &quot;Guardar observacion manual&quot;.</li>
-<li>Pulsa &quot;Estadisticas y observaciones de la sesion&quot; para revisar y &quot;Exportar sesiones y contactos JSON&quot; para guardar.</li>
+<li>En la pestaña &quot;ARDF&quot;, escribe &quot;Nombre de nueva sesión&quot; y pulsa &quot;Crear sesión ARDF&quot; (o &quot;Seleccionar sesión&quot;).</li>
+<li>Indica &quot;Baliza (1-10)&quot; y &quot;Notas de observación&quot;.</li>
+<li>Pulsa &quot;Obtener posición GPS una vez (180 s)&quot; y acepta el diálogo &quot;Posición para ARDF&quot;. Espera la posición.</li>
+<li>Pulsa &quot;Guardar observación manual&quot;.</li>
+<li>Pulsa &quot;Estadísticas y observaciones de la sesión&quot; para revisar y &quot;Exportar sesiones y contactos JSON&quot; para guardar.</li>
 </ol>
 <p><strong>Resultado esperado:</strong> la observación se guarda con la posición del móvil (no la de la baliza) si hay posición reciente; si no, se guarda sin coordenadas. Cada posición sirve para una sola observación y las simuladas se descartan. Las estadísticas suman segmentos GPS con precisión de 50 m o mejor, edad de 30 s o menos y separación de 120 s o menos; no son un recorrido completo.</p>
+<p><strong>Temporizador de zorros</strong></p>
+<ol>
+<li>En &quot;Temporizador de zorros&quot; escribe &quot;Número de zorros (1-10)&quot; y &quot;Segundos por zorro (5-999)&quot;.</li>
+<li>Pulsa &quot;Sincronizar: empieza el zorro 1&quot; justo cuando empieza a transmitir el zorro 1. Verás el zorro en el aire y el tiempo que le queda.</li>
+<li>El móvil vibra 10 s antes de cada cambio (menos si el turno es corto), sin sonido. La casilla de baliza se rellena sola con el zorro en el aire si no la escribes a mano.</li>
+<li>Pulsa &quot;Parar temporizador&quot; al terminar.</li>
+</ol>
+<p><strong>Nivel de señal en directo</strong></p>
+<ol>
+<li>Conecta por USB un Yaesu FTX-1, o un Icom IC-705 elegido antes en la pantalla CAT. Con otras radios, escribe el nivel a mano.</li>
+<li>Pulsa &quot;Leer nivel de la radio&quot;. Verás el nivel, si sube o baja, y el máximo y el mínimo del último minuto. No es un medidor calibrado.</li>
+<li>&quot;Usar el nivel de la radio&quot; lo copia a la observación de triangulación. &quot;Parar lectura&quot; termina.</li>
+</ol>
+<p><strong>Triangulación</strong></p>
+<ol>
+<li>Escribe &quot;Nombre de la búsqueda&quot; y pulsa &quot;Crear búsqueda&quot;.</li>
+<li>Indica tu posición con &quot;Usar GPS del teléfono&quot;, a mano o con el locator.</li>
+<li>Escribe el rumbo hacia la señal, o usa &quot;Brújula: apuntar y capturar rumbo&quot;, y pulsa &quot;Guardar observación&quot;.</li>
+<li>Repite desde otro lugar: hacen falta al menos 2 rumbos que no sean casi paralelos. El dibujo muestra los observadores, los rumbos y la posición estimada, sin cartografía.</li>
+<li>&quot;Abrir la estimación en un mapa&quot; usa la aplicación de mapas del móvil.</li>
+<li>Exporta con &quot;Exportar búsqueda CSV&quot;, &quot;Exportar búsqueda JSON&quot;, &quot;Exportar GPX (observadores y estimación)&quot; o &quot;Exportar KML (rumbos y estimación)&quot;. Los archivos llevan posiciones: revisa con quién los compartes.</li>
+</ol>
+<p><strong>Recorrido a pie</strong></p>
+<ol>
+<li>Con una búsqueda abierta pulsa &quot;Grabar recorrido&quot; y concede la ubicación precisa.</li>
+<li>Deja la pestaña ARDF a la vista: la grabación se pausa si ocultas la pantalla y termina si cambias de pestaña. Nunca graba en segundo plano.</li>
+<li>Pulsa &quot;Parar grabación&quot;. El recorrido queda en el móvil y sale en &quot;Exportar GPX (observadores, estimación y recorrido)&quot;. &quot;Borrar recorrido&quot; lo elimina.</li>
+</ol>
+<p><strong>Estadísticas del Quansheng</strong></p>
+<ol>
+<li>Conecta por USB un Quansheng con el firmware BricoHams ARDF y pulsa &quot;Leer estadísticas de la radio&quot; en &quot;Estadísticas ARDF del Quansheng&quot;.</li>
+<li>Pulsa &quot;Guardar CSV&quot;. La radio pierde esos datos al apagarse; la app no escribe nada en ella.</li>
+</ol>
 <p><strong>Errores comunes:</strong></p>
 <ul>
-<li>&quot;Sin posicion reciente tras 180 s&quot;: busca cielo abierto o activa el GPS.</li>
+<li>&quot;Sin posición reciente tras 180 s&quot;: busca cielo abierto o activa el GPS.</li>
 <li>GPS desactivado o sin permiso: la observación se guarda sin coordenadas.</li>
+<li>&quot;Hacen falta al menos 2 rumbos.&quot;: añade una observación desde otro lugar.</li>
 </ul>
 <h3 id="3-usb-cat-rx-f4hwn-experimental">3. USB CAT RX (F4HWN, experimental)</h3>
 <p><strong>Objetivo:</strong> sintonizar la recepción de una Quansheng con la imagen Bricohams SAT RX v1 (base F4HWN v6+).</p>
 <p><strong>Necesitas:</strong> cable USB OTG de datos (CDC ACM o adaptador de un puerto CH34x, CP210x, FTDI o Prolific). El CAT es solo por USB, no por Bluetooth.</p>
 <ol>
-<li>En la radio activa SAT RX y pulsa la tecla 8 (<code>CAT READY RX</code>).</li>
-<li>En la app abre &quot;Abrir CAT RX USB experimental&quot; (pantalla &quot;Radio USB / CAT&quot;) y pulsa &quot;Elegir dispositivo USB&quot;.</li>
+<li>En la radio activa SAT RX y pulsa F+8 (en el firmware antiguo, la tecla 8, <code>CAT READY RX</code>).</li>
+<li>En la app abre &quot;CAT Quansheng UV-K5&quot; (pantalla &quot;Radio USB / CAT&quot;) y pulsa &quot;Elegir dispositivo USB&quot;.</li>
 <li>Acepta el permiso USB de Android.</li>
 <li>Pulsa &quot;Consultar CAT RX&quot; para confirmar el estado.</li>
 <li>Escribe &quot;Frecuencia RX MHz (hasta 5 decimales)&quot; (pasos de 10 Hz, VHF 136-174 o UHF 400-470) y pulsa &quot;Sintonizar RX (se renueva hasta STOP)&quot;.</li>
@@ -137,14 +172,22 @@
 <li>Se desconecta el USB: elige el dispositivo de nuevo antes de usar CAT.</li>
 </ul>
 <h3 id="4-editor-de-canales-quansheng-beta">4. Editor de canales Quansheng (Beta)</h3>
-<p><strong>Objetivo:</strong> cambiar nombre, frecuencias, subtonos y potencia de canales FM existentes en F4HWN v6.</p>
+<p><strong>Objetivo:</strong> editar, añadir, copiar y borrar canales FM en F4HWN v6, v7 y v8. Otras versiones se rechazan al conectar.</p>
 <p><strong>Necesitas:</strong> cable USB OTG, firmware Labs v6.1 o superior (F4HWN v6.0 es solo lectura) y 10 a 20 minutos para la copia.</p>
 <ol>
-<li>Abre &quot;Editar canales Quansheng por USB (Beta)&quot; (&quot;Canales Quansheng&quot;) y pulsa &quot;1. Elegir dispositivo USB y conectar&quot;.</li>
-<li>Pulsa &quot;2. Respaldo completo (Flash 2 MiB, 10-20 min)&quot;. La copia se guarda y verifica en el almacenamiento privado de la app con SHA256SUMS; cópiala fuera del móvil.</li>
+<li>Abre &quot;Canales Quansheng&quot; y pulsa &quot;1. Elegir dispositivo USB y conectar&quot;.</li>
+<li>Pulsa &quot;2. Respaldo completo (Flash 2 MiB, 10-20 min)&quot;. La copia se guarda y verifica en el almacenamiento privado de la app con SHA256SUMS. &quot;Guardar un respaldo fuera de la app&quot; crea un ZIP y &quot;Traer un respaldo guardado&quot; lo recupera. Contiene la calibración de esa radio: guárdalo en privado y no lo uses en otra.</li>
 <li>Pulsa &quot;3. Leer canales de la radio&quot;.</li>
 <li>Pulsa &quot;4. Elegir canal&quot; y edita Nombre (1-10 ASCII), RX (MHz), TX (MHz), Tono RX y Tono TX (OFF, CTCSS en Hz como 88.5, o DCS como D023N / D023I), Potencia (USER, LOW1-LOW5, MID, HIGH), Banda estrecha (12,5 kHz) y &quot;Bloquear TX en este canal&quot;.</li>
-<li>Pulsa &quot;5. Aplicar cambios a la copia local&quot;.</li>
+<li>Pulsa &quot;5. Aplicar cambios a la copia local&quot;. También puedes, siempre en la copia local:</li>
+</ol>
+<ul>
+<li>&quot;Añadir como canal nuevo&quot; o &quot;Copiar el canal elegido&quot; en una memoria libre (1-1024), o &quot;Borrar el canal elegido&quot;.</li>
+<li>&quot;Añadir plantilla de un país&quot;: los canales van a memorias libres con la TX bloqueada.</li>
+<li>&quot;Importar canales de un CSV&quot; (formato CHIRP) a memorias libres y &quot;Exportar canales a CSV&quot; (sin la potencia).</li>
+<li>&quot;Recuperar canales de un respaldo&quot; para elegir canales sueltos de una copia anterior.</li>
+</ul>
+<ol>
 <li>Pulsa &quot;6. Escribir en la radio y releer&quot; y confirma el diálogo &quot;Escribir canales en la radio&quot;.</li>
 <li>Reinicia la radio cuando termine.</li>
 </ol>
@@ -152,7 +195,8 @@
 <p><strong>Errores comunes:</strong></p>
 <ul>
 <li>&quot;Escritura bloqueada&quot;: falta la copia completa verificada de esta sesión.</li>
-<li>Cualquier error, desconexión o salir de la pantalla invalida la sesión: reconecta y repite la copia.</li>
+<li>Un error de la radio, la desconexión o salir de la pantalla invalida la sesión: reconecta y repite la copia. El selector de archivos y un archivo no válido no la cierran.</li>
+<li>No hay memorias libres suficientes: elige otra memoria inicial o borra canales.</li>
 <li>RX y TX deben estar en la misma banda (136-174 o 400-470 MHz).</li>
 <li>Revisa que frecuencias, tonos y potencia sean legales para ti.</li>
 </ul>
@@ -160,7 +204,7 @@
 <p><strong>Objetivo:</strong> ver la pantalla de una radio OpenGD77 y poner su reloj en UTC.</p>
 <p><strong>Necesitas:</strong> radio OpenGD77 y cable OTG de datos.</p>
 <ol>
-<li>Abre &quot;OpenGD77 por USB: pantalla y reloj&quot; y pulsa &quot;Elegir dispositivo USB&quot;; acepta el permiso.</li>
+<li>Abre &quot;OpenGD77&quot; y pulsa &quot;Elegir dispositivo USB&quot;; acepta el permiso.</li>
 <li>La app muestra el modelo, el firmware y &quot;Funciones por USB&quot; con &quot;Soportado&quot; o &quot;No soportado&quot;.</li>
 <li>Pulsa &quot;Capturar pantalla&quot; para ver la pantalla de la radio.</li>
 <li>Pulsa &quot;Sincronizar reloj UTC&quot; y vuelve a abrir el menú Satélite de la radio para recalcular los pases.</li>
@@ -174,10 +218,10 @@
 </ul>
 <h3 id="6-cat-multiradio">6. CAT multiradio</h3>
 <p><strong>Objetivo:</strong> controlar frecuencia, modo, memorias, satélites y modos digitales de una radio por USB.</p>
-<p><strong>Necesitas:</strong> cable USB OTG o interfaz de la radio. Modelos de la lista &quot;Modelo de radio&quot;: Yaesu FT-817/FT-817ND, FT-818ND, FT-857/FT-857D, FT-897/FT-897D (4800 baudios), Icom IC-705 (115200, dirección CI-V A4 por defecto), Yaesu FTX-1 (38400, firmware MAIN 1.08 o superior, puerto Enhanced COM CAT-1) y (tr)uSDX (115200 con firmware 2.00t o superior; 38400 como alternativa). Las pruebas físicas están pendientes: no son equipos certificados.</p>
+<p><strong>Necesitas:</strong> cable USB OTG o interfaz de la radio. Modelos de la lista &quot;Modelo de radio&quot;: Yaesu FT-817/FT-817ND, FT-818ND, FT-857/FT-857D, FT-897/FT-897D (4800 baudios), Icom IC-705 (115200, dirección CI-V A4 por defecto), Yaesu FTX-1 (38400, firmware MAIN 1.08 o superior, puerto Enhanced COM CAT-1), (tr)uSDX (115200 con firmware 2.00t o superior; 38400 como alternativa), QRP Labs QMX / QMX+ (38400), QRP Labs QDX / QDX-M y Kenwood TH-D75 (puerto USB virtual). Las pruebas físicas están pendientes: no son equipos certificados.</p>
 <p><strong>Conectar y sintonizar</strong></p>
 <ol>
-<li>Abre &quot;CAT multiradio (FT-817, FT-857, IC-705, FTX-1, (tr)uSDX)&quot; (&quot;Bricohams CAT multiradio&quot;).</li>
+<li>Abre &quot;CAT multiradio&quot; (&quot;Bricohams CAT multiradio&quot;).</li>
 <li>En &quot;Radio&quot; elige &quot;Modelo de radio&quot;, revisa &quot;Velocidad (baudios)&quot; (en IC-705 también &quot;Dirección CI-V (hex)&quot;), pulsa &quot;Elegir dispositivo USB&quot; y &quot;Conectar&quot;.</li>
 <li>En &quot;Frecuencia y modo&quot; escribe &quot;Frecuencia (MHz)&quot; y pulsa &quot;Fijar VFO A&quot; o &quot;Fijar VFO B&quot;.</li>
 <li>Elige &quot;Modo&quot; (LSB, USB, CW, CW_R, AM, FM, FM_N, WFM, RTTY, RTTY_R, DATA_L, DATA_U, DATA_FM, DV) y pulsa &quot;Fijar modo&quot;; &quot;Leer&quot; actualiza la lectura.</li>
@@ -185,17 +229,23 @@
 </ol>
 <p><strong>Memorias</strong></p>
 <ol>
-<li>En &quot;Memorias&quot; indica &quot;Desde canal&quot; y &quot;Hasta canal&quot; (máximo 100 por lectura; límites IC-705 0..99, FTX-1 1..999, resto 1..99) y pulsa &quot;Leer memorias&quot;.</li>
-<li>Solo IC-705 y FTX-1 permiten leer memorias. Las FT-817/857/897 y la (tr)uSDX no.</li>
-<li>Al pulsar una fila puedes elegir &quot;Sintonizar&quot; (aplica al VFO A) y, solo en FTX-1, &quot;Editar&quot;.</li>
-<li>Escritura de memorias (solo FTX-1): &quot;Nuevo canal&quot; o &quot;Editar&quot; abre &quot;Canal de memoria&quot; con Canal, Frecuencia RX (MHz), Modo, &quot;Nombre (máx. 12 caracteres)&quot; y &quot;Frecuencia TX para split (MHz, vacío = símplex)&quot;. Pulsa &quot;Guardar&quot;; si el canal tiene datos, pide confirmar el reemplazo.</li>
+<li>En &quot;Memorias&quot; indica &quot;Desde canal&quot; y &quot;Hasta canal&quot; (máximo 100 por lectura; límites IC-705 0..99, FTX-1 1..999, TH-D75 0..999) y pulsa &quot;Leer memorias&quot;.</li>
+<li>IC-705, FTX-1 y TH-D75 permiten leer memorias. Las demás no.</li>
+<li>Al pulsar una fila puedes elegir &quot;Sintonizar&quot; (aplica al VFO A) y, en FTX-1 y TH-D75, &quot;Editar&quot;. En la TH-D75 solo se cambian la frecuencia RX y el nombre de canales que ya existen.</li>
+<li>Escritura de memorias (solo FTX-1): &quot;Nuevo canal&quot; o &quot;Editar&quot; abre &quot;Canal de memoria&quot; con Canal, Frecuencia RX (MHz), Modo, &quot;Nombre (máx. 12 caracteres)&quot; y &quot;Frecuencia TX para split (MHz, vacío = símplex)&quot;. Pulsa &quot;Guardar&quot;; si el canal tiene datos, pide confirmar el reemplazo. Con &quot;Nuevo canal&quot; la app busca en la radio un canal vacío (puedes pararla con &quot;Detener&quot;) y lo comprueba antes de escribir.</li>
 </ol>
 <p><strong>Resultado esperado:</strong> &quot;Canal N guardado y verificado.&quot; con relectura.</p>
 <p><strong>Satélite y guardar en memoria</strong></p>
 <ol>
 <li>Desde un pase de Satélites pulsa &quot;Abrir en CAT multiradio&quot;, o escribe &quot;Bajada (MHz)&quot;, &quot;Subida (MHz, opcional)&quot; y &quot;Paso Doppler (Hz)&quot; (1 a 5000, por defecto 100).</li>
 <li>Pulsa &quot;Iniciar seguimiento&quot;; &quot;Detener seguimiento&quot; lo termina. Con subida se usa split; la familia FT-817 reprograma la subida en el VFO B como mucho cada 5 s.</li>
-<li>Solo FTX-1: &quot;Guardar transpondedor en memoria&quot; abre el editor con bajada, subida y el nombre del satélite (máximo 12 caracteres) en el primer canal libre.</li>
+</ol>
+<ul>
+<li>Al empezar pone el modo de bajada y de subida en las radios que lo permiten (familia FT-817, IC-705, FTX-1 y TH-D75). &quot;Tono CTCSS de subida (Hz, vacío = no cambiarlo)&quot; solo se envía a IC-705 y FTX-1. Lo que no pueda poner te lo indica para que lo hagas a mano. Al terminar restaura lo que cambió, si la radio deja leerlo.</li>
+<li>En un transpondedor lineal, &quot;Moverse por el pasabanda (kHz de bajada; la subida se calcula)&quot; cambia la bajada durante el seguimiento y calcula la subida.</li>
+</ul>
+<ol>
+<li>Solo FTX-1: &quot;Guardar transpondedor en memoria&quot; abre el editor con bajada, subida y el nombre del satélite (máximo 12 caracteres) en un canal vacío de la radio.</li>
 </ol>
 <p><strong>Icom IC-705: ajuste de la radio y funciones</strong></p>
 <p>Ajuste en el modo Set de la radio (guía CI-V del IC-705, rev. 6, p. 2 &quot;Preparing&quot;: hay que fijar dirección, velocidad de comunicación y función transceive antes de controlarla; los nombres de los ajustes &quot;CI-V Transceive&quot; y &quot;CI-V USB Echo Back&quot; figuran en la tabla de comandos, p. 8):</p>
@@ -206,12 +256,12 @@
 <li>&quot;CI-V USB Echo Back&quot;: la APK ignora el eco, funciona en ON y en OFF. &quot;CI-V Transceive&quot;: las tramas que la radio envía al girar el dial se ignoran.</li>
 <li>Al conectar, la APK lee el identificador de la radio (orden 19 00, p. 5) y lo muestra junto a la dirección.</li>
 </ul>
-<p>Con la radio conectada aparece la tarjeta &quot;Medidor y transmisión&quot; (solo en radios que lo admiten; hoy el IC-705):</p>
+<p>Con la radio conectada aparece la tarjeta &quot;Medidor y transmisión&quot; (solo en radios que lo admiten: IC-705 y FTX-1; las órdenes citadas son las del IC-705):</p>
 <ul>
 <li>Señal S: barra 0 a 255 (0 = S0, 120 = S9, 241 = S9+60 dB; p. 4, orden 15 02). Se actualiza al conectar, al pulsar &quot;Leer&quot; y cada segundo durante un seguimiento de satélite.</li>
 <li>Estado de transmisión: &quot;Estado: recepción&quot; o &quot;Estado: transmitiendo&quot; (p. 14, orden 1C 00). Solo lee; el PTT sigue limitado a &quot;Prueba PTT 3 s&quot; y a SSTV.</li>
 <li>Potencia de salida: deslizador 0 a 255 mostrado en % (p. 4, orden 14 0A, potencia de la banda seleccionada). Se confirma releyendo.</li>
-<li>&quot;Modo DATA activado&quot;: activa o desactiva DATA con el filtro FIL1 (p. 22, orden 1A 06).</li>
+<li>&quot;Modo DATA activado&quot; (solo IC-705): activa o desactiva DATA con el filtro FIL1 (p. 22, orden 1A 06).</li>
 </ul>
 <p>Satélite con IC-705: la guía no describe un modo satélite en la radio, así que se usa split (p. 3, orden 0F): VFO A = bajada con Doppler y VFO B = subida con Doppler, escrito en el VFO no seleccionado (p. 27, orden 25 01) sin mover la pantalla. Solo se calcula y envía la subida si rellenas &quot;Subida (MHz, opcional)&quot;; la APK nunca activa la transmisión por sí sola. Los cambios se envían solo cuando superan el &quot;Paso Doppler (Hz)&quot;.</p>
 <p><strong>Tarjeta &quot;Modos digitales&quot;</strong></p>
@@ -245,16 +295,16 @@
 <p><strong>Objetivo:</strong> calcular pases offline (SGP4), seguirlos en mapa y radar y recibir con Doppler.</p>
 <p><strong>Necesitas:</strong> posición del observador y, para actualizar el catálogo, conexión a Internet. Después funciona offline mientras los TLE no superen 7 días.</p>
 <ol>
-<li>Abre &quot;Abrir satelites SGP4 y pases&quot; (&quot;Bricohams Satelites&quot;). Si el catálogo falta o tiene 24 h o más, se actualiza solo (HTTPS con CelesTrak y SatNOGS; no se envía tu ubicación). Para hacerlo a mano usa &quot;Actualizar TLE y frecuencias&quot; o &quot;Importar archivo TLE&quot; en la pestaña &quot;Ajustes&quot;, donde también se desactiva la actualización automática.</li>
-<li>En &quot;Ajustes&quot; indica latitud, longitud, altura (km, elipsoide WGS84) y elevación mínima (0-60), o pulsa &quot;Usar ultima posicion GPS&quot;, y &quot;Guardar y calcular pases&quot;.</li>
-<li>En &quot;Satelites&quot; elige con &quot;Buscar por nombre o NORAD&quot;, &quot;Todos&quot;, &quot;Con RX&quot; o &quot;Ninguno&quot;.</li>
-<li>En &quot;Pases&quot; verás las próximas 24 h con la cuenta atrás de AOS y LOS. Abre un pase para ver el radar polar (verde AOS, rojo LOS, naranja posición actual) y la lista de bajadas (&quot;Bajada para CAT RX&quot;, &quot;Otra frecuencia (MHz)&quot;).</li>
+<li>Abre &quot;Satélites&quot; (&quot;Bricohams Satélites&quot;). Si el catálogo falta o tiene 24 h o más, se actualiza solo (HTTPS con CelesTrak y SatNOGS, o AMSAT si fallan; no se envía tu ubicación). Para hacerlo a mano usa &quot;Actualizar TLE y frecuencias&quot; o &quot;Importar archivo TLE&quot; en la pestaña &quot;Ajustes&quot;, donde también se desactiva la actualización automática.</li>
+<li>En &quot;Ajustes&quot; indica latitud, longitud, altura (km, elipsoide WGS84) y elevación mínima (0-60), o pulsa &quot;Obtener posición del teléfono&quot;, y &quot;Guardar y calcular pases&quot;. &quot;Horas a calcular&quot; admite de 1 a 240 (24 por defecto); cada satélite se calcula como mucho hasta 7 días después de la fecha de su TLE. &quot;Mostrar las horas de los pases en UTC (si no, en la hora del teléfono)&quot; cambia las horas de la lista.</li>
+<li>En &quot;Catálogo&quot; elige con &quot;Buscar por nombre o NORAD&quot;, &quot;Todos&quot;, &quot;Con RX&quot; o &quot;Ninguno&quot;. &quot;Filtrar por modo&quot; deja solo los satélites con los modos que marques.</li>
+<li>En &quot;Pases&quot; verás los pases del plazo elegido con la cuenta atrás de AOS y LOS; si hay muchos, usa &quot;Mostrar más pases&quot;. Abre un pase para ver el radar polar (verde AOS, rojo LOS, naranja posición actual) y la lista de bajadas (&quot;Bajada para CAT RX&quot;, &quot;Otra frecuencia (MHz)&quot;).</li>
 <li>En &quot;Mapa&quot; aparecen satélites, huella y traza de ±45 min, actualizados cada 5 s; toca un satélite para seleccionarlo.</li>
-<li>Para recibir: &quot;Conectar CAT: Doppler, SSTV y grabacion&quot; (Quansheng, ver tutorial 3) o &quot;Abrir en CAT multiradio&quot; (tutorial 6).</li>
-<li>Para grabar un pase: en el CAT conectado pulsa &quot;Grabar pase completo (WAV hasta LOS)&quot; y &quot;Detener grabacion del pase&quot;; el WAV es de 16 kHz mono y se detiene en LOS, a las 2 h o al salir de la pantalla.</li>
-<li>Para buscar SSTV: en &quot;Ajustes&quot; abre &quot;Grabaciones de pases&quot; y pulsa &quot;SSTV&quot; (explora ventanas de 60 s cada 23 s en busca de imágenes Robot36); también hay &quot;Exportar&quot; y &quot;Borrar&quot; con confirmación.</li>
+<li>Para recibir: &quot;Conectar CAT: Doppler, SSTV y grabación&quot; (Quansheng, ver tutorial 3) o &quot;Abrir en CAT multiradio&quot; (tutorial 6).</li>
+<li>Para grabar un pase: en el CAT conectado pulsa &quot;Grabar pase completo (WAV hasta LOS)&quot; y &quot;Detener grabación del pase&quot;; el WAV es de 16 kHz mono y se detiene en LOS, a las 2 h o al salir de la pantalla.</li>
+<li>Para buscar SSTV: en &quot;Ajustes&quot; abre &quot;Grabaciones de pases&quot; y pulsa &quot;SSTV&quot; (busca imágenes de los 15 modos SSTV, también las largas); también hay &quot;Exportar&quot; y &quot;Borrar&quot; con confirmación.</li>
 </ol>
-<p><strong>Resultado esperado:</strong> pases con AOS, máximo y LOS. El Doppler por CAT solo corrige la recepción (Quansheng); no hay corrección de subida en la Quansheng.</p>
+<p><strong>Resultado esperado:</strong> pases con AOS, máximo y LOS. En la Quansheng el Doppler corrige la recepción; la subida solo si escribes una y la radio tiene CAT RX v2 con la TX armada. El CAT multiradio corrige también la subida.</p>
 <p><strong>Errores comunes:</strong></p>
 <ul>
 <li>Sin pases: falta guardar el observador en &quot;Ajustes&quot;.</li>
@@ -293,16 +343,18 @@
 <li>Para apuntar con el móvil, el detalle del pase te dice cuánto girar y subir. Apunta con el borde superior o levántalo como una cámara. &quot;Apuntar parábola (QO-100 / geoestacionario)&quot; hace lo mismo con un satélite fijo. Aleja el móvil de metales y calibra la brújula si lo pide.</li>
 </ul>
 <h3 id="9-recepcion-de-audio-en-vivo">9. Recepción de audio en vivo</h3>
-<p><strong>Objetivo:</strong> capturar audio con el micrófono y decodificarlo después como Morse o SSTV.</p>
+<p><strong>Objetivo:</strong> capturar audio con el micrófono y decodificarlo como Morse o SSTV, y enviar una imagen SSTV por el altavoz.</p>
 <p><strong>Necesitas:</strong> permiso de micrófono y el audio de la radio sonando cerca del micrófono.</p>
 <ol>
-<li>Abre &quot;Recibir Morse / Robot36 con microfono&quot; (&quot;Recepción de audio&quot;).</li>
-<li>Elige Morse o SSTV. En Morse, el tono y la velocidad se detectan solos; rellena sus casillas solo si quieres fijarlos.</li>
-<li>Pulsa &quot;Iniciar captura de audio&quot;. Si Android pide permiso, concédelo y pulsa de nuevo: el permiso no inicia la grabación.</li>
+<li>Abre &quot;Morse y Robot36 en vivo&quot;.</li>
+<li>Elige Morse o SSTV. En Morse, el tono y la velocidad se detectan solos; rellena sus casillas solo si quieres fijarlos. En SSTV, &quot;Modo SSTV que se recibe&quot; es automático o el que elijas, y &quot;SSTV: seguir recibiendo una imagen tras otra hasta que pulse detener&quot; activa la recepción continua.</li>
+<li>Pulsa &quot;Iniciar captura de audio&quot;. Si Android pide permiso, concédelo y pulsa de nuevo: el permiso no inicia la grabación. La barra de nivel y la cascada muestran si llega audio.</li>
 <li>Pulsa &quot;Detener y decodificar&quot; (o &quot;Cancelar y descartar audio&quot;).</li>
 </ol>
-<p><strong>Resultado esperado:</strong> ves el texto o la imagen mientras llegan. En SSTV la captura espera hasta 30 minutos y termina sola al acabar la imagen; en Morse dura hasta 60 s. El audio queda solo en memoria. Salir de la pantalla cancela la captura.</p>
-<p><strong>Enviar SSTV con el altavoz:</strong> elige el modo y la imagen, pon el altavoz del móvil junto al micrófono de la radio, pulsa su PTT y después &quot;Reproducir&quot;. Hace falta el indicativo del perfil, que se imprime en la imagen. Si tienes una RT-950 Pro con Ferrite conectada por Bluetooth, &quot;PTT de la Ferrite&quot; la hace transmitir en su ranura activa y la suelta al terminar.</p>
+<p><strong>Resultado esperado:</strong> ves el texto o la imagen mientras llegan. En SSTV la captura espera hasta 30 minutos y termina sola al acabar la imagen; con la recepción continua sigue hasta que la detengas y las imágenes se añaden a una lista. En Morse dura hasta 60 s. El audio queda solo en memoria. Salir de la pantalla cancela la captura.</p>
+<p><strong>Guardar y compartir:</strong> en Android 10 o posterior las imágenes terminadas se guardan solas en <code>Pictures/RadiCodex</code> si dejas marcada &quot;Guardar solas en la galería las imágenes terminadas (Pictures/RadiCodex)&quot;. La galería puede subirlas a una nube: desmarca la casilla si no lo quieres. &quot;Compartir imagen&quot; envía la imagen y &quot;Guardar imagen PNG&quot; la guarda donde elijas.</p>
+<p><strong>Enviar SSTV con el altavoz:</strong> elige &quot;Modo SSTV para enviar&quot; y pulsa &quot;Elegir imagen para enviar&quot;. Puedes usar &quot;Girar 90° la imagen que se envía&quot; y añadir un texto corto. Pulsa &quot;Enviar imagen por el altavoz&quot;, pon el altavoz del móvil junto al micrófono de la radio, pulsa su PTT y después &quot;Reproducir&quot;. Hace falta el indicativo del perfil, que se imprime en la imagen. Si tienes una RT-950 Pro con Ferrite conectada por Bluetooth, &quot;PTT de la Ferrite&quot; la hace transmitir en su ranura activa y la suelta al terminar. &quot;Guardar la señal como WAV&quot; crea un archivo de 16 kHz mono sin transmitir nada.</p>
+<p><strong>Batería de la RT-950 con Ferrite:</strong> en &quot;Ferrite Link (RT-950)&quot; pulsa &quot;Buscar radio&quot;, conecta y escribe el PIN. El estado muestra la batería de la radio en porcentaje y voltios, por ejemplo &quot;Batería de la radio: 80 % (7.90 V)&quot;. Se actualiza cada minuto y avisa con &quot;Cárgala: batería baja.&quot; cuando hace falta.</p>
 <p><strong>Errores comunes:</strong></p>
 <ul>
 <li>Si empiezas con la imagen SSTV ya en marcha, se recupera lo que quede desde ese punto.</li>
@@ -314,27 +366,28 @@
 <li>En la pestaña &quot;Morse&quot; escribe puntos y rayas (espacio entre letras, <code>/</code> entre palabras, <code>?</code> para código desconocido) y pulsa &quot;Interpretar texto Morse&quot;.</li>
 <li>Para un archivo (experimental): pulsa &quot;Importar y decodificar WAV Morse&quot;. Deja vacíos el tono (300-1200 Hz) y la velocidad (5-45 palabras/minuto) para detectarlos, o escribe números enteros para fijarlos.</li>
 </ol>
-<p><strong>Resultado esperado:</strong> el texto decodificado. El WAV debe ser PCM mono de 16 bits, 8 a 48 kHz, de 0,1 a 60 s y hasta 8 MiB. Con señales débiles o manipulación irregular puede haber errores: verifica el resultado.</p>
+<p><strong>Resultado esperado:</strong> el texto decodificado. El WAV puede ser PCM de 8, 16, 24 o 32 bits o float, mono o estéreo, de 8 a 96 kHz, de 0,1 a 60 s y hasta 8 MiB. En estéreo se usa el canal con más señal. Con señales débiles o manipulación irregular puede haber errores: verifica el resultado.</p>
 <p><strong>Errores comunes:</strong></p>
 <ul>
 <li>Tono o velocidad fuera de rango o no enteros.</li>
-<li>WAV estéreo o de otro formato.</li>
+<li>Archivo FLAC, MP3 u otro formato: en Morse solo se admite WAV.</li>
 </ul>
 <h3 id="11-sstv-robot36-wav-microfono-y-transmision">11. SSTV Robot36 (WAV, micrófono y transmisión)</h3>
 <p><strong>Objetivo:</strong> decodificar imágenes SSTV y, opcionalmente, transmitir una por PTT CAT (experimental).</p>
-<p><strong>Decodificar un WAV</strong></p>
+<p><strong>Decodificar un archivo de audio</strong></p>
 <ol>
-<li>Pulsa &quot;Abrir SSTV Robot36 desde WAV&quot; (&quot;SSTV desde audio&quot;) y &quot;Decodificar WAV SSTV&quot;.</li>
-<li>Elige un WAV PCM mono de 16 bits, 8000-48000 Hz, hasta 200 s y 24 MiB (modos Robot36/72, Martin M1/M2, Scottie S1/S2, PD90/120/180).</li>
-<li>Pulsa &quot;Guardar imagen PNG&quot; antes de salir o girar la pantalla: la imagen solo vive en memoria.</li>
+<li>Abre &quot;SSTV desde WAV&quot; y pulsa &quot;Decodificar audio SSTV (WAV, FLAC, MP3)&quot;.</li>
+<li>Elige un WAV (PCM de 8, 16, 24 o 32 bits o float, mono o estéreo, 8000-96000 Hz), un FLAC o un MP3, de hasta 310 s y 32 MiB (modos Robot36/72, Martin M1/M2, Scottie S1/S2/DX, Wraase SC2-180, PD50/90/120/160/180/240/290). FLAC y MP3 dependen de los códecs del móvil. El modo se reconoce solo o se fija a mano.</li>
+<li>En Android 10 o posterior la imagen terminada se guarda sola en <code>Pictures/RadiCodex</code>, salvo que desmarques la casilla; la galería puede subirla a una nube. &quot;Compartir imagen&quot; la envía.</li>
+<li>En Android 8 o 9, o con la casilla desmarcada, pulsa &quot;Guardar imagen PNG&quot; antes de salir o girar la pantalla: si no, se pierde.</li>
 </ol>
-<p><strong>Recibir con micrófono:</strong> usa el tutorial 9 con SSTV, o en el CAT RX &quot;Grabar SSTV (CAT sigue sintonizando)&quot; y &quot;Detener grabacion y decodificar&quot;.</p>
+<p><strong>Recibir con micrófono:</strong> usa el tutorial 9 con SSTV, o en el CAT RX &quot;Grabar SSTV (CAT sigue sintonizando)&quot; y &quot;Detener grabación y decodificar&quot;. En CAT usa &quot;Guardar la imagen recibida (PNG)&quot;: esa pantalla no la guarda sola.</p>
 <p><strong>Transmitir por CAT TX con PTT (experimental, sin validación RF)</strong></p>
 <ol>
 <li>Necesitas licencia, una frecuencia autorizada para SSTV y un cable de audio del móvil a la entrada de micrófono de la radio.</li>
 <li>En la radio, con SAT RX, arma el PTT con la tecla 9 (<code>CAT TX ARMED</code>).</li>
 <li>En la pantalla CAT escribe &quot;Indicativo (obligatorio)&quot;: se imprime en la imagen.</li>
-<li>Elige el modo en &quot;Modo SSTV (solo los que caben en el limite de 110 s de transmision)&quot; (TX: Robot36/72, Martin M2, Scottie S2, PD90).</li>
+<li>Elige el modo en &quot;Modo SSTV (solo los que caben en el límite de 110 s de transmisión)&quot; (TX: Robot36/72, Martin M2, Scottie S2, PD50/90).</li>
 <li>Pulsa &quot;Enviar SSTV por PTT CAT&quot; y confirma &quot;Transmitir&quot; en el diálogo &quot;Transmitir SSTV&quot;.</li>
 <li>Para parar, &quot;Cancelar / Parar TX (suelta PTT)&quot; o cualquier tecla de la radio.</li>
 </ol>
@@ -348,9 +401,9 @@
 <h3 id="12-modos-digitales-propios">12. Modos digitales propios</h3>
 <p><strong>Objetivo:</strong> recibir y generar <code>FT8</code>, <code>FT4</code> y <code>FT2</code> con el decodificador propio de RadiCodex, sin otras aplicaciones.</p>
 <ol>
-<li>Pulsa &quot;Modos digitales FT8 / FT4 / FT2&quot; en la pantalla principal, o &quot;Decodificador y TX propios&quot; en la tarjeta de modos digitales de CAT.</li>
+<li>Abre &quot;FT8 y modos digitales&quot; en la pantalla principal, o &quot;Decodificador y TX propios&quot; en la tarjeta de modos digitales de CAT.</li>
 <li>Elige el modo: <code>FT8</code> (turno de 15 s), <code>FT4</code> (7,5 s) o <code>FT2</code> (3,75 s, candidato). Verás el reloj UTC y el turno.</li>
-<li>Para recibir pulsa &quot;Escuchar&quot; (entrada de micrófono o audio USB de Android) o &quot;Decodificar WAV&quot;. La recepción de <code>FT4</code> y <code>FT2</code> aún no está disponible.</li>
+<li>Para recibir pulsa &quot;Escuchar&quot; (entrada de micrófono o audio USB de Android) o &quot;Decodificar WAV&quot;. La recepción funciona en los tres modos; la de <code>FT2</code> es la del candidato heredado.</li>
 <li>Para transmitir escribe tu indicativo y un mensaje que lo contenga, y pulsa &quot;Guardar WAV&quot; o &quot;Transmitir en el próximo turno&quot;. La app no activa el PTT: usa el PTT del operador o VOX. &quot;Detener TX&quot; para al instante.</li>
 </ol>
 <p><strong>Resultado esperado:</strong> la lista muestra UTC, SNR, DT, Hz y mensaje; la transmisión suena una vez, 0,5 s después del inicio del turno.</p>

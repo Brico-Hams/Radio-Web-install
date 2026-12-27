@@ -19,16 +19,16 @@ class Rt950RecoveryTest {
     private fun recovery(address: String = "AA") = Rt950Recovery(preferences, address)
 
     @Test fun failedWriteIsRememberedAcrossConnectionsUntilRestored() {
-        assertThrows(IOException::class.java) { recovery().guard(setOf(1, 2), "good.json") { throw IOException("lost") } }
+        assertThrows(IOException::class.java) { recovery().guard(setOf(1, 2), "good.json") { begin -> begin(); throw IOException("lost") } }
         // A new connection sees it; another radio does not.
         assertEquals(setOf(1, 2), recovery().zones)
         assertEquals("good.json", recovery().manifest)
         assertTrue(recovery("BB").zones.isEmpty())
         // A later backup already holds the damage, so it never replaces the good one.
-        recovery().guard(setOf(5), "damaged.json") { }
+        recovery().guard(setOf(5), "damaged.json") { it() }
         assertEquals("good.json", recovery().manifest)
         assertEquals(setOf(1, 2), recovery().zones)
-        recovery().guard(setOf(3), "damaged.json", { it }) { setOf(3, 4) }
+        recovery().guard(setOf(3), "damaged.json", { it }) { begin -> begin(); setOf(3, 4) }
         assertEquals(setOf(1, 2, 3, 4), recovery().zones)
         recovery().clear()
         assertNull(recovery().manifest)
@@ -36,7 +36,14 @@ class Rt950RecoveryTest {
     }
 
     @Test fun zonesAreMarkedBeforeTheWriteStartsAndReleasedAfterSuccess() {
-        recovery().guard(setOf(7), "good.json") { assertEquals(setOf(7), recovery().zones) }
+        // A refusal before the first flash write (no link, wrong radio, bad slot) damages nothing.
+        assertThrows(IOException::class.java) { recovery().guard(setOf(7), "good.json") { throw IOException("no link") } }
+        assertTrue(recovery().zones.isEmpty())
+        recovery().guard(setOf(7), "good.json") { begin ->
+            assertTrue(recovery().zones.isEmpty())
+            begin()
+            assertEquals(setOf(7), recovery().zones)
+        }
         assertTrue(recovery().zones.isEmpty())
         assertNull(recovery().manifest)
     }

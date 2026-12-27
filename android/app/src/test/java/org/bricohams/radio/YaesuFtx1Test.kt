@@ -220,7 +220,7 @@ class YaesuFtx1Test {
         val rig = Ftx1Rig(ScriptedRadio { ascii(replies[String(it, Charsets.US_ASCII)] ?: "?;") })
         assertEquals("FTX-1 ID0840", rig.identify())
         assertEquals(RigStatus(439_275_000, RigMode.DV), rig.status())
-        assertEquals(listOf(RigMemory(1, 29_670_000, RigMode.FM, "ED1YBQ"), RigMemory(5, 144_925_000, RigMode.FM, "EA1GBH")),
+        assertEquals(listOf(RigMemory(1, 29_670_000, RigMode.FM, "ED1YBQ"), RigMemory(5, 144_925_000, RigMode.FM, "EA1GBH", tone = true)),
             rig.memories(1..5))
     }
     /** Channel 98 (simplex) and channel 412 (written by this app's strings) read back from a real FTX-1 on 2026-11-02. */

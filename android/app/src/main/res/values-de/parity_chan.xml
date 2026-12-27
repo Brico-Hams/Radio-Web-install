@@ -56,4 +56,5 @@
     <string name="rt950_backup_warning">Enthält Kanäle, Einstellungen und das APRS-Rufzeichen dieses Funkgeräts. Die Kalibrierung ist nicht enthalten. Privat aufbewahren.</string>
     <string name="rt950_ed_power">Leistung</string>
     <string name="rt950_ed_first">Erster Platz für die CSV (1-99)</string>
+    <string name="chan_not_fm">kein FM: nur kopieren oder löschen</string>
 </resources>

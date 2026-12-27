@@ -219,6 +219,14 @@ class Rt950ProtocolTest {
         assertEquals(channel, Rt950Channels.decode(radio.block(0x6F80).copyOfRange(0x60, 0x80)))
     }
 
+    @Test fun beforeWriteRunsAheadOfTheFirstEraseAndCanStopIt() {
+        val radio = Radio()
+        val live = session(radio)
+        live.beforeWrite = { assertTrue(radio.writes.isEmpty()); throw java.io.IOException("not saved") }
+        assertThrows(java.io.IOException::class.java) { live.writeChannels(1, mapOf(1 to Rt950Channel(145_800_000, null, name = "X"))) }
+        assertTrue(radio.writes.isEmpty())
+    }
+
     @Test fun occupiedZonesNeedOverrideAndEmptyZonesDoNot() {
         val radio = Radio()
         put(radio, 3, 5, Rt950Channel(433_500_000, null, name = "KEEP"))

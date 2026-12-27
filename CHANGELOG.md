@@ -9,6 +9,16 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
 ### Corregido
 
+- Android, SSTV: los colores de Robot y PD usan los niveles estándar, Scottie empieza con su pulso de sincronía, las fotos salen derechas y sin deformar, y el indicativo ya no tapa la imagen con una banda negra.
+- Android, satélites por CAT: el modo split se activa en cada pase, no solo en el primero.
+- Android, FTX-1: editar una memoria conserva el tipo de tono, el desplazamiento y el modo exacto. Un canal nuevo busca un hueco libre y nunca sustituye otro sin preguntar. Si el canal usa tono, avisa de comprobarlo en la radio, porque el CAT no da su frecuencia.
+- Android, TH-D75: la pantalla de memorias solo ofrece lo que la radio guarda (frecuencia de recepción y nombre).
+- Android, RT-950 Pro: si falla una escritura de canales, la copia buena y las zonas afectadas se recuerdan aunque cierres la aplicación, hasta que la restauración termine bien. Un intento que falla antes de escribir nada ya no pide restaurar.
+- Android, satélites por CAT: si la radio deja de responder, el seguimiento termina en segundos y lo avisa, en lugar de quedarse esperando.
+- Android, Quansheng: una respuesta perdida durante la copia se pide otra vez en lugar de cortarla.
+- Android, Fox Hunt: la cola sin conexión se recupera aunque sea grande, y los reintentos funcionan tras reiniciar el teléfono.
+- Android, ARDF: la brújula corrige la declinación con la posición del locator; sin posición, la pide.
+- Android, estación remota: se pueden elegir y guardar archivos (ADIF y ajustes) y usar el micrófono; la sesión se conserva entre aperturas.
 - Quansheng, módulos BH (v6.3, v7 y v8): el altavoz vuelve tras transmitir desde CAT, la doble escucha ya no mueve la radio mientras la guía el ordenador, el control de ganancia se recupera al salir de ARDF y de la caza del zorro, y la potencia corresponde a la banda de subida del satélite. El aviso «CAT NO UPLINK» se borra cuando deja de ser cierto. Sin probar en radio.
 - DM-32UV: imagen del 27-12-2026 sobre RadioFoundry `63b0fd90`. El seguimiento de satélites ya no corta el audio en cada paso Doppler y cambia frecuencias y tono al cambiar de satélite. Snake obedece las teclas mantenidas y dos giros seguidos. PSK31 y SSTV avisan si el canal no es FM. Una compilación local con la misma base arranca y recibe en dos radios; la imagen publicada y la transmisión están sin probar.
 - Satélites en la web y en Android: los transpondedores inversores (RS-44) emparejan bien subida y bajada.
@@ -19,12 +29,17 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 - CW remoto con Hamlib: la parada corta el mensaje en la radio y la velocidad elegida se aplica.
 - Ferrite Link en la web y Android: una respuesta perdida al leer se pide otra vez en lugar de cortar la descarga.
 - Copia completa de la RT-950 Pro con el lector de Ferrite: si la lectura se corta, continúa desde el último bloque comprobado en lugar de fallar. Probado con la radio.
-
+- Instalador web: la página de la DM-32UV enlaza la imagen actual (antes, la del 8-12-2026) y se corrigen sus acentos. El panel de Quansheng enlaza los paquetes v8.
 - Ferrite Link en la web: un mensaje APRS enviado se actualiza también cuando la radio no sabe su antigüedad.
 - Android, RT-950 Pro: si se pierde la respuesta a un cambio de frecuencia durante un pase, la radio también vuelve a su sitio.
 
 ### Añadido
 
+- Android, SSTV: quince modos. Los nuevos son Scottie DX, Wraase SC2-180 y PD50, PD160, PD240 y PD290. También recepción continua, modo fijo, nivel y cascada, guardado en la galería, compartir, texto propio, girar la foto y exportar la señal a WAV. Lee WAV estéreo, FLAC y MP3.
+- Android, satélites: pases a más de 24 horas, hora UTC, filtro por modo, sintonía dentro del transpondedor lineal, y modo y tono de subida automáticos en las radios que lo permiten.
+- Android, ARDF: temporizador de zorros, nivel de señal en vivo (FTX-1 e IC-705), mapa, exportación KML, ruta en GPX y estadísticas de zorros del Quansheng en CSV.
+- Android, canales de Quansheng: compatible con F4HWN v7 y v8, también en la web. Añadir, copiar y borrar canales, plantillas por país, importar y exportar CSV de CHIRP y recuperar canales sueltos de una copia. Un canal nuevo empieza con la transmisión bloqueada.
+- Android, canales de la RT-950 Pro: editar un canal suelto, CSV de CHIRP y copias en ZIP.
 - RT-950 Pro con Ferrite: la web y Android muestran la batería de la radio en porcentaje y voltios, y avisan si está baja. Se actualiza cada minuto.
 - Quansheng: primera prueba en una radio de los paquetes BricoHams v8.0.0 (UV-K5 V3): la memoria principal y los cuatro slots arrancan y reciben. Transmisión sin probar.
 - `scripts/hw-channels.cjs install-slots`: copia completa del Quansheng, comprobada y guardada, y después carga de imágenes del catálogo en los slots 1 a 4.

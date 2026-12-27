@@ -54,11 +54,11 @@ class ArdfRadio(private val activity: Activity, private val say: (String) -> Uni
         }
     }
 
-    fun ardfStats(onStats: (ArdfDeviceStats?) -> Unit) {
+    fun ardfStats(onStats: (ArdfDeviceStats?) -> Unit, onEnd: () -> Unit) {
         val device = devices().firstOrNull { kind(it) == RadioKind.QUANSHENG } ?: devices().firstOrNull {
             it.vendorId == RadioIdentifier.CH340_VID && it.productId == RadioIdentifier.CH340_PID
         } ?: run { say(activity.getString(R.string.ardf_device_no_radio)); return }
-        run(device, {}) { token ->
+        run(device, onEnd) { token ->
             SerialRadio.open(manager, device, SerialRadio.quanshengSettings(device)).use { link ->
                 val memory = QuanshengMemory(link)
                 memory.identify()

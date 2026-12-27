@@ -373,7 +373,7 @@
     <string name="morse_text_help">Morse de texto: espacios entre letras y / entre palabras; ? indica un código desconocido.</string>
     <string name="morse_code_label">Puntos y rayas</string>
     <string name="morse_interpret">Interpretar texto Morse</string>
-    <string name="morse_audio_help">Audio experimental: importa WAV PCM mono 16 bits, 8-48 kHz, 0.1-60 s y hasta 8 MiB. El tono y la velocidad se detectan solos si los dejas vacíos. Para usar el micrófono abre Morse y Robot36 en vivo. Verifica el resultado.</string>
+    <string name="morse_audio_help">Audio experimental: importa WAV PCM de 8 a 32 bits o coma flotante, mono o estéreo, 8-96 kHz, 0.1-60 s y hasta 8 MiB. El tono y la velocidad se detectan solos si los dejas vacíos. Para usar el micrófono abre Morse y Robot36 en vivo. Verifica el resultado.</string>
     <string name="morse_tone_label">Tono (300-1200 Hz; vacío = automático)</string>
     <string name="morse_speed_label">Velocidad (5-45 palabras/minuto; vacío = automática)</string>
     <string name="morse_import_wav">Importar y decodificar WAV Morse</string>
@@ -489,8 +489,8 @@
     <string name="channel_read_done">Configuración %1$s leida: %2$d canales. Elige uno para editarlo.</string>
     <string name="channel_read_first">Lee primero los canales de la radio.</string>
     <string name="channel_invalid_configuration">Configuración no válida: %1$s</string>
-    <string name="channel_no_fm">No hay canales FM existentes para editar.</string>
-    <string name="channel_choose_title">Canal FM a editar</string>
+    <string name="channel_no_fm">No hay canales guardados.</string>
+    <string name="channel_choose_title">Canal</string>
     <string name="channel_editing">Editando canal %1$d. Pulsa 5 para aplicar a la copia local.</string>
     <string name="channel_select_before_apply">Lee los canales y elige uno antes de aplicar.</string>
     <string name="channel_updated">Canal %1$d actualizado en la copia local (%2$d bloques de 8 bytes pendientes). Aún no se ha escrito la radio.</string>

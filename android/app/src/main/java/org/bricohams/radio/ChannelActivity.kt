@@ -119,9 +119,11 @@ class ChannelActivity : LocalizedActivity() {
         content.addView(TextView(this).apply { setText(R.string.channel_power_label) })
         power = Spinner(this).apply {
             adapter = ArrayAdapter(this@ChannelActivity, android.R.layout.simple_spinner_dropdown_item, QuanshengChannels.POWER)
+            setSelection(1)
         }.also(content::addView)
         narrow = CheckBox(this).apply { setText(R.string.channel_narrow_label) }.also(content::addView)
-        txLock = CheckBox(this).apply { setText(R.string.channel_tx_lock_label) }.also(content::addView)
+        // A new channel transmits only when the operator says so.
+        txLock = CheckBox(this).apply { setText(R.string.channel_tx_lock_label); isChecked = true }.also(content::addView)
         button(R.string.channel_apply) { applyEdit() }
         button(R.string.chan_add) { addChannel() }
         button(R.string.chan_copy) { copyChannel() }
@@ -231,12 +233,12 @@ class ChannelActivity : LocalizedActivity() {
     private fun chooseChannel() {
         if (busy) return
         val image = working ?: run { show(R.string.channel_read_first); return }
-        val channels = try { QuanshengChannels.read(image).filter { it.mode == 0 } } catch (error: IllegalArgumentException) {
+        val channels = try { QuanshengChannels.read(image) } catch (error: IllegalArgumentException) {
             show(getString(R.string.channel_invalid_configuration, errorText(error))); return
         }
         if (channels.isEmpty()) { show(R.string.channel_no_fm); return }
         AlertDialog.Builder(this).setTitle(R.string.channel_choose_title)
-            .setItems(channels.map { "${it.number}. ${it.name} RX ${QuanshengChannels.mhz(it.rx10Hz)} TX ${QuanshengChannels.mhz(it.tx10Hz)}" }.toTypedArray()) { _, index ->
+            .setItems(channels.map { "${it.number}. ${it.name}${if (it.mode == 0) "" else " (${getString(R.string.chan_not_fm)})"} RX ${QuanshengChannels.mhz(it.rx10Hz)} TX ${QuanshengChannels.mhz(it.tx10Hz)}" }.toTypedArray()) { _, index ->
                 val channel = channels[index]
                 selected = channel.number
                 name.setText(channel.name)

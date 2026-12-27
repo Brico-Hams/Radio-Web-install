@@ -647,6 +647,7 @@ class Rt950Activity : LocalizedActivity() {
     /** Shows old and new contents of [slots], then writes them with read-back; every write outside the zone plan ends here. */
     private fun confirmChannels(zone: Int, slots: Map<Int, Rt950Channel>, report: (String) -> Unit) {
         val saved = currentBackup()
+        requireUi(slots.keys.all { Rt950Protocol.isWritableSlot(zone, it) }) { UiText(R.string.err_rt950_variant_range) }
         val lines = slots.entries.joinToString("\n") { (slot, channel) ->
             getString(R.string.rt950_sat_slot_line, zone, slot, describe(channel), describe(Rt950Channels.decode(saved.channelRecord(zone, slot))))
         }
@@ -656,7 +657,7 @@ class Rt950Activity : LocalizedActivity() {
             .setPositiveButton(R.string.action_write) { _, _ ->
                 work {
                     requireBackup()
-                    val count = guarded(Rt950ZoneWriter.zonesSharingSectors(zone, slots.keys)) { clone { it.writeChannels(zone, slots) } }
+                    val count = guarded(Rt950ZoneWriter.zonesSharingSectors(zone, slots.keys)) { begin -> clone { it.beforeWrite = begin; it.writeChannels(zone, slots) } }
                     backup = backup?.withChannels(zone, slots)
                     runOnUiThread { report(getString(R.string.rt950_sat_written, slots.size, count)) }
                 }
@@ -664,7 +665,7 @@ class Rt950Activity : LocalizedActivity() {
     }
 
     /** Runs a channel write with [zones] marked for recovery from the backup of this session until it succeeds. */
-    private fun <T> guarded(zones: Set<Int>, damaged: (T) -> Set<Int> = { emptySet() }, write: () -> T): T {
+    private fun <T> guarded(zones: Set<Int>, damaged: (T) -> Set<Int> = { emptySet() }, write: (begin: () -> Unit) -> T): T {
         val pending = recovery ?: throw LocalizedStateException(UiText(R.string.err_rt950_not_connected))
         val manifest = backupManifest ?: throw LocalizedStateException(UiText(R.string.err_rt950_need_backup))
         return pending.guard(zones, manifest.name, damaged, write)
@@ -879,8 +880,8 @@ class Rt950Activity : LocalizedActivity() {
 
     private fun writeZonePlan(plan: Rt950ZoneWriter.Plan, overwrite: Boolean) = work {
         requireBackup()
-        val results = guarded(plan.zones.flatMap { Rt950ZoneWriter.zonesSharingSectors(it.zone, it.slots.keys) }.toSet(), Rt950ZoneWriter::affectedZones) {
-            clone(plan.variant) { Rt950ZoneWriter.write(it, plan, overwrite) }
+        val results = guarded(plan.zones.flatMap { Rt950ZoneWriter.zonesSharingSectors(it.zone, it.slots.keys) }.toSet(), Rt950ZoneWriter::affectedZones) { begin ->
+            clone(plan.variant) { it.beforeWrite = begin; Rt950ZoneWriter.write(it, plan, overwrite) }
         }
         backup = backup?.let { Rt950ZoneWriter.stateAfter(it, plan, results) }
         val text = results.joinToString("\n") {
@@ -936,7 +937,9 @@ class Rt950Activity : LocalizedActivity() {
     private fun restoreBackup(manifest: File, zones: Set<Int>, chosen: Rt950Variant) = work {
         requireBackup()
         val saved = Rt950BackupStore.load(manifest)
-        val written = guarded(zones.ifEmpty { (1..Rt950Protocol.ZONES).toSet() }) { clone(chosen) { it.restoreChannels(saved, zones.ifEmpty { null }) } }
+        val written = guarded(zones.ifEmpty { (1..Rt950Protocol.ZONES).toSet() }) { begin ->
+            clone(chosen) { it.beforeWrite = begin; it.restoreChannels(saved, zones.ifEmpty { null }) }
+        }
         recovery?.clear()
         backup = backup?.withRestored(saved, zones.ifEmpty { null })
         runOnUiThread {

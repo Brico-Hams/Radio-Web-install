@@ -45,17 +45,17 @@ creada por el flujo de instaladores. No se publica nada desde el entorno local.
 | Contactos del libro de guardia | Libros por actividad (General, POTA, SOTA) con entrada rapida: indicativo, frecuencia/banda, modo y RST, UTC automatico; buscar, editar y borrar con confirmacion; SQLite local |
 | Intercambio de contactos | ADIF ASCII por libro (BAND, STATION_CALLSIGN, MY_POTA_REF/MY_SOTA_REF), importacion con vista previa al libro actual, JSON UTF-8 y restauracion de copia JSON |
 | LoTW | Exportar ADIF para TQSL en ordenador; no hay firma ni subida desde Android |
-| ARDF | Sesiones persistentes, balizas 1-10, historial, contadores, intervalos por baliza y suma filtrada de segmentos GPS |
-| GPS | Posicion puntual del telefono, con precision y hora de la fijacion, previa autorizacion |
-| Exportacion ARDF | JSON con sesiones, observaciones, contactos y coordenadas cuando existen |
+| ARDF | Sesiones persistentes, balizas 1-10, historial, contadores, intervalos por baliza y suma filtrada de segmentos GPS; temporizador de zorros, nivel en directo (FTX-1 e IC-705), triangulacion y recorrido a pie opcional |
+| GPS | Previa autorizacion: posicion puntual del telefono, con precision y hora de la fijacion, para las observaciones; GPS continuo solo mientras grabas un recorrido ARDF con la pestana a la vista |
+| Exportacion ARDF | JSON con sesiones, observaciones, contactos y coordenadas cuando existen; busquedas de triangulacion en CSV, JSON, GPX (con el recorrido) y KML; estadisticas del Quansheng en CSV |
 | Morse de texto | Puntos/rayas; espacios entre letras y `/` entre palabras |
-| Morse desde archivo de audio | WAV PCM de 8 a 32 bits o float, mono o estereo, experimental; tono/velocidad configurados |
+| Morse desde archivo de audio | WAV PCM de 8 a 32 bits o float, mono o estereo, experimental; tono y velocidad automaticos o fijados a mano |
 | Microfono | Captura en primer plano: Morse hasta 60 s y SSTV en 15 modos, una imagen o varias seguidas hasta detener; nivel y espectro en vivo |
 | USB/CAT RX | CDC ACM y adaptadores USB-serie reconocidos de un puerto, identificacion F4HWN v6+, consulta, sintonia temporal confirmada y STOP; experimental |
-| CAT TX (PTT) | Envio Robot36 con PTT por lease armada en la radio (tecla 9), indicativo obligatorio, limite de 120 s, rechazo por TX lock y bandas; experimental |
-| Satelites | Pantalla Bricohams al estilo Look4sat: TLE de CelesTrak y frecuencias de SatNOGS con actualizacion automatica opcional (o TLE importado), pases de los satelites elegidos (24 h por defecto; se puede ampliar, hasta 7 dias despues de la fecha del TLE) con cuenta atras, radar polar, mapa mundial offline con huellas y trazas, Doppler RX por CAT, grabacion del pase a WAV y busqueda de imagenes Robot36 en la grabacion |
+| CAT TX (PTT) | Envio SSTV (modos que caben en 110 s) con PTT por lease armada en la radio (tecla 9), indicativo obligatorio, limite de 120 s, rechazo por TX lock y bandas; experimental |
+| Satelites | Pantalla Bricohams al estilo Look4sat: TLE de CelesTrak (o de SatNOGS o AMSAT si falla) y frecuencias de SatNOGS con actualizacion automatica opcional (o TLE importado), pases de los satelites elegidos (24 h por defecto; se puede ampliar, hasta 7 dias despues de la fecha del TLE) con cuenta atras, radar polar, mapa mundial offline con huellas y trazas, Doppler RX por CAT, grabacion del pase a WAV y busqueda de imagenes SSTV en la grabacion |
 | SSTV | 15 modos (Robot, Martin, Scottie, Wraase SC2-180 y PD): archivos WAV/FLAC/MP3, microfono, CAT sintonizando y envio por altavoz o PTT; experimental |
-| Escritura de canales, subtonos y potencia | Editor de canales FM F4HWN v6-v8 por USB con respaldo completo y relectura |
+| Escritura de canales, subtonos y potencia | Editor de canales FM F4HWN v6-v8 por USB con respaldo completo y relectura; canales sueltos y CSV del RT-950 Pro por Bluetooth |
 
 La interfaz usa el PNG original Bricohams y acento naranja sobre fondo oscuro.
 El icono mantiene la marca original en lugar de inventar una variante; lint
@@ -75,9 +75,11 @@ Las ordenes CAT RX opcionales cambian temporalmente la sintonia de recepcion,
 no la programacion persistente de la radio.
 
 Los datos se guardan en una base SQLite privada de la aplicacion. No hay
-telemetria, servicio de ubicacion en segundo plano ni subida de datos. El
-permiso INTERNET solo se usa para descargar por HTTPS, al pulsarlo, los TLE
-de CelesTrak y las frecuencias de SatNOGS; no se envian datos propios. La copia automatica y transferencia de datos del sistema
+telemetria, servicio de ubicacion en segundo plano ni subida automatica de datos.
+El permiso INTERNET se usa para descargar por HTTPS los TLE (CelesTrak, SatNOGS o
+AMSAT) y las frecuencias de SatNOGS, al pulsarlo o de forma automatica si no lo
+desactivas, y para las funciones de red que elijas: actualizaciones de la app,
+rotor, estacion remota, chat APRS por red, Fox Hunt y puente TCP. La copia automatica y transferencia de datos del sistema
 estan desactivadas en el manifiesto/reglas de extraccion.
 **Exporta antes de desinstalar:** desinstalar borra los datos locales.
 Al actualizar desde una version sin libros (esquema SQLite 1), la aplicacion
@@ -87,7 +89,8 @@ General. Si la migracion falla, la base queda en la version 1 sin cambios.
 La restauracion JSON se inicia desde Inicio y nunca elimina datos existentes.
 
 Las exportaciones usan el selector de archivos Android; no requieren acceso
-general al almacenamiento. El proveedor elegido puede ser remoto: escoger
+general al almacenamiento. La excepcion son las imagenes SSTV recibidas, que en
+Android 10 o posterior se guardan solas en la galeria si no desmarcas la casilla. El proveedor elegido puede ser remoto: escoger
 una nube implica compartir el contenido con ese proveedor. El JSON contiene
 datos personales y ubicaciones; revisa su destino y no lo publiques.
 No se pide ni almacena un certificado LoTW.
@@ -99,7 +102,7 @@ de campo: un libro General (siempre existe) y los que crees con plantilla
 General, POTA o SOTA. Es una implementacion propia; no usa codigo ni
 recursos de HAMRS y no declara paridad con esa aplicacion.
 
-1. Abre Guardia. Arriba se muestra el libro actual; Cambiar de libro elige otro.
+1. Abre Cuaderno. Arriba se muestra el libro actual; Cambiar de libro elige otro.
 2. Para una activacion, al final de la seccion crea un libro: nombre,
    plantilla, referencia (POTA `EA-0123`, SOTA `EA4/MD-001`; vacia en General)
    y tu indicativo de estacion, obligatorio en POTA/SOTA. Queda seleccionado.
@@ -240,9 +243,11 @@ La misma pestana incluye:
   de cada cambio, sin sonido, y propone el zorro en el aire.
 - Nivel de senal en directo por USB solo con Yaesu FTX-1 e Icom IC-705 (elegido
   en la pantalla CAT), sin calibrar. Con las demas radios se escribe a mano.
-- Triangulacion con rumbos, apertura de la estimacion en una aplicacion de mapas
-  y exportacion CSV, GPX y KML. No hay mapa propio.
-- Recorrido a pie: solo se graba si lo activas y con la pestana a la vista.
+- Triangulacion con rumbos (hacen falta al menos dos), dibujo local de observadores
+  y rumbos, apertura de la estimacion en una aplicacion de mapas y exportacion
+  CSV, JSON, GPX y KML. El dibujo no lleva cartografia.
+- Recorrido a pie: usa el GPS de forma continua solo si lo activas y con la pestana
+  a la vista. Queda en el telefono hasta que exportes el GPX de la busqueda.
 - Lectura por USB de las estadisticas ARDF de la RAM de un Quansheng con firmware
   BricoHams y exportacion CSV.
 
@@ -301,7 +306,8 @@ Requiere la imagen Bricohams Satelites con CAT RX v1, basada en F4HWN v6+.
 F4HWN original no incorpora este modulo por reconocer su version.
 No se instala firmware desde esta pantalla:
 
-1. Arranca SAT RX en la radio y habilita CAT fisicamente con la tecla 8.
+1. Arranca SAT RX en la radio y habilita CAT fisicamente con F+8 (tecla 8 en
+   el firmware antiguo).
 2. Selecciona el dispositivo correcto y concede permiso Android.
 3. La aplicacion configura CDC a 38400, 8N1, identifica mediante
    `0x0514/0x0515` y consulta `0x7B00/0x7B01`.
@@ -379,7 +385,7 @@ resistente a cortes de alimentacion. Reinicia la radio despues de escribir.
 Desde Inicio abre Satelites SGP4 y pases. La pantalla sigue el flujo de
 Look4sat con diseno y codigo propios (no reutiliza su codigo ni recursos) y
 los colores y el logo de Bricohams: cabecera con cuenta atras al siguiente
-AOS o LOS y cuatro pestanas, **Pases**, **Mapa**, **Satelites** y **Ajustes**.
+AOS o LOS y cuatro pestanas, **Pases**, **Mapa**, **Catalogo** y **Ajustes**.
 
 El motor es **satellite.js 6.0.1** (MIT), en su distribucion UMD,
 ejecutada mediante **Rhino 1.7.15** (MPL 2.0). Las licencias, avisos
@@ -390,7 +396,8 @@ fijo de assets, nunca contenido descargado, y el motor no tiene acceso Java.
 
 1. **Datos.** En Ajustes, **Actualizar TLE y frecuencias** descarga por HTTPS
    el grupo amateur de CelesTrak (hasta 256 KiB) y los transmisores de
-   SatNOGS DB (hasta 16 MiB; CC BY-SA 4.0). Al abrir o volver a la pantalla
+   SatNOGS DB (hasta 16 MiB; CC BY-SA 4.0). Si CelesTrak falla, los TLE se piden
+   a SatNOGS y despues a AMSAT. Al abrir o volver a la pantalla
    se actualiza automaticamente si falta el catalogo o tiene al menos 24 h.
    Tras un fallo se espera 15 min antes de otro intento automatico; el boton
    permite reintentar inmediatamente, sin descargas duplicadas. Puedes desactivar
@@ -404,12 +411,12 @@ fijo de assets, nunca contenido descargado, y el motor no tiene acceso Java.
    escritura atomica. Se verifican longitud 69, checksum y NORAD; no se
    admiten Alpha-5 ni NORAD repetidos. Los TLE caducan a los siete dias.
 2. **Observador.** Latitud y longitud en grados y altura sobre WGS84 en
-   **km** (-0.5 a 9). **Usar ultima posicion GPS** pide permiso de ubicacion
-   y copia la ultima posicion conocida del GPS o la red, con su antiguedad y
-   precision; revisala y pulsa **Guardar y calcular pases**. Elevacion
+   **km** (-0.5 a 9). **Obtener posicion del telefono** pide permiso de
+   ubicacion y busca hasta 180 s con GPS y red; **Usar ultima posicion guardada**
+   recupera la anterior. Revisa antiguedad y precision y pulsa **Guardar y calcular pases**. Elevacion
    minima de 0 a 60 grados. **Horas a calcular**: de 1 a 240, 24 por defecto.
    Una casilla muestra las horas de los pases en UTC en vez de la hora del telefono.
-3. **Satelites.** Lista con busqueda por nombre o NORAD, casillas y atajos
+3. **Catalogo.** Lista con busqueda por nombre o NORAD, casillas y atajos
    **Todos**, **Con RX** (los que tienen bajada en banda de la radio) y
    **Ninguno**. Tras la primera descarga se eligen los que tienen bajada RX
    (hasta 20 del catalogo si no hay frecuencias). La seleccion guardada,
@@ -445,7 +452,8 @@ fijo de assets, nunca contenido descargado, y el motor no tiene acceso Java.
 
 La posicion, la eleccion de satelites y la ultima bajada elegida por
 satelite se guardan en preferencias privadas; exportaciones JSON de campo
-no las incluyen. El CAT de la Quansheng solo corrige la bajada. El CAT
+no las incluyen. El CAT de la Quansheng corrige la bajada; la subida solo si
+escribes una y la radio tiene CAT RX v2 con la TX armada. El CAT
 multirradio corrige tambien la subida que publica SatNOGS y permite moverse
 por la banda de un transpondedor lineal durante el seguimiento, con la subida
 calculada (tambien si es inversor). Al empezar pone el modo y el subtono de
@@ -460,9 +468,10 @@ Pulsa **Apuntar** para usar los sensores del móvil: el gráfico gira para que a
 
 ### Doppler RX del pase seleccionado
 
-**Abrir CAT RX y Doppler de este pase**, bajo el radar, abre CAT con una instantanea de TLE, observador,
+**Conectar CAT: Doppler, SSTV y grabacion**, bajo el radar, abre CAT con una instantanea de TLE, observador,
 downlink y ventana. No conecta USB ni envia ordenes por si solo.
-Conecta el dispositivo, entra en SAT RX y habilita CAT con 8 en la radio.
+Conecta el dispositivo, entra en SAT RX y habilita CAT con F+8 (8 en el
+firmware antiguo) en la radio.
 Pulsa **Iniciar Doppler del pase seleccionado** solo cuando estes dentro
 de la ventana. No hay inicio programado en segundo plano.
 
@@ -470,7 +479,9 @@ Se propaga la orbita en el instante actual y se calcula velocidad radial
 como diferencia de rango centrada en un segundo. La correccion recibida es
 `f_rx = f_nominal * (1 - velocidad_radial / 299792.458 km/s)`, redondeada a
 10 Hz. Se exige elevacion no negativa, TLE valido y frecuencia RX en banda.
-Se envian exclusivamente SET RX temporales, nunca TX/PTT, canales o EEPROM.
+Se envian SET temporales, nunca PTT, canales o EEPROM. Si escribes una subida
+opcional, una radio con CAT RX v2 y la TX armada recibe tambien esa frecuencia
+corregida; con otro firmware o sin armar solo se corrige la recepcion.
 
 Tras cada confirmacion se espera 750 ms para la siguiente actualizacion,
 aunque el redondeo no cambie la frecuencia; esto renueva el lease de 3 s.
@@ -495,14 +506,15 @@ audio se captura a 48 kHz y se guarda diezmado 3:1 (media de tres muestras)
 a **WAV 16 kHz mono** en el almacenamiento privado de la app, unos 1.9 MB por
 minuto. Para en LOS, a las dos horas, con **Detener grabacion del pase** o al
 salir de la pantalla; la cabecera WAV queda valida aunque haya un error.
-No es compatible con la recepcion Robot36 de 60 s a la vez.
+No es compatible con la recepcion SSTV en directo a la vez.
 
 En Satelites, Ajustes, **Grabaciones de pases** lista cada WAV con duracion y
-tamano. **SSTV** recorre la grabacion en ventanas de 60 s cada 23 s (asi
-cualquier imagen Robot36 de 37 s cae entera en alguna), decodifica cada una,
-descarta duplicados a menos de 10 s y guarda las imagenes PNG junto al WAV.
+tamano. **SSTV** recorre la grabacion en ventanas de 60 s cada 23 s para las
+imagenes cortas y de 350 s cada 60 s para las largas, en los 15 modos. Si una
+imagen sale en varias ventanas conserva la copia con mas lineas. Guarda las
+imagenes PNG junto al WAV.
 **Exportar** copia el WAV donde elijas, **Guardar imagen PNG** copia una imagen y **Borrar** elimina el WAV y sus PNG
-tras confirmar. No hay otros modos SSTV ni medida de calidad de la senal.
+tras confirmar. No hay medida de calidad de la senal.
 
 ### Rotor AZ/EL Bricohams
 
@@ -518,20 +530,21 @@ parche de firmware y version de bajo coste en
 
 ## Morse WAV experimental
 
-El selector admite audio, pero el parser exige RIFF/WAVE PCM lineal mono
-de 16 bits, 8-48 kHz, 0.1-60 segundos y maximo 8 MiB. Rechaza float,
-estereo, MP3, datos truncados y longitudes incoherentes.
+El selector admite audio, pero el lector de Morse exige RIFF/WAVE PCM de 8, 16,
+24 o 32 bits o float, mono o estereo, 8-96 kHz, 0.1-60 segundos y maximo 8 MiB.
+En estereo usa el canal con mas senal. Rechaza FLAC, MP3, datos truncados y
+longitudes incoherentes.
 
-Configura el tono real entre 300 y 1200 Hz y la velocidad entre 5 y 45
-palabras por minuto. El detector usa ventanas de aproximadamente 5 ms y
-energia Goertzel del tono; interpreta tiempos de marca y espacios con la
-velocidad configurada. No estima automaticamente velocidad ni frecuencia.
+Deja vacios el tono y la velocidad para detectarlos. Si los conoces, fija el tono
+entre 300 y 1200 Hz (se busca a +-100 Hz) y la velocidad entre 5 y 45 palabras por
+minuto (se admite un 25 % de diferencia). El resultado indica el tono y la
+velocidad usados.
 No es reconocimiento de voz ni una medida de confianza estadistica.
 La salida muestra texto, puntos/rayas y advertencia de incertidumbre;
 `?` identifica codigos no reconocidos, no todos los posibles errores.
 
 Grabaciones debiles, ruido, desvanecimiento, desplazamiento del tono,
-temporizacion irregular o errores de configuracion pueden producir texto
+temporizacion irregular o valores fijados mal pueden producir texto
 equivocado aunque no aparezca `?`. Contrasta el resultado con el audio.
 Manten la pantalla abierta durante el calculo: un cambio de configuracion
 o cierre de la actividad puede descartar el resultado en curso. No se
@@ -575,11 +588,11 @@ pendiente de validacion; las pruebas sinteticas no la sustituyen.
 En la pantalla CAT, debajo de la conexion USB, hay tres acciones SSTV.
 
 **Recibir.** Inicia el Doppler del pase o sintoniza a mano, conecta el altavoz
-de la radio a la entrada de audio del movil y pulsa *Grabar Robot36 (CAT sigue
-sintonizando)*. La grabacion usa la misma captura que la pantalla de
+de la radio a la entrada de audio del movil y pulsa *Grabar SSTV (CAT sigue
+sintonizando)*. Reconoce los 15 modos. La grabacion usa la misma captura que la pantalla de
 microfono y no detiene el seguimiento CAT, que corre en otro hilo. Pulsa
-*Detener grabacion y decodificar* al acabar la imagen. *Guardar la imagen
-recibida (PNG)* abre el selector de documentos; en esta pantalla la conexion CAT
+*Detener grabacion y decodificar* al acabar la imagen. Cuando hay una imagen,
+*Guardar la imagen recibida (PNG)* abre el selector de documentos; en esta pantalla la conexion CAT
 se cierra mientras eliges el destino.
 
 **Enviar.** Requiere la imagen Bricohams Satelites con CAT TX v1 (comando
@@ -591,8 +604,9 @@ se cierra mientras eliges el destino.
    El USB-C de la radio queda para CAT; el movil necesita jack de 3,5 mm o un
    hub OTG con audio.
 3. En la radio, en SAT RX, pulsa la tecla 9: `CAT TX ARMED`.
-4. Pulsa *Enviar Robot36 por PTT CAT*, elige la imagen (se endereza y se recorta al centro) y
-   confirma el dialogo con la frecuencia, el indicativo y la duracion (~37 s).
+4. Elige el modo (Robot36/72, Martin M2, Scottie S2 o PD50/90), pulsa *Enviar SSTV
+   por PTT CAT*, elige la imagen (se endereza y se recorta al centro) y confirma el
+   dialogo con la frecuencia, el indicativo y la duracion, que depende del modo.
 
 La app consulta la PTT y no emite si la radio no esta armada, alcanzo el
 limite o rechaza TX. Activa la PTT, espera la confirmacion de la radio y solo
@@ -608,9 +622,9 @@ y una frecuencia autorizada para SSTV. **Sin validacion en radio ni RF.**
 
 ## Captura de microfono Morse y SSTV
 
-Desde Inicio pulsa Recibir Morse / Robot36 con microfono. Selecciona el modo;
-para Morse introduce el tono entre 300 y 1200 Hz y la velocidad entre 5 y
-45 ppm. SSTV ignora esos dos campos. El permiso `RECORD_AUDIO` solo se
+Desde Inicio abre Morse y Robot36 en vivo. Selecciona el modo; en Morse el
+tono y la velocidad se detectan solos, o puedes fijarlos entre 300 y 1200 Hz y
+entre 5 y 45 ppm. SSTV ignora esos dos campos. El permiso `RECORD_AUDIO` solo se
 solicita al pulsar Iniciar captura de audio. **Conceder permiso no graba**:
 debes pulsar iniciar de nuevo. Denegarlo no impide importar WAV ni usar
 las demas funciones. No se inicia ninguna captura al abrir la aplicacion.
@@ -667,15 +681,17 @@ Las demás radios del menú CAT multirradio (FT-817/818, FT-857/897, IC-705, QDX
 | Módulo | Para qué sirve | Pasos |
 | --- | --- | --- |
 | Libro de guardia | Registrar contactos General, POTA y SOTA con ADIF y JSON. | Crea el libro, añade contactos, busca, importa ADIF con vista previa o exporta. |
-| ARDF | Sesiones de radiogoniometría con GPS. | Inicia la sesión, anota observaciones y revisa estadísticas e historial. |
+| ARDF | Sesiones de radiogoniometría con GPS, temporizador de zorros, nivel en directo, triangulación y recorrido. | Inicia la sesión, sincroniza el temporizador, anota observaciones y rumbos, revisa las estadísticas y exporta. |
 | Morse | Texto a Morse y audio WAV experimental. | Escribe puntos y rayas o importa un WAV y revisa el resultado. |
-| SSTV | Imágenes SSTV desde un archivo, micrófono o CAT. | Elige el modo, recibe o importa y guarda el PNG; para TX usa tu indicativo y carga artificial. |
+| SSTV | Imágenes SSTV desde un archivo, micrófono o CAT. | Recibe o importa (el modo se reconoce solo o se fija) y guarda o comparte la imagen; para TX usa tu indicativo y carga artificial. |
 | CAT Quansheng | Sintonía de recepción remota de la UV-K5. | Conecta por OTG, elige el dispositivo, activa el CAT en la radio (tabla), sintoniza y pulsa STOP al terminar. |
 | CAT multirradio | Control de FTX-1, (tr)uSDX, QMX+ y otras radios. | Elige modelo y baudios, conecta, lee o cambia frecuencia y modo; PTT solo con carga artificial confirmada y nunca con la QMX+. |
 | Modos digitales | FT8, FT4 y FT2 con decodificador propio (OSD y decodificación a priori). | Elige modo y banda, escucha audio USB o un WAV y revisa las decodificaciones. |
 | Receptor en vivo | Morse y SSTV con el micrófono. | Concede el permiso, captura y decodifica; vigila el nivel. |
-| Satélites | Pases SGP4, Doppler RX y mapa. | Actualiza los TLE, fija tu posición, elige un pase y sigue el Doppler. |
-| Editor de canales Quansheng | Leer y editar canales de la UV-K5. | Haz el respaldo completo, edita, escribe y comprueba la relectura. |
+| Satélites | Pases SGP4 de 1 a 240 horas, Doppler y mapa. | Actualiza los TLE, fija tu posición, filtra por modo si quieres, elige un pase y sigue el Doppler. |
+| Editor de canales Quansheng | Leer, editar, añadir, copiar y borrar canales de la UV-K5 (F4HWN v6, v7 y v8), con plantillas, CSV y respaldos ZIP. | Haz el respaldo completo, lee, edita, escribe y comprueba la relectura. |
+| RT-950 Pro por Bluetooth | Copia completa, canales sueltos, CSV, zonas y APRS de la RT-950 Pro. | Lee la copia completa, elige una zona, edita un canal o importa un CSV en huecos libres y confirma; la app relee lo escrito. La copia se puede guardar en un ZIP y traer de vuelta. |
+| Ferrite Link | Canales, contactos, reloj y APRS de una RT-950 con firmware Ferrite por Bluetooth LE. Muestra la batería de la radio en porcentaje y voltios. | Pulsa Buscar radio, conecta, escribe el PIN y mira el estado: la batería se actualiza cada minuto y avisa si está baja. |
 | OpenGD77 | Pantalla y reloj UTC de una radio OpenGD77. | Conecta, elige el dispositivo y usa Pantalla, Reloj o Ping. |
 | Diagnóstico y Puente | Probar radios y módulos sin transmitir. | Pulsa Buscar y después Probar o Probar todo. |
 | Actualizaciones | Actualizar la app (solo compilación GitHub). | Busca, revisa y confirma la instalación. |

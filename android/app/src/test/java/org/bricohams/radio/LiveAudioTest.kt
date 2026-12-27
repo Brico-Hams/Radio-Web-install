@@ -120,6 +120,27 @@ class LiveAudioTest {
             assertTrue(room.closed)
         } finally { capture.cancel(); worker.shutdownNow() }
     }
+    @Test fun aCaptureEndingDuringTheHandOverDoesNotReturnThatPictureAgain() {
+        val room = Room()
+        val capture = LiveAudio(LiveAudio.SSTV_SECONDS) { room }
+        val heard = java.util.concurrent.atomic.AtomicInteger()
+        capture.monitor = { _, count -> heard.addAndGet(count) }
+        val worker = Executors.newSingleThreadExecutor()
+        try {
+            val recorded = worker.submit<PcmAudio> { capture.record() }
+            val audio = Sstv.encode(IntArray(320 * 240) { 0xff808080.toInt() }, 48000, SstvModes.ROBOT36) + ShortArray(48000 * 3)
+            room.queue.add(audio)
+            val limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(30)
+            while (heard.get() < audio.size) { check(System.nanoTime() < limit); Thread.sleep(5) }
+            var over = 0
+            capture.picture(null) {
+                over++
+                capture.stop()
+                assertTrue(recorded.get(10, TimeUnit.SECONDS).samples.size < 48000 * 5)
+            }
+            assertEquals(1, over)
+        } finally { capture.cancel(); worker.shutdownNow() }
+    }
     @Test fun deviceErrorsAndStartFailureAreExplicitAndAlwaysClose() {
         for (result in listOf(0, -1, -3, -6)) {
             val source = object : Source() {
