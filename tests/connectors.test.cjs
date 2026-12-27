@@ -1184,7 +1184,7 @@ test("memorias existentes se desactivan antes de editar y se reactivan al final"
   assert.deepEqual(device.configuration, edited);
 });
 test("el editor Beta no extrapola el mapa de canales a una version mayor", async () => {
-  const device = new QuanshengDevice(); device.version = "F4HWN v7.0.0";
+  const device = new QuanshengDevice(); device.version = "F4HWN v9.0.0";
   const connector = new R.QuanshengConnector(device);
   await connector.connect("UV-K1");
   await assert.rejects(connector.readConfiguration(), /solo admite F4HWN v6/);

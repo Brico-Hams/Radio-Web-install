@@ -998,7 +998,7 @@
       operations.insertAdjacentHTML("beforeend", `<hr><h2>Canales Quansheng - Beta</h2>
         <p class="qs-steps">1. Leer el walkie · 2. Elegir plantilla · 3. Revisar y guardar</p>
         <details><summary>Compatibilidad y seguridad</summary>
-        <p>Configuracion F4HWN v6 de 41344 bytes del banco activo (1024 memorias). Importa PMR, repetidores y memorias SAT FM desde el panel de preparacion usando una plantilla FM. Todo se anade solo RX, sin tonos ni senalizacion DTMF heredados; nombres limitados a 10 caracteres.</p>
+        <p>Configuracion F4HWN v6-v8 de 41344 bytes del banco activo (1024 memorias). Importa PMR, repetidores y memorias SAT FM desde el panel de preparacion usando una plantilla FM. Todo se anade solo RX, sin tonos ni senalizacion DTMF heredados; nombres limitados a 10 caracteres.</p>
         <p class="card-note">La lectura y la edicion local no necesitan permiso de escritura. Escribir exige respaldo Flash completo verificado; en v6.0 queda bloqueado. No cambia de banco, no borra slots y no modifica calibracion. No equivale a seguimiento SAT nativo.</p>
         </details><h3>1. Leer el walkie</h3>
         <label for="qs-channel-model">Modelo / familia de hardware</label><select id="qs-channel-model"></select>
@@ -1011,7 +1011,7 @@
         <div class="operation-buttons"><button id="qs-backup" data-connected class="button secondary" type="button" disabled>Descargar canales del walkie (copia original)</button><button id="qs-restore" class="button secondary" type="button">Restore: abrir copia de canales</button></div>
         <input id="qs-restore-file" type="file" accept=".bin" hidden>
         <p id="qs-backup-result" role="status">Sin backup de canales en esta vista.</p>
-        <label for="qs-file">Abrir configuracion logica F4HWN v6 de 41344 bytes (no firmware, Flash completa ni calibracion)</label><input id="qs-file" type="file" accept=".bin">
+        <label for="qs-file">Abrir configuracion logica F4HWN v6-v8 de 41344 bytes (no firmware, Flash completa ni calibracion)</label><input id="qs-file" type="file" accept=".bin">
         </details><form id="qs-channel-form" hidden><h3>Editar canal Quansheng</h3>
         <label for="qs-channel-name">Nombre ASCII (maximo 10 caracteres)</label><input id="qs-channel-name" maxlength="10" required pattern="[ -~]{1,10}">
         <label for="qs-channel-rx">RX MHz</label><input id="qs-channel-rx" inputmode="decimal" required>
@@ -1651,7 +1651,7 @@
       } : null,
       templates: () => image ? page === "quansheng" ? R.readQuanshengChannels(image).filter(channel => channel.mode === 0) : R.readChannels(image) : [],
       importChannels(channels, template, options = {}) {
-        R.assert(image, page === "quansheng" ? "Abre o lee primero una configuracion Quansheng F4HWN v6." : "Abre o lee primero un codeplug estandar OpenGD77 de 128 KiB.");
+        R.assert(image, page === "quansheng" ? "Abre o lee primero una configuracion Quansheng F4HWN v6-v8." : "Abre o lee primero un codeplug estandar OpenGD77 de 128 KiB.");
         const grouped = page === "quansheng" ? R.groupQuanshengChannels(image, channels, options.groupBy || "none", options.scanList ?? 25) : { channels, groups: [] };
         const result = page === "quansheng" ? R.appendQuanshengChannels(image, grouped.channels, template, options) : R.appendChannels(image, channels, template);
         const decoded = page === "quansheng" ? R.readQuanshengChannels(result.image) : R.readChannels(result.image);

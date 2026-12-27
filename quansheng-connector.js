@@ -781,7 +781,7 @@
       });
     }
     async readConfigurationRaw() {
-      R.assert(/^F4HWN.*v6\./i.test(this.info?.firmware || ""), "La gestion de canales Beta solo admite F4HWN v6.x.");
+      R.assert(/^F4HWN.*v[678]\./i.test(this.info?.firmware || ""), "La gestion de canales Beta solo admite F4HWN v6, v7 y v8.");
       const out = new Uint8Array(0xa180);
       for (let offset = 0; offset < out.length; offset += 128) {
         const length = Math.min(128, out.length - offset);

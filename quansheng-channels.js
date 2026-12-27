@@ -4,8 +4,8 @@
   const CONFIG_SIZE = 0xa180;
   function configuration(image) {
     R.bytes(image, CONFIG_SIZE);
-    R.assert(/^v6\.\d+\.\d+$/.test(R.text(image.subarray(0xa160, 0xa170))),
-      "La configuracion no contiene una version F4HWN v6 reconocida.");
+    R.assert(/^v[678]\.\d+\.\d+$/.test(R.text(image.subarray(0xa160, 0xa170))),
+      "La configuracion no contiene una version F4HWN v6, v7 o v8 reconocida.");
   }
   function positions(number) {
     R.assert(Number.isInteger(number) && number >= 1 && number <= 1024, "Canal Quansheng fuera de 1-1024.");
