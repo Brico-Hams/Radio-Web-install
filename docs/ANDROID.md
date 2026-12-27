@@ -55,7 +55,7 @@ creada por el flujo de instaladores. No se publica nada desde el entorno local.
 | CAT TX (PTT) | Envio Robot36 con PTT por lease armada en la radio (tecla 9), indicativo obligatorio, limite de 120 s, rechazo por TX lock y bandas; experimental |
 | Satelites | Pantalla Bricohams al estilo Look4sat: TLE de CelesTrak y frecuencias de SatNOGS con actualizacion automatica opcional (o TLE importado), pases 24 h de los satelites elegidos con cuenta atras, radar polar, mapa mundial offline con huellas y trazas, Doppler RX por CAT, grabacion del pase a WAV y busqueda de imagenes Robot36 en la grabacion |
 | SSTV Robot36 | Decodificacion de WAV o captura de microfono, tambien con CAT sintonizando, y codificador Robot36 para enviar por PTT CAT; experimental |
-| Escritura de canales, subtonos y potencia | Editor de canales FM F4HWN v6 por USB con respaldo completo y relectura |
+| Escritura de canales, subtonos y potencia | Editor de canales FM F4HWN v6-v8 por USB con respaldo completo y relectura |
 
 La interfaz usa el PNG original Bricohams y acento naranja sobre fondo oscuro.
 El icono mantiene la marca original en lugar de inventar una variante; lint
@@ -329,8 +329,10 @@ por si misma una version ya descargada. Ver el
 [informe de validacion](VALIDACION-INTEGRAL-V3-ANDROID.md).
 
 Pantalla «Editar canales Quansheng por USB (Beta)». Es el port Android del
-editor web: mismos comandos F4HWN v6, mismo respaldo y misma escritura con
-relectura. Solo edita canales FM existentes.
+editor web: mismos comandos F4HWN v6, v7 y v8, mismo respaldo y misma escritura
+con relectura. Edita, anade, copia y borra canales FM. Otras versiones se
+rechazan nada mas conectar. Los registros de canal son iguales en las etiquetas
+v6.1.0, v7.0.0 y v8.0.0 del firmware; v7 no se ha probado en una radio real.
 
 1. Elegir el cable (OTG con CDC o adaptador USB-serie reconocido) y conectar.
    La radio se identifica con `0x0514`. F4HWN v6.0 queda en solo lectura.
@@ -339,20 +341,27 @@ relectura. Solo edita canales FM existentes.
    `0x073E` y firmware Main validado por su cabecera `FMB1` y CRC. Tarda
    10-20 minutos a 38400 baudios; la pantalla se mantiene encendida. Se guarda
    en el almacenamiento privado de la app con `SHA256SUMS`. Exige Labs v6.1+.
+   Un bloque cuya respuesta se pierde se repite hasta 3 veces.
 3. Leer canales: configuracion logica de 41344 bytes (`0x051B`).
 4. Elegir canal y editar nombre, RX, TX, tono RX y TX (OFF, CTCSS en Hz como
    `88.5` o DCS como `D023N` / `D023I`), potencia (USER, LOW1-LOW5, MID, HIGH),
    banda estrecha y bloqueo de TX. Frecuencias 136-174 y 400-470 MHz en la
    misma banda, como la web. Los demas bits del canal se conservan.
-5. Aplicar a la copia local: no escribe la radio todavia.
+5. Aplicar a la copia local: no escribe la radio todavia. Tambien se puede
+   anadir una plantilla de pais o un CSV de CHIRP en memorias libres (nunca
+   sobre un canal existente; las plantillas van con la TX bloqueada) y recuperar
+   canales sueltos de un respaldo hecho desde esta version.
 6. Escribir: confirma, vuelve a verificar el respaldo por SHA-256 y comprueba
    que la radio sigue igual que al leerla. Oculta los canales afectados,
    escribe bloques de 8 bytes (`0x051D`), los vuelve a mostrar y relee toda la
    configuracion. Si la relectura no coincide, se informa y no se da por bueno.
    VFO, ajustes, calibracion y bancos estan protegidos.
 
-Desconectar, salir de la pantalla o cualquier error cierra la sesion: hay que
-volver a conectar y respaldar antes de escribir. No es una transaccion
+Desconectar, salir de la pantalla o cualquier error de la radio cierra la sesion:
+hay que volver a conectar y respaldar antes de escribir. El selector de archivos
+de la propia pantalla no la cierra. Un respaldo se puede guardar fuera de la app
+en un ZIP y traerlo de vuelta con sus sumas comprobadas: contiene la calibracion
+de esa radio y no permite escribir por si solo. No es una transaccion
 resistente a cortes de alimentacion. Reinicia la radio despues de escribir.
 
 ## Satelites SGP4 y seguimiento de pases

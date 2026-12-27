@@ -70,6 +70,97 @@ class ChannelActivityTest {
         } finally { controller.pause().stop().destroy() }
     }
 
+    private fun load(activity: ChannelActivity) = QuanshengChannelsTest.image().also {
+        ReflectionHelpers.setField(activity, "original", it)
+        ReflectionHelpers.setField(activity, "working", it.copyOf())
+    }
+
+    @Test fun filePickerKeepsTheUsbSessionAndABadCsvDoesNotCloseIt() {
+        val controller = Robolectric.buildActivity(ChannelActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            load(activity)
+            var closed = false
+            val port = object : RadioBytes {
+                override fun write(bytes: ByteArray, timeoutMs: Int) = Unit
+                override fun read(length: Int, timeoutMs: Int): ByteArray = throw IOException("No response")
+                override fun close() { closed = true }
+            }
+            ReflectionHelpers.setField(activity, "transport", port)
+            click(activity, "Importar canales de un CSV")
+            val started = shadowOf(activity).nextStartedActivityForResult
+            assertEquals(android.content.Intent.ACTION_OPEN_DOCUMENT, started.intent.action)
+            controller.pause().stop()
+            drain(activity)
+            assertFalse(closed)
+            val uri = android.net.Uri.parse("content://test/bad.csv")
+            shadowOf(activity.contentResolver).registerInputStream(uri, "a,b\n1,2\n".byteInputStream())
+            shadowOf(activity).receiveResult(started.intent, android.app.Activity.RESULT_OK, android.content.Intent().setData(uri))
+            controller.start().resume()
+            drain(activity)
+            assertTrue(text(activity), text(activity).contains("cabecera no es la de un CSV"))
+            assertFalse(closed)
+            assertNotNull(ReflectionHelpers.getField<ByteArray?>(activity, "working"))
+            // Leaving for any other reason still ends the session.
+            controller.pause().stop()
+            drain(activity)
+            assertTrue(closed)
+        } finally { controller.destroy() }
+    }
+
+    @Test fun deletingNeedsConfirmationAndTheWriteDialogListsTheChange() {
+        val controller = Robolectric.buildActivity(ChannelActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            val image = load(activity)
+            fun working() = ReflectionHelpers.getField<ByteArray>(activity, "working")
+            ReflectionHelpers.setField(activity, "selected", 1)
+            click(activity, "Borrar el canal elegido")
+            assertArrayEquals(image, working())
+            org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog().getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue(QuanshengChannels.read(working()).isEmpty())
+            click(activity, "6. Escribir en la radio y releer")
+            assertTrue(text(activity).contains("respaldo"))
+            ReflectionHelpers.setField(activity, "receipt", QuanshengBackups.Receipt(activity.filesDir, emptyMap(), "F4HWN v8.0.0", 0))
+            click(activity, "6. Escribir en la radio y releer")
+            val message = shadowOf(org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()).message.toString()
+            assertTrue(message, message.contains("1. vacío (antes: REPE R1"))
+        } finally { controller.pause().stop().destroy() }
+    }
+
+    @Test fun aCountryTemplateGoesToFreeMemoriesOfTheLocalCopy() {
+        val controller = Robolectric.buildActivity(ChannelActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            val image = load(activity)
+            click(activity, "Añadir plantilla de un país")
+            val dialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
+            val fields = views(dialog.window!!.decorView)
+            // The smallest region that has channels keeps the template within the 1023 free memories.
+            val region = fields.filterIsInstance<android.widget.Spinner>()[1]
+            assertTrue(region.count > 1)
+            region.setSelection(1)
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            val channels = QuanshengChannels.read(ReflectionHelpers.getField(activity, "working"))
+            assertTrue(text(activity), channels.size > 1 && channels.drop(1).all { it.txLock })
+            assertEquals(QuanshengChannels.read(image).single(), channels.first())
+        } finally { controller.pause().stop().destroy() }
+    }
+
+    @Test fun unsupportedFirmwareIsRefusedRightAfterIdentification() {
+        val memory = QuanshengMemory(object : RadioBytes {
+            private val buffer = java.util.ArrayDeque<Byte>()
+            override fun write(bytes: ByteArray, timeoutMs: Int) =
+                QuanshengFrames.encode(0x0515, "F4HWN v9.0.0".toByteArray().copyOf(16)).forEach(buffer::add)
+            override fun read(length: Int, timeoutMs: Int) = ByteArray(length) { buffer.pollFirst() ?: throw IOException("empty") }
+            override fun close() = Unit
+        })
+        val error = assertThrows(LocalizedArgumentException::class.java) { ChannelActivity.identifySupported(memory) }
+        assertEquals(R.string.err_channels_v6_only, error.text.id)
+    }
+
     @Test fun communicationErrorClosesTransportAndRequiresNewConnection() {
         val controller = Robolectric.buildActivity(ChannelActivity::class.java).setup()
         try {

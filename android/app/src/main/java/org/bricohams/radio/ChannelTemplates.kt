@@ -388,10 +388,13 @@ object ChannelTemplates {
     }
 
     private fun cell(value: String): String {
-        val text = if (value.isNotEmpty() && value[0] in "=+@-\t\r") "'$value" else value
+        // A lone sign is CHIRP's Duplex value and no spreadsheet runs it as a formula.
+        val text = if (value.isNotEmpty() && value[0] in FORMULA_START && value != "+" && value != "-") "'$value" else value
         return "\"${text.replace("\"", "\"\"")}\""
     }
-    private fun csv(rows: List<List<String>>) = rows.joinToString("\r\n", postfix = "\r\n") { row -> row.joinToString(",") { cell(it) } }
+    /** First characters that [csv] guards with an apostrophe so that spreadsheets do not run the cell. */
+    const val FORMULA_START = "=+@-\t\r"
+    fun csv(rows: List<List<String>>) = rows.joinToString("\r\n", postfix = "\r\n") { row -> row.joinToString(",") { cell(it) } }
 
     private fun referenceCsv(plan: ZonePlan, profile: Profile): String {
         val layout = profile.layout
@@ -408,8 +411,7 @@ object ChannelTemplates {
         return csv(rows)
     }
 
-    private fun chirpCsv(channels: List<Channel>) = csv(listOf(listOf("Location", "Name", "Frequency", "Duplex", "Offset", "Tone", "rToneFreq",
-        "cToneFreq", "DtcsCode", "DtcsPolarity", "RxDtcsCode", "CrossMode", "Mode", "TStep", "Skip", "Comment")) +
+    private fun chirpCsv(channels: List<Channel>) = csv(listOf(ChirpCsv.HEADER) +
         channels.mapIndexed { index, it ->
             listOf(index.toString(), asciiName(it.name, 10), it.rx, "off", "0.000000", "", "88.5", "88.5", "023", "NN", "023", "Tone->Tone",
                 if (it.modulation == "AM") "AM" else if (it.narrow) "NFM" else "FM", "5.00", "",

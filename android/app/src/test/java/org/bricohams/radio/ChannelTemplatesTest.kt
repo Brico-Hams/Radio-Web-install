@@ -227,4 +227,21 @@ class ChannelTemplatesTest {
             assertEquals(id, "PMR446", plan.zones.last().name)
         }
     }
+
+    @Test fun everyCountryTemplateChannelFitsLockedForTx() {
+        val directory = java.io.File("../../data/channel-templates")
+        fun text(name: String) = java.io.File(directory, name).takeIf { it.isFile }?.readText()
+        val profile = ChannelTemplates.profiles(text("profiles.json")!!).first { it.id == "uvk5v3" }
+        var checked = 0
+        for (country in ChannelTemplates.available(ChannelTemplates.coverage(text("coverage.json")), ChannelTemplates.availability(text("availability.json")))) {
+            val data = ChannelTemplates.dataset(country, text("${country.code}.json"), text("${country.code}-airports.json"), null)
+            val channels = ChannelTemplates.zonePlan(profile, ChannelTemplates.select(data, "", true, country.pmr, false)).accepted
+                .map(QuanshengChannels::fromTemplate).take(1023)
+            if (channels.isEmpty()) continue
+            val written = QuanshengChannels.read(QuanshengChannels.addAll(QuanshengChannelsTest.image(), channels, 1).image).drop(1)
+            assertTrue(country.code, written.isNotEmpty() && written.all { it.txLock && it.power == 1 })
+            checked += written.size
+        }
+        assertTrue(checked > 100)
+    }
 }

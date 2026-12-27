@@ -1,13 +1,14 @@
 package org.bricohams.radio
 
 import java.io.File
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.MessageDigest
 import java.util.zip.CRC32
 
 /**
- * F4HWN v6 memory access over the programming UART, the Android port of quansheng-connector.js:
+ * F4HWN v6-v8 memory access over the programming UART, the Android port of quansheng-connector.js:
  * the same commands, block sizes, backup scope and write order (hide, write records, show, re-read).
  */
 class QuanshengMemory(
@@ -18,6 +19,8 @@ class QuanshengMemory(
     var firmware = ""; private set
     /** F4HWN v6.0 has no physical Flash reader: channels can be read but never written. */
     var legacyReadOnly = true; private set
+    /** False for a major version whose channel layout has not been compared with v6: nothing is read or written then. */
+    var channelsSupported = false; private set
     private var timestamp = 0
     /** Session value the firmware expects in the extended commands (pass table); 0 until [identify] has run. */
     val sessionTimestamp get() = timestamp
@@ -64,6 +67,7 @@ class QuanshengMemory(
         requireUi(major >= 6) { UiText(R.string.err_firmware_v6_required, name) }
         firmware = name
         legacyReadOnly = major == 6 && (match.groupValues[2].toIntOrNull() ?: 0) == 0
+        channelsSupported = major in QuanshengChannels.MAJORS
         return name
     }
 
@@ -71,12 +75,15 @@ class QuanshengMemory(
 
     fun readConfiguration(progress: (Double) -> Unit = {}): ByteArray {
         checkIdentified()
-        requireUi(Regex("^F4HWN.*v6\\.", RegexOption.IGNORE_CASE).containsMatchIn(firmware)) { UiText(R.string.err_channels_v6_only) }
+        requireUi(channelsSupported) { UiText(R.string.err_channels_v6_only) }
         val out = ByteArray(QuanshengChannels.CONFIG_SIZE)
         var offset = 0
         while (offset < out.size) {
             val length = minOf(128, out.size - offset)
-            val data = exchange(0x051b, le(8).putShort(offset.toShort()).put(length.toByte()).put(0).putInt(timestamp).array())
+            val data = retryLost {
+                exchange(0x051b, le(8).putShort(offset.toShort()).put(length.toByte()).put(0).putInt(timestamp).array())
+                    .also { if (it.size >= 2) refuseLateReply(view(it).short.toInt() and 65535, offset) }
+            }
             requireUi(data.size == length + 4 && (view(data).short.toInt() and 65535) == offset && (data[2].toInt() and 255) == length) {
                 UiText(R.string.err_config_response, Integer.toHexString(offset))
             }
@@ -105,12 +112,26 @@ class QuanshengMemory(
         checkIdentified()
         requireUi(address >= 0 && length in 1..128 && address <= FLASH_SIZE - length) { UiText(R.string.err_flash_read_range) }
         val data = exchange(0x0738, le(10).putInt(address).putShort(length.toShort()).putInt(timestamp).array())
+        if (data.size >= 4) refuseLateReply(view(data).getInt(0), address)
         if (!(data.size == length + 7 && view(data).getInt(0) == address &&
                 (view(data).getShort(4).toInt() and 65535) == length && data[6].toInt() == 0)) {
             // Firmware without 0x0738 answers with an error status: the Flash reader is simply not there.
             throw RadioNotAvailableException(UiText(R.string.err_flash_read_rejected, Integer.toHexString(address)))
         }
         return data.copyOfRange(7, data.size)
+    }
+
+    /** The reply to an earlier, already repeated request: the reply to this one is still missing, so it counts as lost. */
+    private fun refuseLateReply(answered: Int, address: Int) {
+        if (answered in 0 until address) throw LocalizedIOException(UiText(R.string.err_f4hwn_timeout))
+    }
+
+    /** Repeats a read-only request whose reply was lost; a rejection or a cancelled session is never repeated. */
+    private fun <T> retryLost(request: () -> T): T {
+        var lost = 0
+        while (true) {
+            try { return request() } catch (error: IOException) { if (++lost > LOST_REPLY_RETRIES) throw error }
+        }
     }
 
     /** CRC32 the radio computes over a Flash range (read-only); the web backup uses it to probe the reader before the full read. */
@@ -129,7 +150,10 @@ class QuanshengMemory(
         checkIdentified()
         requireUi(flash.size == FLASH_SIZE) { UiText(R.string.err_flash_full_required) }
         for (address in flash.indices step 4096) {
-            val response = exchange(0x073e, le(12).putInt(address).putInt(4096).putInt(timestamp).array(), 0x073f, 30000)
+            val response = retryLost {
+                exchange(0x073e, le(12).putInt(address).putInt(4096).putInt(timestamp).array(), 0x073f, 30000)
+                    .also { if (it.size >= 4) refuseLateReply(view(it).getInt(0), address) }
+            }
             requireUi(response.size == 13 && view(response).getInt(0) == address && view(response).getInt(4) == 4096 &&
                 response[12].toInt() == 0) {
                 UiText(R.string.err_flash_sector_verify, Integer.toHexString(address))
@@ -152,7 +176,7 @@ class QuanshengMemory(
         val probe = readFlashBlock(0, 128)
         requireUi(flashRangeCrc(0, 128) == crc32(probe)) { UiText(R.string.err_flash_crc, "0") }
         for (address in 0 until FLASH_SIZE step 128) {
-            (if (address == 0) probe else readFlashBlock(address, 128)).copyInto(flash, address)
+            (if (address == 0) probe else retryLost { readFlashBlock(address, 128) }).copyInto(flash, address)
             progress(UiText(R.string.backup_stage_flash), (address + 128).toDouble() / FLASH_SIZE)
         }
         progress(UiText(R.string.backup_stage_crc), 1.0)
@@ -187,6 +211,7 @@ class QuanshengMemory(
 
     companion object {
         const val FLASH_SIZE = 0x200000
+        const val LOST_REPLY_RETRIES = 3
 
         fun crc32(bytes: ByteArray): Long = CRC32().apply { update(bytes) }.value
 
@@ -236,10 +261,11 @@ class QuanshengMemory(
 
 /** Persistent backup of one session in app storage, re-verified by SHA-256 before every write (backup-store.js). */
 class QuanshengBackups(private val root: File) {
-    data class Receipt(val directory: File, val sha256: Map<String, String>, val firmware: String)
+    /** [created] is when the radio was read, which for an imported copy is not the date of its folder. */
+    data class Receipt(val directory: File, val sha256: Map<String, String>, val firmware: String, val created: Long)
 
-    fun save(firmware: String, files: Map<String, ByteArray>, now: Long = System.currentTimeMillis()): Receipt {
-        requireUi(files.keys.containsAll(listOf("calibration.bin", "external-flash.bin", "base-firmware.bin"))) { UiText(R.string.err_backup_incomplete) }
+    fun save(firmware: String, files: Map<String, ByteArray>, now: Long = System.currentTimeMillis(), created: Long = now): Receipt {
+        requireUi(files.keys.containsAll(REQUIRED)) { UiText(R.string.err_backup_incomplete) }
         val directory = File(root, "quansheng-$now")
         if (!directory.mkdirs()) throw LocalizedIOException(UiText(R.string.err_backup_folder))
         val hashes = LinkedHashMap<String, String>()
@@ -247,9 +273,9 @@ class QuanshengBackups(private val root: File) {
             File(directory, name).writeBytes(bytes)
             hashes[name] = sha256(bytes)
         }
-        File(directory, "SHA256SUMS").writeText(hashes.entries.joinToString("") { "${it.value}  ${it.key}\n" })
-        File(directory, "info.txt").writeText("firmware=$firmware\nscope=calibracion + Flash externa 2 MiB (CRC de la radio) + Main validado\n")
-        val receipt = Receipt(directory, hashes, firmware)
+        File(directory, SUMS).writeText(hashes.entries.joinToString("") { "${it.value}  ${it.key}\n" })
+        File(directory, INFO).writeText("firmware=$firmware\ncreated=$created\nscope=calibracion + Flash externa 2 MiB (CRC de la radio) + Main validado\n")
+        val receipt = Receipt(directory, hashes, firmware, created)
         verify(receipt)
         return receipt
     }
@@ -261,7 +287,63 @@ class QuanshengBackups(private val root: File) {
         }
     }
 
+    /** Saved backups, newest first; folders without a readable checksum list (interrupted saves) are skipped. */
+    fun list(): List<Receipt> = (root.listFiles { file -> file.isDirectory && file.name.startsWith("quansheng-") } ?: emptyArray())
+        .mapNotNull { directory ->
+            val sums = File(directory, SUMS).takeIf { it.isFile } ?: return@mapNotNull null
+            val info = info(File(directory, INFO).takeIf { it.isFile }?.readText().orEmpty())
+            try {
+                Receipt(directory, sums(sums.readText()), info["firmware"].orEmpty(),
+                    info["created"]?.toLongOrNull() ?: directory.name.removePrefix("quansheng-").toLongOrNull() ?: 0)
+            } catch (_: IllegalArgumentException) { null }
+        }.sortedByDescending { it.created }
+
+    /** Files of [receipt] for an export, after checking them. */
+    fun files(receipt: Receipt): List<File> {
+        verify(receipt)
+        return (receipt.sha256.keys + SUMS + INFO).map { File(receipt.directory, it) }.filter { it.isFile }
+    }
+
+    /** Channel configuration kept with [receipt], after checking every file; refused for copies made before it was saved. */
+    fun configuration(receipt: Receipt): ByteArray {
+        verify(receipt)
+        requireUi(CONFIGURATION in receipt.sha256) { UiText(R.string.err_chan_backup_no_channels) }
+        return File(receipt.directory, CONFIGURATION).readBytes().also { QuanshengChannels.read(it) }
+    }
+
+    /** Stores a copy unpacked by [RadioBackupArchive]; nothing is saved unless every checksum and the Flash contents agree. */
+    fun import(files: Map<String, ByteArray>, now: Long = System.currentTimeMillis()): Receipt {
+        val sums = sums(requireNotNullUi(files[SUMS]) { UiText(R.string.err_backup_incomplete) }.toString(Charsets.UTF_8))
+        val content = sums.mapValues { (name, expected) ->
+            val bytes = requireNotNullUi(files[name]) { UiText(R.string.err_backup_incomplete) }
+            requireUi(sha256(bytes) == expected) { UiText(R.string.err_backup_copy_corrupt, name) }
+            bytes
+        }
+        requireUi(content.keys.containsAll(REQUIRED)) { UiText(R.string.err_backup_incomplete) }
+        val flash = content.getValue("external-flash.bin")
+        requireUi(flash.size == QuanshengMemory.FLASH_SIZE) { UiText(R.string.err_flash_full_required) }
+        requireUi(content.getValue("calibration.bin").contentEquals(flash.copyOfRange(0x10000, 0x10200))) { UiText(R.string.err_calibration_mismatch) }
+        requireUi(content.getValue("base-firmware.bin").contentEquals(QuanshengMemory.baseFromFlash(flash))) {
+            UiText(R.string.err_backup_copy_corrupt, "base-firmware.bin")
+        }
+        content[CONFIGURATION]?.let { QuanshengChannels.read(it) }
+        val info = info(files[INFO]?.toString(Charsets.UTF_8).orEmpty())
+        return save(info["firmware"].orEmpty().filter { it in ' '..'~' }.take(32), content, now, info["created"]?.toLongOrNull() ?: now)
+    }
+
+    private fun info(text: String) = text.lines().filter { '=' in it }.associate { it.substringBefore('=') to it.substringAfter('=') }
+
+    private fun sums(text: String): Map<String, String> = text.lines().filter { it.isNotBlank() }.associate { line ->
+        val match = requireNotNullUi(Regex("([0-9a-f]{64})  ([a-z-]+\\.bin)").matchEntire(line)) { UiText(R.string.err_backup_copy_corrupt, SUMS) }
+        match.groupValues[2] to match.groupValues[1]
+    }
+
     companion object {
+        const val CONFIGURATION = "configuration.bin"
+        const val SUMS = "SHA256SUMS"
+        const val INFO = "info.txt"
+        private val REQUIRED = listOf("calibration.bin", "external-flash.bin", "base-firmware.bin")
+
         fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
     }
 }

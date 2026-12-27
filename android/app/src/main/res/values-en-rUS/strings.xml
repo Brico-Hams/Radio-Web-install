@@ -299,7 +299,7 @@
     <string name="cat_tracking_failed">Tracking stopped: %1$s.</string>
     <string name="cat_tracking_cleanup_failed">STOP/close not confirmed: %1$s. Check nominal RX.</string>
     <string name="cat_suspended">CAT suspended. Coming back requires choosing and connecting USB again.</string>
-    <string name="channel_intro">Quansheng F4HWN v6 channel editor (Beta). Existing FM channels only: frequency, sub-tones and power. Steps: connect, full backup, read, edit, apply and write with read-back.</string>
+    <string name="channel_intro">Quansheng F4HWN v6, v7 and v8 channel editor (Beta). Edit, add, copy and delete FM channels; templates and CSV files go to free memories. Steps: connect, full backup, read, edit, apply and write with read-back.</string>
     <string name="channel_choose_device">1. Choose USB device and connect</string>
     <string name="channel_backup">2. Full backup (2 MiB Flash, 10-20 min)</string>
     <string name="channel_read">3. Read channels from the radio</string>
@@ -331,7 +331,7 @@
     <string name="channel_connected">Connected: %1$s. Make the full backup before reading and writing channels.</string>
     <string name="channel_connect_first">Connect the radio first.</string>
     <string name="channel_progress">%1$s: %2$d %%</string>
-    <string name="channel_backup_saved">Full backup saved and verified in %1$s (calibration, 2 MiB Flash with radio CRC and Main). Copy that folder off the phone if you want to keep it.</string>
+    <string name="channel_backup_saved">Full backup saved and verified in %1$s (calibration, 2 MiB Flash with radio CRC and Main). Use \"Save a backup outside the app\" to keep it.</string>
     <string name="channel_reading_progress">Reading configuration: %1$d %%</string>
     <string name="channel_read_done">Configuration %1$s read: %2$d channels. Choose one to edit it.</string>
     <string name="channel_read_first">Read the channels from the radio first.</string>
@@ -453,7 +453,7 @@
     <string name="err_tone_format">Tone: OFF, CTCSS in Hz (88.5) or DCS (D023N/D023I).</string>
     <string name="err_ctcss_unsupported">CTCSS tone %1$s Hz not supported by F4HWN.</string>
     <string name="err_config_size">The F4HWN v6 configuration must be exactly %1$s bytes.</string>
-    <string name="err_config_version">The configuration does not contain a recognized F4HWN v6 version.</string>
+    <string name="err_config_version">The configuration does not contain a recognized F4HWN v6, v7 or v8 version.</string>
     <string name="err_channel_frequency_format">Frequency: MHz with up to 5 decimals.</string>
     <string name="err_channel_frequency_band">Frequencies limited to 136-174 and 400-470 MHz.</string>
     <string name="err_channel_ctcss_corrupt">Channel %1$s: corrupt CTCSS index.</string>
@@ -473,7 +473,7 @@
     <string name="err_identification_incomplete">Incomplete identification response.</string>
     <string name="err_firmware_v6_required">Incompatible firmware: %1$s. F4HWN v6+ required.</string>
     <string name="err_identify_first">Identify the radio first.</string>
-    <string name="err_channels_v6_only">Channel management only supports F4HWN v6.x.</string>
+    <string name="err_channels_v6_only">Channel management only supports F4HWN v6, v7 and v8. Nothing was read or written.</string>
     <string name="err_config_response">Incorrect configuration response at 0x%1$s.</string>
     <string name="err_calibration_response">Incorrect calibration response.</string>
     <string name="err_flash_read_range">Invalid Flash read range.</string>
