@@ -803,6 +803,8 @@ class MainActivity : LocalizedActivity() {
     private fun resumeTrack() {
         val hunt = trackHunt ?: return
         try {
+            // The permission can be withdrawn in Settings while the route is paused.
+            check(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) { getString(R.string.gps_not_authorized) }
             require(locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) { getString(R.string.gps_enable_required) }
             HuntTrack(this, hunt).startSegment()
             locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 5f, trackListener, Looper.getMainLooper())
