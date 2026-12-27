@@ -751,7 +751,7 @@ class MainActivity : LocalizedActivity() {
         val referenceId = View.generateViewId()
         text(R.string.tri_ref_label).labelFor = referenceId
         huntReference = spinner(referenceId, listOf(getString(R.string.tri_ref_true), getString(R.string.tri_ref_magnetic)), getString(R.string.tri_ref_true))
-        button(R.string.tri_compass) { toggleCompass(lat, lon, bearing) }
+        button(R.string.tri_compass) { toggleCompass(lat, lon, locator, bearing) }
         val uncertainty = input(R.string.tri_uncertainty, View.generateViewId(), f(BearingObservation.DEFAULT_UNCERTAINTY_DEG, 0), true)
         val strength = signed(input(R.string.tri_strength, View.generateViewId(), "", true))
         val unit = View.generateViewId()
@@ -760,14 +760,7 @@ class MainActivity : LocalizedActivity() {
         val frequency = input(R.string.tri_frequency, View.generateViewId(), hunt.frequencyMhz?.toString() ?: "", true)
         val notes = input(R.string.tri_notes, View.generateViewId())
         button(R.string.tri_save) {
-            val position = if (lat.text.isNotBlank() || lon.text.isNotBlank()) {
-                val la = decimal(lat, R.string.tri_err_position); val lo = decimal(lon, R.string.tri_err_position)
-                requireUi(la != null && lo != null) { UiText(R.string.tri_err_position) }
-                Maidenhead.LatLon(la, lo)
-            } else {
-                requireUi(locator.text.isNotBlank()) { UiText(R.string.tri_err_position) }
-                Maidenhead.toLatLon(locator.text.toString())
-            }
+            val position = observerPosition(lat, lon, locator)
             val entered = decimal(bearing, R.string.tri_err_bearing)
             requireUi(entered != null && entered >= 0.0 && entered <= 360.0) { UiText(R.string.tri_err_bearing) }
             val magnetic = huntReference?.selectedItemPosition == 1
@@ -872,16 +865,25 @@ class MainActivity : LocalizedActivity() {
             }
         }.also { it.start() }
     }
+    /** Latitude and longitude win over the locator; throws the localized position error when neither is filled in. */
+    private fun observerPosition(lat: EditText, lon: EditText, locator: EditText): Maidenhead.LatLon {
+        if (lat.text.isNotBlank() || lon.text.isNotBlank()) {
+            val la = decimal(lat, R.string.tri_err_position); val lo = decimal(lon, R.string.tri_err_position)
+            requireUi(la != null && lo != null) { UiText(R.string.tri_err_position) }
+            return Maidenhead.LatLon(la, lo)
+        }
+        requireUi(locator.text.isNotBlank()) { UiText(R.string.tri_err_position) }
+        return Maidenhead.toLatLon(locator.text.toString())
+    }
     /** First press starts the sensor (declination applied for the observer position, so the azimuth is true); the second takes it. */
-    private fun toggleCompass(lat: EditText, lon: EditText, bearing: EditText) {
+    private fun toggleCompass(lat: EditText, lon: EditText, locator: EditText, bearing: EditText) {
         val running = compass
         if (running == null) {
             val sensor = PointingSensor(this) { compassAzimuth = it.trueAzimuth }
             require(sensor.available) { getString(R.string.tri_compass_missing) }
-            val la = lat.text.toString().trim().replace(',', '.').toDoubleOrNull()
-            val lo = lon.text.toString().trim().replace(',', '.').toDoubleOrNull()
+            val position = observerPosition(lat, lon, locator)
             compassAzimuth = null
-            sensor.start(if (la != null && lo != null) ObserverPosition(la, lo, 0.0) else null)
+            sensor.start(ObserverPosition(position.latitude, position.longitude, 0.0))
             compass = sensor
             message(getString(R.string.tri_compass_hint))
         } else {
