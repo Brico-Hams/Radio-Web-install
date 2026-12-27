@@ -24,7 +24,7 @@ typedef uint16_t color_t;
 typedef struct { int h; } font_t;
 typedef struct { int action, gesture; } input_event_t;
 enum { ACT_SELECT = 1, ACT_DIGIT_0, ACT_DIGIT_1, ACT_DIGIT_2, ACT_DIGIT_3, ACT_DIGIT_4, ACT_DIGIT_5, ACT_DIGIT_6,
-       ACT_DIGIT_7, ACT_DIGIT_8, ACT_DIGIT_9, GESTURE_PRESS };
+       ACT_DIGIT_7, ACT_DIGIT_8, ACT_DIGIT_9, GESTURE_PRESS, GESTURE_LONG };
 typedef struct { uint16_t arg; } ui_frame_t;
 typedef struct { const char *name; unsigned flags; const char *(*hint_fn)(void), *(*title)(void);
 	void (*enter)(void); bool (*key)(const input_event_t *); void (*draw)(void); } ui_scr_def_t;
@@ -64,16 +64,60 @@ int gfx_width(void) { return 220; }
 void gfx_clear(color_t c) { assert(step == NONE && c == ui_col.bg); step = CLEARED; }
 int ui_draw_top(const radio_view_t *r, const ui_state_t *s, const char *t, const char *n)
 { (void)r; (void)s; (void)n; assert(step == CLEARED); step = TOP; title = t; return 34; }
+static void seen(int x, int y, int w);
 static void draws(int y0, int y1)
 { assert(step == TOP || step == BODY); assert(y0 >= 34 && y1 <= ui_layout.hint_y); step = BODY; body++; }
-void gfx_fill(int x, int y, int w, int h, color_t c) { (void)c; assert(x >= 0 && x + w <= 220); draws(y, y + h); }
+void gfx_fill(int x, int y, int w, int h, color_t c)
+{
+	(void)c; assert(x >= 0 && x + w <= 220); draws(y, y + h);
+	seen(x, y, w);
+}
 void gfx_rect(int x, int y, int w, int h, color_t c) { gfx_fill(x, y, w, h, c); }
 void gfx_pixel(int x, int y, color_t c) { gfx_fill(x, y, 1, 1, c); }
 int gfx_text(const font_t *f, int x, int y, const char *t, color_t c) { (void)t; (void)c; draws(y, y + f->h); return x; }
 void ui_draw_bottom(const ui_state_t *s, const char *h) { (void)s; assert(step == BODY && h && *h); step = BOTTOM; }
 void ui_draw_banner(const ui_state_t *s) { (void)s; assert(step == BOTTOM); step = BANNER; }
+static void press(int action, int gesture)
+{ const input_event_t ev = { action, gesture }; ui_snake_screen.key(&ev); }
+static void step_on(void) { ui_st.now_ms += 230; ui_snake_tick(ui_st.now_ms); }
+static int head_x, head_y;	// the last body cell drawn is the head; the food comes after it
+static int fills[2][2];
+static bool watch;
+static void at(int x, int y)
+{
+	watch = true; step = NONE; body = 0; ui_snake_screen.draw(); watch = false;
+	assert(head_x == fills[0][0] + x && head_y == fills[0][1] + y);
+}
+static void seen(int x, int y, int w)
+{
+	static int size, px, py;
+	if (!watch || w < 4 || w > 40)
+		return;
+	if (size == 0)
+		size = w + 1;	// the first cell drawn
+	if (w == size - 1) { px = x; py = y; }
+	else if (w == size - 2) { head_x = px / size; head_y = (py - 34) / size; }
+}
+static void steering(void)
+{
+	frame.arg = 0;
+	ui_snake_screen.enter();
+	press(ACT_SELECT, GESTURE_PRESS);
+	watch = true; step = NONE; ui_snake_screen.draw(); watch = false;
+	fills[0][0] = head_x; fills[0][1] = head_y;	// where it starts, heading right
+	press(ACT_DIGIT_2, GESTURE_LONG);	// a key held 0.6 s arrives as a long one, with no press
+	step_on(); at(0, -1);
+	press(ACT_DIGIT_6, GESTURE_PRESS); press(ACT_DIGIT_8, GESTURE_PRESS);	// right, then down, in one step
+	step_on(); at(1, -1);
+	step_on(); at(1, 0);
+	step_on(); at(1, 1);
+	press(ACT_DIGIT_2, GESTURE_PRESS);	// back on itself: ignored
+	step_on(); at(1, 2);
+}
 int main(void)
 {
+	steering();
+	ui_st.now_ms = 0;
 	static const char *const want[] = { "Snake", "Resistor", "Plasma", "Cube3D" };
 	for (frame.arg = 0; frame.arg < 4; frame.arg++) {
 		ui_snake_screen.enter();

@@ -1,6 +1,6 @@
 # M17 and dPMR on RadioFoundry (BricoHams hand port)
 
-`m17-dpmr-on-radiofoundry.patch` applies to RadioFoundry `57ce7c3cdff043ad34d36110454188c6f544bb9e` and adds M17
+`m17-dpmr-on-radiofoundry.patch` applies to RadioFoundry `63b0fd90e5dcc59b2541ca343aed04a27f808a2a` and adds M17
 (Codec 2 3200) and dPMR from M17Forge v26.12.19 (`b4ebc3228ea414c1a87215f668e35ab8240c4029`).
 `tools/build_dm32_base.py --base radiofoundry-m17` applies it, fetches Codec 2 at
 `84337943241cd8fa42808a2179d53017128a0d8c` (https://github.com/pyopower/codec2-rforge), builds and packages.
@@ -32,8 +32,8 @@ LGPL-2.1 (`LICENSES/LGPL-2.1-only.txt`). The patch carries those files and the p
 
 ## Status
 
-Built from a clean RadioFoundry checkout with the BricoHams layer (banner, apps, SSTV): flash 820 808 bytes (91.1 %),
-RAM 92.5 %, stack check passed (least free: the UI task, 272 bytes). The simulator targets of the host tests need `zlib.h`. M17Forge's host tests run in `make run`: `m17EngineTest` (44 checks), `m17CodeplugTest` (the M17
+Built from a clean RadioFoundry checkout with the BricoHams layer (banner, apps, SSTV): flash 822 652 bytes (91.3 %),
+RAM 91.2 %, stack check passed (every task fits beyond its 128-byte margin). The simulator targets of the host tests need `zlib.h`. M17Forge's host tests run in `make run`: `m17EngineTest` (44 checks), `m17CodeplugTest` (the M17
 rows added to `tests/vectors/channel-modes.txt`) and `nxdnEngineTestDpmr`, RadioFoundry's NXDN engine test built with
 dPMR and M17Forge's two dPMR cases (603 checks, soft modem break points as NXDN 4800's). D-STAR's three
 (`dstarTest`, `dstarLateHeaderTest`, `dstarEngineTest`) run there too, whether or not the image has D-STAR. The fork's Codeplug Editor

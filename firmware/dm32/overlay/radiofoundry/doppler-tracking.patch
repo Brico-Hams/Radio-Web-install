@@ -1,0 +1,101 @@
+diff --git a/core/radio/radio_sm.c b/core/radio/radio_sm.c
+index 19b87905..ba90230f 100644
+--- a/core/radio/radio_sm.c
++++ b/core/radio/radio_sm.c
+@@ -1358,15 +1358,22 @@ static void satellite_apply_pending(radio_sm_t *sm, uint32_t now_ms)
+ 		sm->satellite_config_pending = false;
+ 		sm->satellite_restore_config_pending = false;
+ 	}
+-	bool changed_freq = sm->view.ch.rx_hz != rx_hz || sm->view.ch.tx_hz != tx_hz;
++	bool changed_rx = sm->view.ch.rx_hz != rx_hz;
++	bool changed_freq = changed_rx || sm->view.ch.tx_hz != tx_hz;
+ 	sm->view.ch.rx_hz = rx_hz;
+ 	sm->view.ch.tx_hz = tx_hz;
+ 	sm->satellite_applied_rx_hz = rx_hz;
+ 	sm->satellite_applied_tx_hz = tx_hz;
+-	if (changed_freq || changed_config)
++	// tune() goes another way for AM and broadcast FM
++	bool open = (sm->view.state == RS_RX || sm->view.monitor) && !sm->view.am && !sm->view.bcast;
++	if (changed_config || (changed_freq && !open)) {
+ 		tune(sm, now_ms);
+-	else
+-		changed(sm);
++		return;
++	}
++	// A Doppler step under a signal moves the receiver only: tune() closes the speaker and the squelch each time
++	if (changed_rx)
++		board.radio->rx(rx_hz, mode_bw(sm->view.ch.mode, sm->view.ch.bw), &sm->view.ch.rx_tone);
++	changed(sm);
+ }
+ 
+ void radio_sm_satellite_update(radio_sm_t *sm, bool enabled, uint8_t record_index, uint8_t status,
+@@ -1433,6 +1440,12 @@ void radio_sm_satellite_update(radio_sm_t *sm, bool enabled, uint8_t record_inde
+ 		sm->satellite_applied_tx_hz = sm->view.ch.tx_hz;
+ 		sm->satellite_config_pending = true;
+ 		sm->satellite_restore_config_pending = false;
++	} else if (sm->satellite_view.index != record_index) {
++		// Another satellite without a stop between: its own frequencies and access tone; the saved channel stays
++		sm->satellite_view.nominal_rx_hz = nominal_rx_hz;
++		sm->satellite_view.nominal_tx_hz = nominal_tx_hz;
++		sm->satellite_profile_tx_tone_tenths = tx_tone_tenths;
++		sm->satellite_config_pending = true;
+ 	}
+ 	sm->satellite_view.tracking = true;
+ 	sm->satellite_view.index = record_index;
+diff --git a/tests/host/radioCoreTest.c b/tests/host/radioCoreTest.c
+index b86599a6..d63cd13c 100644
+--- a/tests/host/radioCoreTest.c
++++ b/tests/host/radioCoreTest.c
+@@ -1260,6 +1260,43 @@ static void test_satellite_override(void)
+ 	CHECK(sm.view.ch.mode == restore_mode);
+ }
+ 
++static void run(uint32_t ms);
++
++// A Doppler step while a signal is heard moves the receiver only: the speaker and the squelch stay open
++static void test_satellite_step_keeps_audio(void)
++{
++	setup_codeplug();
++	start();
++	radio_sm_satellite_update(&sm, true, 2u, 3u, 437800000u, 145990000u, 670u, true, 437809000u, 145987000u, 0, 0, now);
++	rx_signal(10, true);
++	run(500);
++	CHECK(sm.view.state == RS_RX && hw.audio);
++	radio_sm_satellite_update(&sm, true, 2u, 3u, 437800000u, 145990000u, 670u, true, 437808900u, 145987000u, 0, 0, now);
++	CHECK(hw.rx_hz == 437808900u && sm.view.ch.rx_hz == 437808900u);
++	CHECK(sm.view.state == RS_RX && hw.audio);
++	int rx_calls = hw.rx_calls;
++	radio_sm_satellite_update(&sm, true, 2u, 3u, 437800000u, 145990000u, 670u, true, 437808900u, 145987100u, 0, 0, now);
++	CHECK(hw.rx_calls == rx_calls && sm.view.ch.tx_hz == 145987100u);	// the uplink alone never touches the receiver
++	CHECK(sm.view.state == RS_RX && hw.audio);
++}
++
++// Another satellite chosen without a stop between takes its own frequencies and access tone
++static void test_satellite_change(void)
++{
++	setup_codeplug();
++	start();
++	uint32_t restore_rx = sm.view.ch.rx_hz, restore_tx = sm.view.ch.tx_hz;
++	radio_sm_satellite_update(&sm, true, 0u, 3u, 437800000u, 145990000u, 670u, true, 437800000u, 145990000u, 0, 0, now);
++	radio_sm_satellite_update(&sm, true, 1u, 1u, 145900000u, 437500000u, 1413u, false, 0u, 0u, 0, 0, now);
++	CHECK(sm.view.ch.rx_hz == 145900000u && sm.view.ch.tx_hz == 437500000u && sm.satellite_view.index == 1u);
++	CHECK(sm.view.ch.tx_tone.type == TONE_CTCSS && sm.view.ch.tx_tone.value == 1413u);
++	// The service's later ticks bring no tone: the satellite's stays
++	radio_sm_satellite_update(&sm, true, 1u, 3u, 145900000u, 437500000u, 0u, true, 145903000u, 437491000u, 0, 0, now);
++	CHECK(sm.view.ch.tx_hz == 437491000u && sm.view.ch.tx_tone.value == 1413u);
++	radio_sm_satellite_update(&sm, false, 0u, 0u, 0u, 0u, 0u, false, 0u, 0u, 0, 0, now);
++	CHECK(sm.view.ch.rx_hz == restore_rx && sm.view.ch.tx_hz == restore_tx);
++}
++
+ #if CONFIG_FM_TX_TONES
+ static void test_so50_arm(void)
+ {
+@@ -16691,6 +16728,8 @@ int main(void)
+ 	test_startup();
+ #if CONFIG_SATELLITE_TLE
+ 	test_satellite_override();
++	test_satellite_step_keeps_audio();
++	test_satellite_change();
+ #if CONFIG_FM_TX_TONES
+ 	test_so50_arm();
+ #endif

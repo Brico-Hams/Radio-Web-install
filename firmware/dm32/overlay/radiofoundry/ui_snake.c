@@ -10,7 +10,7 @@
 enum { COLS = 12, ROWS = 8, CELLS = COLS * ROWS, STEP_MS = 230 };
 enum { READY, PLAYING, LOST, WON };
 static struct {
-	uint8_t cells[CELLS], tail, len, food, direction, next, state;
+	uint8_t cells[CELLS], tail, len, food, direction, next, after, state;
 	uint32_t last;
 } snake;
 
@@ -23,6 +23,7 @@ static void reset(void)
 	snake.cells[2] = 52;
 	snake.food = 56;
 	snake.direction = snake.next = 1;
+	snake.after = 4;	// no second turn waiting
 	snake.state = READY;
 }
 
@@ -45,6 +46,10 @@ void ui_snake_tick(uint32_t now)
 		return;
 	snake.last = now;
 	snake.direction = snake.next;
+	if (snake.after < 4) {
+		snake.next = snake.after;
+		snake.after = 4;
+	}
 	const int head = part(snake.len - 1);
 	static const int8_t dx[] = { 0, 1, 0, -1 }, dy[] = { -1, 0, 1, 0 };
 	const int x = head % COLS + dx[snake.direction];
@@ -77,7 +82,9 @@ void ui_snake_tick(uint32_t now)
 
 static bool key(const input_event_t *ev)
 {
-	if (ev->gesture != GESTURE_PRESS)
+	// A digit held past the long-press time comes as GESTURE_LONG, with no press before it
+	const bool digit = ev->action >= ACT_DIGIT_0 && ev->action <= ACT_DIGIT_9;
+	if (ev->gesture != GESTURE_PRESS && !(digit && ev->gesture == GESTURE_LONG))
 		return false;
 	uint8_t direction;
 	switch (ev->action) {
@@ -95,8 +102,14 @@ static bool key(const input_event_t *ev)
 	case ACT_DIGIT_4: direction = 3; break;
 	default: return false;
 	}
-	if (snake.state == PLAYING && ((snake.direction ^ direction) & 1u))
+	if (snake.state != PLAYING)
+		return true;
+	if (snake.next != snake.direction && ((snake.next ^ direction) & 1u)) {
+		snake.after = direction;	// a second turn within the same step
+	} else if ((snake.direction ^ direction) & 1u) {
 		snake.next = direction;
+		snake.after = 4;
+	}
 	return true;
 }
 

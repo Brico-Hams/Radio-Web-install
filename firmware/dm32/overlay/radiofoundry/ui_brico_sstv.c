@@ -68,7 +68,8 @@ void ui_brico_sstv_draw(void)
 	const brico_sstv_t *frame = received ? brico_sstv_image(generation) : 0;
 	gfx_text(ui_layout.tiny, 14, y, "SSTV Robot 36", ui_col.fg);
 	if (!frame) {
-		const char *status = listening ? (SSTV_BY_CW ? "Waiting for VIS" : "Waiting for VIS (FM)") :
+		const char *status = !SSTV_BY_CW && ui_view()->ch.mode != RADIO_MODE_FM ? "Needs an FM channel" :
+				     listening ? (SSTV_BY_CW ? "Waiting for VIS" : "Waiting for VIS (FM)") :
 				     SSTV_REFUSED() ? "FM audio unavailable" : "OK Listen";
 		gfx_text(ui_layout.tiny, 14, y + ui_layout.tiny->h + 3, status, ui_col.fg);
 		return;

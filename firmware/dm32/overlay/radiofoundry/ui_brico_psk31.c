@@ -131,7 +131,8 @@ void ui_brico_psk31_draw(void)
 		*p++ = digits[--nd];
 	strcpy(p, " Hz");
 	gfx_text(ui_layout.tiny, x, y, title, ui_col.fg);
-	gfx_text(ui_layout.tiny, x, y + dy, listening ? "Listening (FM)  OK Stop" : "OK Listen  Up/Down Hz", ui_col.fg);
+	gfx_text(ui_layout.tiny, x, y + dy, ui_view()->ch.mode != RADIO_MODE_FM ? "Needs an FM channel" :
+		 listening ? "Listening (FM)  OK Stop" : "OK Listen  Up/Down Hz", ui_col.fg);
 	int rows = (ui_layout.hint_y - (y + 2 * dy)) / dy;
 	if (rows > LINES)
 		rows = LINES;

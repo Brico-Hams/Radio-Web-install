@@ -16,18 +16,20 @@ from install_radiofoundry_apps import install
 from install_radiofoundry_sstv import install as install_sstv
 from install_radiofoundry_psk31 import install as install_psk31
 
+# RadioFoundry's Doppler tracking: the audio stays open while it retunes, and another satellite brings its own tone
+DOPPLER = "radiofoundry/doppler-tracking.patch"
 BASES = {
-    "radiofoundry": {"url": "https://github.com/radiofoundry/radiofoundry.git", "tag": "main 2026-12-25",
-                     "rev": "57ce7c3cdff043ad34d36110454188c6f544bb9e", "licences": ("LICENSE",),
-                     "modes": ("P25", "NXDN", "YSF", "APRS_RX", "SATELLITE_TLE")},
+    "radiofoundry": {"url": "https://github.com/radiofoundry/radiofoundry.git", "tag": "main 2026-12-27",
+                     "rev": "63b0fd90e5dcc59b2541ca343aed04a27f808a2a", "licences": ("LICENSE",),
+                     "patches": (DOPPLER,), "modes": ("P25", "NXDN", "YSF", "APRS_RX", "SATELLITE_TLE")},
     "m17forge": {"url": "https://github.com/pyopower/M17Forge.git", "tag": "v26.12.19",
                  "rev": "b4ebc3228ea414c1a87215f668e35ab8240c4029", "licences": ("COPYING", "LICENSE"),
                  "modes": ("M17", "P25", "NXDN", "DPMR", "YSF", "APRS_RX", "SATELLITE_TLE")},
     # RadioFoundry's tree, YSF and menus, plus M17 (Codec 2) and dPMR from M17Forge v26.12.19; the network services
     # are off to fit the flash. GPL-3.0-or-later as a whole (M17Forge), Codec 2 LGPL-2.1
-    "radiofoundry-m17": {"url": "https://github.com/radiofoundry/radiofoundry.git", "tag": "main 2026-12-25 + M17Forge v26.12.19 (voice leveling v26.12.23)",
-                         "rev": "57ce7c3cdff043ad34d36110454188c6f544bb9e", "licences": ("COPYING", "LICENSE"),
-                         "patch": "m17forge-port/m17-dpmr-on-radiofoundry.patch",
+    "radiofoundry-m17": {"url": "https://github.com/radiofoundry/radiofoundry.git", "tag": "main 2026-12-27 + M17Forge v26.12.19 (voice leveling v26.12.23)",
+                         "rev": "63b0fd90e5dcc59b2541ca343aed04a27f808a2a", "licences": ("COPYING", "LICENSE"),
+                         "patches": ("m17forge-port/m17-dpmr-on-radiofoundry.patch", DOPPLER),
                          "codec2": ("https://github.com/pyopower/codec2-rforge.git",
                                     "84337943241cd8fa42808a2179d53017128a0d8c"),
                          "modes": ("M17", "P25", "NXDN", "DPMR", "YSF", "APRS_RX", "SATELLITE_TLE")},
@@ -50,10 +52,12 @@ def make_vars(base, local_dstar):
 
 
 def apply_port(tree, info):
-    """The hand port's patch and its Codec 2 at the pinned commit (RadioFoundry's submodule script does not know it)"""
-    if "patch" not in info:
+    """The base's patches, and the hand port's Codec 2 at the pinned commit (RadioFoundry's submodule script does not
+    know it)"""
+    for patch in info.get("patches", ()):
+        run("git", "apply", "--index", str(OVERLAY / patch), cwd=tree)
+    if "codec2" not in info:
         return
-    run("git", "apply", "--index", str(OVERLAY / info["patch"]), cwd=tree)
     url, rev = info["codec2"]
     codec2 = tree / "third_party/codec2"
     codec2.mkdir(parents=True, exist_ok=True)

@@ -132,7 +132,7 @@ Le bootloader est séparé et survit à un échec d'écriture : si l'image ne d�
 
 ## Image multimode BricoHams (bêta)
 
-Depuis le 21-12-2026, Bricohams construit sa propre image DM-32UV sur **RadioFoundry** officiel (`57ce7c3c`). Par-dessus
+Depuis le 21-12-2026, Bricohams construit sa propre image DM-32UV sur **RadioFoundry** officiel (`63b0fd90`). Par-dessus
 viennent M17 et dPMR, portés à la main depuis [M17Forge](https://github.com/pyopower/M17Forge), et la couche Bricohams :
 écran de démarrage, applications et récepteurs SSTV et PSK31. **Non testée sur une radio.**
 
@@ -148,9 +148,11 @@ viennent M17 et dPMR, portés à la main depuis [M17Forge](https://github.com/py
 | Télécommande OOK 433 MHz | Non |
 | Codec AMBE | Non inclus : l'installateur garde celui de la radio |
 
-Pour que tout tienne (flash à 91,1 %), les services réseau HTTP, rigctl et APRS-IS sont coupés. Le paquet est dans
-`firmware/dm32/radiofoundry-m17-20261225/` avec son `build-info.txt`, `SHA256SUMS`, les licences et le code de la couche.
-La version du 25-12-2026 met à jour RadioFoundry (`57ce7c3c`) et reprend de M17Forge v26.12.23 le niveleur de voix :
+Pour que tout tienne (flash à 91,3 %), les services réseau HTTP, rigctl et APRS-IS sont coupés. Le paquet est dans
+`firmware/dm32/radiofoundry-m17-20261227/` avec son `build-info.txt`, `SHA256SUMS`, les licences et le code de la couche.
+La version du 27-12-2026 met à jour RadioFoundry (`63b0fd90`) et corrige le suivi des satellites : l'audio ne se coupe plus à chaque pas
+Doppler et, en changeant de satellite, ses fréquences et sa tonalité changent aussi. Snake tourne avec la touche maintenue et accepte deux
+virages rapides ; PSK31 et SSTV signalent un canal qui n'est pas FM. Elle garde le niveleur de voix de M17Forge v26.12.23 :
 « Niveler voix RX », dans les réglages du son, égalise le volume des correspondants dans tous les modes numériques. Désactivé par défaut. Elle garde les corrections du
 23-12-2026 (redémarrage en relâchant le PTT en M17, affichage des applications) et la remplace. Le `.bin` est signé (`.sig`).
 Pour le reconstruire sous Linux ou WSL avec la chaîne `csky-elf` :

@@ -143,7 +143,7 @@ remove the battery and re-enter update mode.
 
 ## BricoHams multimode image (beta)
 
-Since 2026-12-21 Bricohams builds its own DM-32UV image on official **RadioFoundry** (`57ce7c3c`). On top come M17
+Since 2026-12-21 Bricohams builds its own DM-32UV image on official **RadioFoundry** (`63b0fd90`). On top come M17
 and dPMR, hand-ported from [M17Forge](https://github.com/pyopower/M17Forge), and the Bricohams layer: startup
 screen, apps, and SSTV and PSK31 receivers. **Not tested on a radio.**
 
@@ -159,9 +159,11 @@ screen, apps, and SSTV and PSK31 receivers. **Not tested on a radio.**
 | 433 MHz OOK remote | No |
 | AMBE codec | Not included: the installer keeps the radio's own |
 
-To fit (flash at 91.1%), the HTTP, rigctl and APRS-IS network services are off. The package is in
-`firmware/dm32/radiofoundry-m17-20261225/` with its `build-info.txt`, `SHA256SUMS`, licenses and the layer's source.
-The 2026-12-25 version updates RadioFoundry (`57ce7c3c`) and brings the voice leveler from M17Forge v26.12.23:
+To fit (flash at 91.3%), the HTTP, rigctl and APRS-IS network services are off. The package is in
+`firmware/dm32/radiofoundry-m17-20261227/` with its `build-info.txt`, `SHA256SUMS`, licenses and the layer's source.
+The 2026-12-27 version updates RadioFoundry (`63b0fd90`) and fixes satellite tracking: audio no longer cuts out at each Doppler
+step, and changing satellite also changes its frequencies and access tone. Snake turns while a key is held and accepts two quick turns;
+PSK31 and SSTV say when the channel is not FM. It keeps the voice leveler from M17Forge v26.12.23:
 Settings > Sound > "Voice leveling" evens out how loud each station sounds in every digital mode. It is off by default. It keeps the 2026-12-23 fixes
 (restart when PTT is released in M17, app drawing) and replaces that version. The `.bin` is signed (`.sig`).
 To rebuild it on Linux or WSL with the `csky-elf` toolchain:

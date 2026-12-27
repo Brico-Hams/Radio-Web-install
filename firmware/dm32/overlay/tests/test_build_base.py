@@ -41,7 +41,10 @@ class BaseProfileTest(unittest.TestCase):
     def test_radiofoundry_m17_port(self):
         info = BASES["radiofoundry-m17"]
         self.assertEqual(info["rev"], BASES["radiofoundry"]["rev"])
-        self.assertTrue((Path(__file__).resolve().parents[1] / info["patch"]).is_file())
+        for base in ("radiofoundry", "radiofoundry-m17"):
+            self.assertIn("radiofoundry/doppler-tracking.patch", BASES[base]["patches"])
+            for patch in BASES[base]["patches"]:
+                self.assertTrue((Path(__file__).resolve().parents[1] / patch).is_file())
         self.assertEqual(make_vars("radiofoundry-m17", False), ("CONFIG_OOK=n", "CONFIG_BRICO_SNAKE=y", "CONFIG_BRICO_SSTV=y",
                                                                "CONFIG_BRICO_PSK31=y"))
         self.assertIn("CONFIG_DSTAR=y", make_vars("radiofoundry-m17", True))	# local test builds only
