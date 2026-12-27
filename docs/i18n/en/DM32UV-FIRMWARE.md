@@ -145,7 +145,9 @@ remove the battery and re-enter update mode.
 
 Since 2026-12-21 Bricohams builds its own DM-32UV image on official **RadioFoundry** (`63b0fd90`). On top come M17
 and dPMR, hand-ported from [M17Forge](https://github.com/pyopower/M17Forge), and the Bricohams layer: startup
-screen, apps, and SSTV and PSK31 receivers. **Not tested on a radio.**
+screen, apps, and SSTV and PSK31 receivers.
+On 2026-12-27 a local build on the same base (plus codec and D-STAR) started and received audio on two radios.
+**The published image has not been loaded on a radio, and transmission, satellites, SSTV and PSK31 are untested.**
 
 | Mode or app | Status |
 | --- | --- |

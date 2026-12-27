@@ -134,7 +134,9 @@ Le bootloader est séparé et survit à un échec d'écriture : si l'image ne d�
 
 Depuis le 21-12-2026, Bricohams construit sa propre image DM-32UV sur **RadioFoundry** officiel (`63b0fd90`). Par-dessus
 viennent M17 et dPMR, portés à la main depuis [M17Forge](https://github.com/pyopower/M17Forge), et la couche Bricohams :
-écran de démarrage, applications et récepteurs SSTV et PSK31. **Non testée sur une radio.**
+écran de démarrage, applications et récepteurs SSTV et PSK31.
+Le 27-12-2026, une compilation locale sur la même base (avec codec et D-STAR) a démarré et reçu de l'audio sur deux radios.
+**L'image publiée n'a pas été chargée sur une radio ; l'émission, les satellites, SSTV et PSK31 ne sont pas testés.**
 
 | Mode ou application | État |
 | --- | --- |

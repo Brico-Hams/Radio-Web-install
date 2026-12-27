@@ -982,6 +982,6 @@ Zu vom Benutzer hinzugefügten Links siehe [Egzumer V1](AYUDA-EGZUMER.md) und
 
 Der Ordner [`firmware/quansheng-v7-v8/`](../../../firmware/quansheng-v7-v8/README.md) enthält neun signierte Pakete: Fusion und Service v7.0.0,
 Fusion v8.0.0 sowie die Varianten ARDF, Satelliten und Spektrum. Sie lassen sich reproduzierbar bauen und diese Website erkennt
-sie, aber **nur Fusion v8.0.0 wurde bisher auf einem Funkgerät gestartet** (UV-K5 V3, 27.12.2026). Für den normalen Einsatz bleibt es bei v6.3.0. In v8 liegen die
+sie, aber **nur die vier v8.0.0-Pakete wurden bisher auf einem Funkgerät gestartet und empfangen** (UV-K5 V3, 27.12.2026); Senden und Module sind ungetestet. Für den normalen Einsatz bleibt es bei v6.3.0. In v8 liegen die
 Apps nicht mehr an festen Positionen; die Website verwaltet sie deshalb nicht und weist darauf hin.
 Die Slots 1 bis 4 nehmen v7/v8-Pakete nur an, wenn das Gerät schon mit v7 oder v8 läuft: zuerst den Hauptspeicher per DFU schreiben.

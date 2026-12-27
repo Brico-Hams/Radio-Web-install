@@ -1036,6 +1036,6 @@ Pour les liens ajoutés par l’utilisateur, voir [Egzumer V1](AYUDA-EGZUMER.md)
 
 Le dossier [`firmware/quansheng-v7-v8/`](../../../firmware/quansheng-v7-v8/README.md) contient neuf paquets signés : Fusion et Service v7.0.0,
 Fusion v8.0.0 et les variantes ARDF, satellites et spectre. Leur compilation est reproductible et ce site les reconnaît, mais
-**seule la Fusion v8.0.0 a été démarrée sur une radio** (UV-K5 V3, 27/12/2026). Pour l'usage normal, la v6.3.0 reste la référence. En v8 les applications n'ont plus de
+**seuls les quatre paquets v8.0.0 ont démarré sur une radio, et ils reçoivent** (UV-K5 V3, 27/12/2026) ; l'émission et les modules ne sont pas testés. Pour l'usage normal, la v6.3.0 reste la référence. En v8 les applications n'ont plus de
 position fixe : le site ne les gère donc pas et l'indique.
 Les slots 1 à 4 n'acceptent les paquets v7/v8 que si la radio fonctionne déjà en v7 ou v8 : écrivez d'abord la mémoire principale par DFU.

@@ -148,7 +148,9 @@ rimuovi la batteria e rientra in modalità aggiornamento.
 
 Dal 21-12-2026 Bricohams costruisce una propria immagine per il DM-32UV su **RadioFoundry** ufficiale (`63b0fd90`).
 Sopra ci sono M17 e dPMR, portati a mano da [M17Forge](https://github.com/pyopower/M17Forge), e lo strato Bricohams:
-schermata d'avvio, applicazioni e ricevitori SSTV e PSK31. **Non provata su una radio.**
+schermata d'avvio, applicazioni e ricevitori SSTV e PSK31.
+Il 27-12-2026 una compilazione locale sulla stessa base (con codec e D-STAR) si è avviata e ha ricevuto audio su due radio.
+**L'immagine pubblicata non è stata caricata su una radio; trasmissione, satelliti, SSTV e PSK31 non sono provati.**
 
 | Modo o applicazione | Stato |
 | --- | --- |

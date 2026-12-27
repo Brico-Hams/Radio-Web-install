@@ -10,7 +10,7 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 ### Corregido
 
 - Quansheng, módulos BH (v6.3, v7 y v8): el altavoz vuelve tras transmitir desde CAT, la doble escucha ya no mueve la radio mientras la guía el ordenador, el control de ganancia se recupera al salir de ARDF y de la caza del zorro, y la potencia corresponde a la banda de subida del satélite. El aviso «CAT NO UPLINK» se borra cuando deja de ser cierto. Sin probar en radio.
-- DM-32UV: imagen del 27-12-2026 sobre RadioFoundry `63b0fd90`. El seguimiento de satélites ya no corta el audio en cada paso Doppler y cambia frecuencias y tono al cambiar de satélite. Snake obedece las teclas mantenidas y dos giros seguidos. PSK31 y SSTV avisan si el canal no es FM. Sin probar en radio.
+- DM-32UV: imagen del 27-12-2026 sobre RadioFoundry `63b0fd90`. El seguimiento de satélites ya no corta el audio en cada paso Doppler y cambia frecuencias y tono al cambiar de satélite. Snake obedece las teclas mantenidas y dos giros seguidos. PSK31 y SSTV avisan si el canal no es FM. Una compilación local con la misma base arranca y recibe en dos radios; la imagen publicada y la transmisión están sin probar.
 - Satélites en la web y en Android: los transpondedores inversores (RS-44) emparejan bien subida y bajada.
 - Android, RT-950 Pro con Ferrite: al acabar el pase la radio vuelve a su frecuencia, modo, tono, desplazamiento y canal, salvo que la hayas movido tú. Los pases salen también con elementos orbitales de más de cinco días.
 - Android: la frecuencia Doppler en vivo es más exacta cerca del punto de máxima aproximación.
@@ -25,7 +25,8 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
 ### Añadido
 
-- Quansheng: primera prueba en una radio de BricoHams Fusion v8.0.0 (UV-K5 V3), con los cuatro slots cargados.
+- RT-950 Pro con Ferrite: la web y Android muestran la batería de la radio en porcentaje y voltios, y avisan si está baja. Se actualiza cada minuto.
+- Quansheng: primera prueba en una radio de los paquetes BricoHams v8.0.0 (UV-K5 V3): la memoria principal y los cuatro slots arrancan y reciben. Transmisión sin probar.
 - `scripts/hw-channels.cjs install-slots`: copia completa del Quansheng, comprobada y guardada, y después carga de imágenes del catálogo en los slots 1 a 4.
 
 ## [0.13.2] - 2026-12-27 (Android 1.8.3)
