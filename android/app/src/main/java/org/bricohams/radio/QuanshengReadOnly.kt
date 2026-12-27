@@ -7,8 +7,12 @@ import java.security.SecureRandom
 data class SlotInfo(val slot: Int, val status: Int, val magic: Long, val size: Long, val name: String, val firmware: String)
 data class RadioPass(val norad: Long, val name: String, val aosSeconds: Long, val elevation: Int, val downlink10Hz: Long)
 data class PassTable(val count: Int, val radioClock: Long, val passes: List<RadioPass>)
-data class ArdfDeviceStats(val session: Long, val active: Boolean, val synchronized: Boolean, val foxCount: Int,
-    val durationMs: Long, val elapsedMs: Long, val observedFoxes: Int)
+/** Manual observations of one fox; times are relative to the radio's session and the gain index is not dB. */
+data class ArdfDeviceRecord(val fox: Int, val count: Int, val gainIndex: Int, val firstMs: Long, val lastMs: Long)
+data class ArdfDeviceStats(val session: Long, val active: Boolean, val synchronized: Boolean, val firmwareError: Boolean,
+    val saturated: Boolean, val foxCount: Int, val durationMs: Long, val elapsedMs: Long, val records: List<ArdfDeviceRecord>) {
+    val observedFoxes get() = records.size
+}
 
 /**
  * Read-only queries of the Bricohams / F4HWN extended commands (multiboot slot info, spectrum presets, ARDF statistics,
@@ -76,8 +80,18 @@ class QuanshengReadOnly(
         requireUi(flags <= 15 && foxCount <= 10 && session > 0 && duration in 15000..120000 && duration % 15000 == 0L) {
             UiText(R.string.err_sat_invalid, "ARDF")
         }
-        val observed = (0 until 10).count { (v.getShort(20 + it * 12).toInt() and 65535) != 0 }
-        return ArdfDeviceStats(session, flags and 1 != 0, flags and 2 != 0, foxCount, duration, elapsed, observed)
+        val records = (0 until 10).mapNotNull { index ->
+            val offset = 20 + index * 12
+            val record = ArdfDeviceRecord(index + 1, v.getShort(offset).toInt() and 65535, u8(response[offset + 2]),
+                v.getInt(offset + 4).toLong() and 0xffffffffL, v.getInt(offset + 8).toLong() and 0xffffffffL)
+            val valid = u8(response[offset + 3])
+            // Same checks as the web connector (readArdfStatistics): a table that contradicts itself is refused, not exported.
+            requireUi(if (record.count != 0) index < foxCount && valid == 1 && record.gainIndex <= 5 &&
+                    record.firstMs <= record.lastMs && record.lastMs <= elapsed
+                else valid == 0 && record.gainIndex == 0 && record.firstMs == 0L && record.lastMs == 0L) { UiText(R.string.err_sat_invalid, "ARDF") }
+            record.takeIf { it.count != 0 }
+        }
+        return ArdfDeviceStats(session, flags and 1 != 0, flags and 2 != 0, flags and 4 != 0, flags and 8 != 0, foxCount, duration, elapsed, records)
     }
 
     private fun passExchange(operation: Int, index: Int, count: Int): Triple<Int, Long, ByteArray> {

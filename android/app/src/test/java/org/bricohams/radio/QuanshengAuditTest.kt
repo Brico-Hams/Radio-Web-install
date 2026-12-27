@@ -13,6 +13,9 @@ class QuanshengAuditTest {
         val sent = ArrayList<Pair<Int, ByteArray>>()
         private val out = ArrayDeque<Byte>()
         var ardfStatus = 0
+        var ardfFlags = 1
+        /** Fox index to count, gain index, valid, first and last ms. */
+        val ardfRecords = HashMap<Int, List<Int>>()
         val presets = ByteArray(208).also {
             "BHSP".toByteArray().copyInto(it)
             it[4] = 1; it[5] = 1
@@ -37,9 +40,11 @@ class QuanshengAuditTest {
                     reply(0x7b11, request.copyOfRange(0, 6).also { it[1] = 0 } + presets.copyOfRange(half, half + 104))
                 }
                 0x7b20 -> reply(0x7b21, ByteArray(140).also {
-                    it[0] = 1; it[1] = ardfStatus.toByte(); it[2] = 1; it[3] = 2
+                    it[0] = 1; it[1] = ardfStatus.toByte(); it[2] = ardfFlags.toByte(); it[3] = 2
                     it[4] = request[2]; it[5] = request[3]
                     ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN).putInt(8, 7).putInt(12, 30000).putInt(16, 1000)
+                    for ((fox, r) in ardfRecords) ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN).putShort(20 + fox * 12, r[0].toShort())
+                        .put(22 + fox * 12, r[1].toByte()).put(23 + fox * 12, r[2].toByte()).putInt(24 + fox * 12, r[3]).putInt(28 + fox * 12, r[4])
                 })
                 0x7b30 -> {
                     val operation = request[1].toInt()
@@ -105,6 +110,27 @@ class QuanshengAuditTest {
         assertTrue(stats.active)
         radio.ardfStatus = 3
         assertNull(QuanshengReadOnly(memory(radio)).ardfStats())
+    }
+
+    @Test fun ardfRecordsAreValidatedAndExportedAsCsv() {
+        val radio = ExtRadio()
+        radio.ardfFlags = 0b1011
+        radio.ardfRecords[1] = listOf(65535, 3, 1, 250, 999)
+        val stats = QuanshengReadOnly(memory(radio)).ardfStats()!!
+        assertEquals(listOf(ArdfDeviceRecord(2, 65535, 3, 250, 999)), stats.records)
+        assertTrue(stats.synchronized && stats.saturated && !stats.firmwareError)
+        assertEquals("session,received_utc,active,synchronized,counts_saturated,firmware_error,fox_count,fox_seconds,elapsed_s,fox,count,gain_index,first_s,last_s\n" +
+            "7,2026-01-02T03:04:05Z,true,true,true,false,2,30.000,1.000,2,65535,3,0.250,0.999\n",
+            ardfDeviceCsv(stats, java.time.Instant.parse("2026-01-02T03:04:05Z")))
+        // Fox outside the count, gain out of range, last after the session, first after last, data without a count.
+        for ((fox, record) in listOf(2 to listOf(1, 0, 1, 0, 0), 1 to listOf(1, 6, 1, 0, 0), 1 to listOf(1, 0, 1, 0, 1001),
+                1 to listOf(1, 0, 1, 5, 4), 1 to listOf(0, 0, 0, 0, 9))) {
+            radio.ardfRecords.clear()
+            radio.ardfRecords[fox] = record
+            assertThrows("$fox $record", IllegalArgumentException::class.java) { QuanshengReadOnly(memory(radio)).ardfStats() }
+        }
+        radio.ardfRecords.clear()
+        assertTrue(ardfDeviceCsv(QuanshengReadOnly(memory(radio)).ardfStats()!!, java.time.Instant.EPOCH).trim().endsWith(",1.000,,,,,"))
     }
 
     @Test fun passTableIsReadWithAZeroHostTimeSoTheRadioClockIsUntouched() {

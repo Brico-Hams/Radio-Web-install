@@ -42,13 +42,16 @@ object MeterModel {
         else -> 1 + 0.333 * (exp(0.0151 * raw) - 1)
     }
 
+    /** dB over S9; 0 at S9 and below. */
+    fun overS9Db(raw: Int): Double = raw.coerceIn(0, 255).let { if (it < S9_RAW) 0.0 else round(lerp(S_OVER, it, S9_RAW to 0.0), 1) }
+
     fun sMeter(raw: Int): Reading {
         val r = raw.coerceIn(0, 255)
         if (r < S9_RAW) {
             val units = S_STEPS.last { r >= it.first }.second
             return Reading(r, units.toDouble(), "S", "S$units")
         }
-        val over = round(lerp(S_OVER, r, S9_RAW to 0.0), 1)
+        val over = overS9Db(r)
         return Reading(r, 9.0, "S", if (over > 0) "S9+${over.roundToInt()} dB" else "S9")
     }
 

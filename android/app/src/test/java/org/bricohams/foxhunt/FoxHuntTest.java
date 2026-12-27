@@ -160,6 +160,17 @@ public class FoxHuntTest {
         assertEquals(40.4, b.lat, 1e-9);
     }
 
+    @Test public void reloadedQueueIsNotBlockedByTheUptimeOfAnEarlierBoot() throws IOException {
+        FoxQueue q = new FoxQueue(10);
+        engine(new MemSeq(), q).onTag(TAG_A, GOOD, true, 0, 1000);
+        long fiveDays = 5L * 24 * 3600 * 1000;
+        FoxSyncer.sync(q, body -> { throw new IOException("offline"); }, fiveDays);
+        FoxQueue back = FoxQueue.fromJson(q.toJson(), 10);
+        FoxSyncer.Report r = FoxSyncer.sync(back, body -> new FoxSyncer.Response(200, "{\"status\":\"stored\"}"), 60_000);
+        assertEquals(1, r.acked);
+        assertEquals(0, back.size());
+    }
+
     @Test public void sequenceReservesBlocksAndNeverReusesAfterRestart() throws IOException {
         MemSeq p = new MemSeq();
         SeqAllocator a = new SeqAllocator(p);

@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Remote console files (RemoteShackActivity.kt) -->
+    <string name="remote_no_file_picker">Este teléfono no tiene un selector de archivos.</string>
+    <string name="remote_save_unsupported">No se guardó el archivo: actualiza RadiCodex en el ordenador de la estación.</string>
+    <string name="remote_save_lost">Android cerró la app antes de guardar. Vuelve a exportar.</string>
+    <!-- Fox timer of the ARDF tab -->
+    <string name="fox_timer_title">Temporizador de zorros</string>
+    <string name="fox_timer_help">Pulsa Sincronizar justo cuando empieza a transmitir el zorro 1. El teléfono vibra antes de cada cambio de turno, sin sonido.</string>
+    <string name="fox_timer_count">Número de zorros (1-10)</string>
+    <string name="fox_timer_seconds">Segundos por zorro (5-999)</string>
+    <string name="fox_timer_sync">Sincronizar: empieza el zorro 1</string>
+    <string name="fox_timer_stop">Parar temporizador</string>
+    <string name="fox_timer_stopped">Temporizador parado.</string>
+    <string name="fox_timer_live">En el aire: zorro %1$d de %2$d. Quedan %3$d s. Después, zorro %4$d.</string>
+    <string name="fox_timer_err_count">El número de zorros debe estar entre 1 y 10.</string>
+    <string name="fox_timer_err_seconds">Los segundos por zorro deben estar entre 5 y 999.</string>
+    <!-- Live signal level of the ARDF tab -->
+    <string name="ardf_level_title">Nivel de señal en directo</string>
+    <string name="ardf_level_help">Lee por USB el medidor S del Yaesu FTX-1, o del Icom IC-705 si es la radio elegida en la pantalla CAT. No es un medidor calibrado. Con otras radios, escribe el nivel a mano en la observación.</string>
+    <string name="ardf_level_start">Leer nivel de la radio</string>
+    <string name="ardf_level_stop">Parar lectura</string>
+    <string name="ardf_level_none">Sin lecturas de nivel.</string>
+    <string name="ardf_level_live">Nivel %1$s, %2$s. Último minuto: máximo %3$s, mínimo %4$s.</string>
+    <string name="ardf_level_up">subiendo</string>
+    <string name="ardf_level_down">bajando</string>
+    <string name="ardf_level_steady">estable</string>
+    <string name="ardf_level_no_radio">No hay ninguna radio compatible conectada por USB. Dan nivel el Yaesu FTX-1 y el Icom IC-705 (elegido en la pantalla CAT).</string>
+    <string name="ardf_level_use">Usar el nivel de la radio</string>
+    <string name="ardf_level_used">Nivel %1$s copiado a la observación.</string>
+    <string name="ardf_radio_error">Lectura de la radio detenida: %1$s</string>
+    <!-- Map, KML and walked route of the triangulation -->
+    <string name="tri_open_map">Abrir la estimación en un mapa</string>
+    <string name="tri_no_map_app">No hay ninguna aplicación de mapas instalada.</string>
+    <string name="tri_export_kml">Exportar KML (rumbos y estimación)</string>
+    <string name="tri_export_gpx_track">Exportar GPX (observadores, estimación y recorrido)</string>
+    <string name="track_help">El recorrido solo se graba si lo activas y con esta pestaña a la vista; se queda en el teléfono hasta que exportes el GPX.</string>
+    <string name="track_points">Recorrido: %1$d puntos guardados.</string>
+    <string name="track_points_recording">Grabando recorrido. Puntos al abrir esta vista: %1$d.</string>
+    <string name="track_recording">Grabando el recorrido con el GPS del teléfono.</string>
+    <string name="track_start">Grabar recorrido</string>
+    <string name="track_stop">Parar grabación</string>
+    <string name="track_delete">Borrar recorrido</string>
+    <string name="track_delete_message">Se borrará el recorrido guardado de esta caza. No se puede deshacer.</string>
+    <!-- ARDF statistics of the Quansheng -->
+    <string name="ardf_device_title">Estadísticas ARDF del Quansheng</string>
+    <string name="ardf_device_help">Lee por USB la tabla de zorros que la radio guarda en memoria con el firmware BricoHams ARDF. Se pierde al apagarla. No escribe nada en la radio.</string>
+    <string name="ardf_device_read">Leer estadísticas de la radio</string>
+    <string name="ardf_device_reading">Leyendo la radio...</string>
+    <string name="ardf_device_no_radio">No hay ningún Quansheng conectado por USB.</string>
+    <string name="ardf_device_summary">Sesión %1$s, %2$d zorros de %3$s s.</string>
+    <string name="ardf_device_record">Zorro %1$d: %2$d observaciones, ganancia %3$d, primera %4$s s, última %5$s s</string>
+    <string name="ardf_device_saturated">Algún contador llegó a su máximo.</string>
+    <string name="ardf_device_firmware_error">La radio avisa de un error en su módulo ARDF.</string>
+    <string name="ardf_device_note">Son observaciones marcadas a mano. Los tiempos cuentan desde el inicio de la sesión en la radio y la ganancia es un índice, no dB.</string>
+    <string name="ardf_device_save">Guardar CSV</string>
+</resources>

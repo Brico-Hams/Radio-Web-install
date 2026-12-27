@@ -23,7 +23,6 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -31,6 +30,7 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.security.SecureRandom;
 import java.util.LinkedHashMap;
 import java.util.Locale;
@@ -52,6 +52,7 @@ public final class FoxHuntActivity extends LocalizedActivity implements NfcAdapt
     private SharedPreferences prefs;
     private FoxHuntEngine engine;
     private FoxQueue queue;
+    private String startError;
     private TextView log, status;
     private EditText player, tags, url, gameId;
     private volatile Location lastLocation;
@@ -97,7 +98,8 @@ public final class FoxHuntActivity extends LocalizedActivity implements NfcAdapt
             engine = new FoxHuntEngine(nodeId(), nodeKey(), new SeqAllocator(new SeqFile()), queue);
             applyConfig();
         } catch (IOException | RuntimeException e) {
-            status.setText(getString(R.string.fox_node_error, e.getMessage()));
+            startError = getString(R.string.fox_node_error, e.getMessage());
+            status.setText(startError);
         }
     }
 
@@ -168,7 +170,15 @@ public final class FoxHuntActivity extends LocalizedActivity implements NfcAdapt
         return Settings.Global.getInt(getContentResolver(), Settings.Global.AUTO_TIME, 0) == 1;
     }
 
+    /** The saved queue or key could not be read: nothing is registered or sent, and the file is left as it is. */
+    private boolean notReady() {
+        if (engine != null) return false;
+        runOnUiThread(() -> log.setText(startError + "\n" + log.getText()));
+        return true;
+    }
+
     @Override public void onTagDiscovered(Tag tag) {
+        if (notReady()) return;
         byte[] id = tag.getId();
         io.execute(() -> {
             String msg;
@@ -226,6 +236,7 @@ public final class FoxHuntActivity extends LocalizedActivity implements NfcAdapt
     }
 
     private void syncNow() {
+        if (notReady()) return;
         final String target = url.getText().toString().trim();
         if (!target.startsWith("https://")) { log.setText(getString(R.string.fox_https_only) + "\n" + log.getText()); return; }
         io.execute(() -> {
@@ -254,6 +265,7 @@ public final class FoxHuntActivity extends LocalizedActivity implements NfcAdapt
         }
     }
 
+    /** Server replies only: they are short, so anything past 8 KB is dropped. */
     private static byte[] readAll(InputStream in) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         byte[] buf = new byte[1024];
@@ -276,7 +288,7 @@ public final class FoxHuntActivity extends LocalizedActivity implements NfcAdapt
     }
 
     private static byte[] readFile(File f) throws IOException {
-        try (FileInputStream in = new FileInputStream(f)) { return readAll(in); }
+        return Files.readAllBytes(f.toPath());
     }
 
     private static void writeAtomic(File f, byte[] data) throws IOException {

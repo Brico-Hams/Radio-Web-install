@@ -207,11 +207,20 @@ markierte Positionen werden verworfen. Jeder Fix kann höchstens für eine
 Beobachtung verwendet werden; fordere einen neuen an, wenn du eine weitere
 Messung brauchst.
 
-Die Koordinate gehört zum Telefon, nicht zum Sender. Es gibt keine
-Triangulation, Peilung, RSSI, kontinuierliche Strecke, Karte, Synchronisierung
-mit den RAM-Statistiken der Firmware oder automatische Einstufung gefundener
-Peiler. Die Zähler beruhen auf manuellen Beobachtungen. Diese Funktionen sind
-noch nicht umgesetzt.
+Die Koordinate gehört zum Telefon, nicht zum Sender. Die Zähler beruhen auf
+manuellen Beobachtungen; gefundene Sender werden nicht automatisch eingestuft.
+
+Derselbe Tab enthält:
+
+- Fuchs-Timer: Anzahl, Sekunden pro Fuchs und Synchronisieren. Er vibriert vor
+  jedem Wechsel, ohne Ton, und schlägt den sendenden Fuchs vor.
+- Signalpegel live per USB nur mit Yaesu FTX-1 und Icom IC-705 (im CAT-Bildschirm
+  gewählt), nicht kalibriert. Bei anderen Funkgeräten wird er von Hand eingetragen.
+- Triangulation mit Peilungen, Öffnen der Schätzung in einer Karten-App sowie
+  Export als CSV, GPX und KML. Eine eigene Karte gibt es nicht.
+- Gelaufene Strecke: nur nach dem Start und solange der Tab sichtbar ist.
+- Lesen der ARDF-Statistik aus dem RAM eines Quansheng mit BricoHams-Firmware per
+  USB, mit CSV-Export.
 
 ### ARDF-Statistiken und Verlauf
 

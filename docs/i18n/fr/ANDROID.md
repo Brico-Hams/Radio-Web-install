@@ -194,10 +194,20 @@ annule les mises à jour. Les positions signalées comme simulées par Android s
 Chaque position acquise ne sert qu’à une observation au maximum ; demandez-en une autre
 pour obtenir une nouvelle mesure.
 
-La coordonnée est celle du téléphone, pas de l’émetteur. Il n’y a ni triangulation,
-ni relèvement, ni RSSI, ni suivi continu, ni carte, ni synchronisation avec les statistiques
-RAM du firmware, ni classement automatique des balises trouvées.
-Les compteurs correspondent à des observations manuelles. Ces fonctions restent à développer.
+La coordonnée est celle du téléphone, pas de l’émetteur. Les compteurs correspondent à des
+observations manuelles ; les balises trouvées ne sont pas classées automatiquement.
+
+Le même onglet comprend :
+
+- Minuteur des renards : nombre, secondes par renard et Synchroniser. Il vibre avant chaque
+  changement, sans son, et propose le renard à l’antenne.
+- Niveau du signal en direct par USB, seulement avec le Yaesu FTX-1 et l’Icom IC-705 (choisi
+  dans l’écran CAT), non étalonné. Avec les autres radios, il se saisit à la main.
+- Triangulation avec relèvements, ouverture de l’estimation dans une application de cartes et
+  export CSV, GPX et KML. L’application n’a pas de carte propre.
+- Parcours à pied : enregistré seulement si vous le lancez et tant que l’onglet est visible.
+- Lecture par USB des statistiques ARDF de la RAM d’un Quansheng avec firmware BricoHams et
+  export CSV.
 
 ### Statistiques et historique ARDF
 

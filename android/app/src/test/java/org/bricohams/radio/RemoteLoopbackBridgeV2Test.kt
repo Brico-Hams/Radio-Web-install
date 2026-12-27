@@ -118,6 +118,25 @@ class RemoteLoopbackBridgeV2Test {
         try { Socket("127.0.0.1", port).close(); throw AssertionError("port still open") } catch (error: java.net.ConnectException) { assertNotNull(error) }
     }
 
+    @Test fun samePortComesBackSoThePageKeepsItsStorage() {
+        val first = bridge()
+        val (port, token) = first.port to tokenOf(first)
+        get(first)
+        first.close()
+        val again = RemoteLoopbackBridgeV2(agent, preferredPort = port) { throw AssertionError("no relay") }.start().also { bridge = it }
+        assertEquals(port, again.port)
+        assertEquals("http://127.0.0.1:$port", again.origin)
+        assertTrue(get(again, "Cookie: ${RemoteLoopbackBridgeV2.COOKIE}=$token\r\n").startsWith("HTTP/1.1 403"))
+    }
+
+    @Test fun busyPortFallsBackToAFreeOne() {
+        ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")).use { other ->
+            val b = RemoteLoopbackBridgeV2(agent, preferredPort = other.localPort) { throw AssertionError("no relay") }.start().also { bridge = it }
+            assertFalse(b.port == other.localPort)
+            assertTrue(get(b).startsWith("HTTP/1.1 403"))
+        }
+    }
+
     @Test fun originMatchIsExact() {
         assertTrue(RemoteLoopbackBridgeV2.sameOrigin("http://127.0.0.1:5000", "http://127.0.0.1:5000/#v=2"))
         assertFalse(RemoteLoopbackBridgeV2.sameOrigin("http://127.0.0.1:5000", "http://127.0.0.1:50001/"))

@@ -231,10 +231,20 @@ Se descartan posiciones marcadas como simuladas por Android.
 Cada fijacion se usa como maximo para una observacion; vuelve a solicitarla
 si necesitas otra medida.
 
-La coordenada pertenece al telefono, no al emisor. No hay triangulacion,
-rumbo, RSSI, recorrido continuo, mapa, sincronizacion con las estadisticas
-RAM del firmware ni clasificacion automatica de balizas encontradas.
-Los contadores son observaciones manuales. Estas funciones siguen pendientes.
+La coordenada pertenece al telefono, no al emisor. Los contadores son
+observaciones manuales; no hay clasificacion automatica de balizas encontradas.
+
+La misma pestana incluye:
+
+- Temporizador de zorros: numero, segundos por zorro y Sincronizar. Vibra antes
+  de cada cambio, sin sonido, y propone el zorro en el aire.
+- Nivel de senal en directo por USB solo con Yaesu FTX-1 e Icom IC-705 (elegido
+  en la pantalla CAT), sin calibrar. Con las demas radios se escribe a mano.
+- Triangulacion con rumbos, apertura de la estimacion en una aplicacion de mapas
+  y exportacion CSV, GPX y KML. No hay mapa propio.
+- Recorrido a pie: solo se graba si lo activas y con la pestana a la vista.
+- Lectura por USB de las estadisticas ARDF de la RAM de un Quansheng con firmware
+  BricoHams y exportacion CSV.
 
 ### Estadisticas e historial ARDF
 

@@ -197,10 +197,20 @@ Le posizioni contrassegnate come simulate da Android vengono scartate.
 Ogni posizione viene usata al massimo per un'osservazione; richiedila di nuovo
 se serve un'altra misura.
 
-La coordinata appartiene al telefono, non al trasmettitore. Non ci sono
-triangolazione, direzione, RSSI, percorso continuo, mappa, sincronizzazione
-con le statistiche RAM del firmware né classificazione automatica dei beacon
-individuati. I contatori sono osservazioni manuali. Queste funzioni sono ancora in sospeso.
+La coordinata appartiene al telefono, non al trasmettitore. I contatori sono
+osservazioni manuali; i beacon individuati non vengono classificati automaticamente.
+
+La stessa scheda comprende:
+
+- Timer delle volpi: numero, secondi per volpe e Sincronizza. Vibra prima di ogni
+  cambio, senza suono, e propone la volpe in onda.
+- Livello del segnale in diretta via USB solo con Yaesu FTX-1 e Icom IC-705 (scelto
+  nella schermata CAT), non calibrato. Con le altre radio si scrive a mano.
+- Triangolazione con rilevamenti, apertura della stima in un'app di mappe ed
+  esportazione CSV, GPX e KML. L'app non ha una mappa propria.
+- Percorso a piedi: registrato solo se lo avvii e con la scheda visibile.
+- Lettura via USB delle statistiche ARDF nella RAM di un Quansheng con firmware
+  BricoHams ed esportazione CSV.
 
 ### Statistiche e cronologia ARDF
 

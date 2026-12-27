@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Remote console files (RemoteShackActivity.kt) -->
+    <string name="remote_no_file_picker">Ce téléphone n\'a pas de sélecteur de fichiers.</string>
+    <string name="remote_save_unsupported">Fichier non enregistré : mettez à jour RadiCodex sur l\'ordinateur de la station.</string>
+    <string name="remote_save_lost">Android a fermé l\'application avant l\'enregistrement. Exportez à nouveau.</string>
+    <!-- Fox timer of the ARDF tab -->
+    <string name="fox_timer_title">Minuteur des renards</string>
+    <string name="fox_timer_help">Appuyez sur Synchroniser au moment où le renard 1 commence à émettre. Le téléphone vibre avant chaque changement de tour, sans son.</string>
+    <string name="fox_timer_count">Nombre de renards (1-10)</string>
+    <string name="fox_timer_seconds">Secondes par renard (5-999)</string>
+    <string name="fox_timer_sync">Synchroniser : le renard 1 commence</string>
+    <string name="fox_timer_stop">Arrêter le minuteur</string>
+    <string name="fox_timer_stopped">Minuteur arrêté.</string>
+    <string name="fox_timer_live">À l\'antenne : renard %1$d sur %2$d. Reste %3$d s. Ensuite, renard %4$d.</string>
+    <string name="fox_timer_err_count">Le nombre de renards doit être compris entre 1 et 10.</string>
+    <string name="fox_timer_err_seconds">Les secondes par renard doivent être comprises entre 5 et 999.</string>
+    <!-- Live signal level of the ARDF tab -->
+    <string name="ardf_level_title">Niveau du signal en direct</string>
+    <string name="ardf_level_help">Lit par USB le S-mètre du Yaesu FTX-1, ou de l\'Icom IC-705 s\'il est choisi dans l\'écran CAT. Ce n\'est pas un appareil étalonné. Avec d\'autres radios, saisissez le niveau à la main dans l\'observation.</string>
+    <string name="ardf_level_start">Lire le niveau de la radio</string>
+    <string name="ardf_level_stop">Arrêter la lecture</string>
+    <string name="ardf_level_none">Aucune lecture de niveau.</string>
+    <string name="ardf_level_live">Niveau %1$s, %2$s. Dernière minute : maximum %3$s, minimum %4$s.</string>
+    <string name="ardf_level_up">en hausse</string>
+    <string name="ardf_level_down">en baisse</string>
+    <string name="ardf_level_steady">stable</string>
+    <string name="ardf_level_no_radio">Aucune radio compatible connectée par USB. Le Yaesu FTX-1 et l\'Icom IC-705 (choisi dans l\'écran CAT) donnent un niveau.</string>
+    <string name="ardf_level_use">Utiliser le niveau de la radio</string>
+    <string name="ardf_level_used">Niveau %1$s copié dans l\'observation.</string>
+    <string name="ardf_radio_error">Lecture de la radio arrêtée : %1$s</string>
+    <!-- Map, KML and walked route of the triangulation -->
+    <string name="tri_open_map">Ouvrir l\'estimation dans une carte</string>
+    <string name="tri_no_map_app">Aucune application de cartes n\'est installée.</string>
+    <string name="tri_export_kml">Exporter en KML (relèvements et estimation)</string>
+    <string name="tri_export_gpx_track">Exporter en GPX (observateurs, estimation et parcours)</string>
+    <string name="track_help">Le parcours n\'est enregistré que si vous le lancez et tant que cet onglet est visible ; il reste sur le téléphone jusqu\'à l\'export du GPX.</string>
+    <string name="track_points">Parcours : %1$d points enregistrés.</string>
+    <string name="track_points_recording">Enregistrement du parcours. Points à l\'ouverture de cette vue : %1$d.</string>
+    <string name="track_recording">Enregistrement du parcours avec le GPS du téléphone.</string>
+    <string name="track_start">Enregistrer le parcours</string>
+    <string name="track_stop">Arrêter l\'enregistrement</string>
+    <string name="track_delete">Supprimer le parcours</string>
+    <string name="track_delete_message">Le parcours enregistré de cette chasse sera supprimé. Cette action est irréversible.</string>
+    <!-- ARDF statistics of the Quansheng -->
+    <string name="ardf_device_title">Statistiques ARDF du Quansheng</string>
+    <string name="ardf_device_help">Lit par USB le tableau des renards que la radio garde en mémoire avec le firmware BricoHams ARDF. Il est perdu à l\'extinction. Rien n\'est écrit dans la radio.</string>
+    <string name="ardf_device_read">Lire les statistiques de la radio</string>
+    <string name="ardf_device_reading">Lecture de la radio...</string>
+    <string name="ardf_device_no_radio">Aucun Quansheng connecté par USB.</string>
+    <string name="ardf_device_summary">Session %1$s, %2$d renards de %3$s s.</string>
+    <string name="ardf_device_record">Renard %1$d : %2$d observations, gain %3$d, première %4$s s, dernière %5$s s</string>
+    <string name="ardf_device_saturated">Un compteur a atteint son maximum.</string>
+    <string name="ardf_device_firmware_error">La radio signale une erreur dans son module ARDF.</string>
+    <string name="ardf_device_note">Ce sont des observations marquées à la main. Les temps partent du début de la session dans la radio et le gain est un indice, pas des dB.</string>
+    <string name="ardf_device_save">Enregistrer le CSV</string>
+</resources>

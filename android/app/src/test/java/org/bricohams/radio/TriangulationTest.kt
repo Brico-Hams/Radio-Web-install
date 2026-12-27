@@ -141,6 +141,38 @@ class TriangulationTest {
         assertEquals(2, HuntCodec.gpx(session, null, now).split("<wpt ").size - 1)
     }
 
+    @Test fun gpxCarriesTheWalkedRouteAsOneTrackWithItsPauses() {
+        val route = listOf(listOf(TrackPoint(40.0, -3.0, now), TrackPoint(40.001, -3.0, now.plusSeconds(5))), listOf(TrackPoint(40.1, -3.1, now)))
+        val gpx = HuntCodec.gpx(HuntSession(id = "h", name = "A&B", observations = listOf(a, b)), null, now, route)
+        val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(ByteArrayInputStream(gpx.toByteArray(Charsets.UTF_8)))
+        assertEquals(1, document.getElementsByTagName("trk").length)
+        assertEquals(2, document.getElementsByTagName("trkseg").length)
+        assertEquals(3, document.getElementsByTagName("trkpt").length)
+        assertTrue("schema order", gpx.lastIndexOf("</wpt>") < gpx.indexOf("<trk>"))
+        assertFalse(HuntCodec.gpx(HuntSession(id = "h", name = "x"), null, now).contains("<trk"))
+    }
+
+    @Test fun kmlDrawsEachBearingThroughTheEstimateInLongitudeLatitudeOrder() {
+        val session = HuntSession(id = "h", name = "Fox & <Co>", observations = listOf(a.copy(notes = "A<B"), b))
+        val estimate = Triangulation.estimate(session.observations)
+        val document = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+            .parse(ByteArrayInputStream(HuntCodec.kml(session, estimate).toByteArray(Charsets.UTF_8)))
+        assertEquals("http://www.opengis.net/kml/2.2", document.documentElement.getAttribute("xmlns"))
+        assertEquals(3, document.getElementsByTagName("Point").length)
+        val lines = document.getElementsByTagName("LineString")
+        assertEquals(2, lines.length)
+        for ((i, o) in listOf(a, b).withIndex()) {
+            val ends = (lines.item(i) as org.w3c.dom.Element).getElementsByTagName("coordinates").item(0).textContent.split(' ')
+                .map { it.split(',').map(String::toDouble) }
+            assertEquals(o.longitude, ends[0][0], 1e-6)
+            assertEquals(o.latitude, ends[0][1], 1e-6)
+            val line = Triangulation.rangeBearing(ends[0][1], ends[0][0], ends[1][1], ends[1][0])
+            assertEquals(o.bearingTrueDeg, line.bearingDeg, 0.05)
+            assertTrue(line.distanceKm > Triangulation.rangeBearing(o.latitude, o.longitude, estimate.latitude!!, estimate.longitude!!).distanceKm)
+        }
+        assertEquals(2, HuntCodec.kml(session, null).split("<Point>").size - 1)
+    }
+
     @Test fun csvQuotesFieldsAndNeutralisesFormulas() {
         val csv = HuntCodec.csv(HuntSession(id = "h", name = "x", observations = listOf(a.copy(notes = "=1+1, \"hi\""))))
         val lines = csv.trim().lines()
