@@ -20,8 +20,12 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 - Ferrite Link en la web y Android: una respuesta perdida al leer se pide otra vez en lugar de cortar la descarga.
 - Copia completa de la RT-950 Pro con el lector de Ferrite: si la lectura se corta, continúa desde el último bloque comprobado en lugar de fallar. Probado con la radio.
 
+- Ferrite Link en la web: un mensaje APRS enviado se actualiza también cuando la radio no sabe su antigüedad.
+- Android, RT-950 Pro: si se pierde la respuesta a un cambio de frecuencia durante un pase, la radio también vuelve a su sitio.
+
 ### Añadido
 
+- Quansheng: primera prueba en una radio de BricoHams Fusion v8.0.0 (UV-K5 V3), con los cuatro slots cargados.
 - `scripts/hw-channels.cjs install-slots`: copia completa del Quansheng, comprobada y guardada, y después carga de imágenes del catálogo en los slots 1 a 4.
 
 ## [0.13.2] - 2026-12-27 (Android 1.8.3)

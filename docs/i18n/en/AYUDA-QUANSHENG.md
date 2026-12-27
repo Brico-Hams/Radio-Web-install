@@ -1059,5 +1059,6 @@ added by the user, see [Egzumer V1](AYUDA-EGZUMER.md) and
 
 The [`firmware/quansheng-v7-v8/`](../../../firmware/quansheng-v7-v8/README.md) folder has nine signed packages: Fusion and Service v7.0.0,
 Fusion v8.0.0, and the ARDF, satellite and spectrum variants. They build reproducibly and this website recognizes them, but
-**none has been started on a radio**. v6.3.0 remains the version for normal use. In v8 apps no longer sit at fixed positions,
+**only Fusion v8.0.0 has been started on a radio** (UV-K5 V3, 27 December 2026). v6.3.0 remains the version for normal use. In v8 apps no longer sit at fixed positions,
 so the website does not manage them and says so.
+Slots 1 to 4 only accept v7/v8 packages when the radio already runs v7 or v8: write the main memory by DFU first.

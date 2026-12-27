@@ -18,7 +18,7 @@ Upstream: `armel/uv-k1-k5v3-firmware-custom`, licencia Apache-2.0 (API de GitHub
 | Concepto | Valor |
 |---|---|
 | Version publicada | v6.3.0, commit `ca3a4271386049e7b459b215cef0ad0eea1a30ca` (2026-10-22). Reconstruida el 2026-12-24: las 9 imagenes salen identicas byte a byte |
-| Beta firmada, sin arrancar en radio | v7.0.0 (`f6f34cbc3e10dd688f8348cc7f4300a859064621`) y v8.0.0 (`11dae87efcb748a23c468ea14e0f73c09c5c9395`) en `firmware/quansheng-v7-v8/` |
+| Beta firmada; en radio solo ha arrancado la Fusion v8.0.0 | v7.0.0 (`f6f34cbc3e10dd688f8348cc7f4300a859064621`) y v8.0.0 (`11dae87efcb748a23c468ea14e0f73c09c5c9395`) en `firmware/quansheng-v7-v8/` |
 | Upstream disponible | v6.2.0 (2026-10-15, `0ade03c0b1c94514566fadf7ce1c7a1f542a2283`), v6.3.0 (2026-10-22, `ca3a4271386049e7b459b215cef0ad0eea1a30ca`), v7.0.0 (2026-11-18, `f6f34cbc3e10dd688f8348cc7f4300a859064621`); v8.0.0 (`11dae87efcb748a23c468ea14e0f73c09c5c9395`) |
 | Licencia | Apache-2.0 (upstream) + GPL-3.0-or-later (nuestro parche): "GPL-3.0-or-later AND Apache-2.0" como en el catalogo |
 | Reconstruible | Si, ya lo es (workflow `bricohams-firmware.yml`, jobs por variante). No se toca en esta tarea |
