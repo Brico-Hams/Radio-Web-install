@@ -49,12 +49,12 @@ creada por el flujo de instaladores. No se publica nada desde el entorno local.
 | GPS | Posicion puntual del telefono, con precision y hora de la fijacion, previa autorizacion |
 | Exportacion ARDF | JSON con sesiones, observaciones, contactos y coordenadas cuando existen |
 | Morse de texto | Puntos/rayas; espacios entre letras y `/` entre palabras |
-| Morse desde archivo de audio | WAV PCM mono 16 bits experimental, tono/velocidad configurados |
-| Microfono | Captura en primer plano hasta 60 s y decodificacion posterior Morse/Robot36; sin escucha ni decodificacion continua |
+| Morse desde archivo de audio | WAV PCM de 8 a 32 bits o float, mono o estereo, experimental; tono/velocidad configurados |
+| Microfono | Captura en primer plano: Morse hasta 60 s y SSTV en 15 modos, una imagen o varias seguidas hasta detener; nivel y espectro en vivo |
 | USB/CAT RX | CDC ACM y adaptadores USB-serie reconocidos de un puerto, identificacion F4HWN v6+, consulta, sintonia temporal confirmada y STOP; experimental |
 | CAT TX (PTT) | Envio Robot36 con PTT por lease armada en la radio (tecla 9), indicativo obligatorio, limite de 120 s, rechazo por TX lock y bandas; experimental |
 | Satelites | Pantalla Bricohams al estilo Look4sat: TLE de CelesTrak y frecuencias de SatNOGS con actualizacion automatica opcional (o TLE importado), pases 24 h de los satelites elegidos con cuenta atras, radar polar, mapa mundial offline con huellas y trazas, Doppler RX por CAT, grabacion del pase a WAV y busqueda de imagenes Robot36 en la grabacion |
-| SSTV Robot36 | Decodificacion de WAV o captura de microfono, tambien con CAT sintonizando, y codificador Robot36 para enviar por PTT CAT; experimental |
+| SSTV | 15 modos (Robot, Martin, Scottie, Wraase SC2-180 y PD): archivos WAV/FLAC/MP3, microfono, CAT sintonizando y envio por altavoz o PTT; experimental |
 | Escritura de canales, subtonos y potencia | Editor de canales FM F4HWN v6 por USB con respaldo completo y relectura |
 
 La interfaz usa el PNG original Bricohams y acento naranja sobre fondo oscuro.
@@ -510,47 +510,38 @@ Manten la pantalla abierta durante el calculo: un cambio de configuracion
 o cierre de la actividad puede descartar el resultado en curso. No se
 captura microfono desde el importador WAV ni se transmite.
 
-## SSTV Robot36 desde WAV
+## SSTV desde un archivo de audio
 
-Desde Inicio abre SSTV Robot36 desde WAV y pulsa Decodificar WAV Robot36.
-Selecciona RIFF/WAVE PCM lineal mono de 16 bits, hasta 8 MiB, 37-60 segundos
-y frecuencia de muestreo **8/16/24/32/40/48 kHz**. No admite 44.1 kHz,
-MP3, float ni estereo. No selecciona imagenes para transmitir.
-El audio debe contener la cabecera completa: lideres 1900 Hz, ruptura
-1200 Hz, VIS **8** con paridad par, parada y las 240 lineas Robot36.
-No adivina el modo a partir de una imagen parcial ni acepta otros VIS.
+Desde Inicio abre SSTV desde WAV y pulsa Decodificar audio SSTV. Admite
+RIFF/WAVE PCM de 8, 16, 24 o 32 bits o float, mono o estereo, de 8000 a
+96000 Hz; FLAC, MP3 y otros formatos se leen con los codecs del telefono. El
+limite es de 310 s y 32 MiB. En estereo se usa el canal con mas senal.
 
-La implementacion propia usa una transformada Hilbert FIR para estimar la
-frecuencia instantanea y alinea el primer porch. La temporizacion es
-150 ms por linea: sincronismo 9 ms, porch 3 ms, luminancia 88 ms,
-separador 4.5 ms, porch 1.5 ms y crominancia 44 ms. La luminancia tiene
-320 muestras por linea; la crominancia, 160 muestras, comparte Cr/Cb entre
-pares de lineas. Se transforma YCbCr de rango completo a RGB y se limita
-el resultado a 0-255. Referencia tecnica consultada:
+Modos: Robot36/72, Martin M1/M2, Scottie S1/S2/DX, Wraase SC2-180 y
+PD50/90/120/160/180/240/290. El modo se reconoce por la cabecera VIS con
+paridad o, si falta o esta danada, por el sincronismo de linea. Tambien se
+puede fijar a mano: entonces se ignoran las cabeceras de otros modos. Se
+decodifica la primera imagen del archivo.
+
+La implementacion es propia: demodula la frecuencia instantanea, corrige hasta
++-100 Hz de desvio de tono y la deriva de reloj, y marca las lineas perdidas.
+Robot y PD usan los niveles de video de ITU-R BT.601 (luminancia 16-235 y
+diferencias de color 16-240), igual que otros programas de SSTV; Martin,
+Scottie y Wraase usan RGB de rango completo. Referencia tecnica consultada:
 [Robot36 de Ahmet Inan, revision fija](https://github.com/xdsopl/robot36/tree/5860ded4716170b562c3e915c7eebb879742dcd4),
 publicado como CC0. No se incluyen codigo C ni imagenes de ese proyecto.
 No es una recompilacion ni una copia de la aplicacion Android Robot36.
+Detectar cabecera o lineas no demuestra que todos los pixeles sean correctos.
 
-Los muestreos admitidos se reducen a 8 kHz promediando bloques. No es un
-frontal de audio profesional ni una supresion completa de alias/ruido.
-No hay compensacion de deriva del reloj, inclinacion, Doppler, ruido,
-audio recortado ni recuperacion de lineas. Se comprueban sincronismo y
-separador de color de cada linea. Si faltan datos o se pierde sincronismo,
-la operacion falla y no ofrece una imagen completa ni un PNG anterior.
-Detectar cabecera/lineas no demuestra que todos los pixeles sean correctos.
+En Android 10 o posterior las imagenes terminadas se guardan solas en la
+galeria (`Pictures/RadiCodex`), salvo que desmarques la casilla, y Compartir
+imagen las envia desde ahi. En versiones anteriores usa Guardar imagen PNG,
+que abre el selector de Android. La galeria o el proveedor elegido pueden
+sincronizarse con una nube: tenlo en cuenta si el contenido es privado.
 
-Tras decodificar se muestra una imagen de **320x240**. Guardar imagen PNG
-abre el selector Android. El proveedor elegido puede estar en una nube:
-elige el destino teniendo en cuenta el contenido privado de la imagen.
-No se guarda automaticamente en galeria. La imagen permanece en RAM;
-rotar o cerrar descarta la vista previa. Exporta antes. Si falla la
-escritura del PNG, descarta el archivo parcial.
-
-El importador WAV no usa microfono, audio USB, PTT ni transmite; no cambia
-la frecuencia de la radio desde esta pantalla. La captura opcional se abre
-por separado como se indica a continuacion. El comportamiento con
-grabaciones RF y rutas de audio fisicas sigue pendiente de validacion.
-Las pruebas sinteticas no sustituyen esas comprobaciones.
+Esta pantalla no usa microfono, audio USB ni PTT y no cambia la frecuencia de
+la radio. El comportamiento con grabaciones RF y rutas de audio fisicas sigue
+pendiente de validacion; las pruebas sinteticas no la sustituyen.
 
 ## SSTV Robot36 por CAT: recepcion sintonizada y envio con PTT
 
@@ -558,7 +549,7 @@ En la pantalla CAT, debajo de la conexion USB, hay tres acciones SSTV.
 
 **Recibir.** Inicia el Doppler del pase o sintoniza a mano, conecta el altavoz
 de la radio a la entrada de audio del movil y pulsa *Grabar Robot36 (CAT sigue
-sintonizando)*. La grabacion usa la misma captura de 60 s que la pantalla de
+sintonizando)*. La grabacion usa la misma captura que la pantalla de
 microfono y no detiene el seguimiento CAT, que corre en otro hilo. Pulsa
 *Detener grabacion y decodificar* al acabar la imagen.
 
@@ -566,12 +557,12 @@ microfono y no detiene el seguimiento CAT, que corre en otro hilo. Pulsa
 `0x7B02`, ver `BRICOHAMS-FIRMWARE.md`). Pasos:
 
 1. Escribe el indicativo. **Es obligatorio**: sin uno valido no se abre el
-   selector, y se imprime en la franja inferior de la imagen.
+   selector, y se imprime abajo a la izquierda, con borde negro y sin tapar la foto.
 2. Conecta la salida de audio del movil a la entrada de microfono de la radio.
    El USB-C de la radio queda para CAT; el movil necesita jack de 3,5 mm o un
    hub OTG con audio.
 3. En la radio, en SAT RX, pulsa la tecla 9: `CAT TX ARMED`.
-4. Pulsa *Enviar Robot36 por PTT CAT*, elige la imagen (se escala a 320x240) y
+4. Pulsa *Enviar Robot36 por PTT CAT*, elige la imagen (se endereza y se recorta al centro) y
    confirma el dialogo con la frecuencia, el indicativo y la duracion (~37 s).
 
 La app consulta la PTT y no emite si la radio no esta armada, alcanzo el
@@ -586,11 +577,11 @@ Emite en la frecuencia TX del VFO de la radio, sin correccion Doppler de
 subida, y no se permite durante el seguimiento de un pase. Necesitas licencia
 y una frecuencia autorizada para SSTV. **Sin validacion en radio ni RF.**
 
-## Captura de microfono Morse y Robot36
+## Captura de microfono Morse y SSTV
 
 Desde Inicio pulsa Recibir Morse / Robot36 con microfono. Selecciona el modo;
 para Morse introduce el tono entre 300 y 1200 Hz y la velocidad entre 5 y
-45 ppm. Robot36 ignora esos dos campos. El permiso `RECORD_AUDIO` solo se
+45 ppm. SSTV ignora esos dos campos. El permiso `RECORD_AUDIO` solo se
 solicita al pulsar Iniciar captura de audio. **Conceder permiso no graba**:
 debes pulsar iniciar de nuevo. Denegarlo no impide importar WAV ni usar
 las demas funciones. No se inicia ninguna captura al abrir la aplicacion.
@@ -603,21 +594,28 @@ Si el hardware no admite ese formato, falla la apertura o desaparece la
 entrada, se muestra un error y se libera el recurso; no se inventa audio.
 Prueba primero una senal conocida y comprueba nivel, saturacion y ruta.
 
-Inicia antes de la cabecera Robot36. Se requieren al menos 37 s y una
-imagen completa con los mismos limites de sincronismo del importador WAV.
-Pulsa Detener y decodificar al terminar la senal. La captura termina
-automaticamente al alcanzar **60 segundos**, por limite de muestras y
-temporizador; no se rellena con silencio. El audio se conserva solo en
-memoria durante la operacion. No se escribe un WAV ni se envia por red.
-La imagen Robot36 puede guardarse como PNG mediante el selector Android;
-el audio Morse muestra texto, puntos/rayas y advertencia experimental.
+En SSTV la imagen aparece mientras llega y la captura termina sola con la
+ultima linea; espera hasta 30 minutos. Si empezaste tarde, recupera desde donde
+empezaste a escuchar. Con *Seguir recibiendo una imagen tras otra* no hay limite
+de espera: cada imagen terminada se anade a la lista y la captura sigue hasta
+que pulses detener. La barra de nivel y la cascada (300-2700 Hz, con marcas en
+1200, 1500 y 2300 Hz) indican si llega audio, si es debil o si satura.
+El modo se puede fijar. Morse termina a los **60 segundos**. El audio se
+conserva solo en memoria; no se escribe un WAV de lo recibido ni se envia por red.
+
+Las imagenes se guardan en la galeria o como PNG igual que en la pantalla de
+archivos; Morse muestra texto, puntos/rayas y advertencia experimental.
+
+Para enviar, elige una imagen: se muestra enderezada segun su EXIF, recortada
+al centro y con el indicativo; se puede girar 90 grados y anadir un texto. Desde
+ahi se reproduce por el altavoz, siempre tras confirmar, o se guarda la senal
+como WAV mono de 16 kHz sin transmitir nada.
 
 Cancelar y descartar audio, salir, bloquear el telefono, abrir otra
 actividad o rotar detiene la captura al perder el primer plano, libera
 el microfono y descarta el resultado pendiente. **No se reanuda** al volver.
-La vista previa de imagen no sobrevive a rotacion. No existe servicio,
-grabacion en segundo plano, PTT, TX ni decodificacion continua en streaming:
-primero se captura, despues se decodifica. Un resultado sintetico correcto
+La vista previa de imagen no sobrevive a rotacion. No existe servicio ni
+grabacion en segundo plano, y recibir nunca activa el PTT. Un resultado sintetico correcto
 no valida recepcion RF real ni la ruta de microfono de un telefono.
 
 ## Guía por módulo y radios CAT (1.1.0)
@@ -642,11 +640,11 @@ Las demás radios del menú CAT multirradio (FT-817/818, FT-857/897, IC-705, QDX
 | Libro de guardia | Registrar contactos General, POTA y SOTA con ADIF y JSON. | Crea el libro, añade contactos, busca, importa ADIF con vista previa o exporta. |
 | ARDF | Sesiones de radiogoniometría con GPS. | Inicia la sesión, anota observaciones y revisa estadísticas e historial. |
 | Morse | Texto a Morse y audio WAV experimental. | Escribe puntos y rayas o importa un WAV y revisa el resultado. |
-| SSTV | Imágenes Robot36 desde WAV, micrófono o CAT. | Elige el modo, recibe o importa y guarda el PNG; para TX usa tu indicativo y carga artificial. |
+| SSTV | Imágenes SSTV desde un archivo, micrófono o CAT. | Elige el modo, recibe o importa y guarda el PNG; para TX usa tu indicativo y carga artificial. |
 | CAT Quansheng | Sintonía de recepción remota de la UV-K5. | Conecta por OTG, elige el dispositivo, activa el CAT en la radio (tabla), sintoniza y pulsa STOP al terminar. |
 | CAT multirradio | Control de FTX-1, (tr)uSDX, QMX+ y otras radios. | Elige modelo y baudios, conecta, lee o cambia frecuencia y modo; PTT solo con carga artificial confirmada y nunca con la QMX+. |
 | Modos digitales | FT8, FT4 y FT2 con decodificador propio (OSD y decodificación a priori). | Elige modo y banda, escucha audio USB o un WAV y revisa las decodificaciones. |
-| Receptor en vivo | Morse y Robot36 con el micrófono. | Concede el permiso, captura hasta 60 s y decodifica. |
+| Receptor en vivo | Morse y SSTV con el micrófono. | Concede el permiso, captura y decodifica; vigila el nivel. |
 | Satélites | Pases SGP4, Doppler RX y mapa. | Actualiza los TLE, fija tu posición, elige un pase y sigue el Doppler. |
 | Editor de canales Quansheng | Leer y editar canales de la UV-K5. | Haz el respaldo completo, edita, escribe y comprueba la relectura. |
 | OpenGD77 | Pantalla y reloj UTC de una radio OpenGD77. | Conecta, elige el dispositivo y usa Pantalla, Reloj o Ping. |

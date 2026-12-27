@@ -70,11 +70,11 @@
     <string name="tool_templates_desc">Listas regionales listas para exportar (solo RX).</string>
     <string name="tool_templates_help">Genera plantillas sin conexión para tu radio; no hace falta conectar nada. Comprueba la normativa local antes de transmitir.</string>
     <string name="tool_sstv_title">SSTV desde WAV</string>
-    <string name="tool_sstv_desc">Decodifica imágenes Robot36 de un archivo WAV.</string>
+    <string name="tool_sstv_desc">Decodifica imágenes SSTV de un archivo de audio.</string>
     <string name="tool_sstv_help">Elige un WAV grabado y obtén la imagen. Funciona con cualquier radio, o sin radio, y no transmite.</string>
     <string name="tool_live_title">Morse y Robot36 en vivo</string>
     <string name="tool_live_desc">Recibe con el micrófono del móvil y decodifica.</string>
-    <string name="tool_live_help">Acerca el altavoz de la radio al micrófono del móvil y concede el permiso cuando se pida. Solo recepción.</string>
+    <string name="tool_live_help">Acerca el altavoz de la radio al micrófono del móvil y concede el permiso cuando se pida. También puedes enviar una imagen SSTV por el altavoz, siempre tras confirmarlo.</string>
     <string name="tool_rotor_title">Rotor AZ/EL</string>
     <string name="tool_rotor_desc">Apunta tu antena con el rotor BricoHams.</string>
     <string name="tool_rotor_help">Se conecta por Bluetooth al rotor BricoHams. Comprueba que la zona esté libre antes de mover la antena.</string>

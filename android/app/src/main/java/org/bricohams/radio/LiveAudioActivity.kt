@@ -13,7 +13,9 @@ import android.text.InputType
 import android.view.WindowInsets
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -24,6 +26,10 @@ import java.util.concurrent.CancellationException
 import java.util.concurrent.Executors
 
 class LiveAudioActivity : LocalizedActivity() {
+    private companion object {
+        /** Received pictures kept on the screen; the largest takes 2 MB. */
+        const val MAX_RECEIVED = 12
+    }
     private val worker = Executors.newSingleThreadExecutor()
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var status: TextView
@@ -35,6 +41,18 @@ class LiveAudioActivity : LocalizedActivity() {
     private lateinit var cancel: Button
     private lateinit var export: Button
     private lateinit var image: ImageView
+    private lateinit var share: Button
+    private lateinit var lock: Spinner
+    private lateinit var continuous: CheckBox
+    private lateinit var autosave: CheckBox
+    private lateinit var scope: SstvScope
+    private lateinit var galleryStatus: TextView
+    private lateinit var received: LinearLayout
+    private val saved = java.util.concurrent.ConcurrentHashMap<Bitmap, android.net.Uri>()
+    private var receivedCount = 0
+    private var userStop = false
+    @Volatile private var lockedMode: SstvMode? = null
+    @Volatile private var keepReceiving = false
     private var capture: LiveAudio? = null
     private var limitSeconds = LiveAudio.MAX_SECONDS
     private val captureFactory: () -> LiveAudio = { LiveAudio(limitSeconds) { MicrophoneSource(applicationContext, !phoneMicrophone) } }
@@ -46,6 +64,13 @@ class LiveAudioActivity : LocalizedActivity() {
     private var generation = 0
     private lateinit var sendMode: Spinner
     private lateinit var send: Button
+    private lateinit var choose: Button
+    private lateinit var rotate: Button
+    private lateinit var saveSignal: Button
+    private lateinit var pictureText: EditText
+    private lateinit var outgoing: ImageView
+    private var photo: ByteArray? = null
+    private var turns = 0
     @Volatile private var phoneMicrophone = false
     @Volatile private var playing = false
     internal var sinkFactory: () -> AudioSink = { AudioTrackSink(LiveAudio.SAMPLE_RATE, applicationContext, speaker = true) }
@@ -87,13 +112,39 @@ class LiveAudioActivity : LocalizedActivity() {
     }
 
     private fun picture(recording: LiveAudio): Unit? {
-        val result = recording.picture() ?: return null
-        val decoded = Bitmap.createBitmap(result.pixels, result.width, result.height, Bitmap.Config.ARGB_8888)
+        val result = recording.picture(lockedMode, if (keepReceiving) { over -> keep(bitmapOf(over)) } else null) ?: return null
+        val decoded = bitmapOf(result)
         live(recording) {
             bitmap = decoded; image.setImageBitmap(decoded)
             status.text = getString(R.string.sstv_progress, result.mode.name, result.decodedRows, result.height)
         }
         return Unit
+    }
+    private fun bitmapOf(result: SstvImage) = Bitmap.createBitmap(result.pixels, result.width, result.height, Bitmap.Config.ARGB_8888)
+    /** Lists a finished picture and, if wanted, writes it to the gallery; never call it from the main thread. */
+    private fun keep(decoded: Bitmap) {
+        val note = if (!autosave.isChecked || !SstvGallery.available) null else try {
+            saved[decoded] = SstvGallery.save(contentResolver, decoded)
+            getString(R.string.parity_gallery_saved, SstvGallery.FOLDER)
+        } catch (error: IOException) { getString(R.string.parity_gallery_failed, errorText(error))
+        } catch (error: SecurityException) { getString(R.string.parity_gallery_failed, errorText(error))
+        } catch (error: IllegalArgumentException) { getString(R.string.parity_gallery_failed, errorText(error))
+        } catch (error: IllegalStateException) { getString(R.string.parity_gallery_failed, errorText(error)) }
+        runOnUiThread {
+            if (isDestroyed) return@runOnUiThread
+            receivedCount++
+            if (note != null) galleryStatus.text = note
+            val side = (72 * resources.displayMetrics.density).toInt()
+            if (received.childCount >= MAX_RECEIVED) {
+                saved.remove(received.getChildAt(0).tag as Bitmap)
+                received.removeViewAt(0)
+            }
+            received.addView(ImageView(this).apply {
+                setImageBitmap(decoded); tag = decoded
+                contentDescription = getString(R.string.parity_received, receivedCount)
+                setOnClickListener { bitmap = decoded; image.setImageBitmap(decoded); controls() }
+            }, LinearLayout.LayoutParams(side * 4 / 3, side).apply { marginEnd = side / 12 })
+        }
     }
     private fun live(recording: LiveAudio, action: () -> Unit) {
         runOnUiThread { if (!isDestroyed && foreground && capture === recording) action() }
@@ -131,6 +182,15 @@ class LiveAudioActivity : LocalizedActivity() {
                 inputType = InputType.TYPE_CLASS_NUMBER; layout.addView(this)
             }
         }
+        layout.addView(TextView(this).apply { setText(R.string.parity_mode_label) })
+        lock = Spinner(this).apply {
+            contentDescription = getString(R.string.parity_mode_label)
+            adapter = ArrayAdapter(this@LiveAudioActivity, android.R.layout.simple_spinner_dropdown_item,
+                listOf(getString(R.string.parity_mode_auto)) + SstvModes.ALL.map { it.name })
+        }
+        layout.addView(lock)
+        continuous = CheckBox(this).apply { setText(R.string.parity_continuous); layout.addView(this) }
+        autosave = SstvGallery.autosaveBox(this).also(layout::addView)
         tone = field(R.string.live_tone, R.id.live_tone, "")
         speed = field(R.string.live_speed, R.id.live_speed, "")
         fun button(label: Int, action: () -> Unit) = Button(this).apply {
@@ -150,13 +210,28 @@ class LiveAudioActivity : LocalizedActivity() {
                 putExtra(Intent.EXTRA_TITLE, "bricohams-sstv-microfono.png")
             }, 61)
         }
+        share = button(R.string.parity_share) { sharePicture() }
+        scope = SstvScope(this).also(layout::addView)
+        status = TextView(this).apply { setText(R.string.live_idle) }
+        layout.addView(status)
+        image = ImageView(this).apply {
+            adjustViewBounds = true; contentDescription = getString(R.string.sstv_image_description)
+        }
+        layout.addView(image)
+        galleryStatus = TextView(this).also(layout::addView)
+        received = LinearLayout(this)
+        layout.addView(HorizontalScrollView(this).apply { addView(received) })
         layout.addView(TextView(this).apply { setText(R.string.live_send_help) })
         sendMode = Spinner(this).apply {
             contentDescription = getString(R.string.live_send_mode)
             adapter = ArrayAdapter(this@LiveAudioActivity, android.R.layout.simple_spinner_dropdown_item, SstvModes.ALL.map { it.name })
         }
         layout.addView(sendMode)
-        send = button(R.string.live_send) {
+        pictureText = EditText(this).apply {
+            hint = getString(R.string.parity_text); isSingleLine = true
+            filters = arrayOf(android.text.InputFilter.LengthFilter(SstvFrame.MAX_TEXT)); layout.addView(this)
+        }
+        choose = button(R.string.parity_choose) {
             try {
                 ProfileStore.requireCallsign(this)
                 startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -164,12 +239,16 @@ class LiveAudioActivity : LocalizedActivity() {
                 }, 62)
             } catch (error: IllegalArgumentException) { status.text = errorText(error) }
         }
-        status = TextView(this).apply { setText(R.string.live_idle) }
-        layout.addView(status)
-        image = ImageView(this).apply {
-            adjustViewBounds = true; contentDescription = getString(R.string.sstv_image_description)
+        outgoing = ImageView(this).apply { adjustViewBounds = true; contentDescription = getString(R.string.parity_outgoing) }
+        layout.addView(outgoing)
+        rotate = button(R.string.parity_rotate) { turns = (turns + 1) % 4; prepare { _, _, _ -> status.setText(R.string.parity_photo_ready) } }
+        send = button(R.string.live_send) { prepare(::confirmSending) }
+        saveSignal = button(R.string.parity_save_wav) {
+            startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE); type = "audio/x-wav"
+                putExtra(Intent.EXTRA_TITLE, "bricohams-sstv.wav")
+            }, 63)
         }
-        layout.addView(image)
         setContentView(ScrollView(this).apply { addView(layout) })
         controls()
     }
@@ -177,12 +256,14 @@ class LiveAudioActivity : LocalizedActivity() {
         start.isEnabled = !busy
         mode.isEnabled = !busy; tone.isEnabled = !busy; speed.isEnabled = !busy
         stop.isEnabled = capture != null; cancel.isEnabled = capture != null || playing
-        send.isEnabled = !busy; sendMode.isEnabled = !busy
-        export.isEnabled = !busy && bitmap != null
+        choose.isEnabled = !busy; sendMode.isEnabled = !busy; pictureText.isEnabled = !busy
+        for (view in listOf(send, rotate, saveSignal)) view.isEnabled = !busy && photo != null
+        lock.isEnabled = !busy; continuous.isEnabled = !busy
+        export.isEnabled = !busy && bitmap != null; share.isEnabled = export.isEnabled
         // A screen that times out would pause this screen and throw the capture away.
         start.keepScreenOn = capture != null || playing
     }
-    private fun begin() {
+    private fun begin(restart: Boolean = false) {
         if (!foreground || busy) return
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 60)
@@ -198,16 +279,24 @@ class LiveAudioActivity : LocalizedActivity() {
             return
         }
         bitmap = null; image.setImageDrawable(null)
+        userStop = false
+        if (!restart) receivedCount = 0
+        lockedMode = SstvModes.ALL.getOrNull(lock.selectedItemPosition - 1)
+        val forced = lockedMode
+        val goOn = selected != 0 && continuous.isChecked
+        keepReceiving = goOn
         limitSeconds = if (selected == 0) LiveAudio.MAX_SECONDS else LiveAudio.SSTV_SECONDS
         val recording = captureFactory()
         capture = recording; busy = true
+        recording.monitor = scope::feed
         val token = ++generation
         status.text = if (selected == 0) getString(R.string.live_recording, limitSeconds) else getString(R.string.live_listening)
         controls()
-        handler.postDelayed(deadline, (if (selected == 0) limitSeconds else LiveAudio.SSTV_WAIT_SECONDS) * 1000L)
+        if (!goOn) handler.postDelayed(deadline, (if (selected == 0) limitSeconds else LiveAudio.SSTV_WAIT_SECONDS) * 1000L)
         handler.removeCallbacks(progressTick)
         handler.postDelayed(progressTick, if (selected == 0) 1000 else 4000)
         worker.execute {
+            var decodedLast = false
             try {
                 val audio = recording.record()
                 runOnUiThread {
@@ -222,17 +311,19 @@ class LiveAudioActivity : LocalizedActivity() {
                     show(token) { status.text = if (result.text.isEmpty()) warning
                         else getString(R.string.live_morse_result, result.text, result.morse, warning, result.toneHz, result.wordsPerMinute) }
                 } else {
-                    val result = Sstv.decode(audio) { sstvMode, rows, total ->
+                    val result = Sstv.decode(audio, forced) { sstvMode, rows, total ->
                         show(token) { status.text = getString(R.string.sstv_progress, sstvMode.name, rows, total) }
                     }
-                    val decoded = Bitmap.createBitmap(result.pixels, result.width, result.height, Bitmap.Config.ARGB_8888)
+                    val decoded = bitmapOf(result)
+                    decodedLast = true
+                    keep(decoded)
                     runOnUiThread {
                         if (token == generation && foreground && !isDestroyed) {
                             bitmap = decoded; image.setImageBitmap(decoded)
                             val warning = result.warning.resolve(this@LiveAudioActivity)
                             status.text = if (result.complete) getString(R.string.sstv_complete, result.startSeconds, warning)
                             else getString(R.string.sstv_partial, result.decodedRows, result.height, result.startSeconds, warning)
-                        } else decoded.recycle()
+                        }
                     }
                 }
             } catch (error: CancellationException) {
@@ -242,7 +333,11 @@ class LiveAudioActivity : LocalizedActivity() {
             } catch (error: IOException) {
                 failed(token, error)
             } catch (error: IllegalArgumentException) {
-                failed(token, error)
+                // Nothing after the pictures already received is the normal end of a continuous reception.
+                show(token) {
+                    status.text = if (goOn && receivedCount > 0) getString(R.string.parity_received_end, receivedCount)
+                    else getString(R.string.live_error, errorText(error))
+                }
             } catch (error: IllegalStateException) {
                 failed(token, error)
             } catch (error: SecurityException) {
@@ -251,6 +346,8 @@ class LiveAudioActivity : LocalizedActivity() {
                 runOnUiThread {
                     if (!isDestroyed) {
                         handler.removeCallbacks(deadline); handler.removeCallbacks(progressTick); capture = null; busy = false; controls()
+                        // The audio buffer filled up before the operator stopped: go on with an empty one.
+                        if (goOn && decodedLast && !userStop && token == generation) begin(restart = true)
                     }
                 }
             }
@@ -264,7 +361,7 @@ class LiveAudioActivity : LocalizedActivity() {
     }
     private fun stopCapture(discard: Boolean) {
         handler.removeCallbacks(deadline)
-        playing = false
+        playing = false; userStop = true
         if (discard) { generation++; status.setText(R.string.live_cancelled) }
         val recording = capture ?: return
         try {
@@ -285,10 +382,11 @@ class LiveAudioActivity : LocalizedActivity() {
     @Deprecated("Platform callback")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode !in 61..62) return
+        if (requestCode !in 61..63) return
         val uri = data?.data
         if (resultCode != RESULT_OK || uri == null) { status.setText(R.string.sstv_cancelled); return }
-        if (requestCode == 62) { prepareSending(uri); return }
+        if (requestCode == 62) { loadPhoto(uri); return }
+        if (requestCode == 63) { prepare { frame, sstvMode, _ -> writeSignal(uri, frame, sstvMode) }; return }
         val snapshot = bitmap
         if (snapshot == null) { status.setText(R.string.live_image_lost); return }
         busy = true; controls()
@@ -310,38 +408,70 @@ class LiveAudioActivity : LocalizedActivity() {
     }
     // ---- Sending through the phone's own speaker; the operator keys the radio, nothing here touches a PTT ----
 
-    private fun prepareSending(uri: android.net.Uri) {
-        val call = try { ProfileStore.requireCallsign(this) } catch (error: IllegalArgumentException) { status.text = errorText(error); return }
-        val sstvMode = SstvModes.ALL[sendMode.selectedItemPosition.coerceIn(0, SstvModes.ALL.lastIndex)]
+    /** Runs [action] on the worker with the screen busy; any failure is shown in the status. */
+    private fun background(action: () -> Unit) {
         busy = true; controls()
         worker.execute {
-            val frame = try {
-                SstvFrame.load(contentResolver.readDocument(uri, 20 shl 20), call, sstvMode)
-            } catch (error: IOException) {
-                exportResult(getString(R.string.sstv_error, errorText(error))); null
-            } catch (error: SecurityException) {
-                exportResult(getString(R.string.sstv_error, errorText(error))); null
-            } catch (error: OutOfMemoryError) {
-                exportResult(getString(R.string.sstv_error, getString(R.string.err_image_memory))); null
+            val problem = try { action(); null
+            } catch (error: IOException) { errorText(error)
+            } catch (error: SecurityException) { errorText(error)
+            } catch (error: IllegalArgumentException) { errorText(error)
+            } catch (error: IllegalStateException) { errorText(error)
+            } catch (error: OutOfMemoryError) { getString(R.string.err_image_memory) }
+            if (problem != null) runOnUiThread {
+                if (!isDestroyed) { busy = false; controls(); status.text = getString(R.string.sstv_error, problem) }
             }
-            runOnUiThread {
-                if (isDestroyed) return@runOnUiThread
-                busy = false; controls()
-                if (frame == null) return@runOnUiThread
-                image.setImageBitmap(frame)
-                val ferrite = org.bricohams.radiolink.FerriteConnection.session?.takeIf { it.ready }
-                val seconds = Sstv.durationSeconds(sstvMode).toInt()
-                android.app.AlertDialog.Builder(this).setTitle(R.string.live_send)
-                    .setMessage(getString(R.string.live_send_confirm, call, sstvMode.name, seconds) +
-                        if (ferrite == null) "" else "\n\n" + getString(R.string.live_send_ferrite_help))
-                    .apply {
-                        if (ferrite != null) setNeutralButton(R.string.live_send_ferrite) { _, _ ->
-                            playPicture(frame, sstvMode, org.bricohams.radiolink.FerritePtt(ferrite))
-                        }
-                    }
-                    .setNegativeButton(R.string.action_cancel) { _, _ -> status.setText(R.string.sstv_cancelled) }
-                    .setPositiveButton(R.string.live_send_play) { _, _ -> playPicture(frame, sstvMode) }.show()
+        }
+    }
+    private fun idle(action: () -> Unit) = runOnUiThread { if (!isDestroyed) { busy = false; controls(); action() } }
+
+    private fun loadPhoto(uri: android.net.Uri) = background {
+        val bytes = contentResolver.readDocument(uri, 20 shl 20)
+        idle { photo = bytes; turns = 0; prepare { _, _, _ -> status.setText(R.string.parity_photo_ready) } }
+    }
+    /** Draws the chosen photo with the present mode, text and rotation, shows it and hands it over on the main thread. */
+    private fun prepare(then: (Bitmap, SstvMode, String) -> Unit) {
+        val bytes = photo
+        if (bytes == null) { status.setText(R.string.parity_photo_lost); return }
+        val call = try { ProfileStore.requireCallsign(this) } catch (error: IllegalArgumentException) { status.text = errorText(error); return }
+        val sstvMode = SstvModes.ALL[sendMode.selectedItemPosition.coerceIn(0, SstvModes.ALL.lastIndex)]
+        val text = pictureText.text.toString()
+        val quarters = turns
+        background {
+            val frame = SstvFrame.load(bytes, call, sstvMode, text, quarters)
+            idle { outgoing.setImageBitmap(frame); then(frame, sstvMode, call) }
+        }
+    }
+    private fun confirmSending(frame: Bitmap, sstvMode: SstvMode, call: String) {
+        val ferrite = org.bricohams.radiolink.FerriteConnection.session?.takeIf { it.ready }
+        val seconds = Sstv.durationSeconds(sstvMode).toInt()
+        android.app.AlertDialog.Builder(this).setTitle(R.string.live_send)
+            .setMessage(getString(R.string.live_send_confirm, call, sstvMode.name, seconds) +
+                if (ferrite == null) "" else "\n\n" + getString(R.string.live_send_ferrite_help))
+            .apply {
+                if (ferrite != null) setNeutralButton(R.string.live_send_ferrite) { _, _ ->
+                    playPicture(frame, sstvMode, org.bricohams.radiolink.FerritePtt(ferrite))
+                }
             }
+            .setNegativeButton(R.string.action_cancel) { _, _ -> status.setText(R.string.sstv_cancelled) }
+            .setPositiveButton(R.string.live_send_play) { _, _ -> playPicture(frame, sstvMode) }.show()
+    }
+    private fun pixelsOf(frame: Bitmap) = IntArray(frame.width * frame.height).also { frame.getPixels(it, 0, frame.width, 0, 0, frame.width, frame.height) }
+
+    /** The signal as a file, at the rate of the pass recordings; nothing is played. */
+    private fun writeSignal(uri: android.net.Uri, frame: Bitmap, sstvMode: SstvMode) = background {
+        val audio = Sstv.encode(pixelsOf(frame), PassRecorder.RATE, sstvMode)
+        val data = java.nio.ByteBuffer.allocate(audio.size * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        data.asShortBuffer().put(audio)
+        val stream = contentResolver.openOutputStream(uri, "wt") ?: throw LocalizedIOException(UiText(R.string.provider_no_stream))
+        stream.use { it.write(PassAudio.header(audio.size)); it.write(data.array()) }
+        idle { status.setText(R.string.parity_wav_saved) }
+    }
+    private fun sharePicture() {
+        val picture = bitmap ?: return
+        background {
+            val uri = saved[picture] ?: SstvGallery.save(contentResolver, picture).also { saved[picture] = it }
+            idle { startActivity(SstvGallery.shareIntent(uri)) }
         }
     }
     private fun playPicture(frame: Bitmap, sstvMode: SstvMode, radio: RemoteKey? = null) {
@@ -351,9 +481,7 @@ class LiveAudioActivity : LocalizedActivity() {
         status.setText(if (radio == null) R.string.live_send_playing else R.string.live_send_keyed); controls()
         worker.execute {
             val message = try {
-                val pixels = IntArray(sstvMode.width * sstvMode.height)
-                frame.getPixels(pixels, 0, sstvMode.width, 0, 0, sstvMode.width, sstvMode.height)
-                val done = SstvSpeaker.play(Sstv.encode(pixels, LiveAudio.SAMPLE_RATE, sstvMode), LiveAudio.SAMPLE_RATE, sinkFactory(), radio = radio) {
+                val done = SstvSpeaker.play(Sstv.encode(pixelsOf(frame), LiveAudio.SAMPLE_RATE, sstvMode), LiveAudio.SAMPLE_RATE, sinkFactory(), radio = radio) {
                     playing && token == generation
                 }
                 getString(if (!done) R.string.sstv_cancelled else if (radio == null) R.string.live_send_done else R.string.live_send_keyed_done)
