@@ -59,7 +59,7 @@ object Sstv {
     }
 
     /** Total transmit time of [encode], in seconds. */
-    fun durationSeconds(mode: SstvMode): Double = (LEAD_MS + HEADER_MS + mode.lines * mode.lineMs + TAIL_MS) / 1000
+    fun durationSeconds(mode: SstvMode): Double = (LEAD_MS + HEADER_MS + mode.startSyncMs + mode.lines * mode.lineMs + TAIL_MS) / 1000
 
     private fun interrupted() = Thread.currentThread().isInterrupted
     private fun cancelled() = LocalizedInterruptedIOException(UiText(R.string.err_sstv_cancelled))
@@ -76,9 +76,10 @@ object Sstv {
     /**
      * Decodes the first SSTV image in [audio] (any sample rate in [MIN_RATE]..[MAX_RATE]). A partial reception
      * returns what was decoded with the missing rows in [SstvImage.lostRows]. [progress] receives
-     * (mode, rows decoded, total rows) every few lines.
+     * (mode, rows decoded, total rows) every few lines. With a [forced] mode, headers of other modes are ignored and a
+     * damaged one is not needed: the line syncs are enough.
      */
-    fun decode(audio: PcmAudio, progress: ((SstvMode, Int, Int) -> Unit)? = null): SstvImage {
+    fun decode(audio: PcmAudio, forced: SstvMode? = null, progress: ((SstvMode, Int, Int) -> Unit)? = null): SstvImage {
         requireUi(audio.sampleRate in MIN_RATE..MAX_RATE) { UiText(R.string.err_sstv_rate, audio.sampleRate) }
         val frequency = demodulate(resample(audio.samples, audio.sampleRate, WORK_RATE))
         val bins = medianBins(frequency)
@@ -89,12 +90,12 @@ object Sstv {
         while (mode == null) {
             val candidate = findVis(bins, from) ?: break
             val known = SstvModes.byVis(candidate.code)
-            if (known != null) { vis = candidate; mode = known } else { unknown = candidate.code; from = candidate.bin + 300 }
+            if (known != null && (forced == null || known == forced)) { vis = candidate; mode = known } else { unknown = candidate.code; from = candidate.bin + 300 }
         }
         if (vis == null || mode == null) {
-            if (unknown >= 0) throw LocalizedArgumentException(UiText(R.string.err_sstv_unknown_vis, unknown))
+            if (unknown >= 0 && forced == null) throw LocalizedArgumentException(UiText(R.string.err_sstv_unknown_vis, unknown))
             // Listening started after the header, or the room blurred it: the line syncs alone identify the mode.
-            findBySync(bins)?.let { return decodeImage(frequency, it.vis, it.mode, progress, it.edge) }
+            findBySync(bins, forced)?.let { return decodeImage(frequency, it.vis, it.mode, progress, it.edge) }
             throw LocalizedArgumentException(UiText(R.string.err_robot36_no_header))
         }
         return decodeImage(frequency, vis, mode, progress)
@@ -254,7 +255,8 @@ object Sstv {
         for (i in from until to) {
             val v = f[i]
             val ok = !v.isNaN()
-            sum[i - from + 1] = sum[i - from] + if (ok) v.toDouble() else 0.0
+            // Limited to the porch tone: bright first pixels would pull the edge later than dark ones.
+            sum[i - from + 1] = sum[i - from] + if (ok) min(v.toDouble(), 1500 + offset) else 0.0
             count[i - from + 1] = count[i - from] + if (ok) 1 else 0
         }
         var best = -1
@@ -323,11 +325,12 @@ object Sstv {
         val width = mode.width
         val pixels = IntArray(width * mode.height) { 0xff000000.toInt() }
         fun byte(value: Double) = value.roundToInt().coerceIn(0, 255)
+        // ITU-R BT.601 video levels: luminance 16-235, colour differences 16-240.
         fun put(row: Int, y: FloatArray, cr: FloatArray?, cb: FloatArray?) {
             for (x in 0 until width) {
-                val luma = y[x * y.size / width].toDouble()
-                val red = if (cr == null) 0.0 else cr[x * cr.size / width] - 128.0
-                val blue = if (cb == null) 0.0 else cb[x * cb.size / width] - 128.0
+                val luma = (y[x * y.size / width] - 16.0) * 255 / 219
+                val red = if (cr == null) 0.0 else (cr[x * cr.size / width] - 128.0) * 255 / 224
+                val blue = if (cb == null) 0.0 else (cb[x * cb.size / width] - 128.0) * 255 / 224
                 pixels[row * width + x] = (255 shl 24) or (byte(luma + 1.402 * red) shl 16) or
                     (byte(luma - 0.344136 * blue - 0.714136 * red) shl 8) or byte(luma + 1.772 * blue)
             }
@@ -451,13 +454,13 @@ object Sstv {
      * Finds a picture already in progress by its line syncs: the mode whose line period links the most sync pulses.
      * The first line heard becomes the top of the picture.
      */
-    private fun findBySync(bins: FloatArray): Started? {
+    private fun findBySync(bins: FloatArray, forced: SstvMode?): Started? {
         val sync = IntArray(bins.size + 1)
         for (b in bins.indices) sync[b + 1] = sync[b] + if (bins[b] in 1080f..1330f) 1 else 0
         var best: SstvMode? = null
         var bestScore = 0.0
         var chain = emptyList<Int>()
-        for (mode in SstvModes.ALL) {
+        for (mode in if (forced == null) SstvModes.ALL else listOf(forced)) {
             if (interrupted()) throw cancelled()
             val width = mode.syncMs.roundToInt()
             val after = max(3, width / 2)
@@ -493,12 +496,12 @@ object Sstv {
         val width = mode.syncMs.roundToInt()
         val offset = chain.map { meanOf(bins, it - width + 1, it - 1) }.filter { !it.isNaN() }.sorted()
             .let { if (it.isEmpty()) 0.0 else it[it.size / 2] - SYNC_HZ }.coerceIn(-MAX_TONE_OFFSET_HZ, MAX_TONE_OFFSET_HZ)
-        if (mode == SstvModes.ROBOT72) {
+        if (mode == SstvModes.ROBOT72 && forced == null) {
             // An echo can hide every other sync of Robot36, which leaves the period of Robot72: look for the hidden ones.
             val between = chain.map { meanOf(bins, it + 142, it + 149) - offset }.filter { !it.isNaN() }.sorted()
             if (between.isNotEmpty() && between[between.size / 2] < 1425) mode = SstvModes.ROBOT36
         }
-        var top = chain[0].toDouble()
+        var top = earliest(bins, mode, chain[0], chain.last())
         if (mode.layout == SstvLayout.ROBOT36) {
             // The separator after the luminance tells the lines apart: 1500 Hz on even lines, 2300 Hz on odd ones.
             var evenFirst = 0
@@ -512,6 +515,32 @@ object Sstv {
         }
         // The chosen edge may precede the recording by one line; the line fit extrapolates to it.
         return Started(Vis(0, mode.vis, offset), mode, (top * PER_MS).roundToInt() + 1)
+    }
+
+    /**
+     * Where the picture began when room echo hides its header and weakens the first syncs: goes back from the [top] of the
+     * chain while most of the lines before it still show part of a pulse, which plain noise does not. Echo raises the
+     * pulse up to 1450 Hz, still below every picture tone.
+     */
+    private fun earliest(bins: FloatArray, mode: SstvMode, top: Int, last: Int): Double {
+        val sync = IntArray(bins.size + 1)
+        for (b in bins.indices) sync[b + 1] = sync[b] + if (bins[b] in 1080f..1450f) 1 else 0
+        val width = mode.syncMs.roundToInt()
+        val after = max(3, width / 2)
+        fun score(b: Int) = if (b < width || b + after >= sync.size) 0.0
+            else (sync[b] - sync[b - width]).toDouble() / width - (sync[b + after] - sync[b]).toDouble() / after
+        var first = top.toDouble()
+        while (true) {
+            val room = min(((first - width) / mode.lineMs).toInt(), mode.lines - 1 - ((last - first) / mode.lineMs).roundToInt())
+            val lines = min(SYNC_GAP_LINES, room)
+            val seen = (1..lines).mapNotNull { back ->
+                val at = (first - back * mode.lineMs).roundToInt()
+                val slack = max(2, ceil(0.0005 * back * mode.lineMs).toInt())
+                (at - slack..at + slack).maxByOrNull(::score)!!.takeIf { score(it) >= 0.5 }
+            }
+            if (seen.size < max(3, (lines * 5 + 7) / 8)) return first
+            first = seen.last().toDouble()
+        }
     }
 
     /**
@@ -580,6 +609,7 @@ object Sstv {
         for (bit in 0..6) tone(if ((mode.vis shr bit) and 1 == 1) VIS_ONE_HZ else VIS_ZERO_HZ, 30.0)
         tone(if (Integer.bitCount(mode.vis) % 2 == 1) VIS_ONE_HZ else VIS_ZERO_HZ, 30.0)
         tone(SYNC_HZ, 30.0)
+        if (mode.startSyncMs > 0) tone(SYNC_HZ, mode.startSyncMs)
         for (line in 0 until mode.lines) {
             for (segment in mode.segments) {
                 when {
@@ -611,9 +641,9 @@ object Sstv {
             for (row in rows) for (dx in 0 until block) { sum += value(pixels[row * width + x * block + dx]); n++ }
             return sum / n
         }
-        fun lumaOf(row: Int) = DoubleArray(count) { mean(row..row, it, ::luma) }
+        fun lumaOf(row: Int) = DoubleArray(count) { 16 + mean(row..row, it, ::luma) * 219 / 255 }
         fun chromaOf(rows: IntRange, blueDifference: Boolean) = DoubleArray(count) {
-            128 + mean(rows, it) { p -> if (blueDifference) (blue(p) - luma(p)) / 1.772 else (red(p) - luma(p)) / 1.402 }
+            128 + mean(rows, it) { p -> if (blueDifference) (blue(p) - luma(p)) / 1.772 else (red(p) - luma(p)) / 1.402 } * 224 / 255
         }
         return when (mode.layout) {
             SstvLayout.RGB -> DoubleArray(count) { x ->

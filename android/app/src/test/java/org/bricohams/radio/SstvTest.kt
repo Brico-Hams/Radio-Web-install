@@ -98,6 +98,63 @@ class SstvTest {
         assertEquals(60.0, abs(vis.offsetHz), 15.0)
     }
 
+    /** Mean tone between two instants, from the interpolated zero crossings. */
+    private fun hertz(audio: ShortArray, rate: Int, from: Double, until: Double): Double {
+        val crossings = ((from * rate).toInt() until (until * rate).toInt()).filter { audio[it] < 0 && audio[it + 1] >= 0 }
+            .map { it - audio[it].toDouble() / (audio[it + 1] - audio[it]) }
+        return (crossings.size - 1) * rate / (crossings.last() - crossings.first())
+    }
+
+    /** Levels of ITU-R BT.601, the ones other SSTV programs send and expect: both directions against fixed values. */
+    @Test fun robotAndPdUseStandardVideoLevelsAndRgbModesTheFullRange() {
+        val known = listOf(0xeb8080 to 0xffffff, 0x108080 to 0x000000, 0x51f05a to 0xff0000, 0x296ef0 to 0x0000ff)
+        val image = Sstv.decode(Robot36Test().signal(colors = known.map { it.first }, levelsGiven = true))
+        for ((bar, value) in known.withIndex()) for (shift in listOf(0, 8, 16)) assertEquals("bar=$bar shift=$shift",
+            ((value.second ushr shift) and 255).toDouble(), ((image.pixels[100 * 320 + bar * 80 + 40] ushr shift) and 255).toDouble(), 5.0)
+        fun sent(mode: SstvMode, color: Int, startMs: Double, scanMs: Double): Double {
+            val audio = Sstv.encode(IntArray(mode.width * mode.height) { color }, 48000, mode)
+            return (hertz(audio, 48000, 1.01 + (startMs + 5) / 1000, 1.01 + (startMs + scanMs - 5) / 1000) - 1500) * 255 / 800
+        }
+        for ((levels, color) in known) for (scan in 0..2)
+            assertEquals("color=$color scan=$scan", ((levels ushr (16 - 8 * scan)) and 255).toDouble(),
+                sent(SstvModes.PD50, color, 22.08 + scan * 91.52, 91.52), 1.5)
+        assertEquals(255.0, sent(SstvModes.MARTIN_M2, 0xffffff, 5.434, 73.216), 1.0)
+        assertEquals(0.0, sent(SstvModes.MARTIN_M2, 0x000000, 5.434, 73.216), 1.0)
+    }
+
+    @Test fun scottieBeginsWithASyncPulseAndPicturesWithoutItStillAlign() {
+        for (mode in listOf(SstvModes.SCOTTIE_S1, SstvModes.SCOTTIE_S2, SstvModes.SCOTTIE_DX)) {
+            val pixels = gradient(mode)
+            val audio = Sstv.encode(pixels, 16000, mode)
+            assertEquals(mode.name, 1200.0, hertz(audio, 16000, 1.0105, 1.0185), 15.0)
+            assertEquals(Sstv.durationSeconds(mode), audio.size / 16000.0, 0.001)
+            val image = Sstv.decode(PcmAudio(16000, audio))
+            assertEquals(1.019, image.startSeconds, 0.002)
+            assertTrue(mode.name, meanError(pixels, image.pixels) < 12)
+            val without = Sstv.decode(PcmAudio(16000, audio.copyOf(16160) + audio.copyOfRange(16304, audio.size)))
+            assertEquals(1.01, without.startSeconds, 0.002)
+            assertTrue(mode.name, meanError(pixels, without.pixels) < 12)
+        }
+    }
+
+    @Test fun brightAndDarkLeftEdgesStartAtTheSamePlace() {
+        for (mode in listOf(SstvModes.ROBOT36, SstvModes.MARTIN_M2, SstvModes.SCOTTIE_S2, SstvModes.PD90)) {
+            // Rows change from black to white in blocks, so an edge that depends on brightness moves those lines.
+            val pixels = IntArray(mode.width * mode.height) { if (it / mode.width / 16 % 2 == 0) 0xff000000.toInt() else -1 }
+            val image = Sstv.decode(PcmAudio(16000, Sstv.encode(pixels, 16000, mode)))
+            assertEquals(mode.name, 0, image.lostCount)
+        }
+    }
+
+    @Test fun aLockedModeIsDecodedWithoutAUsableHeaderAndNeverTakesAnotherOne() {
+        val strange = Robot36Test().signal(vis = 5)
+        assertThrows(IllegalArgumentException::class.java) { Sstv.decode(strange) }
+        val image = Sstv.decode(strange, SstvModes.ROBOT36)
+        assertEquals(SstvModes.ROBOT36, image.mode)
+        assertTrue("decoded=${image.decodedRows}", image.decodedRows > 230)
+        assertThrows(IllegalArgumentException::class.java) { Sstv.decode(Robot36Test().signal(), SstvModes.PD90) }
+    }
+
     @Test fun unknownVisAndBadParityAreNotAccepted() {
         val helper = Robot36Test()
         assertNull(Sstv.detectVis(helper.signal(vis = 5))?.mode)
@@ -173,16 +230,36 @@ class SstvTest {
         val mode = SstvModes.ROBOT36
         val pixels = gradient(mode)
         val clean = Sstv.encode(pixels, 16000, mode)
-        val random = Random(3)
-        val rt = 0.3
-        val taps = List(60) { val t = 0.002 + random.nextDouble() * rt
-            (t * 16000).toInt() to (if (random.nextBoolean()) 1 else -1) * 10.0.pow(-3 * t / rt) * (0.5 + random.nextDouble()) }
-        val gain = 10.0.pow(-6.0 / 20) / sqrt(taps.sumOf { it.second * it.second })
-        val heard = ShortArray(clean.size) { i ->
-            ((clean[i] + gain * taps.sumOf { (delay, level) -> if (i >= delay) level * clean[i - delay] else 0.0 }) * 0.1).roundToInt().toShort() }
-        val image = Sstv.decode(PcmAudio(16000, heard))
-        assertEquals(mode, image.mode)
-        assertTrue("decoded=${image.decodedRows}", image.decodedRows > 200)
+        // Echo patterns that hide the header (3 and 12) or leave it readable (8).
+        for (seed in listOf(3L, 8L, 12L)) {
+            val random = Random(seed)
+            val rt = 0.3
+            val taps = List(60) { val t = 0.002 + random.nextDouble() * rt
+                (t * 16000).toInt() to (if (random.nextBoolean()) 1 else -1) * 10.0.pow(-3 * t / rt) * (0.5 + random.nextDouble()) }
+            val gain = 10.0.pow(-6.0 / 20) / sqrt(taps.sumOf { it.second * it.second })
+            val heard = ShortArray(clean.size) { i ->
+                ((clean[i] + gain * taps.sumOf { (delay, level) -> if (i >= delay) level * clean[i - delay] else 0.0 }) * 0.1).roundToInt().toShort() }
+            val image = Sstv.decode(PcmAudio(16000, heard))
+            assertEquals(mode, image.mode)
+            assertTrue("seed=$seed decoded=${image.decodedRows}", image.decodedRows > 200)
+        }
+    }
+
+    @Test fun noiseBeforeAPictureWithoutHeaderIsNotTakenForItsFirstLines() {
+        for (mode in listOf(SstvModes.ROBOT36, SstvModes.MARTIN_M2, SstvModes.PD90)) {
+            val audio = Sstv.encode(gradient(mode), 16000, mode)
+            val picture = audio.copyOfRange(((1.01 + 20.6 * mode.lineMs / 1000) * 16000).toInt(), audio.size)
+            val early = (1L..12L).filter { seed ->
+                val random = Random(seed)
+                val hiss = ShortArray(16000 * 10) { (random.nextGaussian() * 4000).roundToInt().coerceIn(-32768, 32767).toShort() }
+                val image = Sstv.decode(PcmAudio(16000, hiss + picture))
+                assertEquals(mode, image.mode)
+                // Robot36 may begin one line earlier to keep its pairs of lines.
+                image.startSeconds < 10 - mode.lineMs / 1000
+            }
+            // Noise can fall on the line period by chance (Martin M2 with seed 4), but only rarely.
+            assertTrue("${mode.name} early with seeds $early", early.size <= 1)
+        }
     }
 
     @Test fun roomNoiseIsNeitherAPictureNorItsMissingRows() {

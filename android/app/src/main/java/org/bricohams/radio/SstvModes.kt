@@ -44,6 +44,8 @@ data class SstvMode(
     val syncStartMs: Double = segments.take(syncIndex).sumOf { it.ms }
     /** Time from the first data after the VIS to the end of line 0's sync when the sync is not first (Scottie), else 0. */
     val firstLeadMs: Double = if (syncIndex > 0) syncStartMs + syncMs else 0.0
+    /** Extra sync pulse sent once before line 0, for a mode whose lines do not begin with theirs (Scottie), else 0. */
+    val startSyncMs: Double = if (syncIndex > 0) syncMs else 0.0
     val scans: List<SstvScan> = run {
         val syncEnd = syncStartMs + syncMs
         var cursor = 0.0

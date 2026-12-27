@@ -7,7 +7,7 @@ import kotlin.math.sin
 import kotlin.math.roundToInt
 
 class Robot36Test {
-    internal fun signal(rate: Int = 8000, vis: Int = 8, truncate: Boolean = false, colors: List<Int>? = null): PcmAudio {
+    internal fun signal(rate: Int = 8000, vis: Int = 8, truncate: Boolean = false, colors: List<Int>? = null, levelsGiven: Boolean = false): PcmAudio {
         val samples = ShortArray(rate * 39)
         var index = 0
         var phase = 0.0
@@ -24,7 +24,9 @@ class Robot36Test {
         tone(1200.0, 0.03)
         for (row in 0 until 240) {
             tone(1200.0, 0.009); tone(1500.0, 0.003)
+            // With levelsGiven a "colour" is already the 0xYYRRBB luminance, red and blue difference on the air.
             fun component(color: Int, chroma: Boolean): Double {
+                if (levelsGiven) return ((color ushr (if (!chroma) 16 else if (row % 2 == 0) 8 else 0)) and 255).toDouble()
                 val r = (color ushr 16) and 255
                 val g = (color ushr 8) and 255
                 val b = color and 255
