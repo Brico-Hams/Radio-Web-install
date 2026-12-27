@@ -4,6 +4,7 @@ import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.IOException
 import java.io.InputStream
+import java.net.BindException
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -32,6 +33,8 @@ class RemoteLoopbackBridgeV2(
     private val agent: RemoteAgentV2,
     private val maxConnections: Int = MAX_CONNECTIONS,
     random: SecureRandom = SecureRandom(),
+    /** Port of the last time, so the page keeps its origin and with it its localStorage; 0 or a busy one gives any free port. */
+    preferredPort: Int = 0,
     private val opener: RemotePipeOpenerV2
 ) : Closeable {
     companion object {
@@ -51,7 +54,9 @@ class RemoteLoopbackBridgeV2(
 
     private val token: String = ByteArray(32).also { random.nextBytes(it) }.let { RemoteAuthV2.encode(it) }
     private val tokenBytes = token.toByteArray(Charsets.US_ASCII)
-    private val server = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
+    private val server = InetAddress.getByName("127.0.0.1").let { loopback ->
+        try { ServerSocket(preferredPort, 50, loopback) } catch (error: BindException) { ServerSocket(0, 50, loopback) }
+    }
     private val active = AtomicInteger(0)
     private val sockets = ConcurrentHashMap.newKeySet<Socket>()
     @Volatile private var closed = false

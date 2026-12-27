@@ -92,3 +92,22 @@ test("every refusal of a control claim is translated", () => {
     assert.ok(row && row.length === 4 && row.slice(1).every(value => value.trim()), text);
   }
 });
+
+test("a file made by the console is offered to the Android app until its link is dropped", () => {
+  const source = fs.readFileSync(path.join(__dirname, "..", "remote-ui.js"), "utf8").replace(/\r\n/g, "\n");
+  const start = source.indexOf("  const offered = new Map();");
+  const code = source.slice(start, source.indexOf("\n  }\n", start) + 5);
+  const timers = [];
+  const clicks = [];
+  const window = {};
+  const saveFile = new Function("window", "document", "URL", "Blob", "setTimeout", `${code}\nreturn saveFile;`)(window,
+    { createElement: () => ({ click() { clicks.push([this.download, this.href]); } }) },
+    { createObjectURL: () => "blob:https://station/1", revokeObjectURL() {} }, Blob, callback => timers.push(callback));
+  saveFile("radicodex.adi", "<EOR>", "text/plain");
+  assert.deepEqual(clicks, [["radicodex.adi", "blob:https://station/1"]]);
+  assert.deepEqual(window.radicodexDownload("blob:https://station/1"), { name: "radicodex.adi", text: "<EOR>" });
+  assert.equal(window.radicodexDownload("blob:https://station/2"), null);
+  timers.forEach(callback => callback());
+  assert.equal(window.radicodexDownload("blob:https://station/1"), null);
+  assert.equal(source.split("URL.createObjectURL(").length, 2, "every saved file goes through saveFile");
+});

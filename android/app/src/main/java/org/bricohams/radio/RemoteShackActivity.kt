@@ -3,6 +3,7 @@ package org.bricohams.radio
 import android.Manifest
 import android.app.AlertDialog
 import android.app.NotificationManager
+import android.content.ActivityNotFoundException
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -24,6 +25,7 @@ import android.webkit.GeolocationPermissions
 import android.webkit.JsResult
 import android.webkit.PermissionRequest
 import android.webkit.SslErrorHandler
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -33,6 +35,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.IOException
@@ -65,6 +68,10 @@ class RemoteShackActivity : LocalizedActivity() {
     /** The console is open through the loopback bridge (LAN host unreachable); [bridge] is only alive while the screen is in front. */
     private var viaRelay = false
     private var bridge: RemoteLoopbackBridgeV2? = null
+    /** The page's file field waiting for the system picker, and the text waiting for the place to save it. */
+    private var fileCallback: ValueCallback<Array<Uri>>? = null
+    private var pendingSave: String? = null
+    private val pickerTimeout = Runnable { suspendConsole() }
     private val gate = RemoteSessionGate()
     private val hold = RemoteControlHold { SystemClock.elapsedRealtime() }
     private val handler = Handler(Looper.getMainLooper())
@@ -88,6 +95,10 @@ class RemoteShackActivity : LocalizedActivity() {
         private const val MIC_REQUEST = 72
         private const val NOTICE_REQUEST = 74
         private const val SCAN_REQUEST = 75
+        private const val OPEN_FILE_REQUEST = 76
+        private const val SAVE_FILE_REQUEST = 77
+        /** How long the console stays connected behind the system file picker. */
+        internal const val PICKER_HOLD_MS = 120_000L
         private const val LINK_POLL_MS = 5_000L
         private const val RENEW_BEFORE_MS = 120_000L
         private const val RETRY_MS = 15_000L
@@ -96,6 +107,12 @@ class RemoteShackActivity : LocalizedActivity() {
         internal const val BLANK_PAGE = "about:blank"
         /** While bridged, the page is replaced before the loopback port is freed; direct stations keep their page. */
         internal fun pageToLoadOnPause(bridged: Boolean): String? = if (bridged) BLANK_PAGE else null
+        /** Answer of the page's radicodexDownload(): the proposed file name, made safe, and its text. Null when it has none. */
+        internal fun offeredFile(answer: String?): Pair<String, String>? = try {
+            val json = JSONObject(answer ?: "")
+            val name = json.getString("name").replace(Regex("[^A-Za-z0-9._-]+"), "_").trimStart('.').take(100)
+            name.ifEmpty { "radicodex.txt" } to json.getString("text")
+        } catch (error: JSONException) { null }
         /** Tests only. */
         internal var keysForTest: DeviceKeys? = null
         internal var transportForTest: RemoteTransportV2? = null
@@ -315,12 +332,60 @@ class RemoteShackActivity : LocalizedActivity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
+        val chosen = data?.data?.takeIf { resultCode == RESULT_OK }
+        if (requestCode == OPEN_FILE_REQUEST) { answerFile(chosen); return }
+        if (requestCode == SAVE_FILE_REQUEST) { writeSave(chosen); return }
         if (requestCode != SCAN_REQUEST || resultCode != RESULT_OK) return
         val link = data?.getStringExtra(QrPairingActivity.EXTRA_LINK) ?: return
         if (stageLink(link)) render() else showStatus(getString(R.string.remote_pair_invalid))
     }
 
+    private fun answerFile(uri: Uri?) {
+        val callback = fileCallback
+        fileCallback = null
+        callback?.onReceiveValue(uri?.let { arrayOf(it) })
+    }
+
+    private fun pick(intent: Intent, request: Int): Boolean = try {
+        @Suppress("DEPRECATION") startActivityForResult(intent.addCategory(Intent.CATEGORY_OPENABLE), request)
+        true
+    } catch (error: ActivityNotFoundException) {
+        showStatus(getString(R.string.remote_no_file_picker))
+        false
+    }
+
+    /** Only a file created by the console itself: the blob must belong to the station's origin and the page must still be its own. */
+    private fun download(view: WebView, url: String, current: RemoteTarget) {
+        if (view !== web || !url.startsWith("blob:") || !allowed(view.url, current) ||
+            !originAllowed(current, url.removePrefix("blob:").substringBeforeLast('/'))) return
+        view.evaluateJavascript("window.radicodexDownload ? window.radicodexDownload(${JSONObject.quote(url)}) : null") { answer ->
+            if (view !== web) return@evaluateJavascript
+            val file = offeredFile(answer)
+            if (file == null) { showStatus(getString(R.string.remote_save_unsupported)); return@evaluateJavascript }
+            pendingSave = file.second
+            // A generic type keeps the ".adi" extension; with text/plain Android would add ".txt".
+            val type = if (file.first.endsWith(".json")) "application/json" else "application/octet-stream"
+            if (!pick(Intent(Intent.ACTION_CREATE_DOCUMENT).setType(type).putExtra(Intent.EXTRA_TITLE, file.first), SAVE_FILE_REQUEST)) pendingSave = null
+        }
+    }
+
+    private fun writeSave(uri: Uri?) {
+        val text = pendingSave
+        pendingSave = null
+        if (uri == null) { showStatus(getString(R.string.export_cancelled)); return }
+        background({
+            // Android closed the app behind the picker: the chosen file exists but there is nothing left to write.
+            if (text == null) throw IOException(getString(R.string.remote_save_lost))
+            val stream = contentResolver.openOutputStream(uri, "wt") ?: throw IOException(getString(R.string.provider_no_stream))
+            stream.bufferedWriter(Charsets.UTF_8).use { it.write(text) }
+        }) { result ->
+            showStatus(result.exceptionOrNull()?.let { getString(R.string.export_write_error, it.message ?: it.javaClass.simpleName) }
+                ?: getString(R.string.export_saved))
+        }
+    }
+
     private fun render() {
+        answerFile(null)
         stopRenewing()
         stopNotice()
         closeBridge()
@@ -531,8 +596,9 @@ class RemoteShackActivity : LocalizedActivity() {
             closeBridge()
             val relay = current.relay ?: return@background
             try {
-                val started = RemoteLoopbackBridgeV2(current) { PinnedRelayHttpsV2().open(relay, current.agentId, current.spki) }.start()
+                val started = RemoteLoopbackBridgeV2(current, preferredPort = RemoteShackStore.bridgePort(this, current.agentId)) { PinnedRelayHttpsV2().open(relay, current.agentId, current.spki) }.start()
                 bridge = started
+                RemoteShackStore.keepBridgePort(this, current.agentId, started.port)
                 viaRelay = true
                 pageLoaded = false
                 view.loadUrl(started.entryUrl)
@@ -685,7 +751,17 @@ class RemoteShackActivity : LocalizedActivity() {
                 return true
             }
         }
+        view.setDownloadListener { url, _, _, _, _ -> download(view, url, current) }
         view.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: WebChromeClient.FileChooserParams?): Boolean {
+                answerFile(null)
+                if (view !== web || !allowed(view.url, current)) { callback.onReceiveValue(null); return true }
+                fileCallback = callback
+                // Any type: phones do not know the MIME type of .adi or pass files and would grey them out.
+                if (!pick(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*"), OPEN_FILE_REQUEST)) answerFile(null)
+                return true
+            }
+
             override fun onPermissionRequest(request: PermissionRequest) {
                 val wantsMic = PermissionRequest.RESOURCE_AUDIO_CAPTURE in request.resources
                 if (!wantsMic || !originAllowed(current, request.origin?.toString())) { request.deny(); return }
@@ -763,6 +839,7 @@ class RemoteShackActivity : LocalizedActivity() {
 
     override fun onResume() {
         super.onResume()
+        handler.removeCallbacks(pickerTimeout)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         web?.onResume()
         if (web != null && pageLoaded && !RemoteShackService.running) startNotice()
@@ -784,13 +861,23 @@ class RemoteShackActivity : LocalizedActivity() {
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // With its notice on screen the console keeps listening; the page never transmits while it is hidden.
         if (web != null && pageLoaded && !isFinishing && RemoteShackService.running && mayNotify()) { super.onPause(); return }
+        // The system file picker is in front for a moment: closing the console now would lose the page that asked for the file.
+        if (web != null && pageLoaded && !isFinishing && (fileCallback != null || pendingSave != null)) {
+            handler.postDelayed(pickerTimeout, PICKER_HOLD_MS)
+            super.onPause()
+            return
+        }
+        suspendConsole()
+        super.onPause()
+    }
+
+    private fun suspendConsole() {
         // The bridge port is about to be freed: the page must not keep reconnecting to it with the session token.
         pageToLoadOnPause(bridge != null)?.let { blank -> pageLoaded = false; web?.loadUrl(blank) }
         web?.onPause()
         stopNotice()
         stopRenewing()
         closeBridge()
-        super.onPause()
     }
 
     @Deprecated("Deprecated in Java")
@@ -800,6 +887,7 @@ class RemoteShackActivity : LocalizedActivity() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacks(pickerTimeout)
         stopNotice()
         stopRenewing()
         closeBridge()

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Remote console files (RemoteShackActivity.kt) -->
+    <string name="remote_no_file_picker">This phone has no file picker.</string>
+    <string name="remote_save_unsupported">File not saved: update RadiCodex on the station computer.</string>
+    <string name="remote_save_lost">Android closed the app before saving. Export again.</string>
+</resources>

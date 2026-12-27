@@ -94,6 +94,17 @@
   };
   // Read by the Android app for its notification; it says nothing else about the session.
   window.radicodexLink = () => view.linkUp;
+  // A WebView cannot save a blob: link by itself. When its download event names one of these, the Android app asks for the text.
+  const offered = new Map();
+  window.radicodexDownload = url => offered.get(url) || null;
+  function saveFile(name, text, type) {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([text], { type }));
+    link.download = name;
+    offered.set(link.href, { name, text });
+    link.click();
+    setTimeout(() => { offered.delete(link.href); URL.revokeObjectURL(link.href); }, 10_000);
+  }
   let clientId = sessionStorage.getItem(CLIENT_KEY);
   if (!clientId) {
     clientId = [...crypto.getRandomValues(new Uint8Array(12))].map(byte => byte.toString(16).padStart(2, "0")).join("");
@@ -2465,11 +2476,7 @@
       if (result && result.available !== false && result.value !== null && result.value !== undefined) saved.push({ id: setting.id, label: setting.label, group: setting.group || "", value: result.value });
     }
     const file = { format: COPY_FORMAT, version: 1, family: settingsView.family, radio: settingsView.radio, savedAt: new Date().toISOString(), settings: saved };
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }));
-    link.download = `ajustes-${settingsView.family}-${file.savedAt.slice(0, 10)}.json`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+    saveFile(`ajustes-${settingsView.family}-${file.savedAt.slice(0, 10)}.json`, JSON.stringify(file, null, 2), "application/json");
     setText($("settings-note"), `Ajustes guardados: ${saved.length} / ${items.length}`);
   }
 
@@ -2876,11 +2883,7 @@
       try {
         const response = await fetch("api/qso.adif", { headers: { Authorization: `Bearer ${token}`, "X-Client-Id": clientId } });
         if (!response.ok) throw new Error((await response.json().catch(() => null))?.error || `Error ${response.status}`);
-        const link = document.createElement("a");
-        link.href = URL.createObjectURL(await response.blob());
-        link.download = "radicodex.adi";
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+        saveFile("radicodex.adi", await response.text(), response.headers.get("Content-Type") || "text/plain");
         notify("");
       } catch (error) { fail(error); }
     });

@@ -187,6 +187,7 @@ object RemoteShackStore {
     private const val PREFERENCES = "remote-shack"
     private const val STATIONS = "remote-shack-v2"
     private const val CONTROL = "remote-shack-control"
+    private const val BRIDGE_PORTS = "remote-shack-bridge"
 
     /** Entries without a "mode" key are the original direct pairing and load unchanged. */
     fun load(context: Context): RemoteTarget? {
@@ -236,6 +237,16 @@ object RemoteShackStore {
         edit.commit()
     }
 
+    /** Loopback port this station's console used through the relay; 0 when there is none yet. */
+    fun bridgePort(context: Context, agentId: String): Int =
+        context.getSharedPreferences(BRIDGE_PORTS, Context.MODE_PRIVATE).getInt(agentId, 0).takeIf { it in 1024..65535 } ?: 0
+
+    /** The first port stays: a busy day on another one must not lose the saved channels. Two stations never share one. */
+    fun keepBridgePort(context: Context, agentId: String, port: Int) {
+        val prefs = context.getSharedPreferences(BRIDGE_PORTS, Context.MODE_PRIVATE)
+        if (bridgePort(context, agentId) == 0 && port !in prefs.all.values) prefs.edit().putInt(agentId, port).apply()
+    }
+
     /** Every saved station: the original one first, then v2 stations in the order they were added. */
     fun all(context: Context): List<RemoteTarget> = listOfNotNull(load(context)) + agents(context)
 
@@ -259,7 +270,10 @@ object RemoteShackStore {
 
     /** Removes only this station. The caller deletes a v2 station's key: see [RemoteStationsV2.forget]. */
     fun remove(context: Context, target: RemoteTarget): Boolean = when (target) {
-        is RemoteAgentV2 -> context.getSharedPreferences(STATIONS, Context.MODE_PRIVATE).edit().remove(target.agentId).commit()
+        is RemoteAgentV2 -> {
+            context.getSharedPreferences(BRIDGE_PORTS, Context.MODE_PRIVATE).edit().remove(target.agentId).apply()
+            context.getSharedPreferences(STATIONS, Context.MODE_PRIVATE).edit().remove(target.agentId).commit()
+        }
         is RemotePairing, is RemoteRelay -> { if (load(context) == target) clear(context); true }
     }
 
