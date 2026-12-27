@@ -406,8 +406,12 @@ class SatelliteActivity : LocalizedActivity() {
         return orbits.getOrPut(OrbitKey(tle, observer)) { SatelliteOrbit(tle, observer, shared) }
     }
 
+    /** A first calculation still running: an empty list does not mean yet that there are no passes. */
+    private var computing = false
+
     private fun recompute() {
         dirty = false
+        computing = false
         val observer = observer()
         val chosen = chosenSatellites()
         val token = ++generation
@@ -423,6 +427,7 @@ class SatelliteActivity : LocalizedActivity() {
             observer == null -> { noPasses(R.string.satellite_no_observer); return }
             chosen.isEmpty() -> { noPasses(noneChosen()); return }
         }
+        computing = true
         val position = requireNotNull(observer)
         val minimum = minimum()
         val now = System.currentTimeMillis()
@@ -458,6 +463,7 @@ class SatelliteActivity : LocalizedActivity() {
                     val dayDone = done == chosen.size
                     val allDone = dayDone && day == days - 1
                     passes = snapshot
+                    if (allDone) computing = false
                     status.text = when {
                         allDone -> getString(R.string.satellite_results, snapshot.size, chosen.size, failures.size, failures.firstOrNull() ?: "")
                         days == 1 -> getString(R.string.satellite_progress, done, chosen.size)
@@ -472,29 +478,22 @@ class SatelliteActivity : LocalizedActivity() {
                 }
             }
         }
-        // The first day runs in one go; the later ones queue satellite by satellite so that opening a pass or the map is not held up.
-        fun later(day: Int, index: Int) {
+        // Queued satellite by satellite so that opening a pass or the map is not held up.
+        fun queue(day: Int, index: Int) {
             if (day == days || token != generation) return
             try {
                 worker.execute {
                     if (token != generation) return@execute
                     predict(chosen[index], day)
-                    // The list only has to be rebuilt now and then: sorting it for every satellite would cost more than the orbits.
-                    if (index == chosen.lastIndex || index % 10 == 9) publish(day, index + 1)
-                    if (index == chosen.lastIndex) later(day + 1, 0) else later(day, index + 1)
+                    // After the first day the list only has to be rebuilt now and then: sorting it for every satellite would cost more than the orbits.
+                    if (day == 0 || index == chosen.lastIndex || index % 10 == 9) publish(day, index + 1)
+                    if (index == chosen.lastIndex) queue(day + 1, 0) else queue(day, index + 1)
                 }
             } catch (_: java.util.concurrent.RejectedExecutionException) {
                 // The screen was closed.
             }
         }
-        worker.execute {
-            for ((index, tle) in chosen.withIndex()) {
-                if (token != generation) return@execute
-                predict(tle, 0)
-                publish(0, index + 1)
-            }
-            later(1, 0)
-        }
+        queue(0, 0)
     }
     private fun noneChosen() = if (selected.isEmpty() || modeFilter().isEmpty()) R.string.satellite_none_selected else R.string.satellite_mode_filter_none
     private fun defaultDownlink(norad: Int) = preferences.getLong("downlink-$norad", 0).takeIf { it > 0 }
@@ -515,7 +514,9 @@ class SatelliteActivity : LocalizedActivity() {
             }.apply { contentDescription = getString(R.string.geo_open_description) })
             val all = passes.filter { it.plan.pass.los.time > now }
             val upcoming = all.take(passesShown)
-            if (upcoming.isEmpty()) {
+            if (upcoming.isEmpty() && computing) {
+                // The status line above already shows the progress.
+            } else if (upcoming.isEmpty()) {
                 addView(Brand.text(this@SatelliteActivity, 15f, colors.muted).apply {
                     setText(when {
                         catalog.isEmpty() -> R.string.satellite_no_catalog
@@ -539,7 +540,7 @@ class SatelliteActivity : LocalizedActivity() {
                 val pass = track.plan.pass
                 val zone = SatellitePasses.zone(this@SatelliteActivity)
                 val clock = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ROOT).withZone(zone)
-                val day = DateTimeFormatter.ofPattern(if (zone == ZoneOffset.UTC) "EEE dd/MM 'UTC'" else "EEE dd/MM", Locale.getDefault()).withZone(zone)
+                val day = DateTimeFormatter.ofPattern(if (zone == ZoneOffset.UTC) "EEE dd/MM 'UTC'" else "EEE dd/MM", resources.configuration.locales[0]).withZone(zone)
                 val card = Brand.card(this@SatelliteActivity).apply {
                     isClickable = true; isFocusable = true
                     contentDescription = SatellitePasses.card(track, now, zone, this@SatelliteActivity)
@@ -1031,13 +1032,6 @@ class SatelliteActivity : LocalizedActivity() {
                 fields[key] = input; addView(input)
             }
             heading(R.string.satellite_observer)
-            field("latitude", R.id.satellite_latitude, R.string.satellite_latitude, "")
-            field("longitude", R.id.satellite_longitude, R.string.satellite_longitude, "")
-            field("height", R.id.satellite_height, R.string.satellite_height, "0")
-            field("minimum", R.id.satellite_minimum, R.string.satellite_minimum, "10")
-            field("hours", R.id.satellite_hours, R.string.satellite_hours, "24")
-            field("dx-locator", View.generateViewId(), R.string.satellite_dx_locator, "", numeric = false)
-            val dxInput = fields.remove("dx-locator")!!.apply { contentDescription = getString(R.string.satellite_dx_locator_description) }
             gpsFields = fields
             addView(Brand.button(this@SatelliteActivity, getString(R.string.satellite_use_gps)) { useGps(fields) })
             gpsCancel = Brand.button(this@SatelliteActivity, getString(R.string.satellite_gps_cancel)) { phoneLocation?.finishNow() }
@@ -1049,9 +1043,16 @@ class SatelliteActivity : LocalizedActivity() {
             addView(gpsSettings)
             val saved = PhoneLocation.loadLast(this@SatelliteActivity)
             if (saved != null) {
-                val age = android.text.format.DateUtils.getRelativeTimeSpanString(saved.timeMs, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS)
+                val age = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT, resources.configuration.locales[0]).format(java.util.Date(saved.timeMs))
                 addView(Brand.button(this@SatelliteActivity, getString(R.string.satellite_gps_use_saved, age)) { applyFix(fields, saved, saved = true) })
             }
+            field("latitude", R.id.satellite_latitude, R.string.satellite_latitude, "")
+            field("longitude", R.id.satellite_longitude, R.string.satellite_longitude, "")
+            field("height", R.id.satellite_height, R.string.satellite_height, "0")
+            field("minimum", R.id.satellite_minimum, R.string.satellite_minimum, "10")
+            field("hours", R.id.satellite_hours, R.string.satellite_hours, "24")
+            field("dx-locator", View.generateViewId(), R.string.satellite_dx_locator, "", numeric = false)
+            val dxInput = fields.remove("dx-locator")!!.apply { contentDescription = getString(R.string.satellite_dx_locator_description) }
             addView(Brand.button(this@SatelliteActivity, getString(R.string.satellite_save_observer), true) {
                 try {
                     // Blank or non-numeric input becomes NaN so validation shows the translated message, not "empty String".
@@ -1328,7 +1329,7 @@ class SatelliteActivity : LocalizedActivity() {
         val track = opened ?: return null
         val look = SatellitePasses.at(track.track, System.currentTimeMillis()) ?: track.plan.pass.aos
         return PassSky.shareText(getString(R.string.pass_share_text), track.plan.tle.name, look.azimuth, look.elevation,
-            track.plan.downlinkHz.toDouble(), Locale.getDefault())
+            track.plan.downlinkHz.toDouble(), resources.configuration.locales[0])
     }
 
     private fun sharePass() {

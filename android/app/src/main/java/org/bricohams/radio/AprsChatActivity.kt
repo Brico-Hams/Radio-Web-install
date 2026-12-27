@@ -116,7 +116,7 @@ class AprsChatActivity : LocalizedActivity() {
             addView(title(R.string.aprs_chat_status_section))
             addView(Brand.text(this@AprsChatActivity, 12f, colors.muted).apply {
                 text = AprsChatRadios.ALL.joinToString("\n\n") {
-                    getString(R.string.aprs_chat_radio_row, it.name, getString(it.path.label), getString(it.status.label))
+                    getString(R.string.aprs_chat_radio_row, it.title?.let(::getString) ?: it.name, getString(it.path.label), getString(it.status.label))
                 }
             })
         })

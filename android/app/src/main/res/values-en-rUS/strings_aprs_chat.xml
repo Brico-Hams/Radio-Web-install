@@ -52,4 +52,8 @@
         <string name="err_aprs_rt950_closed">The BLE link to the RT-950 Pro is closed</string>
         <string name="aprs_chat_power_cycle_banner">The last clone, backup or write session is more recent than the last radio power cycle. Switch the radio off and on before using KISS.</string>
         <string name="aprs_chat_power_cycle_confirm">I have restarted the radio</string>
+    <string name="aprs_radio_rt950_rx">Radtel RT-950 Pro (receive)</string>
+    <string name="aprs_radio_rt950_tx">Radtel RT-950 Pro (transmit: off by default on the radio)</string>
+    <string name="aprs_radio_any_tnc">Any radio with an external KISS TNC (Direwolf, TNC bridge)</string>
+    <string name="aprs_radio_anytone">AnyTone D878 (channel template only)</string>
 </resources>

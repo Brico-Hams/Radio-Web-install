@@ -27,7 +27,9 @@ data class ChatRadio(
     val status: ChatStatus,
     val source: String,
     val link: ChatLink? = null,
-    val verification: String? = null
+    val verification: String? = null,
+    /** Translated name for the rows whose [name] contains words. */
+    val title: Int? = null
 ) {
     init {
         require(status != ChatStatus.VERIFIED || !verification.isNullOrBlank()) { "VERIFIED needs a recorded verification: $name" }
@@ -42,11 +44,13 @@ object AprsChatRadios {
 
     val ALL = listOf(
         // The app string calls RX verified, but no real-radio test of this build is recorded yet: pending until one is logged.
-        ChatRadio("Radtel RT-950 Pro (recepción)", ChatPath.BLE_KISS, ChatStatus.PENDING_RADIO_TEST, "$RT950_RES; $RT950_BLE", ChatLink.RT950_BLE),
+        ChatRadio("Radtel RT-950 Pro (recepción)", ChatPath.BLE_KISS, ChatStatus.PENDING_RADIO_TEST, "$RT950_RES; $RT950_BLE", ChatLink.RT950_BLE,
+            title = R.string.aprs_radio_rt950_rx),
         ChatRadio("Radtel RT-950 Pro (transmisión RF: desactivado por defecto, bloqueo del firmware)", ChatPath.BLE_KISS, ChatStatus.PENDING_RADIO_TEST,
-            "$RT950_RES (TX inferida); lalmonte/radiochat-aprs@9c7b092; erkanz/radtel-RT950PRO@51c84d4; SP3ARK/Radtel-950-Pro-Bluetooth-Programmator@a8bb41a README.md:235-238; incidente 2026-11-12", ChatLink.RT950_BLE),
+            "$RT950_RES (TX inferida); lalmonte/radiochat-aprs@9c7b092; erkanz/radtel-RT950PRO@51c84d4; SP3ARK/Radtel-950-Pro-Bluetooth-Programmator@a8bb41a README.md:235-238; incidente 2026-11-12", ChatLink.RT950_BLE,
+            title = R.string.aprs_radio_rt950_tx),
         ChatRadio("Cualquier radio + TNC KISS externo (Direwolf, puente TNC)", ChatPath.TCP_KISS, ChatStatus.PENDING_RADIO_TEST,
-            "KissLink.kt (TcpKissLink)", ChatLink.KISS_TCP),
+            "KissLink.kt (TcpKissLink)", ChatLink.KISS_TCP, title = R.string.aprs_radio_any_tnc),
         ChatRadio("Quansheng UV-K5 / BricoHams Satellite", ChatPath.CLONE_ONLY, ChatStatus.UNSUPPORTED, "Diagnostics.kt:12"),
         ChatRadio("Quansheng UV-K10 Pro", ChatPath.CLONE_ONLY, ChatStatus.UNSUPPORTED,
             "docs/UV-K10-PRO-VIABILIDAD.md:7,55 (APRS solo como plan, sin firmware)"),
@@ -54,7 +58,7 @@ object AprsChatRadios {
         ChatRadio("OpenGD77 (GD-77, DM-1801, RD-5R, MD-UV380, DM-1701, MD-9600, DM-32, UV008 ...)", ChatPath.TX_BEACON_ONLY,
             ChatStatus.UNSUPPORTED, "OpenGd77.kt:25-38; docs/AYUDA-OPENGD77.md:384-386"),
         ChatRadio("AnyTone D878 (solo plantilla de canales)", ChatPath.CLONE_ONLY, ChatStatus.UNSUPPORTED,
-            "ChannelTemplates.kt:39,265; docs/AYUDA-ANYTONE.md"),
+            "ChannelTemplates.kt:39,265; docs/AYUDA-ANYTONE.md", title = R.string.aprs_radio_anytone),
         ChatRadio("Yaesu FT-817/818/857/897", ChatPath.CAT_ONLY, ChatStatus.UNSUPPORTED, "RigCat.kt:15-18"),
         ChatRadio("Yaesu FTX-1", ChatPath.CAT_ONLY, ChatStatus.UNSUPPORTED, "RigCat.kt:21; Diagnostics.kt:13"),
         ChatRadio("Icom IC-705 (CI-V)", ChatPath.CAT_ONLY, ChatStatus.UNSUPPORTED, "RigCat.kt:19"),
