@@ -20,4 +20,16 @@
     <string name="rig_passband_label">Se déplacer dans la bande passante (kHz en descente ; la montée est calculée)</string>
     <string name="rig_passband_step">%1$+.1f kHz</string>
     <string name="rig_passband_top">(bande passante jusqu’à %1$s MHz)</string>
+    <string name="satellite_progress_days">Jour %1$d sur %2$d : %3$d/%4$d satellites</string>
+    <string name="satellite_hours">Heures à calculer (1 à 240). Chaque satellite est calculé au plus jusqu’à 7 jours après l’époque de son TLE.</string>
+    <string name="satellite_hours_invalid">Les heures doivent être un nombre entier de 1 à %1$d.</string>
+    <string name="satellite_utc">Afficher les heures des passages en UTC (sinon, à l’heure du téléphone)</string>
+    <string name="satellite_more_passes">Afficher plus de passages (%1$d sur %2$d)</string>
+    <string name="satellite_mode_filter">Filtrer par mode : %1$s</string>
+    <string name="satellite_mode_filter_all">Tous les modes</string>
+    <string name="satellite_mode_filter_title">Uniquement les satellites avec ces modes</string>
+    <string name="satellite_mode_filter_none">Aucun satellite choisi n’a les modes du filtre.</string>
+    <string name="live_tx_display_only">À titre indicatif : hors de la plage V/U des radios.</string>
+    <string name="rig_save_picture">Enregistrer l’image reçue (PNG)</string>
+    <string name="cat_save_picture_busy">Arrêtez d’abord le suivi, la réception ou l’émission : l’enregistrement ferme la connexion à la radio.</string>
 </resources>

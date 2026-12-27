@@ -38,6 +38,30 @@ class RigActivityTest {
         } finally { controller.pause().stop().destroy() }
     }
 
+    @Test fun theReceivedPictureIsSavedAsPng() {
+        val controller = Robolectric.buildActivity(RigActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            fun save() = views(activity.window.decorView).filterIsInstance<Button>().single { it.text == activity.getString(R.string.rig_save_picture) }
+            assertEquals("nothing to save yet", View.GONE, save().visibility)
+            ReflectionHelpers.callInstanceMethod<Unit>(activity, "showReceived", ReflectionHelpers.ClassParameter.from(
+                android.graphics.Bitmap::class.java, android.graphics.Bitmap.createBitmap(320, 240, android.graphics.Bitmap.Config.ARGB_8888)))
+            assertEquals(View.VISIBLE, save().visibility)
+            save().performClick()
+            val request = shadowOf(activity).nextStartedActivityForResult
+            assertEquals(android.content.Intent.ACTION_CREATE_DOCUMENT, request.intent.action)
+            assertEquals("image/png", request.intent.type)
+            val target = android.net.Uri.parse("content://test/received.png")
+            val bytes = java.io.ByteArrayOutputStream()
+            shadowOf(activity.contentResolver).registerOutputStream(target, bytes)
+            shadowOf(activity).receiveResult(request.intent, android.app.Activity.RESULT_OK, android.content.Intent().setData(target))
+            ReflectionHelpers.getField<ExecutorService>(activity, "audioWorker").submit {}.get(10, TimeUnit.SECONDS)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue(bytes.size() > 0)
+            assertTrue(text(activity), text(activity).contains(activity.getString(R.string.sstv_saved)))
+        } finally { controller.pause().stop().destroy() }
+    }
+
     @Test fun memoriesRequireConnection() {
         val controller = Robolectric.buildActivity(RigActivity::class.java).setup()
         try {

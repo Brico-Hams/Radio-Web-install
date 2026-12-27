@@ -45,6 +45,8 @@ class CatActivity : LocalizedActivity() {
     private lateinit var callsign: TextView
     private lateinit var sstvStatus: TextView
     private lateinit var picture: ImageView
+    private lateinit var savePicture: Button
+    private var received: Bitmap? = null
     private lateinit var sstvModeSpinner: Spinner
     private lateinit var stopTransmit: Button
     /** Modes that fit the radio's transmit cap; the long ones (Martin M1, Scottie S1, PD120, PD180) are receive-only. */
@@ -214,6 +216,12 @@ class CatActivity : LocalizedActivity() {
         content.addView(sstvStatus)
         picture = ImageView(this).apply { adjustViewBounds = true; contentDescription = getString(R.string.sstv_image_description) }
         content.addView(picture)
+        savePicture = Button(this).apply {
+            setText(R.string.rig_save_picture)
+            visibility = android.view.View.GONE
+            setOnClickListener { chooseReceivedTarget() }
+        }
+        content.addView(savePicture)
         val planText = intent.getStringExtra("satellite-plan")
         if (planText != null) {
             try {
@@ -342,6 +350,7 @@ class CatActivity : LocalizedActivity() {
     @Deprecated("Platform callback")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == SAVE_PICTURE) { saveReceived(data?.data.takeIf { resultCode == RESULT_OK }); return }
         if (requestCode != 70) return
         val uri = data?.data
         if (resultCode != RESULT_OK || uri == null) { sstvStatus.setText(R.string.sstv_cancelled); return }
@@ -451,6 +460,40 @@ class CatActivity : LocalizedActivity() {
             runOnUiThread { if (passRecorder === recorder) { passRecorder = null; window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }; if (!isDestroyed) sstvStatus.text = message }
         }
     }
+    /** The received picture is kept apart from the view, which also shows the picture about to be sent. */
+    private fun showReceived(decoded: Bitmap) {
+        received = decoded
+        picture.setImageBitmap(decoded)
+        savePicture.visibility = android.view.View.VISIBLE
+    }
+    private fun chooseReceivedTarget() {
+        if (busy || trackingRequested || transmitting || capture != null || passRecorder != null) {
+            sstvStatus.setText(R.string.cat_save_picture_busy)
+            return
+        }
+        try {
+            startActivityForResult(ReceivedPicture.document("bricohams-sstv.png"), SAVE_PICTURE)
+        } catch (error: android.content.ActivityNotFoundException) {
+            sstvStatus.text = getString(R.string.sstv_error, errorText(error))
+        }
+    }
+    private fun saveReceived(target: android.net.Uri?) {
+        val image = received
+        if (target == null || image == null) { sstvStatus.setText(R.string.sstv_cancelled); return }
+        audioWorker.execute {
+            val message = try {
+                ReceivedPicture.save(contentResolver, target, image)
+                getString(R.string.sstv_saved)
+            } catch (error: IOException) {
+                getString(R.string.sstv_error, errorText(error))
+            } catch (error: IllegalStateException) {
+                getString(R.string.sstv_error, errorText(error))
+            } catch (error: SecurityException) {
+                getString(R.string.sstv_error, errorText(error))
+            }
+            runOnUiThread { if (!isDestroyed) sstvStatus.text = message }
+        }
+    }
     private fun startReceive() {
         if (capture != null || passRecorder != null || !foreground) return
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -465,7 +508,7 @@ class CatActivity : LocalizedActivity() {
             val decoded = Bitmap.createBitmap(received.pixels, received.width, received.height, Bitmap.Config.ARGB_8888)
             runOnUiThread {
                 if (!isDestroyed && capture === recording) {
-                    picture.setImageBitmap(decoded)
+                    showReceived(decoded)
                     sstvStatus.text = getString(R.string.sstv_progress, received.mode.name, received.decodedRows, received.height)
                 }
             }
@@ -475,7 +518,7 @@ class CatActivity : LocalizedActivity() {
             val message = try {
                 val result = Sstv.decode(recording.record())
                 val decoded = Bitmap.createBitmap(result.pixels, result.width, result.height, Bitmap.Config.ARGB_8888)
-                runOnUiThread { if (!isDestroyed) picture.setImageBitmap(decoded) }
+                runOnUiThread { if (!isDestroyed) showReceived(decoded) }
                 val warning = result.warning.resolve(this@CatActivity)
                 if (result.complete) getString(R.string.sstv_complete, result.startSeconds, warning)
                 else getString(R.string.sstv_partial, result.decodedRows, result.height, result.startSeconds, warning)
@@ -757,5 +800,6 @@ class CatActivity : LocalizedActivity() {
     }
     private companion object {
         const val USB_PERMISSION = "org.bricohams.radio.USB_PERMISSION"
+        const val SAVE_PICTURE = 72
     }
 }

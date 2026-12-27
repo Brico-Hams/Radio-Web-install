@@ -20,4 +20,16 @@
     <string name="rig_passband_label">Move inside the passband (downlink kHz; the uplink is computed)</string>
     <string name="rig_passband_step">%1$+.1f kHz</string>
     <string name="rig_passband_top">(passband up to %1$s MHz)</string>
+    <string name="satellite_progress_days">Day %1$d of %2$d: %3$d/%4$d satellites</string>
+    <string name="satellite_hours">Hours to calculate (1 to 240). Each satellite is calculated up to 7 days after its TLE epoch at most.</string>
+    <string name="satellite_hours_invalid">The hours must be a whole number from 1 to %1$d.</string>
+    <string name="satellite_utc">Show pass times in UTC (otherwise in the phone’s time)</string>
+    <string name="satellite_more_passes">Show more passes (%1$d of %2$d)</string>
+    <string name="satellite_mode_filter">Filter by mode: %1$s</string>
+    <string name="satellite_mode_filter_all">All modes</string>
+    <string name="satellite_mode_filter_title">Only satellites with these modes</string>
+    <string name="satellite_mode_filter_none">No selected satellite has the modes of the filter.</string>
+    <string name="live_tx_display_only">For information only: outside the radios’ V/U range.</string>
+    <string name="rig_save_picture">Save the received picture (PNG)</string>
+    <string name="cat_save_picture_busy">First stop tracking, receiving or transmitting: saving closes the connection to the radio.</string>
 </resources>

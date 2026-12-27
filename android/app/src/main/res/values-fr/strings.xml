@@ -81,8 +81,7 @@
     <string name="satellite_downlink">Downlink nominal FM RX (MHz)</string>
     <string name="satellite_minimum">Élévation minimale (0-60 degrés)</string>
     <string name="satellite_import">Importer un fichier TLE</string>
-    <string name="satellite_predict">Calculer les passages des prochaines 24 h</string>
-    <string name="satellite_results">%1$d passages de %2$d satellites en 24 h. Erreurs : %3$d %4$s</string>
+    <string name="satellite_results">%1$d passages de %2$d satellites. Erreurs : %3$d %4$s</string>
     <string name="satellite_open_cat">Connecter CAT : Doppler, SSTV et enregistrement</string>
     <string name="satellite_working">Lecture du fichier TLE ; aucune commande CAT envoyée.</string>
     <string name="satellite_error">Satellites : %1$s</string>
@@ -632,7 +631,7 @@
     <string name="satellite_auto_update">Actualiser automatiquement TLE et fréquences à l\'ouverture (toutes les 24 h). HTTPS : CelesTrak, SatNOGS et AMSAT ; votre position n\'est pas envoyée.</string>
     <string name="satellite_no_observer">Réglez votre position dans Réglages pour calculer les passages.</string>
     <string name="satellite_none_selected">Aucun satellite choisi. Sélectionnez-les dans Satellites.</string>
-    <string name="satellite_no_passes">Aucun passage dans les prochaines 24 h pour les satellites choisis.</string>
+    <string name="satellite_no_passes">Aucun passage pour les satellites choisis dans la période choisie.</string>
     <string name="satellite_progress">Calcul des passages : %1$d sur %2$d satellites…</string>
     <string name="satellite_selected_count">%1$d satellites sur %2$d sélectionnés.</string>
     <string name="satellite_search">Rechercher par nom ou NORAD</string>
@@ -709,7 +708,7 @@
     <string name="pass_chat">Chat</string>
     <string name="pass_chat_description">Ouvrir le chat APRS avec le texte du passage, sans l’envoyer</string>
     <string name="satellite_map_description">Carte mondiale des satellites choisis, zones de couverture et trajectoire sélectionnée</string>
-    <string name="satellite_map_no_pass">Aucun passage en 24 h</string>
+    <string name="satellite_map_no_pass">Aucun passage dans la période choisie</string>
     <string name="satellite_map_hint">Touchez un satellite pour sa trajectoire (45 min avant et après). Vert : votre position. Actualisation toutes les 5 s.</string>
     <string name="satellite_recordings">Enregistrements de passages</string>
     <string name="satellite_no_recordings">Aucun enregistrement. Enregistrez un passage depuis CAT.</string>

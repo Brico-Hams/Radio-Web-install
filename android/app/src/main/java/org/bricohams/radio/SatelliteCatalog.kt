@@ -13,6 +13,8 @@ data class Transmitter(val norad: Int, val description: String, val downlinkHz: 
     /** Top of the downlink passband of a linear transponder; [uplinkHz] is the uplink heard at [downlinkHz], its bottom. */
     val downlinkHighHz: Long? = null) {
 
+    /** False for downlinks outside the radios' V/U range: they are listed for information but no radio is offered them. */
+    val tunable: Boolean get() = downlinkHz % 10 == 0L && CatProtocol.inBand(downlinkHz / 10)
     fun toJson(): JSONObject = JSONObject().put("norad", norad).put("description", description)
         .put("downlinkHz", downlinkHz).put("mode", mode).put("invert", invert).apply {
             uplinkHz?.let { put("uplinkHz", it) }
@@ -189,7 +191,7 @@ object SatelliteSources {
             .map { it.copy(name = it.name.trim()) }
     }
 
-    /** Keeps alive, active transmitters of catalogued satellites whose downlink the radio can receive. */
+    /** Keeps alive, active transmitters of catalogued satellites, also those that no radio here receives ([Transmitter.tunable]). */
     fun parseTransmitters(text: String, norads: Set<Int>): List<Transmitter> = try {
         val array = JSONArray(text)
         (0 until array.length()).mapNotNull { index ->
@@ -197,7 +199,7 @@ object SatelliteSources {
             val norad = item.optInt("norad_cat_id", -1)
             val downlink = if (item.isNull("downlink_low")) -1L else item.optLong("downlink_low", -1)
             if (norad !in norads || !item.optBoolean("alive") || item.optString("status") != "active" ||
-                downlink <= 0 || downlink % 10 != 0L || !CatProtocol.inBand(downlink / 10)) null
+                downlink <= 0) null
             else Transmitter(norad, item.optString("description").take(80).filter { it.code >= 32 },
                 downlink, (if (item.isNull("mode")) "" else item.optString("mode")).take(24).filter { it.code >= 32 }.ifBlank { "?" },
                 // An inverting transponder returns the top of its uplink at the bottom of its downlink.

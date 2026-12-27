@@ -20,4 +20,16 @@
     <string name="rig_passband_label">Im Durchlassbereich bewegen (Downlink-kHz; der Uplink wird berechnet)</string>
     <string name="rig_passband_step">%1$+.1f kHz</string>
     <string name="rig_passband_top">(Durchlassbereich bis %1$s MHz)</string>
+    <string name="satellite_progress_days">Tag %1$d von %2$d: %3$d/%4$d Satelliten</string>
+    <string name="satellite_hours">Zu berechnende Stunden (1 bis 240). Jeder Satellit wird höchstens bis 7 Tage nach seiner TLE-Epoche berechnet.</string>
+    <string name="satellite_hours_invalid">Die Stunden müssen eine ganze Zahl von 1 bis %1$d sein.</string>
+    <string name="satellite_utc">Überflugzeiten in UTC anzeigen (sonst in der Zeit des Telefons)</string>
+    <string name="satellite_more_passes">Weitere Überflüge anzeigen (%1$d von %2$d)</string>
+    <string name="satellite_mode_filter">Nach Betriebsart filtern: %1$s</string>
+    <string name="satellite_mode_filter_all">Alle Betriebsarten</string>
+    <string name="satellite_mode_filter_title">Nur Satelliten mit diesen Betriebsarten</string>
+    <string name="satellite_mode_filter_none">Kein gewählter Satellit hat die Betriebsarten des Filters.</string>
+    <string name="live_tx_display_only">Nur zur Information: außerhalb des V/U-Bereichs der Funkgeräte.</string>
+    <string name="rig_save_picture">Empfangenes Bild speichern (PNG)</string>
+    <string name="cat_save_picture_busy">Zuerst Verfolgung, Empfang oder Senden beenden: Beim Speichern wird die Verbindung zum Funkgerät geschlossen.</string>
 </resources>

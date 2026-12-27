@@ -119,9 +119,9 @@
     <string name="satellite_auto_update">Actualizar TLE y frecuencias automáticamente al abrir (cada 24 h). HTTPS: CelesTrak, SatNOGS y AMSAT; no se envía tu ubicación.</string>
     <string name="satellite_no_observer">Configura tu posición en Ajustes para calcular pases.</string>
     <string name="satellite_none_selected">Ningún satélite elegido. Márcalos en Satélites.</string>
-    <string name="satellite_no_passes">No hay pases en las próximas 24 h para los satélites elegidos.</string>
+    <string name="satellite_no_passes">No hay pases en el plazo elegido para los satélites elegidos.</string>
     <string name="satellite_progress">Calculando pases: %1$d de %2$d satélites…</string>
-    <string name="satellite_results">%1$d pases de %2$d satélites en 24 h. Errores: %3$d %4$s</string>
+    <string name="satellite_results">%1$d pases de %2$d satélites. Errores: %3$d %4$s</string>
     <string name="satellite_selected_count">%1$d de %2$d satélites elegidos.</string>
     <string name="satellite_row">%1$d - %2$s</string>
     <string name="satellite_row_modes">%1$d - %2$s   [%3$s]</string>
@@ -208,7 +208,7 @@
     <string name="pass_chat_description">Abrir el chat APRS con el texto del pase sin enviarlo</string>
     <string name="satellite_map_description">Mapa mundial con satélites elegidos, huellas de cobertura y traza del seleccionado</string>
     <string name="satellite_map_info">%1$d - %2$s\nLat %3$.2f°  Lon %4$.2f°  Alt %5$.0f km\n%6$s</string>
-    <string name="satellite_map_no_pass">Sin pase en 24 h</string>
+    <string name="satellite_map_no_pass">Sin pase en el plazo elegido</string>
     <string name="satellite_map_hint">Toca un satélite para ver su traza (45 min antes y después). Verde: tu posición. Se actualiza cada 5 s.</string>
     <string name="satellite_recordings">Grabaciones de pases</string>
     <string name="satellite_no_recordings">Sin grabaciones. Graba un pase desde la pantalla CAT.</string>
@@ -233,7 +233,6 @@
     <string name="satellite_working">Leyendo archivo TLE; no se ha enviado ninguna orden CAT.</string>
     <string name="satellite_error">Satélites: %1$s</string>
     <string name="satellite_cancelled">Operación cancelada.</string>
-    <string name="satellite_predict">Calcular pases de las próximas 24 h</string>
     <string name="satellite_select">Selecciona satélite del catálogo</string>
 
     <!-- Shared actions and errors -->

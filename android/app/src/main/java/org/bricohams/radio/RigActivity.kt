@@ -74,6 +74,7 @@ class RigActivity : LocalizedActivity() {
         private const val PICK_IMAGE = 72
         private const val AUDIO_PERMISSION = 73
         private const val SAVE_ACARS_WAV = 74
+        private const val SAVE_PICTURE = 75
         private const val MAX_TX_MS = 110_000L
         private const val STALL_MS = 2_000L
         private const val MAX_CHANNELS = 100
@@ -144,6 +145,8 @@ class RigActivity : LocalizedActivity() {
     private lateinit var sstvModeSpinner: Spinner
     private lateinit var sstvStatus: TextView
     private lateinit var picture: ImageView
+    private lateinit var savePicture: Button
+    private var received: Bitmap? = null
     private lateinit var stopTx: Button
     private lateinit var stopReceive: Button
     private lateinit var acarsSpinner: Spinner
@@ -683,7 +686,7 @@ class RigActivity : LocalizedActivity() {
             try {
                 val plan = SatellitePlanJson.decode(planText)
                 selectedPlan = plan
-                val clock = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ROOT).withZone(ZoneId.systemDefault())
+                val clock = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ROOT).withZone(SatellitePasses.zone(this@RigActivity))
                 card.addView(Brand.text(this, 14f).apply {
                     text = getString(R.string.rig_pass_info, plan.tle.name, clock.format(Instant.ofEpochMilli(plan.pass.aos.time)),
                         clock.format(Instant.ofEpochMilli(plan.pass.los.time)), plan.pass.maximum.elevation)
@@ -823,6 +826,7 @@ class RigActivity : LocalizedActivity() {
         card.addView(sstvStatus)
         picture = ImageView(this).apply { adjustViewBounds = true; contentDescription = getString(R.string.sstv_image_description) }
         card.addView(picture)
+        savePicture = button(card, R.string.rig_save_picture) { chooseReceivedTarget() }.apply { visibility = View.GONE }
     }
 
     /*
@@ -1728,6 +1732,11 @@ class RigActivity : LocalizedActivity() {
             else saveAcarsWav(target)
             return
         }
+        if (requestCode == SAVE_PICTURE) {
+            pickingImage = false
+            saveReceived(data?.data.takeIf { resultCode == RESULT_OK })
+            return
+        }
         if (requestCode != PICK_IMAGE) return
         pickingImage = false
         val uri = data?.data
@@ -1856,6 +1865,40 @@ class RigActivity : LocalizedActivity() {
         cleanupFailure?.let { throw it }
     }
 
+    /** The received picture is kept apart from the view, which also shows the picture about to be sent. */
+    private fun showReceived(decoded: Bitmap) {
+        received = decoded
+        picture.setImageBitmap(decoded)
+        savePicture.visibility = android.view.View.VISIBLE
+    }
+    private fun chooseReceivedTarget() {
+        if (!idle || !foreground) return
+        pickingImage = true
+        try {
+            startActivityForResult(ReceivedPicture.document("bricohams-sstv.png"), SAVE_PICTURE)
+        } catch (error: android.content.ActivityNotFoundException) {
+            pickingImage = false
+            sstvStatus.text = getString(R.string.sstv_error, errorText(error))
+        }
+    }
+    private fun saveReceived(target: android.net.Uri?) {
+        val image = received
+        if (target == null || image == null) { sstvStatus.setText(R.string.sstv_cancelled); return }
+        audioWorker.execute {
+            val message = try {
+                ReceivedPicture.save(contentResolver, target, image)
+                getString(R.string.sstv_saved)
+            } catch (error: IOException) {
+                getString(R.string.sstv_error, errorText(error))
+            } catch (error: IllegalStateException) {
+                getString(R.string.sstv_error, errorText(error))
+            } catch (error: SecurityException) {
+                getString(R.string.sstv_error, errorText(error))
+            }
+            runOnUiThread { if (!isDestroyed) sstvStatus.text = message }
+        }
+    }
+
     private fun startReceive() {
         if (!idle || !foreground || acarsActive) return
         val trusdx = audioStream(rig)
@@ -1879,7 +1922,7 @@ class RigActivity : LocalizedActivity() {
             val decoded = Bitmap.createBitmap(received.pixels, received.width, received.height, Bitmap.Config.ARGB_8888)
             runOnUiThread {
                 if (!isDestroyed && capture === recording) {
-                    picture.setImageBitmap(decoded)
+                    showReceived(decoded)
                     sstvStatus.text = getString(R.string.sstv_progress, received.mode.name, received.decodedRows, received.height)
                 }
             }
@@ -1893,7 +1936,7 @@ class RigActivity : LocalizedActivity() {
                         else requireNotNull(recording).record()
                     val result = Sstv.decode(audio)
                     val decoded = Bitmap.createBitmap(result.pixels, result.width, result.height, Bitmap.Config.ARGB_8888)
-                    runOnUiThread { if (!isDestroyed) picture.setImageBitmap(decoded) }
+                    runOnUiThread { if (!isDestroyed) showReceived(decoded) }
                     val warning = result.warning.resolve(this@RigActivity)
                     if (result.complete) getString(R.string.sstv_complete, result.startSeconds, warning)
                     else getString(R.string.sstv_partial, result.decodedRows, result.height, result.startSeconds, warning)
@@ -1951,7 +1994,7 @@ class RigActivity : LocalizedActivity() {
         unregisterReceiver(permissionReceiver)
         unregisterReceiver(detachReceiver)
         unregisterReceiver(attachReceiver)
-        // The system image picker stops this screen; nothing is keyed or tracked at that point, so keep the link open.
+        // The system document picker stops this screen; nothing is keyed or tracked at that point, so keep the link open.
         if (!pickingImage) suspendConnection(getString(R.string.rig_suspended))
         super.onStop()
     }

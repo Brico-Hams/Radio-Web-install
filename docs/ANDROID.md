@@ -53,7 +53,7 @@ creada por el flujo de instaladores. No se publica nada desde el entorno local.
 | Microfono | Captura en primer plano hasta 60 s y decodificacion posterior Morse/Robot36; sin escucha ni decodificacion continua |
 | USB/CAT RX | CDC ACM y adaptadores USB-serie reconocidos de un puerto, identificacion F4HWN v6+, consulta, sintonia temporal confirmada y STOP; experimental |
 | CAT TX (PTT) | Envio Robot36 con PTT por lease armada en la radio (tecla 9), indicativo obligatorio, limite de 120 s, rechazo por TX lock y bandas; experimental |
-| Satelites | Pantalla Bricohams al estilo Look4sat: TLE de CelesTrak y frecuencias de SatNOGS con actualizacion automatica opcional (o TLE importado), pases 24 h de los satelites elegidos con cuenta atras, radar polar, mapa mundial offline con huellas y trazas, Doppler RX por CAT, grabacion del pase a WAV y busqueda de imagenes Robot36 en la grabacion |
+| Satelites | Pantalla Bricohams al estilo Look4sat: TLE de CelesTrak y frecuencias de SatNOGS con actualizacion automatica opcional (o TLE importado), pases de los satelites elegidos (24 h por defecto, hasta 10 dias) con cuenta atras, radar polar, mapa mundial offline con huellas y trazas, Doppler RX por CAT, grabacion del pase a WAV y busqueda de imagenes Robot36 en la grabacion |
 | SSTV Robot36 | Decodificacion de WAV o captura de microfono, tambien con CAT sintonizando, y codificador Robot36 para enviar por PTT CAT; experimental |
 | Escritura de canales, subtonos y potencia | Editor de canales FM F4HWN v6 por USB con respaldo completo y relectura |
 
@@ -378,8 +378,8 @@ fijo de assets, nunca contenido descargado, y el motor no tiene acceso Java.
    la actualizacion automatica en Ajustes; no hay servicio periodico en segundo plano.
    Los servidores reciben la peticion HTTPS habitual (incluida la IP), nunca
    tu ubicacion guardada ni los canales. Se conservan los transmisores vivos y
-   activos de satelites del catalogo cuya bajada cae en 136-174 o 400-470 MHz
-   en pasos de 10 Hz. Si SatNOGS falla se guardan los TLE nuevos con las
+   activos de satelites del catalogo. Los que tienen la bajada fuera de 136-174
+   y 400-470 MHz solo se muestran; no se ofrecen a ninguna radio. Si SatNOGS falla se guardan los TLE nuevos con las
    frecuencias anteriores y se avisa. **Importar archivo TLE** sigue
    disponible sin red. Ambos se guardan en archivos privados de la app con
    escritura atomica. Se verifican longitud 69, checksum y NORAD; no se
@@ -388,16 +388,20 @@ fijo de assets, nunca contenido descargado, y el motor no tiene acceso Java.
    **km** (-0.5 a 9). **Usar ultima posicion GPS** pide permiso de ubicacion
    y copia la ultima posicion conocida del GPS o la red, con su antiguedad y
    precision; revisala y pulsa **Guardar y calcular pases**. Elevacion
-   minima de 0 a 60 grados.
+   minima de 0 a 60 grados. **Horas a calcular**: de 1 a 240, 24 por defecto.
+   Una casilla muestra las horas de los pases en UTC en vez de la hora del telefono.
 3. **Satelites.** Lista con busqueda por nombre o NORAD, casillas y atajos
    **Todos**, **Con RX** (los que tienen bajada en banda de la radio) y
    **Ninguno**. Tras la primera descarga se eligen los que tienen bajada RX
    (hasta 20 del catalogo si no hay frecuencias). La seleccion guardada,
-   incluida **Ninguno**, se conserva al actualizar o reabrir.
-4. **Pases.** Se calculan las proximas **24 h** de los satelites elegidos y
+   incluida **Ninguno**, se conserva al actualizar o reabrir. **Filtrar por
+   modo** deja en la lista y en los pases solo los satelites que tienen
+   alguna bajada en los modos elegidos.
+4. **Pases.** Se calculan las horas elegidas en Ajustes, dia a dia y como mucho
+   hasta siete dias despues de la epoca de cada TLE, y
    la lista se va llenando satelite a satelite. Cada tarjeta muestra NORAD,
    nombre, elevacion maxima, dia y horas de AOS y LOS en la zona del
-   telefono, azimut de entrada y salida, modos de SatNOGS, cuenta atras y una
+   telefono o en UTC, azimut de entrada y salida, modos de SatNOGS, cuenta atras y una
    barra de progreso durante el pase. El muestreo es de 5 s, con cruces
    refinados a 500 ms; muy por debajo del horizonte el paso crece, acotado
    para que la elevacion no pueda cruzar el umbral dentro de un salto (bajo el
@@ -407,7 +411,7 @@ fijo de assets, nunca contenido descargado, y el motor no tiene acceso Java.
 5. **Detalle del pase.** Al tocar una tarjeta o la cabecera: radar polar
    (norte arriba, horizonte en el borde, cenit en el centro; verde AOS, rojo
    LOS, naranja la posicion actual interpolada entre 60 muestras SGP4),
-   azimut, elevacion, distancia y Doppler aproximado en vivo, instantes UTC y
+   azimut, elevacion, distancia y Doppler aproximado en vivo, instantes con su zona y
    lista de bajadas de SatNOGS para elegir, o una frecuencia escrita a mano.
    **Conectar CAT: Doppler, SSTV y grabacion** abre CAT con ese pase y bajada.
 6. **Mapa.** Mapa mundial offline (costas de Natural Earth 1:110m, dominio
@@ -422,8 +426,12 @@ fijo de assets, nunca contenido descargado, y el motor no tiene acceso Java.
 
 La posicion, la eleccion de satelites y la ultima bajada elegida por
 satelite se guardan en preferencias privadas; exportaciones JSON de campo
-no las incluyen. No se deduce un uplink ni se soportan transpondedores
-lineales: el CAT de la radio solo corrige la bajada.
+no las incluyen. El CAT de la Quansheng solo corrige la bajada. El CAT
+multirradio corrige tambien la subida que publica SatNOGS y permite moverse
+por la banda de un transpondedor lineal durante el seguimiento, con la subida
+calculada (tambien si es inversor). Al empezar pone el modo y el subtono de
+subida en las radios cuyo protocolo lo permite, indica lo que hay que poner a
+mano y al terminar restaura lo que cambio. **Sin validar en radios reales.**
 
 ### Gráfico del pase y modo Apuntar
 
@@ -474,7 +482,7 @@ En Satelites, Ajustes, **Grabaciones de pases** lista cada WAV con duracion y
 tamano. **SSTV** recorre la grabacion en ventanas de 60 s cada 23 s (asi
 cualquier imagen Robot36 de 37 s cae entera en alguna), decodifica cada una,
 descarta duplicados a menos de 10 s y guarda las imagenes PNG junto al WAV.
-**Exportar** copia el WAV donde elijas y **Borrar** elimina el WAV y sus PNG
+**Exportar** copia el WAV donde elijas, **Guardar imagen PNG** copia una imagen y **Borrar** elimina el WAV y sus PNG
 tras confirmar. No hay otros modos SSTV ni medida de calidad de la senal.
 
 ### Rotor AZ/EL Bricohams
@@ -560,7 +568,9 @@ En la pantalla CAT, debajo de la conexion USB, hay tres acciones SSTV.
 de la radio a la entrada de audio del movil y pulsa *Grabar Robot36 (CAT sigue
 sintonizando)*. La grabacion usa la misma captura de 60 s que la pantalla de
 microfono y no detiene el seguimiento CAT, que corre en otro hilo. Pulsa
-*Detener grabacion y decodificar* al acabar la imagen.
+*Detener grabacion y decodificar* al acabar la imagen. *Guardar la imagen
+recibida (PNG)* abre el selector de documentos; en esta pantalla la conexion CAT
+se cierra mientras eliges el destino.
 
 **Enviar.** Requiere la imagen Bricohams Satelites con CAT TX v1 (comando
 `0x7B02`, ver `BRICOHAMS-FIRMWARE.md`). Pasos:

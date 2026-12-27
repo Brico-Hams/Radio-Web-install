@@ -13,7 +13,7 @@ import org.robolectric.annotation.Config
 class SatelliteCatalogTest {
     @get:Rule val folder = TemporaryFolder()
     private val fixture = SatellitesTest.tle
-    @Test fun celestrakPaddingIsTrimmedAndSatnogsKeepsOnlyReceivableActiveDownlinks() {
+    @Test fun celestrakPaddingIsTrimmedAndSatnogsKeepsOnlyActiveDownlinks() {
         val padded = "ISS (ZARYA)             \r\n${fixture.line1}  \r\n${fixture.line2}\r\n"
         val catalog = SatelliteSources.parseTle(padded.toByteArray())
         assertEquals("ISS (ZARYA)", catalog.single().name)
@@ -29,8 +29,9 @@ class SatelliteCatalogTest {
             {"norad_cat_id":43017,"alive":true,"status":"active","downlink_low":145960000,"mode":"FM","description":"Other"}
         ]"""
         val list = SatelliteSources.parseTransmitters(json, setOf(25544))
-        assertEquals(listOf(145800000L, 145825000L, 437800000L), list.map { it.downlinkHz })
-        assertEquals(listOf("FM", "AFSK", "?"), list.map { it.mode })
+        assertEquals(listOf(145800000L, 145825000L, 437800000L, 2400000000L), list.map { it.downlinkHz })
+        assertEquals("only shown, never offered to a radio", listOf(true, true, true, false), list.map { it.tunable })
+        assertEquals(listOf("FM", "AFSK", "?", "FM"), list.map { it.mode })
         assertThrows(IllegalArgumentException::class.java) { SatelliteSources.parseTransmitters("{", setOf(1)) }
         assertThrows(IllegalArgumentException::class.java) { SatelliteSources.parseTle("1 broken".toByteArray()) }
     }

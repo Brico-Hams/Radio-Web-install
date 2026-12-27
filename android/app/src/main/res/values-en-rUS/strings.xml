@@ -81,8 +81,7 @@
     <string name="satellite_downlink">Nominal FM RX downlink (MHz)</string>
     <string name="satellite_minimum">Minimum elevation (0-60 degrees)</string>
     <string name="satellite_import">Import TLE file</string>
-    <string name="satellite_predict">Calculate passes for the next 24 h</string>
-    <string name="satellite_results">%1$d passes from %2$d satellites in 24 h. Errors: %3$d %4$s</string>
+    <string name="satellite_results">%1$d passes from %2$d satellites. Errors: %3$d %4$s</string>
     <string name="satellite_open_cat">Connect CAT: Doppler, SSTV and recording</string>
     <string name="satellite_working">Reading TLE file; no CAT command has been sent.</string>
     <string name="satellite_error">Satellites: %1$s</string>
@@ -632,7 +631,7 @@
     <string name="satellite_auto_update">Automatically update TLE and frequencies on opening (every 24 h). HTTPS: CelesTrak, SatNOGS and AMSAT; your location is not sent.</string>
     <string name="satellite_no_observer">Set your position in Settings to calculate passes.</string>
     <string name="satellite_none_selected">No satellites selected. Select them in Satellites.</string>
-    <string name="satellite_no_passes">No passes in the next 24 h for the selected satellites.</string>
+    <string name="satellite_no_passes">No passes in the chosen period for the selected satellites.</string>
     <string name="satellite_progress">Calculating passes: %1$d of %2$d satellites…</string>
     <string name="satellite_selected_count">%1$d of %2$d satellites selected.</string>
     <string name="satellite_search">Search by name or NORAD</string>
@@ -709,7 +708,7 @@
     <string name="pass_chat">Chat</string>
     <string name="pass_chat_description">Open the APRS chat with the pass text, without sending</string>
     <string name="satellite_map_description">World map with selected satellites, coverage footprints and selected track</string>
-    <string name="satellite_map_no_pass">No pass in 24 h</string>
+    <string name="satellite_map_no_pass">No pass in the chosen period</string>
     <string name="satellite_map_hint">Tap a satellite to view its track (45 min before and after). Green: your position. Updates every 5 s.</string>
     <string name="satellite_recordings">Pass recordings</string>
     <string name="satellite_no_recordings">No recordings. Record a pass from the CAT screen.</string>
