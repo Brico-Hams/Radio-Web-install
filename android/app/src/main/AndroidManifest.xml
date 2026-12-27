@@ -14,7 +14,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Asked for only when the operator scans the invitation QR of a station. -->
+    <!-- Asked for only when the operator scans the invitation QR of a station or takes the photo to send by SSTV. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
@@ -65,8 +65,17 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation|density" />
         <activity android:name=".SstvActivity" android:exported="false"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation|density" />
-        <activity android:name=".LiveAudioActivity" android:exported="false"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation|density" />
+        <!-- Exported to receive a shared picture: it is loaded and shown, never sent by itself. -->
+        <activity android:name=".LiveAudioActivity" android:exported="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation|density">
+            <intent-filter android:label="@string/gap_sstv_share">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
+        <provider android:name=".SstvPhotoProvider" android:authorities="${applicationId}.sstvphoto"
+            android:exported="false" android:grantUriPermissions="true" />
         <activity android:name=".FtxActivity" android:exported="false"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation|density" />
         <activity android:name=".SatelliteActivity" android:exported="false"

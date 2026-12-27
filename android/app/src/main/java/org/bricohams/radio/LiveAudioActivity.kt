@@ -67,7 +67,10 @@ class LiveAudioActivity : LocalizedActivity() {
     private lateinit var choose: Button
     private lateinit var rotate: Button
     private lateinit var saveSignal: Button
-    private lateinit var pictureText: EditText
+    private lateinit var caption: SstvCaptionView
+    private lateinit var camera: Button
+    private lateinit var preview: Button
+    private lateinit var scroll: ScrollView
     private lateinit var outgoing: ImageView
     private var photo: ByteArray? = null
     private var turns = 0
@@ -228,12 +231,10 @@ class LiveAudioActivity : LocalizedActivity() {
         sendMode = Spinner(this).apply {
             contentDescription = getString(R.string.live_send_mode)
             adapter = ArrayAdapter(this@LiveAudioActivity, android.R.layout.simple_spinner_dropdown_item, SstvModes.ALL.map { it.name })
+            rememberSendMode(SstvModes.ALL)
         }
         layout.addView(sendMode)
-        pictureText = EditText(this).apply {
-            hint = getString(R.string.parity_text); isSingleLine = true
-            filters = arrayOf(android.text.InputFilter.LengthFilter(SstvFrame.MAX_TEXT)); layout.addView(this)
-        }
+        caption = SstvCaptionView(this).also(layout::addView)
         choose = button(R.string.parity_choose) {
             try {
                 ProfileStore.requireCallsign(this)
@@ -242,9 +243,11 @@ class LiveAudioActivity : LocalizedActivity() {
                 }, 62)
             } catch (error: IllegalArgumentException) { status.text = errorText(error) }
         }
+        camera = button(R.string.gap_sstv_camera) { takePhoto() }
         outgoing = ImageView(this).apply { adjustViewBounds = true; contentDescription = getString(R.string.parity_outgoing) }
         layout.addView(outgoing)
-        rotate = button(R.string.parity_rotate) { turns = (turns + 1) % 4; prepare { _, _, _ -> status.setText(R.string.parity_photo_ready) } }
+        preview = button(R.string.gap_sstv_preview) { showPhoto() }
+        rotate = button(R.string.parity_rotate) { turns = (turns + 1) % 4; showPhoto() }
         send = button(R.string.live_send) { prepare(::confirmSending) }
         saveSignal = button(R.string.parity_save_wav) {
             startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
@@ -252,15 +255,33 @@ class LiveAudioActivity : LocalizedActivity() {
                 putExtra(Intent.EXTRA_TITLE, "bricohams-sstv.wav")
             }, 63)
         }
-        setContentView(ScrollView(this).apply { addView(layout) })
+        scroll = ScrollView(this).apply { addView(layout) }
+        setContentView(scroll)
         controls()
+        if (savedInstanceState == null && intent.action == Intent.ACTION_SEND) receiveShared()
+    }
+    /** A picture shared by another app is only loaded and shown: sending it still takes the button and its confirmation. */
+    private fun receiveShared() {
+        @Suppress("DEPRECATION")
+        val uri = intent.getParcelableExtra<android.os.Parcelable>(Intent.EXTRA_STREAM) as? android.net.Uri
+        // Only content: a file: address could name a private file of this app.
+        if (intent.type?.startsWith("image/") == true && uri?.scheme == "content") loadPhoto { contentResolver.readDocument(uri, 20 shl 20) }
+        else status.setText(R.string.gap_sstv_share_invalid)
+        scroll.post { scroll.scrollTo(0, status.top) }
+    }
+    private fun takePhoto() {
+        try {
+            ProfileStore.requireCallsign(this)
+            SstvCamera.open(this, 64)
+        } catch (error: IllegalArgumentException) { status.text = errorText(error)
+        } catch (error: IOException) { status.text = getString(R.string.sstv_error, errorText(error)) }
     }
     private fun controls() {
         start.isEnabled = !busy
         mode.isEnabled = !busy; tone.isEnabled = !busy; speed.isEnabled = !busy
         stop.isEnabled = capture != null; cancel.isEnabled = capture != null || playing
-        choose.isEnabled = !busy; sendMode.isEnabled = !busy; pictureText.isEnabled = !busy
-        for (view in listOf(send, rotate, saveSignal)) view.isEnabled = !busy && photo != null
+        choose.isEnabled = !busy; camera.isEnabled = !busy; sendMode.isEnabled = !busy
+        for (view in listOf(send, preview, rotate, saveSignal)) view.isEnabled = !busy && photo != null
         lock.isEnabled = !busy; continuous.isEnabled = !busy
         export.isEnabled = !busy && bitmap != null; share.isEnabled = export.isEnabled
         // A screen that times out would pause this screen and throw the capture away.
@@ -378,6 +399,9 @@ class LiveAudioActivity : LocalizedActivity() {
     @Deprecated("Platform callback")
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 64) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) takePhoto() else status.setText(R.string.gap_sstv_camera_denied)
+        }
         if (requestCode == 60 && foreground) status.setText(
             if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) R.string.live_permission_ready
             else R.string.live_permission_denied)
@@ -385,10 +409,14 @@ class LiveAudioActivity : LocalizedActivity() {
     @Deprecated("Platform callback")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 64) {
+            if (resultCode == RESULT_OK) loadPhoto { SstvCamera.take(this) } else status.setText(R.string.sstv_cancelled)
+            return
+        }
         if (requestCode !in 61..63) return
         val uri = data?.data
         if (resultCode != RESULT_OK || uri == null) { status.setText(R.string.sstv_cancelled); return }
-        if (requestCode == 62) { loadPhoto(uri); return }
+        if (requestCode == 62) { loadPhoto { contentResolver.readDocument(uri, 20 shl 20) }; return }
         if (requestCode == 63) { prepare { frame, sstvMode, _ -> writeSignal(uri, frame, sstvMode) }; return }
         val snapshot = bitmap
         if (snapshot == null) { status.setText(R.string.live_image_lost); return }
@@ -417,9 +445,8 @@ class LiveAudioActivity : LocalizedActivity() {
         worker.execute {
             val problem = try { action(); null
             } catch (error: IOException) { errorText(error)
-            } catch (error: SecurityException) { errorText(error)
-            } catch (error: IllegalArgumentException) { errorText(error)
-            } catch (error: IllegalStateException) { errorText(error)
+            // The app that shares the picture chooses what its provider throws.
+            } catch (error: RuntimeException) { errorText(error)
             } catch (error: OutOfMemoryError) { getString(R.string.err_image_memory) }
             if (problem != null) runOnUiThread {
                 if (!isDestroyed) { busy = false; controls(); status.text = getString(R.string.sstv_error, problem) }
@@ -428,17 +455,18 @@ class LiveAudioActivity : LocalizedActivity() {
     }
     private fun idle(action: () -> Unit) = runOnUiThread { if (!isDestroyed) { busy = false; controls(); action() } }
 
-    private fun loadPhoto(uri: android.net.Uri) = background {
-        val bytes = contentResolver.readDocument(uri, 20 shl 20)
-        idle { photo = bytes; turns = 0; prepare { _, _, _ -> status.setText(R.string.parity_photo_ready) } }
+    private fun loadPhoto(read: () -> ByteArray) = background {
+        val bytes = read().also { SstvFrame.size(it) }
+        idle { photo = bytes; turns = 0; showPhoto() }
     }
+    private fun showPhoto() = prepare { _, _, _ -> status.setText(R.string.parity_photo_ready) }
     /** Draws the chosen photo with the present mode, text and rotation, shows it and hands it over on the main thread. */
     private fun prepare(then: (Bitmap, SstvMode, String) -> Unit) {
         val bytes = photo
         if (bytes == null) { status.setText(R.string.parity_photo_lost); return }
         val call = try { ProfileStore.requireCallsign(this) } catch (error: IllegalArgumentException) { status.text = errorText(error); return }
         val sstvMode = SstvModes.ALL[sendMode.selectedItemPosition.coerceIn(0, SstvModes.ALL.lastIndex)]
-        val text = pictureText.text.toString()
+        val text = caption.caption
         val quarters = turns
         background {
             val frame = SstvFrame.load(bytes, call, sstvMode, text, quarters)

@@ -48,6 +48,7 @@ class CatActivity : LocalizedActivity() {
     private lateinit var savePicture: Button
     private var received: Bitmap? = null
     private lateinit var sstvModeSpinner: Spinner
+    private lateinit var caption: SstvCaptionView
     private lateinit var stopTransmit: Button
     /** Modes that fit the radio's transmit cap; the long ones (Martin M1, Scottie S1, PD120 and longer) are receive-only. */
     private val transmitModes = SstvModes.ALL.filter { Sstv.durationSeconds(it) * 1000 <= CatTransmitter.MAX_AUDIO_MS }
@@ -200,9 +201,12 @@ class CatActivity : LocalizedActivity() {
         content.addView(TextView(this).apply { setText(R.string.cat_sstv_mode) })
         sstvModeSpinner = Spinner(this).apply {
             adapter = ArrayAdapter(this@CatActivity, android.R.layout.simple_spinner_dropdown_item, transmitModes.map { it.name })
+            rememberSendMode(transmitModes)
         }
         content.addView(sstvModeSpinner)
+        caption = SstvCaptionView(this).also(content::addView)
         button(R.string.cat_send_robot36) { chooseImage() }
+        button(R.string.gap_sstv_camera) { chooseImage(camera = true) }
         stopTransmit = Button(this).apply {
             setText(R.string.cat_sstv_stop_tx)
             isEnabled = false
@@ -334,13 +338,17 @@ class CatActivity : LocalizedActivity() {
                 publish = { port, cat -> transport = port; protocol = cat })
         }
     }
-    private fun chooseImage() {
+    private fun chooseImage(camera: Boolean = false) {
         if (busy || trackingRequested || !foreground) return
         try {
             ProfileStore.requireCallsign(this)
             requireNotNull(protocol) { getString(R.string.cat_connect_first) }
+            if (camera) { SstvCamera.open(this, TAKE_PICTURE); return }
         } catch (error: IllegalArgumentException) {
             sstvStatus.text = errorText(error)
+            return
+        } catch (error: IOException) {
+            sstvStatus.text = getString(R.string.sstv_error, errorText(error))
             return
         }
         startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -351,17 +359,18 @@ class CatActivity : LocalizedActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == SAVE_PICTURE) { saveReceived(data?.data.takeIf { resultCode == RESULT_OK }); return }
-        if (requestCode != 70) return
+        if (requestCode != 70 && requestCode != TAKE_PICTURE) return
         val uri = data?.data
-        if (resultCode != RESULT_OK || uri == null) { sstvStatus.setText(R.string.sstv_cancelled); return }
+        if (resultCode != RESULT_OK || requestCode == 70 && uri == null) { sstvStatus.setText(R.string.sstv_cancelled); return }
         val call = try { ProfileStore.requireCallsign(this) } catch (error: IllegalArgumentException) {
             sstvStatus.text = errorText(error); return
         }
         val mode = transmitModes[sstvModeSpinner.selectedItemPosition.coerceIn(0, transmitModes.lastIndex)]
+        val text = caption.caption
         audioWorker.execute {
             try {
-                val bytes = contentResolver.readDocument(uri, 20 shl 20)
-                val frame = SstvFrame.load(bytes, call, mode)
+                val bytes = if (requestCode == 70) contentResolver.readDocument(requireNotNull(uri), 20 shl 20) else SstvCamera.take(this)
+                val frame = SstvFrame.load(bytes, call, mode, text)
                 val pixels = IntArray(mode.width * mode.height)
                 frame.getPixels(pixels, 0, mode.width, 0, 0, mode.width, mode.height)
                 runOnUiThread { if (!isDestroyed && foreground) { picture.setImageBitmap(frame); confirmTransmit(call, mode, pixels) } }
@@ -544,6 +553,10 @@ class CatActivity : LocalizedActivity() {
     @Deprecated("Platform callback")
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == TAKE_PICTURE) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) chooseImage(camera = true)
+            else sstvStatus.setText(R.string.gap_sstv_camera_denied)
+        }
         if (requestCode != 71) return
         val action = pendingAudio
         pendingAudio = null
@@ -801,5 +814,6 @@ class CatActivity : LocalizedActivity() {
     private companion object {
         const val USB_PERMISSION = "org.bricohams.radio.USB_PERMISSION"
         const val SAVE_PICTURE = 72
+        const val TAKE_PICTURE = 73
     }
 }

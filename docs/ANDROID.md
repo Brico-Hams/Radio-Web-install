@@ -54,7 +54,7 @@ creada por el flujo de instaladores. No se publica nada desde el entorno local.
 | USB/CAT RX | CDC ACM y adaptadores USB-serie reconocidos de un puerto, identificacion F4HWN v6+, consulta, sintonia temporal confirmada y STOP; experimental |
 | CAT TX (PTT) | Envio SSTV (modos que caben en 110 s) con PTT por lease armada en la radio (tecla 9), indicativo obligatorio, limite de 120 s, rechazo por TX lock y bandas; experimental |
 | Satelites | Pantalla Bricohams al estilo Look4sat: TLE de CelesTrak (o de SatNOGS o AMSAT si falla) y frecuencias de SatNOGS con actualizacion automatica opcional (o TLE importado), pases de los satelites elegidos (24 h por defecto; se puede ampliar, hasta 7 dias despues de la fecha del TLE) con cuenta atras, radar polar, mapa mundial offline con huellas y trazas, Doppler RX por CAT, grabacion del pase a WAV y busqueda de imagenes SSTV en la grabacion |
-| SSTV | 15 modos (Robot, Martin, Scottie, Wraase SC2-180 y PD): archivos WAV/FLAC/MP3, microfono, CAT sintonizando y envio por altavoz o PTT; experimental |
+| SSTV | 15 modos (Robot, Martin, Scottie, Wraase SC2-180 y PD): archivos WAV/FLAC/MP3, microfono, CAT sintonizando y envio por altavoz o PTT de una imagen guardada, de la camara o compartida, con texto encima; experimental |
 | Escritura de canales, subtonos y potencia | Editor de canales FM F4HWN v6-v8 por USB con respaldo completo y relectura; canales sueltos y CSV del RT-950 Pro por Bluetooth |
 
 La interfaz usa el PNG original Bricohams y acento naranja sobre fondo oscuro.
@@ -552,7 +552,7 @@ captura microfono desde el importador WAV ni se transmite.
 
 ## SSTV desde un archivo de audio
 
-Desde Inicio abre SSTV desde WAV y pulsa Decodificar audio SSTV. Admite
+Desde Inicio abre SSTV desde audio y pulsa Decodificar audio SSTV. Admite
 RIFF/WAVE PCM de 8, 16, 24 o 32 bits o float, mono o estereo, de 8000 a
 96000 Hz; FLAC, MP3 y otros formatos se leen con los codecs del telefono. El
 limite es de 310 s y 32 MiB. En estereo se usa el canal con mas senal.
@@ -605,7 +605,7 @@ se cierra mientras eliges el destino.
    hub OTG con audio.
 3. En la radio, en SAT RX, pulsa la tecla 9: `CAT TX ARMED`.
 4. Elige el modo (Robot36/72, Martin M2, Scottie S2 o PD50/90), pulsa *Enviar SSTV
-   por PTT CAT*, elige la imagen (se endereza y se recorta al centro) y confirma el
+   por PTT CAT* y elige la imagen, o pulsa *Hacer una foto para enviar* (se endereza y se recorta al centro) y confirma el
    dialogo con la frecuencia, el indicativo y la duracion, que depende del modo.
 
 La app consulta la PTT y no emite si la radio no esta armada, alcanzo el
@@ -650,8 +650,20 @@ Las imagenes se guardan en la galeria o como PNG igual que en la pantalla de
 archivos; Morse muestra texto, puntos/rayas y advertencia experimental.
 
 Para enviar, elige una imagen: se muestra enderezada segun su EXIF, recortada
-al centro y con el indicativo; se puede girar 90 grados y anadir un texto. Desde
-ahi se reproduce por el altavoz, siempre tras confirmar, o se guarda la senal
+al centro y con el indicativo; se puede girar 90 grados. Tambien puedes hacer la
+foto con la aplicacion de camara del telefono (*Hacer una foto para enviar*; pide el
+permiso de camara, y la foto va a un archivo privado que se borra al leerla) o
+compartir una imagen desde otra aplicacion con *Enviar por SSTV*: solo se carga y se
+muestra, nunca se envia sola.
+
+El texto opcional (hasta 120 caracteres, en varias lineas) se coloca arriba, en el
+centro o abajo, en tres tamanos y en blanco, amarillo, cian o negro, con borde de
+contraste. Si no cabe, se reduce; nunca tapa el indicativo. *Ver la imagen con estos
+ajustes* la muestra antes de enviar. El texto y la foto de camara estan tambien en las
+pantallas CAT Quansheng y CAT multirradio. La app recuerda el modo, el texto, la
+posicion, el tamano y el color, pero no la imagen. Sin probar en un telefono real.
+
+Desde ahi se reproduce por el altavoz, siempre tras confirmar, o se guarda la senal
 como WAV mono de 16 kHz sin transmitir nada.
 
 Cancelar y descartar audio, salir, bloquear el telefono, abrir otra
