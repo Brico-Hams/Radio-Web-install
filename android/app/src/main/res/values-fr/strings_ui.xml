@@ -66,10 +66,10 @@
     <string name="tool_templates_title">Modèles de canaux</string>
     <string name="tool_templates_desc">Listes régionales prêtes à exporter (RX seul).</string>
     <string name="tool_templates_help">Crée des modèles hors ligne pour votre radio ; rien à connecter. Vérifiez la réglementation locale avant d’émettre.</string>
-    <string name="tool_sstv_title">SSTV depuis un WAV</string>
+    <string name="tool_sstv_title">SSTV depuis un audio</string>
     <string name="tool_sstv_desc">Décodez des images SSTV depuis un fichier audio.</string>
     <string name="tool_sstv_help">Choisissez un WAV enregistré et obtenez l’image. Fonctionne avec n’importe quelle radio, ou sans radio, et n’émet pas.</string>
-    <string name="tool_live_title">Morse et Robot36 en direct</string>
+    <string name="tool_live_title">Morse et SSTV en direct</string>
     <string name="tool_live_desc">Recevez avec le micro du téléphone et décodez.</string>
     <string name="tool_live_help">Approchez le haut-parleur de la radio du micro du téléphone et accordez la permission demandée. Vous pouvez aussi envoyer une image SSTV par le haut-parleur, toujours après confirmation.</string>
     <string name="tool_rotor_title">Rotor AZ/EL</string>

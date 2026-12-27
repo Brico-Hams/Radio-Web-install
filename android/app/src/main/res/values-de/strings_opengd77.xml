@@ -30,7 +30,7 @@
     <string name="gd77_reason_keps">Keps-Flash-Format nicht veröffentlicht; nutze das offizielle OpenGD77-CPS.</string>
     <string name="gd77_reason_serial">SERIAL-Familie (DM-32, UV008): Bildschirm und Uhr im Quellcode nicht verifiziert.</string>
     <string name="gd77_reason_no_screen">Modell ohne Bildschirm.</string>
-    <string name="gd77_reason_codeplug_web">In der Web-App Bricohams Radio Workspace verfügbar (lokale Datei); nicht in dieser APK.</string>
+    <string name="gd77_reason_codeplug_web">In der Web-App BricoHams Radio Workspace verfügbar (lokale Datei); nicht in dieser APK.</string>
     <string name="gd77_err_clock_range">Datum außerhalb des Bereichs.</string>
     <string name="gd77_err_unknown_info">Unbekannte OpenGD77-Kennung; es wird kein Modell angenommen.</string>
     <string name="gd77_err_not_confirmed">Das Funkgerät hat den Befehl nicht bestätigt.</string>

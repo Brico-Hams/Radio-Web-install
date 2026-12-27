@@ -296,3 +296,14 @@ test("help documentation is registered in every language", () => {
     assert.match(text, /pendiente de fuente/, file);
   }
 });
+
+test("the Android page mounts with only the scripts it loads", () => {
+  const vm = require("node:vm");
+  let boot = null;
+  const document = { readyState: "loading", addEventListener: (type, run) => { if (type === "DOMContentLoaded") boot = run; } };
+  const context = vm.createContext({ document });
+  for (const [, file] of read("antenna-android.html").matchAll(/<script src="([^"]+)"/g)) if (file.startsWith("antenna-")) vm.runInContext(read(file), context, { filename: file });
+  assert.equal(typeof boot, "function");
+  assert.equal(typeof context.AntennaMeasure?.addSample, "function");
+  assert.match(read("antenna.css"), /\.ant-page \{[^}]*grid-template-columns: minmax\(0, 1fr\)/, "wide tables scroll inside their card on a phone");
+});

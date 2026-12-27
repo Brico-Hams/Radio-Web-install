@@ -14,7 +14,6 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.ViewGroup
-import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -83,17 +82,6 @@ class DiagnosticsActivity : LocalizedActivity() {
             orientation = LinearLayout.VERTICAL
             val padding = Brand.dp(this@DiagnosticsActivity, 16)
             setPadding(padding, padding, padding, padding)
-            setOnApplyWindowInsetsListener { view, insets ->
-                if (Build.VERSION.SDK_INT >= 30) {
-                    val bars = insets.getInsets(WindowInsets.Type.systemBars())
-                    view.setPadding(bars.left + padding, bars.top + padding, bars.right + padding, bars.bottom + padding)
-                } else {
-                    @Suppress("DEPRECATION")
-                    view.setPadding(insets.systemWindowInsetLeft + padding, insets.systemWindowInsetTop + padding,
-                        insets.systemWindowInsetRight + padding, insets.systemWindowInsetBottom + padding)
-                }
-                insets
-            }
         }
         content.addView(BrandUi.sectionHeader(this, getString(R.string.diag_title), getString(R.string.screen_help_diag), large = true))
         BrandUi.firstRunTip(this, "screen_diag", getString(R.string.screen_help_diag))?.let { content.addView(it) }
@@ -127,6 +115,7 @@ class DiagnosticsActivity : LocalizedActivity() {
             stopBridge(); bridgeStatus.setText(R.string.diag_bridge_off)
         })
         setContentView(ScrollView(this).apply {
+            fitsSystemWindows = true
             addView(content, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL))
         })

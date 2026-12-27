@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- SAT CAT: not armed is a recoverable state -->
-    <string name="err_cat_not_armed">La radio n\'est pas en SAT RX avec CAT activé. 1) Sur la radio, ouvrez SAT RX Bricohams. 2) Appuyez sur la touche 8 pour activer CAT. L\'app continue d\'interroger et se règle toute seule dès que la radio est prête.</string>
+    <string name="err_cat_not_armed">La radio n\'est pas en SAT RX avec CAT activé. 1) Sur la radio, ouvrez SAT RX BricoHams. 2) Appuyez sur la touche 8 pour activer CAT. L\'app continue d\'interroger et se règle toute seule dès que la radio est prête.</string>
     <string name="cat_sat_steps_title">Activer CAT sur la radio (3 étapes)</string>
-    <string name="cat_sat_steps">1. Branchez la radio en USB OTG et appuyez sur Choisir l\'appareil.\n2. Sur la radio, ouvrez SAT RX Bricohams.\n3. Appuyez sur la touche 8 (CAT activé) et réglez depuis ici.</string>
+    <string name="cat_sat_steps">1. Branchez la radio en USB OTG et appuyez sur Choisir l\'appareil.\n2. Sur la radio, ouvrez SAT RX BricoHams.\n3. Appuyez sur la touche 8 (CAT activé) et réglez depuis ici.</string>
     <string name="cat_lease_recovered">La radio est revenue en SAT RX avec CAT : le réglage a été réappliqué.</string>
     <string name="rig_usb_reattached">USB reconnecté : réouverture de la radio.</string>
 

@@ -66,10 +66,10 @@
     <string name="tool_templates_title">Channel templates</string>
     <string name="tool_templates_desc">Regional lists ready to export (RX only).</string>
     <string name="tool_templates_help">Builds offline templates for your radio; nothing needs to be connected. Check local regulations before transmitting.</string>
-    <string name="tool_sstv_title">SSTV from WAV</string>
+    <string name="tool_sstv_title">SSTV from audio</string>
     <string name="tool_sstv_desc">Decode SSTV pictures from an audio file.</string>
     <string name="tool_sstv_help">Pick a recorded WAV and get the picture. Works with any radio, or without one, and does not transmit.</string>
-    <string name="tool_live_title">Live Morse and Robot36</string>
+    <string name="tool_live_title">Live Morse and SSTV</string>
     <string name="tool_live_desc">Receive with the phone microphone and decode.</string>
     <string name="tool_live_help">Hold the radio speaker near the phone microphone and grant the permission when asked. You can also send an SSTV picture through the speaker, always after confirming.</string>
     <string name="tool_rotor_title">AZ/EL rotor</string>

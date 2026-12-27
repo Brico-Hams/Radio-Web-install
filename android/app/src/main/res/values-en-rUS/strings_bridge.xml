@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- SAT CAT: not armed is a recoverable state -->
-    <string name="err_cat_not_armed">The radio is not in SAT RX with CAT enabled. 1) On the radio open SAT RX Bricohams. 2) Press key 8 to enable CAT. The app keeps polling and tunes by itself as soon as the radio is ready.</string>
+    <string name="err_cat_not_armed">The radio is not in SAT RX with CAT enabled. 1) On the radio open SAT RX BricoHams. 2) Press key 8 to enable CAT. The app keeps polling and tunes by itself as soon as the radio is ready.</string>
     <string name="cat_sat_steps_title">Enable CAT on the radio (3 steps)</string>
-    <string name="cat_sat_steps">1. Connect the radio over USB OTG and tap Choose device.\n2. On the radio open SAT RX Bricohams.\n3. Press key 8 (CAT enabled) and tune from here.</string>
+    <string name="cat_sat_steps">1. Connect the radio over USB OTG and tap Choose device.\n2. On the radio open SAT RX BricoHams.\n3. Press key 8 (CAT enabled) and tune from here.</string>
     <string name="cat_lease_recovered">The radio is back in SAT RX with CAT: the tuning was applied again.</string>
     <string name="rig_usb_reattached">USB reconnected: opening the radio again.</string>
 

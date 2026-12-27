@@ -15,7 +15,7 @@
     <string name="aprs_chat_connected">Verbindung offen: %1$s</string>
     <string name="aprs_chat_link_lost">Verbindung von der Gegenseite geschlossen</string>
     <string name="aprs_chat_status_section">Status je Funkgerät</string>
-    <string name="aprs_chat_radio_row">%1$s\nWeg: %2$s · Status: %3$s\nQuelle: %4$s</string>
+    <string name="aprs_chat_radio_row">%1$s\nWeg: %2$s · Status: %3$s</string>
     <string name="aprs_status_verified">am Funkgerät verifiziert</string>
     <string name="aprs_status_pending">Funkgerätetest ausstehend</string>
     <string name="aprs_status_unsupported">nicht unterstützt</string>

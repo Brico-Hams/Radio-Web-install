@@ -20,6 +20,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -39,7 +40,6 @@ class RemoteStationActivity : LocalizedActivity() {
             val pad = Brand.dp(this@RemoteStationActivity, 16)
             setPadding(pad, pad, pad, pad)
             setBackgroundColor(colors.background)
-            fitsSystemWindows = true
         }
         body.addView(Brand.heading(this, getString(R.string.remote_title)))
         connectionSetup = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -143,7 +143,8 @@ class RemoteStationActivity : LocalizedActivity() {
             }
         }
         body.addView(browser, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-        setContentView(body)
+        // fitsSystemWindows replaces the padding of its own view, so the margins of the body need a parent.
+        setContentView(FrameLayout(this).apply { fitsSystemWindows = true; setBackgroundColor(colors.background); addView(body) })
     }
 
     private fun stopSession() {

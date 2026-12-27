@@ -552,7 +552,7 @@ captura microfono desde el importador WAV ni se transmite.
 
 ## SSTV desde un archivo de audio
 
-Desde Inicio abre SSTV desde WAV y pulsa Decodificar audio SSTV. Admite
+Desde Inicio abre SSTV desde audio y pulsa Decodificar audio SSTV. Admite
 RIFF/WAVE PCM de 8, 16, 24 o 32 bits o float, mono o estereo, de 8000 a
 96000 Hz; FLAC, MP3 y otros formatos se leen con los codecs del telefono. El
 limite es de 310 s y 32 MiB. En estereo se usa el canal con mas senal.
@@ -622,7 +622,7 @@ y una frecuencia autorizada para SSTV. **Sin validacion en radio ni RF.**
 
 ## Captura de microfono Morse y SSTV
 
-Desde Inicio abre Morse y Robot36 en vivo. Selecciona el modo; en Morse el
+Desde Inicio abre Morse y SSTV en vivo. Selecciona el modo; en Morse el
 tono y la velocidad se detectan solos, o puedes fijarlos entre 300 y 1200 Hz y
 entre 5 y 45 ppm. SSTV ignora esos dos campos. El permiso `RECORD_AUDIO` solo se
 solicita al pulsar Iniciar captura de audio. **Conceder permiso no graba**:

@@ -2,7 +2,7 @@
   "use strict";
   const core = root.AntennaCore;
   const doc = root.document;
-  if (!doc || !core || !root.RadioWorkspace) return;
+  if (!doc || !core) return;
 
   const SVG_NS = "http://www.w3.org/2000/svg";
   const STORE_KEY = "bricohams.antenna.design";

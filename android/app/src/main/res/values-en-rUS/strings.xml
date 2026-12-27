@@ -30,7 +30,7 @@
     <string name="live_permission_denied">No microphone permission. You can still use the WAV importers without recording audio.</string>
     <string name="live_image_lost">The image was lost when the screen was recreated. Decode a new capture.</string>
     <string name="app_name">RadiCodex</string>
-    <string name="cat_intro">Experimental USB/CAT, Bricohams SAT RX v1 only. CAT works over USB only (no Bluetooth CAT). Not physically tested on Android.</string>
+    <string name="cat_intro">Experimental USB/CAT, BricoHams SAT RX v1 only. CAT works over USB only (no Bluetooth CAT). Not physically tested on Android.</string>
     <string name="cat_help">RadiCodex - USB OTG: CDC ACM and recognized single-port CH34x, CP210x, FTDI or Prolific adapters. On the radio: SAT RX and F+8 for CAT RX. No channels, EEPROM or calibration. The radio reverts the tune after 3 s without renewal; the app renews it every 1.2 s until STOP or until you leave the screen.</string>
     <string name="cat_sstv_record">Record SSTV (CAT keeps tuning)</string>
     <string name="cat_sstv_stop">Stop recording and decode</string>
@@ -159,7 +159,7 @@
     <string name="home_open_sstv">Open SSTV Robot36 from WAV</string>
     <string name="home_open_live">Receive Morse / Robot36 with microphone</string>
     <string name="home_open_satellites">Satellite passes and map</string>
-    <string name="home_import_json">Import Bricohams JSON backup</string>
+    <string name="home_import_json">Import BricoHams JSON backup</string>
     <string name="import_json_title">Import local backup</string>
     <string name="import_json_message">Contacts, sessions and observations are added. Nothing is deleted or overwritten: a conflicting ID cancels the whole import. Only use trusted backups.</string>
     <string name="import_json_choose">Choose JSON</string>
@@ -387,7 +387,7 @@
     <string name="err_uart_length_truncated">Truncated UART length.</string>
     <string name="err_uart_length_bounds">UART length out of bounds.</string>
     <string name="err_cat_identification_incomplete">Incomplete F4HWN identification.</string>
-    <string name="err_cat_firmware_unsupported">Incompatible firmware: %1$s. Requires BricoHams or F4HWN v6+ with the Bricohams CAT RX module.</string>
+    <string name="err_cat_firmware_unsupported">Incompatible firmware: %1$s. Requires BricoHams or F4HWN v6+ with the BricoHams CAT RX module.</string>
     <string name="err_cat_tune_cancelled">Tuning cancelled: CAT screen inactive.</string>
     <string name="err_cat_response_invalid">Invalid CAT v1 response.</string>
     <string name="err_cat_response_sequence">CAT response out of sequence.</string>
@@ -503,7 +503,7 @@
     <string name="err_ardf_session_missing">The ARDF session does not exist.</string>
     <string name="err_json_too_large">The JSON exceeds 16 MiB.</string>
     <string name="err_json_invalid">Invalid JSON: %1$s</string>
-    <string name="err_backup_format">Unsupported backup format; use JSON exported by RadiCodex (or Bricohams Android) version 1 or 2.</string>
+    <string name="err_backup_format">Unsupported backup format; use JSON exported by RadiCodex (or BricoHams Android) version 1 or 2.</string>
     <string name="err_too_many_rows">Too many records in %1$s (maximum 50000).</string>
     <string name="err_row_id">Invalid or duplicate ID in %1$s.</string>
     <string name="err_row_fields">Unexpected or missing fields in %1$s.</string>
@@ -566,7 +566,7 @@
     <string name="err_audio_out_failed">Audio output failed: %1$s.</string>
     <string name="err_ptt_end_unconfirmed">The radio does not confirm end of PTT; it will turn off when the lease expires.</string>
     <string name="error_unknown">Unknown error.</string>
-    <string name="err_cat_enable_sat_rx">Enter Bricohams SAT RX and enable CAT with key 8.</string>
+    <string name="err_cat_enable_sat_rx">Enter BricoHams SAT RX and enable CAT with key 8.</string>
     <string name="err_cat_rejected">CAT rejected: status %1$s.</string>
     <string name="err_ptt_not_armed">PTT not armed: on the radio enter SAT RX and press key 9.</string>
     <string name="err_tx_denied">The radio refuses TX (status %1$s: TX lock, band, battery or modulation). Re-arm with key 9.</string>
@@ -733,7 +733,7 @@
     <string name="cat_pass_recording">Recording the pass to private 16 kHz WAV until LOS. Doppler remains active. Leaving this screen stops recording.</string>
     <string name="cat_pass_saved">Recording saved: %1$s (%2$d min %3$02d s). Decode SSTV in Satellites, Settings.</string>
     <string name="cat_pass_over">The pass has ended; recording not started.</string>
-    <string name="satellite_title">Bricohams Satelites</string>
+    <string name="satellite_title">BricoHams Satellites</string>
     <string name="satellite_row">%1$d - %2$s</string>
     <string name="satellite_row_modes">%1$d - %2$s   [%3$s]</string>
     <string name="satellite_card_times">%1$s  AOS %2$s  LOS %3$s  Az %4$.0f° → %5$.0f°</string>
@@ -785,8 +785,8 @@
     <string name="pass_current">Now az %1$.1f°, el %2$.1f°, %3$.0f km</string>
     <string name="pass_detail">%1$s\nAOS %2$s az %3$.0f°\nMax %4$s el %5$.1f°\nLOS %6$s az %7$.0f°\nPartial start=%8$s end=%9$s\nObserver %10$.6f, %11$.6f, %12$.3f km; RX %13$d Hz\n%14$s</string>
     <string name="rotor_open">AZ/EL rotor: prepare and track this pass</string>
-    <string name="rotor_hint">The Bricohams rotor (ESP32) gets TLE, time, location and north calibration from the phone and follows the pass with its own SGP4 while CAT keeps correcting the radio Doppler.</string>
-    <string name="rotor_title">Bricohams AZ/EL rotor</string>
+    <string name="rotor_hint">The BricoHams rotor (ESP32) gets TLE, time, location and north calibration from the phone and follows the pass with its own SGP4 while CAT keeps correcting the radio Doppler.</string>
+    <string name="rotor_title">BricoHams AZ/EL rotor</string>
     <string name="antenna_title">HF/VHF antennas</string>
     <string name="antenna_measure_start">Measure SWR from radio</string>
     <string name="antenna_measure_stop">Stop measuring</string>
@@ -904,9 +904,8 @@
     <string name="err_rig_resolution">The frequency must be a multiple of %1$d Hz.</string>
     <string name="err_rig_channel">Memory channel %1$d is out of range.</string>
     <string name="err_rig_audio_length">The audio is too long (maximum %1$d seconds).</string>
-    <string name="home_open_rig_cat">CAT multi-radio (FT-817, FT-857, IC-705, FTX-1, (tr)uSDX, QMX/QMX+, TH-D75, Quansheng (F4HWN))</string>
     <string name="satellite_open_rig_cat">Open in CAT multi-radio</string>
-    <string name="rig_title">Bricohams CAT multi-radio</string>
+    <string name="rig_title">BricoHams CAT multi-radio</string>
     <string name="rig_disconnected">Not connected to a radio.</string>
     <string name="rig_intro">Control Yaesu FT-817/818, FT-857/897, Icom IC-705, Yaesu FTX-1, (tr)uSDX, QRP Labs QMX/QDX and Kenwood TH-D75 radios over USB: frequency, mode, memories, satellite tracking and SSTV.</string>
     <string name="rig_section_radio">Radio</string>

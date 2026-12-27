@@ -86,7 +86,7 @@ class OpenGd77Activity : LocalizedActivity() {
         content.addView(screen)
         capabilities = Brand.text(this, 14f)
         content.addView(Brand.card(this).apply { addView(capabilities) })
-        setContentView(ScrollView(this).apply { setBackgroundColor(colors.background); addView(content) })
+        setContentView(ScrollView(this).apply { fitsSystemWindows = true; setBackgroundColor(colors.background); addView(content) })
     }
 
     override fun onStart() {

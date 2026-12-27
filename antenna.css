@@ -1,4 +1,5 @@
-.ant-page { max-width: 1100px; margin: 0 auto; padding: 1rem; display: grid; gap: 1rem; }
+.ant-page { max-width: 1100px; margin: 0 auto; padding: 1rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+@media (max-width: 760px) { .ant-page { padding: 0; } }
 .ant-head h1 { margin: 0 0 .25rem; }
 .ant-lead, .ant-hint { color: var(--text-muted); margin: .25rem 0; }
 .ant-warning { border-left: 4px solid var(--brand-orange); background: var(--surface); padding: .6rem .8rem; margin: .5rem 0 0; }

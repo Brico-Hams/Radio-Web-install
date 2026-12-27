@@ -15,7 +15,7 @@
     <string name="aprs_chat_connected">Link open: %1$s</string>
     <string name="aprs_chat_link_lost">Link closed by the other end</string>
     <string name="aprs_chat_status_section">Status per radio</string>
-    <string name="aprs_chat_radio_row">%1$s\nPath: %2$s · Status: %3$s\nSource: %4$s</string>
+    <string name="aprs_chat_radio_row">%1$s\nPath: %2$s · Status: %3$s</string>
     <string name="aprs_status_verified">verified on radio</string>
     <string name="aprs_status_pending">pending radio test</string>
     <string name="aprs_status_unsupported">not supported</string>

@@ -13,7 +13,7 @@ enum class CatTransport(val label: Int) {
 
 /** Home-screen tools; each one opens one existing activity. */
 enum class Tool(val label: Int, val activity: Class<out Activity>) {
-    RIG_CAT(R.string.home_open_rig_cat, RigActivity::class.java),
+    RIG_CAT(R.string.tool_rig_cat_title, RigActivity::class.java),
     UVK5_CAT(R.string.home_open_cat, CatActivity::class.java),
     RT950(R.string.home_open_rt950, Rt950Activity::class.java),
     RTS10(R.string.home_open_rts10, RtS10Activity::class.java),
