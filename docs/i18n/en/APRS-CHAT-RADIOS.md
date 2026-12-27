@@ -77,3 +77,14 @@ Done according to the manufacturer's official manual ([radtel-950PRO_2.pdf](http
 | PF2 (Beacon TX) with channel A on 144.800 MHz | **Does not transmit** (no red LED); the SDR (V3, 144.800 MHz, packet) receives nothing |
 
 **Conclusion:** the radio transmits on channel A, but does not emit APRS, not even its own beacon. It is a fault of this unit or its firmware (unidentified version), not of RadiCodex. In RadiCodex, TX to the RT-950 stays disabled by default, with the KISS link receive-only. To try again, the firmware must be identified and Radtel consulted, or a firmware that documents APRS TX must be tried, such as erkanz's patch for v0.29.
+
+## On-air test RT-950 Pro ↔ DM-32UV (2026-12-27)
+
+RT-950 Pro with Ferrite v0.9.16 (EA5KAO-7) and DM-32UV with the BricoHams firmware (EA5KGV-15), both on 144.800 MHz, with the RT-950 APRS mode set to “On” and its beacon off.
+
+| Direction | Result |
+|---|---|
+| RT-950 → DM-32UV | Received and acknowledged, no retries |
+| DM-32UV → RT-950 | Received and acknowledged on the first try |
+
+**Conclusion:** this unit's APRS transmitter works with Ferrite; the November failure was not in the hardware. The messages were sent over the cable from a PC, not from the Android app. In “Pager” mode the radio stores the message and does not transmit it.
