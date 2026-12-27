@@ -74,6 +74,52 @@ class LiveAudioTest {
             assertTrue(source.closed)
         } finally { worker.shutdownNow() }
     }
+    /** Plays what the test queues and then waits like a quiet room. */
+    private class Room : Source() {
+        val queue = java.util.concurrent.LinkedBlockingQueue<ShortArray>()
+        private var block = ShortArray(0)
+        private var at = 0
+        override fun read(buffer: ShortArray, count: Int): Int {
+            while (at == block.size) { if (stopped) return -3; block = queue.poll(20, TimeUnit.MILLISECONDS) ?: continue; at = 0 }
+            val size = minOf(count, block.size - at)
+            block.copyInto(buffer, 0, at, at + size)
+            at += size
+            return size
+        }
+    }
+    @Test fun continuousReceptionHandsOverEveryPictureAndKeepsListening() {
+        val room = Room()
+        val capture = LiveAudio(LiveAudio.SSTV_SECONDS) { room }
+        val heard = java.util.concurrent.atomic.AtomicInteger()
+        capture.monitor = { _, count -> heard.addAndGet(count) }
+        val worker = Executors.newSingleThreadExecutor()
+        try {
+            val recorded = worker.submit { try { capture.record() } catch (_: IllegalArgumentException) { } }
+            var sent = 0
+            fun hear(audio: ShortArray) {
+                room.queue.add(audio); sent += audio.size
+                val limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(30)
+                while (heard.get() < sent) { check(System.nanoTime() < limit); Thread.sleep(5) }
+            }
+            val pixels = IntArray(320 * 240) { 0xff808080.toInt() }
+            val picture = Sstv.encode(pixels, 48000, SstvModes.ROBOT36)
+            val over = ArrayList<SstvImage>()
+            // The first one is heard from its 80th line on, without header, and the next begins as soon as it ends.
+            hear(picture.copyOfRange(48000 * 13, picture.size))
+            assertEquals(SstvModes.ROBOT36, capture.picture(null, over::add)?.mode)
+            assertTrue(over.isEmpty())
+            hear(picture)
+            hear(picture + ShortArray(48000 * 3))
+            repeat(4) { capture.picture(null, over::add) }
+            assertEquals(3, over.size)
+            assertTrue(over[0].decodedRows in 140..180)
+            assertTrue(over.drop(1).all { it.complete })
+            assertFalse(room.stopped)
+            capture.stop()
+            recorded.get(10, TimeUnit.SECONDS)
+            assertTrue(room.closed)
+        } finally { capture.cancel(); worker.shutdownNow() }
+    }
     @Test fun deviceErrorsAndStartFailureAreExplicitAndAlwaysClose() {
         for (result in listOf(0, -1, -3, -6)) {
             val source = object : Source() {

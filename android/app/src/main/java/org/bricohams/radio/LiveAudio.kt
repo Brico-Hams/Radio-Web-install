@@ -81,7 +81,7 @@ internal class LiveAudio(
     companion object {
         const val SAMPLE_RATE = 48000
         const val MAX_SECONDS = 60
-        const val SSTV_SECONDS = 200
+        const val SSTV_SECONDS = Sstv.MAX_SECONDS
         /** How long a screen may wait for an SSTV picture; the buffer only ever holds [SSTV_SECONDS]. */
         const val SSTV_WAIT_SECONDS = 1800
     }
@@ -94,6 +94,11 @@ internal class LiveAudio(
     @Volatile private var pcm: ShortArray? = null
     private var used = false
     private val buffered = Any()
+    private var dropped = 0L
+    private var unfinished: SstvImage? = null
+    private var unfinishedStart = 0.0
+    /** Hears every block on the capture thread, for level meters. */
+    @Volatile var monitor: ((ShortArray, Int) -> Unit)? = null
     private val ended = java.util.concurrent.CountDownLatch(1)
 
     /** Copy of what has been captured so far (for live progress); null before enough audio exists. */
@@ -108,19 +113,35 @@ internal class LiveAudio(
         val gone = count.coerceIn(0, captured)
         samples.copyInto(samples, 0, gone, captured)
         captured -= gone
+        dropped += gone
     }
     /**
      * SSTV picture received so far, or null while none has been recognised. Ends the capture once the last line has been heard
      * and forgets the audio before the picture, so a long wait never fills the buffer. Slow: never call it from the main thread.
+     * With [finished] the capture goes on instead, and every picture is handed over once it is over.
      */
-    fun picture(): SstvImage? {
+    fun picture(forced: SstvMode? = null, finished: ((SstvImage) -> Unit)? = null): SstvImage? {
         val heard = snapshot() ?: return null
-        val image = try { Sstv.decode(heard) } catch (_: IllegalArgumentException) {
+        val image = try { Sstv.decode(heard, forced) } catch (_: IllegalArgumentException) {
+            unfinished?.let { finished?.invoke(it) }
+            unfinished = null
             // Nothing yet: keep enough to recognise a picture that is just starting.
             dropOldest(heard.samples.size - 20 * SAMPLE_RATE)
             return null
         }
-        if (heard.samples.size > (image.startSeconds + image.mode.imageSeconds + 1) * SAMPLE_RATE) stop()
+        val over = heard.samples.size > (image.startSeconds + image.mode.imageSeconds + 1) * SAMPLE_RATE
+        // Once the capture has ended, record() returns this same audio to its caller, which decodes it.
+        if (finished != null) {
+            if (ended.count == 0L) return image
+            val start = dropped.toDouble() / SAMPLE_RATE + image.startSeconds
+            // shortcut: a picture cut short by the next one lacks its last 4 s, the time between two calls.
+            unfinished?.let { if (start > unfinishedStart + 5) finished(it) }
+            unfinished = if (over) null else image
+            unfinishedStart = start
+            if (over) finished(image)
+        }
+        if (over && finished == null) stop()
+        else if (over) dropOldest(((image.startSeconds + image.mode.imageSeconds) * SAMPLE_RATE).toInt())
         else dropOldest(((image.startSeconds - 3) * SAMPLE_RATE).toInt())
         return image
     }
@@ -172,6 +193,7 @@ internal class LiveAudio(
                     buffer.copyInto(samples, captured, 0, count)
                     captured += count
                 }
+                monitor?.invoke(buffer, count)
             }
         } finally {
             ended.countDown()

@@ -44,6 +44,8 @@ data class SstvMode(
     val syncStartMs: Double = segments.take(syncIndex).sumOf { it.ms }
     /** Time from the first data after the VIS to the end of line 0's sync when the sync is not first (Scottie), else 0. */
     val firstLeadMs: Double = if (syncIndex > 0) syncStartMs + syncMs else 0.0
+    /** Extra sync pulse sent once before line 0, for a mode whose lines do not begin with theirs (Scottie), else 0. */
+    val startSyncMs: Double = if (syncIndex > 0) syncMs else 0.0
     val scans: List<SstvScan> = run {
         val syncEnd = syncStartMs + syncMs
         var cursor = 0.0
@@ -90,11 +92,20 @@ object SstvModes {
     val MARTIN_M2 = martin("Martin M2", 40, 73.216)
     val SCOTTIE_S1 = scottie("Scottie S1", 60, 138.24)
     val SCOTTIE_S2 = scottie("Scottie S2", 56, 88.064)
+    val SCOTTIE_DX = scottie("Scottie DX", 76, 345.6)
+    /** Red, green and blue one after the other, with no separators. */
+    val WRAASE_SC2_180 = SstvMode("Wraase SC2-180", 55, 320, 256, SstvLayout.RGB,
+        listOf(tone(SYNC, 5.5225), tone(PORCH, 0.5), scan(0, 235.0, 320), scan(1, 235.0, 320), scan(2, 235.0, 320)), 0)
+    val PD50 = pd("PD50", 93, 320, 256, 91.52)
     val PD90 = pd("PD90", 99, 320, 256, 170.24)
     val PD120 = pd("PD120", 95, 640, 496, 121.6)
+    val PD160 = pd("PD160", 98, 512, 400, 195.584)
     val PD180 = pd("PD180", 96, 640, 496, 183.04)
+    val PD240 = pd("PD240", 97, 640, 496, 244.48)
+    val PD290 = pd("PD290", 94, 800, 616, 228.8)
 
-    val ALL: List<SstvMode> = listOf(ROBOT36, ROBOT72, MARTIN_M1, MARTIN_M2, SCOTTIE_S1, SCOTTIE_S2, PD90, PD120, PD180)
+    val ALL: List<SstvMode> = listOf(ROBOT36, ROBOT72, MARTIN_M1, MARTIN_M2, SCOTTIE_S1, SCOTTIE_S2, SCOTTIE_DX,
+        WRAASE_SC2_180, PD50, PD90, PD120, PD160, PD180, PD240, PD290)
 
     fun byVis(code: Int): SstvMode? = ALL.firstOrNull { it.vis == code }
 }

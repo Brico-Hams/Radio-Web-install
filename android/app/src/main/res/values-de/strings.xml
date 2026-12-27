@@ -13,7 +13,7 @@
     <string name="language_system">Systemsprache</string>
     <string name="language_save_error">Die Sprache konnte nicht gespeichert werden. Bitte erneut versuchen.</string>
     <string name="live_intro">RadiCodex - Audioempfang</string>
-    <string name="live_limits">Mikrofon im Vordergrund, PCM mono 48 kHz. Audio wird weder gespeichert noch übertragen. Morse: bis 60 s; der Text erscheint beim Zuhören und wird beim Stoppen korrigiert. SSTV (Robot36/72, Martin, Scottie, PD): wartet bis zu 30 Minuten, zeigt das Bild während des Empfangs und endet von selbst; bei spätem Start wird das Bild ab dem Hörbeginn gerettet. Der Bildschirm bleibt während der Aufnahme an. Kein PTT und kein TX.</string>
+    <string name="live_limits">Empfang mit dem Mikrofon im Vordergrund, PCM mono 48 kHz; der empfangene Ton wird weder gespeichert noch übertragen. Morse: bis 60 s; der Text erscheint beim Zuhören und wird beim Stoppen korrigiert. SSTV (Robot36/72, Martin, Scottie, Wraase, PD): wartet bis zu 30 Minuten, zeigt das Bild während des Empfangs und endet von selbst oder macht auf Wunsch mit dem nächsten weiter; bei spätem Start wird das Bild ab dem Hörbeginn gerettet. Der Bildschirm bleibt während der Aufnahme an. Der Empfang löst nie die PTT aus; weiter unten lässt sich ein Bild über den Lautsprecher senden, bei verbundener Ferrite auch mit deren PTT, immer erst nach Bestätigung.</string>
     <string name="live_tone">Morse-Ton (300 bis 1200 Hz; leer = automatisch)</string>
     <string name="live_speed">Morse-Geschwindigkeit (5 bis 45 WpM; leer = automatisch)</string>
     <string name="live_start">Audioaufnahme starten</string>
@@ -36,7 +36,7 @@
     <string name="cat_sstv_stop">Aufnahme stoppen und dekodieren</string>
     <string name="cat_sstv_sending">SSTV wird über CAT-PTT gesendet...</string>
     <string name="cat_sstv_recording">SSTV wird aufgenommen (max. %1$d s). Doppler oder CAT-Abstimmung bleiben aktiv. Am Bildende auf Stopp tippen.</string>
-    <string name="cat_sstv_help">SSTV (Robot36/72, Martin M2, Scottie S2, PD90 für TX; alle Modi für RX). RX: Doppler starten oder abstimmen, Lautsprecher des Funkgeräts mit dem Handymikrofon verbinden und aufnehmen. TX: Audiokabel vom Handy zum Mikrofoneingang des Funkgeräts; am Funkgerät die CAT-PTT mit Taste 9 in SAT RX scharf schalten. Sendet auf der TX-Frequenz des VFO, beachtet TX-Sperre und Bänder, bricht nach 120 s ab, und jede Taste am Funkgerät bricht ab. Rufzeichen erforderlich: es wird ins Bild gedruckt. Erfordert eine Lizenz und eine für SSTV zugelassene Frequenz.</string>
+    <string name="cat_sstv_help">SSTV (Robot36/72, Martin M2, Scottie S2, PD50/90 für TX; alle Modi für RX). RX: Doppler starten oder abstimmen, Lautsprecher des Funkgeräts mit dem Handymikrofon verbinden und aufnehmen. TX: Audiokabel vom Handy zum Mikrofoneingang des Funkgeräts; am Funkgerät die CAT-PTT mit Taste 9 in SAT RX scharf schalten. Sendet auf der TX-Frequenz des VFO, beachtet TX-Sperre und Bänder, bricht nach 120 s ab, und jede Taste am Funkgerät bricht ab. Rufzeichen erforderlich: es wird ins Bild gedruckt. Erfordert eine Lizenz und eine für SSTV zugelassene Frequenz.</string>
     <string name="cat_frequency_label">RX-Frequenz MHz (bis zu 5 Dezimalstellen)</string>
     <string name="cat_invalid_frequency">MHz in 10-Hz-Schritten eingeben, VHF 136-174 oder UHF 400-470.</string>
     <string name="cat_no_devices">Kein erkanntes Einzelport-USB-Gerät. OTG, Kabel und Firmware prüfen. Es wird kein beliebiges Gerät ersatzweise verwendet.</string>
@@ -60,11 +60,11 @@
     <string name="err_uplink_band">Uplink außerhalb des erlaubten TX-Bands (136-174 oder 400-470 MHz, 10-Hz-Schritte). Kein Senden.</string>
     <string name="err_cat_uplink_unsupported">Diese Firmware unterstützt CAT RX v2 (Uplink) nicht.</string>
     <string name="err_cat_uplink_band">Uplink außerhalb des Funkgerätebereichs (136-174 oder 400-470 MHz); das Gerät wendet zusätzlich seine TX-Sperren an.</string>
-    <string name="sstv_intro">RadiCodex - SSTV aus WAV (Robot36/72, Martin M1/M2, Scottie S1/S2, PD90/120/180).</string>
-    <string name="sstv_limits">Nur WAV PCM mono 16 Bit, 8000-48000 Hz, bis 200 s und 24 MiB. Erfordert einen vollständigen VIS-Header mit Parität eines unterstützten Modus; toleriert +-100 Hz Tonversatz, Taktdrift und verpasste Syncs (verlorene Zeilen werden schwarz oder geschätzt dargestellt). Bei Teilempfang werden die dekodierten Zeilen geliefert. Nutzt weder Mikrofon, USB-Audio noch PTT. Diesen Bildschirm geöffnet lassen und das PNG vor dem Verlassen oder Drehen exportieren.</string>
-    <string name="sstv_open">SSTV-WAV dekodieren</string>
+    <string name="sstv_intro">RadiCodex - SSTV aus WAV (Robot36/72, Martin M1/M2, Scottie S1/S2/DX, Wraase SC2-180, PD50/90/120/160/180/240/290).</string>
+    <string name="sstv_limits">WAV (PCM 8 bis 32 Bit oder Float, mono oder stereo, 8000-96000 Hz), FLAC, MP3 und andere Formate, die Android liest; bis 310 s und 32 MiB. Bei Stereo wird der Kanal mit dem stärkeren Signal verwendet. Findet das erste Bild am VIS-Header oder, wenn er fehlt oder beschädigt ist, an den Zeilensyncs; der Modus lässt sich auch fest einstellen. Toleriert +-100 Hz Tonversatz, Taktdrift und verpasste Syncs (verlorene Zeilen werden schwarz oder geschätzt dargestellt). Bei Teilempfang werden die dekodierten Zeilen geliefert. Nutzt weder Mikrofon, USB-Audio noch PTT. Diesen Bildschirm während des Dekodierens geöffnet lassen.</string>
+    <string name="sstv_open">SSTV-Audio dekodieren (WAV, FLAC, MP3)</string>
     <string name="sstv_export">PNG-Bild speichern</string>
-    <string name="sstv_image_description">Dekodiertes SSTV-Robot36-Bild; auf mögliche Bildfehler prüfen.</string>
+    <string name="sstv_image_description">Dekodiertes SSTV-Bild; auf mögliche Bildfehler prüfen.</string>
     <string name="sstv_cancelled">SSTV-Vorgang abgebrochen.</string>
     <string name="sstv_working">SSTV wird verarbeitet. Es wird nichts gesendet und das Funkgerät nicht verändert.</string>
     <string name="sstv_complete">Bild vollständig, Datenbeginn bei %1$.3f s. %2$s</string>
@@ -435,18 +435,18 @@
     <string name="err_gps_invalid">Ungültige GPS-Position.</string>
     <string name="err_adif_export_ascii">ADIF nur ASCII: JSON exportieren, um Notizen mit Akzenten oder Nicht-ASCII-Zeichen zu erhalten.</string>
     <string name="err_morse_input">Punkte und Striche eingeben; Leerzeichen trennen Buchstaben, / trennt Wörter.</string>
-    <string name="err_wav_size">WAV zu kurz oder größer als 8 MiB.</string>
+    <string name="err_wav_size">WAV zu kurz oder größer als %1$d MiB.</string>
     <string name="err_wav_container">Ungültiger RIFF/WAVE-Container.</string>
     <string name="err_wav_header_truncated">WAV-Kopf abgeschnitten.</string>
     <string name="err_wav_chunk_truncated">WAV-Block abgeschnitten.</string>
     <string name="err_wav_format_duplicate">WAV-Format doppelt oder unvollständig.</string>
-    <string name="err_wav_pcm16_only">Nur lineares 16-Bit-PCM-WAV in Mono; kein MP3, Float oder Stereo.</string>
+    <string name="err_wav_pcm16_only">Nur WAV mit PCM 8, 16, 24 oder 32 Bit oder Float, mono oder stereo.</string>
     <string name="err_wav_rate">Ungültige WAV-Abtastrate.</string>
     <string name="err_wav_data_duplicate">PCM-Daten doppelt oder falsch ausgerichtet.</string>
     <string name="err_wav_padding">WAV-Padding fehlt.</string>
     <string name="err_wav_no_fmt">WAV-fmt-Block fehlt.</string>
     <string name="err_wav_no_data">WAV-data-Block fehlt.</string>
-    <string name="err_wav_duration">Eine Aufnahme von 0,1 bis 60 Sekunden verwenden.</string>
+    <string name="err_wav_duration">Eine Aufnahme von 0,1 bis %1$d Sekunden verwenden.</string>
     <string name="err_audio_bounds">Audio außerhalb der Grenzen.</string>
     <string name="err_morse_tone_speed">Ton 300-1200 Hz; Geschwindigkeit 5-45 WpM.</string>
     <string name="err_dcs_unsupported">DCS-Code %1$s wird von F4HWN nicht unterstützt.</string>

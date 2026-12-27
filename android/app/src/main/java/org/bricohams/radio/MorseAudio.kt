@@ -21,14 +21,39 @@ object MorseAudio {
     private const val LETTER_COST = 1.0
     private const val WORD_COST = 3f
     private const val CHANGE_COST = 15f
+    /** Little-endian sample of [bytes] bytes at [at] as 16 bits; wider integers lose only their low bits. */
+    internal fun pcm16(view: ByteBuffer, at: Int, bytes: Int, float: Boolean): Short = when {
+        float -> ((if (bytes == 8) view.getDouble(at) else view.getFloat(at).toDouble()) * 32767).toInt().coerceIn(-32768, 32767).toShort()
+        bytes == 1 -> (((view.get(at).toInt() and 255) - 128) shl 8).toShort()
+        else -> view.getShort(at + bytes - 2)
+    }
+    /** The interleaved channel with most signal: recorders often leave the other one silent or with noise only. */
+    internal fun strongest(parts: List<ShortArray>, channels: Int): ShortArray {
+        if (channels == 1 && parts.size == 1) return parts[0]
+        val sum = LongArray(channels)
+        val squares = DoubleArray(channels)
+        var index = 0
+        for (part in parts) for (sample in part) { val c = index++ % channels; sum[c] += sample.toLong(); squares[c] += sample.toDouble() * sample }
+        val out = ShortArray(index / channels)
+        // Without the mean, a channel that only carries a DC offset is not taken for the strongest.
+        val best = (0 until channels).maxByOrNull { squares[it] - sum[it].toDouble() * sum[it] / maxOf(out.size, 1) } ?: 0
+        index = 0
+        for (part in parts) for (sample in part) { if (index % channels == best && index / channels < out.size) out[index / channels] = sample; index++ }
+        return out
+    }
+    /** RIFF/WAVE with integer PCM of 8 to 32 bits or float samples, mono or stereo. */
     fun readWav(bytes: ByteArray, maxSeconds: Int = 60, maxBytes: Int = MAX_WAV_BYTES): PcmAudio {
-        requireUi(bytes.size in 44..maxBytes) { UiText(R.string.err_wav_size) }
+        requireUi(bytes.size in 44..maxBytes) { UiText(R.string.err_wav_size, maxBytes / (1024 * 1024)) }
         val view = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
         fun tag(offset: Int) = String(bytes, offset, 4, Charsets.US_ASCII)
         fun u32(offset: Int) = view.getInt(offset).toLong() and 0xffffffffL
         requireUi(tag(0) == "RIFF" && tag(8) == "WAVE" && u32(4) + 8 == bytes.size.toLong()) { UiText(R.string.err_wav_container) }
         var sampleRate: Int? = null
-        var data: ShortArray? = null
+        var channels = 0
+        var width = 0
+        var float = false
+        var data: Int? = null
+        var dataBytes = 0
         var offset = 12
         while (offset < bytes.size) {
             requireUi(offset + 8 <= bytes.size) { UiText(R.string.err_wav_header_truncated) }
@@ -38,17 +63,24 @@ object MorseAudio {
             when (tag(offset)) {
                 "fmt " -> {
                     requireUi(sampleRate == null && length >= 16) { UiText(R.string.err_wav_format_duplicate) }
-                    requireUi(view.getShort(start).toInt() == 1 && view.getShort(start + 2).toInt() == 1 &&
-                        view.getShort(start + 14).toInt() == 16 && view.getShort(start + 12).toInt() == 2) {
+                    var format = view.getShort(start).toInt() and 0xffff
+                    // WAVE_FORMAT_EXTENSIBLE carries the real format at the start of its GUID.
+                    if (format == 0xfffe && length >= 40) format = view.getShort(start + 24).toInt() and 0xffff
+                    val bits = view.getShort(start + 14).toInt()
+                    channels = view.getShort(start + 2).toInt()
+                    width = bits / 8
+                    float = format == 3
+                    requireUi(channels in 1..2 && view.getShort(start + 12).toInt() == channels * width &&
+                        (format == 1 && bits in listOf(8, 16, 24, 32) || float && bits in listOf(32, 64))) {
                         UiText(R.string.err_wav_pcm16_only)
                     }
                     val rate = view.getInt(start + 4)
-                    requireUi(rate in 8000..48000 && view.getInt(start + 8) == rate * 2) { UiText(R.string.err_wav_rate) }
+                    requireUi(rate in 8000..96000 && view.getInt(start + 8) == rate * channels * width) { UiText(R.string.err_wav_rate) }
                     sampleRate = rate
                 }
                 "data" -> {
-                    requireUi(data == null && length % 2 == 0L) { UiText(R.string.err_wav_data_duplicate) }
-                    data = ShortArray(length.toInt() / 2) { view.getShort(start + it * 2) }
+                    requireUi(data == null) { UiText(R.string.err_wav_data_duplicate) }
+                    data = start; dataBytes = length.toInt()
                 }
             }
             val next = start.toLong() + length + length % 2
@@ -56,14 +88,16 @@ object MorseAudio {
             offset = next.toInt()
         }
         val rate = requireNotNullUi(sampleRate) { UiText(R.string.err_wav_no_fmt) }
-        val samples = requireNotNullUi(data) { UiText(R.string.err_wav_no_data) }
-        requireUi(samples.size in rate / 10..rate * maxSeconds) { UiText(R.string.err_wav_duration) }
-        return PcmAudio(rate, samples)
+        val first = requireNotNullUi(data) { UiText(R.string.err_wav_no_data) }
+        requireUi(dataBytes % (channels * width) == 0) { UiText(R.string.err_wav_data_duplicate) }
+        requireUi(dataBytes / (channels * width) in rate / 10..rate * maxSeconds) { UiText(R.string.err_wav_duration, maxSeconds) }
+        val samples = ShortArray(dataBytes / width) { pcm16(view, first + it * width, width, float) }
+        return PcmAudio(rate, strongest(listOf(samples), channels))
     }
 
     /** Null tone or speed means automatic; a given tone is searched within 100 Hz and a given speed within 25 %. */
     fun decode(audio: PcmAudio, toneHz: Int? = null, wordsPerMinute: Int? = null): MorseAudioResult {
-        requireUi(audio.sampleRate in 8000..48000 && audio.samples.size in audio.sampleRate / 10..audio.sampleRate * 60) {
+        requireUi(audio.sampleRate in 8000..96000 && audio.samples.size in audio.sampleRate / 10..audio.sampleRate * 60) {
             UiText(R.string.err_audio_bounds)
         }
         requireUi((toneHz ?: 700) in 300..1200 && (wordsPerMinute ?: 15) in 5..45) { UiText(R.string.err_morse_tone_speed) }

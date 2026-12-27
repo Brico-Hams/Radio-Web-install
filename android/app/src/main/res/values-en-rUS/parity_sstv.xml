@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="parity_gallery_auto">Save finished pictures to the gallery automatically (%1$s)</string>
+    <string name="parity_gallery_saved">Picture saved to the gallery: %1$s</string>
+    <string name="parity_gallery_failed">Could not save to the gallery: %1$s</string>
+    <string name="parity_gallery_old">saving to the gallery and sharing need Android 10 or later; save the picture as PNG instead</string>
+    <string name="parity_share">Share picture</string>
+    <string name="parity_received">Received picture %1$d; tap to view it</string>
+    <string name="parity_continuous">SSTV: keep receiving one picture after another until I press stop</string>
+    <string name="parity_received_end">Reception stopped. Pictures received: %1$d.</string>
+    <string name="parity_mode_label">SSTV mode to receive</string>
+    <string name="parity_mode_auto">Automatic</string>
+    <string name="parity_audio_unsupported">the phone cannot read this audio; use WAV, FLAC, MP3 or another format that Android plays</string>
+    <string name="parity_level">%1$s · peak %2$d dBFS</string>
+    <string name="parity_level_none">no capture</string>
+    <string name="parity_level_low">level low</string>
+    <string name="parity_level_good">level good</string>
+    <string name="parity_level_clip">clipping, lower the volume</string>
+    <string name="parity_scope">Level and spectrum of the received audio: %1$s</string>
+    <string name="parity_choose">Choose picture to send</string>
+    <string name="parity_rotate">Rotate the picture to send by 90°</string>
+    <string name="parity_text">Optional text on the picture (the callsign is always printed)</string>
+    <string name="parity_outgoing">Picture to be sent, with the callsign printed on it</string>
+    <string name="parity_photo_ready">Picture ready: rotate it if needed and send it, or save the signal as WAV. Nothing is transmitted yet.</string>
+    <string name="parity_photo_lost">The chosen picture was lost when the screen was recreated; choose it again.</string>
+    <string name="parity_save_wav">Save the signal as WAV</string>
+    <string name="parity_wav_saved">Signal saved as a 16 kHz mono WAV. Nothing was transmitted.</string>
+</resources>

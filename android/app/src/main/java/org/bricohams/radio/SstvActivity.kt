@@ -3,13 +3,17 @@ package org.bricohams.radio
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowInsets
+import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Spinner
 import android.widget.TextView
 import java.io.IOException
 import java.util.concurrent.Executors
@@ -20,7 +24,13 @@ class SstvActivity : LocalizedActivity() {
     private lateinit var image: ImageView
     private lateinit var open: Button
     private lateinit var export: Button
+    private lateinit var share: Button
+    private lateinit var lock: Spinner
+    private lateinit var autosave: CheckBox
+    private lateinit var galleryStatus: TextView
     private var bitmap: Bitmap? = null
+    /** Where [bitmap] is in the gallery, once it is there. */
+    private var saved: Uri? = null
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val layout = LinearLayout(this).apply {
@@ -41,6 +51,14 @@ class SstvActivity : LocalizedActivity() {
         status = TextView(this).apply { setText(R.string.sstv_intro); textSize = 17f }
         layout.addView(status)
         layout.addView(TextView(this).apply { setText(R.string.sstv_limits) })
+        layout.addView(TextView(this).apply { setText(R.string.parity_mode_label) })
+        lock = Spinner(this).apply {
+            contentDescription = getString(R.string.parity_mode_label)
+            adapter = ArrayAdapter(this@SstvActivity, android.R.layout.simple_spinner_dropdown_item,
+                listOf(getString(R.string.parity_mode_auto)) + SstvModes.ALL.map { it.name })
+        }
+        layout.addView(lock)
+        autosave = SstvGallery.autosaveBox(this).also(layout::addView)
         open = Button(this).apply {
             setText(R.string.sstv_open)
             setOnClickListener {
@@ -60,6 +78,12 @@ class SstvActivity : LocalizedActivity() {
             }
         }
         layout.addView(export)
+        share = Button(this).apply {
+            setText(R.string.parity_share); isEnabled = false
+            setOnClickListener { sharePicture() }
+        }
+        layout.addView(share)
+        galleryStatus = TextView(this).also(layout::addView)
         image = ImageView(this).apply {
             adjustViewBounds = true
             contentDescription = getString(R.string.sstv_image_description)
@@ -77,9 +101,11 @@ class SstvActivity : LocalizedActivity() {
             return
         }
         val snapshot = bitmap
-        open.isEnabled = false; export.isEnabled = false
+        val forced = SstvModes.ALL.getOrNull(lock.selectedItemPosition - 1)
+        val wanted = autosave.isChecked && SstvGallery.available
+        controls(false)
         if (requestCode == 50) {
-            bitmap = null
+            bitmap = null; saved = null; galleryStatus.text = ""
             image.setImageDrawable(null)
         }
         status.setText(R.string.sstv_working)
@@ -87,7 +113,7 @@ class SstvActivity : LocalizedActivity() {
             try {
                 if (requestCode == 50) {
                     val bytes = contentResolver.readDocument(uri, Sstv.MAX_WAV_BYTES)
-                    val result = Sstv.decode(MorseAudio.readWav(bytes, Sstv.MAX_SECONDS, Sstv.MAX_WAV_BYTES)) { mode, rows, total ->
+                    val result = Sstv.decode(SstvAudioFile.read(bytes), forced) { mode, rows, total ->
                         runOnUiThread {
                             if (!isDestroyed) status.text = getString(R.string.sstv_progress, mode.name, rows, total)
                         }
@@ -99,8 +125,9 @@ class SstvActivity : LocalizedActivity() {
                             val warning = result.warning.resolve(this@SstvActivity)
                             status.text = if (result.complete) getString(R.string.sstv_complete, result.startSeconds, warning)
                             else getString(R.string.sstv_partial, result.decodedRows, result.height, result.startSeconds, warning)
-                        } else decoded.recycle()
+                        }
                     }
+                    if (wanted) store(decoded, false)
                 } else {
                     requireNotNull(snapshot) { getString(R.string.sstv_image_lost) }
                     val stream = contentResolver.openOutputStream(uri, "wt") ?: throw IOException(getString(R.string.provider_no_stream))
@@ -119,9 +146,35 @@ class SstvActivity : LocalizedActivity() {
                 runOnUiThread { if (!isDestroyed) status.text = getString(R.string.sstv_error, getString(R.string.err_image_memory)) }
             } finally {
                 runOnUiThread {
-                    if (!isDestroyed) { open.isEnabled = true; export.isEnabled = bitmap != null }
+                    if (!isDestroyed) controls(true)
                 }
             }
+        }
+    }
+    private fun controls(ready: Boolean) {
+        open.isEnabled = ready; export.isEnabled = ready && bitmap != null; share.isEnabled = export.isEnabled
+    }
+    private fun sharePicture() {
+        val picture = bitmap ?: return
+        saved?.let { startActivity(SstvGallery.shareIntent(it)); return }
+        controls(false)
+        worker.execute { store(picture, true); runOnUiThread { if (!isDestroyed) controls(true) } }
+    }
+    /** Runs on the worker; a failure only concerns the gallery, the picture stays on the screen. */
+    private fun store(picture: Bitmap, send: Boolean) {
+        var uri: Uri? = null
+        val note = try {
+            uri = SstvGallery.save(contentResolver, picture)
+            getString(R.string.parity_gallery_saved, SstvGallery.FOLDER)
+        } catch (error: IOException) { getString(R.string.parity_gallery_failed, errorText(error))
+        } catch (error: SecurityException) { getString(R.string.parity_gallery_failed, errorText(error))
+        } catch (error: IllegalArgumentException) { getString(R.string.parity_gallery_failed, errorText(error))
+        } catch (error: IllegalStateException) { getString(R.string.parity_gallery_failed, errorText(error)) }
+        val stored = uri
+        runOnUiThread {
+            if (isDestroyed) return@runOnUiThread
+            galleryStatus.text = note
+            if (stored != null && bitmap === picture) { saved = stored; if (send) startActivity(SstvGallery.shareIntent(stored)) }
         }
     }
     private fun report(error: Exception) {

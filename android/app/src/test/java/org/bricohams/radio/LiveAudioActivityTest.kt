@@ -220,6 +220,76 @@ class LiveAudioActivityTest {
             } finally { controller.pause().stop().destroy() }
         }
     }
+    @Test @Config(sdk = [34], qualifiers = "es")
+    fun continuousReceptionStoresEachPictureUntilStopIsPressed() {
+        val controller = Robolectric.buildActivity(LiveAudioActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            shadowOf(activity).grantPermissions(Manifest.permission.RECORD_AUDIO)
+            val signal = Sstv.encode(IntArray(320 * 240) { -1 }, 48000, SstvModes.ROBOT36)
+            val drained = CountDownLatch(1)
+            val source = heardSoFar(signal + signal + ShortArray(48000 * 3), drained)
+            ReflectionHelpers.setField(activity, "captureFactory", { LiveAudio(LiveAudio.SSTV_SECONDS) { source } })
+            activity.findViewById<Spinner>(R.id.live_mode).setSelection(1)
+            views(activity.window.decorView).filterIsInstance<android.widget.CheckBox>()
+                .single { it.text == activity.getString(R.string.parity_continuous) }.isChecked = true
+            button(activity, R.string.live_start).performClick()
+            assertTrue(drained.await(10, TimeUnit.SECONDS))
+            repeat(3) { tick(activity, 4) }
+            // Long waits do not end it either.
+            shadowOf(Looper.getMainLooper()).idleFor(LiveAudio.SSTV_WAIT_SECONDS + 60L, TimeUnit.SECONDS)
+            assertFalse(source.closed)
+            assertEquals(2, shadowOf(activity.contentResolver).insertStatements.size)
+            assertEquals(2, ReflectionHelpers.getField<ViewGroup>(activity, "received").childCount)
+            button(activity, R.string.live_stop).performClick()
+            await(activity)
+            assertTrue(source.closed)
+            assertTrue(text(activity, "Imágenes recibidas: 2"))
+            assertTrue(button(activity, R.string.live_start).isEnabled)
+        } finally { controller.pause().stop().destroy() }
+    }
+    @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun aChosenPhotoIsPreparedTurnedAndSavedAsSignalWithoutEverPlaying() {
+        ProfileStore.save(org.robolectric.RuntimeEnvironment.getApplication(), StationProfile(ProfileRadio.UVK5, "EA1ABC", null))
+        val controller = Robolectric.buildActivity(LiveAudioActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            var opened = 0
+            activity.sinkFactory = { opened++; throw IllegalStateException("no output in this test") }
+            fun outcome(code: Int, uri: Uri) {
+                ReflectionHelpers.callInstanceMethod<Unit>(activity, "onActivityResult",
+                    from(Int::class.javaPrimitiveType, code), from(Int::class.javaPrimitiveType, Activity.RESULT_OK),
+                    from(Intent::class.java, Intent().setData(uri)))
+                repeat(3) { await(activity) }
+            }
+            for (label in listOf(R.string.live_send, R.string.parity_rotate, R.string.parity_save_wav)) assertFalse(button(activity, label).isEnabled)
+            val photo = Bitmap.createBitmap(320, 240, Bitmap.Config.ARGB_8888)
+            photo.eraseColor(android.graphics.Color.RED)
+            for (x in 0 until 160) for (y in 0 until 240) photo.setPixel(x, y, android.graphics.Color.BLUE)
+            val png = ByteArrayOutputStream().also { photo.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+            val input = Uri.parse("content://test/photo.png")
+            shadowOf(activity.contentResolver).registerInputStream(input, png.inputStream())
+            outcome(62, input)
+            fun shown() = (ReflectionHelpers.getField<android.widget.ImageView>(activity, "outgoing").drawable as android.graphics.drawable.BitmapDrawable).bitmap
+            assertEquals(android.graphics.Color.BLUE, shown().getPixel(20, 100))
+            button(activity, R.string.parity_rotate).performClick()
+            repeat(2) { await(activity) }
+            assertEquals(android.graphics.Color.BLUE, shown().getPixel(160, 40))
+            assertEquals(android.graphics.Color.RED, shown().getPixel(160, 180))
+            val output = Uri.parse("content://test/signal.wav")
+            val bytes = ByteArrayOutputStream()
+            shadowOf(activity.contentResolver).registerOutputStream(output, bytes)
+            outcome(63, output)
+            assertTrue(text(activity, "No se ha transmitido nada"))
+            val image = Sstv.decode(MorseAudio.readWav(bytes.toByteArray(), Sstv.MAX_SECONDS, Sstv.MAX_WAV_BYTES))
+            assertEquals(SstvModes.ROBOT36, image.mode)
+            assertTrue(image.complete)
+            button(activity, R.string.live_send).performClick()
+            repeat(2) { await(activity) }
+            assertNotNull(org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog())
+            assertEquals(0, opened)
+        } finally { controller.pause().stop().destroy() }
+    }
     @Test fun waitingForAPictureNeverFillsTheBuffer() {
         val controller = Robolectric.buildActivity(LiveAudioActivity::class.java).setup()
         try {

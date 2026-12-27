@@ -62,7 +62,7 @@ internal class PassRecorder(
 object PassAudio {
     private const val WINDOW = 60
     private const val STEP = 23
-    private const val LONG_WINDOW = 260
+    private const val LONG_WINDOW = 350
     private const val LONG_STEP = 60
     fun header(samples: Int): ByteArray = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
         put("RIFF".toByteArray(Charsets.US_ASCII)); putInt(36 + samples * 2); put("WAVEfmt ".toByteArray(Charsets.US_ASCII))
@@ -85,7 +85,7 @@ object PassAudio {
         if (starts.last() != tail) starts.add(tail)
         return starts
     }
-    /** Window starts for the long (PD90/PD120/PD180, up to 190 s) images: 260 s windows every 60 s. */
+    /** Window starts for the long (up to 290 s) images: 350 s windows every 60 s. */
     fun longWindows(samples: Int, rate: Int = PassRecorder.RATE): List<Int> {
         if (samples <= WINDOW * rate + 10 * rate) return emptyList()
         val tail = maxOf(samples - LONG_WINDOW * rate, 0)

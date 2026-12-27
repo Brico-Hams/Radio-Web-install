@@ -335,7 +335,7 @@ Opening a pass (or tapping the next-pass countdown card) shows "Live tracking": 
 **Decode a WAV**
 
 1. Press "Open SSTV Robot36 from WAV" ("SSTV from audio") and "Decode SSTV WAV".
-2. Choose a mono 16-bit PCM WAV, 8000-48000 Hz, up to 200 s and 24 MiB (modes Robot36/72, Martin M1/M2, Scottie S1/S2, PD90/120/180).
+2. Choose a mono 16-bit PCM WAV, 8000-48000 Hz, up to 310 s and 32 MiB (modes Robot36/72, Martin M1/M2, Scottie S1/S2/DX, Wraase SC2-180, PD50/90/120/160/180/240/290).
 3. Press "Save PNG image" before leaving or rotating the screen: the image only lives in memory.
 
 **Receive with the microphone:** use tutorial 9 with SSTV, or on the CAT RX screen "Record SSTV (CAT keeps tuning)" and "Stop recording and decode".
@@ -345,7 +345,7 @@ Opening a pass (or tapping the next-pass countdown card) shows "Live tracking": 
 1. You need a license, a frequency authorized for SSTV and an audio cable from the phone to the radio microphone input.
 2. On the radio, in SAT RX, arm PTT with key 9 (`CAT TX ARMED`).
 3. On the CAT screen type "Callsign (required)": it is printed on the image.
-4. Choose the mode in "SSTV mode (only those that fit the 110 s transmission limit)" (TX: Robot36/72, Martin M2, Scottie S2, PD90).
+4. Choose the mode in "SSTV mode (only those that fit the 110 s transmission limit)" (TX: Robot36/72, Martin M2, Scottie S2, PD50/90).
 5. Press "Send SSTV via CAT PTT" and confirm "Transmit" in the "Transmit SSTV" dialog.
 6. To stop, "Cancel / Stop TX (releases PTT)" or any key on the radio.
 

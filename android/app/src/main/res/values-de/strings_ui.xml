@@ -67,11 +67,11 @@
     <string name="tool_templates_desc">Regionale Listen zum Exportieren (nur RX).</string>
     <string name="tool_templates_help">Erstellt Offline-Vorlagen für Ihr Funkgerät; nichts muss verbunden sein. Vor dem Senden die örtlichen Vorschriften prüfen.</string>
     <string name="tool_sstv_title">SSTV aus WAV</string>
-    <string name="tool_sstv_desc">Robot36-Bilder aus einer WAV-Datei dekodieren.</string>
+    <string name="tool_sstv_desc">SSTV-Bilder aus einer Audiodatei dekodieren.</string>
     <string name="tool_sstv_help">Wählen Sie eine aufgenommene WAV-Datei und erhalten Sie das Bild. Funktioniert mit jedem oder ohne Funkgerät und sendet nicht.</string>
     <string name="tool_live_title">Morse und Robot36 live</string>
     <string name="tool_live_desc">Mit dem Telefonmikrofon empfangen und dekodieren.</string>
-    <string name="tool_live_help">Halten Sie den Lautsprecher des Funkgeräts nahe ans Mikrofon des Telefons und erteilen Sie die Berechtigung. Nur Empfang.</string>
+    <string name="tool_live_help">Halten Sie den Lautsprecher des Funkgeräts nahe ans Mikrofon des Telefons und erteilen Sie die Berechtigung. Sie können auch ein SSTV-Bild über den Lautsprecher senden, immer erst nach Bestätigung.</string>
     <string name="tool_rotor_title">AZ/EL-Rotor</string>
     <string name="tool_rotor_desc">Antenne mit dem BricoHams-Rotor ausrichten.</string>
     <string name="tool_rotor_help">Verbindet per Bluetooth mit dem BricoHams-Rotor. Stellen Sie sicher, dass der Bereich frei ist, bevor die Antenne sich bewegt.</string>
