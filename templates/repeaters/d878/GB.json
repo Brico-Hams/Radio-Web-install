@@ -127,8 +127,8 @@
     },
     {
       "name": "MB7UVX",
-      "rx": "144.80000",
-      "tx": "144.80000",
+      "rx": "439.91250",
+      "tx": "439.91250",
       "mode": "FM",
       "colorCode": 0,
       "timeslot": 1,
@@ -14601,6 +14601,21 @@
       "notes": "RX only; nominal TX and published tone are reference information, not enabled. Verify local activity, restrictions and licence."
     },
     {
+      "name": "MB7ITU",
+      "rx": "145.22500",
+      "tx": "144.62500",
+      "mode": "FM",
+      "colorCode": 0,
+      "timeslot": 1,
+      "talkgroup": 0,
+      "bandwidth": "pending",
+      "broadcastOnly": false,
+      "rxOnly": true,
+      "source": "https://hearham.com/repeaters/27627",
+      "zone": "Oxfordshire",
+      "notes": "RX only; nominal TX and published tone are reference information, not enabled. Verify local activity, restrictions and licence."
+    },
+    {
       "name": "MB7IWO",
       "rx": "145.28750",
       "tx": "145.28750",
@@ -17597,21 +17612,6 @@
       "broadcastOnly": false,
       "rxOnly": true,
       "source": "https://hearham.com/repeaters/15762",
-      "zone": "Surrey",
-      "notes": "RX only; nominal TX and published tone are reference information, not enabled. Verify local activity, restrictions and licence."
-    },
-    {
-      "name": "MB7IEG",
-      "rx": "430.01250",
-      "tx": "430.01250",
-      "mode": "FM",
-      "colorCode": 0,
-      "timeslot": 1,
-      "talkgroup": 0,
-      "bandwidth": "pending",
-      "broadcastOnly": false,
-      "rxOnly": true,
-      "source": "https://hearham.com/repeaters/1224",
       "zone": "Surrey",
       "notes": "RX only; nominal TX and published tone are reference information, not enabled. Verify local activity, restrictions and licence."
     },
