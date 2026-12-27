@@ -1056,14 +1056,13 @@
     <string name="rig_invalid_step">Le pas Doppler doit être compris entre 1 et 5000 Hz.</string>
     <string name="rig_sat_range">%1$s ne peut pas s\’accorder sur %2$s MHz (plage %3$s à %4$s MHz).</string>
     <string name="rig_pass_over">Le passage est déjà terminé.</string>
-    <string name="rig_tracking_ctcss_note">Réglez sur la radio la tonalité CTCSS montante si le satellite en exige une (p. ex. SO-50 : 67,0 Hz).</string>
     <string name="rig_tracking_start">Démarrage du suivi…</string>
     <string name="rig_tracking_rx">RX %1$s MHz  Az %2$.0f°  El %3$.0f°</string>
     <string name="rig_tracking_rx_tx">RX %1$s MHz  TX %2$s MHz  Az %3$.0f°  El %4$.0f°</string>
     <string name="rig_tracking_sent">Envoyé : %1$s</string>
     <string name="rig_tracking_stopped">Suivi arrêté.</string>
     <string name="rig_tracking_failed">Suivi arrêté à cause d\’une erreur : %1$s</string>
-    <string name="rig_tracking_stop_failed">Le mode split n\’a pas pu être désactivé : %1$s</string>
+    <string name="rig_tracking_stop_failed">Impossible de remettre la radio dans son état initial (split, mode ou tonalité) : %1$s</string>
     <string name="rig_section_sstv">SSTV</string>
     <string name="rig_sstv_help">Les radios avec interface audio USB, ou l’audio du téléphone, alimentent l’entrée micro ou DATA. Un (tr)uSDX à 115200 bps (firmware 2.00t ou plus récent) envoie et reçoit l’audio par son propre câble USB ; à 38400 bps la liaison est trop lente et l’audio du téléphone est utilisé. Identifie-toi toujours avec ton indicatif.</string>
     <string name="rig_send_image">Envoyer une image</string>

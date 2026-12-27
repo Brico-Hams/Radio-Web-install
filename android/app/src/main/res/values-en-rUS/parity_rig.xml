@@ -9,4 +9,15 @@
     <string name="rig_mem_occupied">Channel %1$d is in use: nothing is written until you confirm.</string>
     <string name="rig_mem_mode_keep">Unchanged (as in the radio)</string>
     <string name="rig_mem_name_max">Name (max. %1$d characters)</string>
+    <string name="rig_uplink_tone_hint">Uplink CTCSS tone (Hz, empty = leave it)</string>
+    <string name="rig_uplink_tone_invalid">The uplink tone is not a standard CTCSS tone (for example, 67.0).</string>
+    <string name="rig_uplink_tone_arm">If the satellite is off, first arm it with a short transmission using the %1$s Hz tone.</string>
+    <string name="rig_tone_value">tone %1$s Hz</string>
+    <string name="rig_tracking_setup_note">At the start the transponder’s RX and TX mode and the uplink tone are set on the radio, and at the end they are restored if they could be read. Whatever the radio does not accept over CAT is listed so you can set it by hand.</string>
+    <string name="rig_tracking_by_hand">Set by hand on the radio: %1$s</string>
+    <string name="rig_tracking_end_wait">The radio is transmitting: tracking will close when you stop transmitting.</string>
+    <string name="rig_tracking_end_tx">The radio was still transmitting: check split, mode and tone.</string>
+    <string name="rig_passband_label">Move inside the passband (downlink kHz; the uplink is computed)</string>
+    <string name="rig_passband_step">%1$+.1f kHz</string>
+    <string name="rig_passband_top">(passband up to %1$s MHz)</string>
 </resources>

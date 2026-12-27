@@ -9,4 +9,15 @@
     <string name="rig_mem_occupied">Kanal %1$d ist belegt: Ohne deine Bestätigung wird nichts geschrieben.</string>
     <string name="rig_mem_mode_keep">Unverändert (wie im Funkgerät)</string>
     <string name="rig_mem_name_max">Name (max. %1$d Zeichen)</string>
+    <string name="rig_uplink_tone_hint">Uplink-CTCSS-Ton (Hz, leer = nicht ändern)</string>
+    <string name="rig_uplink_tone_invalid">Der Uplink-Ton ist kein CTCSS-Standardton (zum Beispiel 67.0).</string>
+    <string name="rig_uplink_tone_arm">Ist der Satellit aus, zuerst mit einer kurzen Aussendung und dem Ton %1$s Hz einschalten.</string>
+    <string name="rig_tone_value">Ton %1$s Hz</string>
+    <string name="rig_tracking_setup_note">Beim Start werden RX- und TX-Betriebsart des Transponders und der Uplink-Ton gesetzt und am Ende wiederhergestellt, sofern sie lesbar waren. Was das Funkgerät per CAT nicht annimmt, wird zum Einstellen von Hand angezeigt.</string>
+    <string name="rig_tracking_by_hand">Von Hand am Funkgerät einstellen: %1$s</string>
+    <string name="rig_tracking_end_wait">Das Funkgerät sendet: Die Verfolgung endet, sobald du nicht mehr sendest.</string>
+    <string name="rig_tracking_end_tx">Das Funkgerät hat weiter gesendet: Split, Betriebsart und Ton prüfen.</string>
+    <string name="rig_passband_label">Im Durchlassbereich bewegen (Downlink-kHz; der Uplink wird berechnet)</string>
+    <string name="rig_passband_step">%1$+.1f kHz</string>
+    <string name="rig_passband_top">(Durchlassbereich bis %1$s MHz)</string>
 </resources>

@@ -129,6 +129,23 @@ class YaesuFiveByteRig(private val transport: RadioBytes, override val model: Ri
         }
     }
     override fun setMode(mode: RigMode) = send(YaesuFiveByte.modeCommand(mode))
+    override fun swapMode(vfo: Vfo, mode: RigMode, undo: (() -> Unit) -> Unit) {
+        val command = YaesuFiveByte.modeCommand(mode)
+        // The radio's own narrow setting reads as FM_N and still is FM.
+        fun matches(read: RigMode?) = read == mode || (mode == RigMode.FM && read == RigMode.FM_N)
+        onVfo(vfo) {
+            val before = read().second
+            if (matches(before)) return@onVfo
+            if (before != null && YaesuFiveByte.modeCode(before) != null) undo {
+                onVfo(vfo) {
+                    send(YaesuFiveByte.modeCommand(before))
+                    checkUi(read().second == before) { UiText(R.string.err_rig_unconfirmed) }
+                }
+            }
+            send(command)
+            checkUi(matches(read().second)) { UiText(R.string.err_rig_unconfirmed) }
+        }
+    }
     override fun ptt(on: Boolean) = send(YaesuFiveByte.ptt(on))
     override fun setSplit(on: Boolean) = send(YaesuFiveByte.split(on))
     override fun memories(channels: IntRange, keepGoing: () -> Boolean): List<RigMemory> = unsupported("memories")
@@ -243,6 +260,18 @@ object IcomCiv {
     fun readVfoMode(vfo: Vfo) = body(0x26, vfo.ordinal)
     fun setVfoMode(vfo: Vfo, mode: RigMode): ByteArray =
         body(0x26, vfo.ordinal, requireNotNullUi(modeCode(mode)) { UiText(R.string.err_rig_mode, mode.name) })
+    // rigplane rigs/ic705.toml swap_ab = [0xB0] (CI-V 07 B0, exchange VFO A and VFO B)
+    fun exchangeVfos() = body(0x07, 0xB0)
+    // CI-V Reference Guide p.4 "16 5D" tone squelch selector: 00 OFF, 01 TONE, 02 TSQL ... (rigplane rigs/ic705.toml get_tone_squelch_type)
+    fun readToneType() = body(0x16, 0x5D)
+    fun setToneType(type: Int) = body(0x16, 0x5D, type)
+    // CI-V Reference Guide p.21 "1B 00 Repeater tone frequency": 00 + four BCD digits in 0.1 Hz (rigplane rigs/ic705.toml get_tone_freq)
+    fun readTone() = body(0x1B, 0x00)
+    fun setTone(tenths: Int): ByteArray {
+        requireUi(tenths in QuanshengChannels.CTCSS) { UiText(R.string.err_rig_value, tenths) }
+        fun pair(value: Int) = ((value / 10) shl 4) or (value % 10)
+        return body(0x1B, 0x00, 0x00, pair(tenths / 100), pair(tenths % 100))
+    }
     // CI-V Reference Guide p.4 level data "0000 ~ 0255": four digits in two BCD bytes, hundreds first
     fun encodeLevel(level: Int): ByteArray {
         requireUi(level in 0..255) { UiText(R.string.err_rig_value, level) }
@@ -415,6 +444,44 @@ class IcomCivRig(
         command(IcomCiv.setVfoMode(vfo, mode))
         checkUi(vfoMode(vfo) == mode) { UiText(R.string.err_rig_unconfirmed) }
     }
+    /** Sends a value in the same form as its read reply and checks that it is read back. */
+    private fun put(value: ByteArray) {
+        command(value)
+        checkUi(query(value.copyOf(2), value.size).contentEquals(value)) { UiText(R.string.err_rig_unconfirmed) }
+    }
+    override fun swapMode(vfo: Vfo, mode: RigMode, undo: (() -> Unit) -> Unit) {
+        val read = IcomCiv.readVfoMode(vfo)
+        // 26 <vfo> <mode> <data> <filter>: written back whole, so the data mode and the filter return too.
+        val before = exchange(read) { it.size == 5 && it[0] == read[0] && it[1] == read[1] }
+        if (IcomCiv.mode(before[2].toInt() and 255) == mode && before[3].toInt() == 0) return
+        undo {
+            command(before)
+            checkUi(exchange(read) { it.size == 5 && it[1] == read[1] }.contentEquals(before)) { UiText(R.string.err_rig_unconfirmed) }
+        }
+        setVfoMode(vfo, mode)
+    }
+    /** The tone commands act on the selected VFO, so the VFOs are exchanged around [block] and always exchanged back. */
+    private fun <T> onSelected(vfo: Vfo, block: () -> T): T {
+        if (vfo == Vfo.A) return block()
+        command(IcomCiv.exchangeVfos())
+        try {
+            return block()
+        } finally {
+            // Never reported as a mere rejection: with the VFOs exchanged the session cannot go on.
+            try { command(IcomCiv.exchangeVfos()) } catch (error: LocalizedIOException) { throw LocalizedIOException(UiText(R.string.err_rig_timeout), error) }
+        }
+    }
+    override fun swapTone(vfo: Vfo, tenths: Int, undo: (() -> Unit) -> Unit) {
+        val tone = IcomCiv.setTone(tenths)
+        onSelected(vfo) {
+            val toneBefore = query(IcomCiv.readTone(), 5)
+            val typeBefore = query(IcomCiv.readToneType(), 3)
+            if (toneBefore.contentEquals(tone) && typeBefore.contentEquals(IcomCiv.setToneType(1))) return@onSelected
+            undo { onSelected(vfo) { put(toneBefore); put(typeBefore) } }
+            put(tone)
+            put(IcomCiv.setToneType(1))
+        }
+    }
     override fun memories(channels: IntRange, keepGoing: () -> Boolean): List<RigMemory> {
         requireUi(channels.first >= 0 && channels.last <= 99) { UiText(R.string.err_rig_channel, channels.last) }
         val list = ArrayList<RigMemory>()
@@ -490,9 +557,22 @@ object YaesuFtx1 {
         "MD0" + requireNotNullUi(modeCode(mode)) { UiText(R.string.err_rig_mode, mode.name) } + ";"
     // FTX-1 CAT Operation Reference Manual 2508-C, p.18 "MD MODE"
     fun readMode(): String = "MD0;"
-    fun parseMode(reply: String): RigMode? {
-        if (!Regex("MD0.;").matches(reply)) invalidReply()
+    fun parseMode(reply: String, side: Int = 0): RigMode? {
+        if (!Regex("MD$side.;").matches(reply)) invalidReply()
         return mode(reply[3])
+    }
+    // FTX-1 CAT Operation Reference Manual 2508-C "MD MODE": P1 0 MAIN, 1 SUB
+    fun readMode(side: Int): String = "MD" + sideDigit(side) + ";"
+    fun setMode(side: Int, mode: RigMode): String = "MD" + sideDigit(side) + setMode(mode).drop(3)
+    // FTX-1 CAT Operation Reference Manual 2508-C "CT SQL TYPE": P1 side; P2 0 OFF, 1 TONE (ENC), 2 TSQL, 3 DCS, 4 PR FREQ, 5 REV TONE; read CT P1;
+    fun readToneType(side: Int): String = "CT" + sideDigit(side) + ";"
+    fun setToneEncoder(side: Int): String = "CT" + sideDigit(side) + "1;"
+    // FTX-1 CAT Operation Reference Manual 2508-C "CN CTCSS/DCS NUMBER": CN P1 0 ppp; ppp 000-049 indexes the 50 standard tones; read CN P1 0;
+    fun readTone(side: Int): String = "CN" + sideDigit(side) + "0;"
+    fun setTone(side: Int, tenths: Int): String {
+        val index = QuanshengChannels.CTCSS.indexOf(tenths)
+        requireUi(index >= 0) { UiText(R.string.err_rig_value, tenths) }
+        return String.format(Locale.ROOT, "CN%c0%03d;", sideDigit(side), index)
     }
     // FTX-1 CAT Operation Reference Manual 2508-C, p.25 "TX TX SET"
     fun ptt(on: Boolean): String = if (on) "TX1;" else "TX0;"
@@ -889,6 +969,24 @@ class Ftx1Rig(transport: RadioBytes) : Rig {
     private fun confirm(set: String, read: String, accepted: (String) -> Boolean) = link.transaction {
         link.send(set)
         checkUi(accepted(link.request(read, read.dropLast(1)))) { UiText(R.string.err_rig_unconfirmed) }
+    }
+    /** Sends [set] unless [read] already answers it; the previous answer, which has the form of a set command, is the undo. */
+    private fun swap(set: String, read: String, valid: Regex, undo: (() -> Unit) -> Unit) {
+        val before = query(read)
+        if (!valid.matches(before)) invalidReply()
+        if (before == set) return
+        undo { confirm(before, read) { it == before } }
+        confirm(set, read) { it == set }
+    }
+    override fun swapMode(vfo: Vfo, mode: RigMode, undo: (() -> Unit) -> Unit) {
+        val side = vfo.ordinal
+        if (YaesuFtx1.parseMode(query(YaesuFtx1.readMode(side)), side) == mode) return
+        swap(YaesuFtx1.setMode(side, mode), YaesuFtx1.readMode(side), Regex("MD$side[0-9A-Z];"), undo)
+    }
+    override fun swapTone(vfo: Vfo, tenths: Int, undo: (() -> Unit) -> Unit) {
+        val side = vfo.ordinal
+        swap(YaesuFtx1.setTone(side, tenths), YaesuFtx1.readTone(side), Regex("CN${side}0[0-9]{3};"), undo)
+        swap(YaesuFtx1.setToneEncoder(side), YaesuFtx1.readToneType(side), Regex("CT$side[0-9];"), undo)
     }
     override fun setMode(mode: RigMode) = confirm(YaesuFtx1.setMode(mode), YaesuFtx1.readMode()) { it == YaesuFtx1.setMode(mode) }
     // TX answer 2 = RADIO TX ON, CAT TX OFF (p.25): still transmitting, so only an exact TX0 counts as released.
@@ -1403,6 +1501,22 @@ class Th75Rig(transport: RadioBytes) : Rig {
         link.transaction {
             link.send(modeCommand(band, code))
             checkUi(readBandMode(band) == mode) { UiText(R.string.err_rig_unconfirmed) }
+        }
+    }
+    override fun swapMode(vfo: Vfo, mode: RigMode, undo: (() -> Unit) -> Unit) {
+        val band = band(vfo)
+        link.transaction {
+            val before = bandFields(link.request(modeQuery(band), "MD"), band)[1]
+            if (before != MODES[mode]?.toLong()) {
+                if (vfo == Vfo.A && mode !in BAND_A_MODES) unsupported("mode " + mode.name + " on VFO A")
+                undo {
+                    link.transaction {
+                        link.send(modeCommand(band, before.toInt()))
+                        link.confirm(before) { bandFields(link.request(modeQuery(band), "MD"), band)[1] }
+                    }
+                }
+                setMode(vfo, mode)
+            }
         }
     }
     // TX / RX act on the active band.

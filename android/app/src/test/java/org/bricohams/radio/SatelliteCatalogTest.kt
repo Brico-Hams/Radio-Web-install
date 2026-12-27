@@ -148,7 +148,7 @@ class SatelliteCatalogTest {
     @Test fun storeRoundTripsAndOnlyAcceptsHttps() {
         val store = SatelliteStore(folder.newFolder("sat"))
         assertTrue(store.catalog().isEmpty() && store.transmitters().isEmpty())
-        val list = listOf(Transmitter(25544, "Voice", 145800000, "FM"))
+        val list = listOf(Transmitter(25544, "Voice", 145800000, "FM"), Transmitter(25544, "Linear", 435610000, "USB", 145995000, true, 435670000))
         store.saveCatalog(listOf(fixture), list)
         assertEquals(listOf(fixture), store.catalog())
         assertEquals(list, store.transmitters())

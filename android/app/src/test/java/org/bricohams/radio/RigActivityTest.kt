@@ -102,6 +102,58 @@ class RigActivityTest {
     private fun button(root: View, activity: RigActivity, label: Int) =
         views(root).filterIsInstance<Button>().single { it.text == activity.getString(label) }
 
+    @Test fun linearTransponderStartsAtTheCentreAndMovesWithTheButtons() {
+        val now = System.currentTimeMillis()
+        val point = SatelliteLook(now, 180.0, 30.0, 1000.0)
+        val plan = SatellitePlan(SatellitesTest.tle, SatellitesTest.observer, 435_610_000,
+            SatellitePass(point.copy(time = now - 60_000), point, point.copy(time = now + 600_000), false, false))
+        val transmitters = """[{"downlinkHz":435610000,"downlinkHighHz":435670000,"uplinkHz":145995000,"mode":"USB","description":"L","invert":true},
+            {"downlinkHz":437800000,"uplinkHz":145990000,"mode":"FM","description":"FM","invert":false}]"""
+        val controller = Robolectric.buildActivity(RigActivity::class.java, Intent(RuntimeEnvironment.getApplication(), RigActivity::class.java)
+            .putExtra(RigActivity.EXTRA_PLAN, SatellitePlanJson.encode(plan)).putExtra(RigActivity.EXTRA_TRANSMITTERS, transmitters)).setup()
+        try {
+            val activity = controller.get()
+            fun value(name: String) = ReflectionHelpers.getField<android.widget.EditText>(activity, name).text.toString()
+            assertEquals("435.640000" to "145.965000", value("downEdit") to value("upEdit"))
+            val tracker = RigTracker(PttRecordingRig(RigModel.IC705), 435_640_000, 145_965_000, { 0.0 }, { point }, 100)
+            ReflectionHelpers.setField(activity, "tracker", tracker)
+            ReflectionHelpers.setField(activity, "session", Any())
+            views(activity.window.decorView).filterIsInstance<Button>()
+                .single { it.text == activity.getString(R.string.rig_passband_step, 1.0) }.performClick()
+            waitForWorker(activity)
+            assertEquals("435.641000" to "145.964000", value("downEdit") to value("upEdit"))
+            val step = tracker.step()
+            assertEquals(435_641_000L to 145_964_000L, step.downlinkHz to step.uplinkHz)
+            ReflectionHelpers.setField(activity, "session", null)
+            views(activity.window.decorView).filterIsInstance<android.widget.RadioButton>().last().isChecked = true
+            assertEquals("67.0", value("toneEdit"))
+        } finally { controller.pause().stop().destroy() }
+    }
+
+    @Test fun aSessionThatEndsWhileTransmittingIsClosedAfterwards() {
+        val splits = ArrayList<Boolean>()
+        val rig = object : Rig by PttRecordingRig(RigModel.IC705) {
+            override val supportsSplit = true
+            override fun setSplit(on: Boolean) { splits.add(on) }
+        }
+        connected(rig) { activity ->
+            var ptt = false
+            val tracker = RigTracker(rig, 145_800_000, 435_200_000, { 0.0 }, { SatelliteLook(it, 0.0, 30.0, 1000.0) }, 100, pttOn = { ptt })
+            tracker.start()
+            ptt = true
+            ReflectionHelpers.setField(activity, "tracker", tracker)
+            ReflectionHelpers.setField(activity, "session", Any())
+            ReflectionHelpers.callInstanceMethod<Any>(activity, "stopTracking")
+            waitForWorker(activity)
+            assertEquals(listOf(true), splits)
+            assertNotNull(ReflectionHelpers.getField<Any>(activity, "session"))
+            ptt = false
+            val until = System.nanoTime() + 10_000_000_000L
+            while (ReflectionHelpers.getField<Any?>(activity, "session") != null && System.nanoTime() < until) Thread.sleep(20)
+            assertEquals(listOf(true, false), splits)
+        }
+    }
+
     @Test fun everyTrackingSessionEnablesSplit() {
         val splits = ArrayList<Boolean>()
         val rig = object : Rig by PttRecordingRig(RigModel.IC705) {

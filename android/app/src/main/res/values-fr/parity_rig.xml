@@ -9,4 +9,15 @@
     <string name="rig_mem_occupied">Le canal %1$d est occupé : rien n’est écrit sans votre confirmation.</string>
     <string name="rig_mem_mode_keep">Inchangé (celui de la radio)</string>
     <string name="rig_mem_name_max">Nom (max. %1$d caractères)</string>
+    <string name="rig_uplink_tone_hint">Tonalité CTCSS montante (Hz, vide = ne pas changer)</string>
+    <string name="rig_uplink_tone_invalid">La tonalité montante n’est pas une tonalité CTCSS standard (par exemple 67.0).</string>
+    <string name="rig_uplink_tone_arm">Si le satellite est éteint, activez-le d’abord par une brève émission avec la tonalité de %1$s Hz.</string>
+    <string name="rig_tone_value">tonalité %1$s Hz</string>
+    <string name="rig_tracking_setup_note">Au démarrage, les modes RX et TX du transpondeur et la tonalité montante sont réglés sur la radio, puis rétablis à la fin s’ils ont pu être lus. Ce que la radio n’accepte pas par CAT est indiqué pour un réglage manuel.</string>
+    <string name="rig_tracking_by_hand">À régler à la main sur la radio : %1$s</string>
+    <string name="rig_tracking_end_wait">La radio émet : le suivi se fermera à la fin de l’émission.</string>
+    <string name="rig_tracking_end_tx">La radio émettait toujours : vérifiez le split, le mode et la tonalité.</string>
+    <string name="rig_passband_label">Se déplacer dans la bande passante (kHz en descente ; la montée est calculée)</string>
+    <string name="rig_passband_step">%1$+.1f kHz</string>
+    <string name="rig_passband_top">(bande passante jusqu’à %1$s MHz)</string>
 </resources>

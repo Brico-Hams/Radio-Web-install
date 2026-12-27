@@ -1056,14 +1056,13 @@
     <string name="rig_invalid_step">The Doppler step must be between 1 and 5000 Hz.</string>
     <string name="rig_sat_range">%1$s cannot tune %2$s MHz (range %3$s to %4$s MHz).</string>
     <string name="rig_pass_over">The pass is already over.</string>
-    <string name="rig_tracking_ctcss_note">Set the uplink CTCSS tone on the radio if the satellite needs one (e.g. SO-50: 67.0 Hz).</string>
     <string name="rig_tracking_start">Starting tracking…</string>
     <string name="rig_tracking_rx">RX %1$s MHz  Az %2$.0f°  El %3$.0f°</string>
     <string name="rig_tracking_rx_tx">RX %1$s MHz  TX %2$s MHz  Az %3$.0f°  El %4$.0f°</string>
     <string name="rig_tracking_sent">Sent: %1$s</string>
     <string name="rig_tracking_stopped">Tracking stopped.</string>
     <string name="rig_tracking_failed">Tracking stopped because of an error: %1$s</string>
-    <string name="rig_tracking_stop_failed">Split mode could not be turned off: %1$s</string>
+    <string name="rig_tracking_stop_failed">Could not put the radio back as it was (split, mode or tone): %1$s</string>
     <string name="rig_section_sstv">SSTV</string>
     <string name="rig_sstv_help">Radios with a USB audio interface, or the phone\'s audio, feed the microphone or DATA input. A (tr)uSDX at 115200 bps (firmware 2.00t or later) sends and receives audio over its own USB cable; at 38400 bps the link is too slow and the phone\'s audio is used. Always identify with your callsign.</string>
     <string name="rig_send_image">Send image</string>
