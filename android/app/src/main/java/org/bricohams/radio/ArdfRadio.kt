@@ -40,12 +40,13 @@ class ArdfRadio(private val activity: Activity, private val say: (String) -> Uni
 
     /**
      * The radio last connected in the CAT screen when it has a readable S-meter and its device is there; otherwise an FTX-1 found by its
-     * USB ids, the only rig that can be told apart that way.
+     * USB ids, the only rig that can be told apart that way. An FTX-1 on the cable also goes before a remembered Bluetooth radio, which
+     * may not be there.
      */
     fun levels(onLevel: (RigModel, Int) -> Unit, onEnd: () -> Unit) {
         val preferences = activity.getSharedPreferences(RigActivity.PREFERENCES, Context.MODE_PRIVATE)
         val choice = RigChoice.load(preferences).takeIf { preferences.contains("model") && it.model.hasSMeter }
-        if (choice?.wireless == true && choice.bluetooth != null) {
+        if (choice?.wireless == true && choice.bluetooth != null && devices().none { kind(it) == RadioKind.FTX1 }) {
             val dialing = try {
                 BluetoothDial(BluetoothRadio.adapter(activity).getRemoteDevice(choice.bluetooth))
             } catch (error: IllegalStateException) { say(activity.errorText(error)); return }
@@ -55,10 +56,10 @@ class ArdfRadio(private val activity: Activity, private val say: (String) -> Uni
             return
         }
         val entries = devices().sortedBy { it.deviceName }.flatMap { device -> (0 until SerialRadio.portCount(device).coerceAtLeast(1)).map { device to it } }
-        val stored = choice?.usb?.let { usb -> UsbIdentity.find(usb, entries.map { (device, port) -> UsbIdentity.of(device, port) }) }
+        val stored = choice?.usb?.takeUnless { choice.wireless }?.let { usb -> UsbIdentity.find(usb, entries.map { (device, port) -> UsbIdentity.of(device, port) }) }
         val chosen = stored?.let { id -> entries.first { (device, port) -> UsbIdentity.of(device, port) == id } }
             // Connected before the CAT screen kept the device.
-            ?: if (choice?.model == RigModel.IC705 && choice.usb == null) entries.firstOrNull { kind(it.first) == RadioKind.UNKNOWN } else null
+            ?: if (choice?.model == RigModel.IC705 && choice.usb == null && !choice.wireless) entries.firstOrNull { kind(it.first) == RadioKind.UNKNOWN } else null
         val (device, port) = chosen ?: entries.firstOrNull { kind(it.first) == RadioKind.FTX1 }
             ?: run { say(activity.getString(R.string.ardf_level_no_radio)); return }
         val model = if (chosen != null && choice != null) choice.model else RigModel.FTX1

@@ -232,6 +232,7 @@ class RigActivity : LocalizedActivity() {
                 if (form.usb?.deviceName == name) form.usb = null
                 // Only chosen, while another link is open: nothing to close.
                 if (form.linked != null && form.linked != name) continue
+                if (form === second && uplinkTransport == null) { form.linked = null; continue }
                 if (form === main) reconnectTo = if (twoRadios) null else device.vendorId to device.productId
                 linkLost(form, getString(R.string.cat_usb_detached))
             }
@@ -280,9 +281,11 @@ class RigActivity : LocalizedActivity() {
             val padding = Brand.dp(this@RigActivity, 16)
             setPadding(padding, padding, padding, padding)
         }
-        val scroll = ScrollView(this).apply {
+        val scroll = ScrollView(this).apply { addView(body) }
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             setBackgroundColor(colors.background)
-            addView(body)
+            addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
             setOnApplyWindowInsetsListener { view, insets ->
                 if (Build.VERSION.SDK_INT >= 30) {
                     val bars = insets.getInsets(WindowInsets.Type.systemBars())
@@ -314,7 +317,8 @@ class RigActivity : LocalizedActivity() {
         buildSatellite(body)
         buildSstv(body)
         buildAcars(body)
-        setContentView(scroll)
+        Brand.followStatus(root, scroll, status)
+        setContentView(root)
         updateControls()
     }
 

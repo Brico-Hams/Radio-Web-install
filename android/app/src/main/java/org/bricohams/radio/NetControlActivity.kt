@@ -30,6 +30,7 @@ class NetControlActivity : LocalizedActivity() {
     private lateinit var store: RadioStore
     private lateinit var drafts: NetDraftStore
     private lateinit var status: TextView
+    override val statusLine get() = status
     private lateinit var content: LinearLayout
     private var sessions = listOf<NetSession>()
     private var currentId: String? = null

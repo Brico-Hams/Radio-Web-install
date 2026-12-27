@@ -20,7 +20,8 @@ class Dm32Cps(
     private val allowExchange: () -> Boolean = { true },
     private val pause: (Long) -> Unit = Thread::sleep
 ) {
-    data class Info(val type: Int, val git: String, val build: String) {
+    /** [unit] tells two radios apart: a hash of the factory calibration page, which differs in each one and is never written. */
+    data class Info(val type: Int, val git: String, val build: String, val unit: String = "") {
         /** False when the firmware reports the generic open-firmware type, which other radios share. */
         val namesModel get() = type == TYPE_DM32
     }
@@ -28,7 +29,11 @@ class Dm32Cps(
     /** Part of one 4 KB sector, as image offsets. */
     data class Job(val start: Int, val end: Int) { val sector get() = start / SECTOR }
 
-    /** Reads only. Accepts a radio with this protocol, a 16 MB flash and the DM-32UV factory calibration page. */
+    /** Whether the last [write] got as far as sending a sector: if it then failed, the radio may hold a mix. */
+    @Volatile var touched = false
+        private set
+
+    /** Reads only. Accepts a radio with this protocol, a 16 MB flash (of any maker) and the DM-32UV factory calibration page. */
     fun identify(): Info {
         drain()
         val d = try { read(AREA_INFO, 0, 0x20) } catch (error: IOException) {
@@ -38,7 +43,7 @@ class Dm32Cps(
         fun text(at: Int) = String(d, at, 16, Charsets.ISO_8859_1).substringBefore('\u0000').filter { it in ' '..'~' }
         val wrong = UiText(R.string.dm32_err_wrong_radio)
         requireUi(d.size == INFO_SIZE && u32(0) == 3L && u32(4) in listOf(TYPE_DM32.toLong(), TYPE_GENERIC.toLong()) &&
-            u32(40) == FLASH_16MB) { wrong }
+            u32(40) and 0xFF == FLASH_16MB) { wrong }
         // The firmware takes the first page tagged 2 as the factory calibration, which starts with the UHF band limits
         // (two BCD halfwords in 100 kHz units, 400.0 and 470.0 from the factory).
         val page = (CALIBRATION until CALIBRATION_END step SECTOR).firstOrNull { read(AREA_FLASH, it + SECTOR - 1, 1)[0].toInt() == 2 }
@@ -46,7 +51,8 @@ class Dm32Cps(
         val limits = read(AREA_FLASH, page, 4)
         fun bcd(at: Int) = "%02x%02x".format(java.util.Locale.ROOT, limits[at + 1], limits[at]).toIntOrNull() ?: 0
         requireUi(bcd(0) in 4000..4700 && bcd(2) in 4700..5200) { wrong }
-        return Info(u32(4).toInt(), text(8), text(24))
+        val calibration = (0 until SECTOR step READ_BLOCK).fold(ByteArray(0)) { all, at -> all + read(AREA_FLASH, page + at, READ_BLOCK) }
+        return Info(u32(4).toInt(), text(8), text(24), Dm32Backups.sha256(calibration).take(16))
     }
 
     /** Flat image (offset = open-firmware address); bytes outside [regions] stay 0xFF. */
@@ -70,6 +76,7 @@ class Dm32Cps(
      * checked before the first write; each sector is read back and the first difference stops the write.
      */
     fun write(image: ByteArray, base: ByteArray, progress: (Float) -> Unit = {}): Int {
+        touched = false
         requireUi(image.size == Dm32Codeplug.IMAGE_SIZE && base.size == image.size) { UiText(R.string.dm32_err_image) }
         var jobs = plan(image, base)
         if (jobs.any { it.start == Dm32Codeplug.SETTINGS }) {
@@ -86,6 +93,7 @@ class Dm32Cps(
         jobs.forEachIndexed { index, job ->
             // Cancelled only between sectors, so a sector is never left without its check.
             checkAllowed()
+            touched = true
             writeSector(image, job)
             if (!same(readPart(job, cancellable = false), image, job)) throw Dm32MismatchException(job.sector)
             progress((index + 1f) / jobs.size)
@@ -95,6 +103,7 @@ class Dm32Cps(
     }
 
     fun restore(backup: ByteArray, progress: (Float) -> Unit = {}): Int {
+        touched = false
         val current = readImage(CODEPLUG) { progress(it / 2) }
         return write(backup, current) { progress(0.5f + it / 2) }
     }
@@ -197,7 +206,8 @@ class Dm32Cps(
         const val TYPE_DM32 = 11
         /** RadioFoundry reports 6 on a DM-32UV unless the build names its model. */
         const val TYPE_GENERIC = 6
-        private const val FLASH_16MB = 0x4018L
+        /** Capacity byte of the JEDEC id: the radio is made with several flash chips (0x4018, 0x2018). */
+        private const val FLASH_16MB = 0x18L
         const val CALIBRATION = 0x1000
         const val CALIBRATION_END = 0xC9000
 
@@ -225,15 +235,15 @@ class Dm32Cps(
 
 /** Backups in the app's private storage: one flat image, its SHA-256 and what radio firmware it came from. */
 class Dm32Backups(private val root: File) {
-    data class Receipt(val directory: File, val sha256: String, val firmware: String, val created: Long)
+    data class Receipt(val directory: File, val sha256: String, val firmware: String, val created: Long, val unit: String = "")
 
     fun save(info: Dm32Cps.Info, image: ByteArray, now: Long = System.currentTimeMillis()): Receipt {
         requireUi(image.size == Dm32Codeplug.IMAGE_SIZE) { UiText(R.string.err_backup_incomplete) }
         val directory = File(root, "$PREFIX$now")
         if (!directory.mkdirs()) throw LocalizedIOException(UiText(R.string.err_backup_folder))
-        val receipt = Receipt(directory, sha256(image), "${info.git} ${info.build}".trim(), now)
+        val receipt = Receipt(directory, sha256(image), "${info.git} ${info.build}".trim(), now, info.unit)
         File(directory, IMAGE).writeBytes(image)
-        File(directory, INFO).writeText("radio=DM-32UV\nfirmware=${receipt.firmware}\ncreated=$now\n")
+        File(directory, INFO).writeText("radio=DM-32UV\nfirmware=${receipt.firmware}\ncreated=$now\nunit=${info.unit}\n")
         File(directory, SUMS).writeText("${receipt.sha256}  $IMAGE\n")
         load(receipt)
         return receipt
@@ -250,8 +260,9 @@ class Dm32Backups(private val root: File) {
     /** Newest first; a folder without its checksum (interrupted save) is skipped. */
     fun list(): List<Receipt> = root.listFiles { file -> file.isDirectory && file.name.startsWith(PREFIX) }.orEmpty().mapNotNull { directory ->
         val sum = File(directory, SUMS).takeIf { it.isFile }?.readText()?.substringBefore("  ") ?: return@mapNotNull null
-        val firmware = File(directory, INFO).takeIf { it.isFile }?.readLines()?.firstOrNull { it.startsWith("firmware=") }.orEmpty()
-        Receipt(directory, sum, firmware.substringAfter('='), directory.name.removePrefix(PREFIX).toLongOrNull() ?: return@mapNotNull null)
+        val info = File(directory, INFO).takeIf { it.isFile }?.readLines().orEmpty()
+        fun value(key: String) = info.firstOrNull { it.startsWith("$key=") }?.substringAfter('=').orEmpty()
+        Receipt(directory, sum, value("firmware"), directory.name.removePrefix(PREFIX).toLongOrNull() ?: return@mapNotNull null, value("unit"))
     }.sortedByDescending { it.created }
 
     fun files(receipt: Receipt): List<File> {
@@ -259,12 +270,11 @@ class Dm32Backups(private val root: File) {
         return listOf(IMAGE, SUMS, INFO).map { File(receipt.directory, it) }
     }
 
-    private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-
-    private companion object {
-        const val PREFIX = "dm32-"
-        const val IMAGE = "codeplug.bin"
-        const val SUMS = "SHA256SUMS"
-        const val INFO = "info.txt"
+    companion object {
+        private const val PREFIX = "dm32-"
+        private const val IMAGE = "codeplug.bin"
+        private const val SUMS = "SHA256SUMS"
+        private const val INFO = "info.txt"
+        fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
     }
 }

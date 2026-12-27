@@ -132,7 +132,7 @@
     <string name="cat_help_tune">Saisissez une fréquence entre 136 et 470 MHz et touchez « Accorder ». L’accord est renouvelé jusqu’à STOP. Réception seule.</string>
     <string name="cat_help_sstv">Envoyez une image Robot36 ou enregistrez une réception. Envoyer émet : vérifiez fréquence et licence, et arrêtez avec le bouton d’arrêt.</string>
     <string name="diag_help_bridge">Transmet le port USB de la radio à une autre application. À utiliser seulement si vous savez quel programme le lira.</string>
-    <string name="screen_help_cat">Pilotez votre Quansheng UV-K5 par USB. Connectez d’abord, accordez ensuite. Réception seule sur cet écran.</string>
+    <string name="screen_help_cat">Pilotez votre Quansheng UV-K5 par USB. Connectez d’abord, accordez ensuite. L’accord concerne seulement la réception ; l’envoi SSTV demande confirmation.</string>
     <string name="screen_help_channels">Lisez, modifiez et enregistrez les canaux de la Quansheng. Faites une sauvegarde complète avant d’écrire.</string>
     <string name="screen_help_sstv">Décodez des images SSTV depuis un fichier WAV, FLAC ou MP3. Aucune radio requise.</string>
     <string name="screen_help_live">Recevez Morse et SSTV avec le micro du téléphone, et envoyez du SSTV avec son haut-parleur.</string>

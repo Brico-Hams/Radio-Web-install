@@ -199,6 +199,49 @@ class CdcRadioTest {
             Connection.emulateCat = false
         }
     }
+    /** Tuned and with the gallery in front: [check] runs while the screen is stopped. */
+    private fun behindThePicker(check: (org.robolectric.android.controller.ActivityController<CatActivity>, UsbDevice) -> Unit) {
+        val device = device(intf(0, 2, 2), intf(1, 10, 0))
+        shadowOf(manager).addOrUpdateUsbDevice(device, true)
+        ProfileStore.save(RuntimeEnvironment.getApplication(), StationProfile(ProfileRadio.UVK5, "EA5XXX", null))
+        Connection.emulateCat = true
+        val controller = Robolectric.buildActivity(CatActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            click(activity, "Elegir dispositivo USB")
+            val list = ShadowAlertDialog.getLatestAlertDialog().listView
+            list.performItemClick(list.getChildAt(0), 0, 0)
+            waitForUsb(activity)
+            activity.findViewById<EditText>(R.id.cat_frequency).setText("436.50000")
+            click(activity, "Sintonizar RX (se renueva hasta STOP)")
+            waitForUsb(activity)
+            click(activity, activity.getString(R.string.cat_send_robot36))
+            controller.pause().stop()
+            check(controller, device)
+        } finally {
+            controller.pause().stop().destroy()
+            Connection.emulateCat = false
+        }
+    }
+    @Test fun theTuneIsRenewedBehindThePickerButNotForEver() = behindThePicker { controller, _ ->
+        val connection = Connection.last
+        val sets = connection.operations.toList().count { it == 1 }
+        Thread.sleep(3000)
+        waitForUsb(controller.get())
+        assertTrue(connection.operations.toList().count { it == 1 } > sets)
+        assertFalse(connection.closed)
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMinutes(6))
+        waitForUsb(controller.get())
+        assertTrue(connection.closed)
+        controller.start().resume()
+    }
+    @Test fun aRadioUnpluggedBehindThePickerIsNotShownAsConnected() = behindThePicker { controller, device ->
+        shadowOf(manager).removeUsbDevice(device)
+        controller.start().resume()
+        waitForUsb(controller.get())
+        assertTrue(Connection.last.closed)
+        assertNull(ReflectionHelpers.getField<Any?>(controller.get(), "transport"))
+    }
     @Test fun knownUartDriversAreOfferedButUnknownOrMultiportAreNot() {
         val vendors = listOf(Triple(0x1a86, 0x7523, "Ch34x"), Triple(0x10c4, 0xea60, "Cp21xx"),
             Triple(0x0403, 0x6001, "Ftdi"), Triple(0x067b, 0x2303, "Prolific"))

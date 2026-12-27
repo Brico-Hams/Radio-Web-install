@@ -3,14 +3,19 @@ package org.bricohams.radio
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.text.Editable
+import android.text.TextUtils
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.view.ViewGroup
 
@@ -142,6 +147,40 @@ object Brand {
     }
 
     /** Add rhythm and accessible field labels without changing controls or their listeners. */
+    /**
+     * On the long screens the status is at the top and most buttons are pages below it. While a new message is out of sight it is
+     * also shown in a strip under [scroll] (both inside [root]); tapping the strip goes to the status.
+     */
+    fun followStatus(root: LinearLayout, scroll: ScrollView, status: TextView) {
+        val context = root.context
+        val strip = text(context, 15f).apply {
+            maxLines = 4
+            ellipsize = TextUtils.TruncateAt.END
+            minHeight = dp(context, 48)
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(context, 18), dp(context, 8), dp(context, 18), dp(context, 8))
+            background = rounded(context, Palette(context).surface, 12, Palette(context).accent)
+            visibility = View.GONE
+            setOnClickListener { status.requestRectangleOnScreen(Rect(0, 0, status.width, status.height)) }
+        }
+        root.addView(strip, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        fun inSight(): Boolean {
+            val visible = Rect()
+            return !status.isLaidOut || status.getGlobalVisibleRect(visible) && visible.height() >= minOf(status.height, dp(context, 24))
+        }
+        var last = status.text.toString()
+        status.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(text: Editable) {
+                if (text.toString() == last) return
+                last = text.toString()
+                strip.text = last
+                strip.visibility = if (inSight() || last.isBlank()) View.GONE else View.VISIBLE
+            }
+        })
+        scroll.viewTreeObserver.addOnScrollChangedListener { if (strip.visibility == View.VISIBLE && inSight()) strip.visibility = View.GONE }
+    }
     fun styleForm(body: LinearLayout) {
         val context = body.context
         val colors = Palette(context)

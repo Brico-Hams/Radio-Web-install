@@ -12,6 +12,7 @@ import android.view.WindowInsets
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.TextView
 import java.util.Locale
 
 object AppLanguage {
@@ -71,6 +72,9 @@ object AppTheme {
 }
 
 open class LocalizedActivity : Activity() {
+    /** The status at the top of a long screen; its messages stay in sight further down. */
+    protected open val statusLine: TextView? get() = null
+
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppTheme.apply(AppLanguage.localized(newBase)))
     }
@@ -84,6 +88,7 @@ open class LocalizedActivity : Activity() {
             is FtxActivity -> R.string.screen_ftx
             is TemplateActivity -> R.string.screen_templates
             is NetControlActivity -> R.string.screen_net_control
+            is Dm32Activity -> R.string.tool_dm32_title
             else -> null
         }
         if (title == null) {
@@ -97,9 +102,14 @@ open class LocalizedActivity : Activity() {
             is LiveAudioActivity -> R.string.screen_help_live
             is FtxActivity -> R.string.screen_help_ftx
             is TemplateActivity -> R.string.screen_help_templates
+            is Dm32Activity -> R.string.screen_help_dm32
             else -> R.string.screen_help_netcontrol
         }
-        val page = if (this is CatActivity || this is ChannelActivity) "ayuda-quansheng" else BrandUi.DEFAULT_HELP_PAGE
+        val page = when (this) {
+            is CatActivity, is ChannelActivity -> "ayuda-quansheng"
+            is Dm32Activity -> "ayuda-dm32uv"
+            else -> BrandUi.DEFAULT_HELP_PAGE
+        }
         (view as? ScrollView)?.let { scroll ->
             scroll.isFillViewport = true
             (scroll.getChildAt(0) as? LinearLayout)?.let { body ->
@@ -143,6 +153,7 @@ open class LocalizedActivity : Activity() {
                 LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = margin; marginEnd = margin })
         }
         root.addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
+        statusLine?.let { status -> (view as? ScrollView)?.let { Brand.followStatus(root, it, status) } }
         super.setContentView(root)
     }
 }

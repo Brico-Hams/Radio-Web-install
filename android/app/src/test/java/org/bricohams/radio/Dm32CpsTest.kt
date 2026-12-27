@@ -20,6 +20,8 @@ internal class FakeDm32(val flash: ByteArray = flash()) : RadioBytes {
     /** Wire sector whose commit stores one wrong byte. */
     var corrupt = -1
     val committed = ArrayList<Int>()
+    /** The cable goes right after this many sectors are stored. */
+    var pullAfterCommits = Int.MAX_VALUE
     val commands = ArrayList<String>()
     private val out = ArrayDeque<Byte>()
     private var pending: ByteArray? = null
@@ -73,6 +75,7 @@ internal class FakeDm32(val flash: ByteArray = flash()) : RadioBytes {
                 committed += pendingSector
                 pending = null
                 reply(0x58, 3)
+                if (committed.size == pullAfterCommits) disconnectAfter = 0
             }
             else -> fail("unknown write ${b[1]}")
         }
@@ -149,6 +152,10 @@ class Dm32CpsTest {
         assertEquals("20261201120000", info.build)
         assertFalse(info.namesModel)
         assertTrue(cps(FakeDm32().apply { type = 11 }).identify().namesModel)
+        assertFalse("another flash maker", cps(FakeDm32().apply { flashId = 0x2018 }).identify().namesModel)
+        val other = FakeDm32().apply { flash[0x5100] = 0x33 }
+        assertEquals("the same radio every time", info.unit, cps(FakeDm32()).identify().unit)
+        assertNotEquals("each radio has its own calibration", info.unit, cps(other).identify().unit)
         assertTrue("identifying only reads", radio.commands.isEmpty() && radio.committed.isEmpty())
     }
 

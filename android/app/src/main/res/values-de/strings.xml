@@ -398,7 +398,7 @@
     <string name="err_cat_tx_unsupported">Firmware ohne CAT TX v1 (PTT).</string>
     <string name="err_cat_tx_state_inconsistent">Inkonsistenter CAT-TX-Status.</string>
     <string name="err_cat_rx_band">CAT RX: 136-174 oder 400-470 MHz in 10-Hz-Schritten.</string>
-    <string name="err_cat_activate">SAT RX und CAT mit Taste 8 am Funkgerät aktivieren.</string>
+    <string name="err_cat_activate">SAT RX und CAT mit F+8 am Funkgerät aktivieren (Taste 8 bei alter Firmware).</string>
     <string name="err_cat_cancelled_before_set">CAT-Vorgang vor SET abgebrochen.</string>
     <string name="err_cat_left_sat_rx">Das Funkgerät hat SAT RX verlassen.</string>
     <string name="err_cat_change_unconfirmed">Das Funkgerät bestätigt die CAT-Änderung nicht.</string>
@@ -553,7 +553,7 @@
     <string name="err_doppler_unconfirmed">Das Funkgerät bestätigt den angewendeten Doppler nicht.</string>
     <string name="err_serial_no_data">USB-Seriell ohne Daten, Zeitüberschreitung oder Trennung.</string>
     <string name="err_serial_open_failed">USB-Seriell-Adapter konnte nicht geöffnet werden.</string>
-    <string name="err_sstv_call">Gültiges Rufzeichen erforderlich (z. B. EA1ABC oder EA1ABC/P).</string>
+    <string name="err_sstv_call">Gültiges Rufzeichen erforderlich (z. B. EA1ABC oder EA1ABC/P). Eingabe unter Start → Profil.</string>
     <string name="err_audio_out_rate">Das Gerät kann kein Mono-PCM mit %1$s Hz abspielen.</string>
     <string name="err_audio_out_open">Audioausgang konnte nicht geöffnet werden.</string>
     <string name="err_audio_length">Audio von 0-%1$s s: das Funkgerät schaltet nach %2$s s ab.</string>
@@ -566,7 +566,7 @@
     <string name="err_audio_out_failed">Audioausgabe fehlgeschlagen: %1$s.</string>
     <string name="err_ptt_end_unconfirmed">Das Funkgerät bestätigt das PTT-Ende nicht; es schaltet nach Ablauf der Lease ab.</string>
     <string name="error_unknown">Unbekannter Fehler.</string>
-    <string name="err_cat_enable_sat_rx">BricoHams SAT RX aufrufen und CAT mit Taste 8 aktivieren.</string>
+    <string name="err_cat_enable_sat_rx">BricoHams SAT RX aufrufen und CAT mit F+8 aktivieren (Taste 8 bei alter Firmware).</string>
     <string name="err_cat_rejected">CAT abgelehnt: Status %1$s.</string>
     <string name="err_ptt_not_armed">PTT nicht scharf: am Funkgerät SAT RX aufrufen und Taste 9 drücken.</string>
     <string name="err_tx_denied">Das Funkgerät verweigert TX (Status %1$s: TX-Sperre, Band, Akku oder Modulation). Mit Taste 9 neu scharf schalten.</string>

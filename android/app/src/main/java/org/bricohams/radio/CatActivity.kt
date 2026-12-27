@@ -56,11 +56,16 @@ class CatActivity : LocalizedActivity() {
     private var passRecorder: PassRecorder? = null
     private val manager by lazy { getSystemService(USB_SERVICE) as UsbManager }
     private lateinit var status: TextView
+    override val statusLine get() = status
     private var requested: UsbDevice? = null
     private var awaitingPermission = false
     private var lastRadio: Pair<Int, Int>? = null
     private var reattachWatch = false
     private var pendingAudio: (() -> Unit)? = null
+    /** The gallery or the camera is in front: this screen is stopped, but the picture needs the open link. */
+    @Volatile private var pickingImage = false
+    /** Leaving the picker with Home must not keep the radio tuned for ever. */
+    private val pickerTimeout = Runnable { if (!foreground) suspendConnection(getString(R.string.cat_suspended)) }
     @Volatile private var transport: RadioBytes? = null
     @Volatile private var protocol: CatProtocol? = null
     @Volatile private var busy = false
@@ -81,11 +86,14 @@ class CatActivity : LocalizedActivity() {
             @Suppress("DEPRECATION")
             val device = intent.getParcelableExtra<UsbDevice>(UsbManager.EXTRA_DEVICE)
             if (intent.action == UsbManager.ACTION_USB_DEVICE_DETACHED && device?.deviceName == requested?.deviceName) {
-                requested = null
-                suspendConnection(getString(R.string.cat_usb_detached))
-                watchReattach()
+                detached()
             }
         }
+    }
+    private fun detached() {
+        requested = null
+        suspendConnection(getString(R.string.cat_usb_detached))
+        watchReattach()
     }
     private val permissionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -334,7 +342,7 @@ class CatActivity : LocalizedActivity() {
             }
             CatLink.connect(kind, device.vendorId, device.productId,
                 open = { SerialRadio.open(manager, device, SerialRadio.quanshengSettings(device)) },
-                protocol = { CatProtocol(it, allowTune = { foreground && token == generation }) },
+                protocol = { CatProtocol(it, allowTune = { (foreground || pickingImage) && token == generation }) },
                 publish = { port, cat -> transport = port; protocol = cat })
         }
     }
@@ -343,7 +351,7 @@ class CatActivity : LocalizedActivity() {
         try {
             ProfileStore.requireCallsign(this)
             requireNotNull(protocol) { getString(R.string.cat_connect_first) }
-            if (camera) { SstvCamera.open(this, TAKE_PICTURE); return }
+            if (camera) { pickingImage = SstvCamera.open(this, TAKE_PICTURE); return }
         } catch (error: IllegalArgumentException) {
             sstvStatus.text = errorText(error)
             return
@@ -351,15 +359,22 @@ class CatActivity : LocalizedActivity() {
             sstvStatus.text = getString(R.string.sstv_error, errorText(error))
             return
         }
-        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE); type = "image/*"
-        }, 70)
+        try {
+            pickingImage = true
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE); type = "image/*"
+            }, 70)
+        } catch (error: android.content.ActivityNotFoundException) {
+            pickingImage = false
+            sstvStatus.text = getString(R.string.sstv_error, errorText(error))
+        }
     }
     @Deprecated("Platform callback")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == SAVE_PICTURE) { saveReceived(data?.data.takeIf { resultCode == RESULT_OK }); return }
         if (requestCode != 70 && requestCode != TAKE_PICTURE) return
+        pickingImage = false
         val uri = data?.data
         if (resultCode != RESULT_OK || requestCode == 70 && uri == null) { sstvStatus.setText(R.string.sstv_cancelled); return }
         val call = try { ProfileStore.requireCallsign(this) } catch (error: IllegalArgumentException) {
@@ -619,7 +634,7 @@ class CatActivity : LocalizedActivity() {
     /** Keeps a manual tune alive from the worker thread until Stop, a failure or leaving the screen. */
     private fun startLease(cat: CatProtocol, frequency10Hz: Long) {
         val token = generation
-        val current = CatLease(cat, frequency10Hz, permit = { foreground && token == generation })
+        val current = CatLease(cat, frequency10Hz, permit = { (foreground || pickingImage) && token == generation })
         lease = current
         leaseFuture = worker.scheduleWithFixedDelay({ leaseTick(token, current) }, 300, 300, TimeUnit.MILLISECONDS)
     }
@@ -674,6 +689,11 @@ class CatActivity : LocalizedActivity() {
     override fun onStart() {
         super.onStart()
         foreground = true
+        window.decorView.removeCallbacks(pickerTimeout)
+        // Unplugged behind the picker, when nobody was listening.
+        requested?.let { device ->
+            if (transport != null && manager.deviceList.values.none { it.deviceName == device.deviceName }) detached()
+        }
         registerUsbReceiver(detachReceiver, UsbManager.ACTION_USB_DEVICE_DETACHED)
         registerUsbReceiver(permissionReceiver, USB_PERMISSION)
         consumePermission()
@@ -692,6 +712,7 @@ class CatActivity : LocalizedActivity() {
         tracker?.cancel()
         cancelLease()
         pendingAudio = null
+        pickingImage = false
         generation++
         val token = generation
         busy = false
@@ -802,10 +823,14 @@ class CatActivity : LocalizedActivity() {
         transmitter?.cancel()
         capture?.cancel()
         passRecorder?.stop()
-        suspendConnection(getString(R.string.cat_suspended))
+        if (!pickingImage) suspendConnection(getString(R.string.cat_suspended))
+        else window.decorView.postDelayed(pickerTimeout, PICKER_TIMEOUT_MS)
         super.onStop()
     }
     override fun onDestroy() {
+        if (transport != null) worker.execute {
+            try { closeRadio() } catch (error: IOException) { android.util.Log.w("BricohamsCAT", "Close", error) }
+        }
         worker.shutdown()
         txWorker.shutdown()
         audioWorker.shutdownNow()
@@ -815,5 +840,6 @@ class CatActivity : LocalizedActivity() {
         const val USB_PERMISSION = "org.bricohams.radio.USB_PERMISSION"
         const val SAVE_PICTURE = 72
         const val TAKE_PICTURE = 73
+        const val PICKER_TIMEOUT_MS = 300_000L
     }
 }

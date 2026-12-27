@@ -23,6 +23,7 @@ class TemplateActivity : LocalizedActivity() {
     private lateinit var info: TextView
     private lateinit var preview: TextView
     private lateinit var status: TextView
+    override val statusLine get() = status
     private val profiles by lazy { ChannelTemplates.profiles(readAsset("profiles.json")) }
     private var dataset: ChannelTemplates.Dataset? = null
     private var zones = listOf<ChannelTemplates.Region>()

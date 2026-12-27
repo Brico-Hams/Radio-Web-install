@@ -400,6 +400,31 @@ class RigActivityTest {
         assertTrue(text(activity).contains(activity.getString(R.string.rig_up_radio) + ": gone"))
     }
 
+    @Test fun unpluggingAnIdleUplinkAdapterKeepsTheSession() = withPlan { activity, _, _ ->
+        val int = Int::class.javaPrimitiveType
+        fun number(value: Int) = ReflectionHelpers.ClassParameter.from(int, value)
+        fun string(value: String) = ReflectionHelpers.ClassParameter.from(String::class.java, value)
+        val device = ReflectionHelpers.callConstructor(android.hardware.usb.UsbDevice::class.java, string("/dev/usb/up"), number(1), number(2),
+            number(0), number(0), number(0), string("Test"), string("Serial"), string("1.0"), string("test"))
+        val second = ReflectionHelpers.getField<Any>(activity, "second")
+        val detached = Intent(android.hardware.usb.UsbManager.ACTION_USB_DEVICE_DETACHED).putExtra(android.hardware.usb.UsbManager.EXTRA_DEVICE, device)
+        val receiver = ReflectionHelpers.getField<android.content.BroadcastReceiver>(activity, "detachReceiver")
+        val session = Any()
+        ReflectionHelpers.setField(activity, "rig", PttRecordingRig(RigModel.IC705))
+        ReflectionHelpers.setField(activity, "session", session)
+        ReflectionHelpers.setField(second, "usb", device)
+        ReflectionHelpers.setField(second, "linked", device.deviceName)
+        receiver.onReceive(activity, detached)
+        waitForWorker(activity)
+        assertSame("the second radio was not connected", session, ReflectionHelpers.getField<Any?>(activity, "session"))
+        assertNull(ReflectionHelpers.getField<Any?>(second, "usb"))
+        ReflectionHelpers.setField(second, "linked", device.deviceName)
+        ReflectionHelpers.setField(activity, "uplinkTransport", bluetooth())
+        receiver.onReceive(activity, detached)
+        waitForWorker(activity)
+        assertNull("in use, it ends", ReflectionHelpers.getField<Any?>(activity, "session"))
+    }
+
     private fun choose(activity: RigActivity, label: Int) {
         views(activity.window.decorView).filterIsInstance<android.widget.RadioButton>().first { it.text == activity.getString(label) }.isChecked = true
     }

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- SAT CAT: not armed is a recoverable state -->
-    <string name="err_cat_not_armed">La radio n\'est pas en SAT RX avec CAT activé. 1) Sur la radio, ouvrez SAT RX BricoHams. 2) Appuyez sur la touche 8 pour activer CAT. L\'app continue d\'interroger et se règle toute seule dès que la radio est prête.</string>
+    <string name="err_cat_not_armed">La radio n\'est pas en SAT RX avec CAT activé. 1) Sur la radio, ouvrez SAT RX BricoHams. 2) Appuyez sur F+8 pour activer CAT (touche 8 sur l’ancien firmware). L\'app continue d\'interroger et se règle toute seule dès que la radio est prête.</string>
     <string name="cat_sat_steps_title">Activer CAT sur la radio (3 étapes)</string>
-    <string name="cat_sat_steps">1. Branchez la radio en USB OTG et appuyez sur Choisir l\'appareil.\n2. Sur la radio, ouvrez SAT RX BricoHams.\n3. Appuyez sur la touche 8 (CAT activé) et réglez depuis ici.</string>
+    <string name="cat_sat_steps">1. Branchez la radio en USB OTG et appuyez sur Choisir l\'appareil.\n2. Sur la radio, ouvrez SAT RX BricoHams.\n3. Appuyez sur F+8 pour activer CAT (touche 8 sur l’ancien firmware) et réglez depuis ici.</string>
     <string name="cat_lease_recovered">La radio est revenue en SAT RX avec CAT : le réglage a été réappliqué.</string>
     <string name="rig_usb_reattached">USB reconnecté : réouverture de la radio.</string>
 
@@ -57,7 +57,7 @@
     <string name="diag_save_report">Enregistrer le rapport</string>
     <string name="diag_report_saved">Rapport enregistré dans %1$s</string>
     <string name="diag_report_save_error">Impossible d\'enregistrer le rapport : %1$s</string>
-    <string name="diag_not_armed">en attente : la radio n\'est pas en SAT RX avec CAT activé (touche 8)</string>
+    <string name="diag_not_armed">en attente : la radio n\'est pas en SAT RX avec CAT activé (F+8 ; touche 8 sur l’ancien firmware)</string>
     <string name="diag_legacy_no_flash">en attente : firmware v6.0 sans lecteur de Flash physique</string>
     <string name="diag_ardf_no_session">aucune session ARDF démarrée sur la radio (en attente)</string>
     <string name="diag_mod_link">Liaison et hello</string>

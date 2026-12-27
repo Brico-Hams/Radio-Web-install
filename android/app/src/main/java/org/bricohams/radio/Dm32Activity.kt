@@ -38,6 +38,9 @@ class Dm32Activity : LocalizedActivity() {
     private val backups by lazy { Dm32Backups(File(filesDir, "backups")) }
     private val manager by lazy { getSystemService(USB_SERVICE) as UsbManager }
     private lateinit var status: TextView
+    override val statusLine get() = status
+    private lateinit var unfinishedNotice: TextView
+    private val preferences by lazy { getSharedPreferences("dm32", MODE_PRIVATE) }
     private lateinit var name: EditText
     private lateinit var rx: EditText
     private lateinit var tx: EditText
@@ -56,7 +59,7 @@ class Dm32Activity : LocalizedActivity() {
     // Session state: a new connection always needs a new backup, whose image is also what the channels are read from.
     private var transport: RadioBytes? = null
     private var cps: Dm32Cps? = null
-    private var info: Dm32Cps.Info? = null
+    @Volatile private var info: Dm32Cps.Info? = null
     @Volatile private var receipt: Dm32Backups.Receipt? = null
     @Volatile private var original: ByteArray? = null
     @Volatile private var working: ByteArray? = null
@@ -87,11 +90,10 @@ class Dm32Activity : LocalizedActivity() {
             setPadding(padding, padding, padding, padding)
             setBackgroundColor(colors.background)
         }
-        val help = getString(R.string.screen_help_dm32)
-        content.addView(BrandUi.sectionHeader(this, getString(R.string.tool_dm32_title), help, "ayuda-dm32uv", large = true))
-        BrandUi.firstRunTip(this, "screen_dm32", help)?.let(content::addView)
         status = Brand.text(this).apply { setText(R.string.dm32_intro); accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         content.addView(status)
+        unfinishedNotice = Brand.text(this, 15f, colors.accent, true).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        content.addView(unfinishedNotice)
         fun button(label: Int, primary: Boolean = false, action: () -> Unit) =
             Brand.button(this, getString(label), primary, action).also { controls.add(it); content.addView(it) }
         fun label(text: Int, field: View) {
@@ -123,6 +125,21 @@ class Dm32Activity : LocalizedActivity() {
         button(R.string.chan_backup_export) { chooseBackup(R.string.chan_backup_export) { export(it) } }
         button(R.string.usb_disconnect) { endSession(getString(R.string.usb_disconnected)) }
         setContentView(ScrollView(this).apply { setBackgroundColor(colors.background); addView(content) })
+    }
+
+    /**
+     * Backup to restore after a write that ended early: until then the radio may mix two codeplugs. Kept when the app closes, one
+     * per radio: with a radio connected, only its own.
+     */
+    private fun unfinished(): Dm32Backups.Receipt? {
+        val names = info?.let { listOf(preferences.getString(UNFINISHED + it.unit, null)) }
+            ?: preferences.all.filterKeys { it.startsWith(UNFINISHED) }.values.map { it as? String }
+        return backups.list().firstOrNull { it.directory.name in names }
+    }
+    private fun showUnfinished() {
+        val saved = unfinished()
+        unfinishedNotice.visibility = if (saved == null) View.GONE else View.VISIBLE
+        if (saved != null) unfinishedNotice.text = getString(R.string.dm32_unfinished, label(saved))
     }
 
     private fun show(message: String) { status.text = message }
@@ -196,6 +213,7 @@ class Dm32Activity : LocalizedActivity() {
         val image = radio().readImage { progress(getString(R.string.dm32_reading, (it * 100).toInt())) }
         receipt = backups.save(info!!, image)
         adopt(image)
+        unfinished()?.let { saved -> followUp = { confirmRestore(saved) } }
         getString(R.string.dm32_backup_done, Dm32Codeplug.read(image).size, receipt!!.sha256)
     }
 
@@ -314,22 +332,43 @@ class Dm32Activity : LocalizedActivity() {
 
     private fun write(image: ByteArray, base: ByteArray) = operation(R.string.dm32_op_write) {
         val saved = verifiedBackup()
-        val sectors = guarded(saved) { radio().write(image, base) { progress(getString(R.string.dm32_writing, (it * 100).toInt())) } }
+        val sectors = guarded(saved, restoring = false) { it.write(image, base) { progress(getString(R.string.dm32_writing, (it * 100).toInt())) } }
         adopt(image)
         getString(R.string.dm32_write_done, sectors)
     }
 
     /** After a difference the copy on the phone no longer says what the radio holds: only restoring is offered. */
-    private fun guarded(saved: Dm32Backups.Receipt, action: () -> Int): Int = try { action() } catch (error: Dm32MismatchException) {
+    private fun guarded(saved: Dm32Backups.Receipt, restoring: Boolean, action: (Dm32Cps) -> Int): Int = try { tracked(saved, restoring, action) } catch (error: Dm32MismatchException) {
         original = null; working = null
+        val good = unfinished() ?: saved
         followUp = {
             selected = null
             AlertDialog.Builder(this).setTitle(R.string.dm32_mismatch_title)
                 .setMessage(errorText(error) + "\n\n" + getString(R.string.dm32_mismatch_offer))
                 .setNegativeButton(R.string.action_cancel, null)
-                .setPositiveButton(R.string.dm32_restore) { _, _ -> restore(saved) }.show()
+                .setPositiveButton(R.string.dm32_restore) { _, _ -> restore(good) }.show()
         }
         throw error
+    }
+
+    /**
+     * Notes the backup to go back to before the first sector, so that even a killed app remembers it. An older note stays: what was
+     * copied from the radio after it may be the mix. Only restoring that backup, or one made before it, clears it.
+     */
+    private fun tracked(saved: Dm32Backups.Receipt, restoring: Boolean, action: (Dm32Cps) -> Int): Int {
+        val link = radio()
+        val unit = info?.unit.orEmpty()
+        val noted = unfinished()
+        val before = noted?.directory?.name
+        fun note(name: String?) = check(preferences.edit().putString(UNFINISHED + unit, name).commit())
+        note(before ?: saved.directory.name)
+        val repairs = restoring && (noted == null || saved.unit != unit || saved.created <= noted.created)
+        var finished = false
+        try {
+            return action(link).also { finished = true }
+        } finally {
+            if (finished) note(before.takeUnless { repairs }) else if (!link.touched) note(before)
+        }
     }
 
     private fun confirmRestore(saved: Dm32Backups.Receipt) {
@@ -342,7 +381,7 @@ class Dm32Activity : LocalizedActivity() {
     private fun restore(saved: Dm32Backups.Receipt) = operation(R.string.dm32_op_write) {
         verifiedBackup()
         val image = backups.load(saved)
-        val sectors = guarded(saved) { radio().restore(image) { progress(getString(R.string.dm32_writing, (it * 100).toInt())) } }
+        val sectors = guarded(saved, restoring = true) { it.restore(image) { progress(getString(R.string.dm32_writing, (it * 100).toInt())) } }
         // What the radio keeps on its own (settings area, live VFO) is not in the copy, so the list needs a fresh read.
         original = null; working = null; receipt = null
         getString(R.string.dm32_restore_done, sectors)
@@ -422,6 +461,7 @@ class Dm32Activity : LocalizedActivity() {
             } catch (error: UnsupportedOperationException) { fail(error, endsSession) }
             val next = followUp
             runOnUiThread {
+                if (!isDestroyed) showUnfinished()
                 if (token == generation && !isDestroyed) {
                     busy = false
                     controls.forEach { it.isEnabled = true }
@@ -459,6 +499,7 @@ class Dm32Activity : LocalizedActivity() {
     override fun onStart() {
         super.onStart()
         foreground = true
+        showUnfinished()
         val detached = IntentFilter(UsbManager.ACTION_USB_DEVICE_DETACHED)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(detachReceiver, detached, RECEIVER_NOT_EXPORTED) else {
             @Suppress("UnspecifiedRegisterReceiverFlag")
@@ -484,6 +525,7 @@ class Dm32Activity : LocalizedActivity() {
         /** Same port settings as the satellite upload over this cable (SatelliteActivity). */
         val SETTINGS = SerialSettings(115200, dtr = false, rts = false)
         private const val DOCUMENT_REQUEST = 74
+        private const val UNFINISHED = "unfinished-write-"
         private const val PERMISSION_ACTION = "org.bricohams.radio.DM32_USB_PERMISSION"
     }
 }

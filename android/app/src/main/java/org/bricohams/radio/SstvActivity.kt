@@ -21,6 +21,7 @@ import java.util.concurrent.Executors
 class SstvActivity : LocalizedActivity() {
     private val worker = Executors.newSingleThreadExecutor()
     private lateinit var status: TextView
+    override val statusLine get() = status
     private lateinit var image: ImageView
     private lateinit var open: Button
     private lateinit var export: Button

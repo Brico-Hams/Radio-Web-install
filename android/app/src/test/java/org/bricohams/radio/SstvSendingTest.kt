@@ -183,7 +183,7 @@ class SstvSendingTest {
 
     @Test fun theRadioScreensPrintTheTextToo() {
         app.getSharedPreferences("sstv", Context.MODE_PRIVATE).edit().putString("caption", "CQ").putString("caption-colour", "YELLOW").commit()
-        for ((type, codes) in listOf(CatActivity::class.java to listOf(70, 73), RigActivity::class.java to listOf(72, 76))) for (code in codes) open(type) { activity ->
+        for ((type, codes) in listOf(CatActivity::class.java to listOf(70, 73), RigActivity::class.java to listOf(72, 77))) for (code in codes) open(type) { activity ->
             shadowOf(app.contentResolver).registerInputStream(shared, picture().inputStream())
             SstvCamera.file(app).apply { parentFile!!.mkdirs(); writeBytes(picture()) }
             outcome(activity, code, Activity.RESULT_OK, shared.takeIf { code == codes[0] })
@@ -192,6 +192,33 @@ class SstvSendingTest {
             val top = (0 until 40).flatMap { y -> (0 until frame.width).map { frame.getPixel(it, y) } }
             assertTrue("${type.simpleName} $code", SstvCaption.Colour.YELLOW.fill in top)
             assertNotNull("asks before transmitting", ShadowAlertDialog.getLatestAlertDialog())
+        }
+    }
+
+    @Test fun theQuanshengLinkStaysOpenBehindThePickerAndTheCamera() {
+        shadowOf(app).grantPermissions(Manifest.permission.CAMERA)
+        for (label in listOf(R.string.cat_send_robot36, R.string.gap_sstv_camera)) {
+            var closed = 0
+            val port = object : RadioBytes by ScriptedRadio() { override fun close() { closed++ } }
+            val controller = Robolectric.buildActivity(CatActivity::class.java).setup()
+            val activity = controller.get()
+            ReflectionHelpers.setField(activity, "transport", port)
+            ReflectionHelpers.setField(activity, "protocol", CatProtocol(port))
+            shadowOf(app.contentResolver).registerInputStream(shared, picture().inputStream())
+            button(activity, label).performClick()
+            controller.pause().stop()
+            if (label == R.string.gap_sstv_camera) SstvCamera.file(app).writeBytes(picture())
+            await(activity)
+            assertEquals("the picture needs the radio", 0, closed)
+            controller.restart()
+            outcome(activity, if (label == R.string.gap_sstv_camera) 73 else 70, Activity.RESULT_OK, shared)
+            controller.resume()
+            await(activity, "audioWorker")
+            assertEquals(activity.getString(R.string.cat_transmit_title), shadowOf(ShadowAlertDialog.getLatestAlertDialog()).title.toString())
+            controller.pause().stop()
+            await(activity)
+            assertEquals("leaving the screen still closes it", 1, closed)
+            controller.destroy()
         }
     }
 }

@@ -132,7 +132,7 @@
     <string name="cat_help_tune">Enter a frequency between 136 and 470 MHz and tap “Tune”. The tuning is renewed until STOP. Receive only.</string>
     <string name="cat_help_sstv">Send a Robot36 image or record a reception. Sending transmits: check frequency and licence, and use the stop button to end it.</string>
     <string name="diag_help_bridge">Forwards the radio’s USB port to another application. Use it only if you know which program will read it.</string>
-    <string name="screen_help_cat">Control your Quansheng UV-K5 over USB. Connect first, then tune. Receive only on this screen.</string>
+    <string name="screen_help_cat">Control your Quansheng UV-K5 over USB. Connect first, then tune. Tuning is receive only; sending SSTV asks for confirmation.</string>
     <string name="screen_help_channels">Read, edit and save the Quansheng channels. Make a full backup before writing.</string>
     <string name="screen_help_sstv">Decode SSTV images from a WAV, FLAC or MP3 file. No radio needed.</string>
     <string name="screen_help_live">Receive Morse and SSTV with the phone microphone, and send SSTV with its speaker.</string>

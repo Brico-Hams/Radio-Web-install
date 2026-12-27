@@ -33,6 +33,7 @@ class LiveAudioActivity : LocalizedActivity() {
     private val worker = Executors.newSingleThreadExecutor()
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var status: TextView
+    override val statusLine get() = status
     private lateinit var mode: Spinner
     private lateinit var tone: EditText
     private lateinit var speed: EditText

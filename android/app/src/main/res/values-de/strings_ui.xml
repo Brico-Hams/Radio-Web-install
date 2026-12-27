@@ -132,7 +132,7 @@
     <string name="cat_help_tune">Geben Sie eine Frequenz zwischen 136 und 470 MHz ein und tippen Sie auf „Abstimmen“. Die Abstimmung wird bis STOP erneuert. Nur Empfang.</string>
     <string name="cat_help_sstv">Ein Robot36-Bild senden oder einen Empfang aufnehmen. Senden sendet: Frequenz und Lizenz prüfen und mit der Stopptaste beenden.</string>
     <string name="diag_help_bridge">Leitet den USB-Port des Funkgeräts an eine andere Anwendung weiter. Nur nutzen, wenn Sie wissen, welches Programm ihn liest.</string>
-    <string name="screen_help_cat">Steuern Sie Ihr Quansheng UV-K5 per USB. Erst verbinden, dann abstimmen. Auf diesem Bildschirm nur Empfang.</string>
+    <string name="screen_help_cat">Steuern Sie Ihr Quansheng UV-K5 per USB. Erst verbinden, dann abstimmen. Abgestimmt wird nur der Empfang; das Senden von SSTV fragt nach.</string>
     <string name="screen_help_channels">Kanäle der Quansheng lesen, bearbeiten und sichern. Vor dem Schreiben eine vollständige Sicherung anlegen.</string>
     <string name="screen_help_sstv">SSTV-Bilder aus einer WAV-, FLAC- oder MP3-Datei dekodieren. Kein Funkgerät nötig.</string>
     <string name="screen_help_live">Morse und SSTV mit dem Telefonmikrofon empfangen und SSTV mit dem Lautsprecher senden.</string>

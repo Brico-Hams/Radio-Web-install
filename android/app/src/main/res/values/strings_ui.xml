@@ -137,7 +137,7 @@
     <string name="cat_help_tune">Introduce una frecuencia entre 136 y 470 MHz y pulsa «Sintonizar». La sintonía se renueva hasta STOP. Es solo recepción.</string>
     <string name="cat_help_sstv">Envía una imagen Robot36 o graba una recepción. Enviar transmite: comprueba frecuencia y licencia, y detén con el botón de parada.</string>
     <string name="diag_help_bridge">Reenvía el puerto USB de la radio a otra aplicación. Úsalo solo si sabes qué programa lo va a leer.</string>
-    <string name="screen_help_cat">Controla tu Quansheng UV-K5 por USB. Primero conecta, luego sintoniza. Solo recepción en esta pantalla.</string>
+    <string name="screen_help_cat">Controla tu Quansheng UV-K5 por USB. Primero conecta, luego sintoniza. La sintonía es solo de recepción; el envío de SSTV pide confirmación.</string>
     <string name="screen_help_channels">Lee, edita y guarda los canales de la Quansheng. Haz una copia completa antes de escribir.</string>
     <string name="screen_help_sstv">Decodifica imágenes SSTV de un archivo WAV, FLAC o MP3. No necesita radio.</string>
     <string name="screen_help_live">Recibe Morse y SSTV con el micrófono del móvil, y envía SSTV con su altavoz.</string>

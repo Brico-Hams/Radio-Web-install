@@ -53,4 +53,5 @@
     <string name="dm32_err_changed">Das Funkgerät hat sich seit der Sicherung geändert. Es wurde nichts geschrieben: Legen Sie eine neue Sicherung an.</string>
     <string name="dm32_err_reply">Ungültige Antwort des Funkgeräts.</string>
     <string name="dm32_err_protected">Schreiben abgelehnt: Es würde einen geschützten Bereich des Funkgeräts berühren.</string>
+    <string name="dm32_unfinished">Der letzte Schreibvorgang wurde nicht beendet: Das Funkgerät kann zwei Konfigurationen gemischt enthalten. Verbinden, vollständige Sicherung erstellen und die vom %1$s wiederherstellen.</string>
 </resources>

@@ -398,7 +398,7 @@
     <string name="err_cat_tx_unsupported">Firmware without CAT TX v1 (PTT).</string>
     <string name="err_cat_tx_state_inconsistent">Inconsistent CAT TX state.</string>
     <string name="err_cat_rx_band">CAT RX: 136-174 or 400-470 MHz in 10 Hz steps.</string>
-    <string name="err_cat_activate">Enable SAT RX and CAT with key 8 on the radio.</string>
+    <string name="err_cat_activate">Enable SAT RX and CAT with F+8 on the radio (key 8 on old firmware).</string>
     <string name="err_cat_cancelled_before_set">CAT operation cancelled before SET.</string>
     <string name="err_cat_left_sat_rx">The radio left SAT RX.</string>
     <string name="err_cat_change_unconfirmed">The radio does not confirm the CAT change.</string>
@@ -553,7 +553,7 @@
     <string name="err_doppler_unconfirmed">The radio does not confirm the applied Doppler.</string>
     <string name="err_serial_no_data">USB serial without data, timeout or disconnection.</string>
     <string name="err_serial_open_failed">Could not open the USB serial adapter.</string>
-    <string name="err_sstv_call">A valid callsign is required (e.g. EA1ABC or EA1ABC/P).</string>
+    <string name="err_sstv_call">A valid callsign is required (e.g. EA1ABC or EA1ABC/P). Enter it in Home → Profile.</string>
     <string name="err_audio_out_rate">The device cannot play mono PCM at %1$s Hz.</string>
     <string name="err_audio_out_open">Could not open the audio output.</string>
     <string name="err_audio_length">Audio of 0-%1$s s: the radio cuts off at %2$s s.</string>
@@ -566,7 +566,7 @@
     <string name="err_audio_out_failed">Audio output failed: %1$s.</string>
     <string name="err_ptt_end_unconfirmed">The radio does not confirm end of PTT; it will turn off when the lease expires.</string>
     <string name="error_unknown">Unknown error.</string>
-    <string name="err_cat_enable_sat_rx">Enter BricoHams SAT RX and enable CAT with key 8.</string>
+    <string name="err_cat_enable_sat_rx">Enter BricoHams SAT RX and enable CAT with F+8 (key 8 on old firmware).</string>
     <string name="err_cat_rejected">CAT rejected: status %1$s.</string>
     <string name="err_ptt_not_armed">PTT not armed: on the radio enter SAT RX and press key 9.</string>
     <string name="err_tx_denied">The radio refuses TX (status %1$s: TX lock, band, battery or modulation). Re-arm with key 9.</string>

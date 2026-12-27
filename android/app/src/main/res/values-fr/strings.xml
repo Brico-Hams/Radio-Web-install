@@ -398,7 +398,7 @@
     <string name="err_cat_tx_unsupported">Firmware sans CAT TX v1 (PTT).</string>
     <string name="err_cat_tx_state_inconsistent">État CAT TX incohérent.</string>
     <string name="err_cat_rx_band">CAT RX : 136-174 ou 400-470 MHz par pas de 10 Hz.</string>
-    <string name="err_cat_activate">Activez SAT RX et CAT avec la touche 8 sur la radio.</string>
+    <string name="err_cat_activate">Activez SAT RX et CAT avec F+8 sur la radio (touche 8 sur l’ancien firmware).</string>
     <string name="err_cat_cancelled_before_set">Opération CAT annulée avant SET.</string>
     <string name="err_cat_left_sat_rx">La radio a quitté SAT RX.</string>
     <string name="err_cat_change_unconfirmed">La radio ne confirme pas le changement CAT.</string>
@@ -553,7 +553,7 @@
     <string name="err_doppler_unconfirmed">La radio ne confirme pas le Doppler appliqué.</string>
     <string name="err_serial_no_data">USB-série sans données, délai dépassé ou déconnexion.</string>
     <string name="err_serial_open_failed">Impossible d\'ouvrir l\'adaptateur USB-série.</string>
-    <string name="err_sstv_call">Indicatif valide obligatoire (p. ex. EA1ABC ou EA1ABC/P).</string>
+    <string name="err_sstv_call">Indicatif valide obligatoire (p. ex. EA1ABC ou EA1ABC/P). Il se saisit dans Accueil → Profil.</string>
     <string name="err_audio_out_rate">L\'appareil ne lit pas le PCM mono à %1$s Hz.</string>
     <string name="err_audio_out_open">Impossible d\'ouvrir la sortie audio.</string>
     <string name="err_audio_length">Audio de 0-%1$s s : la radio coupe à %2$s s.</string>
@@ -566,7 +566,7 @@
     <string name="err_audio_out_failed">La sortie audio a échoué : %1$s.</string>
     <string name="err_ptt_end_unconfirmed">La radio ne confirme pas la fin de la PTT ; elle s\'arrêtera à l\'expiration du bail.</string>
     <string name="error_unknown">Erreur inconnue.</string>
-    <string name="err_cat_enable_sat_rx">Entrez en SAT RX BricoHams et activez CAT avec la touche 8.</string>
+    <string name="err_cat_enable_sat_rx">Entrez en SAT RX BricoHams et activez CAT avec F+8 (touche 8 sur l’ancien firmware).</string>
     <string name="err_cat_rejected">CAT refusé : état %1$s.</string>
     <string name="err_ptt_not_armed">PTT non armée : sur la radio, entrez en SAT RX et appuyez sur la touche 9.</string>
     <string name="err_tx_denied">La radio refuse TX (état %1$s : TX lock, bande, batterie ou modulation). Réarmez avec la touche 9.</string>

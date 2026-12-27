@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- SAT CAT: not armed is a recoverable state -->
-    <string name="err_cat_not_armed">Das Funkgerät ist nicht in SAT RX mit aktiviertem CAT. 1) Am Funkgerät SAT RX BricoHams öffnen. 2) Taste 8 drücken, um CAT zu aktivieren. Die App fragt weiter ab und stimmt von selbst ab, sobald das Funkgerät bereit ist.</string>
+    <string name="err_cat_not_armed">Das Funkgerät ist nicht in SAT RX mit aktiviertem CAT. 1) Am Funkgerät SAT RX BricoHams öffnen. 2) F+8 drücken, um CAT zu aktivieren (Taste 8 bei alter Firmware). Die App fragt weiter ab und stimmt von selbst ab, sobald das Funkgerät bereit ist.</string>
     <string name="cat_sat_steps_title">CAT am Funkgerät aktivieren (3 Schritte)</string>
-    <string name="cat_sat_steps">1. Funkgerät per USB-OTG verbinden und Gerät wählen tippen.\n2. Am Funkgerät SAT RX BricoHams öffnen.\n3. Taste 8 drücken (CAT aktiviert) und von hier aus abstimmen.</string>
+    <string name="cat_sat_steps">1. Funkgerät per USB-OTG verbinden und Gerät wählen tippen.\n2. Am Funkgerät SAT RX BricoHams öffnen.\n3. F+8 drücken, um CAT zu aktivieren (Taste 8 bei alter Firmware), und von hier aus abstimmen.</string>
     <string name="cat_lease_recovered">Das Funkgerät ist wieder in SAT RX mit CAT: die Abstimmung wurde erneut angewendet.</string>
     <string name="rig_usb_reattached">USB wieder verbunden: Funkgerät wird erneut geöffnet.</string>
 
@@ -57,7 +57,7 @@
     <string name="diag_save_report">Bericht speichern</string>
     <string name="diag_report_saved">Bericht gespeichert in %1$s</string>
     <string name="diag_report_save_error">Bericht konnte nicht gespeichert werden: %1$s</string>
-    <string name="diag_not_armed">ausstehend: Das Funkgerät ist nicht in SAT RX mit aktiviertem CAT (Taste 8)</string>
+    <string name="diag_not_armed">ausstehend: Das Funkgerät ist nicht in SAT RX mit aktiviertem CAT (F+8; Taste 8 bei alter Firmware)</string>
     <string name="diag_legacy_no_flash">ausstehend: Firmware v6.0 ohne physischen Flash-Leser</string>
     <string name="diag_ardf_no_session">keine ARDF-Sitzung am Funkgerät gestartet (ausstehend)</string>
     <string name="diag_mod_link">Verbindung und Hello</string>

@@ -39,24 +39,24 @@ class Dm32ActivityTest {
         shadowOf(Looper.getMainLooper()).idle()
         drain(activity)
     }
-    private fun connect(activity: Dm32Activity, radio: FakeDm32) {
+    private fun connect(activity: Dm32Activity, radio: FakeDm32, unit: String = "one") {
         ReflectionHelpers.setField(activity, "transport", radio)
         ReflectionHelpers.setField(activity, "cps", Dm32Cps(radio) { })
-        ReflectionHelpers.setField(activity, "info", Dm32Cps.Info(6, "test-build", "20261201120000"))
+        ReflectionHelpers.setField(activity, "info", Dm32Cps.Info(6, "test-build", "20261201120000", unit))
     }
     private fun screen(check: (Dm32Activity) -> Unit) {
         val controller = Robolectric.buildActivity(Dm32Activity::class.java).setup()
         try { check(controller.get()) } finally { controller.pause().stop().destroy() }
     }
-    private fun rename(activity: Dm32Activity) {
+    private fun rename(activity: Dm32Activity, to: String = "EA5XXX", from: String = "test r1") {
         click(activity, R.string.dm32_choose)
         val dialog = ShadowAlertDialog.getLatestAlertDialog()
         val inside = views(dialog.window!!.decorView)
-        inside.filterIsInstance<EditText>().single().setText("test r1")
+        inside.filterIsInstance<EditText>().single().setText(from)
         val list = inside.filterIsInstance<ListView>().single()
         assertEquals(1, list.adapter.count)
         shadowOf(list).performItemClick(0)
-        ReflectionHelpers.getField<EditText>(activity, "name").setText("EA5XXX")
+        ReflectionHelpers.getField<EditText>(activity, "name").setText(to)
         click(activity, R.string.dm32_apply)
         assertTrue(text(activity), text(activity).contains("Sectores por escribir: 1"))
     }
@@ -68,6 +68,22 @@ class Dm32ActivityTest {
         assertEquals(activity.getString(R.string.dm32_backup_first), text(activity))
         click(activity, R.string.dm32_backup)
         assertTrue(text(activity).contains(activity.getString(R.string.channel_connect_first)))
+    }
+
+    /** The write button is pages below the status: its message must be readable there, and only there. */
+    @Test fun aMessageOutOfSightIsRepeatedAtTheBottom() = screen { activity ->
+        val scroll = views(activity.window.decorView).filterIsInstance<android.widget.ScrollView>().single()
+        fun copies() = views(activity.window.decorView).filterIsInstance<TextView>()
+            .filter { it.isShown && it.text.toString() == activity.getString(R.string.dm32_backup_first) }
+        click(activity, R.string.dm32_write)
+        assertEquals("the status is in sight", 1, copies().size)
+        click(activity, R.string.dm32_connect)
+        scroll.scrollTo(0, scroll.getChildAt(0).height)
+        click(activity, R.string.dm32_write)
+        assertEquals(2, copies().size)
+        scroll.scrollTo(0, 0)
+        ReflectionHelpers.callInstanceMethod<Unit>(scroll.viewTreeObserver, "dispatchOnScrollChanged")
+        assertEquals(1, copies().size)
     }
 
     @Test fun backupEditWriteAndReadBack() = screen { activity ->
@@ -115,6 +131,72 @@ class Dm32ActivityTest {
         accept(activity)
         assertTrue(radio.committed.isEmpty())
         assertTrue(radio.closed)
+    }
+
+    private fun notice(activity: Dm32Activity) = ReflectionHelpers.getField<TextView>(activity, "unfinishedNotice")
+    private fun latestTitle() = shadowOf(ShadowAlertDialog.getLatestAlertDialog()).title.toString()
+
+    /** Writes a change of two sectors and pulls the cable after the first one is stored; returns what the radio holds then. */
+    private fun interrupt(activity: Dm32Activity, flash: ByteArray, mark: Int, from: String = "test r1"): ByteArray {
+        val radio = FakeDm32(flash)
+        connect(activity, radio)
+        click(activity, R.string.dm32_backup)
+        if (from != "test r1") ShadowAlertDialog.getLatestAlertDialog().dismiss()
+        rename(activity, "EA5XX$mark", from)
+        ReflectionHelpers.getField<ByteArray>(activity, "working")[0x8000] = mark.toByte()
+        radio.pullAfterCommits = 1
+        click(activity, R.string.dm32_write)
+        accept(activity)
+        assertEquals(1, radio.committed.size)
+        assertEquals(View.VISIBLE, notice(activity).visibility)
+        return radio.flash
+    }
+
+    @Test fun anInterruptedWriteKeepsPointingAtTheGoodBackupUntilItIsRestored() {
+        val before = FakeDm32().flash.copyOf()
+        var flash = ByteArray(0)
+        screen { activity ->
+            assertEquals(View.GONE, notice(activity).visibility)
+            flash = interrupt(activity, FakeDm32().flash, 1)
+        }
+        assertFalse(before.contentEquals(flash))
+        // A second interrupted write must not replace the good backup with the copy of the mix.
+        screen { activity ->
+            assertEquals("still there in a new screen", View.VISIBLE, notice(activity).visibility)
+            flash = interrupt(activity, flash, 2, "ea5xx1")
+        }
+        screen { activity ->
+            val radio = FakeDm32(flash)
+            connect(activity, radio)
+            click(activity, R.string.dm32_backup)
+            val offer = ShadowAlertDialog.getLatestAlertDialog()
+            assertEquals(activity.getString(R.string.dm32_restore), latestTitle())
+            offer.dismiss()
+            // The newest backup is the mix: restoring it changes nothing and repairs nothing.
+            click(activity, R.string.dm32_restore)
+            shadowOf(ShadowAlertDialog.getLatestAlertDialog()).clickOnItem(0)
+            shadowOf(Looper.getMainLooper()).idle()
+            accept(activity)
+            assertEquals(activity.getString(R.string.dm32_restore_done, 0), text(activity))
+            assertEquals(View.VISIBLE, notice(activity).visibility)
+            click(activity, R.string.dm32_backup)
+            accept(activity)
+            assertArrayEquals(before, radio.flash)
+            assertEquals(View.GONE, notice(activity).visibility)
+        }
+    }
+
+    @Test fun anotherRadioIsNotOfferedThatBackup() {
+        screen { interrupt(it, FakeDm32().flash, 1) }
+        screen { activity ->
+            assertEquals(View.VISIBLE, notice(activity).visibility)
+            ShadowAlertDialog.reset()
+            connect(activity, FakeDm32(), "other")
+            click(activity, R.string.dm32_backup)
+            assertNull(ShadowAlertDialog.getLatestAlertDialog())
+            assertEquals(View.GONE, notice(activity).visibility)
+        }
+        screen { assertEquals("the first radio is still pending", View.VISIBLE, notice(it).visibility) }
     }
 
     @Test fun aPulledCableEndsTheSession() = screen { activity ->

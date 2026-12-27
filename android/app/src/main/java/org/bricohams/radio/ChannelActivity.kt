@@ -36,6 +36,7 @@ class ChannelActivity : LocalizedActivity() {
     private val backups by lazy { QuanshengBackups(File(filesDir, "backups")) }
     private val manager by lazy { getSystemService(USB_SERVICE) as UsbManager }
     private lateinit var status: TextView
+    override val statusLine get() = status
     private lateinit var name: EditText
     private lateinit var rx: EditText
     private lateinit var tx: EditText
