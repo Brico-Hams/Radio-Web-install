@@ -67,7 +67,7 @@ final class FoxQueue {
             for (Entry e : entries) {
                 JSONObject o = new JSONObject().put("line", e.line).put("eventId", e.eventId).put("gameId", e.gameId)
                         .put("hasPosition", e.hasPosition).put("timeSource", e.timeSource)
-                        .put("attempts", e.attempts).put("nextAttemptMs", e.nextAttemptMs).put("stuck", e.stuck);
+                        .put("attempts", e.attempts).put("stuck", e.stuck);
                 if (e.hasPosition) o.put("lat", e.lat).put("lon", e.lon).put("accuracyM", (double) e.accuracyM);
                 arr.put(o);
             }
@@ -89,7 +89,8 @@ final class FoxQueue {
                 JSONObject o = arr.getJSONObject(i);
                 Entry e = new Entry(o.getString("line"), o.getString("eventId"), o.getString("gameId"), o.getBoolean("hasPosition"),
                         o.optDouble("lat", 0), o.optDouble("lon", 0), (float) o.optDouble("accuracyM", Double.NaN), o.getInt("timeSource"));
-                e.attempts = o.getInt("attempts"); e.nextAttemptMs = o.getLong("nextAttemptMs"); e.stuck = o.getBoolean("stuck");
+                // nextAttemptMs counts from boot, so a saved value means nothing after a restart: a reloaded event may be sent at once.
+                e.attempts = o.getInt("attempts"); e.stuck = o.getBoolean("stuck");
                 FoxEvent parsed = FoxEvent.decodeLine(e.line, null);
                 if (parsed == null || !parsed.eventId().equals(e.eventId) || !q.push(e)) q.dropped++;
             }
