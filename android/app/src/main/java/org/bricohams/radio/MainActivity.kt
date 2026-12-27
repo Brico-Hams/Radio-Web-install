@@ -360,6 +360,7 @@ class MainActivity : LocalizedActivity() {
         Tool.DIAGNOSTICS -> ToolInfo(R.drawable.ic_tools, R.string.tool_diag_title, R.string.tool_diag_desc, R.string.tool_diag_help, "ayuda-android")
         Tool.GD77 -> ToolInfo(R.drawable.ic_radio, R.string.tool_gd77_title, R.string.tool_gd77_desc, R.string.tool_gd77_help, "ayuda-opengd77")
         Tool.CHANNELS -> ToolInfo(R.drawable.ic_channels, R.string.tool_channels_title, R.string.tool_channels_desc, R.string.tool_channels_help, "ayuda-quansheng")
+        Tool.DM32 -> ToolInfo(R.drawable.ic_channels, R.string.tool_dm32_title, R.string.tool_dm32_desc, R.string.tool_dm32_help, "ayuda-dm32uv")
         Tool.TEMPLATES -> ToolInfo(R.drawable.ic_channels, R.string.tool_templates_title, R.string.tool_templates_desc, R.string.tool_templates_help, "ayuda-android")
         Tool.SSTV -> ToolInfo(R.drawable.ic_digital, R.string.tool_sstv_title, R.string.tool_sstv_desc, R.string.tool_sstv_help, "ayuda-android")
         Tool.LIVE_AUDIO -> ToolInfo(R.drawable.ic_mic, R.string.tool_live_title, R.string.tool_live_desc, R.string.tool_live_help, "ayuda-android")
@@ -460,7 +461,7 @@ class MainActivity : LocalizedActivity() {
             fixed("tool_ftx", R.drawable.ic_digital, R.string.tool_ftx_title, R.string.tool_ftx_desc, R.string.tool_ftx_help, "ayuda-ftx1") {
                 startActivity(Intent(this, FtxActivity::class.java))
             }, Tool.APRS_CHAT, Tool.SSTV, Tool.LIVE_AUDIO)
-        group(R.string.home_group_channels, R.string.home_group_channels_help, Tool.CHANNELS, Tool.TEMPLATES)
+        group(R.string.home_group_channels, R.string.home_group_channels_help, Tool.CHANNELS, Tool.DM32, Tool.TEMPLATES)
         group(R.string.home_group_logbook, R.string.home_group_logbook_help,
             fixed("tool_logbook", R.drawable.ic_book, R.string.tool_logbook_title, R.string.tool_logbook_desc, R.string.tool_logbook_help,
                 "ayuda-android") { tab = TAB_LOGBOOK; render() })

@@ -21,6 +21,7 @@ enum class Tool(val label: Int, val activity: Class<out Activity>) {
     DIAGNOSTICS(R.string.home_open_diagnostics, DiagnosticsActivity::class.java),
     GD77(R.string.home_open_gd77, OpenGd77Activity::class.java),
     CHANNELS(R.string.home_open_channels, ChannelActivity::class.java),
+    DM32(R.string.home_open_dm32, Dm32Activity::class.java),
     TEMPLATES(R.string.home_open_templates, TemplateActivity::class.java),
     SSTV(R.string.home_open_sstv, SstvActivity::class.java),
     LIVE_AUDIO(R.string.home_open_live, LiveAudioActivity::class.java),
@@ -74,6 +75,8 @@ enum class ProfileRadio(
         setOf(Tool.UVK5_CAT, Tool.CHANNELS, Tool.DIAGNOSTICS, Tool.TEMPLATES)),
     // OpenGd77Link (OpenGd77.kt) over CdcRadio.
     OPENGD77(null, "OpenGD77 (GD-77, DM-1801, RD-5R, MD-UV380, ...)", listOf(CatTransport.USB_CDC), setOf(Tool.GD77)),
+    // Dm32Cps / Dm32Codeplug over the CH340 programming cable (RadioFoundry-based firmware only); no CAT.
+    DM32UV(null, "Baofeng DM-32UV (RadioFoundry / BricoHams)", listOf(CatTransport.USB_SERIAL), setOf(Tool.DM32)),
     // Rt950Ble / Rt950Activity, AprsChatRadios (BLE KISS link), template profile "rt950pro".
     RT950(null, "Radtel RT-950 Pro", listOf(CatTransport.BLE), setOf(Tool.RT950, Tool.APRS_CHAT, Tool.TEMPLATES)),
     // Radtel RT-950 running the BricoHams Ferrite firmware: Ferrite Link over BLE (org.bricohams.radiolink.FerriteSession),
