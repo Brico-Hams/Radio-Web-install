@@ -81,11 +81,42 @@ class SstvFrameTest {
             val plain = SstvFrame.load(photo, "EA1ABC", size)
             assertTrue("printed ${changed(plain, band)}", changed(plain, band) in 0.02..0.35)
             assertEquals(0.0, changed(plain, top), 0.0)
-            val written = SstvFrame.load(photo, "EA1ABC", size, "CQ SSTV 73 " + "W".repeat(80))
+            val written = SstvFrame.load(photo, "EA1ABC", size, SstvCaption("CQ SSTV 73 " + "W".repeat(80)))
             assertTrue(changed(written, top) > 0.02)
-            // Long text shrinks to the width instead of running out of the picture.
+            // Long text wraps instead of running out of the picture.
             assertTrue((0 until size.height).all { kotlin.math.abs(Color.green(written.getPixel(size.width - 1, it)) - Color.green(background)) < 100 })
             assertTrue(changed(written, band) in 0.02..0.35)
+        }
+    }
+
+    @Test fun theCaptionGoesWhereItsSizeAndColourSayAndNeverOverTheCallsign() {
+        for (size in listOf(SstvModes.ROBOT36, SstvModes.PD120)) {
+            val photo = jpeg(640, 480) { canvas, _ -> canvas.drawColor(Color.rgb(128, 128, 128)) }
+            val plain = SstvFrame.load(photo, "EA5XXX", size)
+            fun rows(caption: SstvCaption): List<Int> {
+                val frame = SstvFrame.load(photo, "EA5XXX", size, caption)
+                return (0 until size.height).filter { y -> (0 until size.width).any { frame.getPixel(it, y) != plain.getPixel(it, y) } }
+            }
+            val top = rows(SstvCaption("CQ"))
+            assertTrue("$top", top.last() < size.height / 4)
+            val centre = rows(SstvCaption("CQ", SstvCaption.Place.CENTRE))
+            assertEquals(size.height / 2f, (centre.first() + centre.last()) / 2f, size.height / 20f)
+            val bottom = rows(SstvCaption("CQ", SstvCaption.Place.BOTTOM))
+            assertTrue("$bottom", bottom.first() > size.height * 0.6)
+            val heights = SstvCaption.Size.values().map { rows(SstvCaption("CQ", size = it)).size }
+            assertTrue("$heights", heights[0] < heights[1] && heights[1] < heights[2])
+            assertTrue(rows(SstvCaption("CQ\nEA5XXX")).size > top.size * 3 / 2)
+            // The longest text at the largest size stays inside the picture and leaves the callsign strip alone.
+            val callTop = (0 until size.height).first { y -> (0 until size.width).any { Color.red(plain.getPixel(it, y)) < 40 } }
+            for (place in SstvCaption.Place.values()) for (text in listOf("W".repeat(200), "W\n".repeat(60))) {
+                val full = rows(SstvCaption(text, place, SstvCaption.Size.LARGE))
+                assertTrue("$place ${full.first()}..${full.last()} < $callTop", full.first() > 0 && full.last() < callTop)
+            }
+            for (colour in SstvCaption.Colour.values()) {
+                val frame = SstvFrame.load(photo, "EA5XXX", size, SstvCaption("HHH", size = SstvCaption.Size.LARGE, colour = colour))
+                val seen = top.flatMap { y -> (0 until size.width).map { frame.getPixel(it, y) } }
+                assertTrue("$colour", colour.fill in seen && colour.outline in seen)
+            }
         }
     }
 }

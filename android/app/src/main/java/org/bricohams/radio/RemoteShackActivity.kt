@@ -443,18 +443,18 @@ class RemoteShackActivity : LocalizedActivity() {
         for (target in stations) {
             val name = label(target)
             layout.addView(BrandUi.primaryButton(this, name) { choose(target) }.apply { contentDescription = name })
-            val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            val actions = ButtonRow(this)
             if (target is RemoteAgentV2) {
                 actions.addView(BrandUi.secondaryButton(this, getString(R.string.remote_station_rename)) { rename(target) }.apply {
                     contentDescription = getString(R.string.remote_station_rename_named, name)
-                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                })
                 actions.addView(BrandUi.secondaryButton(this, getString(R.string.remote_station_address)) { editAddress(target) }.apply {
                     contentDescription = getString(R.string.remote_station_address_named, name)
-                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                })
             }
             actions.addView(BrandUi.secondaryButton(this, getString(R.string.remote_station_remove)) { confirmForget(target) }.apply {
                 contentDescription = getString(R.string.remote_station_remove_named, name)
-            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            })
             layout.addView(actions)
         }
     }

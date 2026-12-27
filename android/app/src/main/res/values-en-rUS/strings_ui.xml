@@ -68,7 +68,7 @@
     <string name="tool_templates_help">Builds offline templates for your radio; nothing needs to be connected. Check local regulations before transmitting.</string>
     <string name="tool_sstv_title">SSTV from audio</string>
     <string name="tool_sstv_desc">Decode SSTV pictures from an audio file.</string>
-    <string name="tool_sstv_help">Pick a recorded WAV and get the picture. Works with any radio, or without one, and does not transmit.</string>
+    <string name="tool_sstv_help">Pick a WAV, FLAC or MP3 recording and get the picture. Works with any radio, or without one, and does not transmit.</string>
     <string name="tool_live_title">Live Morse and SSTV</string>
     <string name="tool_live_desc">Receive with the phone microphone and decode.</string>
     <string name="tool_live_help">Hold the radio speaker near the phone microphone and grant the permission when asked. You can also send an SSTV picture through the speaker, always after confirming.</string>
@@ -134,7 +134,7 @@
     <string name="diag_help_bridge">Forwards the radio’s USB port to another application. Use it only if you know which program will read it.</string>
     <string name="screen_help_cat">Control your Quansheng UV-K5 over USB. Connect first, then tune. Receive only on this screen.</string>
     <string name="screen_help_channels">Read, edit and save the Quansheng channels. Make a full backup before writing.</string>
-    <string name="screen_help_sstv">Decode SSTV images from a WAV file. No radio needed.</string>
+    <string name="screen_help_sstv">Decode SSTV images from a WAV, FLAC or MP3 file. No radio needed.</string>
     <string name="screen_help_live">Receive Morse and SSTV with the phone microphone, and send SSTV with its speaker.</string>
     <string name="screen_help_ftx">FT8 and digital modes with your radio. You need accurate time and your callsign; transmitting goes on the air.</string>
     <string name="screen_help_templates">Offline channel templates to export to your radio. Check local regulations.</string>

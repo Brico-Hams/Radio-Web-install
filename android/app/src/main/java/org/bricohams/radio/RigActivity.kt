@@ -75,6 +75,7 @@ class RigActivity : LocalizedActivity() {
         private const val AUDIO_PERMISSION = 73
         private const val SAVE_ACARS_WAV = 74
         private const val SAVE_PICTURE = 75
+        private const val TAKE_PICTURE = 76
         private const val MAX_TX_MS = 110_000L
         private const val STALL_MS = 2_000L
         private const val MAX_CHANNELS = 100
@@ -143,6 +144,7 @@ class RigActivity : LocalizedActivity() {
     private lateinit var satStatus: TextView
     private lateinit var callsign: TextView
     private lateinit var sstvModeSpinner: Spinner
+    private lateinit var caption: SstvCaptionView
     private lateinit var sstvStatus: TextView
     private lateinit var picture: ImageView
     private lateinit var savePicture: Button
@@ -768,11 +770,9 @@ class RigActivity : LocalizedActivity() {
         visibility = View.GONE
         label(this, R.string.rig_passband_label)
         PASSBAND_STEPS.toList().chunked(3).forEach { hz ->
-            addView(LinearLayout(this@RigActivity).apply {
+            addView(ButtonRow(this@RigActivity).apply {
                 hz.forEach { step ->
-                    addView(Brand.button(this@RigActivity, getString(R.string.rig_passband_step, step / 1000.0)) { moveInPassband(step) }.apply {
-                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                    })
+                    addView(Brand.button(this@RigActivity, getString(R.string.rig_passband_step, step / 1000.0)) { moveInPassband(step) })
                 }
             })
         }
@@ -817,9 +817,11 @@ class RigActivity : LocalizedActivity() {
         callsign = Brand.text(this, 15f).apply { text = ProfileStore.describeCallsign(this@RigActivity); contentDescription = text }
         card.addView(callsign)
         label(card, R.string.cat_sstv_mode)
-        sstvModeSpinner = spinner(transmitModes.map { it.name })
+        sstvModeSpinner = spinner(transmitModes.map { it.name }).apply { rememberSendMode(transmitModes) }
         card.addView(sstvModeSpinner)
+        caption = SstvCaptionView(this).also(card::addView)
         button(card, R.string.rig_send_image, true) { chooseImage() }
+        button(card, R.string.gap_sstv_camera) { chooseImage(camera = true) }
         stopTx = button(card, R.string.rig_stop_tx, tracked = false) { txCancel = true; sstvStatus.setText(R.string.cat_sstv_tx_stopping) }
         button(card, R.string.rig_receive) { startReceive() }
         stopReceive = button(card, R.string.rig_stop_receive, tracked = false) { rxStop = true; capture?.stop() }
@@ -1704,7 +1706,7 @@ class RigActivity : LocalizedActivity() {
 
     // SSTV
 
-    private fun chooseImage() {
+    private fun chooseImage(camera: Boolean = false) {
         if (!idle || !foreground) return
         try {
             ProfileStore.requireCallsign(this)
@@ -1715,10 +1717,14 @@ class RigActivity : LocalizedActivity() {
         if (rig == null) { sstvStatus.setText(R.string.rig_connect_first); return }
         pickingImage = true
         try {
-            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            if (camera) pickingImage = SstvCamera.open(this, TAKE_PICTURE)
+            else startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE); type = "image/*"
             }, PICK_IMAGE)
         } catch (error: ActivityNotFoundException) {
+            pickingImage = false
+            sstvStatus.text = getString(R.string.sstv_error, errorText(error))
+        } catch (error: IOException) {
             pickingImage = false
             sstvStatus.text = getString(R.string.sstv_error, errorText(error))
         }
@@ -1739,18 +1745,19 @@ class RigActivity : LocalizedActivity() {
             saveReceived(data?.data.takeIf { resultCode == RESULT_OK })
             return
         }
-        if (requestCode != PICK_IMAGE) return
+        if (requestCode != PICK_IMAGE && requestCode != TAKE_PICTURE) return
         pickingImage = false
         val uri = data?.data
-        if (resultCode != RESULT_OK || uri == null) { sstvStatus.setText(R.string.sstv_cancelled); return }
+        if (resultCode != RESULT_OK || requestCode == PICK_IMAGE && uri == null) { sstvStatus.setText(R.string.sstv_cancelled); return }
         val call = try { ProfileStore.requireCallsign(this) } catch (error: IllegalArgumentException) {
             sstvStatus.text = errorText(error); return
         }
         val mode = transmitModes[sstvModeSpinner.selectedItemPosition.coerceIn(0, transmitModes.lastIndex)]
+        val text = caption.caption
         audioWorker.execute {
             val message = try {
-                val bytes = contentResolver.readDocument(uri, 20 shl 20)
-                val frame = SstvFrame.load(bytes, call, mode)
+                val bytes = if (requestCode == PICK_IMAGE) contentResolver.readDocument(requireNotNull(uri), 20 shl 20) else SstvCamera.take(this)
+                val frame = SstvFrame.load(bytes, call, mode, text)
                 val pixels = IntArray(mode.width * mode.height)
                 frame.getPixels(pixels, 0, mode.width, 0, 0, mode.width, mode.height)
                 runOnUiThread { if (!isDestroyed && foreground) { picture.setImageBitmap(frame); confirmTransmit(call, mode, pixels) } }
@@ -1960,6 +1967,10 @@ class RigActivity : LocalizedActivity() {
     @Deprecated("Platform callback")
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == TAKE_PICTURE) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) chooseImage(camera = true)
+            else sstvStatus.setText(R.string.gap_sstv_camera_denied)
+        }
         if (requestCode != AUDIO_PERMISSION) return
         val action = pendingAudio
         pendingAudio = null

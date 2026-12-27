@@ -68,7 +68,7 @@
     <string name="tool_templates_help">Erstellt Offline-Vorlagen für Ihr Funkgerät; nichts muss verbunden sein. Vor dem Senden die örtlichen Vorschriften prüfen.</string>
     <string name="tool_sstv_title">SSTV aus Audio</string>
     <string name="tool_sstv_desc">SSTV-Bilder aus einer Audiodatei dekodieren.</string>
-    <string name="tool_sstv_help">Wählen Sie eine aufgenommene WAV-Datei und erhalten Sie das Bild. Funktioniert mit jedem oder ohne Funkgerät und sendet nicht.</string>
+    <string name="tool_sstv_help">Wählen Sie eine Aufnahme (WAV, FLAC oder MP3) und erhalten Sie das Bild. Funktioniert mit jedem oder ohne Funkgerät und sendet nicht.</string>
     <string name="tool_live_title">Morse und SSTV live</string>
     <string name="tool_live_desc">Mit dem Telefonmikrofon empfangen und dekodieren.</string>
     <string name="tool_live_help">Halten Sie den Lautsprecher des Funkgeräts nahe ans Mikrofon des Telefons und erteilen Sie die Berechtigung. Sie können auch ein SSTV-Bild über den Lautsprecher senden, immer erst nach Bestätigung.</string>
@@ -134,7 +134,7 @@
     <string name="diag_help_bridge">Leitet den USB-Port des Funkgeräts an eine andere Anwendung weiter. Nur nutzen, wenn Sie wissen, welches Programm ihn liest.</string>
     <string name="screen_help_cat">Steuern Sie Ihr Quansheng UV-K5 per USB. Erst verbinden, dann abstimmen. Auf diesem Bildschirm nur Empfang.</string>
     <string name="screen_help_channels">Kanäle der Quansheng lesen, bearbeiten und sichern. Vor dem Schreiben eine vollständige Sicherung anlegen.</string>
-    <string name="screen_help_sstv">SSTV-Bilder aus einer WAV-Datei dekodieren. Kein Funkgerät nötig.</string>
+    <string name="screen_help_sstv">SSTV-Bilder aus einer WAV-, FLAC- oder MP3-Datei dekodieren. Kein Funkgerät nötig.</string>
     <string name="screen_help_live">Morse und SSTV mit dem Telefonmikrofon empfangen und SSTV mit dem Lautsprecher senden.</string>
     <string name="screen_help_ftx">FT8 und digitale Betriebsarten mit Ihrem Funkgerät. Sie brauchen die genaue Zeit und Ihr Rufzeichen; Senden geht auf Sendung.</string>
     <string name="screen_help_templates">Offline-Kanalvorlagen zum Export in Ihr Funkgerät. Örtliche Vorschriften prüfen.</string>

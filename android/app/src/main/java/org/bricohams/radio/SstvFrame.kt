@@ -13,16 +13,19 @@ import java.io.IOException
 
 /** Picture ready to send: the mode's size with the station callsign printed on it, because identification is mandatory. */
 internal object SstvFrame {
-    const val MAX_TEXT = 40
+    /** Throws unless [bytes] are a picture Android can read; only its size is decoded. */
+    fun size(bytes: ByteArray): BitmapFactory.Options = BitmapFactory.Options().apply {
+        inJustDecodeBounds = true
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, this)
+        if (outWidth <= 0 || outHeight <= 0) throw LocalizedIOException(UiText(R.string.cat_image_unknown))
+    }
 
     /**
      * Decodes at the smallest power-of-two subsampling that still covers the mode resolution, never the full-size bitmap.
-     * The photo is shown upright, turned [turns] quarters clockwise more and cropped to the centre; [text] goes on top.
+     * The photo is shown upright, turned [turns] quarters clockwise more and cropped to the centre, with the [caption] over it.
      */
-    fun load(bytes: ByteArray, call: String, mode: SstvMode, text: String = "", turns: Int = 0): Bitmap {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw LocalizedIOException(UiText(R.string.cat_image_unknown))
+    fun load(bytes: ByteArray, call: String, mode: SstvMode, caption: SstvCaption = SstvCaption(), turns: Int = 0): Bitmap {
+        val bounds = size(bytes)
         val upright = upright(bytes).apply { postRotate(90f * turns) }
         // Stored width that ends up as height when the photo lies on its side.
         val lying = upright.mapVector(1f, 0f).let { kotlin.math.abs(it[1]) > 0.5f }
@@ -34,7 +37,7 @@ internal object SstvFrame {
         val source = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
             ?: throw LocalizedIOException(UiText(R.string.cat_image_unknown))
         try {
-            return stamp(source, upright, lying, call, text.trim().take(MAX_TEXT), mode)
+            return stamp(source, upright, lying, call, caption, mode)
         } finally {
             source.recycle()
         }
@@ -60,7 +63,7 @@ internal object SstvFrame {
         }
     }
 
-    private fun stamp(source: Bitmap, upright: Matrix, lying: Boolean, call: String, text: String, mode: SstvMode): Bitmap {
+    private fun stamp(source: Bitmap, upright: Matrix, lying: Boolean, call: String, caption: SstvCaption, mode: SstvMode): Bitmap {
         val frame = Bitmap.createBitmap(mode.width, mode.height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(frame)
         canvas.drawColor(Color.BLACK)
@@ -75,18 +78,19 @@ internal object SstvFrame {
         }
         canvas.drawBitmap(source, place, Paint(Paint.FILTER_BITMAP_FLAG))
         val scale = mode.height / 240f
-        if (text.isNotEmpty()) label(canvas, text, scale) { 6 * scale + it }
-        label(canvas, call, scale) { mode.height - 8 * scale }
+        // The strip below belongs to the callsign, so that no text can cover the identification.
+        caption.draw(canvas, scale, 6 * scale, mode.height - 42 * scale)
+        label(canvas, call, scale)
         return frame
     }
 
     /** White letters with a black outline: readable on any photo without covering it with a band. */
-    private fun label(canvas: Canvas, text: String, scale: Float, baseline: (Float) -> Float) {
+    private fun label(canvas: Canvas, text: String, scale: Float) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 26 * scale; typeface = Typeface.DEFAULT_BOLD; strokeJoin = Paint.Join.ROUND }
         val room = canvas.width - 16 * scale
         val wide = paint.measureText(text)
         if (wide > room) paint.textSize *= room / wide
-        val y = baseline(paint.textSize)
+        val y = canvas.height - 8 * scale
         paint.style = Paint.Style.STROKE; paint.strokeWidth = 5 * scale; paint.color = Color.BLACK
         canvas.drawText(text, 8 * scale, y, paint)
         paint.style = Paint.Style.FILL; paint.color = Color.WHITE

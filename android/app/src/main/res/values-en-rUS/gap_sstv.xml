@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gap_sstv_top">Top</string>
+    <string name="gap_sstv_centre">Centre</string>
+    <string name="gap_sstv_bottom">Bottom</string>
+    <string name="gap_sstv_small">Small</string>
+    <string name="gap_sstv_medium">Medium</string>
+    <string name="gap_sstv_large">Large</string>
+    <string name="gap_sstv_white">White</string>
+    <string name="gap_sstv_yellow">Yellow</string>
+    <string name="gap_sstv_cyan">Cyan</string>
+    <string name="gap_sstv_black">Black</string>
+    <string name="gap_sstv_place">Text position</string>
+    <string name="gap_sstv_size">Text size</string>
+    <string name="gap_sstv_colour">Text colour</string>
+    <string name="gap_sstv_preview">Show the picture with these settings</string>
+    <string name="gap_sstv_camera">Take a photo to send</string>
+    <string name="gap_sstv_no_camera">there is no camera app; choose a saved picture</string>
+    <string name="gap_sstv_camera_denied">The photo cannot be taken without the camera permission. Turn it on in the Android settings or choose a saved picture.</string>
+    <string name="gap_sstv_share">Send by SSTV</string>
+    <string name="gap_sstv_share_invalid">What was shared is not a picture that can be read.</string>
+    <string name="gap_ftx_candidate_note">%1$s: candidate mode, not a published standard.</string>
+</resources>

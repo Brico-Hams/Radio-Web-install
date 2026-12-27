@@ -103,7 +103,7 @@ class FtxActivity : LocalizedActivity() {
         body.addView(TextView(this).apply { setText(R.string.ftx_intro); textSize = 16f })
 
         card(body, R.string.ftx_mode_title) { card ->
-            modeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            modeRow = ButtonRow(this)
             card.addView(modeRow)
             modeInfo = Brand.text(this, 14f, colors.muted)
             card.addView(modeInfo)
@@ -212,12 +212,13 @@ class FtxActivity : LocalizedActivity() {
     private fun renderModes() {
         modeRow.removeAllViews()
         for (candidate in FtxMode.values()) {
-            val name = if (candidate.candidate) getString(R.string.ftx_mode_candidate, candidate.label) else candidate.label
-            modeRow.addView(Brand.chip(this, name, candidate == mode) { selectMode(candidate) })
+            modeRow.addView(Brand.chip(this, candidate.label, candidate == mode) { selectMode(candidate) }.apply {
+                if (candidate.candidate) contentDescription = getString(R.string.ftx_mode_candidate, candidate.label)
+            })
         }
         modeInfo.text = buildString {
             append(getString(R.string.ftx_slot_info, mode.label, mode.slotSecondsText))
-            if (mode.candidate) append(' ').append(getString(R.string.ftx_candidate_note))
+            for (candidate in FtxMode.values()) if (candidate.candidate) append('\n').append(getString(R.string.gap_ftx_candidate_note, candidate.label))
         }
     }
 

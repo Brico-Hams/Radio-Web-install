@@ -24,6 +24,21 @@ class MaxWidthLinearLayout(context: Context, private val maxWidthDp: Int = 720) 
     }
 }
 
+/**
+ * Buttons side by side with the same width, all as tall as the tallest. A plain horizontal LinearLayout aligns the text
+ * baselines, which pushes the button with more lines below the row and clips it.
+ */
+class ButtonRow(context: Context) : LinearLayout(context) {
+    init { isBaselineAligned = false }
+    override fun onViewAdded(child: View) {
+        super.onViewAdded(child)
+        (child.layoutParams as LayoutParams).apply {
+            width = 0; height = LayoutParams.MATCH_PARENT; weight = 1f
+            marginStart = Brand.dp(context, 4); marginEnd = marginStart
+        }
+    }
+}
+
 /** Shared native components. Fixed colours (BricoHams manual v1.1, dark tokens) remain available to the orbital graphics. */
 object Brand {
     val ORANGE = Color.rgb(242, 107, 29)

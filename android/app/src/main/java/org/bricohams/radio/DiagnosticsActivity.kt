@@ -145,9 +145,10 @@ class DiagnosticsActivity : LocalizedActivity() {
                     text = getString(R.string.diag_device_line, kind, info.driver ?: "-", info.ports)
                 })
                 if (info.kind.probeable) {
-                    addView(Brand.row(this@DiagnosticsActivity,
-                        Brand.button(this@DiagnosticsActivity, getString(R.string.diag_test_one)) { runOne(device) },
-                        Brand.button(this@DiagnosticsActivity, getString(R.string.diag_bridge_start)) { startBridge(device) }))
+                    addView(ButtonRow(this@DiagnosticsActivity).apply {
+                        addView(Brand.button(context, getString(R.string.diag_test_one)) { runOne(device) })
+                        addView(Brand.button(context, getString(R.string.diag_bridge_start)) { startBridge(device) })
+                    })
                 }
             })
         }

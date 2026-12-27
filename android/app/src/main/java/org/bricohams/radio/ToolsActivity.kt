@@ -200,7 +200,7 @@ class ToolsActivity : LocalizedActivity() {
         fun render() {
             box.removeAllViews()
             for (chunk in options.chunked(3)) {
-                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                val row = ButtonRow(this)
                 for ((key, label) in chunk) row.addView(Brand.chip(this, label, key == current()) { select(key); render() })
                 box.addView(row)
             }

@@ -155,7 +155,7 @@ class AntennaActivity : LocalizedActivity() {
             setText(R.string.antenna_measure_warning)
             setPadding(padding, padding, padding, 0)
         })
-        root.addView(LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; addView(start, weighted()); addView(stop, weighted()) })
+        root.addView(ButtonRow(this).apply { addView(start); addView(stop) })
         root.addView(status)
         web = WebView(this).apply {
             settings.javaScriptEnabled = true
@@ -177,8 +177,6 @@ class AntennaActivity : LocalizedActivity() {
         setContentView(root)
         web.loadUrl(AntennaWeb.pageUrl(resources.configuration.locales[0].language))
     }
-
-    private fun weighted() = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
 
     override fun onStop() {
         stopMeasuring()

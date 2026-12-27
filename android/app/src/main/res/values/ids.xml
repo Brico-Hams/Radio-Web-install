@@ -4,6 +4,7 @@
     <item name="live_mode" type="id" />
     <item name="live_tone" type="id" />
     <item name="live_speed" type="id" />
+    <item name="sstv_caption" type="id" />
     <item name="contact_call" type="id" />
     <item name="contact_utc" type="id" />
     <item name="contact_frequency" type="id" />

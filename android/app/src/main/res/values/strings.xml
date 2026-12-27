@@ -66,7 +66,7 @@
     <string name="err_uplink_band">Uplink fuera de la banda TX permitida (136-174 o 400-470 MHz, paso 10 Hz). No se transmite.</string>
     <string name="err_cat_uplink_unsupported">Este firmware no admite CAT RX v2 (uplink).</string>
     <string name="err_cat_uplink_band">Uplink fuera del rango de la radio (136-174 o 400-470 MHz); la radio aplica además sus bloqueos de TX.</string>
-    <string name="sstv_intro">RadiCodex - SSTV desde WAV (Robot36/72, Martin M1/M2, Scottie S1/S2/DX, Wraase SC2-180, PD50/90/120/160/180/240/290).</string>
+    <string name="sstv_intro">RadiCodex - SSTV desde audio WAV, FLAC o MP3 (Robot36/72, Martin M1/M2, Scottie S1/S2/DX, Wraase SC2-180, PD50/90/120/160/180/240/290).</string>
     <string name="sstv_limits">WAV (PCM de 8 a 32 bits o float, mono o estéreo, 8000-96000 Hz), FLAC, MP3 y otros audios que lea Android; hasta 310 s y 32 MiB. En estéreo usa el canal con más señal. Encuentra la primera imagen por su cabecera VIS o, si falta o está dañada, por el sincronismo de línea; también puedes fijar el modo. Tolera desvío de tono de +-100 Hz, deriva de reloj y sincronismos perdidos (las líneas perdidas se marcan en negro o se estiman). Una recepción parcial devuelve las líneas decodificadas. No usa micrófono, USB audio ni PTT. Mantén esta pantalla abierta mientras decodifica.</string>
     <string name="sstv_open">Decodificar audio SSTV (WAV, FLAC, MP3)</string>
     <string name="sstv_export">Guardar imagen PNG</string>
@@ -300,13 +300,13 @@
     <string name="location_title">Posición para ARDF</string>
     <string name="location_message">Se solicita una posición del teléfono durante un máximo de 180 s. Solo se guarda al registrar una observación y se incluye en el JSON exportado. No hay seguimiento en segundo plano.</string>
     <string name="home_offline">Disponible sin red: libro de guardia local con búsqueda, importación ADIF con vista previa, exportación ADIF/JSON, sesiones ARDF y observaciones GPS puntuales, Morse de texto y WAV PCM experimental.</string>
-    <string name="home_features">CAT RX experimental por USB OTG, CDC y adaptadores USB-serie reconocidos. Satélites SGP4 offline con TLE importados, observador manual, pases y seguimiento Doppler RX. SSTV Robot36 desde WAV con PNG. Captura de micrófono Morse/Robot36 de hasta 60 s y decodificación posterior. Editor Beta de canales Quansheng F4HWN v6 (frecuencia, subtonos y potencia) con respaldo completo y relectura. Pendiente: subida firmada a LoTW.</string>
+    <string name="home_features">CAT RX experimental por USB OTG, CDC y adaptadores USB-serie reconocidos. Satélites SGP4 offline con TLE importados, observador manual, pases y seguimiento Doppler RX. SSTV desde audio (WAV, FLAC, MP3) con PNG. Captura de micrófono Morse/Robot36 de hasta 60 s y decodificación posterior. Editor Beta de canales Quansheng F4HWN v6 (frecuencia, subtonos y potencia) con respaldo completo y relectura. Pendiente: subida firmada a LoTW.</string>
     <string name="home_ardf_note">Las observaciones ARDF son manuales. La posición es la del teléfono, no la de una baliza. El recorrido solo se graba si lo activas y con la pestaña ARDF a la vista; nunca en segundo plano.</string>
     <string name="home_privacy">No se recogen ni transmiten datos. El JSON incluye posiciones y contactos: compártelo solo con quien corresponda.</string>
     <string name="home_export_json">Exportar todos los datos JSON</string>
     <string name="home_open_cat">Abrir CAT RX USB experimental</string>
     <string name="home_open_channels">Editar canales Quansheng por USB (Beta)</string>
-    <string name="home_open_sstv">Abrir SSTV Robot36 desde WAV</string>
+    <string name="home_open_sstv">Abrir SSTV desde audio</string>
     <string name="home_open_live">Recibir Morse / Robot36 con micrófono</string>
     <string name="home_open_satellites">Pases y mapa de satélites</string>
     <string name="home_import_json">Importar copia JSON BricoHams</string>
@@ -512,7 +512,7 @@
     <string name="satellite_preferences_error">No se pudieron conservar los parámetros locales.</string>
     <string name="satellite_pass">%1$s\nAOS %2$s\nMax %3$s (%4$.1f grados)\nLOS %5$s\nParcial inicio=%6$s fin=%7$s\nObservador %8$.6f, %9$.6f, %10$.3f km; RX %11$d Hz</string>
     <string name="satellite_ascii_required">Catálogo TLE debe ser ASCII.</string>
-    <string name="sstv_image_lost">La imagen se perdió al recrear la pantalla; decodifica de nuevo el WAV.</string>
+    <string name="sstv_image_lost">La imagen se perdió al recrear la pantalla; decodifica de nuevo el audio.</string>
     <string name="err_adif_too_large">ADIF supera 16 MiB.</string>
     <string name="err_adif_ascii">Importación ADIF ASCII: no admite UTF-8, controles ni ADX. Conserva el original.</string>
     <string name="err_adif_trailing_text">Texto fuera de campos ADIF después del último registro.</string>
@@ -1111,7 +1111,6 @@
     <string name="ftx_mode_title">Modo y turno</string>
     <string name="ftx_mode_candidate">%1$s (candidato)</string>
     <string name="ftx_slot_info">%1$s: turno de %2$s s alineado con UTC.</string>
-    <string name="ftx_candidate_note">Modo candidato: no es un estándar publicado.</string>
     <string name="ftx_rx_title">Recepción</string>
     <string name="ftx_input_label">Entrada de audio</string>
     <string name="ftx_input_auto">Automática (micrófono)</string>
