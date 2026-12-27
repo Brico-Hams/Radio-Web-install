@@ -26,6 +26,22 @@ class SatellitePassesTest {
         assertNull(SatellitePasses.at(track, 1001))
         assertNull(SatellitePasses.at(track.take(1), 0))
     }
+    @Test fun aPassAcrossTwoWindowsIsJoinedIntoOne() {
+        SatellitesTest.orbit().use { orbit ->
+            val whole = orbit.predict(SatellitesTest.start, hours = 48)
+            val border = whole[1].maximum.time
+            val first = orbit.predict(border - 24 * 3600000L)
+            val second = orbit.predict(border)
+            assertEquals("both windows find it", first.last().maximum.time.toDouble(), second.first().maximum.time.toDouble(), 10000.0)
+            val joined = SatellitePasses.join(first, second)
+            assertEquals(first.size + second.size - 1, joined.size)
+            val pass = joined[first.size - 1]
+            assertEquals(whole[1].aos.time.toDouble(), pass.aos.time.toDouble(), 1000.0)
+            assertEquals(whole[1].los.time.toDouble(), pass.los.time.toDouble(), 1000.0)
+            assertFalse(pass.partialStart); assertFalse(pass.partialEnd)
+            assertTrue(joined.zipWithNext().all { (a, b) -> a.los.time < b.aos.time })
+        }
+    }
     @Test fun sampledTrackFollowsSgp4AndCardsCountDownToAosAndLos() {
         SatellitesTest.orbit().use { orbit ->
             val pass = orbit.predict(SatellitesTest.start).first()

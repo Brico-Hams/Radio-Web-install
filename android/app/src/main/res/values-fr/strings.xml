@@ -81,8 +81,7 @@
     <string name="satellite_downlink">Downlink nominal FM RX (MHz)</string>
     <string name="satellite_minimum">Élévation minimale (0-60 degrés)</string>
     <string name="satellite_import">Importer un fichier TLE</string>
-    <string name="satellite_predict">Calculer les passages des prochaines 24 h</string>
-    <string name="satellite_results">%1$d passages de %2$d satellites en 24 h. Erreurs : %3$d %4$s</string>
+    <string name="satellite_results">%1$d passages de %2$d satellites. Erreurs : %3$d %4$s</string>
     <string name="satellite_open_cat">Connecter CAT : Doppler, SSTV et enregistrement</string>
     <string name="satellite_working">Lecture du fichier TLE ; aucune commande CAT envoyée.</string>
     <string name="satellite_error">Satellites : %1$s</string>
@@ -632,7 +631,7 @@
     <string name="satellite_auto_update">Actualiser automatiquement TLE et fréquences à l\'ouverture (toutes les 24 h). HTTPS : CelesTrak, SatNOGS et AMSAT ; votre position n\'est pas envoyée.</string>
     <string name="satellite_no_observer">Réglez votre position dans Réglages pour calculer les passages.</string>
     <string name="satellite_none_selected">Aucun satellite choisi. Sélectionnez-les dans Satellites.</string>
-    <string name="satellite_no_passes">Aucun passage dans les prochaines 24 h pour les satellites choisis.</string>
+    <string name="satellite_no_passes">Aucun passage pour les satellites choisis dans la période choisie.</string>
     <string name="satellite_progress">Calcul des passages : %1$d sur %2$d satellites…</string>
     <string name="satellite_selected_count">%1$d satellites sur %2$d sélectionnés.</string>
     <string name="satellite_search">Rechercher par nom ou NORAD</string>
@@ -709,7 +708,7 @@
     <string name="pass_chat">Chat</string>
     <string name="pass_chat_description">Ouvrir le chat APRS avec le texte du passage, sans l’envoyer</string>
     <string name="satellite_map_description">Carte mondiale des satellites choisis, zones de couverture et trajectoire sélectionnée</string>
-    <string name="satellite_map_no_pass">Aucun passage en 24 h</string>
+    <string name="satellite_map_no_pass">Aucun passage dans la période choisie</string>
     <string name="satellite_map_hint">Touchez un satellite pour sa trajectoire (45 min avant et après). Vert : votre position. Actualisation toutes les 5 s.</string>
     <string name="satellite_recordings">Enregistrements de passages</string>
     <string name="satellite_no_recordings">Aucun enregistrement. Enregistrez un passage depuis CAT.</string>
@@ -1056,14 +1055,13 @@
     <string name="rig_invalid_step">Le pas Doppler doit être compris entre 1 et 5000 Hz.</string>
     <string name="rig_sat_range">%1$s ne peut pas s\’accorder sur %2$s MHz (plage %3$s à %4$s MHz).</string>
     <string name="rig_pass_over">Le passage est déjà terminé.</string>
-    <string name="rig_tracking_ctcss_note">Réglez sur la radio la tonalité CTCSS montante si le satellite en exige une (p. ex. SO-50 : 67,0 Hz).</string>
     <string name="rig_tracking_start">Démarrage du suivi…</string>
     <string name="rig_tracking_rx">RX %1$s MHz  Az %2$.0f°  El %3$.0f°</string>
     <string name="rig_tracking_rx_tx">RX %1$s MHz  TX %2$s MHz  Az %3$.0f°  El %4$.0f°</string>
     <string name="rig_tracking_sent">Envoyé : %1$s</string>
     <string name="rig_tracking_stopped">Suivi arrêté.</string>
     <string name="rig_tracking_failed">Suivi arrêté à cause d\’une erreur : %1$s</string>
-    <string name="rig_tracking_stop_failed">Le mode split n\’a pas pu être désactivé : %1$s</string>
+    <string name="rig_tracking_stop_failed">Impossible de remettre la radio dans son état initial (split, mode ou tonalité) : %1$s</string>
     <string name="rig_section_sstv">SSTV</string>
     <string name="rig_sstv_help">Les radios avec interface audio USB, ou l’audio du téléphone, alimentent l’entrée micro ou DATA. Un (tr)uSDX à 115200 bps (firmware 2.00t ou plus récent) envoie et reçoit l’audio par son propre câble USB ; à 38400 bps la liaison est trop lente et l’audio du téléphone est utilisé. Identifie-toi toujours avec ton indicatif.</string>
     <string name="rig_send_image">Envoyer une image</string>

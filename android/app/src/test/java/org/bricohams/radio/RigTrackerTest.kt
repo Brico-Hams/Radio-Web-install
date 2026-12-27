@@ -69,6 +69,17 @@ class RigTrackerTest {
         tracker(receiveOnly, uplink = null).apply { start(); stop() }
         assertTrue(receiveOnly.calls.none { it.startsWith("split") })
     }
+    @Test fun aStartDuringATransmissionWaitsAndThenEnablesSplit() {
+        val rig = FakeRig()
+        var ptt = true
+        val tracker = RigTracker(rig, 145_800_000, 435_200_000, { rate }, { SatelliteLook(it, 0.0, 30.0, 1000.0) }, 100, { now }, { ptt })
+        assertTrue(tracker.start().heldForTx)
+        assertTrue(rig.calls.isEmpty() && !tracker.started)
+        ptt = false
+        tracker.start()
+        assertTrue(tracker.started)
+        assertEquals("split:true", rig.calls.first())
+    }
     @Test fun toggleRigsSendTheUplinkAtMostEveryFiveSeconds() {
         val rig = FakeRig()
         val tracker = tracker(rig)

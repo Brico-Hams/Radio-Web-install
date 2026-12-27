@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rig_mem_basic_note">Bei diesem Funkgerät ändert CAT nur die RX-Frequenz und den Namen vorhandener Kanäle. Betriebsart, TX und neue Kanäle am Funkgerät selbst einstellen.</string>
+    <string name="rig_mem_searching">Suche einen leeren Kanal im Funkgerät… Mit Stopp abbrechen.</string>
+    <string name="rig_mem_free">Das Funkgerät meldet Kanal %1$d als leer.</string>
+    <string name="rig_mem_none_free">Das Funkgerät hat keinen leeren Kanal.</string>
+    <string name="rig_mem_search_stopped">Suche gestoppt. Es wurde nichts geschrieben.</string>
+    <string name="rig_mem_checking">Kanal im Funkgerät wird geprüft…</string>
+    <string name="rig_mem_occupied">Kanal %1$d ist belegt: Ohne deine Bestätigung wird nichts geschrieben.</string>
+    <string name="rig_mem_mode_keep">Unverändert (wie im Funkgerät)</string>
+    <string name="rig_mem_name_max">Name (max. %1$d Zeichen)</string>
+    <string name="rig_uplink_tone_hint">Uplink-CTCSS-Ton (Hz, leer = nicht ändern)</string>
+    <string name="rig_uplink_tone_invalid">Der Uplink-Ton ist kein CTCSS-Standardton (zum Beispiel 67.0).</string>
+    <string name="rig_uplink_tone_arm">Ist der Satellit aus, zuerst mit einer kurzen Aussendung und dem Ton %1$s Hz einschalten.</string>
+    <string name="rig_tone_value">Ton %1$s Hz</string>
+    <string name="rig_tracking_setup_note">Beim Start werden RX- und TX-Betriebsart des Transponders und der Uplink-Ton gesetzt und am Ende wiederhergestellt, sofern sie lesbar waren. Was das Funkgerät per CAT nicht annimmt, wird zum Einstellen von Hand angezeigt.</string>
+    <string name="rig_tracking_by_hand">Von Hand am Funkgerät einstellen: %1$s</string>
+    <string name="rig_tracking_end_wait">Das Funkgerät sendet: Die Verfolgung endet, sobald du nicht mehr sendest.</string>
+    <string name="rig_tracking_end_tx">Das Funkgerät hat weiter gesendet: Split, Betriebsart und Ton prüfen.</string>
+    <string name="rig_passband_label">Im Durchlassbereich bewegen (Downlink-kHz; der Uplink wird berechnet)</string>
+    <string name="rig_passband_step">%1$+.1f kHz</string>
+    <string name="rig_passband_top">(Durchlassbereich bis %1$s MHz)</string>
+    <string name="satellite_progress_days">Tag %1$d von %2$d: %3$d/%4$d Satelliten</string>
+    <string name="satellite_hours">Zu berechnende Stunden (1 bis 240). Jeder Satellit wird höchstens bis 7 Tage nach seiner TLE-Epoche berechnet.</string>
+    <string name="satellite_hours_invalid">Die Stunden müssen eine ganze Zahl von 1 bis %1$d sein.</string>
+    <string name="satellite_utc">Überflugzeiten in UTC anzeigen (sonst in der Zeit des Telefons)</string>
+    <string name="satellite_more_passes">Weitere Überflüge anzeigen (%1$d von %2$d)</string>
+    <string name="satellite_mode_filter">Nach Betriebsart filtern: %1$s</string>
+    <string name="satellite_mode_filter_all">Alle Betriebsarten</string>
+    <string name="satellite_mode_filter_title">Nur Satelliten mit diesen Betriebsarten</string>
+    <string name="satellite_mode_filter_none">Kein gewählter Satellit hat die Betriebsarten des Filters.</string>
+    <string name="live_tx_display_only">Nur zur Information: außerhalb des V/U-Bereichs der Funkgeräte.</string>
+    <string name="rig_save_picture">Empfangenes Bild speichern (PNG)</string>
+    <string name="cat_save_picture_busy">Zuerst Verfolgung, Empfang oder Senden beenden: Beim Speichern wird die Verbindung zum Funkgerät geschlossen.</string>
+</resources>

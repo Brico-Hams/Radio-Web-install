@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rig_mem_basic_note">En esta radio el CAT solo permite cambiar la frecuencia RX y el nombre de canales que ya existen. El modo, el TX y los canales nuevos se ponen en la propia radio.</string>
+    <string name="rig_mem_searching">Buscando en la radio un canal vacío… Puedes pararlo con Detener.</string>
+    <string name="rig_mem_free">La radio indica que el canal %1$d está vacío.</string>
+    <string name="rig_mem_none_free">La radio no tiene ningún canal vacío.</string>
+    <string name="rig_mem_search_stopped">Búsqueda detenida. No se ha escrito nada.</string>
+    <string name="rig_mem_checking">Comprobando el canal en la radio…</string>
+    <string name="rig_mem_occupied">El canal %1$d está ocupado: no se escribe nada hasta que lo confirmes.</string>
+    <string name="rig_mem_mode_keep">Sin cambios (el de la radio)</string>
+    <string name="rig_mem_name_max">Nombre (máx. %1$d caracteres)</string>
+    <string name="rig_uplink_tone_hint">Tono CTCSS de subida (Hz, vacío = no cambiarlo)</string>
+    <string name="rig_uplink_tone_invalid">El tono de subida no es un tono CTCSS estándar (por ejemplo, 67.0).</string>
+    <string name="rig_uplink_tone_arm">Si el satélite está apagado, actívalo antes con una transmisión breve con el tono de %1$s Hz.</string>
+    <string name="rig_tone_value">tono %1$s Hz</string>
+    <string name="rig_tracking_setup_note">Al iniciar se ponen en la radio el modo RX y TX del transpondedor y el tono de subida, y al terminar se restauran si se pudieron leer. Lo que la radio no admita por CAT se indica para que lo pongas a mano.</string>
+    <string name="rig_tracking_by_hand">Ponlo a mano en la radio: %1$s</string>
+    <string name="rig_tracking_end_wait">La radio está transmitiendo: el seguimiento se cerrará cuando dejes de transmitir.</string>
+    <string name="rig_tracking_end_tx">La radio seguía transmitiendo: revisa el split, el modo y el tono.</string>
+    <string name="rig_passband_label">Moverse por el pasabanda (kHz de bajada; la subida se calcula)</string>
+    <string name="rig_passband_step">%1$+.1f kHz</string>
+    <string name="rig_passband_top">(pasabanda hasta %1$s MHz)</string>
+    <string name="satellite_progress_days">Día %1$d de %2$d: %3$d/%4$d satélites</string>
+    <string name="satellite_hours">Horas a calcular (1 a 240). Cada satélite se calcula como mucho hasta 7 días después de la época de su TLE.</string>
+    <string name="satellite_hours_invalid">Las horas deben ser un número entero de 1 a %1$d.</string>
+    <string name="satellite_utc">Mostrar las horas de los pases en UTC (si no, en la hora del teléfono)</string>
+    <string name="satellite_more_passes">Mostrar más pases (%1$d de %2$d)</string>
+    <string name="satellite_mode_filter">Filtrar por modo: %1$s</string>
+    <string name="satellite_mode_filter_all">Todos los modos</string>
+    <string name="satellite_mode_filter_title">Solo satélites con estos modos</string>
+    <string name="satellite_mode_filter_none">Ningún satélite elegido tiene los modos del filtro.</string>
+    <string name="live_tx_display_only">Solo informativo: fuera del rango V/U de las radios.</string>
+    <string name="rig_save_picture">Guardar la imagen recibida (PNG)</string>
+    <string name="cat_save_picture_busy">Detén antes el seguimiento, la recepción o la transmisión: al guardar se cierra la conexión con la radio.</string>
+</resources>

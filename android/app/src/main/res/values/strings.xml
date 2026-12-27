@@ -119,9 +119,9 @@
     <string name="satellite_auto_update">Actualizar TLE y frecuencias automáticamente al abrir (cada 24 h). HTTPS: CelesTrak, SatNOGS y AMSAT; no se envía tu ubicación.</string>
     <string name="satellite_no_observer">Configura tu posición en Ajustes para calcular pases.</string>
     <string name="satellite_none_selected">Ningún satélite elegido. Márcalos en Satélites.</string>
-    <string name="satellite_no_passes">No hay pases en las próximas 24 h para los satélites elegidos.</string>
+    <string name="satellite_no_passes">No hay pases en el plazo elegido para los satélites elegidos.</string>
     <string name="satellite_progress">Calculando pases: %1$d de %2$d satélites…</string>
-    <string name="satellite_results">%1$d pases de %2$d satélites en 24 h. Errores: %3$d %4$s</string>
+    <string name="satellite_results">%1$d pases de %2$d satélites. Errores: %3$d %4$s</string>
     <string name="satellite_selected_count">%1$d de %2$d satélites elegidos.</string>
     <string name="satellite_row">%1$d - %2$s</string>
     <string name="satellite_row_modes">%1$d - %2$s   [%3$s]</string>
@@ -208,7 +208,7 @@
     <string name="pass_chat_description">Abrir el chat APRS con el texto del pase sin enviarlo</string>
     <string name="satellite_map_description">Mapa mundial con satélites elegidos, huellas de cobertura y traza del seleccionado</string>
     <string name="satellite_map_info">%1$d - %2$s\nLat %3$.2f°  Lon %4$.2f°  Alt %5$.0f km\n%6$s</string>
-    <string name="satellite_map_no_pass">Sin pase en 24 h</string>
+    <string name="satellite_map_no_pass">Sin pase en el plazo elegido</string>
     <string name="satellite_map_hint">Toca un satélite para ver su traza (45 min antes y después). Verde: tu posición. Se actualiza cada 5 s.</string>
     <string name="satellite_recordings">Grabaciones de pases</string>
     <string name="satellite_no_recordings">Sin grabaciones. Graba un pase desde la pantalla CAT.</string>
@@ -233,7 +233,6 @@
     <string name="satellite_working">Leyendo archivo TLE; no se ha enviado ninguna orden CAT.</string>
     <string name="satellite_error">Satélites: %1$s</string>
     <string name="satellite_cancelled">Operación cancelada.</string>
-    <string name="satellite_predict">Calcular pases de las próximas 24 h</string>
     <string name="satellite_select">Selecciona satélite del catálogo</string>
 
     <!-- Shared actions and errors -->
@@ -1067,14 +1066,13 @@
     <string name="rig_invalid_step">El paso Doppler debe estar entre 1 y 5000 Hz.</string>
     <string name="rig_sat_range">%1$s no puede sintonizar %2$s MHz (rango %3$s a %4$s MHz).</string>
     <string name="rig_pass_over">El paso ya ha terminado.</string>
-    <string name="rig_tracking_ctcss_note">Ajusta en la radio el tono CTCSS de subida si el satélite lo necesita (p. ej. SO-50: 67,0 Hz).</string>
     <string name="rig_tracking_start">Iniciando seguimiento…</string>
     <string name="rig_tracking_rx">RX %1$s MHz  Az %2$.0f°  El %3$.0f°</string>
     <string name="rig_tracking_rx_tx">RX %1$s MHz  TX %2$s MHz  Az %3$.0f°  El %4$.0f°</string>
     <string name="rig_tracking_sent">Enviado: %1$s</string>
     <string name="rig_tracking_stopped">Seguimiento detenido.</string>
     <string name="rig_tracking_failed">Seguimiento detenido por un error: %1$s</string>
-    <string name="rig_tracking_stop_failed">No se pudo desactivar el modo split: %1$s</string>
+    <string name="rig_tracking_stop_failed">No se pudo dejar la radio como estaba (split, modo o tono): %1$s</string>
     <string name="rig_section_sstv">SSTV</string>
     <string name="rig_sstv_help">Los equipos con interfaz de audio USB o el audio del móvil entran por el micrófono o la entrada DATA. El (tr)uSDX a 115200 baudios (firmware 2.00t o posterior) envía y recibe el audio por el propio cable USB; a 38400 el enlace es demasiado lento y se usa el audio del móvil. Identifícate siempre con tu indicativo.</string>
     <string name="rig_send_image">Enviar imagen</string>

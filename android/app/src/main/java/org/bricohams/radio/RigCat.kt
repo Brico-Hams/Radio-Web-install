@@ -85,10 +85,21 @@ interface Rig {
     val supportsVfoMode: Boolean get() = false
     fun vfoMode(vfo: Vfo): RigMode? = unsupported("VFO mode")
     fun setVfoMode(vfo: Vfo, mode: RigMode): Unit = unsupported("VFO mode")
+    /**
+     * Sets the mode of [vfo] for a satellite session and confirms it. [undo] receives the action that puts the previous mode back;
+     * it is not called when nothing had to change or the radio did not tell the previous one.
+     */
+    fun swapMode(vfo: Vfo, mode: RigMode, undo: (() -> Unit) -> Unit): Unit = unsupported("mode " + mode.name)
+    /** Same for the CTCSS tone (tenths of Hz) sent when transmitting on [vfo]. */
+    fun swapTone(vfo: Vfo, tenths: Int, undo: (() -> Unit) -> Unit): Unit = unsupported("CTCSS")
     /** Empty channels are skipped. */
     fun memories(channels: IntRange, keepGoing: () -> Boolean = { true }): List<RigMemory>
-        /** Replaces the radio's channel and reads it back; throws LocalizedStateException(err_rig_unconfirmed) on a mismatch. */
+        /** Changes the radio's channel and reads it back; throws LocalizedStateException(err_rig_unconfirmed) on a mismatch. */
         fun writeMemory(memory: RigMemory)
+        /** Takes what [memory] does not describe (tone, shift, clarifier) from channel [source], or plain defaults when it is null. */
+        fun writeMemory(memory: RigMemory, source: Int?) = writeMemory(memory)
+        /** True when a memory write only changes the RX frequency and the name of a channel that already exists. */
+        val memoryWriteIsBasic: Boolean get() = false
     }
 
 fun openRig(model: RigModel, transport: RadioBytes, civAddress: Int = 0xA4): Rig = when (model) {
@@ -203,15 +214,21 @@ object Doppler {
 
 class RigTracker(
     private val rig: Rig,
-    private val downlinkHz: Long,
-    private val uplinkHz: Long?,
+    private var downlinkHz: Long,
+    private var uplinkHz: Long?,
     private val rangeRate: (Long) -> Double,
     private val look: (Long) -> SatelliteLook,
     private val stepHz: Long,
     private val clock: () -> Long = System::currentTimeMillis,
     /** True while our own PTT is on; the radio's TX state is unknown on some rigs, so this alone must hold every write. */
-    private val pttOn: () -> Boolean = { false }
+    private val pttOn: () -> Boolean = { false },
+    /** Receive and transmit mode to set when the session starts; null leaves the radio's own. */
+    modes: Pair<RigMode, RigMode>? = null,
+    /** Uplink CTCSS tone in tenths of Hz to set when the session starts; null leaves the radio's own. */
+    uplinkTone: Int? = null
 ) {
+    /** Something the radio did not take over CAT, for the operator to set by hand: a mode or a tone (tenths of Hz). */
+    data class ByHand(val vfo: Vfo, val mode: RigMode?, val tone: Int?)
     data class Step(
         val downlinkHz: Long, val uplinkHz: Long?, val look: SatelliteLook, val sentDownlink: Boolean, val sentUplink: Boolean,
         /** Half duplex: frequency and VFO writes are held while transmitting and resynchronised on the first step after unkey. */
@@ -223,11 +240,52 @@ class RigTracker(
     private var lastUplinkAt: Long? = null
     private val downVfo = rig.model.satDownlinkVfo
     private val upVfo = downVfo.other()
+    private val undos = ArrayList<() -> Unit>()
+    private val byHand = ArrayList<ByHand>()
+    val setByHand: List<ByHand> get() = byHand
+    /** Mode and tone changes still to be made; each one waits while the radio transmits. */
+    private val pending = ArrayList<Pair<ByHand, () -> Unit>>().apply {
+        val hasUplink = uplinkHz != null
+        fun mode(vfo: Vfo, mode: RigMode) = add(ByHand(vfo, mode, null) to { rig.swapMode(vfo, mode) { undos.add(it) } })
+        modes?.let { mode(downVfo, it.first); if (hasUplink) mode(upVfo, it.second) }
+        if (hasUplink) uplinkTone?.let { tone -> add(ByHand(upVfo, null, tone) to { rig.swapTone(upVfo, tone) { undos.add(it) } }) }
+    }
 
+    /** Moves the nominal frequencies while tracking; the next step sends them (held, like every write, while transmitting). */
+    fun retune(downlink: Long, uplink: Long?) {
+        downlinkHz = downlink
+        if (uplinkHz != null && uplink != null) uplinkHz = uplink
+        lastDownlink = null; lastUplink = null; lastUplinkAt = null
+    }
+    private fun prepare() {
+        while (pending.isNotEmpty() && !transmitting()) {
+            val (what, change) = pending.removeAt(0)
+            val changes = undos.size
+            try {
+                change()
+            } catch (error: IOException) {
+                if (error is LocalizedIOException && isRejected(error)) byHand.add(what) else throw error
+            } catch (_: UnsupportedOperationException) {
+                byHand.add(what)
+            } catch (_: IllegalArgumentException) {
+                byHand.add(what)
+            } catch (_: IllegalStateException) {
+                byHand.add(what)
+            }
+            // A new mode can shift the dial, so both frequencies are sent again on the next step.
+            if (what.mode != null && undos.size > changes) { lastDownlink = null; lastUplink = null; lastUplinkAt = null }
+        }
+    }
+
+    /** False until [start] has prepared the radio; a start held by a transmission is retried by calling it again. */
+    var started = false
+        private set
     fun start(): Step {
+        if (transmitting()) return step()
+        started = true
         if (uplinkHz != null && rig.supportsSplit) {
+            splitOn = true // before the command: an unconfirmed split still has to be switched off
             rig.setSplit(true)
-            splitOn = true
         }
         if (uplinkHz != null) rig.selectTxVfo(upVfo)
         return step()
@@ -261,6 +319,7 @@ class RigTracker(
                 sentUp = true
             }
         }
+        if (started) prepare()
         return Step(down, up, position, sentDown, sentUp)
     }
     private fun transmitting(): Boolean {
@@ -268,12 +327,22 @@ class RigTracker(
         if (!rig.supportsTxStatus) return false
         return try { rig.isTransmitting() } catch (_: IOException) { true } catch (_: LocalizedUnsupportedException) { false }
     }
-    /** Turns split off; returns false (and keeps split on so a later call retries) while the radio is transmitting. */
+    /**
+     * Turns split off and puts back the modes and the tone that [start] changed, trying every one before reporting the first failure;
+     * returns false (and changes nothing, so a later call retries) while the radio is transmitting.
+     */
     fun stop(): Boolean {
-        if (!splitOn) return true
+        if (!splitOn && undos.isEmpty()) return true
         if (transmitting()) return false
+        val steps = undos.asReversed().toMutableList()
+        if (splitOn) steps.add(0) { rig.setSplit(false) }
         splitOn = false
-        rig.setSplit(false)
+        undos.clear()
+        var failure: Exception? = null
+        for (step in steps) {
+            try { step() } catch (error: Exception) { failure?.addSuppressed(error) ?: run { failure = error } }
+        }
+        failure?.let { throw it }
         return true
     }
     companion object {

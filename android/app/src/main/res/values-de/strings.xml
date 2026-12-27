@@ -81,8 +81,7 @@
     <string name="satellite_downlink">Nominaler FM-RX-Downlink (MHz)</string>
     <string name="satellite_minimum">Mindestelevation (0-60 Grad)</string>
     <string name="satellite_import">TLE-Datei importieren</string>
-    <string name="satellite_predict">Überflüge der nächsten 24 h berechnen</string>
-    <string name="satellite_results">%1$d Überflüge von %2$d Satelliten in 24 h. Fehler: %3$d %4$s</string>
+    <string name="satellite_results">%1$d Überflüge von %2$d Satelliten. Fehler: %3$d %4$s</string>
     <string name="satellite_open_cat">CAT verbinden: Doppler, SSTV und Aufnahme</string>
     <string name="satellite_working">TLE-Datei wird gelesen; kein CAT-Befehl wurde gesendet.</string>
     <string name="satellite_error">Satelliten: %1$s</string>
@@ -632,7 +631,7 @@
     <string name="satellite_auto_update">TLE und Frequenzen beim Öffnen automatisch aktualisieren (alle 24 h). HTTPS: CelesTrak, SatNOGS und AMSAT; Ihr Standort wird nicht gesendet.</string>
     <string name="satellite_no_observer">Position in Einstellungen setzen, um Überflüge zu berechnen.</string>
     <string name="satellite_none_selected">Keine Satelliten ausgewählt. Unter Satelliten auswählen.</string>
-    <string name="satellite_no_passes">Keine Überflüge der gewählten Satelliten in den nächsten 24 h.</string>
+    <string name="satellite_no_passes">Keine Überflüge der gewählten Satelliten im gewählten Zeitraum.</string>
     <string name="satellite_progress">Überflüge werden berechnet: %1$d von %2$d Satelliten…</string>
     <string name="satellite_selected_count">%1$d von %2$d Satelliten ausgewählt.</string>
     <string name="satellite_search">Nach Name oder NORAD suchen</string>
@@ -709,7 +708,7 @@
     <string name="pass_chat">Chat</string>
     <string name="pass_chat_description">APRS-Chat mit dem Überflugtext öffnen, ohne zu senden</string>
     <string name="satellite_map_description">Weltkarte mit gewählten Satelliten, Abdeckung und ausgewählter Flugbahn</string>
-    <string name="satellite_map_no_pass">Kein Überflug in 24 h</string>
+    <string name="satellite_map_no_pass">Kein Überflug im gewählten Zeitraum</string>
     <string name="satellite_map_hint">Satelliten antippen, um die Flugbahn zu sehen (45 min davor und danach). Grün: eigene Position. Aktualisierung alle 5 s.</string>
     <string name="satellite_recordings">Überflugaufnahmen</string>
     <string name="satellite_no_recordings">Keine Aufnahmen. Einen Überflug im CAT-Bildschirm aufnehmen.</string>
@@ -1056,14 +1055,13 @@
     <string name="rig_invalid_step">Der Doppler-Schritt muss zwischen 1 und 5000 Hz liegen.</string>
     <string name="rig_sat_range">%1$s kann %2$s MHz nicht abstimmen (Bereich %3$s bis %4$s MHz).</string>
     <string name="rig_pass_over">Der Überflug ist bereits vorbei.</string>
-    <string name="rig_tracking_ctcss_note">Stelle den Uplink-CTCSS-Ton am Funkgerät ein, falls der Satellit einen benötigt (z. B. SO-50: 67,0 Hz).</string>
     <string name="rig_tracking_start">Starte Verfolgung…</string>
     <string name="rig_tracking_rx">RX %1$s MHz  Az %2$.0f°  El %3$.0f°</string>
     <string name="rig_tracking_rx_tx">RX %1$s MHz  TX %2$s MHz  Az %3$.0f°  El %4$.0f°</string>
     <string name="rig_tracking_sent">Gesendet: %1$s</string>
     <string name="rig_tracking_stopped">Verfolgung gestoppt.</string>
     <string name="rig_tracking_failed">Verfolgung wegen eines Fehlers gestoppt: %1$s</string>
-    <string name="rig_tracking_stop_failed">Der Split-Modus konnte nicht ausgeschaltet werden: %1$s</string>
+    <string name="rig_tracking_stop_failed">Das Funkgerät konnte nicht zurückgesetzt werden (Split, Betriebsart oder Ton): %1$s</string>
     <string name="rig_section_sstv">SSTV</string>
     <string name="rig_sstv_help">Geräte mit USB-Audio-Interface oder das Audio des Telefons gehen an den Mikrofon- oder DATA-Eingang. Ein (tr)uSDX mit 115200 bps (Firmware 2.00t oder neuer) sendet und empfängt Audio über sein eigenes USB-Kabel; mit 38400 bps ist die Verbindung zu langsam und das Audio des Telefons wird verwendet. Gib immer dein Rufzeichen an.</string>
     <string name="rig_send_image">Bild senden</string>

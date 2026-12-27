@@ -389,6 +389,120 @@ class SatelliteActivityTest {
         }
     }
 
+    private fun chosenDays(activity: SatelliteActivity): Double {
+        val list = ReflectionHelpers.getField<List<PassTrack>>(activity, "passes")
+        assertTrue(text(activity), list.isNotEmpty())
+        assertTrue("sorted and without repeats", list.zipWithNext().all { (a, b) -> a.plan.pass.los.time < b.plan.pass.aos.time })
+        return (list.last().plan.pass.aos.time - System.currentTimeMillis()) / 86_400_000.0
+    }
+    @Test fun passesCoverTheChosenHoursUpToTheLifeOfTheTleAndCanBeShownInUtc() {
+        issFixture()
+        val controller = Robolectric.buildActivity(SatelliteActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            idle(activity)
+            assertTrue(chosenDays(activity) < 1.0)
+            assertFalse(text(activity).contains("UTC"))
+            click(activity, "Ajustes")
+            for (wrong in listOf("0", "241", "1.5")) {
+                activity.findViewById<EditText>(R.id.satellite_hours).setText(wrong)
+                click(activity, "Guardar y calcular pases")
+                assertTrue(text(activity), text(activity).contains(activity.getString(R.string.satellite_hours_invalid, 240)))
+            }
+            activity.findViewById<EditText>(R.id.satellite_hours).setText("240")
+            all(activity).filterIsInstance<CheckBox>().single { it.text == activity.getString(R.string.satellite_utc) }.performClick()
+            click(activity, "Guardar y calcular pases")
+            repeat(5) { idle(activity) }
+            // The fixture's epoch is today at 00:00 UTC, so six to seven days are left.
+            val days = chosenDays(activity)
+            assertTrue("$days", days in 5.0..7.0)
+            assertTrue(text(activity), text(activity).contains("UTC"))
+            assertTrue(text(activity), text(activity).contains("Errores: 0"))
+        } finally { controller.pause().stop().destroy() }
+    }
+
+    @Test fun theModeFilterLeavesOnlySatellitesWithThatMode() {
+        issFixture()
+        val controller = Robolectric.buildActivity(SatelliteActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            idle(activity)
+            click(activity, "Catálogo")
+            fun choose(modes: Set<String>) {
+                ReflectionHelpers.getField<android.content.SharedPreferences>(activity, "preferences").edit().putStringSet("mode-filter", modes).commit()
+                ReflectionHelpers.callInstanceMethod<Unit>(activity, "saveSelection")
+            }
+            click(activity, activity.getString(R.string.satellite_mode_filter, activity.getString(R.string.satellite_mode_filter_all)))
+            val dialog = ShadowAlertDialog.getLatestAlertDialog()
+            assertEquals("FM", dialog.listView.adapter.getItem(0))
+            shadowOf(dialog).clickOnItem(0)
+            dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue(text(activity), text(activity).contains(activity.getString(R.string.satellite_mode_filter, "FM")))
+            assertEquals(1, all(activity).filterIsInstance<CheckBox>().size)
+            click(activity, "Pases")
+            idle(activity)
+            assertTrue(ReflectionHelpers.getField<List<PassTrack>>(activity, "passes").isNotEmpty())
+            choose(setOf("SSB"))
+            click(activity, "Catálogo")
+            assertTrue(all(activity).filterIsInstance<CheckBox>().isEmpty())
+            click(activity, "Pases")
+            idle(activity)
+            assertTrue(text(activity), text(activity).contains(activity.getString(R.string.satellite_mode_filter_none)))
+        } finally { controller.pause().stop().destroy() }
+    }
+
+    @Test fun downlinksOutsideTheRadioRangeAreShownButNotOffered() {
+        observer()
+        val tle = freshTle()
+        SatelliteActivity.fetch = { url, _ ->
+            if (url == SatelliteSources.TLE_URL) "${tle.name}\n${tle.line1}\n${tle.line2}\n".toByteArray()
+            else """[{"norad_cat_id":25544,"alive":true,"status":"active","downlink_low":2400000000,"mode":"FM","description":"S band"},
+                     {"norad_cat_id":25544,"alive":true,"status":"active","downlink_low":29400000,"mode":"FM","description":"Ten metres"},
+                     {"norad_cat_id":25544,"alive":true,"status":"active","downlink_low":145825000,"mode":"AFSK","description":"APRS"}]""".toByteArray()
+        }
+        val controller = Robolectric.buildActivity(SatelliteActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            openFirstPass(activity)
+            shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(2))
+            val rows = all(activity).filterIsInstance<TextView>().filter { it.text.contains(activity.getString(R.string.live_tx_display_only)) }
+            assertEquals(2, rows.size)
+            val offered = all(activity).filterIsInstance<android.widget.RadioButton>().map { it.text.toString() }
+            assertTrue("$offered", offered.any { it.contains("APRS") } && offered.none { it.contains("S band") || it.contains("Ten metres") })
+            assertEquals(145825000L, ReflectionHelpers.callInstanceMethod<Long>(activity, "defaultDownlink",
+                ReflectionHelpers.ClassParameter.from(Int::class.javaPrimitiveType, 25544)))
+        } finally { controller.pause().stop().destroy() }
+    }
+
+    @Test fun aPictureDecodedFromARecordingIsExportedAsPng() {
+        observer()
+        val context = RuntimeEnvironment.getApplication()
+        SatelliteStore(File(context.filesDir, "satellites")).saveCatalog(listOf(freshTle()), emptyList())
+        val recording = File(context.filesDir, "recordings/20261027-101500-25544.wav").apply {
+            parentFile?.mkdirs(); writeBytes(PassAudio.header(16000) + ByteArray(32000))
+        }
+        val png = byteArrayOf(1, 2, 3, 4)
+        File(recording.parentFile, "20261027-101500-25544-sstv1.png").writeBytes(png)
+        val controller = Robolectric.buildActivity(SatelliteActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            idle(activity)
+            click(activity, "Ajustes")
+            click(activity, activity.getString(R.string.sstv_export))
+            val request = shadowOf(activity).nextStartedActivityForResult
+            assertEquals(android.content.Intent.ACTION_CREATE_DOCUMENT, request.intent.action)
+            assertEquals("image/png", request.intent.type)
+            val target = android.net.Uri.parse("content://test/picture.png")
+            val bytes = java.io.ByteArrayOutputStream()
+            shadowOf(activity.contentResolver).registerOutputStream(target, bytes)
+            shadowOf(activity).receiveResult(request.intent, Activity.RESULT_OK, android.content.Intent().setData(target))
+            idle(activity)
+            assertArrayEquals(png, bytes.toByteArray())
+            assertTrue(text(activity), text(activity).contains(activity.getString(R.string.sstv_saved)))
+        } finally { controller.pause().stop().destroy() }
+    }
+
     @Test fun theDm32ButtonNeedsItsCable() {
         issFixture()
         val controller = Robolectric.buildActivity(SatelliteActivity::class.java).setup()

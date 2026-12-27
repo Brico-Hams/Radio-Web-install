@@ -9,7 +9,39 @@ import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
 data class Transmitter(val norad: Int, val description: String, val downlinkHz: Long, val mode: String,
-    val uplinkHz: Long? = null, val invert: Boolean = false)
+    val uplinkHz: Long? = null, val invert: Boolean = false,
+    /** Top of the downlink passband of a linear transponder; [uplinkHz] is the uplink heard at [downlinkHz], its bottom. */
+    val downlinkHighHz: Long? = null) {
+
+    /** False for downlinks outside the radios' V/U range: they are listed for information but no radio is offered them. */
+    val tunable: Boolean get() = downlinkHz % 10 == 0L && CatProtocol.inBand(downlinkHz / 10)
+    fun toJson(): JSONObject = JSONObject().put("norad", norad).put("description", description)
+        .put("downlinkHz", downlinkHz).put("mode", mode).put("invert", invert).apply {
+            uplinkHz?.let { put("uplinkHz", it) }
+            downlinkHighHz?.let { put("downlinkHighHz", it) }
+        }
+    /** Modes for our receiver and transmitter, null when the description does not say which ones to use. */
+    fun rigModes(): Pair<RigMode, RigMode>? {
+        val text = mode.uppercase(java.util.Locale.ROOT)
+        val down = when {
+            listOf("FM", "AFSK", "SSTV").any { it in text } -> return RigMode.FM to RigMode.FM
+            text == "CW" -> RigMode.CW
+            "LSB" in text -> RigMode.LSB
+            listOf("USB", "SSB", "LINEAR").any { it in text } || (invert && downlinkHighHz != null) -> RigMode.USB
+            else -> return null
+        }
+        return down to when {
+            !invert || down == RigMode.CW -> down
+            down == RigMode.USB -> RigMode.LSB
+            else -> RigMode.USB
+        }
+    }
+    /** Downlink and uplink [stepHz] further up the passband: an inverting transponder moves the uplink the other way. */
+    fun tune(downHz: Long, upHz: Long?, stepHz: Long): Pair<Long, Long?> {
+        val down = (downHz + stepHz).coerceIn(downlinkHz, downlinkHighHz ?: downlinkHz)
+        return down to upHz?.let { if (invert) it - (down - downHz) else it + (down - downHz) }
+    }
+}
 
 object SatelliteSources {
     const val TLE_URL = "https://celestrak.org/NORAD/elements/gp.php?GROUP=amateur&FORMAT=tle"
@@ -159,7 +191,7 @@ object SatelliteSources {
             .map { it.copy(name = it.name.trim()) }
     }
 
-    /** Keeps alive, active transmitters of catalogued satellites whose downlink the radio can receive. */
+    /** Keeps alive, active transmitters of catalogued satellites, also those that no radio here receives ([Transmitter.tunable]). */
     fun parseTransmitters(text: String, norads: Set<Int>): List<Transmitter> = try {
         val array = JSONArray(text)
         (0 until array.length()).mapNotNull { index ->
@@ -167,13 +199,14 @@ object SatelliteSources {
             val norad = item.optInt("norad_cat_id", -1)
             val downlink = if (item.isNull("downlink_low")) -1L else item.optLong("downlink_low", -1)
             if (norad !in norads || !item.optBoolean("alive") || item.optString("status") != "active" ||
-                downlink <= 0 || downlink % 10 != 0L || !CatProtocol.inBand(downlink / 10)) null
+                downlink <= 0) null
             else Transmitter(norad, item.optString("description").take(80).filter { it.code >= 32 },
                 downlink, (if (item.isNull("mode")) "" else item.optString("mode")).take(24).filter { it.code >= 32 }.ifBlank { "?" },
                 // An inverting transponder returns the top of its uplink at the bottom of its downlink.
                 (if (item.optBoolean("invert", false) && !item.isNull("uplink_high")) "uplink_high" else "uplink_low")
                     .let { if (item.isNull(it)) null else item.optLong(it, -1) }.takeIf { it != null && it > 0 && it % 10 == 0L },
-                item.optBoolean("invert", false))
+                item.optBoolean("invert", false),
+                (if (item.isNull("downlink_high")) null else item.optLong("downlink_high", -1))?.takeIf { it > downlink })
         }.distinct().sortedWith(compareBy({ it.norad }, { it.downlinkHz }))
     } catch (error: JSONException) {
         throw IllegalArgumentException("Respuesta SatNOGS no valida: ${error.message}", error)
@@ -191,18 +224,15 @@ class SatelliteStore(private val directory: File) {
         require(catalog.isNotEmpty()) { "Catalogo vacio." }
         directory.mkdirs()
         write(tle, catalog.joinToString("") { "${it.name}\n${it.line1}\n${it.line2}\n" })
-        write(transmitters, JSONArray().apply {
-            list.forEach { put(JSONObject().put("norad", it.norad).put("description", it.description)
-                .put("downlinkHz", it.downlinkHz).put("mode", it.mode).put("invert", it.invert)
-                .apply { it.uplinkHz?.let { uplink -> put("uplinkHz", uplink) } }) }
-        }.toString())
+        write(transmitters, JSONArray(list.map { it.toJson() }).toString())
     }
     fun catalog(): List<Tle> = if (tle.isFile) Tle.parseCatalog(tle.readText(Charsets.US_ASCII)) else emptyList()
     fun transmitters(): List<Transmitter> = if (!transmitters.isFile) emptyList() else try {
         val array = JSONArray(transmitters.readText())
         (0 until array.length()).map { array.getJSONObject(it) }.map {
             Transmitter(it.getInt("norad"), it.getString("description"), it.getLong("downlinkHz"), it.getString("mode"),
-                if (it.has("uplinkHz")) it.getLong("uplinkHz") else null, it.optBoolean("invert", false))
+                if (it.has("uplinkHz")) it.getLong("uplinkHz") else null, it.optBoolean("invert", false),
+                if (it.has("downlinkHighHz")) it.getLong("downlinkHighHz") else null)
         }
     } catch (error: JSONException) {
         throw IllegalArgumentException("Frecuencias guardadas danadas; vuelve a actualizar.", error)

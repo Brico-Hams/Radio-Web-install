@@ -38,6 +38,30 @@ class RigActivityTest {
         } finally { controller.pause().stop().destroy() }
     }
 
+    @Test fun theReceivedPictureIsSavedAsPng() {
+        val controller = Robolectric.buildActivity(RigActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            fun save() = views(activity.window.decorView).filterIsInstance<Button>().single { it.text == activity.getString(R.string.rig_save_picture) }
+            assertEquals("nothing to save yet", View.GONE, save().visibility)
+            ReflectionHelpers.callInstanceMethod<Unit>(activity, "showReceived", ReflectionHelpers.ClassParameter.from(
+                android.graphics.Bitmap::class.java, android.graphics.Bitmap.createBitmap(320, 240, android.graphics.Bitmap.Config.ARGB_8888)))
+            assertEquals(View.VISIBLE, save().visibility)
+            save().performClick()
+            val request = shadowOf(activity).nextStartedActivityForResult
+            assertEquals(android.content.Intent.ACTION_CREATE_DOCUMENT, request.intent.action)
+            assertEquals("image/png", request.intent.type)
+            val target = android.net.Uri.parse("content://test/received.png")
+            val bytes = java.io.ByteArrayOutputStream()
+            shadowOf(activity.contentResolver).registerOutputStream(target, bytes)
+            shadowOf(activity).receiveResult(request.intent, android.app.Activity.RESULT_OK, android.content.Intent().setData(target))
+            ReflectionHelpers.getField<ExecutorService>(activity, "audioWorker").submit {}.get(10, TimeUnit.SECONDS)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue(bytes.size() > 0)
+            assertTrue(text(activity), text(activity).contains(activity.getString(R.string.sstv_saved)))
+        } finally { controller.pause().stop().destroy() }
+    }
+
     @Test fun memoriesRequireConnection() {
         val controller = Robolectric.buildActivity(RigActivity::class.java).setup()
         try {
@@ -84,6 +108,162 @@ class RigActivityTest {
             assertTrue(shown, shown.contains(activity.getString(R.string.rig_section_satellite)))
             assertTrue(shown, shown.contains("145.800000") && shown.contains("437.800000"))
         } finally { controller.pause().stop().destroy() }
+    }
+
+    private fun waitForWorker(activity: RigActivity) {
+        ReflectionHelpers.getField<ExecutorService>(activity, "worker").submit {}.get(10, TimeUnit.SECONDS)
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+    private fun connected(rig: Rig, check: (RigActivity) -> Unit) {
+        val controller = Robolectric.buildActivity(RigActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            ReflectionHelpers.setField(activity, "rig", rig)
+            ReflectionHelpers.callInstanceMethod<Any>(activity, "updateControls")
+            check(activity)
+        } finally { controller.pause().stop().destroy() }
+    }
+    private fun button(root: View, activity: RigActivity, label: Int) =
+        views(root).filterIsInstance<Button>().single { it.text == activity.getString(label) }
+
+    @Test fun linearTransponderStartsAtTheCentreAndMovesWithTheButtons() {
+        val now = System.currentTimeMillis()
+        val point = SatelliteLook(now, 180.0, 30.0, 1000.0)
+        val plan = SatellitePlan(SatellitesTest.tle, SatellitesTest.observer, 435_610_000,
+            SatellitePass(point.copy(time = now - 60_000), point, point.copy(time = now + 600_000), false, false))
+        val transmitters = """[{"downlinkHz":435610000,"downlinkHighHz":435670000,"uplinkHz":145995000,"mode":"USB","description":"L","invert":true},
+            {"downlinkHz":437800000,"uplinkHz":145990000,"mode":"FM","description":"FM","invert":false}]"""
+        val controller = Robolectric.buildActivity(RigActivity::class.java, Intent(RuntimeEnvironment.getApplication(), RigActivity::class.java)
+            .putExtra(RigActivity.EXTRA_PLAN, SatellitePlanJson.encode(plan)).putExtra(RigActivity.EXTRA_TRANSMITTERS, transmitters)).setup()
+        try {
+            val activity = controller.get()
+            fun value(name: String) = ReflectionHelpers.getField<android.widget.EditText>(activity, name).text.toString()
+            assertEquals("435.640000" to "145.965000", value("downEdit") to value("upEdit"))
+            val tracker = RigTracker(PttRecordingRig(RigModel.IC705), 435_640_000, 145_965_000, { 0.0 }, { point }, 100)
+            ReflectionHelpers.setField(activity, "tracker", tracker)
+            ReflectionHelpers.setField(activity, "session", Any())
+            views(activity.window.decorView).filterIsInstance<Button>()
+                .single { it.text == activity.getString(R.string.rig_passband_step, 1.0) }.performClick()
+            waitForWorker(activity)
+            assertEquals("435.641000" to "145.964000", value("downEdit") to value("upEdit"))
+            val step = tracker.step()
+            assertEquals(435_641_000L to 145_964_000L, step.downlinkHz to step.uplinkHz)
+            ReflectionHelpers.setField(activity, "session", null)
+            views(activity.window.decorView).filterIsInstance<android.widget.RadioButton>().last().isChecked = true
+            assertEquals("67.0", value("toneEdit"))
+        } finally { controller.pause().stop().destroy() }
+    }
+
+    @Test fun aSessionThatEndsWhileTransmittingIsClosedAfterwards() {
+        val splits = ArrayList<Boolean>()
+        val rig = object : Rig by PttRecordingRig(RigModel.IC705) {
+            override val supportsSplit = true
+            override fun setSplit(on: Boolean) { splits.add(on) }
+        }
+        connected(rig) { activity ->
+            var ptt = false
+            val tracker = RigTracker(rig, 145_800_000, 435_200_000, { 0.0 }, { SatelliteLook(it, 0.0, 30.0, 1000.0) }, 100, pttOn = { ptt })
+            tracker.start()
+            ptt = true
+            ReflectionHelpers.setField(activity, "tracker", tracker)
+            ReflectionHelpers.setField(activity, "session", Any())
+            ReflectionHelpers.callInstanceMethod<Any>(activity, "stopTracking")
+            waitForWorker(activity)
+            assertEquals(listOf(true), splits)
+            assertNotNull(ReflectionHelpers.getField<Any>(activity, "session"))
+            ptt = false
+            val until = System.nanoTime() + 10_000_000_000L
+            while (ReflectionHelpers.getField<Any?>(activity, "session") != null && System.nanoTime() < until) Thread.sleep(20)
+            assertEquals(listOf(true, false), splits)
+        }
+    }
+
+    @Test fun everyTrackingSessionEnablesSplit() {
+        val splits = ArrayList<Boolean>()
+        val rig = object : Rig by PttRecordingRig(RigModel.IC705) {
+            override val supportsSplit = true
+            override fun setSplit(on: Boolean) { splits.add(on) }
+        }
+        val now = System.currentTimeMillis()
+        val point = SatelliteLook(now, 180.0, 30.0, 1000.0)
+        val plan = SatellitePlan(SatellitesTest.tle, SatellitesTest.observer, 145_800_000,
+            SatellitePass(point.copy(time = now - 60_000), point, point.copy(time = now + 600_000), false, false))
+        connected(rig) { activity ->
+            repeat(2) {
+                val tracker = RigTracker(rig, 145_800_000, 435_200_000, { 0.0 }, { point }, 100)
+                val session = Any()
+                ReflectionHelpers.setField(activity, "tracker", tracker)
+                ReflectionHelpers.setField(activity, "session", session)
+                val token = ReflectionHelpers.getField<Int>(activity, "generation")
+                ReflectionHelpers.callInstanceMethod<Any>(activity, "trackStep",
+                    ReflectionHelpers.ClassParameter.from(Any::class.java, session),
+                    ReflectionHelpers.ClassParameter.from(Int::class.javaPrimitiveType, token),
+                    ReflectionHelpers.ClassParameter.from(RigTracker::class.java, tracker),
+                    ReflectionHelpers.ClassParameter.from(SatellitePlan::class.java, plan))
+                ReflectionHelpers.callInstanceMethod<Any>(activity, "stopTracking")
+                waitForWorker(activity)
+            }
+        }
+        assertEquals(listOf(true, false, true, false), splits)
+    }
+
+    private class MemoryRig(vararg occupied: Int, override val memoryWriteIsBasic: Boolean = false) : Rig by PttRecordingRig(RigModel.FTX1) {
+        val stored = occupied.associateWith { RigMemory(it, 145_600_000, RigMode.FM, "EA5XXX") }.toMutableMap()
+        val written = ArrayList<Pair<RigMemory, Int?>>()
+        override val supportsMemories = true
+        override val supportsMemoryWrite = true
+        override fun memories(channels: IntRange, keepGoing: () -> Boolean) = channels.mapNotNull { stored[it] }
+        override fun writeMemory(memory: RigMemory, source: Int?) { written.add(memory to source); stored[memory.channel] = memory }
+    }
+    private fun dialog() = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
+    private fun save(activity: RigActivity) { dialog().getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick(); waitForWorker(activity) }
+
+    @Test fun newMemoryAsksTheRadioForAnEmptyChannel() {
+        val rig = MemoryRig(1, 2)
+        connected(rig) { activity ->
+            assertTrue(button(activity.window.decorView, activity, R.string.rig_mem_new).performClick())
+            waitForWorker(activity)
+            val fields = views(dialog().window!!.decorView).filterIsInstance<android.widget.EditText>()
+            assertEquals("3", fields[0].text.toString())
+            fields[1].setText("145.8")
+            save(activity)
+            assertEquals(listOf<Pair<RigMemory, Int?>>(RigMemory(3, 145_800_000, RigMode.FM, "") to null), rig.written)
+        }
+    }
+
+    @Test fun anOccupiedTargetIsNeverWrittenWithoutTheOverwriteDialog() {
+        val rig = MemoryRig(1, 2)
+        connected(rig) { activity ->
+            button(activity.window.decorView, activity, R.string.rig_mem_new).performClick()
+            waitForWorker(activity)
+            val editor = dialog()
+            val fields = views(editor.window!!.decorView).filterIsInstance<android.widget.EditText>()
+            fields[0].setText("2")
+            fields[1].setText("145.8")
+            save(activity)
+            assertTrue(rig.written.isEmpty())
+            assertNotSame(editor, dialog())
+            assertTrue(shadowOf(dialog()).message.toString().contains("EA5XXX"))
+            save(activity)
+            assertEquals(2, rig.written.single().first.channel)
+        }
+    }
+
+    @Test fun aRadioThatOnlyStoresRxAndNameOffersNothingElse() {
+        val rig = MemoryRig(1, memoryWriteIsBasic = true)
+        connected(rig) { activity ->
+            assertFalse(button(activity.window.decorView, activity, R.string.rig_mem_new).isEnabled)
+            assertTrue(text(activity).contains(activity.getString(R.string.rig_mem_basic_note)))
+            ReflectionHelpers.callInstanceMethod<Any>(activity, "chooseMemoryAction",
+                ReflectionHelpers.ClassParameter.from(RigMemory::class.java, RigMemory(1, 145_600_000, null, "EA5XXX")),
+                ReflectionHelpers.ClassParameter.from(String::class.java, "x"))
+            shadowOf(dialog()).clickOnItem(1)
+            shadowOf(Looper.getMainLooper()).idle()
+            val shown = views(dialog().window!!.decorView)
+            assertEquals(3, shown.filterIsInstance<android.widget.EditText>().size)
+            assertTrue(shown.none { it is Spinner })
+        }
+        assertTrue(Th75Rig(ScriptedRadio()).memoryWriteIsBasic)
     }
 
     private class PttRecordingRig(override val model: RigModel) : Rig {

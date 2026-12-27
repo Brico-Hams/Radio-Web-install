@@ -41,7 +41,7 @@ import android.widget.Toast
 import java.io.File
 import java.io.IOException
 import java.time.Instant
-import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.CancellationException
@@ -70,6 +70,11 @@ class SatelliteActivity : LocalizedActivity() {
         private const val STATE_AOS = "state-aos"
         private const val STATE_SCROLL = "state-scroll"
         private const val STATE_MORE = "state-more"
+        private const val PREF_MODES = "mode-filter"
+        private const val MAX_HOURS = 240
+        private const val PASSES_SHOWN = 200
+        private const val HOUR_MS = 3_600_000L
+        private const val TLE_LIFE_MS = 7 * 24 * HOUR_MS
 
         /** Encoded summary of the first pass that has not ended yet, or null when there is none. */
         internal fun encodeNextPass(passes: List<PassTrack>, nowMs: Long): String? {
@@ -102,6 +107,7 @@ class SatelliteActivity : LocalizedActivity() {
     private var passes: List<PassTrack> = emptyList()
     private val cards = ArrayList<Card>()
     private var dirty = true
+    private var passesShown = PASSES_SHOWN
     private var opened: PassTrack? = null
     private var liveRadar: PassRadarView? = null
     private var liveStatus: TextView? = null
@@ -279,19 +285,21 @@ class SatelliteActivity : LocalizedActivity() {
     }
 
     /** Opens the requested pass if the fresh list still has it; otherwise stays on the list with a short note. */
-    private fun applyOpenRequest() {
+    private fun applyOpenRequest(last: Boolean) {
         val request = openRequest ?: return
-        openRequest = null
         val match = passes.firstOrNull {
             it.plan.tle.norad == request.norad && Math.abs(it.plan.pass.aos.time - request.aosMs) <= AOS_TOLERANCE_MS
         }
+        if (match == null && !last) return
+        openRequest = null
         if (match == null) status.setText(R.string.pass_gone)
         else if (page == Page.PASSES) openPass(match, request.scroll, request.expanded)
     }
-    private fun finishRecompute(list: List<PassTrack>) {
+    /** After the first day ([last] false) only a requested pass that is already there is opened. */
+    private fun finishRecompute(list: List<PassTrack>, last: Boolean) {
         val encoded = encodeNextPass(list, System.currentTimeMillis())
         preferences.edit().apply { if (encoded == null) remove(PREF_NEXT_PASS) else putString(PREF_NEXT_PASS, encoded) }.apply()
-        applyOpenRequest()
+        applyOpenRequest(last)
     }
 
     /** Rebuilding the list under the finger loses the tap: wait until the finger is up. */
@@ -362,7 +370,7 @@ class SatelliteActivity : LocalizedActivity() {
             report(error)
         }
         if (!preferences.contains("selected") && catalog.isNotEmpty()) {
-            selected.addAll(catalog.map { it.norad }.filter { it in transmitters }.ifEmpty { catalog.map { it.norad }.take(20) })
+            selected.addAll(catalog.map { it.norad }.filter(::receivable).ifEmpty { catalog.map { it.norad }.take(20) })
             saveSelection()
         }
         selected.retainAll(catalog.map { it.norad }.toSet())
@@ -370,6 +378,13 @@ class SatelliteActivity : LocalizedActivity() {
         passes = emptyList()
         dirty = true
     }
+    private fun receivable(norad: Int) = transmitters[norad].orEmpty().any { it.tunable }
+    private fun modeFilter(): Set<String> = preferences.getStringSet(PREF_MODES, emptySet()).orEmpty()
+    /** Satellites with a transmitter in one of the chosen modes; every satellite when no mode is chosen. */
+    private fun filtered(): List<Tle> = modeFilter().let { modes ->
+        if (modes.isEmpty()) catalog else catalog.filter { tle -> transmitters[tle.norad].orEmpty().any { it.mode in modes } }
+    }
+    private fun chosenSatellites() = filtered().filter { it.norad in selected }
     private fun saveSelection() {
         preferences.edit().putString("selected", selected.joinToString(",")).apply()
         generation++
@@ -382,6 +397,8 @@ class SatelliteActivity : LocalizedActivity() {
     } catch (error: NumberFormatException) { null } catch (error: IllegalArgumentException) { null }
     private fun minimum() = preferences.getString("minimum", "10")?.toDoubleOrNull()?.takeIf { it in 0.0..60.0 } ?: 10.0
 
+    private fun hours() = preferences.getString("hours", null)?.toIntOrNull()?.takeIf { it in 1..MAX_HOURS } ?: 24
+
     private fun orbit(tle: Tle, observer: ObserverPosition): SatelliteOrbit {
         val shared = engine ?: OrbitalEngine(assets.open("satellite-6.0.1.js").bufferedReader().use { it.readText() },
             assets.open("orbital-engine.js").bufferedReader().use { it.readText() }).also { engine = it }
@@ -392,9 +409,10 @@ class SatelliteActivity : LocalizedActivity() {
     private fun recompute() {
         dirty = false
         val observer = observer()
-        val chosen = catalog.filter { it.norad in selected }
+        val chosen = chosenSatellites()
         val token = ++generation
         passes = emptyList()
+        passesShown = PASSES_SHOWN
         fun noPasses(message: Int) {
             preferences.edit().remove(PREF_NEXT_PASS).apply()
             status.setText(message)
@@ -403,47 +421,84 @@ class SatelliteActivity : LocalizedActivity() {
         when {
             catalog.isEmpty() -> { noPasses(R.string.satellite_no_catalog); return }
             observer == null -> { noPasses(R.string.satellite_no_observer); return }
-            chosen.isEmpty() -> { noPasses(R.string.satellite_none_selected); return }
+            chosen.isEmpty() -> { noPasses(noneChosen()); return }
         }
         val position = requireNotNull(observer)
         val minimum = minimum()
         val now = System.currentTimeMillis()
         status.text = getString(R.string.satellite_progress, 0, chosen.size)
-        worker.execute {
-            val found = ArrayList<PassTrack>()
-            val errors = ArrayList<String>()
-            for ((index, tle) in chosen.withIndex()) {
-                if (token != generation) return@execute
-                try {
-                    orbit(tle, position).predict(now, minimum = minimum).forEach {
-                        found.add(PassTrack(SatellitePlan(tle, position, defaultDownlink(tle.norad), it), emptyList()))
+        val hours = hours()
+        val days = (hours + 23) / 24
+        val found = LinkedHashMap<Tle, List<SatellitePass>>()
+        val errors = LinkedHashMap<Tle, String>()
+        /** One satellite for one day of the period; a prediction never goes past the seven days its TLE is valid for. */
+        fun predict(tle: Tle, day: Int) {
+            if (tle in errors) return
+            try {
+                val orbit = orbit(tle, position)
+                val start = now + day * 24 * HOUR_MS
+                val valid = ((orbit.epoch + TLE_LIFE_MS - start) / HOUR_MS).toInt()
+                if (day > 0 && valid < 1) return
+                val passes = orbit.predict(start, minOf(24, hours - day * 24, maxOf(1, valid)), minimum)
+                found[tle] = SatellitePasses.join(found[tle].orEmpty(), passes)
+            } catch (error: IllegalArgumentException) {
+                errors[tle] = "${tle.name}: ${errorText(error)}"
+            } catch (error: IOException) {
+                errors[tle] = "${tle.name}: ${errorText(error)}"
+            }
+        }
+        fun publish(day: Int, done: Int) {
+            val snapshot = found.flatMap { (tle, list) ->
+                val downlink = defaultDownlink(tle.norad)
+                list.map { PassTrack(SatellitePlan(tle, position, downlink, it), emptyList()) }
+            }.sortedBy { it.plan.pass.aos.time }
+            val failures = errors.values.toList()
+            runOnUiThread {
+                if (token == generation && !isDestroyed) {
+                    val dayDone = done == chosen.size
+                    val allDone = dayDone && day == days - 1
+                    passes = snapshot
+                    status.text = when {
+                        allDone -> getString(R.string.satellite_results, snapshot.size, chosen.size, failures.size, failures.firstOrNull() ?: "")
+                        days == 1 -> getString(R.string.satellite_progress, done, chosen.size)
+                        else -> getString(R.string.satellite_progress_days, day + 1, days, done, chosen.size)
                     }
-                } catch (error: IllegalArgumentException) {
-                    errors.add("${tle.name}: ${errorText(error)}")
-                } catch (error: IOException) {
-                    errors.add("${tle.name}: ${errorText(error)}")
-                }
-                val snapshot = found.sortedBy { it.plan.pass.aos.time }
-                val done = index + 1
-                runOnUiThread {
-                    if (token == generation && !isDestroyed) {
-                        passes = snapshot
-                        status.text = if (done < chosen.size) getString(R.string.satellite_progress, done, chosen.size)
-                            else getString(R.string.satellite_results, snapshot.size, chosen.size, errors.size,
-                                errors.firstOrNull() ?: "")
-                        // Cards just rebuilt have no place on the screen yet and miss taps, so not for every satellite.
-                        if (page == Page.PASSES && (done == chosen.size || cards.isEmpty() && snapshot.isNotEmpty() ||
-                                android.os.SystemClock.uptimeMillis() - passesDrawnAt >= PASS_REDRAW_MS)) {
-                            if (touching) redrawPasses = true else renderPasses()
-                        }
-                        if (done == chosen.size) finishRecompute(snapshot)
+                    // Cards just rebuilt have no place on the screen yet and miss taps, so not for every satellite.
+                    if (page == Page.PASSES && (allDone || day == 0 && dayDone || cards.isEmpty() && snapshot.isNotEmpty() ||
+                            android.os.SystemClock.uptimeMillis() - passesDrawnAt >= PASS_REDRAW_MS)) {
+                        if (touching) redrawPasses = true else renderPasses()
                     }
+                    if (allDone || day == 0 && dayDone) finishRecompute(snapshot, allDone)
                 }
             }
         }
+        // The first day runs in one go; the later ones queue satellite by satellite so that opening a pass or the map is not held up.
+        fun later(day: Int, index: Int) {
+            if (day == days || token != generation) return
+            try {
+                worker.execute {
+                    if (token != generation) return@execute
+                    predict(chosen[index], day)
+                    // The list only has to be rebuilt now and then: sorting it for every satellite would cost more than the orbits.
+                    if (index == chosen.lastIndex || index % 10 == 9) publish(day, index + 1)
+                    if (index == chosen.lastIndex) later(day + 1, 0) else later(day, index + 1)
+                }
+            } catch (_: java.util.concurrent.RejectedExecutionException) {
+                // The screen was closed.
+            }
+        }
+        worker.execute {
+            for ((index, tle) in chosen.withIndex()) {
+                if (token != generation) return@execute
+                predict(tle, 0)
+                publish(0, index + 1)
+            }
+            later(1, 0)
+        }
     }
+    private fun noneChosen() = if (selected.isEmpty() || modeFilter().isEmpty()) R.string.satellite_none_selected else R.string.satellite_mode_filter_none
     private fun defaultDownlink(norad: Int) = preferences.getLong("downlink-$norad", 0).takeIf { it > 0 }
-        ?: transmitters[norad]?.firstOrNull { it.mode.startsWith("FM") }?.downlinkHz ?: transmitters[norad]?.firstOrNull()?.downlinkHz
+        ?: transmitters[norad].orEmpty().filter { it.tunable }.let { list -> list.firstOrNull { it.mode.startsWith("FM") } ?: list.firstOrNull() }?.downlinkHz
         ?: DEFAULT_DOWNLINK
 
     private fun TextView.tabular() { fontFeatureSettings = "tnum" }
@@ -458,13 +513,14 @@ class SatelliteActivity : LocalizedActivity() {
             addView(Brand.button(this@SatelliteActivity, getString(R.string.geo_title)) {
                 startActivity(Intent(this@SatelliteActivity, GeoPointingActivity::class.java))
             }.apply { contentDescription = getString(R.string.geo_open_description) })
-            val upcoming = passes.filter { it.plan.pass.los.time > now }.take(200)
+            val all = passes.filter { it.plan.pass.los.time > now }
+            val upcoming = all.take(passesShown)
             if (upcoming.isEmpty()) {
                 addView(Brand.text(this@SatelliteActivity, 15f, colors.muted).apply {
                     setText(when {
                         catalog.isEmpty() -> R.string.satellite_no_catalog
                         observer() == null -> R.string.satellite_no_observer
-                        selected.isEmpty() -> R.string.satellite_none_selected
+                        chosenSatellites().isEmpty() -> noneChosen()
                         else -> R.string.satellite_no_passes
                     })
                     setPadding(0, Brand.dp(this@SatelliteActivity, 24), 0, 0)
@@ -481,9 +537,9 @@ class SatelliteActivity : LocalizedActivity() {
             }
             for (track in upcoming) {
                 val pass = track.plan.pass
-                val zone = ZoneId.systemDefault()
+                val zone = SatellitePasses.zone(this@SatelliteActivity)
                 val clock = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ROOT).withZone(zone)
-                val day = DateTimeFormatter.ofPattern("EEE dd/MM", Locale.getDefault()).withZone(zone)
+                val day = DateTimeFormatter.ofPattern(if (zone == ZoneOffset.UTC) "EEE dd/MM 'UTC'" else "EEE dd/MM", Locale.getDefault()).withZone(zone)
                 val card = Brand.card(this@SatelliteActivity).apply {
                     isClickable = true; isFocusable = true
                     contentDescription = SatellitePasses.card(track, now, zone, this@SatelliteActivity)
@@ -517,6 +573,13 @@ class SatelliteActivity : LocalizedActivity() {
                 cards.add(Card(track, remaining, bar))
                 addView(card)
             }
+            if (all.size > upcoming.size) addView(Brand.button(this@SatelliteActivity,
+                getString(R.string.satellite_more_passes, upcoming.size, all.size)) {
+                val scroll = pages[Page.PASSES]?.scrollY ?: 0
+                passesShown += PASSES_SHOWN
+                renderPasses()
+                pages[Page.PASSES]?.let { it.post { it.scrollTo(0, scroll) } }
+            })
         }
         passesDrawnAt = android.os.SystemClock.uptimeMillis()
         tick()
@@ -598,7 +661,8 @@ class SatelliteActivity : LocalizedActivity() {
             liveSummary = Brand.text(this@SatelliteActivity, 13f, colors.muted).apply {
                 val pass = track.plan.pass
                 text = getString(R.string.pass_summary,
-                    DateTimeFormatter.ofPattern("dd/MM HH:mm:ss", Locale.ROOT).withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(pass.aos.time)),
+                    DateTimeFormatter.ofPattern(if (SatellitePasses.zone(this@SatelliteActivity) == ZoneOffset.UTC) "dd/MM HH:mm:ss 'UTC'" else "dd/MM HH:mm:ss", Locale.ROOT)
+                        .withZone(SatellitePasses.zone(this@SatelliteActivity)).format(Instant.ofEpochMilli(pass.aos.time)),
                     pass.maximum.rangeKm, pass.maximum.elevation, pass.aos.azimuth, pass.los.azimuth)
             }.also { more.addView(it) }
             liveDx = null; liveDxWindow = null; dxStation = null; dxBusy = false; dxLastMs = 0L
@@ -645,7 +709,7 @@ class SatelliteActivity : LocalizedActivity() {
             more.addView(transceivers)
             more.addView(sstvBox)
             transceivers.apply {
-            addView(Brand.text(this@SatelliteActivity, 13f, colors.muted).apply { text = SatellitePasses.detail(track, 0, this@SatelliteActivity).substringBeforeLast('\n') })
+            addView(Brand.text(this@SatelliteActivity, 13f, colors.muted).apply { text = SatellitePasses.detail(track, 0, this@SatelliteActivity, SatellitePasses.zone(this@SatelliteActivity)).substringBeforeLast('\n') })
             addView(Brand.text(this@SatelliteActivity, 16f, colors.accent, true).apply {
                 setText(R.string.satellite_downlinks); setPadding(0, Brand.dp(this@SatelliteActivity, 12), 0, 0); markHeading()
             })
@@ -656,7 +720,7 @@ class SatelliteActivity : LocalizedActivity() {
                 inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
             }
             val group = RadioGroup(this@SatelliteActivity)
-            val list = transmitters[tle.norad].orEmpty()
+            val list = transmitters[tle.norad].orEmpty().filter { it.tunable }
             list.forEachIndexed { index, transmitter ->
                 group.addView(RadioButton(this@SatelliteActivity).apply {
                     id = View.generateViewId()
@@ -696,14 +760,7 @@ class SatelliteActivity : LocalizedActivity() {
                         ?: throw LocalizedArgumentException(UiText(R.string.err_downlink_choose))
                     requireUi(downlink % 10 == 0L && CatProtocol.inBand(downlink / 10)) { UiText(R.string.err_downlink_band) }
                     requireUi(System.currentTimeMillis() < track.plan.pass.los.time) { UiText(R.string.err_pass_ended) }
-                    val array = org.json.JSONArray()
-                    list.forEach { t ->
-                        array.put(org.json.JSONObject().apply {
-                            put("downlinkHz", t.downlinkHz)
-                            t.uplinkHz?.let { put("uplinkHz", it) }
-                            put("mode", t.mode); put("description", t.description); put("invert", t.invert)
-                        })
-                    }
+                    val array = org.json.JSONArray(list.map { it.toJson() })
                     startActivity(Intent(this@SatelliteActivity, RigActivity::class.java)
                         .putExtra(RigActivity.EXTRA_PLAN, SatellitePlanJson.encode(track.plan.copy(downlinkHz = downlink)))
                         .putExtra(RigActivity.EXTRA_TRANSMITTERS, array.toString()))
@@ -715,14 +772,7 @@ class SatelliteActivity : LocalizedActivity() {
             addView(Brand.button(this@SatelliteActivity, getString(R.string.satellite_open_rt950), false) {
                 try {
                     requireUi(System.currentTimeMillis() < track.plan.pass.los.time) { UiText(R.string.err_pass_ended) }
-                    val array = org.json.JSONArray()
-                    list.forEach { t ->
-                        array.put(org.json.JSONObject().apply {
-                            put("downlinkHz", t.downlinkHz)
-                            t.uplinkHz?.let { put("uplinkHz", it) }
-                            put("mode", t.mode); put("description", t.description); put("invert", t.invert)
-                        })
-                    }
+                    val array = org.json.JSONArray(list.map { it.toJson() })
                     startActivity(Intent(this@SatelliteActivity, Rt950Activity::class.java)
                         .putExtra(Rt950Activity.EXTRA_PLAN, SatellitePlanJson.encode(track.plan))
                         .putExtra(Rt950Activity.EXTRA_TRANSMITTERS, array.toString()))
@@ -788,14 +838,14 @@ class SatelliteActivity : LocalizedActivity() {
         if (refreshingMap) return
         val observer = observer()
         map.observer = observer
-        val chosen = catalog.filter { it.norad in selected }
+        val chosen = chosenSatellites()
         if (chosen.isEmpty()) {
             map.satellites = emptyList()
             map.selected = null
-            mapInfo.setText(if (catalog.isEmpty()) R.string.satellite_no_catalog else R.string.satellite_none_selected)
+            mapInfo.setText(if (catalog.isEmpty()) R.string.satellite_no_catalog else noneChosen())
             return
         }
-        val focus = mapSelected?.takeIf { it in selected } ?: nextPass()?.plan?.tle?.norad ?: chosen.first().norad
+        val focus = mapSelected?.takeIf { norad -> chosen.any { it.norad == norad } } ?: nextPass()?.plan?.tle?.norad ?: chosen.first().norad
         val token = generation
         refreshingMap = true
         worker.execute {
@@ -851,7 +901,7 @@ class SatelliteActivity : LocalizedActivity() {
             fun fill() {
                 list.removeAllViews()
                 val text = search.text.toString().trim().lowercase(Locale.ROOT)
-                for (tle in catalog.filter { text.isEmpty() || it.name.lowercase(Locale.ROOT).contains(text) || it.norad.toString().startsWith(text) }) {
+                for (tle in filtered().filter { text.isEmpty() || it.name.lowercase(Locale.ROOT).contains(text) || it.norad.toString().startsWith(text) }) {
                     list.addView(CheckBox(this@SatelliteActivity).apply {
                         val modes = transmitters[tle.norad]?.map { it.mode }?.distinct()?.joinToString(" · ")
                         this.text = if (modes == null) getString(R.string.satellite_row, tle.norad, tle.name)
@@ -870,16 +920,21 @@ class SatelliteActivity : LocalizedActivity() {
             }
             addView(Brand.row(this@SatelliteActivity,
                 Brand.chip(this@SatelliteActivity, getString(R.string.satellite_select_all), false) {
-                    selected.addAll(catalog.map { it.norad }); saveSelection(); fill()
+                    selected.addAll(filtered().map { it.norad }); saveSelection(); fill()
                 },
                 Brand.chip(this@SatelliteActivity, getString(R.string.satellite_select_radio), false) {
-                    selected.clear(); selected.addAll(catalog.map { it.norad }.filter { it in transmitters }); saveSelection(); fill()
+                    selected.clear(); selected.addAll(filtered().map { it.norad }.filter(::receivable)); saveSelection(); fill()
                 },
                 Brand.chip(this@SatelliteActivity, getString(R.string.satellite_select_none), false) {
                     selected.clear(); saveSelection(); fill()
                 }))
             if (catalog.isEmpty()) addView(Brand.text(this@SatelliteActivity, 15f, colors.muted).apply { setText(R.string.satellite_no_catalog) })
             else {
+                val modes = modeFilter()
+                addView(Brand.button(this@SatelliteActivity, getString(R.string.satellite_mode_filter,
+                    if (modes.isEmpty()) getString(R.string.satellite_mode_filter_all) else modes.sorted().joinToString(" · "))) {
+                    chooseModes { renderSatellites(search.text.toString()) }
+                })
                 addView(Brand.button(this@SatelliteActivity, getString(R.string.dm32_sat_send)) { chooseDm32Cable() })
                 addView(Brand.text(this@SatelliteActivity, 13f, colors.muted).apply { setText(R.string.dm32_sat_note) })
             }
@@ -892,6 +947,23 @@ class SatelliteActivity : LocalizedActivity() {
             fill()
         }
         status.text = getString(R.string.satellite_selected_count, selected.size, catalog.size)
+    }
+
+    private fun chooseModes(done: () -> Unit) {
+        val chosen = modeFilter().toSortedSet()
+        val modes = (transmitters.values.flatten().map { it.mode } + chosen).distinct().sorted()
+        fun save(value: Set<String>) {
+            preferences.edit().putStringSet(PREF_MODES, value).apply()
+            saveSelection()
+            done()
+        }
+        AlertDialog.Builder(this).setTitle(R.string.satellite_mode_filter_title)
+            .setMultiChoiceItems(modes.toTypedArray(), BooleanArray(modes.size) { modes[it] in chosen }) { _, which, checked ->
+                if (checked) chosen.add(modes[which]) else chosen.remove(modes[which])
+            }
+            .setNegativeButton(R.string.action_cancel, null)
+            .setNeutralButton(R.string.satellite_mode_filter_all) { _, _ -> save(emptySet()) }
+            .setPositiveButton(android.R.string.ok) { _, _ -> save(chosen.toSet()) }.show()
     }
 
     /** The operator names the cable: any other adapter may belong to a radio that takes CAT commands. */
@@ -963,6 +1035,7 @@ class SatelliteActivity : LocalizedActivity() {
             field("longitude", R.id.satellite_longitude, R.string.satellite_longitude, "")
             field("height", R.id.satellite_height, R.string.satellite_height, "0")
             field("minimum", R.id.satellite_minimum, R.string.satellite_minimum, "10")
+            field("hours", R.id.satellite_hours, R.string.satellite_hours, "24")
             field("dx-locator", View.generateViewId(), R.string.satellite_dx_locator, "", numeric = false)
             val dxInput = fields.remove("dx-locator")!!.apply { contentDescription = getString(R.string.satellite_dx_locator_description) }
             gpsFields = fields
@@ -986,7 +1059,10 @@ class SatelliteActivity : LocalizedActivity() {
                     ObserverPosition(value("latitude"), value("longitude"), value("height")).validated()
                     val minimum = value("minimum")
                     require(minimum.isFinite() && minimum in 0.0..60.0) { getString(R.string.satellite_minimum_invalid) }
+                    val hours = value("hours")
+                    require(hours in 1.0..MAX_HOURS.toDouble() && hours % 1.0 == 0.0) { getString(R.string.satellite_hours_invalid, MAX_HOURS) }
                     val editor = preferences.edit()
+                    fields.getValue("hours").setText(hours.toInt().toString())
                     fields.forEach { (key, input) -> editor.putString(key, input.text.toString().trim()) }
                     val dx = dxInput.text.toString().trim()
                     require(dx.isEmpty() || Maidenhead.isValid(dx)) { getString(R.string.profile_locator_invalid) }
@@ -997,6 +1073,13 @@ class SatelliteActivity : LocalizedActivity() {
                 } catch (error: NumberFormatException) { report(error) }
                 catch (error: IllegalArgumentException) { report(error) }
                 catch (error: IllegalStateException) { report(error) }
+            })
+            addView(CheckBox(this@SatelliteActivity).apply {
+                setText(R.string.satellite_utc)
+                setTextColor(colors.text)
+                buttonTintList = android.content.res.ColorStateList.valueOf(colors.accent)
+                isChecked = preferences.getBoolean(SatellitePasses.PREF_UTC, false)
+                setOnCheckedChangeListener { _, checked -> preferences.edit().putBoolean(SatellitePasses.PREF_UTC, checked).apply() }
             })
             heading(R.string.satellite_data)
             addView(CheckBox(this@SatelliteActivity).apply {
@@ -1041,6 +1124,10 @@ class SatelliteActivity : LocalizedActivity() {
                         adjustViewBounds = true
                         contentDescription = getString(R.string.sstv_image_description)
                         setImageBitmap(BitmapFactory.decodeFile(png.path))
+                    })
+                    images.addView(Brand.button(this@SatelliteActivity, getString(R.string.sstv_export)) {
+                        pendingExport = png
+                        startActivityForResult(ReceivedPicture.document(png.name), 61)
                     })
                 }
         }
@@ -1330,7 +1417,7 @@ class SatelliteActivity : LocalizedActivity() {
                 val dxPasses = orbit(track.plan.tle, station).predict(from, 2, 0.0).filter { it.los.time >= from && it.aos.time <= to }
                 val window = MutualPasses.intersect(listOf(pass), dxPasses).firstOrNull()
                 if (window == null) getString(R.string.satellite_dx_no_window) else {
-                    val clock = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ROOT).withZone(ZoneId.systemDefault())
+                    val clock = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ROOT).withZone(SatellitePasses.zone(this))
                     getString(R.string.satellite_dx_window, clock.format(Instant.ofEpochMilli(window.start)),
                         clock.format(Instant.ofEpochMilli(window.end)), window.maxHere, window.maxDx)
                 }
@@ -1445,7 +1532,8 @@ class SatelliteActivity : LocalizedActivity() {
                 getString(R.string.pass_radio_tx_up, (if (rate == null) it.toDouble() else PassGeometry.dopplerHz(it, rate, true)) / 1e6)
             } ?: getString(R.string.pass_radio_tx_none)
             row.text = getString(R.string.pass_radio_row, transmitter.description, transmitter.mode, down / 1e6, up,
-                getString(if (transmitter.invert) R.string.live_tx_inverted_yes else R.string.live_tx_inverted_no)) + nominal
+                getString(if (transmitter.invert) R.string.live_tx_inverted_yes else R.string.live_tx_inverted_no)) + nominal +
+                if (transmitter.tunable) "" else "\n" + getString(R.string.live_tx_display_only)
         }
     }
 
@@ -1495,7 +1583,7 @@ class SatelliteActivity : LocalizedActivity() {
                 try {
                     val output = contentResolver.openOutputStream(uri, "wt") ?: throw IOException(getString(R.string.provider_no_stream))
                     output.use { stream -> file.inputStream().use { it.copyTo(stream) } }
-                    runOnUiThread { if (!isDestroyed) status.setText(R.string.satellite_exported) }
+                    runOnUiThread { if (!isDestroyed) status.setText(if (file.extension == "png") R.string.sstv_saved else R.string.satellite_exported) }
                 } catch (error: IOException) { report(error) }
                 catch (error: SecurityException) { report(error) }
             }

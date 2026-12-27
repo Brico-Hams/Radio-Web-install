@@ -43,6 +43,7 @@ import org.bricohams.digital.AcarsCodec
 import org.bricohams.digital.CodecException
 import org.bricohams.digital.WavIo
 import org.bricohams.digital.WorkBudget
+import org.bricohams.radiolink.FM_SATELLITES
 import org.json.JSONArray
 import org.json.JSONException
 import java.io.IOException
@@ -73,9 +74,13 @@ class RigActivity : LocalizedActivity() {
         private const val PICK_IMAGE = 72
         private const val AUDIO_PERMISSION = 73
         private const val SAVE_ACARS_WAV = 74
+        private const val SAVE_PICTURE = 75
         private const val MAX_TX_MS = 110_000L
         private const val STALL_MS = 2_000L
         private const val MAX_CHANNELS = 100
+        /** A tracking session that is still transmitting is closed when it unkeys: twice a second for the longest transmission. */
+        private const val END_TRIES = 240
+        private val PASSBAND_STEPS = longArrayOf(-5000, -1000, -100, 100, 1000, 5000)
         private const val DEFAULT_ADDRESS = 0xA4
         private val FTX_METERS = listOf("S-MAIN", "S-SUB", "COMP", "ALC", "PO", "SWR", "IDD", "VDD")
     }
@@ -129,6 +134,7 @@ class RigActivity : LocalizedActivity() {
     private lateinit var memTo: EditText
     private lateinit var memoriesButton: Button
     private lateinit var newMemoryButton: Button
+    private lateinit var memoryNote: TextView
     private var lastMemories: List<RigMemory> = emptyList()
     private var satMode = RigMode.USB
     private lateinit var stopMemories: Button
@@ -139,6 +145,8 @@ class RigActivity : LocalizedActivity() {
     private lateinit var sstvModeSpinner: Spinner
     private lateinit var sstvStatus: TextView
     private lateinit var picture: ImageView
+    private lateinit var savePicture: Button
+    private var received: Bitmap? = null
     private lateinit var stopTx: Button
     private lateinit var stopReceive: Button
     private lateinit var acarsSpinner: Spinner
@@ -151,6 +159,10 @@ class RigActivity : LocalizedActivity() {
     private var downEdit: EditText? = null
     private var upEdit: EditText? = null
     private var stepEdit: EditText? = null
+    private var toneEdit: EditText? = null
+    private var toneNote: TextView? = null
+    private var passband: View? = null
+    private var transponder: Transmitter? = null
     private var lastModel = RigModel.FT817
     private var chosen: UsbDevice? = null
     private var reconnectTo: Pair<Int, Int>? = null
@@ -175,7 +187,7 @@ class RigActivity : LocalizedActivity() {
     // Worker-thread state.
     private var tracker: RigTracker? = null
     @Volatile private var trackingUplink = false
-    private var trackingStarted = false
+    private var ending: Any? = null
     private var orbit: SatelliteOrbit? = null
     @Volatile private var rig: Rig? = null
     @Volatile private var transport: RadioBytes? = null
@@ -658,9 +670,10 @@ class RigActivity : LocalizedActivity() {
         card.addView(memTo)
         memoriesButton = button(card, R.string.rig_read_memories, tracked = false) { readMemories() }
         newMemoryButton = button(card, R.string.rig_mem_new, tracked = false) {
-            val limits = channelLimits(rig?.model ?: RigModel.FTX1)
-            showMemoryEditor(firstFreeChannel(limits), "", RigMode.FM, "", "", memStatus)
+            newMemory("", RigMode.FM, "", "", memStatus)
         }
+        memoryNote = Brand.text(this, 13f, colors.muted).apply { setText(R.string.rig_mem_basic_note); visibility = View.GONE }
+        card.addView(memoryNote)
         stopMemories = button(card, R.string.rig_stop, tracked = false) { memoryCancel = true }
         card.addView(memStatus)
         memList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -673,7 +686,7 @@ class RigActivity : LocalizedActivity() {
             try {
                 val plan = SatellitePlanJson.decode(planText)
                 selectedPlan = plan
-                val clock = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ROOT).withZone(ZoneId.systemDefault())
+                val clock = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ROOT).withZone(SatellitePasses.zone(this@RigActivity))
                 card.addView(Brand.text(this, 14f).apply {
                     text = getString(R.string.rig_pass_info, plan.tle.name, clock.format(Instant.ofEpochMilli(plan.pass.aos.time)),
                         clock.format(Instant.ofEpochMilli(plan.pass.los.time)), plan.pass.maximum.elevation)
@@ -682,7 +695,12 @@ class RigActivity : LocalizedActivity() {
                 val down = field(R.string.rig_downlink_hint, "", decimal)
                 val up = field(R.string.rig_uplink_hint, "", decimal)
                 val step = field(R.string.rig_step_hint, "100", InputType.TYPE_CLASS_NUMBER)
-                downEdit = down; upEdit = up; stepEdit = step
+                val tone = field(R.string.rig_uplink_tone_hint, "", decimal)
+                downEdit = down; upEdit = up; stepEdit = step; toneEdit = tone
+                val armNote = Brand.text(this, 13f, colors.muted).apply { visibility = View.GONE }
+                toneNote = armNote
+                val steps = passbandSteps()
+                passband = steps
                 val group = RadioGroup(this)
                 list.forEachIndexed { index, transmitter ->
                     group.addView(RadioButton(this).apply {
@@ -705,7 +723,8 @@ class RigActivity : LocalizedActivity() {
                     val first = list.indexOfFirst { it.downlinkHz == plan.downlinkHz }.takeIf { it >= 0 } ?: 0
                     (group.getChildAt(first) as RadioButton).isChecked = true
                 }
-                card.addView(down); card.addView(up); card.addView(step)
+                card.addView(down); card.addView(up); card.addView(steps); card.addView(tone); card.addView(armNote); card.addView(step)
+                card.addView(Brand.text(this, 13f, colors.muted).apply { setText(R.string.rig_tracking_setup_note) })
                 button(card, R.string.rig_start_tracking, true) { startTracking() }
                 button(card, R.string.rig_stop_tracking, tracked = false) { stopTracking() }
                 button(card, R.string.rig_mem_save_sat) { saveTransponder() }
@@ -726,7 +745,8 @@ class RigActivity : LocalizedActivity() {
                 val down = item.getLong("downlinkHz")
                 requireUi(down > 0) { UiText(R.string.err_plan_incomplete, "downlinkHz") }
                 val up = if (item.has("uplinkHz") && !item.isNull("uplinkHz")) item.getLong("uplinkHz") else null
-                Transmitter(norad, item.optString("description", ""), down, item.optString("mode", ""), up, item.optBoolean("invert", false))
+                Transmitter(norad, item.optString("description", ""), down, item.optString("mode", ""), up, item.optBoolean("invert", false),
+                    item.optLong("downlinkHighHz", 0).takeIf { it > down })
             }
         } catch (error: JSONException) {
             throw LocalizedArgumentException(UiText(R.string.err_plan_incomplete, error.message), error)
@@ -739,15 +759,58 @@ class RigActivity : LocalizedActivity() {
             getString(R.string.rig_transponder_simplex, mhzText(transmitter.downlinkHz), transmitter.mode, transmitter.description)
         else getString(R.string.rig_transponder_duplex, mhzText(transmitter.downlinkHz), mhzText(transmitter.uplinkHz),
             transmitter.mode, transmitter.description)
-        return text + inverting
+        val top = transmitter.downlinkHighHz?.let { " " + getString(R.string.rig_passband_top, mhzText(it)) } ?: ""
+        return text + inverting + top
+    }
+
+    private fun passbandSteps() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        visibility = View.GONE
+        label(this, R.string.rig_passband_label)
+        PASSBAND_STEPS.toList().chunked(3).forEach { hz ->
+            addView(LinearLayout(this@RigActivity).apply {
+                hz.forEach { step ->
+                    addView(Brand.button(this@RigActivity, getString(R.string.rig_passband_step, step / 1000.0)) { moveInPassband(step) }.apply {
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    })
+                }
+            })
+        }
+    }
+
+    /** Moves both nominal frequencies together; while tracking the session takes them over without restarting. */
+    private fun moveInPassband(step: Long) {
+        val transmitter = transponder ?: return
+        val upText = upEdit?.text?.toString().orEmpty().trim()
+        val oldDown = parseMhz(downEdit?.text?.toString().orEmpty())
+        val oldUp = parseMhz(upText)
+        if (oldDown == null || (upText.isNotEmpty() && oldUp == null)) { satStatus.setText(R.string.rig_invalid_sat_frequency); return }
+        val (down, up) = transmitter.tune(oldDown, oldUp, step)
+        downEdit?.setText(mhzText(down))
+        up?.let { upEdit?.setText(mhzText(it)) }
+        val mine = session ?: return
+        worker.execute { if (session === mine) tracker?.retune(down, up) }
     }
 
     private fun fillTransponder(transmitter: Transmitter) {
-        downEdit?.setText(String.format(Locale.ROOT, "%.6f", transmitter.downlinkHz / 1e6))
-        upEdit?.setText(transmitter.uplinkHz?.let { String.format(Locale.ROOT, "%.6f", it / 1e6) } ?: "")
+        transponder = transmitter
+        // A linear transponder starts at the centre of its passband, whose uplink is computed from the bottom.
+        val centre = (transmitter.downlinkHighHz ?: transmitter.downlinkHz).minus(transmitter.downlinkHz) / 2 / 10 * 10
+        val (down, up) = transmitter.tune(transmitter.downlinkHz, transmitter.uplinkHz, centre)
+        downEdit?.setText(mhzText(down))
+        upEdit?.setText(up?.let(::mhzText) ?: "")
+        passband?.visibility = if (transmitter.downlinkHighHz != null) View.VISIBLE else View.GONE
+        val known = FM_SATELLITES.firstOrNull { it.norad == transmitter.norad && it.txHz == transmitter.uplinkHz }
+        toneEdit?.setText(known?.tone?.takeIf { it > 0 }?.let(::toneText) ?: "")
+        toneNote?.apply {
+            visibility = if ((known?.arm ?: 0) > 0) View.VISIBLE else View.GONE
+            text = getString(R.string.rig_uplink_tone_arm, toneText(known?.arm ?: 0))
+        }
         stepEdit?.setText(if (transmitter.mode.contains("FM", ignoreCase = true)) "100" else "20")
         satMode = if (transmitter.mode.contains("FM", ignoreCase = true)) RigMode.FM else RigMode.USB
     }
+
+    private fun toneText(tenths: Int) = String.format(Locale.ROOT, "%.1f", tenths / 10.0)
 
     private fun buildSstv(body: LinearLayout) = section(body, R.string.rig_section_sstv) { card ->
         card.addView(Brand.text(this, 13f, colors.muted).apply { setText(R.string.rig_sstv_help) })
@@ -763,6 +826,7 @@ class RigActivity : LocalizedActivity() {
         card.addView(sstvStatus)
         picture = ImageView(this).apply { adjustViewBounds = true; contentDescription = getString(R.string.sstv_image_description) }
         card.addView(picture)
+        savePicture = button(card, R.string.rig_save_picture) { chooseReceivedTarget() }.apply { visibility = View.GONE }
     }
 
     /*
@@ -922,7 +986,8 @@ class RigActivity : LocalizedActivity() {
         controls.forEach { it.isEnabled = ready }
         val r = rig
         memoriesButton.isEnabled = ready && r?.supportsMemories != false
-        newMemoryButton.isEnabled = ready && r?.supportsMemoryWrite != false
+        newMemoryButton.isEnabled = ready && r?.supportsMemoryWrite != false && r?.memoryWriteIsBasic != true
+        memoryNote.visibility = if (r?.memoryWriteIsBasic == true) View.VISIBLE else View.GONE
         setVfoB.visibility = if (r != null && !r.supportsVfoB) View.GONE else View.VISIBLE
         stopMemories.isEnabled = busy
         stopTx.isEnabled = txActive
@@ -1386,17 +1451,36 @@ class RigActivity : LocalizedActivity() {
         val labels = listOfNotNull(getString(R.string.rig_mem_tune), if (writable) getString(R.string.rig_mem_edit) else null)
         AlertDialog.Builder(this).setTitle(text).setItems(labels.toTypedArray()) { _, which ->
             if (which == 0) applyMemory(memory)
-            else showMemoryEditor(memory.channel, mhzText(memory.frequencyHz), memory.mode ?: RigMode.FM, memory.name,
-                memory.txHz?.let(::mhzText) ?: "", memStatus)
+            else showMemoryEditor(memory.channel, mhzText(memory.frequencyHz), memory.mode, memory.name,
+                memory.txHz?.let(::mhzText) ?: "", memStatus, memory.channel)
         }.show()
     }
 
-    private fun firstFreeChannel(limits: IntRange): Int {
+    /** First channel the radio itself reports as empty (channels already read as occupied are not asked again); null when none is left. */
+    private fun firstFreeChannel(r: Rig, keepGoing: () -> Boolean): Int? {
         val used = lastMemories.map { it.channel }.toSet()
-        return limits.firstOrNull { it !in used } ?: limits.first
+        return channelLimits(r.model).firstOrNull { !keepGoing() || (it !in used && r.memories(it..it).isEmpty()) }
+            ?.takeIf { keepGoing() }
     }
 
-    private fun showMemoryEditor(channel: Int, rx: String, mode: RigMode, name: String, tx: String, target: TextView) {
+    private fun newMemory(rx: String, mode: RigMode, name: String, tx: String, target: TextView) {
+        val r = rig ?: run { target.setText(R.string.rig_connect_first); return }
+        if (!r.supportsMemoryWrite) { target.setText(R.string.rig_mem_write_unsupported); return }
+        if (r.memoryWriteIsBasic) { target.setText(R.string.rig_mem_basic_note); return }
+        memoryCancel = false
+        val token = generation
+        operation(target, R.string.rig_mem_searching) {
+            val free = firstFreeChannel(r) { !memoryCancel && foreground && token == generation }
+            if (free != null) runOnUiThread {
+                if (token == generation && !isDestroyed && foreground) showMemoryEditor(free, rx, mode, name, tx, target, null)
+            }
+            if (free != null) getString(R.string.rig_mem_free, free)
+            else getString(if (memoryCancel) R.string.rig_mem_search_stopped else R.string.rig_mem_none_free)
+        }
+    }
+
+    /** [mode] null = unknown, offered as "keep"; [source] is the channel being edited, null for a new one. */
+    private fun showMemoryEditor(channel: Int, rx: String, mode: RigMode?, name: String, tx: String, target: TextView, source: Int?) {
         val r = rig ?: run { target.setText(R.string.rig_connect_first); return }
         if (!r.supportsMemoryWrite) { target.setText(R.string.rig_mem_write_unsupported); return }
         val limits = channelLimits(r.model)
@@ -1408,17 +1492,24 @@ class RigActivity : LocalizedActivity() {
         }
         val channelEdit = field(R.string.rig_mem_channel_hint, channel.toString(), InputType.TYPE_CLASS_NUMBER)
         val rxEdit = field(R.string.rig_mem_freq_hint, rx, decimal)
-        val modePicker = spinner(rigModes.map { it.name }).apply { setSelection(rigModes.indexOf(mode).coerceAtLeast(0)) }
+        val modes = if (mode == null) listOf(null) + rigModes else rigModes.toList()
+        val modePicker = spinner(modes.map { it?.name ?: getString(R.string.rig_mem_mode_keep) }).apply { setSelection(modes.indexOf(mode)) }
         val nameEdit = field(R.string.rig_mem_name_hint, name, InputType.TYPE_CLASS_TEXT).apply {
-            filters = arrayOf(InputFilter.LengthFilter(12))
+            filters = arrayOf(InputFilter.LengthFilter(if (r.model == RigModel.THD75) Th75Rig.NAME_MAX else 12))
+            if (r.model == RigModel.THD75) hint = getString(R.string.rig_mem_name_max, Th75Rig.NAME_MAX)
         }
         val txEdit = field(R.string.rig_mem_tx_hint, tx, decimal)
         form.addView(channelEdit)
         form.addView(rxEdit)
-        label(form, R.string.rig_mem_mode_label)
-        form.addView(modePicker)
-        form.addView(nameEdit)
-        form.addView(txEdit)
+        if (r.memoryWriteIsBasic) {
+            form.addView(nameEdit)
+            label(form, R.string.rig_mem_basic_note)
+        } else {
+            label(form, R.string.rig_mem_mode_label)
+            form.addView(modePicker)
+            form.addView(nameEdit)
+            form.addView(txEdit)
+        }
         val dialog = AlertDialog.Builder(this).setTitle(R.string.rig_mem_edit_title).setView(ScrollView(this).apply { addView(form) })
             .setNegativeButton(R.string.action_cancel, null)
             .setPositiveButton(R.string.rig_mem_save, null).create()
@@ -1436,42 +1527,47 @@ class RigActivity : LocalizedActivity() {
                 txText.isNotEmpty() && (txHz == null || txHz !in range) -> txEdit.error = invalid
                 else -> {
                     dialog.dismiss()
-                    val picked = rigModes[modePicker.selectedItemPosition.coerceIn(0, rigModes.lastIndex)]
-                    saveMemory(r, RigMemory(number, rxHz, picked, nameEdit.text.toString().trim(), txHz), target)
+                    val picked = modes[modePicker.selectedItemPosition.coerceIn(0, modes.lastIndex)]
+                    saveMemory(r, RigMemory(number, rxHz, picked, nameEdit.text.toString().trim(), txHz), target, source)
                 }
             }
         }
     }
 
-    private fun saveMemory(r: Rig, memory: RigMemory, target: TextView) {
+    /** Asks the radio, not the last list read, whether the channel is occupied; only an empty one is written without a dialog. */
+    private fun saveMemory(r: Rig, memory: RigMemory, target: TextView, source: Int?) {
         val write = {
-            operation(target, R.string.rig_mem_writing) {
-                r.writeMemory(memory)
-                val stored = r.memories(memory.channel..memory.channel).firstOrNull()
-                runOnUiThread {
-                    if (!isDestroyed && rig === r) {
-                        showMemories((lastMemories.filter { it.channel != memory.channel } + listOfNotNull(stored)).sortedBy { it.channel })
-                    }
+            r.writeMemory(memory, source)
+            val stored = r.memories(memory.channel..memory.channel).firstOrNull()
+            runOnUiThread {
+                if (!isDestroyed && rig === r) {
+                    showMemories((lastMemories.filter { it.channel != memory.channel } + listOfNotNull(stored)).sortedBy { it.channel })
                 }
-                getString(R.string.rig_mem_saved, memory.channel)
+            }
+            getString(R.string.rig_mem_saved, memory.channel)
+        }
+        val token = generation
+        operation(target, R.string.rig_mem_checking) {
+            val existing = r.memories(memory.channel..memory.channel).firstOrNull()
+            if (existing == null) write() else {
+                runOnUiThread {
+                    if (token == generation && !isDestroyed && foreground) AlertDialog.Builder(this).setTitle(R.string.rig_mem_edit_title)
+                        .setMessage(getString(R.string.rig_mem_overwrite, memory.channel, memoryText(existing)))
+                        .setNegativeButton(R.string.action_cancel, null)
+                        .setPositiveButton(R.string.rig_mem_save) { _, _ -> operation(target, R.string.rig_mem_writing) { write() } }.show()
+                }
+                getString(R.string.rig_mem_occupied, memory.channel)
             }
         }
-        val existing = lastMemories.firstOrNull { it.channel == memory.channel }
-        if (existing == null) write() else AlertDialog.Builder(this).setTitle(R.string.rig_mem_edit_title)
-            .setMessage(getString(R.string.rig_mem_overwrite, memory.channel, memoryText(existing)))
-            .setNegativeButton(R.string.action_cancel, null)
-            .setPositiveButton(R.string.rig_mem_save) { _, _ -> write() }.show()
     }
 
     private fun saveTransponder() {
-        val r = rig ?: run { satStatus.setText(R.string.rig_connect_first); return }
-        if (!r.supportsMemoryWrite) { satStatus.setText(R.string.rig_mem_write_unsupported); return }
         val down = parseMhz(downEdit?.text?.toString().orEmpty())
         val upText = upEdit?.text?.toString().orEmpty().trim()
         val up = if (upText.isEmpty()) null else parseMhz(upText)
         if (down == null || (upText.isNotEmpty() && up == null)) { satStatus.setText(R.string.rig_invalid_sat_frequency); return }
         val name = selectedPlan?.tle?.name.orEmpty().take(12)
-        showMemoryEditor(firstFreeChannel(channelLimits(r.model)), mhzText(down), satMode, name, up?.let(::mhzText) ?: "", satStatus)
+        newMemory(mhzText(down), satMode, name, up?.let(::mhzText) ?: "", satStatus)
     }
 
     private fun applyMemory(memory: RigMemory) {
@@ -1497,6 +1593,11 @@ class RigActivity : LocalizedActivity() {
         if (down == null || (upText.isNotEmpty() && up == null)) { satStatus.setText(R.string.rig_invalid_sat_frequency); return }
         val step = stepEdit?.text?.toString()?.trim()?.toLongOrNull()
         if (step == null || step !in 1L..5000L) { satStatus.setText(R.string.rig_invalid_step); return }
+        val toneValue = toneEdit?.text?.toString().orEmpty().trim()
+        val tone = if (toneValue.isEmpty()) null else toneValue.toBigDecimalOrNull()?.movePointRight(1)?.let { value ->
+            QuanshengChannels.CTCSS.firstOrNull { value.compareTo(BigDecimal(it)) == 0 }
+        } ?: run { satStatus.setText(R.string.rig_uplink_tone_invalid); return }
+        val modes = transponder?.rigModes()
         val downVfo = r.model.satDownlinkVfo
         for ((vfo, hz) in listOfNotNull(downVfo to down, up?.let { downVfo.other() to it })) {
             try {
@@ -1522,7 +1623,8 @@ class RigActivity : LocalizedActivity() {
                     assets.open("satellite-6.0.1.js").bufferedReader().use { it.readText() },
                     assets.open("orbital-engine.js").bufferedReader().use { it.readText() })
                 orbit = engine
-                tracker = RigTracker(r, down, up, engine::rangeRateKmS, engine::look, step, pttOn = { pttHeld })
+                tracker = RigTracker(r, down, up, engine::rangeRateKmS, engine::look, step, pttOn = { pttHeld },
+                    modes = modes, uplinkTone = tone)
                 trackingUplink = up != null
                 trackStep(mine, token, requireNotNull(tracker), plan)
             }
@@ -1530,7 +1632,7 @@ class RigActivity : LocalizedActivity() {
     }
 
     private fun trackStep(mine: Any, token: Int, current: RigTracker, plan: SatellitePlan) {
-        if (token != generation || session !== mine) return
+        if (token != generation || session !== mine || ending === mine) return
         attempt<Unit>({ endTracking(mine, token, getString(R.string.rig_tracking_failed, errorText(it))) }) {
             val now = System.currentTimeMillis()
             if (now >= plan.pass.los.time) {
@@ -1544,13 +1646,17 @@ class RigActivity : LocalizedActivity() {
                 worker.schedule({ trackStep(mine, token, current, plan) }, 1000, TimeUnit.MILLISECONDS)
                 return
             }
-            val step = if (trackingStarted) current.step() else { trackingStarted = true; current.start() }
+            val step = if (current.started) current.step() else current.start()
             val sent = listOfNotNull("RX".takeIf { step.sentDownlink }, "TX".takeIf { step.sentUplink }).joinToString("+").ifEmpty { "-" }
             val position = step.look
+            val model = rig?.model ?: RigModel.FT817
             val line = if (step.uplinkHz == null)
                 getString(R.string.rig_tracking_rx, mhzText(step.downlinkHz), position.azimuth, position.elevation)
             else getString(R.string.rig_tracking_rx_tx, mhzText(step.downlinkHz), mhzText(step.uplinkHz), position.azimuth, position.elevation)
-            val note = if (rig?.model == RigModel.THD75 && step.uplinkHz != null) "\n" + getString(R.string.rig_tracking_ctcss_note) else ""
+            val manual = current.setByHand.joinToString(", ") { item ->
+                (if (item.vfo == model.satDownlinkVfo) "RX " else "TX ") + (item.mode?.name ?: getString(R.string.rig_tone_value, toneText(item.tone ?: 0)))
+            }
+            val note = if (manual.isEmpty()) "" else "\n" + getString(R.string.rig_tracking_by_hand, manual)
             val text = line + "\n" + getString(R.string.rig_tracking_sent, sent) + note
             runOnUiThread { if (!isDestroyed && session === mine) satStatus.text = text }
             rig?.let { readMeters(it, false) }
@@ -1564,12 +1670,20 @@ class RigActivity : LocalizedActivity() {
         worker.execute { endTracking(mine, token, getString(R.string.rig_tracking_stopped)) }
     }
 
-    /** Worker thread: ends one tracking session, switching split off (best effort). */
-    private fun endTracking(mine: Any, token: Int, message: String) {
-        if (session !== mine) return
-        session = null
+    /** Worker thread: ends one tracking session, switching split off and restoring mode and tone once the radio does not transmit. */
+    private fun endTracking(mine: Any, token: Int, message: String, tries: Int = END_TRIES) {
+        if (session !== mine || (ending === mine && tries == END_TRIES)) return
+        ending = mine
         var text = message
-        attempt<Unit>({ text += " " + getString(R.string.rig_tracking_stop_failed, errorText(it)) }) { tracker?.stop() }
+        val stopped = attempt({ text += " " + getString(R.string.rig_tracking_stop_failed, errorText(it)); true }) { tracker?.stop() != false }
+        if (!stopped && tries > 0) {
+            if (tries == END_TRIES) runOnUiThread { if (!isDestroyed && session === mine) satStatus.setText(R.string.rig_tracking_end_wait) }
+            worker.schedule({ endTracking(mine, token, message, tries - 1) }, 500, TimeUnit.MILLISECONDS)
+            return
+        }
+        if (!stopped) text += " " + getString(R.string.rig_tracking_end_tx)
+        session = null
+        ending = null
         disposeOrbit()
         runOnUiThread {
             if (!isDestroyed && token == generation) {
@@ -1616,6 +1730,11 @@ class RigActivity : LocalizedActivity() {
             val target = data?.data
             if (resultCode != RESULT_OK || target == null) acarsStatus.setText(R.string.sstv_cancelled)
             else saveAcarsWav(target)
+            return
+        }
+        if (requestCode == SAVE_PICTURE) {
+            pickingImage = false
+            saveReceived(data?.data.takeIf { resultCode == RESULT_OK })
             return
         }
         if (requestCode != PICK_IMAGE) return
@@ -1746,6 +1865,40 @@ class RigActivity : LocalizedActivity() {
         cleanupFailure?.let { throw it }
     }
 
+    /** The received picture is kept apart from the view, which also shows the picture about to be sent. */
+    private fun showReceived(decoded: Bitmap) {
+        received = decoded
+        picture.setImageBitmap(decoded)
+        savePicture.visibility = android.view.View.VISIBLE
+    }
+    private fun chooseReceivedTarget() {
+        if (!idle || !foreground) return
+        pickingImage = true
+        try {
+            startActivityForResult(ReceivedPicture.document("bricohams-sstv.png"), SAVE_PICTURE)
+        } catch (error: android.content.ActivityNotFoundException) {
+            pickingImage = false
+            sstvStatus.text = getString(R.string.sstv_error, errorText(error))
+        }
+    }
+    private fun saveReceived(target: android.net.Uri?) {
+        val image = received
+        if (target == null || image == null) { sstvStatus.setText(R.string.sstv_cancelled); return }
+        audioWorker.execute {
+            val message = try {
+                ReceivedPicture.save(contentResolver, target, image)
+                getString(R.string.sstv_saved)
+            } catch (error: IOException) {
+                getString(R.string.sstv_error, errorText(error))
+            } catch (error: IllegalStateException) {
+                getString(R.string.sstv_error, errorText(error))
+            } catch (error: SecurityException) {
+                getString(R.string.sstv_error, errorText(error))
+            }
+            runOnUiThread { if (!isDestroyed) sstvStatus.text = message }
+        }
+    }
+
     private fun startReceive() {
         if (!idle || !foreground || acarsActive) return
         val trusdx = audioStream(rig)
@@ -1769,7 +1922,7 @@ class RigActivity : LocalizedActivity() {
             val decoded = Bitmap.createBitmap(received.pixels, received.width, received.height, Bitmap.Config.ARGB_8888)
             runOnUiThread {
                 if (!isDestroyed && capture === recording) {
-                    picture.setImageBitmap(decoded)
+                    showReceived(decoded)
                     sstvStatus.text = getString(R.string.sstv_progress, received.mode.name, received.decodedRows, received.height)
                 }
             }
@@ -1783,7 +1936,7 @@ class RigActivity : LocalizedActivity() {
                         else requireNotNull(recording).record()
                     val result = Sstv.decode(audio)
                     val decoded = Bitmap.createBitmap(result.pixels, result.width, result.height, Bitmap.Config.ARGB_8888)
-                    runOnUiThread { if (!isDestroyed) picture.setImageBitmap(decoded) }
+                    runOnUiThread { if (!isDestroyed) showReceived(decoded) }
                     val warning = result.warning.resolve(this@RigActivity)
                     if (result.complete) getString(R.string.sstv_complete, result.startSeconds, warning)
                     else getString(R.string.sstv_partial, result.decodedRows, result.height, result.startSeconds, warning)
@@ -1841,7 +1994,7 @@ class RigActivity : LocalizedActivity() {
         unregisterReceiver(permissionReceiver)
         unregisterReceiver(detachReceiver)
         unregisterReceiver(attachReceiver)
-        // The system image picker stops this screen; nothing is keyed or tracked at that point, so keep the link open.
+        // The system document picker stops this screen; nothing is keyed or tracked at that point, so keep the link open.
         if (!pickingImage) suspendConnection(getString(R.string.rig_suspended))
         super.onStop()
     }

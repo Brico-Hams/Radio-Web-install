@@ -81,8 +81,7 @@
     <string name="satellite_downlink">Nominal FM RX downlink (MHz)</string>
     <string name="satellite_minimum">Minimum elevation (0-60 degrees)</string>
     <string name="satellite_import">Import TLE file</string>
-    <string name="satellite_predict">Calculate passes for the next 24 h</string>
-    <string name="satellite_results">%1$d passes from %2$d satellites in 24 h. Errors: %3$d %4$s</string>
+    <string name="satellite_results">%1$d passes from %2$d satellites. Errors: %3$d %4$s</string>
     <string name="satellite_open_cat">Connect CAT: Doppler, SSTV and recording</string>
     <string name="satellite_working">Reading TLE file; no CAT command has been sent.</string>
     <string name="satellite_error">Satellites: %1$s</string>
@@ -632,7 +631,7 @@
     <string name="satellite_auto_update">Automatically update TLE and frequencies on opening (every 24 h). HTTPS: CelesTrak, SatNOGS and AMSAT; your location is not sent.</string>
     <string name="satellite_no_observer">Set your position in Settings to calculate passes.</string>
     <string name="satellite_none_selected">No satellites selected. Select them in Satellites.</string>
-    <string name="satellite_no_passes">No passes in the next 24 h for the selected satellites.</string>
+    <string name="satellite_no_passes">No passes in the chosen period for the selected satellites.</string>
     <string name="satellite_progress">Calculating passes: %1$d of %2$d satellites…</string>
     <string name="satellite_selected_count">%1$d of %2$d satellites selected.</string>
     <string name="satellite_search">Search by name or NORAD</string>
@@ -709,7 +708,7 @@
     <string name="pass_chat">Chat</string>
     <string name="pass_chat_description">Open the APRS chat with the pass text, without sending</string>
     <string name="satellite_map_description">World map with selected satellites, coverage footprints and selected track</string>
-    <string name="satellite_map_no_pass">No pass in 24 h</string>
+    <string name="satellite_map_no_pass">No pass in the chosen period</string>
     <string name="satellite_map_hint">Tap a satellite to view its track (45 min before and after). Green: your position. Updates every 5 s.</string>
     <string name="satellite_recordings">Pass recordings</string>
     <string name="satellite_no_recordings">No recordings. Record a pass from the CAT screen.</string>
@@ -1056,14 +1055,13 @@
     <string name="rig_invalid_step">The Doppler step must be between 1 and 5000 Hz.</string>
     <string name="rig_sat_range">%1$s cannot tune %2$s MHz (range %3$s to %4$s MHz).</string>
     <string name="rig_pass_over">The pass is already over.</string>
-    <string name="rig_tracking_ctcss_note">Set the uplink CTCSS tone on the radio if the satellite needs one (e.g. SO-50: 67.0 Hz).</string>
     <string name="rig_tracking_start">Starting tracking…</string>
     <string name="rig_tracking_rx">RX %1$s MHz  Az %2$.0f°  El %3$.0f°</string>
     <string name="rig_tracking_rx_tx">RX %1$s MHz  TX %2$s MHz  Az %3$.0f°  El %4$.0f°</string>
     <string name="rig_tracking_sent">Sent: %1$s</string>
     <string name="rig_tracking_stopped">Tracking stopped.</string>
     <string name="rig_tracking_failed">Tracking stopped because of an error: %1$s</string>
-    <string name="rig_tracking_stop_failed">Split mode could not be turned off: %1$s</string>
+    <string name="rig_tracking_stop_failed">Could not put the radio back as it was (split, mode or tone): %1$s</string>
     <string name="rig_section_sstv">SSTV</string>
     <string name="rig_sstv_help">Radios with a USB audio interface, or the phone\'s audio, feed the microphone or DATA input. A (tr)uSDX at 115200 bps (firmware 2.00t or later) sends and receives audio over its own USB cable; at 38400 bps the link is too slow and the phone\'s audio is used. Always identify with your callsign.</string>
     <string name="rig_send_image">Send image</string>

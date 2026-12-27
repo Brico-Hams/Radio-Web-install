@@ -93,21 +93,68 @@ class YaesuFtx1Test {
     }
     /** FTX-1 channel store that answers MR/MT/MZ from what MW/MT/MZ wrote; [corrupt] flips the stored frequency. */
     private fun channelStore(corrupt: Boolean = false): ScriptedRadio {
-        var mw = ""
-        var mt = ""
-        var mz = ""
+        val stored = HashMap<String, String>()
         return ScriptedRadio { request ->
             val text = String(request, Charsets.US_ASCII)
+            val key = text.take(7)
             when {
-                text.startsWith("MW") -> { mw = text; ByteArray(0) }
-                text.startsWith("MT") && text.length > 8 -> { mt = text; ByteArray(0) }
-                text.startsWith("MZ") && text.length > 8 -> { mz = text; ByteArray(0) }
-                text.startsWith("MR") -> ascii("MR" + mw.substring(2, 7) + (if (corrupt) "145900000" else mw.substring(7, 16)) + mw.substring(16))
-                text.startsWith("MT") -> ascii(mt)
-                text.startsWith("MZ") -> ascii(mz)
+                text.length > 8 -> { stored[key] = text; ByteArray(0) }
+                text.startsWith("MR") -> ascii(stored["MW" + key.drop(2)]?.let { mw ->
+                    "MR" + mw.substring(2, 7) + (if (corrupt) "145900000" else mw.substring(7, 16)) + mw.substring(16)
+                } ?: "?;")
+                else -> ascii(stored[key] ?: "?;")
+            }
+        }
+    }
+    /** A radio with one occupied channel whose raw MR fields can be changed by a faulty write. */
+    private class Channel(var record: String, var tag: String, var split: String, val store: (String) -> String = { it }) {
+        val radio = ScriptedRadio { request ->
+            val text = String(request, Charsets.US_ASCII)
+            when {
+                text.startsWith("MW") -> { record = "MR" + store(text).drop(2); ByteArray(0) }
+                text.startsWith("MT") && text.length > 8 -> { tag = text; ByteArray(0) }
+                text.startsWith("MZ") && text.length > 8 -> { split = text; ByteArray(0) }
+                text == "MR00005;" -> ascii(record)
+                text == "MT00005;" -> ascii(tag)
+                text == "MZ00005;" -> ascii(split)
                 else -> ascii("?;")
             }
         }
+        val written get() = radio.writes.map { String(it, Charsets.US_ASCII) }.filter { it.length > 8 }
+    }
+    private fun repeaterChannel(store: (String) -> String = { it }) =
+        Channel("MR00005145600000-010011D12002;", "MT00005" + "EA5XXX".padEnd(12) + ";", "MZ000050145600000;", store)
+    @Test fun editingAMemoryKeepsToneShiftClarifierAndTheExactModeCode() {
+        val channel = repeaterChannel()
+        val memory = Ftx1Rig(channel.radio).memories(5..5).single()
+        assertEquals(RigMode.AM, memory.mode)
+        Ftx1Rig(channel.radio).writeMemory(memory.copy(frequencyHz = 145_625_000, name = "NEW"))
+        assertEquals("MR00005145625000-010011D12002;", channel.record)
+        Ftx1Rig(channel.radio).writeMemory(memory.copy(mode = RigMode.FM))
+        assertEquals("MR00005145600000-010011412002;", channel.record)
+    }
+    @Test fun renamingAMemoryDoesNotRewriteItsRecord() {
+        val channel = repeaterChannel()
+        val rig = Ftx1Rig(channel.radio)
+        rig.writeMemory(rig.memories(5..5).single().copy(name = "NEW"))
+        assertEquals(listOf("MT00005" + "NEW".padEnd(12) + ";"), channel.written)
+        rig.writeMemory(RigMemory(5, 145_600_000, null, "NEW", 145_000_000))
+        assertEquals("MZ000051145000000;", channel.split)
+        assertEquals("MR00005145600000-010011D12002;", channel.record)
+    }
+    @Test fun aFieldTheRadioDidNotKeepIsReported() {
+        val memory = RigMemory(5, 145_625_000, RigMode.AM, "EA5XXX")
+        for (change in listOf<(String) -> String>({ it.dropLast(2) + "0;" }, { it.replaceRange(25, 26, "0") }, { it.replaceRange(21, 22, "0") },
+            { it.replaceRange(23, 24, "5") }, { it.replaceRange(17, 21, "0000") })) {
+            val channel = repeaterChannel(change)
+            val error = assertThrows(LocalizedStateException::class.java) { Ftx1Rig(channel.radio).writeMemory(memory) }
+            assertEquals(R.string.err_rig_unconfirmed, error.text.id)
+        }
+    }
+    @Test fun replacingAMemoryWithANewOneDoesNotInheritItsTone() {
+        val channel = repeaterChannel()
+        Ftx1Rig(channel.radio).writeMemory(RigMemory(5, 145_800_000, RigMode.FM, "ISS"), null)
+        assertEquals("MR00005145800000+000000410000;", channel.record)
     }
     @Test fun writeCommandsAreFormatted() {
         assertEquals("MW00001145800000+000000410000;", YaesuFtx1.writeMemory(1, 145_800_000, RigMode.FM))
