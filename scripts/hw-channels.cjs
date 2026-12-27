@@ -6,6 +6,7 @@
 //   node scripts/hw-channels.cjs COM18 load   --model UV-K1|UV-K5-V3 --template data/channel-templates/ES.json --backup <dir> [--region ES-M]
 //   node scripts/hw-channels.cjs COM18 load-plan --model UV-K5-V3 --plan docs/plan-uvk5v3-es.json --bank 1 --backup <dir>
 //   node scripts/hw-channels.cjs COM18 install-apps --model UV-K5-V3 --backup <dir> [--apps SystemInfo,BroadcastFM]
+//   node scripts/hw-channels.cjs COM18 install-slots --model UV-K5-V3 --out <new dir> --slots 1=bricohams-fusion,2=bricohams-satellite
 //   node scripts/hw-channels.cjs plan-check --plan docs/plan-uvk5v3-es.json   (offline: zones and scan lists per bank)
 // --model is REQUIRED (the radio does not report its model); without it the script prints usage and exits 2.
 // All protocol, backup, permit and channel code is the web's own (quansheng-connector.js, backup-store.js,
@@ -30,6 +31,7 @@ const USAGE = "Usage: node scripts/hw-channels.cjs <PORT> info   --model UV-K1|U
   "       node scripts/hw-channels.cjs <PORT> load   --model UV-K1|UV-K5-V3 --template <country.json> --backup <dir> [--region <id>]\n" +
   "       node scripts/hw-channels.cjs <PORT> load-plan --model UV-K5-V3 --plan <plan.json> --bank <1-4> --backup <dir> [--airports <airports.csv>]\n" +
   "       node scripts/hw-channels.cjs <PORT> install-apps --model UV-K1|UV-K5-V3 --backup <dir> [--apps SystemInfo,BroadcastFM,...]   (Labs v6.1.0 only; default: all six catalog apps)\n" +
+  "       node scripts/hw-channels.cjs <PORT> install-slots --model UV-K1|UV-K5-V3 --out <new backup dir> --slots <1-4>=<catalog id>[,...]   (Main is never written)\n" +
   "       node scripts/hw-channels.cjs plan-check --plan <plan.json> [--bank <1-4>] [--airports <airports.csv>]   (offline, no radio)";
 const MANIFEST_FORMAT = "bricohams-hw-channels-backup";
 const MAX_BACKUP_AGE_MS = 12 * 3600 * 1000;
@@ -257,6 +259,40 @@ async function commandBackup(connector, info, outDir) {
   }
   if (failures) return;
   await finishBackupConfiguration(connector, outDir, manifest);
+  return result;
+}
+
+// "1=bricohams-fusion,2=..." to the catalog images, each checked against the catalog's size and SHA-256.
+async function slotImages(text, root = path.join(__dirname, "..", "precompiled")) {
+  const { entries } = JSON.parse(fs.readFileSync(path.join(root, "catalog.json"), "utf8"));
+  const images = [];
+  for (const item of String(text || "").split(",")) {
+    const [, slot, id] = /^([1-4])=([a-z0-9-]+)$/.exec(item.trim()) || [];
+    R.assert(slot && !images.some(image => image.slot === Number(slot)), `--slots: "${item}" is not <1-4>=<catalog id>, or repeats a slot.`);
+    const entry = entries.find(candidate => candidate.id === id);
+    R.assert(entry, `${id} is not in the catalog (${entries.map(candidate => candidate.id).join(", ")}).`);
+    const bytes = new Uint8Array(fs.readFileSync(path.join(root, path.basename(entry.path))));
+    R.assert(bytes.length === entry.size && await R.sha256(bytes) === entry.sha256, `${id}: the file differs from the catalog.`);
+    R.inspectQuanshengSlotImage(bytes);
+    images.push({ slot: Number(slot), entry, bytes });
+  }
+  return images;
+}
+
+async function commandInstallSlots(connector, info, { outDir, images }) {
+  R.assert(!fs.existsSync(path.join(outDir, "manifest.json")), `${outDir} already holds a backup: the slots need a fresh one.`);
+  const list = async () => (await connector.listSlots()).map(item => `${item.slot}:${item.status === 1 ? "empty" : `${item.name} ${item.firmware}`}`).join(" ");
+  console.log(`      slots before: ${await step("list slots", list)}`);
+  const result = await commandBackup(connector, info, outDir);
+  R.assert(result?.permit && !failures, "Backup incomplete: no slot was written.");
+  for (const { slot, entry, bytes } of images) {
+    showProgress(connector);
+    try { await step(`slot ${slot}: ${entry.edition} ${entry.version} (writeSlot, CRC checked by the radio)`, () => connector.writeSlot(slot, bytes, entry.edition, result.permit)); }
+    finally { endProgress(); }
+  }
+  console.log(`      slots after: ${await step("list slots again", list)}`);
+  const calibration = await step("calibration unchanged", () => connector.readCalibration());
+  if (await R.sha256(calibration) !== result.record.files.find(file => file.name === "calibration").sha256) fail("calibration differs from the backup");
 }
 
 // Validates a backup directory made by the `backup` command; returns the parsed parts.
@@ -795,6 +831,7 @@ async function main() {
   const bankText = flag("--bank");
   const airportsPath = flag("--airports");
   const appsText = flag("--apps");
+  const slotsText = flag("--slots");
   if (args[0] === "plan-check") {
     // Offline: prints the zones and scan lists a plan produces from the real CSV files; no port, no radio.
     try {
@@ -806,11 +843,11 @@ async function main() {
   }
   const [portName, command] = args;
   if (!MODELS.includes(model)) console.error("Error: --model is required (UV-K1 or UV-K5-V3); the radio does not report its model.");
-  const missing = command === "backup" && !out ? "--out" : command === "load" && (!templatePath || !backupDir) ? "--template and --backup"
+  const missing = command === "backup" && !out ? "--out" : command === "install-slots" && (!out || !slotsText) ? "--out and --slots" : command === "load" && (!templatePath || !backupDir) ? "--template and --backup"
     : command === "load-plan" && (!planPath || !backupDir || !/^[1-4]$/.test(bankText || "")) ? "--plan, --bank <1-4> and --backup" : "";
   const missingApps = command === "install-apps" && !backupDir ? "--backup" : "";
   if (missing || missingApps) console.error(`Error: ${command} requires ${missing || missingApps}.`);
-  if (!portName || !["info", "backup", "load", "load-plan", "install-apps"].includes(command) || missingApps || !MODELS.includes(model) || missing) {
+  if (!portName || !["info", "backup", "load", "load-plan", "install-apps", "install-slots"].includes(command) || missingApps || !MODELS.includes(model) || missing) {
     console.error(USAGE);
     process.exit(2);
   }
@@ -823,6 +860,11 @@ async function main() {
   if (command === "load-plan") {
     try { bankPlan = await bankPlanFromFile(planPath, model, Number(bankText), airportsPath); await readBackupDir(backupDir, model); }
     catch (error) { fail(`Refusing to load the plan, nothing written: ${error.message}`); console.log("RESULT: FAIL"); process.exit(1); }
+  }
+  let images;
+  if (command === "install-slots") {
+    try { images = await slotImages(slotsText); }
+    catch (error) { fail(`Refusing to install slots, nothing written: ${error.message}`); console.log("RESULT: FAIL"); process.exit(1); }
   }
   let appList;
   if (command === "install-apps") {
@@ -837,6 +879,7 @@ async function main() {
     connector = connection.connector;
     if (command === "info") await commandInfo(connector, connection.info);
     else if (command === "backup") await commandBackup(connector, connection.info, path.resolve(out));
+    else if (command === "install-slots") await commandInstallSlots(connector, connection.info, { outDir: path.resolve(out), images });
     else if (command === "load-plan") await commandLoadPlan(connector, connection.info, { model, backupDir: path.resolve(backupDir), bank: Number(bankText), plan: bankPlan });
     else if (command === "install-apps") await commandInstallApps(connector, connection.info, { model, backupDir: path.resolve(backupDir), apps: appList });
     else await commandLoad(connector, connection.info, { model, templatePath, backupDir: path.resolve(backupDir), region });
@@ -853,4 +896,4 @@ async function main() {
 if (require.main === module) main().catch(error => { console.error(error); process.exit(1); });
 module.exports = { parseCsv, districtZone, serviceZone, communityZone, airportRegions, channelFromRow, buildBankPlan, planBankImage,
   verifyBank, MAX_BANK_CHANNELS, MAX_ZONES, reusableBackupState, withConfiguration, originalConfiguration,
-  loadAppCatalog, planAppSlots };
+  loadAppCatalog, planAppSlots, slotImages };

@@ -55,6 +55,7 @@ static void BH_SAT_Start(void)
     bhCatWasMain = false;
     bh_cat_tx_arm(&bh_cat_transmitter, false);
     bhSatCatTimeout = false;
+    bhSatNoUplink = false;
     bhSatPassView = false;
     bhSatDownlink = gRxVfo->pRX->Frequency;
     bhSatUplink = gRxVfo->pTX->Frequency;
@@ -94,6 +95,8 @@ static void BH_SAT_Transmit(void)
         gTxVfo->pTX->Frequency = savedTx;
         return;
     }
+    if (choice == BH_CAT_UPLINK_USE)
+        RADIO_ConfigureSquelchAndOutputPower(gTxVfo); /* PA bias of the uplink's band, same power level. */
     AUDIO_AudioPathOff();
     gCurrentVfo = gTxVfo;
     BK4819_DisableDTMF(); /* Same TX audio filtering as FUNCTION_Transmit. */
@@ -125,12 +128,16 @@ static void BH_SAT_Transmit(void)
     RADIO_SetupRegisters(true);
     bh_cat_tx_unkeyed(&bh_cat_transmitter);
     gTxVfo->pTX->Frequency = savedTx; /* Half duplex: back to the downlink below. */
+    if (choice == BH_CAT_UPLINK_USE)
+        RADIO_ConfigureSquelchAndOutputPower(gTxVfo);
     kbd.current = KEYBOARD_GetKey(); /* The abort key is not a new hunt key press. */
     if (bhCatOutside) {
         if (bh_cat_receiver.active && bh_cat_receiver.remote)
             BH_CAT_Retune(bh_cat_receiver.applied);
-    } else if (!bhSatError) {
-        BH_SAT_Tune(bhSatFrequencies.receive_10hz);
+    } else {
+        if (!bhSatError)
+            BH_SAT_Tune(bhSatFrequencies.receive_10hz);
+        FOXHUNT_SetAudio(); /* The key-up left the speaker path off. */
     }
 }
 
@@ -151,6 +158,9 @@ static void BH_SAT_Update(void)
     }
     if (bh_cat_expire(&bh_cat_receiver, SCHEDULER_GetTick10ms() * 10U))
         bhSatCatTimeout = true;
+    uint32_t uplink;
+    if (bhSatNoUplink && bh_cat_uplink_select(&bh_cat_receiver, SCHEDULER_GetTick10ms() * 10U, &uplink) != BH_CAT_UPLINK_REFUSE)
+        bhSatNoUplink = false; /* The host renewed it, stopped, or no longer asks for one: PTT is not refused. */
     if (!bh_cat_receiver.active || !bh_cat_receiver.pending)
         return;
     bhSatFrequencies.receive_10hz = bh_cat_receiver.target;
@@ -210,6 +220,17 @@ bool BH_CAT_Service(bool mainScreen, bool localTx)
             RADIO_SetupRegisters(true);
         }
         BH_CAT_Retune(tune);
+    }
+    if (bh_cat_receiver.active && bh_cat_receiver.remote && mainScreen && !localTx && gEeprom.DUAL_WATCH != DUAL_WATCH_OFF) {
+        /* Dual watch waits while the host holds the lease: the other VFO must not take the receiver. */
+        gScheduleDualWatch = false;
+        gDualWatchCountdown_10ms = dual_watch_count_after_rx_10ms;
+        if (gRxVfo != gTxVfo) {
+            gEeprom.RX_VFO = gEeprom.TX_VFO;
+            gRxVfo = gTxVfo;
+            RADIO_SetupRegisters(true);
+            BH_CAT_Retune(bh_cat_receiver.applied);
+        }
     }
     /* Upstream RX/TX setup may retune behind our back: re-assert the remote frequency. */
     if (bh_cat_receiver.active && bh_cat_receiver.remote && !bh_cat_receiver.pending &&
@@ -357,6 +378,11 @@ static void BH_SAT_DrawPasses(void)
             (unsigned)minute, (unsigned)pass.max_elevation, (unsigned)pass.aos_azimuth);
         UI_PrintStringSmallNormal(line, 0, 0, (uint8_t)(row + 1U));
         shown++;
+    }
+    if (shown == 0 && bhSatPassFirst > 0) {
+        bhSatPassFirst = 0; /* The passes above the first row are over. */
+        BH_SAT_DrawPasses();
+        return;
     }
     if (shown == 0)
         UI_PrintStringSmallNormal(count ? "NO UPCOMING PASS" : "NO PASSES LOADED", 0, 127, 3);

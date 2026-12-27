@@ -16,9 +16,9 @@
   "target": "v8",
   "package": {
     "format": "FWAT/FWA1",
-    "packageBytes": 113850,
+    "packageBytes": 114074,
     "assetBytes": 9310,
-    "buildId": "ac0ffc9ecfbfeaaa3812cec74ea724f3"
+    "buildId": "38e6fbe92d2c9ed8691c71b6bf6fe884"
   },
   "hardwareBootTested": false,
   "options": [
@@ -123,14 +123,14 @@
     "cmake": "cmake version 4.3.4\n\nCMake suite maintained and supported by Kitware (kitware.com/cmake).",
     "ninja": "1.13.2"
   },
-  "imageBytes": 104524,
+  "imageBytes": 104748,
   "memory": {
     "ramUsedBytes": 13920,
     "ramCapacityBytes": 16384,
     "ramFreeBytes": 2464,
-    "imageBytes": 104524,
+    "imageBytes": 104748,
     "slotCapacityBytes": 120832,
-    "slotFreeBytes": 16308
+    "slotFreeBytes": 16084
   },
   "sourceChangesIncluded": false,
   "hardwareTested": false,
@@ -141,39 +141,39 @@
   "moduleSources": [
     {
       "file": "App/bricohams/doppler.c",
-      "sha256": "8eee2300fa329a7759ef8ce8b3b8f28184f372883643f3101496cabc7518334b"
+      "sha256": "1183133f13fc89691c29333d307921336d230c6b0baef35f33e23c743d771c1f"
     },
     {
       "file": "App/bricohams/doppler.h",
-      "sha256": "0751473f1b21602340411f584ea96d497c6ecf9e59633d09d4e9623c23b3206f"
+      "sha256": "91a96d1ecd53c67e85ad6108a4702d6d5be469ef2c574f972e55352e55c26c41"
     },
     {
       "file": "App/bricohams/satellite_foxhunt.inc",
-      "sha256": "2efe1ad3b25ea00f84a1e35d72bc2c7b36b9d926e3a3bd97571158670924bf46"
+      "sha256": "edf4062b93346cba8012eaa2bdafcc8d7a873942eb09ab2012b1bca37301bed9"
     },
     {
       "file": "App/bricohams/cat_rx.c",
-      "sha256": "87d16f27712ef9229ecb9dd8fa8af70ed2d364069fe9a5d3fa2a7cf3567c30c9"
+      "sha256": "bad6c7e1fce3719d55a51c1f38af6a570d66a700f407f6e84cda7c651ed58ba4"
     },
     {
       "file": "App/bricohams/cat_rx.h",
-      "sha256": "bf812de7010b169afdc9cfcae0020b93ea4014ed34d50a284bf7e714aa1895c0"
+      "sha256": "e522b39bf70d0ad0e3886bced27d2a6b2ab90e276e74e0bb2a834434f816abfa"
     },
     {
       "file": "App/bricohams/cat_tx.c",
-      "sha256": "b18c1509e611473ed0a72e43623db8351968928dd29030443166eac65e6a050d"
+      "sha256": "9109d8967974ed7921571a29b67e2e0271a15ea2cb7cbc5b4d917815cfee2ded"
     },
     {
       "file": "App/bricohams/cat_tx.h",
-      "sha256": "44d7810d43ec2918eeac0afcdb4834198800db4a0f442ea0689654f433937469"
+      "sha256": "63ee2d7e16beb91178d6e903f80f4cf9379c2ceac4fda5d95714717dc317f872"
     },
     {
       "file": "App/bricohams/passes.c",
-      "sha256": "cde7150350b202489c228ca62a03d016fd5dfc1903c7f2942af4056b4ef17e83"
+      "sha256": "fbb73062b16b47219faf709ca019d3f5eb281ce4c4f672db511b2565d6c96938"
     },
     {
       "file": "App/bricohams/passes.h",
-      "sha256": "63a53ba4d10a7425ab043f41b713c6faa89a40191e1c6f5f4ce71e205038d953"
+      "sha256": "dffe8610b31d898c8b3993c28dcf76ca888b1e1dafb60c648dfa9ab9f47bf7c9"
     },
     {
       "file": "App/CMakeLists.txt",
@@ -189,7 +189,7 @@
     },
     {
       "file": "App/app/foxhunt.c",
-      "sha256": "503a23ee104a2dfc7ced12f3b5383ccd5f3beba685206fd39008af6f2c89c311"
+      "sha256": "5bb1077defa2f72152716b23cb582aa35bae883a7f8fe7295746e9729686eb06"
     },
     {
       "file": "App/main.c",
@@ -215,7 +215,7 @@
     },
     {
       "file": "App/bricohams/bootlogo.h",
-      "sha256": "162e185cc924680a68ba4e83e6b0fb46a863d0996a1501ff68b1008132fbba01"
+      "sha256": "3da2548dab20c4653793454d7098743a5c13343f1af0db66355ae9f2bda6b1d0"
     }
   ],
   "backupReadIntegration": {

@@ -554,7 +554,7 @@ test("satellite module stores passes in a banked sector and gates 0x7B30 on the 
       '    GUI_DisplaySmallestInverse("FOX HUNT", 2, 0, true, true, 34);',
       "    const int8_t dir = gWasFKeyPressed ? -1 : 1;\n\n    switch (kbd.current)",
       "void APP_RunFoxHunt(void)\n{\n    FOXHUNT_Begin();", "        FOXHUNT_HandleKeys();",
-      "    FOXHUNT_End();\n}\n\nvoid APP_RunBeacon"].join("\n")
+      "    RADIO_SelectVfos();\n    RADIO_SetupRegisters(true);", "    FOXHUNT_End();\n}\n\nvoid APP_RunBeacon"].join("\n")
   };
   for (const [file, text] of Object.entries(sources)) {
     fs.mkdirSync(path.dirname(path.join(work, "App", file)), { recursive: true });

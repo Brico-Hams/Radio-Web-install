@@ -163,13 +163,16 @@ test("v7.0.0: module integration uses the K5VIEWER-aware scheduler guard", t => 
       '    GUI_DisplaySmallestInverse("FOX HUNT", 2, 0, true, true, 34);',
       "    const int8_t dir = gWasFKeyPressed ? -1 : 1;\n\n    switch (kbd.current)",
       "void APP_RunFoxHunt(void)\n{\n    FOXHUNT_Begin();", "        FOXHUNT_HandleKeys();",
-      "    FOXHUNT_End();\n}\n\nvoid APP_RunBeacon"].join("\n")
+      "    RADIO_SelectVfos();\n    RADIO_SetupRegisters(true);", "    FOXHUNT_End();\n}\n\nvoid APP_RunBeacon"].join("\n")
   });
   // main.c/CMakeLists.txt live under App/ in the real tree; the v6 test fixture uses the same layout.
   assert.throws(() => integrateModule(work, "satellite", "v6"), /ausente/);
   integrateModule(work, "satellite", "v7");
   const scheduler = fs.readFileSync(path.join(work, "App/scheduler.c"), "utf8");
   assert.match(scheduler, /K5VIEWER\) \|\| defined\(BRICOHAMS_ENABLE_SAT\)|K5VIEWER\) \|\| defined\(\w+\)/);
+  // Leaving the hunt screens gives the receiver its automatic gain back.
+  assert.match(fs.readFileSync(path.join(work, "App/app/foxhunt.c"), "utf8"),
+    /RADIO_SelectVfos\(\);\n    RADIO_SetupAGC\(gRxVfo->Modulation == MODULATION_AM, true\);\n    RADIO_SetupRegisters\(true\);/);
   assert.throws(() => integrateModule(work, "satellite", "v9"), /Objetivo/);
 });
 

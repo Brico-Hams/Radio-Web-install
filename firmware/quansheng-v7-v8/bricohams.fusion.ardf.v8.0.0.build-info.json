@@ -16,9 +16,9 @@
   "target": "v8",
   "package": {
     "format": "FWAT/FWA1",
-    "packageBytes": 110186,
+    "packageBytes": 110198,
     "assetBytes": 9310,
-    "buildId": "424ff62fde3682ebb4c6d64f90cba123"
+    "buildId": "d4ddcf695c1e057634d21b4e7d1d1b47"
   },
   "hardwareBootTested": false,
   "options": [
@@ -123,14 +123,14 @@
     "cmake": "cmake version 4.3.4\n\nCMake suite maintained and supported by Kitware (kitware.com/cmake).",
     "ninja": "1.13.2"
   },
-  "imageBytes": 100860,
+  "imageBytes": 100872,
   "memory": {
     "ramUsedBytes": 14056,
     "ramCapacityBytes": 16384,
     "ramFreeBytes": 2328,
-    "imageBytes": 100860,
+    "imageBytes": 100872,
     "slotCapacityBytes": 120832,
-    "slotFreeBytes": 19972
+    "slotFreeBytes": 19960
   },
   "sourceChangesIncluded": false,
   "hardwareTested": false,
@@ -141,15 +141,15 @@
   "moduleSources": [
     {
       "file": "App/bricohams/ardf.c",
-      "sha256": "57fdab32a59b61f7b88f5b4be81b971216d97903e6a517eec4b377b090cc2072"
+      "sha256": "ae85bd961bcd5dab748de29ef3eef1b00a49608e1851706a5f911ae80edc9441"
     },
     {
       "file": "App/bricohams/ardf.h",
-      "sha256": "424b2cd30435db8d1440c62aa527407434bc4f2f96d5e70014e86c83e75ad65d"
+      "sha256": "12d129fda0cf76e91f8f875af623e136ca3c0abec2f105b5fc99bdf560a2aba1"
     },
     {
       "file": "App/bricohams/ardf_foxhunt.inc",
-      "sha256": "b9901c92f18d61ec96ba6e9a2d3c290f42b7943c2d65fdfc9e92f0c0adb9a07a"
+      "sha256": "a748ed2220d08565b91aa5086efc7ac1b142bd85284fe97ecc6f70cf4879ee92"
     },
     {
       "file": "App/CMakeLists.txt",
@@ -165,7 +165,7 @@
     },
     {
       "file": "App/app/foxhunt.c",
-      "sha256": "ab66e8304715525a57c0cfe71694ba187f21d3902e77d41e54e758b915856abb"
+      "sha256": "5654b5c9bea7526cb1f90bbbb66b0e9ea9cf116f66a2b30eb9d8ef80e7425ce4"
     },
     {
       "file": "App/app/uart.c",
@@ -179,7 +179,7 @@
     },
     {
       "file": "App/bricohams/bootlogo.h",
-      "sha256": "162e185cc924680a68ba4e83e6b0fb46a863d0996a1501ff68b1008132fbba01"
+      "sha256": "3da2548dab20c4653793454d7098743a5c13343f1af0db66355ae9f2bda6b1d0"
     }
   ],
   "backupReadIntegration": {

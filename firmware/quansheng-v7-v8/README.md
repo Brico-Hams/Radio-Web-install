@@ -4,6 +4,9 @@ Edición BricoHams sobre [F4HWN](https://github.com/armel/uv-k1-k5v3-firmware-cu
 **Ninguno se ha arrancado todavía en una radio** (`hardwareBootTested: false`). La versión probada sigue siendo la v6.3.0 de
 `precompiled/`, que es la que ofrece la web por defecto.
 
+El 27-12-2026 se rehicieron los seis paquetes con módulo (ARDF, satélites, espectro): el altavoz vuelve tras transmitir desde CAT, la
+doble escucha no mueve la radio guiada por el ordenador, la ganancia se recupera al salir y la potencia sigue la banda de subida.
+
 | Paquete | Base | Módulo |
 | --- | --- | --- |
 | `bricohams.fusion.v7.0.0.bin` | v7 Fusion | - |

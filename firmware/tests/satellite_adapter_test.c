@@ -14,6 +14,14 @@ static vfo_t *gRxVfo = &vfo;
 static uint8_t gFrameBuffer[7][128];
 static uint32_t tuned_frequency;
 static uint32_t filter_frequency;
+static bool speaker_path, hunt_audio = true;
+static uint32_t power_frequency, key_power_frequency;
+static unsigned power_setups;
+static struct { uint8_t DUAL_WATCH, RX_VFO, TX_VFO; } gEeprom;
+enum { DUAL_WATCH_OFF = 0 };
+static bool gScheduleDualWatch;
+static uint16_t gDualWatchCountdown_10ms;
+static const uint16_t dual_watch_count_after_rx_10ms = 100;
 static unsigned tunes;
 static unsigned writes;
 static unsigned rebases;
@@ -67,8 +75,10 @@ static bool on_air;
 static uint32_t renew_until;
 static char tx_line2[32], tx_line6[32];
 static VfoState_t FOXHUNT_TxState(void) { return tx_state; }
-static void AUDIO_AudioPathOff(void) {}
-static void RADIO_SetTxParameters(void) { keyups++; on_air = true; }
+static void AUDIO_AudioPathOff(void) { speaker_path = false; }
+static void FOXHUNT_SetAudio(void) { speaker_path = hunt_audio; }
+static void RADIO_ConfigureSquelchAndOutputPower(vfo_t *v) { power_frequency = v->pTX->Frequency; power_setups++; }
+static void RADIO_SetTxParameters(void) { keyups++; on_air = true; key_power_frequency = power_frequency; }
 static void BK4819_ExitTxMute(void) { unmutes++; }
 static void BK4819_EnterTxMute(void) { mutes++; }
 static void BK4819_DisableDTMF(void) { dtmf_off++; }
@@ -77,7 +87,7 @@ static void BK4819_ToggleGpioOut(unsigned pin, bool on)
     if (pin == 29U && !on) { pa_off++; on_air = false; }
     if (pin == 1U) red_led = on;
 }
-static void RADIO_SetupRegisters(bool full) { (void)full; restores++; }
+static void RADIO_SetupRegisters(bool full) { (void)full; restores++; speaker_path = false; }
 static KEY_Code_t KEYBOARD_GetKey(void) { return pressed; }
 static void BACKLIGHT_Update(void) {}
 static bool tx_led;
@@ -105,6 +115,16 @@ static void cat_lease(uint8_t op, uint32_t frequency, uint32_t at_tick, uint8_t 
     uint8_t request[BH_CAT_REQUEST_SIZE] = {1, op, 0, 0, 0, 0, 0, 0};
     for (unsigned i = 0; i < 4; ++i) request[4 + i] = (uint8_t)(frequency >> (8U * i));
     bh_cat_request(&bh_cat_receiver, request, sizeof(request), at_tick * 10U, reply);
+}
+/* v2 request: downlink and uplink together, as the satellite clients send it. */
+static void cat_split(uint32_t downlink, uint32_t uplink, uint8_t reply[BH_CAT_REPLY_V2_SIZE])
+{
+    uint8_t request[BH_CAT_REQUEST_V2_SIZE] = {2, 1, 0, 0, 0, 0, 0, 0};
+    for (unsigned i = 0; i < 4; ++i) {
+        request[4 + i] = (uint8_t)(downlink >> (8U * i));
+        request[8 + i] = (uint8_t)(uplink >> (8U * i));
+    }
+    bh_cat_request2(&bh_cat_receiver, request, sizeof(request), tick * 10U, reply);
 }
 #define CHECK(expression) do { if (!(expression)) { \
     fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #expression); return EXIT_FAILURE; \
@@ -151,7 +171,7 @@ int main(void)
     BH_SAT_Draw();
     CHECK(strcmp(line2, "CAT READY RX") == 0);
     uint8_t request[BH_CAT_REQUEST_SIZE] = {1, 1, 0x12, 0x34, 0, 0, 0, 0};
-    uint8_t reply[BH_CAT_REPLY_SIZE];
+    uint8_t reply[BH_CAT_REPLY_V2_SIZE];
     const uint32_t remote = 14580000;
     for (unsigned i = 0; i < 4; ++i) request[4 + i] = (uint8_t)(remote >> (8U * i));
     const unsigned before_remote = tunes;
@@ -228,6 +248,8 @@ int main(void)
     CHECK(tick == 20000U + 449U);
     CHECK(!bh_cat_transmitter.keyed && bh_cat_transmitter.armed);
     CHECK(tunes == before_tx + 1 && tuned_frequency == 43500000);
+    CHECK(speaker_path);       /* The satellite is heard again after the key-up. */
+    CHECK(power_setups == 0);  /* No host uplink: the VFO's own output power stays. */
 
     /* Any key on the radio aborts and disarms; the key is not replayed to the hunt. */
     services = 0; press_after = 50; renew_until = UINT32_MAX;
@@ -252,6 +274,52 @@ int main(void)
     CHECK(!bh_cat_transmitter.armed);
     BH_SAT_Key(KEY_9);
     CHECK(bh_cat_transmitter.armed && bh_cat_transmitter.denied_state == 0);
+
+    /* Cross-band uplink: PA bias of the uplink band while keyed, the VFO's own afterwards. */
+    CHECK(BH_SAT_Key(KEY_8) && bh_cat_receiver.active);
+    cat_split(43700000, 14592500, reply);
+    CHECK(reply[1] == 1);
+    BH_SAT_Update();
+    const uint32_t saved_tx = tx.Frequency;
+    tx.Frequency = 43512500;
+    renew_until = 0; hunt_audio = false;
+    bh_cat_tx_request(&bh_cat_transmitter, ptt, sizeof(ptt), tick * 10U, ptt_reply);
+    BH_SAT_Update();
+    CHECK(key_power_frequency == 14592500 && power_frequency == 43512500 && tx.Frequency == 43512500);
+    CHECK(!speaker_path); /* Audio switched off by the user stays off. */
+    hunt_audio = true;
+    tx.Frequency = saved_tx;
+    keyups--;
+    /* A stale uplink is refused and said so, only until the host renews it or SAT RX is opened again. */
+    tick += 301;
+    bh_cat_tx_request(&bh_cat_transmitter, ptt, sizeof(ptt), tick * 10U, ptt_reply);
+    BH_SAT_Update();
+    BH_SAT_Draw();
+    CHECK(strcmp(line2, "CAT NO UPLINK") == 0);
+    cat_split(43700000, 14592500, reply);
+    BH_SAT_Update();
+    BH_SAT_Draw();
+    CHECK(strcmp(line2, "CAT TX ARMED") == 0);
+    /* A host that stops cleanly no longer blocks PTT: the message goes too. */
+    tick += 301;
+    bh_cat_tx_request(&bh_cat_transmitter, ptt, sizeof(ptt), tick * 10U, ptt_reply);
+    BH_SAT_Update();
+    BH_SAT_Draw();
+    CHECK(strcmp(line2, "CAT NO UPLINK") == 0);
+    cat_lease(2, 0, tick, reply);
+    BH_SAT_Update();
+    BH_SAT_Draw();
+    CHECK(strcmp(line2, "CAT NO UPLINK") != 0);
+    cat_split(43700000, 14592500, reply);
+    BH_SAT_Update();
+    tick += 301;
+    bh_cat_tx_request(&bh_cat_transmitter, ptt, sizeof(ptt), tick * 10U, ptt_reply);
+    BH_SAT_Update();
+    BH_SAT_Stop();
+    BH_SAT_Start();
+    BH_SAT_Draw();
+    CHECK(strcmp(line2, "SAT RX V+0m/s") == 0);
+    BH_SAT_Key(KEY_9);
 
     /* Time cap: a host that never stops renewing is cut at 120 s and disarmed. */
     renew_until = UINT32_MAX;
@@ -372,6 +440,34 @@ int main(void)
     tick += 1;
     BH_CAT_Service(true, false);
     CHECK(bh_cat_receiver.active);
+    /* Dual watch: the other VFO never steals the receiver while the host tunes, and goes on afterwards. */
+    {
+        static frequency_t other_f = {14550000};
+        static vfo_t other_vfo = {&other_f, &other_f};
+        gEeprom.DUAL_WATCH = 1;
+        gRxVfo = &other_vfo; gEeprom.RX_VFO = 1; tuned_frequency = other_f.Frequency;
+        unsigned lost = 0, toggles = 0;
+        for (unsigned i = 0; i < 600; ++i, ++tick) {
+            if (i % 100 == 0 && i < 300) cat_lease(1, remote, tick, reply);
+            BH_CAT_Service(true, false);
+            lost += i < 300 && tuned_frequency != remote;
+            /* Upstream order: the 10 ms slice counts down, then the main loop alternates the VFOs. */
+            if (gDualWatchCountdown_10ms > 0 && --gDualWatchCountdown_10ms == 0) gScheduleDualWatch = true;
+            if (gScheduleDualWatch) {
+                gScheduleDualWatch = false; toggles++;
+                gRxVfo = gRxVfo == &vfo ? &other_vfo : &vfo;
+                gEeprom.RX_VFO = gRxVfo == &other_vfo;
+                tuned_frequency = gRxVfo->pRX->Frequency;
+                gDualWatchCountdown_10ms = 10;
+            }
+        }
+        CHECK(lost == 0 && toggles > 0);
+        gEeprom.DUAL_WATCH = DUAL_WATCH_OFF; gRxVfo = &vfo; gEeprom.RX_VFO = 0;
+        gScheduleDualWatch = false; gDualWatchCountdown_10ms = 0;
+        tuned_frequency = vfo.pRX->Frequency;
+        cat_lease(1, remote, tick, reply);
+        BH_CAT_Service(true, false);
+    }
     /* The user's own PTT cancels without touching the radio's TX frequency. */
     cat_lease(1, remote, tick, reply);
     BH_CAT_Service(true, false);
@@ -463,6 +559,11 @@ int main(void)
     tick = 6000; /* 60 s later */
     BH_SAT_Draw();
     CHECK(strcmp(rows[0], "PASSES 00:01Z") == 0 && strcmp(rows[1], "AO-91    +01h29m") == 0);
+    /* A pass that ends while its row is the first one shown scrolls the list back instead of emptying it. */
+    BH_SAT_Key(KEY_DOWN);
+    tick = 700000; /* 7000 s: AO-91 is over, ISS is left */
+    BH_SAT_Draw();
+    CHECK(strncmp(rows[1], "ISS", 3) == 0 && bhSatPassFirst == 0);
     CHECK(BH_SAT_Key(KEY_0) && !bhSatPassView);
     BH_SAT_Draw();
     CHECK(strncmp(line2, "SAT RX", 6) == 0);

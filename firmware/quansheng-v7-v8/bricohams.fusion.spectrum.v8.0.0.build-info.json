@@ -16,9 +16,9 @@
   "target": "v8",
   "package": {
     "format": "FWAT/FWA1",
-    "packageBytes": 115190,
+    "packageBytes": 115222,
     "assetBytes": 9310,
-    "buildId": "60e16c5b3d23eb4ca45ea0fe09d38cad"
+    "buildId": "95e35f3ec5e5f3bf2a91727de3dceee0"
   },
   "hardwareBootTested": false,
   "options": [
@@ -123,14 +123,14 @@
     "cmake": "cmake version 4.3.4\n\nCMake suite maintained and supported by Kitware (kitware.com/cmake).",
     "ninja": "1.13.2"
   },
-  "imageBytes": 105864,
+  "imageBytes": 105896,
   "memory": {
     "ramUsedBytes": 15088,
     "ramCapacityBytes": 16384,
     "ramFreeBytes": 1296,
-    "imageBytes": 105864,
+    "imageBytes": 105896,
     "slotCapacityBytes": 120832,
-    "slotFreeBytes": 14968
+    "slotFreeBytes": 14936
   },
   "sourceChangesIncluded": false,
   "hardwareTested": false,
@@ -141,39 +141,39 @@
   "moduleSources": [
     {
       "file": "App/bricohams/spectrum.c",
-      "sha256": "767d96d57dc8d40edd5b03b091e7a5f91157cf6df8b075fa3726a58c8e206c54"
+      "sha256": "b79f6423d9fffc10f14ace2bdf55b5fbe3cc6e07279fe61ed203d5650b6d5d60"
     },
     {
       "file": "App/bricohams/spectrum.h",
-      "sha256": "346f10b4aeda84b67f38cf72224da48b02f2df756232a4294b72a75334fb7e64"
+      "sha256": "8b778fe5f6f042335115d56c6f4337fd728afd136884d4b1f0697ee20373967f"
     },
     {
       "file": "App/bricohams/spectrum_foxhunt.inc",
-      "sha256": "d37a33e49886da334c704f7437bc798c5a07c991b238f35fcf27ae59facb1531"
+      "sha256": "64fc1eb99f6ab8f3874384dbe7ad19c11fb8cba8ac4c0a70db706943e5c192a7"
     },
     {
       "file": "App/bricohams/presets.c",
-      "sha256": "4cc03959fa0da880193707961fafaa53381105c38c9a312d244aebbd908a466f"
+      "sha256": "e56c57ac7f18584d96c21cc10bc4943deaaaecb6a44c3709a683446829e8c977"
     },
     {
       "file": "App/bricohams/presets.h",
-      "sha256": "565c47611a2f3feecb2c5d7744bc8fe10a2f8d83d245b6bf5930f7315a39680c"
+      "sha256": "7a868c024ef569937045ab9d84b2c4578a7e69afbebb5626f25f0dc0bd6eae0c"
     },
     {
       "file": "App/bricohams/bands.c",
-      "sha256": "af29ffcc797f7e6763073e0162ff44621730d887c1202e31b850a7d08365efad"
+      "sha256": "20ab45531c0799d7538329eb1b4c3952f9e3d150b4606a3cbd4b7629376d78be"
     },
     {
       "file": "App/bricohams/bands.h",
-      "sha256": "620a9b4e5e2b4fcd4d09afc8249816c0e5a30a36b2b8bf8b5f7abe9dc4938da4"
+      "sha256": "7daf7d591b90108cbcdf3c03a10f76f6dce78bcb80fe3784ce209b15b2d2a533"
     },
     {
       "file": "App/bricohams/loot.c",
-      "sha256": "5ea16038c50f1ed7968e366528589ea82b675c14ab5a145c01a6d5f89508406e"
+      "sha256": "026e639d9d837964625a42e7278ad4b099df9d34c82c01e7af1ad91182d21c2c"
     },
     {
       "file": "App/bricohams/loot.h",
-      "sha256": "497c2c3d8dd65cf0f038cbfc46aaae387014f57551bf20837a47ee0b96baedf5"
+      "sha256": "abb9bb826098fddf5cda747854b973c0539c793649d0ec31b06c354a7d23aaef"
     },
     {
       "file": "App/CMakeLists.txt",
@@ -189,7 +189,7 @@
     },
     {
       "file": "App/app/foxhunt.c",
-      "sha256": "3ad188af0b93f6864afc84d79b9a8ec5e8e2c932299c3556f5d389d6592eb9e0"
+      "sha256": "7b4210bff1d01617d8d763faddf5239537141caef2e4b8bf682002520947bd57"
     },
     {
       "file": "App/app/uart.c",
@@ -203,7 +203,7 @@
     },
     {
       "file": "App/bricohams/bootlogo.h",
-      "sha256": "162e185cc924680a68ba4e83e6b0fb46a863d0996a1501ff68b1008132fbba01"
+      "sha256": "3da2548dab20c4653793454d7098743a5c13343f1af0db66355ae9f2bda6b1d0"
     }
   ],
   "backupReadIntegration": {

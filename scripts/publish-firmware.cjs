@@ -37,10 +37,12 @@ async function publishApps() {
 }
 // v0.11.1: CI ci-20261220 (Arm GNU 13.3.rel1) on F4HWN v6.3.0; beta until a radio boot test.
 const builds = [
-  ["bricohams-ardf", "ardf", "BH ARDF", "7b88aa81e043b338b525503540148986e7780d1f52ed7ee5bbf1d9d093022c8a"],
-  ["bricohams-satellite", "satellite", "BH Satellite", "f6ceb0f3382d3bbf74be619035418130e90dccf8c763febde582c96cf3dde66e",
-    "local-20261222-sat-exit", "v0.11.2"],
-  ["bricohams-spectrum", "spectrum", "BH Spectrum", "45d8742d80b526ec80c18cac92ebd1786108a2845aeec1a6a508e4a388678896"],
+  ["bricohams-ardf", "ardf", "BH ARDF", "69a87e80ba272315eac3e6d5d3959029519bd7292b55777d5341cbae6839182f",
+    "local-20261227", "v0.13.3"],
+  ["bricohams-satellite", "satellite", "BH Satellite", "8645b5a6a6876f4febca249248447c02e3d729d36ada631b66db2931676ff110",
+    "local-20261227", "v0.13.3"],
+  ["bricohams-spectrum", "spectrum", "BH Spectrum", "3485e3da45512a034bd826cd9a495cd9bf34711b7aba62b1c8e115ea4e39fa01",
+    "local-20261227", "v0.13.3"],
   ["bricohams-labs", "labs", "BH Labs", "8c653c6b05c04b81f7f33c8ac954731eff0c81d748d672330df7c55d861f6be1"],
   ["bricohams-fusion", "fusion", "BH Fusion", "a5562c5c03cbaad15227af5ba0b9b5c0f4ad54e76989eb4b4600fd691faf8056"],
   ["f4hwn-fusion", "f4hwn-fusion", "BH F4 Fusion", "7aa56ce525a7f005b14d370c3fccd17050167ddab1c8b9bcf8187e9c83589a44"],

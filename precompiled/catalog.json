@@ -10,9 +10,9 @@
       "edition": "BH ARDF",
       "publisher": "Bricohams",
       "version": "v6.3.0",
-      "distributionVersion": "v0.11.1",
-      "size": 115628,
-      "sha256": "7b88aa81e043b338b525503540148986e7780d1f52ed7ee5bbf1d9d093022c8a",
+      "distributionVersion": "v0.13.3",
+      "size": 115656,
+      "sha256": "69a87e80ba272315eac3e6d5d3959029519bd7292b55777d5341cbae6839182f",
       "path": "precompiled/bricohams-ardf.bin",
       "targets": [
         "UV-K1",
@@ -134,17 +134,17 @@
         "sourceDateEpoch": 1792684532,
         "toolchain": {
           "compiler": "arm-none-eabi-gcc (Arm GNU Toolchain 13.3.Rel1 (Build arm-13.24)) 13.3.1 20240614\nCopyright (C) 2023 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
-          "cmake": "cmake version 4.5.1\n\nCMake suite maintained and supported by Kitware (kitware.com/cmake).",
+          "cmake": "cmake version 4.3.4\n\nCMake suite maintained and supported by Kitware (kitware.com/cmake).",
           "ninja": "1.13.2"
         },
-        "imageBytes": 115628,
+        "imageBytes": 115656,
         "memory": {
           "ramUsedBytes": 12608,
           "ramCapacityBytes": 16384,
           "ramFreeBytes": 3776,
-          "imageBytes": 115628,
+          "imageBytes": 115656,
           "slotCapacityBytes": 120832,
-          "slotFreeBytes": 5204
+          "slotFreeBytes": 5176
         },
         "sourceChangesIncluded": false,
         "hardwareTested": false,
@@ -179,7 +179,7 @@
           },
           {
             "file": "App/app/foxhunt.c",
-            "sha256": "8aa5e28724301f119f3158b708812ea81719298d1e87564da4f123bcfe809f45"
+            "sha256": "3006da63b88fe1d29ccbe6836c6d965bdd7f9e84c09dc4e746f6a564bfc87fb5"
           },
           {
             "file": "App/app/uart.c",
@@ -277,9 +277,9 @@
       "edition": "BH Satellite",
       "publisher": "Bricohams",
       "version": "v6.3.0",
-      "distributionVersion": "v0.11.2",
-      "size": 119400,
-      "sha256": "f6ceb0f3382d3bbf74be619035418130e90dccf8c763febde582c96cf3dde66e",
+      "distributionVersion": "v0.13.3",
+      "size": 119644,
+      "sha256": "8645b5a6a6876f4febca249248447c02e3d729d36ada631b66db2931676ff110",
       "path": "precompiled/bricohams-satellite.bin",
       "targets": [
         "UV-K1",
@@ -404,14 +404,14 @@
           "cmake": "cmake version 4.3.4\n\nCMake suite maintained and supported by Kitware (kitware.com/cmake).",
           "ninja": "1.13.2"
         },
-        "imageBytes": 119400,
+        "imageBytes": 119644,
         "memory": {
           "ramUsedBytes": 12480,
           "ramCapacityBytes": 16384,
           "ramFreeBytes": 3904,
-          "imageBytes": 119400,
+          "imageBytes": 119644,
           "slotCapacityBytes": 120832,
-          "slotFreeBytes": 1432
+          "slotFreeBytes": 1188
         },
         "sourceChangesIncluded": false,
         "hardwareTested": false,
@@ -430,7 +430,7 @@
           },
           {
             "file": "App/bricohams/satellite_foxhunt.inc",
-            "sha256": "252da384af303b9e4a5eff179e924e266a6b9e5651b815673295f42fc43a8452"
+            "sha256": "edf4062b93346cba8012eaa2bdafcc8d7a873942eb09ab2012b1bca37301bed9"
           },
           {
             "file": "App/bricohams/cat_rx.c",
@@ -470,7 +470,7 @@
           },
           {
             "file": "App/app/foxhunt.c",
-            "sha256": "770ea49cf936d3d1a39ae757e70d42faf7c18de4092cdbb506b8e10f57d526b4"
+            "sha256": "36ac3398495492a0b3f3963e65e51af1af99571614e4e91889953e0d1b1681b7"
           },
           {
             "file": "App/main.c",
@@ -607,9 +607,9 @@
       "edition": "BH Spectrum",
       "publisher": "Bricohams",
       "version": "v6.3.0",
-      "distributionVersion": "v0.11.1",
-      "size": 119756,
-      "sha256": "45d8742d80b526ec80c18cac92ebd1786108a2845aeec1a6a508e4a388678896",
+      "distributionVersion": "v0.13.3",
+      "size": 119784,
+      "sha256": "3485e3da45512a034bd826cd9a495cd9bf34711b7aba62b1c8e115ea4e39fa01",
       "path": "precompiled/bricohams-spectrum.bin",
       "targets": [
         "UV-K1",
@@ -731,17 +731,17 @@
         "sourceDateEpoch": 1792684532,
         "toolchain": {
           "compiler": "arm-none-eabi-gcc (Arm GNU Toolchain 13.3.Rel1 (Build arm-13.24)) 13.3.1 20240614\nCopyright (C) 2023 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
-          "cmake": "cmake version 4.5.1\n\nCMake suite maintained and supported by Kitware (kitware.com/cmake).",
+          "cmake": "cmake version 4.3.4\n\nCMake suite maintained and supported by Kitware (kitware.com/cmake).",
           "ninja": "1.13.2"
         },
-        "imageBytes": 119756,
+        "imageBytes": 119784,
         "memory": {
           "ramUsedBytes": 13632,
           "ramCapacityBytes": 16384,
           "ramFreeBytes": 2752,
-          "imageBytes": 119756,
+          "imageBytes": 119784,
           "slotCapacityBytes": 120832,
-          "slotFreeBytes": 1076
+          "slotFreeBytes": 1048
         },
         "sourceChangesIncluded": false,
         "hardwareTested": false,
@@ -800,7 +800,7 @@
           },
           {
             "file": "App/app/foxhunt.c",
-            "sha256": "8e3b28d0c5b210937bfc193b36ba735416fcaf3a54a15d38b63613a92c966731"
+            "sha256": "3532a33651685b9b6806c4e08c96d7fb14f701a116c96bcb672b435e0169a506"
           },
           {
             "file": "App/app/uart.c",

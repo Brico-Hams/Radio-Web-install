@@ -61,6 +61,9 @@ function integrateModule(work, module, target = "v6") {
   change("app/foxhunt.c", "void APP_RunFoxHunt(void)\n{\n    FOXHUNT_Begin();",
     `#ifdef ${define}\n#include "bricohams/${module}_foxhunt.inc"\n#endif\n\nvoid APP_RunFoxHunt(void)\n{\n    FOXHUNT_Begin();\n#ifdef ${define}\n    BH_${prefix}_Start();\n#endif`);
   change("app/foxhunt.c", "        FOXHUNT_HandleKeys();", `        #ifdef ${define}\n        BH_${prefix}_Update();\n        #endif\n        FOXHUNT_HandleKeys();`);
+  // SetupAGC caches its last request, and the hunt changed the gain behind it: without this the main screen stays at a fixed gain.
+  change("app/foxhunt.c", "    RADIO_SelectVfos();\n    RADIO_SetupRegisters(true);",
+    "    RADIO_SelectVfos();\n    RADIO_SetupAGC(gRxVfo->Modulation == MODULATION_AM, true);\n    RADIO_SetupRegisters(true);");
   if (module === "satellite") {
     // Open once after normal boot initialization; EXIT returns to the main loop.
     // Satellite startup takes precedence over saved scanner/FM/spectrum state.

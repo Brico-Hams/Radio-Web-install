@@ -232,6 +232,13 @@ test("app catalog files are checked against the pinned size and SHA-256", async 
   await assert.rejects(H.loadAppCatalog({ readFile, names: ["Nope"] }), /not in the catalog/);
 });
 
+test("slot images come from the catalog, one per slot, never Main", async () => {
+  const [fusion, ardf] = await H.slotImages("1=bricohams-fusion,4=bricohams-ardf");
+  assert.deepEqual([fusion.slot, fusion.entry.edition, ardf.slot, ardf.entry.id], [1, "BH Fusion", 4, "bricohams-ardf"]);
+  for (const bad of ["", "0=bricohams-fusion", "5=bricohams-fusion", "1=bricohams-fusion,1=bricohams-ardf"]) await assert.rejects(H.slotImages(bad), /--slots/);
+  await assert.rejects(H.slotImages("1=nope"), /not in the catalog/);
+});
+
 function regionMap(count) {
   const keys = ["AN", "AR", "AS", "CB", "CE", "CL", "CM", "CN", "CT", "EX", "GA", "IB", "MC", "MD", "ML", "NC", "PV", "RI", "VC"].slice(0, count);
   return Object.fromEntries(keys.map((key, index) => [`LE${String.fromCharCode(65 + index)}${String.fromCharCode(65 + index)}`, `ES-${key}`]));
