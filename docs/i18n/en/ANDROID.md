@@ -189,10 +189,20 @@ the screen, hiding/closing the activity, or ending the request cancels updates.
 Positions marked as simulated by Android are discarded. Each fix is used at
 most once for one observation; request another if you need another measurement.
 
-The coordinate belongs to the phone, not the transmitter. There is no
-triangulation, bearing, RSSI, continuous track, map, synchronization with
-the firmware's RAM statistics, or automatic classification of found beacons.
-Counters are manual observations. These features remain pending.
+The coordinate belongs to the phone, not the transmitter. Counters are manual
+observations; found beacons are not classified automatically.
+
+The same tab includes:
+
+- Fox timer: number, seconds per fox and Sync. It vibrates before every change,
+  with no sound, and proposes the fox on the air.
+- Live signal level over USB only with the Yaesu FTX-1 and the Icom IC-705 (chosen
+  in the CAT screen), uncalibrated. With other radios it is typed by hand.
+- Triangulation with bearings, opening the estimate in a map app, and CSV, GPX
+  and KML export. The app has no map of its own.
+- Walked route: only recorded if you start it and while the tab is visible.
+- USB reading of the ARDF statistics in the RAM of a Quansheng with BricoHams
+  firmware, with CSV export.
 
 ### ARDF statistics and history
 

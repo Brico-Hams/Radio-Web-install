@@ -152,7 +152,7 @@
     <string name="location_message">A phone position is requested for up to 180 s. It is only saved when you record an observation and is included in the exported JSON. There is no background tracking.</string>
     <string name="home_offline">Available offline: local logbook with search, ADIF import with preview, ADIF/JSON export, ARDF sessions and one-off GPS observations, text Morse and experimental PCM WAV.</string>
     <string name="home_features">Experimental CAT RX over USB OTG, CDC and recognized USB-serial adapters. Offline SGP4 satellites with imported TLEs, manual observer, passes and Doppler RX tracking. SSTV Robot36 from WAV with PNG. Morse/Robot36 microphone capture of up to 60 s with later decoding. Beta Quansheng F4HWN v6 channel editor (frequency, sub-tones and power) with full backup and read-back. Pending: signed LoTW upload.</string>
-    <string name="home_ardf_note">ARDF observations are manual. The position is the phone\'s, not a beacon\'s. No track is recorded and there is no background location.</string>
+    <string name="home_ardf_note">ARDF observations are manual. The position is the phone\'s, not a beacon\'s. The route is only recorded if you start it and while the ARDF tab is visible; never in the background.</string>
     <string name="home_privacy">No data is collected or transmitted. The JSON includes positions and contacts: share it only with the right people.</string>
     <string name="home_export_json">Export all data as JSON</string>
     <string name="home_open_cat">Open experimental USB CAT RX</string>

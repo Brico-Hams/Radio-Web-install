@@ -20,4 +20,6 @@ class ManifestPermissionsTest {
     @Test fun remoteVoiceHasBothMicrophonePermissions() {
         assertTrue(requested.containsAll(listOf("android.permission.RECORD_AUDIO", "android.permission.MODIFY_AUDIO_SETTINGS")))
     }
+
+    @Test fun foxTimerMayVibrate() { assertTrue("android.permission.VIBRATE" in requested) }
 }

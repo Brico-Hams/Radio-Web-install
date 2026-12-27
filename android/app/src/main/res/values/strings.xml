@@ -302,7 +302,7 @@
     <string name="location_message">Se solicita una posición del teléfono durante un máximo de 180 s. Solo se guarda al registrar una observación y se incluye en el JSON exportado. No hay seguimiento en segundo plano.</string>
     <string name="home_offline">Disponible sin red: libro de guardia local con búsqueda, importación ADIF con vista previa, exportación ADIF/JSON, sesiones ARDF y observaciones GPS puntuales, Morse de texto y WAV PCM experimental.</string>
     <string name="home_features">CAT RX experimental por USB OTG, CDC y adaptadores USB-serie reconocidos. Satélites SGP4 offline con TLE importados, observador manual, pases y seguimiento Doppler RX. SSTV Robot36 desde WAV con PNG. Captura de micrófono Morse/Robot36 de hasta 60 s y decodificación posterior. Editor Beta de canales Quansheng F4HWN v6 (frecuencia, subtonos y potencia) con respaldo completo y relectura. Pendiente: subida firmada a LoTW.</string>
-    <string name="home_ardf_note">Las observaciones ARDF son manuales. La posición es la del teléfono, no la de una baliza. No se graba un recorrido ni se localiza en segundo plano.</string>
+    <string name="home_ardf_note">Las observaciones ARDF son manuales. La posición es la del teléfono, no la de una baliza. El recorrido solo se graba si lo activas y con la pestaña ARDF a la vista; nunca en segundo plano.</string>
     <string name="home_privacy">No se recogen ni transmiten datos. El JSON incluye posiciones y contactos: compártelo solo con quien corresponda.</string>
     <string name="home_export_json">Exportar todos los datos JSON</string>
     <string name="home_open_cat">Abrir CAT RX USB experimental</string>

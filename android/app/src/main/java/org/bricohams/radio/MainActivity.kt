@@ -3,17 +3,21 @@ package org.bricohams.radio
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.database.sqlite.SQLiteException
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.net.Uri
 import android.os.Bundle
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
@@ -69,7 +73,47 @@ class MainActivity : LocalizedActivity() {
     private var compass: PointingSensor? = null
     private var compassAzimuth: Double? = null
     private var compassText: String? = null
+    private var started = false
+    private val foxTimers by lazy { FoxTimerStore(this) }
+    private var foxTimer: FoxTimer? = null
+    private var foxLive: TextView? = null
+    private var foxStop: Button? = null
+    private var foxField: EditText? = null
+    /** Number the timer last wrote in the fox field: a number typed by hand is never overwritten. */
+    private var foxFilled = ""
+    private var foxWarned: Long? = null
+    private val ardfRadio = lazy { ArdfRadio(this) { message(it) } }
+    private val signal = SignalHistory()
+    private var signalModel: RigModel? = null
+    private var signalText: TextView? = null
+    private var signalButton: Button? = null
+    private var deviceStats: Pair<ArdfDeviceStats, Instant>? = null
+    /** Hunt whose walked route is being recorded; kept across a rotation, paused while the screen is hidden. */
+    private var trackHunt: String? = null
+    private val trackListener = object : LocationListener {
+        override fun onLocationChanged(location: Location) {
+            if (!location.hasAccuracy() || location.accuracy > 50f || location.isFromMockProvider) return
+            val hunt = trackHunt ?: return
+            try {
+                HuntTrack(this@MainActivity, hunt).add(TrackPoint(location.latitude, location.longitude, Instant.ofEpochMilli(location.time)))
+            } catch (error: IOException) {
+                stopTrack()
+                message(getString(R.string.export_write_error, errorText(error)))
+            }
+        }
+        override fun onProviderEnabled(provider: String) = Unit
+        override fun onProviderDisabled(provider: String) = Unit
+        @Deprecated("Platform callback")
+        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
+    }
     private val handler = Handler(Looper.getMainLooper())
+    private val foxTick = object : Runnable {
+        override fun run() {
+            handler.removeCallbacks(this)
+            showFoxTurn(System.currentTimeMillis())
+            if (started && tab == TAB_ARDF && foxTimer != null) handler.postDelayed(this, 250)
+        }
+    }
     private val timeout = Runnable {
         stopLocation()
         message(getString(R.string.gps_timeout))
@@ -107,6 +151,8 @@ class MainActivity : LocalizedActivity() {
         lastFrequency = savedInstanceState?.getString("lastFrequency") ?: ""
         lastMode = savedInstanceState?.getString("lastMode") ?: "FM"
         exportKind = savedInstanceState?.getString("export")
+        huntId = savedInstanceState?.getString("hunt")
+        trackHunt = savedInstanceState?.getString("track")
         audioTone = savedInstanceState?.getInt("tone")?.takeIf { it > 0 }
         audioSpeed = savedInstanceState?.getInt("speed")?.takeIf { it > 0 }
         audioResult = savedInstanceState?.getString("audioResult")
@@ -178,6 +224,8 @@ class MainActivity : LocalizedActivity() {
                     startActivity(Intent(this, SatelliteActivity::class.java))
                 } else if (name != tab) {
                     stopLocation()
+                    stopTrack()
+                    if (ardfRadio.isInitialized()) ardfRadio.value.stop()
                     fix = null
                     tab = name
                     render()
@@ -293,7 +341,7 @@ class MainActivity : LocalizedActivity() {
         userAction {
             when (tab) {
                 TAB_LOGBOOK -> logbook()
-                TAB_ARDF -> { ardf(); triangulation() }
+                TAB_ARDF -> { foxTimerPanel(); ardf(); signalPanel(); triangulation(); deviceStatsPanel() }
                 TAB_MORSE -> morse()
                 else -> home()
             }
@@ -620,6 +668,155 @@ class MainActivity : LocalizedActivity() {
             message(getString(R.string.logbook_created, created.name))
         }
     }
+    private fun foxTimerPanel() {
+        content.addView(Brand.heading(this, getString(R.string.fox_timer_title)))
+        text(R.string.fox_timer_help)
+        val count = input(R.string.fox_timer_count, View.generateViewId(), foxTimers.foxes.toString(), true)
+        val seconds = input(R.string.fox_timer_seconds, View.generateViewId(), foxTimers.seconds.toString(), true)
+        foxField = null
+        foxTimer = foxTimers.load(System.currentTimeMillis())
+        val live = text("")
+        foxLive = live
+        button(R.string.fox_timer_sync) {
+            val timer = FoxTimer(count.text.toString().toIntOrNull() ?: 0, seconds.text.toString().toIntOrNull() ?: 0, System.currentTimeMillis())
+            foxTimers.save(timer)
+            foxTimer = timer
+            foxWarned = null
+            foxTick.run()
+        }
+        foxStop = button(R.string.fox_timer_stop) {
+            foxTimers.stop()
+            foxTimer = null
+            foxTick.run()
+        }
+        foxTick.run()
+    }
+    private fun showFoxTurn(nowMs: Long) {
+        val timer = foxTimer
+        foxStop?.visibility = if (timer == null) View.GONE else View.VISIBLE
+        val live = foxLive ?: return
+        live.keepScreenOn = timer != null
+        if (timer == null) { live.setText(R.string.fox_timer_stopped); return }
+        val turn = timer.at(nowMs)
+        val line = getString(R.string.fox_timer_live, turn.fox, timer.foxes, ((turn.remainingMs + 999) / 1000).toInt(), timer.next(turn.fox))
+        if (live.text.toString() != line) live.text = line
+        foxField?.let {
+            if (it.text.toString() == foxFilled && foxFilled != turn.fox.toString()) {
+                foxFilled = turn.fox.toString()
+                it.setText(foxFilled)
+            }
+        }
+        if (started && turn.remainingMs <= timer.warnMs && foxWarned != turn.index) {
+            foxWarned = turn.index
+            getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 200, 120, 200), -1))
+        }
+    }
+
+    /** Live S-meter over USB for the rigs whose CAT gives one; the others keep the hand-typed level of the observation. */
+    private fun signalPanel() {
+        content.addView(Brand.heading(this, getString(R.string.ardf_level_title)))
+        text(R.string.ardf_level_help)
+        signalText = text("")
+        signalButton = button(R.string.ardf_level_start) {
+            val radio = ardfRadio.value
+            if (radio.active) radio.stop() else {
+                signal.clear()
+                signalModel = null
+                radio.levels({ model, raw ->
+                    signalModel = model
+                    signal.add(SystemClock.elapsedRealtime(), raw)
+                    showSignal()
+                }) { showSignal() }
+            }
+            showSignal()
+        }
+        showSignal()
+    }
+    private fun showSignal() {
+        val active = ardfRadio.isInitialized() && ardfRadio.value.active
+        signalButton?.setText(if (active) R.string.ardf_level_stop else R.string.ardf_level_start)
+        val view = signalText ?: return
+        view.keepScreenOn = active
+        val model = signalModel
+        fun level(raw: Int?) = if (model == null || raw == null) "-" else SignalLevel.of(model, raw)?.text ?: "$raw/255"
+        if (model == null || signal.last == null) { view.setText(R.string.ardf_level_none); return }
+        val trend = when (signal.trend()) {
+            SignalTrend.UP -> R.string.ardf_level_up
+            SignalTrend.DOWN -> R.string.ardf_level_down
+            else -> R.string.ardf_level_steady
+        }
+        view.text = getString(R.string.ardf_level_live, level(signal.last), getString(trend), level(signal.peak), level(signal.minimum)) + "\n" + signal.bars()
+        // The bars are only a drawing: a screen reader gets the words.
+        view.contentDescription = view.text.toString().substringBefore('\n')
+    }
+
+    /** Statistics kept in the RAM of a Quansheng with the BricoHams ARDF module. */
+    private fun deviceStatsPanel() {
+        content.addView(Brand.heading(this, getString(R.string.ardf_device_title)))
+        text(R.string.ardf_device_help)
+        button(R.string.ardf_device_read) {
+            message(getString(R.string.ardf_device_reading))
+            ardfRadio.value.ardfStats { stats ->
+                if (stats == null) message(getString(R.string.diag_ardf_no_session)) else {
+                    message("")
+                    showDeviceStats(stats, Instant.now().truncatedTo(ChronoUnit.SECONDS))
+                }
+            }
+            showSignal()
+        }
+    }
+    private fun showDeviceStats(stats: ArdfDeviceStats, received: Instant) {
+        val report = buildString {
+            appendLine(getString(R.string.ardf_device_summary, stats.session.toString(), stats.foxCount, f(stats.durationMs / 1000.0, 0)))
+            for (r in stats.records) appendLine(getString(R.string.ardf_device_record, r.fox, r.count, r.gainIndex, f(r.firstMs / 1000.0, 0), f(r.lastMs / 1000.0, 0)))
+            if (stats.records.isEmpty()) appendLine(getString(R.string.ardf_no_observations))
+            if (stats.saturated) appendLine(getString(R.string.ardf_device_saturated))
+            if (stats.firmwareError) appendLine(getString(R.string.ardf_device_firmware_error))
+            append(getString(R.string.ardf_device_note))
+        }
+        AlertDialog.Builder(this).setTitle(R.string.ardf_device_title).setMessage(report)
+            .setNegativeButton(R.string.action_close, null)
+            .setPositiveButton(R.string.ardf_device_save) { _, _ ->
+                deviceStats = Pair(stats, received)
+                startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE); type = "text/csv"
+                    putExtra(Intent.EXTRA_TITLE, "ardf-quansheng-${stats.session}.csv")
+                }, 52)
+            }.show()
+    }
+
+    private fun toggleTrack(hunt: String) {
+        if (trackHunt != null) { stopTrack(); render(); return }
+        if (!PhoneLocation.precise(this)) { requestPermissions(PhoneLocation.PERMISSIONS, 12); return }
+        trackHunt = hunt
+        resumeTrack()
+        render()
+        message(getString(R.string.track_recording))
+    }
+    /** Starts the updates of [trackHunt]; each start is a new segment, so a pause is not drawn as a straight walk. */
+    private fun resumeTrack() {
+        val hunt = trackHunt ?: return
+        try {
+            require(locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) { getString(R.string.gps_enable_required) }
+            HuntTrack(this, hunt).startSegment()
+            locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 5f, trackListener, Looper.getMainLooper())
+        } catch (error: Exception) {
+            stopTrack()
+            render()
+            throw if (error is IOException) IllegalStateException(getString(R.string.export_write_error, errorText(error)), error) else error
+        }
+    }
+    private fun stopTrack() {
+        if (trackHunt == null) return
+        locationManager.removeUpdates(trackListener)
+        trackHunt = null
+    }
+    private fun openMap(latitude: Double, longitude: Double, label: String) {
+        val point = "${f(latitude, 6)},${f(longitude, 6)}"
+        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$point?q=$point(${Uri.encode(label)})"))) }
+        catch (error: ActivityNotFoundException) { message(getString(R.string.tri_no_map_app)) }
+    }
+
     private fun ardf() {
         val sessions = store.sessions()
         val name = input(R.string.ardf_session_name, R.id.session_name)
@@ -671,6 +868,9 @@ class MainActivity : LocalizedActivity() {
                 }).setPositiveButton(R.string.action_close, null).show()
         }
         val fox = input(R.string.ardf_fox_label, R.id.fox_number, "1", true)
+        foxField = fox
+        foxFilled = "1"
+        foxTick.run()
         val notes = input(R.string.ardf_notes_label, R.id.observation_notes)
         text(R.string.ardf_coordinate_note)
         button(R.string.ardf_gps_once) { requestLocation() }
@@ -730,6 +930,20 @@ class MainActivity : LocalizedActivity() {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
         })
         text(huntSummary(hunt, result, profile.callsign, home))
+        if (result.latitude != null && result.longitude != null) button(R.string.tri_open_map) {
+            openMap(result.latitude, result.longitude, "TX ${hunt.name}")
+        }
+        if (trackHunt != null && trackHunt != hunt.id) stopTrack()
+        val track = HuntTrack(this, hunt.id).segments()
+        text(R.string.track_help)
+        text(getString(if (trackHunt != null) R.string.track_points_recording else R.string.track_points, track.sumOf { it.size }))
+            .keepScreenOn = trackHunt != null
+        button(if (trackHunt != null) R.string.track_stop else R.string.track_start) { toggleTrack(hunt.id) }
+        if (track.isNotEmpty() && trackHunt == null) button(R.string.track_delete) {
+            AlertDialog.Builder(this).setTitle(R.string.track_delete).setMessage(R.string.track_delete_message)
+                .setNegativeButton(R.string.action_cancel, null)
+                .setPositiveButton(R.string.track_delete) { _, _ -> HuntTrack(this, hunt.id).delete(); render() }.show()
+        }.also { BrandUi.styleButton(it, BrandUi.ButtonKind.DANGER) }
         for (o in hunt.observations.asReversed().take(100)) {
             val strength = o.strength?.let { " ${f(it)} " + getString(if (o.strengthUnit == StrengthUnit.S_UNITS) R.string.tri_unit_s else R.string.tri_unit_dbm) } ?: ""
             text(getString(R.string.tri_obs_line, o.callsign, o.utc.toString().take(19) + "Z", f(o.bearingTrueDeg, 0), f(o.uncertaintyDeg, 0)) + strength)
@@ -758,6 +972,15 @@ class MainActivity : LocalizedActivity() {
         text(R.string.tri_strength_unit).labelFor = unit
         val unitSpinner = spinner(unit, listOf(getString(R.string.tri_unit_s), getString(R.string.tri_unit_dbm)), getString(R.string.tri_unit_s))
         val frequency = input(R.string.tri_frequency, View.generateViewId(), hunt.frequencyMhz?.toString() ?: "", true)
+        button(R.string.ardf_level_use) {
+            val level = signalModel?.let { model -> signal.last?.let { SignalLevel.of(model, it) } }
+            if (level == null) message(getString(R.string.ardf_level_none)) else {
+                val (value, scale) = level.strength(decimal(frequency, R.string.tri_err_frequency))
+                strength.setText(f(value))
+                unitSpinner.setSelection(if (scale == StrengthUnit.DBM) 1 else 0)
+                message(getString(R.string.ardf_level_used, level.text))
+            }
+        }
         val notes = input(R.string.tri_notes, View.generateViewId())
         button(R.string.tri_save) {
             val position = observerPosition(lat, lon, locator)
@@ -792,12 +1015,13 @@ class MainActivity : LocalizedActivity() {
                 .putExtra(Intent.EXTRA_SUBJECT, hunt.name).putExtra(Intent.EXTRA_TEXT, HuntCodec.encode(hunt)),
                 getString(R.string.tri_share_text)))
         }
-        for ((kind, label) in listOf("json" to R.string.tri_export_json, "csv" to R.string.tri_export_csv, "gpx" to R.string.tri_export_gpx)) {
+        for ((kind, label) in listOf("json" to R.string.tri_export_json, "csv" to R.string.tri_export_csv,
+            "gpx" to if (track.isEmpty()) R.string.tri_export_gpx else R.string.tri_export_gpx_track, "kml" to R.string.tri_export_kml)) {
             button(label) {
                 huntExportKind = kind
                 startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
-                    type = when (kind) { "csv" -> "text/csv"; "gpx" -> "application/gpx+xml"; else -> "application/json" }
+                    type = when (kind) { "csv" -> "text/csv"; "gpx" -> "application/gpx+xml"; "kml" -> "application/vnd.google-earth.kml+xml"; else -> "application/json" }
                     putExtra(Intent.EXTRA_TITLE, "hunt-${hunt.name.replace(Regex("[^A-Za-z0-9-]+"), "_")}.$kind")
                 }, 50)
             }
@@ -966,6 +1190,10 @@ class MainActivity : LocalizedActivity() {
             else if (tab == TAB_ARDF) startHuntLocation()
             else message(getString(R.string.gps_return_to_ardf))
         }
+        if (requestCode == 12) userAction {
+            if (!PhoneLocation.precise(this)) message(getString(R.string.gps_not_authorized))
+            else if (tab == TAB_ARDF) huntId?.let { toggleTrack(it) }
+        }
     }
     private fun export(kind: String) {
         require(exportKind == null) { getString(R.string.export_pending) }
@@ -1109,22 +1337,20 @@ class MainActivity : LocalizedActivity() {
             val uri = data?.data
             val hunt = hunts.sessions().firstOrNull { it.id == huntId }
             if (resultCode != RESULT_OK || uri == null || kind == null || hunt == null) { message(getString(R.string.export_cancelled)); return }
-            val body = when (kind) {
+            writeDocument(uri, when (kind) {
                 "csv" -> HuntCodec.csv(hunt)
-                "gpx" -> HuntCodec.gpx(hunt, Triangulation.estimate(hunt.observations))
+                "gpx" -> HuntCodec.gpx(hunt, Triangulation.estimate(hunt.observations), track = HuntTrack(this, hunt.id).segments())
+                "kml" -> HuntCodec.kml(hunt, Triangulation.estimate(hunt.observations))
                 else -> HuntCodec.encode(hunt)
-            }
-            thread(name = "bricohams-hunt-export") {
-                try {
-                    val stream = contentResolver.openOutputStream(uri, "wt") ?: throw IOException(getString(R.string.provider_no_stream))
-                    stream.bufferedWriter(Charsets.UTF_8).use { it.write(body) }
-                    runOnUiThread { if (!isDestroyed) message(getString(R.string.export_saved)) }
-                } catch (error: IOException) {
-                    exportError(getString(R.string.export_write_error, errorText(error)))
-                } catch (error: SecurityException) {
-                    exportError(getString(R.string.export_permission_error, errorText(error)))
-                }
-            }
+            })
+            return
+        }
+        if (requestCode == 52) {
+            val stats = deviceStats
+            deviceStats = null
+            val uri = data?.data
+            if (resultCode != RESULT_OK || uri == null || stats == null) message(getString(R.string.export_cancelled))
+            else writeDocument(uri, ardfDeviceCsv(stats.first, stats.second))
             return
         }
         if (requestCode != 20) return
@@ -1155,6 +1381,19 @@ class MainActivity : LocalizedActivity() {
                 exportError(errorText(error, R.string.export_invalid))
             } catch (error: SQLiteException) {
                 exportError(getString(R.string.export_database_error, errorText(error)))
+            }
+        }
+    }
+    private fun writeDocument(uri: Uri, body: String) {
+        thread(name = "bricohams-hunt-export") {
+            try {
+                val stream = contentResolver.openOutputStream(uri, "wt") ?: throw IOException(getString(R.string.provider_no_stream))
+                stream.bufferedWriter(Charsets.UTF_8).use { it.write(body) }
+                runOnUiThread { if (!isDestroyed) message(getString(R.string.export_saved)) }
+            } catch (error: IOException) {
+                exportError(getString(R.string.export_write_error, errorText(error)))
+            } catch (error: SecurityException) {
+                exportError(getString(R.string.export_permission_error, errorText(error)))
             }
         }
     }
@@ -1190,6 +1429,7 @@ class MainActivity : LocalizedActivity() {
     }
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("tab", tab); outState.putString("session", sessionId); outState.putString("export", exportKind)
+        outState.putString("hunt", huntId); outState.putString("track", trackHunt)
         outState.putString("editing", editingId)
         outState.putString("contactSearch", contactSearch)
         outState.putString("logbook", logbookId); outState.putString("lastFrequency", lastFrequency); outState.putString("lastMode", lastMode)
@@ -1201,13 +1441,24 @@ class MainActivity : LocalizedActivity() {
         // The profile may have changed in ProfileActivity.
         if (tab == TAB_HOME && content.childCount > 0) render()
     }
+    override fun onStart() {
+        super.onStart()
+        started = true
+        if (tab == TAB_ARDF) foxTick.run()
+        if (trackHunt != null) userAction { resumeTrack() }
+    }
     override fun onStop() {
         super.onStop()
+        started = false
+        handler.removeCallbacks(foxTick)
+        if (trackHunt != null) locationManager.removeUpdates(trackListener)
+        if (ardfRadio.isInitialized()) { ardfRadio.value.stop(); showSignal() }
         if (listening || huntLocation?.running == true) { stopLocation(); message("") }
         compass?.stop(); compass = null
         fix = null
     }
     override fun onDestroy() {
+        if (ardfRadio.isInitialized()) ardfRadio.value.close()
         store.close()
         super.onDestroy()
     }
