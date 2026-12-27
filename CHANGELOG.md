@@ -7,6 +7,8 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
 ## [Sin publicar]
 
+## [0.13.3] - 2026-12-27 (Android 1.8.4)
+
 ### Corregido
 
 - Android, SSTV: los colores de Robot y PD usan los niveles estándar, Scottie empieza con su pulso de sincronía, las fotos salen derechas y sin deformar, y el indicativo ya no tapa la imagen con una banda negra.
