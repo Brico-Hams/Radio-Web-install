@@ -5,9 +5,9 @@
 const radioSettings = require("./radio-settings.cjs");
 
 const SOURCE = "QMX CAT programming manual fw 1_04_003, MM/ML (discovered from the radio)";
-// MM<path>? (discovery), MM<path> (get), MM<path>=<value> (set), ML<n> (list values). No spaces: rigctld splits on them.
+// MM<path>? (discovery), MM<path> (get), MM<path>=<value> (set), ML<n> (list values). A value may hold spaces (rigctld-client.cjs sends it as bytes), never ";" or "\\".
 const MM_PATH = String.raw`\d{1,2}(?:\|\d{1,2}){0,3}(?:\[\d{1,2}\])?`;
-const MM_RAW_MATCHER = new RegExp(String.raw`^(?:MM${MM_PATH}(?:\?|=[!-:<-~]{1,16})?|ML\d{1,3})$`);
+const MM_RAW_MATCHER = new RegExp(String.raw`^(?:MM${MM_PATH}(?:\?|=[ -:<-[\]-~]{1,16})?|ML\d{1,3})$`);
 const MM_READ_LINE = new RegExp(String.raw`^W (?:MM${MM_PATH}\??|ML\d{1,3}); ;$`);
 const TYPES = { 0: "submenu", 1: "application", 2: "string", 3: "number", 4: "byte", 5: "list", 6: "info", 7: "mask" };
 // Hardware calibration and protection items: never written remotely, whatever the label rules say.
@@ -58,8 +58,7 @@ function makeSetting({ path, names, type, param, options }, rules) {
   if (type === "list") {
     const typed = { ...base, type: "enum", options: options.map(value => ({ value, label: value })) };
     if (!options.length) return { ...typed, type: "string", readOnlyReason: "List values not reported by the radio." };
-    // shortcut: values with spaces or ";" cannot cross rigctld's W command; they stay read-only until a raw link exists.
-    if (options.some(value => !/^[!-:<-~]{1,16}$/.test(value))) return { ...typed, readOnlyReason: "Some list values cannot be sent through rigctld (spaces)." };
+    if (options.some(value => !/^[ -:<-[\]-~]{1,16}$/.test(value))) return { ...typed, readOnlyReason: "Some list values cannot be sent through rigctld." };
     return finish(typed, cls, excluded);
   }
   if (type === "number") return finish({ ...base, type: "number", min: 0, max: 10 ** Math.min(param || 1, 9) - 1 }, cls, excluded);

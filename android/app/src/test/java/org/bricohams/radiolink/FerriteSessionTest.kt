@@ -20,7 +20,7 @@ class FerriteSessionTest {
         val flash = ByteArray(0x210000) { 0x5a }
         val satellites = java.util.TreeMap<Int, ByteArray>(); var info: ByteArray? = null; var clock = 0L; var forget = false
         var refusal: String? = null
-        var busyOnce = false; var dropAt = 0; var writes = 0
+        var busyOnce = false; var dropAt = 0; var writes = 0; var lose = 0; var losses = 0
         private val out = ArrayDeque<Byte>()
 
         /** Answers the frame, or null when it went to the terminal. */
@@ -30,6 +30,7 @@ class FerriteSessionTest {
             val p = FerriteProtocol.decodeFrame(body.copyOf(body.size - 1))
             requests.add(listOf(p.type) + p.payload.map { it.toInt() and 255 })
             val answer = answer(p.type, p.payload) ?: return null
+            if (p.type == lose && losses > 0) { losses--; return null }
             return FerriteProtocol.frame(p.type or 0x80, p.seq, answer)
         }
         private fun answer(type: Int, p: ByteArray): ByteArray? {
@@ -123,6 +124,22 @@ class FerriteSessionTest {
         assertEquals(listOf(0, 7, 1900, 3999), all.records.map { it.index })
     }
 
+    @Test fun oneLostAnswerDoesNotLoseTheWholeDownload() {
+        val radio = Radio()
+        listOf(0, 7).forEach { radio.channels[it] = record("CH$it") }
+        val link = connect(radio).also { it.negotiate() }
+        for (type in listOf(FerriteProtocol.USED, FerriteProtocol.READ_MANY)) {
+            radio.lose = type; radio.losses = 1
+            assertEquals(listOf(0, 7), link.readChannels().records.map { it.index })
+            radio.losses = 2 // two in a row: the radio is not there
+            assertThrows(IOException::class.java) { link.request(type, byteArrayOf(0, 0, 0, 1, 0)) }
+        }
+        radio.lose = FerriteProtocol.TUNE; radio.losses = 1
+        val before = radio.requests.count { it[0] == FerriteProtocol.TUNE }
+        assertThrows(IOException::class.java) { link.tuneChannel(0, 5) }
+        assertEquals("a change is never repeated", before + 1, radio.requests.count { it[0] == FerriteProtocol.TUNE })
+    }
+
     @Test fun controlsFrequencyModeAndChannel() {
         val radio = Radio()
         val link = connect(radio).also { it.negotiate() }
@@ -156,13 +173,38 @@ class FerriteSessionTest {
         port.tune(436_795_000, 145_850_000)
         assertEquals(670, radio.tone)
         port.release()
-        assertEquals(885, radio.tone); assertEquals(43_679_500L, radio.freq)
+        assertEquals(885, radio.tone)
         FerriteCatPort(session).let { it.acquire(); it.tune(436_795_000, 145_850_000); it.release() }
         assertEquals("unknown satellite: the tone is left alone", 885, radio.tone)
         port.acquire(); port.tune(436_795_000, 145_850_000)
         radio.channel = 3 // the operator went to a channel: its tone is not ours
         port.release()
         assertEquals(670, radio.tone)
+    }
+
+    @Test fun afterThePassTheRadioGoesBackToWhereItWas() {
+        val radio = Radio().apply { channel = 0xffff; freq = 14_550_000; mode = 1 }
+        val port = FerriteCatPort(connect(radio).also { it.negotiate() })
+        fun pass() { assertTrue(port.acquire()); port.tune(436_795_000, 145_990_000) }
+        pass(); port.release()
+        assertEquals(14_550_000L, radio.freq); assertEquals(1, radio.mode)
+        assertEquals(0, radio.offset); assertEquals(0, radio.split)
+        radio.offset = -60_000 // a repeater shift stays a shift: it must keep following the VFO
+        pass(); port.release()
+        assertEquals(-60_000, radio.offset); assertEquals(0, radio.split)
+        radio.offset = 14_490_000; radio.split = 1
+        pass(); port.release()
+        assertEquals(14_490_000, radio.offset); assertEquals(1, radio.split)
+        radio.channel = 3
+        pass(); port.release()
+        assertEquals("a memory channel comes back too", 3, radio.channel)
+        radio.channel = 0xffff
+        pass(); radio.freq = 44_650_000 // the operator already tuned somewhere else
+        port.release()
+        assertEquals(44_650_000L, radio.freq)
+        val before = radio.freq
+        assertTrue(port.acquire()); port.release()
+        assertEquals("nothing was tuned: nothing is written", before, radio.freq)
     }
 
     @Test fun aRejectedPinIsNotReady() {

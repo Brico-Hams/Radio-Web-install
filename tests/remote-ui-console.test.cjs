@@ -70,3 +70,25 @@ test("other errors keep their own message and do not mark the client revoked", a
   assert.equal(h.view.revoked, false);
   assert.deepEqual(h.notices, []);
 });
+
+test("the 'another operator has the control' notice goes away once nobody else holds the radio", () => {
+  const ui = read("remote-ui.js");
+  const body = /function notify\(message\) \{[\s\S]*?\n  \}\n[\s\S]*?function clearHeldNotice[\s\S]*?\n  \}/.exec(ui.replaceAll("\r\n", "\n"));
+  assert.ok(body, "notify and clearHeldNotice are together");
+  const node = { hidden: true, textContent: "", classList: { add() {}, remove() {}, toggle() {} }, dataset: {} };
+  const { notify, clearHeldNotice } = new Function("$", "view", "document", `${body[0]}; return { notify, clearHeldNotice };`)(() => node, {}, {});
+  const HELD = "Otro operador tiene el control.";
+  notify(HELD);
+  clearHeldNotice({ operator: "other" }, true); assert.equal(node.hidden, false);
+  clearHeldNotice({ operator: null }, false); assert.equal(node.hidden, false, "only live states count");
+  clearHeldNotice({ operator: null }, true); assert.equal(node.hidden, true);
+  notify("ROE alta."); clearHeldNotice({ operator: "me" }, true); assert.equal(node.hidden, false, "other notices stay");
+  assert.match(ui, /clearHeldNotice\(state, live\);\s+noteTxWithdrawn\(state\)/);
+});
+
+test("every refusal of a control claim is translated", () => {
+  for (const text of ["Ya controlas otro equipo.", "El equipo no se puede controlar ahora.", "Toma antes el control del equipo."]) {
+    const row = catalog.find(item => item[0] === text);
+    assert.ok(row && row.length === 4 && row.slice(1).every(value => value.trim()), text);
+  }
+});

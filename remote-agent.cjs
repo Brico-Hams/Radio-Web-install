@@ -1008,22 +1008,27 @@ function createRemoteAgent(options = {}) {
     dir: configDir, config, now, log, request: options.qslRequest, spawn: options.qslSpawn, tmpdir: options.qslTmpdir
   });
 
+  // The CI-V frame has no transport through rigctld here: Icom models use the Hamlib send_morse baseline.
+  function planCw(text, planOptions) {
+    const plan = planCwSend(options.radio, text, planOptions);
+    return plan.via === "civ" ? planCwSend({ ...options.radio, id: "hamlib-baseline" }, text, planOptions) : plan;
+  }
+
   let cwStops = 0;
-  async function cwHalt({ profileStop = false } = {}) {
+  async function cwHalt({ profileStop = false, silent = false } = {}) {
     cwStops += 1;
     clearTimeout(cwTimer);
     cwTimer = null;
     // A CW that ends on its own also ends its v2 press.
     keying.clear();
     let steps = cwGuard.stop();
-    // A stop request also reaches a keyer this agent did not start (a restart, another console): the radio profile's
-    // own stop, only for raw CAT radios (the FTX-1 `KY00;`); Hamlib send_morse has none.
+    // A stop request also reaches a keyer this agent did not start (a restart, another console).
     if (profileStop && !steps.length) {
-      try { const plan = planCwSend(options.radio, "E"); steps = plan.via === "cat" ? plan.stop : []; } catch { steps = []; }
+      try { steps = planCw("E").stop; } catch { steps = []; }
     }
-    if (!client.connected) return;
+    if (silent || !client.connected) return;
     for (const step of steps) {
-      try { await client.sendKeyer(step, { priority: true }); } catch (error) { log(`CW stop: ${error.message}`); }
+      try { await (step === "\\stop_morse" ? client.stopMorse({ priority: true }) : client.sendKeyer(step, { priority: true })); } catch (error) { log(`CW stop: ${error.message}`); }
     }
   }
 
@@ -1049,18 +1054,22 @@ function createRemoteAgent(options = {}) {
     let plan;
     try {
       const planOptions = { wpm: command.wpm, slot: command.slot, maxSeconds: cwMaxSeconds, ts480: style === "ts480" };
-      plan = planCwSend(radio, command.text, planOptions);
-      // The CI-V frame has no transport through rigctld here: Icom models use the Hamlib send_morse baseline.
-      if (plan.via === "civ") plan = planCwSend({ ...radio, id: "hamlib-baseline" }, command.text, planOptions);
+      plan = planCw(command.text, planOptions);
     } catch (error) {
       if (error.name !== "CwError") throw error;
       return { status: error.code === "unsourced" ? 501 : 400, body: { error: error.message } };
     }
     try { cwGuard.authorize(plan); }
     catch (error) { return { status: error.code === "busy" ? 409 : error.code === "blocked" ? 423 : 403, body: { error: error.message } }; }
+    // A radio that takes no speed may still be sending when the estimated time ends: that end must not cut it.
+    let silent = false;
     try {
-      if (plan.via === "hamlib") await keyRadio(ticket, guarded => client.sendMorse(plan.text, guarded));
-      else for (const step of plan.steps) {
+      if (plan.via === "hamlib") {
+        try { await keyRadio(ticket, guarded => client.setKeyerSpeed(command.wpm ?? 20, guarded)); }
+        catch (error) { if (typeof error.code !== "number") throw error; silent = true; }
+        if (cwStops !== stops) return { status: 409, body: { error: "Envío de CW cancelado." } };
+        await keyRadio(ticket, guarded => client.sendMorse(plan.text, guarded));
+      } else for (const step of plan.steps) {
         if (cwStops !== stops) return { status: 409, body: { error: "Envío de CW cancelado." } };
         await keyRadio(ticket, guarded => client.sendKeyer(step, guarded));
       }
@@ -1069,7 +1078,7 @@ function createRemoteAgent(options = {}) {
       if (error.refusal) return error.refusal;
       return { status: 502, body: { error: `rigctld: ${error.message}` } };
     }
-    cwTimer = setTimeout(() => { cwHalt(); }, (plan.seconds + 1) * 1000);
+    cwTimer = setTimeout(() => { cwHalt({ silent }); }, (plan.seconds + 1) * 1000);
     cwTimer.unref?.();
     return null;
   }

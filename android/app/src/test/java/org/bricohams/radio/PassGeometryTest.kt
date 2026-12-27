@@ -70,6 +70,22 @@ class PassGeometryTest {
         assertEquals(Math.sqrt(6371.0 * 6371.0 + 2300.0 * 2300.0) - 6371.0, PassGeometry.altitudeKm(look(0.0, 0.0, 2300.0)), 1e-6)
     }
 
+    @Test fun rangeRateFollowsTheCurveBetweenSamplesAndAtTheEdges() {
+        // range = 500 + 0.02 (t - 60)^2 km, t in seconds: rate 0.04 (t - 60) km/s
+        val track = (0..12).map { SatelliteLook(it * 10_000L, 0.0, 10.0, 500 + 0.02 * (it * 10 - 60.0) * (it * 10 - 60.0)) }
+        for (t in 5_000L..115_000L step 1_300L) assertEquals(0.04 * (t / 1000.0 - 60), PassGeometry.rangeRateKmS(track, t), 0.03)
+        assertEquals(-2.4, PassGeometry.rangeRateKmS(track, 0), 0.25)
+        assertEquals(2.4, PassGeometry.rangeRateKmS(track, 120_000), 0.25)
+        assertEquals(0.0, PassGeometry.rangeRateKmS(track, 120_001), 0.0)
+    }
+
+    @Test fun passWindowNeverOutlivesTheOrbitalElements() {
+        val day = 86_400_000L
+        assertEquals(48, org.bricohams.radiolink.FerriteSatelliteActivity.passWindowHours(0, 2 * day))
+        assertEquals(36, org.bricohams.radiolink.FerriteSatelliteActivity.passWindowHours(0, 11 * day / 2))
+        assertEquals("too old: predict() refuses it", 1, org.bricohams.radiolink.FerriteSatelliteActivity.passWindowHours(0, 8 * day))
+    }
+
     @Test fun dopplerShiftsDownlinkAndUplinkInOppositeDirections() {
         assertEquals(145800000.0, PassGeometry.dopplerHz(145800000, 0.0), 1e-6)
         // Approaching (negative range rate): downlink higher, uplink lower.

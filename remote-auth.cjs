@@ -294,7 +294,12 @@ function createAuth({
     },
 
     confirmEnroll(inviteId, number) {
-      const invite = findInvite(inviteId, ["pending"]);
+      const invite = findInvite(inviteId, ["pending", "active"]);
+      if (invite.state === "active") {
+        // A repeated confirm (double click, lost answer) gets the same answer and changes nothing.
+        if (typeof number !== "string" || !sameBytes(Buffer.from(number), Buffer.from(invite.number)) || !findActiveClient(store, invite.clientId)) throw authError("ENROLL_NOT_PENDING");
+        return { clientId: invite.clientId };
+      }
       if (typeof number !== "string" || !sameBytes(Buffer.from(number), Buffer.from(invite.number))) {
         reject(invite);
         throw authError("NUMBER_MISMATCH");

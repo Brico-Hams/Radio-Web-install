@@ -10,6 +10,8 @@
   const STATE = Object.freeze({ QUEUED: "queued", SENT: "sent", ACKED: "acked", REJECTED: "rejected", FAILED: "failed", RECEIVED: "received" });
   const RADIO_STATE = Object.freeze({ 0: "unread", 1: "read", 2: "pending", 3: "confirmed", 4: "retrying", 5: "failed", 6: "rejected", 7: "cancelled" });
 
+  const UNKNOWN_AGE = 0xffffffff, AGE_SLACK_MS = 5000;
+
   class AprsError extends Error { constructor(code, msg) { super(msg); this.code = code; } }
   function normalizeAddressee(value) {
     const a = String(value || "").trim().toUpperCase();
@@ -70,7 +72,7 @@
   class ChatBook {
     constructor({ now = () => Date.now(), maxHistory = 500, maxTries = 3, baseDelayMs = 30000, maxDelayMs = 600000 } = {}) {
       Object.assign(this, { now, maxHistory, maxTries, baseDelayMs, maxDelayMs });
-      this.items = []; this.nextId = 1;
+      this.items = []; this.nextId = 1; this.inFlight = new Set();
     }
     _trim() { if (this.items.length > this.maxHistory) this.items.splice(0, this.items.length - this.maxHistory); }
     queue(addressee, text) {
@@ -85,10 +87,18 @@
       this.items.push(item); this._trim();
       return item;
     }
+    /** A message read from the radio's tray, added once. The radio gives its age in seconds, or all ones when it does not know it. */
+    receiveOnce(from, text, ageS) {
+      const peer = String(from).toUpperCase(), known = ageS !== UNKNOWN_AGE, ms = this.now() - (known ? ageS * 1000 : 0);
+      if (!ADDRESSEE.test(peer) || this.items.some(i => i.dir === "in" && i.peer === peer && i.text === text && (!known || Math.abs(i.createdMs - ms) < AGE_SLACK_MS))) return null;
+      return this.receive(peer, text, ms);
+    }
     due() { const t = this.now(); return this.items.filter(i => i.dir === "out" && i.state === STATE.QUEUED && i.nextTryMs <= t); }
     async pump(transport) {
       for (const item of this.due()) {
-        item.tries++;
+        if (this.inFlight.has(item) || !this.due().includes(item)) continue; // another pump took it meanwhile
+        this.inFlight.add(item);
+        item.tries++; item.sentMs = this.now();
         try {
           const answer = await transport.send(buildSendPayload(item.peer, item.text));
           item.state = STATE.SENT;
@@ -96,9 +106,11 @@
         }
         catch (e) {
           item.lastError = e.message || String(e);
-          if (item.tries >= this.maxTries) item.state = STATE.FAILED;
+          // No answer does not mean the radio refused it: sending again could put it on the air twice.
+          if (e.code === "timeout") { item.state = STATE.SENT; item.lastError = "la radio no contesto: lee la bandeja para saber si lo tiene"; }
+          else if (item.tries >= this.maxTries) item.state = STATE.FAILED;
           else item.nextTryMs = this.now() + Math.min(this.baseDelayMs * 2 ** (item.tries - 1), this.maxDelayMs);
-        }
+        } finally { this.inFlight.delete(item); }
       }
     }
     retry(id) {
@@ -107,10 +119,12 @@
       Object.assign(item, { state: STATE.QUEUED, tries: 0, nextTryMs: this.now(), lastError: "" });
       return true;
     }
-    /** Applies the radio's own status for a sent message (from the MSGS tray) matched by peer and text. */
-    applyRadioState(peer, text, radioState) {
-      const item = this.items.find(i => i.dir === "out" && i.peer === peer && i.text === text && (i.state === STATE.SENT || i.state === STATE.QUEUED));
-      if (!item) return false;
+    /** Applies the radio's own status for a sent message (from the MSGS tray) matched by peer, text and time: the same
+     *  text sent before ("73") has its own entry in the tray. */
+    applyRadioState(peer, text, radioState, ageS = 0) {
+      const created = this.now() - ageS * 1000 + AGE_SLACK_MS;
+      const item = this.items.filter(i => i.dir === "out" && i.peer === peer && i.text === text && i.tries > 0 && (i.sentMs || i.createdMs) <= created).pop();
+      if (!item || (item.state !== STATE.SENT && item.state !== STATE.QUEUED)) return false;
       const name = RADIO_STATE[radioState];
       if (name === "confirmed") { item.state = STATE.ACKED; item.lastError = ""; }
       else if (name === "failed") { item.state = STATE.FAILED; item.lastError = "El radio agoto los reintentos."; }
@@ -128,7 +142,7 @@
       for (const i of data.items) {
         if (!i || !["in", "out"].includes(i.dir) || !Object.values(STATE).includes(i.state) || !ADDRESSEE.test(i.peer) || typeof i.text !== "string" || i.text.length > 400)
           throw new AprsError("bad_history", "Historial no valido.");
-        book.items.push({ id: i.id | 0, peer: i.peer, dir: i.dir, text: i.text, state: i.state, tries: i.tries | 0, createdMs: Number(i.createdMs) || 0, nextTryMs: Number(i.nextTryMs) || 0, lastError: String(i.lastError || "").slice(0, 200) });
+        book.items.push({ id: i.id | 0, peer: i.peer, dir: i.dir, text: i.text, state: i.state, tries: i.tries | 0, createdMs: Number(i.createdMs) || 0, sentMs: Number(i.sentMs) || 0, nextTryMs: Number(i.nextTryMs) || 0, lastError: String(i.lastError || "").slice(0, 200) });
       }
       book.nextId = Number.isInteger(data.nextId) && data.nextId >= 1 && data.nextId <= 99999 ? data.nextId : 1;
       book._trim();

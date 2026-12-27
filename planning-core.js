@@ -503,6 +503,7 @@
       this.lastTime = null;
       this.started = false;
       this.stopPromise = null;
+      this.misses = 0;
     }
     async start() {
       R.assert(!this.started && this.stopPromise == null, "Crea una sesion CAT nueva para cada inicio.");
@@ -525,12 +526,17 @@
         if (!this.active) return null;
         R.assert(this.clock() - time >= 0 && this.clock() - time < 2000,
           "Confirmacion CAT demasiado tardia; reinicia el seguimiento.");
+        this.misses = 0;
         return { ...target, state };
       };
       const operation = task();
       this.inFlight = operation;
       try { return await operation; }
-      catch (error) { this.active = false; throw error; }
+      catch (error) {
+        // The radio answered but had not applied the change: the next step sends a fresh one, up to three in a row.
+        if (this.active && ["CAT_UNCONFIRMED", "CAT_PENDING"].includes(error.code) && ++this.misses < 3) return { retry: true, error };
+        this.active = false; throw error;
+      }
       finally { if (this.inFlight === operation) this.inFlight = null; }
     }
     stop() {

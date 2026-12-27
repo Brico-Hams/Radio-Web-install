@@ -178,7 +178,7 @@ class DataService {
     const entries = data.filter(item => item.norad_cat_id === norad && item.alive === true &&
       item.status === "active" && item.unconfirmed !== true && item.frequency_violation !== true)
       .map(item => ({ id: item.uuid, name: String(item.description || "").slice(0, 100), mode: item.mode,
-        downlink: item.downlink_low, downlinkHigh: item.downlink_high, uplink: item.uplink_low,
+        downlink: item.downlink_low, downlinkHigh: item.downlink_high, uplink: item.invert === true && item.uplink_high ? item.uplink_high : item.uplink_low, // inverted: top of the uplink, bottom of the downlink
         source: `https://db.satnogs.org/satellite/${item.sat_id}/`, updated: item.updated,
         attribution: "SatNOGS DB / Libre Space Foundation (CC BY-SA 4.0).",
         license: "https://creativecommons.org/licenses/by-sa/4.0/" }));

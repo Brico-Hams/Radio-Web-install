@@ -212,3 +212,23 @@ test("requests time out instead of hanging", async () => {
   const t = { onFrame() {}, send: async () => {} };
   await assert.rejects(new L.LinkClient(t, { timeoutMs: 20 }).hello(), /Sin respuesta/);
 });
+
+test("one lost answer while reading is asked again; a write never is", async () => {
+  const { transport, state } = makeRadio({ channels: { 0: chan("ONE", 145000000), 7: chan("SEVEN", 433000000) } });
+  let deliver, lose = null;
+  const flaky = { onFrame: f => { deliver = f; transport.onFrame(frame => { if (L.decodeFrame(frame).type === lose) { lose = null; return; } deliver(frame); }); }, send: f => transport.send(f) };
+  const c = new L.LinkClient(flaky, { timeoutMs: 30 });
+  await c.hello();
+  for (const op of [L.OP.USED, L.OP.READ_MANY]) {
+    lose = op | 0x80;
+    assert.deepEqual((await c.readAll(L.WHAT.CHANNEL)).map(r => r.index), [0, 7]);
+    assert.equal(lose, null);
+  }
+  lose = L.OP.WRITE_MANY | 0x80;
+  await assert.rejects(c.writeVerified(L.WHAT.CHANNEL, 0, chan("NEW", 145000000)));
+  assert.equal(state.writes.length, 1);
+  state.frames.length = 0;
+  const silent = new L.LinkClient({ onFrame() {}, async send() { state.frames.push(1); } }, { timeoutMs: 20 });
+  await assert.rejects(silent.readAll(L.WHAT.CHANNEL), { code: "timeout" });
+  assert.equal(state.frames.length, 2, "a silent radio is not asked for ever");
+});

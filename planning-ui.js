@@ -226,6 +226,7 @@
           const startedAt = Date.now();
           const result = await (first ? current.start() : current.step());
           if (tracker !== current || catStopping || !result) return;
+          if (result.retry) { catStatus(result.error.message); catTimer = setTimeout(() => tickCat(), 250); return; }
           const up = result.uplink10Hz ? ` / TX ${(result.uplink10Hz / 100000).toFixed(5)} MHz (${result.state && result.state.uplinkSent ? "enviado" : result.state && result.state.uplinkReason === "tx-not-armed" ? "TX no armado: pulsa 9 en la radio" : result.state && result.state.uplinkReason === "v1-firmware" ? "firmware sin CAT v2: solo RX" : "no enviado"}), semidúplex: no oyes el downlink al transmitir` : "";
           catStatus(`${prediction.name}: RX ${(result.frequency10Hz / 100000).toFixed(5)} MHz${up}; elevacion ${result.elevation.toFixed(1)} grados; ${new Date(result.time).toISOString()}. Confirmacion software.`);
           catTimer = setTimeout(() => tickCat(), Math.max(0, 750 - (Date.now() - startedAt)));

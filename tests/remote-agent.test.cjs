@@ -69,7 +69,7 @@ async function fakeRigctld() {
         else if (command === "F") { if (rig.failFreq) reply = "RPRT -1\n"; else rig.freq = Number(args[0]); }
         else if (command === "M") { rig.mode = args[0]; rig.passband = Number(args[1]); }
         else if (command === "T") rig.ptt = Number(args[0]);
-        const delay = command === "l" || command === "u" ? rig.delays[args[0]] || 0 : 0;
+        const delay = ["l", "u", "L"].includes(command) ? rig.delays[args[0]] || 0 : 0;
         if (delay) setTimeout(() => socket.write(reply), delay); else socket.write(reply);
       }
     });
@@ -845,7 +845,7 @@ test("a non-owner audio socket closing does not touch the PTT", async () => {
 const cwRadio = id => ({ radioId: id, radio: loadCatalog().radios.find(item => item.id === id) });
 // Text with spaces goes to rigctld as \0xNN bytes (Hamlib cuts a plain one at its first space): shown here as the radio gets it.
 const plainRaw = line => line.replace(/(?:\\0x[0-9a-f]{2})+/gi, hex => Buffer.from(hex.replaceAll("\\0x", ""), "hex").toString("latin1"));
-const keyerLines = rig => rig.log.map(plainRaw).filter(line => /^(W (KS|KM|KY)|b )/.test(line));
+const keyerLines = rig => rig.log.map(plainRaw).filter(line => /^(W (KS|KM|KY)|b |\\stop_morse)/.test(line));
 
 test("remote CW is refused until the operator enables it and nothing reaches the radio", async () => {
   const rig = await fakeRigctld();
@@ -888,7 +888,7 @@ test("remote CW refuses texts the radio cannot key, messages over the time cap a
   } finally { await cleanup(); await rig.close(); }
 });
 
-test("cwstop sends the radio profile's own stop even when this agent started no CW; other radios send none", async () => {
+test("cwstop sends the radio profile's own stop even when this agent started no CW; Hamlib radios get stop_morse", async () => {
   const rig = await fakeRigctld();
   const { call, cleanup } = await startAgent(rig, { ...cwRadio("yaesu-ftx-1"), heartbeatTimeoutMs: 60_000 });
   try {
@@ -902,7 +902,7 @@ test("cwstop sends the radio profile's own stop even when this agent started no 
     const env = await startAgent(other, { ...cwRadio(id), heartbeatTimeoutMs: 60_000 });
     try {
       assert.equal((await env.call("POST", "/api/cmd", { body: { cmd: "cwstop" } })).status, 200);
-      assert.deepEqual(keyerLines(other), [], `${id} has no raw CAT stop to send`);
+      assert.deepEqual(keyerLines(other), ["\\stop_morse"], id);
     } finally { await env.cleanup(); await other.close(); }
   }
 });
@@ -935,8 +935,16 @@ test("radios without a native keyer command use Hamlib send_morse and refuse uns
   try {
     assert.equal((await call("POST", "/api/cmd", { body: { cmd: "cw", text: "cq" } })).status, 200);
     assert.deepEqual(keyerLines(rig), ["b CQ"]);
+    assert.equal(rig.levels.KEYSPD, 20, "the radio sends at the speed the time was worked out for");
     assert.equal((await call("POST", "/api/cmd", { body: { cmd: "cwstop" } })).status, 200);
-    assert.deepEqual(keyerLines(rig), ["b CQ"]);
+    assert.deepEqual(keyerLines(rig), ["b CQ", "\\stop_morse"]);
+    // A stop that arrives while the speed is being set: the message never starts.
+    rig.delays.KEYSPD = 200;
+    const late = call("POST", "/api/cmd", { body: { cmd: "cw", text: "cq" } });
+    await waitFor(() => rig.log.filter(line => line.startsWith("L KEYSPD")).length === 2);
+    await call("POST", "/api/cmd", { body: { cmd: "cwstop" } });
+    assert.equal((await late).status, 409);
+    assert.equal(keyerLines(rig).filter(line => line.startsWith("b ")).length, 1);
   } finally { await cleanup(); await rig.close(); }
   const receiver = await fakeRigctld();
   const second = await startAgent(receiver, { ...cwRadio("icom-ic-r8600"), cwEnabled: true });

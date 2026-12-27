@@ -38,11 +38,14 @@ object PassGeometry {
         return sqrt(radiusSquared) - EARTH_KM
     }
 
-    /** Range rate in km/s (positive = receding) from the sampled track; 0 at the very edges of the pass. */
-    fun rangeRateKmS(track: List<SatelliteLook>, now: Long): Double =
-        SatellitePasses.at(track, now + 500)?.let { later ->
-            SatellitePasses.at(track, now - 500)?.let { later.rangeKm - it.rangeKm }
-        } ?: 0.0
+    /** Range rate in km/s (positive = receding) from the sampled track; 0 outside the pass. */
+    fun rangeRateKmS(track: List<SatelliteLook>, now: Long): Double {
+        if (track.size < 2 || now < track.first().time || now > track.last().time) return 0.0
+        // One sampling step (10 s): a shorter difference only sees the straight line between two samples.
+        val from = SatellitePasses.at(track, maxOf(now - 5000, track.first().time)) ?: return 0.0
+        val to = SatellitePasses.at(track, minOf(now + 5000, track.last().time)) ?: return 0.0
+        return if (to.time > from.time) (to.rangeKm - from.rangeKm) * 1000 / (to.time - from.time) else 0.0
+    }
 
     /** Frequency to tune/transmit so it matches the nominal one at the satellite: down is shifted by -v/c, up by +v/c. */
     fun dopplerHz(nominalHz: Long, rateKmS: Double, uplink: Boolean = false): Double =

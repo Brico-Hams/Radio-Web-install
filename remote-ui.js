@@ -144,6 +144,12 @@
     const node = $("notice");
     node.textContent = message || "";
     node.hidden = !message;
+    view.heldNotice = message === "Otro operador tiene el control.";
+  }
+
+  // That refusal is only true while somebody else holds the radio.
+  function clearHeldNotice(state, live) {
+    if (live && view.heldNotice && state.operator !== "other") notify("");
   }
 
   // The agent sends "alive" every 2 s: three missed ones mean the stream is dead.
@@ -1172,6 +1178,7 @@
 
   // live: this state came through the event stream. The answer to a command does not prove that stream works.
   function render(state, live = false) {
+    clearHeldNotice(state, live);
     noteTxWithdrawn(state);
     view.state = state;
     if (live) view.linkUp = true;

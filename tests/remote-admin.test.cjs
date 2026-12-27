@@ -571,7 +571,8 @@ test("an invitation made on the page enrols a device with the running agent, con
   const { inviteId, code, number, privateKey, status: readStatus } = await enrol();
   const pending = (await adm.call("GET", "/api/admin/enrollments", { cookie })).json.pending;
   assert.deepEqual(pending.map(p => [p.inviteId, p.number, p.label]), [[inviteId, number, "Movil de prueba"]]);
-  assert.equal((await adm.call("POST", "/api/admin/enrollments/confirm", { body: { inviteId, number }, cookie, csrf })).status, 200);
+  // The second one is a double click.
+  for (let i = 0; i < 2; i++) assert.equal((await adm.call("POST", "/api/admin/enrollments/confirm", { body: { inviteId, number }, cookie, csrf })).status, 200);
   const status = await readStatus();
   assert.equal(status.state, "active");
   const { challenge } = (await post("session/challenge", { clientId: status.clientId })).json;

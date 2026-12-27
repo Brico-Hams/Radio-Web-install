@@ -7,6 +7,23 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
 ## [Sin publicar]
 
+### Corregido
+
+- Quansheng, módulos BH (v6.3, v7 y v8): el altavoz vuelve tras transmitir desde CAT, la doble escucha ya no mueve la radio mientras la guía el ordenador, el control de ganancia se recupera al salir de ARDF y de la caza del zorro, y la potencia corresponde a la banda de subida del satélite. El aviso «CAT NO UPLINK» se borra cuando deja de ser cierto. Sin probar en radio.
+- DM-32UV: imagen del 27-12-2026 sobre RadioFoundry `63b0fd90`. El seguimiento de satélites ya no corta el audio en cada paso Doppler y cambia frecuencias y tono al cambiar de satélite. Snake obedece las teclas mantenidas y dos giros seguidos. PSK31 y SSTV avisan si el canal no es FM. Sin probar en radio.
+- Satélites en la web y en Android: los transpondedores inversores (RS-44) emparejan bien subida y bajada.
+- Android, RT-950 Pro con Ferrite: al acabar el pase la radio vuelve a su frecuencia, modo, tono, desplazamiento y canal, salvo que la hayas movido tú. Los pases salen también con elementos orbitales de más de cinco días.
+- Android: la frecuencia Doppler en vivo es más exacta cerca del punto de máxima aproximación.
+- Seguimiento CAT en la web: una respuesta sin confirmar ya no detiene el pase; se reintenta hasta tres veces.
+- Catálogo de Quansheng: aparecen F4HWN v7 y v8, solo para descargar.
+- CW remoto con Hamlib: la parada corta el mensaje en la radio y la velocidad elegida se aplica.
+- Ferrite Link en la web y Android: una respuesta perdida al leer se pide otra vez en lugar de cortar la descarga.
+- Copia completa de la RT-950 Pro con el lector de Ferrite: si la lectura se corta, continúa desde el último bloque comprobado en lugar de fallar. Probado con la radio.
+
+### Añadido
+
+- `scripts/hw-channels.cjs install-slots`: copia completa del Quansheng, comprobada y guardada, y después carga de imágenes del catálogo en los slots 1 a 4.
+
 ## [0.13.2] - 2026-12-27 (Android 1.8.3)
 
 ### Corregido

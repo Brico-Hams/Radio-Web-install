@@ -332,14 +332,18 @@
       w.buf.splice(0, at + 4);
       const out = new Uint8Array(len);
       let done = 0, crc = 0, naks = 0, resends = null;
-      const nak = async why => {
-        if (++naks > 40) fail("fdump_naks", "Demasiados reenvios: " + why);
-        await w.quiet(30, 2000); w.clear(); await w.write(Uint8Array.of(FD.NAK));
+      const giveUp = (code, msg) => { throw Object.assign(new BackupError(code, msg), { partial: out.subarray(0, done), naks }); };
+      const nak = async (why, head = new Uint8Array(0)) => {
+        await w.quiet(30, 2000);
+        const gone = /fdump stopped at [^\r\n]*/.exec(asText(head) + w.text()); // the reader's console is back: no frame will come
+        if (gone) giveUp("fdump_stopped", "El lector detuvo la lectura: " + gone[0]);
+        if (++naks > 40) giveUp("fdump_naks", "Demasiados reenvios: " + why);
+        w.clear(); await w.write(Uint8Array.of(FD.NAK));
       };
       for (;;) {
         const hdr = await w.take(FD.HDR, this.ackMs + 500);
         if (!hdr) { await nak("sin trama"); continue; }
-        if (hdr[0] !== 0x46 || hdr[1] !== 0x44 || (hdr[2] !== FD.B && hdr[2] !== FD.E)) { await nak("cabecera"); continue; }
+        if (hdr[0] !== 0x46 || hdr[1] !== 0x44 || (hdr[2] !== FD.B && hdr[2] !== FD.E)) { await nak("cabecera", hdr); continue; }
         const fAddr = le32(hdr, 4), fLen = hdr[8] | (hdr[9] << 8);
         if (fLen > FD.BLOCK) { await nak("longitud"); continue; }
         const body = await w.take(fLen + 4, this.ackMs + 500);
@@ -423,7 +427,22 @@
     const before = await reader.flashcrc();
     if (before.bytes !== flash.bytes) fail("chip_size", "flashcrc cubre un tamano distinto del de la Flash.");
     onStep("fdump");
-    const dump = await reader.fdump(0, flash.bytes, { onProgress });
+    // The reader ends a dump after 10 unanswered sends of a block (a busy computer is enough): go on from the last
+    // checked block. The CRC of the whole chip below still decides.
+    const dump = { data: new Uint8Array(flash.bytes), crc: 0, resends: 0, naks: 0 };
+    let done = 0, resumes = 0;
+    while (done < flash.bytes) {
+      try {
+        const part = await reader.fdump(done, flash.bytes - done, { onProgress: d => onProgress(done + d, flash.bytes) });
+        dump.data.set(part.data, done); done += part.data.length; dump.resends += part.resends; dump.naks += part.naks;
+      } catch (error) {
+        if (!error.partial?.length || ++resumes > 20) throw error;
+        dump.data.set(error.partial, done); done += error.partial.length; dump.naks += error.naks;
+        const end = wire.now() + 30000;
+        while (!(await reader.probe())) if (wire.now() >= end) throw error;
+      }
+    }
+    dump.crc = crc32(0, dump.data);
     if (dump.crc !== before.crc) fail("crc_mismatch", `Lo leido (${hex8(dump.crc)}) no coincide con el CRC de la radio (${hex8(before.crc)}).`);
     let after = null;
     if (reread) {
@@ -438,7 +457,7 @@
     if (reopened.manifest.spi.sha256 !== manifest.spi.sha256) fail("fbin_verify", "El .fbin no se pudo verificar al reabrirlo.");
     onStep("done");
     return { fbin: zip, manifest, uid, flash, marker, radioCrc: hex8(before.crc), rereadCrc: after ? hex8(after.crc) : null,
-      resends: dump.resends, naks: dump.naks, warnings: check.warnings, calibrationCrc32: check.calibrationCrc32, complete: true };
+      resends: dump.resends, naks: dump.naks, resumes, warnings: check.warnings, calibrationCrc32: check.calibrationCrc32, complete: true };
   }
 
   // ---- Ferrite Link on the cable (COBS frames; answers carry type | 0x80)
@@ -498,8 +517,10 @@
     const total = ranges.reduce((a, [s, e]) => a + e - s, 0);
     let done = 0;
     const ask = async payload => {
-      for (let i = 0; ; i++) {
-        const r = await session.request(LINK.DATA_READ, payload);
+      for (let i = 0, lost = 0; ; i++) {
+        let r;
+        // Reading changes nothing, so a lost answer is asked again, up to two times.
+        try { r = await session.request(LINK.DATA_READ, payload); } catch (e) { if (e.code !== "link_timeout" || ++lost > 2) throw e; continue; }
         if (r.status === 7 && i < busyRetries) { await session.w.sleep(20); continue; }
         if (r.status === 8) fail("no_flash", "Ferrite no tiene Flash de datos aqui (no encontrado).");
         if (r.status !== 0) fail("link_status_" + r.status, `DATA_READ: ${LINK_STATUS[r.status] || r.status}.`);

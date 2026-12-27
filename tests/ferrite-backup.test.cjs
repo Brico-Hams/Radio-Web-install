@@ -83,6 +83,19 @@ test("reader backup over the simulated cable: .fbin with calibration, CRCs agree
   assert.equal(sim.state.writesToSpi, 0);
 });
 
+test("a dump the reader gives up on goes on from the last checked block; one that never advances is refused", async () => {
+  const spi = makeSpi(2 << 20), progress = [];
+  const sim = createRadioSim({ spi, mode: "reader", faults: { stopAtBlocks: [200, 90] } });
+  const r = await B.readerBackup(wireFor(sim.transport), { onProgress: done => progress.push(done) });
+  assert.equal(r.manifest.spi.sha256, sha(spi));
+  assert.equal(r.resumes, 2);
+  assert.deepEqual(progress, progress.slice().sort((a, b) => a - b));
+  const stuck = createRadioSim({ spi, mode: "reader" });
+  const wire = wireFor(stuck.transport), reader = new B.ReaderClient(wire);
+  reader.fdump = async () => { throw Object.assign(new B.BackupError("fdump_naks", "nada"), { partial: new Uint8Array(0) }); };
+  await assert.rejects(B.readerBackup(wire, { reader }), error => error.code === "fdump_naks");
+});
+
 test("reader backup refuses a radio that isn't the reader, and a blank calibration", async () => {
   const fer = createRadioSim({ spi: makeSpi(), mode: "ferrite" });
   await assert.rejects(B.readerBackup(wireFor(fer.transport), { reader: new B.ReaderClient(wireFor(fer.transport), { lineMs: 200 }) }), /lector/);
@@ -103,6 +116,10 @@ test("data copy through running Ferrite: no calibration, every region re-read by
   const w = wireFor(sim.transport);
   const s = new B.LinkSession(w);
   await s.claim();
+  const real = s.request.bind(s);
+  let asked = 0;
+  // One lost answer in the middle of the copy: that block is asked again.
+  s.request = (type, ...rest) => type === B.LINK.DATA_READ && ++asked === 9 ? Promise.reject(Object.assign(new Error("silence"), { code: "link_timeout" })) : real(type, ...rest);
   const r = await B.linkDataBackup(s, { end: 0x30000 });
   assert.equal(r.manifest.complete, false);
   assert.equal(r.hello.version, "v0.9.7");

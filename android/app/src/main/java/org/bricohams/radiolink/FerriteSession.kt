@@ -162,9 +162,13 @@ internal class FerriteSession(private val transport: FerriteTransport, private v
         onTransportClosed()
     }
 
-    /** Sends one request and returns the body after the status byte. A busy radio applied nothing, so it is asked again. */
+    /**
+     * Sends one request and returns the body after the status byte. A busy radio applied nothing, so it is asked again.
+     * Listing and reading records change nothing either, so one lost answer is asked again instead of losing the whole download.
+     */
     fun request(type: Int, payload: ByteArray, timeoutMs: Long = defaultTimeoutMs): ByteArray = synchronized(requestLock) {
         val until = clock() + BUSY_RETRY_MS
+        var mayRepeat = type == FerriteProtocol.USED || type == FerriteProtocol.READ_MANY
         while (true) {
             try {
                 return@synchronized exchange(type, payload, timeoutMs)
@@ -172,6 +176,9 @@ internal class FerriteSession(private val transport: FerriteTransport, private v
                 // For the PIN, busy means locked out: never insist.
                 if (error.status != FerriteProtocol.STATUS_BUSY || type == FerriteProtocol.AUTH || clock() >= until) throw error
                 Thread.sleep(BUSY_WAIT_MS)
+            } catch (error: LocalizedIOException) {
+                if (!mayRepeat || error.text.id != R.string.ferrite_err_timeout) throw error
+                mayRepeat = false
             }
         }
         @Suppress("UNREACHABLE_CODE") ByteArray(0)
@@ -230,10 +237,11 @@ internal class FerriteSession(private val transport: FerriteTransport, private v
 
     fun readSlot(slot: Int): FerriteSlot = slotRequest(FerriteProtocol.SLOT, byteArrayOf(slot.toByte()), slot)
 
-    /** Tunes the slot's VFO; with [txHz] it transmits there (split), with 0 it is simplex, with null the shift is left alone. */
-    fun tuneSlot(slot: Int, rxHz: Long, mode: Int? = null, txHz: Long? = null, txTone: Int? = null): FerriteSlot {
+    /** Tunes the slot's VFO; with [txHz] it transmits there (split), with 0 it is simplex, with null the shift is left alone.
+     *  [shift]: [txHz] is stored as a repeater shift, which follows the VFO, instead of a fixed transmit frequency. */
+    fun tuneSlot(slot: Int, rxHz: Long, mode: Int? = null, txHz: Long? = null, txTone: Int? = null, shift: Boolean = false): FerriteSlot {
         require(rxHz in 100_000L..1_300_000_000L && (txHz == null || txHz in 0..1_300_000_000L)) { "frequency" }
-        val split = txHz != null && txHz > 0
+        val split = txHz != null && txHz > 0 && !shift
         val out = ByteArrayOutputStream()
         val word = ByteArray(4)
         out.write(slot)
@@ -242,9 +250,9 @@ internal class FerriteSession(private val transport: FerriteTransport, private v
         FerriteProtocol.putU32(word, 0, rxHz / 10); out.write(word)
         if (mode != null) out.write(mode)
         if (txTone != null) { out.write(txTone); out.write(txTone ushr 8) }
-        if (txHz != null) { FerriteProtocol.putU32(word, 0, txHz / 10); out.write(word); out.write(if (split) 1 else 0) }
+        if (txHz != null) { FerriteProtocol.putU32(word, 0, if (shift) (txHz - rxHz) / 10 else txHz / 10); out.write(word); out.write(if (split) 1 else 0) }
         val back = slotRequest(FerriteProtocol.SLOT, out.toByteArray(), slot)
-        val wantedTx = if (split) txHz!! / 10 * 10 else rxHz / 10 * 10
+        val wantedTx = if (split || shift) txHz!! / 10 * 10 else rxHz / 10 * 10
         if (back.channel != null || back.rxHz != rxHz / 10 * 10 || (mode != null && back.mode != mode) ||
             (txTone != null && back.txTone != txTone) ||
             (txHz != null && (back.split != split || back.txHz != wantedTx))) throw FerriteVerifyException("SLOT read-back differs")
@@ -258,10 +266,6 @@ internal class FerriteSession(private val transport: FerriteTransport, private v
         if (back.channel != index) throw FerriteVerifyException("channel differs")
         return back
     }
-
-    /** Only the tone sent, with nothing else of the slot. */
-    fun setTxTone(slot: Int, tone: Int): FerriteSlot =
-        slotRequest(FerriteProtocol.SLOT, byteArrayOf(slot.toByte(), MASK_TX_TONE.toByte(), tone.toByte(), (tone ushr 8).toByte()), slot)
 
     /** Selects the slot and moves it to its VFO without touching the frequency. */
     fun selectVfo(slot: Int): FerriteSlot =

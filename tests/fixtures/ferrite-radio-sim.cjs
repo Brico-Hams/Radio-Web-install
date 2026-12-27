@@ -11,7 +11,7 @@ const latin1 = s => Uint8Array.from(s, c => c.charCodeAt(0) & 255);
 const hex = (v, d) => (v >>> 0).toString(16).toUpperCase().padStart(d, "0");
 
 function createRadioSim({ spi, uid = "3F2A91C07D44012389ABCDEF", version = "v0.9.7", build = 1, marker = null, faults = {}, mode = "ferrite", helloTail = [] } = {}) {
-  const st = { mode, spi, version, flashed: [], log: [], corruptOnce: new Set(faults.corruptBlocks || []), dropBootReply: new Set(faults.dropBootReplies || []),
+  const st = { mode, spi, version, flashed: [], log: [], corruptOnce: new Set(faults.corruptBlocks || []), stopAt: new Set(faults.stopAtBlocks || []), dropBootReply: new Set(faults.dropBootReplies || []),
     writesToSpi: 0, rebootRefused: !!faults.rebootRefused, readerBroken: !!faults.readerBroken };
   let cb = () => {};
   const emit = bytes => setImmediate(() => cb(bytes instanceof Uint8Array ? bytes : latin1(bytes)));
@@ -117,6 +117,7 @@ function createRadioSim({ spi, uid = "3F2A91C07D44012389ABCDEF", version = "v0.9
         if (b === 0x06) {
           fd.k++;
           if (fd.k >= fd.frames.length) { fd.state = "idle"; emit(`\r\nfdump end crc32 ${hex(fd.crc, 8)}, ${fd.len} bytes in ${fd.frames.length - 1} blocks, 0 resends, 1 ms\r\n> `); return; }
+          if (st.stopAt.delete(fd.k)) { fd.state = "idle"; emit("\r\nfdump stopped at 000000: no acknowledgement; back to 115200 baud\r\n> "); return; }
           sendFrame();
         } else if (b === 0x15) sendFrame();
         else if (b === 0x18) { fd.state = "idle"; emit("\r\nfdump stopped at 000000: cancelled by the host; back to 115200 baud\r\n> "); return; }

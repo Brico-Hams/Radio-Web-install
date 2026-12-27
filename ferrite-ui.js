@@ -78,6 +78,8 @@
       try {
         set("fx-link-status", "Conectando...");
         identity = null;
+        // Another radio may answer now: a channel is only written over the record read from this one.
+        channels = []; contacts = []; renderChannels(); $("fx-contacts").replaceChildren();
         transport = await bleTransport();
         client = new L.LinkClient(transport, { timeoutMs: 8000 });
         identity = await client.hello();
@@ -129,9 +131,9 @@
         const rxHz = parseMHz($("fx-ch-rx").value);
         if (rxHz === null) throw new Error("Frecuencia no válida.");
         const raw = L.editChannel(H.fromHex(old.native), { name: $("fx-ch-name").value, rxHz });
-        if (!root.confirm(`Canal ${index}: ${old.name} ${formatMHz(old.rxHz)} -> ${$("fx-ch-name").value} ${formatMHz(rxHz)} MHz. Escribir?`)) return;
+        if (!root.confirm(`Canal ${index + 1}: ${old.name} ${formatMHz(old.rxHz)} -> ${$("fx-ch-name").value} ${formatMHz(rxHz)} MHz. Escribir?`)) return;
         const res = await client.writeChannels([{ index, raw }]);
-        if (!res.ok) throw new Error(`${res.error} Aplicados: ${res.applied.join(",") || "ninguno"}. Fallo en ${res.failed}.`);
+        if (!res.ok) throw new Error(`${res.error} Aplicados: ${res.applied.map(i => i + 1).join(",") || "ninguno"}. Fallo en ${res.failed + 1}.`);
         Object.assign(old, L.decodeChannel(index, raw)); renderChannels();
         set("fx-link-status", "Canal escrito y verificado por lectura.");
       } catch (e) { fail("fx-link-status", e); }
@@ -192,6 +194,8 @@
     // ---- APRS
     let book;
     try { book = A.ChatBook.fromJSON(load("bricohams.ferrite.chat")); } catch { book = new A.ChatBook(); }
+    // Only a press of Enviar in this session transmits, never what an earlier one left waiting.
+    for (const i of book.items) if (i.dir === "out" && i.state === A.STATE.QUEUED) { i.state = A.STATE.FAILED; i.lastError = "no enviado en la sesion anterior"; }
     const sender = { send: payload => client.ok(L.OP.MSG_SEND, payload) };
     function renderChat() {
       $("fx-aprs-list").replaceChildren(...book.items.slice(-50).map(i => { const li = doc.createElement("li"); li.textContent = `${i.dir === "out" ? "->" : "<-"} ${i.peer}: ${i.text} [${i.state}${i.lastError ? ": " + i.lastError : ""}]`; return li; }));
@@ -210,13 +214,14 @@
     $("fx-aprs-poll").addEventListener("click", async () => {
       try {
         const data = await client.ok(L.OP.MSGS, Uint8Array.of(0, 0));
-        for (const r of A.parseTray(data.subarray(2))) // the first two bytes are the count
-          if (!r.incoming) book.applyRadioState(r.who, r.text, Object.keys(A.RADIO_STATE).find(k => A.RADIO_STATE[k] === r.state));
-        await book.pump(sender);
+        for (const r of A.parseTray(data.subarray(2)).reverse()) // the first two bytes are the count; the radio lists the newest first
+          if (r.incoming) book.receiveOnce(r.who, r.text, r.ageS);
+          else book.applyRadioState(r.who, r.text, Object.keys(A.RADIO_STATE).find(k => A.RADIO_STATE[k] === r.state), r.ageS);
+        if (writable()) await book.pump(sender);
       } catch (e) { fail("fx-aprs-preview", e); }
       renderChat();
     });
-    root.setInterval(() => { if (client) book.pump(sender).then(renderChat); }, 5000);
+    root.setInterval(() => { if (writable()) book.pump(sender).then(renderChat); }, 5000);
     renderChat(); updatePreview();
 
     // ---- Remote station (WebSocket gateway to the broker; the browser cannot open raw TCP)

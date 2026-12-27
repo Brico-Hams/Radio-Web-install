@@ -206,6 +206,25 @@ test("fallos CAT y desconexion no se convierten en restauracion exitosa", async 
   assert.equal(delayed.active, false);
   await delayed.stop();
 });
+test("un cambio CAT sin confirmar se reintenta; tres seguidos paran el pase", async () => {
+  const fixture = catFixture();
+  const real = fixture.connector.setCatReceive;
+  let bad = 1;
+  fixture.connector.setCatReceive = async (...args) => {
+    if (bad-- > 0) throw Object.assign(new Error("sin confirmar"), { code: "CAT_UNCONFIRMED", catRecoverable: true });
+    return real(...args);
+  };
+  const tracker = new R.CatPassTracker(fixture.connector, fixture.plan, fixture.clock);
+  assert.equal((await tracker.start()).retry, true);
+  const next = () => { fixture.setTime(fixture.clock() + 500); return tracker.step(); };
+  assert.ok((await next()).frequency10Hz);
+  bad = 9;
+  assert.equal((await next()).retry, true);
+  assert.equal((await next()).retry, true);
+  await assert.rejects(next(), /sin confirmar/);
+  assert.equal(tracker.active, false);
+  await tracker.stop();
+});
 test("CAT no inicia fuera del pase y no reabre una sesion ya cancelada", async () => {
   const fixture = catFixture();
   fixture.setTime(fixture.plan.pass.aos.time - 1);
@@ -923,6 +942,12 @@ test("transmitters filter other satellites, inactive, unconfirmed and frequency 
     { ...item, alive: false }, { ...item, unconfirmed: true }, { ...item, frequency_violation: true }, { ...item, status: "inactive" }])));
   const result = await service.transmitters({ norad: "25544" });
   assert.equal(result.entries.length, 1); assert.equal(result.entries[0].downlink, 145800000);
+});
+test("an inverting transponder pairs the bottom of the downlink with the top of the uplink", async () => {
+  const item = { norad_cat_id: 44909, uuid: "rs44", alive: true, status: "active", description: "Linear", mode: "SSB", invert: true,
+    downlink_low: 435610000, downlink_high: 435670000, uplink_low: 145935000, uplink_high: 145995000 };
+  const service = new DataService(async () => new Response(JSON.stringify([item, { ...item, invert: false }, { ...item, uplink_high: null }])));
+  assert.deepEqual((await service.transmitters({ norad: "44909" })).entries.map(entry => entry.uplink), [145995000, 145935000, 145935000]);
 });
 test("provider API does not accept arbitrary URLs, secrets, duplicate params or location; dependency serves only fixed bundle", async t => {
   const service = new DataService(async () => new Response(JSON.stringify({ count: 0, page: 1, pages: 0, results: [] })), {});

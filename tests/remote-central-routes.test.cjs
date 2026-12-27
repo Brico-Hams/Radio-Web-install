@@ -333,6 +333,10 @@ test("POST /api/ftx needs the control of the radio, not only the permission", LI
   assert.equal(refused.json.error, "Otro operador tiene el control.");
   const none = await env.call("POST", "/api/ftx?radio=s1r2", { token: env.b.token, body: { enabled: true } });
   assert.equal(none.status, 409, "nobody holds s1r2 either");
+  assert.equal(none.json.error, "Toma antes el control del equipo.");
+  const second = await env.cmd({ cmd: "freq", value: 7100000 }, env.a, { radio: "s2r1" });
+  assert.equal(second.status, 409, second.text);
+  assert.equal(second.json.error, "Ya controlas otro equipo.");
   assert.notEqual((await env.call("POST", "/api/ftx?radio=s1r1", { token: env.a.token, body: { enabled: true } })).status, 409);
   const state = await env.get("/api/ftx?radio=s1r2", env.b);
   assert.equal(state.json.enabled, false);

@@ -42,6 +42,8 @@ class FerriteSatelliteActivity : FerriteScreen() {
         const val EXTRA_UP = "ferrite-up"
         const val EXTRA_LOS = "ferrite-los"
         private fun mhz(hz: Long) = String.format(Locale.ROOT, "%.6f", hz / 1e6)
+        /** Up to 48 h, but never past the seven days for which orbital elements are valid. */
+        fun passWindowHours(epoch: Long, now: Long): Int = ((epoch + 7 * 86_400_000L - now) / 3_600_000L).coerceIn(1L, 48L).toInt()
     }
     override val titleRes = R.string.ferrite_sat_title
     override val helpRes = R.string.ferrite_sat_help
@@ -177,7 +179,8 @@ class FerriteSatelliteActivity : FerriteScreen() {
             val shared = engine ?: OrbitalEngine(assets.open("satellite-6.0.1.js").bufferedReader().use { it.readText() },
                 assets.open("orbital-engine.js").bufferedReader().use { it.readText() }).also { engine = it }
             val orbit = SatelliteOrbit(tle, observer, shared)
-            val passes = orbit.predict(System.currentTimeMillis(), 48).map { PassPredictor.Pass(it.aos.time, it.maximum.time, it.los.time, it.maximum.elevation) }
+            val now = System.currentTimeMillis()
+            val passes = orbit.predict(now, passWindowHours(orbit.epoch, now)).map { PassPredictor.Pass(it.aos.time, it.maximum.time, it.los.time, it.maximum.elevation) }
             ui.post { if (token == search && !isDestroyed) showPasses(OrbitDoppler(orbit), passes) }
         }
     }

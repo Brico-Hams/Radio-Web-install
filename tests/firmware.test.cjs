@@ -48,7 +48,7 @@ test("F4 catalog accepts only stable same-repository releases and known matching
   const entries = parseF4Release(release(), "UV-K1");
   assert.equal(entries.length, 1);
   assert.equal(entries[0].expectedSHA256, sha(image()));
-  for (const patch of [{ prerelease: true }, { draft: true }, { tag_name: "v7.0.0" },
+  for (const patch of [{ prerelease: true }, { draft: true }, { tag_name: "v9.0.0" },
     { tag_name: "v6.2.0-dev" }, { html_url: "https://example.com" }, { assets: [] }]) {
     assert.throws(() => parseF4Release({ ...release(), ...patch }, "UV-K1"));
   }
@@ -58,6 +58,17 @@ test("F4 catalog accepts only stable same-repository releases and known matching
     assert.throws(() => parseF4Release({ ...metadata, assets: [{ ...metadata.assets[0], ...patch }] }, "UV-K1"));
   }
   assert.throws(() => parseF4Release({ ...metadata, assets: [{ ...metadata.assets[0], name: "f4hwn.labs.v6.1.0.bin" }] }, "UV-K1"));
+});
+test("F4HWN v7 and v8 are listed as downloads, never as slot images", () => {
+  const base = release().html_url.replace(/\/releases\/tag\/.*$/, "");
+  const metadata = (version, names) => ({ ...release(), tag_name: version, html_url: `${base}/releases/tag/${version}`,
+    assets: names.map(name => ({ ...release().assets[0], name, size: 118335, browser_download_url: `${base}/releases/download/${version}/${name}` })) });
+  const seen = (version, names) => parseF4Release(metadata(version, names), "UV-K1").map(entry => [entry.edition, entry.version, entry.slotCompatible]);
+  assert.deepEqual(seen("v8.0.0", ["f4hwn.fusion.v8.0.0.bin"]), [["fusion", "v8.0.0", false]]);
+  assert.deepEqual(seen("v7.0.0", ["f4hwn.fusion.v7.0.0.bin", "f4hwn.service.v7.0.0.bin"]), [["fusion", "v7.0.0", false], ["service", "v7.0.0", false]]);
+  const big = metadata("v8.0.0", ["f4hwn.fusion.v8.0.0.bin"]);
+  big.assets[0].size = 0x1d800 + 0x4000 + 17;
+  assert.throws(() => parseF4Release(big, "UV-K1"), /SHA-256 oficial/);
 });
 test("ARDF stable releases are verified downloads, never slot images", () => {
   for (const metadata of [ardfRelease(), ardfRelease("ARDF-K5v3_K1-v0.5.1", "UV_K5v3_K1_ARDF.bin"),
@@ -236,6 +247,10 @@ test("binary verifier rejects bad size, hash, vectors and HTML masquerading as Z
     assert.throws(() => verifyDownload({ ...entry, expectedSHA256: sha(invalid) }, invalid), /Vectores/);
   }
   assert.throws(() => verifyDownload({ size: 4, expectedSHA256: null, format: "zip" }, Buffer.from("HTML")), /ZIP/);
+  const large = Buffer.concat([good, Buffer.alloc(0x1d800)]); // v7/v8 carry their resource pack
+  const listed = version => ({ ...entry, version, size: large.length, expectedSHA256: sha(large) });
+  assert.equal(verifyDownload(listed("v8.0.0"), large), sha(large));
+  assert.throws(() => verifyDownload(listed("v6.3.0"), large), /limites/);
 });
 test("catalog cache deduplicates requests and expires download identifiers", async () => {
   let now = 1000000;

@@ -29,12 +29,13 @@
       pattern: new RegExp(`^(?:Japanese_)?MD9600_firmware_HW_V${version}\\.zip$`)
     }]))
   });
+  const F4_TAG = /^v[4-8]\.\d+\.\d+$/;
   function parseQuanshengRelease(release, target, repo = REPO) {
     const source = SOURCES.find(item => item.repo === repo);
     need(source && ["UV-K1", "UV-K5-V3"].includes(target), "Fuente o modelo Quansheng no autorizado.");
     const ardf = repo !== REPO;
     need(release && !release.draft && !release.prerelease &&
-      (ardf ? /^ARDF-K5v3_K1-v\d+\.\d+(?:\.\d+)?$/ : /^v[456]\.\d+\.\d+$/).test(release.tag_name),
+      (ardf ? /^ARDF-K5v3_K1-v\d+\.\d+(?:\.\d+)?$/ : F4_TAG).test(release.tag_name),
     "La publicacion no es una version estable Quansheng reconocida.");
     const releaseURL = `https://github.com/${repo}/releases/tag/${release.tag_name}`;
     need(release.html_url === releaseURL && Array.isArray(release.assets), "Publicacion fuera del repositorio autorizado.");
@@ -47,19 +48,20 @@
         edition = "ARDF";
       } else {
         const match = typeof asset.name === "string" &&
-          asset.name.match(/^f4hwn\.(?:(k1|k5v3)\.)?(fusion|fieldops|transfer|labs)\.v([456]\.\d+(?:\.\d+)?)(\.sa818)?\.bin$/);
+          asset.name.match(/^f4hwn\.(?:(k1|k5v3)\.)?(fusion|fieldops|transfer|labs|service)\.v([4-8]\.\d+(?:\.\d+)?)(\.sa818)?\.bin$/);
         if (!match) continue;
         const [, hardware, variant, version, sa818] = match;
         const normalized = version.split(".").length === 2 ? `${version}.0` : version;
         if (`v${normalized}` !== release.tag_name) continue;
         if (version.startsWith("4.") ? hardware !== (target === "UV-K1" ? "k1" : "k5v3") :
-          hardware || (!version.startsWith("6.") && variant !== "fusion")) continue;
+          hardware || (version.startsWith("5.") && variant !== "fusion")) continue;
         edition = sa818 ? `${variant} / SA818` : variant;
         slotCompatible = version.startsWith("6.") && !sa818;
       }
+      const limit = f4SizeLimit(release.tag_name);
       const url = `https://github.com/${repo}/releases/download/${release.tag_name}/${asset.name}`;
       need(asset.browser_download_url === url && asset.state === "uploaded" &&
-        Number.isSafeInteger(asset.size) && asset.size >= 256 && asset.size <= 0x1d800 &&
+        Number.isSafeInteger(asset.size) && asset.size >= 256 && asset.size <= limit &&
         /^sha256:[a-f0-9]{64}$/.test(asset.digest || ""), "Activo Quansheng sin tamano o SHA-256 oficial valido.");
       entries.push({
         target, family: "quansheng", name: asset.name, version: release.tag_name, edition,
@@ -69,6 +71,10 @@
       });
     }
     return entries;
+  }
+  /** v7 and v8 files carry the image and, after it, the resource pack. */
+  function f4SizeLimit(tag) {
+    return /^v[78]\./.test(tag) ? 0x1d800 + 0x4000 + 16 : 0x1d800;
   }
   function parseF4Release(release, target) {
     const entries = parseQuanshengRelease(release, target);
@@ -89,13 +95,13 @@
       releases.sort((a, b) => String(b.tag_name).localeCompare(String(a.tag_name), "en", { numeric: true }));
       for (const release of releases) {
         if (release.draft || release.prerelease) continue;
-        const recognized = repo === REPO ? /^v[456]\.\d+\.\d+$/ : /^ARDF-K5v3_K1-v\d+\.\d+(?:\.\d+)?$/;
+        const recognized = repo === REPO ? F4_TAG : /^ARDF-K5v3_K1-v\d+\.\d+(?:\.\d+)?$/;
         if (recognized.test(release.tag_name)) entries.push(...parseQuanshengRelease(release, target, repo));
       }
     }
     need(entries.length > 0, "No hay imagenes estables con SHA-256 publicado.");
     return entries;
   }
-  R.firmwareCore = Object.freeze({ TARGETS, REPO, SOURCES, parseF4Release, parseQuanshengRelease, loadQuanshengEntries });
+  R.firmwareCore = Object.freeze({ TARGETS, REPO, SOURCES, f4SizeLimit, parseF4Release, parseQuanshengRelease, loadQuanshengEntries });
   if (typeof module !== "undefined") module.exports = R;
 })(globalThis);

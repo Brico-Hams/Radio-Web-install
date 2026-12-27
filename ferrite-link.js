@@ -205,6 +205,10 @@
         throw new LinkError("radio_error", `La radio respondio: ${STATUS[r[0]] || "error " + (r[0] ?? "?")}${why ? " (" + why + ")" : ""}.`);
       }
     }
+    /** Reading changes nothing, so one lost answer is asked again instead of losing the whole download. */
+    async read(type, payload) {
+      try { return await this.ok(type, payload); } catch (e) { if (e.code !== "timeout") throw e; return this.ok(type, payload); }
+    }
     async hello() {
       this.identity = parseHello(await this.ok(OP.HELLO, Uint8Array.from([1, 0, 0, 0, 0, 0, 0, 0, 0, ...Array.from("BricoHamsRadioLink", c => c.charCodeAt(0))])));
       return this.identity;
@@ -235,7 +239,7 @@
     async readAll(what, { pageSize = 5, maxRecords = 4000, onProgress = () => {} } = {}) {
       const used = { used: [] };
       for (let start = 0, count = 1; start < count;) { // 4000 channels take three answers
-        const u = parseUsed(await this.ok(OP.USED, usedPayload(what, start)));
+        const u = parseUsed(await this.read(OP.USED, usedPayload(what, start)));
         if (u.start !== start || (u.span === 0 && u.count > start)) throw new LinkError("short_used", "Respuesta USED incoherente.");
         used.used.push(...u.used); count = u.count; start += u.span;
         if (!count) break;
@@ -244,7 +248,7 @@
       for (let i = 0; i < used.used.length && records.length <= maxRecords;) {
         const first = used.used[i];
         onProgress(records.length, used.used.length);
-        const page = parseReadMany(await this.ok(OP.READ_MANY, readManyPayload(what, first, pageSize)));
+        const page = parseReadMany(await this.read(OP.READ_MANY, readManyPayload(what, first, pageSize)));
         if (!page.records.length) throw new LinkError("incomplete", "Descarga incompleta: pagina vacia en " + first + ".");
         for (const r of page.records) if (used.used.includes(r.index)) records.push(r);
         while (i < used.used.length && used.used[i] < Math.max(page.next, first + 1)) i++;
@@ -258,7 +262,7 @@
       const ack = await this.ok(OP.WRITE_MANY, writeManyPayload(what, index, record));
       if (ack.length < 1 || ack[0] !== 1) throw new LinkError("not_confirmed", "El radio no confirmo el registro.");
       if (index === 0xffff) return { verified: null, readback: null };
-      const page = parseReadMany(await this.ok(OP.READ_MANY, readManyPayload(what, index, 1)));
+      const page = parseReadMany(await this.read(OP.READ_MANY, readManyPayload(what, index, 1)));
       const rec = page.records.find(r => r.index === index);
       if (!rec) throw new LinkError("verify_failed", "Escrito, pero la lectura posterior no devolvio el registro.");
       if (!sameBytes(rec.raw, record)) throw new LinkError("verify_failed", "La lectura posterior no coincide con lo escrito.");

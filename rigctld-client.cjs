@@ -37,7 +37,7 @@ const BLOCK_IDLE_MS = 250;
 // including RF power, the tuner, raw strings and anything added later.
 const RECEIVE_LINE = new RegExp(`^(?:${[
   "[fmtvsi]", "\\\\dump_caps", "[lu] [A-Z_]+", "F \\d+", "M [A-Z][A-Z0-9-]* \\d+", "V [A-Za-z]+", "S [01] [A-Za-z]+", "I \\d+", "G (?:CPY|XCHG)", "T 0", "\\\\get_vfo_info VFO[AB]",
-  "L (?:AF|RF|PREAMP|ATT|AGC|SQL|PBT_IN|PBT_OUT|NOTCHF|NOTCHF_RAW) \\d+(?:\\.\\d+)?", "L IF -?\\d+", "U (?:NB|NR|ANF|MN|APF|DUAL_WATCH|SATMODE) [01]", "U TUNER 0", "W KY00; 0"
+  "L (?:AF|RF|PREAMP|ATT|AGC|SQL|PBT_IN|PBT_OUT|NOTCHF|NOTCHF_RAW) \\d+(?:\\.\\d+)?", "L IF -?\\d+", "U (?:NB|NR|ANF|MN|APF|DUAL_WATCH|SATMODE) [01]", "U TUNER 0", "W KY00; 0", "\\\\stop_morse"
 ].join("|")})$`);
 
 function isReceiveLine(line, cat = null, dual = null) {
@@ -57,9 +57,9 @@ const POWER_SHAPE = /^(?:PC[12]\d{3}|L RFPOWER (?:0(?:\.\d{1,2})?|1(?:\.0{1,2})?
 // Keying mnemonics never allowed on the settings path, with or without the `W ` prefix and trailing `;`:
 // PTT/TX/MX/VX/BI/KY/AC/PS0 CAT writes, radio VOX/MOX/BK-IN/QSK/tuner/tune switches, RF power (Task 5) and tune.
 const KEYING_DENY = /^(?:T [^0]|G |L RFPOWER|U (?:VOX|MOX|TUNER|TUNE|FBKIN|SBKIN|BKIN|QSK|TUNER) [^0]|(?:W )?(?:TX[0-9]|MX\d|VX\d|BI\d|KY\d|AC\d{2}\d|PC\d|PS\d|VOX|MOX|QSK|TUNE|TUNER)(?:[;\d+-]|$))/i;
-// QMX menu set (qmx-menu.cjs): MM<index path>=<value>, no spaces and no ";". QCX menu set (qcx-menu.cjs): QMm.ss<list index>.
+// QMX menu set (qmx-menu.cjs): MM<index path>=<value>, no ";" and no "\\". QCX menu set (qcx-menu.cjs): QMm.ss<list index>.
 // Menu values without a sourced range: printable ASCII without ";" or "\\" (the radio-settings same-shape writes).
-const SETTING_SHAPE = /^(?:L [A-Z0-9_]+ -?\d+(?:\.\d+)?|U [A-Z0-9_]+ [01]|EX\d{3,7}[ -:<-[\]-~]{0,32}|ME\d{4}\.[ -:<-[\]-~]{1,32}|MP\d{3}|MM\d{1,2}(?:\|\d{1,2}){0,3}=[!-:<-~]{1,16}|QM\d\.\d{2}\d{1,2})$/;
+const SETTING_SHAPE = /^(?:L [A-Z0-9_]+ -?\d+(?:\.\d+)?|U [A-Z0-9_]+ [01]|EX\d{3,7}[ -:<-[\]-~]{0,32}|ME\d{4}\.[ -:<-[\]-~]{1,32}|MP\d{3}|MM\d{1,2}(?:\|\d{1,2}){0,3}=[ -:<-[\]-~]{1,16}|QM\d\.\d{2}\d{1,2})$/;
 
 // True only for the exact command the codec built for an authorised item, and never for a keying line.
 // rigctld splits "W" arguments on spaces: "W EX00001 002; 0" would send "EX00001" with no ";" (checked with Hamlib
@@ -645,6 +645,16 @@ class RigctldClient extends EventEmitter {
   sendMorse(text, options) {
     if (typeof text !== "string" || !MORSE_FORMAT.test(text)) return Promise.reject(new RigctldError("morse text not allowed", "invalid"));
     return this.send(`b ${text}`, options);
+  }
+
+  // Ends what `b` left in the radio's keyer (CI-V 17 FF on Icom). A model without it answers with an error.
+  stopMorse(options) {
+    return this.send("\\stop_morse", options);
+  }
+
+  setKeyerSpeed(wpm, options) {
+    if (!Number.isInteger(wpm) || wpm < 5 || wpm > 60) return Promise.reject(new RigctldError("keyer speed not allowed", "invalid"));
+    return this.send(`L KEYSPD ${wpm}`, options);
   }
 
   async dumpCaps() {

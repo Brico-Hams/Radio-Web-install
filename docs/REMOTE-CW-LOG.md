@@ -8,7 +8,7 @@ Own design; the RemoteMyShack list (`data/third-party/RMS-2026-11-22.md`) is ref
 | --- | --- | --- |
 | Yaesu FTX-1 | `KS{wpm};`, `KM{slot}{TEXT};` then `KY0{slot};`, stop `KY00;`, up to 50 characters | `docs/FTX1-KNOWLEDGE.md` rows KS/KM/KY |
 | Icom IC-705 | CI-V `FE FE A4 E0 17 <ASCII> FD`, up to 30 characters, stop = data `FF` | IC-705 CI-V guide p.3, p.5, p.18 |
-| Other transmit-capable catalog radios | Hamlib `rigctl b` / `\send_morse` | Hamlib name only; per-model support not sourced (partial) |
+| Other transmit-capable catalog radios (and the IC-705 through Hamlib) | Hamlib `\send_morse`, speed `L KEYSPD`, stop `\stop_morse` | Hamlib names only; per-model support not sourced (partial) |
 | Kenwood KY, Elecraft KY, QMX, (tr)uSDX, Flex, Hermes Lite 2 native keyer | pendiente de fuente | no source in the repo |
 
 The text is uppercase, limited to the sourced character set, and the duration is capped (60 s by default, 120 s maximum). Sending is off by default, one message at a time, refused while the transmitter is blocked (SWR trip, emergency stop) and `stop()` is always allowed. Never transmit without a matched load or antenna. F1-F8 memories expand `{CALL}`, `{MYCALL}`, `{RST}` and `{NR}`.

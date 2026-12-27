@@ -50,7 +50,7 @@ test("IC-705 uses CI-V command 17 with ASCII data and FF to stop (CI-V guide p.3
 
 test("radios without a cited keyer command fall back to Hamlib b, receivers are refused", () => {
   assert.deepEqual(cw.planCwSend(radio("kenwood-ts-590s"), "cq").steps, ["b CQ"]);
-  assert.equal(cw.planCwSend(radio("kenwood-ts-590s"), "cq").stop.length, 0);
+  assert.deepEqual(cw.planCwSend(radio("kenwood-ts-590s"), "cq").stop, ["\\stop_morse"]);
   assert.throws(() => cw.planCwSend(radio("icom-ic-r8600"), "CQ"), { code: "unsourced" });
   assert.throws(() => cw.planCwSend(null, "CQ"), { code: "unknown-radio" });
 });

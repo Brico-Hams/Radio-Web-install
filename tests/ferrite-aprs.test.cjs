@@ -58,7 +58,7 @@ test("chat retries with backoff, gives up after the try limit and allows manual 
 
 test("radio tray states map to message states and history is bounded and validated", () => {
   const book = new A.ChatBook({ maxHistory: 3 });
-  const m = book.queue("EA4XYZ", "uno"); m.state = "sent";
+  const m = book.queue("EA4XYZ", "uno"); m.state = "sent"; m.tries = 1;
   assert.equal(book.applyRadioState("EA4XYZ", "uno", 6), true);
   assert.equal(m.state, "rejected");
   for (let i = 0; i < 5; i++) book.receive("EA4ABC", "r" + i);
@@ -94,4 +94,52 @@ test("a message the radio keeps for APRS mode says so until it is confirmed", as
   assert.equal(now.lastError, "");
   book.applyRadioState("EA5XXX", "ok", 7);
   assert.deepEqual([now.state, now.lastError], ["failed", "Cancelado en la radio."]);
+});
+
+test("one press puts a message on the air once, even with overlapping pumps or a lost answer", async () => {
+  let sends = 0, release;
+  const book = new A.ChatBook();
+  book.queue("EA5XXX", "hola");
+  const slow = { send: () => { sends++; return new Promise(r => { release = r; }); } };
+  const both = [book.pump(slow), book.pump(slow)];
+  await new Promise(r => setImmediate(r));
+  release(Uint8Array.of(1));
+  await Promise.all(both);
+  assert.equal(sends, 1);
+  let t = 1000, lost = 0;
+  const other = new A.ChatBook({ now: () => t, baseDelayMs: 1 });
+  const item = other.queue("EA5XXX", "hola");
+  for (let i = 0; i < 4; i++) { await other.pump({ send: async () => { lost++; throw Object.assign(new Error("sin respuesta"), { code: "timeout" }); } }); t += 1e6; }
+  assert.deepEqual([lost, item.state], [1, "sent"]);
+  assert.match(item.lastError, /bandeja/);
+});
+
+test("the radio's old entry never confirms a newer message with the same text", async () => {
+  let t = 1e9;
+  const book = new A.ChatBook({ now: () => t });
+  const ok = { send: async () => Uint8Array.of(1) };
+  const first = book.queue("EA5XXX", "73"); await book.pump(ok);
+  t += 600e3;
+  const second = book.queue("EA5XXX", "73");
+  assert.equal(book.applyRadioState("EA5XXX", "73", 3, 600), true);
+  assert.deepEqual([first.state, second.state], ["acked", "queued"]);
+  first.state = "sent"; await book.pump(ok); t += 5e3;
+  for (let poll = 0; poll < 2; poll++) {
+    book.applyRadioState("EA5XXX", "73", 2, 605);
+    book.applyRadioState("EA5XXX", "73", 3, 5);
+    assert.deepEqual([first.state, second.state], ["sent", "acked"], `poll ${poll}`);
+  }
+  assert.equal(A.ChatBook.fromJSON(JSON.parse(JSON.stringify(book))).items[1].sentMs, second.sentMs);
+});
+
+test("messages received by the radio enter the history once", () => {
+  let t = 1e9;
+  const book = new A.ChatBook({ now: () => t });
+  assert.equal(book.receiveOnce("ea5xxx", "Hola", 30).createdMs, t - 30e3);
+  t += 10e3;
+  assert.equal(book.receiveOnce("EA5XXX", "Hola", 40), null);
+  assert.ok(book.receiveOnce("EA5XXX", "Hola", 1), "the same text sent again is another message");
+  assert.equal(book.receiveOnce("EA5XXX", "Hola", 0xffffffff), null, "unknown age: the text decides");
+  assert.equal(book.receiveOnce("bad call!", "x", 1), null, "one bad sender would make the saved history unreadable");
+  assert.equal(book.items.length, 2);
 });

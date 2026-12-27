@@ -170,7 +170,9 @@ object SatelliteSources {
                 downlink <= 0 || downlink % 10 != 0L || !CatProtocol.inBand(downlink / 10)) null
             else Transmitter(norad, item.optString("description").take(80).filter { it.code >= 32 },
                 downlink, (if (item.isNull("mode")) "" else item.optString("mode")).take(24).filter { it.code >= 32 }.ifBlank { "?" },
-                (if (item.isNull("uplink_low")) null else item.optLong("uplink_low", -1)).takeIf { it != null && it > 0 && it % 10 == 0L },
+                // An inverting transponder returns the top of its uplink at the bottom of its downlink.
+                (if (item.optBoolean("invert", false) && !item.isNull("uplink_high")) "uplink_high" else "uplink_low")
+                    .let { if (item.isNull(it)) null else item.optLong(it, -1) }.takeIf { it != null && it > 0 && it % 10 == 0L },
                 item.optBoolean("invert", false))
         }.distinct().sortedWith(compareBy({ it.norad }, { it.downlinkHz }))
     } catch (error: JSONException) {

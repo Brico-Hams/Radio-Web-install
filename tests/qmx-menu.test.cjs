@@ -84,7 +84,7 @@ test("QMX classes: receive items write, keying and calibration never do", async 
   assert.equal(byLabel("Callsign").writable, false, "text is never written");
   assert.equal(byLabel("RX outside band").writable, false, "System config is read-only remotely");
   assert.equal(byLabel("Mod. high in RX").class, "never", "advanced/danger items are never written");
-  assert.equal(byLabel("Keyer mode").writable, false, "values with spaces cannot cross rigctld");
+  assert.equal(byLabel("Keyer mode").writable, true, "values with spaces go to rigctld as bytes");
   for (const item of items.filter(entry => entry.label.startsWith("RF gain"))) assert.equal(item.writable, false);
 });
 
@@ -119,7 +119,11 @@ test("MM command shapes: reads exempt from the TX gate, writes only in exact for
   assert.ok(!qmx.MM_READ_LINE.test("W TX1; ;"));
   assert.ok(isSettingsLine("MM0|0|1=5", "MM0|0|1=5"));
   assert.ok(!isSettingsLine("MM0|0|1=5;TX1", "MM0|0|1=5;TX1"), "no chained commands");
-  assert.ok(!isSettingsLine("MM0|0|1=IAMBIC A", "MM0|0|1=IAMBIC A"), "no spaces");
+  assert.ok(isSettingsLine("MM0|0|1=IAMBIC A", "MM0|0|1=IAMBIC A"));
+  for (const bad of ["MM0|0|1=IAMBIC;TX1", "MM0|0|1=A\\0x3bTX1"]) {
+    assert.ok(!isSettingsLine(bad, bad), bad);
+    assert.ok(!qmx.MM_RAW_MATCHER.test(bad), bad);
+  }
   assert.ok(!qmx.MM_RAW_MATCHER.test("MMAUDIO|AGC SETTINGS"), "names are never sent, only index paths");
 });
 

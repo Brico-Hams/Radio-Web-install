@@ -49,6 +49,13 @@ class SatelliteCatalogTest {
         store.saveCatalog(listOf(fixture), list)
         assertEquals(list, store.transmitters())
     }
+    @Test fun anInvertingTransponderPairsTheBottomOfOneBandWithTheTopOfTheOther() {
+        fun uplink(tail: String) = SatelliteSources.parseTransmitters("""[{"norad_cat_id":44909,"alive":true,"status":"active","mode":"USB",
+            "downlink_low":435610000,"downlink_high":435670000,"uplink_low":145935000,$tail}]""", setOf(44909)).single().uplinkHz
+        assertEquals(145_995_000L, uplink(""""uplink_high":145995000,"invert":true"""))
+        assertEquals(145_935_000L, uplink(""""uplink_high":145995000,"invert":false"""))
+        assertEquals(145_935_000L, uplink(""""uplink_high":null,"invert":true"""))
+    }
     @Test fun satnogsJsonKeepsOnlyListedSatellitesAndSkipsBadChecksums() {
         val bad = fixture.line1.dropLast(1) + ((fixture.line1.last() - '0' + 1) % 10)
         val json = """[

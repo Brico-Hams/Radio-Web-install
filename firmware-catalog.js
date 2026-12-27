@@ -129,7 +129,7 @@
     panel.className = "panel operations firmware-panel";
     panel.setAttribute("aria-label", "Catalogo oficial de firmware");
     panel.innerHTML = `<h2>Descargar firmware de fuentes oficiales</h2>
-      <p class="muted">Solo publicaciones estables: Armel F4HWN y reald ARDF (GitHub Releases), y OpenGD77 (servidor oficial). Quansheng incluye el historial reconocido con SHA-256 publicado; ARDF, F4HWN anterior a v6 y SA818 son solo descarga, no imagenes para slots. Sin mirrors ni versiones de desarrollo. Descargar no escribe en la radio ni sustituye un respaldo.</p>
+      <p class="muted">Solo publicaciones estables: Armel F4HWN y reald ARDF (GitHub Releases), y OpenGD77 (servidor oficial). Quansheng incluye el historial reconocido con SHA-256 publicado; ARDF, SA818 y F4HWN salvo la v6 son solo descarga, no imagenes para slots; v7 y v8 se instalan por DFU junto con sus recursos externos. Sin mirrors ni versiones de desarrollo. Descargar no escribe en la radio ni sustituye un respaldo.</p>
       <label for="firmware-target">Modelo y revision exactos de destino (seleccion manual)</label>
       <select id="firmware-target"><option value="">Primero consulta los modelos disponibles</option></select>
       <div class="operation-buttons"><button id="firmware-targets" class="button secondary" type="button">Consultar modelos oficiales</button><button id="firmware-refresh" class="button secondary" type="button">${page === "quansheng" ? "Consultar versiones estables" : "Consultar ultima version estable"}</button></div>

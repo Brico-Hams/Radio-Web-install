@@ -242,9 +242,13 @@ test("a confirmed client can log in and read its result", t => {
   assert.deepEqual(env.auth.pending(), []);
   const { event, operatorId, clientId: audited } = env.store.data().audit[0];
   assert.deepEqual([event, operatorId, audited], ["enroll-confirmed", env.op.id, clientId]);
-  for (const action of [() => env.auth.confirmEnroll(invite.id, started.number), () => env.auth.rejectEnroll(invite.id)]) {
+  // A repeat (double click, lost answer) gets the same answer and changes nothing; a wrong number does not.
+  assert.deepEqual(env.auth.confirmEnroll(invite.id, started.number), { clientId });
+  for (const action of [() => env.auth.confirmEnroll(invite.id, "x"), () => env.auth.confirmEnroll(invite.id), () => env.auth.rejectEnroll(invite.id)]) {
     assert.throws(action, NOT_PENDING);
   }
+  assert.equal(env.store.findClientByKey(keyA.spki).status, "active");
+  assert.equal(env.store.data().audit.length, 1);
   assert.equal(env.store.data().clients.length, 1);
   assert.equal(env.auth.hasSession(clientId), false);
   assert.ok(env.login({ id: clientId, key: keyA }).token);

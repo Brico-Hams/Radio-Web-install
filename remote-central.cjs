@@ -870,6 +870,9 @@ function createCentral(options = {}) {
     radioState: radioId => ({ free: control.holder(radioId) === null, receiving: ["rx", "rx-only"].includes(stateOf(radioId)) })
   });
   const TURN_REFUSALS = Object.freeze({ turn: "Hay otro operador con turno en este equipo.", reserved: "El equipo está reservado ahora por otro operador." });
+  const CLAIM_REFUSALS = Object.freeze({ ...TURN_REFUSALS, busy: "Otro operador tiene el control.", "other-radio": "Ya controlas otro equipo." });
+  const claimRefusal = reason => CLAIM_REFUSALS[reason] ?? "El equipo no se puede controlar ahora.";
+  const notHeld = radioId => control.holder(radioId) ? CLAIM_REFUSALS.busy : "Toma antes el control del equipo.";
 
   // A kill whose PTT release was not confirmed may leave the radio keyed.
   function blockUnconfirmedKill(radioId) {
@@ -1938,7 +1941,7 @@ function createCentral(options = {}) {
     if (blockedIn(current)) return { status: 409, body: { error: "Equipo bloqueado: el administrador debe desbloquearlo." } };
     permission = permissionOf(clientId, radioId);
     if (permission?.listen !== true || permission.control !== true) return { status: 403, body: { error: "Sin permiso." } };
-    if (control.holder(radioId)?.clientId !== clientId) return { status: 409, body: { error: "Otro operador tiene el control." } };
+    if (control.holder(radioId)?.clientId !== clientId) return { status: 409, body: { error: notHeld(radioId) } };
     const probe = groupTx.check(radioId, states());
     // A station-synthesised transmission never joins a key-down that is already on: that radio is in use.
     if (digital && probe.reason === "ALREADY_TRANSMITTING") return { status: 409, body: { error: "El equipo ya está transmitiendo." } };
@@ -2211,8 +2214,7 @@ function createCentral(options = {}) {
           }
           if (!still()) { expired(); return; }
           if (permissionOf(clientId, radioId)?.control !== true) { forbid(response); return; }
-          const holder = control.holder(radioId);
-          if (!holder || holder.clientId !== clientId) { send(response, 409, { error: "Otro operador tiene el control." }); return; }
+          if (control.holder(radioId)?.clientId !== clientId) { send(response, 409, { error: notHeld(radioId) }); return; }
         }
         const reply = await call({ route, body });
         if (!still()) { expired(); return; }
@@ -2234,7 +2236,7 @@ function createCentral(options = {}) {
         const ftxGate = preflightGate(clientId, radioId, parsed.mode);
         if (ftxGate) { send(response, 403, { error: ftxGate }); return; }
         const taken = control.holder(radioId)?.clientId === clientId ? { ok: true } : claimFor(clientId, radioId);
-        if (!taken.ok) { send(response, 409, { error: TURN_REFUSALS[taken.reason] ?? "Otro operador tiene el control." }); return; }
+        if (!taken.ok) { send(response, 409, { error: claimRefusal(taken.reason) }); return; }
         const holder = control.holder(radioId);
         const digitalError = digitalRefusal(radioId, parsed.mode);
         if (digitalError) { send(response, 403, { error: digitalError }); return; }
@@ -2288,7 +2290,7 @@ function createCentral(options = {}) {
         if (!still()) { expired(); return; }
         if (result.ok) send(response, 200, { ok: true, radio: radioId, controlGen: result.controlGen });
         else if (result.reason === "preflight") send(response, 403, { error: PREFLIGHT_PENDING });
-        else send(response, 409, { error: TURN_REFUSALS[result.reason] ?? (result.reason === "not-controllable" ? "El equipo no se puede controlar ahora." : "Otro operador tiene el control o ya controlas otro equipo.") });
+        else send(response, 409, { error: claimRefusal(result.reason) });
         return;
       }
       case "POST /api/v2/control/release": {
@@ -2405,7 +2407,7 @@ function createCentral(options = {}) {
     if (cls !== "never" && permission?.listen === true && permission.control === true && control.holder(radioId)?.clientId !== clientId) {
       const claimed = claimFor(clientId, radioId);
       if (claimed.reason === "preflight") { audit("refused", { class: cls, reason: "preflight" }); send(response, 403, { error: PREFLIGHT_PENDING }); return; }
-      if (!claimed.ok) { audit("refused", { class: cls, reason: "held" }); send(response, 409, { error: TURN_REFUSALS[claimed.reason] ?? "Otro operador tiene el control." }); return; }
+      if (!claimed.ok) { audit("refused", { class: cls, reason: "held" }); send(response, 409, { error: claimRefusal(claimed.reason) }); return; }
     }
     const limits = [permission?.maxPowerW, ratedPowerOf(radioId)].filter(Number.isFinite);
     const refusal = radioSettings.settingsRefusal({
@@ -2453,7 +2455,7 @@ function createCentral(options = {}) {
     if (!second && control.holder(radioId)?.clientId !== clientId) {
       const claimed = claimFor(clientId, radioId);
       if (claimed.reason === "preflight") { send(response, 403, { error: PREFLIGHT_PENDING }); return; }
-      if (!claimed.ok) { send(response, 409, { error: TURN_REFUSALS[claimed.reason] ?? "Otro operador tiene el control." }); return; }
+      if (!claimed.ok) { send(response, 409, { error: claimRefusal(claimed.reason) }); return; }
     }
     const reply = keys ? await keyRadio(clientId, who, radioId, permission, body, request, still) : await call({ route: "POST /api/cmd", body, ...(second ? { unclaimed: true } : {}) });
     if (still()) send(response, reply.status, reply.body ?? {}); else expired();

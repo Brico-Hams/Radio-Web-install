@@ -107,7 +107,7 @@ function verifyDownload(entry, data) {
     requireCondition(data[0] === 0x50 && data[1] === 0x4b && data[2] === 3 && data[3] === 4,
       "La respuesta no es el ZIP oficial esperado.");
   } else {
-    requireCondition(data.length >= 256 && data.length <= 0x1d800, "Imagen F4HWN fuera de limites.");
+    requireCondition(data.length >= 256 && data.length <= core.f4SizeLimit(entry.version), "Imagen F4HWN fuera de limites.");
     const stack = data.readUInt32LE(0);
     const reset = data.readUInt32LE(4);
     requireCondition(stack >= 0x20000000 && stack <= 0x20004000 && (stack & 3) === 0 &&

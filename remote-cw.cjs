@@ -113,7 +113,7 @@ function planCwSend(radio, text, { wpm = 20, maxSeconds = MAX_SECONDS_DEFAULT, t
     plan = { via: "cat", family, text: value, steps: [`KS${String(wpm).padStart(3, "0")};`, ...qmxKeyer(value, ts480)], stop: ["RX;"] };
   } else if (hamlibCapable(radio)) {
     const value = cleanText(text, "hamlib", 0);
-    plan = { via: "hamlib", family: "hamlib", text: value, steps: [`b ${value}`], stop: [] };
+    plan = { via: "hamlib", family: "hamlib", text: value, steps: [`b ${value}`], stop: ["\\stop_morse"] };
   } else {
     throw new CwError("Radio sin comando de CW con fuente (pendiente de fuente).", "unsourced");
   }
