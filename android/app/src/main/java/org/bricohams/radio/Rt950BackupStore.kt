@@ -26,6 +26,38 @@ object Rt950BackupStore {
         return Saved(manifest, hash, load(manifest))
     }
 
+    /** Files of one backup, as [RadioBackupArchive] exports them; checked against the manifest first. */
+    fun files(manifest: File): List<File> {
+        load(manifest)
+        return listOf(manifest, File(manifest.parentFile, manifest.nameWithoutExtension + ".bin"))
+    }
+
+    /** Stores a copy unpacked by [RadioBackupArchive] after checking names, checksums and regions; never replaces another backup. */
+    fun import(root: File, files: Map<String, ByteArray>): Saved {
+        val name = files.keys.singleOrNull { it.endsWith(".json") }.orEmpty()
+        val stamp = Regex("rt950pro-(\\d{8}-\\d{6})\\.json").matchEntire(name)?.groupValues?.get(1)
+        requireUi(stamp != null && files.keys == setOf(name, "rt950pro-$stamp.bin")) { UiText(R.string.err_chan_archive) }
+        val temporary = File(root, "import")
+        temporary.deleteRecursively()
+        if (!temporary.mkdirs()) throw LocalizedIOException(UiText(R.string.err_backup_folder))
+        try {
+            for ((file, bytes) in files) File(temporary, file).writeBytes(bytes)
+            val json = try { JSONObject(File(temporary, name).readText()) } catch (_: JSONException) { corrupt(name) }
+            if (json.optString("file") != "rt950pro-$stamp.bin") corrupt(name)
+            val backup = load(File(temporary, name))
+            val expected = Rt950Protocol.READ_REGIONS.map { listOf(it.name, it.cmd, it.address, it.length) }
+            if (backup.parts.map { listOf(it.name, it.cmd, it.address, it.data.size) } != expected) corrupt(name)
+            val target = File(root, name)
+            if (target.exists()) {
+                requireUi(load(target).image().contentEquals(backup.image())) { UiText(R.string.err_chan_backup_exists, stamp) }
+                return Saved(target, QuanshengBackups.sha256(backup.image()), backup)
+            }
+            return write(root, backup, stamp)
+        } finally {
+            temporary.deleteRecursively()
+        }
+    }
+
     class Entry(val manifest: File, val createdAt: String, val hash: String)
 
     /** Every saved manifest in [root], newest first; unreadable manifests are skipped (they fail on [load] anyway). */
