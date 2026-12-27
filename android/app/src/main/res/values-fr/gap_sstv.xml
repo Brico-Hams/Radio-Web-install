@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gap_sstv_top">En haut</string>
+    <string name="gap_sstv_centre">Au centre</string>
+    <string name="gap_sstv_bottom">En bas</string>
+    <string name="gap_sstv_small">Petit</string>
+    <string name="gap_sstv_medium">Moyen</string>
+    <string name="gap_sstv_large">Grand</string>
+    <string name="gap_sstv_white">Blanc</string>
+    <string name="gap_sstv_yellow">Jaune</string>
+    <string name="gap_sstv_cyan">Cyan</string>
+    <string name="gap_sstv_black">Noir</string>
+    <string name="gap_sstv_place">Position du texte</string>
+    <string name="gap_sstv_size">Taille du texte</string>
+    <string name="gap_sstv_colour">Couleur du texte</string>
+    <string name="gap_sstv_preview">Voir l’image avec ces réglages</string>
+    <string name="gap_sstv_camera">Prendre une photo à envoyer</string>
+    <string name="gap_sstv_no_camera">aucune application d’appareil photo ; choisissez une image enregistrée</string>
+    <string name="gap_sstv_camera_denied">Impossible de prendre la photo sans l’autorisation de l’appareil photo. Activez-la dans les réglages Android ou choisissez une image enregistrée.</string>
+    <string name="gap_sstv_share">Envoyer en SSTV</string>
+    <string name="gap_sstv_share_invalid">L’élément partagé n’est pas une image lisible.</string>
+    <string name="gap_ftx_candidate_note">%1$s : mode candidat, pas un standard publié.</string>
+</resources>

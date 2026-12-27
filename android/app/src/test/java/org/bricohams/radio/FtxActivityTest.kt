@@ -123,7 +123,7 @@ class FtxActivityTest {
         val listen = button(activity, activity.getString(R.string.ftx_listen))
         val decode = button(activity, activity.getString(R.string.ftx_decode_wav))
         for (mode in listOf(FtxMode.FT4, FtxMode.FT2)) {
-            tap(activity, if (mode.candidate) activity.getString(R.string.ftx_mode_candidate, mode.label) else mode.label)
+            tap(activity, mode.label)
             assertTrue(mode.label, listen.isEnabled)
             assertTrue(mode.label, decode.isEnabled)
             assertFalse(mode.label, texts(activity).contains(activity.getString(R.string.ftx_rx_unavailable, mode.label)))

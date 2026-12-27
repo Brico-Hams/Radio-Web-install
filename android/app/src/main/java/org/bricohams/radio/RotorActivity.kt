@@ -106,7 +106,7 @@ class RotorActivity : LocalizedActivity() {
         body.addView(Brand.button(this, getString(R.string.rotor_stop), true) { stopRotor() })
 
         body.addView(Brand.text(this, 13f, colors.muted).apply { setText(R.string.rotor_intro) })
-        transports = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        transports = ButtonRow(this)
         body.addView(transports)
         renderTransports()
         token = EditText(this).apply {

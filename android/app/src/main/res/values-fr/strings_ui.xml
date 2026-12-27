@@ -66,9 +66,9 @@
     <string name="tool_templates_title">Modèles de canaux</string>
     <string name="tool_templates_desc">Listes régionales prêtes à exporter (RX seul).</string>
     <string name="tool_templates_help">Crée des modèles hors ligne pour votre radio ; rien à connecter. Vérifiez la réglementation locale avant d’émettre.</string>
-    <string name="tool_sstv_title">SSTV depuis un WAV</string>
+    <string name="tool_sstv_title">SSTV depuis un audio</string>
     <string name="tool_sstv_desc">Décodez des images SSTV depuis un fichier audio.</string>
-    <string name="tool_sstv_help">Choisissez un WAV enregistré et obtenez l’image. Fonctionne avec n’importe quelle radio, ou sans radio, et n’émet pas.</string>
+    <string name="tool_sstv_help">Choisissez un enregistrement WAV, FLAC ou MP3 et obtenez l’image. Fonctionne avec n’importe quelle radio, ou sans radio, et n’émet pas.</string>
     <string name="tool_live_title">Morse et Robot36 en direct</string>
     <string name="tool_live_desc">Recevez avec le micro du téléphone et décodez.</string>
     <string name="tool_live_help">Approchez le haut-parleur de la radio du micro du téléphone et accordez la permission demandée. Vous pouvez aussi envoyer une image SSTV par le haut-parleur, toujours après confirmation.</string>
@@ -134,7 +134,7 @@
     <string name="diag_help_bridge">Transmet le port USB de la radio à une autre application. À utiliser seulement si vous savez quel programme le lira.</string>
     <string name="screen_help_cat">Pilotez votre Quansheng UV-K5 par USB. Connectez d’abord, accordez ensuite. Réception seule sur cet écran.</string>
     <string name="screen_help_channels">Lisez, modifiez et enregistrez les canaux de la Quansheng. Faites une sauvegarde complète avant d’écrire.</string>
-    <string name="screen_help_sstv">Décodez des images SSTV depuis un fichier WAV. Aucune radio requise.</string>
+    <string name="screen_help_sstv">Décodez des images SSTV depuis un fichier WAV, FLAC ou MP3. Aucune radio requise.</string>
     <string name="screen_help_live">Recevez Morse et SSTV avec le micro du téléphone, et envoyez du SSTV avec son haut-parleur.</string>
     <string name="screen_help_ftx">FT8 et modes numériques avec votre radio. Il faut l’heure exacte et votre indicatif ; émettre part sur l’air.</string>
     <string name="screen_help_templates">Modèles de canaux hors ligne à exporter vers votre radio. Vérifiez la réglementation locale.</string>
