@@ -71,7 +71,10 @@ class ArdfToolsTest {
         assertEquals("S9+20 dB", over.text)
         assertEquals(Pair(-73.0, StrengthUnit.DBM), over.strength(144.5))
         assertEquals(Pair(-53.0, StrengthUnit.DBM), over.strength(3.5))
-        assertNull(SignalLevel.of(RigModel.QMX, 100))
+        assertEquals(Pair(5.0, StrengthUnit.S_UNITS), SignalLevel.of(RigModel.FT817, 5 * SignalLevel.NIBBLE)!!.strength(144.5))
+        assertNull("10 dB steps are not written down as dBm", SignalLevel.of(RigModel.FT817, 12 * SignalLevel.NIBBLE)!!.strength(144.5))
+        for (model in listOf(RigModel.QDX, RigModel.TRUSDX, RigModel.THD75)) assertNull(SignalLevel.of(model, 100))
+        for (model in RigModel.values()) assertEquals(model.name, openRig(model, ScriptedRadio()).supportsMeter, model.hasSMeter)
     }
 
     @Test fun aLostAnswerIsForgivenButThreeInARowEndTheReading() {

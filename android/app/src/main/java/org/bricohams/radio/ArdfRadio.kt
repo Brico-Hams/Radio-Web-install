@@ -12,7 +12,7 @@ import android.os.Build
 import java.util.concurrent.Executors
 
 /**
- * USB reads of the ARDF tab: the live S-meter of a CAT rig and the ARDF statistics of a Quansheng. Read-only: it never tunes,
+ * Radio reads of the ARDF tab: the live S-meter of a CAT rig (USB or Bluetooth) and the ARDF statistics of a Quansheng. Read-only: it never tunes,
  * keys or writes. Everything ends with [stop], which the screen calls when it leaves the tab or the foreground.
  */
 class ArdfRadio(private val activity: Activity, private val say: (String) -> Unit) {
@@ -23,10 +23,13 @@ class ArdfRadio(private val activity: Activity, private val say: (String) -> Uni
     var active = false
         private set
     private var receiver: BroadcastReceiver? = null
+    @Volatile private var dial: BluetoothDial? = null
 
     fun stop() {
         turn++
         active = false
+        dial?.cancel()
+        dial = null
         receiver?.let { activity.unregisterReceiver(it) }
         receiver = null
     }
@@ -35,30 +38,50 @@ class ArdfRadio(private val activity: Activity, private val say: (String) -> Uni
     private fun kind(device: UsbDevice) = RadioIdentifier.identify(device.vendorId, device.productId)
     private fun devices() = manager.deviceList.values.filter { SerialRadio.description(it) != null }
 
+    /**
+     * The radio last connected in the CAT screen when it has a readable S-meter and its device is there; otherwise an FTX-1 found by its
+     * USB ids, the only rig that can be told apart that way.
+     */
     fun levels(onLevel: (RigModel, Int) -> Unit, onEnd: () -> Unit) {
-        val saved = activity.getSharedPreferences(RigActivity.PREFERENCES, Context.MODE_PRIVATE)
-        val chosen = saved.getString("model", null)
-        val ftx1 = devices().firstOrNull { kind(it) == RadioKind.FTX1 }
-        // The IC-705 is not recognised by its USB ids: it is only asked when it is the radio chosen in the CAT screen.
-        val icom = if (chosen == RigModel.IC705.name) devices().firstOrNull { kind(it) == RadioKind.UNKNOWN } else null
-        val device = ftx1 ?: icom ?: run { say(activity.getString(R.string.ardf_level_no_radio)); return }
-        val model = if (ftx1 != null) RigModel.FTX1 else RigModel.IC705
-        val baud = if (chosen == model.name) saved.getInt("baud", model.defaultBaud) else model.defaultBaud
-        val address = saved.getString("address", null)?.toIntOrNull(16)?.takeIf { it in 0x01..0xDF } ?: 0xA4
-        run(device, onEnd) { token ->
-            SerialRadio.open(manager, device, rigSerialSettings(model, baud, 0, SerialRadio.enhancedPort(device))).use { link ->
-                val rig = openRig(model, link, address)
-                rig.identify()
-                pollLevels(rig::signalLevel, { token == turn }, { Thread.sleep(POLL_MS) }) { raw -> post(token) { onLevel(model, raw) } }
+        val preferences = activity.getSharedPreferences(RigActivity.PREFERENCES, Context.MODE_PRIVATE)
+        val choice = RigChoice.load(preferences).takeIf { preferences.contains("model") && it.model.hasSMeter }
+        if (choice?.wireless == true && choice.bluetooth != null) {
+            val dialing = try {
+                BluetoothDial(BluetoothRadio.adapter(activity).getRemoteDevice(choice.bluetooth))
+            } catch (error: IllegalStateException) { say(activity.errorText(error)); return }
+            run({ granted, _ -> dial = dialing; granted() }, onEnd) { token ->
+                dialing.open { }.use { link -> poll(openRig(choice.model, link, choice.address).apply { identify() }, token, onLevel) }
             }
+            return
+        }
+        val entries = devices().sortedBy { it.deviceName }.flatMap { device -> (0 until SerialRadio.portCount(device).coerceAtLeast(1)).map { device to it } }
+        val stored = choice?.usb?.let { usb -> UsbIdentity.find(usb, entries.map { (device, port) -> UsbIdentity.of(device, port) }) }
+        val chosen = stored?.let { id -> entries.first { (device, port) -> UsbIdentity.of(device, port) == id } }
+            // Connected before the CAT screen kept the device.
+            ?: if (choice?.model == RigModel.IC705 && choice.usb == null) entries.firstOrNull { kind(it.first) == RadioKind.UNKNOWN } else null
+        val (device, port) = chosen ?: entries.firstOrNull { kind(it.first) == RadioKind.FTX1 }
+            ?: run { say(activity.getString(R.string.ardf_level_no_radio)); return }
+        val model = if (chosen != null && choice != null) choice.model else RigModel.FTX1
+        val baud = choice?.takeIf { it.model == model }?.baud ?: model.defaultBaud
+        run({ granted, denied -> withPermission(device, granted, denied) }, onEnd) { token ->
+            val (rig, open) = tryRigPorts(model, baud, false) { rate, dtr ->
+                val link = SerialRadio.open(manager, device, rigSerialSettings(model, rate, port, SerialRadio.enhancedPort(device), dtr))
+                try {
+                    openRig(model, link, choice?.address ?: RigChoice.DEFAULT_ADDRESS).apply { identify() } to link
+                } catch (error: Exception) { link.close(); throw error }
+            }
+            open.use { poll(rig, token, onLevel) }
         }
     }
+
+    private fun poll(rig: Rig, token: Int, onLevel: (RigModel, Int) -> Unit) =
+        pollLevels(rig::signalLevel, { token == turn }, { Thread.sleep(POLL_MS) }) { raw -> post(token) { onLevel(rig.model, raw) } }
 
     fun ardfStats(onStats: (ArdfDeviceStats?) -> Unit, onEnd: () -> Unit) {
         val device = devices().firstOrNull { kind(it) == RadioKind.QUANSHENG } ?: devices().firstOrNull {
             it.vendorId == RadioIdentifier.CH340_VID && it.productId == RadioIdentifier.CH340_PID
         } ?: run { say(activity.getString(R.string.ardf_device_no_radio)); return }
-        run(device, onEnd) { token ->
+        run({ granted, denied -> withPermission(device, granted, denied) }, onEnd) { token ->
             SerialRadio.open(manager, device, SerialRadio.quanshengSettings(device)).use { link ->
                 val memory = QuanshengMemory(link)
                 memory.identify()
@@ -70,12 +93,12 @@ class ArdfRadio(private val activity: Activity, private val say: (String) -> Uni
 
     private fun post(token: Int, action: () -> Unit) = activity.runOnUiThread { if (token == turn) action() }
 
-    private fun run(device: UsbDevice, onEnd: () -> Unit, work: (Int) -> Unit) {
+    private fun run(permission: (() -> Unit, () -> Unit) -> Unit, onEnd: () -> Unit, work: (Int) -> Unit) {
         stop()
         val token = turn
         active = true
         val end = { active = false; onEnd() }
-        withPermission(device, {
+        permission({
             worker.execute {
                 try {
                     if (token == turn) work(token)
@@ -84,7 +107,7 @@ class ArdfRadio(private val activity: Activity, private val say: (String) -> Uni
                     post(token) { end(); say(activity.getString(R.string.ardf_radio_error, activity.errorText(error))) }
                 }
             }
-        }) { end(); say(activity.getString(R.string.cat_permission_denied)) }
+        }, { end(); say(activity.getString(R.string.cat_permission_denied)) })
     }
 
     private fun withPermission(device: UsbDevice, granted: () -> Unit, denied: () -> Unit) {

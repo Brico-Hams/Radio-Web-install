@@ -112,12 +112,12 @@
     <string name="profile_summary_tools">Mit diesem Funkgerät aktivierte Werkzeuge</string>
     <string name="profile_summary_ready">Alles bereit. Tippen Sie zum Abschluss auf „Profil speichern“.</string>
 
-    <string name="rig_help_radio">Modell und Geschwindigkeit wählen, dann per USB verbinden. Sie brauchen das Datenkabel und das eingeschaltete Funkgerät. Verbinden sendet nicht.</string>
+    <string name="rig_help_radio">Modell wählen und bei eingeschaltetem Funkgerät per USB oder Bluetooth verbinden. USB braucht Datenkabel und Geschwindigkeit, Bluetooth ein gekoppeltes Funkgerät. Verbinden sendet nicht.</string>
     <string name="rig_help_frequency">Frequenz und Betriebsart lesen und ändern (VFO A/B). Frequenzwechsel sendet nicht.</string>
     <string name="rig_help_meters">Zeigt S-Meter, Leistung und SWR, wenn das Funkgerät sie liefert. Nur Lesen.</string>
     <string name="rig_help_digital">FT8/FT4 und andere digitale Betriebsarten per CAT vorbereiten und senden. Senden geht auf Sendung: Antenne, Leistung und Lizenz prüfen.</string>
     <string name="rig_help_memories">Speicher des Funkgeräts lesen, bearbeiten und sichern. Vor dem Schreiben eine Sicherung anlegen.</string>
-    <string name="rig_help_satellite">Automatischer Doppler: VFO A für Downlink, VFO B für Uplink mit Split. Braucht Ihre Profilposition und TLE; beim Senden die Leistung beachten.</string>
+    <string name="rig_help_satellite">Automatischer Doppler: VFO A für Downlink, VFO B für Uplink mit Split, oder ein Funkgerät je Strecke. Braucht Ihre Profilposition und TLE; beim Senden die Leistung beachten.</string>
     <string name="rig_help_sstv">SSTV-Bilder über das Funkgerät senden. Das ist eine Aussendung: Frequenz, Betriebsart und Lizenz prüfen; jederzeit abbrechbar.</string>
     <string name="rt950_help_connect">Sucht das Funkgerät per Bluetooth LE und verbindet. Einschalten und in der Nähe halten. Verbinden sendet nicht.</string>
     <string name="rt950_help_backup">Eine Kopie des Funkgeräts sichern und wiederherstellen. Vor jedem Schreiben eine Sicherung anlegen.</string>
@@ -139,7 +139,7 @@
     <string name="screen_help_ftx">FT8 und digitale Betriebsarten mit Ihrem Funkgerät. Sie brauchen die genaue Zeit und Ihr Rufzeichen; Senden geht auf Sendung.</string>
     <string name="screen_help_templates">Offline-Kanalvorlagen zum Export in Ihr Funkgerät. Örtliche Vorschriften prüfen.</string>
     <string name="screen_help_netcontrol">Ein Net leiten: Teilnehmer erfassen und die Zusammenfassung exportieren. Funktioniert offline.</string>
-    <string name="screen_help_rig">CAT-Steuerung Ihres Funkgeräts per USB. Erst verbinden, dann Frequenz, Speicher, Digital oder Satellit nutzen. Abschnitte, die senden, sind gekennzeichnet.</string>
+    <string name="screen_help_rig">CAT-Steuerung Ihres Funkgeräts per USB oder Bluetooth. Erst verbinden, dann Frequenz, Speicher, Digital oder Satellit nutzen. Abschnitte, die senden, sind gekennzeichnet.</string>
     <string name="screen_help_rt950">Radtel RT-950 Pro per Bluetooth: Verbindung, Sicherung, APRS, Nachrichten und Zonen. Vor dem Schreiben sichern.</string>
     <string name="screen_help_diag">Kabel, USB-Ports und die Antwort Ihres Funkgeräts prüfen. Es sendet nicht.</string>
     <string name="screen_help_gd77">Zeigt das Display Ihres OpenGD77 und stellt dessen Uhr per USB. Es sendet nicht.</string>

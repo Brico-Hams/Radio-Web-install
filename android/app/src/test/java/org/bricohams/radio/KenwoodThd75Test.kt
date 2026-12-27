@@ -196,4 +196,16 @@ class KenwoodThd75Test {
         assertThrows(LocalizedUnsupportedException::class.java) { rig.setSplit(true) }
         assertTrue(rig.supportsMemories && rig.supportsMemoryWrite && !rig.supportsSplit)
     }
+
+    @Test fun signalIsReadOnTheActiveBandAsBars() {
+        for (bars in 0..5) {
+            val (rig, transport) = radio { if (it == "BC\r") "BC 1\r" else if (it == "SM 1\r") "SM 1,$bars\r" else "?\r" }
+            val raw = rig.signalLevel()
+            assertEquals("$bars/5", SignalLevel.text(RigModel.THD75, raw))
+            assertEquals("no S-units are invented", null, SignalLevel.of(RigModel.THD75, raw))
+            assertEquals("SM 1\r", sent(transport).last())
+        }
+        val (odd, _) = radio { if (it == "BC\r") "BC 0\r" else "SM 0,9\r" }
+        assertThrows(LocalizedArgumentException::class.java) { odd.signalLevel() }
+    }
 }

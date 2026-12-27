@@ -3,6 +3,7 @@ package org.bricohams.radio
 import android.Manifest
 import android.app.AlertDialog
 import android.app.PendingIntent
+import android.bluetooth.BluetoothDevice
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -58,11 +59,12 @@ import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
 
 /**
- * CAT screen for several radios (Yaesu FT-817/857/897, Icom IC-705, Yaesu FTX-1, (tr)uSDX), over USB. All radio I/O runs on
+ * CAT screen for several radios (Yaesu FT-817/857/897, Icom IC-705, Yaesu FTX-1, (tr)uSDX), over USB or classic Bluetooth. All radio I/O runs on
  * [worker] (commands, satellite tracking) or [txWorker] (SSTV transmission, so Stop TX never waits behind a command);
  * [audioWorker] receives. The UI thread only renders and the radio is never polled in the background except while a
  * satellite is tracked (the optional S-meter / TX status are read then, on Read and after connecting). The manifest declares
  * configChanges so rotation does not drop the USB connection.
+ * A second radio can take the uplink of a satellite; it is only tuned, never keyed.
  */
 class RigActivity : LocalizedActivity() {
     companion object {
@@ -75,14 +77,15 @@ class RigActivity : LocalizedActivity() {
         private const val AUDIO_PERMISSION = 73
         private const val SAVE_ACARS_WAV = 74
         private const val SAVE_PICTURE = 75
-        private const val TAKE_PICTURE = 76
+        private const val BLUETOOTH_PERMISSION = 76
+        private const val TAKE_PICTURE = 77
+        private const val UPLINK = "uplink_"
         private const val MAX_TX_MS = 110_000L
         private const val STALL_MS = 2_000L
         private const val MAX_CHANNELS = 100
         /** A tracking session that is still transmitting is closed when it unkeys: twice a second for the longest transmission. */
         private const val END_TRIES = 240
         private val PASSBAND_STEPS = longArrayOf(-5000, -1000, -100, 100, 1000, 5000)
-        private const val DEFAULT_ADDRESS = 0xA4
         private val FTX_METERS = listOf("S-MAIN", "S-SUB", "COMP", "ALC", "PO", "SWR", "IDD", "VDD")
     }
 
@@ -100,12 +103,12 @@ class RigActivity : LocalizedActivity() {
     private lateinit var preferences: SharedPreferences
     private lateinit var status: TextView
     private lateinit var notice: TextView
-    private lateinit var modelSpinner: Spinner
-    private lateinit var baud: EditText
-    private lateinit var address: EditText
     private lateinit var frequency: EditText
     private lateinit var modeSpinner: Spinner
-    private lateinit var chooseButton: Button
+    private lateinit var pttButton: Button
+    private lateinit var sendImage: Button
+    private lateinit var cameraImage: Button
+    private val noTxNotes = ArrayList<TextView>()
     private lateinit var digMode: Spinner
     private lateinit var digBand: Spinner
     private lateinit var digPeriod: Spinner
@@ -165,17 +168,21 @@ class RigActivity : LocalizedActivity() {
     private var toneNote: TextView? = null
     private var passband: View? = null
     private var transponder: Transmitter? = null
-    private var lastModel = RigModel.FT817
-    private var chosen: UsbDevice? = null
+    private val main = RadioForm("") { notice }
+    private val second = RadioForm(UPLINK) { satStatus }
+    private var useSecond: CheckBox? = null
+    /** Once two radios have been used, the same adapter plugged back in could be the other one: no automatic reconnection. */
+    private var twoRadios = false
+    @Volatile private var dialing: BluetoothDial? = null
+    private var pendingBluetooth: (() -> Unit)? = null
     private var reconnectTo: Pair<Int, Int>? = null
-    private var chosenPort = 0
-    private var chosenLabel = ""
     private var profileDeviceTried = false
     private var digShown = false
     private var digShownMode: DigitalMode? = null
     private var digShownModel: RigModel? = null
     private var digBands: List<Long> = emptyList()
     private var requested: UsbDevice? = null
+    private var requestedBy = main
     private var awaitingPermission = false
     private var pickingImage = false
     private var pendingAudio: (() -> Unit)? = null
@@ -193,6 +200,13 @@ class RigActivity : LocalizedActivity() {
     private var orbit: SatelliteOrbit? = null
     @Volatile private var rig: Rig? = null
     @Volatile private var transport: RadioBytes? = null
+    @Volatile private var uplinkRig: Rig? = null
+    @Volatile private var uplinkTransport: RadioBytes? = null
+    /**
+     * The radio keeps transmitting when its Bluetooth link drops, because the PTT-off command can no longer reach it, and there is no
+     * cable to unplug. So nothing is keyed over Bluetooth.
+     */
+    private val wireless get() = transport is BluetoothRadio
     @Volatile private var session: Any? = null
     @Volatile private var busy = false
     @Volatile private var txActive = false
@@ -211,10 +225,15 @@ class RigActivity : LocalizedActivity() {
         override fun onReceive(context: Context, intent: Intent) {
             @Suppress("DEPRECATION")
             val device = intent.getParcelableExtra<UsbDevice>(UsbManager.EXTRA_DEVICE)
-            if (intent.action == UsbManager.ACTION_USB_DEVICE_DETACHED && device?.deviceName == chosen?.deviceName) {
-                reconnectTo = device?.let { it.vendorId to it.productId }
-                chosen = null
-                suspendConnection(getString(R.string.cat_usb_detached))
+            if (intent.action != UsbManager.ACTION_USB_DEVICE_DETACHED || device == null) return
+            for (form in listOf(main, second)) {
+                val name = device.deviceName
+                if (form.usb?.deviceName != name && form.linked != name) continue
+                if (form.usb?.deviceName == name) form.usb = null
+                // Only chosen, while another link is open: nothing to close.
+                if (form.linked != null && form.linked != name) continue
+                if (form === main) reconnectTo = if (twoRadios) null else device.vendorId to device.productId
+                linkLost(form, getString(R.string.cat_usb_detached))
             }
         }
     }
@@ -228,9 +247,9 @@ class RigActivity : LocalizedActivity() {
             if (device.vendorId != wanted.first || device.productId != wanted.second ||
                 SerialRadio.description(device) == null) return
             reconnectTo = null
-            chosen = device
+            main.usb = device
             notice.setText(R.string.rig_usb_reattached)
-            requestUsbPermission(device)
+            requestUsbPermission(main, device)
         }
     }
     private val digitalTick = object : Runnable {
@@ -249,7 +268,7 @@ class RigActivity : LocalizedActivity() {
                 return
             }
             awaitingPermission = false
-            if (manager.hasPermission(device)) connect(device) else notice.setText(R.string.cat_permission_denied)
+            if (manager.hasPermission(device)) connect(requestedBy) else requestedBy.say(getString(R.string.cat_permission_denied))
         }
     }
 
@@ -353,43 +372,111 @@ class RigActivity : LocalizedActivity() {
 
     private val decimal = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
 
-    private fun buildRadio(body: LinearLayout) = section(body, R.string.rig_section_radio) { card ->
-        val saved = models.firstOrNull { it.name == preferences.getString("model", null) } ?: RigModel.FT817
-        lastModel = saved
-        baud = field(R.string.rig_baud_hint, preferences.getInt("baud", saved.defaultBaud).toString(), InputType.TYPE_CLASS_NUMBER)
-        address = field(R.string.rig_address_hint, preferences.getString("address", null) ?: "A4",
-            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS)
-        address.visibility = if (saved == RigModel.IC705) View.VISIBLE else View.GONE
-        // (tr)uSDX support is credited to its designers, Guido PE1NNZ and Manuel DL2MAN (see ACKNOWLEDGEMENTS.md).
-        val credit = Brand.text(this, 13f, colors.muted).apply {
-            setText(R.string.rig_trusdx_credit)
-            visibility = if (saved == RigModel.TRUSDX) View.VISIBLE else View.GONE
-        }
-        label(card, R.string.rig_model_label)
-        modelSpinner = spinner(models.map { it.label }).apply {
-            setSelection(saved.ordinal)
-            contentDescription = getString(R.string.rig_model_label)
-            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                    val model = models[position.coerceIn(0, models.lastIndex)]
-                    if (model != lastModel) {
-                        lastModel = model
-                        baud.setText(model.defaultBaud.toString())
+    /** Model, link and device of one radio: the one of this screen, or the second one that only takes the uplink of a satellite. */
+    private inner class RadioForm(val prefix: String, private val target: () -> TextView) {
+        private var lastModel = RigModel.FT817
+        private lateinit var modelSpinner: Spinner
+        private lateinit var baud: EditText
+        private lateinit var address: EditText
+        private lateinit var bluetoothButton: RadioButton
+        private lateinit var bluetoothNote: TextView
+        private lateinit var credit: TextView
+        lateinit var cancel: Button
+            private set
+        var usb: UsbDevice? = null
+        var port = 0
+        var bluetooth: BluetoothDevice? = null
+        /** USB name or Bluetooth address of the last link opened; the choice on screen may already be another one. */
+        var linked: String? = null
+        val wireless get() = ::bluetoothButton.isInitialized && bluetoothButton.isChecked
+        val name get() = getString(if (this === main) R.string.rig_down_radio else R.string.rig_up_radio)
+
+        fun say(text: String) { target().text = text }
+        fun say(text: Int) = target().setText(text)
+        fun model() = models[modelSpinner.selectedItemPosition.coerceIn(0, models.lastIndex)]
+        fun showBaud(rate: Int) = baud.setText(rate.toString())
+
+        fun build(card: LinearLayout, choose: Int, connect: Int, disconnect: Int, onDisconnect: () -> Unit) {
+            val saved = RigChoice.load(preferences, prefix)
+            lastModel = saved.model
+            baud = field(R.string.rig_baud_hint, saved.baud.toString(), InputType.TYPE_CLASS_NUMBER)
+            address = field(R.string.rig_address_hint, preferences.getString(prefix + "address", null) ?: "A4",
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS)
+            // (tr)uSDX support is credited to its designers, Guido PE1NNZ and Manuel DL2MAN (see ACKNOWLEDGEMENTS.md).
+            credit = Brand.text(this@RigActivity, 13f, colors.muted).apply { setText(R.string.rig_trusdx_credit) }
+            label(card, R.string.rig_model_label)
+            modelSpinner = spinner(models.map { it.label }).apply {
+                setSelection(saved.model.ordinal)
+                contentDescription = getString(R.string.rig_model_label)
+                onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                    override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                        val model = models[position.coerceIn(0, models.lastIndex)]
+                        if (model != lastModel) {
+                            lastModel = model
+                            showBaud(model.defaultBaud)
+                        }
+                        update()
                     }
-                    address.visibility = if (model == RigModel.IC705) View.VISIBLE else View.GONE
-                    credit.visibility = if (model == RigModel.TRUSDX) View.VISIBLE else View.GONE
+                    override fun onNothingSelected(parent: AdapterView<*>?) {}
                 }
-                override fun onNothingSelected(parent: AdapterView<*>?) {}
             }
+            card.addView(modelSpinner)
+            card.addView(credit)
+            label(card, R.string.rig_link_label)
+            val link = RadioGroup(this@RigActivity).apply { orientation = LinearLayout.HORIZONTAL }
+            fun option(text: Int) = RadioButton(this@RigActivity).apply {
+                id = View.generateViewId()
+                setText(text)
+                setTextColor(colors.text)
+                buttonTintList = android.content.res.ColorStateList.valueOf(colors.accent)
+                minHeight = Brand.dp(this@RigActivity, 48)
+                link.addView(this)
+            }
+            val cable = option(R.string.rig_link_usb)
+            bluetoothButton = option(R.string.rig_link_bluetooth)
+            link.check(if (saved.wireless) bluetoothButton.id else cable.id)
+            link.setOnCheckedChangeListener { _, _ -> update() }
+            card.addView(link)
+            bluetoothNote = Brand.text(this@RigActivity, 13f, colors.muted).apply { setText(R.string.rig_bt_note) }
+            card.addView(bluetoothNote)
+            card.addView(baud)
+            card.addView(address)
+            button(card, choose) { if (idle) { if (wireless) withBluetooth(this) { chooseBluetooth(this) } else chooseDevice(this) } }
+            button(card, connect, true) { connectPressed(this) }
+            cancel = button(card, R.string.rig_bt_cancel, tracked = false) { dialing?.cancel() }.apply { visibility = View.GONE }
+            button(card, disconnect) { onDisconnect() }
+            update()
         }
-        card.addView(modelSpinner)
-        card.addView(credit)
-        card.addView(baud)
-        card.addView(address)
-        chooseButton = button(card, R.string.rig_choose_device) { chooseDevice() }
-        button(card, R.string.rig_connect, true) { connectPressed() }
-        button(card, R.string.rig_disconnect) { operation(notice) { closeRadio(); getString(R.string.usb_disconnected) } }
+        private fun update() {
+            address.visibility = if (model() == RigModel.IC705) View.VISIBLE else View.GONE
+            credit.visibility = if (model() == RigModel.TRUSDX) View.VISIBLE else View.GONE
+            baud.visibility = if (wireless) View.GONE else View.VISIBLE
+            bluetoothNote.visibility = if (wireless) View.VISIBLE else View.GONE
+        }
+        fun place() = if (wireless) bluetooth?.address else usb?.deviceName
+        /** The settings on screen, or null after saying what is wrong with them. */
+        fun choice(): RigChoice? {
+            val typed = baud.text.toString().trim().toIntOrNull()?.takeIf { it in 300..4_000_000 }
+            if (typed == null && !wireless) { say(R.string.rig_invalid_baud); return null }
+            val civ = address.text.toString().trim().toIntOrNull(16)?.takeIf { it in 0x01..0xDF }
+            if (civ == null && model() == RigModel.IC705) { say(R.string.rig_invalid_address); return null }
+            return RigChoice(model(), typed ?: model().defaultBaud, civ ?: RigChoice.DEFAULT_ADDRESS, wireless,
+                bluetooth?.address, bluetooth?.let(BluetoothRadio::label), usb?.let { UsbIdentity.of(it, port) })
+        }
     }
+
+    private fun buildRadio(body: LinearLayout) = section(body, R.string.rig_section_radio) { card ->
+        main.build(card, R.string.rig_choose_device, R.string.rig_connect, R.string.rig_disconnect) {
+            operation(notice) { closeRadio(); getString(R.string.rig_disconnected) }
+        }
+    }
+
+    /** Says next to every transmit button why it is off over Bluetooth. */
+    private fun noTxNote(card: LinearLayout) = card.addView(Brand.text(this, 13f, colors.muted).apply {
+        setText(R.string.rig_bt_no_tx)
+        visibility = View.GONE
+        noTxNotes.add(this)
+    })
 
     private fun buildFrequency(body: LinearLayout) = section(body, R.string.rig_section_frequency) { card ->
         frequency = field(R.string.rig_frequency_hint, "", decimal)
@@ -408,7 +495,8 @@ class RigActivity : LocalizedActivity() {
             val r = rig ?: run { notice.setText(R.string.rig_connect_first); return@button }
             operation(notice) { refresh(r); null }
         }
-        button(card, R.string.rig_ptt_test) { pttTest() }
+        pttButton = button(card, R.string.rig_ptt_test) { pttTest() }
+        noTxNote(card)
         button(card, R.string.rig_settings_open) { openRadioSettings() }
         speakToggle = CheckBox(this).apply {
             setText(R.string.rig_speak)
@@ -565,7 +653,7 @@ class RigActivity : LocalizedActivity() {
     private fun showMeters(signal: Int?, tx: Boolean?, power: Int?, data: Boolean?) {
         signal?.let {
             meterBar.progress = it
-            meterText.text = getString(R.string.rig_signal_value, it)
+            meterText.text = getString(R.string.rig_signal_text, SignalLevel.text(rig?.model ?: RigModel.FT817, it))
             meterBar.contentDescription = meterText.text
         }
         tx?.let { txText.setText(if (it) R.string.rig_tx_tx else R.string.rig_tx_rx) }
@@ -727,6 +815,7 @@ class RigActivity : LocalizedActivity() {
                 }
                 card.addView(down); card.addView(up); card.addView(steps); card.addView(tone); card.addView(armNote); card.addView(step)
                 card.addView(Brand.text(this, 13f, colors.muted).apply { setText(R.string.rig_tracking_setup_note) })
+                buildSecondRadio(card)
                 button(card, R.string.rig_start_tracking, true) { startTracking() }
                 button(card, R.string.rig_stop_tracking, tracked = false) { stopTracking() }
                 button(card, R.string.rig_mem_save_sat) { saveTransponder() }
@@ -736,6 +825,26 @@ class RigActivity : LocalizedActivity() {
             card.addView(satStatus)
         }
     }
+
+    private fun buildSecondRadio(card: LinearLayout) {
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        val toggle = CheckBox(this).apply {
+            setText(R.string.rig_up_use)
+            setTextColor(colors.text)
+            minHeight = Brand.dp(this@RigActivity, 48)
+            setOnCheckedChangeListener { _, on ->
+                panel.visibility = if (on) View.VISIBLE else View.GONE
+                if (!on && uplinkRig != null) disconnectSecond()
+            }
+        }
+        useSecond = toggle
+        card.addView(toggle)
+        panel.addView(Brand.text(this, 13f, colors.muted).apply { setText(R.string.rig_up_help) })
+        second.build(panel, R.string.rig_up_choose, R.string.rig_up_connect, R.string.rig_up_disconnect, ::disconnectSecond)
+        card.addView(panel)
+    }
+
+    private fun disconnectSecond() = operation(satStatus) { closeUplink(); getString(R.string.rig_up_disconnected) }
 
     private fun parseTransmitters(norad: Int): List<Transmitter> {
         val text = intent.getStringExtra(EXTRA_TRANSMITTERS) ?: return emptyList()
@@ -820,8 +929,9 @@ class RigActivity : LocalizedActivity() {
         sstvModeSpinner = spinner(transmitModes.map { it.name }).apply { rememberSendMode(transmitModes) }
         card.addView(sstvModeSpinner)
         caption = SstvCaptionView(this).also(card::addView)
-        button(card, R.string.rig_send_image, true) { chooseImage() }
-        button(card, R.string.gap_sstv_camera) { chooseImage(camera = true) }
+        sendImage = button(card, R.string.rig_send_image, true) { chooseImage() }
+        cameraImage = button(card, R.string.gap_sstv_camera) { chooseImage(camera = true) }
+        noTxNote(card)
         stopTx = button(card, R.string.rig_stop_tx, tracked = false) { txCancel = true; sstvStatus.setText(R.string.cat_sstv_tx_stopping) }
         button(card, R.string.rig_receive) { startReceive() }
         stopReceive = button(card, R.string.rig_stop_receive, tracked = false) { rxStop = true; capture?.stop() }
@@ -991,6 +1101,13 @@ class RigActivity : LocalizedActivity() {
         newMemoryButton.isEnabled = ready && r?.supportsMemoryWrite != false && r?.memoryWriteIsBasic != true
         memoryNote.visibility = if (r?.memoryWriteIsBasic == true) View.VISIBLE else View.GONE
         setVfoB.visibility = if (r != null && !r.supportsVfoB) View.GONE else View.VISIBLE
+        pttButton.isEnabled = ready && !wireless
+        sendImage.isEnabled = ready && !wireless
+        cameraImage.isEnabled = ready && !wireless
+        noTxNotes.forEach { it.visibility = if (wireless) View.VISIBLE else View.GONE }
+        useSecond?.isEnabled = ready
+        main.cancel.visibility = if (dialing != null && requestedBy === main) View.VISIBLE else View.GONE
+        if (useSecond != null) second.cancel.visibility = if (dialing != null && requestedBy === second) View.VISIBLE else View.GONE
         stopMemories.isEnabled = busy
         stopTx.isEnabled = txActive
         stopReceive.isEnabled = rxActive
@@ -1105,68 +1222,87 @@ class RigActivity : LocalizedActivity() {
     private fun useProfileDevice() {
         profileDeviceTried = true
         val stored = ProfileStore.usbDevice(this) ?: return
-        if (ProfileStore.load(this).radio?.rig == null || chosen != null || !idle) return
+        if (ProfileStore.load(this).radio?.rig == null || main.usb != null || main.wireless || !idle) return
         val entries = usbEntries()
         val match = UsbIdentity.find(stored, entries.map { (device, port) -> UsbIdentity.of(device, port) })
         val entry = match?.let { entries[entries.indexOfFirst { (d, p) -> UsbIdentity.of(d, p) == it }] }
         if (entry == null) {
             notice.setText(R.string.rig_profile_device_missing)
-            chooseDevice()
+            chooseDevice(main)
             return
         }
-        chosen = entry.first
-        chosenPort = entry.second
-        chosenLabel = entryLabel(entry.first, entry.second)
-        connectPressed()
-        notice.text = getString(R.string.rig_profile_device, chosenLabel)
+        main.usb = entry.first
+        main.port = entry.second
+        connectPressed(main)
+        notice.text = getString(R.string.rig_profile_device, entryLabel(entry.first, entry.second))
     }
 
-    private fun chooseDevice() {
-        if (!idle) return
+    private fun chooseDevice(form: RadioForm) {
         val entries = usbEntries()
         if (entries.isEmpty()) {
-            notice.setText(R.string.rig_no_devices)
+            form.say(R.string.rig_no_devices)
             return
         }
         val labels = entries.map { (device, port) -> entryLabel(device, port) }
         AlertDialog.Builder(this).setTitle(R.string.usb_select_device)
             .setItems(labels.toTypedArray()) { _, index ->
-                chosen = entries[index].first
-                chosenPort = entries[index].second
-                chosenLabel = labels[index]
-                notice.text = getString(R.string.rig_device_selected, chosenLabel)
+                form.usb = entries[index].first
+                form.port = entries[index].second
+                form.say(getString(R.string.rig_device_selected, labels[index]))
             }.show()
     }
 
-    private fun parseBaud(): Int? = baud.text.toString().trim().toIntOrNull()?.takeIf { it in 300..4_000_000 }
-        ?: run { notice.setText(R.string.rig_invalid_baud); null }
-
-    private fun parseAddress(): Int? = address.text.toString().trim().toIntOrNull(16)?.takeIf { it in 0x01..0xDF }
-        ?: run { notice.setText(R.string.rig_invalid_address); null }
-
-    private fun selectedModel() = models[modelSpinner.selectedItemPosition.coerceIn(0, models.lastIndex)]
-
-    private fun connectPressed() {
-        if (!idle) return
-        val device = chosen ?: run { notice.setText(R.string.rig_choose_first); return }
-        val model = selectedModel()
-        parseBaud() ?: return
-        if (model == RigModel.IC705) parseAddress() ?: return
-        requestUsbPermission(device)
+    /** Runs [action] with Bluetooth allowed and on, or says why it cannot. */
+    private fun withBluetooth(form: RadioForm, action: () -> Unit) {
+        if (!BluetoothRadio.allowed(this)) {
+            pendingBluetooth = { withBluetooth(form, action) }
+            requestedBy = form
+            requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), BLUETOOTH_PERMISSION)
+            return
+        }
+        attempt({ form.say(errorText(it)) }) { action() }
     }
 
-    private fun requestUsbPermission(device: UsbDevice) {
+    private fun chooseBluetooth(form: RadioForm) {
+        val devices = BluetoothRadio.paired(this)
+        if (devices.isEmpty()) { form.say(R.string.rig_bt_no_paired); return }
+        val labels = devices.map(BluetoothRadio::label)
+        AlertDialog.Builder(this).setTitle(R.string.usb_select_device)
+            .setItems(labels.toTypedArray()) { _, index ->
+                form.bluetooth = devices[index]
+                form.say(getString(R.string.rig_device_selected, labels[index]))
+            }.show()
+    }
+
+    private fun connectPressed(form: RadioForm) {
+        if (!idle) return
+        if (form.wireless) {
+            withBluetooth(form) {
+                val remembered = RigChoice.load(preferences, form.prefix).bluetooth
+                val device = form.bluetooth ?: BluetoothRadio.paired(this).firstOrNull { it.address == remembered }
+                form.bluetooth = device
+                if (device == null) chooseBluetooth(form) else { BluetoothRadio.adapter(this); connect(form) }
+            }
+            return
+        }
+        val device = form.usb ?: run { form.say(R.string.rig_choose_first); return }
+        form.choice() ?: return
+        requestUsbPermission(form, device)
+    }
+
+    private fun requestUsbPermission(form: RadioForm, device: UsbDevice) {
         requested = device
-        if (manager.hasPermission(device)) { connect(device); return }
+        requestedBy = form
+        if (manager.hasPermission(device)) { connect(form); return }
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
         val intent = Intent(USB_PERMISSION).setPackage(packageName)
         try {
             awaitingPermission = true
             manager.requestPermission(device, PendingIntent.getBroadcast(this, 12, intent, flags))
-            notice.setText(R.string.cat_waiting_permission)
+            form.say(R.string.cat_waiting_permission)
         } catch (error: SecurityException) {
             awaitingPermission = false
-            notice.text = getString(R.string.cat_permission_error, errorText(error))
+            form.say(getString(R.string.cat_permission_error, errorText(error)))
         }
     }
 
@@ -1176,49 +1312,80 @@ class RigActivity : LocalizedActivity() {
         val device = requested ?: return
         if (manager.hasPermission(device)) {
             awaitingPermission = false
-            connect(device)
+            connect(requestedBy)
         }
     }
 
-    private fun connect(device: UsbDevice) {
-        val model = selectedModel()
-        val rate = parseBaud() ?: return
-        val civ = if (model == RigModel.IC705) parseAddress() ?: return else DEFAULT_ADDRESS
-        val port = chosenPort
-        preferences.edit().putString("model", model.name).putInt("baud", rate)
-            .putString("address", address.text.toString().trim().uppercase()).apply()
-        operation(notice, R.string.rig_connecting) {
-            closeRadio()
-            try {
-                open(device, model, rate, port, civ)
-            } catch (error: Exception) {
-                val id = (error as? LocalizedError)?.text?.id
-                val silent = id in setOf(R.string.err_rig_timeout, R.string.err_rig_reply_invalid, R.string.err_rig_wrong_model)
-                when {
-                    // Measured: the (tr)uSDX works at 115200; 38400 is only a fallback probe for older firmware.
-                    model == RigModel.TRUSDX && silent -> {
-                        val other = if (rate == 115200) 38400 else 115200
-                        closeRadio()
-                        open(device, model, other, port, civ)
-                        preferences.edit().putInt("baud", other).apply()
-                        runOnUiThread { baud.setText(other.toString()) }
-                    }
-                    // Not needed by the QMX (answers with DTR low); harmless fallback for CDC radios that need DTR high.
-                    (model == RigModel.QMX || model == RigModel.QDX || model == RigModel.THD75) && silent -> {
-                        closeRadio()
-                        open(device, model, rate, port, civ, dtr = true)
-                    }
-                    else -> throw error
-                }
+    /** The other radio already uses this device: two links to one radio would mix downlink and uplink. */
+    private fun takenByTheOther(form: RadioForm): Boolean {
+        val other = if (form === main) second else main
+        return (if (form === main) uplinkTransport else transport) != null && other.linked == form.place()
+    }
+
+    private fun connect(form: RadioForm) {
+        val choice = form.choice() ?: return
+        if (!idle || !foreground) return
+        if (takenByTheOther(form)) { form.say(R.string.rig_same_radio); return }
+        val usb = form.usb
+        val port = form.port
+        val dial = if (choice.wireless) BluetoothDial(form.bluetooth ?: return) else null
+        if (dial == null && usb == null) return
+        choice.save(preferences, form.prefix)
+        form.linked = form.place()
+        dialing = dial
+        requestedBy = form
+        /** Worker thread. */
+        fun link(rate: Int, dtr: Boolean): RadioBytes {
+            if (dial == null) return requireNotNull(usb).let {
+                SerialRadio.open(manager, it, rigSerialSettings(choice.model, rate, port, SerialRadio.enhancedPort(it), dtr))
             }
-            getString(R.string.rig_connected, model.label)
+            var opened: RadioBytes? = null
+            opened = dial.open { runOnUiThread { if (opened != null && opened === (if (form === main) transport else uplinkTransport)) linkLost(form, getString(R.string.rig_bt_lost)) } }
+            return opened
+        }
+        if (form === main) operation(notice, R.string.rig_connecting) {
+            try {
+                tryRigPorts(choice.model, choice.baud, choice.wireless) { rate, dtr ->
+                    closeRadio()
+                    // Over Bluetooth there is no known speed, so the (tr)uSDX audio stream stays off.
+                    attach(link(rate, dtr), choice.model, if (choice.wireless) 0 else rate, choice.address)
+                    if (rate != choice.baud) {
+                        choice.copy(baud = rate).save(preferences)
+                        runOnUiThread { form.showBaud(rate) }
+                    }
+                }
+            } finally { dialing = null }
+            getString(R.string.rig_connected, choice.model.label)
+        } else operation(satStatus, R.string.rig_connecting) {
+            // Its own error handling: a failure here must not close the main radio.
+            attempt({ closeUplink(); getString(R.string.rig_failed_closed, errorText(it)) }) {
+                try {
+                    tryRigPorts(choice.model, choice.baud, choice.wireless) { rate, dtr ->
+                        closeUplink()
+                        val opened = link(rate, dtr)
+                        uplinkTransport = opened
+                        openRig(choice.model, opened, choice.address).also { uplinkRig = it }.identify()
+                    }
+                } finally { dialing = null }
+                twoRadios = true
+                getString(R.string.rig_up_connected, choice.model.label)
+            }
         }
     }
 
-    /** Worker thread: opens the port, identifies the radio and shows its state. */
-    private fun open(device: UsbDevice, model: RigModel, rate: Int, port: Int, civ: Int, dtr: Boolean = false) {
-        val link = SerialRadio.open(manager, device, rigSerialSettings(model, rate, port, SerialRadio.enhancedPort(device), dtr))
-        attach(link, model, rate, civ)
+    /** Main thread: the cable was pulled or the Bluetooth link dropped. While tracking, losing one radio ends the session on both. */
+    private fun linkLost(form: RadioForm, message: String) {
+        if (isDestroyed) return
+        val text = if (uplinkTransport != null || form === second) form.name + ": " + message else message
+        if (form === main || session != null) suspendConnection(text)
+        else { worker.execute { closeUplink() }; satStatus.text = text }
+    }
+
+    /** Worker thread. The uplink radio is never keyed from here, so there is nothing to release but the link. */
+    private fun closeUplink() {
+        val link = uplinkTransport
+        uplinkRig = null; uplinkTransport = null
+        try { link?.close() } catch (error: IOException) { android.util.Log.w("BricohamsRigCAT", "Uplink radio close", error) }
     }
 
     /** Worker thread: identifies the radio on an open transport and shows its state. */
@@ -1271,6 +1438,9 @@ class RigActivity : LocalizedActivity() {
     }
 
     private fun suspendConnection(message: String) {
+        dialing?.cancel()
+        dialing = null
+        if (session != null || uplinkRig != null) satStatus.text = message
         session = null
         txCancel = true
         rxStop = true
@@ -1287,7 +1457,7 @@ class RigActivity : LocalizedActivity() {
             try { closeRadio() } catch (error: IOException) {
                 android.util.Log.e("BricohamsRigCAT", "Radio release not confirmed", error)
                 runOnUiThread { if (token == generation && !isDestroyed) notice.text = errorText(error) }
-            }
+            } finally { closeUplink() }
         }
         status.text = message
     }
@@ -1371,6 +1541,7 @@ class RigActivity : LocalizedActivity() {
 
     private fun pttTest() {
         val r = rig ?: run { notice.setText(R.string.rig_connect_first); return }
+        if (wireless) { notice.setText(R.string.rig_bt_no_tx); return }
         val call = try { ProfileStore.requireCallsign(this) } catch (error: IllegalArgumentException) {
             notice.text = errorText(error); return
         }
@@ -1382,10 +1553,12 @@ class RigActivity : LocalizedActivity() {
 
     /** Right before keying: the TH-D75 keys PTT on its control band, so band A is selected unless satellite tracking already chose the uplink band. */
     internal fun prepareTransmit(r: Rig) {
+        checkUi(!wireless) { UiText(R.string.rig_bt_no_tx) }
         if (!trackingUplink) r.selectTxVfo(Vfo.A)
     }
 
     private fun runPttTest(r: Rig) {
+        if (wireless) { notice.setText(R.string.rig_bt_no_tx); return }
         val token = generation
         operation(notice, R.string.rig_ptt_running) {
             try {
@@ -1603,14 +1776,17 @@ class RigActivity : LocalizedActivity() {
         } ?: run { satStatus.setText(R.string.rig_uplink_tone_invalid); return }
         val modes = transponder?.rigModes()
         val downVfo = r.model.satDownlinkVfo
-        for ((vfo, hz) in listOfNotNull(downVfo to down, up?.let { downVfo.other() to it })) {
+        val other = if (useSecond?.isChecked == true) uplinkRig ?: run { satStatus.setText(R.string.rig_up_missing); return } else null
+        val uplink = up?.let { if (other != null) Triple(other, Vfo.A, it) else Triple(r, downVfo.other(), it) }
+        for ((radio, vfo, hz) in listOfNotNull(Triple(r, downVfo, down), uplink)) {
             try {
-                r.checkTunable(vfo, hz)
+                radio.checkTunable(vfo, hz)
             } catch (_: LocalizedArgumentException) {
-                val bandA = r.model == RigModel.THD75 && vfo == Vfo.A
-                val first = if (bandA) Th75Rig.BAND_A_RANGES.first().first else r.model.rangeHz.first
-                val last = if (bandA) Th75Rig.BAND_A_RANGES.last().last else r.model.rangeHz.last
-                satStatus.text = getString(R.string.rig_sat_range, r.model.label, mhzText(hz), mhzText(first), mhzText(last))
+                val model = radio.model
+                val bandA = model == RigModel.THD75 && vfo == Vfo.A
+                val first = if (bandA) Th75Rig.BAND_A_RANGES.first().first else model.rangeHz.first
+                val last = if (bandA) Th75Rig.BAND_A_RANGES.last().last else model.rangeHz.last
+                satStatus.text = getString(R.string.rig_sat_range, model.label, mhzText(hz), mhzText(first), mhzText(last))
                 return
             }
         }
@@ -1628,8 +1804,8 @@ class RigActivity : LocalizedActivity() {
                     assets.open("orbital-engine.js").bufferedReader().use { it.readText() })
                 orbit = engine
                 tracker = RigTracker(r, down, up, engine::rangeRateKmS, engine::look, step, pttOn = { pttHeld },
-                    modes = modes, uplinkTone = tone)
-                trackingUplink = up != null
+                    modes = modes, uplinkTone = tone, uplinkRig = other ?: r)
+                trackingUplink = up != null && other == null
                 trackStep(mine, token, requireNotNull(tracker), plan)
             }
         }
@@ -1637,7 +1813,10 @@ class RigActivity : LocalizedActivity() {
 
     private fun trackStep(mine: Any, token: Int, current: RigTracker, plan: SatellitePlan) {
         if (token != generation || session !== mine || ending === mine) return
-        attempt<Unit>({ endTracking(mine, token, getString(R.string.rig_tracking_failed, errorText(it))) }) {
+        attempt<Unit>({
+            val who = current.failedUplink?.let { (if (it) second else main).name + ": " } ?: ""
+            endTracking(mine, token, getString(R.string.rig_tracking_failed, who + errorText(it)))
+        }) {
             val now = System.currentTimeMillis()
             if (now >= plan.pass.los.time) {
                 endTracking(mine, token, getString(R.string.rig_pass_over))
@@ -1715,6 +1894,7 @@ class RigActivity : LocalizedActivity() {
             return
         }
         if (rig == null) { sstvStatus.setText(R.string.rig_connect_first); return }
+        if (wireless) { sstvStatus.setText(R.string.rig_bt_no_tx); return }
         pickingImage = true
         try {
             if (camera) pickingImage = SstvCamera.open(this, TAKE_PICTURE)
@@ -1787,6 +1967,7 @@ class RigActivity : LocalizedActivity() {
     private fun startTransmit(call: String, mode: SstvMode, pixels: IntArray) {
         if (!idle || !foreground) return
         val r = rig ?: run { sstvStatus.setText(R.string.rig_connect_first); return }
+        if (wireless) { sstvStatus.setText(R.string.rig_bt_no_tx); return }
         val token = generation
         txCancel = false
         txActive = true
@@ -1970,6 +2151,13 @@ class RigActivity : LocalizedActivity() {
         if (requestCode == TAKE_PICTURE) {
             if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) chooseImage(camera = true)
             else sstvStatus.setText(R.string.gap_sstv_camera_denied)
+            return
+        }
+        if (requestCode == BLUETOOTH_PERMISSION) {
+            val action = pendingBluetooth
+            pendingBluetooth = null
+            if (!BluetoothRadio.allowed(this)) requestedBy.say(R.string.rotor_permission_denied) else action?.invoke()
+            return
         }
         if (requestCode != AUDIO_PERMISSION) return
         val action = pendingAudio
@@ -2018,7 +2206,8 @@ class RigActivity : LocalizedActivity() {
         speech?.shutdown()
         speech = null
         // Destroyed while the image picker kept the link open: release it before the worker stops.
-        if (transport != null) worker.execute { try { closeRadio() } catch (_: IOException) { } }
+        dialing?.cancel()
+        if (transport != null || uplinkTransport != null) worker.execute { try { closeRadio() } catch (_: IOException) { } finally { closeUplink() } }
         worker.shutdown()
         txWorker.shutdown()
         audioWorker.shutdownNow()

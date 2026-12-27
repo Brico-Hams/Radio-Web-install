@@ -229,32 +229,54 @@ class RigTracker(
     /** Receive and transmit mode to set when the session starts; null leaves the radio's own. */
     modes: Pair<RigMode, RigMode>? = null,
     /** Uplink CTCSS tone in tenths of Hz to set when the session starts; null leaves the radio's own. */
-    uplinkTone: Int? = null
+    uplinkTone: Int? = null,
+    /** Second radio for the uplink. Then [rig] only gets the downlink and this one only the uplink; [rig] itself = one radio does both. */
+    private val uplinkRig: Rig = rig
 ) {
     /** Something the radio did not take over CAT, for the operator to set by hand: a mode or a tone (tenths of Hz). */
     data class ByHand(val vfo: Vfo, val mode: RigMode?, val tone: Int?)
     data class Step(
         val downlinkHz: Long, val uplinkHz: Long?, val look: SatelliteLook, val sentDownlink: Boolean, val sentUplink: Boolean,
-        /** Half duplex: frequency and VFO writes are held while transmitting and resynchronised on the first step after unkey. */
+        /** Writes to a transmitting radio are held and resynchronised on the first step after unkey; a second radio keeps its own. */
         val heldForTx: Boolean = false
     )
+    private class Side(val rig: Rig) {
+        val undos = ArrayList<() -> Unit>()
+        var silent = 0
+    }
+    private class Change(val what: ByHand, val side: Side, val run: () -> Unit)
+    val dual = uplinkHz != null && uplinkRig !== rig
+    /** With two radios, true when the uplink radio is the one that failed, false when it was the downlink one. */
+    var failedUplink: Boolean? = null
+        private set
     private var splitOn = false
-    private var silent = 0
+    private var stopFailure: Exception? = null
     private var lastDownlink: Long? = null
     private var lastUplink: Long? = null
     private var lastUplinkAt: Long? = null
+    private val downSide = Side(rig)
+    private val upSide = if (dual) Side(uplinkRig) else downSide
     private val downVfo = rig.model.satDownlinkVfo
-    private val upVfo = downVfo.other()
-    private val undos = ArrayList<() -> Unit>()
+    // Without split a radio transmits on its VFO A (on the TH-D75, the TX band).
+    private val upVfo = if (dual) Vfo.A else downVfo.other()
     private val byHand = ArrayList<ByHand>()
+    /** The uplink is always listed as the VFO that is not [rig]'s downlink one, also when a second radio carries it. */
     val setByHand: List<ByHand> get() = byHand
-    /** Mode and tone changes still to be made; each one waits while the radio transmits. */
-    private val pending = ArrayList<Pair<ByHand, () -> Unit>>().apply {
+    /** Mode and tone changes still to be made; each one waits while its radio transmits. */
+    private val pending = ArrayList<Change>().apply {
         val hasUplink = uplinkHz != null
-        fun mode(vfo: Vfo, mode: RigMode) = add(ByHand(vfo, mode, null) to { rig.swapMode(vfo, mode) { undos.add(it) } })
-        modes?.let { mode(downVfo, it.first); if (hasUplink) mode(upVfo, it.second) }
-        if (hasUplink) uplinkTone?.let { tone -> add(ByHand(upVfo, null, tone) to { rig.swapTone(upVfo, tone) { undos.add(it) } }) }
+        val upName = downVfo.other()
+        modes?.let { (rx, tx) ->
+            add(Change(ByHand(downVfo, rx, null), downSide) { rig.swapMode(downVfo, rx) { downSide.undos.add(it) } })
+            if (hasUplink) add(Change(ByHand(upName, tx, null), upSide) { uplinkRig.swapMode(upVfo, tx) { upSide.undos.add(it) } })
+        }
+        if (hasUplink) uplinkTone?.let { tone ->
+            add(Change(ByHand(upName, null, tone), upSide) { uplinkRig.swapTone(upVfo, tone) { upSide.undos.add(it) } })
+        }
     }
+
+    private fun blame(side: Side) { if (dual && failedUplink == null) failedUplink = side === upSide }
+    private inline fun <T> on(side: Side, block: (Rig) -> T): T = try { block(side.rig) } catch (error: Exception) { blame(side); throw error }
 
     /** Moves the nominal frequencies while tracking; the next step sends them (held, like every write, while transmitting). */
     fun retune(downlink: Long, uplink: Long?) {
@@ -263,22 +285,22 @@ class RigTracker(
         lastDownlink = null; lastUplink = null; lastUplinkAt = null
     }
     private fun prepare() {
-        while (pending.isNotEmpty() && !transmitting()) {
-            val (what, change) = pending.removeAt(0)
-            val changes = undos.size
+        while (pending.isNotEmpty() && !transmitting(pending.first().side)) {
+            val change = pending.removeAt(0)
+            val changes = change.side.undos.size
             try {
-                change()
+                change.run()
             } catch (error: IOException) {
-                if (error is LocalizedIOException && isRejected(error)) byHand.add(what) else throw error
+                if (error is LocalizedIOException && isRejected(error)) byHand.add(change.what) else { blame(change.side); throw error }
             } catch (_: UnsupportedOperationException) {
-                byHand.add(what)
+                byHand.add(change.what)
             } catch (_: IllegalArgumentException) {
-                byHand.add(what)
+                byHand.add(change.what)
             } catch (_: IllegalStateException) {
-                byHand.add(what)
+                byHand.add(change.what)
             }
             // A new mode can shift the dial, so both frequencies are sent again on the next step.
-            if (what.mode != null && undos.size > changes) { lastDownlink = null; lastUplink = null; lastUplinkAt = null }
+            if (change.what.mode != null && change.side.undos.size > changes) { lastDownlink = null; lastUplink = null; lastUplinkAt = null }
         }
     }
 
@@ -286,13 +308,16 @@ class RigTracker(
     var started = false
         private set
     fun start(): Step {
-        if (transmitting()) return step()
+        if (transmitting(downSide) || (dual && transmitting(upSide))) return step()
         started = true
-        if (uplinkHz != null && rig.supportsSplit) {
+        if (dual) {
+            // With its split on, the uplink radio would transmit on a VFO that is not being corrected.
+            if (uplinkRig.supportsSplit) on(upSide) { it.setSplit(false) }
+        } else if (uplinkHz != null && rig.supportsSplit) {
             splitOn = true // before the command: an unconfirmed split still has to be switched off
             rig.setSplit(true)
         }
-        if (uplinkHz != null) rig.selectTxVfo(upVfo)
+        if (uplinkHz != null) on(upSide) { it.selectTxVfo(upVfo) }
         return step()
     }
     fun step(): Step {
@@ -302,63 +327,76 @@ class RigTracker(
         val rate = rangeRate(now)
         val down = Doppler.downlink(downlinkHz, rate)
         val up = uplinkHz?.let { Doppler.uplink(it, rate) }
-        rig.checkTunable(downVfo, down)
-        if (up != null) rig.checkTunable(upVfo, up)
-        if (transmitting()) return Step(down, up, position, sentDownlink = false, sentUplink = false, heldForTx = true)
+        on(downSide) { it.checkTunable(downVfo, down) }
+        if (up != null) on(upSide) { it.checkTunable(upVfo, up) }
+        val downHeld = transmitting(downSide)
+        val upHeld = if (dual) transmitting(upSide) else downHeld
+        if (downHeld && upHeld) return Step(down, up, position, sentDownlink = false, sentUplink = false, heldForTx = true)
         val previousDown = lastDownlink
-        val sentDown = previousDown == null || abs(down - previousDown) >= stepHz
+        val sentDown = !downHeld && (previousDown == null || abs(down - previousDown) >= stepHz)
         if (sentDown) {
-            rig.setFrequency(downVfo, down)
+            on(downSide) { it.setFrequency(downVfo, down) }
             lastDownlink = down
         }
         var sentUp = false
-        if (up != null && rig.supportsVfoB) {
+        if (up != null && !upHeld && (dual || rig.supportsVfoB)) {
             val previousUp = lastUplink
             val previousAt = lastUplinkAt
             val due = previousUp == null || abs(up - previousUp) >= stepHz
-            val allowed = rig.silentVfoB || previousAt == null || now - previousAt >= TOGGLE_INTERVAL_MS
+            val allowed = dual || rig.silentVfoB || previousAt == null || now - previousAt >= TOGGLE_INTERVAL_MS
             if (due && allowed) {
-                rig.setFrequency(upVfo, up)
+                on(upSide) { it.setFrequency(upVfo, up) }
                 lastUplink = up
                 lastUplinkAt = now
                 sentUp = true
             }
         }
         if (started) prepare()
-        return Step(down, up, position, sentDown, sentUp)
+        return Step(down, up, position, sentDown, sentUp, heldForTx = downHeld || upHeld)
     }
-    private fun transmitting(): Boolean {
+    private fun transmitting(side: Side): Boolean {
         if (pttOn()) return true
-        if (!rig.supportsTxStatus) return false
-        return try { rig.isTransmitting() } catch (_: IOException) { true } catch (_: LocalizedUnsupportedException) { false }
+        if (!side.rig.supportsTxStatus) return false
+        return on(side) {
+            try { it.isTransmitting().also { side.silent = 0 } } catch (error: IOException) {
+                // Two radios: a silent one has to end the session of both instead of holding it as if it transmitted.
+                if (dual && ++side.silent >= SILENT_TRIES) throw error
+                true
+            } catch (_: LocalizedUnsupportedException) { false }
+        }
     }
     /**
-     * Turns split off and puts back the modes and the tone that [start] changed, trying every one before reporting the first failure;
-     * returns false (and changes nothing, so a later call retries) while the radio is transmitting. A radio that does not
+     * Turns split off and puts back the modes and the tone that [start] changed, trying every one, on every radio, before reporting the
+     * first failure; returns false while a radio is transmitting (it is left as it is, so a later call retries). A radio that does not
      * answer is asked [SILENT_TRIES] times and then reported, so a session never waits for one that was switched off.
      */
     fun stop(): Boolean {
-        if (!splitOn && undos.isEmpty()) return true
-        if (pttOn()) return false
-        if (rig.supportsTxStatus) {
-            val sending = try { rig.isTransmitting() } catch (_: LocalizedUnsupportedException) { false } catch (error: IOException) {
-                if (++silent < SILENT_TRIES) return false
-                throw error
+        var waiting = false
+        for (side in listOf(downSide, upSide).distinct()) {
+            val split = splitOn && side === downSide
+            if (!split && side.undos.isEmpty()) continue
+            if (pttOn()) { waiting = true; continue }
+            var usable = true
+            if (side.rig.supportsTxStatus) {
+                val sending = try { side.rig.isTransmitting().also { side.silent = 0 } } catch (_: LocalizedUnsupportedException) { false } catch (error: Exception) {
+                    usable = error is IOException && ++side.silent < SILENT_TRIES
+                    if (!usable) report(error)
+                    usable
+                }
+                if (sending) { waiting = true; continue }
             }
-            silent = 0
-            if (sending) return false
+            val steps = side.undos.asReversed().toMutableList()
+            if (split) { steps.add(0) { rig.setSplit(false) }; splitOn = false }
+            side.undos.clear()
+            if (usable) for (step in steps) {
+                try { step() } catch (error: Exception) { report(error) }
+            }
         }
-        val steps = undos.asReversed().toMutableList()
-        if (splitOn) steps.add(0) { rig.setSplit(false) }
-        splitOn = false
-        undos.clear()
-        var failure: Exception? = null
-        for (step in steps) {
-            try { step() } catch (error: Exception) { failure?.addSuppressed(error) ?: run { failure = error } }
-        }
-        failure?.let { throw it }
+        if (waiting) return false
+        stopFailure?.let { stopFailure = null; throw it }
         return true
     }
+    private fun report(error: Exception) { stopFailure?.addSuppressed(error) ?: run { stopFailure = error } }
     companion object {
         const val TOGGLE_INTERVAL_MS = 5000L
         const val SILENT_TRIES = 3

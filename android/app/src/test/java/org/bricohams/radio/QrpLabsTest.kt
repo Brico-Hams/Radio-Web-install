@@ -90,4 +90,19 @@ class QrpLabsTest {
     @Test fun noMemories() {
         assertThrows(UnsupportedOperationException::class.java) { QrpLabsRig(ScriptedRadio(), RigModel.QDX).memories(1..2) }
     }
+    @Test fun signalMeterIsDecibelsAboveS0() {
+        assertEquals(6, QrpLabsCat.parseSMeter("SM006;"))
+        assertEquals("a negative value is dBm", 27, QrpLabsCat.parseSMeter("SM-100;"))
+        assertThrows(IllegalArgumentException::class.java) { QrpLabsCat.parseSMeter("SM;") }
+        for ((reply, text) in listOf("SM000;" to "S0", "SM030;" to "S5", "SM054;" to "S9", "SM074;" to "S9+20 dB")) {
+            val radio = ScriptedRadio { ascii(reply) }
+            val rig = QrpLabsRig(radio, RigModel.QMX)
+            assertEquals(text, SignalLevel.text(RigModel.QMX, rig.signalLevel()))
+            assertEquals(listOf("SM;"), sent(radio))
+        }
+        val qdx = ScriptedRadio()
+        assertFalse(QrpLabsRig(qdx, RigModel.QDX).supportsMeter)
+        assertThrows(UnsupportedOperationException::class.java) { QrpLabsRig(qdx, RigModel.QDX).signalLevel() }
+        assertTrue(qdx.writes.isEmpty())
+    }
 }

@@ -117,12 +117,12 @@
     <string name="profile_summary_ready">Todo listo. Pulsa «Guardar perfil» para terminar.</string>
 
     <!-- Section help -->
-    <string name="rig_help_radio">Elige el modelo y la velocidad y conecta por USB. Necesitas el cable de datos y la radio encendida. Conectar no transmite.</string>
+    <string name="rig_help_radio">Elige el modelo y conecta por USB o Bluetooth con la radio encendida. Por USB necesitas el cable de datos y la velocidad; por Bluetooth, tenerla emparejada. Conectar no transmite.</string>
     <string name="rig_help_frequency">Lee y cambia frecuencia y modo (VFO A/B). Cambiar de frecuencia no transmite.</string>
     <string name="rig_help_meters">Muestra S-metro, potencia y SWR cuando la radio los envía. Solo lectura.</string>
     <string name="rig_help_digital">Prepara y envía FT8/FT4 y otros modos digitales por CAT. Transmitir emite en el aire: comprueba antena, potencia y licencia.</string>
     <string name="rig_help_memories">Lee, edita y guarda las memorias de la radio. Haz una copia antes de escribir.</string>
-    <string name="rig_help_satellite">Doppler automático: VFO A en bajada y VFO B en subida con split. Necesita tu posición en el perfil y TLE; si transmites, vigila la potencia.</string>
+    <string name="rig_help_satellite">Doppler automático: VFO A en bajada y VFO B en subida con split, o una radio para cada enlace. Necesita tu posición en el perfil y TLE; si transmites, vigila la potencia.</string>
     <string name="rig_help_sstv">Envía imágenes SSTV por la radio. Es una transmisión: comprueba frecuencia, modo y licencia; puedes detenerla en cualquier momento.</string>
     <string name="rt950_help_connect">Busca la radio por Bluetooth LE y conecta. Enciéndela y acércala. Conectar no transmite.</string>
     <string name="rt950_help_backup">Guarda y restaura una copia de la radio. Haz una copia antes de cualquier escritura.</string>
@@ -144,7 +144,7 @@
     <string name="screen_help_ftx">FT8 y modos digitales con tu radio. Necesitas hora exacta y tu indicativo; transmitir emite en el aire.</string>
     <string name="screen_help_templates">Plantillas de canales sin conexión para exportar a tu radio. Comprueba la normativa local.</string>
     <string name="screen_help_netcontrol">Gestiona un net: registra participantes y exporta el resumen. Funciona sin red.</string>
-    <string name="screen_help_rig">Control CAT de tu radio por USB. Conecta primero y después usa frecuencia, memorias, digital o satélite. Las secciones que transmiten lo indican.</string>
+    <string name="screen_help_rig">Control CAT de tu radio por USB o Bluetooth. Conecta primero y después usa frecuencia, memorias, digital o satélite. Las secciones que transmiten lo indican.</string>
     <string name="screen_help_rt950">Radtel RT-950 Pro por Bluetooth: conexión, copia, APRS, mensajes y zonas. Haz copia antes de escribir.</string>
     <string name="screen_help_diag">Comprueba cables, puertos USB y la respuesta de tu radio. No transmite.</string>
     <string name="screen_help_gd77">Muestra la pantalla de tu OpenGD77 y ajusta su reloj por USB. No transmite.</string>

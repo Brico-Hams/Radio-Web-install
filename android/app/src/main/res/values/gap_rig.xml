@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- CAT over Bluetooth, second radio for satellites and ARDF level (RigActivity.kt, BluetoothRadio.kt, ArdfRadio.kt) -->
+    <string name="err_bt_timeout">La radio no contesta por Bluetooth.</string>
+    <string name="err_bt_closed">Bluetooth cerrado.</string>
+    <string name="err_bt_lost">Se ha perdido el enlace Bluetooth con la radio.</string>
+    <string name="err_bt_cancelled">Conexión cancelada.</string>
+    <string name="err_bt_connect">No se pudo conectar por Bluetooth. Comprueba que la radio o el adaptador está encendido, cerca y libre.</string>
+    <string name="rig_bt_lost">Se ha perdido el Bluetooth. Pulsa Conectar para volver a usar CAT.</string>
+    <string name="rig_bt_note">Empareja antes la radio, o su adaptador serie Bluetooth, en los ajustes del teléfono. La velocidad de un adaptador se configura en el propio adaptador: debe ser la misma que la del CAT de la radio.</string>
+    <string name="rig_bt_no_tx">Por Bluetooth la app no transmite: si el enlace se corta con la radio en TX, no podría quitar el PTT. Usa el PTT de la radio o conecta por USB.</string>
+    <string name="rig_bt_cancel">Cancelar conexión</string>
+    <string name="rig_bt_no_paired">No hay dispositivos Bluetooth clásicos emparejados. Empareja la radio en los ajustes del teléfono.</string>
+    <string name="rig_link_label">Conexión</string>
+    <string name="rig_link_usb">USB</string>
+    <string name="rig_link_bluetooth">Bluetooth</string>
+    <string name="rig_down_radio">Radio de bajada</string>
+    <string name="rig_up_radio">Radio de subida</string>
+    <string name="rig_same_radio">Ese dispositivo ya lo usa la otra radio. Elige otro.</string>
+    <string name="rig_signal_text">Señal %1$s</string>
+    <string name="rig_up_use">Usar otra radio para la subida</string>
+    <string name="rig_up_help">La radio de arriba solo recibe la bajada. Esta solo recibe la frecuencia de subida, en el VFO A. La app no pulsa el PTT: transmites tú desde la radio.</string>
+    <string name="rig_up_choose">Elegir radio de subida</string>
+    <string name="rig_up_connect">Conectar radio de subida</string>
+    <string name="rig_up_disconnect">Desconectar radio de subida</string>
+    <string name="rig_up_disconnected">Radio de subida desconectada.</string>
+    <string name="rig_up_connected">Radio de subida conectada: %1$s</string>
+    <string name="rig_up_missing">Conecta la radio de subida o desmarca la opción de usar otra radio.</string>
+    <string name="ardf_level_radio">Elegir radio en la pantalla CAT</string>
+    <string name="ardf_level_no_scale">La lectura %1$s no se puede pasar a unidades S ni a dBm. Escribe el nivel a mano.</string>
+</resources>

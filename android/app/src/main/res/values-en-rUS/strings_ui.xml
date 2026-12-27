@@ -112,12 +112,12 @@
     <string name="profile_summary_tools">Tools enabled with this radio</string>
     <string name="profile_summary_ready">All set. Tap “Save profile” to finish.</string>
 
-    <string name="rig_help_radio">Choose the model and speed, then connect over USB. You need the data cable and the radio switched on. Connecting does not transmit.</string>
+    <string name="rig_help_radio">Choose the model and connect over USB or Bluetooth with the radio on. USB needs the data cable and the speed; Bluetooth needs the radio to be paired. Connecting does not transmit.</string>
     <string name="rig_help_frequency">Read and change frequency and mode (VFO A/B). Changing frequency does not transmit.</string>
     <string name="rig_help_meters">Shows S-meter, power and SWR when the radio sends them. Read only.</string>
     <string name="rig_help_digital">Prepare and send FT8/FT4 and other digital modes over CAT. Transmitting goes on the air: check antenna, power and licence.</string>
     <string name="rig_help_memories">Read, edit and save the radio’s memories. Make a backup before writing.</string>
-    <string name="rig_help_satellite">Automatic Doppler: VFO A for downlink and VFO B for uplink with split. Needs your profile position and TLEs; if you transmit, watch your power.</string>
+    <string name="rig_help_satellite">Automatic Doppler: VFO A for downlink and VFO B for uplink with split, or one radio for each link. Needs your profile position and TLEs; if you transmit, watch your power.</string>
     <string name="rig_help_sstv">Send SSTV images through the radio. This is a transmission: check frequency, mode and licence; you can stop it at any time.</string>
     <string name="rt950_help_connect">Search for the radio over Bluetooth LE and connect. Switch it on and keep it close. Connecting does not transmit.</string>
     <string name="rt950_help_backup">Save and restore a copy of the radio. Make a backup before any write.</string>
@@ -139,7 +139,7 @@
     <string name="screen_help_ftx">FT8 and digital modes with your radio. You need accurate time and your callsign; transmitting goes on the air.</string>
     <string name="screen_help_templates">Offline channel templates to export to your radio. Check local regulations.</string>
     <string name="screen_help_netcontrol">Run a net: log participants and export the summary. Works offline.</string>
-    <string name="screen_help_rig">CAT control of your radio over USB. Connect first, then use frequency, memories, digital or satellite. Sections that transmit say so.</string>
+    <string name="screen_help_rig">CAT control of your radio over USB or Bluetooth. Connect first, then use frequency, memories, digital or satellite. Sections that transmit say so.</string>
     <string name="screen_help_rt950">Radtel RT-950 Pro over Bluetooth: connection, backup, APRS, messages and zones. Back up before writing.</string>
     <string name="screen_help_diag">Check cables, USB ports and your radio’s response. It does not transmit.</string>
     <string name="screen_help_gd77">Shows your OpenGD77’s screen and sets its clock over USB. It does not transmit.</string>

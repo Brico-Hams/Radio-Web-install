@@ -57,4 +57,15 @@ class YaesuFiveByteTest {
     @Test fun silentRadioTimesOut() {
         assertThrows(IOException::class.java) { YaesuFiveByteRig(ScriptedRadio(), RigModel.FT897).status() }
     }
+    @Test fun signalMeterIsTheLowNibbleOfTheReceiverStatus() {
+        // 0x80 squelched, 0x20 discriminator off centre: neither belongs to the meter.
+        for ((status, text) in listOf(0x00 to "S0", 0x89 to "S9", 0x2B to "S9+20 dB", 0x0F to "S9+60 dB")) {
+            val transport = ScriptedRadio { if (it[4].toInt() and 255 == 0xE7) bytes(status) else ByteArray(0) }
+            val rig = YaesuFiveByteRig(transport, RigModel.FT818)
+            assertTrue(rig.supportsMeter)
+            assertEquals(text, SignalLevel.text(RigModel.FT818, rig.signalLevel()))
+            assertArrayEquals(bytes(0, 0, 0, 0, 0xE7), transport.writes.single())
+        }
+        assertThrows(IOException::class.java) { YaesuFiveByteRig(ScriptedRadio(), RigModel.FT817).signalLevel() }
+    }
 }
