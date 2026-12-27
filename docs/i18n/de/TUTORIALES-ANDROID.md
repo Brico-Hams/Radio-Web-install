@@ -335,7 +335,7 @@ Beim Öffnen eines Überflugs (oder Antippen der Countdown-Karte des nächsten) 
 **Eine WAV dekodieren**
 
 1. Drücke „SSTV Robot36 aus WAV öffnen" („SSTV aus Audiodateien") und „SSTV-WAV dekodieren".
-2. Wähle eine Mono-16-Bit-PCM-WAV, 8000-48000 Hz, bis 200 s und 24 MiB (Modi Robot36/72, Martin M1/M2, Scottie S1/S2, PD90/120/180).
+2. Wähle eine Mono-16-Bit-PCM-WAV, 8000-48000 Hz, bis 310 s und 32 MiB (Modi Robot36/72, Martin M1/M2, Scottie S1/S2/DX, Wraase SC2-180, PD50/90/120/160/180/240/290).
 3. Drücke „PNG-Bild speichern", bevor du den Bildschirm verlässt oder drehst: Das Bild lebt nur im Speicher.
 
 **Mit dem Mikrofon empfangen:** nutze Anleitung 9 mit SSTV, oder im CAT-RX-Bildschirm „SSTV aufnehmen (CAT stimmt weiter ab)" und „Aufnahme stoppen und dekodieren".
@@ -345,7 +345,7 @@ Beim Öffnen eines Überflugs (oder Antippen der Countdown-Karte des nächsten) 
 1. Du brauchst eine Lizenz, eine für SSTV zugelassene Frequenz und ein Audiokabel vom Handy zum Mikrofoneingang des Funkgeräts.
 2. Aktiviere am Funkgerät in SAT RX das PTT mit Taste 9 (`CAT TX ARMED`).
 3. Gib im CAT-Bildschirm „Rufzeichen (erforderlich)" ein: Es wird ins Bild gedruckt.
-4. Wähle die Betriebsart unter „SSTV-Modus (nur solche, die in das Sendelimit von 110 s passen)" (TX: Robot36/72, Martin M2, Scottie S2, PD90).
+4. Wähle die Betriebsart unter „SSTV-Modus (nur solche, die in das Sendelimit von 110 s passen)" (TX: Robot36/72, Martin M2, Scottie S2, PD50/90).
 5. Drücke „SSTV über CAT-PTT senden" und bestätige „Senden" im Dialog „SSTV senden".
 6. Zum Stoppen „TX abbrechen / stoppen (löst PTT)" oder eine beliebige Taste am Funkgerät.
 

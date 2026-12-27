@@ -25,8 +25,9 @@ object Sstv {
     const val MIN_RATE = 8000
     const val MAX_RATE = 96000
     const val MAX_TONE_OFFSET_HZ = 100.0
-    const val MAX_WAV_BYTES = 24 * 1024 * 1024
-    const val MAX_SECONDS = 200
+    const val MAX_WAV_BYTES = 32 * 1024 * 1024
+    /** The longest picture, PD290, takes 290 s. */
+    const val MAX_SECONDS = 310
     private const val PER_MS = WORK_RATE / 1000
     private const val CENTER_HZ = 1700.0
     private const val MIX_PERIOD = 160

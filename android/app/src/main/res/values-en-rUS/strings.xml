@@ -36,7 +36,7 @@
     <string name="cat_sstv_stop">Stop recording and decode</string>
     <string name="cat_sstv_sending">Transmitting SSTV via CAT PTT...</string>
     <string name="cat_sstv_recording">Recording SSTV (max. %1$d s). Doppler or CAT tuning remain active. Press Stop when the image ends.</string>
-    <string name="cat_sstv_help">SSTV (Robot36/72, Martin M2, Scottie S2, PD90 for TX; all modes for RX). RX: start Doppler or tune, connect the radio speaker to the phone microphone and record. TX: audio cable from the phone to the radio microphone input; on the radio arm CAT PTT with key 9 in SAT RX. Transmits on the VFO TX frequency, respects TX lock and bands, cuts off after 120 s, and any radio key aborts. Callsign required: it is printed on the image. Requires a license and a frequency authorized for SSTV.</string>
+    <string name="cat_sstv_help">SSTV (Robot36/72, Martin M2, Scottie S2, PD50/90 for TX; all modes for RX). RX: start Doppler or tune, connect the radio speaker to the phone microphone and record. TX: audio cable from the phone to the radio microphone input; on the radio arm CAT PTT with key 9 in SAT RX. Transmits on the VFO TX frequency, respects TX lock and bands, cuts off after 120 s, and any radio key aborts. Callsign required: it is printed on the image. Requires a license and a frequency authorized for SSTV.</string>
     <string name="cat_frequency_label">RX frequency MHz (up to 5 decimals)</string>
     <string name="cat_invalid_frequency">Enter MHz in 10 Hz steps, VHF 136-174 or UHF 400-470.</string>
     <string name="cat_no_devices">No recognized single-port USB device. Check OTG, cable and firmware. An arbitrary device is never used instead.</string>
@@ -60,8 +60,8 @@
     <string name="err_uplink_band">Uplink outside the allowed TX band (136-174 or 400-470 MHz, 10 Hz steps). Not transmitting.</string>
     <string name="err_cat_uplink_unsupported">This firmware does not support CAT RX v2 (uplink).</string>
     <string name="err_cat_uplink_band">Uplink outside the radio range (136-174 or 400-470 MHz); the radio also applies its own TX locks.</string>
-    <string name="sstv_intro">RadiCodex - SSTV from WAV (Robot36/72, Martin M1/M2, Scottie S1/S2, PD90/120/180).</string>
-    <string name="sstv_limits">Only mono 16-bit PCM WAV, 8000-48000 Hz, up to 200 s and 24 MiB. Requires a complete VIS header with parity for a supported mode; tolerates +-100 Hz tone offset, clock drift and missed syncs (lost lines are shown black or estimated). A partial reception returns the decoded lines. Does not use the microphone, USB audio or PTT. Keep this screen open and export the PNG before leaving or rotating.</string>
+    <string name="sstv_intro">RadiCodex - SSTV from WAV (Robot36/72, Martin M1/M2, Scottie S1/S2/DX, Wraase SC2-180, PD50/90/120/160/180/240/290).</string>
+    <string name="sstv_limits">Only mono 16-bit PCM WAV, 8000-48000 Hz, up to 310 s and 32 MiB. Requires a complete VIS header with parity for a supported mode; tolerates +-100 Hz tone offset, clock drift and missed syncs (lost lines are shown black or estimated). A partial reception returns the decoded lines. Does not use the microphone, USB audio or PTT. Keep this screen open and export the PNG before leaving or rotating.</string>
     <string name="sstv_open">Decode SSTV WAV</string>
     <string name="sstv_export">Save PNG image</string>
     <string name="sstv_image_description">Decoded SSTV Robot36 image; check for possible visual errors.</string>

@@ -36,7 +36,7 @@
     <string name="cat_sstv_stop">Aufnahme stoppen und dekodieren</string>
     <string name="cat_sstv_sending">SSTV wird über CAT-PTT gesendet...</string>
     <string name="cat_sstv_recording">SSTV wird aufgenommen (max. %1$d s). Doppler oder CAT-Abstimmung bleiben aktiv. Am Bildende auf Stopp tippen.</string>
-    <string name="cat_sstv_help">SSTV (Robot36/72, Martin M2, Scottie S2, PD90 für TX; alle Modi für RX). RX: Doppler starten oder abstimmen, Lautsprecher des Funkgeräts mit dem Handymikrofon verbinden und aufnehmen. TX: Audiokabel vom Handy zum Mikrofoneingang des Funkgeräts; am Funkgerät die CAT-PTT mit Taste 9 in SAT RX scharf schalten. Sendet auf der TX-Frequenz des VFO, beachtet TX-Sperre und Bänder, bricht nach 120 s ab, und jede Taste am Funkgerät bricht ab. Rufzeichen erforderlich: es wird ins Bild gedruckt. Erfordert eine Lizenz und eine für SSTV zugelassene Frequenz.</string>
+    <string name="cat_sstv_help">SSTV (Robot36/72, Martin M2, Scottie S2, PD50/90 für TX; alle Modi für RX). RX: Doppler starten oder abstimmen, Lautsprecher des Funkgeräts mit dem Handymikrofon verbinden und aufnehmen. TX: Audiokabel vom Handy zum Mikrofoneingang des Funkgeräts; am Funkgerät die CAT-PTT mit Taste 9 in SAT RX scharf schalten. Sendet auf der TX-Frequenz des VFO, beachtet TX-Sperre und Bänder, bricht nach 120 s ab, und jede Taste am Funkgerät bricht ab. Rufzeichen erforderlich: es wird ins Bild gedruckt. Erfordert eine Lizenz und eine für SSTV zugelassene Frequenz.</string>
     <string name="cat_frequency_label">RX-Frequenz MHz (bis zu 5 Dezimalstellen)</string>
     <string name="cat_invalid_frequency">MHz in 10-Hz-Schritten eingeben, VHF 136-174 oder UHF 400-470.</string>
     <string name="cat_no_devices">Kein erkanntes Einzelport-USB-Gerät. OTG, Kabel und Firmware prüfen. Es wird kein beliebiges Gerät ersatzweise verwendet.</string>
@@ -60,8 +60,8 @@
     <string name="err_uplink_band">Uplink außerhalb des erlaubten TX-Bands (136-174 oder 400-470 MHz, 10-Hz-Schritte). Kein Senden.</string>
     <string name="err_cat_uplink_unsupported">Diese Firmware unterstützt CAT RX v2 (Uplink) nicht.</string>
     <string name="err_cat_uplink_band">Uplink außerhalb des Funkgerätebereichs (136-174 oder 400-470 MHz); das Gerät wendet zusätzlich seine TX-Sperren an.</string>
-    <string name="sstv_intro">RadiCodex - SSTV aus WAV (Robot36/72, Martin M1/M2, Scottie S1/S2, PD90/120/180).</string>
-    <string name="sstv_limits">Nur WAV PCM mono 16 Bit, 8000-48000 Hz, bis 200 s und 24 MiB. Erfordert einen vollständigen VIS-Header mit Parität eines unterstützten Modus; toleriert +-100 Hz Tonversatz, Taktdrift und verpasste Syncs (verlorene Zeilen werden schwarz oder geschätzt dargestellt). Bei Teilempfang werden die dekodierten Zeilen geliefert. Nutzt weder Mikrofon, USB-Audio noch PTT. Diesen Bildschirm geöffnet lassen und das PNG vor dem Verlassen oder Drehen exportieren.</string>
+    <string name="sstv_intro">RadiCodex - SSTV aus WAV (Robot36/72, Martin M1/M2, Scottie S1/S2/DX, Wraase SC2-180, PD50/90/120/160/180/240/290).</string>
+    <string name="sstv_limits">Nur WAV PCM mono 16 Bit, 8000-48000 Hz, bis 310 s und 32 MiB. Erfordert einen vollständigen VIS-Header mit Parität eines unterstützten Modus; toleriert +-100 Hz Tonversatz, Taktdrift und verpasste Syncs (verlorene Zeilen werden schwarz oder geschätzt dargestellt). Bei Teilempfang werden die dekodierten Zeilen geliefert. Nutzt weder Mikrofon, USB-Audio noch PTT. Diesen Bildschirm geöffnet lassen und das PNG vor dem Verlassen oder Drehen exportieren.</string>
     <string name="sstv_open">SSTV-WAV dekodieren</string>
     <string name="sstv_export">PNG-Bild speichern</string>
     <string name="sstv_image_description">Dekodiertes SSTV-Robot36-Bild; auf mögliche Bildfehler prüfen.</string>

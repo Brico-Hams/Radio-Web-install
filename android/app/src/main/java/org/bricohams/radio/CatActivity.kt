@@ -47,7 +47,7 @@ class CatActivity : LocalizedActivity() {
     private lateinit var picture: ImageView
     private lateinit var sstvModeSpinner: Spinner
     private lateinit var stopTransmit: Button
-    /** Modes that fit the radio's transmit cap; the long ones (Martin M1, Scottie S1, PD120, PD180) are receive-only. */
+    /** Modes that fit the radio's transmit cap; the long ones (Martin M1, Scottie S1, PD120 and longer) are receive-only. */
     private val transmitModes = SstvModes.ALL.filter { Sstv.durationSeconds(it) * 1000 <= CatTransmitter.MAX_AUDIO_MS }
     private var capture: LiveAudio? = null
     private var passRecorder: PassRecorder? = null

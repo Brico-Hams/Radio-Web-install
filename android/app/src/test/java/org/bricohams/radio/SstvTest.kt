@@ -73,7 +73,7 @@ class SstvTest {
             assertEquals(mode, vis.mode)
             assertEquals(0.0, vis.offsetHz, 10.0)
         }
-        assertEquals(listOf(8, 12, 44, 40, 60, 56, 99, 95, 96), SstvModes.ALL.map { it.vis })
+        assertEquals(listOf(8, 12, 44, 40, 60, 56, 76, 55, 93, 99, 95, 98, 96, 97, 94), SstvModes.ALL.map { it.vis })
     }
 
     @Test fun visToneOffsetIsEstimatedAndCorrected() {
@@ -118,7 +118,13 @@ class SstvTest {
     @Test fun modeTableHasTheStandardTimings() {
         assertEquals(150.0, SstvModes.ROBOT36.lineMs, 0.01)
         assertEquals(300.0, SstvModes.ROBOT72.lineMs, 0.01)
-        assertEquals(9, SstvModes.ALL.size)
+        assertEquals(15, SstvModes.ALL.size)
+        assertEquals(1050.3, SstvModes.SCOTTIE_DX.lineMs, 0.01)
+        assertEquals(711.0225, SstvModes.WRAASE_SC2_180.lineMs, 0.001)
+        assertEquals(804.416, SstvModes.PD160.lineMs, 0.001)
+        assertEquals(1000.0, SstvModes.PD240.lineMs, 0.001)
+        assertEquals(937.28, SstvModes.PD290.lineMs, 0.001)
+        assertTrue(SstvModes.ALL.all { Sstv.durationSeconds(it) < Sstv.MAX_SECONDS })
         assertEquals(640, SstvModes.PD120.width)
         assertEquals(496, SstvModes.PD180.height)
         assertEquals(256, SstvModes.PD90.height)

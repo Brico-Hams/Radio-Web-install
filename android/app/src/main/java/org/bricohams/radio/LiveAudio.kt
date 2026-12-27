@@ -81,7 +81,7 @@ internal class LiveAudio(
     companion object {
         const val SAMPLE_RATE = 48000
         const val MAX_SECONDS = 60
-        const val SSTV_SECONDS = 200
+        const val SSTV_SECONDS = Sstv.MAX_SECONDS
         /** How long a screen may wait for an SSTV picture; the buffer only ever holds [SSTV_SECONDS]. */
         const val SSTV_WAIT_SECONDS = 1800
     }

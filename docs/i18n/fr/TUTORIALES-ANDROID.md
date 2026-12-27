@@ -335,7 +335,7 @@ L'ouverture d'un passage (ou un appui sur la carte du compte à rebours du suiva
 **Décoder un WAV**
 
 1. Appuyez sur « Ouvrir SSTV Robot36 depuis WAV » (« SSTV depuis un audio ») puis « Décoder un WAV SSTV ».
-2. Choisissez un WAV PCM mono 16 bits, 8000-48000 Hz, jusqu'à 200 s et 24 MiB (modes Robot36/72, Martin M1/M2, Scottie S1/S2, PD90/120/180).
+2. Choisissez un WAV PCM mono 16 bits, 8000-48000 Hz, jusqu'à 310 s et 32 MiB (modes Robot36/72, Martin M1/M2, Scottie S1/S2/DX, Wraase SC2-180, PD50/90/120/160/180/240/290).
 3. Appuyez sur « Enregistrer l'image PNG » avant de quitter ou de faire pivoter l'écran : l'image ne vit qu'en mémoire.
 
 **Recevoir avec le microphone :** utilisez le tutoriel 9 avec SSTV, ou sur l'écran CAT RX « Enregistrer SSTV (CAT continue l'accord) » puis « Arrêter l'enregistrement et décoder ».
@@ -345,7 +345,7 @@ L'ouverture d'un passage (ou un appui sur la carte du compte à rebours du suiva
 1. Il vous faut une licence, une fréquence autorisée pour le SSTV et un câble audio du téléphone vers l'entrée microphone de la radio.
 2. Sur la radio, en SAT RX, armez le PTT avec la touche 9 (`CAT TX ARMED`).
 3. Sur l'écran CAT, saisissez « Indicatif (obligatoire) » : il est imprimé sur l'image.
-4. Choisissez le mode dans « Mode SSTV (uniquement ceux qui tiennent dans la limite d'émission de 110 s) » (TX : Robot36/72, Martin M2, Scottie S2, PD90).
+4. Choisissez le mode dans « Mode SSTV (uniquement ceux qui tiennent dans la limite d'émission de 110 s) » (TX : Robot36/72, Martin M2, Scottie S2, PD50/90).
 5. Appuyez sur « Envoyer SSTV par PTT CAT » et confirmez « Transmettre » dans la boîte « Transmettre SSTV ».
 6. Pour arrêter : « Annuler / arrêter TX (relâche PTT) » ou n'importe quelle touche de la radio.
 
