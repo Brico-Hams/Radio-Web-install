@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="parity_gallery_auto">Guardar solas en la galería las imágenes terminadas (%1$s)</string>
+    <string name="parity_gallery_saved">Imagen guardada en la galería: %1$s</string>
+    <string name="parity_gallery_failed">No se pudo guardar en la galería: %1$s</string>
+    <string name="parity_gallery_old">guardar en la galería y compartir necesitan Android 10 o posterior; usa «Guardar imagen PNG»</string>
+    <string name="parity_share">Compartir imagen</string>
+    <string name="parity_received">Imagen recibida %1$d; toca para verla</string>
+    <string name="parity_continuous">SSTV: seguir recibiendo una imagen tras otra hasta que pulse detener</string>
+    <string name="parity_received_end">Recepción detenida. Imágenes recibidas: %1$d.</string>
+    <string name="parity_mode_label">Modo SSTV que se recibe</string>
+    <string name="parity_mode_auto">Automático</string>
+    <string name="parity_audio_unsupported">el móvil no puede leer este audio; usa WAV, FLAC, MP3 u otro formato que Android reproduzca</string>
+    <string name="parity_level">%1$s · pico %2$d dBFS</string>
+    <string name="parity_level_none">sin captura</string>
+    <string name="parity_level_low">nivel bajo</string>
+    <string name="parity_level_good">nivel correcto</string>
+    <string name="parity_level_clip">saturado, baja el volumen</string>
+    <string name="parity_scope">Nivel y espectro del audio recibido: %1$s</string>
+    <string name="parity_choose">Elegir imagen para enviar</string>
+    <string name="parity_rotate">Girar 90° la imagen que se envía</string>
+    <string name="parity_text">Texto opcional en la imagen (el indicativo se imprime siempre)</string>
+    <string name="parity_outgoing">Imagen que se enviará, con el indicativo impreso</string>
+    <string name="parity_photo_ready">Imagen preparada: gírala si hace falta y envíala, o guarda la señal como WAV. Todavía no se transmite nada.</string>
+    <string name="parity_photo_lost">La imagen elegida se perdió al recrear la pantalla; elígela de nuevo.</string>
+    <string name="parity_save_wav">Guardar la señal como WAV</string>
+    <string name="parity_wav_saved">Señal guardada como WAV mono de 16 kHz. No se ha transmitido nada.</string>
+</resources>

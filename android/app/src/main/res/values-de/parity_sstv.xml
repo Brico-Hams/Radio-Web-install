@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="parity_gallery_auto">Fertige Bilder automatisch in der Galerie speichern (%1$s)</string>
+    <string name="parity_gallery_saved">Bild in der Galerie gespeichert: %1$s</string>
+    <string name="parity_gallery_failed">Speichern in der Galerie fehlgeschlagen: %1$s</string>
+    <string name="parity_gallery_old">Speichern in der Galerie und Teilen benötigen Android 10 oder neuer; bitte das Bild als PNG speichern</string>
+    <string name="parity_share">Bild teilen</string>
+    <string name="parity_received">Empfangenes Bild %1$d; zum Ansehen antippen</string>
+    <string name="parity_continuous">SSTV: ein Bild nach dem anderen empfangen, bis ich stoppe</string>
+    <string name="parity_received_end">Empfang gestoppt. Empfangene Bilder: %1$d.</string>
+    <string name="parity_mode_label">SSTV-Modus beim Empfang</string>
+    <string name="parity_mode_auto">Automatisch</string>
+    <string name="parity_audio_unsupported">das Telefon kann diese Audiodatei nicht lesen; WAV, FLAC, MP3 oder ein anderes von Android abspielbares Format verwenden</string>
+    <string name="parity_level">%1$s · Spitze %2$d dBFS</string>
+    <string name="parity_level_none">keine Aufnahme</string>
+    <string name="parity_level_low">Pegel niedrig</string>
+    <string name="parity_level_good">Pegel gut</string>
+    <string name="parity_level_clip">übersteuert, leiser stellen</string>
+    <string name="parity_scope">Pegel und Spektrum des empfangenen Tons: %1$s</string>
+    <string name="parity_choose">Bild zum Senden wählen</string>
+    <string name="parity_rotate">Zu sendendes Bild um 90° drehen</string>
+    <string name="parity_text">Optionaler Text im Bild (das Rufzeichen wird immer gedruckt)</string>
+    <string name="parity_outgoing">Zu sendendes Bild mit aufgedrucktem Rufzeichen</string>
+    <string name="parity_photo_ready">Bild bereit: bei Bedarf drehen und senden oder das Signal als WAV speichern. Noch wird nichts gesendet.</string>
+    <string name="parity_photo_lost">Das gewählte Bild ging beim Neuaufbau des Bildschirms verloren; bitte erneut wählen.</string>
+    <string name="parity_save_wav">Signal als WAV speichern</string>
+    <string name="parity_wav_saved">Signal als Mono-WAV mit 16 kHz gespeichert. Es wurde nichts gesendet.</string>
+</resources>

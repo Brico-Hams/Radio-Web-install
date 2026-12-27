@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="parity_gallery_auto">Enregistrer automatiquement les images terminées dans la galerie (%1$s)</string>
+    <string name="parity_gallery_saved">Image enregistrée dans la galerie : %1$s</string>
+    <string name="parity_gallery_failed">Enregistrement dans la galerie impossible : %1$s</string>
+    <string name="parity_gallery_old">l’enregistrement dans la galerie et le partage nécessitent Android 10 ou plus récent ; enregistrez l’image en PNG</string>
+    <string name="parity_share">Partager l’image</string>
+    <string name="parity_received">Image reçue %1$d ; touchez pour l’afficher</string>
+    <string name="parity_continuous">SSTV : recevoir une image après l’autre jusqu’à l’arrêt</string>
+    <string name="parity_received_end">Réception arrêtée. Images reçues : %1$d.</string>
+    <string name="parity_mode_label">Mode SSTV à recevoir</string>
+    <string name="parity_mode_auto">Automatique</string>
+    <string name="parity_audio_unsupported">le téléphone ne peut pas lire cet audio ; utilisez WAV, FLAC, MP3 ou un autre format lu par Android</string>
+    <string name="parity_level">%1$s · crête %2$d dBFS</string>
+    <string name="parity_level_none">pas de capture</string>
+    <string name="parity_level_low">niveau faible</string>
+    <string name="parity_level_good">niveau correct</string>
+    <string name="parity_level_clip">saturé, baissez le volume</string>
+    <string name="parity_scope">Niveau et spectre de l’audio reçu : %1$s</string>
+    <string name="parity_choose">Choisir l’image à envoyer</string>
+    <string name="parity_rotate">Tourner de 90° l’image à envoyer</string>
+    <string name="parity_text">Texte facultatif sur l’image (l’indicatif est toujours imprimé)</string>
+    <string name="parity_outgoing">Image à envoyer, avec l’indicatif imprimé</string>
+    <string name="parity_photo_ready">Image prête : tournez-la si besoin et envoyez-la, ou enregistrez le signal en WAV. Rien n’est encore transmis.</string>
+    <string name="parity_photo_lost">L’image choisie a été perdue lors de la recréation de l’écran ; choisissez-la à nouveau.</string>
+    <string name="parity_save_wav">Enregistrer le signal en WAV</string>
+    <string name="parity_wav_saved">Signal enregistré en WAV mono 16 kHz. Rien n’a été transmis.</string>
+</resources>

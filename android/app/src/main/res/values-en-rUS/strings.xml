@@ -13,7 +13,7 @@
     <string name="language_system">System language</string>
     <string name="language_save_error">Could not save the language. Please try again.</string>
     <string name="live_intro">RadiCodex - audio reception</string>
-    <string name="live_limits">Foreground microphone, mono PCM 48 kHz. Audio is neither saved nor transmitted. Morse: up to 60 s; the text appears while you listen and is corrected when you stop. SSTV (Robot36/72, Martin, Scottie, PD): waits up to 30 minutes, shows the picture as it arrives and ends by itself; if you started late, it recovers from the point you began listening. The screen stays on during the capture. No PTT or TX.</string>
+    <string name="live_limits">Reception with the microphone in the foreground, mono PCM 48 kHz; the received audio is neither saved nor transmitted. Morse: up to 60 s; the text appears while you listen and is corrected when you stop. SSTV (Robot36/72, Martin, Scottie, Wraase, PD): waits up to 30 minutes, shows the picture as it arrives and ends by itself, or goes on with the next one if you tick that; if you started late, it recovers from the point you began listening. The screen stays on during the capture. Receiving never keys the PTT; further down you can send a picture through the speaker and, with a Ferrite connected, with its PTT, always after confirming.</string>
     <string name="live_tone">Morse tone (300 to 1200 Hz; empty = automatic)</string>
     <string name="live_speed">Morse speed (5 to 45 WPM; empty = automatic)</string>
     <string name="live_start">Start audio capture</string>
@@ -61,10 +61,10 @@
     <string name="err_cat_uplink_unsupported">This firmware does not support CAT RX v2 (uplink).</string>
     <string name="err_cat_uplink_band">Uplink outside the radio range (136-174 or 400-470 MHz); the radio also applies its own TX locks.</string>
     <string name="sstv_intro">RadiCodex - SSTV from WAV (Robot36/72, Martin M1/M2, Scottie S1/S2/DX, Wraase SC2-180, PD50/90/120/160/180/240/290).</string>
-    <string name="sstv_limits">Only mono 16-bit PCM WAV, 8000-48000 Hz, up to 310 s and 32 MiB. Requires a complete VIS header with parity for a supported mode; tolerates +-100 Hz tone offset, clock drift and missed syncs (lost lines are shown black or estimated). A partial reception returns the decoded lines. Does not use the microphone, USB audio or PTT. Keep this screen open and export the PNG before leaving or rotating.</string>
-    <string name="sstv_open">Decode SSTV WAV</string>
+    <string name="sstv_limits">WAV (8 to 32-bit PCM or float, mono or stereo, 8000-96000 Hz), FLAC, MP3 and other audio that Android reads; up to 310 s and 32 MiB. In stereo it uses the channel with more signal. Finds the first picture by its VIS header or, if that is missing or damaged, by the line syncs; you can also lock the mode. Tolerates +-100 Hz tone offset, clock drift and missed syncs (lost lines are shown black or estimated). A partial reception returns the decoded lines. Does not use the microphone, USB audio or PTT. Keep this screen open while it decodes.</string>
+    <string name="sstv_open">Decode SSTV audio (WAV, FLAC, MP3)</string>
     <string name="sstv_export">Save PNG image</string>
-    <string name="sstv_image_description">Decoded SSTV Robot36 image; check for possible visual errors.</string>
+    <string name="sstv_image_description">Decoded SSTV image; check for possible visual errors.</string>
     <string name="sstv_cancelled">SSTV operation cancelled.</string>
     <string name="sstv_working">Processing SSTV. Nothing is transmitted and the radio is not modified.</string>
     <string name="sstv_complete">Image complete, data starts at %1$.3f s. %2$s</string>
@@ -435,18 +435,18 @@
     <string name="err_gps_invalid">Invalid GPS position.</string>
     <string name="err_adif_export_ascii">ASCII ADIF: export JSON to keep notes with accents or non-ASCII characters.</string>
     <string name="err_morse_input">Enter dots and dashes; spaces separate letters and / separates words.</string>
-    <string name="err_wav_size">WAV too short or larger than 8 MiB.</string>
+    <string name="err_wav_size">WAV too short or larger than %1$d MiB.</string>
     <string name="err_wav_container">Invalid RIFF/WAVE container.</string>
     <string name="err_wav_header_truncated">Truncated WAV header.</string>
     <string name="err_wav_chunk_truncated">Truncated WAV chunk.</string>
     <string name="err_wav_format_duplicate">Duplicate or incomplete WAV format.</string>
-    <string name="err_wav_pcm16_only">Only 16-bit linear PCM mono WAV; no MP3, float or stereo.</string>
+    <string name="err_wav_pcm16_only">Only WAV with 8, 16, 24 or 32-bit PCM or float samples, mono or stereo.</string>
     <string name="err_wav_rate">Invalid WAV sample rate.</string>
     <string name="err_wav_data_duplicate">Duplicate or misaligned PCM data.</string>
     <string name="err_wav_padding">Missing WAV padding.</string>
     <string name="err_wav_no_fmt">Missing WAV fmt chunk.</string>
     <string name="err_wav_no_data">Missing WAV data chunk.</string>
-    <string name="err_wav_duration">Use a recording of 0.1 to 60 seconds.</string>
+    <string name="err_wav_duration">Use a recording of 0.1 to %1$d seconds.</string>
     <string name="err_audio_bounds">Audio out of bounds.</string>
     <string name="err_morse_tone_speed">Tone 300-1200 Hz; speed 5-45 WPM.</string>
     <string name="err_dcs_unsupported">DCS code %1$s not supported by F4HWN.</string>
