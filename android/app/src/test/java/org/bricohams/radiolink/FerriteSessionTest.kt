@@ -19,7 +19,7 @@ class FerriteSessionTest {
         var channel = 3; var freq = 14_552_000L; var mode = 0; var offset = 0; var split = 0; var tone = 0
         val flash = ByteArray(0x210000) { 0x5a }
         val satellites = java.util.TreeMap<Int, ByteArray>(); var info: ByteArray? = null; var clock = 0L; var forget = false
-        var refusal: String? = null
+        var refusal: String? = null; var power = byteArrayOf(0, 1, 0, 0x10, 89, 0x9a.toByte(), 0x1f, 1, 0)
         var busyOnce = false; var dropAt = 0; var writes = 0; var lose = 0; var losses = 0
         private val out = ArrayDeque<Byte>()
 
@@ -82,6 +82,7 @@ class FerriteSessionTest {
                     if (p[0].toInt() == 0) byteArrayOf(0) + flash.copyOfRange(a, a + p[5])
                     else ByteArray(5).also { FerriteProtocol.putU32(it, 1, CRC32().apply { update(flash, a, FerriteProtocol.u32(p, 5).toInt()) }.value) }
                 }
+                FerriteProtocol.STATE -> power
                 else -> byteArrayOf(2)
             }
         }
@@ -122,6 +123,17 @@ class FerriteSessionTest {
         val all = link.readChannels()
         assertTrue(all.complete)
         assertEquals(listOf(0, 7, 1900, 3999), all.records.map { it.index })
+    }
+
+    @Test fun readsTheBatteryAndAcceptsARadioWithoutIt() {
+        val radio = Radio(); val link = connect(radio).also { it.negotiate() }
+        assertEquals(FerriteBattery(89, 8.09, false), link.readBattery())
+        radio.power[3] = 8
+        assertTrue(link.readBattery()!!.low)
+        radio.power[1] = 2 // another layout: no number is better than a wrong one
+        assertNull(link.readBattery())
+        radio.power = byteArrayOf(2)
+        assertThrows(IOException::class.java) { link.readBattery() }
     }
 
     @Test fun oneLostAnswerDoesNotLoseTheWholeDownload() {

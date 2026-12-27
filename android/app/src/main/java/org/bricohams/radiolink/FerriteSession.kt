@@ -43,6 +43,8 @@ internal data class FerriteSlot(
     val txTone: Int = 0
 )
 
+internal data class FerriteBattery(val percent: Int, val volts: Double, val low: Boolean)
+
 internal data class FerriteDownload<T>(val announced: Int, val records: List<T>) {
     val complete: Boolean get() = PageValidator.isComplete(announced, records.size)
 }
@@ -231,6 +233,14 @@ internal class FerriteSession(private val transport: FerriteTransport, private v
     fun requireReady() {
         if (closed) throw LocalizedIOException(UiText(R.string.ferrite_err_disconnected))
         if (hello?.authorised != true) throw LocalizedIOException(UiText(R.string.ferrite_err_not_authorised))
+    }
+
+    /** The radio part of STATE: version, active slot, flags (8 = battery low), percent, millivolts. Null when it is another layout. */
+    fun readBattery(): FerriteBattery? {
+        requireReady()
+        val data = request(FerriteProtocol.STATE, ByteArray(0))
+        if (data.size < 6 || data[0].toInt() != 1 || data[3] !in 0..100) return null
+        return FerriteBattery(data[3].toInt(), FerriteProtocol.u16(data, 4) / 1000.0, data[2].toInt() and 8 != 0)
     }
 
     // Slots: frequency, mode and channel. Nothing here keys the transmitter.

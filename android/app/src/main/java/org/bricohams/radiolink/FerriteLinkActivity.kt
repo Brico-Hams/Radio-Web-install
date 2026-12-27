@@ -37,6 +37,7 @@ class FerriteLinkActivity : FerriteScreen() {
     companion object {
         private const val PERMISSION_REQUEST = 96
         private const val PICTURE_REQUEST = 97
+        private const val BATTERY_MS = 60_000L
         private const val SCAN_MS = 15_000L
         const val SEND_COOLDOWN_MS = 10_000L
     }
@@ -62,6 +63,7 @@ class FerriteLinkActivity : FerriteScreen() {
     @Volatile private var channels: FerriteDownload<RadioRecords.Channel>? = null
     @Volatile private var contacts: FerriteDownload<RadioRecords.Contact>? = null
     @Volatile private var lastSendAt = 0L
+    @Volatile private var battery: Pair<FerriteSession, FerriteBattery>? = null
     private val store by lazy { SnapshotStore(File(filesDir, "ferrite").apply { mkdirs() }) }
 
     private val session get() = FerriteConnection.session
@@ -149,11 +151,41 @@ class FerriteLinkActivity : FerriteScreen() {
         super.onDestroy()
     }
 
+    override fun onResume() {
+        super.onResume()
+        ui.post(batteryTick)
+    }
+
+    override fun onPause() {
+        ui.removeCallbacks(batteryTick)
+        super.onPause()
+    }
+
+    /** Asked on connecting and once a minute while the screen is open; a radio that doesn't answer it shows none. */
+    private val batteryTick = object : Runnable {
+        override fun run() {
+            ui.removeCallbacks(this)
+            readBattery()
+            ui.postDelayed(this, BATTERY_MS)
+        }
+    }
+
+    private fun readBattery() {
+        val s = session?.takeIf { it.ready } ?: return
+        work {
+            battery = try { s.readBattery()?.let { s to it } } catch (_: IOException) { null }
+            runOnUiThread { showState() }
+        }
+    }
+
     private fun showState() {
         val s = session
         status.text = when {
             s == null || s.closed -> getString(R.string.ferrite_disconnected)
-            s.ready -> getString(R.string.ferrite_connected, s.hello?.firmware ?: "?", s.hello?.protocol ?: 0)
+            s.ready -> getString(R.string.ferrite_connected, s.hello?.firmware ?: "?", s.hello?.protocol ?: 0) +
+                (battery?.takeIf { it.first === s }?.second?.let {
+                    "\n" + getString(if (it.low) R.string.ferrite_battery_low else R.string.ferrite_battery, it.percent, it.volts)
+                } ?: "")
             else -> getString(R.string.ferrite_need_pin)
         }
     }
@@ -216,7 +248,7 @@ class FerriteLinkActivity : FerriteScreen() {
             }
             link.onClosed = { runOnUiThread { showState(); notice.setText(R.string.ferrite_link_lost) } }
             FerriteConnection.adopt(link, transport)
-            runOnUiThread { showState(); notice.text = ""; if (!link.ready) askPin() }
+            runOnUiThread { showState(); notice.text = ""; if (link.ready) readBattery() else askPin() }
         }
     }
 
@@ -227,7 +259,7 @@ class FerriteLinkActivity : FerriteScreen() {
             .setPositiveButton(R.string.ferrite_pin_ok) { _, _ ->
                 val pin = input.text.toString()
                 input.setText("")
-                work { session?.authenticate(pin); runOnUiThread { showState(); notice.text = "" } }
+                work { session?.authenticate(pin); runOnUiThread { showState(); notice.text = ""; readBattery() } }
             }.show()
     }
 

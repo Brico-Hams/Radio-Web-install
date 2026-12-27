@@ -88,6 +88,8 @@
     ["PIN de la radio", "Radio PIN", "PIN de la radio", "PIN des Funkgeräts"],
     ["Enviar PIN", "Send PIN", "Envoyer le PIN", "PIN senden"],
     ["Conectado. Escribe el PIN de la radio para continuar.", "Connected. Enter the radio PIN to continue.", "Connecté. Saisissez le PIN de la radio pour continuer.", "Verbunden. Zum Fortfahren die PIN des Funkgeräts eingeben."],
+    ["Bateria de la radio", "Radio battery", "Batterie de la radio", "Akku des Funkgeräts"],
+    ["Bateria baja: cargala.", "Battery low: charge it.", "Batterie faible : rechargez-la.", "Akku schwach: laden."],
     ["Control de la radio", "Radio control", "Contrôle de la radio", "Funkgerät steuern"],
     ["Sin leer.", "Not read.", "Non lu.", "Nicht gelesen."],
     ["Banda", "Band", "Bande", "Band"],

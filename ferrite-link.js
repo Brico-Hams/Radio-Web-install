@@ -4,7 +4,7 @@
   // firmware. Written from the documented protocol (FERRITE_CONTRACT.md); transport-agnostic (BLE or a test simulator).
   const R = root.RadioWorkspace = root.RadioWorkspace || {};
 
-  const OP = Object.freeze({ HELLO: 0x01, AUTH: 0x04, USED: 0x15, READ_MANY: 0x17, WRITE_MANY: 0x18, SLOT: 0x16, TUNE: 0x35, MSGS: 0x53, MSG_SEND: 0x54, CLOCK: 0x63 });
+  const OP = Object.freeze({ HELLO: 0x01, AUTH: 0x04, USED: 0x15, READ_MANY: 0x17, WRITE_MANY: 0x18, SLOT: 0x16, TUNE: 0x35, MSGS: 0x53, MSG_SEND: 0x54, CLOCK: 0x63, STATE: 0x34 });
   const WHAT = Object.freeze({ CHANNEL: 2, CONTACT: 6, SATELLITE: 12, SAT_INFO: 13 });
   const MAX_PAYLOAD = 240;
   const ANSWER = 0x80; // the radio answers with the request's type and this bit
@@ -122,6 +122,12 @@
       split, aprs: (d[18] & 2) !== 0, scanning: (d[18] & 4) !== 0 };
   }
 
+  /** The radio part of STATE: version, active slot, flags (8 = battery low), percent, millivolts. null when it is another layout. */
+  function parseBattery(d) {
+    if (d.length < 6 || d[0] !== 1 || d[3] > 100) return null;
+    return { percent: d[3], volts: u16(d, 4) / 1000, low: (d[2] & 8) !== 0 };
+  }
+
   // ---- Records
   const CALL_RE = /^[A-Z0-9-]{3,9}$/;
   const asciiPrintable = s => /^[\x20-\x7e]*$/.test(s);
@@ -219,6 +225,7 @@
       await this.ok(OP.AUTH, Uint8Array.from(pin, c => c.charCodeAt(0)));
       return this.hello();
     }
+    async readBattery() { return parseBattery(await this.read(OP.STATE, new Uint8Array(0))); }
     async readSlot(slot) { return parseSlot(await this.ok(OP.SLOT, Uint8Array.of(slot))); }
     /** Tunes a slot's VFO and checks what the radio says it has now. Never keys the transmitter. */
     async tuneSlot(slot, { rxHz, mode }) {

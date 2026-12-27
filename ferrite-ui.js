@@ -59,7 +59,7 @@
         for (const f of splitter.push(new Uint8Array(v.buffer, v.byteOffset, v.byteLength))) cb(f);
       });
       await ch.startNotifications();
-      dev.addEventListener("gattserverdisconnected", () => { client = null; set("fx-link-status", "Desconectado."); refreshLinkButtons(); });
+      dev.addEventListener("gattserverdisconnected", () => { client = null; set("fx-link-status", "Desconectado."); battery(null); refreshLinkButtons(); });
       return {
         onFrame(f) { cb = f; },
         // the radio's Bluetooth module runs at 9600 baud and drops what comes faster
@@ -67,7 +67,18 @@
         close() { dev.gatt.disconnect(); }
       };
     }
+    /** Optional: a radio that does not answer it (older firmware) just shows no battery. */
+    const battery = b => { set("fx-battery", b ? `${b.percent} % (${b.volts.toFixed(2)} V)` : ""); $("fx-battery-row").hidden = !b; $("fx-battery-low").hidden = !b || !b.low; };
+    async function showBattery() {
+      const asked = client;
+      if (!asked || !identity || !identity.authorised) { battery(null); return; }
+      let b = null;
+      try { b = await asked.readBattery(); } catch { /* shown as unknown */ }
+      if (client === asked) battery(b);
+    }
+    root.setInterval(showBattery, 60000);
     function showIdentity() {
+      void showBattery();
       const p = L.checkProfile(identity);
       set("fx-link-status", !identity.authorised ? "Conectado. Escribe el PIN de la radio para continuar."
         : p.ok ? `Conectado: Ferrite ${identity.firmware} (protocolo ${identity.protocol}).` : `Conectado, pero ${p.reason}`);
@@ -76,7 +87,7 @@
     $("fx-connect").addEventListener("click", async () => {
       let transport = null;
       try {
-        set("fx-link-status", "Conectando...");
+        set("fx-link-status", "Conectando..."); battery(null);
         identity = null;
         // Another radio may answer now: a channel is only written over the record read from this one.
         channels = []; contacts = []; renderChannels(); $("fx-contacts").replaceChildren();

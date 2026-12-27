@@ -71,6 +71,8 @@
     <string name="ferrite_intro">Es wird nichts gesendet außer der APRS-Nachricht, die du bestätigst. Das Funkgerät steuert PTT immer selbst.</string>
     <string name="ferrite_disconnected">Getrennt</string>
     <string name="ferrite_connecting">Verbinde…</string>
+    <string name="ferrite_battery">Akku des Funkgeräts: %1$d %% (%2$.2f V)</string>
+    <string name="ferrite_battery_low">Akku des Funkgeräts: %1$d %% (%2$.2f V). Laden: Akku schwach.</string>
     <string name="ferrite_connected">Verbunden · Firmware %1$s · Protokoll %2$d</string>
     <string name="ferrite_need_pin">Verbunden, PIN erforderlich</string>
     <string name="ferrite_link_lost">Die Verbindung zum Funkgerät ging verloren.</string>

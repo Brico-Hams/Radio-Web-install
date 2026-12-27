@@ -71,6 +71,8 @@
     <string name="ferrite_intro">No se transmite nada salvo el mensaje APRS que confirmes. La radio controla siempre el PTT.</string>
     <string name="ferrite_disconnected">Desconectado</string>
     <string name="ferrite_connecting">Conectando…</string>
+    <string name="ferrite_battery">Batería de la radio: %1$d %% (%2$.2f V)</string>
+    <string name="ferrite_battery_low">Batería de la radio: %1$d %% (%2$.2f V). Cárgala: batería baja.</string>
     <string name="ferrite_connected">Conectado · firmware %1$s · protocolo %2$d</string>
     <string name="ferrite_need_pin">Conectado, falta el PIN</string>
     <string name="ferrite_link_lost">Se perdió el enlace con la radio.</string>
