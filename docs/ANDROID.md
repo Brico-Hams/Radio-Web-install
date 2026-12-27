@@ -45,7 +45,7 @@ creada por el flujo de instaladores. No se publica nada desde el entorno local.
 | Contactos del libro de guardia | Libros por actividad (General, POTA, SOTA) con entrada rapida: indicativo, frecuencia/banda, modo y RST, UTC automatico; buscar, editar y borrar con confirmacion; SQLite local |
 | Intercambio de contactos | ADIF ASCII por libro (BAND, STATION_CALLSIGN, MY_POTA_REF/MY_SOTA_REF), importacion con vista previa al libro actual, JSON UTF-8 y restauracion de copia JSON |
 | LoTW | Exportar ADIF para TQSL en ordenador; no hay firma ni subida desde Android |
-| ARDF | Sesiones persistentes, balizas 1-10, historial, contadores, intervalos por baliza y suma filtrada de segmentos GPS; temporizador de zorros, nivel en directo (FTX-1 e IC-705), triangulacion y recorrido a pie opcional |
+| ARDF | Sesiones persistentes, balizas 1-10, historial, contadores, intervalos por baliza y suma filtrada de segmentos GPS; temporizador de zorros, nivel en directo (FTX-1, IC-705, FT-817/818/857/897, TH-D75 y QMX; por USB o Bluetooth), triangulacion y recorrido a pie opcional |
 | GPS | Previa autorizacion: posicion puntual del telefono, con precision y hora de la fijacion, para las observaciones; GPS continuo solo mientras grabas un recorrido ARDF con la pestana a la vista |
 | Exportacion ARDF | JSON con sesiones, observaciones, contactos y coordenadas cuando existen; busquedas de triangulacion en CSV, JSON, GPX (con el recorrido) y KML; estadisticas del Quansheng en CSV |
 | Morse de texto | Puntos/rayas; espacios entre letras y `/` entre palabras |
@@ -241,8 +241,13 @@ La misma pestana incluye:
 
 - Temporizador de zorros: numero, segundos por zorro y Sincronizar. Vibra antes
   de cada cambio, sin sonido, y propone el zorro en el aire.
-- Nivel de senal en directo por USB solo con Yaesu FTX-1 e Icom IC-705 (elegido
-  en la pantalla CAT), sin calibrar. Con las demas radios se escribe a mano.
+- Nivel de senal en directo de la ultima radio conectada en la pantalla CAT, por
+  USB o Bluetooth, sin calibrar. **Elegir radio en la pantalla CAT** la cambia.
+  FTX-1, IC-705, FT-817/818/857/897 y QMX dan unidades S; la TH-D75 da barras de
+  0 a 5, que no se convierten a unidades S. En la familia FT-817, por encima de S9
+  la radio solo da saltos de 10 dB y ese valor no se copia como dBm. La (tr)uSDX y
+  el QDX no documentan esta lectura: se escribe a mano. Los comandos nuevos (FT-817,
+  TH-D75 y QMX) estan **sin validar en radios reales** desde la app.
 - Triangulacion con rumbos (hacen falta al menos dos), dibujo local de observadores
   y rumbos, apertura de la estimacion en una aplicacion de mapas y exportacion
   CSV, JSON, GPX y KML. El dibujo no lleva cartografia.
@@ -460,6 +465,15 @@ calculada (tambien si es inversor). Al empezar pone el modo y el subtono de
 subida en las radios cuyo protocolo lo permite, indica lo que hay que poner a
 mano y al terminar restaura lo que cambio. **Sin validar en radios reales.**
 
+**Dos radios.** Con **Usar otra radio para la subida** la radio principal recibe
+solo la bajada y la segunda solo la subida, en su VFO A y sin split. Cada una puede
+ir por USB o Bluetooth, y la app no deja elegir el mismo dispositivo para las dos.
+Mientras la radio de subida transmite no se le cambia la frecuencia si la radio
+informa de su estado de TX (IC-705 y FTX-1); la bajada se sigue corrigiendo. Si
+falla una, el seguimiento termina en las dos y el aviso dice cual ha sido. La app no
+pulsa el PTT de ninguna: transmites tu desde la radio. **Sin validar en radios
+reales.**
+
 ### Gráfico del pase y modo Apuntar
 
 Al tocar un pase (o con **Ver gráfico del pase y apuntar** en CAT) se abre su gráfico polar: el centro es el cenit (90°) y el borde el horizonte (0°), con anillos a 0°, 30° y 60° y las marcas N, E, S, O. Se dibuja toda la trayectoria de AOS a LOS (una muestra cada 10 s) con marcas de AOS, LOS y elevación máxima; la parte ya recorrida va en gris y la que falta en naranja (discontinua si el pase aún no ha empezado). La posición actual del satélite se actualiza cada segundo. Arriba se ven la cuenta atrás a AOS o LOS, Az y El actuales, altitud y distancia, y debajo cada transmisor con su bajada y subida corregidas por Doppler para tu posición (manual o GPS) y su modo.
@@ -676,6 +690,18 @@ Resumen de cada módulo de RadiCodex 1.1.0: para qué sirve, los pasos básicos 
 
 Las demás radios del menú CAT multirradio (FT-817/818, FT-857/897, IC-705, QDX) se describen en los tutoriales. Una radio que no responde no se fuerza: revisa cable, puerto y baudios.
 
+#### CAT multirradio por Bluetooth
+
+En **Conexión** se elige USB o Bluetooth, y la app lo recuerda. Por Bluetooth clásico (puerto serie SPP) está pensado para la IC-705 y la TH-D75 con su propio Bluetooth, y para FT-817/818/857/897 con un adaptador serie Bluetooth.
+
+- Empareja antes la radio o el adaptador en los ajustes del teléfono: la app solo muestra los dispositivos ya emparejados. En Android 12 o posterior pide el permiso de dispositivos cercanos.
+- La velocidad del adaptador se configura en el propio adaptador y debe coincidir con la del CAT de la radio.
+- **Cancelar conexión** corta un intento que tarda.
+- Si se pierde el enlace, la app hace lo mismo que al desenchufar el USB: termina el seguimiento, cierra la conexión y lo dice. Para volver, pulsa **Conectar**.
+- **Por Bluetooth la app no transmite**: ni la prueba de PTT ni SSTV. Si el enlace se cortara en TX, la orden de quitar el PTT no llegaría a la radio. Usa el PTT de la radio o conecta por USB.
+
+Sin validar con radios ni adaptadores Bluetooth reales.
+
 ### Módulos: finalidad y pasos
 
 | Módulo | Para qué sirve | Pasos |
@@ -685,7 +711,7 @@ Las demás radios del menú CAT multirradio (FT-817/818, FT-857/897, IC-705, QDX
 | Morse | Texto a Morse y audio WAV experimental. | Escribe puntos y rayas o importa un WAV y revisa el resultado. |
 | SSTV | Imágenes SSTV desde un archivo, micrófono o CAT. | Recibe o importa (el modo se reconoce solo o se fija) y guarda o comparte la imagen; para TX usa tu indicativo y carga artificial. |
 | CAT Quansheng | Sintonía de recepción remota de la UV-K5. | Conecta por OTG, elige el dispositivo, activa el CAT en la radio (tabla), sintoniza y pulsa STOP al terminar. |
-| CAT multirradio | Control de FTX-1, (tr)uSDX, QMX+ y otras radios. | Elige modelo y baudios, conecta, lee o cambia frecuencia y modo; PTT solo con carga artificial confirmada y nunca con la QMX+. |
+| CAT multirradio | Control de FTX-1, (tr)uSDX, QMX+ y otras radios. | Elige modelo, USB o Bluetooth y baudios, conecta, lee o cambia frecuencia y modo; PTT solo por USB con carga artificial confirmada y nunca con la QMX+. |
 | Modos digitales | FT8, FT4 y FT2 con decodificador propio (OSD y decodificación a priori). | Elige modo y banda, escucha audio USB o un WAV y revisa las decodificaciones. |
 | Receptor en vivo | Morse y SSTV con el micrófono. | Concede el permiso, captura y decodifica; vigila el nivel. |
 | Satélites | Pases SGP4 de 1 a 240 horas, Doppler y mapa. | Actualiza los TLE, fija tu posición, filtra por modo si quieres, elige un pase y sigue el Doppler. |
