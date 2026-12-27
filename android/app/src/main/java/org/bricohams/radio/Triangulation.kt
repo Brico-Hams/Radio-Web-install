@@ -36,7 +36,11 @@ data class BearingObservation(
     val source: BearingSource = BearingSource.MANUAL_TRUE,
     val notes: String = ""
 ) {
-    companion object { const val DEFAULT_UNCERTAINTY_DEG = 10.0 }
+    companion object {
+        const val DEFAULT_UNCERTAINTY_DEG = 10.0
+        /** IARU Region 1 Technical Recommendation R.1: S9 is -73 dBm below 30 MHz and -93 dBm above; unknown counts as VHF. */
+        fun s9Dbm(frequencyMhz: Double?): Double = if (frequencyMhz != null && frequencyMhz < 30.0) -73.0 else -93.0
+    }
 
     fun validated(): BearingObservation {
         requireUi(id.isNotBlank() && id.length <= 64) { UiText(R.string.tri_err_import) }
@@ -57,8 +61,7 @@ data class BearingObservation(
     fun strengthDbm(): Double? {
         val value = strength ?: return null
         if (strengthUnit == StrengthUnit.DBM) return value
-        val s9 = if (frequencyMhz != null && frequencyMhz < 30.0) -73.0 else -93.0
-        return s9 + (value - 9.0) * 6.0
+        return s9Dbm(frequencyMhz) + (value - 9.0) * 6.0
     }
 }
 
@@ -133,6 +136,14 @@ object Triangulation {
         val distance = 2 * EARTH_MEAN_KM * asin(min(1.0, sqrt(a)))
         val bearing = atan2(sin(dl) * cos(p2), cos(p1) * sin(p2) - sin(p1) * cos(p2) * cos(dl))
         return RangeBearing(distance, (Math.toDegrees(bearing) + 360.0) % 360.0)
+    }
+
+    /** Point (latitude, longitude) reached from an origin on a true bearing, on the mean sphere. */
+    fun destination(lat: Double, lon: Double, bearingDeg: Double, distanceKm: Double): Pair<Double, Double> {
+        val p = Math.toRadians(lat); val b = Math.toRadians(bearingDeg); val d = distanceKm / EARTH_MEAN_KM
+        val p2 = asin((sin(p) * cos(d) + cos(p) * sin(d) * cos(b)).coerceIn(-1.0, 1.0))
+        val l2 = Math.toRadians(lon) + atan2(sin(b) * sin(d) * cos(p), cos(d) - sin(p) * sin(p2))
+        return Pair(Math.toDegrees(p2), (Math.toDegrees(l2) + 540.0) % 360.0 - 180.0)
     }
 
     /** Observations with a signal level, strongest first: the strongest observer is probably the nearest to the transmitter. */
@@ -231,11 +242,12 @@ object Triangulation {
     }
 }
 
-/** Compact JSON codec (sharing without a server), CSV and GPX 1.1 exports of a [HuntSession]. */
+/** Compact JSON codec (sharing without a server), CSV, GPX 1.1 and KML 2.2 exports of a [HuntSession]. */
 object HuntCodec {
     const val FORMAT = "radicodex-hunt"
     const val MAX_OBSERVATIONS = 2000
     const val MAX_CHARS = 1_000_000
+    private const val LINE_KM = 10.0
 
     private fun observationJson(o: BearingObservation) = JSONObject().apply {
         put("i", o.id); put("c", o.callsign); put("la", o.latitude); put("lo", o.longitude)
@@ -317,8 +329,35 @@ object HuntCodec {
     private fun xml(value: String) = value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
         .filter { it == '\t' || it == '\n' || it == '\r' || it >= ' ' }
 
-    /** GPX 1.1: one waypoint per observer and, when there is an estimate, one for the transmitter. */
-    fun gpx(session: HuntSession, estimate: TriangulationResult?, now: Instant = Instant.now()): String = buildString {
+    private fun observationText(o: BearingObservation) = String.format(Locale.ROOT, "Bearing %.1f deg true +/-%.1f%s%s", o.bearingTrueDeg, o.uncertaintyDeg,
+        o.strength?.let { " signal $it ${if (o.strengthUnit == StrengthUnit.S_UNITS) "S" else "dBm"}" } ?: "",
+        if (o.notes.isEmpty()) "" else " - " + o.notes)
+    private fun estimateText(e: TriangulationResult) = String.format(Locale.ROOT, "Estimated transmitter, 95%% radius %.0f m%s", e.radius95M,
+        e.locator?.let { ", locator $it" } ?: "")
+
+    /** KML 2.2: observers, their bearing lines (a little past the estimate, or [LINE_KM] without one) and the estimate. */
+    fun kml(session: HuntSession, estimate: TriangulationResult?): String = buildString {
+        fun placemark(name: String, description: String, geometry: String) = append("    <Placemark><name>").append(xml(name))
+            .append("</name><description>").append(xml(description)).append("</description>").append(geometry).append("</Placemark>\n")
+        fun point(lat: Double, lon: Double) = "${number(lon)},${number(lat)}"
+        append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<kml xmlns=\"http://www.opengis.net/kml/2.2\">\n  <Document><name>")
+            .append(xml(session.name)).append("</name>\n")
+        val target = if (estimate?.latitude != null && estimate.longitude != null) Pair(estimate.latitude, estimate.longitude) else null
+        for (o in session.observations) {
+            val name = o.callsign.ifEmpty { "OBS" }
+            placemark(name, "${o.utc} ${observationText(o)}", "<Point><coordinates>${point(o.latitude, o.longitude)}</coordinates></Point>")
+            val km = target?.let { max(0.2, Triangulation.rangeBearing(o.latitude, o.longitude, it.first, it.second).distanceKm * 1.2) } ?: LINE_KM
+            val end = Triangulation.destination(o.latitude, o.longitude, o.bearingTrueDeg, km)
+            placemark("$name ${String.format(Locale.ROOT, "%.0f", o.bearingTrueDeg)} deg", observationText(o),
+                "<LineString><tessellate>1</tessellate><coordinates>${point(o.latitude, o.longitude)} ${point(end.first, end.second)}</coordinates></LineString>")
+        }
+        if (target != null && estimate != null) placemark("TX ${session.name}".take(40), estimateText(estimate),
+            "<Point><coordinates>${point(target.first, target.second)}</coordinates></Point>")
+        append("  </Document>\n</kml>\n")
+    }
+
+    /** GPX 1.1: one waypoint per observer, one for the transmitter when there is an estimate, and the walked route as a track. */
+    fun gpx(session: HuntSession, estimate: TriangulationResult?, now: Instant = Instant.now(), track: List<List<TrackPoint>> = emptyList()): String = buildString {
         append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
         append("<gpx version=\"1.1\" creator=\"RadiCodex\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n")
         append("  <metadata><name>").append(xml(session.name)).append("</name><time>").append(now.toString()).append("</time></metadata>\n")
@@ -326,16 +365,23 @@ object HuntCodec {
             append("  <wpt lat=\"").append(number(o.latitude)).append("\" lon=\"").append(number(o.longitude)).append("\">")
             append("<time>").append(o.utc.toString()).append("</time>")
             append("<name>").append(xml(o.callsign.ifEmpty { "OBS" })).append("</name>")
-            append("<desc>").append(xml(String.format(Locale.ROOT, "Bearing %.1f deg true +/-%.1f%s%s", o.bearingTrueDeg, o.uncertaintyDeg,
-                o.strength?.let { " signal $it ${if (o.strengthUnit == StrengthUnit.S_UNITS) "S" else "dBm"}" } ?: "",
-                if (o.notes.isEmpty()) "" else " - " + o.notes))).append("</desc></wpt>\n")
+            append("<desc>").append(xml(observationText(o))).append("</desc></wpt>\n")
         }
         if (estimate != null && estimate.latitude != null && estimate.longitude != null) {
             append("  <wpt lat=\"").append(number(estimate.latitude)).append("\" lon=\"").append(number(estimate.longitude)).append("\">")
             append("<time>").append(now.toString()).append("</time>")
             append("<name>").append(xml("TX ${session.name}".take(40))).append("</name>")
-            append("<desc>").append(xml(String.format(Locale.ROOT, "Estimated transmitter, 95%% radius %.0f m%s", estimate.radius95M,
-                estimate.locator?.let { ", locator $it" } ?: ""))).append("</desc></wpt>\n")
+            append("<desc>").append(xml(estimateText(estimate))).append("</desc></wpt>\n")
+        }
+        if (track.isNotEmpty()) {
+            append("  <trk><name>").append(xml(session.name)).append("</name>\n")
+            for (segment in track) {
+                append("    <trkseg>\n")
+                for (p in segment) append("      <trkpt lat=\"").append(number(p.latitude)).append("\" lon=\"").append(number(p.longitude))
+                    .append("\"><time>").append(p.utc.toString()).append("</time></trkpt>\n")
+                append("    </trkseg>\n")
+            }
+            append("  </trk>\n")
         }
         append("</gpx>\n")
     }

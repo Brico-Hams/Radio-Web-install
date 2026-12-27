@@ -4,4 +4,54 @@
     <string name="remote_no_file_picker">This phone has no file picker.</string>
     <string name="remote_save_unsupported">File not saved: update RadiCodex on the station computer.</string>
     <string name="remote_save_lost">Android closed the app before saving. Export again.</string>
+    <!-- Fox timer of the ARDF tab -->
+    <string name="fox_timer_title">Fox timer</string>
+    <string name="fox_timer_help">Press Sync exactly when fox 1 starts transmitting. The phone vibrates before every change of turn, with no sound.</string>
+    <string name="fox_timer_count">Number of foxes (1-10)</string>
+    <string name="fox_timer_seconds">Seconds per fox (5-999)</string>
+    <string name="fox_timer_sync">Sync: fox 1 starts now</string>
+    <string name="fox_timer_stop">Stop timer</string>
+    <string name="fox_timer_stopped">Timer stopped.</string>
+    <string name="fox_timer_live">On the air: fox %1$d of %2$d. %3$d s left. Next, fox %4$d.</string>
+    <string name="fox_timer_err_count">The number of foxes must be between 1 and 10.</string>
+    <string name="fox_timer_err_seconds">Seconds per fox must be between 5 and 999.</string>
+    <!-- Live signal level of the ARDF tab -->
+    <string name="ardf_level_title">Live signal level</string>
+    <string name="ardf_level_help">Reads over USB the S-meter of the Yaesu FTX-1, or of the Icom IC-705 when it is the radio chosen in the CAT screen. It is not a calibrated meter. With other radios, type the level by hand in the observation.</string>
+    <string name="ardf_level_start">Read level from the radio</string>
+    <string name="ardf_level_stop">Stop reading</string>
+    <string name="ardf_level_none">No level readings.</string>
+    <string name="ardf_level_live">Level %1$s, %2$s. Last minute: peak %3$s, minimum %4$s.</string>
+    <string name="ardf_level_up">rising</string>
+    <string name="ardf_level_down">falling</string>
+    <string name="ardf_level_steady">steady</string>
+    <string name="ardf_level_no_radio">No supported radio connected over USB. The Yaesu FTX-1 and the Icom IC-705 (chosen in the CAT screen) give a level.</string>
+    <string name="ardf_level_use">Use the level from the radio</string>
+    <string name="ardf_level_used">Level %1$s copied to the observation.</string>
+    <string name="ardf_radio_error">Reading from the radio stopped: %1$s</string>
+    <!-- Map, KML and walked route of the triangulation -->
+    <string name="tri_open_map">Open the estimate in a map</string>
+    <string name="tri_no_map_app">No map app is installed.</string>
+    <string name="tri_export_kml">Export KML (bearings and estimate)</string>
+    <string name="tri_export_gpx_track">Export GPX (observers, estimate and route)</string>
+    <string name="track_help">The route is only recorded if you start it and while this tab is visible; it stays on the phone until you export the GPX.</string>
+    <string name="track_points">Route: %1$d points saved.</string>
+    <string name="track_points_recording">Recording the route. Points when this view opened: %1$d.</string>
+    <string name="track_recording">Recording the route with the phone GPS.</string>
+    <string name="track_start">Record route</string>
+    <string name="track_stop">Stop recording</string>
+    <string name="track_delete">Delete route</string>
+    <string name="track_delete_message">The saved route of this hunt will be deleted. This cannot be undone.</string>
+    <!-- ARDF statistics of the Quansheng -->
+    <string name="ardf_device_title">Quansheng ARDF statistics</string>
+    <string name="ardf_device_help">Reads over USB the fox table the radio keeps in memory with the BricoHams ARDF firmware. It is lost when the radio is turned off. Nothing is written to the radio.</string>
+    <string name="ardf_device_read">Read statistics from the radio</string>
+    <string name="ardf_device_reading">Reading the radio...</string>
+    <string name="ardf_device_no_radio">No Quansheng connected over USB.</string>
+    <string name="ardf_device_summary">Session %1$s, %2$d foxes of %3$s s.</string>
+    <string name="ardf_device_record">Fox %1$d: %2$d observations, gain %3$d, first %4$s s, last %5$s s</string>
+    <string name="ardf_device_saturated">A counter reached its maximum.</string>
+    <string name="ardf_device_firmware_error">The radio reports an error in its ARDF module.</string>
+    <string name="ardf_device_note">These are observations marked by hand. Times count from the start of the session in the radio and the gain is an index, not dB.</string>
+    <string name="ardf_device_save">Save CSV</string>
 </resources>

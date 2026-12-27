@@ -4,4 +4,54 @@
     <string name="remote_no_file_picker">Auf diesem Telefon gibt es keine Dateiauswahl.</string>
     <string name="remote_save_unsupported">Datei nicht gespeichert: RadiCodex auf dem Rechner der Station aktualisieren.</string>
     <string name="remote_save_lost">Android hat die App vor dem Speichern beendet. Bitte erneut exportieren.</string>
+    <!-- Fox timer of the ARDF tab -->
+    <string name="fox_timer_title">Fuchs-Timer</string>
+    <string name="fox_timer_help">Tippe auf Synchronisieren, genau wenn Fuchs 1 zu senden beginnt. Das Telefon vibriert vor jedem Wechsel, ohne Ton.</string>
+    <string name="fox_timer_count">Anzahl der Füchse (1-10)</string>
+    <string name="fox_timer_seconds">Sekunden pro Fuchs (5-999)</string>
+    <string name="fox_timer_sync">Synchronisieren: Fuchs 1 beginnt</string>
+    <string name="fox_timer_stop">Timer stoppen</string>
+    <string name="fox_timer_stopped">Timer gestoppt.</string>
+    <string name="fox_timer_live">Auf Sendung: Fuchs %1$d von %2$d. Noch %3$d s. Danach Fuchs %4$d.</string>
+    <string name="fox_timer_err_count">Die Anzahl der Füchse muss zwischen 1 und 10 liegen.</string>
+    <string name="fox_timer_err_seconds">Die Sekunden pro Fuchs müssen zwischen 5 und 999 liegen.</string>
+    <!-- Live signal level of the ARDF tab -->
+    <string name="ardf_level_title">Signalpegel live</string>
+    <string name="ardf_level_help">Liest per USB das S-Meter des Yaesu FTX-1 oder des Icom IC-705, wenn es im CAT-Bildschirm gewählt ist. Kein kalibriertes Messgerät. Bei anderen Funkgeräten den Pegel in der Beobachtung von Hand eintragen.</string>
+    <string name="ardf_level_start">Pegel vom Funkgerät lesen</string>
+    <string name="ardf_level_stop">Lesen stoppen</string>
+    <string name="ardf_level_none">Keine Pegelwerte.</string>
+    <string name="ardf_level_live">Pegel %1$s, %2$s. Letzte Minute: Maximum %3$s, Minimum %4$s.</string>
+    <string name="ardf_level_up">steigend</string>
+    <string name="ardf_level_down">fallend</string>
+    <string name="ardf_level_steady">stabil</string>
+    <string name="ardf_level_no_radio">Kein unterstütztes Funkgerät per USB verbunden. Einen Pegel liefern der Yaesu FTX-1 und der Icom IC-705 (im CAT-Bildschirm gewählt).</string>
+    <string name="ardf_level_use">Pegel des Funkgeräts übernehmen</string>
+    <string name="ardf_level_used">Pegel %1$s in die Beobachtung übernommen.</string>
+    <string name="ardf_radio_error">Lesen vom Funkgerät beendet: %1$s</string>
+    <!-- Map, KML and walked route of the triangulation -->
+    <string name="tri_open_map">Schätzung in einer Karte öffnen</string>
+    <string name="tri_no_map_app">Es ist keine Karten-App installiert.</string>
+    <string name="tri_export_kml">KML exportieren (Peilungen und Schätzung)</string>
+    <string name="tri_export_gpx_track">GPX exportieren (Beobachter, Schätzung und Strecke)</string>
+    <string name="track_help">Die Strecke wird nur aufgezeichnet, wenn du es startest und dieser Tab sichtbar ist; sie bleibt auf dem Telefon, bis du das GPX exportierst.</string>
+    <string name="track_points">Strecke: %1$d Punkte gespeichert.</string>
+    <string name="track_points_recording">Strecke wird aufgezeichnet. Punkte beim Öffnen dieser Ansicht: %1$d.</string>
+    <string name="track_recording">Die Strecke wird mit dem GPS des Telefons aufgezeichnet.</string>
+    <string name="track_start">Strecke aufzeichnen</string>
+    <string name="track_stop">Aufzeichnung stoppen</string>
+    <string name="track_delete">Strecke löschen</string>
+    <string name="track_delete_message">Die gespeicherte Strecke dieser Jagd wird gelöscht. Das lässt sich nicht rückgängig machen.</string>
+    <!-- ARDF statistics of the Quansheng -->
+    <string name="ardf_device_title">ARDF-Statistik des Quansheng</string>
+    <string name="ardf_device_help">Liest per USB die Fuchs-Tabelle, die das Funkgerät mit der BricoHams-ARDF-Firmware im Speicher hält. Sie geht beim Ausschalten verloren. Es wird nichts in das Funkgerät geschrieben.</string>
+    <string name="ardf_device_read">Statistik vom Funkgerät lesen</string>
+    <string name="ardf_device_reading">Funkgerät wird gelesen...</string>
+    <string name="ardf_device_no_radio">Kein Quansheng per USB verbunden.</string>
+    <string name="ardf_device_summary">Sitzung %1$s, %2$d Füchse zu je %3$s s.</string>
+    <string name="ardf_device_record">Fuchs %1$d: %2$d Beobachtungen, Verstärkung %3$d, erste %4$s s, letzte %5$s s</string>
+    <string name="ardf_device_saturated">Mindestens ein Zähler hat sein Maximum erreicht.</string>
+    <string name="ardf_device_firmware_error">Das Funkgerät meldet einen Fehler in seinem ARDF-Modul.</string>
+    <string name="ardf_device_note">Es sind von Hand gesetzte Beobachtungen. Die Zeiten zählen ab Beginn der Sitzung im Funkgerät und die Verstärkung ist ein Index, keine dB.</string>
+    <string name="ardf_device_save">CSV speichern</string>
 </resources>
