@@ -292,3 +292,19 @@ test("planning-ui: every R.profile access is guarded (quansheng.html does not lo
   assert.deepEqual(bad, []);
   assert.doesNotMatch(require("node:fs").readFileSync(require("node:path").join(__dirname, "../quansheng.html"), "utf8"), /radioid-csv/);
 });
+
+test("every local link of the public site points to a published file", () => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), "radio-links-"));
+  try {
+    build(out);
+    const missing = [];
+    for (const page of fs.readdirSync(out).filter(name => name.endsWith(".html"))) {
+      const html = fs.readFileSync(path.join(out, page), "utf8").replace(/(<script[^>]*>)[\s\S]*?<\/script>/g, "$1");
+      for (const [, url] of html.matchAll(/\b(?:href|src)="([^"]+)"/g)) {
+        const file = decodeURIComponent(url.split(/[?#]/)[0]);
+        if (file && !/^[a-z]+:/i.test(url) && !fs.existsSync(path.join(out, file))) missing.push(`${page} -> ${file}`);
+      }
+    }
+    assert.deepEqual(missing, []);
+  } finally { fs.rmSync(out, { recursive: true, force: true }); }
+});
