@@ -530,6 +530,21 @@ object YaesuFtx1 {
         val code = requireNotNullUi(modeCode(mode)) { UiText(R.string.err_rig_mode, mode.name) }
         return String.format(Locale.ROOT, "MW%05d%09d+0000", channel, hz) + "00" + code + "10" + "00" + "0;"
     }
+    /** MW line for [channel] that takes clarifier, tone, shift and (when it still matches) the exact mode code from the MR answer [stored]. */
+    fun editMemory(stored: String, channel: Int, hz: Long, mode: RigMode?): String {
+        val current = parseMemory(stored)
+        if (!Regex("MR[0-9]{14}[+S-][0-9]{4}[01]{2}.[0-9]{5};").matches(stored)) invalidReply()
+        val keepCode = mode == null || mode == current.mode
+        val plain = writeMemory(channel, hz, if (keepCode) RigMode.FM else requireNotNull(mode))
+        // MR can show the clarifier direction as 'S', which MW does not accept.
+        val clarifier = stored.substring(16, 23).replace('S', '+')
+        return plain.substring(0, 16) + clarifier + (if (keepCode) stored[23] else plain[23]) + plain[24] + stored.substring(25)
+    }
+    /** True when the MR answer [stored] holds every field of the MW line [written]; the channel type is not compared. */
+    fun memoryMatches(stored: String, written: String): Boolean {
+        parseMemory(stored)
+        return stored.replace('S', '+').substring(2).removeRange(22, 23) == written.substring(2).removeRange(22, 23)
+    }
     // FTX-1 CAT Operation Reference Manual 2508-C, p.20 "MT MEMORY CHANNEL TAG": 12 characters, padded with spaces
     fun writeTag(channel: Int, tag: String): String {
         requireUi(channel in 1..999) { UiText(R.string.err_rig_channel, channel) }
@@ -903,22 +918,41 @@ class Ftx1Rig(transport: RadioBytes) : Rig {
         return list
     }
     override val supportsMemoryWrite = true
-    override fun writeMemory(memory: RigMemory) {
+    /** Raw MR answer of [channel], null when the radio says it is empty. */
+    private fun storedMemory(channel: Int): String? = try {
+        link.request(YaesuFtx1.readMemory(channel), "MR").also {
+            if (YaesuFtx1.parseMemory(it).channel != channel) invalidReply()
+        }
+    } catch (error: LocalizedIOException) {
+        if (isRejected(error)) null else throw error
+    }
+    override fun writeMemory(memory: RigMemory) = writeMemory(memory, memory.channel)
+    override fun writeMemory(memory: RigMemory, source: Int?) {
         val channel = memory.channel
-        val mode = requireNotNullUi(memory.mode) { UiText(R.string.err_rig_mode, "?") }
         checkRange(model, memory.frequencyHz)
         memory.txHz?.let { checkRange(model, it) }
         val tag = YaesuFtx1.writeTag(channel, memory.name)
-        link.send(YaesuFtx1.writeMemory(channel, memory.frequencyHz, mode))
-        link.send(tag)
-        link.send(YaesuFtx1.writeSplit(channel, memory.txHz, memory.frequencyHz))
-        // The writes have no answer (manual p.4): read the channel back.
-        val stored = YaesuFtx1.parseMemory(link.request(YaesuFtx1.readMemory(channel), "MR"))
-        val name = YaesuFtx1.parseTag(link.request(YaesuFtx1.readTag(channel), "MT"))
-        val split = YaesuFtx1.parseSplit(link.request(YaesuFtx1.readSplit(channel), "MZ"))
-        checkUi(stored.frequencyHz == memory.frequencyHz && stored.mode == mode &&
-            name == YaesuFtx1.parseTag(tag) && split == memory.txHz) { UiText(R.string.err_rig_unconfirmed) }
+        link.transaction {
+            val base = source?.let(::storedMemory)
+            val line = if (base != null) YaesuFtx1.editMemory(base, channel, memory.frequencyHz, memory.mode)
+                else YaesuFtx1.writeMemory(channel, memory.frequencyHz, requireNotNullUi(memory.mode) { UiText(R.string.err_rig_mode, "?") })
+            // A rename leaves the record alone: MR does not report the tone frequency, so a rewrite could not be verified for it.
+            if (source != channel || base == null || !YaesuFtx1.memoryMatches(base, line)) {
+                link.send(line)
+                link.send(tag)
+                link.send(YaesuFtx1.writeSplit(channel, memory.txHz, memory.frequencyHz))
+            } else {
+                link.send(tag)
+                if (readSplit(channel) != memory.txHz) link.send(YaesuFtx1.writeSplit(channel, memory.txHz, memory.frequencyHz))
+            }
+            // The writes have no answer (manual p.4): read the channel back.
+            val stored = storedMemory(channel)
+            val name = YaesuFtx1.parseTag(link.request(YaesuFtx1.readTag(channel), "MT"))
+            checkUi(stored != null && YaesuFtx1.memoryMatches(stored, line) &&
+                name == YaesuFtx1.parseTag(tag) && readSplit(channel) == memory.txHz) { UiText(R.string.err_rig_unconfirmed) }
+        }
     }
+    private fun readSplit(channel: Int): Long? = YaesuFtx1.parseSplit(link.request(YaesuFtx1.readSplit(channel), "MZ"))
 }
 
 /**
@@ -1406,6 +1440,7 @@ class Th75Rig(transport: RadioBytes) : Rig {
 
     override val supportsMemories = true
     override val supportsMemoryWrite = true
+    override val memoryWriteIsBasic = true
     override fun memories(channels: IntRange, keepGoing: () -> Boolean): List<RigMemory> {
         val list = ArrayList<RigMemory>()
         for (channel in channels) {

@@ -129,6 +129,7 @@ class RigActivity : LocalizedActivity() {
     private lateinit var memTo: EditText
     private lateinit var memoriesButton: Button
     private lateinit var newMemoryButton: Button
+    private lateinit var memoryNote: TextView
     private var lastMemories: List<RigMemory> = emptyList()
     private var satMode = RigMode.USB
     private lateinit var stopMemories: Button
@@ -175,7 +176,6 @@ class RigActivity : LocalizedActivity() {
     // Worker-thread state.
     private var tracker: RigTracker? = null
     @Volatile private var trackingUplink = false
-    private var trackingStarted = false
     private var orbit: SatelliteOrbit? = null
     @Volatile private var rig: Rig? = null
     @Volatile private var transport: RadioBytes? = null
@@ -658,9 +658,10 @@ class RigActivity : LocalizedActivity() {
         card.addView(memTo)
         memoriesButton = button(card, R.string.rig_read_memories, tracked = false) { readMemories() }
         newMemoryButton = button(card, R.string.rig_mem_new, tracked = false) {
-            val limits = channelLimits(rig?.model ?: RigModel.FTX1)
-            showMemoryEditor(firstFreeChannel(limits), "", RigMode.FM, "", "", memStatus)
+            newMemory("", RigMode.FM, "", "", memStatus)
         }
+        memoryNote = Brand.text(this, 13f, colors.muted).apply { setText(R.string.rig_mem_basic_note); visibility = View.GONE }
+        card.addView(memoryNote)
         stopMemories = button(card, R.string.rig_stop, tracked = false) { memoryCancel = true }
         card.addView(memStatus)
         memList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -922,7 +923,8 @@ class RigActivity : LocalizedActivity() {
         controls.forEach { it.isEnabled = ready }
         val r = rig
         memoriesButton.isEnabled = ready && r?.supportsMemories != false
-        newMemoryButton.isEnabled = ready && r?.supportsMemoryWrite != false
+        newMemoryButton.isEnabled = ready && r?.supportsMemoryWrite != false && r?.memoryWriteIsBasic != true
+        memoryNote.visibility = if (r?.memoryWriteIsBasic == true) View.VISIBLE else View.GONE
         setVfoB.visibility = if (r != null && !r.supportsVfoB) View.GONE else View.VISIBLE
         stopMemories.isEnabled = busy
         stopTx.isEnabled = txActive
@@ -1386,17 +1388,36 @@ class RigActivity : LocalizedActivity() {
         val labels = listOfNotNull(getString(R.string.rig_mem_tune), if (writable) getString(R.string.rig_mem_edit) else null)
         AlertDialog.Builder(this).setTitle(text).setItems(labels.toTypedArray()) { _, which ->
             if (which == 0) applyMemory(memory)
-            else showMemoryEditor(memory.channel, mhzText(memory.frequencyHz), memory.mode ?: RigMode.FM, memory.name,
-                memory.txHz?.let(::mhzText) ?: "", memStatus)
+            else showMemoryEditor(memory.channel, mhzText(memory.frequencyHz), memory.mode, memory.name,
+                memory.txHz?.let(::mhzText) ?: "", memStatus, memory.channel)
         }.show()
     }
 
-    private fun firstFreeChannel(limits: IntRange): Int {
+    /** First channel the radio itself reports as empty (channels already read as occupied are not asked again); null when none is left. */
+    private fun firstFreeChannel(r: Rig, keepGoing: () -> Boolean): Int? {
         val used = lastMemories.map { it.channel }.toSet()
-        return limits.firstOrNull { it !in used } ?: limits.first
+        return channelLimits(r.model).firstOrNull { !keepGoing() || (it !in used && r.memories(it..it).isEmpty()) }
+            ?.takeIf { keepGoing() }
     }
 
-    private fun showMemoryEditor(channel: Int, rx: String, mode: RigMode, name: String, tx: String, target: TextView) {
+    private fun newMemory(rx: String, mode: RigMode, name: String, tx: String, target: TextView) {
+        val r = rig ?: run { target.setText(R.string.rig_connect_first); return }
+        if (!r.supportsMemoryWrite) { target.setText(R.string.rig_mem_write_unsupported); return }
+        if (r.memoryWriteIsBasic) { target.setText(R.string.rig_mem_basic_note); return }
+        memoryCancel = false
+        val token = generation
+        operation(target, R.string.rig_mem_searching) {
+            val free = firstFreeChannel(r) { !memoryCancel && foreground && token == generation }
+            if (free != null) runOnUiThread {
+                if (token == generation && !isDestroyed && foreground) showMemoryEditor(free, rx, mode, name, tx, target, null)
+            }
+            if (free != null) getString(R.string.rig_mem_free, free)
+            else getString(if (memoryCancel) R.string.rig_mem_search_stopped else R.string.rig_mem_none_free)
+        }
+    }
+
+    /** [mode] null = unknown, offered as "keep"; [source] is the channel being edited, null for a new one. */
+    private fun showMemoryEditor(channel: Int, rx: String, mode: RigMode?, name: String, tx: String, target: TextView, source: Int?) {
         val r = rig ?: run { target.setText(R.string.rig_connect_first); return }
         if (!r.supportsMemoryWrite) { target.setText(R.string.rig_mem_write_unsupported); return }
         val limits = channelLimits(r.model)
@@ -1408,17 +1429,24 @@ class RigActivity : LocalizedActivity() {
         }
         val channelEdit = field(R.string.rig_mem_channel_hint, channel.toString(), InputType.TYPE_CLASS_NUMBER)
         val rxEdit = field(R.string.rig_mem_freq_hint, rx, decimal)
-        val modePicker = spinner(rigModes.map { it.name }).apply { setSelection(rigModes.indexOf(mode).coerceAtLeast(0)) }
+        val modes = if (mode == null) listOf(null) + rigModes else rigModes.toList()
+        val modePicker = spinner(modes.map { it?.name ?: getString(R.string.rig_mem_mode_keep) }).apply { setSelection(modes.indexOf(mode)) }
         val nameEdit = field(R.string.rig_mem_name_hint, name, InputType.TYPE_CLASS_TEXT).apply {
-            filters = arrayOf(InputFilter.LengthFilter(12))
+            filters = arrayOf(InputFilter.LengthFilter(if (r.model == RigModel.THD75) Th75Rig.NAME_MAX else 12))
+            if (r.model == RigModel.THD75) hint = getString(R.string.rig_mem_name_max, Th75Rig.NAME_MAX)
         }
         val txEdit = field(R.string.rig_mem_tx_hint, tx, decimal)
         form.addView(channelEdit)
         form.addView(rxEdit)
-        label(form, R.string.rig_mem_mode_label)
-        form.addView(modePicker)
-        form.addView(nameEdit)
-        form.addView(txEdit)
+        if (r.memoryWriteIsBasic) {
+            form.addView(nameEdit)
+            label(form, R.string.rig_mem_basic_note)
+        } else {
+            label(form, R.string.rig_mem_mode_label)
+            form.addView(modePicker)
+            form.addView(nameEdit)
+            form.addView(txEdit)
+        }
         val dialog = AlertDialog.Builder(this).setTitle(R.string.rig_mem_edit_title).setView(ScrollView(this).apply { addView(form) })
             .setNegativeButton(R.string.action_cancel, null)
             .setPositiveButton(R.string.rig_mem_save, null).create()
@@ -1436,42 +1464,47 @@ class RigActivity : LocalizedActivity() {
                 txText.isNotEmpty() && (txHz == null || txHz !in range) -> txEdit.error = invalid
                 else -> {
                     dialog.dismiss()
-                    val picked = rigModes[modePicker.selectedItemPosition.coerceIn(0, rigModes.lastIndex)]
-                    saveMemory(r, RigMemory(number, rxHz, picked, nameEdit.text.toString().trim(), txHz), target)
+                    val picked = modes[modePicker.selectedItemPosition.coerceIn(0, modes.lastIndex)]
+                    saveMemory(r, RigMemory(number, rxHz, picked, nameEdit.text.toString().trim(), txHz), target, source)
                 }
             }
         }
     }
 
-    private fun saveMemory(r: Rig, memory: RigMemory, target: TextView) {
+    /** Asks the radio, not the last list read, whether the channel is occupied; only an empty one is written without a dialog. */
+    private fun saveMemory(r: Rig, memory: RigMemory, target: TextView, source: Int?) {
         val write = {
-            operation(target, R.string.rig_mem_writing) {
-                r.writeMemory(memory)
-                val stored = r.memories(memory.channel..memory.channel).firstOrNull()
-                runOnUiThread {
-                    if (!isDestroyed && rig === r) {
-                        showMemories((lastMemories.filter { it.channel != memory.channel } + listOfNotNull(stored)).sortedBy { it.channel })
-                    }
+            r.writeMemory(memory, source)
+            val stored = r.memories(memory.channel..memory.channel).firstOrNull()
+            runOnUiThread {
+                if (!isDestroyed && rig === r) {
+                    showMemories((lastMemories.filter { it.channel != memory.channel } + listOfNotNull(stored)).sortedBy { it.channel })
                 }
-                getString(R.string.rig_mem_saved, memory.channel)
+            }
+            getString(R.string.rig_mem_saved, memory.channel)
+        }
+        val token = generation
+        operation(target, R.string.rig_mem_checking) {
+            val existing = r.memories(memory.channel..memory.channel).firstOrNull()
+            if (existing == null) write() else {
+                runOnUiThread {
+                    if (token == generation && !isDestroyed && foreground) AlertDialog.Builder(this).setTitle(R.string.rig_mem_edit_title)
+                        .setMessage(getString(R.string.rig_mem_overwrite, memory.channel, memoryText(existing)))
+                        .setNegativeButton(R.string.action_cancel, null)
+                        .setPositiveButton(R.string.rig_mem_save) { _, _ -> operation(target, R.string.rig_mem_writing) { write() } }.show()
+                }
+                getString(R.string.rig_mem_occupied, memory.channel)
             }
         }
-        val existing = lastMemories.firstOrNull { it.channel == memory.channel }
-        if (existing == null) write() else AlertDialog.Builder(this).setTitle(R.string.rig_mem_edit_title)
-            .setMessage(getString(R.string.rig_mem_overwrite, memory.channel, memoryText(existing)))
-            .setNegativeButton(R.string.action_cancel, null)
-            .setPositiveButton(R.string.rig_mem_save) { _, _ -> write() }.show()
     }
 
     private fun saveTransponder() {
-        val r = rig ?: run { satStatus.setText(R.string.rig_connect_first); return }
-        if (!r.supportsMemoryWrite) { satStatus.setText(R.string.rig_mem_write_unsupported); return }
         val down = parseMhz(downEdit?.text?.toString().orEmpty())
         val upText = upEdit?.text?.toString().orEmpty().trim()
         val up = if (upText.isEmpty()) null else parseMhz(upText)
         if (down == null || (upText.isNotEmpty() && up == null)) { satStatus.setText(R.string.rig_invalid_sat_frequency); return }
         val name = selectedPlan?.tle?.name.orEmpty().take(12)
-        showMemoryEditor(firstFreeChannel(channelLimits(r.model)), mhzText(down), satMode, name, up?.let(::mhzText) ?: "", satStatus)
+        newMemory(mhzText(down), satMode, name, up?.let(::mhzText) ?: "", satStatus)
     }
 
     private fun applyMemory(memory: RigMemory) {
@@ -1544,7 +1577,7 @@ class RigActivity : LocalizedActivity() {
                 worker.schedule({ trackStep(mine, token, current, plan) }, 1000, TimeUnit.MILLISECONDS)
                 return
             }
-            val step = if (trackingStarted) current.step() else { trackingStarted = true; current.start() }
+            val step = if (current.started) current.step() else current.start()
             val sent = listOfNotNull("RX".takeIf { step.sentDownlink }, "TX".takeIf { step.sentUplink }).joinToString("+").ifEmpty { "-" }
             val position = step.look
             val line = if (step.uplinkHz == null)

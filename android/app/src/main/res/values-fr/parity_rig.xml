@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rig_mem_basic_note">Sur cette radio, le CAT ne peut changer que la fréquence RX et le nom des canaux existants. Réglez le mode, le TX et les nouveaux canaux sur la radio.</string>
+    <string name="rig_mem_searching">Recherche d’un canal vide dans la radio… Vous pouvez l’arrêter avec Arrêter.</string>
+    <string name="rig_mem_free">La radio indique que le canal %1$d est vide.</string>
+    <string name="rig_mem_none_free">La radio n’a aucun canal vide.</string>
+    <string name="rig_mem_search_stopped">Recherche arrêtée. Rien n’a été écrit.</string>
+    <string name="rig_mem_checking">Vérification du canal dans la radio…</string>
+    <string name="rig_mem_occupied">Le canal %1$d est occupé : rien n’est écrit sans votre confirmation.</string>
+    <string name="rig_mem_mode_keep">Inchangé (celui de la radio)</string>
+    <string name="rig_mem_name_max">Nom (max. %1$d caractères)</string>
+</resources>

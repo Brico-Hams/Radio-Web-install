@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rig_mem_basic_note">On this radio CAT can only change the RX frequency and the name of channels that already exist. Set the mode, TX and new channels on the radio itself.</string>
+    <string name="rig_mem_searching">Looking for an empty channel in the radio… You can stop it with Stop.</string>
+    <string name="rig_mem_free">The radio reports channel %1$d as empty.</string>
+    <string name="rig_mem_none_free">The radio has no empty channel.</string>
+    <string name="rig_mem_search_stopped">Search stopped. Nothing was written.</string>
+    <string name="rig_mem_checking">Checking the channel in the radio…</string>
+    <string name="rig_mem_occupied">Channel %1$d is in use: nothing is written until you confirm.</string>
+    <string name="rig_mem_mode_keep">Unchanged (as in the radio)</string>
+    <string name="rig_mem_name_max">Name (max. %1$d characters)</string>
+</resources>

@@ -87,8 +87,12 @@ interface Rig {
     fun setVfoMode(vfo: Vfo, mode: RigMode): Unit = unsupported("VFO mode")
     /** Empty channels are skipped. */
     fun memories(channels: IntRange, keepGoing: () -> Boolean = { true }): List<RigMemory>
-        /** Replaces the radio's channel and reads it back; throws LocalizedStateException(err_rig_unconfirmed) on a mismatch. */
+        /** Changes the radio's channel and reads it back; throws LocalizedStateException(err_rig_unconfirmed) on a mismatch. */
         fun writeMemory(memory: RigMemory)
+        /** Takes what [memory] does not describe (tone, shift, clarifier) from channel [source], or plain defaults when it is null. */
+        fun writeMemory(memory: RigMemory, source: Int?) = writeMemory(memory)
+        /** True when a memory write only changes the RX frequency and the name of a channel that already exists. */
+        val memoryWriteIsBasic: Boolean get() = false
     }
 
 fun openRig(model: RigModel, transport: RadioBytes, civAddress: Int = 0xA4): Rig = when (model) {
@@ -224,10 +228,15 @@ class RigTracker(
     private val downVfo = rig.model.satDownlinkVfo
     private val upVfo = downVfo.other()
 
+    /** False until [start] has prepared the radio; a start held by a transmission is retried by calling it again. */
+    var started = false
+        private set
     fun start(): Step {
+        if (transmitting()) return step()
+        started = true
         if (uplinkHz != null && rig.supportsSplit) {
+            splitOn = true // before the command: an unconfirmed split still has to be switched off
             rig.setSplit(true)
-            splitOn = true
         }
         if (uplinkHz != null) rig.selectTxVfo(upVfo)
         return step()

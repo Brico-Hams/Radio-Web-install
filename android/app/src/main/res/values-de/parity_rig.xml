@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rig_mem_basic_note">Bei diesem Funkgerät ändert CAT nur die RX-Frequenz und den Namen vorhandener Kanäle. Betriebsart, TX und neue Kanäle am Funkgerät selbst einstellen.</string>
+    <string name="rig_mem_searching">Suche einen leeren Kanal im Funkgerät… Mit Stopp abbrechen.</string>
+    <string name="rig_mem_free">Das Funkgerät meldet Kanal %1$d als leer.</string>
+    <string name="rig_mem_none_free">Das Funkgerät hat keinen leeren Kanal.</string>
+    <string name="rig_mem_search_stopped">Suche gestoppt. Es wurde nichts geschrieben.</string>
+    <string name="rig_mem_checking">Kanal im Funkgerät wird geprüft…</string>
+    <string name="rig_mem_occupied">Kanal %1$d ist belegt: Ohne deine Bestätigung wird nichts geschrieben.</string>
+    <string name="rig_mem_mode_keep">Unverändert (wie im Funkgerät)</string>
+    <string name="rig_mem_name_max">Name (max. %1$d Zeichen)</string>
+</resources>

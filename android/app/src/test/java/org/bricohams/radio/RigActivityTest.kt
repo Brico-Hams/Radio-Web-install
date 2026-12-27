@@ -86,6 +86,110 @@ class RigActivityTest {
         } finally { controller.pause().stop().destroy() }
     }
 
+    private fun waitForWorker(activity: RigActivity) {
+        ReflectionHelpers.getField<ExecutorService>(activity, "worker").submit {}.get(10, TimeUnit.SECONDS)
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+    private fun connected(rig: Rig, check: (RigActivity) -> Unit) {
+        val controller = Robolectric.buildActivity(RigActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            ReflectionHelpers.setField(activity, "rig", rig)
+            ReflectionHelpers.callInstanceMethod<Any>(activity, "updateControls")
+            check(activity)
+        } finally { controller.pause().stop().destroy() }
+    }
+    private fun button(root: View, activity: RigActivity, label: Int) =
+        views(root).filterIsInstance<Button>().single { it.text == activity.getString(label) }
+
+    @Test fun everyTrackingSessionEnablesSplit() {
+        val splits = ArrayList<Boolean>()
+        val rig = object : Rig by PttRecordingRig(RigModel.IC705) {
+            override val supportsSplit = true
+            override fun setSplit(on: Boolean) { splits.add(on) }
+        }
+        val now = System.currentTimeMillis()
+        val point = SatelliteLook(now, 180.0, 30.0, 1000.0)
+        val plan = SatellitePlan(SatellitesTest.tle, SatellitesTest.observer, 145_800_000,
+            SatellitePass(point.copy(time = now - 60_000), point, point.copy(time = now + 600_000), false, false))
+        connected(rig) { activity ->
+            repeat(2) {
+                val tracker = RigTracker(rig, 145_800_000, 435_200_000, { 0.0 }, { point }, 100)
+                val session = Any()
+                ReflectionHelpers.setField(activity, "tracker", tracker)
+                ReflectionHelpers.setField(activity, "session", session)
+                val token = ReflectionHelpers.getField<Int>(activity, "generation")
+                ReflectionHelpers.callInstanceMethod<Any>(activity, "trackStep",
+                    ReflectionHelpers.ClassParameter.from(Any::class.java, session),
+                    ReflectionHelpers.ClassParameter.from(Int::class.javaPrimitiveType, token),
+                    ReflectionHelpers.ClassParameter.from(RigTracker::class.java, tracker),
+                    ReflectionHelpers.ClassParameter.from(SatellitePlan::class.java, plan))
+                ReflectionHelpers.callInstanceMethod<Any>(activity, "stopTracking")
+                waitForWorker(activity)
+            }
+        }
+        assertEquals(listOf(true, false, true, false), splits)
+    }
+
+    private class MemoryRig(vararg occupied: Int, override val memoryWriteIsBasic: Boolean = false) : Rig by PttRecordingRig(RigModel.FTX1) {
+        val stored = occupied.associateWith { RigMemory(it, 145_600_000, RigMode.FM, "EA5XXX") }.toMutableMap()
+        val written = ArrayList<Pair<RigMemory, Int?>>()
+        override val supportsMemories = true
+        override val supportsMemoryWrite = true
+        override fun memories(channels: IntRange, keepGoing: () -> Boolean) = channels.mapNotNull { stored[it] }
+        override fun writeMemory(memory: RigMemory, source: Int?) { written.add(memory to source); stored[memory.channel] = memory }
+    }
+    private fun dialog() = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
+    private fun save(activity: RigActivity) { dialog().getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick(); waitForWorker(activity) }
+
+    @Test fun newMemoryAsksTheRadioForAnEmptyChannel() {
+        val rig = MemoryRig(1, 2)
+        connected(rig) { activity ->
+            assertTrue(button(activity.window.decorView, activity, R.string.rig_mem_new).performClick())
+            waitForWorker(activity)
+            val fields = views(dialog().window!!.decorView).filterIsInstance<android.widget.EditText>()
+            assertEquals("3", fields[0].text.toString())
+            fields[1].setText("145.8")
+            save(activity)
+            assertEquals(listOf<Pair<RigMemory, Int?>>(RigMemory(3, 145_800_000, RigMode.FM, "") to null), rig.written)
+        }
+    }
+
+    @Test fun anOccupiedTargetIsNeverWrittenWithoutTheOverwriteDialog() {
+        val rig = MemoryRig(1, 2)
+        connected(rig) { activity ->
+            button(activity.window.decorView, activity, R.string.rig_mem_new).performClick()
+            waitForWorker(activity)
+            val editor = dialog()
+            val fields = views(editor.window!!.decorView).filterIsInstance<android.widget.EditText>()
+            fields[0].setText("2")
+            fields[1].setText("145.8")
+            save(activity)
+            assertTrue(rig.written.isEmpty())
+            assertNotSame(editor, dialog())
+            assertTrue(shadowOf(dialog()).message.toString().contains("EA5XXX"))
+            save(activity)
+            assertEquals(2, rig.written.single().first.channel)
+        }
+    }
+
+    @Test fun aRadioThatOnlyStoresRxAndNameOffersNothingElse() {
+        val rig = MemoryRig(1, memoryWriteIsBasic = true)
+        connected(rig) { activity ->
+            assertFalse(button(activity.window.decorView, activity, R.string.rig_mem_new).isEnabled)
+            assertTrue(text(activity).contains(activity.getString(R.string.rig_mem_basic_note)))
+            ReflectionHelpers.callInstanceMethod<Any>(activity, "chooseMemoryAction",
+                ReflectionHelpers.ClassParameter.from(RigMemory::class.java, RigMemory(1, 145_600_000, null, "EA5XXX")),
+                ReflectionHelpers.ClassParameter.from(String::class.java, "x"))
+            shadowOf(dialog()).clickOnItem(1)
+            shadowOf(Looper.getMainLooper()).idle()
+            val shown = views(dialog().window!!.decorView)
+            assertEquals(3, shown.filterIsInstance<android.widget.EditText>().size)
+            assertTrue(shown.none { it is Spinner })
+        }
+        assertTrue(Th75Rig(ScriptedRadio()).memoryWriteIsBasic)
+    }
+
     private class PttRecordingRig(override val model: RigModel) : Rig {
         override val supportsVfoB = true
         override val silentVfoB = false
