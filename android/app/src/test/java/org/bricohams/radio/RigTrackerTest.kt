@@ -198,4 +198,73 @@ class RigTrackerTest {
         elevation = 10.0
         assertThrows(IllegalArgumentException::class.java) { tracker(FakeRig(model = RigModel.TRUSDX)).step() }
     }
+
+    private fun dual(down: Rig, up: Rig, modes: Pair<RigMode, RigMode>? = null, tone: Int? = null) = RigTracker(
+        down, 145_800_000, 435_200_000, { rate }, { SatelliteLook(it, 0.0, elevation, 1000.0) }, 100, { now },
+        modes = modes, uplinkTone = tone, uplinkRig = up)
+    /** Records modes and tones too, and fails the test if the tracker ever keys it. */
+    private class SatRig(val fake: FakeRig, var fails: Boolean = false, var sending: Boolean = false) : Rig by fake {
+        override val supportsTxStatus = true
+        override fun isTransmitting() = if (fails) throw java.io.IOException("timeout") else sending
+        override fun ptt(on: Boolean) = throw AssertionError("the tracker keyed the radio")
+        override fun setFrequency(vfo: Vfo, hz: Long) { if (fails) throw java.io.IOException("gone") else fake.setFrequency(vfo, hz) }
+        override fun swapMode(vfo: Vfo, mode: RigMode, undo: (() -> Unit) -> Unit) { fake.calls.add("$vfo=$mode"); undo { fake.calls.add("$vfo=back") } }
+        override fun swapTone(vfo: Vfo, tone: Int, undo: (() -> Unit) -> Unit) { fake.calls.add("$vfo tone $tone"); undo { fake.calls.add("$vfo tone back") } }
+    }
+
+    @Test fun twoRadiosGetOneFrequencyEach() {
+        val down = SatRig(FakeRig(model = RigModel.IC705))
+        val up = SatRig(FakeRig(model = RigModel.FT818))
+        val tracker = dual(down, up, RigMode.USB to RigMode.LSB, 670)
+        tracker.start()
+        rate = 1.0
+        val step = tracker.step()
+        assertTrue(step.sentDownlink && step.sentUplink)
+        assertTrue(tracker.stop())
+        assertEquals(listOf("A:145800000", "A=USB", "A:${step.downlinkHz}", "A=back"), down.fake.calls)
+        assertEquals(listOf("split:false", "A:435200000", "A=LSB", "A tone 670", "A:${step.uplinkHz}", "A tone back", "A=back"), up.fake.calls)
+        assertNull(tracker.failedUplink)
+    }
+    @Test fun theUplinkRadioIsCorrectedWithoutWaitingForAVfoToggle() {
+        val up = SatRig(FakeRig(model = RigModel.FT818))
+        val tracker = dual(SatRig(FakeRig()), up)
+        tracker.start()
+        now += 1000; rate = 1.0
+        assertTrue(tracker.step().sentUplink)
+    }
+    @Test fun aTransmittingUplinkRadioIsLeftAloneWhileTheDownlinkFollows() {
+        val down = SatRig(FakeRig(model = RigModel.IC705))
+        val up = SatRig(FakeRig(model = RigModel.IC705))
+        val tracker = dual(down, up)
+        tracker.start()
+        val before = up.fake.calls.toList()
+        up.sending = true; rate = 1.0
+        val held = tracker.step()
+        assertTrue(held.sentDownlink && !held.sentUplink && held.heldForTx)
+        assertEquals(before, up.fake.calls)
+        up.sending = false
+        assertTrue(tracker.step().sentUplink)
+    }
+    @Test fun theFailedRadioIsNamedAndTheOtherOneIsRestored() {
+        for (uplinkFails in listOf(true, false)) {
+            val down = SatRig(FakeRig(model = RigModel.IC705))
+            val up = SatRig(FakeRig(model = RigModel.IC705))
+            val tracker = dual(down, up, RigMode.FM to RigMode.FM)
+            tracker.start()
+            val (bad, good) = if (uplinkFails) up to down else down to up
+            bad.fails = true
+            rate = 1.0
+            assertThrows(java.io.IOException::class.java) { repeat(RigTracker.SILENT_TRIES) { tracker.step() } }
+            assertEquals(uplinkFails, tracker.failedUplink)
+            var error: Exception? = null
+            for (i in 1..RigTracker.SILENT_TRIES) try { if (tracker.stop()) break } catch (failure: java.io.IOException) { error = failure; break }
+            assertEquals("A=back", good.fake.calls.last())
+            assertNotNull("the radio left with another mode is reported", error)
+        }
+    }
+    @Test fun theUplinkRadioIsRangeCheckedOnItsOwn() {
+        val tracker = dual(SatRig(FakeRig()), SatRig(FakeRig(model = RigModel.TRUSDX)))
+        assertThrows(IllegalArgumentException::class.java) { tracker.start() }
+        assertEquals(true, tracker.failedUplink)
+    }
 }

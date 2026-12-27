@@ -65,6 +65,10 @@ object YaesuFiveByte {
         val code = requireNotNullUi(modeCode(mode)) { UiText(R.string.err_rig_mode, mode.name) }
         return command(0x07, code)
     }
+    // Operating Manual, CAT Operation, command chart "Read Receiver Status" (opcode E7): one byte, valid in receive only. Low four bits =
+    // S-meter: 0..9 = S0..S9, then 10 dB per step over S9 (scale described at https://www.ka7oei.com/ft817_meow.html)
+    fun readReceiverStatus(): ByteArray = command(0xE7)
+    fun decodeSMeter(status: Int): Int = status and 15
     // Operating Manual, CAT Operation, command chart "PTT" (opcode 08 on, 88 off)
     fun ptt(on: Boolean): ByteArray = command(if (on) 0x08 else 0x88)
     // Operating Manual, CAT Operation, command chart "Toggle VFO A/B" (opcode 81)
@@ -87,24 +91,27 @@ class YaesuFiveByteRig(private val transport: RadioBytes, override val model: Ri
         transport.discardPending()
         transport.write(command, WRITE_MS)
         try {
-            transport.read(1, ACK_MS) // some radios acknowledge with one status byte; keep it out of the next reply
+            transport.read(1, ACK_MS + transport.latencyMs) // some radios acknowledge with one status byte; keep it out of the next reply
         } catch (_: IOException) {
             // No acknowledgement.
         }
     }
-    private fun read(): Pair<Long, RigMode?> {
+    private fun query(command: ByteArray, length: Int): ByteArray {
         var failure: IOException? = null
         repeat(2) {
             transport.discardPending()
-            transport.write(YaesuFiveByte.readFrequencyMode(), WRITE_MS)
+            transport.write(command, WRITE_MS)
             try {
-                return YaesuFiveByte.decodeFrequencyMode(transport.read(5, READ_MS))
+                return transport.read(length, READ_MS + transport.latencyMs)
             } catch (error: IOException) {
                 failure = error
             }
         }
         throw failure ?: LocalizedIOException(UiText(R.string.err_rig_timeout))
     }
+    private fun read(): Pair<Long, RigMode?> = YaesuFiveByte.decodeFrequencyMode(query(YaesuFiveByte.readFrequencyMode(), 5))
+    override val supportsMeter = true
+    override fun signalLevel(): Int = YaesuFiveByte.decodeSMeter(query(YaesuFiveByte.readReceiverStatus(), 1)[0].toInt()) * SignalLevel.NIBBLE
     private fun <T> onVfo(vfo: Vfo, block: () -> T): T {
         if (vfo == Vfo.A) return block()
         send(YaesuFiveByte.toggleVfo())
@@ -1313,6 +1320,15 @@ object QrpLabsCat {
     fun checkId(reply: String) = KenwoodTs480Subset.checkId(reply)
     // QMX CAT manual 1.04_003, VN (firmware version, e.g. "VN1_00_021QMX;")
     fun readVersion(): String = "VN;"
+    // QMX CAT manual 1.04_003 p.10, SM "Get the S-meter value": "Returns the S-meter value in dB". The base is S0 = -127 dBm (operating manual
+    // 1.04_003, "S-meter display"); a negative answer is taken as dBm. The QDX manual (1.08) has no such command.
+    fun readSMeter(): String = "SM;"
+    /** dB above S0. */
+    fun parseSMeter(reply: String): Int {
+        if (!Regex("SM-?[0-9]{1,4};").matches(reply)) invalidReply()
+        val value = reply.substring(2, reply.length - 1).toInt()
+        return if (value < 0) value + 127 else value
+    }
     fun parseVersion(reply: String): String {
         if (!reply.startsWith("VN") || !reply.endsWith(";")) invalidReply()
         val text = reply.substring(2, reply.length - 1)
@@ -1360,6 +1376,11 @@ class QrpLabsRig(transport: RadioBytes, override val model: RigModel) : Rig {
     override fun firmwareVersion(): String? = if (model != RigModel.QMX) null else try {
         QrpLabsCat.parseVersion(link.request(QrpLabsCat.readVersion(), "VN"))
     } catch (error: LocalizedIOException) { null }
+    override val supportsMeter = model == RigModel.QMX
+    override fun signalLevel(): Int {
+        if (!supportsMeter) unsupported("S-meter")
+        return (QrpLabsCat.parseSMeter(link.request(QrpLabsCat.readSMeter(), "SM")) * SignalLevel.QMX_STEPS_PER_DB).coerceIn(0, 255)
+    }
     override fun frequency(vfo: Vfo): Long = read(vfo)
     override fun setFrequency(vfo: Vfo, hz: Long) {
         checkRange(model, hz)
@@ -1422,6 +1443,10 @@ class Th75Rig(transport: RadioBytes) : Rig {
         fun frequencyQuery(band: Int) = "FQ $band\r"
         fun frequencyCommand(band: Int, hz: Long) = String.format(Locale.ROOT, "FQ %d,%010d\r", band, hz)
         fun modeQuery(band: Int) = "MD $band\r"
+        // Kenwood publishes no CAT reference for this radio: "SM <band>" answers "SM <band>,<0..5>" (Hamlib rigs/kenwood/thd74.c,
+        // thd75_get_level; https://github.com/LA3QMA/TH-D74-Kenwood). Verify on a real unit.
+        fun signalQuery(band: Int) = "SM $band\r"
+        const val SIGNAL_MAX = 5
         fun modeCommand(band: Int, code: Int) = "MD $band,$code\r"
         fun vfoModeQuery(band: Int) = "VM $band\r"
         fun vfoModeCommand(band: Int, mode: Int) = "VM $band,$mode\r"
@@ -1458,6 +1483,14 @@ class Th75Rig(transport: RadioBytes) : Rig {
         return if (code == DR_MODE) RigMode.DV else MODES.entries.firstOrNull { it.value == code }?.key
     }
     private fun vfoOf(band: Int) = if (band == 0) Vfo.A else Vfo.B
+    override val supportsMeter = true
+    /** Bars of the active band, the one [status] shows. */
+    override fun signalLevel(): Int = link.transaction {
+        val band = activeBand()
+        val bars = bandFields(link.request(signalQuery(band), "SM"), band)[1]
+        if (bars !in 0L..SIGNAL_MAX) invalidReply()
+        bars.toInt() * (255 / SIGNAL_MAX)
+    }
 
     override fun identify(): String {
         val reply = link.request(ID, "ID")

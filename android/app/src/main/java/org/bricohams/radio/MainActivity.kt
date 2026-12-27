@@ -718,24 +718,30 @@ class MainActivity : LocalizedActivity() {
         }
     }
 
-    /** Live S-meter over USB for the rigs whose CAT gives one; the others keep the hand-typed level of the observation. */
+    /** Live S-meter over USB or Bluetooth for the rigs whose CAT gives one; the others keep the hand-typed level of the observation. */
     private fun signalPanel() {
         content.addView(Brand.heading(this, getString(R.string.ardf_level_title)))
         text(R.string.ardf_level_help)
         signalText = text("")
         signalButton = button(R.string.ardf_level_start) {
-            val radio = ardfRadio.value
-            if (radio.active) radio.stop() else {
-                signal.clear()
-                signalModel = null
-                radio.levels({ model, raw ->
-                    signalModel = model
-                    signal.add(SystemClock.elapsedRealtime(), raw)
-                    showSignal()
-                }) { showSignal() }
-            }
-            showSignal()
+            if (ardfRadio.value.active) { ardfRadio.value.stop(); showSignal() } else startSignal()
         }
+        button(R.string.ardf_level_radio) { startActivity(Intent(this, RigActivity::class.java)) }
+        showSignal()
+    }
+    private fun startSignal() {
+        val saved = RigChoice.load(getSharedPreferences(RigActivity.PREFERENCES, MODE_PRIVATE))
+        if (saved.wireless && saved.model.hasSMeter && !BluetoothRadio.allowed(this)) {
+            requestPermissions(arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT), 13)
+            return
+        }
+        signal.clear()
+        signalModel = null
+        ardfRadio.value.levels({ model, raw ->
+            signalModel = model
+            signal.add(SystemClock.elapsedRealtime(), raw)
+            showSignal()
+        }) { showSignal() }
         showSignal()
     }
     private fun showSignal() {
@@ -744,7 +750,7 @@ class MainActivity : LocalizedActivity() {
         val view = signalText ?: return
         view.keepScreenOn = active
         val model = signalModel
-        fun level(raw: Int?) = if (model == null || raw == null) "-" else SignalLevel.of(model, raw)?.text ?: "$raw/255"
+        fun level(raw: Int?) = if (model == null || raw == null) "-" else SignalLevel.text(model, raw)
         if (model == null || signal.last == null) { view.setText(R.string.ardf_level_none); return }
         val trend = when (signal.trend()) {
             SignalTrend.UP -> R.string.ardf_level_up
@@ -982,9 +988,13 @@ class MainActivity : LocalizedActivity() {
         val unitSpinner = spinner(unit, listOf(getString(R.string.tri_unit_s), getString(R.string.tri_unit_dbm)), getString(R.string.tri_unit_s))
         val frequency = input(R.string.tri_frequency, View.generateViewId(), hunt.frequencyMhz?.toString() ?: "", true)
         button(R.string.ardf_level_use) {
-            val level = signalModel?.let { model -> signal.last?.let { SignalLevel.of(model, it) } }
-            if (level == null) message(getString(R.string.ardf_level_none)) else {
-                val (value, scale) = level.strength(decimal(frequency, R.string.tri_err_frequency))
+            val reading = signalModel?.let { model -> signal.last?.let { model to it } }
+            val level = reading?.let { (model, raw) -> SignalLevel.of(model, raw) }
+            val used = level?.strength(decimal(frequency, R.string.tri_err_frequency))
+            if (reading == null) message(getString(R.string.ardf_level_none))
+            else if (used == null) message(getString(R.string.ardf_level_no_scale, SignalLevel.text(reading.first, reading.second)))
+            else {
+                val (value, scale) = used
                 strength.setText(f(value))
                 unitSpinner.setSelection(if (scale == StrengthUnit.DBM) 1 else 0)
                 message(getString(R.string.ardf_level_used, level.text))
@@ -1202,6 +1212,10 @@ class MainActivity : LocalizedActivity() {
         if (requestCode == 12) userAction {
             if (!PhoneLocation.precise(this)) message(getString(R.string.gps_not_authorized))
             else if (tab == TAB_ARDF) huntId?.let { toggleTrack(it) }
+        }
+        if (requestCode == 13) userAction {
+            if (!BluetoothRadio.allowed(this)) message(getString(R.string.rotor_permission_denied))
+            else if (tab == TAB_ARDF) startSignal()
         }
     }
     private fun export(kind: String) {

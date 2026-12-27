@@ -112,12 +112,12 @@
     <string name="profile_summary_tools">Outils activés avec cette radio</string>
     <string name="profile_summary_ready">Tout est prêt. Touchez « Enregistrer le profil » pour terminer.</string>
 
-    <string name="rig_help_radio">Choisissez le modèle et la vitesse, puis connectez en USB. Il faut le câble de données et la radio allumée. Se connecter n’émet pas.</string>
+    <string name="rig_help_radio">Choisissez le modèle et connectez en USB ou Bluetooth, radio allumée. En USB il faut le câble de données et la vitesse ; en Bluetooth, la radio doit être associée. Se connecter n’émet pas.</string>
     <string name="rig_help_frequency">Lisez et changez fréquence et mode (VFO A/B). Changer de fréquence n’émet pas.</string>
     <string name="rig_help_meters">Affiche S-mètre, puissance et ROS quand la radio les envoie. Lecture seule.</string>
     <string name="rig_help_digital">Préparez et envoyez FT8/FT4 et d’autres modes numériques par CAT. Émettre part sur l’air : vérifiez antenne, puissance et licence.</string>
     <string name="rig_help_memories">Lisez, modifiez et enregistrez les mémoires de la radio. Faites une sauvegarde avant d’écrire.</string>
-    <string name="rig_help_satellite">Doppler automatique : VFO A en descente et VFO B en montée avec split. Il faut votre position dans le profil et des TLE ; si vous émettez, surveillez la puissance.</string>
+    <string name="rig_help_satellite">Doppler automatique : VFO A en descente et VFO B en montée avec split, ou une radio par liaison. Il faut votre position dans le profil et des TLE ; si vous émettez, surveillez la puissance.</string>
     <string name="rig_help_sstv">Envoyez des images SSTV par la radio. C’est une émission : vérifiez fréquence, mode et licence ; vous pouvez l’arrêter à tout moment.</string>
     <string name="rt950_help_connect">Cherche la radio en Bluetooth LE et se connecte. Allumez-la et gardez-la proche. Se connecter n’émet pas.</string>
     <string name="rt950_help_backup">Enregistre et restaure une copie de la radio. Faites une sauvegarde avant toute écriture.</string>
@@ -139,7 +139,7 @@
     <string name="screen_help_ftx">FT8 et modes numériques avec votre radio. Il faut l’heure exacte et votre indicatif ; émettre part sur l’air.</string>
     <string name="screen_help_templates">Modèles de canaux hors ligne à exporter vers votre radio. Vérifiez la réglementation locale.</string>
     <string name="screen_help_netcontrol">Animez un net : notez les participants et exportez le résumé. Fonctionne hors ligne.</string>
-    <string name="screen_help_rig">Pilotage CAT de votre radio par USB. Connectez d’abord, puis utilisez fréquence, mémoires, numérique ou satellite. Les sections qui émettent le signalent.</string>
+    <string name="screen_help_rig">Pilotage CAT de votre radio par USB ou Bluetooth. Connectez d’abord, puis utilisez fréquence, mémoires, numérique ou satellite. Les sections qui émettent le signalent.</string>
     <string name="screen_help_rt950">Radtel RT-950 Pro en Bluetooth : connexion, sauvegarde, APRS, messages et zones. Sauvegardez avant d’écrire.</string>
     <string name="screen_help_diag">Vérifiez câbles, ports USB et réponse de votre radio. N’émet pas.</string>
     <string name="screen_help_gd77">Affiche l’écran de votre OpenGD77 et règle son horloge par USB. N’émet pas.</string>

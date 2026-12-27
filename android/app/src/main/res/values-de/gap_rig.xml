@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- CAT over Bluetooth, second radio for satellites and ARDF level (RigActivity.kt, BluetoothRadio.kt, ArdfRadio.kt) -->
+    <string name="err_bt_timeout">Das Funkgerät antwortet nicht über Bluetooth.</string>
+    <string name="err_bt_closed">Bluetooth geschlossen.</string>
+    <string name="err_bt_lost">Die Bluetooth-Verbindung zum Funkgerät ist abgebrochen.</string>
+    <string name="err_bt_cancelled">Verbindung abgebrochen.</string>
+    <string name="err_bt_connect">Keine Bluetooth-Verbindung möglich. Prüfen Sie, ob Funkgerät oder Adapter eingeschaltet, in der Nähe und frei ist.</string>
+    <string name="rig_bt_lost">Bluetooth-Verbindung verloren. Tippen Sie auf Verbinden, um CAT wieder zu nutzen.</string>
+    <string name="rig_bt_note">Koppeln Sie zuerst das Funkgerät oder seinen seriellen Bluetooth-Adapter in den Telefoneinstellungen. Die Geschwindigkeit eines Adapters wird im Adapter eingestellt: Sie muss der CAT-Geschwindigkeit des Funkgeräts entsprechen.</string>
+    <string name="rig_bt_no_tx">Über Bluetooth sendet die App nicht: Bricht die Verbindung beim Senden ab, könnte sie die PTT nicht lösen. Nutzen Sie die PTT am Funkgerät oder verbinden Sie per USB.</string>
+    <string name="rig_bt_cancel">Verbindung abbrechen</string>
+    <string name="rig_bt_no_paired">Keine klassischen Bluetooth-Geräte gekoppelt. Koppeln Sie das Funkgerät in den Telefoneinstellungen.</string>
+    <string name="rig_link_label">Verbindung</string>
+    <string name="rig_link_usb">USB</string>
+    <string name="rig_link_bluetooth">Bluetooth</string>
+    <string name="rig_down_radio">Downlink-Funkgerät</string>
+    <string name="rig_up_radio">Uplink-Funkgerät</string>
+    <string name="rig_same_radio">Das andere Funkgerät nutzt dieses Gerät bereits. Wählen Sie ein anderes.</string>
+    <string name="rig_signal_text">Signal %1$s</string>
+    <string name="rig_up_use">Anderes Funkgerät für den Uplink nutzen</string>
+    <string name="rig_up_help">Das obere Funkgerät erhält nur den Downlink. Dieses erhält nur die Uplink-Frequenz, auf VFO A. Die App drückt keine PTT: Sie senden am Funkgerät.</string>
+    <string name="rig_up_choose">Uplink-Funkgerät wählen</string>
+    <string name="rig_up_connect">Uplink-Funkgerät verbinden</string>
+    <string name="rig_up_disconnect">Uplink-Funkgerät trennen</string>
+    <string name="rig_up_disconnected">Uplink-Funkgerät getrennt.</string>
+    <string name="rig_up_connected">Uplink-Funkgerät verbunden: %1$s</string>
+    <string name="rig_up_missing">Verbinden Sie das Uplink-Funkgerät oder deaktivieren Sie die Option.</string>
+    <string name="ardf_level_radio">Funkgerät im CAT-Bildschirm wählen</string>
+    <string name="ardf_level_no_scale">Der Wert %1$s lässt sich nicht in S-Stufen oder dBm umrechnen. Geben Sie den Pegel von Hand ein.</string>
+</resources>

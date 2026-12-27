@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- CAT over Bluetooth, second radio for satellites and ARDF level (RigActivity.kt, BluetoothRadio.kt, ArdfRadio.kt) -->
+    <string name="err_bt_timeout">The radio does not answer over Bluetooth.</string>
+    <string name="err_bt_closed">Bluetooth closed.</string>
+    <string name="err_bt_lost">The Bluetooth link to the radio was lost.</string>
+    <string name="err_bt_cancelled">Connection cancelled.</string>
+    <string name="err_bt_connect">Could not connect over Bluetooth. Check that the radio or adapter is on, nearby and not in use.</string>
+    <string name="rig_bt_lost">Bluetooth link lost. Tap Connect to use CAT again.</string>
+    <string name="rig_bt_note">First pair the radio, or its Bluetooth serial adapter, in the phone settings. The speed of an adapter is set in the adapter itself: it must match the CAT speed of the radio.</string>
+    <string name="rig_bt_no_tx">The app does not transmit over Bluetooth: if the link drops while the radio is in TX, it could not release PTT. Use the PTT of the radio or connect over USB.</string>
+    <string name="rig_bt_cancel">Cancel connection</string>
+    <string name="rig_bt_no_paired">No classic Bluetooth devices are paired. Pair the radio in the phone settings.</string>
+    <string name="rig_link_label">Connection</string>
+    <string name="rig_link_usb">USB</string>
+    <string name="rig_link_bluetooth">Bluetooth</string>
+    <string name="rig_down_radio">Downlink radio</string>
+    <string name="rig_up_radio">Uplink radio</string>
+    <string name="rig_same_radio">The other radio already uses that device. Choose another one.</string>
+    <string name="rig_signal_text">Signal %1$s</string>
+    <string name="rig_up_use">Use another radio for the uplink</string>
+    <string name="rig_up_help">The radio above only gets the downlink. This one only gets the uplink frequency, on VFO A. The app does not key PTT: you transmit from the radio.</string>
+    <string name="rig_up_choose">Choose uplink radio</string>
+    <string name="rig_up_connect">Connect uplink radio</string>
+    <string name="rig_up_disconnect">Disconnect uplink radio</string>
+    <string name="rig_up_disconnected">Uplink radio disconnected.</string>
+    <string name="rig_up_connected">Uplink radio connected: %1$s</string>
+    <string name="rig_up_missing">Connect the uplink radio or clear the option to use another radio.</string>
+    <string name="ardf_level_radio">Choose radio in the CAT screen</string>
+    <string name="ardf_level_no_scale">The reading %1$s cannot be turned into S-units or dBm. Type the level by hand.</string>
+</resources>

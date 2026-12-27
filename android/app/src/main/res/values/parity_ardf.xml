@@ -17,7 +17,7 @@
     <string name="fox_timer_err_seconds">Los segundos por zorro deben estar entre 5 y 999.</string>
     <!-- Live signal level of the ARDF tab -->
     <string name="ardf_level_title">Nivel de señal en directo</string>
-    <string name="ardf_level_help">Lee por USB el medidor S del Yaesu FTX-1, o del Icom IC-705 si es la radio elegida en la pantalla CAT. No es un medidor calibrado. Con otras radios, escribe el nivel a mano en la observación.</string>
+    <string name="ardf_level_help">Lee el medidor S de la última radio conectada en la pantalla CAT, por USB o Bluetooth: FTX-1, IC-705, FT-817/818/857/897, TH-D75 (barras de 0 a 5) o QMX. No es un medidor calibrado. La (tr)uSDX y el QDX no dan nivel: escríbelo a mano en la observación.</string>
     <string name="ardf_level_start">Leer nivel de la radio</string>
     <string name="ardf_level_stop">Parar lectura</string>
     <string name="ardf_level_none">Sin lecturas de nivel.</string>
@@ -25,7 +25,7 @@
     <string name="ardf_level_up">subiendo</string>
     <string name="ardf_level_down">bajando</string>
     <string name="ardf_level_steady">estable</string>
-    <string name="ardf_level_no_radio">No hay ninguna radio compatible conectada por USB. Dan nivel el Yaesu FTX-1 y el Icom IC-705 (elegido en la pantalla CAT).</string>
+    <string name="ardf_level_no_radio">No se encuentra ninguna radio que dé nivel. Conéctala una vez en la pantalla CAT y vuelve a intentarlo.</string>
     <string name="ardf_level_use">Usar el nivel de la radio</string>
     <string name="ardf_level_used">Nivel %1$s copiado a la observación.</string>
     <string name="ardf_radio_error">Lectura de la radio detenida: %1$s</string>

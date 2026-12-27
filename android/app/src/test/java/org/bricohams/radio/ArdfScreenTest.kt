@@ -174,4 +174,22 @@ class ArdfScreenTest {
         time(1)
         assertEquals(emptyList<Any>(), route())
     }
+
+    @Test fun aLevelWithoutAKnownScaleIsNotCopiedAsSUnits() {
+        val activity = open()
+        ReflectionHelpers.setField(activity, "signalModel", RigModel.THD75)
+        ReflectionHelpers.getField<SignalHistory>(activity, "signal").add(0, 3 * 51)
+        click(activity, R.string.ardf_level_use)
+        assertEquals(app.getString(R.string.ardf_level_no_scale, "3/5"), status(activity))
+    }
+
+    @Test fun theBluetoothRadioOfTheCatScreenIsUsedAndABluetoothSwitchedOffIsSaid() {
+        RigChoice(RigModel.FT817, 4800, 0xA4, true, "00:11:22:33:44:55", "test", null)
+            .save(app.getSharedPreferences(RigActivity.PREFERENCES, Context.MODE_PRIVATE))
+        val activity = open()
+        shadowOf(app.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter).setEnabled(false)
+        click(activity, R.string.ardf_level_start)
+        assertEquals(app.getString(R.string.rotor_err_ble_off), status(activity))
+        assertTrue(shows(activity, R.string.ardf_level_start))
+    }
 }

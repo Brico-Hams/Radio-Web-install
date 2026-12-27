@@ -241,9 +241,10 @@ class IcomCivTest {
     @Test fun otherRigsReportTheExtrasAsUnsupported() {
         val rigs = listOf(YaesuFiveByteRig(ScriptedRadio(), RigModel.FT857),
             TruSdxRig(ScriptedRadio()), QrpLabsRig(ScriptedRadio(), RigModel.QMX))
+        assertEquals(listOf(true, false, true), rigs.map { it.supportsMeter })
         for (rig in rigs) {
-            assertFalse(rig.supportsMeter || rig.supportsRfPower || rig.supportsTxStatus || rig.supportsDataMode || rig.supportsVfoMode)
-            assertThrows(UnsupportedOperationException::class.java) { rig.signalLevel() }
+            assertFalse(rig.supportsRfPower || rig.supportsTxStatus || rig.supportsDataMode || rig.supportsVfoMode)
+            if (!rig.supportsMeter) assertThrows(UnsupportedOperationException::class.java) { rig.signalLevel() }
             assertThrows(UnsupportedOperationException::class.java) { rig.setRfPower(10) }
             assertThrows(UnsupportedOperationException::class.java) { rig.isTransmitting() }
             assertThrows(UnsupportedOperationException::class.java) { rig.setDataMode(true) }

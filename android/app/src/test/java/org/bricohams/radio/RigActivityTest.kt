@@ -149,7 +149,7 @@ class RigActivityTest {
             val step = tracker.step()
             assertEquals(435_641_000L to 145_964_000L, step.downlinkHz to step.uplinkHz)
             ReflectionHelpers.setField(activity, "session", null)
-            views(activity.window.decorView).filterIsInstance<android.widget.RadioButton>().last().isChecked = true
+            views(activity.window.decorView).filterIsInstance<android.widget.RadioButton>().single { it.text.contains("437.800000") }.isChecked = true
             assertEquals("67.0", value("toneEdit"))
         } finally { controller.pause().stop().destroy() }
     }
@@ -309,5 +309,161 @@ class RigActivityTest {
 
     @Test fun pttTestKeepsWorkingTheSameWayOnTheFtx1() {
         assertEquals(listOf("ptt:true", "ptt:false"), pttTestCalls(RigModel.FTX1))
+    }
+
+    private fun bluetooth(onLost: () -> Unit = {}): BluetoothRadio {
+        val closed = java.util.concurrent.CountDownLatch(1)
+        val silent = object : java.io.InputStream() {
+            override fun read(): Int { closed.await(); return -1 }
+            override fun read(target: ByteArray): Int = read()
+        }
+        return BluetoothRadio(silent, java.io.ByteArrayOutputStream(), closed::countDown, onLost)
+    }
+
+    @Test fun nothingIsKeyedOverBluetoothAndTheScreenSaysWhy() {
+        val rig = PttRecordingRig(RigModel.IC705)
+        connected(rig) { activity ->
+            val reason = activity.getString(R.string.rig_bt_no_tx)
+            fun notes() = views(activity.window.decorView).filterIsInstance<TextView>().filter { it.text == reason && it.visibility == View.VISIBLE }
+            assertTrue(notes().isEmpty())
+            assertTrue(button(activity.window.decorView, activity, R.string.rig_ptt_test).isEnabled)
+            ReflectionHelpers.setField(activity, "transport", bluetooth())
+            ReflectionHelpers.callInstanceMethod<Any>(activity, "updateControls")
+            assertFalse(button(activity.window.decorView, activity, R.string.rig_ptt_test).isEnabled)
+            assertFalse(button(activity.window.decorView, activity, R.string.rig_send_image).isEnabled)
+            assertEquals(2, notes().size)
+            ReflectionHelpers.callInstanceMethod<Any>(activity, "runPttTest", ReflectionHelpers.ClassParameter.from(Rig::class.java, rig))
+            waitForWorker(activity)
+            assertThrows(IllegalStateException::class.java) { activity.prepareTransmit(rig) }
+        }
+        assertTrue(rig.calls.toString(), rig.calls.none { it == "ptt:true" })
+    }
+
+    private fun trackStep(activity: RigActivity, session: Any, tracker: RigTracker, plan: SatellitePlan) =
+        ReflectionHelpers.callInstanceMethod<Any>(activity, "trackStep",
+            ReflectionHelpers.ClassParameter.from(Any::class.java, session),
+            ReflectionHelpers.ClassParameter.from(Int::class.javaPrimitiveType, ReflectionHelpers.getField<Int>(activity, "generation")),
+            ReflectionHelpers.ClassParameter.from(RigTracker::class.java, tracker),
+            ReflectionHelpers.ClassParameter.from(SatellitePlan::class.java, plan))
+
+    private fun withPlan(check: (RigActivity, SatellitePlan, SatelliteLook) -> Unit) {
+        val now = System.currentTimeMillis()
+        val point = SatelliteLook(now, 180.0, 30.0, 1000.0)
+        val plan = SatellitePlan(SatellitesTest.tle, SatellitesTest.observer, 145_800_000,
+            SatellitePass(point.copy(time = now - 60_000), point, point.copy(time = now + 600_000), false, false))
+        val controller = Robolectric.buildActivity(RigActivity::class.java, Intent(RuntimeEnvironment.getApplication(), RigActivity::class.java)
+            .putExtra(RigActivity.EXTRA_PLAN, SatellitePlanJson.encode(plan))).setup()
+        try { check(controller.get(), plan, point) } finally { controller.pause().stop().destroy() }
+    }
+
+    @Test fun trackingWithTwoRadiosStopsAndNamesTheOneThatFailed() = withPlan { activity, plan, point ->
+        val down = PttRecordingRig(RigModel.IC705)
+        val up = object : Rig by PttRecordingRig(RigModel.FT818) {
+            override fun setFrequency(vfo: Vfo, hz: Long) = throw java.io.IOException("gone")
+        }
+        val session = Any()
+        val tracker = RigTracker(down, 145_800_000, 435_200_000, { 0.0 }, { point }, 100, uplinkRig = up)
+        ReflectionHelpers.setField(activity, "rig", down)
+        ReflectionHelpers.setField(activity, "tracker", tracker)
+        ReflectionHelpers.setField(activity, "session", session)
+        trackStep(activity, session, tracker, plan)
+        waitForWorker(activity)
+        assertNull(ReflectionHelpers.getField<Any?>(activity, "session"))
+        assertTrue(text(activity), text(activity).contains(activity.getString(R.string.rig_tracking_failed, activity.getString(R.string.rig_up_radio) + ": gone")))
+        assertTrue(down.calls.none { it.startsWith("ptt") })
+    }
+
+    @Test fun trackingDoesNotStartOnOneRadioWhenTheSecondOneIsMissing() = withPlan { activity, _, _ ->
+        ReflectionHelpers.setField(activity, "rig", PttRecordingRig(RigModel.IC705))
+        views(activity.window.decorView).filterIsInstance<android.widget.CheckBox>()
+            .single { it.text == activity.getString(R.string.rig_up_use) }.isChecked = true
+        button(activity.window.decorView, activity, R.string.rig_start_tracking).performClick()
+        assertNull(ReflectionHelpers.getField<Any?>(activity, "session"))
+        assertTrue(text(activity).contains(activity.getString(R.string.rig_up_missing)))
+    }
+
+    @Test fun unpluggingOneOfTheTwoRadiosEndsTheSessionAndClosesBoth() = withPlan { activity, _, _ ->
+        val lines = bluetooth()
+        val upLine = bluetooth()
+        ReflectionHelpers.setField(activity, "rig", PttRecordingRig(RigModel.IC705))
+        ReflectionHelpers.setField(activity, "transport", lines)
+        ReflectionHelpers.setField(activity, "uplinkRig", PttRecordingRig(RigModel.FT818))
+        ReflectionHelpers.setField(activity, "uplinkTransport", upLine)
+        ReflectionHelpers.setField(activity, "session", Any())
+        val second = ReflectionHelpers.getField<Any>(activity, "second")
+        ReflectionHelpers.callInstanceMethod<Any>(activity, "linkLost", ReflectionHelpers.ClassParameter.from(second.javaClass, second),
+            ReflectionHelpers.ClassParameter.from(String::class.java, "gone"))
+        waitForWorker(activity)
+        assertNull(ReflectionHelpers.getField<Any?>(activity, "session"))
+        for (line in listOf(lines, upLine)) assertThrows(IllegalStateException::class.java) { line.write(byteArrayOf(1), 100) }
+        assertNull(ReflectionHelpers.getField<Any?>(activity, "uplinkRig"))
+        assertTrue(text(activity).contains(activity.getString(R.string.rig_up_radio) + ": gone"))
+    }
+
+    private fun choose(activity: RigActivity, label: Int) {
+        views(activity.window.decorView).filterIsInstance<android.widget.RadioButton>().first { it.text == activity.getString(label) }.isChecked = true
+    }
+
+    @Config(sdk = [34], qualifiers = "es")
+    @Test fun bluetoothAsksForItsPermissionAndListsPairedDevicesOnly() {
+        val app = RuntimeEnvironment.getApplication()
+        val adapter = app.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter
+        val controller = Robolectric.buildActivity(RigActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            choose(activity, R.string.rig_link_bluetooth)
+            button(activity.window.decorView, activity, R.string.rig_choose_device).performClick()
+            assertEquals(listOf(android.Manifest.permission.BLUETOOTH_CONNECT), shadowOf(activity).lastRequestedPermission.requestedPermissions.toList())
+            activity.onRequestPermissionsResult(76, arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT), intArrayOf(-1))
+            assertTrue(text(activity).contains(activity.getString(R.string.rotor_permission_denied)))
+            shadowOf(app).grantPermissions(android.Manifest.permission.BLUETOOTH_CONNECT)
+            shadowOf(adapter).setEnabled(false)
+            button(activity.window.decorView, activity, R.string.rig_choose_device).performClick()
+            assertTrue(text(activity).contains(activity.getString(R.string.rotor_err_ble_off)))
+            shadowOf(adapter).setEnabled(true)
+            button(activity.window.decorView, activity, R.string.rig_choose_device).performClick()
+            assertTrue(text(activity).contains(activity.getString(R.string.rig_bt_no_paired)))
+            val device = adapter.getRemoteDevice("00:11:22:33:44:55")
+            shadowOf(device).setName("TH-D75 test")
+            shadowOf(adapter).setBondedDevices(setOf(device))
+            button(activity.window.decorView, activity, R.string.rig_choose_device).performClick()
+            shadowOf(dialog()).clickOnItem(0)
+            assertTrue(text(activity).contains(activity.getString(R.string.rig_device_selected, "TH-D75 test")))
+        } finally { controller.pause().stop().destroy() }
+    }
+
+    @Test fun theDeviceOfTheUplinkRadioCannotBeTheMainOneToo() {
+        val app = RuntimeEnvironment.getApplication()
+        val adapter = app.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter
+        val device = adapter.getRemoteDevice("00:11:22:33:44:55")
+        shadowOf(adapter).setEnabled(true)
+        shadowOf(adapter).setBondedDevices(setOf(device))
+        RigChoice(RigModel.IC705, 115200, 0xA4, true, device.address, "test", null)
+            .save(app.getSharedPreferences(RigActivity.PREFERENCES, android.content.Context.MODE_PRIVATE))
+        val controller = Robolectric.buildActivity(RigActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            ReflectionHelpers.setField(activity, "uplinkTransport", bluetooth())
+            ReflectionHelpers.setField(ReflectionHelpers.getField<Any>(activity, "second"), "linked", device.address)
+            button(activity.window.decorView, activity, R.string.rig_connect).performClick()
+            assertTrue(text(activity), text(activity).contains(activity.getString(R.string.rig_same_radio)))
+            assertNull(ReflectionHelpers.getField<Any?>(activity, "transport"))
+        } finally { controller.pause().stop().destroy() }
+    }
+
+    @Test fun theLinkIsRemembered() {
+        val app = RuntimeEnvironment.getApplication()
+        val preferences = app.getSharedPreferences(RigActivity.PREFERENCES, android.content.Context.MODE_PRIVATE)
+        val choice = RigChoice(RigModel.IC705, 115200, 0xA5, true, "00:11:22:33:44:55", "IC-705 test", UsbIdentity(1, 2, "s", 1))
+        choice.save(preferences)
+        choice.copy(model = RigModel.FT818, wireless = false).save(preferences, "uplink_")
+        assertEquals(choice, RigChoice.load(preferences))
+        assertEquals(RigModel.FT818, RigChoice.load(preferences, "uplink_").model)
+        val controller = Robolectric.buildActivity(RigActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            assertTrue(views(activity.window.decorView).filterIsInstance<android.widget.RadioButton>()
+                .first { it.text == activity.getString(R.string.rig_link_bluetooth) }.isChecked)
+        } finally { controller.pause().stop().destroy() }
     }
 }

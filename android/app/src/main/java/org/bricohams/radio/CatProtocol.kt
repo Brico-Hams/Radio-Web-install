@@ -8,6 +8,8 @@ import java.nio.ByteOrder
 interface RadioBytes : Closeable {
     fun write(bytes: ByteArray, timeoutMs: Int)
     fun read(length: Int, timeoutMs: Int): ByteArray
+    /** Extra time a reply may need on this link compared with a cable. */
+    val latencyMs: Int get() = 0
     /** Throws away whatever the radio sent before the next request (stale or late replies); stops at the first timeout. */
     fun discardPending() {
         try {

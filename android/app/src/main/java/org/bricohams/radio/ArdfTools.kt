@@ -78,13 +78,17 @@ class SignalHistory(private val windowMs: Long = 60_000) {
     }
 }
 
-/** S-units 0..9 and dB over S9 of a raw reading. Only the two rigs whose scale is sourced in this app; uncalibrated. */
-data class SignalLevel(val units: Double, val overDb: Double) {
+/** S-units 0..9 and dB over S9 of a raw reading. Only the rigs whose scale is sourced; uncalibrated. */
+data class SignalLevel(
+    val units: Double, val overDb: Double,
+    /** The radio only tells tens of dB over S9: too rough to be written down as dBm. */
+    val coarse: Boolean = false
+) {
     val text get() = if (overDb >= 0.5) String.format(Locale.ROOT, "S9+%.0f dB", overDb) else String.format(Locale.ROOT, "S%.0f", units)
 
-    /** Value and unit for a bearing observation, which has no S-units above 9. */
-    fun strength(frequencyMhz: Double?): Pair<Double, StrengthUnit> =
-        if (overDb > 0) Pair(BearingObservation.s9Dbm(frequencyMhz) + overDb, StrengthUnit.DBM) else Pair(units, StrengthUnit.S_UNITS)
+    /** Value and unit for a bearing observation, which has no S-units above 9; null when the reading fits neither. */
+    fun strength(frequencyMhz: Double?): Pair<Double, StrengthUnit>? =
+        if (overDb > 0 && coarse) null else if (overDb > 0) Pair(BearingObservation.s9Dbm(frequencyMhz) + overDb, StrengthUnit.DBM) else Pair(units, StrengthUnit.S_UNITS)
 
     companion object {
         fun of(model: RigModel, raw: Int): SignalLevel? = when (model) {
@@ -92,12 +96,27 @@ data class SignalLevel(val units: Double, val overDb: Double) {
             RigModel.IC705 -> if (raw <= 120) SignalLevel(raw.coerceAtLeast(0) * 9.0 / 120, 0.0)
                 else SignalLevel(9.0, (raw - 120) * 60.0 / 121)
             RigModel.FTX1 -> SignalLevel(MeterModel.sMeter(raw).value ?: 0.0, MeterModel.overS9Db(raw))
+            RigModel.FT817, RigModel.FT818, RigModel.FT857, RigModel.FT897 -> (raw / NIBBLE).let {
+                SignalLevel(minOf(it, 9).toDouble(), maxOf(it - 9, 0) * 10.0, coarse = true)
+            }
+            // 6 dB per S-unit from S0 (QMX operating manual), so S9 is 54 dB.
+            RigModel.QMX -> (raw.toDouble() / QMX_STEPS_PER_DB).let { SignalLevel(minOf(it / 6, 9.0), maxOf(it - 54, 0.0)) }
+            // The TH-D75 gives bars and no published equivalence in S-units.
             else -> null
         }
+        /** What the operator reads: S-units when the scale is known, otherwise the radio's own scale. */
+        fun text(model: RigModel, raw: Int): String = of(model, raw)?.text
+            ?: if (model == RigModel.THD75) "${raw * Th75Rig.SIGNAL_MAX / 255}/${Th75Rig.SIGNAL_MAX}" else "$raw/255"
+        /** Raw steps of one count of the FT-817 family's 4-bit meter. */
+        const val NIBBLE = 17
+        const val QMX_STEPS_PER_DB = 2
     }
 }
 
-/** Reads until [keepGoing] says no; a single lost answer is normal on USB, three in a row end it with the error. */
+/** Models whose S-meter can be read over CAT, known before connecting. */
+val RigModel.hasSMeter: Boolean get() = this != RigModel.TRUSDX && this != RigModel.QDX
+
+/** Reads until [keepGoing] says no; a single lost answer is normal, three in a row end it with the error. */
 internal fun pollLevels(read: () -> Int, keepGoing: () -> Boolean, pause: () -> Unit, onLevel: (Int) -> Unit) {
     var failures = 0
     while (keepGoing()) {

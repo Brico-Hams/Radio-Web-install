@@ -908,12 +908,12 @@
     <string name="satellite_open_rig_cat">Open in CAT multi-radio</string>
     <string name="rig_title">Bricohams CAT multi-radio</string>
     <string name="rig_disconnected">Not connected to a radio.</string>
-    <string name="rig_intro">Control Yaesu FT-817/818, FT-857/897, Icom IC-705, Yaesu FTX-1, (tr)uSDX, QRP Labs QMX/QDX and Kenwood TH-D75 radios over USB: frequency, mode, memories, satellite tracking and SSTV.</string>
+    <string name="rig_intro">Control Yaesu FT-817/818, FT-857/897, Icom IC-705, Yaesu FTX-1, (tr)uSDX, QRP Labs QMX/QDX and Kenwood TH-D75 radios over USB or Bluetooth: frequency, mode, memories, satellite tracking and SSTV.</string>
     <string name="rig_section_radio">Radio</string>
     <string name="rig_model_label">Radio model</string>
     <string name="rig_baud_hint">Baud rate</string>
     <string name="rig_address_hint">CI-V address (hex)</string>
-    <string name="rig_choose_device">Choose USB device</string>
+    <string name="rig_choose_device">Choose device</string>
     <string name="rig_device_entry">VID %1$04X PID %2$04X - %3$s</string>
     <string name="rig_device_entry_port">VID %1$04X PID %2$04X - %3$s - port %4$d</string>
     <string name="rig_device_selected">Selected device: %1$s</string>
@@ -932,7 +932,6 @@
     <string name="err_rig_value">Value %1$d is out of range.</string>
     <string name="rig_section_meter">Meter and transmit</string>
     <string name="rig_signal_label">Received signal (S)</string>
-    <string name="rig_signal_value">S-meter %1$d/255</string>
     <string name="rig_tx_rx">Status: receiving</string>
     <string name="rig_tx_tx">Status: transmitting</string>
     <string name="rig_power_label">Output power</string>

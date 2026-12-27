@@ -17,7 +17,7 @@
     <string name="fox_timer_err_seconds">Die Sekunden pro Fuchs müssen zwischen 5 und 999 liegen.</string>
     <!-- Live signal level of the ARDF tab -->
     <string name="ardf_level_title">Signalpegel live</string>
-    <string name="ardf_level_help">Liest per USB das S-Meter des Yaesu FTX-1 oder des Icom IC-705, wenn es im CAT-Bildschirm gewählt ist. Kein kalibriertes Messgerät. Bei anderen Funkgeräten den Pegel in der Beobachtung von Hand eintragen.</string>
+    <string name="ardf_level_help">Liest das S-Meter des zuletzt im CAT-Bildschirm verbundenen Funkgeräts, per USB oder Bluetooth: FTX-1, IC-705, FT-817/818/857/897, TH-D75 (Balken von 0 bis 5) oder QMX. Kein kalibriertes Messgerät. (tr)uSDX und QDX liefern keinen Pegel: von Hand in der Beobachtung eintragen.</string>
     <string name="ardf_level_start">Pegel vom Funkgerät lesen</string>
     <string name="ardf_level_stop">Lesen stoppen</string>
     <string name="ardf_level_none">Keine Pegelwerte.</string>
@@ -25,7 +25,7 @@
     <string name="ardf_level_up">steigend</string>
     <string name="ardf_level_down">fallend</string>
     <string name="ardf_level_steady">stabil</string>
-    <string name="ardf_level_no_radio">Kein unterstütztes Funkgerät per USB verbunden. Einen Pegel liefern der Yaesu FTX-1 und der Icom IC-705 (im CAT-Bildschirm gewählt).</string>
+    <string name="ardf_level_no_radio">Kein Funkgerät mit Pegelanzeige gefunden. Verbinden Sie es einmal im CAT-Bildschirm und versuchen Sie es erneut.</string>
     <string name="ardf_level_use">Pegel des Funkgeräts übernehmen</string>
     <string name="ardf_level_used">Pegel %1$s in die Beobachtung übernommen.</string>
     <string name="ardf_radio_error">Lesen vom Funkgerät beendet: %1$s</string>

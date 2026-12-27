@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- CAT over Bluetooth, second radio for satellites and ARDF level (RigActivity.kt, BluetoothRadio.kt, ArdfRadio.kt) -->
+    <string name="err_bt_timeout">La radio ne répond pas en Bluetooth.</string>
+    <string name="err_bt_closed">Bluetooth fermé.</string>
+    <string name="err_bt_lost">La liaison Bluetooth avec la radio est perdue.</string>
+    <string name="err_bt_cancelled">Connexion annulée.</string>
+    <string name="err_bt_connect">Connexion Bluetooth impossible. Vérifiez que la radio ou l’adaptateur est allumé, proche et libre.</string>
+    <string name="rig_bt_lost">Liaison Bluetooth perdue. Touchez Connecter pour réutiliser le CAT.</string>
+    <string name="rig_bt_note">Associez d’abord la radio, ou son adaptateur série Bluetooth, dans les réglages du téléphone. La vitesse d’un adaptateur se règle dans l’adaptateur : elle doit être celle du CAT de la radio.</string>
+    <string name="rig_bt_no_tx">En Bluetooth, l’application n’émet pas : si la liaison se coupe pendant l’émission, elle ne pourrait pas relâcher le PTT. Utilisez le PTT de la radio ou connectez en USB.</string>
+    <string name="rig_bt_cancel">Annuler la connexion</string>
+    <string name="rig_bt_no_paired">Aucun appareil Bluetooth classique associé. Associez la radio dans les réglages du téléphone.</string>
+    <string name="rig_link_label">Connexion</string>
+    <string name="rig_link_usb">USB</string>
+    <string name="rig_link_bluetooth">Bluetooth</string>
+    <string name="rig_down_radio">Radio de descente</string>
+    <string name="rig_up_radio">Radio de montée</string>
+    <string name="rig_same_radio">L’autre radio utilise déjà cet appareil. Choisissez-en un autre.</string>
+    <string name="rig_signal_text">Signal %1$s</string>
+    <string name="rig_up_use">Utiliser une autre radio pour la montée</string>
+    <string name="rig_up_help">La radio ci-dessus ne reçoit que la descente. Celle-ci ne reçoit que la fréquence de montée, sur le VFO A. L’application n’active pas le PTT : vous émettez depuis la radio.</string>
+    <string name="rig_up_choose">Choisir la radio de montée</string>
+    <string name="rig_up_connect">Connecter la radio de montée</string>
+    <string name="rig_up_disconnect">Déconnecter la radio de montée</string>
+    <string name="rig_up_disconnected">Radio de montée déconnectée.</string>
+    <string name="rig_up_connected">Radio de montée connectée : %1$s</string>
+    <string name="rig_up_missing">Connectez la radio de montée ou décochez l’option d’une autre radio.</string>
+    <string name="ardf_level_radio">Choisir la radio dans l’écran CAT</string>
+    <string name="ardf_level_no_scale">La lecture %1$s ne peut pas être convertie en unités S ni en dBm. Saisissez le niveau à la main.</string>
+</resources>
