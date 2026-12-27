@@ -216,7 +216,12 @@ class RigActivityTest {
         override fun writeMemory(memory: RigMemory, source: Int?) { written.add(memory to source); stored[memory.channel] = memory }
     }
     private fun dialog() = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
-    private fun save(activity: RigActivity) { dialog().getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick(); waitForWorker(activity) }
+    private fun save(activity: RigActivity) {
+        dialog().getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick()
+        // A dialog posts its click: run it first, or the worker is still idle when it is waited for.
+        shadowOf(Looper.getMainLooper()).idle()
+        waitForWorker(activity)
+    }
 
     @Test fun newMemoryAsksTheRadioForAnEmptyChannel() {
         val rig = MemoryRig(1, 2)
