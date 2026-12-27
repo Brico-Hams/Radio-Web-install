@@ -122,7 +122,7 @@
 </ol>
 <p><strong>Signalpegel live</strong></p>
 <ol>
-<li>Verbinde per USB einen Yaesu FTX-1 oder einen Icom IC-705, den du vorher im CAT-Bildschirm gewählt hast. Bei anderen Funkgeräten trägst du den Pegel von Hand ein.</li>
+<li>Verbinde im CAT-Bildschirm einmal per USB oder Bluetooth ein Funkgerät, das einen Pegel liefert: FTX-1, IC-705, FT-817/818/857/897, TH-D75 (Balken von 0 bis 5) oder QMX. Bei (tr)uSDX, QDX und anderen Funkgeräten trägst du den Pegel von Hand ein.</li>
 <li>Drücke „Pegel vom Funkgerät lesen&quot;. Du siehst den Pegel, ob er steigt oder fällt, und Maximum und Minimum der letzten Minute. Es ist kein kalibriertes Messgerät.</li>
 <li>„Pegel des Funkgeräts übernehmen&quot; kopiert ihn in die Triangulationsbeobachtung. „Lesen stoppen&quot; beendet das Lesen.</li>
 </ol>
@@ -154,7 +154,7 @@
 </ul>
 <h3 id="3-usb-cat-rx-f4hwn-experimental">3. USB-CAT-RX (F4HWN, experimentell)</h3>
 <p><strong>Ziel:</strong> den Empfang einer Quansheng mit dem Bricohams-SAT-RX-v1-Image (Basis F4HWN v6+) abstimmen.</p>
-<p><strong>Du brauchst:</strong> ein USB-OTG-Datenkabel (CDC ACM oder ein Einzelport-Adapter CH34x, CP210x, FTDI oder Prolific). CAT läuft nur über USB, nicht über Bluetooth.</p>
+<p><strong>Du brauchst:</strong> ein USB-OTG-Datenkabel (CDC ACM oder ein Einzelport-Adapter CH34x, CP210x, FTDI oder Prolific). In diesem Bildschirm läuft CAT nur über USB; für Funkgeräte mit Bluetooth nutze „Multi-Funk-CAT&quot;.</p>
 <ol>
 <li>Aktiviere am Funkgerät SAT RX und drücke F+8 (bei der alten Firmware Taste 8, <code>CAT READY RX</code>).</li>
 <li>Öffne in der App „Quansheng UV-K5 CAT&quot; (Bildschirm „USB / CAT-Funkgerät&quot;) und drücke „USB-Gerät wählen&quot;.</li>
@@ -218,11 +218,11 @@
 </ul>
 <h3 id="6-cat-multiradio">6. CAT Multi-Radio</h3>
 <p><strong>Ziel:</strong> Frequenz, Betriebsart, Speicher, Satelliten und digitale Betriebsarten eines Funkgeräts über USB steuern.</p>
-<p><strong>Du brauchst:</strong> ein USB-OTG-Kabel oder die Schnittstelle des Funkgeräts. Modelle in der Liste „Gerätemodell&quot;: Yaesu FT-817/FT-817ND, FT-818ND, FT-857/FT-857D, FT-897/FT-897D (4800 Baud), Icom IC-705 (115200, CI-V-Adresse standardmäßig A4), Yaesu FTX-1 (38400, MAIN-Firmware 1.08 oder neuer, Port Enhanced COM CAT-1), (tr)uSDX (115200 mit Firmware 2.00t oder neuer; 38400 als Rückfall), QRP Labs QMX / QMX+ (38400), QRP Labs QDX / QDX-M und Kenwood TH-D75 (virtueller USB-Port). Die physischen Tests stehen aus: Diese Geräte sind nicht zertifiziert.</p>
+<p><strong>Du brauchst:</strong> ein USB-OTG-Kabel oder die Schnittstelle des Funkgeräts oder bereits gekoppeltes klassisches Bluetooth (IC-705, TH-D75 oder FT-817/818/857/897 mit seriellem Bluetooth-Adapter; per Bluetooth sendet die App nicht). Modelle in der Liste „Gerätemodell&quot;: Yaesu FT-817/FT-817ND, FT-818ND, FT-857/FT-857D, FT-897/FT-897D (4800 Baud), Icom IC-705 (115200, CI-V-Adresse standardmäßig A4), Yaesu FTX-1 (38400, MAIN-Firmware 1.08 oder neuer, Port Enhanced COM CAT-1), (tr)uSDX (115200 mit Firmware 2.00t oder neuer; 38400 als Rückfall), QRP Labs QMX / QMX+ (38400), QRP Labs QDX / QDX-M und Kenwood TH-D75 (virtueller USB-Port). Die physischen Tests stehen aus: Diese Geräte sind nicht zertifiziert.</p>
 <p><strong>Verbinden und abstimmen</strong></p>
 <ol>
 <li>Öffne „Multi-Funk-CAT&quot; („Bricohams CAT Multi-Radio&quot;).</li>
-<li>Wähle unter „Funkgerät&quot; das „Gerätemodell&quot;, prüfe „Baudrate&quot; (beim IC-705 auch „CI-V-Adresse (hex)&quot;), drücke „USB-Gerät wählen&quot; und „Verbinden&quot;.</li>
+<li>Wähle unter „Funkgerät&quot; das „Gerätemodell&quot; und unter „Verbindung&quot; USB oder Bluetooth. Prüfe bei USB die „Baudrate&quot;, beim IC-705 auch die „CI-V-Adresse (hex)&quot;. Drücke „Gerät wählen&quot; und „Verbinden&quot;.</li>
 <li>Gib unter „Frequenz und Betriebsart&quot; die „Frequenz (MHz)&quot; ein und drücke „VFO A setzen&quot; oder „VFO B setzen&quot;.</li>
 <li>Wähle „Betriebsart&quot; (LSB, USB, CW, CW_R, AM, FM, FM_N, WFM, RTTY, RTTY_R, DATA_L, DATA_U, DATA_FM, DV) und drücke „Betriebsart setzen&quot;; „Lesen&quot; aktualisiert die Anzeige.</li>
 <li>„PTT-Test 3 s&quot; öffnet den Dialog „PTT-Test&quot;: Er verlangt ein Rufzeichen, sendet 3 s und braucht eine passende Antenne oder Kunstantenne.</li>
@@ -346,14 +346,14 @@
 <p><strong>Ziel:</strong> Audio mit dem Mikrofon aufnehmen und als Morse oder SSTV dekodieren sowie ein SSTV-Bild über den Lautsprecher senden.</p>
 <p><strong>Du brauchst:</strong> die Mikrofonberechtigung und das Audio des Funkgeräts nahe am Mikrofon.</p>
 <ol>
-<li>Öffne „Morse und Robot36 live&quot;.</li>
+<li>Öffne „Morse und SSTV live&quot;.</li>
 <li>Wähle Morse oder SSTV. Bei Morse werden Ton und Geschwindigkeit automatisch erkannt; fülle die Felder nur aus, um sie festzulegen. Bei SSTV ist „SSTV-Modus beim Empfang&quot; automatisch oder der von dir gewählte, und „SSTV: ein Bild nach dem anderen empfangen, bis ich stoppe&quot; schaltet den Dauerempfang ein.</li>
 <li>Drücke „Audioaufnahme starten&quot;. Fragt Android nach der Berechtigung, erteile sie und drücke erneut: Die Berechtigung startet keine Aufnahme. Pegelanzeige und Wasserfall zeigen, ob Audio ankommt.</li>
 <li>Drücke „Stoppen und dekodieren&quot; (oder „Abbrechen und Audio verwerfen&quot;).</li>
 </ol>
 <p><strong>Erwartetes Ergebnis:</strong> Text oder Bild erscheinen schon während des Empfangs. Bei SSTV wartet die Aufnahme bis zu 30 Minuten und endet mit dem Bild von selbst; beim Dauerempfang läuft sie weiter, bis du sie stoppst, und die Bilder kommen in eine Liste. Bei Morse dauert sie bis zu 60 s. Das Audio bleibt nur im Speicher. Das Verlassen des Bildschirms bricht die Aufnahme ab.</p>
 <p><strong>Speichern und teilen:</strong> Ab Android 10 werden fertige Bilder automatisch in <code>Pictures/RadiCodex</code> gespeichert, wenn „Fertige Bilder automatisch in der Galerie speichern (Pictures/RadiCodex)&quot; markiert bleibt. Die Galerie kann sie in eine Cloud hochladen: Wähle das Kästchen ab, wenn du das nicht willst. „Bild teilen&quot; verschickt das Bild und „PNG-Bild speichern&quot; legt es am gewählten Ort ab.</p>
-<p><strong>SSTV mit dem Lautsprecher senden:</strong> Wähle „SSTV-Betriebsart zum Senden&quot; und drücke „Bild zum Senden wählen&quot;. Du kannst „Zu sendendes Bild um 90° drehen&quot; nutzen und einen kurzen Text hinzufügen. Drücke „Bild über den Lautsprecher senden&quot;, halte den Telefonlautsprecher ans Mikrofon des Funkgeräts, drücke dessen PTT und dann „Abspielen&quot;. Das Rufzeichen des Profils ist nötig und wird auf das Bild gedruckt. Ist ein RT-950 Pro mit Ferrite über Bluetooth verbunden, sendet es mit „Ferrite-PTT&quot; auf seinem aktiven Slot und wird am Ende losgelassen. „Signal als WAV speichern&quot; erstellt eine Datei mit 16 kHz mono, ohne etwas zu senden.</p>
+<p><strong>SSTV mit dem Lautsprecher senden:</strong> Wähle „SSTV-Betriebsart zum Senden&quot; und drücke „Bild zum Senden wählen&quot; oder „Foto zum Senden aufnehmen&quot;. Du kannst „Zu sendendes Bild um 90° drehen&quot; nutzen und einen kurzen Text hinzufügen. Drücke „Bild über den Lautsprecher senden&quot;, halte den Telefonlautsprecher ans Mikrofon des Funkgeräts, drücke dessen PTT und dann „Abspielen&quot;. Das Rufzeichen des Profils ist nötig und wird auf das Bild gedruckt. Ist ein RT-950 Pro mit Ferrite über Bluetooth verbunden, sendet es mit „Ferrite-PTT&quot; auf seinem aktiven Slot und wird am Ende losgelassen. „Signal als WAV speichern&quot; erstellt eine Datei mit 16 kHz mono, ohne etwas zu senden.</p>
 <p><strong>Akku des RT-950 mit Ferrite:</strong> Drücke in „Ferrite Link (RT-950)&quot; „Funkgerät suchen&quot;, verbinde und gib die PIN ein. Der Status zeigt den Akku des Funkgeräts in Prozent und Volt, zum Beispiel „Akku des Funkgeräts: 80 % (7.90 V)&quot;. Er wird jede Minute aktualisiert und warnt bei Bedarf mit „Laden: Akku schwach.&quot;.</p>
 <p><strong>Häufige Fehler:</strong></p>
 <ul>
@@ -376,7 +376,7 @@
 <p><strong>Ziel:</strong> SSTV-Bilder dekodieren und optional eines per CAT-PTT senden (experimentell).</p>
 <p><strong>Eine Audiodatei dekodieren</strong></p>
 <ol>
-<li>Öffne „SSTV aus WAV&quot; und drücke „SSTV-Audio dekodieren (WAV, FLAC, MP3)&quot;.</li>
+<li>Öffne „SSTV aus Audio&quot; und drücke „SSTV-Audio dekodieren (WAV, FLAC, MP3)&quot;.</li>
 <li>Wähle eine WAV (PCM mit 8, 16, 24 oder 32 Bit oder Float, mono oder stereo, 8000-96000 Hz), eine FLAC oder eine MP3, bis 310 s und 32 MiB (Modi Robot36/72, Martin M1/M2, Scottie S1/S2/DX, Wraase SC2-180, PD50/90/120/160/180/240/290). FLAC und MP3 hängen von den Codecs des Handys ab. Der Modus wird automatisch erkannt oder von Hand festgelegt.</li>
 <li>Ab Android 10 wird das fertige Bild automatisch in <code>Pictures/RadiCodex</code> gespeichert, wenn du das Kästchen nicht abwählst; die Galerie kann es in eine Cloud hochladen. „Bild teilen&quot; verschickt es.</li>
 <li>Unter Android 8 oder 9 oder mit abgewähltem Kästchen drücke „PNG-Bild speichern&quot;, bevor du den Bildschirm verlässt oder drehst: Sonst geht das Bild verloren.</li>
@@ -388,7 +388,7 @@
 <li>Aktiviere am Funkgerät in SAT RX das PTT mit Taste 9 (<code>CAT TX ARMED</code>).</li>
 <li>Gib im CAT-Bildschirm „Rufzeichen (erforderlich)&quot; ein: Es wird ins Bild gedruckt.</li>
 <li>Wähle die Betriebsart unter „SSTV-Modus (nur solche, die in das 110-s-Sendelimit passen)&quot; (TX: Robot36/72, Martin M2, Scottie S2, PD50/90).</li>
-<li>Drücke „SSTV über CAT-PTT senden&quot; und bestätige „Senden&quot; im Dialog „SSTV senden&quot;.</li>
+<li>Drücke „SSTV über CAT-PTT senden&quot; und wähle das Bild, oder drücke „Foto zum Senden aufnehmen&quot;, und bestätige „Senden&quot; im Dialog „SSTV senden&quot;.</li>
 <li>Zum Stoppen „TX abbrechen / stoppen (löst PTT)&quot; oder eine beliebige Taste am Funkgerät.</li>
 </ol>
 <p><strong>Erwartetes Ergebnis:</strong> Bild gesendet, PTT gelöst und vom Funkgerät bestätigt; die App misst kein HF. CAT Multi-Radio hat außerdem „Bild senden&quot;, „TX stoppen&quot;, „SSTV empfangen&quot; und „Empfang stoppen&quot;.</p>

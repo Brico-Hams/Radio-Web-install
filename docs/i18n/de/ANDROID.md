@@ -47,7 +47,7 @@ veröffentlicht.
 | Kontakte im Logbuch | Logbücher je Aktivität (Allgemein, POTA, SOTA) mit Schnelleingabe: Rufzeichen, Frequenz/Band, Modus und RST, UTC automatisch; suchen, bearbeiten und nach Bestätigung löschen; lokale SQLite-Datenbank |
 | Kontaktaustausch | ADIF ASCII je Logbuch (BAND, STATION_CALLSIGN, MY_POTA_REF/MY_SOTA_REF), Import mit Vorschau ins aktuelle Logbuch, JSON UTF-8 und Wiederherstellung einer JSON-Sicherung |
 | LoTW | ADIF-Export für TQSL am Computer; keine Signatur und kein Upload von Android |
-| ARDF | Dauerhafte Sitzungen, Peiler 1-10, Verlauf, Zähler, Intervalle je Peiler und gefilterte Summe der GPS-Segmente; Fuchs-Timer, Signalpegel live (FTX-1 und IC-705), Triangulation und optionale gelaufene Strecke |
+| ARDF | Dauerhafte Sitzungen, Peiler 1-10, Verlauf, Zähler, Intervalle je Peiler und gefilterte Summe der GPS-Segmente; Fuchs-Timer, Signalpegel live (FTX-1, IC-705, FT-817/818/857/897, TH-D75 und QMX; per USB oder Bluetooth), Triangulation und optionale gelaufene Strecke |
 | GPS | Nach vorheriger Genehmigung: einzelne Telefonposition mit Genauigkeit und Zeitpunkt des Fixes für die Beobachtungen; durchgehendes GPS nur, während du bei sichtbarem Tab eine ARDF-Strecke aufzeichnest |
 | ARDF-Export | JSON mit Sitzungen, Beobachtungen, Kontakten und Koordinaten, sofern vorhanden; Triangulationssuchen als CSV, JSON, GPX (mit der Strecke) und KML; Quansheng-Statistik als CSV |
 | Morse aus Text | Punkte/Striche; Leerzeichen zwischen Buchstaben und `/` zwischen Wörtern |
@@ -56,7 +56,7 @@ veröffentlicht.
 | USB/CAT RX | CDC ACM und erkannte USB-Seriell-Adapter mit einem Port, Identifikation F4HWN v6+, Abfrage, bestätigte temporäre Abstimmung und STOP; experimentell |
 | CAT TX (PTT) | SSTV-Senden (Modi, die in 110 s passen) über eine am Funkgerät (Taste 9) aktivierte PTT-Lease, Rufzeichen erforderlich, Begrenzung auf 120 s, Ablehnung bei TX-Sperre und außerhalb der Bänder; experimentell |
 | Satelliten | Bricohams-Ansicht im Stil von Look4sat: TLE von CelesTrak (bei Ausfall von SatNOGS oder AMSAT) und Frequenzen von SatNOGS mit optionaler automatischer Aktualisierung (oder importierte TLE), Überflüge der gewählten Satelliten (standardmäßig 24 h; erweiterbar, bis 7 Tage nach dem TLE-Datum) mit Countdown, Polarradar, Offline-Weltkarte mit Abdeckungen und Bahnspuren, Doppler-RX per CAT, Aufnahme des Überflugs als WAV und Suche nach SSTV-Bildern in der Aufnahme |
-| SSTV | 15 Modi (Robot, Martin, Scottie, Wraase SC2-180 und PD): WAV-/FLAC-/MP3-Dateien, Mikrofon, CAT mit Abstimmung und Senden per Lautsprecher oder PTT; experimentell |
+| SSTV | 15 Modi (Robot, Martin, Scottie, Wraase SC2-180 und PD): WAV-/FLAC-/MP3-Dateien, Mikrofon, CAT mit Abstimmung und Senden eines gespeicherten, aufgenommenen oder geteilten Bildes mit Text darüber per Lautsprecher oder PTT; experimentell |
 | Kanäle, Subtöne und Leistung schreiben | Editor für FM-Kanäle von F4HWN v6-v8 per USB mit vollständiger Sicherung und erneutem Einlesen; einzelne Kanäle und CSV des RT-950 Pro per Bluetooth |
 
 Die Oberfläche verwendet das originale Bricohams-PNG und einen orangefarbenen
@@ -264,8 +264,15 @@ Derselbe Tab enthält:
 
 - Fuchs-Timer: Anzahl, Sekunden pro Fuchs und Synchronisieren. Er vibriert vor
   jedem Wechsel, ohne Ton, und schlägt den sendenden Fuchs vor.
-- Signalpegel live per USB nur mit Yaesu FTX-1 und Icom IC-705 (im CAT-Bildschirm
-  gewählt), nicht kalibriert. Bei anderen Funkgeräten wird er von Hand eingetragen.
+- Signalpegel live vom zuletzt im CAT-Bildschirm verbundenen Funkgerät, per USB oder
+  Bluetooth, nicht kalibriert. **Funkgerät im CAT-Bildschirm wählen** ändert es. Ist ein FTX-1
+  per USB angeschlossen, wird es vor einem Bluetooth-Gerät gelesen oder wenn das letzte
+  Gerät nicht gefunden wird. FTX-1,
+  IC-705, FT-817/818/857/897 und QMX liefern S-Stufen; das TH-D75 liefert Balken von 0
+  bis 5, die nicht in S-Stufen umgerechnet werden. Bei der FT-817-Familie gibt das Gerät
+  über S9 nur 10-dB-Schritte aus, und dieser Wert wird nicht als dBm übernommen. (tr)uSDX
+  und QDX dokumentieren diese Abfrage nicht: Wert von Hand eintragen. Die neuen Befehle
+  (FT-817, TH-D75 und QMX) sind aus der App **nicht an echten Geräten geprüft**.
 - Triangulation mit Peilungen (mindestens zwei sind nötig), lokale Zeichnung der
   Beobachter und Peilungen, Öffnen der Schätzung in einer Karten-App sowie Export
   als CSV, JSON, GPX und KML. Die Zeichnung enthält keine Kartendaten.
@@ -363,6 +370,42 @@ USB-Vorgänge werden außerhalb des UI-Threads serialisiert; überschüssige Byt
 aus Bulk-Paketen bleiben erhalten und Teilschreibvorgänge werden geprüft.
 Hintergrunddienste werden nicht verwendet. Diese Funktionen sind mit
 simuliertem USB getestet; OTG- und HF-Tests mit realem Telefon/Funkgerät fehlen.
+
+## Kanäle des Baofeng DM-32UV per USB (Beta)
+
+Bildschirm „DM-32UV-Kanäle“. Nur für das DM-32UV mit BricoHams-Firmware auf Basis von
+RadioFoundry, mit dem Programmierkabel (OTG, `115200` Baud). Mit der Originalfirmware
+funktioniert es nicht. Der Code der App hat ein echtes Gerät von einem PC aus gelesen, und
+die Kopie stimmte Byte für Byte mit der des Referenzwerkzeugs überein; das Schreiben wurde
+nur an einem simulierten Gerät getestet, und der Test mit Telefon und echtem Gerät steht
+noch aus.
+
+1. Kabel wählen und verbinden. Das CH340-Kabel hat dieselbe USB-Kennung wie das der
+   Quansheng, deshalb wählst du es selbst. Die App prüft das Protokoll, den 16-MB-Flash
+   und die Werkskalibrierung. Meldet die Firmware den allgemeinen Typ 6, kann die App ein
+   DM-32UV nicht von einem DM-1801 Pro mit derselben Firmware unterscheiden: Sie bittet
+   dich, das Modell zu prüfen.
+2. Vollständige Sicherung des CPS-Bereichs: Einstellungen, Kanäle, Zonen, Kontakte,
+   DMR-ID-Datenbank und Sprachansagen. Sie wird mit SHA-256 in der App gespeichert und
+   lässt sich als ZIP exportieren. Die Kalibrierung ist nicht enthalten und wird nie
+   geschrieben. Die Sicherung kann Schlüssel enthalten: privat aufbewahren.
+3. Kanal nach Nummer, Name oder Frequenz suchen und Name, RX, TX, FM oder DMR, Leistung,
+   Bandbreite, Sendeerlaubnis und CTCSS-/DCS-Töne ändern. Die Leistung ist die Skala 1-10
+   des Geräts, keine Watt. Kontakt, Color Code, Zeitschlitz und der Rest bleiben erhalten,
+   werden aber nicht angezeigt. Kanäle werden weder hinzugefügt noch gelöscht. Kanäle
+   anderer Betriebsarten (P25, NXDN, M17…) sind nur lesbar.
+4. Schreiben: verlangt die Sicherung dieser Verbindung, zeigt die Änderungen und fragt
+   nach. Die App prüft, dass sich das Gerät nicht verändert hat, schreibt nur die
+   abweichenden 4-KB-Sektoren und liest jeden zurück. Bei der ersten Abweichung hält sie
+   an und bietet an, die Sicherung wiederherzustellen. Sie startet das Gerät nicht neu
+   und sendet nicht.
+
+Wird ein Schreibvorgang unterbrochen (Kabel gezogen, App geschlossen), weist der
+Bildschirm darauf hin, bis du wiederherstellst: verbinden, vollständige Sicherung
+erstellen, dann bietet die App die frühere an.
+
+Die Werkskalibrierung (`0x1000`-`0xC8FFF`) und ihre Kopie (`0x710000`) sind geschützt:
+Würde eine Änderung sie berühren, wird der ganze Schreibvorgang abgelehnt.
 
 ## Quansheng-Kanaleditor per USB (Beta)
 
@@ -543,6 +586,15 @@ zeigt Berechnungen und die letzte Bestätigung, keine HF-Messung oder verifizier
 tatsächliche Position. Die Kombination aus Telefon/Kabel/Firmware/Funkgerät
 muss noch im Feld validiert werden.
 
+**Zwei Funkgeräte.** Mit **Anderes Funkgerät für den Uplink nutzen** empfängt das
+Hauptgerät nur den Downlink, und das zweite bekommt nur den Uplink, auf VFO A und ohne
+Split. Jedes kann per USB oder Bluetooth verbunden sein; dasselbe Gerät lässt sich nicht
+für beide wählen. Während das Uplink-Gerät sendet, wird seine Frequenz nicht geändert,
+sofern es seinen TX-Status meldet (IC-705 und FTX-1); der Downlink wird weiter korrigiert.
+Fällt eines aus, endet die Nachführung bei beiden, und die Meldung nennt das betroffene
+Gerät. Die App betätigt bei keinem die PTT: Du sendest am Gerät. **Nicht an echten Geräten
+geprüft.**
+
 ### Überflug aufnehmen und SSTV suchen
 
 Im CAT-Bildschirm eines Überflugs nimmt **Ganzen Überflug aufnehmen (WAV bis LOS)**
@@ -599,7 +651,7 @@ Mikrofon aufgenommen und es wird nichts gesendet.
 
 ## SSTV aus einer Audiodatei
 
-Öffne auf der Startseite SSTV aus WAV und tippe auf SSTV-Audio dekodieren.
+Öffne auf der Startseite SSTV aus Audio und tippe auf SSTV-Audio dekodieren.
 Unterstützt wird RIFF/WAVE PCM mit 8, 16, 24 oder 32 Bit oder Float, mono oder
 stereo, von 8000 bis 96000 Hz; FLAC, MP3 und andere Formate werden mit den Codecs
 des Telefons gelesen. Die Grenze liegt bei 310 s und 32 MiB. Bei Stereo wird der
@@ -655,7 +707,8 @@ wird die CAT-Verbindung geschlossen, während du das Ziel wählst.
    eine 3,5-mm-Buchse oder einen OTG-Hub mit Audio.
 3. Drücke am Funkgerät in SAT RX Taste 9: `CAT TX ARMED`.
 4. Wähle den Modus (Robot36/72, Martin M2, Scottie S2 oder PD50/90), tippe auf
-   *SSTV über CAT-PTT senden*, wähle das Bild (es wird aufgerichtet und mittig
+   *SSTV über CAT-PTT senden*, wähle das Bild oder tippe auf *Foto zum Senden
+   aufnehmen* (es wird aufgerichtet und mittig
    zugeschnitten) und bestätige den Dialog mit Frequenz, Rufzeichen und Dauer, die
    vom Modus abhängt.
 
@@ -676,7 +729,7 @@ Funkgerät oder per HF validiert.**
 
 ## Morse- und SSTV-Mikrofonaufnahme
 
-Öffne auf der Startseite Morse und Robot36 live. Wähle den Modus; bei Morse werden
+Öffne auf der Startseite Morse und SSTV live. Wähle den Modus; bei Morse werden
 Ton und Geschwindigkeit automatisch erkannt, oder du legst sie zwischen 300 und
 1200 Hz und zwischen 5 und 45 WPM fest. SSTV ignoriert diese beiden Felder. Die
 Berechtigung `RECORD_AUDIO` wird erst angefordert, wenn du auf
@@ -713,6 +766,18 @@ einen Text hinzufügen. Von dort wird es, immer erst nach Bestätigung, über de
 Lautsprecher abgespielt, oder das Signal wird als WAV mono mit 16 kHz gespeichert,
 ohne etwas zu senden.
 
+Du kannst das Foto auch mit der Kamera-App des Telefons aufnehmen (*Foto zum Senden
+aufnehmen*; sie fragt nach der Kameraberechtigung, und das Foto landet in einer privaten
+Datei, die nach dem Lesen gelöscht wird) oder ein Bild aus einer anderen App mit *Per SSTV
+senden* teilen: Es wird nur geladen und angezeigt, nie von selbst gesendet.
+
+Der optionale Text (bis zu 120 Zeichen, mehrzeilig) steht oben, in der Mitte oder unten, in
+drei Größen und in Weiß, Gelb, Cyan oder Schwarz, mit kontrastierendem Rand. Passt er
+nicht, wird er verkleinert; er verdeckt nie das Rufzeichen. *Bild mit diesen Einstellungen
+anzeigen* zeigt es vor dem Senden. Text und Kamerafoto gibt es auch in den Bildschirmen
+Quansheng-CAT und Multi-Radio-CAT. Die App merkt sich Modus, Text, Position, Größe und
+Farbe, aber nicht das Bild. Nicht auf einem echten Telefon getestet.
+
 Durch Abbrechen und Verwerfen des Audios, Verlassen, Sperren des Telefons,
 Öffnen einer anderen Aktivität oder Rotation wird die Aufnahme beim Verlust
 des Vordergrunds angehalten, das Mikrofon freigegeben und das ausstehende
@@ -736,6 +801,18 @@ Ergebnis validiert weder den realen HF-Empfang noch den Mikrofonpfad eines Telef
 
 Die übrigen Funkgeräte im Multi-Radio-CAT-Menü (FT-817/818, FT-857/897, IC-705, QDX) stehen in den Tutorials. Ein Gerät, das nicht antwortet, wird nicht erzwungen: Kabel, Port und Baudrate prüfen.
 
+#### Multi-Radio-CAT per Bluetooth
+
+Unter **Verbindung** wählst du USB oder Bluetooth, und die App merkt es sich. Klassisches Bluetooth (serieller SPP-Anschluss) ist für IC-705 und TH-D75 mit eigenem Bluetooth gedacht sowie für FT-817/818/857/897 mit einem seriellen Bluetooth-Adapter.
+
+- Kopple zuerst das Gerät oder den Adapter in den Telefoneinstellungen: Die App zeigt nur bereits gekoppelte Geräte. Ab Android 12 fragt sie nach der Berechtigung für Geräte in der Nähe.
+- Die Geschwindigkeit des Adapters wird am Adapter selbst eingestellt und muss zur CAT-Geschwindigkeit des Funkgeräts passen.
+- **Verbindung abbrechen** beendet einen zu langen Versuch.
+- Geht die Verbindung verloren, verhält sich die App wie beim Abziehen des USB-Kabels: Sie beendet die Nachführung, schließt die Verbindung und meldet es. Zum Fortsetzen auf **Verbinden** tippen.
+- **Per Bluetooth sendet die App nicht**: weder PTT-Test noch SSTV. Bräche die Verbindung beim Senden ab, käme der Befehl zum Loslassen der PTT nicht am Gerät an. Nutze die PTT am Gerät oder verbinde per USB.
+
+Nicht mit echten Bluetooth-Geräten oder -Adaptern geprüft.
+
 ### Module: Zweck und Schritte
 
 | Modul | Zweck | Schritte |
@@ -745,11 +822,12 @@ Die übrigen Funkgeräte im Multi-Radio-CAT-Menü (FT-817/818, FT-857/897, IC-70
 | Morse | Text zu Morse und experimentelles WAV-Audio. | Punkte und Striche eingeben oder ein WAV importieren und das Ergebnis prüfen. |
 | SSTV | SSTV-Bilder aus einer Datei, per Mikrofon oder CAT. | Empfangen oder importieren (der Modus wird erkannt oder festgelegt) und das Bild speichern oder teilen; für TX dein Rufzeichen und eine Kunstlast verwenden. |
 | Quansheng-CAT | Fernabstimmung des Empfangs der UV-K5. | Per OTG verbinden, Gerät wählen, CAT am Gerät aktivieren (Tabelle), abstimmen und am Ende STOP drücken. |
-| Multi-Radio-CAT | Steuerung von FTX-1, (tr)uSDX, QMX+ und anderen Geräten. | Modell und Baudrate wählen, verbinden, Frequenz und Modus lesen oder ändern; PTT nur mit bestätigter Kunstlast und nie mit der QMX+. |
+| Multi-Radio-CAT | Steuerung von FTX-1, (tr)uSDX, QMX+ und anderen Geräten. | Modell, USB oder Bluetooth und Baudrate wählen, verbinden, Frequenz und Modus lesen oder ändern; PTT nur per USB mit bestätigter Kunstlast und nie mit der QMX+. |
 | Digitale Modi | FT8, FT4 und FT2 mit eigenem Decoder (OSD und A-priori-Dekodierung). | Modus und Band wählen, USB-Audio oder ein WAV hören und die Dekodierungen prüfen. |
 | Live-Empfänger | Morse und SSTV mit dem Mikrofon. | Berechtigung erteilen, aufnehmen und dekodieren; auf den Pegel achten. |
 | Satelliten | SGP4-Überflüge für 1 bis 240 Stunden, Doppler und Karte. | TLEs aktualisieren, Position festlegen, bei Bedarf nach Betriebsart filtern, Überflug wählen und dem Doppler folgen. |
 | Quansheng-Kanaleditor | Kanäle der UV-K5 (F4HWN v6, v7 und v8) lesen, bearbeiten, hinzufügen, kopieren und löschen, mit Vorlagen, CSV und ZIP-Sicherungen. | Vollständige Sicherung anlegen, lesen, bearbeiten, schreiben und das Zurücklesen prüfen. |
+| DM-32UV-Kanäle | Vollständige Sicherung und Bearbeitung der Kanäle des DM-32UV mit BricoHams-Firmware (RadioFoundry). | Kabel wählen, vollständige Sicherung erstellen, Kanal suchen, bearbeiten, schreiben und die Rücklesung prüfen. |
 | RT-950 Pro per Bluetooth | Vollständige Sicherung, einzelne Kanäle, CSV, Zonen und APRS des RT-950 Pro. | Vollständige Sicherung lesen, Zone wählen, einen Kanal bearbeiten oder eine CSV in freie Plätze importieren und bestätigen; die App liest das Geschriebene zurück. Die Sicherung lässt sich als ZIP speichern und zurückholen. |
 | Ferrite Link | Kanäle, Kontakte, Uhr und APRS eines RT-950 mit Ferrite-Firmware per Bluetooth LE. Zeigt den Akku des Funkgeräts in Prozent und Volt. | Funkgerät suchen drücken, verbinden, PIN eingeben und den Status ansehen: Der Akkustand wird jede Minute aktualisiert und warnt, wenn er niedrig ist. |
 | OpenGD77 | Bildschirm und UTC-Uhr eines OpenGD77-Geräts. | Verbinden, Gerät wählen und Bildschirm, Uhr oder Ping nutzen. |

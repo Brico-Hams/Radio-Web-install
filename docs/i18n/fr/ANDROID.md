@@ -45,7 +45,7 @@ des installateurs. Rien n’est publié depuis l’environnement local.
 | Contacts du journal de trafic | Carnets par activité (Général, POTA, SOTA) avec saisie rapide : indicatif, fréquence/bande, mode et RST, UTC automatique ; recherche, modification et suppression avec confirmation ; SQLite local |
 | Échange de contacts | ADIF ASCII par carnet (BAND, STATION_CALLSIGN, MY_POTA_REF/MY_SOTA_REF), importation avec aperçu dans le carnet actuel, JSON UTF-8 et restauration d’une sauvegarde JSON |
 | LoTW | Exportation ADIF pour TQSL sur ordinateur ; aucune signature ni télétransmission depuis Android |
-| ARDF | Sessions persistantes, balises 1-10, historique, compteurs, intervalles par balise et somme filtrée de segments GPS ; minuteur des renards, niveau en direct (FTX-1 et IC-705), triangulation et parcours à pied facultatif |
+| ARDF | Sessions persistantes, balises 1-10, historique, compteurs, intervalles par balise et somme filtrée de segments GPS ; minuteur des renards, niveau en direct (FTX-1, IC-705, FT-817/818/857/897, TH-D75 et QMX ; par USB ou Bluetooth), triangulation et parcours à pied facultatif |
 | GPS | Après autorisation : position ponctuelle du téléphone, avec précision et heure de la position, pour les observations ; GPS continu seulement pendant l’enregistrement d’un parcours ARDF avec l’onglet visible |
 | Exportation ARDF | JSON avec sessions, observations, contacts et coordonnées lorsqu’elles existent ; chasses de triangulation en CSV, JSON, GPX (avec le parcours) et KML ; statistiques du Quansheng en CSV |
 | Morse à partir de texte | Points/traits ; espaces entre lettres et `/` entre les mots |
@@ -54,7 +54,7 @@ des installateurs. Rien n’est publié depuis l’environnement local.
 | USB/CAT RX | CDC ACM et adaptateurs USB-série reconnus à un seul port, identification F4HWN v6+, interrogation, réglage temporaire confirmé et STOP ; expérimental |
 | CAT TX (PTT) | Envoi SSTV (modes qui tiennent en 110 s) avec PTT via lease armée sur la radio (touche 9), indicatif obligatoire, limite de 120 s, rejet en cas de TX lock et de bande interdite ; expérimental |
 | Satellites | Écran Bricohams dans le style de Look4sat : TLE de CelesTrak (ou de SatNOGS ou AMSAT en cas d’échec) et fréquences de SatNOGS avec actualisation automatique facultative (ou TLE importé), passages des satellites choisis (24 h par défaut ; extensible jusqu’à 7 jours après la date du TLE) avec compte à rebours, radar polaire, carte mondiale hors ligne avec empreintes et traces, Doppler RX par CAT, enregistrement du passage en WAV et recherche d’images SSTV dans l’enregistrement |
-| SSTV | 15 modes (Robot, Martin, Scottie, Wraase SC2-180 et PD) : fichiers WAV/FLAC/MP3, microphone, CAT pendant l’accord et envoi par haut-parleur ou PTT ; expérimental |
+| SSTV | 15 modes (Robot, Martin, Scottie, Wraase SC2-180 et PD) : fichiers WAV/FLAC/MP3, microphone, CAT pendant l’accord et envoi par haut-parleur ou PTT d’une image enregistrée, de l’appareil photo ou partagée, avec du texte dessus ; expérimental |
 | Écriture des canaux, sous-tons et puissance | Éditeur de canaux FM F4HWN v6-v8 par USB avec sauvegarde complète et relecture ; canaux isolés et CSV du RT-950 Pro par Bluetooth |
 
 L’interface utilise le PNG original Bricohams et un accent orange sur fond sombre.
@@ -240,8 +240,16 @@ Le même onglet comprend :
 
 - Minuteur des renards : nombre, secondes par renard et Synchroniser. Il vibre avant chaque
   changement, sans son, et propose le renard à l’antenne.
-- Niveau du signal en direct par USB, seulement avec le Yaesu FTX-1 et l’Icom IC-705 (choisi
-  dans l’écran CAT), non étalonné. Avec les autres radios, il se saisit à la main.
+- Niveau du signal en direct de la dernière radio connectée dans l’écran CAT, par USB ou
+  Bluetooth, non étalonné. **Choisir la radio dans l’écran CAT** la change. Si un FTX-1 est
+  branché en USB, il est lu avant une radio Bluetooth, ou si la dernière radio est
+  introuvable. FTX-1,
+  IC-705, FT-817/818/857/897 et QMX donnent des unités S ; le TH-D75 donne des barres de
+  0 à 5, qui ne sont pas converties en unités S. Dans la famille FT-817, au-dessus de S9
+  la radio ne donne que des pas de 10 dB et cette valeur n’est pas copiée comme dBm. Le
+  (tr)uSDX et le QDX ne documentent pas cette lecture : elle se saisit à la main. Les
+  nouvelles commandes (FT-817, TH-D75 et QMX) ne sont **pas validées sur des radios
+  réelles** depuis l’application.
 - Triangulation avec relèvements (il en faut au moins deux), dessin local des observateurs et
   des relèvements, ouverture de l’estimation dans une application de cartes et export CSV, JSON,
   GPX et KML. Le dessin ne comporte pas de cartographie.
@@ -334,6 +342,41 @@ Les opérations USB sont sérialisées hors du thread d’interface ; les octets
 des paquets bulk sont conservés et les transferts partiels sont vérifiés.
 Aucun service d’arrière-plan n’est utilisé. Ces fonctions disposent de tests
 avec USB simulé ; les essais OTG et RF avec un téléphone/une radio réels restent à faire.
+
+## Canaux du Baofeng DM-32UV par USB (Beta)
+
+Écran « Canaux DM-32UV ». Uniquement pour le DM-32UV avec le firmware BricoHams basé sur
+RadioFoundry, avec le câble de programmation (OTG, `115200` bauds). Ne fonctionne pas avec
+le firmware d’origine. Le code de l’application a lu une radio réelle depuis un PC, et la
+copie est identique octet par octet à celle de l’outil de référence ; l’écriture n’a été
+testée que sur une radio simulée, et l’essai du téléphone avec une radio réelle reste à
+faire.
+
+1. Choisir le câble et connecter. Le câble CH340 a le même identifiant USB que celui du
+   Quansheng : c’est donc vous qui le choisissez. L’application vérifie le protocole, la
+   Flash de 16 Mo et la page d’étalonnage d’usine. Si le firmware annonce le type
+   générique 6, elle ne peut pas distinguer un DM-32UV d’un DM-1801 Pro avec le même
+   firmware : elle vous demande de vérifier le modèle.
+2. Copie complète de la zone CPS : configuration, canaux, zones, contacts, base d’ID DMR
+   et annonces vocales. Elle est enregistrée dans l’application avec SHA-256 et peut être
+   exportée en ZIP. Elle n’inclut pas l’étalonnage, qui n’est jamais écrit. La copie peut
+   contenir des clés : gardez-la en lieu privé.
+3. Chercher un canal par numéro, nom ou fréquence et modifier nom, RX, TX, FM ou DMR,
+   puissance, largeur de bande, autorisation de TX et tonalités CTCSS/DCS. La puissance
+   est l’échelle 1-10 de la radio, pas des watts. Contact, code couleur, slot et le reste
+   sont conservés mais pas affichés. On n’ajoute ni ne supprime de canaux. Les canaux
+   d’autres modes (P25, NXDN, M17…) sont en lecture seule.
+4. Écrire : exige la copie de cette connexion, montre les changements et demande
+   confirmation. L’application vérifie que la radio n’a pas changé, n’écrit que les
+   secteurs de 4 Ko différents et relit chacun. Elle s’arrête à la première différence et
+   propose de restaurer la copie. Elle ne redémarre pas la radio et n’émet pas.
+
+Si une écriture est interrompue (câble débranché, application fermée), l’écran le signale
+jusqu’à la restauration : connectez, faites la copie complète et l’application propose la
+copie précédente.
+
+L’étalonnage d’usine (`0x1000`-`0xC8FFF`) et sa copie (`0x710000`) sont protégés : si un
+changement les touchait, toute l’écriture est refusée.
 
 ## Éditeur de canaux Quansheng par USB (Beta)
 
@@ -497,6 +540,14 @@ Le lease n’est utile que tant que la boucle du firmware continue de fonctionne
 présente les calculs et la dernière confirmation, pas une mesure RF ni une position réelle
 vérifiée. La validation de l’ensemble téléphone/câble/firmware/radio sur le terrain reste à faire.
 
+**Deux radios.** Avec **Utiliser une autre radio pour la montée**, la radio principale ne
+reçoit que la descente et la seconde que la montée, sur son VFO A et sans split. Chacune
+peut passer par USB ou Bluetooth, et l’application ne laisse pas choisir le même appareil
+pour les deux. Pendant que la radio de montée émet, sa fréquence n’est pas changée si la
+radio indique son état TX (IC-705 et FTX-1) ; la descente reste corrigée. Si l’une échoue,
+le suivi se termine sur les deux et le message dit laquelle. L’application n’actionne le
+PTT d’aucune : vous émettez depuis la radio. **Non validé sur des radios réelles.**
+
 ### Enregistrer le passage et rechercher SSTV
 
 Dans l’écran CAT d’un passage, **Enregistrer le passage complet (WAV jusqu’à LOS)** enregistre
@@ -549,7 +600,7 @@ L’importateur WAV ne capture pas le microphone et n’émet pas.
 
 ## SSTV depuis un fichier audio
 
-Depuis Accueil, ouvrez SSTV depuis un WAV et appuyez sur Décoder un audio SSTV (WAV, FLAC, MP3).
+Depuis Accueil, ouvrez SSTV depuis un audio et appuyez sur Décoder un audio SSTV (WAV, FLAC, MP3).
 Sont acceptés les RIFF/WAVE PCM de 8, 16, 24 ou 32 bits ou float, mono ou stéréo, de 8000 à
 96000 Hz ; FLAC, MP3 et d’autres formats sont lus avec les codecs du téléphone. La
 limite est de 310 s et 32 MiB. En stéréo, le canal au signal le plus fort est utilisé.
@@ -601,7 +652,8 @@ est disponible, *Enregistrer l’image reçue (PNG)* ouvre le sélecteur de docu
    ou d’un hub OTG avec audio.
 3. Sur la radio en SAT RX, appuyez sur la touche 9 : `CAT TX ARMED`.
 4. Choisissez le mode (Robot36/72, Martin M2, Scottie S2 ou PD50/90), appuyez sur *Envoyer SSTV
-   par PTT CAT*, choisissez l’image (redressée et recadrée au centre) et confirmez la boîte de
+   par PTT CAT*, choisissez l’image, ou appuyez sur *Prendre une photo à
+   envoyer* (redressée et recadrée au centre) et confirmez la boîte de
    dialogue avec la fréquence, l’indicatif et la durée, qui dépend du mode.
 
 L’application interroge la PTT et n’émet pas si la radio n’est pas armée, si la limite est atteinte
@@ -618,7 +670,7 @@ pour la SSTV sont nécessaires. **Aucune validation sur radio ni en RF.**
 
 ## Capture microphone Morse et SSTV
 
-Depuis Accueil, ouvrez Morse et Robot36 en direct. Sélectionnez le mode ; en Morse, la tonalité
+Depuis Accueil, ouvrez Morse et SSTV en direct. Sélectionnez le mode ; en Morse, la tonalité
 et la vitesse sont détectées seules, ou vous pouvez les fixer entre 300 et 1200 Hz et entre
 5 et 45 mots par minute. SSTV ignore ces deux champs. La permission `RECORD_AUDIO` n’est demandée
 qu’après avoir appuyé sur Démarrer la capture audio. **Accorder l’autorisation ne démarre pas
@@ -650,6 +702,18 @@ et avec l’indicatif ; vous pouvez la tourner de 90 degrés et ajouter un texte
 lue par le haut-parleur, toujours après confirmation, ou le signal est enregistré en WAV mono
 16 kHz sans rien émettre.
 
+Vous pouvez aussi prendre la photo avec l’application appareil photo du téléphone (*Prendre
+une photo à envoyer* ; elle demande l’autorisation de l’appareil photo, et la photo va dans
+un fichier privé supprimé après lecture) ou partager une image depuis une autre application
+avec *Envoyer en SSTV* : elle est seulement chargée et affichée, jamais envoyée toute seule.
+
+Le texte facultatif (jusqu’à 120 caractères, sur plusieurs lignes) se place en haut, au
+centre ou en bas, en trois tailles et en blanc, jaune, cyan ou noir, avec un contour
+contrasté. S’il ne tient pas, il est réduit ; il ne cache jamais l’indicatif. *Voir l’image
+avec ces réglages* la montre avant l’envoi. Le texte et la photo sont aussi dans les écrans
+CAT Quansheng et CAT multi-radio. L’application retient le mode, le texte, la position, la
+taille et la couleur, mais pas l’image. Non testé sur un téléphone réel.
+
 Annuler et supprimer l’audio, quitter, verrouiller le téléphone, ouvrir une autre activité ou faire
 pivoter l’écran arrête la capture dès que l’application perd le premier plan, libère le microphone
 et supprime le résultat en attente. **La capture ne reprend pas** au retour. L’aperçu d’image
@@ -672,6 +736,18 @@ Résumé de chaque module de RadiCodex 1.1.0 : utilité, étapes de base et tabl
 
 Les autres radios du menu CAT multi-radio (FT-817/818, FT-857/897, IC-705, QDX) sont décrites dans les tutoriels. Une radio qui ne répond pas n'est pas forcée : vérifiez le câble, le port et les bauds.
 
+#### CAT multi-radio par Bluetooth
+
+Dans **Connexion**, choisissez USB ou Bluetooth ; l’application s’en souvient. Le Bluetooth classique (port série SPP) est prévu pour l’IC-705 et le TH-D75 avec leur propre Bluetooth, et pour les FT-817/818/857/897 avec un adaptateur série Bluetooth.
+
+- Associez d’abord la radio ou l’adaptateur dans les réglages du téléphone : l’application n’affiche que les appareils déjà associés. Sous Android 12 ou ultérieur, elle demande l’autorisation des appareils à proximité.
+- La vitesse de l’adaptateur se règle sur l’adaptateur lui-même et doit correspondre à celle du CAT de la radio.
+- **Annuler la connexion** interrompt une tentative trop longue.
+- Si la liaison est perdue, l’application fait comme si l’USB était débranché : elle termine le suivi, ferme la connexion et le signale. Pour revenir, appuyez sur **Connecter**.
+- **L’application n’émet pas par Bluetooth** : ni l’essai de PTT ni SSTV. Si la liaison tombait en TX, l’ordre de relâcher le PTT n’arriverait pas à la radio. Utilisez le PTT de la radio ou connectez par USB.
+
+Non validé avec des radios ou adaptateurs Bluetooth réels.
+
 ### Modules : utilité et étapes
 
 | Module | Utilité | Étapes |
@@ -681,11 +757,12 @@ Les autres radios du menu CAT multi-radio (FT-817/818, FT-857/897, IC-705, QDX) 
 | Morse | Texte vers Morse et audio WAV expérimental. | Saisissez points et traits ou importez un WAV et vérifiez le résultat. |
 | SSTV | Images SSTV depuis un fichier, le micro ou CAT. | Recevez ou importez (le mode est reconnu seul ou fixé) et enregistrez ou partagez l'image ; pour l'émission utilisez votre indicatif et une charge fictive. |
 | CAT Quansheng | Accord distant en réception de l'UV-K5. | Connectez par OTG, choisissez l'appareil, activez le CAT sur la radio (tableau), accordez et appuyez sur STOP à la fin. |
-| CAT multi-radio | Contrôle des FTX-1, (tr)uSDX, QMX+ et autres radios. | Choisissez modèle et bauds, connectez, lisez ou changez fréquence et mode ; PTT seulement avec charge fictive confirmée et jamais avec la QMX+. |
+| CAT multi-radio | Contrôle des FTX-1, (tr)uSDX, QMX+ et autres radios. | Choisissez modèle, USB ou Bluetooth et bauds, connectez, lisez ou changez fréquence et mode ; PTT seulement par USB avec charge fictive confirmée et jamais avec la QMX+. |
 | Modes numériques | FT8, FT4 et FT2 avec décodeur propre (OSD et décodage a priori). | Choisissez mode et bande, écoutez l'audio USB ou un WAV et vérifiez les décodages. |
 | Récepteur en direct | Morse et SSTV avec le micro. | Accordez la permission, capturez et décodez ; surveillez le niveau. |
 | Satellites | Passages SGP4 de 1 à 240 heures, Doppler et carte. | Mettez à jour les TLE, fixez votre position, filtrez par mode si vous voulez, choisissez un passage et suivez le Doppler. |
 | Éditeur de canaux Quansheng | Lire, modifier, ajouter, copier et supprimer des canaux de l'UV-K5 (F4HWN v6, v7 et v8), avec modèles, CSV et sauvegardes ZIP. | Faites la sauvegarde complète, lisez, modifiez, écrivez et vérifiez la relecture. |
+| Canaux DM-32UV | Copie complète et modification des canaux du DM-32UV avec firmware BricoHams (RadioFoundry). | Choisissez le câble, faites la copie complète, cherchez un canal, modifiez, écrivez et vérifiez la relecture. |
 | RT-950 Pro en Bluetooth | Sauvegarde complète, canaux isolés, CSV, zones et APRS de la RT-950 Pro. | Lisez la sauvegarde complète, choisissez une zone, modifiez un canal ou importez un CSV dans des emplacements libres et confirmez ; l'app relit ce qu'elle a écrit. La sauvegarde peut être enregistrée dans un ZIP puis récupérée. |
 | Ferrite Link | Canaux, contacts, horloge et APRS d'une RT-950 avec firmware Ferrite par Bluetooth LE. Affiche la batterie de la radio en pourcentage et en volts. | Appuyez sur Rechercher la radio, connectez, saisissez le PIN et regardez l'état : la batterie est actualisée chaque minute et un avis s'affiche si elle est faible. |
 | OpenGD77 | Écran et horloge UTC d'une radio OpenGD77. | Connectez, choisissez l'appareil et utilisez Écran, Horloge ou Ping. |

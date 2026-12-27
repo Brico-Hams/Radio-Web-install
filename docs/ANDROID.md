@@ -242,7 +242,8 @@ La misma pestana incluye:
 - Temporizador de zorros: numero, segundos por zorro y Sincronizar. Vibra antes
   de cada cambio, sin sonido, y propone el zorro en el aire.
 - Nivel de senal en directo de la ultima radio conectada en la pantalla CAT, por
-  USB o Bluetooth, sin calibrar. **Elegir radio en la pantalla CAT** la cambia.
+  USB o Bluetooth, sin calibrar. **Elegir radio en la pantalla CAT** la cambia. Si hay una
+  FTX-1 conectada por USB, se lee esa antes que una radio Bluetooth o si no se encuentra la ultima.
   FTX-1, IC-705, FT-817/818/857/897 y QMX dan unidades S; la TH-D75 da barras de
   0 a 5, que no se convierten a unidades S. En la familia FT-817, por encima de S9
   la radio solo da saltos de 10 dB y ese valor no se copia como dBm. La (tr)uSDX y
@@ -344,8 +345,10 @@ con USB simulado; faltan pruebas OTG y RF con telefono/radio reales.
 
 Pantalla «Canales DM-32UV». Solo para el DM-32UV con firmware BricoHams basado
 en RadioFoundry, por el cable de programación (OTG, `115200` baudios). No
-funciona con el firmware original. Probado solo con una radio simulada: falta
-la prueba con teléfono y radio reales.
+funciona con el firmware original. El código de la app ha leído una radio real
+desde un PC, y la copia coincide byte a byte con la de la herramienta de
+referencia; la escritura solo se ha probado con una radio simulada, y falta la
+prueba del teléfono con una radio real.
 
 1. Elegir el cable y conectar. El cable CH340 tiene el mismo identificador USB
    que el de la Quansheng, así que lo eliges tú. La app comprueba el protocolo,
@@ -365,6 +368,9 @@ la prueba con teléfono y radio reales.
    confirmación. Comprueba que la radio no ha cambiado, escribe solo los sectores
    de 4 KB distintos y relee cada uno. Se para en la primera diferencia y ofrece
    restaurar la copia. No reinicia la radio ni transmite.
+
+Si una escritura se corta (cable desenchufado, app cerrada), la pantalla lo avisa
+hasta que restaures: conecta, haz la copia completa y la app ofrece la anterior.
 
 La calibración de fábrica (`0x1000`-`0xC8FFF`) y su copia (`0x710000`) están
 protegidas: si un cambio las tocara, se rechaza toda la escritura.

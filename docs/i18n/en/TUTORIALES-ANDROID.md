@@ -116,7 +116,7 @@ Only ASCII ADIF up to 16 MiB and 50000 contacts is accepted. Make a JSON backup 
 
 **Live signal level**
 
-1. Connect over USB a Yaesu FTX-1, or an Icom IC-705 chosen beforehand in the CAT screen. With other radios, type the level by hand.
+1. In the CAT screen, connect once, over USB or Bluetooth, a radio that gives a level: FTX-1, IC-705, FT-817/818/857/897, TH-D75 (bars from 0 to 5) or QMX. With the (tr)uSDX, the QDX and other radios, type the level by hand.
 2. Press "Read level from the radio". You will see the level, whether it goes up or down, and the maximum and minimum of the last minute. It is not a calibrated meter.
 3. "Use the level from the radio" copies it to the triangulation observation. "Stop reading" ends it.
 
@@ -150,7 +150,7 @@ Only ASCII ADIF up to 16 MiB and 50000 contacts is accepted. Make a JSON backup 
 
 **Goal:** tune the receiver of a Quansheng running the Bricohams SAT RX v1 image (F4HWN v6+ base).
 
-**You need:** USB OTG data cable (CDC ACM or a single-port CH34x, CP210x, FTDI or Prolific adapter). CAT works over USB only, not Bluetooth.
+**You need:** USB OTG data cable (CDC ACM or a single-port CH34x, CP210x, FTDI or Prolific adapter). On this screen CAT works over USB only; for radios with Bluetooth use multi-radio CAT.
 
 1. On the radio enable SAT RX and press F+8 (on the old firmware, key 8, `CAT READY RX`).
 2. In the app open "Quansheng UV-K5 CAT" (screen "USB / CAT radio") and press "Choose USB device".
@@ -220,12 +220,12 @@ Only ASCII ADIF up to 16 MiB and 50000 contacts is accepted. Make a JSON backup 
 
 **Goal:** control frequency, mode, memories, satellites and digital modes of a radio over USB.
 
-**You need:** USB OTG cable or the radio's interface. Models in the "Radio model" list: Yaesu FT-817/FT-817ND, FT-818ND, FT-857/FT-857D, FT-897/FT-897D (4800 baud), Icom IC-705 (115200, CI-V address A4 by default), Yaesu FTX-1 (38400, MAIN firmware 1.08 or later, Enhanced COM CAT-1 port), (tr)uSDX (115200 with firmware 2.00t or later; 38400 as fallback), QRP Labs QMX / QMX+ (38400), QRP Labs QDX / QDX-M and Kenwood TH-D75 (virtual USB port). Physical tests are pending: these radios are not certified.
+**You need:** USB OTG cable or the radio's interface, or classic Bluetooth already paired (IC-705, TH-D75, or FT-817/818/857/897 with a Bluetooth serial adapter; the app does not transmit over Bluetooth). Models in the "Radio model" list: Yaesu FT-817/FT-817ND, FT-818ND, FT-857/FT-857D, FT-897/FT-897D (4800 baud), Icom IC-705 (115200, CI-V address A4 by default), Yaesu FTX-1 (38400, MAIN firmware 1.08 or later, Enhanced COM CAT-1 port), (tr)uSDX (115200 with firmware 2.00t or later; 38400 as fallback), QRP Labs QMX / QMX+ (38400), QRP Labs QDX / QDX-M and Kenwood TH-D75 (virtual USB port). Physical tests are pending: these radios are not certified.
 
 **Connect and tune**
 
 1. Open "Multi-radio CAT" ("Bricohams CAT multi-radio").
-2. Under "Radio" choose "Radio model", check "Baud rate" (on the IC-705 also "CI-V address (hex)"), press "Choose USB device" and "Connect".
+2. Under "Radio" choose "Radio model" and, under "Connection", USB or Bluetooth. Over USB check "Baud rate"; on the IC-705 also check "CI-V address (hex)". Press "Choose device" and "Connect".
 3. Under "Frequency and mode" type "Frequency (MHz)" and press "Set VFO A" or "Set VFO B".
 4. Choose "Mode" (LSB, USB, CW, CW_R, AM, FM, FM_N, WFM, RTTY, RTTY_R, DATA_L, DATA_U, DATA_FM, DV) and press "Set mode"; "Read" refreshes the reading.
 5. "PTT test 3 s" opens the "PTT test" dialog: it requires a callsign, transmits for 3 s and needs a suitable antenna or dummy load.
@@ -361,7 +361,7 @@ Opening a pass (or tapping the next-pass countdown card) shows "Live tracking": 
 
 **You need:** microphone permission and the radio audio playing near the microphone.
 
-1. Open "Live Morse and Robot36".
+1. Open "Live Morse and SSTV".
 2. Choose Morse or SSTV. For Morse, tone and speed are detected automatically; fill in their boxes only to fix them. For SSTV, "SSTV mode to receive" is automatic or the one you choose, and "SSTV: keep receiving one picture after another until I press stop" turns on continuous reception.
 3. Press "Start audio capture". If Android asks for permission, grant it and press again: the permission does not start recording. The level bar and the waterfall show whether audio is arriving.
 4. Press "Stop and decode" (or "Cancel and discard audio").
@@ -370,7 +370,7 @@ Opening a pass (or tapping the next-pass countdown card) shows "Live tracking": 
 
 **Save and share:** on Android 10 or later, finished pictures are saved by themselves to `Pictures/RadiCodex` if you leave "Save finished pictures to the gallery automatically (Pictures/RadiCodex)" ticked. The gallery may upload them to a cloud: untick the box if you do not want that. "Share picture" sends the picture and "Save PNG image" saves it wherever you choose.
 
-**Send SSTV with the speaker:** choose "SSTV mode to send" and press "Choose picture to send". You can use "Rotate the picture to send by 90°" and add a short text. Press "Send picture through the speaker", hold the phone speaker next to the radio microphone, press its PTT and then "Play". The profile callsign is required and is printed on the picture. If you have an RT-950 Pro running Ferrite connected over Bluetooth, "Ferrite PTT" makes it transmit on its active slot and releases it at the end. "Save the signal as WAV" creates a 16 kHz mono file without transmitting anything.
+**Send SSTV with the speaker:** choose "SSTV mode to send" and press "Choose picture to send" or "Take a photo to send". You can use "Rotate the picture to send by 90°" and add a short text. Press "Send picture through the speaker", hold the phone speaker next to the radio microphone, press its PTT and then "Play". The profile callsign is required and is printed on the picture. If you have an RT-950 Pro running Ferrite connected over Bluetooth, "Ferrite PTT" makes it transmit on its active slot and releases it at the end. "Save the signal as WAV" creates a 16 kHz mono file without transmitting anything.
 
 **Battery of the RT-950 with Ferrite:** in "Ferrite Link (RT-950)" press "Scan for radio", connect and type the PIN. The status shows the radio battery in percent and volts, for example "Radio battery: 80% (7.90 V)". It is updated every minute and warns with "Charge it: battery low." when needed.
 
@@ -399,7 +399,7 @@ Opening a pass (or tapping the next-pass countdown card) shows "Live tracking": 
 
 **Decode an audio file**
 
-1. Open "SSTV from WAV" and press "Decode SSTV audio (WAV, FLAC, MP3)".
+1. Open "SSTV from audio" and press "Decode SSTV audio (WAV, FLAC, MP3)".
 2. Choose a WAV (8, 16, 24 or 32-bit PCM or float, mono or stereo, 8000-96000 Hz), a FLAC or an MP3, up to 310 s and 32 MiB (modes Robot36/72, Martin M1/M2, Scottie S1/S2/DX, Wraase SC2-180, PD50/90/120/160/180/240/290). FLAC and MP3 depend on the phone's codecs. The mode is recognized by itself or fixed by hand.
 3. On Android 10 or later the finished picture is saved by itself to `Pictures/RadiCodex`, unless you untick the box; the gallery may upload it to a cloud. "Share picture" sends it.
 4. On Android 8 or 9, or with the box unticked, press "Save PNG image" before leaving or rotating the screen: otherwise it is lost.
@@ -412,7 +412,7 @@ Opening a pass (or tapping the next-pass countdown card) shows "Live tracking": 
 2. On the radio, in SAT RX, arm PTT with key 9 (`CAT TX ARMED`).
 3. On the CAT screen type "Callsign (required)": it is printed on the image.
 4. Choose the mode in "SSTV mode (only those that fit the 110 s transmit limit)" (TX: Robot36/72, Martin M2, Scottie S2, PD50/90).
-5. Press "Send SSTV via CAT PTT" and confirm "Transmit" in the "Transmit SSTV" dialog.
+5. Press "Send SSTV via CAT PTT" and choose the picture, or press "Take a photo to send", and confirm "Transmit" in the "Transmit SSTV" dialog.
 6. To stop, "Cancel / Stop TX (releases PTT)" or any key on the radio.
 
 **Expected result:** image sent with PTT released and confirmed by the radio; the app does not measure RF. CAT multi-radio also has "Send image", "Stop TX", "Receive SSTV" and "Stop receiving".

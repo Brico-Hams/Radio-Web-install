@@ -116,7 +116,7 @@ Si accetta solo ADIF ASCII fino a 16 MiB e 50000 contatti. Fai prima una copia J
 
 **Livello del segnale in diretta**
 
-1. Collega via USB uno Yaesu FTX-1, o un Icom IC-705 scelto prima nella schermata CAT. Con altre radio, scrivi il livello a mano.
+1. Nella schermata CAT collega una volta, via USB o Bluetooth, una radio che dia il livello: FTX-1, IC-705, FT-817/818/857/897, TH-D75 (barre da 0 a 5) o QMX. Con (tr)uSDX, QDX e altre radio, scrivi il livello a mano.
 2. Premi "Read level from the radio". Vedrai il livello, se sale o scende, e il massimo e il minimo dell'ultimo minuto. Non è uno strumento calibrato.
 3. "Use the level from the radio" lo copia nell'osservazione di triangolazione. "Stop reading" termina.
 
@@ -150,7 +150,7 @@ Si accetta solo ADIF ASCII fino a 16 MiB e 50000 contatti. Fai prima una copia J
 
 **Obiettivo:** sintonizzare la ricezione di una Quansheng con l'immagine Bricohams SAT RX v1 (base F4HWN v6+).
 
-**Serve:** cavo USB OTG dati (CDC ACM o adattatore a porta singola CH34x, CP210x, FTDI o Prolific). Il CAT funziona solo via USB, non via Bluetooth.
+**Serve:** cavo USB OTG dati (CDC ACM o adattatore a porta singola CH34x, CP210x, FTDI o Prolific). In questa schermata il CAT funziona solo via USB; per le radio con Bluetooth usa il CAT multiradio.
 
 1. Sulla radio attiva SAT RX e premi F+8 (nel firmware vecchio il tasto 8, `CAT READY RX`).
 2. Nell'app apri "Quansheng UV-K5 CAT" (schermata "USB / CAT radio") e premi "Choose USB device".
@@ -220,12 +220,12 @@ Si accetta solo ADIF ASCII fino a 16 MiB e 50000 contatti. Fai prima una copia J
 
 **Obiettivo:** controllare frequenza, modo, memorie, satelliti e modi digitali di una radio via USB.
 
-**Serve:** cavo USB OTG o l'interfaccia della radio. Modelli dell'elenco "Radio model": Yaesu FT-817/FT-817ND, FT-818ND, FT-857/FT-857D, FT-897/FT-897D (4800 baud), Icom IC-705 (115200, indirizzo CI-V A4 per impostazione predefinita), Yaesu FTX-1 (38400, firmware MAIN 1.08 o successivo, porta Enhanced COM CAT-1), (tr)uSDX (115200 con firmware 2.00t o successivo; 38400 come ripiego), QRP Labs QMX / QMX+ (38400), QRP Labs QDX / QDX-M e Kenwood TH-D75 (porta USB virtuale). I test fisici sono in sospeso: queste radio non sono certificate.
+**Serve:** cavo USB OTG o l'interfaccia della radio, oppure Bluetooth classico già associato (IC-705, TH-D75, o FT-817/818/857/897 con adattatore seriale Bluetooth; via Bluetooth l'app non trasmette). Modelli dell'elenco "Radio model": Yaesu FT-817/FT-817ND, FT-818ND, FT-857/FT-857D, FT-897/FT-897D (4800 baud), Icom IC-705 (115200, indirizzo CI-V A4 per impostazione predefinita), Yaesu FTX-1 (38400, firmware MAIN 1.08 o successivo, porta Enhanced COM CAT-1), (tr)uSDX (115200 con firmware 2.00t o successivo; 38400 come ripiego), QRP Labs QMX / QMX+ (38400), QRP Labs QDX / QDX-M e Kenwood TH-D75 (porta USB virtuale). I test fisici sono in sospeso: queste radio non sono certificate.
 
 **Collegare e sintonizzare**
 
 1. Apri "Multi-radio CAT" ("Bricohams CAT multi-radio").
-2. Sotto "Radio" scegli "Radio model", controlla "Baud rate" (sull'IC-705 anche "CI-V address (hex)"), premi "Choose USB device" e "Connect".
+2. Sotto "Radio" scegli "Radio model" e, sotto "Connection", USB o Bluetooth. Via USB controlla "Baud rate"; sull'IC-705 controlla anche "CI-V address (hex)". Premi "Choose device" e "Connect".
 3. Sotto "Frequency and mode" digita "Frequency (MHz)" e premi "Set VFO A" o "Set VFO B".
 4. Scegli "Mode" (LSB, USB, CW, CW_R, AM, FM, FM_N, WFM, RTTY, RTTY_R, DATA_L, DATA_U, DATA_FM, DV) e premi "Set mode"; "Read" aggiorna la lettura.
 5. "PTT test 3 s" apre la finestra "PTT test": richiede un nominativo, trasmette per 3 s e serve un'antenna adatta o un carico fittizio.
@@ -361,7 +361,7 @@ Aprendo un passaggio (o toccando la scheda del conto alla rovescia del prossimo)
 
 **Serve:** il permesso del microfono e l'audio della radio riprodotto vicino al microfono.
 
-1. Apri "Live Morse and Robot36".
+1. Apri "Live Morse and SSTV".
 2. Scegli Morse o SSTV. In Morse, tono e velocità vengono rilevati da soli; compila i campi solo per fissarli. In SSTV, "SSTV mode to receive" è automatico o quello che scegli, e "SSTV: keep receiving one picture after another until I press stop" attiva la ricezione continua.
 3. Premi "Start audio capture". Se Android chiede il permesso, concedilo e premi di nuovo: il permesso non avvia la registrazione. La barra del livello e la cascata mostrano se arriva audio.
 4. Premi "Stop and decode" (oppure "Cancel and discard audio").
@@ -370,7 +370,7 @@ Aprendo un passaggio (o toccando la scheda del conto alla rovescia del prossimo)
 
 **Salvare e condividere:** da Android 10 in poi le immagini terminate si salvano da sole in `Pictures/RadiCodex` se lasci selezionata "Save finished pictures to the gallery automatically (Pictures/RadiCodex)". La galleria può caricarle su un cloud: togli la spunta se non lo vuoi. "Share picture" invia l'immagine e "Save PNG image" la salva dove scegli.
 
-**Inviare SSTV con l'altoparlante:** scegli "SSTV mode to send" e premi "Choose picture to send". Puoi usare "Rotate the picture to send by 90°" e aggiungere un testo breve. Premi "Send picture through the speaker", avvicina l'altoparlante del telefono al microfono della radio, premi il suo PTT e poi "Play". Serve il nominativo del profilo, che viene stampato sull'immagine. Con una RT-950 Pro con Ferrite collegata via Bluetooth, "Ferrite PTT" la fa trasmettere sullo slot attivo e la rilascia alla fine. "Save the signal as WAV" crea un file a 16 kHz mono senza trasmettere nulla.
+**Inviare SSTV con l'altoparlante:** scegli "SSTV mode to send" e premi "Choose picture to send" o "Take a photo to send". Puoi usare "Rotate the picture to send by 90°" e aggiungere un testo breve. Premi "Send picture through the speaker", avvicina l'altoparlante del telefono al microfono della radio, premi il suo PTT e poi "Play". Serve il nominativo del profilo, che viene stampato sull'immagine. Con una RT-950 Pro con Ferrite collegata via Bluetooth, "Ferrite PTT" la fa trasmettere sullo slot attivo e la rilascia alla fine. "Save the signal as WAV" crea un file a 16 kHz mono senza trasmettere nulla.
 
 **Batteria della RT-950 con Ferrite:** in "Ferrite Link (RT-950)" premi "Scan for radio", collega e scrivi il PIN. Lo stato mostra la batteria della radio in percentuale e volt, per esempio "Radio battery: 80% (7.90 V)". Si aggiorna ogni minuto e avvisa con "Charge it: battery low." quando serve.
 
@@ -399,7 +399,7 @@ Aprendo un passaggio (o toccando la scheda del conto alla rovescia del prossimo)
 
 **Decodificare un file audio**
 
-1. Apri "SSTV from WAV" e premi "Decode SSTV audio (WAV, FLAC, MP3)".
+1. Apri "SSTV from audio" e premi "Decode SSTV audio (WAV, FLAC, MP3)".
 2. Scegli un WAV (PCM a 8, 16, 24 o 32 bit o float, mono o stereo, 8000-96000 Hz), un FLAC o un MP3, fino a 310 s e 32 MiB (modi Robot36/72, Martin M1/M2, Scottie S1/S2/DX, Wraase SC2-180, PD50/90/120/160/180/240/290). FLAC e MP3 dipendono dai codec del telefono. Il modo si riconosce da solo o si fissa a mano.
 3. Da Android 10 in poi l'immagine terminata si salva da sola in `Pictures/RadiCodex`, a meno che tu non tolga la spunta alla casella; la galleria può caricarla su un cloud. "Share picture" la invia.
 4. Su Android 8 o 9, o senza la spunta, premi "Save PNG image" prima di uscire o ruotare lo schermo: altrimenti si perde.
@@ -412,7 +412,7 @@ Aprendo un passaggio (o toccando la scheda del conto alla rovescia del prossimo)
 2. Sulla radio, in SAT RX, arma il PTT con il tasto 9 (`CAT TX ARMED`).
 3. Nella schermata CAT digita "Callsign (required)": viene stampato sull'immagine.
 4. Scegli il modo in "SSTV mode (only those that fit the 110 s transmit limit)" (TX: Robot36/72, Martin M2, Scottie S2, PD50/90).
-5. Premi "Send SSTV via CAT PTT" e conferma "Transmit" nella finestra "Transmit SSTV".
+5. Premi "Send SSTV via CAT PTT" e scegli l'immagine, oppure premi "Take a photo to send", e conferma "Transmit" nella finestra "Transmit SSTV".
 6. Per fermare: "Cancel / Stop TX (releases PTT)" o un tasto qualsiasi della radio.
 
 **Risultato atteso:** immagine inviata con PTT rilasciato e confermato dalla radio; l'app non misura la RF. CAT multi-radio ha anche "Send image", "Stop TX", "Receive SSTV" e "Stop receiving".
