@@ -29,6 +29,11 @@ https://repo.maven.apache.org/maven2/org/mozilla/rhino/1.7.15/rhino-1.7.15-sourc
 No Rhino source files are modified by this project. Bricohams application
 source remains under GPL-3.0-or-later; dependency licenses are not replaced.
 
+RadioFoundry (DM-32UV codeplug protocol, channel layout, sector plan and
+protected ranges, ported to Kotlin with changes in Dm32Cps.kt and Dm32Codeplug.kt)
+Copyright (c) 2026 The RadioFoundry Authors.
+MIT License; see LICENSE-RADIOFOUNDRY-MIT.txt.
+
 Android platform APIs are supplied by the device; the Android SDK, JDK,
 Gradle, JUnit, Robolectric and AndroidX Test are build/test tools and are
 not application features or bundled Android SDK runtimes.

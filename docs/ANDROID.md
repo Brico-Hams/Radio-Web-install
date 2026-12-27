@@ -335,6 +335,35 @@ bytes sobrantes de paquetes bulk y verifica transferencias parciales.
 No utiliza servicios en segundo plano. Estas funciones tienen pruebas
 con USB simulado; faltan pruebas OTG y RF con telefono/radio reales.
 
+## Canales del Baofeng DM-32UV por USB (Beta)
+
+Pantalla «Canales DM-32UV». Solo para el DM-32UV con firmware BricoHams basado
+en RadioFoundry, por el cable de programación (OTG, `115200` baudios). No
+funciona con el firmware original. Probado solo con una radio simulada: falta
+la prueba con teléfono y radio reales.
+
+1. Elegir el cable y conectar. El cable CH340 tiene el mismo identificador USB
+   que el de la Quansheng, así que lo eliges tú. La app comprueba el protocolo,
+   la Flash de 16 MB y la página de calibración de fábrica. Si el firmware da el
+   tipo genérico 6, la app no puede distinguir un DM-32UV de un DM-1801 Pro con
+   el mismo firmware: te pide que compruebes el modelo.
+2. Copia completa de la zona CPS: configuración, canales, zonas, contactos, base
+   de datos de ID DMR y avisos de voz. Se guarda en la app con SHA-256 y se
+   puede exportar en un ZIP. No incluye la calibración, que nunca se escribe. La
+   copia puede contener claves: guárdala en privado.
+3. Buscar un canal por número, nombre o frecuencia y editar nombre, RX, TX, FM o
+   DMR, potencia, ancho de banda, permiso de TX y tonos CTCSS/DCS. La potencia es
+   la escala 1-10 de la radio, no vatios. Contacto, código de color, ranura y lo
+   demás se conservan, pero no se muestran. No se añaden ni se borran canales.
+   Los canales de otros modos (P25, NXDN, M17…) son de solo lectura.
+4. Escribir: exige la copia de esta conexión, muestra los cambios y pide
+   confirmación. Comprueba que la radio no ha cambiado, escribe solo los sectores
+   de 4 KB distintos y relee cada uno. Se para en la primera diferencia y ofrece
+   restaurar la copia. No reinicia la radio ni transmite.
+
+La calibración de fábrica (`0x1000`-`0xC8FFF`) y su copia (`0x710000`) están
+protegidas: si un cambio las tocara, se rechaza toda la escritura.
+
 ## Editor de canales Quansheng por USB (Beta)
 
 Correccion local de auditoria: el CRC fisico se solicita en 512 sectores de
@@ -690,6 +719,7 @@ Las demás radios del menú CAT multirradio (FT-817/818, FT-857/897, IC-705, QDX
 | Receptor en vivo | Morse y SSTV con el micrófono. | Concede el permiso, captura y decodifica; vigila el nivel. |
 | Satélites | Pases SGP4 de 1 a 240 horas, Doppler y mapa. | Actualiza los TLE, fija tu posición, filtra por modo si quieres, elige un pase y sigue el Doppler. |
 | Editor de canales Quansheng | Leer, editar, añadir, copiar y borrar canales de la UV-K5 (F4HWN v6, v7 y v8), con plantillas, CSV y respaldos ZIP. | Haz el respaldo completo, lee, edita, escribe y comprueba la relectura. |
+| Canales DM-32UV | Copia completa y edición de los canales del DM-32UV con firmware BricoHams (RadioFoundry). | Elige el cable, haz la copia completa, busca un canal, edita, escribe y comprueba la relectura. |
 | RT-950 Pro por Bluetooth | Copia completa, canales sueltos, CSV, zonas y APRS de la RT-950 Pro. | Lee la copia completa, elige una zona, edita un canal o importa un CSV en huecos libres y confirma; la app relee lo escrito. La copia se puede guardar en un ZIP y traer de vuelta. |
 | Ferrite Link | Canales, contactos, reloj y APRS de una RT-950 con firmware Ferrite por Bluetooth LE. Muestra la batería de la radio en porcentaje y voltios. | Pulsa Buscar radio, conecta, escribe el PIN y mira el estado: la batería se actualiza cada minuto y avisa si está baja. |
 | OpenGD77 | Pantalla y reloj UTC de una radio OpenGD77. | Conecta, elige el dispositivo y usa Pantalla, Reloj o Ping. |

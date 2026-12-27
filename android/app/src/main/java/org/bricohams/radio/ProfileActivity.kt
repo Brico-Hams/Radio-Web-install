@@ -599,6 +599,10 @@ class ProfileActivity : LocalizedActivity() {
                     link = SerialRadio.open(manager, device, SerialRadio.quanshengSettings(device))
                     CatProtocol(link).identify()
                 }
+                chosen == ProfileRadio.DM32UV -> {
+                    link = SerialRadio.open(manager, device, Dm32Activity.SETTINGS)
+                    Dm32Cps(link).identify().let { "DM-32UV ${it.git} ${it.build}" }
+                }
                 else -> {
                     link = CdcRadio.open(manager, device)
                     OpenGd77Link(link).identify().let { "${it.model.name} ${it.firmware} ${it.build}" }
