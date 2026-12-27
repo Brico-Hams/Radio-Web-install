@@ -129,6 +129,15 @@ class RemoteLoopbackBridgeV2Test {
         assertTrue(get(again, "Cookie: ${RemoteLoopbackBridgeV2.COOKIE}=$token\r\n").startsWith("HTTP/1.1 403"))
     }
 
+    @Test fun aClosedBridgeHasAlreadyFreedItsPort() {
+        repeat(500) {
+            val first = bridge()
+            Socket("127.0.0.1", first.port).close()
+            first.close()
+            ServerSocket(first.port, 50, InetAddress.getByName("127.0.0.1")).close()
+        }
+    }
+
     @Test fun busyPortFallsBackToAFreeOne() {
         ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")).use { other ->
             val b = RemoteLoopbackBridgeV2(agent, preferredPort = other.localPort) { throw AssertionError("no relay") }.start().also { bridge = it }

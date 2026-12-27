@@ -43,6 +43,7 @@ class RemoteLoopbackBridgeV2(
         const val COOKIE = "radicodex_bridge"
         private const val PARAM = "bridge"
         private const val HEAD_TIMEOUT_MS = 10_000
+        private const val CLOSE_WAIT_MS = 500L
 
         /** True only for exactly this bridge origin ("http://127.0.0.1:<port>"), with nothing but an optional path/query/fragment in [url]. */
         fun sameOrigin(origin: String, url: String?): Boolean {
@@ -60,6 +61,7 @@ class RemoteLoopbackBridgeV2(
     private val active = AtomicInteger(0)
     private val sockets = ConcurrentHashMap.newKeySet<Socket>()
     @Volatile private var closed = false
+    private var accepting: Thread? = null
 
     val port: Int get() = server.localPort
     val origin: String get() = "http://127.0.0.1:$port"
@@ -73,13 +75,15 @@ class RemoteLoopbackBridgeV2(
     override fun toString() = "RemoteLoopbackBridgeV2(port=$port)"
 
     fun start(): RemoteLoopbackBridgeV2 {
-        Thread({ acceptLoop() }, "radicodex-bridge").apply { isDaemon = true }.start()
+        accepting = Thread({ acceptLoop() }, "radicodex-bridge").apply { isDaemon = true; start() }
         return this
     }
 
     override fun close() {
         closed = true
         try { server.close() } catch (error: IOException) { }
+        // Linux frees the port when the thread inside accept() has left it; the next bridge wants that same port.
+        accepting?.join(CLOSE_WAIT_MS)
         sockets.forEach { quiet(it) }
         sockets.clear()
     }

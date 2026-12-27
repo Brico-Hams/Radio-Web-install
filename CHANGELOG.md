@@ -20,7 +20,7 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 - Android, Quansheng: una respuesta perdida durante la copia se pide otra vez en lugar de cortarla.
 - Android, Fox Hunt: la cola sin conexión se recupera aunque sea grande, y los reintentos funcionan tras reiniciar el teléfono.
 - Android, ARDF: la brújula corrige la declinación con la posición del locator; sin posición, la pide.
-- Android, estación remota: se pueden elegir y guardar archivos (ADIF y ajustes) y usar el micrófono; la sesión se conserva entre aperturas.
+- Android, estación remota: se pueden elegir y guardar archivos (ADIF y ajustes) y usar el micrófono; la sesión se conserva entre aperturas, también al reabrir la consola por el enlace exterior.
 - Quansheng, módulos BH (v6.3, v7 y v8): el altavoz vuelve tras transmitir desde CAT, la doble escucha ya no mueve la radio mientras la guía el ordenador, el control de ganancia se recupera al salir de ARDF y de la caza del zorro, y la potencia corresponde a la banda de subida del satélite. El aviso «CAT NO UPLINK» se borra cuando deja de ser cierto. Sin probar en radio.
 - DM-32UV: imagen del 27-12-2026 sobre RadioFoundry `63b0fd90`. El seguimiento de satélites ya no corta el audio en cada paso Doppler y cambia frecuencias y tono al cambiar de satélite. Snake obedece las teclas mantenidas y dos giros seguidos. PSK31 y SSTV avisan si el canal no es FM. Una compilación local con la misma base arranca y recibe en dos radios; la imagen publicada y la transmisión están sin probar.
 - Satélites en la web y en Android: los transpondedores inversores (RS-44) emparejan bien subida y bajada.
