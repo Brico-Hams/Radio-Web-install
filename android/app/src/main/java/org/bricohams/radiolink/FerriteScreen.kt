@@ -107,17 +107,20 @@ abstract class FerriteScreen : LocalizedActivity() {
     protected fun <T> browse(list: LinearLayout, records: List<T>, label: (T) -> String, row: (T) -> View) {
         list.removeAllViews()
         if (records.size <= LIST_ROWS) { list.tag = null; records.forEach { list.addView(row(it)) }; return }
-        val search = field(list, R.string.ferrite_search, list.tag as? String ?: "")
+        // A list drawn again after an edit keeps its search and its length.
+        val kept = list.tag as? Pair<*, *>
+        val search = field(list, R.string.ferrite_search, kept?.first as? String ?: "")
         val count = live(list)
         val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; list.addView(this) }
-        fun show(query: String) {
+        fun show(query: String, length: Int = LIST_ROWS) {
             val hits = records.filter { label(it).contains(query.trim(), ignoreCase = true) }
-            list.tag = query
             rows.removeAllViews()
             var shown = 0
             fun more() {
                 hits.drop(shown).take(LIST_ROWS).forEach { rows.addView(row(it)) }
                 shown = minOf(hits.size, shown + LIST_ROWS)
+                list.tag = query to shown
+                if (shown < minOf(length, hits.size)) return more()
                 count.text = getString(R.string.ferrite_showing, shown, hits.size)
                 if (shown < hits.size) Brand.button(this, getString(R.string.ferrite_more_rows, shown, hits.size)) {
                     rows.removeViewAt(rows.childCount - 1); more()
@@ -130,7 +133,7 @@ abstract class FerriteScreen : LocalizedActivity() {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
             override fun afterTextChanged(s: Editable) = show(s.toString())
         })
-        show(search.text.toString())
+        show(search.text.toString(), kept?.second as? Int ?: LIST_ROWS)
     }
 
     protected fun field(parent: LinearLayout, label: Int, initial: String = "", type: Int = InputType.TYPE_CLASS_TEXT): EditText {

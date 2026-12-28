@@ -412,12 +412,17 @@ internal class FerriteSession(private val transport: FerriteTransport, private v
         requireReady()
         val out = ArrayList<FerriteAprsMessage>()
         // An answer holds what fits in one frame: the rest is asked from where it stopped.
-        do {
+        var total = -1
+        while (true) {
             val data = request(FerriteProtocol.MSGS, byteArrayOf(out.size.toByte(), (out.size ushr 8).toByte()), 12_000)
             val page = parseMessages(data)
+            val count = FerriteProtocol.u16(data, 0)
+            // The newest comes first: one that arrives between two pages moves all the others, so the list is read again.
+            if (total >= 0 && count != total) { out.clear(); total = -1; continue }
+            total = count
             out.addAll(page)
-        } while (page.isNotEmpty() && out.size < FerriteProtocol.u16(data, 0))
-        return out
+            if (page.isEmpty() || out.size >= count) return out
+        }
     }
 
     /** Queues one APRS message in the radio, or throws. True: APRS mode is on and it goes now; false: it waits there for APRS mode. */

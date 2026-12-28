@@ -536,7 +536,7 @@ class RemoteShackActivity : LocalizedActivity() {
         layout.addView(BrandUi.secondaryButton(this, getString(R.string.remote_own_server)) { startActivity(Intent(this, RemoteStationActivity::class.java)) })
         status = Brand.text(this, 14f).apply { setPadding(0, pad, 0, 0) }
         layout.addView(status)
-        setContentView(layout)
+        setContentView(android.widget.ScrollView(this).apply { isFillViewport = true; addView(layout) })
     }
 
     private fun paste(input: EditText) {

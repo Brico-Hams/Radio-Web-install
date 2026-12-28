@@ -438,7 +438,7 @@ class SatelliteActivity : LocalizedActivity() {
         val position = requireNotNull(observer)
         val minimum = minimum()
         val now = System.currentTimeMillis()
-        status.text = getString(R.string.satellite_progress, 0, chosen.size)
+        if (!refresh) status.text = getString(R.string.satellite_progress, 0, chosen.size)
         val hours = hours()
         val days = (hours + 23) / 24
         val found = LinkedHashMap<Tle, List<SatellitePass>>()
@@ -1289,13 +1289,19 @@ class SatelliteActivity : LocalizedActivity() {
         fields.getValue("latitude").setText(String.format(Locale.ROOT, "%.5f", fix.latitude))
         fields.getValue("longitude").setText(String.format(Locale.ROOT, "%.5f", fix.longitude))
         fix.altitudeM?.let { fields.getValue("height").setText(String.format(Locale.ROOT, "%.3f", it / 1000)) }
+        val height = fields.getValue("height")
+        if (height.text.toString().trim().toDoubleOrNull()?.let { it in -0.5..9.0 } != true) height.setText("0")
         val ageS = fix.ageMs(System.currentTimeMillis()) / 1000
         val accuracy = fix.accuracyM?.let { String.format(Locale.ROOT, "%.0f m", it) } ?: "?"
         val note = if (PhoneLocation.precise(this)) "" else " " + getString(R.string.satellite_gps_approximate)
         // The position counts at once: filling only the fields left the passes on the old one until "Save" was pressed.
         val editor = preferences.edit()
         for (key in listOf("latitude", "longitude", "height")) editor.putString(key, fields.getValue(key).text.toString().trim())
-        editor.apply()
+        editor.remove(PREF_NEXT_PASS).apply()
+        // Nothing calculated for the old place may stay or still arrive.
+        generation++
+        computing = false
+        passes = emptyList()
         dirty = true
         status.text = getString(R.string.satellite_gps_applied, fix.source, accuracy, ageS) + note
     }

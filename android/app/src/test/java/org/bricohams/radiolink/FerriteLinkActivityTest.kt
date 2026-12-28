@@ -32,6 +32,7 @@ class FerriteLinkActivityTest {
         lateinit var session: FerriteSession
         var written = ByteArray(0)
         var aprsOn = false
+        val asked: MutableList<Int> = java.util.Collections.synchronizedList(ArrayList())
         override fun send(wire: ByteArray) {
             val p = FerriteProtocol.decodeFrame((if (wire[0].toInt() == 0) wire.drop(1) else wire.toList()).dropLast(1).toByteArray())
             val answer = when (p.type) {
@@ -42,6 +43,7 @@ class FerriteLinkActivityTest {
                 FerriteProtocol.MSGS -> byteArrayOf(0, 1, 0, 0, 5, 0, -1, -1, -1, -1, 6) + "EA5XXX".toByteArray() + byteArrayOf(2) + "73".toByteArray()
                 else -> byteArrayOf(2)
             }
+            asked += p.type
             session.onBytes(FerriteProtocol.frame(p.type or 0x80, p.seq, answer))
         }
         override fun close() {}
@@ -56,6 +58,26 @@ class FerriteLinkActivityTest {
         if (view is ViewGroup) (0 until view.childCount).flatMap { views(view.getChildAt(it)) } else emptyList()
 
     @After fun drop() = FerriteConnection.drop()
+
+    @Test fun aRadioThatStopsAnsweringGetsOneRefreshAtATime() {
+        val controller = Robolectric.buildActivity(FerriteLinkActivity::class.java).setup()
+        val activity = controller.get()
+        try {
+            val radio = Radio()
+            FerriteConnection.adopt(FerriteSession(radio, 1000).also { radio.session = it; it.negotiate() }, null)
+            val worker = ReflectionHelpers.getField<ExecutorService>(activity, "worker")
+            val hold = java.util.concurrent.CountDownLatch(1)
+            worker.execute { hold.await() }
+            val tick = ReflectionHelpers.getField<Runnable>(activity, "batteryTick")
+            tick.run()
+            assertTrue(ReflectionHelpers.getField(activity, "refreshing"))
+            tick.run()
+            hold.countDown()
+            worker.submit {}.get(20, TimeUnit.SECONDS)
+            assertEquals("one refresh, not two", 1, radio.asked.count { it == FerriteProtocol.MSGS })
+            assertFalse(ReflectionHelpers.getField(activity, "refreshing"))
+        } finally { controller.pause().stop().destroy() }
+    }
 
     /** With APRS mode off the radio keeps the message and sends it later: asking again would send it twice. */
     @Test fun aMessageWaitingForAprsModeIsNotReportedAsRefused() {
@@ -103,6 +125,8 @@ class FerriteLinkActivityTest {
                     .single { it.text == activity.getString(R.string.ferrite_more_rows, 100 * (page + 1), 1011) }.performClick()
             }
             assertEquals("the whole list can be reached without searching", 1011, rows().size); shows(1011, 1011)
+            ReflectionHelpers.callInstanceMethod<Any>(activity, "showChannels", from(FerriteDownload::class.java, list))
+            assertEquals("a list drawn again after an edit keeps its length", 1011, rows().size)
 
             views(activity.window.decorView).filterIsInstance<EditText>()
                 .single { it.contentDescription == activity.getString(R.string.ferrite_search) }.setText("1011 ")

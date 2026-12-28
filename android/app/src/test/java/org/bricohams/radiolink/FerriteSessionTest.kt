@@ -20,6 +20,8 @@ class FerriteSessionTest {
         val flash = ByteArray(0x210000) { 0x5a }
         val satellites = java.util.TreeMap<Int, ByteArray>(); var info: ByteArray? = null; var clock = 0L; var forget = false
         var messages = 0
+        /** Messages that come in after the first page. */
+        var arriving = 0
         var refusal: String? = null; var power = byteArrayOf(0, 1, 0, 0x10, 89, 0x9a.toByte(), 0x1f, 1, 0)
         var busyOnce = false; var dropAt = 0; var writes = 0; var lose = 0; var losses = 0
         private val out = ArrayDeque<Byte>()
@@ -86,6 +88,7 @@ class FerriteSessionTest {
                 FerriteProtocol.STATE -> power
                 FerriteProtocol.MSGS -> { // three fit in a frame
                     val from = FerriteProtocol.u16(p, 0)
+                    if (from > 0) { messages += arriving; arriving = 0 }
                     (from until minOf(messages, from + 3)).fold(byteArrayOf(0, messages.toByte(), 0)) { a, i ->
                         a + byteArrayOf(1, 0, 0, 0, 0, 0, 0, 3) + "EA5".toByteArray() + byteArrayOf(2) + "M$i".toByteArray()
                     }
@@ -162,6 +165,13 @@ class FerriteSessionTest {
     @Test fun messagesThatDoNotFitInOneAnswerAreAskedForToo() {
         val radio = Radio().apply { messages = 7 }
         assertEquals((0 until 7).map { "M$it" }, connect(radio).also { it.negotiate() }.readMessages().map { it.text })
+    }
+
+    @Test fun aMessageThatArrivesWhileTheListIsReadIsNotLostNorAnotherRepeated() {
+        val radio = Radio().apply { messages = 7; arriving = 1 }
+        val texts = connect(radio).also { it.negotiate() }.readMessages().map { it.text }
+        assertEquals(8, texts.size)
+        assertEquals(texts.distinct(), texts)
     }
 
     @Test fun oneLostAnswerDoesNotLoseTheWholeDownload() {

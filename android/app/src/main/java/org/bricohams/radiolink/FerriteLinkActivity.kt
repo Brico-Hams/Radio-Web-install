@@ -166,11 +166,19 @@ class FerriteLinkActivity : FerriteScreen() {
     }
 
     /** Battery, APRS mode and messages: asked on connecting and every [BATTERY_MS] while the screen is open. */
+    @Volatile private var refreshing = false
     private val batteryTick = object : Runnable {
         override fun run() {
             ui.removeCallbacks(this)
-            readBattery()
-            if (session?.ready == true) readMessages(quiet = true)
+            // The link may have dropped while another copy of this screen was listening to it.
+            if (status.keepScreenOn && session?.ready != true) showState()
+            // A radio that stops answering takes longer than one period: a second refresh must not queue behind the first.
+            if (session?.ready == true && !refreshing) {
+                refreshing = true
+                readBattery()
+                readMessages(quiet = true)
+                work { refreshing = false }
+            }
             ui.postDelayed(this, BATTERY_MS)
         }
     }
