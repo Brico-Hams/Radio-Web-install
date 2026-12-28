@@ -13,13 +13,13 @@ const STAGES = {
   done: ["Listo", 100, 100]
 };
 const ERRORS = {
-  wrong_input: "El archivo no es el archivo oficial para el que se creo este parche.",
-  output_mismatch: "El resultado NO es identico a la build probada, por eso no se ofrece. No se guardo nada.",
+  wrong_input: "El archivo no es el archivo oficial para el que se creó este parche.",
+  output_mismatch: "El resultado NO es idéntico a la build probada, por eso no se ofrece. No se guardó nada.",
   decode_mismatch: "El firmware decodificado no coincide con la imagen oficial esperada.",
   patch_mismatch: "Al aplicar el parche no se obtuvo la imagen esperada.",
   fetch: "No se pudo cargar el archivo de parche.",
-  bad_patch: "El archivo de parche no coincide con el indice de versiones.",
-  worker: "El proceso de trabajo fallo al iniciarse."
+  bad_patch: "El archivo de parche no coincide con el índice de versiones.",
+  worker: "El proceso de trabajo falló al iniciarse."
 };
 
 const $ = id => document.getElementById(id);
@@ -43,7 +43,7 @@ function init() {
 
   function setStatus(message, detail) {
     status.replaceChildren(message);
-    if (detail) status.append(" ", Object.assign(document.createElement("span"), { textContent: `Detalles tecnicos: ${detail}` }));
+    if (detail) status.append(" ", Object.assign(document.createElement("span"), { textContent: `Detalles técnicos: ${detail}` }));
   }
 
   function updateButtons() {
@@ -136,8 +136,8 @@ function init() {
       const found = index?.releases.find(item => item.input.md5 === md5);
       if (!found) {
         setStatus(index
-          ? "Archivo no admitido: su MD5 no coincide con ninguna version oficial de la tabla. Usa el .dat original de Icom, tal como se descargo y descomprimio."
-          : "No se pudo comprobar el archivo porque la lista de versiones admitidas no esta disponible.");
+          ? "Archivo no admitido: su MD5 no coincide con ninguna versión oficial de la tabla. Usa el .dat original de Icom, tal como se descargó y descomprimió."
+          : "No se pudo comprobar el archivo porque la lista de versiones admitidas no está disponible.");
         return;
       }
       entry = found;
@@ -181,7 +181,7 @@ function init() {
       setStatus(`Firmware listo (${name}): el MD5 coincide con la build probada. Pulsa Descargar el firmware.`);
     } catch (error) {
       clearResult();
-      setStatus(ERRORS[error.code] || "La preparacion fallo y no hay nada que descargar.", String(error.message || error));
+      setStatus(ERRORS[error.code] || "La preparación falló y no hay nada que descargar.", String(error.message || error));
     } finally {
       busy = false;
       updateButtons();

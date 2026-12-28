@@ -65,18 +65,18 @@ function createGuestStore({ dir, now = Date.now, randomBytes = crypto.randomByte
 
   // Returns { error } or { guest, token }; the token is only ever shown here, the store keeps its SHA-256.
   function invite({ label, permissions, ttlHours = 24 } = {}) {
-    if (typeof label !== "string" || !/^[\w .@-]{1,40}$/.test(label)) return { error: "Nombre de invitado no valido." };
-    if (!Number.isFinite(ttlHours) || ttlHours <= 0 || ttlHours > INVITE_MAX_HOURS) return { error: "Caducidad no valida." };
+    if (typeof label !== "string" || !/^[\w .@-]{1,40}$/.test(label)) return { error: "Nombre de invitado no válido." };
+    if (!Number.isFinite(ttlHours) || ttlHours <= 0 || ttlHours > INVITE_MAX_HOURS) return { error: "Caducidad no válida." };
     if (!permissions || typeof permissions !== "object" || Array.isArray(permissions) || !Object.keys(permissions).length) {
       return { error: "El invitado necesita al menos una radio." };
     }
     const normalized = {};
     for (const [radioId, perm] of Object.entries(permissions)) {
-      if (!/^[A-Za-z0-9_-]{1,64}$/.test(radioId) || !perm || typeof perm.transmit !== "boolean") return { error: "Permiso de radio no valido." };
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(radioId) || !perm || typeof perm.transmit !== "boolean") return { error: "Permiso de radio no válido." };
       const bands = normalizeBands(perm.bands);
-      if (!bands) return { error: "Bandas no validas." };
+      if (!bands) return { error: "Bandas no válidas." };
       const maxPowerW = perm.maxPowerW === undefined || perm.maxPowerW === null ? null : perm.maxPowerW;
-      if (maxPowerW !== null && (!Number.isFinite(maxPowerW) || maxPowerW <= 0 || maxPowerW > 10_000)) return { error: "Potencia maxima no valida." };
+      if (maxPowerW !== null && (!Number.isFinite(maxPowerW) || maxPowerW <= 0 || maxPowerW > 10_000)) return { error: "Potencia máxima no válida." };
       normalized[radioId] = { transmit: perm.transmit, bands, maxPowerW };
     }
     const token = `g_${randomBytes(32).toString("base64url")}`;
@@ -139,10 +139,10 @@ function guestTxRefusal(perm, { freq, rfpower, rigMaxW }) {
     if (!perm.bands.some(band => freq >= band.minHz && freq <= band.maxHz)) return "Frecuencia fuera de las bandas permitidas al invitado.";
   }
   const cap = powerCapFraction(perm, rigMaxW);
-  if (cap === null) return "Limite de potencia sin potencia maxima de la radio: TX no permitido.";
+  if (cap === null) return "Límite de potencia sin potencia máxima de la radio: TX no permitido.";
   if (perm.maxPowerW !== null) {
     if (!Number.isFinite(rfpower)) return "Potencia desconocida: TX no permitido.";
-    if (rfpower > cap + 1e-9) return `Potencia por encima del limite del invitado (${perm.maxPowerW} W).`;
+    if (rfpower > cap + 1e-9) return `Potencia por encima del límite del invitado (${perm.maxPowerW} W).`;
   }
   return null;
 }
@@ -252,7 +252,7 @@ function createRadioRegistry({ now = Date.now, leaseMs = 30_000 } = {}) {
   const radios = new Map();
   return {
     add(id, info = {}) {
-      if (!/^[A-Za-z0-9_-]{1,64}$/.test(id) || radios.has(id)) throw new Error(`Radio no valida o duplicada: ${id}`);
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(id) || radios.has(id)) throw new Error(`Radio no válida o duplicada: ${id}`);
       radios.set(id, { id, label: info.label || id, maker: info.maker || "", model: info.model || "", owner: null, seen: 0, txBy: null });
     },
     list: () => [...radios.values()].map(r => ({ id: r.id, label: r.label, maker: r.maker, model: r.model, busy: r.owner !== null && now() - r.seen < leaseMs, transmitting: r.txBy !== null })),

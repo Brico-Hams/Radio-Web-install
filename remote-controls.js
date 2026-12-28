@@ -28,15 +28,15 @@
   function relativeDelta(value, mode) {
     if (mode === "twos") return value < 64 ? value : value - 128;
     if (mode === "signbit") return value & 0x40 ? -(value & 0x3F) : value & 0x3F;
-    throw new Error("Modo relativo no valido.");
+    throw new Error("Modo relativo no válido.");
   }
 
   function validateBinding(binding) {
-    if (!binding || typeof binding !== "object") throw new Error("Asignacion no valida.");
-    if (FORBIDDEN.includes(binding.action)) throw new Error("Esa accion no se puede asignar a un periferico.");
-    if (!ACTIONS.includes(binding.action)) throw new Error("Accion desconocida.");
-    if (!["cc", "noteon"].includes(binding.type)) throw new Error("Tipo de mensaje no valido.");
-    if (!Number.isInteger(binding.data1) || binding.data1 < 0 || binding.data1 > 127) throw new Error("Control no valido.");
+    if (!binding || typeof binding !== "object") throw new Error("Asignación no válida.");
+    if (FORBIDDEN.includes(binding.action)) throw new Error("Esa acción no se puede asignar a un periférico.");
+    if (!ACTIONS.includes(binding.action)) throw new Error("Acción desconocida.");
+    if (!["cc", "noteon"].includes(binding.type)) throw new Error("Tipo de mensaje no válido.");
+    if (!Number.isInteger(binding.data1) || binding.data1 < 0 || binding.data1 > 127) throw new Error("Control no válido.");
     if (binding.channel !== undefined && !(Number.isInteger(binding.channel) && binding.channel >= 0 && binding.channel <= 15)) throw new Error("Canal no válido.");
     if (binding.action === "tune-step" && !RELATIVE.includes(binding.relative)) throw new Error("tune-step necesita relative twos o signbit.");
     if (binding.action === "cw-memory" && !(Number.isInteger(binding.memory) && binding.memory >= 1 && binding.memory <= 8)) throw new Error("Memoria CW 1-8.");

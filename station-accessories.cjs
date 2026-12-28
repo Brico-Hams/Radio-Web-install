@@ -58,21 +58,21 @@ function validateAccessories(input, catalog, profileId) {
   const fail = message => Object.assign(new Error(message), { status: 400 });
   const plain = value => value !== null && typeof value === "object" && !Array.isArray(value);
   const only = (value, keys) => plain(value) && Object.keys(value).every(key => keys.includes(key));
-  if (!only(input, ["antenna", "tuner", "amplifier"])) throw fail("Accesorios no validos.");
+  if (!only(input, ["antenna", "tuner", "amplifier"])) throw fail("Accesorios no válidos.");
   const { antenna = { kind: "fixed" }, tuner = {}, amplifier = {} } = input;
-  if (!only(antenna, ["kind"]) || !ANTENNA_KINDS.includes(antenna.kind)) throw fail("Tipo de antena no valido.");
-  if (!only(tuner, ["device", "ratedPowerW"]) || !only(amplifier, ["device", "operateAllowed", "host", "port", "model", "outputW"])) throw fail("Accesorios no validos.");
+  if (!only(antenna, ["kind"]) || !ANTENNA_KINDS.includes(antenna.kind)) throw fail("Tipo de antena no válido.");
+  if (!only(tuner, ["device", "ratedPowerW"]) || !only(amplifier, ["device", "operateAllowed", "host", "port", "model", "outputW"])) throw fail("Accesorios no válidos.");
   for (const [kind, item] of [["tuner", tuner], ["amplifier", amplifier]]) {
     if (item.device === undefined) continue;
     const device = findDevice(catalog, item.device);
     if (!device || device.kind !== kind) throw fail(`El equipo ${String(item.device).slice(0, 48)} no es de tipo ${kind}.`);
     if (!devicesFor(catalog, kind, profileId).includes(device)) throw fail(`${device.model} no encaja con esta radio.`);
   }
-  if (tuner.ratedPowerW !== undefined && positiveInt(tuner.ratedPowerW, 2000) === undefined) throw fail("Potencia nominal no valida.");
-  if (amplifier.outputW !== undefined && positiveInt(amplifier.outputW, 2000) === undefined) throw fail("Potencia de salida no valida.");
-  if (amplifier.operateAllowed !== undefined && typeof amplifier.operateAllowed !== "boolean") throw fail("Accesorios no validos.");
+  if (tuner.ratedPowerW !== undefined && positiveInt(tuner.ratedPowerW, 2000) === undefined) throw fail("Potencia nominal no válida.");
+  if (amplifier.outputW !== undefined && positiveInt(amplifier.outputW, 2000) === undefined) throw fail("Potencia de salida no válida.");
+  if (amplifier.operateAllowed !== undefined && typeof amplifier.operateAllowed !== "boolean") throw fail("Accesorios no válidos.");
   const value = normalizeAccessories(input);
-  for (const key of ["host", "port", "model"]) if (amplifier[key] !== undefined && value.amplifier[key] === undefined) throw fail("Enlace del amplificador no valido.");
+  for (const key of ["host", "port", "model"]) if (amplifier[key] !== undefined && value.amplifier[key] === undefined) throw fail("Enlace del amplificador no válido.");
   return value;
 }
 

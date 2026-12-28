@@ -133,7 +133,7 @@
     <string name="rt950_zp_preview">Preview plan</string>
     <string name="rt950_zp_write">Write template</string>
     <string name="rt950_zp_state_empty">empty in the backup</string>
-    <string name="rt950_zp_state_occupied">occupied (%1$d channels)</string>
+    <string name="rt950_zp_state_occupied">occupied (channels: %1$d)</string>
     <string name="rt950_zp_zone_line">Zone %1$d \"%2$s\": %3$d channels, %4$s</string>
     <string name="rt950_zp_omitted">Omitted or not representable: %1$d</string>
     <string name="rt950_zp_confirm_title">Write the template to the radio?</string>

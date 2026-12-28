@@ -83,11 +83,11 @@ function hamlibCapable(radio) {
 }
 
 function cleanText(text, family, limit) {
-  if (typeof text !== "string" || !text.trim()) throw new CwError("Texto CW vacio.", "empty");
+  if (typeof text !== "string" || !text.trim()) throw new CwError("Texto CW vacío.", "empty");
   const value = family === "icom705" ? text.trim() : text.trim().toUpperCase();
   const pattern = family === "icom705" ? ICOM_CHARS : family === "ftx1" ? FTX1_CHARS : HAMLIB_CHARS;
   if (!pattern.test(value)) throw new CwError("El texto contiene caracteres no admitidos por la radio.", "chars");
-  if (limit && value.length > limit) throw new CwError(`Texto demasiado largo (maximo ${limit}).`, "length");
+  if (limit && value.length > limit) throw new CwError(`Texto demasiado largo (máximo ${limit}).`, "length");
   return value;
 }
 
@@ -95,12 +95,12 @@ function cleanText(text, family, limit) {
 // `radio` is the catalog entry (data/remote-station-catalog.json).
 function planCwSend(radio, text, { wpm = 20, maxSeconds = MAX_SECONDS_DEFAULT, ts480 = false, slot = FTX1_SLOT } = {}) {
   if (!radio) throw new CwError("Radio desconocida.", "unknown-radio");
-  if (!Number.isInteger(wpm) || wpm < 5 || wpm > 60) throw new CwError("Velocidad CW no valida (5-60 WPM).", "wpm");
+  if (!Number.isInteger(wpm) || wpm < 5 || wpm > 60) throw new CwError("Velocidad CW no válida (5-60 WPM).", "wpm");
   const cap = Math.min(MAX_SECONDS_CAP, maxSeconds);
   const family = NATIVE[radio.id];
   let plan;
   if (family === "ftx1") {
-    if (!Number.isInteger(slot) || slot < 1 || slot > 5) throw new CwError("Memoria de manipulador no valida (1-5).", "slot");
+    if (!Number.isInteger(slot) || slot < 1 || slot > 5) throw new CwError("Memoria de manipulador no válida (1-5).", "slot");
     const value = cleanText(text, family, FTX1_MAX);
     plan = { via: "cat", family, text: value, steps: [`KS${String(wpm).padStart(3, "0")};`, `KM${slot}${value};`, `KY0${slot};`], stop: ["KY00;"] };
   } else if (family === "icom705") {
@@ -118,7 +118,7 @@ function planCwSend(radio, text, { wpm = 20, maxSeconds = MAX_SECONDS_DEFAULT, t
     throw new CwError("Radio sin comando de CW con fuente (pendiente de fuente).", "unsourced");
   }
   plan.seconds = Math.round(cwSeconds(plan.text, wpm) * 10) / 10;
-  if (plan.seconds > cap) throw new CwError(`El mensaje dura ${plan.seconds} s; el maximo es ${cap} s.`, "too-long");
+  if (plan.seconds > cap) throw new CwError(`El mensaje dura ${plan.seconds} s; el máximo es ${cap} s.`, "too-long");
   return plan;
 }
 
@@ -143,7 +143,7 @@ const OPERATOR_ID = /^(owner|guest:[\w-]{1,64})$/;
 function validateMemories(memories) {
   if (!Array.isArray(memories) || memories.length !== MEMORY_COUNT) throw new CwError("Se requieren 8 memorias CW.", "memory");
   return memories.map(item => {
-    if (typeof item !== "string" || item.length > FTX1_MAX || !MEMORY_CHARS.test(item)) throw new CwError("Memoria CW no valida.", "memory");
+    if (typeof item !== "string" || item.length > FTX1_MAX || !MEMORY_CHARS.test(item)) throw new CwError("Memoria CW no válida.", "memory");
     return item;
   });
 }
@@ -158,7 +158,7 @@ function createMemoryStore({ dir = null } = {}) {
     try { data = JSON.parse(fs.readFileSync(file, "utf8")) || {}; } catch { throw new Error(`Memorias CW corruptas: ${file}`); }
   }
   const key = operator => {
-    if (!OPERATOR_ID.test(operator)) throw new CwError("Operador no valido.", "operator");
+    if (!OPERATOR_ID.test(operator)) throw new CwError("Operador no válido.", "operator");
     return operator;
   };
   return {
@@ -193,7 +193,7 @@ function createCwGuard({ enabled: allowed = false, now = Date.now, isBlocked = (
   return {
     get enabled() { return enabled(); },
     authorize(plan) {
-      if (!enabled()) throw new CwError("El CW remoto esta desactivado (accion explicita del operador).", "disabled");
+      if (!enabled()) throw new CwError("El CW remoto está desactivado (acción explícita del operador).", "disabled");
       if (isBlocked()) throw new CwError("TX bloqueada (ROE alta o parada de emergencia).", "blocked");
       if (state()) throw new CwError("Ya hay un mensaje en curso.", "busy");
       // Margin of 1 s covers the radio's own start/stop latency.

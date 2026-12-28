@@ -213,10 +213,10 @@
     constructor(saved) {
       this.apps = new Map();
       if (saved) {
-        if (saved.schema !== 1 || typeof saved.apps !== "object" || saved.apps === null) throw new Error("Estado de instalacion Ferrite no valido.");
+        if (saved.schema !== 1 || typeof saved.apps !== "object" || saved.apps === null) throw new Error("Estado de instalación Ferrite no válido.");
         for (const [id, v] of Object.entries(saved.apps)) {
           if (!Number.isSafeInteger(v?.installed) || !Number.isSafeInteger(v?.floor) || v.installed < 0 || v.floor < 0)
-            throw new Error("Estado de instalacion Ferrite no valido.");
+            throw new Error("Estado de instalación Ferrite no válido.");
           this.apps.set(id, { installed: v.installed, floor: v.floor });
         }
       }

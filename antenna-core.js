@@ -128,8 +128,8 @@
       for (let i = 1; i < wire.nodes.length - 1; i++) unknowns.push({ w, i, sp: base + i - 1, sn: base + i });
     });
     const n = unknowns.length, ns = segs.length;
-    if (n === 0) fail("El modelo no tiene incognitas: cada hilo necesita al menos 2 segmentos.");
-    if (n > MAX_UNKNOWNS) fail(`Demasiadas incognitas (${n}); el maximo es ${MAX_UNKNOWNS}. Reduce los segmentos.`);
+    if (n === 0) fail("El modelo no tiene incógnitas: cada hilo necesita al menos 2 segmentos.");
+    if (n > MAX_UNKNOWNS) fail(`Demasiadas incógnitas (${n}); el máximo es ${MAX_UNKNOWNS}. Reduce los segmentos.`);
     const mids = segs.map(s => [(s.ax + s.bx) / 2, (s.ay + s.by) / 2, (s.az + s.bz) / 2]);
     const nodeX = new Float64Array(n), nodeY = new Float64Array(n), nodeZ = new Float64Array(n);
     const dlx = new Float64Array(n), dly = new Float64Array(n), dlz = new Float64Array(n);
@@ -189,7 +189,7 @@
     const Vr = new Float64Array(n), Vi = new Float64Array(n);
     for (const feed of feeds) {
       const row = index.get(`${feed.w}:${feed.i}`);
-      if (row === undefined) fail("Alimentacion fuera de los nodos interiores del hilo.");
+      if (row === undefined) fail("Alimentación fuera de los nodos interiores del hilo.");
       Vr[row] = feed.v[0]; Vi[row] = feed.v[1];
     }
     const [Ir, Ii] = solveLinear(Zr, Zi, Vr, Vi, n);
@@ -306,16 +306,16 @@
 
   function validateDesign(design) {
     const warnings = [];
-    if (!design || !Array.isArray(design.wires) || design.wires.length === 0) fail("Anade al menos un hilo.");
+    if (!design || !Array.isArray(design.wires) || design.wires.length === 0) fail("Añade al menos un hilo.");
     design.wires.forEach((r, i) => {
-      for (const key of ["x1", "y1", "z1", "x2", "y2", "z2", "radius", "segments"]) if (!Number.isFinite(Number(r[key]))) fail(`Hilo ${i + 1}: ${key} no es un numero.`);
+      for (const key of ["x1", "y1", "z1", "x2", "y2", "z2", "radius", "segments"]) if (!Number.isFinite(Number(r[key]))) fail(`Hilo ${i + 1}: ${key} no es un número.`);
       if (!(r.radius > 0)) fail(`Hilo ${i + 1}: el radio debe ser mayor que 0.`);
       if (!(rowLength(r) > 0)) fail(`Hilo ${i + 1}: longitud cero.`);
       if (!Number.isInteger(r.segments) || r.segments < 1) fail(`Hilo ${i + 1}: los segmentos deben ser un entero >= 1.`);
-      if (rowLength(r) / r.segments < r.radius) warnings.push(`Hilo ${i + 1}: segmento mas corto que el radio; la aproximacion de hilo fino pierde validez.`);
+      if (rowLength(r) / r.segments < r.radius) warnings.push(`Hilo ${i + 1}: segmento más corto que el radio; la aproximación de hilo fino pierde validez.`);
     });
     const feed = design.feed;
-    if (!feed || !design.wires[feed.row]) fail("Define el hilo de alimentacion.");
+    if (!feed || !design.wires[feed.row]) fail("Define el hilo de alimentación.");
     return warnings;
   }
 
@@ -353,7 +353,7 @@
       unknowns += total - 1;
       addWire(model, chain.points, chain.counts, chain.radius);
     }
-    if (unknowns > MAX_UNKNOWNS) fail(`Demasiadas incognitas (${unknowns}); el maximo es ${MAX_UNKNOWNS}. Reduce los segmentos.`);
+    if (unknowns > MAX_UNKNOWNS) fail(`Demasiadas incógnitas (${unknowns}); el máximo es ${MAX_UNKNOWNS}. Reduce los segmentos.`);
     const feedAt = locate(design, chained, design.feed.row, design.feed.position ?? 0.5);
     const feeds = [{ ...feedAt, v: [design.feed.voltage ?? 1, 0] }];
     const loads = (design.loads || []).map(load => ({ ...locate(design, chained, load.row, load.position ?? 0.5), z: loadImpedance(load, f) }));
@@ -518,7 +518,7 @@
     const arm = C0 / (4 * f);
     const half = apexAngleDeg * Math.PI / 360;
     const dx = arm * Math.sin(half), dz = arm * Math.cos(half);
-    if (height - dz <= radius) fail("El extremo del brazo queda bajo el suelo: sube el apice o abre el angulo.");
+    if (height - dz <= radius) fail("El extremo del brazo queda bajo el suelo: sube el ápice o abre el ángulo.");
     const segments = suggestSegments(arm, f) / 2 * 2;
     return {
       name: "inverted-v", z0, ground,
@@ -630,7 +630,7 @@
     const z0 = options.z0 ?? 50;
     const lines = String(text).replace(/^\uFEFF/, "").split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith("#") && !l.startsWith("!"));
     const errors = [];
-    if (!lines.length) return { points: [], info: {}, errors: ["Archivo vacio."] };
+    if (!lines.length) return { points: [], info: {}, errors: ["Archivo vacío."] };
     const separator = lines[0].includes(";") ? ";" : lines[0].includes("\t") ? "\t" : lines[0].includes(",") ? "," : /\s/.test(lines[0]) ? " " : ",";
     const split = line => (separator === " " ? line.split(/\s+/) : line.split(separator)).map(c => c.trim().replace(/^"|"$/g, ""));
     const decimalComma = separator !== "," && lines.some(l => /\d,\d/.test(l));
@@ -664,7 +664,7 @@
       const f = toNumber(cells[columns.f] ?? "");
       const row = { f, swr: columns.swr >= 0 ? toNumber(cells[columns.swr] ?? "") : NaN, r: columns.r >= 0 ? toNumber(cells[columns.r] ?? "") : NaN, x: columns.x >= 0 ? toNumber(cells[columns.x] ?? "") : NaN };
       const usable = Number.isFinite(f) && (Number.isFinite(row.swr) || (Number.isFinite(row.r) && Number.isFinite(row.x)));
-      if (usable) raw.push(row); else errors.push(`Linea ${i + 1 + (header ? 1 : 0)} ignorada.`);
+      if (usable) raw.push(row); else errors.push(`Línea ${i + 1 + (header ? 1 : 0)} ignorada.`);
     });
     let unit = headerUnit ? headerUnit.toLowerCase() : null;
     if (!unit) {
@@ -713,7 +713,7 @@
       bands: IC9700[plan].map(([lo, hi]) => seg(`${lo}-${hi} MHz`, lo, hi)) });
   }
   RADIO_PROFILES.push(
-    { id: "opengd77", label: "OpenGD77 (limites TX por defecto, referidos a EE. UU.)", source: "docs/AYUDA-OPENGD77-MODELOS.md",
+    { id: "opengd77", label: "OpenGD77 (límites TX por defecto, referidos a EE. UU.)", source: "docs/AYUDA-OPENGD77-MODELOS.md",
       bands: [seg("144-148 MHz", 144, 148), seg("222-225 MHz", 222, 225), seg("420-450 MHz", 420, 450)] },
     { id: "quansheng", label: "Quansheng UV-K5 / UV-K1 (banda TX permitida en CAT)", source: "planning-core.js",
       bands: [seg("136-174 MHz", 136, 174), seg("400-470 MHz", 400, 470)] },
@@ -722,20 +722,20 @@
     // FTX-1 TX bands: [[freq_ranges.ranges.bands]] of the rigplane profile (BS BAND SELECT codes of the CAT Operation Reference
     // Manual 2508-C). docs/FTX1-KNOWLEDGE.md warns that the sources do not fix licence limits: check your own licence.
     { id: "ftx1", label: "Yaesu FTX-1", source: "third_party/ftx1/rigplane-rigplane-core/rigs/ftx1.toml",
-      note: "Bandas del perfil rigplane del FTX-1; docs/FTX1-KNOWLEDGE.md avisa de que las fuentes no fijan los limites de TX: respeta tu licencia.",
+      note: "Bandas del perfil rigplane del FTX-1; docs/FTX1-KNOWLEDGE.md avisa de que las fuentes no fijan los límites de TX: respeta tu licencia.",
       bands: [["160 m", 1.8, 2], ["80 m", 3.5, 3.8], ["60 m", 5.3515, 5.3665], ["40 m", 7, 7.2], ["30 m", 10.1, 10.15], ["20 m", 14, 14.35],
         ["17 m", 18.068, 18.168], ["15 m", 21, 21.45], ["12 m", 24.89, 24.99], ["10 m", 28, 29.7], ["6 m", 50, 54], ["4 m", 70, 70.5],
         ["2 m", 144, 148], ["70 cm", 430, 450]].map(([label, lo, hi]) => seg(label, lo, hi)) },
     // truSDX / QMX: the repository only gives the CAT tuning range of the radio profile (android RigCat.kt RigModel), not TX edges.
-    { id: "trusdx", label: "(tr)uSDX (rango de sintonia CAT)", source: "android/app/src/main/java/org/bricohams/radio/RigCat.kt",
-      note: "Rango de sintonia CAT del perfil, no limites de TX; bandas por defecto 80/60/40/30/20 m segun remote-station/docs/radio-conexiones-candidatas.md.",
+    { id: "trusdx", label: "(tr)uSDX (rango de sintonía CAT)", source: "android/app/src/main/java/org/bricohams/radio/RigCat.kt",
+      note: "Rango de sintonía CAT del perfil, no límites de TX; bandas por defecto 80/60/40/30/20 m según remote-station/docs/radio-conexiones-candidatas.md.",
       bands: [seg("3-30 MHz (CAT)", 3, 30)] },
-    { id: "qmx", label: "QRP Labs QMX / QMX+ (rango de sintonia CAT)", source: "android/app/src/main/java/org/bricohams/radio/RigCat.kt",
-      note: "Rango de sintonia CAT del perfil, no limites de TX; 160 m-6 m segun remote-station/docs/radio-conexiones-candidatas.md.",
+    { id: "qmx", label: "QRP Labs QMX / QMX+ (rango de sintonía CAT)", source: "android/app/src/main/java/org/bricohams/radio/RigCat.kt",
+      note: "Rango de sintonía CAT del perfil, no límites de TX; 160 m-6 m según remote-station/docs/radio-conexiones-candidatas.md.",
       bands: [seg("1.8-54 MHz (CAT)", 1.8, 54)] },
     // TH-D75 band A tunes only the amateur 144, 220 and 430 MHz bands (Th75Rig.BAND_A_RANGES in RigProtocols.kt).
     { id: "thd75", label: "Kenwood TH-D75 (banda A)", source: "android/app/src/main/java/org/bricohams/radio/RigProtocols.kt",
-      note: "Rangos de sintonia de la banda A del TH-D75, no limites de licencia.",
+      note: "Rangos de sintonía de la banda A del TH-D75, no límites de licencia.",
       bands: [seg("136-174 MHz", 136, 174), seg("216-260 MHz", 216, 260), seg("410-470 MHz", 410, 470)] },
     { id: "tk11", label: "TK11", source: null }
   );
@@ -753,7 +753,7 @@
   const SWR_METERS = Object.freeze({
     // data/third-party/IC-705_ENG_CI-V_6.txt (local, not committed): p.5 "Read SWR meter level" 15 12, 0000-0255, 0000=SWR 1.0,
     // 0048=1.5, 0080=2.0, 0120=3.0; p.15 "Send/read the transceiver's status" 1C 00 (00=RX, 01=TX). Raw 240 = 6.0 only from rigplane ic705.toml.
-    ic705: { status: "ok", command: "CI-V 15 12 (4 digitos BCD, 0000-0255); TX 1C 00", source: "IC-705 CI-V Reference Guide p.5 (15 12) y p.15 (1C 00); rigs/ic705.toml" },
+    ic705: { status: "ok", command: "CI-V 15 12 (4 dígitos BCD, 0000-0255); TX 1C 00", source: "IC-705 CI-V Reference Guide p.5 (15 12) y p.15 (1C 00); rigs/ic705.toml" },
     // Same 15 12 read and 0/48/80/120 -> 1.0/1.5/2.0/3.0 table in the rigplane rigs files; no value above raw 120 is used for these radios.
     ic7300: { status: "partial", command: "CI-V 15 12; TX 1C 00", source: "third_party/ftx1/rigplane-rigplane-core/rigs/ic7300.toml (get_swr, meters.swr.calibration)" },
     ic7300mk2: { status: "partial", command: "CI-V 15 12; TX 1C 00", source: "third_party/ftx1/rigplane-rigplane-core/rigs/ic7300mk2.toml (get_swr, meters.swr.calibration)" },
@@ -820,8 +820,8 @@
     ratio: "R = {0} ohm a {1} MHz con Z0 = {2} ohm: el transformador 1:{3} lleva R a {4} ohm (SWR resistivo {5}).",
     trap: "Trampa de {0} MHz: L y C resuenan en {1} MHz; con C = {2} pF usa L = {3} uH.",
     network: "Red L a {0} MHz para Z = {1} ohm hacia Z0 = {2} ohm: serie {3}, paralelo {4}.",
-    ok: "SWR {0} a {1} MHz (limite {2}): no hay correcciones que proponer.",
-    outside: "SWR minimo {0} en {1} MHz, fuera de la banda {2}-{3} MHz."
+    ok: "SWR {0} a {1} MHz (límite {2}): no hay correcciones que proponer.",
+    outside: "SWR mínimo {0} en {1} MHz, fuera de la banda {2}-{3} MHz."
   });
   const fmt = (template, args) => template.replace(/\{(\d+)\}/g, (_, i) => args[Number(i)]);
   const num = (value, digits = 2) => Number(value) === Infinity ? "∞" : Number(value).toFixed(digits);

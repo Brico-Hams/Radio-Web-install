@@ -133,7 +133,7 @@
     <string name="rt950_zp_preview">Vista previa del plan</string>
     <string name="rt950_zp_write">Grabar plantilla</string>
     <string name="rt950_zp_state_empty">vacía en la copia</string>
-    <string name="rt950_zp_state_occupied">ocupada (%1$d canales)</string>
+    <string name="rt950_zp_state_occupied">ocupada (canales: %1$d)</string>
     <string name="rt950_zp_zone_line">Zona %1$d «%2$s»: %3$d canales, %4$s</string>
     <string name="rt950_zp_omitted">Omitidos o no representables: %1$d</string>
     <string name="rt950_zp_confirm_title">¿Escribir la plantilla en la radio?</string>

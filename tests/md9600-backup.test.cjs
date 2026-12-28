@@ -133,7 +133,7 @@ test("calibracion en blanco o repetida: COPIA PARCIAL, sin archivo de calibracio
   assert.equal(rangeOf(result, "calibration-factory").code, "BAD_CALIBRATION");
   assert.equal(result.calibrationFile, null);
   assert.equal(result.receipt, null);
-  assert.match(B().checkCalibration(new Uint8Array(512).fill(0)), /vacia/);
+  assert.match(B().checkCalibration(new Uint8Array(512).fill(0)), /vacía/);
   const repeated = new Uint8Array(512);
   for (let i = 0; i < 512; i++) repeated[i] = i % 32;
   assert.match(B().checkCalibration(repeated), /repetidos/);

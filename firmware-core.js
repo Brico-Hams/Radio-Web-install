@@ -19,7 +19,7 @@
     "RD-5R": { family: "MK22", label: "RD-5R", group: "MK22", pattern: /^OpenRD5R(?:_Japanese)?\.zip$/ },
     "MD-UV380": { family: "STM32", label: "MD-UV380 / RT-3S (no 10W PLUS)", group: "MDUV380_DM1701", pattern: /^OpenMDUV380(?:_Japanese)?\.zip$/ },
     // Same standard image as MD-UV380 (never the 10W PLUS one); OpenGD77 does not confirm each UV390 variant.
-    "MD-UV390": { family: "STM32", label: "MD-UV390 (GPS) - imagen estandar OpenMDUV380, variante no confirmada: revisa antes la etiqueta 10W/PLUS", alias: "MD-UV380", group: "MDUV380_DM1701", pattern: /^OpenMDUV380(?:_Japanese)?\.zip$/ },
+    "MD-UV390": { family: "STM32", label: "MD-UV390 (GPS) - imagen estándar OpenMDUV380, variante no confirmada: revisa antes la etiqueta 10W/PLUS", alias: "MD-UV380", group: "MDUV380_DM1701", pattern: /^OpenMDUV380(?:_Japanese)?\.zip$/ },
     "MD-UV380-10W-PLUS": { family: "STM32", label: "MD-UV380 10W PLUS (hardware distinto)", group: "MDUV380_DM1701", pattern: /^OpenMDUV380_10W_PLUS(?:_Japanese)?\.zip$/ },
     "DM-1701": { family: "STM32", label: "DM-1701", group: "MDUV380_DM1701", pattern: /^OpenDM1701(?:_Japanese)?\.zip$/ },
     "RT-84": { family: "STM32", label: "RT-84", group: "MDUV380_DM1701", pattern: /^OpenRT84(?:_Japanese)?\.zip$/ },
@@ -36,9 +36,9 @@
     const ardf = repo !== REPO;
     need(release && !release.draft && !release.prerelease &&
       (ardf ? /^ARDF-K5v3_K1-v\d+\.\d+(?:\.\d+)?$/ : F4_TAG).test(release.tag_name),
-    "La publicacion no es una version estable Quansheng reconocida.");
+    "La publicación no es una versión estable Quansheng reconocida.");
     const releaseURL = `https://github.com/${repo}/releases/tag/${release.tag_name}`;
-    need(release.html_url === releaseURL && Array.isArray(release.assets), "Publicacion fuera del repositorio autorizado.");
+    need(release.html_url === releaseURL && Array.isArray(release.assets), "Publicación fuera del repositorio autorizado.");
     const entries = [];
     for (const asset of release.assets) {
       let edition;
@@ -62,7 +62,7 @@
       const url = `https://github.com/${repo}/releases/download/${release.tag_name}/${asset.name}`;
       need(asset.browser_download_url === url && asset.state === "uploaded" &&
         Number.isSafeInteger(asset.size) && asset.size >= 256 && asset.size <= limit &&
-        /^sha256:[a-f0-9]{64}$/.test(asset.digest || ""), "Activo Quansheng sin tamano o SHA-256 oficial valido.");
+        /^sha256:[a-f0-9]{64}$/.test(asset.digest || ""), "Activo Quansheng sin tamaño o SHA-256 oficial válido.");
       entries.push({
         target, family: "quansheng", name: asset.name, version: release.tag_name, edition,
         size: asset.size, url, source: releaseURL, publisher: source.publisher,
@@ -78,7 +78,7 @@
   }
   function parseF4Release(release, target) {
     const entries = parseQuanshengRelease(release, target);
-    need(entries.length > 0, "No hay imagenes estables con SHA-256 publicado.");
+    need(entries.length > 0, "No hay imágenes estables con SHA-256 publicado.");
     return entries;
   }
   async function loadQuanshengEntries(target, request) {
@@ -86,9 +86,9 @@
     for (const { repo } of SOURCES) {
       const releases = [];
       for (let page = 1; ; page++) {
-        need(page <= 10, "El historial supera el limite de 1000 publicaciones. No se mostrara un catalogo incompleto.");
+        need(page <= 10, "El historial supera el límite de 1000 publicaciones. No se mostrará un catálogo incompleto.");
         const batch = await request(`https://api.github.com/repos/${repo}/releases?per_page=100&page=${page}`);
-        need(Array.isArray(batch) && batch.length <= 100, "Historial de publicaciones no valido.");
+        need(Array.isArray(batch) && batch.length <= 100, "Historial de publicaciones no válido.");
         releases.push(...batch);
         if (batch.length < 100) break;
       }
@@ -99,7 +99,7 @@
         if (recognized.test(release.tag_name)) entries.push(...parseQuanshengRelease(release, target, repo));
       }
     }
-    need(entries.length > 0, "No hay imagenes estables con SHA-256 publicado.");
+    need(entries.length > 0, "No hay imágenes estables con SHA-256 publicado.");
     return entries;
   }
   R.firmwareCore = Object.freeze({ TARGETS, REPO, SOURCES, f4SizeLimit, parseF4Release, parseQuanshengRelease, loadQuanshengEntries });

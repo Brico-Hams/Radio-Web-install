@@ -690,7 +690,7 @@ test("logo nativo convierte exactamente ST7565 sin invertir filas, columnas ni t
   assert.deepEqual([...result.slice(0, 4)], [0, 0, 0, 255]);
   assert.deepEqual([...result.slice(4, 8)], [255, 255, 255, 255]);
   assert.throws(() => R.unpackQuanshengLogo(new Uint8Array(1032)), /logo/);
-  assert.throws(() => R.packQuanshengLogo(new Uint8Array(3)), /Tamano/);
+  assert.throws(() => R.packQuanshengLogo(new Uint8Array(3)), /Tamaño/);
 });
 test("reinicio nativo exige respaldo/confirmacion, no reintenta y no afirma arranque", async () => {
   for (const failure of [false, true]) {
@@ -767,7 +767,7 @@ test("herramientas protegidas rechazan permisos falsos, archivos invalidos y cop
   const store = new MemoryStore();
   const { permit } = await new R.BackupManager(store).create(connector);
   await assert.rejects(connector.restoreCalibration(new Uint8Array(512), permit,
-    "RESTAURAR CALIBRACION DE ESTA RADIO"), /Calibracion/);
+    "RESTAURAR CALIBRACION DE ESTA RADIO"), /Calibración/);
   await assert.rejects(connector.writeBootLogo(new Uint8Array(1032), permit), /logo/);
   store.corrupt = true;
   await assert.rejects(connector.writeBootLogo(logo, permit), /corrupta/);
@@ -838,10 +838,10 @@ test("Flash fisica rechaza rangos protegidos, tramas entre paginas y legacy sin 
   await connector.connect("UV-K5-V3");
   const count = device.commands.length;
   await assert.rejects(connector.eraseFlashSectorRaw(0x10000), /protegido/);
-  await assert.rejects(connector.eraseFlashSectorRaw(1), /invalido/);
+  await assert.rejects(connector.eraseFlashSectorRaw(1), /inválido/);
   await assert.rejects(connector.writeFlashChunkRaw(0xffc0, new Uint8Array(128)), /protegido/);
   await assert.rejects(connector.writeFlashChunkRaw(0x10000, new Uint8Array(128)), /protegido/);
-  await assert.rejects(connector.writeFlashChunkRaw(0x11ff0, new Uint8Array(128)), /invalido/);
+  await assert.rejects(connector.writeFlashChunkRaw(0x11ff0, new Uint8Array(128)), /inválido/);
   connector.info.legacyReadOnly = true;
   await assert.rejects(connector.readExternalFlash(), /no admite la copia de Flash externa/);
   assert.equal(device.commands.length, count);
@@ -947,7 +947,7 @@ test("Desconexion rechaza inmediatamente lectura pendiente", async () => {
 test("No se permiten dos lectores simultaneos", async () => {
   const transport = new R.BufferedTransport(); transport.opened = true;
   const pending = transport.readExact(1);
-  await assert.rejects(transport.readExact(1), /simultaneas/);
+  await assert.rejects(transport.readExact(1), /simultáneas/);
   transport.push(Uint8Array.of(7)); await pending;
 });
 test("Identificacion Quansheng y calibracion exacta 512 bytes", async () => {
@@ -972,7 +972,7 @@ test("Biblioteca local de slots valida bytes PY32 y rechaza firmware V1 y varian
   old.set(new TextEncoder().encode("F4HWN v5.2.0"), 64);
   assert.throws(() => R.inspectQuanshengSlotImage(old), /v6.x/);
   assert.throws(() => R.inspectQuanshengSlotImage(new Uint8Array(512)), /Vectores/);
-  assert.throws(() => R.inspectQuanshengSlotImage(new Uint8Array(0x1d801)), /limite/);
+  assert.throws(() => R.inspectQuanshengSlotImage(new Uint8Array(0x1d801)), /límite/);
 });
 test("CRC Flash remoto discrepante al final aborta respaldo sin habilitar escrituras", async () => {
   const device = new QuanshengDevice(); device.badFlashCRCAddress = 0x1ff000;
@@ -1026,7 +1026,7 @@ test("Extraer Main verifica magic, version, compromiso, limites y CRC", () => {
     assert.throws(() => R.quanshengBaseFromFlash(bad));
   }
   const bad = flash.slice(); le(bad).setUint32(0x20008, 0x1d801, true);
-  assert.throws(() => R.quanshengBaseFromFlash(bad), /Tamano/);
+  assert.throws(() => R.quanshengBaseFromFlash(bad), /Tamaño/);
 });
 test("Backup completo Quansheng persiste antes de conceder permiso", async () => {
   const device = new QuanshengDevice(); const connector = new R.QuanshengConnector(device);
@@ -1082,7 +1082,7 @@ for (const scenario of ["read-timeout", "crc-timeout", "crc-rejected", "crc-mism
   };
   const store = new MemoryStore();
   const expected = scenario === "read-timeout" ? /0x0738.*0x0.*firmware.*USB/i :
-    scenario === "crc-mismatch" ? /CRC.*128.*No se habilitara escritura/ : /0x073e.*0x0/;
+    scenario === "crc-mismatch" ? /CRC.*128.*No se habilitará escritura/ : /0x073e.*0x0/;
   await assert.rejects(new R.BackupManager(store).create(connector), expected);
   const record = [...store.records.values()][0];
   assert.equal(record.status, "failed");
@@ -1132,7 +1132,7 @@ test("lectura configuracion valida offset, tamano y timestamp del protocolo", as
   assert.equal(le(requests[0].data).getUint32(4, true), connector.timestamp);
   assert.equal(le(requests.at(-1).data).getUint16(0, true), 0xa100);
   device.badConfiguration = true;
-  await assert.rejects(connector.readConfiguration(), /Respuesta de configuracion incorrecta/);
+  await assert.rejects(connector.readConfiguration(), /Respuesta de configuración incorrecta/);
 });
 test("escribir canales requiere respaldo completo, preserva VFO/calibracion y verifica relectura", async () => {
   const device = new QuanshengDevice();
@@ -1156,7 +1156,7 @@ test("escritura rechaza archivo desfasado o cambios de ajustes sin emitir 051d",
     const original = device.configuration.slice(); const edited = original.slice();
     if (scenario === "stale") device.configuration[0] = 1;
     else edited[0x9000] = 1;
-    await assert.rejects(connector.writeConfiguration(edited, original, permit), /ha cambiado|ajustes estan protegidos/);
+    await assert.rejects(connector.writeConfiguration(edited, original, permit), /ha cambiado|ajustes están protegidos/);
     assert.equal(device.commands.some(command => command.type === 0x051d), false);
   }
 });
@@ -1197,7 +1197,7 @@ test("Quota y corrupcion del almacenamiento bloquean permiso", async () => {
     const store = new MemoryStore();
     if (option === "quota") store.failAt = 2;
     else store.corrupt = true;
-    await assert.rejects(new R.BackupManager(store).create(connector), /Quota|guardo/);
+    await assert.rejects(new R.BackupManager(store).create(connector), /Quota|guardó/);
     await assert.rejects(connector.resetBank(1, {}), /bloqueada/);
   }
 });
@@ -1287,17 +1287,17 @@ test("permiso legacy explicito solo instala las imagenes y slots autorizados una
   await assert.rejects(connector.resetBank(2, permit), /bloqueada/);
   await assert.rejects(connector.deleteApp(0, permit), /bloqueada/);
   await assert.rejects(connector.writeConfiguration(device.configuration, device.configuration, permit), /bloqueada/);
-  await assert.rejects(connector.writeSlot(1, image, "BH Labs", permit), /autorizacion explicita/);
+  await assert.rejects(connector.writeSlot(1, image, "BH Labs", permit), /autorización explícita/);
   const wrong = image.slice(); wrong[200] ^= 1;
-  await assert.rejects(connector.writeSlot(2, wrong, "BH Labs", permit), /autorizacion explicita/);
-  await assert.rejects(connector.writeSlot(2, image, "Other", permit), /autorizacion explicita/);
+  await assert.rejects(connector.writeSlot(2, wrong, "BH Labs", permit), /autorización explícita/);
+  await assert.rejects(connector.writeSlot(2, image, "Other", permit), /autorización explícita/);
   assert.equal(device.commands.some(command => [0x0722, 0x0724].includes(command.type)), false);
   const before = device.flash.slice();
   await connector.writeSlot(2, image, "BH Labs", permit);
   assert.equal(await connector.validateSlot(2), R.crc32(image));
   assert.deepEqual(device.flash.slice(0, 0x60000), before.slice(0, 0x60000));
   assert.deepEqual(device.flash.slice(0x80000), before.slice(0x80000));
-  await assert.rejects(connector.writeSlot(2, image, "BH Labs", permit), /autorizacion explicita/);
+  await assert.rejects(connector.writeSlot(2, image, "BH Labs", permit), /autorización explícita/);
   await connector.disconnect();
   await assert.rejects(R.verifySlotReplacement(connector, permit, 2, image, "BH Labs"), /bloqueada/);
 });
@@ -1419,7 +1419,7 @@ test("simulacion multiboot completa: cuatro slots, CFG independientes, CRUD, lis
       assert.deepEqual(readback.subarray(0x8800), original.subarray(0x8800));
       assert.throws(() => R.appendQuanshengChannels(readback, [{
         name: "AIR-SIM", rx: "121.50000", tx: "121.50000", mode: 1, rxOnly: true
-      }], 1), /FM analogicos/);
+      }], 1), /FM analógicos/);
       if (edition === "Satellite") {
         const flashBeforeCAT = device.flash.slice();
         device.catActive = true;
@@ -1511,7 +1511,7 @@ test("Conector rechaza operaciones solapadas", async () => {
   await connector.connect();
   let finish;
   const pending = connector.run("Larga", () => new Promise(resolve => { finish = resolve; }));
-  await assert.rejects(connector.run("Otra", async () => {}), /otra operacion/);
+  await assert.rejects(connector.run("Otra", async () => {}), /otra operación/);
   await assert.rejects(connector.disconnect(), /No desconectes/);
   finish(); await pending;
 });
@@ -1550,16 +1550,16 @@ test("Editor: cambiar canal preserva bytes ajenos y original inmutable", () => {
 test("Editor: no crea canales ni admite datos incorrectos", () => {
   const image = channelImage(); const channel = R.readChannels(image)[0];
   for (const patch of [{ number: 2 }, { number: 0 }, { name: "<script>too long text" }, { mode: 3 }, { colorCode: 16 }, { timeslot: 3 }]) assert.throws(() => R.updateChannel(image, { ...channel, ...patch }));
-  assert.throws(() => R.readChannels(new Uint8Array(3)), /Tamano/);
+  assert.throws(() => R.readChannels(new Uint8Array(3)), /Tamaño/);
 });
 test("Exportacion de copia corrupta no devuelve archivo con exito aparente", async () => {
   const file = { name: "calibration", bytes: Uint8Array.of(1), sha256: await R.sha256(Uint8Array.of(2)) };
   await assert.rejects(R.exportBackup({ files: [file] }), /corrupta/);
 });
 test("Calibracion vacia/borrada no se acepta como respaldo", () => {
-  assert.throws(() => R.validateCalibration(new Uint8Array(512)), /vacia/);
-  assert.throws(() => R.validateCalibration(new Uint8Array(512).fill(255)), /vacia/);
-  assert.throws(() => R.validateCalibration(new Uint8Array(511).fill(1)), /vacia/);
+  assert.throws(() => R.validateCalibration(new Uint8Array(512)), /vacía/);
+  assert.throws(() => R.validateCalibration(new Uint8Array(512).fill(255)), /vacía/);
+  assert.throws(() => R.validateCalibration(new Uint8Array(511).fill(1)), /vacía/);
 });
 test("Revocacion explicita invalida un permiso sin desconectar", async () => {
   const connector = new R.QuanshengConnector(new QuanshengDevice());
@@ -1608,7 +1608,7 @@ test("SerialTransport detecta fin de stream y no oculta fallo", async () => {
   await transport.open(115200);
   const pending = transport.readExact(1);
   incoming.close();
-  await assert.rejects(pending, /cerro/);
+  await assert.rejects(pending, /cerró/);
   await transport.close();
 });
 function usbMock(cdc = true) {
@@ -1825,7 +1825,7 @@ test("Escritor aislado aborta ante ACK negativo sin exito aparente", async () =>
   const connector = new Writer("MK22", device);
   await connector.connect();
   device.rejectWrite = true;
-  await assert.rejects(connector.writeCodeplug(channelImage(), {}), /rechazo/);
+  await assert.rejects(connector.writeCodeplug(channelImage(), {}), /rechazó/);
   assert.equal(connector.connected, false);
 });
 function overlayApp({ name = "FoxHunt", code = new Uint8Array(300).map((_, i) => i & 255), assets = new Uint8Array(0), flags = 1 } = {}) {
@@ -1870,7 +1870,7 @@ test("v7 package parser validates nested lengths, vectors, version and both CRCs
   assert.throws(() => R.inspectQuanshengFirmwarePackage(image), /paquete v7/);
   const badPack = pack.slice(); badPack[100] ^= 1;
   assert.throws(() => R.inspectQuanshengAssetPack(badPack), /CRC/);
-  assert.throws(() => R.inspectQuanshengAssetPack(new Uint8Array(0x4001)), /limites/);
+  assert.throws(() => R.inspectQuanshengAssetPack(new Uint8Array(0x4001)), /límites/);
   assert.equal(R.inspectQuanshengFirmwarePackage(baseFlash().slice(0x21000, 0x21400)).version, "6.2.0");
 });
 test("v8 packages parse like v7 ones, and a v8 image without its resources is refused", () => {
@@ -2054,7 +2054,7 @@ test("v7 package slot install: image, header-last asset zone, validation, and fa
       }
     } else {
       await assert.rejects(connector.writeSlotPackage(2, input, "BH Fusion7", use),
-        scenario === "no-permit" ? /respaldo/ : scenario === "running-slot" ? /ejecucion/ : /verificable|paquete v7|FWAT/);
+        scenario === "no-permit" ? /respaldo/ : scenario === "running-slot" ? /ejecución/ : /verificable|paquete v7|FWAT/);
       assert(!device.commands.some(item => [0x0722, 0x0724].includes(item.type)));
       assert(!operations.some(item => item.type >= 0x0752));
     }
@@ -2071,7 +2071,7 @@ test("Apps Labs: el archivo .app se valida antes de tocar la radio", () => {
   assert.throws(() => R.parseQuanshengApp(corruptAssets), /CRC de los assets/);
   assert.throws(() => R.parseQuanshengApp(overlayApp({ flags: 0 })), /completa/);
   assert.throws(() => R.parseQuanshengApp(overlayApp({ code: new Uint8Array(4097) })), /4 KiB/);
-  assert.throws(() => R.parseQuanshengApp(overlayApp().subarray(0, 200)), /tamano/i);
+  assert.throws(() => R.parseQuanshengApp(overlayApp().subarray(0, 200)), /tamaño/i);
   assert.throws(() => R.parseQuanshengApp(baseFlash().subarray(0x21000, 0x21400)), /FAP1/);
 });
 test("Apps Labs: instalar escribe codigo y assets antes que la cabecera y verifica", async () => {
@@ -2138,7 +2138,7 @@ test("Apps Labs: mover rechaza destino ocupado sin borrados y fallo de copia con
     const origin = device.flash.slice(0x104000, 0x106000);
     device.commands = [];
     device.corruptAppWrite = !occupied;
-    await assert.rejects(connector.moveApp(1, 3, permit, "MOVER APP 2 A 4"), occupied ? /vacio/ : /difiere/);
+    await assert.rejects(connector.moveApp(1, 3, permit, "MOVER APP 2 A 4"), occupied ? /vacío/ : /difiere/);
     assert.deepEqual(device.flash.slice(0x104000, 0x106000), origin);
     assert(!device.commands.some(command => command.type === 0x0732 && command.data[0] === 1));
     if (occupied) assert(!device.commands.some(command => command.type === 0x0732));
@@ -2266,19 +2266,19 @@ test("pases SAT rechazan datos invalidos antes de enviar y no dan por buena una 
   assert.deepEqual(R.encodeSatellitePass(R.decodeSatellitePass(bytes)), bytes);
   for (const offset of [21, 26]) {
     const bad = bytes.slice(); bad[offset] = 1;
-    assert.throws(() => R.decodeSatellitePass(bad), /no valido/);
+    assert.throws(() => R.decodeSatellitePass(bad), /no válido/);
   }
   const device = new QuanshengDevice();
   const connector = new R.QuanshengConnector(device);
   await connector.connect("UV-K5-V3");
   device.passIgnoreWrite = true;
-  await assert.rejects(connector.writeSatellitePasses(weekPasses(now, 3)), /Verificacion de Flash/);
+  await assert.rejects(connector.writeSatellitePasses(weekPasses(now, 3)), /Verificación de Flash/);
   assert.equal(device.passCount, 0);
   await connector.disconnect().catch(() => {});
   const stale = new QuanshengDevice();
   const other = new R.QuanshengConnector(stale);
   await other.connect("UV-K5-V3");
   other.timestamp ^= 1;
-  await assert.rejects(other.writeSatellitePasses(weekPasses(now, 1)), /Sesion no autorizada/);
+  await assert.rejects(other.writeSatellitePasses(weekPasses(now, 1)), /Sesión no autorizada/);
   assert.equal(stale.passCount ?? 0, 0);
 });

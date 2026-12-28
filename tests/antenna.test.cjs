@@ -200,7 +200,7 @@ test("band filter returns only repository-sourced bands and pendiente de fuente 
   assert.deepEqual(ftx.bands.find(b => b.label === "60 m").lowHz, 5351500);
   assert.deepEqual(ftx.bands.find(b => b.label === "70 cm").highHz, 450e6);
   assert.deepEqual(A.bandsForRadio("thd75").bands.map(b => [b.lowHz, b.highHz]), [[136e6, 174e6], [216e6, 260e6], [410e6, 470e6]]);
-  for (const id of ["trusdx", "qmx"]) assert.match(A.bandsForRadio(id).note, /no limites de TX/);
+  for (const id of ["trusdx", "qmx"]) assert.match(A.bandsForRadio(id).note, /no límites de TX/);
   const ic = A.bandsForRadio("ic705-plan0");
   assert.equal(ic.status, "ok");
   const band = label => ic.bands.find(b => b.label === label);
@@ -245,7 +245,7 @@ test("SWR meter table only converts sourced radios and the logger records TX poi
 
 test("segment cap rejects oversized models", () => {
   const design = { z0: 50, wires: [row([-5, 0, 10], [5, 0, 10], 0.001, 500)], feed: { row: 0, position: 0.5 }, loads: [] };
-  assert.throws(() => A.evaluate(design, 14e6), /incognitas/);
+  assert.throws(() => A.evaluate(design, 14e6), /incógnitas/);
 });
 
 test("antenna.html keeps the CSP of index.html, no inline code, and ships its files", () => {

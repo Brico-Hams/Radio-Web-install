@@ -43,7 +43,7 @@ test("translations cover es/en/fr/de without empty or duplicated entries and kee
   }
   // Every static label used by the panel is translated.
   const ui = read("md9600-ui.js");
-  for (const label of ["Iniciar copia verificada (solo lectura)", "Comprobar condiciones (no instala nada)", "Confirmacion escrita", "Cancelar"]) {
+  for (const label of ["Iniciar copia verificada (solo lectura)", "Comprobar condiciones (no instala nada)", "Confirmación escrita", "Cancelar"]) {
     assert(ui.includes(label) && seen.has(label), label);
   }
 });

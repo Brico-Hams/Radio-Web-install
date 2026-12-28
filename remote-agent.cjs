@@ -190,7 +190,7 @@ function readStoredConfig(dir) {
   const file = path.join(dir, "remote-agent.json");
   if (!fs.existsSync(file)) return {};
   try { return JSON.parse(fs.readFileSync(file, "utf8")); }
-  catch { throw Object.assign(new Error(`Configuracion corrupta: ${file}`), { code: "CONFIG_DAMAGED" }); }
+  catch { throw Object.assign(new Error(`Configuración corrupta: ${file}`), { code: "CONFIG_DAMAGED" }); }
 }
 
 const radioIdOf = stored => (typeof stored?.radioId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(stored.radioId) ? stored.radioId : "main");
@@ -362,21 +362,21 @@ function validateCommand(body, state) {
     case "mode": {
       if (typeof value !== "string" || !(MODES.includes(value) || RADIO_MODES.includes(value))) return { error: "Modo no permitido." };
       const { passband = 0 } = body;
-      if (!Number.isSafeInteger(passband) || passband < 0 || passband > PASSBAND_MAX) return { error: "Ancho de filtro no valido." };
+      if (!Number.isSafeInteger(passband) || passband < 0 || passband > PASSBAND_MAX) return { error: "Ancho de filtro no válido." };
       return { cmd, value, passband };
     }
     case "level": {
       const spec = typeof body.name === "string" && Object.hasOwn(LEVELS, body.name) ? LEVELS[body.name] : null;
       if (!spec) return { error: "Nivel no permitido." };
-      if (typeof value !== "number" || !Number.isFinite(value)) return { error: "Valor de nivel no valido." };
+      if (typeof value !== "number" || !Number.isFinite(value)) return { error: "Valor de nivel no válido." };
       if (spec.kind === "unit" && (value < 0 || value > 1)) return { error: "El nivel debe estar entre 0 y 1." };
-      if (spec.kind === "steps" && (!Number.isSafeInteger(value) || value < 0 || value > 1000)) return { error: "Valor de nivel no valido." };
-      if (spec.kind === "hertz" && (!Number.isSafeInteger(value) || Math.abs(value) > PASSBAND_MAX)) return { error: "Valor de nivel no valido." };
-      if (spec.kind === "enum" && (!Number.isSafeInteger(value) || value < 0 || value > AGC_MAX)) return { error: "Valor de AGC no valido." };
+      if (spec.kind === "steps" && (!Number.isSafeInteger(value) || value < 0 || value > 1000)) return { error: "Valor de nivel no válido." };
+      if (spec.kind === "hertz" && (!Number.isSafeInteger(value) || Math.abs(value) > PASSBAND_MAX)) return { error: "Valor de nivel no válido." };
+      if (spec.kind === "enum" && (!Number.isSafeInteger(value) || value < 0 || value > AGC_MAX)) return { error: "Valor de AGC no válido." };
       return { cmd, name: body.name, value: spec.kind === "unit" ? Math.round(value * 1000) / 1000 : value };
     }
     case "func":
-      if (typeof body.name !== "string" || !Object.hasOwn(FUNCS, body.name)) return { error: "Funcion no permitida." };
+      if (typeof body.name !== "string" || !Object.hasOwn(FUNCS, body.name)) return { error: "Función no permitida." };
       if (typeof body.on !== "boolean") return { error: "El estado debe ser booleano." };
       return { cmd, name: body.name, on: body.on };
     case "rit":
@@ -388,10 +388,10 @@ function validateCommand(body, state) {
     case "cwstop":
       return { cmd };
     case "cw": {
-      if (typeof body.text !== "string" || !body.text.trim() || body.text.length > 80) return { error: "Texto CW no valido." };
+      if (typeof body.text !== "string" || !body.text.trim() || body.text.length > 80) return { error: "Texto CW no válido." };
       const { wpm = 20, slot = 5 } = body;
-      if (!Number.isSafeInteger(wpm) || wpm < 5 || wpm > 60) return { error: "Velocidad CW no valida (5-60 WPM)." };
-      if (!Number.isSafeInteger(slot) || slot < 1 || slot > 5) return { error: "Memoria de manipulador no valida (1-5)." };
+      if (!Number.isSafeInteger(wpm) || wpm < 5 || wpm > 60) return { error: "Velocidad CW no válida (5-60 WPM)." };
+      if (!Number.isSafeInteger(slot) || slot < 1 || slot > 5) return { error: "Memoria de manipulador no válida (1-5)." };
       return { cmd, text: body.text, wpm, slot };
     }
     case "ptt":
@@ -399,7 +399,7 @@ function validateCommand(body, state) {
       if (body.location !== undefined) {
         const loc = body.location;
         if (!loc || typeof loc !== "object" || !Number.isFinite(loc.lat) || !Number.isFinite(loc.lon) || Math.abs(loc.lat) > 90 || Math.abs(loc.lon) > 180 ||
-          Object.keys(loc).some(key => key !== "lat" && key !== "lon")) return { error: "Ubicacion no valida." };
+          Object.keys(loc).some(key => key !== "lat" && key !== "lon")) return { error: "Ubicación no válida." };
         return { cmd, value, location: { lat: loc.lat, lon: loc.lon } };
       }
       return { cmd, value };
@@ -408,7 +408,7 @@ function validateCommand(body, state) {
       return { cmd, value };
     case "vfo": {
       const vfo = { A: "VFOA", B: "VFOB", VFOA: "VFOA", VFOB: "VFOB" }[value];
-      return vfo ? { cmd, value: vfo } : { error: "VFO no valido." };
+      return vfo ? { cmd, value: vfo } : { error: "VFO no válido." };
     }
     case "vfoop":
       return value === "CPY" || value === "XCHG" ? { cmd, value } : { error: "Orden de VFO no válida." };
@@ -416,7 +416,7 @@ function validateCommand(body, state) {
       if (typeof value !== "boolean") return { error: "Split debe ser booleano." };
       return { cmd, value };
     case "step": {
-      if (!Number.isSafeInteger(value) || value === 0 || Math.abs(value) > STEP_MAX) return { error: "Paso no valido." };
+      if (!Number.isSafeInteger(value) || value === 0 || Math.abs(value) > STEP_MAX) return { error: "Paso no válido." };
       if (!Number.isSafeInteger(state.freq)) return { error: "Frecuencia desconocida.", status: 503 };
       const next = state.freq + value;
       if (next < FREQ_MIN || next > FREQ_MAX) return { error: "Frecuencia fuera de rango (30 kHz-3 GHz)." };
@@ -1034,7 +1034,7 @@ function createRemoteAgent(options = {}) {
 
   const QMX_LOCKED = "La radio se ha bloqueado por ROE alta. Revisa la antena o la carga y quita el bloqueo en la propia radio: apágala y enciéndela.";
   async function startCw(command, ticket) {
-    if (!cwGuard.enabled) return { status: 403, body: { error: "El CW remoto esta desactivado (accion explicita del operador)." } };
+    if (!cwGuard.enabled) return { status: 403, body: { error: "El CW remoto está desactivado (acción explícita del operador)." } };
     const radio = options.radio;
     const stops = cwStops;
     let style = null;
@@ -1222,7 +1222,7 @@ function createRemoteAgent(options = {}) {
 
   const reasonCode = reason => {
     if (reason === "sin latido") return "heartbeat";
-    if (reason === "limite de TX") return "tx-limit";
+    if (reason === "límite de TX") return "tx-limit";
     if (reason.startsWith("tiempo máximo")) return "time-cap";
     if (reason === "ROE alta") return "swr-trip";
     if (reason.startsWith("Hi-SWR")) return "hi-swr";
@@ -1504,7 +1504,7 @@ function createRemoteAgent(options = {}) {
       };
       const items = await discovered.discover(query);
       qmxItems = items;
-      log(`${discovered.name}: menu leido, ${items.length} ajustes (${items.filter(item => item.writable).length} editables).`);
+      log(`${discovered.name}: menú leído, ${items.length} ajustes (${items.filter(item => item.writable).length} editables).`);
     } catch (error) {
       qmxRetryAt = now() + 60000;
       log(`${discovered.name}: no se ha podido leer el menu (${error.message}); se reintenta.`);
@@ -1572,7 +1572,7 @@ function createRemoteAgent(options = {}) {
       if (!match) {
         sideMisses += 1;
         if (sideMisses >= SIDE_MISSES_MAX) sideUnread = false;
-        if (sideMisses === SIDE_MISSES_MAX) log("La radio no dice con que VFO transmite: el split puesto en la radio no se detecta.");
+        if (sideMisses === SIDE_MISSES_MAX) log("La radio no dice con qué VFO transmite: el split puesto en la radio no se detecta.");
         return;
       }
       digits[key] = match[1];
@@ -2049,7 +2049,7 @@ function createRemoteAgent(options = {}) {
     if (time - lastBeat > heartbeatTimeoutMs) { accessories.standby("lease"); pttOff("sin latido"); }
     else if (ownerGuestId && !guests.isActiveId(ownerGuestId)) { accessories.standby("lease"); pttOff("invitado revocado o caducado"); }
     else if (radioRole && ownerLostTx()) { accessories.standby("lease"); pttOff("permiso de TX retirado o frecuencia fuera de banda"); }
-    else if (time - txStart >= txLimitMs) pttOff("limite de TX");
+    else if (time - txStart >= txLimitMs) pttOff("límite de TX");
     else if ((cat?.meters?.swr || (isQmx && qmxLib.hasWatchdog(rig.firmware))) && !tune && time - Math.max(txStart, swrReadAt) > SWR_BLIND_MS) {
       accessories.standby("swr");
       setNotice("Sin lectura de ROE: transmisión cortada");
@@ -2185,7 +2185,7 @@ function createRemoteAgent(options = {}) {
     try { return JSON.parse(await readBody(request, limit)); }
     catch (error) {
       if (error.status) throw error;
-      throw Object.assign(new Error("JSON no valido."), { status: 400 });
+      throw Object.assign(new Error("JSON no válido."), { status: 400 });
     }
   }
 
@@ -2310,7 +2310,7 @@ function createRemoteAgent(options = {}) {
       if (!refusal && keys) refusal = remoteOps.guestTxRefusal(perm, { freq: txFreq(), rfpower: txPowerFraction(ratedW), rigMaxW: ratedW });
       if (!refusal && command.cmd === "level" && command.name === "RFPOWER") {
         const cap = remoteOps.powerCapFraction(perm, ratedW);
-        if (cap === null || command.value > cap + 1e-9) refusal = "Potencia por encima del limite del invitado.";
+        if (cap === null || command.value > cap + 1e-9) refusal = "Potencia por encima del límite del invitado.";
       }
       if (refusal) return { status: 403, body: { error: refusal } };
     }
@@ -2319,13 +2319,13 @@ function createRemoteAgent(options = {}) {
       return { status: 409, body: { error: "La radio se está usando en persona." } };
     }
     if (command.cmd === "ptt" && command.value === true && !client.connected) {
-      return { status: 503, body: { error: "Radio sin conexion." } };
+      return { status: 503, body: { error: "Radio sin conexión." } };
     }
     const quietDuringTx = command.cmd === "level" && command.name === "AF";
     if (command.cmd !== "ptt" && !quietDuringTx && rig.ptt && agentTx) {
       return { status: 409, body: { error: "Cambio bloqueado durante TX." } };
     }
-    if (!client.connected) return { status: 503, body: { error: "Radio sin conexion." } };
+    if (!client.connected) return { status: 503, body: { error: "Radio sin conexión." } };
     try {
       switch (command.cmd) {
         case "freq":
@@ -2383,7 +2383,7 @@ function createRemoteAgent(options = {}) {
           break;
         }
         case "func":
-          if (!caps.func[command.name]?.set) return { status: 501, body: { error: "La radio no admite esta funcion." } };
+          if (!caps.func[command.name]?.set) return { status: 501, body: { error: "La radio no admite esta función." } };
           if (command.name === "SATMODE") {
             if (rig.ptt) return { status: 409, body: { error: "Cambio bloqueado durante TX." } };
             // It moves the transmit side to another band: nothing read before may authorize a key-up.
@@ -2410,7 +2410,7 @@ function createRemoteAgent(options = {}) {
             break;
           }
           if (command.name === "TUNER" && cat?.tuner) {
-            if (!cat.tuner.internal) return { status: 501, body: { error: "La radio no admite esta funcion." } };
+            if (!cat.tuner.internal) return { status: 501, body: { error: "La radio no admite esta función." } };
             if (command.on) await keyRadio(ticket, guarded => client.sendRaw(cat.tuner.internal.on, guarded));
             else await client.sendRaw(cat.tuner.internal.off);
           } else if (command.name === "TUNER" && command.on) {
@@ -2449,7 +2449,7 @@ function createRemoteAgent(options = {}) {
           break;
         case "rit":
         case "clock":
-          if (!isQmx) return { status: 501, body: { error: "La radio no admite esta funcion." } };
+          if (!isQmx) return { status: 501, body: { error: "La radio no admite esta función." } };
           for (const raw of command.cmd === "rit" ? qmxLib.ritCommands(command.value) : [qmxLib.clockCommand(Date.now())]) await client.sendRaw(raw);
           qmxPanel.changed();
           break;
@@ -2710,9 +2710,9 @@ function createRemoteAgent(options = {}) {
     // Each key-down reserves one press of one window; a closed, older or foreign press is refused. This comes before
     // claimControl, so a refused key-down never takes the control from anyone (same rule as legacy guests).
     const pressed = keys && V2_PRESS_COMMANDS.includes(command.cmd);
-    if (pressed && !(validWindow(pressKey?.windowId) && validPress(pressKey?.press))) { send(response, 400, { error: "Falta la ventana o la pulsacion." }); return; }
+    if (pressed && !(validWindow(pressKey?.windowId) && validPress(pressKey?.press))) { send(response, 400, { error: "Falta la ventana o la pulsación." }); return; }
     const idle = keyOps === 0 && !isTransmitting() && hamlibRun === null && !cwGuard.active();
-    if (pressed && !keying.start(pressKey, { idle })) { send(response, 409, { error: "Pulsacion no valida para esta ventana." }); return; }
+    if (pressed && !keying.start(pressKey, { idle })) { send(response, 409, { error: "Pulsación no válida para esta ventana." }); return; }
     if (!free && !claimControl(clientId, { label: clientId })) {
       if (pressed) keying.release(pressKey);
       send(response, 409, { error: "Otro operador tiene el control." });
@@ -2798,7 +2798,7 @@ function createRemoteAgent(options = {}) {
         if (body.on || !powerOffCmd) { send(response, 501, { error: "Orden de encendido/apagado pendiente de fuente para esta radio." }); return; }
         if (body.confirm !== true) { send(response, 400, { error: "Confirma el apagado de la radio." }); return; }
         if (rig.ptt || agentTx || tune) { send(response, 409, { error: "Apagado bloqueado durante TX." }); return; }
-        if (!client.connected) { send(response, 503, { error: "Radio sin conexion." }); return; }
+        if (!client.connected) { send(response, 503, { error: "Radio sin conexión." }); return; }
         if (!claimControl(clientId, { label: who.label })) { send(response, 409, { error: "Otro operador tiene el control." }); return; }
         try { await client.sendRaw(powerOffCmd); }
         catch (error) { send(response, 502, { error: `rigctld: ${error.message}` }); return; }
@@ -3272,7 +3272,7 @@ function createRemoteAgent(options = {}) {
     request.on("error", error => { log(`rele: ${error.message}`); if (!up) scheduleRelayRetry(); });
     request.on("response", reply => {
       reply.resume();
-      log(reply.statusCode === 401 ? "rele: secreto o estacion no validos" : `rele: respuesta ${reply.statusCode}`);
+      log(reply.statusCode === 401 ? "relé: secreto o estación no válidos" : `relé: respuesta ${reply.statusCode}`);
     });
     request.on("close", () => { if (!up) scheduleRelayRetry(); });
     request.on("upgrade", (reply, socket, head) => {
@@ -3284,7 +3284,7 @@ function createRemoteAgent(options = {}) {
       relayControl = socket;
       relayState.connected = true;
       relayAttempt = 0;
-      log("rele conectado");
+      log("relé conectado");
       let buffer = "";
       // The relay pings every 20 s; a silent link means a dead relay or NAT mapping.
       let idle = setTimeout(() => socket.destroy(), 60_000);
@@ -3310,7 +3310,7 @@ function createRemoteAgent(options = {}) {
         if (relayControl === socket) {
           relayControl = null;
           relayState.connected = false;
-          log("rele desconectado");
+          log("relé desconectado");
           scheduleRelayRetry();
         }
       });
@@ -3358,7 +3358,7 @@ function createRemoteAgent(options = {}) {
         fetchJson: options.updateFetchJson || (url => http(url, "json")), fetchBytes: options.updateFetchBytes || (url => http(url, "bytes")),
         saveDir: path.join(configDir, "updates")
       });
-      if (updateInfo.status === "downloaded") setNotice(`Actualizacion ${updateInfo.version} descargada y verificada (SHA-256 ${updateInfo.sha256.slice(0, 12)}...). Instalala manualmente.`);
+      if (updateInfo.status === "downloaded") setNotice(`Actualización ${updateInfo.version} descargada y verificada (SHA-256 ${updateInfo.sha256.slice(0, 12)}...). Instalala manualmente.`);
     } catch (error) { log(`actualizacion: ${error.message}`); }
     return updateInfo;
   }
@@ -3834,14 +3834,14 @@ function parseArgs(argv, env = process.env) {
     if (argv[i] === "--rotor-motion") { args.rotorMotion = true; continue; }
     if (argv[i] === "--smartsdr-allow-tx") { args.smartsdrAllowTx = true; continue; }
     const name = flags[argv[i]];
-    if (!name || i + 1 >= argv.length) throw new Error(`Argumento no valido: ${argv[i]}`);
+    if (!name || i + 1 >= argv.length) throw new Error(`Argumento no válido: ${argv[i]}`);
     args[name] = argv[i += 1];
     if (name === "listen") args.listenExplicit = true;
   }
   for (const key of ["port", "rigctldPort", "rotorPort", "smartsdrPort"]) {
     if (args[key] === undefined) continue;
     const value = Number(args[key]);
-    if (!Number.isInteger(value) || value < 0 || value > 65535) throw new Error(`Puerto no valido: ${args[key]}`);
+    if (!Number.isInteger(value) || value < 0 || value > 65535) throw new Error(`Puerto no válido: ${args[key]}`);
     args[key] = value;
   }
   return args;
@@ -3856,7 +3856,7 @@ function rotorFromArgs(args) {
   if (args.rotorPort === undefined) return undefined;
   const pair = (text, name) => {
     const parts = String(text).split(",").map(Number);
-    if (parts.length !== 2 || !parts.every(Number.isFinite)) throw new Error(`${name} requiere "azimut,elevacion".`);
+    if (parts.length !== 2 || !parts.every(Number.isFinite)) throw new Error(`${name} requiere "azimut,elevación".`);
     return parts;
   };
   const rotor = { port: args.rotorPort, label: "Rotor", motionEnabled: args.rotorMotion === true };
@@ -3966,8 +3966,8 @@ async function main() {
   const links = agent.relayLinks();
   if (links) {
     console.log(`Rele: ${links.url} (estacion ${links.station}, secreto guardado en ${path.join(args.configDir || defaultConfigDir(), "remote-agent.json")})`);
-    console.log(`Consola por rele: ${links.console}`);
-    console.log(`Android por rele: ${links.android}`);
+    console.log(`Consola por relé: ${links.console}`);
+    console.log(`Android por relé: ${links.android}`);
   }
   if (args.listen === "127.0.0.1") console.log("Solo acceso local. Usa --listen 0.0.0.0 para LAN/Tailscale.");
 }

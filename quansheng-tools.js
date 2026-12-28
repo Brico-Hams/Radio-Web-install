@@ -5,7 +5,7 @@
   const proto = R.QuanshengConnector.prototype;
   function inspectAssetPack(input) {
     const bytes = R.bytes(input);
-    R.assert(bytes.length > 32 && bytes.length <= 0x4000, "Tamano FWA1 fuera de limites.");
+    R.assert(bytes.length > 32 && bytes.length <= 0x4000, "Tamaño FWA1 fuera de límites.");
     const v = R.view(bytes);
     R.assert(v.getUint32(0, true) === 0x31415746 && v.getUint16(4, true) === 1 &&
       v.getUint16(6, true) === 32 && v.getUint32(8, true) === bytes.length - 32,
@@ -16,7 +16,7 @@
   }
   function inspectFirmwarePackage(input) {
     const bytes = R.bytes(input);
-    R.assert(bytes.length >= 256 && bytes.length <= 0x1d800 + 0x4000 + 16, "Tamano de firmware fuera de limites.");
+    R.assert(bytes.length >= 256 && bytes.length <= 0x1d800 + 0x4000 + 16, "Tamaño de firmware fuera de límites.");
     const tail = bytes.length - 16;
     const v = R.view(bytes);
     const packaged = v.getUint32(tail, true) === 0x54415746;
@@ -27,7 +27,7 @@
       const packSize = v.getUint32(tail + 8, true);
       R.assert(imageSize >= 256 && imageSize <= 0x1d800 && packSize > 32 &&
         imageSize + packSize === tail && R.crc32(bytes.subarray(0, tail)) === v.getUint32(tail + 12, true),
-      "Disposicion o CRC FWAT incorrectos.");
+      "Disposición o CRC FWAT incorrectos.");
       image = bytes.subarray(0, imageSize);
       pack = bytes.subarray(imageSize, tail);
       inspectAssetPack(pack);
@@ -37,11 +37,11 @@
     const stack = vectors.getUint32(0, true);
     const reset = vectors.getUint32(4, true);
     R.assert(stack >= 0x20000000 && stack <= 0x20004000 && !(stack & 3) &&
-      (reset & 1) && reset >= 0x08002801 && reset < 0x08002800 + image.length, "Vectores PY32 invalidos.");
+      (reset & 1) && reset >= 0x08002801 && reset < 0x08002800 + image.length, "Vectores PY32 inválidos.");
     const text = new TextDecoder("ascii").decode(image);
     const version = text.match(/F4HWN[^\0\r\n]{0,12}?v([678]\.\d+\.\d+)(?![-\w.])/i);
     R.assert(version && (version[1].startsWith("6.") ? !packaged : packaged),
-      "Solo BIN v6 sin recursos o paquete v7/v8 FWAT/FWA1 completo; version no reconocida.");
+      "Solo BIN v6 sin recursos o paquete v7/v8 FWAT/FWA1 completo; versión no reconocida.");
     R.assert(!/SA818/i.test(text), "Variante SA818 no admitida para esta radio.");
     if (version[1].startsWith("6.")) R.inspectQuanshengSlotImage(image);
     return { image: image.slice(), pack: pack?.slice() || null, version: version[1],
@@ -63,7 +63,7 @@
     const response = await this.exchange(0x0750, Uint8Array.of(slot), 0x0751, 5000);
     R.assert(response.length >= 52 && response[0] <= 4 && response[2] <= 4 &&
       (slot === 255 ? response[2] === response[0] : response[0] === slot) &&
-      response[3] <= 1, "Respuesta de recursos no valida o slot activo desconocido.");
+      response[3] <= 1, "Respuesta de recursos no válida o slot activo desconocido.");
     return { slot: response[0], status: response[1], running: response[2], loaded: response[3] === 1,
       header: response.slice(4, 36), buildId: hex(response.subarray(36, 52)) };
   };
@@ -75,7 +75,7 @@
       return data;
     };
     const check = response => R.assert(response.length === 2 && response[0] === slot &&
-      response[1] === 0, "Operacion de recursos rechazada por firmware.");
+      response[1] === 0, "Operación de recursos rechazada por firmware.");
     check(await connector.exchange(0x0752, authorize(), 0x0753, 35000));
     const write = async (offset, bytes) => {
       const data = new Uint8Array(12 + bytes.length);
@@ -88,7 +88,7 @@
         try { check(await connector.exchange(0x0754, data, 0x0755, 5000, true)); break; }
         catch (error) {
           if (error.code !== "READ_TIMEOUT" || connector.transport.error || attempt >= 4) throw error;
-          connector.progress(offset / pack.length, `Reintentando bloque de recursos identico (${attempt + 1}/4).`);
+          connector.progress(offset / pack.length, `Reintentando bloque de recursos idéntico (${attempt + 1}/4).`);
         }
       }
     };
@@ -101,7 +101,7 @@
   }
   // Installs a complete v7/v8 package into multiboot slot 1-4: image first, then its bound asset zone.
   proto.writeSlotPackage = async function (slot, input, name, permit) {
-    R.assert(R.hasBackup(this, permit), "Paquete v7/v8 en slot: requiere respaldo completo verificado de esta sesion.");
+    R.assert(R.hasBackup(this, permit), "Paquete v7/v8 en slot: requiere respaldo completo verificado de esta sesión.");
     this.authSlot(slot);
     const bytes = R.bytes(input).slice();
     const parsed = inspectFirmwarePackage(bytes);
@@ -114,12 +114,12 @@
     return this.run("Instalar paquete en slot", async () => {
       try {
         const before = await this.assetInfoRaw(slot);
-        R.assert(before.running !== slot, "El slot esta en ejecucion; arranca otro slot antes de reemplazarlo.");
+        R.assert(before.running !== slot, "El slot está en ejecución; arranca otro slot antes de reemplazarlo.");
         await this.writeSlotImage(slot, parsed.image, name, parsed.version);
         await programAssetZone(this, slot, parsed.pack);
         const after = await this.assetInfoRaw(slot);
         R.assert(after.status === 0 && R.equal(after.header, parsed.pack.subarray(0, 32)),
-          "Los recursos del slot no aparecen validos tras verificar. No arranques el slot sin comprobarlo.");
+          "Los recursos del slot no aparecen válidos tras verificar. No arranques el slot sin comprobarlo.");
         return { slot, version: parsed.version, buildId: parsed.assets.buildId, imageBytes: parsed.image.length,
           assetBytes: parsed.pack.length, firmwareValidated: true, physicalBootTested: false };
       } finally { R.revokeBackup(this); }
@@ -129,7 +129,7 @@
     R.assertBackup(this, permit);
     const pack = R.bytes(input).slice();
     const manifest = inspectAssetPack(pack);
-    R.assert(acknowledgement === `RECURSOS ${this.model}`, "Confirma la sustitucion de recursos del firmware activo.");
+    R.assert(acknowledgement === `RECURSOS ${this.model}`, "Confirma la sustitución de recursos del firmware activo.");
     R.assert(/F4HWN.*v[78]\./i.test(this.info?.firmware || ""), "Recursos externos requieren firmware v7 o v8 activo.");
     await R.verifyBackup(this, permit);
     return this.run("Instalar recursos de firmware", async () => {
@@ -139,7 +139,7 @@
         await programAssetZone(this, info.slot, pack);
         const after = await this.assetInfoRaw();
         R.assert(after.slot === info.slot && after.buildId === manifest.buildId && after.status === 0 && after.loaded,
-          "Recursos no aparecen validos y cargados despues de verificar.");
+          "Recursos no aparecen válidos y cargados después de verificar.");
         return { ...manifest, slot: info.slot, firmwareValidated: true, physicalBootTested: false };
       } finally { R.revokeBackup(this); }
     });
@@ -160,7 +160,7 @@
   };
   function logoBitmap(bytes) {
     R.bytes(bytes, 1032);
-    R.assert(R.equal(bytes.subarray(0, 8), LOGO_MAGIC), "No hay un logo F4HWNLGO valido en la radio o el archivo.");
+    R.assert(R.equal(bytes.subarray(0, 8), LOGO_MAGIC), "No hay un logo F4HWNLGO válido en la radio o el archivo.");
     return bytes.subarray(8);
   }
   function packLogo(rgba) {
@@ -224,10 +224,10 @@
       const response = await this.exchange(0x051d, request);
       R.assert(response.length === 2 && R.view(response).getUint16(0, true) === address + offset,
         "Escritura de datos protegidos rechazada.");
-      this.progress((index + 1) / offsets.length, address === 0xc000 ? "Escribiendo logo" : "Restaurando calibracion propia");
+      this.progress((index + 1) / offsets.length, address === 0xc000 ? "Escribiendo logo" : "Restaurando calibración propia");
     }
     R.assert(R.equal(await this.readProtectedLogicalRaw(address, bytes.length), bytes),
-      "La relectura de datos protegidos no coincide. Conserva el respaldo y no continues.");
+      "La relectura de datos protegidos no coincide. Conserva el respaldo y no continúes.");
   };
   proto.readBootLogo = function () {
     return this.run("Leer logo de arranque", async () => {
@@ -247,7 +247,7 @@
       await this.writeProtectedLogicalRaw(0xc000, bytes);
       R.assert(R.equal(await this.readCalibrationRaw(), calibration) &&
         R.equal(await this.readConfigurationRaw(), configuration),
-      "Cambios fuera del logo detectados. Conserva el respaldo; no continues.");
+      "Cambios fuera del logo detectados. Conserva el respaldo; no continúes.");
     });
   };
   proto.restoreCalibration = async function (bytes, permit, acknowledgement) {
@@ -255,21 +255,21 @@
     bytes = R.bytes(bytes, 512).slice();
     R.validateCalibration(bytes);
     R.assert(acknowledgement === "RESTAURAR CALIBRACION DE ESTA RADIO",
-      "Confirma expresamente que la calibracion pertenece a esta unidad.");
+      "Confirma expresamente que la calibración pertenece a esta unidad.");
     await R.verifyBackup(this, permit);
-    return this.run("Restaurar calibracion", async () => {
+    return this.run("Restaurar calibración", async () => {
       const configuration = await this.readConfigurationRaw();
       const logo = await this.readProtectedLogicalRaw(0xc000, 1032);
       await this.writeProtectedLogicalRaw(0xb000, bytes);
       R.assert(R.equal(await this.readConfigurationRaw(), configuration) &&
         R.equal(await this.readProtectedLogicalRaw(0xc000, 1032), logo),
-      "Cambios fuera de calibracion detectados. Conserva el respaldo; no continues.");
+      "Cambios fuera de calibración detectados. Conserva el respaldo; no continúes.");
       R.revokeBackup(this);
     });
   };
   proto.eraseFlashSectorRaw = async function (address) {
     R.assert(Number.isInteger(address) && address >= 0 && address < 0x200000 &&
-      address % 4096 === 0 && address !== 0x10000, "Sector Flash protegido o invalido.");
+      address % 4096 === 0 && address !== 0x10000, "Sector Flash protegido o inválido.");
     const request = new Uint8Array(8);
     R.view(request).setUint32(0, address, true);
     R.view(request).setUint32(4, this.timestamp, true);
@@ -281,7 +281,7 @@
     R.bytes(bytes);
     R.assert(Number.isInteger(address) && address >= 0 && bytes.length > 0 && bytes.length <= 128 &&
       address + bytes.length <= 0x200000 && (address >= 0x11000 || address + bytes.length <= 0x10000) &&
-      (address & 255) + bytes.length <= 256, "Bloque Flash protegido o invalido.");
+      (address & 255) + bytes.length <= 256, "Bloque Flash protegido o inválido.");
     const request = new Uint8Array(10 + bytes.length);
     R.view(request).setUint32(0, address, true);
     R.view(request).setUint16(4, bytes.length, true);
@@ -295,7 +295,7 @@
         return;
       } catch (error) {
         if (error.code !== "READ_TIMEOUT" || this.transport.error || attempt >= 4) throw error;
-        this.progress(0, `Reintentando bloque Flash identico (${attempt + 1}/4).`);
+        this.progress(0, `Reintentando bloque Flash idéntico (${attempt + 1}/4).`);
         await new Promise(resolve => setTimeout(resolve, 60));
       }
     }
@@ -313,7 +313,7 @@
     bytes = R.bytes(bytes, 0x200000).slice();
     R.quanshengBaseFromFlash(bytes);
     R.assert(acknowledgement === "RESTAURAR FLASH DE ESTA RADIO",
-      "Confirma la sustitucion de Flash de esta unidad.");
+      "Confirma la sustitución de Flash de esta unidad.");
     await R.verifyBackup(this, permit);
     return this.run("Restaurar Flash externa", async () => {
       await this.restoreFlashImageRaw(bytes);
@@ -342,9 +342,9 @@
             if (!chunk.every(value => value === 255)) await this.writeFlashChunkRaw(address + offset, chunk);
           }
           R.assert(await this.flashRangeCRCRaw(address, 4096) === crc,
-            `Relectura CRC del sector 0x${address.toString(16)} distinta. No reinicies ni continues.`);
+            `Relectura CRC del sector 0x${address.toString(16)} distinta. No reinicies ni continúes.`);
         }
-        this.progress((index + 1) / sectors.length, "Restaurando Flash; calibracion protegida");
+        this.progress((index + 1) / sectors.length, "Restaurando Flash; calibración protegida");
       }
       await this.verifyFlashRaw(expected);
   };
@@ -352,13 +352,13 @@
     const panel = document.createElement("section");
     panel.id = "qs-native-tools";
     panel.className = "panel operations firmware-panel";
-    panel.innerHTML = `<h2>Calibracion, logo y Flash externa</h2>
-      <p>Herramientas nativas F4HWN v6.x. Toda escritura exige respaldo completo de esta sesion y relectura. Restore de calibracion o Flash revoca el permiso: desconecta y crea una copia nueva despues. Ninguna accion reinicia la radio.</p>
-      <h3>Calibracion propia (512 bytes)</h3>
-      <p>Nunca uses calibracion de otra unidad. Un archivo BIN no acredita de que radio procede; verifica tus copias e identidad fisica antes de restaurar.</p>
-      <label for="qs-calibration-file">Copia BIN de calibracion de esta radio</label><input id="qs-calibration-file" type="file" accept=".bin,.dat">
-      <div class="operation-buttons"><button id="qs-calibration-backup" data-connected type="button" class="button secondary" disabled>Backup calibracion BIN + manifiesto</button><button id="qs-calibration-restore" data-write type="button" class="button secondary" disabled>Restore calibracion propia</button></div>
-      <p id="qs-calibration-info" role="status">Sin archivo de calibracion seleccionado.</p>
+    panel.innerHTML = `<h2>Calibración, logo y Flash externa</h2>
+      <p>Herramientas nativas F4HWN v6.x. Toda escritura exige respaldo completo de esta sesión y relectura. Restore de calibración o Flash revoca el permiso: desconecta y crea una copia nueva después. Ninguna acción reinicia la radio.</p>
+      <h3>Calibración propia (512 bytes)</h3>
+      <p>Nunca uses calibración de otra unidad. Un archivo BIN no acredita de qué radio procede; verifica tus copias e identidad física antes de restaurar.</p>
+      <label for="qs-calibration-file">Copia BIN de calibración de esta radio</label><input id="qs-calibration-file" type="file" accept=".bin,.dat">
+      <div class="operation-buttons"><button id="qs-calibration-backup" data-connected type="button" class="button secondary" disabled>Backup calibración BIN + manifiesto</button><button id="qs-calibration-restore" data-write type="button" class="button secondary" disabled>Restore calibración propia</button></div>
+      <p id="qs-calibration-info" role="status">Sin archivo de calibración seleccionado.</p>
       <h3>Logo de arranque</h3>
       <p>PNG de 128 x 64 pixels o BIN F4HWNLGO (1032 bytes). El PNG se convierte a monocromo; transparencia blanca. No cambia el modo de bienvenida ni el logo embebido en el firmware.</p>
       <label for="qs-logo-file">Logo PNG o BIN</label><input id="qs-logo-file" type="file" accept=".png,.bin">
@@ -366,12 +366,12 @@
       <div class="operation-buttons"><button id="qs-logo-read" data-connected type="button" class="button secondary" disabled>Leer y descargar logo BIN / PNG</button><button id="qs-logo-write" data-write type="button" class="button secondary" disabled>Instalar logo y verificar</button></div>
       <p id="qs-logo-info" role="status">Sin logo preparado.</p>
       <h3>Backup y Restore Flash externa (2 MiB)</h3>
-      <p>Solo firmware con acceso fisico y CRC. Backup puede tardar 10-20 minutos a 38400 baudios. Restore reemplaza canales de todos los bancos, slots, apps y registro RF, pero conserva el sector completo de calibracion de esta unidad. No restaura firmware interno ni bootloader. No es volver a stock.</p>
+      <p>Solo firmware con acceso físico y CRC. Backup puede tardar 10-20 minutos a 38400 baudios. Restore reemplaza canales de todos los bancos, slots, apps y registro RF, pero conserva el sector completo de calibración de esta unidad. No restaura firmware interno ni bootloader. No es volver a stock.</p>
       <label for="qs-flash-file">Backup Flash externa BIN de esta radio (2097152 bytes)</label><input id="qs-flash-file" type="file" accept=".bin">
       <div class="operation-buttons"><button id="qs-flash-backup" data-connected type="button" class="button secondary" disabled>Backup Flash BIN + manifiesto</button><button id="qs-flash-restore" data-write type="button" class="button secondary" disabled>Restore Flash externa y verificar</button></div>
       <p id="qs-flash-info" role="status">Sin backup Flash seleccionado.</p>`;
     panel.insertAdjacentHTML("beforeend", `<hr><h3>Recursos externos F4HWN v7/v8</h3>
-      <p>Solo para el firmware activo v7/v8: verifica FWA1, CRC y Build ID antes de borrar. No instala en otros slots ni acepta recursos de otra compilacion. Requiere respaldo completo nuevo despues del DFU; al terminar revoca permisos. Un ACK no acredita la prueba fisica de pantalla o arranque.</p>
+      <p>Solo para el firmware activo v7/v8: verifica FWA1, CRC y Build ID antes de borrar. No instala en otros slots ni acepta recursos de otra compilación. Requiere respaldo completo nuevo después del DFU; al terminar revoca permisos. Un ACK no acredita la prueba física de pantalla o arranque.</p>
       <label for="qs-assets-file">Paquete completo FWAT v7/v8 o recursos FWA1</label><input id="qs-assets-file" type="file" accept=".bin">
       <div class="operation-buttons"><button id="qs-assets-check" class="button secondary" type="button">Comprobar recursos sin escribir</button><button id="qs-assets-install" data-write class="button secondary" type="button" disabled>Instalar recursos del firmware activo</button></div>
       <p id="qs-assets-status" role="status">Sin recursos comprobados.</p>`);
@@ -380,7 +380,7 @@
     let logo = null;
     const assetFile = async () => {
       const file = $("qs-assets-file").files[0];
-      R.assert(file && file.size <= 0x1d800 + 0x4000 + 16, "Selecciona paquete v7/v8 o FWA1 dentro de limites.");
+      R.assert(file && file.size <= 0x1d800 + 0x4000 + 16, "Selecciona paquete v7/v8 o FWA1 dentro de límites.");
       const bytes = new Uint8Array(await file.arrayBuffer());
       const pack = bytes.length >= 4 && R.view(bytes).getUint32(0, true) === 0x31415746 ?
         bytes : inspectFirmwarePackage(bytes).pack;
@@ -395,11 +395,11 @@
     attach("qs-assets-install", "Instalar recursos v7/v8", async () => {
       const { pack, manifest } = await assetFile();
       const word = `RECURSOS ${getConnector().model}`;
-      if (root.prompt(`Sustituiras recursos del firmware activo si coincide Build ID ${manifest.buildId}. Una interrupcion puede dejar pantalla sin recursos. Escribe ${word}.`) !== word) {
-        log("Instalacion de recursos cancelada."); return;
+      if (root.prompt(`Sustituirás recursos del firmware activo si coincide Build ID ${manifest.buildId}. Una interrupción puede dejar pantalla sin recursos. Escribe ${word}.`) !== word) {
+        log("Instalación de recursos cancelada."); return;
       }
       const result = await getConnector().installFirmwareAssets(pack, getPermit(), word);
-      $("qs-assets-status").textContent = `Recursos validados y cargados por firmware en slot ${result.slot}. No equivale a prueba fisica. Reconecta y respalda de nuevo.`;
+      $("qs-assets-status").textContent = `Recursos validados y cargados por firmware en slot ${result.slot}. No equivale a prueba física. Reconecta y respalda de nuevo.`;
     });
     const readFile = async (id, size) => {
       const file = $(id).files[0];
@@ -422,33 +422,33 @@
       image.data.set(unpackLogo(bytes));
       context.putImageData(image, 0, 0);
     };
-    attach("qs-calibration-backup", "Backup calibracion", async () => {
+    attach("qs-calibration-backup", "Backup calibración", async () => {
       const bytes = await getConnector().readCalibration();
       R.validateCalibration(bytes);
       await exportBinary(`quansheng-calibration-${Date.now()}.bin`, bytes, "calibration");
     });
-    attach("qs-calibration-restore", "Restore calibracion", async () => {
+    attach("qs-calibration-restore", "Restore calibración", async () => {
       const bytes = await readFile("qs-calibration-file", 512);
       R.validateCalibration(bytes);
       const sha256 = await R.sha256(bytes);
       const word = "RESTAURAR CALIBRACION DE ESTA RADIO";
-      if (root.prompt(`Se sustituyen los parametros RF especificos de tu unidad. Archivo SHA-256 ${sha256}. Una calibracion ajena puede causar funcionamiento incorrecto. Escribe ${word}.`) !== word) {
-        log("Restore de calibracion cancelado.");
+      if (root.prompt(`Se sustituyen los parámetros RF específicos de tu unidad. Archivo SHA-256 ${sha256}. Una calibración ajena puede causar funcionamiento incorrecto. Escribe ${word}.`) !== word) {
+        log("Restore de calibración cancelado.");
         return;
       }
       await getConnector().restoreCalibration(bytes, getPermit(), word);
-      $("qs-calibration-info").textContent = `Calibracion restaurada y releida. SHA-256 ${sha256}. Desconecta y respalda de nuevo.`;
+      $("qs-calibration-info").textContent = `Calibración restaurada y releída. SHA-256 ${sha256}. Desconecta y respalda de nuevo.`;
     });
-    $("qs-calibration-file").addEventListener("change", () => action("Comprobar calibracion", async () => {
+    $("qs-calibration-file").addEventListener("change", () => action("Comprobar calibración", async () => {
       const bytes = await readFile("qs-calibration-file", 512);
       R.validateCalibration(bytes);
-      $("qs-calibration-info").textContent = `512 bytes; SHA-256 ${await R.sha256(bytes)}. Origen fisico no acreditado por el archivo.`;
+      $("qs-calibration-info").textContent = `512 bytes; SHA-256 ${await R.sha256(bytes)}. Origen físico no acreditado por el archivo.`;
     }));
     $("qs-logo-file").addEventListener("change", () => action("Preparar logo", async () => {
       logo = null;
       $("qs-logo-info").textContent = "Validando logo...";
       const file = $("qs-logo-file").files[0];
-      R.assert(file && file.size <= 1024 * 1024, "Selecciona PNG de 128 x 64 o BIN valido (maximo 1 MiB).");
+      R.assert(file && file.size <= 1024 * 1024, "Selecciona PNG de 128 x 64 o BIN válido (máximo 1 MiB).");
       if (/\.bin$/i.test(file.name)) {
         logo = await readFile("qs-logo-file", 1032);
         logoBitmap(logo);
@@ -475,16 +475,16 @@
       const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
       R.assert(blob, "No se pudo generar PNG del logo.");
       download(`quansheng-logo-${Date.now()}.png`, blob, "image/png");
-      $("qs-logo-info").textContent = "Logo leido y preparado. Descargas BIN, manifiesto y PNG solicitadas.";
+      $("qs-logo-info").textContent = "Logo leído y preparado. Descargas BIN, manifiesto y PNG solicitadas.";
     });
     attach("qs-logo-write", "Instalar logo de arranque", async () => {
       R.assert(logo, "Prepara o lee un logo antes de instalar.");
-      if (root.prompt("Se reemplazara el logo externo; no cambia la calibracion ni canales. Escribe INSTALAR LOGO.") !== "INSTALAR LOGO") {
-        log("Instalacion de logo cancelada.");
+      if (root.prompt("Se reemplazará el logo externo; no cambia la calibración ni canales. Escribe INSTALAR LOGO.") !== "INSTALAR LOGO") {
+        log("Instalación de logo cancelada.");
         return;
       }
       await getConnector().writeBootLogo(logo, getPermit());
-      $("qs-logo-info").textContent = "Logo instalado y releido; calibracion y configuracion sin cambios.";
+      $("qs-logo-info").textContent = "Logo instalado y releído; calibración y configuración sin cambios.";
     });
     attach("qs-flash-backup", "Backup Flash externa", async () => {
       const bytes = await getConnector().readExternalFlash();
@@ -499,12 +499,12 @@
       const bytes = await readFile("qs-flash-file", 0x200000);
       R.quanshengBaseFromFlash(bytes);
       const word = "RESTAURAR FLASH DE ESTA RADIO";
-      if (root.prompt(`Se reemplazaran canales de todos los bancos, slots, apps, ajustes y registro RF. Se conserva el sector de calibracion actual. No apagues ni desconectes. SHA-256 ${await R.sha256(bytes)}. Escribe ${word}.`) !== word) {
+      if (root.prompt(`Se reemplazarán canales de todos los bancos, slots, apps, ajustes y registro RF. Se conserva el sector de calibración actual. No apagues ni desconectes. SHA-256 ${await R.sha256(bytes)}. Escribe ${word}.`) !== word) {
         log("Restore Flash cancelado.");
         return;
       }
       await getConnector().restoreExternalFlash(bytes, getPermit(), word);
-      $("qs-flash-info").textContent = "Flash restaurada y verificada por CRC; sector de calibracion preservado. Desconecta y crea nuevo respaldo.";
+      $("qs-flash-info").textContent = "Flash restaurada y verificada por CRC; sector de calibración preservado. Desconecta y crea nuevo respaldo.";
     });
   }
   Object.assign(R, { packQuanshengLogo: packLogo, unpackQuanshengLogo: unpackLogo, mountQuanshengTools,

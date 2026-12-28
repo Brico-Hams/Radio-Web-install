@@ -101,7 +101,7 @@ test("production stock verification rejects untrusted bytes, wrong model and wro
   const files = [new Uint8Array(0x200000), new Uint8Array(71712)];
   await assert.rejects(R.verifyQuanshengFactoryFiles("UV-K5-V3", ...files), /SHA-256/);
   await assert.rejects(R.verifyQuanshengFactoryFiles("UV-K5", ...files), /Modelo/);
-  await assert.rejects(R.verifyQuanshengFactoryFiles("UV-K1", ...files), /Tamano/);
+  await assert.rejects(R.verifyQuanshengFactoryFiles("UV-K1", ...files), /Tamaño/);
   assert.equal(R.QUANSHENG_FACTORY_TARGETS["UV-K5-V3"].bootloader.test("7.00.07"), true);
   assert.equal(R.QUANSHENG_FACTORY_TARGETS["UV-K5-V3"].bootloader.test("7.02.02"), false);
   assert.equal(R.QUANSHENG_FACTORY_TARGETS["UV-K1"].bootloader.test("7.00.07"), false);
@@ -165,7 +165,7 @@ test("DFU never programs an unrecognized bootloader or continues after a rejecte
     const dfu = new f.api.QuanshengFactoryDFU(transport);
     dfu.dfuAckTimeoutMs = 100;
     await dfu.openFactory("UV-K5-V3");
-    await assert.rejects(dfu.flashFactory(stage, "DFU UV-K5-V3"), /Bootloader|pagina/);
+    await assert.rejects(dfu.flashFactory(stage, "DFU UV-K5-V3"), /Bootloader|página/);
     assert.equal(transport.pages.length, failure === "bootloader" ? 0 : 4);
     assert.ok(transport.pages.every(page => page === 0), "same page rewritten, never skipped");
     assert.equal(dfu.connected, false);

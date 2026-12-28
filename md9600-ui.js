@@ -30,12 +30,12 @@
 
   function mount(host) {
     const state = { session: null, result: null, live: null };
-    const badge = el("p", { id: "md9600-status", className: "md9600-status", role: "status", "aria-live": "polite", text: "Sin copia todavia." });
+    const badge = el("p", { id: "md9600-status", className: "md9600-status", role: "status", "aria-live": "polite", text: "Sin copia todavía." });
     const progress = el("progress", { id: "md9600-progress", max: 100, value: 0, "aria-label": "Progreso de la copia" });
     const progressText = el("span", { id: "md9600-progress-text", text: "" });
     const table = el("table", { id: "md9600-ranges", className: "md9600-ranges" }, [
-      el("caption", { text: "Rangos leidos y verificados" }),
-      el("thead", {}, [el("tr", {}, ["Rango", "Estado", "Tamano", "SHA-256", "Metodo"].map(text => el("th", { scope: "col", text })))]),
+      el("caption", { text: "Rangos leídos y verificados" }),
+      el("thead", {}, [el("tr", {}, ["Rango", "Estado", "Tamaño", "SHA-256", "Método"].map(text => el("th", { scope: "col", text })))]),
       el("tbody")
     ]);
     const notIncluded = el("ul", { id: "md9600-not-included" });
@@ -63,11 +63,11 @@
     const gateSummary = el("p", { id: "md9600-gate-summary", role: "status" });
 
     host.replaceChildren(
-      el("h2", { text: "Copia MD-9600 / RT90 (solo lectura) e instalacion bloqueada" }),
-      el("p", { className: "notice", text: "TEST BUILD - not validated on hardware. Compilacion de prueba no oficial y modificada: sin afiliacion ni respaldo de OpenGD77, TYT, Retevis ni RadioFoundry." }),
-      el("p", { text: "Lee la flash SPI NOR completa, la calibracion de fabrica y la flash MCU de una MD-9600/RT90 con OpenGD77, dos veces cada rango, y solo emite ordenes de lectura. Nunca escribe, borra, reinicia ni transmite." }),
-      labelled("Conexion", transportChoice),
-      el("p", { className: "muted", text: "En Windows, OpenGD77 usa el controlador de puerto serie (usbser): aparece un puerto COM. Si el Administrador de dispositivos muestra «Codigo 10», reinstala el controlador de OpenGD77 antes de continuar." }),
+      el("h2", { text: "Copia MD-9600 / RT90 (solo lectura) e instalación bloqueada" }),
+      el("p", { className: "notice", text: "TEST BUILD - not validated on hardware. Compilación de prueba no oficial y modificada: sin afiliación ni respaldo de OpenGD77, TYT, Retevis ni RadioFoundry." }),
+      el("p", { text: "Lee la flash SPI NOR completa, la calibración de fábrica y la flash MCU de una MD-9600/RT90 con OpenGD77, dos veces cada rango, y solo emite órdenes de lectura. Nunca escribe, borra, reinicia ni transmite." }),
+      labelled("Conexión", transportChoice),
+      el("p", { className: "muted", text: "En Windows, OpenGD77 usa el controlador de puerto serie (usbser): aparece un puerto COM. Si el Administrador de dispositivos muestra «Código 10», reinstala el controlador de OpenGD77 antes de continuar." }),
       el("p", {}, [start, " ", cancel]),
       el("p", {}, [progress, " ", progressText]),
       badge, reasons, table,
@@ -76,15 +76,15 @@
       el("h3", { text: "Comprobar un archivo guardado" }),
       labelled("ZIP de copia MD-9600", verifyInput), verifyOut,
       el("h2", { text: "Firmware BricoHams MD9600: CANDIDATA - NO FLASHEAR" }),
-      el("p", { text: "Esta version no incluye instalador. Aqui solo se comprueban las condiciones que deberia cumplir una instalacion futura; ningun ajuste avanzado, copia omitida o copia importada las sustituye." }),
-      labelled("Revision de placa (la radio no la informa)", revision),
-      labelled("Confirmo la revision de placa", revisionOk),
-      labelled("Archivo de calibracion guardado aparte (.bin)", calInput),
-      labelled("Firmware original de TYT para recuperacion", stockInput),
-      labelled("SHA-256 del firmware original (escribelo tu)", stockSha),
-      labelled("Tengo el CPS oficial y el cable de programacion", cpsOk),
+      el("p", { text: "Esta versión no incluye instalador. Aquí solo se comprueban las condiciones que debería cumplir una instalación futura; ningún ajuste avanzado, copia omitida o copia importada las sustituye." }),
+      labelled("Revisión de placa (la radio no la informa)", revision),
+      labelled("Confirmo la revisión de placa", revisionOk),
+      labelled("Archivo de calibración guardado aparte (.bin)", calInput),
+      labelled("Firmware original de TYT para recuperación", stockInput),
+      labelled("SHA-256 del firmware original (escríbelo tú)", stockSha),
+      labelled("Tengo el CPS oficial y el cable de programación", cpsOk),
       labelled("Archivo del firmware BricoHams MD9600", fwInput),
-      labelled("Confirmacion escrita", typed),
+      labelled("Confirmación escrita", typed),
       el("p", {}, [gateButton]), gateSummary, gateList,
       el("p", { className: "brand-line", text: "BricoHams · RADIOAFICIÓN · HAZLO TÚ MISMO · https://bricohams.org · Anatol EA5KAO, Diego EA5JEF, Pedro Roca Molina" })
     );
@@ -114,7 +114,7 @@
         const sessionId = root.crypto?.randomUUID ? root.crypto.randomUUID() : `s-${Date.now()}`;
         state.session = sessionId;
         transport = transportChoice.value === "usb" ? new R.USBTransport() : new R.SerialTransport();
-        setStatus("CONECTANDO", "elige la radio en el dialogo del navegador");
+        setStatus("CONECTANDO", "elige la radio en el diálogo del navegador");
         if (transportChoice.value === "usb") await transport.open();
         else await transport.open(115200, [{ usbVendorId: 0x1fc9, usbProductId: 0x0094 }]);
         const options = {
@@ -128,7 +128,7 @@
           try { state.live = await R.MD9600Backup.identify(transport, options); } catch (error) { result.reasons.push(`No se pudo releer la identidad: ${error.message}`); }
         }
         fill(result);
-        setStatus(result.status, result.status === "COPIA COMPLETA" ? "SPI NOR, calibracion y flash MCU leidas dos veces y comprobadas" : result.status === "COPIA PARCIAL" ? "faltan rangos: NO es una copia completa" : "no hay copia utilizable");
+        setStatus(result.status, result.status === "COPIA COMPLETA" ? "SPI NOR, calibración y flash MCU leídas dos veces y comprobadas" : result.status === "COPIA PARCIAL" ? "faltan rangos: NO es una copia completa" : "no hay copia utilizable");
         if (result.zip) {
           const stamp = new Date().toISOString().replace(/[:.]/g, "-");
           downloads.append(el("button", { type: "button", className: "button", text: "Descargar ZIP de la copia", onclick: () => save(`BricoHams-MD9600-copia-${stamp}.zip`, result.zip, "application/zip") }), " ");
@@ -136,14 +136,14 @@
         if (result.calibrationFile) {
           const file = result.calibrationFile;
           downloads.append(
-            el("button", { type: "button", className: "button", text: "Descargar calibracion (.bin)", onclick: () => save(file.name, file.bytes) }), " ",
-            el("button", { type: "button", className: "button secondary", text: "Descargar calibracion (.json)", onclick: () => save(file.sidecar.name, file.sidecar.text, "application/json") }),
-            el("p", { text: `SHA-256 de la calibracion: ${file.sha256}` })
+            el("button", { type: "button", className: "button", text: "Descargar calibración (.bin)", onclick: () => save(file.name, file.bytes) }), " ",
+            el("button", { type: "button", className: "button secondary", text: "Descargar calibración (.json)", onclick: () => save(file.sidecar.name, file.sidecar.text, "application/json") }),
+            el("p", { text: `SHA-256 de la calibración: ${file.sha256}` })
           );
         }
         if (result.zip) {
           const again = await R.MD9600Backup.verifyBackupZip(result.zip);
-          verifyOut.textContent = again.ok ? `Archivo re-leido y verificado: ${again.status}.` : `El archivo generado NO pasa la verificacion: ${again.problems.join("; ")}`;
+          verifyOut.textContent = again.ok ? `Archivo re-leído y verificado: ${again.status}.` : `El archivo generado NO pasa la verificación: ${again.problems.join("; ")}`;
         }
       } catch (error) {
         setStatus("FALLIDA", error.message);
@@ -159,8 +159,8 @@
       if (!bytes) return;
       const check = await R.MD9600Backup.verifyBackupZip(bytes);
       verifyOut.textContent = check.ok
-        ? `Archivo valido: ${check.status}. Un archivo importado sirve para consultar, nunca para habilitar una instalacion.`
-        : `Archivo NO valido: ${check.problems.join("; ")}`;
+        ? `Archivo válido: ${check.status}. Un archivo importado sirve para consultar, nunca para habilitar una instalación.`
+        : `Archivo NO válido: ${check.problems.join("; ")}`;
     });
 
     gateButton.addEventListener("click", async () => {

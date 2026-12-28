@@ -11,7 +11,7 @@
   const hexToBytes = hex => Uint8Array.from(hex.match(/../g), pair => parseInt(pair, 16));
   const base64ToBytes = text => {
     const clean = String(text).trim();
-    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(clean)) fail("Firma con formato no valido.");
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(clean)) fail("Firma con formato no válido.");
     if (typeof atob === "function") return Uint8Array.from(atob(clean), char => char.charCodeAt(0));
     return new Uint8Array(Buffer.from(clean, "base64"));
   };
@@ -23,14 +23,14 @@
     for (const line of text.split("\n")) {
       if (!line) continue;
       const match = /^([0-9a-f]{64}) {2}([^/\\\s][^/\\]*)$/.exec(line);
-      if (!match) fail("SHA256SUMS con formato no valido.");
+      if (!match) fail("SHA256SUMS con formato no válido.");
       sums.set(match[2], match[1]);
     }
     return sums;
   }
 
   async function importKey(publicKeyHex, subtle) {
-    if (!/^[0-9a-f]{64}$/i.test(publicKeyHex || "")) fail("Clave publica de firmware no valida.");
+    if (!/^[0-9a-f]{64}$/i.test(publicKeyHex || "")) fail("Clave pública de firmware no válida.");
     try {
       return await subtle.importKey("raw", hexToBytes(publicKeyHex), { name: "Ed25519" }, false, ["verify"]);
     } catch (_) {
@@ -44,8 +44,8 @@
   async function verifyFirmware(name, bytes, files, options = {}) {
     const subtle = options.subtle || root.crypto?.subtle;
     const publicKeyHex = options.publicKeyHex ?? FirmwareSignature.PUBLIC_KEY_HEX;
-    if (!publicKeyHex) return { status: "unconfigured", label: "Sin comprobacion de firma: clave publica no configurada." };
-    if (!(bytes instanceof Uint8Array)) fail("Firmware no valido.");
+    if (!publicKeyHex) return { status: "unconfigured", label: "Sin comprobación de firma: clave pública no configurada." };
+    if (!(bytes instanceof Uint8Array)) fail("Firmware no válido.");
     if (!subtle) fail("Este navegador no puede verificar firmas: firmware rechazado.");
     if (!files?.sumsText || !files.sumsSig || !files.fileSig) fail("Faltan las firmas del firmware (SHA256SUMS o .sig): firmware rechazado.");
     const key = await importKey(publicKeyHex, subtle);
@@ -54,8 +54,8 @@
     if (await sha256(bytes, subtle) !== expected) fail("SHA-256 distinto al de SHA256SUMS: firmware rechazado.");
     if (!key) return { status: "hash-only", label: "SHA-256 coincide con SHA256SUMS; este navegador no puede comprobar la firma Ed25519." };
     const sumsOk = await verifyDetached(key, base64ToBytes(files.sumsSig), new TextEncoder().encode(files.sumsText), subtle);
-    if (!sumsOk) fail("Firma de SHA256SUMS no valida: firmware rechazado.");
-    if (!await verifyDetached(key, base64ToBytes(files.fileSig), bytes, subtle)) fail("Firma del firmware no valida: firmware rechazado.");
+    if (!sumsOk) fail("Firma de SHA256SUMS no válida: firmware rechazado.");
+    if (!await verifyDetached(key, base64ToBytes(files.fileSig), bytes, subtle)) fail("Firma del firmware no válida: firmware rechazado.");
     return { status: "verified", label: FirmwareSignature.VERIFIED };
   }
 

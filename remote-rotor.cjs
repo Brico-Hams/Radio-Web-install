@@ -27,16 +27,16 @@ function normalizeRotorConfig(input = {}) {
     azimuthOffset: input.azimuthOffset ?? 0,
     elevationOffset: input.elevationOffset ?? 0
   };
-  if (!Number.isInteger(config.port) || config.port < 1 || config.port > 65535) throw new Error("Puerto rotctld no valido.");
+  if (!Number.isInteger(config.port) || config.port < 1 || config.port > 65535) throw new Error("Puerto rotctld no válido.");
   for (const key of ["azimuthMin", "azimuthMax", "elevationMin", "elevationMax", "azimuthOffset", "elevationOffset"]) {
-    if (!isNumber(config[key])) throw new Error(`Rotor: ${key} no valido.`);
+    if (!isNumber(config[key])) throw new Error(`Rotor: ${key} no válido.`);
   }
-  if (!(config.azimuthMin >= -180 && config.azimuthMin < config.azimuthMax && config.azimuthMax <= 450)) throw new Error("Rotor: limites de azimut no validos.");
-  if (!(config.elevationMin >= -90 && config.elevationMin <= config.elevationMax && config.elevationMax <= 180)) throw new Error("Rotor: limites de elevacion no validos.");
+  if (!(config.azimuthMin >= -180 && config.azimuthMin < config.azimuthMax && config.azimuthMax <= 450)) throw new Error("Rotor: límites de azimut no válidos.");
+  if (!(config.elevationMin >= -90 && config.elevationMin <= config.elevationMax && config.elevationMax <= 180)) throw new Error("Rotor: límites de elevación no válidos.");
   for (const key of ["azimuthOffset", "elevationOffset"]) if (Math.abs(config[key]) > 180) throw new Error("Rotor: offset fuera de +/-180.");
   if (config.park) {
-    if (!isNumber(config.park.azimuth) || !isNumber(config.park.elevation)) throw new Error("Rotor: posicion de aparcado no valida.");
-    if (!inLimits(config, config.park.azimuth, config.park.elevation)) throw new Error("Rotor: aparcado fuera de limites.");
+    if (!isNumber(config.park.azimuth) || !isNumber(config.park.elevation)) throw new Error("Rotor: posición de aparcado no válida.");
+    if (!inLimits(config, config.park.azimuth, config.park.elevation)) throw new Error("Rotor: aparcado fuera de límites.");
   }
   return config;
 }

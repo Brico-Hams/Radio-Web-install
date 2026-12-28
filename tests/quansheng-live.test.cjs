@@ -104,8 +104,8 @@ test("LCD parser accepts split frames, markers, full screen and sparse updates",
   assert.equal(result.screen[1015], 3);
   assert.equal(events[0].screen[1023], 3, "snapshots must not share mutable storage");
   assert.throws(() => decoder.feed(frame(2, Uint8Array.of(1))), /incompleto/);
-  assert.throws(() => new R.QuanshengLiveDecoder().feed(frame(2, Uint8Array.of(128, 1, 2, 3, 4, 5, 6, 7, 8))), /Indice/);
-  assert.throws(() => new R.QuanshengLiveDecoder().feed(Uint8Array.of(170, 85, 1, 255, 255, 10)), /limites/);
+  assert.throws(() => new R.QuanshengLiveDecoder().feed(frame(2, Uint8Array.of(128, 1, 2, 3, 4, 5, 6, 7, 8))), /Índice/);
+  assert.throws(() => new R.QuanshengLiveDecoder().feed(Uint8Array.of(170, 85, 1, 255, 255, 10)), /límites/);
 });
 function rfPayload(sequence = 1) {
   const data = new Uint8Array(1629);
@@ -142,8 +142,8 @@ test("RF Log v2 parses history, deduplicates sequence and exports safe CSV witho
   assert.equal(event.rows[0].sequence, 2);
   const invalid = rfPayload();
   invalid[0] = 1;
-  assert.throws(() => decoder.feed(frame(5, invalid)), /version/);
-  assert.throws(() => decoder.feed(frame(6, Uint8Array.of(1))), /tamano/);
+  assert.throws(() => decoder.feed(frame(5, invalid)), /versión/);
+  assert.throws(() => decoder.feed(frame(6, Uint8Array.of(1))), /tamaño/);
   decoder.feed(frame(5, Uint8Array.of(2, 4, 0, 0)));
   assert.equal(decoder.rows.size, 0);
 });
@@ -168,7 +168,7 @@ test("live session owns connector until stopped, drains and does not fail on idl
   const done = session.start();
   await new Promise(resolve => setTimeout(resolve, 50));
   assert.equal(connector.busy, true);
-  await assert.rejects(connector.run("other", async () => {}), /otra operacion/);
+  await assert.rejects(connector.run("other", async () => {}), /otra operación/);
   await session.stop();
   await done;
   assert.equal(connector.busy, false);
@@ -195,8 +195,8 @@ test("precompiled index ships nine verified images, with source and honest hardw
     corrupt[128] ^= 1;
     await assert.rejects(R.verifyPrecompiledImage(entry, corrupt), /corrupta/);
   }
-  assert.throws(() => R.validatePrecompiledCatalog({ ...catalog, entries: [...entries, entries[0]] }), /no valido/);
-  assert.throws(() => R.validatePrecompiledCatalog({ ...catalog, entries: [{ ...entries[0], path: "../secret.bin" }] }), /no valida/);
+  assert.throws(() => R.validatePrecompiledCatalog({ ...catalog, entries: [...entries, entries[0]] }), /no válido/);
+  assert.throws(() => R.validatePrecompiledCatalog({ ...catalog, entries: [{ ...entries[0], path: "../secret.bin" }] }), /no válida/);
 });
 test("native tools menu stays inside this web without delegating operations to UV Studio", () => {
   const ui = fs.readFileSync(path.join(__dirname, "..", "radio-ui.js"), "utf8");

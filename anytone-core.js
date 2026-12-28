@@ -19,9 +19,9 @@
       const n = Number(value);
       R.assert(mode === "AM" ? airband && n >= 118 && n < 137 : broadcastOnly ?
         n >= 87.5 && n <= 108 :
-        n >= 136 && n <= 174 || n >= 400 && n <= 470, "Banda no admitida o AM aerea sin confirmar.");
+        n >= 136 && n <= 174 || n >= 400 && n <= 470, "Banda no admitida o AM aérea sin confirmar.");
       R.assert(mode !== "AM" || Math.abs(n * 120 - Math.round(n * 120)) < 0.00061,
-        "AM aerea: usa la frecuencia RF de la portadora (rejilla 8.33/25 kHz), no el designador de canal.");
+        "AM aérea: usa la frecuencia RF de la portadora (rejilla 8.33/25 kHz), no el designador de canal.");
       return n.toFixed(5);
     };
     const rx = frequency(input.rx);
@@ -36,7 +36,7 @@
     const bandwidth = input.bandwidth ?? (input.narrow === true ? "12.5" : "pending");
     R.assert(["12.5", "25", "pending"].includes(bandwidth), "Ancho de banda no admitido.");
     R.assert(source.length > 0 && source.length <= 500, "Indica la procedencia del canal.");
-    R.assert(mode !== "AM" && !broadcastOnly || input.rxOnly !== false, "Estos canales son solo recepcion.");
+    R.assert(mode !== "AM" && !broadcastOnly || input.rxOnly !== false, "Estos canales son solo recepción.");
     return { name: R.asciiName(input.name), rx, tx, mode, colorCode, timeslot, talkgroup, bandwidth, broadcastOnly,
       rxOnly: true, source, zone: String(input.zone || (mode === "AM" ? "Aeropuertos" : `Espana ${mode}`)).slice(0, 64),
       notes: String(input.notes || "").slice(0, 1000) };
@@ -53,7 +53,7 @@
       known.add(key(channel));
       result.push(channel);
     }
-    R.assert(result.length <= 4000, "Limite del proyecto Beta: 4000 canales; verifica el limite de tu modelo.");
+    R.assert(result.length <= 4000, "Límite del proyecto Beta: 4000 canales; verifica el límite de tu modelo.");
     return { channels: result, duplicates };
   }
   function readProject(project) {
@@ -82,7 +82,7 @@
       if (!row || !["spain", "espana", "es"].includes(R.norm(row.country))) continue;
       try {
         R.assert(row.status === "ACTIVE", "No figura ACTIVE.");
-        R.assert(/^[+-]?\d{1,2}(?:\.\d{1,5})?$/.test(String(row.offset)), "Desplazamiento ausente o invalido.");
+        R.assert(/^[+-]?\d{1,2}(?:\.\d{1,5})?$/.test(String(row.offset)), "Desplazamiento ausente o inválido.");
         R.assert(row.color_code !== null && row.color_code !== "" && row.color_code !== undefined, "Falta Color Code.");
         const rx = Number(row.frequency);
         const tx = (rx + Number(row.offset)).toFixed(5);
@@ -92,13 +92,13 @@
         R.assert(slots.length > 0 && slots.length <= 100, "No hay TS publicado o hay demasiados grupos.");
         const converted = slots.map(group => {
           R.assert(group && [1, 2].includes(group.timeslot) && Number.isInteger(group.talkgroup) &&
-            group.talkgroup >= (published ? 1 : 0), "Asignacion TS/TG publicada invalida.");
+            group.talkgroup >= (published ? 1 : 0), "Asignación TS/TG publicada inválida.");
           return validateChannel({ name: `${row.callsign} ${group.timeslot} ${group.talkgroup}`,
             rx: String(row.frequency), tx, mode: "DMR", colorCode: Number(row.color_code),
             timeslot: group.timeslot, talkgroup: group.talkgroup, bandwidth: "12.5",
             source: `https://radioid.net/static/rptrs.json ; ID ${row.id}`,
             zone: `Espana DMR ${row.state || row.city || ""}`,
-            notes: `Registro ACTIVE del proveedor, no comprobacion en RF. ${row.city || ""}. ${published ? "TS/TG publicados; revisar vigencia." : "TG pendiente; no publicado."}` });
+            notes: `Registro ACTIVE del proveedor, no comprobación en RF. ${row.city || ""}. ${published ? "TS/TG publicados; revisar vigencia." : "TG pendiente; no publicado."}` });
         });
         channels.push(...converted);
       } catch (error) {
@@ -114,7 +114,7 @@
     const rejected = [];
     for (const row of payload.items) {
       try {
-        R.assert(row && row.mode === "FM", "Solo se convierte FM explicitamente publicada.");
+        R.assert(row && row.mode === "FM", "Solo se convierte FM explícitamente publicada.");
         const rx = /^(\d{1,3}(?:\.\d{1,5})?) MHz$/.exec(String(row.freq));
         const shift = /^([+-]?\d+(?:\.\d+)?) (kHz|MHz)$/.exec(String(row.shift));
         R.assert(rx && shift, "Frecuencia o desplazamiento sin unidades reconocidas.");
@@ -140,8 +140,8 @@
       payload.results.length <= 4000, "La lista local debe contener de 1 a 4000 registros en results.");
     const validCoordinates = point => point && Number.isFinite(point.latitude) && point.latitude >= -90 &&
       point.latitude <= 90 && Number.isFinite(point.longitude) && point.longitude >= -180 && point.longitude <= 180;
-    R.assert(validCoordinates(location), "Se requiere una ubicacion valida.");
-    R.assert(Number.isFinite(radiusKm) && radiusKm >= 1 && radiusKm <= 500, "Radio de busqueda: 1-500 km.");
+    R.assert(validCoordinates(location), "Se requiere una ubicación válida.");
+    R.assert(Number.isFinite(radiusKm) && radiusKm >= 1 && radiusKm <= 500, "Radio de búsqueda: 1-500 km.");
     const nearby = [];
     let omitted = 0;
     for (const row of payload.results) {
@@ -163,7 +163,7 @@
       R.assert(/AIP/i.test(source), `Aeropuerto ${row.name || "sin nombre"}: incluye referencia AIP vigente en source.`);
       return validateChannel({ name: row.name, rx: row.frequencyMHz, mode: "AM",
         source, zone: `Aeropuertos Espana ${row.airport || row.icao || ""}`.slice(0, 64),
-        notes: `${row.service || "Servicio aeronautico"}; ${distance.toFixed(1)} km de la ubicacion elegida. Frecuencia RF AIP, no designador 8.33 kHz.`,
+        notes: `${row.service || "Servicio aeronautico"}; ${distance.toFixed(1)} km de la ubicación elegida. Frecuencia RF AIP, no designador 8.33 kHz.`,
         rxOnly: true }, true);
     });
     return { channels, omitted };
@@ -174,14 +174,14 @@
       name: row.name, rx: row.frequencyMHz ?? row.frequency, tx: row.frequencyMHz ?? row.frequency,
       mode: "FM", broadcastOnly: true, rxOnly: true,
       source: String(row.source || ""), zone: `FM comercial ${row.region || row.province || "local"}`.slice(0, 64),
-      notes: `${row.station || row.name}; ${distance.toFixed(1)} km de la ubicacion elegida.`
+      notes: `${row.station || row.name}; ${distance.toFixed(1)} km de la ubicación elegida.`
     }, false, true));
     return { channels, omitted };
   }
   function airbandGuardChannel() {
     return validateChannel({ name: "GUARDIA-1215", rx: "121.500", mode: "AM", rxOnly: true,
-      source: "Frecuencia internacional de guardia aeronautica; verificar asignacion y procedimiento en AIP ENAIRE vigente.",
-      zone: "Aeronautico", notes: "Solo recepcion; no usar para comunicaciones rutinarias ni transmitir." }, true);
+      source: "Frecuencia internacional de guardia aeronáutica; verificar asignación y procedimiento en AIP ENAIRE vigente.",
+      zone: "Aeronautico", notes: "Solo recepción; no usar para comunicaciones rutinarias ni transmitir." }, true);
   }
   Object.assign(R, { anytoneProfiles: profiles, validateAnytoneChannel: validateChannel,
     mergeAnytoneChannels: mergeChannels, readAnytoneProject: readProject, anytoneProjectCSV: projectCSV,

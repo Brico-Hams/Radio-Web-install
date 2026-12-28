@@ -226,7 +226,7 @@ function createQsoStore({ dir, fsImpl = fs }) {
   return {
     all: () => contacts,
     add(contact) {
-      if (contacts.length >= MAX_RECORDS) throw new QslError(413, "El libro de QSO esta lleno.");
+      if (contacts.length >= MAX_RECORDS) throw new QslError(413, "El libro de QSO está lleno.");
       const dupe = adif.findDupe(contact, contacts);
       const stored = { id: nextId, ...contact };
       save([...contacts, stored]);
@@ -240,7 +240,7 @@ function createQsoStore({ dir, fsImpl = fs }) {
       for (const item of parsed) {
         const key = qsoKey(item);
         if (seen.has(key)) continue;
-        if (contacts.length + added.length >= MAX_RECORDS) throw new QslError(413, "El libro de QSO esta lleno.");
+        if (contacts.length + added.length >= MAX_RECORDS) throw new QslError(413, "El libro de QSO está lleno.");
         added.push({ id: nextId + added.length, ...item });
         seen.add(key);
       }
@@ -305,7 +305,7 @@ function createQslService({
       return { status: 200, body: text, headers: { "Content-Type": "text/plain; charset=us-ascii", "Content-Disposition": 'attachment; filename="radicodex.adi"' } };
     }),
     lookup: callsign => wrap(async () => {
-      if (!qrz) return fixed(403, "La consulta QRZ.com está desactivada (acción explicita del operador).");
+      if (!qrz) return fixed(403, "La consulta QRZ.com está desactivada (acción explícita del operador).");
       const time = now();
       while (lookups.length && time - lookups[0] >= 60_000) lookups.shift();
       if (lookups.length >= QRZ_RATE_PER_MINUTE) return fixed(429, "Demasiadas consultas.");
@@ -332,7 +332,7 @@ function createQslService({
         if (result.timedOut) return fixed(504, "TQSL no ha terminado a tiempo.");
         if (result.code !== 0) return { status: 502, body: { error: "TQSL ha terminado con error.", code: result.code } };
         store.markLotwSent(pending.map(item => item.id), new Date(now()).toISOString());
-        log(`[qsl] TQSL termino correctamente (${pending.length} QSO)`);
+        log(`[qsl] TQSL terminó correctamente (${pending.length} QSO)`);
         return { status: 200, body: { ok: true, uploaded: pending.length } };
       } finally {
         uploading = false;

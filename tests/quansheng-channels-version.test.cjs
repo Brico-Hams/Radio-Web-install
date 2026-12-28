@@ -27,7 +27,7 @@ test("los canales v7 y v8 se leen y editan como los v6; otras versiones se recha
       [["REPE", "145.60000", "145.00000", true]], version);
   }
   for (const version of ["v5.9.0", "v9.0.0", "v10.0.0", "v80.0.0", "v8.0", "v8.0.0-dev", ""]) {
-    assert.throws(() => R.readQuanshengChannels(image(version)), /version F4HWN/, version);
+    assert.throws(() => R.readQuanshengChannels(image(version)), /versión F4HWN/, version);
   }
 });
 

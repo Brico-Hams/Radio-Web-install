@@ -50,11 +50,11 @@
   function updateChannel(image, channel) {
     R.bytes(image, 0x20000);
     const { bitmap, bit, offset } = position(channel.number);
-    R.assert(image[bitmap] & bit, "Solo se editan canales existentes: no se inventaran ajustes de un canal nuevo.");
+    R.assert(image[bitmap] & bit, "Solo se editan canales existentes: no se inventarán ajustes de un canal nuevo.");
     R.assert(/^[\x20-\x7e]{1,16}$/.test(channel.name), "Nombre: 1-16 caracteres ASCII.");
     R.assert([0, 1].includes(channel.mode), "Solo se permite editar modos FM y DMR.");
     R.assert(Number.isInteger(channel.colorCode) && channel.colorCode >= 0 && channel.colorCode <= 15, "Color Code fuera de 0-15.");
-    R.assert([1, 2].includes(channel.timeslot), "Time Slot invalido.");
+    R.assert([1, 2].includes(channel.timeslot), "Time Slot inválido.");
     const rx = encodeFrequency(channel.rx);
     const tx = encodeFrequency(channel.tx);
     const result = image.slice();
@@ -71,7 +71,7 @@
   function deleteChannel(image, number) {
     R.bytes(image, 0x20000);
     const { bitmap, bit, offset } = position(number);
-    R.assert(image[bitmap] & bit, "El canal OpenGD77 ya esta vacio.");
+    R.assert(image[bitmap] & bit, "El canal OpenGD77 ya está vacío.");
     const result = image.slice();
     const view = R.view(result);
     function removeReferences(start, count) {
@@ -124,7 +124,7 @@
         const candidate = position(number);
         if (!(result[candidate.bitmap] & candidate.bit)) { destination = candidate; break; }
       }
-      R.assert(destination, "No hay espacio. No se ha aplicado ningun cambio al archivo original.");
+      R.assert(destination, "No hay espacio. No se ha aplicado ningún cambio al archivo original.");
       result.set(image.subarray(source.offset, source.offset + 56), destination.offset);
       result[destination.bitmap] |= destination.bit;
       const changed = updateChannel(result, { ...settings, number, rxOnly: true });
@@ -217,7 +217,7 @@
     const result = new Uint8Array(text.length / 2);
     for (let index = 0; index < text.length; index++) {
       const value = TLE_LUT.indexOf(text[index]);
-      R.assert(value >= 0, `TLE con caracter no representable en OpenGD77: ${JSON.stringify(text[index])}.`);
+      R.assert(value >= 0, `TLE con carácter no representable en OpenGD77: ${JSON.stringify(text[index])}.`);
       result[index >> 1] |= index % 2 ? value : value << 4;
     }
     return result;
@@ -255,11 +255,11 @@
   }
   function encodeSatellite(satellite) {
     const name = String(satellite.name || "").normalize("NFD").replace(/[^\x20-\x7e]/g, "").trim().slice(0, 8);
-    R.assert(name.length > 0, "Nombre de satelite sin caracteres ASCII.");
+    R.assert(name.length > 0, "Nombre de satélite sin caracteres ASCII.");
     const line1 = String(satellite.tle1 || "");
     const line2 = String(satellite.tle2 || "");
     R.assert(line1.length === 69 && line2.length === 69 && line1[0] === "1" && line2[0] === "2" && tleChecksum(line1) && tleChecksum(line2) &&
-      line1.slice(2, 7) === line2.slice(2, 7), "TLE no valido (longitud, numero de linea, NORAD o checksum).");
+      line1.slice(2, 7) === line2.slice(2, 7), "TLE no válido (longitud, número de línea, NORAD o checksum).");
     const rx = Number(satellite.rx);
     R.assert(Number.isFinite(rx) && ((rx >= 136 && rx <= 174) || (rx >= 400 && rx <= 470)), "Frecuencia SAT fuera de VHF 136-174 / UHF 400-470 MHz.");
     const raw = new Uint8Array(SAT_RECORD);
@@ -277,7 +277,7 @@
     const result = image.slice();
     const { region, initialised } = customRegion(result);
     if (!initialised) {
-      R.assert(region.every(byte => byte === 255), "Zona de datos personalizados sin cabecera OpenGD77 y no vacia. Archivo original intacto.");
+      R.assert(region.every(byte => byte === 255), "Zona de datos personalizados sin cabecera OpenGD77 y no vacía. Archivo original intacto.");
       region.set(new TextEncoder().encode("OpenGD77"), 0);
       region.fill(0, 8, 12);
     }
@@ -285,7 +285,7 @@
     let block = chain.blocks.find(item => item.type === SAT_TYPE);
     const records = new Map();
     if (block) {
-      R.assert(block.size === SAT_BLOCK, "Bloque SAT OpenGD77 con tamano inesperado. Archivo original intacto.");
+      R.assert(block.size === SAT_BLOCK, "Bloque SAT OpenGD77 con tamaño inesperado. Archivo original intacto.");
       for (const raw of satelliteRecords(region, block)) records.set(decodeSatellite(raw).name, raw.slice());
     } else {
       R.assert(chain.free >= 0 && chain.free + 8 + SAT_BLOCK <= region.length, "Sin espacio para el bloque SAT en los datos personalizados. Archivo original intacto.");
@@ -298,7 +298,7 @@
       if (records.has(name)) replaced++; else added++;
       records.set(name, raw);
     }
-    R.assert(records.size <= SAT_MAX, `OpenGD77 admite ${SAT_MAX} satelites. Archivo original intacto.`);
+    R.assert(records.size <= SAT_MAX, `OpenGD77 admite ${SAT_MAX} satélites. Archivo original intacto.`);
     region.set([SAT_TYPE, 0, 0, 0, SAT_BLOCK & 255, SAT_BLOCK >> 8, 0, 0], block.offset);
     region.fill(0, block.offset + 8, block.offset + 8 + SAT_BLOCK);
     [...records.keys()].sort((a, b) => a.localeCompare(b)).forEach((name, index) =>

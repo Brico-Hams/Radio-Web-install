@@ -100,7 +100,7 @@ test("reader backup refuses a radio that isn't the reader, and a blank calibrati
   const fer = createRadioSim({ spi: makeSpi(), mode: "ferrite" });
   await assert.rejects(B.readerBackup(wireFor(fer.transport), { reader: new B.ReaderClient(wireFor(fer.transport), { lineMs: 200 }) }), /lector/);
   const blank = createRadioSim({ spi: makeSpi(2 << 20, { blankCal: true }), mode: "reader" });
-  await assert.rejects(B.readerBackup(wireFor(blank.transport)), /calibracion/);
+  await assert.rejects(B.readerBackup(wireFor(blank.transport)), /calibración/);
 });
 
 test("checkChipImage flags a pending update as flash.py does", () => {
@@ -207,7 +207,7 @@ test("full backup: an unsaved copy stops before Ferrite is reinstalled and says 
 test("full backup: a reader that never starts leaves a recovery message", async () => {
   const { sim, args } = fullSetup({ sim: { faults: { readerBroken: true } } });
   await assert.rejects(B.fullBackupWithReader(wireFor(sim.transport), { ...args, saveBackup: async () => true }), e => {
-    assert.match(e.message, /lector no arranco/); assert.match(e.message, /Reinstalar Ferrite/); return true;
+    assert.match(e.message, /lector no arrancó/); assert.match(e.message, /Reinstalar Ferrite/); return true;
   });
 });
 
@@ -268,7 +268,7 @@ test("reinstall without a UID never picks a record; the last one is only shown; 
   let s = fullSetup({ sim: { mode: "boot" } });
   const asked = [];
   const base = { ffw: s.args.ffw, pubkey: s.args.pubkey, confirmation: B.CONFIRM_REINSTALL, timing: s.args.timing };
-  await assert.rejects(B.reinstallFerrite(wireFor(s.sim.transport), { ...base, expect: u => { asked.push(u); return last; }, last }), /sin UID.*RADIO-B.*TX.*no se usa automaticamente/);
+  await assert.rejects(B.reinstallFerrite(wireFor(s.sim.transport), { ...base, expect: u => { asked.push(u); return last; }, last }), /sin UID.*RADIO-B.*TX.*no se usa automáticamente/);
   assert.equal(s.sim.state.flashed.length, 0);
   // reader answering sys, TX record for that radio: trusted, no extra phrase
   s = fullSetup({ sim: { mode: "reader" } });

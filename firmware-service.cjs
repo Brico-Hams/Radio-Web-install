@@ -22,15 +22,15 @@ function validateHop(value, initial) {
   const source = safeURL(initial);
   if (source.hostname === "www.opengd77.com") {
     requireCondition(url.origin === source.origin && url.pathname === source.pathname && !url.search,
-      "Redireccion OpenGD77 fuera de la ruta oficial autorizada.");
+      "Redirección OpenGD77 fuera de la ruta oficial autorizada.");
   } else if (source.hostname === "api.github.com") {
-    requireCondition(url.href === source.href, "Redireccion del catalogo GitHub no autorizada.");
+    requireCondition(url.href === source.href, "Redirección del catálogo GitHub no autorizada.");
   } else {
     requireCondition(source.hostname === "github.com" &&
       SOURCES.some(item => source.pathname.startsWith(`/${item.repo}/releases/download/`)), "Origen GitHub no autorizado.");
     requireCondition((url.origin === source.origin && url.pathname === source.pathname && !url.search) ||
       (["release-assets.githubusercontent.com", "objects.githubusercontent.com"].includes(url.hostname) && url.pathname.startsWith("/")),
-    "Redireccion de activo GitHub fuera de la CDN autorizada.");
+    "Redirección de activo GitHub fuera de la CDN autorizada.");
   }
   return url;
 }
@@ -46,20 +46,20 @@ async function fetchLimited(url, limit, fetcher = fetch) {
     if ([301, 302, 303, 307, 308].includes(response.status)) {
       const location = response.headers.get("location");
       if (response.body) await response.body.cancel();
-      requireCondition(location, "Redireccion sin destino.");
+      requireCondition(location, "Redirección sin destino.");
       next = new URL(location, safe).href;
       continue;
     }
     if (!response.ok) {
       if (response.body) await response.body.cancel();
-      throw new FirmwareError(`La fuente oficial respondio HTTP ${response.status}. Reintenta mas tarde; no se usara un mirror.`);
+      throw new FirmwareError(`La fuente oficial respondió HTTP ${response.status}. Reintenta más tarde; no se usará un mirror.`);
     }
     const declared = response.headers.get("content-length");
     if (declared !== null && (!/^\d+$/.test(declared) || Number(declared) > limit)) {
       if (response.body) await response.body.cancel();
-      throw new FirmwareError("La descarga supera el limite permitido.");
+      throw new FirmwareError("La descarga supera el límite permitido.");
     }
-    requireCondition(response.body, "Respuesta de firmware vacia.");
+    requireCondition(response.body, "Respuesta de firmware vacía.");
     const reader = response.body.getReader();
     const chunks = [];
     let length = 0;
@@ -70,7 +70,7 @@ async function fetchLimited(url, limit, fetcher = fetch) {
         length += value.length;
         if (length > limit) {
           await reader.cancel();
-          throw new FirmwareError("La descarga supera el limite permitido.");
+          throw new FirmwareError("La descarga supera el límite permitido.");
         }
         chunks.push(Buffer.from(value));
       }
@@ -100,19 +100,19 @@ function parseF4Release(release, target) {
   catch (error) { throw new FirmwareError(error.message, error.status); }
 }
 function verifyDownload(entry, data) {
-  requireCondition(data.length === entry.size, "Tamano descargado distinto al publicado. Archivo rechazado.");
+  requireCondition(data.length === entry.size, "Tamaño descargado distinto al publicado. Archivo rechazado.");
   const sha256 = hash(data);
   if (entry.expectedSHA256) requireCondition(sha256 === entry.expectedSHA256, "SHA-256 distinto al publicado por el editor. Archivo rechazado.");
   if (entry.format === "zip") {
     requireCondition(data[0] === 0x50 && data[1] === 0x4b && data[2] === 3 && data[3] === 4,
       "La respuesta no es el ZIP oficial esperado.");
   } else {
-    requireCondition(data.length >= 256 && data.length <= core.f4SizeLimit(entry.version), "Imagen F4HWN fuera de limites.");
+    requireCondition(data.length >= 256 && data.length <= core.f4SizeLimit(entry.version), "Imagen F4HWN fuera de límites.");
     const stack = data.readUInt32LE(0);
     const reset = data.readUInt32LE(4);
     requireCondition(stack >= 0x20000000 && stack <= 0x20004000 && (stack & 3) === 0 &&
       (reset & 1) === 1 && reset >= 0x08002801 && reset < 0x08002800 + data.length,
-    "Vectores de imagen F4HWN invalidos.");
+    "Vectores de imagen F4HWN inválidos.");
   }
   return sha256;
 }
@@ -150,14 +150,14 @@ class FirmwareService {
       const releases = directoryLinks(raw.toString("utf8"), root)
         .filter(item => /^R\d{8}\/$/.test(item.name))
         .sort((a, b) => b.name.localeCompare(a.name));
-      requireCondition(releases.length > 0, "No se encontro una version estable oficial.");
+      requireCondition(releases.length > 0, "No se encontró una versión estable oficial.");
       const release = releases[0];
       const folder = `${release.url}firmware/`;
       const listing = await fetchLimited(folder, 1024 * 1024, this.fetcher);
       files = directoryLinks(listing.toString("utf8"), folder).filter(file => config.pattern.test(file.name))
         .map(file => {
           requireCondition(Number.isSafeInteger(file.size) && file.size > 0 && file.size <= MAX_FILE,
-            "El servidor oficial no publica un tamano valido.");
+            "El servidor oficial no publica un tamaño válido.");
           return {
             target, family: config.family, name: file.name, version: release.name.slice(0, -1),
             edition: /Japanese/.test(file.name) ? "Japanese" : /NMEA/.test(file.name) ? "NMEA" : "Standard",
@@ -166,7 +166,7 @@ class FirmwareService {
             format: "zip", slotCompatible: false
           };
         });
-      requireCondition(files.length > 0, "No hay activos oficiales reconocidos para este modelo. No se asumira compatibilidad.");
+      requireCondition(files.length > 0, "No hay activos oficiales reconocidos para este modelo. No se asumirá compatibilidad.");
     }
     const expires = this.clock() + TTL;
     const result = {
@@ -183,9 +183,9 @@ class FirmwareService {
     return result;
   }
   async download(id) {
-    requireCondition(typeof id === "string" && /^[a-f0-9]{64}$/.test(id), "Identificador de firmware invalido.", 400);
+    requireCondition(typeof id === "string" && /^[a-f0-9]{64}$/.test(id), "Identificador de firmware inválido.", 400);
     const entry = this.entries.get(id);
-    requireCondition(entry && entry.expires > this.clock(), "Catalogo caducado. Actualiza antes de descargar.", 409);
+    requireCondition(entry && entry.expires > this.clock(), "Catálogo caducado. Actualiza antes de descargar.", 409);
     requireCondition(this.activeDownloads < 2, "Hay otras descargas en curso. Reintenta al terminar.", 429);
     this.activeDownloads++;
     try {
@@ -198,8 +198,8 @@ class FirmwareService {
           downloadedAt: new Date(this.clock()).toISOString(), ...entry, sha256,
           publisherHashVerified: Boolean(entry.expectedSHA256),
           warning: entry.expectedSHA256
-            ? "SHA-256 coincide con GitHub Releases del editor; no es una firma digital ni una garantia de compatibilidad."
-            : "Descargado por HTTPS del servidor oficial. SHA-256 calculado localmente; el editor no publica un hash en este indice. No acredita autenticidad criptografica.",
+            ? "SHA-256 coincide con GitHub Releases del editor; no es una firma digital ni una garantía de compatibilidad."
+            : "Descargado por HTTPS del servidor oficial. SHA-256 calculado localmente; el editor no publica un hash en este índice. No acredita autenticidad criptográfica.",
           backupSubstitute: false
         }
       };

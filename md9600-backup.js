@@ -35,7 +35,7 @@
 
   // Allowlist guard: every byte string that reaches the transport passes through here first.
   function assertAllowed(bytes, limits = {}) {
-    if (!(bytes instanceof Uint8Array) || bytes.length === 0) throw fail("OPCODE_BLOCKED", "Peticion vacia o invalida: bloqueada.");
+    if (!(bytes instanceof Uint8Array) || bytes.length === 0) throw fail("OPCODE_BLOCKED", "Petición vacía o inválida: bloqueada.");
     if (bytes[0] === 0x43) {
       if (bytes.length !== 2 || !Object.hasOwn(SPEC.control, bytes[1])) {
         throw fail("OPCODE_BLOCKED", `Orden CPS 0x43 0x${bytes[1]?.toString(16)} no permitida en una copia de solo lectura.`);
@@ -49,11 +49,11 @@
       const address = view.getUint32(2, false);
       const length = view.getUint16(6, false);
       if (!Object.hasOwn(SPEC.areas, area)) throw fail("OPCODE_BLOCKED", `Area ${area} no permitida.`);
-      if (length < 1 || length > SPEC.maxReadLength) throw fail("OPCODE_BLOCKED", "Longitud de lectura fuera de limites.");
-      if (area === 9 && (address !== 0 || length !== SPEC.infoLength)) throw fail("OPCODE_BLOCKED", "RadioInfo: solo 46 bytes en la direccion 0.");
+      if (length < 1 || length > SPEC.maxReadLength) throw fail("OPCODE_BLOCKED", "Longitud de lectura fuera de límites.");
+      if (area === 9 && (address !== 0 || length !== SPEC.infoLength)) throw fail("OPCODE_BLOCKED", "RadioInfo: solo 46 bytes en la dirección 0.");
       if (area === 10 && address + length > SPEC.calibration.length) throw fail("OPCODE_BLOCKED", "Registros de seguridad: solo los primeros 512 bytes.");
-      if (area === 5 && address + length > (limits.romBytes ?? SPEC.mcuRomBytes)) throw fail("OPCODE_BLOCKED", "ROM MCU: lectura fuera del tamano de la flash.");
-      if (area === 1 && address + length > 0x2000000) throw fail("OPCODE_BLOCKED", "Flash SPI: direccion fuera de rango.");
+      if (area === 5 && address + length > (limits.romBytes ?? SPEC.mcuRomBytes)) throw fail("OPCODE_BLOCKED", "ROM MCU: lectura fuera del tamaño de la flash.");
+      if (area === 1 && address + length > 0x2000000) throw fail("OPCODE_BLOCKED", "Flash SPI: dirección fuera de rango.");
       return `R${area}`;
     }
     throw fail("OPCODE_BLOCKED", `Opcode 0x${bytes[0].toString(16)} bloqueado: esta copia nunca escribe, borra, reinicia ni emite.`);
@@ -69,7 +69,7 @@
     }
     async send(bytes) {
       const key = assertAllowed(bytes, this.limits);
-      if (this.transport.error) throw fail("DISCONNECTED", `Conexion perdida: ${this.transport.error.message}`);
+      if (this.transport.error) throw fail("DISCONNECTED", `Conexión perdida: ${this.transport.error.message}`);
       this.counts[key] = (this.counts[key] || 0) + 1;
       await this.transport.write(bytes);
     }
@@ -87,7 +87,7 @@
       try {
         return await this.transport.readExact(length, this.timeoutMs, false);
       } catch (error) {
-        if (this.transport.error) throw fail("DISCONNECTED", `Conexion perdida: ${this.transport.error.message}`, { cause: error });
+        if (this.transport.error) throw fail("DISCONNECTED", `Conexión perdida: ${this.transport.error.message}`, { cause: error });
         if (error.code === "READ_TIMEOUT") throw fail(code, error.message, { cause: error });
         throw error;
       }
@@ -102,11 +102,11 @@
       try {
         await this.send(request);
         const first = await this.take(1, "TIMEOUT");
-        if (first[0] === 0x2d) throw fail("REFUSED", `La radio rechazo la lectura del area ${area} en ${hex(address)}.`);
+        if (first[0] === 0x2d) throw fail("REFUSED", `La radio rechazó la lectura del área ${area} en ${hex(address)}.`);
         if (first[0] !== 0x52) throw fail("PROTOCOL", `Cabecera de lectura incorrecta (0x${first[0].toString(16)}) en ${hex(address)}.`);
         const size = await this.take(2, "TIMEOUT");
         const reported = size[0] << 8 | size[1];
-        if (reported !== length) throw fail("SHORT_READ", `Lectura corta en ${hex(address)}: la radio devolvio ${reported} de ${length} bytes.`);
+        if (reported !== length) throw fail("SHORT_READ", `Lectura corta en ${hex(address)}: la radio devolvió ${reported} de ${length} bytes.`);
         return await this.take(length, "SHORT_READ");
       } catch (error) {
         if (error.code !== "OPCODE_BLOCKED" && error.code !== "DISCONNECTED") await this.resync();
@@ -119,7 +119,7 @@
     R.bytes(raw, SPEC.infoLength);
     const view = R.view(raw);
     const structVersion = view.getUint32(0, true);
-    if (!(structVersion >= 1 && structVersion <= 4)) throw fail("BAD_INFO", `Estructura de identificacion desconocida (version ${structVersion}).`);
+    if (!(structVersion >= 1 && structVersion <= 4)) throw fail("BAD_INFO", `Estructura de identificación desconocida (versión ${structVersion}).`);
     const radioType = view.getUint32(4, true);
     const flashId = view.getUint32(SPEC.infoFlashIdOffset, true);
     return {
@@ -172,9 +172,9 @@
     return "";
   }
   function checkCalibration(data) {
-    if (data.length !== SPEC.calibration.length) return "tamano de calibracion incorrecto";
-    if (isBlank(data)) return "calibracion vacia (todo 0xFF o todo 0x00)";
-    if (allBlocksIdentical(data, SPEC.calibration.block)) return "calibracion con bloques repetidos: la radio ignora la direccion";
+    if (data.length !== SPEC.calibration.length) return "tamaño de calibración incorrecto";
+    if (isBlank(data)) return "calibración vacía (todo 0xFF o todo 0x00)";
+    if (allBlocksIdentical(data, SPEC.calibration.block)) return "calibración con bloques repetidos: la radio ignora la dirección";
     return "";
   }
   function plan(total, block, area) {
@@ -195,7 +195,7 @@
 
   class Backup {
     constructor(transport, options) {
-      R.assert(options && typeof options.sessionId === "string" && options.sessionId, "Falta el identificador de sesion.");
+      R.assert(options && typeof options.sessionId === "string" && options.sessionId, "Falta el identificador de sesión.");
       this.options = options;
       this.link = new ReadOnlyLink(transport, options);
       this.transport = transport;
@@ -244,15 +244,15 @@
       const raw = await this.link.read(9, 0, SPEC.infoLength);
       const info = parseRadioInfo(raw);
       if (info.radioType !== SPEC.radioType) {
-        throw fail("WRONG_MODEL", `La radio informa tipo ${info.radioType} (${info.radioTypeName}), no MD-9600 (tipo ${SPEC.radioType}). No se lee nada mas.`);
+        throw fail("WRONG_MODEL", `La radio informa tipo ${info.radioType} (${info.radioTypeName}), no MD-9600 (tipo ${SPEC.radioType}). No se lee nada más.`);
       }
       const chipBytes = chipBytesFromId(info.flashId);
-      if (!chipBytes) throw fail("UNKNOWN_CHIP", `Codigo de chip SPI desconocido (${info.flashIdHex}): el tamano no se adivina.`);
+      if (!chipBytes) throw fail("UNKNOWN_CHIP", `Código de chip SPI desconocido (${info.flashIdHex}): el tamaño no se adivina.`);
       const expected = this.profile.chipBytes ?? chipBytesFromId(this.profile.flashId);
       if (chipBytes !== expected) {
-        throw fail("UNEXPECTED_CHIP", `Chip SPI de ${chipBytes / 0x100000} MiB (${info.flashIdHex}); el MD-9600 lleva ${expected / 0x100000} MiB. No se continua.`);
+        throw fail("UNEXPECTED_CHIP", `Chip SPI de ${chipBytes / 0x100000} MiB (${info.flashIdHex}); el MD-9600 lleva ${expected / 0x100000} MiB. No se continúa.`);
       }
-      if (!/^\d{14}$/.test(info.build)) this.warnings.push(`La fecha de compilacion informada no tiene el formato YYYYMMDDhhmmss: "${info.build}".`);
+      if (!/^\d{14}$/.test(info.build)) this.warnings.push(`La fecha de compilación informada no tiene el formato YYYYMMDDhhmmss: "${info.build}".`);
       return { raw, info, chipBytes };
     }
     async readCalibrationOnce() {
@@ -262,9 +262,9 @@
     async readCalibration() {
       const first = await this.readCalibrationOnce();
       const problem = checkCalibration(first);
-      if (problem) throw fail("BAD_CALIBRATION", `Calibracion de fabrica no valida: ${problem}.`);
+      if (problem) throw fail("BAD_CALIBRATION", `Calibración de fábrica no válida: ${problem}.`);
       const second = await this.readCalibrationOnce();
-      if (!R.equal(first, second)) throw fail("MISMATCH", "Las dos lecturas de la calibracion de fabrica difieren.");
+      if (!R.equal(first, second)) throw fail("MISMATCH", "Las dos lecturas de la calibración de fábrica difieren.");
       return first;
     }
   }
@@ -280,20 +280,20 @@
   }
 
   const NOT_INCLUDED = Object.freeze([
-    { what: "Firmware TYT de fabrica (MCU)", reason: "OpenGD77 ya lo sustituyo; solo se puede recuperar del archivo oficial del propietario. Esta copia no lo sustituye." },
-    { what: "Registro de seguridad 3 (opciones de hardware, 64 B)", reason: "El direccionamiento del registro 3 por el area 10 de OpenGD77 no esta documentado; se lee con el firmware TYT (bloques 01/03 por DFU) o con el CPS oficial." },
-    { what: "UID del chip STM32, area OTP y tabla de regiones SPI", reason: "Solo las expone el firmware original por DFU; OpenGD77 no las ofrece." },
-    { what: "Revision de placa (V1-V3 / V4 / V4A-V5)", reason: "Ninguna parte de la radio la informa; la confirma el propietario." },
+    { what: "Firmware TYT de fábrica (MCU)", reason: "OpenGD77 ya lo sustituyó; solo se puede recuperar del archivo oficial del propietario. Esta copia no lo sustituye." },
+    { what: "Registro de seguridad 3 (opciones de hardware, 64 B)", reason: "El direccionamiento del registro 3 por el área 10 de OpenGD77 no está documentado; se lee con el firmware TYT (bloques 01/03 por DFU) o con el CPS oficial." },
+    { what: "UID del chip STM32, área OTP y tabla de regiones SPI", reason: "Solo las expone el firmware original por DFU; OpenGD77 no las ofrece." },
+    { what: "Revisión de placa (V1-V3 / V4 / V4A-V5)", reason: "Ninguna parte de la radio la informa; la confirma el propietario." },
     { what: "Bits de bloqueo y escritura de los registros de seguridad", reason: "Nunca se leen ni se escriben: la copia es estrictamente de lectura." },
-    { what: "Contenido real de 0x10000-0x101FF y de los VFO en vivo dentro de la imagen SPI", reason: "La radio sirve la copia de calibracion de trabajo y los VFO desde RAM, no desde la flash en bruto." }
+    { what: "Contenido real de 0x10000-0x101FF y de los VFO en vivo dentro de la imagen SPI", reason: "La radio sirve la copia de calibración de trabajo y los VFO desde RAM, no desde la flash en bruto." }
   ]);
 
   const BRAND_README = [
     "BricoHams Radio Workspace · RADIOAFICIÓN · HAZLO TÚ MISMO · https://bricohams.org",
     "Autores: Anatol EA5KAO, Diego EA5JEF, Pedro Roca Molina.",
     "Copia de solo lectura de una TYT MD-9600 / Retevis RT90 con OpenGD77. TEST BUILD - not validated on hardware.",
-    "Compilacion modificada y no oficial; sin afiliacion ni respaldo de OpenGD77, TYT, Retevis ni RadioFoundry.",
-    "Guarda este ZIP y calibration-factory.bin por separado. La calibracion de fabrica solo se restaura con el CPS oficial de TYT.",
+    "Compilación modificada y no oficial; sin afiliación ni respaldo de OpenGD77, TYT, Retevis ni RadioFoundry.",
+    "Guarda este ZIP y calibration-factory.bin por separado. La calibración de fábrica solo se restaura con el CPS oficial de TYT.",
     ""
   ].join("\n");
 
@@ -318,15 +318,15 @@
       await backup.link.control(0);
       const { raw, info, chipBytes } = await backup.identify();
       identityOk = true;
-      identity = { ...info, model: SPEC.model, chipBytes, sizeSource: "codigo JEDEC informado por la radio" };
+      identity = { ...info, model: SPEC.model, chipBytes, sizeSource: "código JEDEC informado por la radio" };
       files.push({ name: "radio-info.bin", bytes: raw });
       backup.record("radio-info", { area: 9, address: "0x0", size: raw.length, status: "verified", method: "una lectura (estructura fija de 46 bytes)", sha256: await R.sha256(raw) });
       const weights = { cal: 0.02, spi: 0.88, rom: 0.1 };
       let calibration = null;
       try {
-        backup.progress(0.01, "Leyendo calibracion de fabrica");
+        backup.progress(0.01, "Leyendo calibración de fábrica");
         calibration = await backup.readCalibration();
-        backup.record("calibration-factory", { area: 10, address: "0x0", size: calibration.length, status: "verified", method: "dos lecturas de 512 bytes desde 0, identicas; que el area 10 lea los registros de fabrica consta en la documentacion, no se ha comprobado por otra via", sha256: await R.sha256(calibration) });
+        backup.record("calibration-factory", { area: 10, address: "0x0", size: calibration.length, status: "verified", method: "dos lecturas de 512 bytes desde 0, idénticas; que el área 10 lea los registros de fábrica consta en la documentación, no se ha comprobado por otra vía", sha256: await R.sha256(calibration) });
         files.push({ name: "calibration-factory.bin", bytes: calibration });
       } catch (error) {
         if (error.code === "DISCONNECTED" || error.code === "CANCELLED" || error.code === "OPCODE_BLOCKED") throw error;
@@ -335,10 +335,10 @@
       let spi = null;
       try {
         spi = await backup.readVerified(1, chipBytes, SPEC.spiBlock, "Flash SPI NOR", weights.cal, weights.spi);
-        if (isBlank(spi)) throw fail("BLANK", "La imagen SPI esta toda en 0xFF o 0x00.");
+        if (isBlank(spi)) throw fail("BLANK", "La imagen SPI está toda en 0xFF o 0x00.");
         const repeated = repeatedPattern(spi);
-        if (repeated) throw fail("REPEATED", `Imagen SPI no valida: ${repeated}.`);
-        backup.record("spi-nor", { area: 1, address: "0x0", size: spi.length, status: "verified", method: "dos lecturas completas de 512 bytes (la segunda en orden descendente), identicas; sin CRC en el protocolo", sha256: await R.sha256(spi) });
+        if (repeated) throw fail("REPEATED", `Imagen SPI no válida: ${repeated}.`);
+        backup.record("spi-nor", { area: 1, address: "0x0", size: spi.length, status: "verified", method: "dos lecturas completas de 512 bytes (la segunda en orden descendente), idénticas; sin CRC en el protocolo", sha256: await R.sha256(spi) });
         files.push({ name: "spi-nor.bin", bytes: spi });
       } catch (error) {
         if (error.code === "DISCONNECTED" || error.code === "CANCELLED" || error.code === "OPCODE_BLOCKED") throw error;
@@ -347,10 +347,10 @@
       }
       try {
         const rom = await backup.readVerified(5, backup.profile.romBytes, SPEC.romBlock, "Flash MCU", weights.cal + weights.spi, weights.rom);
-        if (isBlank(rom)) throw fail("BLANK", "La flash MCU leida esta toda en 0xFF o 0x00 (posible proteccion de lectura).");
+        if (isBlank(rom)) throw fail("BLANK", "La flash MCU leída está toda en 0xFF o 0x00 (posible protección de lectura).");
         const repeated = repeatedPattern(rom);
-        if (repeated) throw fail("REPEATED", `Flash MCU no valida: ${repeated}.`);
-        backup.record("mcu-flash", { area: 5, address: "0x0", base: hex(SPEC.mcuRomBase), size: rom.length, status: "verified", method: "dos lecturas completas, identicas", sha256: await R.sha256(rom) });
+        if (repeated) throw fail("REPEATED", `Flash MCU no válida: ${repeated}.`);
+        backup.record("mcu-flash", { area: 5, address: "0x0", base: hex(SPEC.mcuRomBase), size: rom.length, status: "verified", method: "dos lecturas completas, idénticas", sha256: await R.sha256(rom) });
         files.push({ name: "mcu-flash.bin", bytes: rom });
       } catch (error) {
         if (error.code === "DISCONNECTED" || error.code === "CANCELLED" || error.code === "OPCODE_BLOCKED") throw error;
@@ -358,10 +358,10 @@
       }
       if (spi && spi.length >= SPEC.calibration.workingAddress + SPEC.calibration.length) {
         const working = spi.slice(SPEC.calibration.workingAddress, SPEC.calibration.workingAddress + SPEC.calibration.length);
-        if (checkCalibration(working)) backup.warnings.push(`La copia de calibracion de trabajo (0x10000) no es valida: ${checkCalibration(working)}; no se guarda aparte.`);
+        if (checkCalibration(working)) backup.warnings.push(`La copia de calibración de trabajo (0x10000) no es válida: ${checkCalibration(working)}; no se guarda aparte.`);
         else {
           files.push({ name: "calibration-working.bin", bytes: working });
-          if (calibration && !R.equal(working, calibration)) backup.warnings.push("La calibracion de trabajo (0x10000) difiere de la de fabrica: puede haber sido modificada.");
+          if (calibration && !R.equal(working, calibration)) backup.warnings.push("La calibración de trabajo (0x10000) difiere de la de fábrica: puede haber sido modificada.");
         }
       }
     } catch (error) {
@@ -386,10 +386,10 @@
     const finishedAt = options.now?.() ?? new Date();
     const notIncluded = NOT_INCLUDED.map(item => ({ ...item }));
     const rom = backup.ranges.find(item => item.name === "mcu-flash");
-    if (rom && rom.status !== "verified") notIncluded.push({ what: "Flash MCU (OpenGD77 instalado)", reason: rom.reason || "no leida" });
+    if (rom && rom.status !== "verified") notIncluded.push({ what: "Flash MCU (OpenGD77 instalado)", reason: rom.reason || "no leída" });
     // Nothing from a failed run is packaged as if it were a backup.
     if (status === STATUS.failed) {
-      if (files.length) reasons.push("Los rangos leidos se descartan: una copia fallida no se empaqueta.");
+      if (files.length) reasons.push("Los rangos leídos se descartan: una copia fallida no se empaqueta.");
       files.length = 0;
     }
     const fileEntries = await Promise.all(files.map(file => describe(file.name, file.bytes, {})));
@@ -427,7 +427,7 @@
     const check = await verifyBackupZip(zip);
     let receipt = null;
     if (!check.ok) {
-      reasons.push(`La copia generada no pasa su propia verificacion: ${check.problems.join("; ")}`);
+      reasons.push(`La copia generada no pasa su propia verificación: ${check.problems.join("; ")}`);
       status = STATUS.failed;
     } else if (check.status !== status) {
       reasons.push("El estado recalculado no coincide con el declarado.");
@@ -487,7 +487,7 @@
       const local = view.getUint32(offset + 42, true);
       const name = new TextDecoder().decode(zip.subarray(offset + 46, offset + 46 + nameLength));
       offset += 46 + nameLength + extra;
-      if (method !== 0) { problems.push(`${name}: metodo ${method} no soportado`); continue; }
+      if (method !== 0) { problems.push(`${name}: método ${method} no soportado`); continue; }
       if (local + 30 > zip.length) { problems.push(`${name}: cabecera local fuera del archivo`); continue; }
       const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
       if (start + size > zip.length) { problems.push(`${name}: datos truncados`); continue; }
@@ -505,7 +505,7 @@
     let manifest = null;
     let status = null;
     if (files.has("manifest.json")) {
-      try { manifest = JSON.parse(new TextDecoder().decode(files.get("manifest.json"))); } catch { problems.push("manifest.json no es JSON valido"); }
+      try { manifest = JSON.parse(new TextDecoder().decode(files.get("manifest.json"))); } catch { problems.push("manifest.json no es JSON válido"); }
     } else problems.push("falta manifest.json");
     if (manifest) {
       if (manifest.format !== "bricohams-md9600-backup" || manifest.version !== 1) problems.push("formato de manifiesto desconocido");
@@ -520,14 +520,14 @@
         const data = fileName && files.get(fileName);
         if (!data) { problems.push(`${item.name}: falta el archivo`); continue; }
         listed.add(fileName);
-        if (data.length !== item.size || await R.sha256(data) !== item.sha256) problems.push(`${item.name}: tamano o SHA-256 distinto del manifiesto`);
+        if (data.length !== item.size || await R.sha256(data) !== item.sha256) problems.push(`${item.name}: tamaño o SHA-256 distinto del manifiesto`);
         if (item.name === "calibration-factory" && checkCalibration(data)) problems.push(`calibration-factory: ${checkCalibration(data)}`);
         if (item.name === "spi-nor") {
-          if (data.length !== identity?.flashChipBytes) problems.push("spi-nor: el tamano no coincide con el chip informado");
+          if (data.length !== identity?.flashChipBytes) problems.push("spi-nor: el tamaño no coincide con el chip informado");
           if (isBlank(data)) problems.push("spi-nor: imagen en blanco");
           else if (repeatedPattern(data)) problems.push(`spi-nor: ${repeatedPattern(data)}`);
         }
-        if (item.name === "mcu-flash" && (isBlank(data) || repeatedPattern(data))) problems.push("mcu-flash: contenido no valido");
+        if (item.name === "mcu-flash" && (isBlank(data) || repeatedPattern(data))) problems.push("mcu-flash: contenido no válido");
       }
       for (const entry of manifest.files || []) {
         const data = files.get(entry.name);

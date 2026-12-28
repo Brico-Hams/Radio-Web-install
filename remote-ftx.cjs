@@ -183,7 +183,7 @@ function createFtx(options = {}) {
       const job = busy;
       stats.slots += 1;
       if (message.ok && Array.isArray(message.results)) addDecodes(job.utcMs, message.results);
-      else { stats.errors += 1; log(`FT8: decodificacion fallida (${message.error || "error"})`); }
+      else { stats.errors += 1; log(`FT8: decodificación fallida (${message.error || "error"})`); }
       next();
     });
     created.on("error", error => {

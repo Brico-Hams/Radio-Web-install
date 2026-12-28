@@ -15,7 +15,7 @@
       joined.set(this.buffer);
       joined.set(data, this.buffer.length);
       if (joined.length > 1048576) {
-        this.fail(new Error("Desbordamiento del buffer de recepcion."));
+        this.fail(new Error("Desbordamiento del buffer de recepción."));
         return;
       }
       this.buffer = joined;
@@ -30,8 +30,8 @@
       if (this.pending) this.pending();
     }
     async readExact(length, timeout = 4000, fatalTimeout = true) {
-      R.assert(Number.isInteger(length) && length > 0 && length <= 1048576, "Longitud de lectura invalida.");
-      R.assert(!this.pending, "Lecturas simultaneas no permitidas.");
+      R.assert(Number.isInteger(length) && length > 0 && length <= 1048576, "Longitud de lectura inválida.");
+      R.assert(!this.pending, "Lecturas simultáneas no permitidas.");
       if (this.error) throw this.error;
       if (this.buffer.length < length) {
         await new Promise((resolve, reject) => {
@@ -81,7 +81,7 @@
     }
     async open(baudRate, filters = [], options = {}) {
       R.assert(this.api, "Web Serial no disponible. Usa Chrome/Edge en localhost o HTTPS.");
-      R.assert(!this.port, "El puerto ya esta abierto.");
+      R.assert(!this.port, "El puerto ya está abierto.");
       if (options.port) this.port = options.port;
       else {
         const permitted = typeof this.api.getPorts === "function" ? await this.api.getPorts() : [];
@@ -122,7 +122,7 @@
         while (this.opened) {
           const { value, done } = await this.reader.read();
           if (done) {
-            if (this.opened) this.fail(new Error("La radio cerro el puerto."));
+            if (this.opened) this.fail(new Error("La radio cerró el puerto."));
             break;
           }
           this.push(value);
@@ -185,7 +185,7 @@
             if (input && output && alt.interfaceClass === 10) selected = { item, alt, input, output };
           }
         }
-        R.assert(control && selected, "No se encontro una interfaz CDC OpenGD77 normal. No uses DFU/bootloader.");
+        R.assert(control && selected, "No se encontró una interfaz CDC OpenGD77 normal. No uses DFU/bootloader.");
         for (const number of new Set([control.interfaceNumber, selected.item.interfaceNumber])) {
           await this.device.claimInterface(number);
           this.claimed.push(number);
@@ -217,7 +217,7 @@
       try {
         while (this.opened) {
           const result = await this.device.transferIn(this.input, 64);
-          R.assert(result.status === "ok" && result.data, "Error de recepcion USB.");
+          R.assert(result.status === "ok" && result.data, "Error de recepción USB.");
           this.push(new Uint8Array(result.data.buffer, result.data.byteOffset, result.data.byteLength));
         }
       } catch (error) {
@@ -273,14 +273,14 @@
     return profile;
   }
   function rigFrequencyCommand(profile, vfo, hz) {
-    R.assert(vfo === "A" || vfo === "B", "VFO CAT no valido.");
+    R.assert(vfo === "A" || vfo === "B", "VFO CAT no válido.");
     R.assert(Number.isSafeInteger(hz) && hz > 0 && hz < 10 ** profile.digits, "Frecuencia CAT fuera de rango.");
     return `F${vfo}${String(hz).padStart(profile.digits, "0")};`;
   }
   function parseRigFrequency(profile, reply, vfo = "A") {
     const prefix = profile.strictVfo ? `F${vfo}` : "F[AB]";
     const match = new RegExp(`^${prefix}(\\d{${profile.digits}});$`).exec(String(reply).trim());
-    R.assert(match, `Respuesta de frecuencia invalida (${profile.label}: ${profile.digits} digitos).`);
+    R.assert(match, `Respuesta de frecuencia inválida (${profile.label}: ${profile.digits} digitos).`);
     return Number(match[1]);
   }
   function rigError(code, message) {
@@ -308,7 +308,7 @@
       return result;
     }
     async execute(text, answer, prefix, retries) {
-      R.assert(/^[\x20-\x7e]+;$/.test(text), "Comando CAT no valido: debe terminar en ';'.");
+      R.assert(/^[\x20-\x7e]+;$/.test(text), "Comando CAT no válido: debe terminar en ';'.");
       for (let attempt = 0; attempt <= retries; attempt++) {
         // Flush stale or unsolicited bytes before every attempt (also resynchronizes after garbage).
         if (!this.transport.pending) this.transport.clear();
@@ -344,7 +344,7 @@
         }
         const frame = text.slice(text.lastIndexOf(";", text.length - 2) + 1);
         text = "";
-        if (frame === "?;") throw rigError("RIG_REJECTED", "La radio rechazo el comando CAT (?;).");
+        if (frame === "?;") throw rigError("RIG_REJECTED", "La radio rechazó el comando CAT (?;).");
         if (frame.startsWith(prefix)) return frame;
       }
       return null;
@@ -380,7 +380,7 @@
       this.explicitBaud = baud !== undefined;
       this.baud = baud ?? this.profile.defaultBaud;
       this.openDelayMs = openDelayMs ?? this.profile.openDelayMs ?? 0;
-      R.assert(Number.isInteger(this.baud) && this.baud > 0, "Velocidad serie no valida.");
+      R.assert(Number.isInteger(this.baud) && this.baud > 0, "Velocidad serie no válida.");
       this.api = api;
       this.onState = onState;
       this.reconnectDelayMs = reconnectDelayMs;
@@ -400,7 +400,7 @@
       this.onState({ state, detail });
     }
     async connect(port) {
-      R.assert(this.state === "closed", "El enlace CAT ya esta abierto.");
+      R.assert(this.state === "closed", "El enlace CAT ya está abierto.");
       await this.openWith(port);
       this.api?.addEventListener?.("connect", this.plugged);
     }
@@ -481,7 +481,7 @@
     }
     // Commands during an outage fail fast with a clear code instead of hanging.
     use() {
-      if (!this.session) throw rigError("RIG_OFFLINE", "Radio desconectada; se reconectara sola al volver el cable.");
+      if (!this.session) throw rigError("RIG_OFFLINE", "Radio desconectada; se reconectará sola al volver el cable.");
       return this.session;
     }
     async getFrequency(vfo = "A") { return this.use().getFrequency(vfo); }

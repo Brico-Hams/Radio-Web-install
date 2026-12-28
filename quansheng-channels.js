@@ -5,7 +5,7 @@
   function configuration(image) {
     R.bytes(image, CONFIG_SIZE);
     R.assert(/^v[678]\.\d+\.\d+$/.test(R.text(image.subarray(0xa160, 0xa170))),
-      "La configuracion no contiene una version F4HWN v6, v7 o v8 reconocida.");
+      "La configuración no contiene una versión F4HWN v6, v7 o v8 reconocida.");
   }
   function positions(number) {
     R.assert(Number.isInteger(number) && number >= 1 && number <= 1024, "Canal Quansheng fuera de 1-1024.");
@@ -23,7 +23,7 @@
     const units = Math.round(Number(value) * 100000);
     if (wide) R.assert(units >= 1800000 && units <= 47000000, "Frecuencia Quansheng fuera de 18-470 MHz.");
     else R.assert(units >= 13600000 && units <= 17400000 || units >= 40000000 && units <= 47000000,
-      "La importacion Beta se limita a RX VHF 136-174 y UHF 400-470 MHz.");
+      "La importación Beta se limita a RX VHF 136-174 y UHF 400-470 MHz.");
     return units;
   }
   const bandFor = rx => rx < 13700000 ? 1 : rx < 17400000 ? 2 : rx < 35000000 ? 3 : rx < 40000000 ? 4 : rx < 47000000 ? 5 : 6;
@@ -110,7 +110,7 @@
   // ctcssRx also sets it as the receive squelch tone).
   function plannedMemory(templateRecord, channel, list) {
     const wide = channel.extended === true;
-    R.assert(channel.mode === 0 || wide && channel.mode === 1, "Quansheng solo importa canales FM analogicos.");
+    R.assert(channel.mode === 0 || wide && channel.mode === 1, "Quansheng solo importa canales FM analógicos.");
     R.assert(/^[\x20-\x7e]{1,16}$/.test(channel.name), "Nombre Quansheng: 1-16 caracteres ASCII (se guardan los primeros 10).");
     const rx = frequency(channel.rx, wide);
     const tx = frequency(channel.tx, wide);
@@ -141,7 +141,7 @@
   }
   function updateQuanshengChannel(image, channel) {
     configuration(image);
-    R.assert(channel && Number.isInteger(channel.number), "Selecciona un canal Quansheng valido.");
+    R.assert(channel && Number.isInteger(channel.number), "Selecciona un canal Quansheng válido.");
     const existing = readQuanshengChannels(image).find(item => item.number === channel.number);
     R.assert(existing && existing.mode === 0, "Solo se editan canales FM existentes.");
     R.assert(/^[\x20-\x7e]{1,10}$/.test(channel.name), "Nombre Quansheng: 1-10 caracteres ASCII.");
@@ -179,14 +179,14 @@
     return result;
   }
   function groupQuanshengChannels(image, channels, field, defaultList = 25) {
-    R.assert(["none", "zone", "region", "city"].includes(field), "Agrupacion de escaneo no reconocida.");
+    R.assert(["none", "zone", "region", "city"].includes(field), "Agrupación de escaneo no reconocida.");
     scanList(defaultList);
     const occupied = new Set(readQuanshengChannels(image).map(channel => channel.scanList));
     const groups = new Map();
     const grouped = channels.map(channel => {
       if (field === "none") return { ...channel, scanList: defaultList };
       const name = String(channel[field] || "").trim();
-      R.assert(name, `El canal ${channel.name} no contiene ${field}; elige lista unica o completa los datos.`);
+      R.assert(name, `El canal ${channel.name} no contiene ${field}; elige lista única o completa los datos.`);
       if (!groups.has(name)) {
         const list = Array.from({ length: 24 }, (_, index) => index + 1).find(number => !occupied.has(number));
         R.assert(list, "No quedan listas libres (1-24) para los grupos. El archivo original no se modifica.");
@@ -200,7 +200,7 @@
   function deleteQuanshengChannel(image, number) {
     configuration(image);
     const { record, name, attributes } = positions(number);
-    R.assert((image[attributes] & 7) !== 7, "El canal Quansheng ya esta vacio.");
+    R.assert((image[attributes] & 7) !== 7, "El canal Quansheng ya está vacío.");
     const result = image.slice();
     result.fill(255, record, record + 16);
     result.fill(0, name, name + 16);
@@ -232,7 +232,7 @@
   // Raw bytes of one memory, for copy and paste between tables or radios.
   function readQuanshengMemory(image, number) {
     configuration(image);
-    R.assert(occupied(image, number), `El canal Quansheng ${number} esta vacio.`);
+    R.assert(occupied(image, number), `El canal Quansheng ${number} está vacío.`);
     return memoryAt(image, number);
   }
   function plannedQuanshengMemory(image, channel, templateNumber, list = 25) {
@@ -245,7 +245,7 @@
   function insertQuanshengMemory(image, memory, position) {
     configuration(image);
     positions(position);
-    R.assert((memory?.attributes?.[0] & 7) !== 7, "No se puede insertar una memoria vacia.");
+    R.assert((memory?.attributes?.[0] & 7) !== 7, "No se puede insertar una memoria vacía.");
     let free = position;
     while (free <= 1024 && occupied(image, free)) free++;
     R.assert(free <= 1024, `No hay memorias libres desde la ${position}; borra alguna antes de insertar.`);
@@ -256,14 +256,14 @@
   }
   function copyQuanshengChannel(image, number, target) {
     configuration(image);
-    R.assert(occupied(image, number), `El canal Quansheng ${number} esta vacio.`);
+    R.assert(occupied(image, number), `El canal Quansheng ${number} está vacío.`);
     let destination = target;
     if (destination === undefined) {
       for (let candidate = number + 1; candidate <= 1024 && !destination; candidate++) if (!occupied(image, candidate)) destination = candidate;
       for (let candidate = 1; candidate < number && !destination; candidate++) if (!occupied(image, candidate)) destination = candidate;
       R.assert(destination, "No quedan memorias Quansheng libres para copiar el canal.");
     }
-    R.assert(!occupied(image, destination), `La memoria ${destination} esta ocupada; borrala o mueve el canal.`);
+    R.assert(!occupied(image, destination), `La memoria ${destination} está ocupada; bórrala o mueve el canal.`);
     const result = image.slice();
     copyRaw(result, image, number, destination);
     return { image: result, number: destination };
@@ -272,7 +272,7 @@
   function moveQuanshengChannel(image, from, to) {
     configuration(image);
     positions(to);
-    R.assert(occupied(image, from), `El canal Quansheng ${from} esta vacio.`);
+    R.assert(occupied(image, from), `El canal Quansheng ${from} está vacío.`);
     const result = image.slice();
     const step = from < to ? 1 : -1;
     for (let number = from; number !== to; number += step) copyRaw(result, image, number + step, number);
@@ -284,11 +284,11 @@
     positions(target);
     R.assert(Array.isArray(numbers) && numbers.length > 0 && new Set(numbers).size === numbers.length,
       "Selecciona canales distintos para mover.");
-    R.assert(placement === "before" || placement === "after", "Elige antes o despues para mover los canales.");
+    R.assert(placement === "before" || placement === "after", "Elige antes o después para mover los canales.");
     const selected = new Set(numbers);
     for (const number of numbers) {
       positions(number);
-      R.assert(occupied(image, number), `El canal Quansheng ${number} esta vacio.`);
+      R.assert(occupied(image, number), `El canal Quansheng ${number} está vacío.`);
     }
     if (selected.has(target)) return image.slice();
     const order = Array.from({ length: 1024 }, (_, index) => index + 1);
@@ -305,7 +305,7 @@
     readQuanshengChannels(backup);
     readQuanshengChannels(current);
     R.assert(R.text(backup.subarray(0xa160, 0xa170)) === R.text(current.subarray(0xa160, 0xa170)),
-      "Restore requiere la misma version de configuracion F4HWN que el banco leido.");
+      "Restore requiere la misma versión de configuración F4HWN que el banco leído.");
     const restored = current.slice();
     restored.set(backup.subarray(0, 0x8800));
     return restored;

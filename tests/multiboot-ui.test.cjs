@@ -50,14 +50,14 @@ test("panel keeps the UV Studio layout, safety prompts and accessible status reg
     assert.ok(ui.includes(token), token);
   }
   assert.equal(ui.includes('id="slot-install"'), false);
-  assert.ok(ui.includes("root.confirm(detail)") && /consent\(`Se reemplazara el firmware de la ranura/.test(ui));
-  assert.ok(/consent\(`Se borrara el firmware de la ranura/.test(ui));
+  assert.ok(ui.includes("root.confirm(detail)") && /consent\(`Se reemplazará el firmware de la ranura/.test(ui));
+  assert.ok(/consent\(`Se borrará el firmware de la ranura/.test(ui));
   assert.ok(ui.includes("canInstall: !main"), "Main never gets an install action");
 });
 
 test("new slot strings are translated in en, fr and de", () => {
   for (const locale of ["en-US", "fr", "de"]) {
-    for (const label of ["Ranuras de firmware", "Actualizar ranuras", "Instalar aqui", "Verificar CRC", "Vaciar",
+    for (const label of ["Ranuras de firmware", "Actualizar ranuras", "Instalar aquí", "Verificar CRC", "Vaciar",
       "Vacía", "Error CRC", "o cargar un archivo local", "Elegir archivo", "Archivo de firmware (.bin)"]) {
       assert.notEqual(I.translate(label, locale), label, `${locale}: ${label}`);
     }

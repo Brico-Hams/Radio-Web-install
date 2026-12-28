@@ -80,7 +80,7 @@ Modo: **H** = heredado, **2** = v2. «Prueba» es el test que lo demuestra.
 | TX huérfana (agente no la inició y se ve PTT) en 2 ticks seguidos | `remote-agent.cjs:1449`; `remote-txsafety.cjs:33-41` | `tests/remote-txsafety.test.cjs:23-44`, `:276` | H y 2 |
 | TX del panel frontal | **Nunca se corta** | `tests/remote-txsafety.test.cjs:29`, `:337` | H y 2 |
 | Invitado revocado o caducado | `:1453`, `:2059` | `tests/remote-agent.test.cjs:971` | H |
-| Límite de TX de 180 s | `:1454` («limite de TX») | `tests/remote-agent.test.cjs:196` | H y 2 |
+| Límite de TX de 180 s | `:1454` («límite de TX») | `tests/remote-agent.test.cjs:196` | H y 2 |
 | Tope de sintonía | `:1455` | `tests/remote-tx.test.cjs:597`, `:615`, `:633` | H y 2 |
 | ROE alta en sintonizador interno | `:1456` | `tests/remote-tx.test.cjs:653` | H y 2 |
 | ROE alta sostenida > 1 s | `:1196-1205` | `tests/remote-tx.test.cjs:225`, `:246` | H y 2 |

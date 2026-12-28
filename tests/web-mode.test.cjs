@@ -8,8 +8,8 @@ require("../planning-core.js");
 test("web BrandMeister normaliza grupos con el mismo formato del servidor sin credenciales", () => {
   const result = R.normalizeTalkgroups({ 91: "Worldwide", 214: "Spain", 21401: "Madrid" }, "214");
   assert.deepEqual(result.entries.map(entry => [entry.id, entry.type]), [[214, 0], [21401, 0]]);
-  assert.throws(() => R.normalizeTalkgroups({ 214: 1 }, "214"), /invalido/);
-  assert.throws(() => R.normalizeTalkgroups({}, "214"), /vacia/);
+  assert.throws(() => R.normalizeTalkgroups({ 214: 1 }, "214"), /inválido/);
+  assert.throws(() => R.normalizeTalkgroups({}, "214"), /vacía/);
 });
 
 test("runtime: local only when server says so", async () => {
@@ -85,7 +85,7 @@ test("web firmware: F4HWN file must match published size and digest", async () =
   const { manifest } = await R.verifyLocalFirmware(entry, data);
   assert.equal(manifest.publisherHashVerified, true);
   assert.equal(manifest.sha256, entry.expectedSHA256);
-  await assert.rejects(R.verifyLocalFirmware(entry, data.slice(0, 4095)), /tamano/i);
+  await assert.rejects(R.verifyLocalFirmware(entry, data.slice(0, 4095)), /tamaño/i);
   const other = new Uint8Array(4096).fill(8);
   await assert.rejects(R.verifyLocalFirmware(entry, other), /SHA-256/);
 });
@@ -230,7 +230,7 @@ test("satellites: expired previous entries are dropped, one bad entry does not h
   web.satellites[1].tle1 = "garbage";
   assert.equal(R.pickSatellite(web, "25544").norad, 25544);
   assert.equal(R.pickSatellite(web, "43017").norad, 43017);
-  assert.throws(() => R.pickSatellite(web, "27607"), /Datos del satelite 27607 no validos/);
+  assert.throws(() => R.pickSatellite(web, "27607"), /Datos del satélite 27607 no válidos/);
   assert.throws(() => R.pickSatellite(web, "12345"), /no incluido/);
   assert.throws(() => R.pickSatellite({ format: "other", version: 1, satellites: [] }, "25544"), /formato/i);
   assert.throws(() => R.pickSatellite("<html>", "25544"), /formato/i);

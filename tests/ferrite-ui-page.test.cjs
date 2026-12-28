@@ -60,7 +60,7 @@ test("the page sends only what was pressed now, shows what arrives and never mix
 
   radio.authorised = 0;
   R.mountFerriteUI();
-  assert.match(chat()[0], /failed: no enviado en la sesion anterior/);
+  assert.match(chat()[0], /failed: no enviado en la sesión anterior/);
   await click("fx-connect");
   assert.equal(el("fx-aprs-send").disabled, true);
   el("fx-aprs-to").value = "EA4XYZ"; el("fx-aprs-text").value = "hoy";

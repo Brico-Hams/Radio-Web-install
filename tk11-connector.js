@@ -76,14 +76,14 @@
   }
   function checkRange(offset, length) {
     R.assert(Number.isInteger(offset) && Number.isInteger(length) && offset >= 0 && length > 0 && offset + length <= MEMORY_SIZE,
-      "Direccion fuera del mapa de memoria del TK-11.");
+      "Dirección fuera del mapa de memoria del TK-11.");
   }
   function writableRegion(offset, length) {
     return WRITABLE.find(region => offset >= region.start && offset + length <= region.end) || null;
   }
   function assertWritable(offset, length) {
     checkRange(offset, length);
-    R.assert(writableRegion(offset, length), `Escritura rechazada: 0x${offset.toString(16)}+${length} no esta en una zona de datos confirmada del TK-11.`);
+    R.assert(writableRegion(offset, length), `Escritura rechazada: 0x${offset.toString(16)}+${length} no está en una zona de datos confirmada del TK-11.`);
   }
   // Single third-party source, never writable, listed for comparison only.
   const UNVERIFIED_REGIONS = Object.freeze([
@@ -98,7 +98,7 @@
   }
   function diffImages(a, b) {
     R.assert(a instanceof Uint8Array && b instanceof Uint8Array && a.length === MEMORY_SIZE && b.length === MEMORY_SIZE,
-      "Las dos copias deben ser imagenes completas del TK-11.");
+      "Las dos copias deben ser imágenes completas del TK-11.");
     const runs = [];
     let current = null;
     for (let index = 0; index < MEMORY_SIZE; index++) {
@@ -125,12 +125,12 @@
   const toneEncode = tone => {
     if (!tone || !tone.type) return [0, 0];
     const type = TONE_TYPES.indexOf(tone.type);
-    R.assert(type > 0, "Tipo de tono no valido.");
+    R.assert(type > 0, "Tipo de tono no válido.");
     if (type === 1) {
       R.assert(tone.value >= 60 && tone.value <= 260, "CTCSS fuera de rango.");
       return [1, Math.round(tone.value * 10)];
     }
-    R.assert(/^[0-7]{1,3}$/.test(String(tone.value)), "Codigo DCS no valido (digitos octales).");
+    R.assert(/^[0-7]{1,3}$/.test(String(tone.value)), "Código DCS no válido (dígitos octales).");
     return [type, parseInt(String(tone.value), 8)];
   };
   function usageFlag(hz) {
@@ -160,12 +160,12 @@
     if (!channel) return out;
     if (base) out.set(base);
     R.assert(Number.isInteger(channel.rxHz) && channel.rxHz % 10 === 0 && channel.rxHz >= MIN_HZ && channel.rxHz <= MAX_HZ, "Frecuencia RX fuera de rango.");
-    R.assert(Number.isInteger(channel.offsetHz ?? 0) && (channel.offsetHz ?? 0) % 10 === 0 && (channel.offsetHz ?? 0) >= 0, "Desplazamiento no valido.");
+    R.assert(Number.isInteger(channel.offsetHz ?? 0) && (channel.offsetHz ?? 0) % 10 === 0 && (channel.offsetHz ?? 0) >= 0, "Desplazamiento no válido.");
     const view = new DataView(out.buffer);
     view.setUint32(0, channel.rxHz / 10, true);
     view.setUint32(4, (channel.offsetHz ?? 0) / 10, true);
     const direction = FREQ_DIRECTIONS.indexOf(channel.direction ?? "");
-    R.assert(direction >= 0, "Direccion de desplazamiento no valida.");
+    R.assert(direction >= 0, "Dirección de desplazamiento no válida.");
     out[12] = direction;
     const [rxType, rxValue] = toneEncode(channel.rxTone);
     const [txType, txValue] = toneEncode(channel.txTone);
@@ -175,7 +175,7 @@
     const power = POWERS.indexOf(channel.power ?? "Low");
     const mode = MODES.indexOf(channel.mode ?? "FM");
     const ptt = PTT_IDS.indexOf(channel.pttId ?? "Off");
-    R.assert(power >= 0 && mode >= 0 && ptt >= 0, "Potencia, modo o PTT-ID no validos.");
+    R.assert(power >= 0 && mode >= 0 && ptt >= 0, "Potencia, modo o PTT-ID no válidos.");
     out[16] = power; out[21] = mode; out[20] = ptt;
     if (channel.step !== undefined) {
       R.assert(Number.isInteger(channel.step) && channel.step >= 0 && channel.step <= 255, "Paso fuera de rango.");
@@ -196,7 +196,7 @@
       out[23] = squelch;
     }
     const name = channel.name ?? "";
-    R.assert(/^[\x20-\x7e]{0,16}$/.test(name), "Nombre de canal no valido (ASCII, 16 caracteres).");
+    R.assert(/^[\x20-\x7e]{0,16}$/.test(name), "Nombre de canal no válido (ASCII, 16 caracteres).");
     out.fill(0, 24, 40);
     for (let index = 0; index < name.length; index++) out[24 + index] = name.charCodeAt(index);
     if (!name) out[24] = 0xFF;
@@ -209,14 +209,14 @@
   const numbers = (from, to) => Array.from({ length: to - from + 1 }, (_, index) => String(from + index));
   const field = (key, label, base, offset, size, kind, extra = {}) => Object.freeze({ key, label, address: base + offset, size, kind, editable: kind !== "raw", ...extra });
   const SETTINGS = Object.freeze([
-    field("tx_tot", "Tiempo maximo de TX (min)", OFFSETS.general, 2, 1, "option", { options: ["Off", ...numbers(1, 10)] }),
+    field("tx_tot", "Tiempo máximo de TX (min)", OFFSETS.general, 2, 1, "option", { options: ["Off", ...numbers(1, 10)] }),
     field("keylock", "Bloqueo de teclado", OFFSETS.general, 4, 1, "option", { options: ["Unlocked", "Locked"] }),
-    field("mic", "Ganancia de microfono", OFFSETS.general, 7, 1, "option", { options: numbers(1, 6) }),
-    field("backlight", "Retroiluminacion (s)", OFFSETS.general, 13, 1, "option", { options: BACKLIGHT }),
-    field("key_short1", "Tecla lateral 1, pulsacion corta", OFFSETS.general, 17, 1, "option", { options: SIDE_KEYS }),
-    field("key_long1", "Tecla lateral 1, pulsacion larga", OFFSETS.general, 18, 1, "option", { options: SIDE_KEYS }),
-    field("key_short2", "Tecla lateral 2, pulsacion corta", OFFSETS.general, 19, 1, "option", { options: SIDE_KEYS }),
-    field("key_long2", "Tecla lateral 2, pulsacion larga", OFFSETS.general, 20, 1, "option", { options: SIDE_KEYS }),
+    field("mic", "Ganancia de micrófono", OFFSETS.general, 7, 1, "option", { options: numbers(1, 6) }),
+    field("backlight", "Retroiluminación (s)", OFFSETS.general, 13, 1, "option", { options: BACKLIGHT }),
+    field("key_short1", "Tecla lateral 1, pulsación corta", OFFSETS.general, 17, 1, "option", { options: SIDE_KEYS }),
+    field("key_long1", "Tecla lateral 1, pulsación larga", OFFSETS.general, 18, 1, "option", { options: SIDE_KEYS }),
+    field("key_short2", "Tecla lateral 2, pulsación corta", OFFSETS.general, 19, 1, "option", { options: SIDE_KEYS }),
+    field("key_long2", "Tecla lateral 2, pulsación larga", OFFSETS.general, 20, 1, "option", { options: SIDE_KEYS }),
     field("scan_mode", "Modo de escaneo", OFFSETS.general, 21, 1, "option", { options: ["TO", "CO", "SE"] }),
     field("alarm_mode", "Modo de alarma", OFFSETS.general, 24, 1, "option", { options: ["Local alarm", "Remote alarm"] }),
     field("roger_tone", "Tono de fin de TX", OFFSETS.general, 25, 1, "option", { options: ["OFF", "Beep tone", "MDC", "User1", "User2", "User3", "User4", "User5"] }),
@@ -225,22 +225,22 @@
     field("volume_b", "Volumen canal B", OFFSETS.general, 33, 1, "option", { options: ["0%", "33%", "66%", "100%"] }),
     field("brightness", "Brillo de pantalla", OFFSETS.general, 41, 1, "range", { min: 8, max: 200, step: 1 }),
     field("dtmf_response", "Respuesta DTMF", OFFSETS.general, 44, 1, "option", { options: ["OFF", "Remind", "Reply", "Remind & reply"] }),
-    field("match_tot", "Tiempo de busqueda de tono", OFFSETS.general, 45, 1, "range", { min: 8, max: 32, step: 1 }),
-    field("match_threshold", "Umbral de busqueda de tono", OFFSETS.general, 48, 1, "range", { min: 10, max: 200, step: 1 }),
+    field("match_tot", "Tiempo de búsqueda de tono", OFFSETS.general, 45, 1, "range", { min: 8, max: 32, step: 1 }),
+    field("match_threshold", "Umbral de búsqueda de tono", OFFSETS.general, 48, 1, "range", { min: 10, max: 200, step: 1 }),
     field("cw_pitch", "Tono CW (Hz)", OFFSETS.general, 50, 2, "range", { min: 400, max: 1500, step: 10 }),
     field("dtmf_reset_time", "Reinicio DTMF (s)", OFFSETS.general, 60, 1, "range", { min: 5, max: 60, step: 1 }),
-    field("logo1", "Texto de bienvenida, linea 1", OFFSETS.general, 216, 16, "text", { max: 16 }),
-    field("logo2", "Texto de bienvenida, linea 2", OFFSETS.general, 232, 16, "text", { max: 16 }),
+    field("logo1", "Texto de bienvenida, línea 1", OFFSETS.general, 216, 16, "text", { max: 16 }),
+    field("logo2", "Texto de bienvenida, línea 2", OFFSETS.general, 232, 16, "text", { max: 16 }),
     field("device_name", "Nombre del equipo", OFFSETS.general2, 0x60, 16, "text", { max: 12 }),
     field("channel_ab", "Canal activo A/B", OFFSETS.general, 0, 1, "raw"),
     field("noaa_sq", "Squelch NOAA", OFFSETS.general, 1, 1, "raw"),
     field("vox_sw", "VOX activado", OFFSETS.general, 5, 1, "raw"),
     field("vox_lvl", "Nivel VOX", OFFSETS.general, 6, 1, "raw"),
-    field("power_save", "Ahorro de energia", OFFSETS.general, 11, 1, "raw"),
+    field("power_save", "Ahorro de energía", OFFSETS.general, 11, 1, "raw"),
     field("dual_watch", "Doble escucha", OFFSETS.general, 12, 1, "raw"),
     field("call_ch", "Canal de llamada", OFFSETS.general, 14, 2, "raw"),
     field("beep", "Pitido de teclas", OFFSETS.general, 16, 1, "raw"),
-    field("auto_lock", "Bloqueo automatico", OFFSETS.general, 22, 1, "raw"),
+    field("auto_lock", "Bloqueo automático", OFFSETS.general, 22, 1, "raw"),
     field("boot_screen", "Pantalla de arranque", OFFSETS.general, 23, 1, "raw"),
     field("language", "Idioma", OFFSETS.general, 35, 1, "raw")
   ]);
@@ -265,13 +265,13 @@
       const item = SETTINGS.find(entry => entry.key === key);
       R.assert(item?.editable, `Ajuste no editable: ${key}.`);
       if (item.kind === "text") {
-        R.assert(typeof value === "string" && value.length <= item.max && /^[\x20-\x7e]*$/.test(value), `Texto no valido para ${key}.`);
+        R.assert(typeof value === "string" && value.length <= item.max && /^[\x20-\x7e]*$/.test(value), `Texto no válido para ${key}.`);
         out.fill(0, item.address, item.address + item.size);
         for (let index = 0; index < value.length; index++) out[item.address + index] = value.charCodeAt(index);
         continue;
       }
-      R.assert(Number.isInteger(value), `Valor no valido para ${key}.`);
-      if (item.kind === "option") R.assert(value >= 0 && value < item.options.length, `Opcion fuera de rango para ${key}.`);
+      R.assert(Number.isInteger(value), `Valor no válido para ${key}.`);
+      if (item.kind === "option") R.assert(value >= 0 && value < item.options.length, `Opción fuera de rango para ${key}.`);
       else R.assert(value >= item.min && value <= item.max && (value - item.min) % item.step === 0, `Valor fuera de rango para ${key}.`);
       if (item.size === 2) view.setUint16(item.address, value, true); else out[item.address] = value;
     }
@@ -293,7 +293,7 @@
   }
   // Returns a copy of `memory` with all 999 slots (null = empty) re-encoded and usage flags updated.
   function encodeChannels(memory, channels) {
-    R.assert(Array.isArray(channels) && channels.length <= CHANNELS, "Maximo 999 canales.");
+    R.assert(Array.isArray(channels) && channels.length <= CHANNELS, "Máximo 999 canales.");
     const out = memory.slice();
     for (let index = 0; index < CHANNELS; index++) {
       const channel = channels[index] ?? null;
@@ -363,7 +363,7 @@
   }
   function csvRecords(text) {
     const rows = parseCsv(text);
-    R.assert(rows.length, "El CSV esta vacio.");
+    R.assert(rows.length, "El CSV está vacío.");
     const header = rows[0].map(name => name.trim());
     return { header, records: rows.slice(1).map(items => Object.fromEntries(header.map((name, index) => [name, items[index] ?? ""]))) };
   }
@@ -449,7 +449,7 @@
     for (const record of records) {
       const location = csvText(record.Location);
       if (!location) continue;
-      R.assert(/^\d+$/.test(location), `Location de CHIRP no valida: ${location}.`);
+      R.assert(/^\d+$/.test(location), `Location de CHIRP no válida: ${location}.`);
       byLocation.set(Number(location), record);
     }
     if (!byLocation.size) return [];
@@ -460,7 +460,7 @@
       const number = String(rows.length + 1);
       if (!row || Object.entries(row).every(([key, value]) => key === "Location" || !csvText(value))) { rows.push({ "No.": number }); continue; }
       const frequency = csvText(row.Frequency);
-      R.assert(frequency && Number.isFinite(parseFloat(frequency)), `Frecuencia no valida en la location ${location} de CHIRP.`);
+      R.assert(frequency && Number.isFinite(parseFloat(frequency)), `Frecuencia no válida en la location ${location} de CHIRP.`);
       const mode = csvText(row.Mode) || "FM";
       const tones = chirpTones(row);
       rows.push({
@@ -486,17 +486,17 @@
     const kind = { ctcss: "CTCSS", ndcs: "DCS", idcs: "DCS-I" }[key];
     R.assert(kind, `Tipo de tono CSV desconocido: ${type}.`);
     const number = csvNumber(value);
-    R.assert(Number.isFinite(number), `Valor de tono CSV no valido: ${value}.`);
+    R.assert(Number.isFinite(number), `Valor de tono CSV no válido: ${value}.`);
     return { type: kind, value: number };
   }
   function channelFromRow(row) {
     const rxText = csvText(row["RX Freq[MHZ]"]);
     if (!rxText) return null;
     const rxHz = Math.round(csvNumber(rxText) * 1e6 / 10) * 10;
-    R.assert(Number.isFinite(rxHz), `Frecuencia RX no valida: ${rxText}.`);
+    R.assert(Number.isFinite(rxHz), `Frecuencia RX no válida: ${rxText}.`);
     const txText = csvText(row["TX Freq[MHZ]"]);
     const txHz = txText ? Math.round(csvNumber(txText) * 1e6 / 10) * 10 : rxHz;
-    R.assert(Number.isFinite(txHz), `Frecuencia TX no valida: ${txText}.`);
+    R.assert(Number.isFinite(txHz), `Frecuencia TX no válida: ${txText}.`);
     const power = CSV_POWER[csvText(row.Powrer).toLowerCase()];
     const ptt = CSV_PTT.findIndex(name => name.toLowerCase() === csvText(row.PTTID).toLowerCase());
     const scan = csvText(row.ScanList);
@@ -527,11 +527,11 @@
     rows.forEach((row, position) => {
       const number = /^\d+$/.test(csvText(row["No."])) ? Number(row["No."]) : position + 1;
       try {
-        R.assert(number >= 1 && number <= CHANNELS, `Numero de canal fuera de 1-${CHANNELS}.`);
+        R.assert(number >= 1 && number <= CHANNELS, `Número de canal fuera de 1-${CHANNELS}.`);
         const channel = channelFromRow(row);
         if (!channel) return;
         encodeChannel(channel);
-        R.assert(channels[number - 1] === undefined, "Numero de canal repetido.");
+        R.assert(channels[number - 1] === undefined, "Número de canal repetido.");
         channels[number - 1] = channel;
       } catch (error) {
         skipped.push({ row: number, reason: error.message });
@@ -559,7 +559,7 @@
       R.assert(model === "TK-11", "Modelo no compatible.");
       await this.transport.open(38400, [], { bufferSize: 65536, dtr: true });
       this.connected = true;
-      return this.run("Identificacion TK-11", async () => {
+      return this.run("Identificación TK-11", async () => {
         this.model = model;
         const payload = new Uint8Array(8);
         const view = new DataView(payload.buffer);
@@ -576,9 +576,9 @@
       this.transport.clear();
       await this.transport.write(frame(payload));
       const head = await this.transport.readExact(4, this.timeoutMs);
-      R.assert(head[0] === 0xAB && head[1] === 0xCD, "Cabecera de trama TK-11 invalida.");
+      R.assert(head[0] === 0xAB && head[1] === 0xCD, "Cabecera de trama TK-11 inválida.");
       const length = head[2] | head[3] << 8;
-      R.assert(length >= 4 && length <= CHUNK + 64, "Longitud de trama TK-11 no valida.");
+      R.assert(length >= 4 && length <= CHUNK + 64, "Longitud de trama TK-11 no válida.");
       const reply = unframe(length, await this.transport.readExact(length + 4, this.timeoutMs));
       const type = reply[0] | reply[1] << 8;
       R.assert(type === expectedType, `Respuesta TK-11 inesperada 0x${type.toString(16)}.`);
@@ -597,7 +597,7 @@
       R.assert(offset % CHUNK === 0 && data.length <= CHUNK, "Las escrituras TK-11 van en bloques alineados de 0x200.");
       if (original) {
         checkRange(offset, data.length);
-        R.assert(original.length === data.length, "El bloque original no coincide en tamano.");
+        R.assert(original.length === data.length, "El bloque original no coincide en tamaño.");
         for (let index = 0; index < data.length; index++) {
           if (data[index] !== original[index]) assertWritable(offset + index, 1);
         }
@@ -624,9 +624,9 @@
     async backup(emit) {
       return this.run("Respaldo TK-11", async () => {
         const first = await this.readImage("Respaldo TK-11: primera lectura");
-        const second = await this.readImage("Respaldo TK-11: lectura de verificacion");
+        const second = await this.readImage("Respaldo TK-11: lectura de verificación");
         R.assert(R.equal(first, second), "Las dos lecturas del TK-11 no coinciden; el respaldo se descarta.");
-        R.assert(first.some(byte => byte !== 0) && first.some(byte => byte !== 0xFF), "La memoria leida esta vacia; respaldo rechazado.");
+        R.assert(first.some(byte => byte !== 0) && first.some(byte => byte !== 0xFF), "La memoria leída está vacía; respaldo rechazado.");
         const chunks = [];
         for (let offset = 0; offset < MEMORY_SIZE; offset += CHUNK) {
           chunks.push({ offset, sha256: await R.sha256(first.subarray(offset, offset + CHUNK)) });
@@ -635,14 +635,14 @@
           firmware: this.info?.firmware, sha256: await R.sha256(first), verifiedByReread: true, chunks };
         await emit("memory", first, { base: BASE, size: MEMORY_SIZE, sha256: manifest.sha256 });
         await emit("manifest", new TextEncoder().encode(JSON.stringify(manifest, null, 1)), { format: manifest.format });
-        return { complete: true, scope: `Memoria completa TK-11 (${MEMORY_SIZE} bytes, 2 lecturas identicas, SHA-256 ${manifest.sha256.slice(0, 16)}...)` };
+        return { complete: true, scope: `Memoria completa TK-11 (${MEMORY_SIZE} bytes, 2 lecturas idénticas, SHA-256 ${manifest.sha256.slice(0, 16)}...)` };
       });
     }
     // Writes only confirmed regions whose bytes differ, using read-modify-write on aligned 0x200 blocks,
     // then re-reads every written block. `base` (optional) limits the blocks that are even read.
     async applyImage(next, permit, base = null) {
       await R.verifyBackup(this, permit);
-      R.assert(next.length === MEMORY_SIZE, "Imagen TK-11 de tamano incorrecto.");
+      R.assert(next.length === MEMORY_SIZE, "Imagen TK-11 de tamaño incorrecto.");
       return this.run("Escritura TK-11", async () => {
         const report = { written: 0, skippedBytes: 0 };
         const allowed = new Uint8Array(MEMORY_SIZE);
@@ -662,7 +662,7 @@
           for (let index = 0; index < CHUNK; index++) if (allowed[offset + index]) merged[index] = next[offset + index];
           if (R.equal(live, merged)) continue;
           await this.writeBlock(offset, merged, live);
-          R.assert(R.equal(await this.readBlock(offset, CHUNK), merged), `La verificacion de 0x${offset.toString(16)} fallo tras escribir.`);
+          R.assert(R.equal(await this.readBlock(offset, CHUNK), merged), `La verificación de 0x${offset.toString(16)} fallo tras escribir.`);
           report.written++;
           this.progress((position + 1) / touched.length, "Escribiendo TK-11");
         }

@@ -6,7 +6,7 @@
   function validatePrecompiledCatalog(catalog) {
     R.assert(catalog?.format === "bricohams-precompiled-catalog" && catalog.version === 1 &&
       Array.isArray(catalog.entries) && catalog.entries.length > 0 && catalog.entries.length <= IDS.length,
-    "Catalogo precompilado no valido.");
+    "Catálogo precompilado no válido.");
     const ids = new Set();
     for (const entry of catalog.entries) {
       R.assert(IDS.includes(entry.id) && !ids.has(entry.id) && entry.path === `precompiled/${entry.id}.bin` &&
@@ -19,7 +19,7 @@
           /^[\x20-\x7e]{1,40}$/.test(entry.hardwareTest?.by ?? "") && /^[\x20-\x7e]{1,40}$/.test(entry.hardwareTest?.radio ?? "") &&
           /^\d{4}-\d{2}-\d{2}$/.test(entry.hardwareTest?.date ?? ""))) &&
         typeof entry.edition === "string" && /^[\x20-\x7e]{1,15}$/.test(entry.edition) &&
-        ["Bricohams", "Armel F4HWN"].includes(entry.publisher), "Entrada precompilada no valida.");
+        ["Bricohams", "Armel F4HWN"].includes(entry.publisher), "Entrada precompilada no válida.");
       const source = new URL(entry.source);
       R.assert(source.protocol === "https:" && source.hostname === "github.com" &&
         (source.pathname === "/Brico-Hams/Radio-Web-install" ||
@@ -31,33 +31,33 @@
   }
   async function verifyPrecompiledImage(entry, bytes) {
     R.assert(bytes instanceof Uint8Array && bytes.length === entry.size &&
-      await R.sha256(bytes) === entry.sha256, "Imagen precompilada corrupta: tamano o SHA-256 distinto.");
+      await R.sha256(bytes) === entry.sha256, "Imagen precompilada corrupta: tamaño o SHA-256 distinto.");
     R.inspectQuanshengSlotImage(bytes);
     return bytes;
   }
   // Detached Ed25519 check (firmware-signature.js): throws, refusing the image, when a configured signature does not verify.
   async function verifyPrecompiledSignature(entry, bytes) {
-    R.assert(R.FirmwareSignature, "Falta el modulo de verificacion de firmas: firmware rechazado.");
+    R.assert(R.FirmwareSignature, "Falta el módulo de verificación de firmas: firmware rechazado.");
     return R.FirmwareSignature.verifyPrecompiled(entry, bytes);
   }
   async function mountPrecompiledCatalog({ model, action, useImage, download, log }) {
     const panel = document.createElement("section");
     panel.id = "precompiled-panel";
     panel.className = "panel firmware-panel";
-    panel.innerHTML = `<h2>Catalogo precompilado: instalar sin compilar</h2>
-      <p>Nueve imagenes derivadas Bricohams Beta con lectura RAW de respaldo y CRC; los perfiles F4 son derivados de compatibilidad, no binarios oficiales intactos. Solo UV-K1 y UV-K5 V3 (PY32); nunca UV-K5 V1. El SHA-256 verifica integridad, no el arranque ni la compatibilidad fisica.</p>
-      <p><strong>CHIRP y firmware v6.3.0:</strong> descarga el <a href="precompiled/chirp/f4hwn.chirp.v6.3.0.py" download>controlador F4HWN v6.3.0</a> y cargalo mediante Archivo &gt; Cargar modulo. Selecciona Quansheng / UV-K1 &amp; UV-K5 V3 (F4HWN), no UV-K5 generico, y descarga de nuevo desde la radio. <a href="ayuda-quansheng.html#chirp-v6-3-0">Instrucciones y recuperacion de canales</a>; <a href="precompiled/chirp/manifest.json">origen y SHA-256</a>.</p>
-      <p><strong>Radios con F4HWN v7 o v8:</strong> BricoHams v8.0.0 Beta tiene Fusion, satelites, ARDF y espectro. Esos paquetes solo entran en los slots 1 a 4 si la radio ya lleva v7 o v8. <a href="https://github.com/Brico-Hams/Radio-Web-install/tree/main/firmware/quansheng-v7-v8" target="_blank" rel="noopener noreferrer">Paquetes firmados y notas de instalacion</a>.</p>
-      <p>Una imagen marcada como firmware no soportado sigue siendo de solo lectura: cambiar de firmware o de modelo no convierte ese archivo. Conserva el respaldo y migra sus canales por CSV a la descarga nueva. Antes de escribir, respalda la configuracion y la calibracion; no cargues imagenes de otros modelos.</p>
-      <label for="precompiled-entry">Imagen</label><select id="precompiled-entry" disabled><option>Cargando catalogo...</option></select>
-      <p id="precompiled-info" role="status">Verificando indice...</p>
-      <label class="check"><input id="precompiled-confirm" type="checkbox"> Confirmo modelo y acepto la condicion Beta cuando corresponda.</label>
+    panel.innerHTML = `<h2>Catálogo precompilado: instalar sin compilar</h2>
+      <p>Nueve imágenes derivadas Bricohams Beta con lectura RAW de respaldo y CRC; los perfiles F4 son derivados de compatibilidad, no binarios oficiales intactos. Solo UV-K1 y UV-K5 V3 (PY32); nunca UV-K5 V1. El SHA-256 verifica integridad, no el arranque ni la compatibilidad física.</p>
+      <p><strong>CHIRP y firmware v6.3.0:</strong> descarga el <a href="precompiled/chirp/f4hwn.chirp.v6.3.0.py" download>controlador F4HWN v6.3.0</a> y cárgalo mediante Archivo &gt; Cargar módulo. Selecciona Quansheng / UV-K1 &amp; UV-K5 V3 (F4HWN), no UV-K5 genérico, y descarga de nuevo desde la radio. <a href="ayuda-quansheng.html#chirp-v6-3-0">Instrucciones y recuperación de canales</a>; <a href="precompiled/chirp/manifest.json">origen y SHA-256</a>.</p>
+      <p><strong>Radios con F4HWN v7 o v8:</strong> BricoHams v8.0.0 Beta tiene Fusion, satélites, ARDF y espectro. Esos paquetes solo entran en los slots 1 a 4 si la radio ya lleva v7 o v8. <a href="https://github.com/Brico-Hams/Radio-Web-install/tree/main/firmware/quansheng-v7-v8" target="_blank" rel="noopener noreferrer">Paquetes firmados y notas de instalación</a>.</p>
+      <p>Una imagen marcada como firmware no soportado sigue siendo de solo lectura: cambiar de firmware o de modelo no convierte ese archivo. Conserva el respaldo y migra sus canales por CSV a la descarga nueva. Antes de escribir, respalda la configuración y la calibración; no cargues imágenes de otros modelos.</p>
+      <label for="precompiled-entry">Imagen</label><select id="precompiled-entry" disabled><option>Cargando catálogo...</option></select>
+      <p id="precompiled-info" role="status">Verificando índice...</p>
+      <label class="check"><input id="precompiled-confirm" type="checkbox"> Confirmo modelo y acepto la condición Beta cuando corresponda.</label>
       <div class="operation-buttons"><button id="precompiled-use" type="button" class="button primary" disabled>Descargar, verificar y preparar para slot</button><button id="precompiled-save" type="button" class="button secondary" disabled>Descargar BIN y manifiesto</button></div>
-      <p>Preparar no escribe. Selecciona despues Instalar aqui en la ranura elegida. No borra CFG, Main ni calibracion. Licencias: <a href="precompiled/LICENSE.txt" target="_blank" rel="noopener noreferrer">GPL Bricohams</a>, <a href="precompiled/APACHE-2.0.txt" target="_blank" rel="noopener noreferrer">Apache upstream</a>; <a href="precompiled/NOTICE.txt" target="_blank" rel="noopener noreferrer">autorias originales</a> y <a href="precompiled/BRICOHAMS-NOTICE.txt" target="_blank" rel="noopener noreferrer">aviso Bricohams</a>. Codigo y reproduccion: <a href="https://github.com/Brico-Hams/Radio-Web-install" target="_blank" rel="noopener noreferrer">repositorio Bricohams</a>.</p>`;
+      <p>Preparar no escribe. Selecciona después Instalar aquí en la ranura elegida. No borra CFG, Main ni calibración. Licencias: <a href="precompiled/LICENSE.txt" target="_blank" rel="noopener noreferrer">GPL Bricohams</a>, <a href="precompiled/APACHE-2.0.txt" target="_blank" rel="noopener noreferrer">Apache upstream</a>; <a href="precompiled/NOTICE.txt" target="_blank" rel="noopener noreferrer">autorías originales</a> y <a href="precompiled/BRICOHAMS-NOTICE.txt" target="_blank" rel="noopener noreferrer">aviso Bricohams</a>. Código y reproducción: <a href="https://github.com/Brico-Hams/Radio-Web-install" target="_blank" rel="noopener noreferrer">repositorio Bricohams</a>.</p>`;
     document.getElementById("radio-operations").before(panel);
     const $ = id => document.getElementById(id);
     const response = await fetch("precompiled/catalog.json", { cache: "no-store", signal: AbortSignal.timeout(15000) });
-    R.assert(response.ok, `Catalogo precompilado: HTTP ${response.status}.`);
+    R.assert(response.ok, `Catálogo precompilado: HTTP ${response.status}.`);
     const entries = validatePrecompiledCatalog(await response.json());
     $("precompiled-entry").replaceChildren(...entries.map(entry =>
       new Option(`${entry.publisher} / ${entry.edition} / ${entry.version} / ${entry.stability}`, entry.id)));
@@ -80,7 +80,7 @@
     const load = prepare => action("Verificar firmware precompilado", async () => {
       const entry = selected();
       R.assert(entry && $("precompiled-confirm").checked, "Confirma primero modelo e imagen.");
-      if (prepare) R.assert(entry.targets.includes(model.value), "Modelo incompatible con el catalogo precompilado.");
+      if (prepare) R.assert(entry.targets.includes(model.value), "Modelo incompatible con el catálogo precompilado.");
       loading = true;
       signatureLabel = "";
       state();
@@ -106,7 +106,7 @@
   function validateAppCatalog(catalog) {
     R.assert(catalog?.format === "bricohams-precompiled-apps" && catalog.version === 1 &&
       Array.isArray(catalog.entries) && catalog.entries.length > 0 && catalog.entries.length <= APP_IDS.length,
-    "Catalogo de apps no valido.");
+    "Catálogo de apps no válido.");
     const ids = new Set();
     for (const entry of catalog.entries) {
       R.assert(APP_IDS.includes(entry.id) && !ids.has(entry.id) &&
@@ -117,14 +117,14 @@
         entry.hardwareBootTested === false && entry.abi === 1 && entry.apiMin === 2 &&
         typeof entry.version === "string" && /^\d+\.\d+$/.test(entry.version) &&
         entry.source === `https://github.com/armel/uv-k1-k5v3-firmware-custom/blob/f556a96e73c3e423a00cf473aeb37f827cac05a5/archive/apps/v6.1.0/${entry.id}.app`,
-      "Entrada de app precompilada no valida.");
+      "Entrada de app precompilada no válida.");
       ids.add(entry.id);
     }
     return catalog.entries;
   }
   async function verifyPrecompiledApp(entry, bytes) {
     R.assert(bytes instanceof Uint8Array && bytes.length === entry.size &&
-      await R.sha256(bytes) === entry.sha256, "App precompilada corrupta: tamano o SHA-256 distinto.");
+      await R.sha256(bytes) === entry.sha256, "App precompilada corrupta: tamaño o SHA-256 distinto.");
     const { header } = R.parseQuanshengApp(bytes);
     R.assert(header.name === entry.name && header.appVersion === entry.version &&
       header.abi === entry.abi && header.apiMin === entry.apiMin, "App distinta de su manifiesto.");
@@ -134,17 +134,17 @@
     const panel = document.createElement("section");
     panel.className = "panel firmware-panel";
     panel.id = "precompiled-apps-panel";
-    panel.innerHTML = `<h2>Catalogo de apps Labs precompiladas</h2>
-      <p>Seis apps upstream v6.1.0, sin compilacion. Requieren Labs con ABI 1 y API minima 2; no certificadas por arranque en esta unidad. Una app tiene acceso nativo a la radio: revisar compatibilidad antes de instalar. Preparar no escribe ni ejecuta.</p>
+    panel.innerHTML = `<h2>Catálogo de apps Labs precompiladas</h2>
+      <p>Seis apps upstream v6.1.0, sin compilación. Requieren Labs con ABI 1 y API mínima 2; no certificadas por arranque en esta unidad. Una app tiene acceso nativo a la radio: revisar compatibilidad antes de instalar. Preparar no escribe ni ejecuta.</p>
       <label for="precompiled-app-entry">App</label><select id="precompiled-app-entry" disabled></select>
-      <p id="precompiled-app-info" role="status">Cargando catalogo...</p>
+      <p id="precompiled-app-info" role="status">Cargando catálogo...</p>
       <label><input id="precompiled-app-confirm" type="checkbox"> Confirmo modelo, Labs y compatibilidad ABI/API de mi firmware.</label>
       <div class="operation-buttons"><button id="precompiled-app-use" type="button" class="button secondary" disabled>Verificar y preparar app</button><button id="precompiled-app-save" type="button" class="button secondary" disabled>Descargar app y manifiesto</button></div>
-      <p>Sin balizas ni apps de socorro en este catalogo de pruebas. <a href="precompiled/APACHE-2.0.txt">Licencia Apache</a>, <a href="precompiled/NOTICE.txt">autoria original</a>. Para instalar, consulta huecos y usa Instalar app y verificar.</p>`;
+      <p>Sin balizas ni apps de socorro en este catálogo de pruebas. <a href="precompiled/APACHE-2.0.txt">Licencia Apache</a>, <a href="precompiled/NOTICE.txt">autoría original</a>. Para instalar, consulta huecos y usa Instalar app y verificar.</p>`;
     document.getElementById("radio-operations").before(panel);
     const $ = id => document.getElementById(id);
     const response = await fetch("precompiled/apps/catalog.json", { cache: "no-store", signal: AbortSignal.timeout(15000) });
-    R.assert(response.ok, `Catalogo apps: HTTP ${response.status}.`);
+    R.assert(response.ok, `Catálogo apps: HTTP ${response.status}.`);
     const entries = validateAppCatalog(await response.json());
     $("precompiled-app-entry").replaceChildren(...entries.map(entry => new Option(`${entry.name} ${entry.version}`, entry.id)));
     let loading = false;
@@ -157,7 +157,7 @@
       $("precompiled-app-use").disabled = !ready || !["UV-K1", "UV-K5-V3"].includes(model.value);
       $("precompiled-app-save").disabled = !ready;
       $("precompiled-app-info").textContent = entry ?
-        `${entry.size} bytes · ABI ${entry.abi} · API minima ${entry.apiMin} · ${entry.firmwareRelease} · SHA-256 ${entry.sha256}` : "Selecciona app.";
+        `${entry.size} bytes · ABI ${entry.abi} · API mínima ${entry.apiMin} · ${entry.firmwareRelease} · SHA-256 ${entry.sha256}` : "Selecciona app.";
     };
     for (const control of [model, $("precompiled-app-entry")]) control.addEventListener("change", () => {
       $("precompiled-app-confirm").checked = false; state();
@@ -177,7 +177,7 @@
           download(`${entry.id}.app`, bytes);
           download(`${entry.id}.manifest.json`, JSON.stringify(entry, null, 2), "application/json");
         }
-        log(`App ${entry.name}: ${prepare ? "preparada" : "descarga solicitada"}, sin escritura ni ejecucion. SHA-256 ${entry.sha256}.`);
+        log(`App ${entry.name}: ${prepare ? "preparada" : "descarga solicitada"}, sin escritura ni ejecución. SHA-256 ${entry.sha256}.`);
       } finally { loading = false; state(); }
     });
     $("precompiled-app-use").addEventListener("click", () => load(true));

@@ -189,18 +189,18 @@ function validateRadios(radios) {
     seen.add(radio.id);
     const profile = typeof radio.profile === "string" ? { profile: radio.profile } : {};
     if (radio.rtlIqPort !== undefined) {
-      if (!Number.isInteger(radio.rtlIqPort) || radio.rtlIqPort < 1024 || radio.rtlIqPort > 65535) throw new Error("Puerto I/Q no valido.");
+      if (!Number.isInteger(radio.rtlIqPort) || radio.rtlIqPort < 1024 || radio.rtlIqPort > 65535) throw new Error("Puerto I/Q no válido.");
       profile.rtlIqPort = radio.rtlIqPort;
     }
     if (radio.sdrppServer === true) profile.sdrppServer = true;
     if (radio.sdrangelRfOffsetHz !== undefined) {
       const offset = radio.sdrangelRfOffsetHz;
-      if (!Number.isSafeInteger(offset) || Math.abs(offset) > 100_000_000_000) throw new Error("Desplazamiento RF no valido.");
+      if (!Number.isSafeInteger(offset) || Math.abs(offset) > 100_000_000_000) throw new Error("Desplazamiento RF no válido.");
       profile.sdrangelRfOffsetHz = offset;
     }
     if (radio.sdrangelSpectrumPort !== undefined) {
       const port = radio.sdrangelSpectrumPort;
-      if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("Puerto de espectro SDRangel no valido.");
+      if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("Puerto de espectro SDRangel no válido.");
       profile.sdrangelSpectrumPort = port;
     }
     const present = key => radio[key] !== undefined && radio[key] !== null;
@@ -1567,7 +1567,7 @@ function createCentral(options = {}) {
   async function readJson(request, limit) {
     if (!/^application\/json\s*(?:;|$)/i.test(request.headers["content-type"] || "")) throw Object.assign(new Error("Se requiere application/json."), { status: 415 });
     const text = await readBody(request, limit);
-    try { return JSON.parse(text); } catch { throw Object.assign(new Error("JSON no valido."), { status: 400 }); }
+    try { return JSON.parse(text); } catch { throw Object.assign(new Error("JSON no válido."), { status: 400 }); }
   }
 
   function identify(request, url) {
@@ -2041,7 +2041,7 @@ function createCentral(options = {}) {
         if (!still()) { expired(); return; }
         if (!body || Object.keys(body).length !== 2 || !Number.isInteger(body.slot) || body.slot < 1 ||
           body.slot > 8 || typeof body.text !== "string") {
-          send(response, 400, { error: "Memoria CW no valida." });
+          send(response, 400, { error: "Memoria CW no válida." });
           return;
         }
       }
@@ -2394,7 +2394,7 @@ function createCentral(options = {}) {
     if (!still()) { expired(); return; }
     const id = typeof body?.id === "string" && body.id.length <= 80 ? body.id : null;
     const value = body?.value;
-    if (!id || !hasExactly(body, ["id", "value"]) || !["string", "number"].includes(typeof value)) { send(response, 400, { error: "Ajuste no valido." }); return; }
+    if (!id || !hasExactly(body, ["id", "value"]) || !["string", "number"].includes(typeof value)) { send(response, 400, { error: "Ajuste no válido." }); return; }
     const audit = (result, extra = {}) => auditSetting({ clientId, operatorId: who.operatorId ?? null, radioId, id, value, result, ...extra });
     const listed = await call({ route: "GET /api/settings" });
     if (!still()) { expired(); return; }

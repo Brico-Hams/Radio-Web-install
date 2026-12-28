@@ -9,8 +9,8 @@
 
   // Remote features per radio from data/remote-feature-parity.json: every control is listed, unsupported ones are greyed out with the reason.
   const FEATURE_LABELS = {
-    freqMode: "Frecuencia y modo", vfoSplit: "VFO / split", ptt: "PTT (explicito, con limite de tiempo)", smeter: "S-metro",
-    txMeters: "Medidores TX (PO / ROE / ALC)", tune: "Tune (portadora explicita)", audioRx: "Audio RX", audioTx: "Audio TX",
+    freqMode: "Frecuencia y modo", vfoSplit: "VFO / split", ptt: "PTT (explícito, con límite de tiempo)", smeter: "S-metro",
+    txMeters: "Medidores TX (PO / ROE / ALC)", tune: "Tune (portadora explícita)", audioRx: "Audio RX", audioTx: "Audio TX",
     waterfall: "Cascada de audio", rotor: "Rotor", accessories: "Sintonizador y amplificador", settings: "Ajustes remotos"
   };
   const STATUS_TEXT = { ok: "disponible", partial: "parcial", pendiente: "pendiente de fuente", na: "no aplica" };
@@ -122,7 +122,7 @@
     };
     main.append(el("section", { class: "rm-card" },
       el("h2", { text: "PIN de configuración" }),
-      el("p", { text: "Escribe el PIN de configuración que aparece en la consola de la estacion." }),
+      el("p", { text: "Escribe el PIN de configuración que aparece en la consola de la estación." }),
       field("rm-pin", "PIN de configuración", input),
       el("div", { class: "rm-row" }, el("button", { class: "rm-btn rm-btn-primary", type: "button", text: "Entrar", on: { click: submit } })),
       msg));
@@ -180,7 +180,7 @@
   function renderPorts() {
     const radio = selectedRadio();
     $.ports.replaceChildren();
-    if (!state.ports.length) $.ports.append(el("li", { text: "No se detecto ninguna radio USB." }));
+    if (!state.ports.length) $.ports.append(el("li", { text: "No se detectó ninguna radio USB." }));
     for (const port of state.ports) {
       const matches = radio && (port.radios || []).includes(radio.id);
       const label = `${port.port} - ${port.name || ""} (${port.vid}:${port.pid})${port.nonCat ? " - no CAT" : ""}${matches ? " ★" : ""}`;
@@ -325,7 +325,7 @@
       statusRow("rigctld", onOff(status.rigctld?.running, "Activo", "Parado")),
       statusRow("Agente remoto", onOff(status.agent?.running, "Activo", "Parado")),
       statusRow("Radio", onOff(status.agent?.rigConnected, "Conectado", "Desconectado")),
-      statusRow("Rele", !relay ? EMPTY : relay.configured ? onOff(relay.connected, "Conectado", "Desconectado") : el("span", { class: "rm-off", text: "Sin rele" }))));
+      statusRow("Relé", !relay ? EMPTY : relay.configured ? onOff(relay.connected, "Conectado", "Desconectado") : el("span", { class: "rm-off", text: "Sin relé" }))));
     if (status.error) $.status.append(el("p", { class: "rm-msg", "data-kind": "error", text: show(status.error) }));
     const links = status.links || {};
     const relayLinks = links.relay && typeof links.relay === "object" ? [links.relay.console, links.relay.android] : [];
@@ -361,9 +361,9 @@
     $.relaySecret = el("input", { id: "rm-relay-secret", type: "password", autocomplete: "new-password" });
     $.listen = el("select", { id: "rm-listen" }, el("option", { value: "local", text: "Solo este equipo" }), el("option", { value: "lan", text: "Red local (LAN)" }));
     $.msg = el("p", { class: "rm-msg", role: "status" });
-    $.save = el("button", { class: "rm-btn", type: "button", text: "Guardar configuracion", on: { click: () => run(() => saveConfig(api, collect()).then(() => api("status")), "Configuracion guardada.") } });
-    $.start = el("button", { class: "rm-btn rm-btn-primary", type: "button", text: "Iniciar estacion", on: { click: () => run(() => startStation(api, collect()), "Estacion en marcha.") } });
-    $.stop = el("button", { class: "rm-btn rm-btn-danger", type: "button", text: "Detener estacion", on: { click: () => run(() => stopStation(api), "Estacion detenida.") } });
+    $.save = el("button", { class: "rm-btn", type: "button", text: "Guardar configuración", on: { click: () => run(() => saveConfig(api, collect()).then(() => api("status")), "Configuración guardada.") } });
+    $.start = el("button", { class: "rm-btn rm-btn-primary", type: "button", text: "Iniciar estación", on: { click: () => run(() => startStation(api, collect()), "Estación en marcha.") } });
+    $.stop = el("button", { class: "rm-btn rm-btn-danger", type: "button", text: "Detener estación", on: { click: () => run(() => stopStation(api), "Estación detenida.") } });
     // Opens the local administration (127.0.0.1 only). Only this PC's own server offers the route.
     $.admin = el("button", { class: "rm-btn", type: "button", text: "Abrir la administración", on: { click: () => run(async () => {
       const { url } = await api("admin/start", "POST", {});
@@ -375,28 +375,28 @@
 
     const refresh = el("button", { class: "rm-btn", type: "button", text: "Buscar de nuevo", on: { click: loadPorts } });
     main.append(
-      el("section", { class: "rm-card" }, el("h2", { text: "Radio de la estacion" }),
+      el("section", { class: "rm-card" }, el("h2", { text: "Radio de la estación" }),
         el("div", { class: "rm-grid" },
           field("rm-search", "Buscar radio", $.search),
           field("rm-radio", "Radio", $.radio),
           field("rm-link", "Enlace", $.link),
           field("rm-port", "Puerto serie", $.port),
           field("rm-baud", "Velocidad (baudios)", $.baud),
-          field("rm-net", "Direccion de red (equipo:puerto)", $.net),
+          field("rm-net", "Dirección de red (equipo:puerto)", $.net),
           field("rm-tuner", "Sintonizador", $.tunerKind)),
         $.notes),
       el("section", { class: "rm-card" }, el("h2", { text: "Funciones remotas de esta radio" }), $.parity,
-        el("p", { class: "rm-hint", text: "Advertencia: no transmitas sin carga adaptada o antena. PTT, tune y amplificador son siempre acciones explicitas del operador." })),
+        el("p", { class: "rm-hint", text: "Advertencia: no transmitas sin carga adaptada o antena. PTT, tune y amplificador son siempre acciones explícitas del operador." })),
       el("section", { class: "rm-card" }, el("h2", { text: "Radios USB detectadas" }), $.ports, el("div", { class: "rm-row" }, refresh)),
       el("section", { class: "rm-card" }, el("h2", { text: "Rotor (opcional)" }),
         el("div", { class: "rm-grid" }, field("rm-rotor", "Rotor", $.rotor, null), $.rotorEvidence, field("rm-rotor-port", "Puerto del rotor", $.rotorPort),
           field("rm-rotor-motion", "Permitir mover el rotor", $.rotorMotion, "Desactivado por defecto: sin esto el rotor solo se lee."),
-          field("rm-rotor-park-az", "Aparcado: azimut", $.rotorParkAz), field("rm-rotor-park-el", "Aparcado: elevacion", $.rotorParkEl),
-          field("rm-rotor-off-az", "Calibracion: azimut", $.rotorOffAz), field("rm-rotor-off-el", "Calibracion: elevacion", $.rotorOffEl),
-          field("rm-rotor-resource", "Antena del rotor (recurso)", $.rotorResource, "El mismo nombre de recurso que tienen en Administracion los equipos de esa antena; solo ellos mueven el rotor. Vacio: se usa el unico recurso de la estacion, si solo hay uno."))),
-      el("section", { class: "rm-card" }, el("h2", { text: "Rele (opcional)" }),
-        el("div", { class: "rm-grid" }, field("rm-relay-url", "URL del rele", $.relayUrl), field("rm-relay-station", "Nombre de la estacion", $.relayStation),
-          field("rm-relay-secret", "Secreto del rele", $.relaySecret, "Deja vacio para conservar el secreto guardado."))),
+          field("rm-rotor-park-az", "Aparcado: azimut", $.rotorParkAz), field("rm-rotor-park-el", "Aparcado: elevación", $.rotorParkEl),
+          field("rm-rotor-off-az", "Calibración: azimut", $.rotorOffAz), field("rm-rotor-off-el", "Calibración: elevación", $.rotorOffEl),
+          field("rm-rotor-resource", "Antena del rotor (recurso)", $.rotorResource, "El mismo nombre de recurso que tienen en Administración los equipos de esa antena; solo ellos mueven el rotor. Vacío: se usa el único recurso de la estación, si solo hay uno."))),
+      el("section", { class: "rm-card" }, el("h2", { text: "Relé (opcional)" }),
+        el("div", { class: "rm-grid" }, field("rm-relay-url", "URL del relé", $.relayUrl), field("rm-relay-station", "Nombre de la estación", $.relayStation),
+          field("rm-relay-secret", "Secreto del relé", $.relaySecret, "Deja vacío para conservar el secreto guardado."))),
       el("section", { class: "rm-card" }, el("h2", { text: "Audio de la radio" }),
         $.audioGrid,
         el("p", { class: "rm-hint", text: "En el Yaesu FTX-1 el códec USB aparece como \"USB Audio Device\" (C-Media 0D8C:0016). Ajusta el origen de modulación USB de la radio según su manual para voz o datos por USB." }),
@@ -420,7 +420,7 @@
     $.rotorEvidence.append(el("span", { text: EVIDENCE_TEXT[profile.evidence] || EVIDENCE_TEXT.documented }));
     if (!profile.motionAllowed) {
       $.rotorMotion.checked = false;
-      $.rotorEvidence.append(" ", el("strong", { text: "Movimiento deshabilitado: el perfil solo esta documentado." }));
+      $.rotorEvidence.append(" ", el("strong", { text: "Movimiento deshabilitado: el perfil solo está documentado." }));
     }
     $.rotorMotion.disabled = !profile.motionAllowed;
   }

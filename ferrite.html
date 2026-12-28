@@ -35,15 +35,15 @@
   <template id="ferrite-content">
     <section class="hero"><span class="eyebrow accent">FERRITE RT-950 - PRUEBA</span>
       <h1>Radtel RT-950 con firmware Ferrite</h1>
-      <p>Canales, contactos, hora UTC, paquetes de apps, mensajes APRS, estacion remota y Fox Hunt. Compilacion de prueba: no validada en radio real.</p>
+      <p>Canales, contactos, hora UTC, paquetes de apps, mensajes APRS, estación remota y Fox Hunt. Compilación de prueba: no validada en radio real.</p>
     </section>
-    <aside class="notice"><div><h2>Limites</h2>
-      <p>Solo para el firmware Ferrite del RT-950. Nunca uses este formato con Quansheng, F4HWN o Falcon. Si el radio no se identifica como Ferrite, la escritura queda bloqueada. No se transmite ni se activa PTT desde esta pagina.</p></div></aside>
+    <aside class="notice"><div><h2>Límites</h2>
+      <p>Solo para el firmware Ferrite del RT-950. Nunca uses este formato con Quansheng, F4HWN o Falcon. Si el radio no se identifica como Ferrite, la escritura queda bloqueada. No se transmite ni se activa PTT desde esta página.</p></div></aside>
 
     <section class="panel" id="fx-link">
       <h2>Enlace Bluetooth y perfil</h2>
-      <p id="fx-link-status" role="status">Sin conexion.</p>
-      <p id="fx-battery-row" hidden><span>Bateria de la radio</span>: <strong id="fx-battery"></strong> <span id="fx-battery-low" hidden>Bateria baja: cargala.</span></p>
+      <p id="fx-link-status" role="status">Sin conexión.</p>
+      <p id="fx-battery-row" hidden><span>Batería de la radio</span>: <strong id="fx-battery"></strong> <span id="fx-battery-low" hidden>Batería baja: cárgala.</span></p>
       <p class="muted">En la radio, activa Bluetooth (MENU 0 9 2 1) y deja KISS apagado (MENU 0 5 3). Usa Chrome o Edge.</p>
       <p id="fx-pin-row" hidden><label>PIN de la radio <input id="fx-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label>
         <button class="button" id="fx-pin-send" type="button">Enviar PIN</button></p>
@@ -51,7 +51,7 @@
         <button class="button secondary" id="fx-read-channels" type="button" disabled>Leer canales</button>
         <button class="button secondary" id="fx-read-contacts" type="button" disabled>Leer contactos</button>
         <button class="button secondary" id="fx-snapshot" type="button" disabled>Exportar copia (JSON)</button></p>
-      <table class="table" id="fx-channels"><caption>Canales leidos</caption><thead><tr><th>N.</th><th>Nombre</th><th>RX (MHz)</th></tr></thead><tbody></tbody></table>
+      <table class="table" id="fx-channels"><caption>Canales leídos</caption><thead><tr><th>N.</th><th>Nombre</th><th>RX (MHz)</th></tr></thead><tbody></tbody></table>
       <p><label>Canal <input id="fx-ch-index" type="number" min="1" max="4000" inputmode="numeric"></label>
         <label>Nombre <input id="fx-ch-name" maxlength="16" autocomplete="off"></label>
         <label>RX (MHz) <input id="fx-ch-rx" inputmode="decimal" autocomplete="off"></label>
@@ -73,60 +73,60 @@
       <p><label>Frecuencia (MHz) <input id="fx-ctl-mhz" inputmode="decimal" autocomplete="off"></label>
         <label>Modo <select id="fx-ctl-mode"><option>FM</option><option>NFM</option><option>AM</option><option>NAM</option><option>WFM</option></select></label>
         <button class="button" id="fx-ctl-set" type="button" disabled>Sintonizar</button></p>
-      <p><label>Numero de canal <input id="fx-ctl-channel" type="number" min="1" max="4000" inputmode="numeric"></label>
+      <p><label>Número de canal <input id="fx-ctl-channel" type="number" min="1" max="4000" inputmode="numeric"></label>
         <button class="button" id="fx-ctl-go" type="button" disabled>Ir al canal</button></p>
     </section>
 
     <section class="panel" id="fx-sstv">
-      <h2>Imagenes SSTV</h2>
-      <p>Guarda una imagen en la radio para enviarla por SSTV. Hace falta el cable de programacion: Ferrite no admite imagenes por Bluetooth. La imagen se recorta a 320 x 256.</p>
+      <h2>Imágenes SSTV</h2>
+      <p>Guarda una imagen en la radio para enviarla por SSTV. Hace falta el cable de programación: Ferrite no admite imágenes por Bluetooth. La imagen se recorta a 320 x 256.</p>
       <p><label>Imagen <input id="fx-sstv-file" type="file" accept="image/*"></label>
         <label>Hueco <select id="fx-sstv-slot"><option value="0">1</option><option value="1">2</option></select></label>
         <button class="button" id="fx-sstv-send" type="button" disabled>Enviar por cable</button></p>
       <p><canvas id="fx-sstv-canvas" width="320" height="256" role="img" aria-label="Vista previa de la imagen SSTV"></canvas></p>
       <p><progress id="fx-sstv-progress" value="0" max="1"></progress></p>
       <p id="fx-sstv-status" role="status">Elige una imagen.</p>
-      <p class="muted">Sustituye la imagen que hubiera en ese hueco. No se transmite nada: el envio por radio se hace desde la propia radio.</p>
+      <p class="muted">Sustituye la imagen que hubiera en ese hueco. No se transmite nada: el envío por radio se hace desde la propia radio.</p>
     </section>
 
     <section class="panel" id="fx-backup">
-      <h2>Respaldo completo (cable de programacion)</h2>
-      <p>Por el cable USB (CH340, Web Serial, Chrome o Edge). Ferrite en marcha nunca entrega la calibracion (0xF000-0xFFFF) ni el area de actualizacion: para un respaldo completo hay que cargar el lector de Ferrite en lugar de Ferrite y reinstalarlo despues. Prueba de simulador: no validado aun en radio real.</p>
-      <p><label><input id="fx-bk-other-adapter" type="checkbox"> Usar otro adaptador (no CH340)</label> <span class="muted">Aviso: un cable CAT/PTT puede activar el transmisor al abrir el puerto. Usa solo el cable de programacion.</span></p>
+      <h2>Respaldo completo (cable de programación)</h2>
+      <p>Por el cable USB (CH340, Web Serial, Chrome o Edge). Ferrite en marcha nunca entrega la calibración (0xF000-0xFFFF) ni el área de actualización: para un respaldo completo hay que cargar el lector de Ferrite en lugar de Ferrite y reinstalarlo después. Prueba de simulador: no validado aún en radio real.</p>
+      <p><label><input id="fx-bk-other-adapter" type="checkbox"> Usar otro adaptador (no CH340)</label> <span class="muted">Aviso: un cable CAT/PTT puede activar el transmisor al abrir el puerto. Usa solo el cable de programación.</span></p>
       <h3>0. Identificar el firmware, sin escribir nada</h3>
       <p>Pregunta a la radio qué firmware lleva (Ferrite, Ferrite XL, compilación no oficial como BricoHams Ferrite, PocketFox o el CPS de serie) y muestra qué operaciones permite. El CPS de serie no distingue OEM, Erkanz y Hertzz58: decláralo para escribir. nicFW950, SPARK, BARA y CEC Dock no tienen identificación publicada: una declaración sin respuesta no activa nada. Ver docs/rt950-pro/FIRMWARES-ALTERNATIVOS.md.</p>
       <p><label>Firmware declarado <select id="fx-bk-declared"><option value="">Sin declarar</option></select></label>
         <button class="button secondary" id="fx-bk-identify" type="button">Identificar firmware</button></p>
       <pre id="fx-bk-identity" class="muted" aria-live="polite"></pre>
       <h3>1. Copia de datos, sin escribir nada</h3>
-      <p>Lee 0x000000-0x2FFFFF con Ferrite en marcha (Puerto de cable en Auto o Link) y verifica cada region con el CRC de la propia radio. No incluye la calibracion: no sirve para flashear ni para restaurar la calibracion.</p>
-      <p><button class="button secondary" id="fx-bk-data" type="button">Copiar datos (sin calibracion)</button></p>
-      <h3>2. Copia completa con calibracion (.fbin)</h3>
-      <p><strong>Escribe firmware en la radio:</strong> sustituye Ferrite por el lector (solo lee la Flash SPI), guarda el .fbin compatible con Ferrite Console y tools/flash.py, y reinstala Ferrite desde el .ffw firmado de la misma version. Antes de escribir comprueba las firmas con la clave de Ferrite (5B2C47F45817851B), el modelo y la version instalada.</p>
+      <p>Lee 0x000000-0x2FFFFF con Ferrite en marcha (Puerto de cable en Auto o Link) y verifica cada región con el CRC de la propia radio. No incluye la calibración: no sirve para flashear ni para restaurar la calibración.</p>
+      <p><button class="button secondary" id="fx-bk-data" type="button">Copiar datos (sin calibración)</button></p>
+      <h3>2. Copia completa con calibración (.fbin)</h3>
+      <p><strong>Escribe firmware en la radio:</strong> sustituye Ferrite por el lector (solo lee la Flash SPI), guarda el .fbin compatible con Ferrite Console y tools/flash.py, y reinstala Ferrite desde el .ffw firmado de la misma versión. Antes de escribir comprueba las firmas con la clave de Ferrite (5B2C47F45817851B), el modelo y la versión instalada.</p>
       <p><label>Lector (ferrite-reader.btf) <input id="fx-bk-reader" type="file" accept=".btf"></label>
         <label>Firma del lector (.minisig) <input id="fx-bk-reader-sig" type="file" accept=".minisig"></label>
         <label>Ferrite instalado (.ffw firmado) <input id="fx-bk-ffw" type="file" accept=".ffw"></label></p>
       <p><label>Para autorizar escribe CARGAR LECTOR Y REINSTALAR FERRITE <input id="fx-bk-confirm" autocomplete="off" spellcheck="false"></label>
-        <button class="button" id="fx-bk-full" type="button">Copia completa con calibracion</button></p>
-      <div id="fx-bk-saved" hidden><p role="alert">Comprueba que el .fbin descargado esta en tu disco antes de reinstalar Ferrite.</p>
-        <p><button class="button" id="fx-bk-saved-yes" type="button">El .fbin esta guardado</button>
-          <button class="button secondary" id="fx-bk-saved-no" type="button">No se guardo</button></p></div>
-      <h3>Radio ya en modo lector y recuperacion</h3>
+        <button class="button" id="fx-bk-full" type="button">Copia completa con calibración</button></p>
+      <div id="fx-bk-saved" hidden><p role="alert">Comprueba que el .fbin descargado está en tu disco antes de reinstalar Ferrite.</p>
+        <p><button class="button" id="fx-bk-saved-yes" type="button">El .fbin está guardado</button>
+          <button class="button secondary" id="fx-bk-saved-no" type="button">No se guardó</button></p></div>
+      <h3>Radio ya en modo lector y recuperación</h3>
       <p><button class="button secondary" id="fx-bk-reader-only" type="button">Leer con el lector ya cargado</button></p>
       <p><label>Para reinstalar escribe REINSTALAR FERRITE <input id="fx-bk-reinstall-confirm" autocomplete="off" spellcheck="false"></label>
         <button class="button secondary" id="fx-bk-reinstall" type="button">Reinstalar Ferrite (.ffw)</button></p>
-      <p class="muted">La reinstalacion exige la misma version y el mismo tipo (SOLO-RX o TX) que tenia esta radio al empezar la copia completa en este navegador; el tipo nunca se cambia desde aqui. Otra version del mismo tipo: escribe REINSTALAR OTRA VERSION. Sin registro de la radio: escribe INSTALAR FERRITE TX o INSTALAR FERRITE RX segun el tipo que llevaba. <label>Anulacion <input id="fx-bk-reinstall-other" autocomplete="off" spellcheck="false"></label></p>
-      <p class="muted">Sin UID de la radio (bootloader) nunca se elige un registro automaticamente: hay que escribir el tipo. Si el .ffw es TX y no consta que la radio fuera TX, esto habilita la transmision y exige una confirmacion adicional. Opcional: el .fbin elegido solo se muestra como referencia (no esta firmado): nunca sustituye la confirmacion.</p>
+      <p class="muted">La reinstalación exige la misma versión y el mismo tipo (SOLO-RX o TX) que tenía esta radio al empezar la copia completa en este navegador; el tipo nunca se cambia desde aquí. Otra versión del mismo tipo: escribe REINSTALAR OTRA VERSION. Sin registro de la radio: escribe INSTALAR FERRITE TX o INSTALAR FERRITE RX según el tipo que llevaba. <label>Anulación <input id="fx-bk-reinstall-other" autocomplete="off" spellcheck="false"></label></p>
+      <p class="muted">Sin UID de la radio (bootloader) nunca se elige un registro automáticamente: hay que escribir el tipo. Si el .ffw es TX y no consta que la radio fuera TX, esto habilita la transmisión y exige una confirmación adicional. Opcional: el .fbin elegido solo se muestra como referencia (no está firmado): nunca sustituye la confirmación.</p>
       <p><label>Copia (.fbin) de esta radio <input id="fx-bk-reinstall-fbin" type="file" accept=".fbin"></label></p>
-      <p><label>Confirmacion TX: escribe HABILITAR TRANSMISION <input id="fx-bk-reinstall-tx" autocomplete="off" spellcheck="false"></label></p>
+      <p><label>Confirmación TX: escribe HABILITAR TRANSMISION <input id="fx-bk-reinstall-tx" autocomplete="off" spellcheck="false"></label></p>
       <p><progress id="fx-bk-progress" value="0" max="1"></progress></p>
       <p id="fx-bk-status" role="status">Sin copia.</p>
     </section>
 
     <section class="panel" id="fx-packages">
       <h2>Paquetes de apps Ferrite (FPKG)</h2>
-      <p>Valida el paquete con las mismas reglas que el firmware: firma Ed25519, hash, modelo, revision, ABI, permisos y proteccion contra versiones anteriores. Ante cualquier duda se rechaza.</p>
-      <p><label>Clave publica de confianza (hex, 64 caracteres) <input id="fx-pk" maxlength="64" autocomplete="off" spellcheck="false"></label></p>
+      <p>Valida el paquete con las mismas reglas que el firmware: firma Ed25519, hash, modelo, revisión, ABI, permisos y protección contra versiones anteriores. Ante cualquier duda se rechaza.</p>
+      <p><label>Clave pública de confianza (hex, 64 caracteres) <input id="fx-pk" maxlength="64" autocomplete="off" spellcheck="false"></label></p>
       <p><label>Modelo <input id="fx-id-model" value="Radtel RT-950 Pro"></label>
         <label>Rev. HW <input id="fx-id-hw" type="number" min="0" max="15"></label>
         <label>ABI <input id="fx-id-abi" type="number" min="1"></label>
@@ -138,7 +138,7 @@
         <button class="button" id="fx-pkg-check" type="button">Validar paquete</button>
         <button class="button secondary" id="fx-pkg-install" type="button" disabled>Instalar (bloqueado)</button></p>
       <p id="fx-pkg-result" role="status">Sin paquete.</p>
-      <p class="muted">La instalacion real esta bloqueada: el firmware actual no tiene cargador de paquetes ni expone la identidad del radio.</p>
+      <p class="muted">La instalación real está bloqueada: el firmware actual no tiene cargador de paquetes ni expone la identidad del radio.</p>
       <ul id="fx-catalog"></ul>
     </section>
 
@@ -154,14 +154,14 @@
     </section>
 
     <section class="panel" id="fx-remote">
-      <h2>Estacion remota (protocolo v2)</h2>
-      <p>Solo por direccion de la red privada (Tailscale u onion) o local. Primero se lee el estado; los controles se habilitan despues y piden confirmacion. TX y amplificador exigen el rol tx_operator.</p>
+      <h2>Estación remota (protocolo v2)</h2>
+      <p>Solo por dirección de la red privada (Tailscale u onion) o local. Primero se lee el estado; los controles se habilitan después y piden confirmación. TX y amplificador exigen el rol tx_operator.</p>
       <p><label>Pasarela (ws://100.x.y.z:puerto o wss://equipo.ts.net) <input id="fx-rm-url" autocomplete="off"></label>
         <label>ID de cliente <input id="fx-rm-client" value="web-1" maxlength="32"></label>
         <label>Clave de cliente (hex) <input id="fx-rm-key" type="password" autocomplete="off"></label>
         <button class="button" id="fx-rm-connect" type="button">Conectar</button>
         <button class="button secondary" id="fx-rm-close" type="button" disabled>Desconectar</button></p>
-      <p id="fx-rm-status" role="status">Sin conexion.</p>
+      <p id="fx-rm-status" role="status">Sin conexión.</p>
       <pre id="fx-rm-state"></pre>
       <div id="fx-rm-controls"></div>
     </section>
@@ -178,9 +178,9 @@
         <button class="button secondary" id="fx-fox-nfc" type="button" hidden>Leer NFC</button>
         <button class="button secondary" id="fx-fox-sync" type="button">Sincronizar</button></p>
       <p id="fx-fox-status" role="status">Cola: 0 pendientes, 0 aparcados.</p>
-      <p class="muted">La hora procede del equipo (no verificada por GPS). La posicion se queda en el dispositivo.</p>
+      <p class="muted">La hora procede del equipo (no verificada por GPS). La posición se queda en el dispositivo.</p>
     </section>
   </template>
-  <noscript>Esta pagina necesita JavaScript.</noscript>
+  <noscript>Esta página necesita JavaScript.</noscript>
 </body>
 </html>

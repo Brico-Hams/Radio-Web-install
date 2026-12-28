@@ -220,7 +220,7 @@ sequenceDiagram
 - **TX huérfano** (`OrphanWatch.observe`, `remote-txsafety.cjs`): dos ticks seguidos con TX del agente y sin titular de cesión;
 - **Sin latido**: `lastBeat` > 1000 ms;
 - invitado revocado o caducado → corte «invitado revocado o caducado»;
-- **Límite de TX** (`txLimitMs`, 180 s por defecto) → «limite de TX»;
+- **Límite de TX** (`txLimitMs`, 180 s por defecto) → «límite de TX»;
 - **Límite de sintonía** (`tuneMaxMs`);
 - ROE alta de sintonía para acopladores no ATAS.
 

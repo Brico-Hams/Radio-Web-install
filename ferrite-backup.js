@@ -29,7 +29,7 @@
   const BOOT = Object.freeze({ HELLO: 0x0A, MODEL: 0x02, COUNT: 0x04, DATA: 0x03, END: 0x45, PROBE: 0x42, ACK: 0x06, BLOCK: 1024,
     MODEL_OFF: 0x3E0, MODEL_OFF_BOOT_BTF: 0xBE0, KEY_OFF: 0x400, MODEL_TAG: "RT-950      ", MAX: 0xFD000 + 0x400 });
   const BOOT_RESULTS = { 0x06: "ok", 0xE1: "trama o longitud erronea", 0xE2: "bloque fuera de orden", 0xE3: "fallo al escribir la Flash",
-    0xE5: "orden no valida ahora", 0xE6: "modelo rechazado" };
+    0xE5: "orden no válida ahora", 0xE6: "modelo rechazado" };
   const READER_MARK = "fdump <addr> <len>";
   const FERRITE_MARK = "Ferrite terminal";
   /** Ferrite's release key (FerriteFW/ferrite minisign.pub, key ID 5B2C47F45817851B), the one Ferrite Console carries. */
@@ -100,27 +100,27 @@
     if (e < 0) fail("bad_zip", "No es un ZIP (falta el registro final).");
     const count = dv.getUint16(e + 10, true);
     let p = dv.getUint32(e + 16, true);
-    if (count > MAX_ENTRIES) fail("zip_too_big", `ZIP con mas de ${MAX_ENTRIES} entradas rechazado.`);
+    if (count > MAX_ENTRIES) fail("zip_too_big", `ZIP con más de ${MAX_ENTRIES} entradas rechazado.`);
     const out = new Map();
     let total = 0;
     for (let k = 0; k < count; k++) {
-      if (p + 46 > b.length || dv.getUint32(p, true) !== 0x02014b50) fail("bad_zip", "Directorio ZIP danado.");
+      if (p + 46 > b.length || dv.getUint32(p, true) !== 0x02014b50) fail("bad_zip", "Directorio ZIP dañado.");
       const method = dv.getUint16(p + 10, true), crc = dv.getUint32(p + 16, true), csize = dv.getUint32(p + 20, true);
       const usize = dv.getUint32(p + 24, true), nlen = dv.getUint16(p + 28, true), xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
       const lo = dv.getUint32(p + 42, true), name = asText(b, p + 46, p + 46 + nlen);
-      if (usize > MAX_ENTRY || csize > MAX_ENTRY) fail("zip_too_big", `Entrada de mas de 16 MiB rechazada: ${name}.`);
+      if (usize > MAX_ENTRY || csize > MAX_ENTRY) fail("zip_too_big", `Entrada de más de 16 MiB rechazada: ${name}.`);
       total += usize;
-      if (total > MAX_TOTAL) fail("zip_too_big", "ZIP de mas de 40 MiB descomprimido rechazado.");
-      if (lo + 30 > b.length || dv.getUint32(lo, true) !== 0x04034b50) fail("bad_zip", `Cabecera local danada: ${name}.`);
+      if (total > MAX_TOTAL) fail("zip_too_big", "ZIP de más de 40 MiB descomprimido rechazado.");
+      if (lo + 30 > b.length || dv.getUint32(lo, true) !== 0x04034b50) fail("bad_zip", `Cabecera local dañada: ${name}.`);
       const start = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true);
       if (start + csize > b.length) fail("bad_zip", `Entrada truncada: ${name}.`);
       let data = b.slice(start, start + csize);
       if (method === 8) {
         if (!inflate) fail("bad_zip", `Entrada comprimida sin descompresor: ${name}.`);
         data = await inflate(data);
-        if (data.length > MAX_ENTRY) fail("zip_too_big", `Entrada de mas de 16 MiB rechazada: ${name}.`);
-      } else if (method !== 0) fail("bad_zip", `Metodo ZIP ${method} no admitido: ${name}.`);
-      if (data.length !== usize || crc32(0, data) !== crc) fail("bad_zip", `CRC o tamano incorrecto: ${name}.`);
+        if (data.length > MAX_ENTRY) fail("zip_too_big", `Entrada de más de 16 MiB rechazada: ${name}.`);
+      } else if (method !== 0) fail("bad_zip", `Método ZIP ${method} no admitido: ${name}.`);
+      if (data.length !== usize || crc32(0, data) !== crc) fail("bad_zip", `CRC o tamaño incorrecto: ${name}.`);
       if (out.has(name)) fail("bad_zip", `Entrada repetida: ${name}.`);
       out.set(name, data);
       p += 46 + nlen + xlen + clen;
@@ -135,7 +135,7 @@
       const { value, done } = await rd.read();
       if (done) break;
       n += value.length;
-      if (n > MAX_ENTRY) { try { await rd.cancel(); } catch { /* already stopped */ } fail("zip_too_big", "Entrada de mas de 16 MiB rechazada al descomprimir."); }
+      if (n > MAX_ENTRY) { try { await rd.cancel(); } catch { /* already stopped */ } fail("zip_too_big", "Entrada de más de 16 MiB rechazada al descomprimir."); }
       chunks.push(value);
     }
     const out = new Uint8Array(n); let o = 0;
@@ -184,7 +184,7 @@
   function readPubkey(text) {
     const lines = String(text).trim().split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith("untrusted comment:"));
     const raw = lines.length ? b64(lines[lines.length - 1]) : null;
-    if (!raw || raw.length !== 42 || raw[0] !== 0x45 || raw[1] !== 0x64) fail("bad_key", "No es una clave publica minisign.");
+    if (!raw || raw.length !== 42 || raw[0] !== 0x45 || raw[1] !== 0x64) fail("bad_key", "No es una clave pública minisign.");
     return { keyId: raw.slice(2, 10), pk: raw.slice(10) };
   }
   /** Problems with a minisign signature over `data` (empty array: good). */
@@ -199,7 +199,7 @@
     let msg;
     if (alg === "ED") msg = blake2b512(data); else if (alg === "Ed") msg = data; else return ["Algoritmo de firma desconocido."];
     const verify = req("ferrite-fpkg").verifyStrict;
-    if (!verify(pk, msg, sig)) return ["La firma no corresponde al archivo: archivo cambiado o danado."];
+    if (!verify(pk, msg, sig)) return ["La firma no corresponde al archivo: archivo cambiado o dañado."];
     const tc = latin1(unescape(encodeURIComponent(lines[2].slice("trusted comment: ".length))));
     const both = new Uint8Array(sig.length + tc.length); both.set(sig); both.set(tc, sig.length);
     if (!verify(pk, both, glob)) return ["El comentario de confianza de la firma fue modificado."];
@@ -210,12 +210,12 @@
   /** What a .btf is: the reader, Ferrite, or something else; never flashed when its model tag isn't the RT-950's. */
   function classifyBtf(btf) {
     const b = btf instanceof Uint8Array ? btf : new Uint8Array(btf);
-    if (b.length < 0x800 || b.length > BOOT.MAX) return { ok: false, kind: "unknown", reason: "Tamano impropio de un .btf del RT-950 Pro." };
+    if (b.length < 0x800 || b.length > BOOT.MAX) return { ok: false, kind: "unknown", reason: "Tamaño impropio de un .btf del RT-950 Pro." };
     if (asText(b, BOOT.MODEL_OFF, BOOT.MODEL_OFF + 12) !== BOOT.MODEL_TAG) return { ok: false, kind: "unknown", reason: "La etiqueta de modelo no es la del RT-950 (0x3E0)." };
     // btf.check_image: the tag the bootloader checks at every power-on (image 0x7E0, file 0xBE0) and Ferrite's all-zero key
-    if (asText(b, BOOT.MODEL_OFF_BOOT_BTF, BOOT.MODEL_OFF_BOOT_BTF + 12) !== BOOT.MODEL_TAG) return { ok: false, kind: "unknown", reason: "Falta la etiqueta RT-950 de arranque (0x7E0 de la imagen): la radio mostraria «Firmware Error!»." };
-    if (b.subarray(BOOT.KEY_OFF, BOOT.KEY_OFF + 16).some(x => x !== 0)) return { ok: false, kind: "unknown", reason: "La clave del .btf no es la clave cero de las imagenes Ferrite." };
-    if (contains(b, "Ferrite restorer")) return { ok: false, kind: "restorer", reason: "Es el restaurador de stock de Ferrite, no el lector: no se usa aqui." };
+    if (asText(b, BOOT.MODEL_OFF_BOOT_BTF, BOOT.MODEL_OFF_BOOT_BTF + 12) !== BOOT.MODEL_TAG) return { ok: false, kind: "unknown", reason: "Falta la etiqueta RT-950 de arranque (0x7E0 de la imagen): la radio mostraría «Firmware Error!»." };
+    if (b.subarray(BOOT.KEY_OFF, BOOT.KEY_OFF + 16).some(x => x !== 0)) return { ok: false, kind: "unknown", reason: "La clave del .btf no es la clave cero de las imágenes Ferrite." };
+    if (contains(b, "Ferrite restorer")) return { ok: false, kind: "restorer", reason: "Es el restaurador de stock de Ferrite, no el lector: no se usa aquí." };
     const reader = contains(b, READER_MARK) && contains(b, "Ferrite reader"), ferrite = contains(b, FERRITE_MARK);
     return { ok: reader !== ferrite, kind: reader ? "reader" : ferrite ? "ferrite" : "unknown", size: b.length, sha256: sha256Hex(b),
       blocks: Math.ceil(b.length / BOOT.BLOCK), reason: reader || ferrite ? "" : "No parece ni el lector Ferrite ni Ferrite (marcas no encontradas)." };
@@ -236,7 +236,7 @@
     let m; try { m = JSON.parse(asText(mbytes)); } catch { fail("bad_ffw", "manifest.json no es JSON."); }
     if (m.format !== "ferrite-update-1") problems.push(`Formato ${m.format}: se esperaba ferrite-update-1.`);
     if (sig) problems.push(...minisignVerify(pubkey, mbytes, sig));
-    else if (!allowUnsigned) problems.push("El .ffw no esta firmado: solo se instala una version publicada.");
+    else if (!allowUnsigned) problems.push("El .ffw no está firmado: solo se instala una versión publicada.");
     if (m.model !== "RT-950") problems.push(`Modelo ${m.model}, no RT-950.`);
     const fw = (m.files || []).find(f => f.file === "firmware.btf" && f.target === "mcu");
     const btf = z.get("firmware.btf");
@@ -297,7 +297,7 @@
     async sys() { const m = await this.cmd("sys", RE.sys); if (!m) fail("reader_sys", "El lector no dio el ID de la radio (sys)."); return m[1]; }
     async flash() {
       const m = await this.cmd("flash", RE.flash);
-      if (!m) fail("reader_flash", "El lector no identifico la Flash SPI.");
+      if (!m) fail("reader_flash", "El lector no identificó la Flash SPI.");
       const kb = Number(m[3]);
       return { id: m[1], vendor: m[2], kb, bytes: kb * 1024, chip: `${m[2]} ${m[1]}, ${kb} KB` };
     }
@@ -306,20 +306,20 @@
       const m = await this.cmd(`mdump 0x${MARKER_ADDR.toString(16).toUpperCase()} ${MARKER_LEN}`, RE.marker);
       if (!m || !m[1]) return null;
       const bytes = Uint8Array.from(m[1].match(/../g).map(x => parseInt(x, 16)));
-      if ((bytes.reduce((a, b) => a + b, 0) & 255) !== parseInt(m[2], 16)) fail("reader_marker", "Linea mdump con suma incorrecta.");
+      if ((bytes.reduce((a, b) => a + b, 0) & 255) !== parseInt(m[2], 16)) fail("reader_marker", "Línea mdump con suma incorrecta.");
       return bytes;
     }
     async flashcrc() {
       const m = await this.cmd("flashcrc", RE.flashcrc, this.crcMs);
-      if (!m) fail("reader_crc", "El lector no respondio a flashcrc.");
+      if (!m) fail("reader_crc", "El lector no respondió a flashcrc.");
       return { crc: parseInt(m[1], 16) >>> 0, bytes: Number(m[2]) * 1024 };
     }
     /** `fdump addr len 115200`: blocks of 4 KB, each CRC-32 checked, ACK/NAK, the end frame's CRC over all the data. */
     async fdump(addr, len, { onProgress = () => {}, baud = 115200 } = {}) {
       const w = this.w;
       const m = await this.cmd(`fdump 0x${addr.toString(16).toUpperCase()} 0x${len.toString(16).toUpperCase()} ${baud}`, RE.ready, 5000);
-      if (!m) fail("fdump_silent", "El lector no respondio a fdump.");
-      if (!m[0].startsWith("fdump ")) fail("fdump_refused", "El lector rechazo fdump: " + m[0].trim());
+      if (!m) fail("fdump_silent", "El lector no respondió a fdump.");
+      if (!m[0].startsWith("fdump ")) fail("fdump_refused", "El lector rechazó fdump: " + m[0].trim());
       w.clear();
       const syncEnd = w.now() + 2500;
       let synced = false;
@@ -354,7 +354,7 @@
           const [s, l, c, r] = [0, 4, 8, 12].map(o => le32(data, o));
           if (fLen !== 16 || s !== addr || l !== len) fail("fdump_end", "Trama final con rango distinto.");
           if (done !== len) fail("fdump_short", `Trama final antes de tiempo (${done}/${len}).`);
-          if (c !== crc) fail("fdump_crc", `CRC total distinto: radio ${hex8(c)}, leido ${hex8(crc)}.`);
+          if (c !== crc) fail("fdump_crc", `CRC total distinto: radio ${hex8(c)}, leído ${hex8(crc)}.`);
           resends = r;
           await w.write(Uint8Array.of(FD.ACK));
           break;
@@ -368,7 +368,7 @@
       }
       const res = await w.waitText(RE.result, 5000);
       if (res && !res[1]) fail("fdump_stopped", "El lector detuvo la lectura: " + res[0].trim());
-      if (res && (parseInt(res[1], 16) >>> 0) !== crc) fail("fdump_crc", "La linea final del lector no coincide con el CRC leido.");
+      if (res && (parseInt(res[1], 16) >>> 0) !== crc) fail("fdump_crc", "La línea final del lector no coincide con el CRC leído.");
       return { data: out, crc, resends, naks, resultLine: !!res };
     }
     async reboot() { this.w.clear(); await this.w.write("reboot\r"); }
@@ -378,12 +378,12 @@
   function checkChipImage(spi, flashBytes = spi.length) {
     const errors = [], warnings = [];
     if (!CHIP_SIZES.includes(spi.length)) errors.push(`${spi.length} bytes: una copia completa mide 2, 4 u 8 MB.`);
-    if (flashBytes && spi.length !== flashBytes) errors.push("El tamano leido no coincide con el que declara la Flash.");
+    if (flashBytes && spi.length !== flashBytes) errors.push("El tamaño leído no coincide con el que declara la Flash.");
     const cal = spi.subarray(CAL.start, CAL.end);
-    if (cal.length < SECTOR || cal.every(x => x === 0xff) || cal.every(x => x === 0)) errors.push("Sector de calibracion (0xF000) vacio: no es copia de una radio funcionando.");
+    if (cal.length < SECTOR || cal.every(x => x === 0xff) || cal.every(x => x === 0)) errors.push("Sector de calibración (0xF000) vacío: no es copia de una radio funcionando.");
     if (spi.length > UPDATE_AREA + 1) {
       const h = (spi[UPDATE_AREA] << 8) | spi[UPDATE_AREA + 1];
-      if (h === 0x5aa5 || h === 0xa55a) warnings.push("Hay una actualizacion pendiente en 0x300000: flash.py y Ferrite Console no instalan Ferrite sobre esta copia.");
+      if (h === 0x5aa5 || h === 0xa55a) warnings.push("Hay una actualización pendiente en 0x300000: flash.py y Ferrite Console no instalan Ferrite sobre esta copia.");
     }
     return { errors, warnings, calibrationCrc32: hex8(crc32(0, cal)) };
   }
@@ -407,7 +407,7 @@
     if (!mf || !spi) fail("bad_fbin", "No es una copia Ferrite (.fbin): falta manifest.json o spi.bin.");
     const manifest = JSON.parse(asText(mf));
     if (manifest.format !== "ferrite-backup") fail("bad_fbin", "No es una copia Ferrite (.fbin).");
-    if (sha256Hex(spi) !== manifest.spi?.sha256) fail("bad_fbin", "spi.bin no coincide con su manifiesto (archivo danado).");
+    if (sha256Hex(spi) !== manifest.spi?.sha256) fail("bad_fbin", "spi.bin no coincide con su manifiesto (archivo dañado).");
     const icons = z.get("icons.bin") || null;
     if (icons && (!manifest.icons || sha256Hex(icons) !== manifest.icons.sha256)) fail("bad_fbin", "icons.bin no coincide con su manifiesto.");
     const marker = /^[0-9a-f]{32}$/.test(manifest.marker || "") ? Uint8Array.from(manifest.marker.match(/../g).map(x => parseInt(x, 16))) : null;
@@ -425,7 +425,7 @@
     const marker = await reader.marker();
     onStep("flashcrc");
     const before = await reader.flashcrc();
-    if (before.bytes !== flash.bytes) fail("chip_size", "flashcrc cubre un tamano distinto del de la Flash.");
+    if (before.bytes !== flash.bytes) fail("chip_size", "flashcrc cubre un tamaño distinto del de la Flash.");
     onStep("fdump");
     // The reader ends a dump after 10 unanswered sends of a block (a busy computer is enough): go on from the last
     // checked block. The CRC of the whole chip below still decides.
@@ -443,12 +443,12 @@
       }
     }
     dump.crc = crc32(0, dump.data);
-    if (dump.crc !== before.crc) fail("crc_mismatch", `Lo leido (${hex8(dump.crc)}) no coincide con el CRC de la radio (${hex8(before.crc)}).`);
+    if (dump.crc !== before.crc) fail("crc_mismatch", `Lo leído (${hex8(dump.crc)}) no coincide con el CRC de la radio (${hex8(before.crc)}).`);
     let after = null;
     if (reread) {
       onStep("reread");
       after = await reader.flashcrc();
-      if (after.crc !== before.crc) fail("crc_changed", "La Flash cambio durante la copia (CRC distinto en la relectura).");
+      if (after.crc !== before.crc) fail("crc_changed", "La Flash cambió durante la copia (CRC distinto en la relectura).");
     }
     const check = checkChipImage(dump.data, flash.bytes);
     if (check.errors.length) fail("bad_image", check.errors.join(" "));
@@ -476,7 +476,7 @@
         while (this.frames.length) {
           let f; try { f = L.decodeFrame(this.frames.shift()); } catch { continue; }
           if (f.seq === seq && f.type === (type | LINK.ANSWER)) {
-            if (!f.payload.length) fail("link_short", "Respuesta vacia.");
+            if (!f.payload.length) fail("link_short", "Respuesta vacía.");
             return { status: f.payload[0], data: f.payload.subarray(1) };
           }
         }
@@ -486,7 +486,7 @@
     }
     async ok(type, payload) {
       const r = await this.request(type, payload);
-      if (r.status !== 0) fail("link_status_" + r.status, `Ferrite respondio: ${LINK_STATUS[r.status] || r.status}.`);
+      if (r.status !== 0) fail("link_status_" + r.status, `Ferrite respondió: ${LINK_STATUS[r.status] || r.status}.`);
       return r.data;
     }
     /** HELLO as Ferrite's link.rs answers it: protocol, MAX_PAYLOAD, authorised, version text, build byte, caps, layouts. */
@@ -522,7 +522,7 @@
         // Reading changes nothing, so a lost answer is asked again, up to two times.
         try { r = await session.request(LINK.DATA_READ, payload); } catch (e) { if (e.code !== "link_timeout" || ++lost > 2) throw e; continue; }
         if (r.status === 7 && i < busyRetries) { await session.w.sleep(20); continue; }
-        if (r.status === 8) fail("no_flash", "Ferrite no tiene Flash de datos aqui (no encontrado).");
+        if (r.status === 8) fail("no_flash", "Ferrite no tiene Flash de datos aquí (no encontrado).");
         if (r.status !== 0) fail("link_status_" + r.status, `DATA_READ: ${LINK_STATUS[r.status] || r.status}.`);
         return r.data;
       }
@@ -531,7 +531,7 @@
       for (let a = s; a < e;) {
         const n = Math.min(chunk, e - a);
         const got = await ask(Uint8Array.from([0, ...p32(a), n]));
-        if (got.length !== n) fail("short_read", `DATA_READ devolvio ${got.length} de ${n} bytes en 0x${a.toString(16)}.`);
+        if (got.length !== n) fail("short_read", `DATA_READ devolvió ${got.length} de ${n} bytes en 0x${a.toString(16)}.`);
         data.set(got, a); a += n; done += n; onProgress(done, total);
       }
     }
@@ -545,9 +545,9 @@
     }
     const manifest = {
       format: "bricohams-ferrite-data", version: 1, complete: false,
-      scope: "Rango de datos de Ferrite por DATA_READ. SIN calibracion (0x00F000-0x00FFFF, rellena con 0xFF) ni area de actualizacion (0x300000+). No sirve para flash.py ni para restaurar la calibracion.",
+      scope: "Rango de datos de Ferrite por DATA_READ. SIN calibración (0x00F000-0x00FFFF, rellena con 0xFF) ni área de actualización (0x300000+). No sirve para flash.py ni para restaurar la calibración.",
       firmware: hello.version, build: hello.kind, layout: hello.layout, saved: new Date().toISOString(),
-      excluded: [{ start: "0x00F000", end: "0x010000", reason: "calibracion: Ferrite la rechaza" }, { start: "0x300000", end: "fin", reason: "area de actualizacion" }],
+      excluded: [{ start: "0x00F000", end: "0x010000", reason: "calibración: Ferrite la rechaza" }, { start: "0x300000", end: "fin", reason: "área de actualización" }],
       data: { file: "data.bin", bytes: data.length, sha256: sha256Hex(data), crc32: hex8(crc32(0, data)) }, regions
     };
     const zip = createZip([{ name: "manifest.json", data: latin1(JSON.stringify(manifest, null, 1) + "\n") }, { name: "data.bin", data }]);
@@ -612,11 +612,11 @@
       }
       for (let seq = 0; seq < blocks.length; seq++) {
         const r = await this.command(BOOT.DATA, seq, blocks[seq], this.blockReplyMs);
-        if (r !== BOOT.ACK) fail("boot_block", `Bloque ${seq}: ${r === null ? "sin respuesta" : BOOT_RESULTS[r] || r}. La radio queda en el bootloader: repite la instalacion.`);
+        if (r !== BOOT.ACK) fail("boot_block", `Bloque ${seq}: ${r === null ? "sin respuesta" : BOOT_RESULTS[r] || r}. La radio queda en el bootloader: repite la instalación.`);
         onProgress(seq + 1, blocks.length);
       }
       const end = await this.command(BOOT.END);
-      return { blocks: blocks.length, endAck: end === BOOT.ACK, warning: end === BOOT.ACK ? "" : "El bootloader no confirmo el final (END): comprueba que la radio arranca." };
+      return { blocks: blocks.length, endAck: end === BOOT.ACK, warning: end === BOOT.ACK ? "" : "El bootloader no confirmó el final (END): comprueba que la radio arranca." };
     }
   }
 
@@ -649,13 +649,13 @@
     if (!rd.ok) fail("reader_refused", "Lector rechazado: " + rd.problems.join(" "));
     const fw = await checkFfw(ffw, { pubkey, allowUnsigned, inflate });
     if (!fw.ok) fail("ffw_refused", ".ffw rechazado: " + fw.problems.join(" "));
-    if (typeof saveBackup !== "function") fail("no_save", "Falta la funcion que guarda la copia antes de reinstalar.");
+    if (typeof saveBackup !== "function") fail("no_save", "Falta la función que guarda la copia antes de reinstalar.");
     onStep("hello");
     const link = new LinkSession(wire, { timeoutMs: timing.linkMs ?? 2000 });
     await link.claim();
     const before = await link.hello();
     const want = "v" + String(fw.manifest.version || "").replace(/^v/, "");
-    if (before.version !== want) fail("version_mismatch", `La radio tiene Ferrite ${before.version} y el .ffw es ${want}: usa el .ffw de la version instalada.`);
+    if (before.version !== want) fail("version_mismatch", `La radio tiene Ferrite ${before.version} y el .ffw es ${want}: usa el .ffw de la versión instalada.`);
     // The recorded kind is what the radio reports, never what the user picked; a mismatch is refused, an unreported kind is "unknown".
     const ffwKind = String(fw.manifest.kind || "").toLowerCase();
     const radioKind = reportedKind(before);
@@ -674,13 +674,13 @@
       await link.reboot();
       state.radio = "unknown";
       const boot = new BootFlasher(wire, timing.boot);
-      if (!(await boot.enter())) fail("no_bootloader", "El bootloader no respondio (apaga y enciende la radio mientras espera).");
+      if (!(await boot.enter())) fail("no_bootloader", "El bootloader no respondió (apaga y enciende la radio mientras espera).");
       state.radio = "boot";
       onStep("flash-reader");
       const r1 = await boot.flash(readerBtf, { onProgress: (i, n) => onProgress("reader", i, n) });
       if (r1.warning) warnings.push(r1.warning);
       state.radio = "unknown";
-      if (!(await waitReader(wire, timing.readerWaitMs ?? 20000))) fail("no_reader", "El lector no arranco tras instalarlo.");
+      if (!(await waitReader(wire, timing.readerWaitMs ?? 20000))) fail("no_reader", "El lector no arrancó tras instalarlo.");
       state.radio = "reader";
       const backup = await readerBackup(wire, { onStep: s => onStep("backup-" + s), onProgress: (d, t) => onProgress("backup", d, t), reader: new ReaderClient(wire, timing.reader),
         ferrite: { kind: radioKind, version: before.version } });
@@ -688,12 +688,12 @@
       await onIdentity({ ...identity, uid: backup.uid }); // B2: the record now names the radio (the reader's sys)
       onStep("save");
       const saved = await saveBackup(backup.fbin, backup);
-      if (saved !== true) fail("not_saved", "La copia no se confirmo como guardada: no se reinstala nada hasta guardarla.");
+      if (saved !== true) fail("not_saved", "La copia no se confirmó como guardada: no se reinstala nada hasta guardarla.");
       state.saved = true;
       onStep("reboot-reader");
       await new ReaderClient(wire).reboot();
       state.radio = "unknown";
-      if (!(await boot.enter())) fail("no_bootloader", "El bootloader no respondio tras el lector.");
+      if (!(await boot.enter())) fail("no_bootloader", "El bootloader no respondió tras el lector.");
       state.radio = "boot";
       onStep("flash-ferrite");
       const r2 = await boot.flash(fw.btf, { onProgress: (i, n) => onProgress("ferrite", i, n) });
@@ -701,7 +701,7 @@
       state.radio = "unknown";
       onStep("hello-after");
       const after = await waitFerrite(wire, timing.ferriteWaitMs ?? 45000, { retryMs: timing.retryMs });
-      if (!after) fail("no_ferrite", "Ferrite no respondio tras reinstalarlo.");
+      if (!after) fail("no_ferrite", "Ferrite no respondió tras reinstalarlo.");
       state.radio = "ferrite";
       if (after.version !== before.version || after.kind !== before.kind) fail("version_after", `Ferrite responde ${after.version} ${after.kind}, se esperaba ${before.version} ${before.kind}.`);
       onStep("done");
@@ -720,9 +720,9 @@
   function radioStateText(radio, saved = false) {
     return ({
       ferrite: "Ferrite sigue instalado.",
-      boot: "La radio esta en el bootloader: reinstala Ferrite con «Reinstalar Ferrite».",
-      reader: saved ? "La radio ejecuta el lector (sin Ferrite) y la copia esta guardada: reinstala Ferrite con «Reinstalar Ferrite»."
-        : "La radio ejecuta el lector (sin Ferrite) y la copia NO esta guardada: repite «Leer con el lector ya cargado» y guarda el .fbin; despues «Reinstalar Ferrite».",
+      boot: "La radio está en el bootloader: reinstala Ferrite con «Reinstalar Ferrite».",
+      reader: saved ? "La radio ejecuta el lector (sin Ferrite) y la copia está guardada: reinstala Ferrite con «Reinstalar Ferrite»."
+        : "La radio ejecuta el lector (sin Ferrite) y la copia NO está guardada: repite «Leer con el lector ya cargado» y guarda el .fbin; después «Reinstalar Ferrite».",
       unknown: "Estado incierto: apaga y enciende la radio y usa «Reinstalar Ferrite»; si responde el lector y no tienes la copia, primero «Leer con el lector ya cargado»."
     })[radio] || "";
   }
@@ -737,7 +737,7 @@
     const want = k === "rx" ? ["RX"] : k === "tx" ? ["TX", "TX-dry-on"] : [];
     if (!want.length) return `El .ffw declara el tipo «${manifest.kind}»: solo se admiten rx (SOLO-RX) o tx.`;
     if (hello.kind !== "?" && !want.includes(hello.kind)) return `La radio ejecuta Ferrite ${hello.kind === "RX" ? "SOLO-RX" : hello.kind} y el .ffw es ${k.toUpperCase()}: usa el .ffw del mismo tipo.`;
-    if (!allowNonRelease && (hello.bench || hello.unofficial || hello.kind === "TX-dry")) return "La radio ejecuta una compilacion de banco, no oficial o de TX simulado: no se reinstala desde una version publicada sin permiso explicito.";
+    if (!allowNonRelease && (hello.bench || hello.unofficial || hello.kind === "TX-dry")) return "La radio ejecuta una compilación de banco, no oficial o de TX simulado: no se reinstala desde una versión publicada sin permiso explícito.";
     return "";
   }
 
@@ -766,22 +766,22 @@
     }
     if (rec && !["rx", "tx"].includes(String(rec.ffwKind || "").toLowerCase())) rec = null; // kind "unknown": not a record
     const kindPhrase = `INSTALAR FERRITE ${k.toUpperCase()}`;
-    const lastText = (last ? ` El ultimo registro del navegador es de la radio ${last.uid || "(sin UID)"}: Ferrite ${last.version || "?"} ${String(last.ffwKind || last.kind || "?").toUpperCase()}; no se usa automaticamente.` : "") + fbinText;
+    const lastText = (last ? ` El último registro del navegador es de la radio ${last.uid || "(sin UID)"}: Ferrite ${last.version || "?"} ${String(last.ffwKind || last.kind || "?").toUpperCase()}; no se usa automáticamente.` : "") + fbinText;
     if (rec) {
       const rk = String(rec.ffwKind || "").toLowerCase();
-      if (rk !== k) fail("reinstall_kind", `La radio${uid ? " " + uid : ""} tenia Ferrite ${rk === "rx" ? "SOLO-RX" : rk.toUpperCase()} y este .ffw es ${k.toUpperCase()}: el tipo nunca se cambia desde aqui.`);
+      if (rk !== k) fail("reinstall_kind", `La radio${uid ? " " + uid : ""} tenía Ferrite ${rk === "rx" ? "SOLO-RX" : rk.toUpperCase()} y este .ffw es ${k.toUpperCase()}: el tipo nunca se cambia desde aquí.`);
       if (String(rec.version || "").replace(/^v/, "") !== v && override !== CONFIRM_OTHER)
-        fail("reinstall_mismatch", `La radio tenia Ferrite ${rec.version} y este .ffw es v${v}. Para instalar otra version del mismo tipo escribe «${CONFIRM_OTHER}».`);
+        fail("reinstall_mismatch", `La radio tenía Ferrite ${rec.version} y este .ffw es v${v}. Para instalar otra versión del mismo tipo escribe «${CONFIRM_OTHER}».`);
     } else {
       if (override !== kindPhrase) fail("reinstall_unknown", `No hay registro de esta radio${uid ? " (" + uid + ")" : " (sin UID)"}. Si sabes que llevaba Ferrite ${k === "rx" ? "SOLO-RX" : k.toUpperCase()}, escribe «${kindPhrase}».${lastText}`);
-      if (k === "tx" && txConfirmation !== CONFIRM_TX) fail("reinstall_tx_unconfirmed", `No consta que esta radio llevara Ferrite TX: esto habilita la transmisión. Si estas seguro, escribe tambien «${CONFIRM_TX}».${lastText}`);
+      if (k === "tx" && txConfirmation !== CONFIRM_TX) fail("reinstall_tx_unconfirmed", `No consta que esta radio llevara Ferrite TX: esto habilita la transmisión. Si estás seguro, escribe también «${CONFIRM_TX}».${lastText}`);
     }
     if (inReader) await new ReaderClient(wire).reboot();
     const boot = new BootFlasher(wire, timing.boot);
-    if (!(await boot.enter())) fail("no_bootloader", "El bootloader no respondio (apaga y enciende la radio mientras espera).");
+    if (!(await boot.enter())) fail("no_bootloader", "El bootloader no respondió (apaga y enciende la radio mientras espera).");
     const r = await boot.flash(fw.btf, { onProgress });
     const after = await waitFerrite(wire, timing.ferriteWaitMs ?? 45000, { retryMs: timing.retryMs });
-    if (!after) fail("no_ferrite", "Ferrite no respondio tras reinstalarlo." + (r.warning ? " " + r.warning : ""));
+    if (!after) fail("no_ferrite", "Ferrite no respondió tras reinstalarlo." + (r.warning ? " " + r.warning : ""));
     const kinds = k === "rx" ? ["RX"] : ["TX", "TX-dry-on"];
     if (after.version !== "v" + v || !kinds.includes(after.kind)) fail("version_after", `Ferrite responde ${after.version} ${after.kind}, se esperaba v${v} ${k.toUpperCase()}.`);
     return { manifest: fw.manifest, ferrite: after, uid, warnings: r.warning ? [r.warning] : [] };

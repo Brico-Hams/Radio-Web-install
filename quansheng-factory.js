@@ -22,7 +22,7 @@
   const stages = new WeakMap();
   async function verifyFactoryFiles(model, flash, firmware) {
     const target = FACTORY[model];
-    R.assert(target, "Modelo de fabrica no compatible.");
+    R.assert(target, "Modelo de fábrica no compatible.");
     R.bytes(flash, 0x200000);
     R.bytes(firmware, target.size);
     const [flashSHA256, firmwareSHA256] = await Promise.all([R.sha256(flash), R.sha256(firmware)]);
@@ -38,7 +38,7 @@
     R.assert(acknowledgement === `FABRICA ${this.model}`,
       "Confirma expresamente el borrado de slots, bancos, apps y registros para volver a stock.");
     await R.verifyBackup(this, permit);
-    return this.run("Restaurar Flash de fabrica (paso 1/2)", async () => {
+    return this.run("Restaurar Flash de fábrica (paso 1/2)", async () => {
       await this.restoreFlashImageRaw(flash);
       R.revokeBackup(this);
       const stage = Object.freeze({});
@@ -55,7 +55,7 @@
     const parsed = R.inspectQuanshengFirmwarePackage(R.bytes(firmware));
     firmware = parsed.image;
     R.assert(acknowledgement === `FIRMWARE PRINCIPAL ${this.model}`,
-      "Confirma la sustitucion del firmware interno; no es instalar un slot.");
+      "Confirma la sustitución del firmware interno; no es instalar un slot.");
     if (partial) await R.verifyPartialBackup(this, permit);
     else await R.verifyBackup(this, permit);
     const sha256 = await R.sha256(firmware);
@@ -98,13 +98,13 @@
         if (!info || info.length < 32) continue;
         const text = R.text(info.subarray(16, 32));
         if (!/^\d+\.\d+\.\d+$/.test(text)) continue;
-        R.assert(!first || R.equal(info.subarray(0, 32), first), "Identificacion DFU inconsistente; no se escribe.");
+        R.assert(!first || R.equal(info.subarray(0, 32), first), "Identificación DFU inconsistente; no se escribe.");
         first = info.slice(0, 32);
         version = text;
         notices++;
         this.progress(0, `DFU: avisos del bootloader ${notices}/${DFU_NOTICES}.`);
       }
-      R.assert(notices >= DFU_NOTICES, "No se han recibido suficientes avisos DFU coherentes (0x0518). No se ha escrito nada. Comprueba que la radio esta en modo DFU (PTT al encender).");
+      R.assert(notices >= DFU_NOTICES, "No se han recibido suficientes avisos DFU coherentes (0x0518). No se ha escrito nada. Comprueba que la radio está en modo DFU (PTT al encender).");
       return version;
     }
     // Each handshake (0x0530) answers a fresh 0x0518 notice and is followed by a short pause, like Studio.
@@ -117,7 +117,7 @@
         rounds++;
         await this.pause(this.dfuHandshakePauseMs);
       }
-      R.assert(rounds === DFU_HANDSHAKE_ROUNDS, "No se completo el saludo DFU (0x0530). No se ha escrito firmware.");
+      R.assert(rounds === DFU_HANDSHAKE_ROUNDS, "No se completó el saludo DFU (0x0530). No se ha escrito firmware.");
     }
     // Rewrites the identical page until the bootloader confirms exactly this page with status 0.
     // Late ACKs for earlier pages are ignored; a lost reply or a bootloader error code triggers a rewrite.
@@ -134,15 +134,15 @@
             if (response.length < 8 || R.view(response).getUint16(4, true) !== page) { reason = "respuesta fuera de secuencia"; continue; }
             const code = R.view(response).getUint16(6, true);
             if (code === 0) return;
-            reason = `codigo de error del bootloader 0x${code.toString(16)}`;
+            reason = `código de error del bootloader 0x${code.toString(16)}`;
             break;
           }
         } catch (error) {
           if (error.code !== "READ_TIMEOUT" || this.transport.error) throw error;
           timeout = error;
         }
-        failure = reason || !timeout ? new Error(`DFU: pagina ${page + 1}/${count} sin confirmacion valida tras ${DFU_PAGE_ATTEMPTS} intentos (${reason || "tiempo de espera agotado"}).`) : timeout;
-        if (attempt < DFU_PAGE_ATTEMPTS) this.progress(page / count, `DFU: reintentando la misma pagina ${page + 1} (${attempt}/${DFU_PAGE_ATTEMPTS - 1}).`);
+        failure = reason || !timeout ? new Error(`DFU: página ${page + 1}/${count} sin confirmación válida tras ${DFU_PAGE_ATTEMPTS} intentos (${reason || "tiempo de espera agotado"}).`) : timeout;
+        if (attempt < DFU_PAGE_ATTEMPTS) this.progress(page / count, `DFU: reintentando la misma página ${page + 1} (${attempt}/${DFU_PAGE_ATTEMPTS - 1}).`);
       }
       throw failure;
     }
@@ -169,7 +169,7 @@
           R.view(request).setUint16(6, count, true);
           request.set(receipt.firmware.subarray(page * 256, (page + 1) * 256), 12);
           await this.dfuWritePage(request, page, count);
-          this.progress((page + 1) / count, `DFU: pagina ${page + 1}/${count} confirmada`);
+          this.progress((page + 1) / count, `DFU: página ${page + 1}/${count} confirmada`);
         }
         receipt.completed = true;
         return { model: receipt.model, bootloader: version, pages: count,
@@ -187,20 +187,20 @@
     const panel = document.createElement("section");
     panel.className = "panel operations";
     panel.id = "qs-factory-native";
-    panel.innerHTML = `<h2>Restablecer de fabrica: asistente nativo</h2>
-      <p>Flujo destructivo de dos pasos, solo UV-K1 o UV-K5 V3. Exige respaldo completo de la conexion actual. El paso 1 reemplaza Flash externa (slots, todos los bancos, apps y registro RF), conservando el sector de calibracion. El paso 2 graba stock por DFU. No cierres esta pagina entre pasos.</p>
-      <p>No se redistribuyen imagenes stock aqui. Descarga los dos archivos de la revision oficial fijada y cargalos juntos; se rechazan otros hashes/modelos antes de cualquier borrado.</p>
+    panel.innerHTML = `<h2>Restablecer de fábrica: asistente nativo</h2>
+      <p>Flujo destructivo de dos pasos, solo UV-K1 o UV-K5 V3. Exige respaldo completo de la conexión actual. El paso 1 reemplaza Flash externa (slots, todos los bancos, apps y registro RF), conservando el sector de calibración. El paso 2 graba stock por DFU. No cierres esta página entre pasos.</p>
+      <p>No se redistribuyen imágenes stock aquí. Descarga los dos archivos de la revisión oficial fijada y cárgalos juntos; se rechazan otros hashes/modelos antes de cualquier borrado.</p>
       <div class="operation-buttons"><a id="qs-factory-flash-source" class="button secondary" target="_blank" rel="noopener noreferrer">Descargar Flash stock oficial</a><a id="qs-factory-firmware-source" class="button secondary" target="_blank" rel="noopener noreferrer">Descargar firmware stock oficial</a></div>
       <label for="qs-factory-files">Selecciona los dos BIN stock (Flash externa + firmware interno)</label><input id="qs-factory-files" type="file" accept=".bin" multiple>
       <div class="operation-buttons"><button id="qs-factory-verify" class="button secondary" type="button">Verificar archivos stock</button><button id="qs-factory-prepare" data-write class="button secondary" type="button" disabled>1. Restaurar Flash stock y verificar</button><button id="qs-factory-dfu" class="button secondary" type="button" disabled>2. Conectar en DFU y grabar stock</button></div>
-      <p id="qs-factory-native-status" role="status">Selecciona el modelo exacto. No se ha iniciado ninguna restauracion.</p>`;
+      <p id="qs-factory-native-status" role="status">Selecciona el modelo exacto. No se ha iniciado ninguna restauración.</p>`;
     panel.insertAdjacentHTML("beforeend", `<hr><h3>Firmware principal / DFU Bricohams</h3>
-      <p>Protocolo DFU PY32 propio: BIN F4HWN v6.x o paquete v7/v8 FWAT/FWA1 completo, imagen interna hasta 118 KiB. Nunca UV-K5 V1 ni stock arbitrario. SHA-256 y estructura no acreditan autor ni compatibilidad fisica. En v7/v8 es obligatorio instalar los recursos del mismo paquete tras arrancar y crear un respaldo nuevo.</p>
-      <p>Exige respaldo completo de esta conexion (o, si el firmware no admite la copia de Flash externa, copia parcial verificada de calibracion y configuracion) y confirmacion literal. Reemplaza firmware interno; no sincroniza Main externo, no cambia de slot ni SetCfg y no borra canales/calibracion. El multiboot puede restaurar otra imagen al arrancar: revisa el inventario y comprueba el arranque manual. No garantiza rollback ni recuperacion del estado transitorio.</p>
+      <p>Protocolo DFU PY32 propio: BIN F4HWN v6.x o paquete v7/v8 FWAT/FWA1 completo, imagen interna hasta 118 KiB. Nunca UV-K5 V1 ni stock arbitrario. SHA-256 y estructura no acreditan autor ni compatibilidad física. En v7/v8 es obligatorio instalar los recursos del mismo paquete tras arrancar y crear un respaldo nuevo.</p>
+      <p>Exige respaldo completo de esta conexión (o, si el firmware no admite la copia de Flash externa, copia parcial verificada de calibración y configuración) y confirmación literal. Reemplaza firmware interno; no sincroniza Main externo, no cambia de slot ni SetCfg y no borra canales/calibración. El multiboot puede restaurar otra imagen al arrancar: revisa el inventario y comprueba el arranque manual. No garantiza rollback ni recuperación del estado transitorio.</p>
       <label for="qs-main-firmware-file">Firmware principal BIN v6 o paquete v7/v8</label><input id="qs-main-firmware-file" type="file" accept=".bin">
-      <button id="qs-main-firmware-prepare" data-internal-write class="button secondary" type="button" disabled>Preparar firmware principal y bloquear sesion</button>
-      <p id="qs-main-firmware-status" role="status">Sin firmware preparado. No se ejecuta DFU automaticamente.</p>
-      <p>Tras preparar, desconecta aqui, entra en DFU manteniendo PTT al encender y usa el boton del paso 2. No cierres esta pagina ni cambies de radio.</p>`);
+      <button id="qs-main-firmware-prepare" data-internal-write class="button secondary" type="button" disabled>Preparar firmware principal y bloquear sesión</button>
+      <p id="qs-main-firmware-status" role="status">Sin firmware preparado. No se ejecuta DFU automáticamente.</p>
+      <p>Tras preparar, desconecta aquí, entra en DFU manteniendo PTT al encender y usa el botón del paso 2. No cierres esta página ni cambies de radio.</p>`);
     document.getElementById("qs-rf-panel").before(panel);
     const $ = id => document.getElementById(id);
     let verified = null;
@@ -225,17 +225,17 @@
     });
     const attach = (id, label, fn) => $(id).addEventListener("click", () => action(label, fn));
     attach("qs-main-firmware-prepare", "Preparar firmware principal", async () => {
-      R.assert(!factoryStarted, "Ya hay una operacion DFU pendiente.");
+      R.assert(!factoryStarted, "Ya hay una operación DFU pendiente.");
       const file = $("qs-main-firmware-file").files[0];
-      R.assert(file && file.size >= 256 && file.size <= 0x1d800 + 0x4000 + 16, "Selecciona BIN v6 o paquete v7/v8 dentro de limites.");
+      R.assert(file && file.size >= 256 && file.size <= 0x1d800 + 0x4000 + 16, "Selecciona BIN v6 o paquete v7/v8 dentro de límites.");
       R.assert(/\.bin$/i.test(file.name) && !/sa818|beta|development|rolling/i.test(file.name),
         "Selecciona BIN estable para esta radio; no SA818, beta ni desarrollo.");
       const bytes = new Uint8Array(await file.arrayBuffer());
       const info = R.inspectQuanshengFirmwarePackage(bytes);
       const sha256 = await R.sha256(bytes);
       const word = `FIRMWARE PRINCIPAL ${model.value}`;
-      if (root.prompt(`Sustituiras firmware interno por F4HWN ${info.version}. No actualiza Main externo.${info.assets ? ` Despues debes instalar recursos Build ID ${info.assets.buildId} del mismo paquete con respaldo nuevo.` : ""} SHA-256 paquete ${sha256}. Escribe ${word}.`) !== word) {
-        log("Preparacion DFU principal cancelada.");
+      if (root.prompt(`Sustituirás firmware interno por F4HWN ${info.version}. No actualiza Main externo.${info.assets ? ` Después debes instalar recursos Build ID ${info.assets.buildId} del mismo paquete con respaldo nuevo.` : ""} SHA-256 paquete ${sha256}. Escribe ${word}.`) !== word) {
+        log("Preparación DFU principal cancelada.");
         return;
       }
       const receipt = await getConnector().prepareMainFirmwareDFU(bytes, getInternalPermit(), word);
@@ -246,7 +246,7 @@
       factoryStarted = true;
       $("qs-factory-dfu").disabled = false;
       $("qs-factory-dfu").textContent = "Conectar en DFU y grabar firmware principal";
-      $("qs-main-firmware-status").textContent = `${receipt.size} bytes preparados, SHA-256 imagen ${receipt.sha256}. Sin escritura. Desconecta y entra en DFU; no cierres esta pagina.${receipt.assets ? ` Pendiente despues: recursos Build ID ${receipt.assets.buildId} del mismo archivo.` : ""}`;
+      $("qs-main-firmware-status").textContent = `${receipt.size} bytes preparados, SHA-256 imagen ${receipt.sha256}. Sin escritura. Desconecta y entra en DFU; no cierres esta página.${receipt.assets ? ` Pendiente después: recursos Build ID ${receipt.assets.buildId} del mismo archivo.` : ""}`;
     });
     attach("qs-factory-verify", "Verificar stock", async () => {
       verified = null;
@@ -255,7 +255,7 @@
       R.assert(target && files.length === 2, "Selecciona modelo y exactamente dos archivos stock.");
       const flashFile = files.find(file => file.size === 0x200000);
       const firmwareFile = files.find(file => file.size === target.size);
-      R.assert(flashFile && firmwareFile, "Tamanos stock no correspondientes al modelo seleccionado.");
+      R.assert(flashFile && firmwareFile, "Tamaños stock no correspondientes al modelo seleccionado.");
       const [flash, firmware] = await Promise.all([flashFile, firmwareFile].map(async file =>
         new Uint8Array(await file.arrayBuffer())));
       const manifest = await verifyFactoryFiles(model.value, flash, firmware);
@@ -265,8 +265,8 @@
     attach("qs-factory-prepare", "Restaurar Flash stock", async () => {
       R.assert(verified && verified.model === model.value && !stage, "Verifica los archivos stock de este modelo; no inicies dos restauraciones.");
       const word = `FABRICA ${model.value}`;
-      if (root.prompt(`Se borraran slots, todos los bancos de canales, apps y registros RF. Requiere completar DFU despues, sin cerrar esta pagina. Se conserva calibracion. Escribe ${word}.`) !== word) {
-        log("Restauracion stock cancelada.");
+      if (root.prompt(`Se borrarán slots, todos los bancos de canales, apps y registros RF. Requiere completar DFU después, sin cerrar esta página. Se conserva calibración. Escribe ${word}.`) !== word) {
+        log("Restauración stock cancelada.");
         return;
       }
       R.assertBackup(getConnector(), getPermit());
@@ -275,20 +275,20 @@
       try {
         stage = await getConnector().prepareFactoryRestore(verified.flash, verified.firmware, getPermit(), word);
       } catch (error) {
-        $("qs-factory-native-status").textContent = `ERROR durante Flash stock: ${error.message}. No intentes arrancar normalmente ni ejecutar DFU sin Flash verificada. Conserva el respaldo y usa la recuperacion oficial. Desconecta aqui para liberar el puerto.`;
+        $("qs-factory-native-status").textContent = `ERROR durante Flash stock: ${error.message}. No intentes arrancar normalmente ni ejecutar DFU sin Flash verificada. Conserva el respaldo y usa la recuperación oficial. Desconecta aquí para liberar el puerto.`;
         throw error;
       }
       stageModel = model.value;
       $("qs-factory-dfu").disabled = false;
-      $("qs-factory-native-status").textContent = "PASO 1 VERIFICADO. Pulsa Desconectar; apaga la radio, manten PTT al encender para entrar en DFU y pulsa el paso 2. No intentes arrancar stock antes de completar DFU. No cierres la pagina.";
-      log("Flash stock verificada; calibracion preservada. Pendiente DFU; no cerrar pagina.");
+      $("qs-factory-native-status").textContent = "PASO 1 VERIFICADO. Pulsa Desconectar; apaga la radio, mantén PTT al encender para entrar en DFU y pulsa el paso 2. No intentes arrancar stock antes de completar DFU. No cierres la página.";
+      log("Flash stock verificada; calibración preservada. Pendiente DFU; no cerrar página.");
     });
     attach("qs-factory-dfu", "DFU firmware", async () => {
       R.assert(stage && stageModel, "Falta el paso 1 verificado.");
-      R.assert(!getConnector(), "Desconecta la sesion normal antes de conectar la radio en DFU.");
+      R.assert(!getConnector(), "Desconecta la sesión normal antes de conectar la radio en DFU.");
       const word = mainFirmware ? `DFU PRINCIPAL ${stageModel}` : `DFU ${stageModel}`;
-      if (root.prompt(`Radio apagada: manten PTT al encender, comprueba LED encendido y pantalla apagada, suelta PTT. Se graba firmware interno ${mainFirmware ? "preparado" : "stock"}, no el bootloader. Escribe ${word}.`) !== word) {
-        log("Paso DFU pospuesto; conserva esta pagina abierta.");
+      if (root.prompt(`Radio apagada: mantén PTT al encender, comprueba LED encendido y pantalla apagada, suelta PTT. Se graba firmware interno ${mainFirmware ? "preparado" : "stock"}, no el bootloader. Escribe ${word}.`) !== word) {
+        log("Paso DFU pospuesto; conserva esta página abierta.");
         return;
       }
       const dfu = new QuanshengFactoryDFU();
@@ -298,7 +298,7 @@
       try {
         await dfu.openFactory(stageModel);
         const result = await dfu.flashFactory(stage, word);
-        const message = `${result.pages} paginas ${mainFirmware ? "de firmware principal" : "stock"} confirmadas. Sin relectura DFU: verifica version y arranque manual; no se acredita prueba funcional.${mainAssets ? ` FALTA instalar recursos Build ID ${mainAssets.buildId}: arranca v7, reconecta con respaldo nuevo y selecciona el mismo paquete en Recursos externos v7. La pantalla puede estar vacia hasta completar recursos.` : ""}`;
+        const message = `${result.pages} paginas ${mainFirmware ? "de firmware principal" : "stock"} confirmadas. Sin relectura DFU: verifica versión y arranque manual; no se acredita prueba funcional.${mainAssets ? ` FALTA instalar recursos Build ID ${mainAssets.buildId}: arranca v7, reconecta con respaldo nuevo y selecciona el mismo paquete en Recursos externos v7. La pantalla puede estar vacía hasta completar recursos.` : ""}`;
         $(mainFirmware ? "qs-main-firmware-status" : "qs-factory-native-status").textContent = message;
         log(`${message} SHA-256 ${result.firmwareSHA256}.`);
         stage = null;
@@ -310,7 +310,7 @@
         $("qs-factory-dfu").textContent = "2. Conectar en DFU y grabar stock";
       } catch (error) {
         operationError = error;
-        $(mainFirmware ? "qs-main-firmware-status" : "qs-factory-native-status").textContent = `ERROR DFU: ${error.message}. No cierres esta pagina; conserva el respaldo. Se puede repetir DFU con la misma imagen y la misma radio.`;
+        $(mainFirmware ? "qs-main-firmware-status" : "qs-factory-native-status").textContent = `ERROR DFU: ${error.message}. No cierres esta página; conserva el respaldo. Se puede repetir DFU con la misma imagen y la misma radio.`;
       } finally {
         try { await dfu.disconnect(); }
         catch (error) { closeError = error; }

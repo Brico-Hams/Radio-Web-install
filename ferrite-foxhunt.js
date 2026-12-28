@@ -106,7 +106,7 @@
   }
 
   function checkServerUrl(url, { allowLoopbackHttp = false } = {}) {
-    let u; try { u = new URL(url); } catch { throw new FoxError("bad_url", "URL no valida."); }
+    let u; try { u = new URL(url); } catch { throw new FoxError("bad_url", "URL no válida."); }
     const loop = ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname);
     if (u.protocol !== "https:" && !(allowLoopbackHttp && loop && u.protocol === "http:")) throw new FoxError("https_required", "Solo HTTPS.");
     if (u.username || u.password) throw new FoxError("bad_url", "Sin credenciales en la URL.");
@@ -144,7 +144,7 @@
     /** utc: seconds from the host clock or null when unverified; position (if any) stays local only. */
     tag(uidText, { position = null } = {}) {
       const uid = String(uidText).toUpperCase().replace(/[^0-9A-F]/g, "").match(/../g)?.join(":") || "";
-      if (!UID.test(uid)) throw new FoxError("bad_uid", "UID no valido (4, 7 o 10 bytes).");
+      if (!UID.test(uid)) throw new FoxError("bad_uid", "UID no válido (4, 7 o 10 bytes).");
       if (!this.game.player) throw new FoxError("no_game", "Define jugador y zorro antes de registrar.");
       const t = this.now();
       if (t - (this.last.get(uid) ?? -Infinity) < this.debounceMs) return null;

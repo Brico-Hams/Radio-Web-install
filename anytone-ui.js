@@ -45,7 +45,7 @@
       $(id).addEventListener(event, async e => {
         e.preventDefault();
         try { await action(e); }
-        catch (error) { status(`Error: ${error.message}. Proyecto anterior conservado si la importacion no termino.`); }
+        catch (error) { status(`Error: ${error.message}. Proyecto anterior conservado si la importación no terminó.`); }
       });
     }
     async function file(id, binary = false) {
@@ -57,7 +57,7 @@
       const result = R.mergeAnytoneChannels(channels, incoming, airband(), fmBroadcast());
       const added = result.channels.length - channels.length;
       channels = result.channels; editing = -1; render();
-      status(`${added} canales anadidos; ${result.duplicates} duplicados. Exporta para conservarlos.`);
+      status(`${added} canales añadidos; ${result.duplicates} duplicados. Exporta para conservarlos.`);
     }
     function download(content, name, type) {
       const url = URL.createObjectURL(new Blob([content], { type }));
@@ -121,7 +121,7 @@
     $("rx").addEventListener("input", updateMode);
     $("broadcast").addEventListener("change", updateMode);
     bind("pmr", "click", () => merge(R.pmrChannels()));
-    bind("cancel", "click", () => { editing = -1; $("form").reset(); updateMode(); status("Edicion cancelada."); });
+    bind("cancel", "click", () => { editing = -1; $("form").reset(); updateMode(); status("Edición cancelada."); });
     bind("form", "submit", () => {
       const channel = R.validateAnytoneChannel({ name: $("name").value, rx: $("rx").value,
         tx: $("tx").value, mode: $("mode").value, colorCode: Number($("cc").value),
@@ -142,31 +142,31 @@
         editing = -1; render(); status("Proyecto abierto."); return;
       }
       const gd77 = data.length === 0x20000;
-      R.assert(gd77 || data.length === R.QUANSHENG_CONFIG_SIZE, "Solo binario OpenGD77 estandar o configuracion F4HWN v6 reconocida; RDT no admitido.");
+      R.assert(gd77 || data.length === R.QUANSHENG_CONFIG_SIZE, "Solo binario OpenGD77 estándar o configuración F4HWN v6 reconocida; RDT no admitido.");
       const read = gd77 ? R.readChannels(data) : R.readQuanshengChannels(data);
       const contacts = gd77 ? R.readContacts(data) : [];
       const supported = read.filter(c => gd77 ? c.mode === 0 || c.mode === 1 : c.mode === 0);
       merge(supported.map(c => ({ ...c, talkgroup: gd77 && c.mode === 1 ?
         contacts.find(contact => contact.number === c.contact && contact.type === 0)?.id || 0 : 0,
-      source: gd77 ? "Codeplug OpenGD77 importado; ubicacion pendiente de verificar" : "Configuracion Quansheng importada; ubicacion pendiente de verificar",
+      source: gd77 ? "Codeplug OpenGD77 importado; ubicación pendiente de verificar" : "Configuración Quansheng importada; ubicación pendiente de verificar",
       zone: gd77 ? "Importado OpenGD77" : "Importado Quansheng",
       notes: "Revisar tonos, contacto y listas RX en el CPS destino; no se convierten ajustes propietarios." })));
-      status($("status").textContent + ` ${read.length - supported.length} canales omitidos por modo no convertible; no se certifica ubicacion Espana.`);
+      status($("status").textContent + ` ${read.length - supported.length} canales omitidos por modo no convertible; no se certifica ubicación España.`);
     });
     bind("repeaters-file", "change", async () => {
       const payload = await file("repeaters-file");
       if (payload && Array.isArray(payload.items)) {
         const result = R.anytoneURERepeaters(payload);
-        R.assert(result.channels.length, "No hay repetidores FM validos en el listado URE");
+        R.assert(result.channels.length, "No hay repetidores FM válidos en el listado URE");
         merge(result.channels);
         status($("status").textContent + ` ${result.rejected.length} registros URE omitidos por modo o datos no convertibles.`);
         return;
       }
       if (payload && Array.isArray(payload.rptrs)) {
         const result = R.anytoneRadioIDRepeaters(payload);
-        R.assert(result.channels.length, "No hay registros espanoles DMR validos en RadioID");
+        R.assert(result.channels.length, "No hay registros españoles DMR válidos en RadioID");
         merge(result.channels);
-        status($("status").textContent + ` ${result.rejected.length} registros espanoles rechazados por campos invalidos. ACTIVE no certifica operacion actual.`);
+        status($("status").textContent + ` ${result.rejected.length} registros españoles rechazados por campos inválidos. ACTIVE no certifica operación actual.`);
         return;
       }
       const incoming = [];
@@ -178,14 +178,14 @@
             notes: `Tono publicado: ${c.tone || "sin dato"}. TS/TG por revisar; no inferidos de la frecuencia.` })));
         rejected.push(...normalized.rejected);
       }
-      R.assert(incoming.length, "No hay repetidores FM/DMR operativos identificados como Espana");
+      R.assert(incoming.length, "No hay repetidores FM/DMR operativos identificados como España");
       merge(incoming);
-      status($("status").textContent + ` ${rejected.length} evaluaciones FM/DMR rechazadas; paises distintos de Espana omitidos.`);
+      status($("status").textContent + ` ${rejected.length} evaluaciones FM/DMR rechazadas; países distintos de España omitidos.`);
     });
     bind("airports-file", "change", async () => {
-      R.assert(airband(), "Confirma AM aerea para tu modelo");
+      R.assert(airband(), "Confirma AM aérea para tu modelo");
       const payload = await file("airports-file");
-      R.assert(payload && Array.isArray(payload.results) && payload.results.length > 0 && payload.results.length <= 4000, "Se requiere results con 1-4000 servicios aereos");
+      R.assert(payload && Array.isArray(payload.results) && payload.results.length > 0 && payload.results.length <= 4000, "Se requiere results con 1-4000 servicios aéreos");
       const result = location
         ? R.anytoneNearbyAirportChannels(payload, location, Number($("radius").value))
         : { channels: payload.results.map(row => {
@@ -194,27 +194,27 @@
             rxOnly: true, source: row.source, zone: `Aeropuertos Espana ${row.airport || row.icao || ""}`.slice(0, 64),
             notes: `${row.service || "Servicio aeronautico"}; referencia AIP aportada por el usuario.` };
         }), omitted: 0 };
-      R.assert(result.channels.length, "No hay servicios AIP dentro del radio elegido con coordenadas validas.");
+      R.assert(result.channels.length, "No hay servicios AIP dentro del radio elegido con coordenadas válidas.");
       merge(result.channels);
       if (result.omitted) status(`${$("status").textContent} ${result.omitted} registros fuera del radio o sin coordenadas omitidos.`);
     });
     bind("air-guard", "click", () => {
-      R.assert(airband(), "Confirma AM aerea para tu modelo");
+      R.assert(airband(), "Confirma AM aérea para tu modelo");
       merge([R.anytoneAirbandGuardChannel()]);
     });
     bind("location", "click", async () => {
-      R.assert(navigator.geolocation, "Geolocalizacion no disponible.");
+      R.assert(navigator.geolocation, "Geolocalización no disponible.");
       const position = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve,
-        error => reject(new Error(`No se obtuvo la ubicacion (${error.code}).`)),
+        error => reject(new Error(`No se obtuvo la ubicación (${error.code}).`)),
         { timeout: 15000, maximumAge: 60000, enableHighAccuracy: false }));
       location = { latitude: position.coords.latitude, longitude: position.coords.longitude };
-      $("location-status").textContent = `Ubicacion guardada solo en memoria local; precision ${Math.round(position.coords.accuracy)} m. No se envia a ningun servicio.`;
+      $("location-status").textContent = `Ubicación guardada solo en memoria local; precisión ${Math.round(position.coords.accuracy)} m. No se envía a ningún servicio.`;
     });
     bind("fm-file", "change", async () => {
-      R.assert(fmBroadcast(), "Confirma recepcion FM comercial para tu modelo.");
-      R.assert(location, "Pulsa primero Usar ubicacion del navegador.");
+      R.assert(fmBroadcast(), "Confirma recepción FM comercial para tu modelo.");
+      R.assert(location, "Pulsa primero Usar ubicación del navegador.");
       const result = R.anytoneNearbyFMChannels(await file("fm-file"), location, Number($("radius").value));
-      R.assert(result.channels.length, "No hay emisoras validas en el radio elegido.");
+      R.assert(result.channels.length, "No hay emisoras válidas en el radio elegido.");
       merge(result.channels);
       if (result.omitted) status(`${$("status").textContent} ${result.omitted} emisoras fuera del radio o sin coordenadas omitidas.`);
     });

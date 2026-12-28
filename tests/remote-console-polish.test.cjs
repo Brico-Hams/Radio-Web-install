@@ -170,7 +170,7 @@ test("every new visible text has a complete es/en/fr/de entry", () => {
   const entries = require("../ui-translations.js");
   const sources = [
     "Menú", "Activar audio", "Frecuencia y estado de la radio",
-    "Motivo: el CW remoto está desactivado en el agente.", "Motivo: ya se esta enviando CW. Usa Parar CW.",
+    "Motivo: el CW remoto está desactivado en el agente.", "Motivo: ya se está enviando CW. Usa Parar CW.",
     "Motivo: el panel está bloqueado.", "Motivo: la radio está transmitiendo o sintonizando.",
     "Motivo: sin conexión con la radio o con el control de otro operador."
   ];

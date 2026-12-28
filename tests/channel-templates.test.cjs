@@ -276,14 +276,14 @@ test("airband guide is the primary Spanish airport source: rx from mhz, dedupe b
   assert.deepEqual(R.airportChannels(airports).map(entry => entry.key), ["ourairports:5", "ourairports:6"]);
   const combined = R.countryTemplateChannels(file, { airports, guide });
   assert.deepEqual(combined.filter(entry => entry.ident === "LECO").map(entry => entry.key), channels.map(entry => entry.key));
-  assert.throws(() => R.validateAirbandGuide({ ...guide, aerodromes: [{ icao: "XXXX", kind: "civil-atc", channels: [] }] }), /aerodromo/);
+  assert.throws(() => R.validateAirbandGuide({ ...guide, aerodromes: [{ icao: "XXXX", kind: "civil-atc", channels: [] }] }), /aeródromo/);
   const badMhz = copy(guide); badMhz.aerodromes[0].channels[0].mhz = 118.101;
   assert.throws(() => R.validateAirbandGuide(badMhz), /rejilla/);
   const noNote = copy(guide); noNote.aerodromes[0].channels[1].note = null;
   assert.throws(() => R.validateAirbandGuide(noNote));
   const badName = copy(guide); badName.aerodromes[0].channels[0].icaoChannel = "118.3";
   assert.throws(() => R.airportChannels(airports, new Map(), badName));
-  assert.throws(() => R.airportChannels({ ...airports, country: "GB" }, new Map(), guide), /Espana/);
+  assert.throws(() => R.airportChannels({ ...airports, country: "GB" }, new Map(), guide), /España/);
   const real = R.validateAirbandGuide(json("ES-airband-guide"));
   assert(real.aerodromes.length > 0);
 });
@@ -335,7 +335,7 @@ test("UV-K5 V3 loads template AM as RX-only extended memories and the import pat
   const decoded = R.readQuanshengChannels(R.appendQuanshengChannels(image, prepared.accepted, 1).image).slice(1);
   assert.equal(decoded.length, 2);
   assert(decoded.every(channel => channel.mode === 1 && channel.rxOnly && channel.rx === channel.tx));
-  assert.throws(() => R.appendQuanshengChannels(image, am, 1), /FM analogicos/);
+  assert.throws(() => R.appendQuanshengChannels(image, am, 1), /FM analógicos/);
   assert.throws(() => R.templateImportChannels("d878", am));
   const gd77 = R.templateImportChannels("opengd77", [...am, { key: "f", name: "F", rx: "145.60000", tx: "145.60000", mode: 0, rxOnly: true }]);
   assert.equal(gd77.accepted.length, 1);

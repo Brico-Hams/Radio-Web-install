@@ -27,7 +27,7 @@ const REASONS = Object.freeze({
 const BETA_REASONS = Object.freeze({
   vfoSplit: "Backend Hamlib con split completo, pero beta o sin prueba física.",
   txMeters: "Backend Hamlib con PO, ROE y ALC, pero beta o sin prueba física.",
-  tune: "Backend Hamlib con TUNE, pero beta o sin prueba física; siempre explicito, con límite de tiempo y corte por ROE.",
+  tune: "Backend Hamlib con TUNE, pero beta o sin prueba física; siempre explícito, con límite de tiempo y corte por ROE.",
   settings: "Backend Hamlib con todos los ajustes, pero beta o sin prueba física."
 });
 const UNPROVEN_BACKEND = Object.freeze(["ALPHA", "BETA", "UNTESTED"]);

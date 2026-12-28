@@ -71,7 +71,7 @@
     for (const [key, bits] of Object.entries(source)) {
       const code = Number(key);
       if (!Number.isInteger(code) || !/^1(?:[01]*1)?$/.test(bits) || bits.includes("00") || decode.has(bits)) {
-        throw new Error(`Varicode no valido: ${key}`);
+        throw new Error(`Varicode no válido: ${key}`);
       }
       encode.set(code, bits);
       decode.set(bits, code);
@@ -131,7 +131,7 @@
     const tables = options.tables;
     const sampleRate = Number(options.sampleRate) || 48000;
     const mode = options.mode ?? "bpsk31";
-    if (!Object.hasOwn(PSK_MULTIPLIER, mode)) throw new Error("Modo BPSK no valido");
+    if (!Object.hasOwn(PSK_MULTIPLIER, mode)) throw new Error("Modo BPSK no válido");
     const symbolRate = pskSettings(tables).symbolRate * PSK_MULTIPLIER[mode];
     const varicode = createVaricodeDecoder(tables);
     const symbolSamples = sampleRate / symbolRate;
@@ -264,7 +264,7 @@
     let ltrsKey = "";
     for (const [key, entry] of Object.entries(source)) {
       if (!/^[01]{5}$/.test(key) || !entry || typeof entry.ltrs !== "string" || typeof entry.figs !== "string") {
-        throw new Error(`ITA2 no valido: ${key}`);
+        throw new Error(`ITA2 no válido: ${key}`);
       }
       decode.set(key, entry);
       if (entry.ltrs === "FIGS") figsKey = key;

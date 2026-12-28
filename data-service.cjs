@@ -9,7 +9,7 @@ function ensure(value, message, status = 400) {
 }
 function text(value, name, required = false) {
   ensure(typeof value === "string" && value.length <= 80 && !/[\x00-\x1f\x7f]/.test(value) &&
-    (!required || value.trim().length > 0), `${name} no valido.`);
+    (!required || value.trim().length > 0), `${name} no válido.`);
   return value.trim();
 }
 function number(value, min, max, name) {
@@ -29,26 +29,26 @@ class DataService {
     return {
       repeaterbookConfigured: /^rbuapp_[A-Za-z0-9_-]+$/.test(this.env.RB_USER_TOKEN || "") &&
         Boolean(this.env.RB_APPROVED_USER_AGENT) && this.env.RB_APPROVED === "yes",
-      notice: "RepeaterBook requiere aprobacion y token individual. La configuracion del formulario se conserva solo en memoria del servidor hasta reiniciarlo; no se devuelve el token."
+      notice: "RepeaterBook requiere aprobación y token individual. La configuración del formulario se conserva solo en memoria del servidor hasta reiniciarlo; no se devuelve el token."
     };
   }
   configureRepeaterbook(config) {
     // Personal "API Tokens (Auth V2)" are 64 hex characters with scope registered_read: export needs rbuapp_/app_.
     ensure(!/^[0-9a-f]{64}$/i.test(config?.token || ""),
-      "Ese token es personal (API Tokens Auth V2, alcance registered_read) y RepeaterBook no lo admite para exportar repetidores. Necesitas un token rbuapp_ generado en API Apps para una aplicacion aprobada. Si lo has mostrado o compartido, revocalo.");
-    ensure(config && /^rbuapp_[A-Za-z0-9_-]{1,240}$/.test(config.token || ""), "Token RepeaterBook rbuapp_ invalido.");
+      "Ese token es personal (API Tokens Auth V2, alcance registered_read) y RepeaterBook no lo admite para exportar repetidores. Necesitas un token rbuapp_ generado en API Apps para una aplicación aprobada. Si lo has mostrado o compartido, revócalo.");
+    ensure(config && /^rbuapp_[A-Za-z0-9_-]{1,240}$/.test(config.token || ""), "Token RepeaterBook rbuapp_ inválido.");
     ensure(typeof config.agent === "string" && config.agent.length <= 240 &&
       !/[\r\n]/.test(config.agent) && !config.agent.includes("\0") && /[^\s@]+@[^\s@]+\.[^\s@]+/.test(config.agent),
     "User-Agent aprobado debe incluir un contacto real.");
     ensure(config.agent.replace(/[^\s();]+@[^\s();]+/, "").replace(/[\s();+]/g, "").length > 0,
-      "User-Agent: RepeaterBook exige identificar la aplicacion ademas del correo, p. ej. \"Aplicacion/1.0 (+https://tu-web; correo)\", tal como se aprobo.");
-    ensure(config.approved === true, "Debes disponer de aprobacion RepeaterBook para esta aplicacion.");
+      "User-Agent: RepeaterBook exige identificar la aplicación además del correo, p. ej. \"Aplicación/1.0 (+https://tu-web; correo)\", tal como se aprobó.");
+    ensure(config.approved === true, "Debes disponer de aprobación RepeaterBook para esta aplicación.");
     this.env = { ...this.env, RB_USER_TOKEN: config.token, RB_APPROVED_USER_AGENT: config.agent, RB_APPROVED: "yes" };
     return this.status();
   }
   async talkgroups(params) {
     const prefix = String(params.prefix || "");
-    ensure(/^\d{1,7}$/.test(prefix), "Prefijo TG: 1-7 digitos.");
+    ensure(/^\d{1,7}$/.test(prefix), "Prefijo TG: 1-7 dígitos.");
     const data = await this.get("https://api.brandmeister.network/v2/talkgroup", 2 * 1024 * 1024);
     try { return normalizeTalkgroups(data, prefix); }
     catch (error) { throw new ProviderError(error.message, 502); }
@@ -70,14 +70,14 @@ class DataService {
           const retry = Number(response.headers.get("retry-after"));
           this.repeaterRetry = this.clock() + Math.max(900000, Number.isFinite(retry) ? retry * 1000 : 0);
         }
-        throw new ProviderError(`El proveedor ${parsed.hostname} respondio HTTP ${response.status}. Sin reintentos automaticos ni mirrors.`, response.status === 429 ? 429 : 502);
+        throw new ProviderError(`El proveedor ${parsed.hostname} respondió HTTP ${response.status}. Sin reintentos automáticos ni mirrors.`, response.status === 429 ? 429 : 502);
       }
       const declared = response.headers.get("content-length");
       if (declared !== null && (!/^\d+$/.test(declared) || Number(declared) > limit)) {
         if (response.body) await response.body.cancel();
         throw new ProviderError("Respuesta del proveedor demasiado grande.");
       }
-      ensure(response.body, "El proveedor devolvio una respuesta vacia.", 502);
+      ensure(response.body, "El proveedor devolvió una respuesta vacía.", 502);
       const reader = response.body.getReader();
       const buffers = [];
       let length = 0;
@@ -96,7 +96,7 @@ class DataService {
       const body = Buffer.concat(buffers).toString("utf8");
       if (raw) return body;
       try { return JSON.parse(body); }
-      catch { throw new ProviderError(`Respuesta JSON no valida de ${parsed.hostname}.`); }
+      catch { throw new ProviderError(`Respuesta JSON no válida de ${parsed.hostname}.`); }
     } catch (error) {
       if (error instanceof ProviderError) throw error;
       // Do not expose request options: they may contain the RepeaterBook token.
@@ -104,19 +104,19 @@ class DataService {
     } finally { this.active--; }
   }
   async contacts(params) {
-    const country = text(params.country, "Pais", true);
+    const country = text(params.country, "País", true);
     const state = text(params.region || "", "Region");
-    const page = number(params.page || "1", 1, 10000, "Pagina");
+    const page = number(params.page || "1", 1, 10000, "Página");
     const url = new URL("https://radioid.net/api/dmr/user/");
     url.search = new URLSearchParams({ country, ...(state ? { state } : {}), page: String(page) });
     const data = await this.get(url.href);
     ensure(Array.isArray(data.results) && data.results.length <= 1000 &&
       Number.isInteger(data.count) && Number.isInteger(data.pages) && data.page === page,
-    "Paginacion RadioID no reconocida.", 502);
+    "Paginación RadioID no reconocida.", 502);
     const entries = data.results.map(item => {
       const id = Number(item.radio_id ?? item.id);
       ensure(Number.isInteger(id) && id > 0 && id <= 0xffffff && typeof item.callsign === "string" &&
-        item.callsign.length > 0 && item.callsign.length <= 32, "Contacto RadioID invalido.", 502);
+        item.callsign.length > 0 && item.callsign.length <= 32, "Contacto RadioID inválido.", 502);
       return { id, callsign: item.callsign, name: String(item.fname || item.name || "").slice(0, 80),
         country: String(item.country || ""), region: String(item.state || ""), city: String(item.city || ""),
         source: "https://radioid.net", kind: "private" };
@@ -125,9 +125,9 @@ class DataService {
       page, pages: data.pages, total: data.count, entries };
   }
   async repeaters(params) {
-    ensure(this.status().repeaterbookConfigured, "RepeaterBook no configurado: se requiere aprobacion y token individual rbuapp_ para esta aplicacion.", 503);
-    ensure(this.clock() >= this.repeaterRetry, "RepeaterBook limito el acceso: espera al menos 15 minutos tras el ultimo HTTP 429.", 429);
-    const country = text(params.country, "Pais", true);
+    ensure(this.status().repeaterbookConfigured, "RepeaterBook no configurado: se requiere aprobación y token individual rbuapp_ para esta aplicación.", 503);
+    ensure(this.clock() >= this.repeaterRetry, "RepeaterBook limitó el acceso: espera al menos 15 minutos tras el último HTTP 429.", 429);
+    const country = text(params.country, "País", true);
     const region = text(params.region || "", "Region");
     const northAmerica = ["United States", "Canada", "Mexico"].includes(country);
     const mode = params.mode || "FM";
@@ -153,7 +153,7 @@ class DataService {
     if (params.provider === "celestrak") {
       source = `https://celestrak.org/NORAD/elements/gp.php?CATNR=${norad}&FORMAT=TLE`;
       lines = (await this.get(source, 16384, {}, true)).trim().split(/\r?\n/).filter(Boolean);
-      ensure(lines.length === 3, "CelesTrak no devolvio un TLE de tres lineas.", 502);
+      ensure(lines.length === 3, "CelesTrak no devolvió un TLE de tres líneas.", 502);
     } else {
       source = `https://db.satnogs.org/api/tle/?norad_cat_id=${norad}`;
       const data = await this.get(source, 256 * 1024);

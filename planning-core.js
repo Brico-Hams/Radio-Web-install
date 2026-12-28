@@ -14,7 +14,7 @@
   }
   function murciaAirportTemplate() {
     const airports = [
-      { icao: "LEMI", airport: "Region de Murcia", latitude: 37.803, longitude: -1.125,
+      { icao: "LEMI", airport: "Región de Murcia", latitude: 37.803, longitude: -1.125,
         services: [["TWR", "121.325", "121.330"], ["GMC", "121.750", "121.755"], ["APP", "130.300", ""], ["APP BACKUP", "125.025", ""]] },
       { icao: "LELC", airport: "San Javier", latitude: 37.775, longitude: -0.812,
         services: [["TWR", "124.425", ""], ["GMC", "121.600", ""], ["APP", "130.300", ""], ["ATIS", "128.600", "128.605"]] },
@@ -25,7 +25,7 @@
     const results = airports.flatMap(({ services, ...airport }) => services.map(([service, frequencyMHz, channelDesignator]) => ({
       ...airport, name: `${airport.icao}-${service.replace(/ /g, "-")}`, service, frequencyMHz, channelDesignator,
       mode: "AM", rxOnly: true, source: `AIP ENAIRE AD 2.18 https://aip.enaire.es/AIP/contenido_AIP/AD/AD2/${airport.icao}/LE_AD_2_${airport.icao}_en.pdf`,
-      notes: "Portadora RF, no designador de canal. Coordenadas aproximadas del aerodromo para filtro geografico. Verificar AIP/NOTAM antes de usar."
+      notes: "Portadora RF, no designador de canal. Coordenadas aproximadas del aeródromo para filtro geográfico. Verificar AIP/NOTAM antes de usar."
     })));
     results.push({ name: "GUARDIA-1215", airport: "General", service: "Emergencia, solo escucha", frequencyMHz: "121.500",
       channelDesignator: "", mode: "AM", rxOnly: true,
@@ -39,12 +39,12 @@
       ["Lorca", "101.1"], ["Aguilas", "105.9"], ["Caravaca", "91.1"], ["Cehegin", "100.7"],
       ["Jumilla", "90.9"], ["La Paca", "102.9"], ["Mazarron", "93.8"], ["Yecla", "91.6"], ["Cieza", "88.6"]
     ].map(([city, frequencyMHz]) => ({ station: "Onda Regional", city, frequencyMHz }));
-    stations.push({ station: "OR Musica", city: "Carrascoy", frequencyMHz: "105.9" },
-      { station: "OR Musica", city: "Ricote", frequencyMHz: "96.5" });
+    stations.push({ station: "OR Música", city: "Carrascoy", frequencyMHz: "105.9" },
+      { station: "OR Música", city: "Ricote", frequencyMHz: "96.5" });
     return { format: "bricohams-broadcast-template", version: 1, checkedAt: "2026-10-26",
       results: stations.map(row => ({ ...row, name: `${row.station} ${row.city}`, region: "Murcia",
         mode: "WFM", rxOnly: true, source: "https://www.orm.es/donde-escucharnos/",
-        notes: "Radiodifusion FM, no FM estrecha de comunicaciones. Usar receptor FM comercial. Sin coordenadas de transmisor verificadas; no usar como listado por proximidad." })) };
+        notes: "Radiodifusión FM, no FM estrecha de comunicaciones. Usar receptor FM comercial. Sin coordenadas de transmisor verificadas; no usar como listado por proximidad." })) };
   }
   function asciiName(value, length = 16) {
     const name = String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x20-\x7e]/g, "").trim().slice(0, length);
@@ -59,14 +59,14 @@
   }
   function normalizeRepeaters(payload, mode) {
     R.assert(["FM", "DMR"].includes(mode), "Modo no admitido.");
-    R.assert(payload && Array.isArray(payload.results) && payload.results.length <= 30000, "Se requiere JSON de exportacion RepeaterBook con results (maximo 30000).");
+    R.assert(payload && Array.isArray(payload.results) && payload.results.length <= 30000, "Se requiere JSON de exportación RepeaterBook con results (máximo 30000).");
     const entries = [];
     const rejected = [];
     const seen = new Set();
     for (let index = 0; index < payload.results.length; index++) {
       const row = payload.results[index];
       try {
-        R.assert(row && typeof row === "object", "Registro no valido.");
+        R.assert(row && typeof row === "object", "Registro no válido.");
         R.assert(norm(row[mode === "FM" ? "FM Analog" : "DMR"]) === "yes", `No consta soporte ${mode}.`);
         const status = row["Operational Status"];
         R.assert(!status || norm(status) === "on-air", "No figura operativo.");
@@ -107,7 +107,7 @@
   }
   function parseChannelCSV(text) {
     R.assert(typeof text === "string" && text.length > 0 && text.length <= 8 * 1024 * 1024,
-      "CSV de canales vacio o superior a 8 MiB.");
+      "CSV de canales vacío o superior a 8 MiB.");
     const rows = [];
     let row = [];
     let value = "";
@@ -127,7 +127,7 @@
         if (row.some(cellValue => cellValue !== "")) rows.push(row);
         row = [];
         closedQuote = false;
-        R.assert(rows.length <= 4097, "CSV superior al maximo de 4096 registros.");
+        R.assert(rows.length <= 4097, "CSV superior al máximo de 4096 registros.");
       } else if (closedQuote) R.assert(false, "CSV con caracteres tras una comilla de cierre.");
       else if (character === '"' && value.length === 0) quoted = true;
       else if (character === '"') R.assert(false, "CSV con comilla sin escapar.");
@@ -157,13 +157,13 @@
     const seen = new Set();
     const parseMHz = (input, label) => {
       const frequency = String(input).replace(/\s/g, "").replace(/(\.\d{1,5})0+$/, "$1");
-      R.assert(/^\d{1,3}(?:\.\d{1,5})?$/.test(frequency), `${label}: frecuencia MHz invalida.`);
+      R.assert(/^\d{1,3}(?:\.\d{1,5})?$/.test(frequency), `${label}: frecuencia MHz inválida.`);
       return validMHz(frequency);
     };
     for (let index = 1; index < rows.length; index++) {
       const record = rows[index];
       try {
-        R.assert(record.length <= headers.length, "La fila tiene mas campos que la cabecera.");
+        R.assert(record.length <= headers.length, "La fila tiene más campos que la cabecera.");
         let name;
         let rx;
         let tx;
@@ -171,7 +171,7 @@
         if (openGD77) {
           const type = norm(column(record, "Channel Type"));
           R.assert(type === "analogue", type === "digital"
-            ? "DMR omitido: contactos, TG Lists y referencias CPS no se migran automaticamente."
+            ? "DMR omitido: contactos, TG Lists y referencias CPS no se migran automáticamente."
             : "Tipo de canal OpenGD77 no admitido.");
           name = asciiName(column(record, "Channel Name"), 16);
           rx = parseMHz(column(record, "Rx Frequency"), "RX");
@@ -188,7 +188,7 @@
           const offsetText = column(record, "Offset").replace(/\s/g, "").replace(/(\.\d{1,5})0+$/, "$1");
           if (duplex === "off" || duplex === "") tx = rx;
           else if (duplex === "+" || duplex === "-") {
-            R.assert(/^\d{1,3}(?:\.\d{1,5})?$/.test(offsetText), "Offset CHIRP invalido.");
+            R.assert(/^\d{1,3}(?:\.\d{1,5})?$/.test(offsetText), "Offset CHIRP inválido.");
             const offset = Number(offsetText);
             R.assert(offset > 0, "Offset CHIRP debe ser mayor que cero.");
             tx = parseMHz((Number(rx) + (duplex === "+" ? offset : -offset)).toFixed(5), "TX");
@@ -206,7 +206,7 @@
             : norm(column(record, "Mode")) === "nfm",
           country: column(record, "Country"), region: column(record, "Region") || column(record, "State"),
           city: column(record, "City"), tone: "", zone: column(record, "Zone") || (openGD77 ? "OpenGD77 CSV" : "CHIRP CSV"),
-          source: openGD77 ? "Importacion de OpenGD77 CPS Channels.csv" : "Importacion de CSV CHIRP", notes });
+          source: openGD77 ? "Importación de OpenGD77 CPS Channels.csv" : "Importación de CSV CHIRP", notes });
       } catch (error) {
         rejected.push({ row: index + 1, reason: error.message });
       }
@@ -221,23 +221,23 @@
     R.assert(observer && Number.isFinite(observer.latitude) && Math.abs(observer.latitude) <= 90 &&
       Number.isFinite(observer.longitude) && Math.abs(observer.longitude) <= 180 &&
       Number.isFinite(observer.height) && observer.height >= -0.5 && observer.height <= 9,
-    "Posicion del plan de pases invalida.");
+    "Posición del plan de pases inválida.");
     R.assert([24, 48].includes(prediction.hours) && Number.isFinite(prediction.minimumElevation) &&
-      prediction.minimumElevation >= 0 && prediction.minimumElevation <= 60, "Ventana/elevacion del plan de pases invalida.");
+      prediction.minimumElevation >= 0 && prediction.minimumElevation <= 60, "Ventana/elevación del plan de pases inválida.");
     if (plan.transmitter) {
       R.assert(typeof plan.transmitter.id === "string" && plan.transmitter.id.length > 0 &&
-        typeof plan.transmitter.name === "string", "Identificacion de frecuencia del plan invalida.");
+        typeof plan.transmitter.name === "string", "Identificación de frecuencia del plan inválida.");
       satelliteChannel(plan.orbital, plan.transmitter);
     }
     return { orbital: plan.orbital, observer, hours: prediction.hours, minimum: prediction.minimumElevation,
       transmitter: plan.transmitter || null };
   }
   function validateTLE(orbital, now = Date.now()) {
-    R.assert(orbital && typeof orbital.tle1 === "string" && typeof orbital.tle2 === "string", "Faltan lineas TLE.");
+    R.assert(orbital && typeof orbital.tle1 === "string" && typeof orbital.tle2 === "string", "Faltan líneas TLE.");
     const lines = [orbital.tle1, orbital.tle2];
     for (let index = 0; index < 2; index++) {
       const line = lines[index];
-      R.assert(line.length === 69 && line[0] === String(index + 1) && /^\d$/.test(line[68]), "Longitud/numero/checksum de linea TLE incorrectos.");
+      R.assert(line.length === 69 && line[0] === String(index + 1) && /^\d$/.test(line[68]), "Longitud/número/checksum de línea TLE incorrectos.");
       let checksum = 0;
       for (const char of line.slice(0, 68)) checksum += /\d/.test(char) ? Number(char) : char === "-" ? 1 : 0;
       R.assert(checksum % 10 === Number(line[68]), "Checksum TLE incorrecto.");
@@ -246,43 +246,43 @@
     const record = S.twoline2satrec(...lines);
     R.assert(record.error === 0 && Number.isFinite(record.jdsatepoch), "Elementos orbitales no propagables.");
     const epoch = (record.jdsatepoch - 2440587.5) * 86400000;
-    R.assert(now - epoch <= 7 * 86400000 && epoch - now <= 86400000, "TLE caducado (>7 dias) o con epoca futura (>24 h). Actualiza los elementos.");
+    R.assert(now - epoch <= 7 * 86400000 && epoch - now <= 86400000, "TLE caducado (>7 días) o con época futura (>24 h). Actualiza los elementos.");
     return { record, epoch };
   }
   function validateSatellitesFile(json) {
     R.assert(json && json.format === "radio-workspace-satellites" && json.version === 1 && Array.isArray(json.satellites) &&
       typeof json.attribution === "string" && typeof json.license === "string" && Number.isFinite(Date.parse(json.fetchedAt)),
-    "Archivo de satelites: formato o version no reconocidos.");
+    "Archivo de satélites: formato o versión no reconocidos.");
     return json;
   }
   function validateSatelliteEntry(entry, now = Date.now()) {
     R.assert(entry && Number.isInteger(entry.norad) && entry.norad > 0 && entry.norad < 100000 && typeof entry.name === "string" &&
       typeof entry.source === "string" && typeof entry.stale === "boolean" && Array.isArray(entry.transmitters) &&
-      Number.isFinite(Date.parse(entry.fetchedAt)), "registro de satelite no valido.");
+      Number.isFinite(Date.parse(entry.fetchedAt)), "registro de satélite no válido.");
     return validateTLE(entry, now);
   }
   // Client-facing lookup: only the requested satellite must be valid, so one bad entry does not hide the others.
   function pickSatellite(file, norad) {
     validateSatellitesFile(file);
     const sat = file.satellites.find(item => item && item.norad === Number(norad));
-    R.assert(sat, "Satelite no incluido en la lista diaria. Usa la version instalada para otros NORAD.");
+    R.assert(sat, "Satélite no incluido en la lista diaria. Usa la versión instalada para otros NORAD.");
     try { validateSatelliteEntry(sat, Date.parse(sat.fetchedAt)); } // valid when fetched; use-time age is re-checked by the caller
-    catch (error) { throw new Error(`Datos del satelite ${norad} no validos en la lista diaria: ${error.message}`); }
+    catch (error) { throw new Error(`Datos del satélite ${norad} no válidos en la lista diaria: ${error.message}`); }
     return sat;
   }
   function satelliteAgeWarning(file, now = Date.now()) {
     const age = now - Date.parse(file.fetchedAt);
-    return age > 7 * 86400000 ? `Aviso: la lista de satelites tiene ${Math.floor(age / 86400000)} dias (mas de 7 dias); los elementos pueden no ser fiables.` : null;
+    return age > 7 * 86400000 ? `Aviso: la lista de satélites tiene ${Math.floor(age / 86400000)} días (más de 7 días); los elementos pueden no ser fiables.` : null;
   }
   function lookFor(record, observer) {
     const location = { latitude: observer.latitude * Math.PI / 180, longitude: observer.longitude * Math.PI / 180, height: observer.height };
     return function look(time) {
       const date = new Date(time);
       const state = S.propagate(record, date);
-      R.assert(state && state.position && record.error === 0, "Fallo SGP4: orbita no propagable.");
+      R.assert(state && state.position && record.error === 0, "Fallo SGP4: órbita no propagable.");
       const position = S.eciToEcf(state.position, S.gstime(date));
       const angles = S.ecfToLookAngles(location, position);
-      R.assert(Number.isFinite(angles.elevation), "Prediccion orbital no finita.");
+      R.assert(Number.isFinite(angles.elevation), "Predicción orbital no finita.");
       return { time, elevation: angles.elevation * 180 / Math.PI, azimuth: angles.azimuth * 180 / Math.PI, rangeKm: angles.rangeSat };
     };
   }
@@ -291,12 +291,12 @@
     const hours = options.hours ?? 24;
     const minimum = options.minimum ?? 10;
     R.assert(Number.isFinite(start) && Number.isFinite(hours) && hours > 0 && hours <= 48 &&
-      Number.isFinite(minimum) && minimum >= 0 && minimum <= 60, "Ventana/elevacion de prediccion no validas.");
+      Number.isFinite(minimum) && minimum >= 0 && minimum <= 60, "Ventana/elevación de predicción no válidas.");
     R.assert(Number.isFinite(observer.latitude) && Math.abs(observer.latitude) <= 90 &&
       Number.isFinite(observer.longitude) && Math.abs(observer.longitude) <= 180 &&
-      Number.isFinite(observer.height) && observer.height >= -0.5 && observer.height <= 9, "Posicion no valida (altura en km).");
+      Number.isFinite(observer.height) && observer.height >= -0.5 && observer.height <= 9, "Posición no válida (altura en km).");
     const { record, epoch } = validateTLE(orbital, start);
-    R.assert(start + hours * 3600000 - epoch <= 7 * 86400000, "La ventana supera la validez maxima de siete dias del TLE.");
+    R.assert(start + hours * 3600000 - epoch <= 7 * 86400000, "La ventana supera la validez máxima de siete días del TLE.");
     return calculatePassWindow(orbital, observer, { start, hours, minimum, record, epoch, sampleSeconds: 5 });
   }
   function lookAt(orbital, observer, time) {
@@ -304,8 +304,8 @@
     return lookFor(record, observer)(time);
   }
   function passTrack(orbital, observer, pass, points = 90) {
-    R.assert(Number.isInteger(points) && points >= 2 && points <= 1000, "Numero de puntos de trayectoria no valido.");
-    R.assert(pass && Number.isFinite(pass.aos?.time) && Number.isFinite(pass.los?.time) && pass.los.time > pass.aos.time, "Pase no valido.");
+    R.assert(Number.isInteger(points) && points >= 2 && points <= 1000, "Número de puntos de trayectoria no válido.");
+    R.assert(pass && Number.isFinite(pass.aos?.time) && Number.isFinite(pass.los?.time) && pass.los.time > pass.aos.time, "Pase no válido.");
     const { record } = validateTLE(orbital, pass.aos.time);
     const look = lookFor(record, observer);
     const span = pass.los.time - pass.aos.time;
@@ -326,15 +326,15 @@
     const { record } = validateTLE(orbital, time);
     const date = new Date(time);
     const state = S.propagate(record, date);
-    R.assert(state && state.position && record.error === 0, "Fallo SGP4: orbita no propagable.");
+    R.assert(state && state.position && record.error === 0, "Fallo SGP4: órbita no propagable.");
     const geodetic = S.eciToGeodetic(state.position, S.gstime(date));
     const latitude = S.degreesLat(geodetic.latitude), longitude = S.degreesLong(geodetic.longitude);
-    R.assert(Number.isFinite(latitude) && Number.isFinite(longitude), "Prediccion orbital no finita.");
+    R.assert(Number.isFinite(latitude) && Number.isFinite(longitude), "Predicción orbital no finita.");
     return { latitude, longitude, altitudeKm: geodetic.height };
   }
   function maidenheadToLatLon(locator) {
     const text = String(locator ?? "").trim();
-    R.assert(/^[A-R]{2}\d{2}(?:[A-X]{2}(?:\d{2})?)?$/i.test(text), "Locator Maidenhead no valido.");
+    R.assert(/^[A-R]{2}\d{2}(?:[A-X]{2}(?:\d{2})?)?$/i.test(text), "Locator Maidenhead no válido.");
     const upper = text.toUpperCase();
     let longitude = -180 + (upper.charCodeAt(0) - 65) * 20 + Number(upper[2]) * 2;
     let latitude = -90 + (upper.charCodeAt(1) - 65) * 10 + Number(upper[3]);
@@ -401,7 +401,7 @@
     const { record, epoch } = validateTLE(orbital, now);
     R.assert(Number.isFinite(observer.latitude) && Math.abs(observer.latitude) <= 90 &&
       Number.isFinite(observer.longitude) && Math.abs(observer.longitude) <= 180 &&
-      Number.isFinite(observer.height) && observer.height >= -0.5 && observer.height <= 9, "Posicion no valida (altura en km).");
+      Number.isFinite(observer.height) && observer.height >= -0.5 && observer.height <= 9, "Posición no válida (altura en km).");
     const date = new Date(now);
     const end = Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1);
     const prediction = calculatePassWindow(orbital, observer, {
@@ -451,7 +451,7 @@
     const rx = validMHz((transmitter.downlink / 1000000).toFixed(5));
     return { key: `sat:${orbital.norad}:${transmitter.id}`, name: asciiName(orbital.name), rx,
       tx: rx, mode: 0, colorCode: 0, rxOnly: true, source: transmitter.source,
-      tone: "", note: "Solo RX nominal. Sin seguimiento Doppler ni control automatico de la radio.", norad: orbital.norad,
+      tone: "", note: "Solo RX nominal. Sin seguimiento Doppler ni control automático de la radio.", norad: orbital.norad,
       attribution: transmitter.attribution || "SatNOGS DB / Libre Space Foundation (CC BY-SA 4.0).",
       license: transmitter.license || "https://creativecommons.org/licenses/by-sa/4.0/" };
   }
@@ -470,16 +470,16 @@
   function catPassTarget(orbital, transmitter, pass, observer, time = Date.now(), uplinkHz = 0) {
     R.assert(Number.isFinite(time) && pass && Number.isFinite(pass.aos?.time) &&
       Number.isFinite(pass.los?.time) && pass.los.time > pass.aos.time &&
-      pass.los.time - pass.aos.time <= 2 * 3600000, "Pase CAT no valido.");
+      pass.los.time - pass.aos.time <= 2 * 3600000, "Pase CAT no válido.");
     R.assert(time >= pass.aos.time && time < pass.los.time, "Fuera del pase CAT seleccionado.");
     R.assert(observer && Number.isFinite(observer.latitude) && Math.abs(observer.latitude) <= 90 &&
       Number.isFinite(observer.longitude) && Math.abs(observer.longitude) <= 180 &&
-      Number.isFinite(observer.height) && observer.height >= -0.5 && observer.height <= 9, "Posicion CAT no valida.");
+      Number.isFinite(observer.height) && observer.height >= -0.5 && observer.height <= 9, "Posición CAT no válida.");
     satelliteChannel(orbital, transmitter);
     const { record } = validateTLE(orbital, time);
     const look = lookFor(record, observer);
     const position = look(time);
-    R.assert(position.elevation >= 0, "Satelite bajo el horizonte; CAT detenido.");
+    R.assert(position.elevation >= 0, "Satélite bajo el horizonte; CAT detenido.");
     const frequency10Hz = Math.round(dopplerHz(look, transmitter.downlink, time) / 10);
     R.assert(Number.isInteger(frequency10Hz) &&
       ((frequency10Hz >= 13600000 && frequency10Hz <= 17400000) ||
@@ -506,7 +506,7 @@
       this.misses = 0;
     }
     async start() {
-      R.assert(!this.started && this.stopPromise == null, "Crea una sesion CAT nueva para cada inicio.");
+      R.assert(!this.started && this.stopPromise == null, "Crea una sesión CAT nueva para cada inicio.");
       this.started = true;
       catPassTarget(this.plan.orbital, this.plan.transmitter, this.plan.pass, this.plan.observer, this.clock(), this.plan.uplinkHz);
       this.active = true;
@@ -525,7 +525,7 @@
           await this.connector.setCatReceive(target.frequency10Hz);
         if (!this.active) return null;
         R.assert(this.clock() - time >= 0 && this.clock() - time < 2000,
-          "Confirmacion CAT demasiado tardia; reinicia el seguimiento.");
+          "Confirmación CAT demasiado tardía; reinicia el seguimiento.");
         this.misses = 0;
         return { ...target, state };
       };
@@ -552,23 +552,23 @@
       if (this.connector.connected) {
         try { await this.connector.stopCatReceive(); } catch (error) { errors.push(error); }
       } else {
-        errors.push(new Error("Sin conexion CAT: restauracion no confirmada; esperar caducidad del lease en el firmware."));
+        errors.push(new Error("Sin conexión CAT: restauración no confirmada; esperar caducidad del lease en el firmware."));
       }
-      if (errors.length) throw new AggregateError(errors, "Seguimiento CAT detenido sin restauracion confirmada");
+      if (errors.length) throw new AggregateError(errors, "Seguimiento CAT detenido sin restauración confirmada");
     }
   }
   // Splits one pass into equal frequency steps (short windows around closest approach), so every RX-only
   // memory is within half a step of the received frequency for its whole window.
   function dopplerChannels(orbital, transmitter, pass, observer, segments = 5) {
     R.assert(Number.isInteger(segments) && segments >= 1 && segments <= 10, "Entre 1 y 10 canales Doppler por pase.");
-    R.assert(pass && Number.isFinite(pass.aos?.time) && Number.isFinite(pass.los?.time) && pass.los.time > pass.aos.time, "Pase no valido.");
+    R.assert(pass && Number.isFinite(pass.aos?.time) && Number.isFinite(pass.los?.time) && pass.los.time > pass.aos.time, "Pase no válido.");
     const base = satelliteChannel(orbital, transmitter);
     const { record } = validateTLE(orbital, pass.aos.time);
     const look = lookFor(record, observer);
     const at = time => dopplerHz(look, transmitter.downlink, time);
     const first = at(pass.aos.time), last = at(pass.los.time);
     // Within one pass the range rate only grows, so the received frequency falls monotonically.
-    R.assert(first > last, "Doppler no monotono en este pase; usa el canal nominal.");
+    R.assert(first > last, "Doppler no monótono en este pase; usa el canal nominal.");
     const level = index => first + (last - first) * index / segments;
     const edges = [pass.aos.time];
     for (let index = 1; index < segments; index++) {
@@ -596,18 +596,18 @@
     return Array.from({ length: 16 }, (_, index) => {
       const frequency = ((44600625 + index * 1250) / 100000).toFixed(5);
       return { key: `pmr446:${index + 1}`, name: `PMR${String(index + 1).padStart(2, "0")}`,
-        rx: frequency, tx: frequency, mode: 0, rxOnly: true, narrow: true, source: "PMR446 analogico solo RX" };
+        rx: frequency, tx: frequency, mode: 0, rxOnly: true, narrow: true, source: "PMR446 analógico solo RX" };
     });
   }
   function normalizeTalkgroups(data, prefix) {
-    R.assert(/^\d{1,7}$/.test(String(prefix)), "Prefijo TG: 1-7 digitos.");
+    R.assert(/^\d{1,7}$/.test(String(prefix)), "Prefijo TG: 1-7 dígitos.");
     R.assert(data && typeof data === "object" && !Array.isArray(data), "Lista BrandMeister no reconocida.");
     const entries = Object.entries(data).filter(([id]) => id.startsWith(prefix)).map(([id, name]) => {
       R.assert(/^\d+$/.test(id) && Number(id) > 0 && Number(id) <= 0xffffff && typeof name === "string",
-        "Grupo BrandMeister invalido.");
+        "Grupo BrandMeister inválido.");
       return { id: Number(id), callsign: `TG${id}`, name: name.slice(0, 80), type: 0, source: "https://brandmeister.network" };
     }).sort((a, b) => a.id - b.id);
-    R.assert(entries.length > 0 && entries.length <= 1024, "Seleccion TG vacia o superior a 1024. Ajusta el prefijo.");
+    R.assert(entries.length > 0 && entries.length <= 1024, "Selección TG vacía o superior a 1024. Ajusta el prefijo.");
     return { provider: "BrandMeister", entries };
   }
   Object.assign(R, { norm, asciiName, validMHz, normalizeRepeaters, filterRecords, channelCSV, parseChannelCSV, validateSatellitePlan, validateTLE, validateSatellitesFile, validateSatelliteEntry, pickSatellite, satelliteAgeWarning, predictPasses, passTrack, passTrackFile, subPoint, lookAt, maidenheadToLatLon, passesToIcs, mutualPasses, predictMonthlyPasses, satelliteChannel, dopplerChannels, catPassTarget, CatPassTracker, csvCell, pmrChannels, bricohamsRepeaterChannels, murciaAirportTemplate, murciaBroadcastTemplate, normalizeTalkgroups });

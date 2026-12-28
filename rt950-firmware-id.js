@@ -26,22 +26,22 @@
     { id: "oem", name: "Radtel OEM", version: "0.30", date: "2026-11-13", availability: "oficial", license: "propietaria",
       source: "https://www.radtels.com/pages/software-download", cps: "1.3.3",
       detection: { method: "cps", evidence: "medido por autor (pe1hvh, USB, 0.29): M = RT-950", unique: false,
-        note: "El handshake CPS no da la version de firmware (pe1hvh docs/protocol.md)." }, features: {} },
-    { id: "ferrite", name: "Ferrite", version: "0.9.16", date: "2026-12-18", availability: "codigo publico", license: "PolyForm-Noncommercial-1.0.0",
+        note: "El handshake CPS no da la versión de firmware (pe1hvh docs/protocol.md)." }, features: {} },
+    { id: "ferrite", name: "Ferrite", version: "0.9.16", date: "2026-12-18", availability: "código público", license: "PolyForm-Noncommercial-1.0.0",
       source: "https://github.com/FerriteFW/ferrite",
-      detection: { method: "ferrite-hello", evidence: "codigo (link.rs f4a1e85) + radio real 2026-12-06 (HELLO v0.9.10 TX)", unique: true },
+      detection: { method: "ferrite-hello", evidence: "código (link.rs f4a1e85) + radio real 2026-12-06 (HELLO v0.9.10 TX)", unique: true },
       features: { aprs: D, "aprs-mensajeria": D, gps: D, kiss: D, "hf-rx": D, "ssb-rx": D, espectro: D, "sstv-rx": D, "sstv-tx": D, acars: D, pocsag: D, crossband: D } },
     { id: "ferrite-xl", name: "Ferrite XL", version: "0.9.16", date: "2026-12-18", availability: "acceso anticipado", license: "PolyForm-Noncommercial-1.0.0",
       source: "https://github.com/FerriteFW/ferrite", parent: "ferrite",
-      detection: { method: "ferrite-hello", evidence: "codigo (link.rs f4a1e85: sabor tras el byte de modelo); sin captura real", unique: true },
+      detection: { method: "ferrite-hello", evidence: "código (link.rs f4a1e85: sabor tras el byte de modelo); sin captura real", unique: true },
       features: { aprs: D, "aprs-mensajeria": D, gps: D, kiss: D, "hf-rx": D, "ssb-rx": D, espectro: D, "sstv-rx": D, "sstv-tx": D, acars: D, pocsag: D, crossband: D } },
     { id: "bricohams-ferrite", name: "BricoHams Ferrite", version: "0.9.9", availability: "experimental", license: "PolyForm-Noncommercial-1.0.0 (base Ferrite)",
       source: "local: C:\\HamRadio\\BricoHam\\20_terceros\\firmware-reference\\Radtel-RT950-Ferrite-BricoHams", parent: "ferrite",
-      detection: { method: "ferrite-hello", evidence: "inferencia: base Ferrite; HELLO marca no oficial (bit 0x40) salvo que la compilacion fije OFFICIAL", unique: false,
-        note: "Sin marcador propio en HELLO no se distingue de otra compilacion no oficial de Ferrite." }, features: { acars: E } },
+      detection: { method: "ferrite-hello", evidence: "inferencia: base Ferrite; HELLO marca no oficial (bit 0x40) salvo que la compilación fije OFFICIAL", unique: false,
+        note: "Sin marcador propio en HELLO no se distingue de otra compilación no oficial de Ferrite." }, features: { acars: E } },
     { id: "nicfw950", name: "nicFW950", version: "6.00.20b (6.00.21d2 sin comprobar)", availability: "beta", license: "no publicada",
       source: "https://github.com/nicsure",
-      detection: { method: null, evidence: "consola ASCII por BLE FFE0/FFE1 (nicFW950_BTLE_Console 5bd0f22) sin orden de version documentada", unique: false },
+      detection: { method: null, evidence: "consola ASCII por BLE FFE0/FFE1 (nicFW950_BTLE_Console 5bd0f22) sin orden de versión documentada", unique: false },
       features: { aprs: D, "aprs-mensajeria": E, gps: D, kiss: D, "hf-rx": D, "ssb-rx": D, espectro: D, waterfall: D, acars: E } },
     { id: "spark", name: "SPARK (RadioGrid)", version: "R1", availability: "preliminar", license: "no publicada",
       source: "https://site.radiogrid.online/spark",
@@ -50,28 +50,28 @@
         "ft8-rx": E, acars: E, pocsag: E, radiosondas: D, "cw-manipulador": D, crossband: D, "apps-instalables": E } },
     { id: "bara", name: "BARA (KG5ZZB)", version: "2.2+", availability: "disponible", license: "no publicada",
       source: "https://rf.jeyp.net/bara",
-      detection: { method: null, evidence: "sin protocolo de identificacion publicado", unique: false },
+      detection: { method: null, evidence: "sin protocolo de identificación publicado", unique: false },
       features: { aprs: D, "aprs-mensajeria": D, gps: D, kiss: D, "hf-rx": D, "ssb-rx": D, espectro: D, "sstv-rx": D, "sstv-tx": D,
         "ft8-rx": D, "ft4-rx": D, "js8-rx": D, "cw-decodificador": E, crossband: D } },
-    { id: "pocketfox", name: "PocketFox (SQ5FOX)", version: "beta", availability: "codigo publico", license: "GPL-3.0-only",
+    { id: "pocketfox", name: "PocketFox (SQ5FOX)", version: "beta", availability: "código público", license: "GPL-3.0-only",
       source: "https://github.com/lycanananas/PocketFox-RT950Pro",
       detection: { method: "pocketfox-info", evidence: "codigo (src/console/cmd.c e679727): linea 'fw PocketFox-RT950Pro <version>'; sin captura real", unique: true },
       features: { gps: D, "hf-rx": D, "ssb-rx": D, espectro: D, waterfall: D, "ft8-rx": D, "ft8-tx": D } },
     { id: "cec-dock", name: "CEC Dock (KD8CEC)", version: "beta cerrada", availability: "en desarrollo", license: "no publicada (apps en RT950-AppStore)",
       source: "https://github.com/phdlee/RT950-AppStore",
-      detection: { method: null, evidence: "doc. autor: CAT tipo FT-817 y CEC RT-950 Manager por cable; sin orden de identificacion publicada", unique: false },
+      detection: { method: null, evidence: "doc. autor: CAT tipo FT-817 y CEC RT-950 Manager por cable; sin orden de identificación publicada", unique: false },
       features: { "hf-rx": D, "ssb-rx": D, espectro: E, "ft8-rx": E, "ft8-tx": E, "cw-manipulador": E, "apps-instalables": D } },
-    { id: "erkanz", name: "Erkanz RT950PRO", version: "1.1 (sobre OEM 0.29)", availability: "codigo publico", license: "sin licencia",
+    { id: "erkanz", name: "Erkanz RT950PRO", version: "1.1 (sobre OEM 0.29)", availability: "código público", license: "sin licencia",
       source: "https://github.com/erkanz/radtel-RT950PRO",
       detection: { method: "cps", evidence: "inferencia: OEM 0.29 parcheado, mismo handshake CPS", unique: false,
         note: "Indistinguible del OEM por el handshake: hay que declararlo." }, features: { aprs: D, "aprs-mensajeria": D, kiss: D } },
-    { id: "hertzz58", name: "Hertzz58", version: "desarrollo", availability: "codigo publico", license: "GPL-3.0",
+    { id: "hertzz58", name: "Hertzz58", version: "desarrollo", availability: "código público", license: "GPL-3.0",
       source: "https://github.com/Hertzz58/Radtel-RT950-Pro-Firmware",
-      detection: { method: "cps", evidence: "codigo (src/app/cps.c fef7056): responde M = 'RT-950      ' como el OEM", unique: false },
+      detection: { method: "cps", evidence: "código (src/app/cps.c fef7056): responde M = 'RT-950      ' como el OEM", unique: false },
       features: { espectro: D, crossband: D } },
     { id: "bricohams-satellite", name: "BricoHams Satellite/APRS", version: "desarrollo", availability: "desarrollo", license: "GPL-3.0",
       source: "https://github.com/Brico-Hams/rt950pro-satellite-mode-aprs",
-      detection: { method: null, evidence: "repositorio no accesible desde esta revision: identificacion pendiente", unique: false },
+      detection: { method: null, evidence: "repositorio no accesible desde esta revisión: identificación pendiente", unique: false },
       features: { aprs: E, "aprs-mensajeria": E } }
   ]);
   const familyById = id => FAMILIES.find(f => f.id === id) || null;
@@ -79,20 +79,20 @@
 
   // BricoHams operations and what backs them. writes: what the operation changes in the radio.
   const OPERATIONS = Object.freeze([
-    { id: "ferrite-copia-datos", name: "Copia de datos por Link (sin calibracion)", platforms: ["web"], families: ["ferrite"], writes: null,
+    { id: "ferrite-copia-datos", name: "Copia de datos por Link (sin calibración)", platforms: ["web"], families: ["ferrite"], writes: null,
       evidence: "radio real PASS 2026-12-06 (Ferrite v0.9.10 TX, COM9, solo lectura)" },
     { id: "ferrite-link", name: "Link Ferrite: canales, APRS, remoto, foxhunt", platforms: ["web", "android"], families: ["ferrite"], writes: "memoria",
       evidence: "pruebas unitarias y simulador; radio real pendiente" },
     { id: "ferrite-paquetes", name: "Paquetes de apps Ferrite (FPKG)", platforms: ["web", "android"], families: ["ferrite"], writes: "memoria",
       evidence: "pruebas unitarias; radio real pendiente" },
-    { id: "ferrite-copia-completa", name: "Copia completa con calibracion (lector + reinstalar Ferrite)", platforms: ["web"], families: ["ferrite"], writes: "firmware",
+    { id: "ferrite-copia-completa", name: "Copia completa con calibración (lector + reinstalar Ferrite)", platforms: ["web"], families: ["ferrite"], writes: "firmware",
       evidence: "simulador PASS; radio real NOT RUN", officialOnly: true },
     { id: "pocketfox-info", name: "Estado de PocketFox (orden info)", platforms: ["web"], families: ["pocketfox"], writes: null,
       evidence: "simulador PASS; radio real NOT RUN" },
     { id: "cps-lectura", name: "Lectura CPS de canales y ajustes", platforms: ["android"], families: ["oem", "erkanz"], writes: null,
-      evidence: "radio real 2026-11-11 (docs/RADTEL-RT950-PRO.md); version OEM no registrada" },
+      evidence: "radio real 2026-11-11 (docs/RADTEL-RT950-PRO.md); versión OEM no registrada" },
     { id: "cps-escritura", name: "Escritura CPS por sectores 0x0000-0x6FFF", platforms: ["android"], families: ["oem", "erkanz"], writes: "memoria",
-      evidence: "radio real 2026-11-11 (docs/RADTEL-RT950-PRO.md); version OEM no registrada" }
+      evidence: "radio real 2026-11-11 (docs/RADTEL-RT950-PRO.md); versión OEM no registrada" }
   ]);
 
   // ---- parsers
@@ -149,10 +149,10 @@
       if (f.protocol !== 1) id.warnings.push(`Ferrite habla el protocolo Link ${f.protocol}; BricoHams solo conoce el 1: operaciones desactivadas hasta revisarlo.`);
       if (f.modelId !== 1) id.warnings.push(`HELLO informa el modelo ${f.modelId}, no la RT-950 Pro (1).`);
       if (f.flavour && !xl) id.warnings.push(`Sabor de Ferrite desconocido: ${f.flavour}.`);
-      if (f.bench) id.warnings.push("Compilacion de banco (ordenes de prueba incluidas).");
+      if (f.bench) id.warnings.push("Compilación de banco (órdenes de prueba incluidas).");
       const ref = familyById(xl ? "ferrite-xl" : "ferrite");
-      if (cmpVersion(f.version, ref.version) > 0) id.warnings.push(`Version mas nueva que la inventariada (${ref.version}).`);
-      if (declared && !["ferrite", "ferrite-xl", "bricohams-ferrite"].includes(declared)) id.warnings.push(`Se declaro ${declared} pero la radio responde como Ferrite: se usa lo detectado.`);
+      if (cmpVersion(f.version, ref.version) > 0) id.warnings.push(`Versión más nueva que la inventariada (${ref.version}).`);
+      if (declared && !["ferrite", "ferrite-xl", "bricohams-ferrite"].includes(declared)) id.warnings.push(`Se declaró ${declared} pero la radio responde como Ferrite: se usa lo detectado.`);
       if (declared === "bricohams-ferrite" && f.official === false) { id.candidates = ["bricohams-ferrite"]; id.name = "BricoHams Ferrite (declarado, HELLO no oficial)"; }
       return id;
     }
@@ -164,22 +164,22 @@
     if (obs.cps) {
       id.via = "cps"; id.evidence.push(`Handshake CPS: modelo "${obs.cps.model}", F ${obs.cps.f || "?"}.`);
       if (!/^RT-950/.test(obs.cps.model)) {
-        id.warnings.push(`El modelo "${obs.cps.model}" no es el de la RT-950 Pro: no se activa ninguna operacion.`);
+        id.warnings.push(`El modelo "${obs.cps.model}" no es el de la RT-950 Pro: no se activa ninguna operación.`);
         return id;
       }
       id.candidates = CPS_SET.slice();
-      id.warnings.push("El modelo \"RT-950\" no da la version ni distingue OEM, Erkanz o Hertzz58 (ni, sin fuente, la RT-950 sin Pro).");
+      id.warnings.push("El modelo \"RT-950\" no da la versión ni distingue OEM, Erkanz o Hertzz58 (ni, sin fuente, la RT-950 sin Pro).");
       if (declared && CPS_SET.includes(declared)) {
         Object.assign(id, { family: declared, candidates: [declared], name: familyById(declared).name + " (declarado)", confidence: "declarado-compatible" });
       } else {
         Object.assign(id, { name: "Firmware de serie compatible CPS (OEM, Erkanz o Hertzz58)", confidence: "ambiguo" });
-        if (declared) id.warnings.push(`Se declaro ${declared} pero la radio responde al CPS de serie.`);
+        if (declared) id.warnings.push(`Se declaró ${declared} pero la radio responde al CPS de serie.`);
       }
       return id;
     }
     if (declared && familyById(declared)) {
       Object.assign(id, { family: declared, candidates: [declared], name: familyById(declared).name + " (declarado, sin respuesta)", confidence: "declarado" });
-      id.warnings.push("Ninguna sonda respondio: la declaracion solo sirve para mostrar informacion; no activa operaciones.");
+      id.warnings.push("Ninguna sonda respondió: la declaración solo sirve para mostrar información; no activa operaciones.");
     }
     return id;
   }
@@ -197,12 +197,12 @@
         r.reason = matches.length ? "Firmware no confirmado por la radio." : "No disponible para este firmware.";
         return r;
       }
-      if (op.writes && matches.length !== fam.length) { r.reason = "Identificacion ambigua: declara el firmware para escribir."; return r; }
+      if (op.writes && matches.length !== fam.length) { r.reason = "Identificación ambigua: declara el firmware para escribir."; return r; }
       if (id.family === "ferrite" && id.warnings.some(w => /protocolo Link|modelo \d/.test(w))) { r.reason = "Ferrite con protocolo o modelo no soportado."; return r; }
       if (op.officialOnly && (id.official === false || id.bench)) { r.reason = "Solo con compilaciones oficiales de Ferrite."; return r; }
       r.allowed = true;
-      r.reason = op.writes ? `Escribe ${op.writes}: requiere respaldo verificado y confirmacion en su pantalla.` : "Solo lectura.";
-      if (matches.length !== fam.length) r.reason += " Identificacion ambigua.";
+      r.reason = op.writes ? `Escribe ${op.writes}: requiere respaldo verificado y confirmación en su pantalla.` : "Solo lectura.";
+      if (matches.length !== fam.length) r.reason += " Identificación ambigua.";
       return r;
     });
   }

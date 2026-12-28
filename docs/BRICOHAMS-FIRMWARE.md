@@ -1416,7 +1416,7 @@ estas estadisticas; el comportamiento de guardado de ajustes Fox Hunt
 upstream fuera de esta tabla sigue siendo el existente.
 
 En **Quansheng > Operaciones > Estadisticas ARDF Bricohams Beta**,
-**Consultar y descargar estadisticas ARDF** obtiene una instantanea y
+**Consultar y descargar estadísticas ARDF** obtiene una instantanea y
 solicita descargar JSON. No hay sondeo continuo ni subida a servicios.
 Se permite consultar una sesion terminada o el estado OFF, pero no una
 radio que nunca haya iniciado ARDF desde el arranque. La UI identifica

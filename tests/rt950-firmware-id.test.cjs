@@ -79,7 +79,7 @@ test("Ferrite XL and a newer version than the inventory", async () => {
   const id = await F.identify(wireFor(sim.transport));
   assert.equal(id.name, "Ferrite XL");
   assert.deepEqual(id.candidates, ["ferrite-xl"]);
-  assert.ok(id.warnings.some(w => /mas nueva/.test(w)));
+  assert.ok(id.warnings.some(w => /más nueva/.test(w)));
 });
 
 test("unofficial Ferrite build (BricoHams Ferrite): Link allowed, firmware-writing backup blocked", async () => {

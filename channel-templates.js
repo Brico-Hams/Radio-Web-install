@@ -39,12 +39,12 @@
       file.country === code && COUNTRIES.some(country => country.code === code) &&
       Number.isFinite(Date.parse(file.fetchedAt)) && typeof file.source === "string" &&
       Array.isArray(file.regions) && Array.isArray(file.channels) && file.channels.length <= 30000,
-    "Plantilla de pais no valida.");
+    "Plantilla de país no válida.");
     const ids = new Set();
     for (const region of file.regions) {
       R.assert(typeof region.id === "string" && region.id.startsWith(`${code}-`) && !ids.has(region.id) &&
         typeof region.name === "string" && Number.isFinite(region.latitude) && Math.abs(region.latitude) <= 90 &&
-        Number.isFinite(region.longitude) && Math.abs(region.longitude) <= 180, "Region de plantilla no valida.");
+        Number.isFinite(region.longitude) && Math.abs(region.longitude) <= 180, "Región de plantilla no válida.");
       ids.add(region.id);
     }
     const keys = new Set();
@@ -52,7 +52,7 @@
       R.assert(typeof entry.key === "string" && !keys.has(entry.key) && typeof entry.name === "string" &&
         entry.name.length > 0 && entry.name.length <= 16 && entry.rxOnly === true && entry.mode === 0 &&
         ids.has(entry.regionId) && entry.country === code && typeof entry.source === "string",
-      "Canal de plantilla no valido.");
+      "Canal de plantilla no válido.");
       R.validMHz(entry.rx); R.validMHz(entry.tx);
       R.assert((Number(entry.rx) < 350) === (Number(entry.tx) < 350), "RX y TX deben permanecer en la misma banda.");
       keys.add(entry.key);
@@ -74,26 +74,26 @@
       COUNTRIES.some(country => country.code === code) && Number.isFinite(Date.parse(file.fetchedAt)) &&
       typeof file.source === "string" && typeof file.airportsSource === "string" && file.license === "Public Domain" &&
       typeof file.coverage === "string" && file.airports && typeof file.airports === "object" && !Array.isArray(file.airports) &&
-      Array.isArray(file.frequencies) && file.frequencies.length <= 100000, "Plantilla de aeropuertos no valida.");
+      Array.isArray(file.frequencies) && file.frequencies.length <= 100000, "Plantilla de aeropuertos no válida.");
     for (const airport of Object.values(file.airports))
       R.assert(typeof airport.regionId === "string" && airport.regionId.startsWith(`${code}-`) &&
         Number.isFinite(airport.latitude) && Number.isFinite(airport.longitude) && typeof airport.name === "string",
-      "Aeropuerto de plantilla no valido.");
+      "Aeropuerto de plantilla no válido.");
     if (file.regions !== undefined) {
-      R.assert(Array.isArray(file.regions), "Regiones de aeropuertos no validas.");
+      R.assert(Array.isArray(file.regions), "Regiones de aeropuertos no válidas.");
       const regionIds = new Set();
       for (const region of file.regions) {
         R.assert(typeof region.id === "string" && region.id.startsWith(`${code}-`) && !regionIds.has(region.id) &&
           typeof region.name === "string" && Number.isFinite(region.latitude) && Math.abs(region.latitude) <= 90 &&
-          Number.isFinite(region.longitude) && Math.abs(region.longitude) <= 180, "Region de aeropuertos no valida.");
+          Number.isFinite(region.longitude) && Math.abs(region.longitude) <= 180, "Región de aeropuertos no válida.");
         regionIds.add(region.id);
       }
-      R.assert(Object.values(file.airports).every(airport => regionIds.has(airport.regionId)), "Aeropuerto en una region ausente del fichero.");
+      R.assert(Object.values(file.airports).every(airport => regionIds.has(airport.regionId)), "Aeropuerto en una región ausente del fichero.");
     }
     const ids = new Set();
     for (const entry of file.frequencies) {
       R.assert(Number.isInteger(entry.id) && !ids.has(entry.id) && Object.hasOwn(file.airports, entry.ident) &&
-        typeof entry.type === "string" && airbandRx(entry.rx), "Frecuencia aeronautica de plantilla no valida.");
+        typeof entry.type === "string" && airbandRx(entry.rx), "Frecuencia aeronáutica de plantilla no válida.");
       ids.add(entry.id);
     }
     return file;
@@ -102,16 +102,16 @@
   // file and it has no repeater channels (never empty or invented repeater entries). Receive only, like every template.
   function airportOnlyTemplate(airports) {
     validateAirportTemplate(airports, airports?.country);
-    R.assert(Array.isArray(airports.regions), "El fichero de aeropuertos no trae regiones: no se puede usar sin plantilla de pais.");
+    R.assert(Array.isArray(airports.regions), "El fichero de aeropuertos no trae regiones: no se puede usar sin plantilla de país.");
     return validateCountryTemplate({ format: "bricohams-country-template", version: 1, country: airports.country, name: airports.name,
       fetchedAt: airports.fetchedAt, source: airports.source, airportsOnly: true, regions: airports.regions.map(region => ({ ...region })),
-      channels: [], coverage: "Sin plantilla de repetidores para este pais (sin fuente verificada): solo frecuencias de aeropuertos, solo RX." },
+      channels: [], coverage: "Sin plantilla de repetidores para este país (sin fuente verificada): solo frecuencias de aeropuertos, solo RX." },
     airports.country);
   }
   // The country file when it exists, otherwise the airport-only one; both null means the country is not available.
   function resolveCountryTemplate(countryFile, airportFile) {
     if (countryFile) return validateCountryTemplate(countryFile, countryFile.country);
-    R.assert(airportFile, "Pais sin plantilla de repetidores ni de aeropuertos.");
+    R.assert(airportFile, "País sin plantilla de repetidores ni de aeropuertos.");
     return airportOnlyTemplate(airportFile);
   }
   // Extracted frequencies of the third-party 101ATM AIRBAND Spain AD COM Guide (primary source for Spanish airports).
@@ -119,20 +119,20 @@
   function validateAirbandGuide(file) {
     R.assert(file?.source && typeof file.source === "object" && typeof file.source.title === "string" && file.source.title &&
       typeof file.source.version === "string" && Array.isArray(file.aerodromes) && file.aerodromes.length <= 10000,
-    "Guia aeronautica no valida.");
+    "Guía aeronáutica no válida.");
     const icaos = new Set();
     for (const aerodrome of file.aerodromes) {
       R.assert(/^(LE|GC|GE)[A-Z]{2}$/.test(aerodrome?.icao) && !icaos.has(aerodrome.icao) &&
         ["civil-atc", "civil-afis", "military"].includes(aerodrome.kind) && Array.isArray(aerodrome.channels),
-      `Guia aeronautica: aerodromo no valido (${aerodrome?.icao}).`);
+      `Guía aeronáutica: aeródromo no válido (${aerodrome?.icao}).`);
       icaos.add(aerodrome.icao);
       for (const channel of aerodrome.channels) {
         const where = `${aerodrome.icao} ${channel?.service}`;
         R.assert(typeof channel?.service === "string" && channel.service.length > 0 && (/^\d{3}\.\d{3}$/.test(channel.icaoChannel) || (channel.icaoChannel === "xxx.xxx" && channel.mhz === null)) &&
           (channel.mhz === null || Number.isFinite(channel.mhz)) && (channel.note === null || typeof channel.note === "string"),
-        `Guia aeronautica: canal no valido (${where}).`);
-        R.assert(channel.mhz !== null || channel.note !== null, `Guia aeronautica: frecuencia ausente sin nota (${where}).`);
-        if (channel.note === null) R.assert(airbandRx(channel.mhz.toFixed(5)), `Guia aeronautica: frecuencia fuera de banda o de rejilla (${where}).`);
+        `Guía aeronáutica: canal no válido (${where}).`);
+        R.assert(channel.mhz !== null || channel.note !== null, `Guía aeronáutica: frecuencia ausente sin nota (${where}).`);
+        if (channel.note === null) R.assert(airbandRx(channel.mhz.toFixed(5)), `Guía aeronáutica: frecuencia fuera de banda o de rejilla (${where}).`);
       }
     }
     return file;
@@ -144,7 +144,7 @@
   // AM RX-only entries: mode "AM" (never 0) so a legacy FM-only writer fails instead of storing them as FM.
   // The guide, when given, is the primary source: its channels come first and replace OurAirports entries with the same ident and rx.
   function airportChannels(file, regionNames = new Map(), guide = null) {
-    if (guide) R.assert(file.country === "ES", "La guia aeronautica solo aplica a Espana.");
+    if (guide) R.assert(file.country === "ES", "La guía aeronáutica solo aplica a España.");
     const ours = ourAirportChannels(file, regionNames);
     if (!guide) return ours;
     validateAirbandGuide(guide);
@@ -189,7 +189,7 @@
   const CB_SOURCE = "https://www.fediea.org/legislacb/oetu10332017-cb.php";
   // RX only: an amateur or airband radio is not a type-approved CB station. Only Spain has a sourced CB plan here.
   function cbChannels(country) {
-    R.assert(country === "ES", "CB 27 MHz: solo hay fuente oficial para Espana (Orden ETU/1033/2017); otros paises pendiente de fuente.");
+    R.assert(country === "ES", "CB 27 MHz: solo hay fuente oficial para España (Orden ETU/1033/2017); otros países pendiente de fuente.");
     return CB_MHZ.flatMap((mhz, index) => ["AM", "FM"].map(mode => {
       const n = String(index + 1).padStart(2, "0"), rx = mhz.toFixed(5);
       return { key: `cb27:${index + 1}:${mode}`, name: `CB${n} ${mode}`, rx, tx: rx, mode, rxOnly: true, txLocked: true, narrow: false,
@@ -198,14 +198,14 @@
   }
   function countryTemplateChannels(file, { region = "", query = "", pmr = false, cb = false, satellites = null, airports = null, guide = null } = {}) {
     validateCountryTemplate(file, file.country);
-    R.assert(!region || file.regions.some(entry => entry.id === region), "Selecciona una region de la plantilla.");
+    R.assert(!region || file.regions.some(entry => entry.id === region), "Selecciona una región de la plantilla.");
     const search = String(query).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
     const regions = new Map(file.regions.map((entry, index) => [entry.id, index]));
     const pool = [...file.channels];
     if (airports) {
-      R.assert(airports.country === file.country, "Los aeropuertos no pertenecen al pais de la plantilla.");
+      R.assert(airports.country === file.country, "Los aeropuertos no pertenecen al país de la plantilla.");
       const extra = airportChannels(airports, new Map(file.regions.map(entry => [entry.id, entry.name])), guide);
-      R.assert(extra.every(entry => regions.has(entry.regionId)), "Aeropuerto en una region ausente del catalogo.");
+      R.assert(extra.every(entry => regions.has(entry.regionId)), "Aeropuerto en una región ausente del catálogo.");
       pool.push(...extra);
     }
     const channels = pool.filter(entry => (!region || entry.regionId === region) &&
@@ -261,7 +261,7 @@
   function prepareTemplateExport(profileId, channels) {
     const profile = PROFILES[profileId] || IMPORT_PROFILES[profileId];
     R.assert(profile, "Modelo de plantilla desconocido.");
-    R.assert(Array.isArray(channels), "Canales de plantilla no validos.");
+    R.assert(Array.isArray(channels), "Canales de plantilla no válidos.");
     const accepted = [], reasons = {};
     const omit = reason => { reasons[reason] = (reasons[reason] || 0) + 1; };
     const inBands = (value, bands) => Number.isFinite(value) && bands.some(([low, high]) => value >= low && value <= high);
@@ -357,7 +357,7 @@
   // Native-importer shape: UV-K5 AM goes through the existing `extended` contract (mode 1, TX lock kept).
   // For the UV-K5 the channel zone is the radio zone, so groupQuanshengChannels(..., "zone") gives one scan list per zone.
   function templateImportChannels(profileId, channels) {
-    R.assert(profileId === "uvk5v3" || Object.hasOwn(IMPORT_PROFILES, profileId), "Este modelo no tiene importador en esta pagina.");
+    R.assert(profileId === "uvk5v3" || Object.hasOwn(IMPORT_PROFILES, profileId), "Este modelo no tiene importador en esta página.");
     const prepared = profileId === "uvk5v3" ? templateZonePlan(profileId, channels) : prepareTemplateExport(profileId, channels);
     prepared.accepted = prepared.accepted.map(channel => templateModulation(channel) === "AM"
       ? { ...channel, mode: 1, extended: true, narrow: false, rxOnly: true } : channel);
@@ -394,10 +394,10 @@
   function templateExportFile(profileId, channels, options = {}) {
     R.assert(Object.hasOwn(PROFILES, profileId), "Modelo de plantilla desconocido.");
     const profile = PROFILES[profileId], prepared = prepareTemplateExport(profileId, channels);
-    R.assert(prepared.accepted.length > 0, `Ningun canal es representable en ${profile.label} con modo y bloqueo de TX seguros.`);
+    R.assert(prepared.accepted.length > 0, `Ningún canal es representable en ${profile.label} con modo y bloqueo de TX seguros.`);
     if (profile.output === "anytone-project") R.assert(prepared.accepted.length <= profile.layout.channelLimit, "AnyTone admite 4000 canales por proyecto. Selecciona una zona.");
     const plan = templateZonePlan(profileId, channels, options);
-    R.assert(plan.accepted.length > 0, `Ningun canal cabe en ${profile.label}.`);
+    R.assert(plan.accepted.length > 0, `Ningún canal cabe en ${profile.label}.`);
     let content, mime;
     if (profile.output === "anytone-project") { content = JSON.stringify(anytoneProject(plan.accepted), null, 2); mime = "application/json"; }
     else {

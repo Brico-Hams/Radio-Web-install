@@ -6,17 +6,17 @@
   const ALIASES = Object.freeze({ "MD-UV390 (GPS)": "MD-UV380" });
   // Upstream usb_com.c (open-ham/OpenGD77 MK22 and the MD-UV380 STM32 tree) only has R/W/X memory access and 'C' CPS
   // commands: there is no USB command to tune, change mode/channel or key the transmitter. Doppler runs inside the radio.
-  const NO_CAT = "El protocolo USB de OpenGD77 no tiene ordenes de sintonia, modo, canal ni PTT.";
+  const NO_CAT = "El protocolo USB de OpenGD77 no tiene órdenes de sintonía, modo, canal ni PTT.";
   const CAT_FUNCTIONS = {
     frequency: { label: "Fijar y leer frecuencia RX/TX", reason: NO_CAT },
-    doppler: { label: "Doppler satelite desde el PC o el movil", reason: `${NO_CAT} El Doppler lo calcula la propia radio (menu Satelite) con keps y hora.` },
-    channel: { label: "Modo y seleccion de canal", reason: NO_CAT },
+    doppler: { label: "Doppler satélite desde el PC o el móvil", reason: `${NO_CAT} El Doppler lo calcula la propia radio (menú Satélite) con keps y hora.` },
+    channel: { label: "Modo y selección de canal", reason: NO_CAT },
     ptt: { label: "PTT remoto", reason: `${NO_CAT} No se simula con hotspot MMDVM (solo DMR digital).` },
-    identify: { label: "Identificacion y estado (modelo, firmware, Flash)" },
+    identify: { label: "Identificación y estado (modelo, firmware, Flash)" },
     screen: { label: "Pantalla en vivo" },
     clock: { label: "Sincronizar reloj UTC (predicciones y Doppler internos)" },
     codeplug: { label: "Leer y editar codeplug (archivo local)" },
-    keps: { label: "Cargar keps de satelites", reason: "Formato de keps en Flash no publicado; usa el CPS oficial OpenGD77." }
+    keps: { label: "Cargar keps de satélites", reason: "Formato de keps en Flash no publicado; usa el CPS oficial OpenGD77." }
   };
   // STM32 OpenGD77 CPS memory areas (usb_com.c): 1 SPI flash, 2 EEPROM (calibration copy at 0x10000), 5 MCU ROM,
   // 10 FLASH_SECURITY_REGISTERS (factory calibration, non-MK22 only). Sizes come from the profile, never from the radio.
@@ -43,8 +43,8 @@
     "DM-1701": { family: "STM32", screen: { width: 160, height: 128, format: "bgr565" }, note: "Incluye RT84.", fullBackup: STM32_BACKUP },
     "MD-2017": { family: "STM32", screen: { width: 160, height: 128, format: "rgb565" }, fullBackup: STM32_BACKUP },
     "DM-1701 RGB": { family: "STM32", screen: { width: 160, height: 128, format: "rgb565" }, fullBackup: STM32_BACKUP },
-    "DM-32": { family: "SERIAL", screen: null, note: "Familia SERIAL: pantalla y reloj no verificados en el codigo fuente." },
-    "UV008": { family: "SERIAL", screen: null, note: "Familia SERIAL: pantalla y reloj no verificados en el codigo fuente." }
+    "DM-32": { family: "SERIAL", screen: null, note: "Familia SERIAL: pantalla y reloj no verificados en el código fuente." },
+    "UV008": { family: "SERIAL", screen: null, note: "Familia SERIAL: pantalla y reloj no verificados en el código fuente." }
   };
   function capabilities(model) {
     const profile = PROFILES[model];
@@ -151,7 +151,7 @@
   // Builds the downloadable archive from a stored complete STM32 backup; refuses anything not proven by its manifest.
   async function backupZip(files) {
     const byName = new Map(files.map(file => [file.name, file.bytes]));
-    for (const name of STM32_REQUIRED_PARTS) R.assert(byName.has(name), `Falta ${BACKUP_FILES[name]}: la copia no esta completa.`);
+    for (const name of STM32_REQUIRED_PARTS) R.assert(byName.has(name), `Falta ${BACKUP_FILES[name]}: la copia no está completa.`);
     const manifest = JSON.parse(new TextDecoder().decode(byName.get("manifest")));
     R.assert(manifest.format === "radio-workspace-stm32-backup" && manifest.complete === true, "El manifiesto no declara una copia completa.");
     for (const part of manifest.parts) {
@@ -163,7 +163,7 @@
   }
   class GD77Connector extends R.Connector {
     constructor(family, transport) {
-      R.assert(["MK22", "STM32", "SERIAL"].includes(family), "Familia OpenGD77 invalida.");
+      R.assert(["MK22", "STM32", "SERIAL"].includes(family), "Familia OpenGD77 inválida.");
       super(transport || (family === "SERIAL" ? new R.SerialTransport() : new R.USBTransport()));
       this.family = family;
       this.blockSize = 32;
@@ -182,7 +182,7 @@
         const v = R.view(raw);
         const type = v.getUint32(4, true);
         const version = v.getUint32(0, true);
-        R.assert(version > 0 && version <= 4 && type < MODELS.length, "Estructura de identificacion desconocida. No se asumira un mapa de memoria.");
+        R.assert(version > 0 && version <= 4 && type < MODELS.length, "Estructura de identificación desconocida. No se asumirá un mapa de memoria.");
         const detected = type <= 4 ? "MK22" : type <= 10 ? "STM32" : "SERIAL";
         R.assert(this.family === detected, `Familia incorrecta: la radio informa ${MODELS[type]} (${detected}).`);
         this.info = {
@@ -197,7 +197,7 @@
     }
     async readMemory(mode, address, length, progress = () => {}, blockSize = mode === 9 ? 46 : this.blockSize) {
       const out = new Uint8Array(length);
-      if (mode === 9) R.assert(address === 0 && length === 46, "RadioInfo requiere una unica solicitud de 46 bytes con direccion 0.");
+      if (mode === 9) R.assert(address === 0 && length === 46, "RadioInfo requiere una única solicitud de 46 bytes con dirección 0.");
       for (let position = 0; position < length; position += blockSize) {
         const count = Math.min(blockSize, length - position);
         const request = new Uint8Array(8);
@@ -269,39 +269,39 @@
       return this.run("Sincronizar reloj", async () => {
         await this.transport.write(request);
         const response = await this.transport.readExact(1);
-        R.assert(response[0] === 0x2d, "Sincronizacion de reloj no confirmada.");
+        R.assert(response[0] === 0x2d, "Sincronización de reloj no confirmada.");
         return seconds;
       });
     }
     async backup(emit) {
-      return this.run("Respaldo automatico", () => this.cps(async () => {
+      return this.run("Respaldo automático", () => this.cps(async () => {
         if (this.family === "STM32" && PROFILES[this.info.model].fullBackup) return this.backupSTM32(emit);
         const address = this.family === "MK22" ? 0x80000 : 0x10000;
         const length = this.family === "MK22" ? 4096 : 512;
-        const calibration = await this.readMemory(2, address, length, value => this.progress(value, "Leyendo calibracion"));
+        const calibration = await this.readMemory(2, address, length, value => this.progress(value, "Leyendo calibración"));
         let calibrationVerifiedByReread = false;
         if (this.info.model === "DM-32") {
           const calibrationCheck = await this.readMemory(2, address, length,
-            value => this.progress(value, "Verificando calibracion DM-32"));
+            value => this.progress(value, "Verificando calibración DM-32"));
           R.assert(R.equal(calibration, calibrationCheck),
-            "La segunda lectura de calibracion del DM-32 no coincide; copia cancelada.");
+            "La segunda lectura de calibración del DM-32 no coincide; copia cancelada.");
           calibrationVerifiedByReread = true;
         }
         await emit("calibration", calibration, {
           address, mode: 2, calibrationVerifiedByReread,
-          contains: "Copia local de calibracion de esta unidad, segun mapa CPS"
+          contains: "Copia local de calibración de esta unidad, según mapa CPS"
         });
         const codeplug = await this.readCodeplugRaw();
-        await emit("codeplug", codeplug, { contains: "Codeplug estandar 128 KiB; NO es firmware ni clon completo" });
+        await emit("codeplug", codeplug, { contains: "Codeplug estándar 128 KiB; NO es firmware ni clon completo" });
         const dedicated = this.info.model === "MD-9600";
         const dm32 = this.info.model === "DM-32";
         return {
           complete: false,
           scope: dedicated
-            ? "COPIA PARCIAL (MD-9600/RT90): solo calibracion local y codeplug. La copia completa y verificada de la MD-9600 (SPI NOR, calibracion de fabrica, flash MCU) es el panel dedicado «Copia MD-9600»; este flujo generico no la lee."
+            ? "COPIA PARCIAL (MD-9600/RT90): solo calibración local y codeplug. La copia completa y verificada de la MD-9600 (SPI NOR, calibración de fábrica, flash MCU) es el panel dedicado «Copia MD-9600»; este flujo genérico no la lee."
             : dm32
-              ? "DM-32UV: codeplug de 128 KiB y calibracion local guardados con SHA-256; la calibracion se releyo y coincide. No incluye la Flash de datos de 16 MiB, la pagina de calibracion de fabrica, el firmware MCU original NO respaldado ni el bootloader. La copia completa de esas areas requiere el lector/firmware RadioFoundry validado para esta radio; esta conexion OpenGD77 no puede declararla completa."
-              : "RESPALDO PARCIAL: calibracion y codeplug guardados; firmware MCU original NO respaldado. Operaciones de radio bloqueadas: no se ha verificado un protocolo de lectura completa del firmware MCU para esta familia. No se sustituye por una imagen descargada."
+              ? "DM-32UV: codeplug de 128 KiB y calibración local guardados con SHA-256; la calibración se releyó y coincide. No incluye la Flash de datos de 16 MiB, la página de calibración de fábrica, el firmware MCU original NO respaldado ni el bootloader. La copia completa de esas áreas requiere el lector/firmware RadioFoundry validado para esta radio; esta conexión OpenGD77 no puede declararla completa."
+              : "RESPALDO PARCIAL: calibración y codeplug guardados; firmware MCU original NO respaldado. Operaciones de radio bloqueadas: no se ha verificado un protocolo de lectura completa del firmware MCU para esta familia. No se sustituye por una imagen descargada."
         };
       }));
     }
@@ -328,56 +328,56 @@
           return null;
         }
       };
-      const local = await this.readMemory(2, 0x10000, 512, value => this.progress(value, step(1, "calibracion local")));
-      await store("calibration", local, 2, 0x10000, "Copia local de calibracion en 0x10000 (puede estar modificada)");
-      const factory = await attempt("calibracion de fabrica (area 10)", async () => {
-        const data = await this.readMemory(10, 0, 512, value => this.progress(value, step(2, "calibracion de fabrica")));
+      const local = await this.readMemory(2, 0x10000, 512, value => this.progress(value, step(1, "calibración local")));
+      await store("calibration", local, 2, 0x10000, "Copia local de calibración en 0x10000 (puede estar modificada)");
+      const factory = await attempt("calibración de fábrica (área 10)", async () => {
+        const data = await this.readMemory(10, 0, 512, value => this.progress(value, step(2, "calibración de fábrica")));
         R.validateCalibration(data);
         return data;
       });
-      if (factory) await store("calibration-factory", factory, 10, 0, "Calibracion de fabrica: registros de seguridad de la Flash SPI");
+      if (factory) await store("calibration-factory", factory, 10, 0, "Calibración de fábrica: registros de seguridad de la Flash SPI");
       const codeplug = await this.readCodeplugRaw();
-      await store("codeplug", codeplug, 1, 0, "Codeplug estandar 128 KiB");
+      await store("codeplug", codeplug, 1, 0, "Codeplug estándar 128 KiB");
       let spi = null;
       let rom = null;
       if (factory) {
-        spi = await attempt("Flash SPI (area 1)", () => this.readMemory(1, 0, plan.spiFlashSize,
+        spi = await attempt("Flash SPI (área 1)", () => this.readMemory(1, 0, plan.spiFlashSize,
           value => this.progress(value, step(4, "Flash SPI completa")), STM32_READ_BLOCK));
-        if (spi) await store("spi-flash", spi, 1, 0, "Flash SPI completa segun el perfil del modelo");
-        rom = await attempt("ROM MCU (area 5)", () => this.readMemory(5, plan.mcuRomBase, plan.mcuRomSize,
+        if (spi) await store("spi-flash", spi, 1, 0, "Flash SPI completa según el perfil del modelo");
+        rom = await attempt("ROM MCU (área 5)", () => this.readMemory(5, plan.mcuRomBase, plan.mcuRomSize,
           value => this.progress(value, step(5, "ROM MCU (OpenGD77 instalado)")), STM32_READ_BLOCK));
-        if (rom) await store("mcu-rom", rom, 5, plan.mcuRomBase, "Firmware MCU actual (OpenGD77 instalado), no el firmware TYT de fabrica");
+        if (rom) await store("mcu-rom", rom, 5, plan.mcuRomBase, "Firmware MCU actual (OpenGD77 instalado), no el firmware TYT de fábrica");
       }
       let verified = false;
       if (factory && spi && rom) {
-        const again = await attempt("segunda lectura de calibracion", async () => [
-          await this.readMemory(10, 0, 512, value => this.progress(value, step(6, "verificando calibracion de fabrica"))),
-          await this.readMemory(2, 0x10000, 512, value => this.progress(value, step(6, "verificando calibracion local")))
+        const again = await attempt("segunda lectura de calibración", async () => [
+          await this.readMemory(10, 0, 512, value => this.progress(value, step(6, "verificando calibración de fábrica"))),
+          await this.readMemory(2, 0x10000, 512, value => this.progress(value, step(6, "verificando calibración local")))
         ]);
         verified = Boolean(again) && R.equal(again[0], factory) && R.equal(again[1], local);
-        if (again && !verified) failures.push("la segunda lectura de calibracion no coincide con la primera");
+        if (again && !verified) failures.push("la segunda lectura de calibración no coincide con la primera");
       }
       const complete = failures.length === 0 && verified && Boolean(factory && spi && rom);
       const manifest = {
         format: "radio-workspace-stm32-backup", version: 1, createdAt: new Date().toISOString(),
         model: this.info.model, aliases: Object.entries(ALIASES).filter(([, target]) => target === this.info.model).map(([alias]) => alias),
         firmware: this.info.firmware, build: this.info.build, radioType: this.info.radioType, structVersion: this.info.structVersion,
-        sizeSource: "perfil del modelo (no leido de la radio)", complete, verified, failures, parts,
+        sizeSource: "perfil del modelo (no leído de la radio)", complete, verified, failures, parts,
         notes: ["Firmware TYT STOCK no incluido: no se puede leer desde el navegador. Conserva el .bin oficial y el CPS de TYT.",
-          "La ROM MCU es el OpenGD77 instalado, no el firmware de fabrica."]
+          "La ROM MCU es el OpenGD77 instalado, no el firmware de fábrica."]
       };
       await emit("manifest", new TextEncoder().encode(JSON.stringify(manifest, null, 2)), { contains: "Manifiesto con SHA-256 de cada parte" });
       const scope = complete
-        ? "RESPALDO COMPLETO STM32: calibracion de fabrica, calibracion local, Flash SPI y ROM MCU leidas; calibraciones verificadas con una segunda lectura. No incluye el firmware TYT de fabrica. La escritura desde esta web sigue bloqueada."
+        ? "RESPALDO COMPLETO STM32: calibración de fábrica, calibración local, Flash SPI y ROM MCU leídas; calibraciones verificadas con una segunda lectura. No incluye el firmware TYT de fábrica. La escritura desde esta web sigue bloqueada."
         : !factory
-          ? "RESPALDO PARCIAL: no se pudo leer la calibracion de fabrica (area 10). Con firmware TYT de fabrica no es posible; instala antes OpenGD77. No se leyo Flash SPI ni ROM MCU."
-          : "RESPALDO PARCIAL: alguna parte no se pudo leer o la segunda lectura de calibracion no coincide. No lo uses como copia completa.";
+          ? "RESPALDO PARCIAL: no se pudo leer la calibración de fábrica (área 10). Con firmware TYT de fábrica no es posible; instala antes OpenGD77. No se leyó Flash SPI ni ROM MCU."
+          : "RESPALDO PARCIAL: alguna parte no se pudo leer o la segunda lectura de calibración no coincide. No lo uses como copia completa.";
       return { complete, writeLocked: true, scope, manifest };
     }
     async ackWrite(request, subcommand) {
       await this.transport.write(request);
       const response = await this.transport.readExact(2, 8000);
-      R.assert(response[0] === request[0] && response[1] === subcommand, "La radio rechazo la escritura.");
+      R.assert(response[0] === request[0] && response[1] === subcommand, "La radio rechazó la escritura.");
     }
     async writeCodeplug(image, permit) {
       R.assertBackup(this, permit);
@@ -415,7 +415,7 @@
             this.progress(done / total, "Escribiendo codeplug");
           }
           const readback = await this.readMemory(part.mode, part.address, part.end - part.start);
-          R.assert(R.equal(readback, copy.subarray(part.start, part.end)), "La verificacion de escritura no coincide.");
+          R.assert(R.equal(readback, copy.subarray(part.start, part.end)), "La verificación de escritura no coincide.");
         }
       }, true));
     }

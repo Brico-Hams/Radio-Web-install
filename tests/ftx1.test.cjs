@@ -199,7 +199,7 @@ test("writing into an empty slot also writes its tag; emptying a slot is refused
   assert.ok(port.commands[0].startsWith("MW00002"));
   assert.equal(port.commands[1], `MT00002${"NEW".padEnd(12)};`);
   port.commands.length = 0;
-  await assert.rejects(cat.writeMemories([slots[1]]), /vacio/);
+  await assert.rejects(cat.writeMemories([slots[1]]), /vacío/);
   assert.deepEqual(port.commands, []);
 });
 
@@ -225,7 +225,7 @@ test("copying a slot and CSV export/import work on copies and never mutate their
   assert.equal(five.name, "R1 MADRID");
   five.memory.frequencyHz = 1;
   assert.equal(slots[0].memory.frequencyHz, 145500000);
-  assert.throws(() => R.ftx1CopySlot(slots, 2, 5), /vacio/);
+  assert.throws(() => R.ftx1CopySlot(slots, 2, 5), /vacío/);
   assert.throws(() => R.ftx1CopySlot(slots, 1, 1000));
   assert.throws(() => R.ftx1CopySlot(slots, 1, 1));
 
@@ -403,7 +403,7 @@ test("remote control commands and answers are byte exact", () => {
   assert.equal(R.parseFtx1Level("SQ", "SQ1099;", 1), 99);
   assert.throws(() => R.ftx1LevelWriteCommand("AG", 0, 256), /0-255/);
   assert.throws(() => R.ftx1LevelWriteCommand("AG", 2, 1), /Lado/);
-  assert.throws(() => R.ftx1LevelWriteCommand("XX", 0, 1), /no valido/);
+  assert.throws(() => R.ftx1LevelWriteCommand("XX", 0, 1), /no válido/);
   assert.equal(R.ftx1WidthReadCommand(0), "SH0;");
   assert.equal(R.ftx1WidthWriteCommand(1, 5), "SH1005;");
   assert.equal(R.parseFtx1Width("SH0023;", 0), 23);
@@ -420,7 +420,7 @@ test("remote control commands and answers are byte exact", () => {
   assert.equal(R.ftx1AgcWriteCommand(1, 4), "GT14;");
   assert.equal(R.parseFtx1Agc("GT06;", 0), 6);
   assert.throws(() => R.ftx1AgcWriteCommand(0, 5), /0-4/);
-  assert.throws(() => R.parseFtx1Agc("GT07;", 0), /GT no valida/);
+  assert.throws(() => R.parseFtx1Agc("GT07;", 0), /GT no válida/);
   assert.equal(R.ftx1PreampReadCommand(2), "PA2;");
   assert.equal(R.ftx1PreampWriteCommand(0, 2), "PA02;");
   assert.equal(R.ftx1PreampWriteCommand(1, 1), "PA11;");
@@ -538,8 +538,8 @@ test("setControl rejects out of range values before sending and fails when the r
   assert.ok(!port.commands.some(command => /^(SQ0300|SH0024|PC1011)/.test(command)));
   const stuck = new RemotePort(remoteState(), { ignore: ["AG", "RA"] });
   const stuckCat = new R.Ftx1Cat(stuck);
-  await assert.rejects(stuckCat.setControl("af", 0, 10), /Verificacion fallida en AG/);
-  await assert.rejects(stuckCat.setControl("att", 0, true), /Verificacion fallida en RA/);
+  await assert.rejects(stuckCat.setControl("af", 0, 10), /Verificación fallida en AG/);
+  await assert.rejects(stuckCat.setControl("att", 0, true), /Verificación fallida en RA/);
 });
 
 test("receive extras (NL RL BC BP NA CF KS LK ST MD) are byte exact", () => {
@@ -583,7 +583,7 @@ test("the unavailable BP answer (non numeric, e.g. in FM) parses as null", () =>
   assert.equal(R.parseFtx1NotchOn("BP00F00;", 0), null);
   assert.throws(() => R.parseFtx1NotchHz("BP00150;", 0), /otro lado o ajuste/);
   assert.throws(() => R.parseFtx1NotchHz("BP01321;", 0), /10-3200/);
-  assert.throws(() => R.parseFtx1NotchOn("BP00002;", 0), /BP no valida/);
+  assert.throws(() => R.parseFtx1NotchOn("BP00002;", 0), /BP no válida/);
 });
 
 test("receive extras are verified by reading back and rejected out of range before sending", async () => {
@@ -616,18 +616,18 @@ test("receive extras are verified by reading back and rejected out of range befo
   await assert.rejects(cat.setControl("keySpeed", 0, 61), /4-60/);
   await assert.rejects(cat.setControl("lock", 0, 1), /ON\/OFF/);
   await assert.rejects(cat.setControl("narrow", 2, true), /Lado/);
-  await assert.rejects(cat.setMode("0"), /Modo no valido/);
+  await assert.rejects(cat.setMode("0"), /Modo no válido/);
   await assert.rejects(cat.setFrequency("A", 29999), /30000/);
   await assert.rejects(cat.setFrequency("A", 470000001), /470000000/);
   assert.deepEqual(port.commands, []);
   const stuck = new RemotePort(remoteState(), { ignore: ["NL", "KS", "CF", "BP", "MD", "ST"] });
   const stuckCat = new R.Ftx1Cat(stuck);
-  await assert.rejects(stuckCat.setControl("nb", 0, 9), /Verificacion fallida en NL/);
-  await assert.rejects(stuckCat.setControl("keySpeed", 0, 40), /Verificacion fallida en KS/);
-  await assert.rejects(stuckCat.setControl("clar", 0, true), /Verificacion fallida en CF/);
-  await assert.rejects(stuckCat.setControl("notchHz", 0, 1000), /Verificacion fallida en BP/);
-  await assert.rejects(stuckCat.setMode("C"), /Verificacion fallida en MD/);
-  await assert.rejects(stuckCat.setSplit(true), /Verificacion fallida en ST/);
+  await assert.rejects(stuckCat.setControl("nb", 0, 9), /Verificación fallida en NL/);
+  await assert.rejects(stuckCat.setControl("keySpeed", 0, 40), /Verificación fallida en KS/);
+  await assert.rejects(stuckCat.setControl("clar", 0, true), /Verificación fallida en CF/);
+  await assert.rejects(stuckCat.setControl("notchHz", 0, 1000), /Verificación fallida en BP/);
+  await assert.rejects(stuckCat.setMode("C"), /Verificación fallida en MD/);
+  await assert.rejects(stuckCat.setSplit(true), /Verificación fallida en ST/);
 });
 
 test("readSwrSample only reads TX;, FA; and RM6; and returns the meter only while the radio reports TX", async () => {

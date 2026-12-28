@@ -114,7 +114,7 @@ test("STM32: el ZIP contiene los cinco archivos y rechaza copias alteradas o inc
   const tampered = record.files.map(file => ({ ...file, bytes: file.bytes.slice() }));
   tampered.find(file => file.name === "mcu-rom").bytes[0] ^= 1;
   await assert.rejects(R.gd77BackupZip(tampered), /SHA-256/);
-  await assert.rejects(R.gd77BackupZip(record.files.filter(file => file.name !== "spi-flash")), /no esta completa/);
+  await assert.rejects(R.gd77BackupZip(record.files.filter(file => file.name !== "spi-flash")), /no está completa/);
 });
 
 test("STM32: si falla el area 10 la copia es parcial y no lee Flash SPI ni ROM", async () => {
@@ -123,13 +123,13 @@ test("STM32: si falla el area 10 la copia es parcial y no lee Flash SPI ni ROM",
   const { record, permit, connector } = await backup(device);
   assert.equal(record.status, "partial");
   assert.equal(permit, null);
-  assert.match(record.scope, /area 10/);
+  assert.match(record.scope, /área 10/);
   assert(!part(record, "calibration-factory") && !part(record, "spi-flash") && !part(record, "mcu-rom"));
   assert(part(record, "calibration") && part(record, "codeplug"));
   assert.equal(JSON.parse(new TextDecoder().decode(part(record, "manifest").bytes)).complete, false);
   assert(!device.requests.some(request => request[0] === 0x52 && [1, 5].includes(request[1]) && le(request).getUint32(2, false) >= 0x100000));
   assert.equal(connector.connected, true, "el fallo se contiene y la sesion sigue usable");
-  await assert.rejects(R.gd77BackupZip(record.files), /no esta completa/);
+  await assert.rejects(R.gd77BackupZip(record.files), /no está completa/);
 });
 
 test("STM32: una segunda lectura de calibracion distinta deja la copia en parcial", async () => {

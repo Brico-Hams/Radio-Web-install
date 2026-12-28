@@ -32,13 +32,13 @@ test("catalog has complete, unique locale tuples and preserves technical safety 
   }
   for (const locale of ["en-US", "fr", "de"]) {
     for (const label of ["Saltar al contenido", "Conectar y respaldar", "Leer codeplug", "Guardar canal (RX)",
-      "Instalar aqui", "Restablecer banco CFG", "Calcular proximos pases",
+      "Instalar aquí", "Restablecer banco CFG", "Calcular próximos pases",
       "1. Restaurar Flash stock y verificar", "Consultar modelos oficiales"]) {
       assert.notEqual(I.translate(label, locale), label, `${locale}: ${label}`);
     }
-    const warning = rows.find(row => row[0].startsWith("Solo firmware con acceso fisico"))[0];
+    const warning = rows.find(row => row[0].startsWith("Solo firmware con acceso físico"))[0];
     for (const token of ["38400", "bootloader"]) assert.ok(I.translate(warning, locale).toLowerCase().includes(token));
-    const slot = rows.find(row => row[0].startsWith("Instalar aqui borra"))[0];
+    const slot = rows.find(row => row[0].startsWith("Instalar aquí borra"))[0];
     assert.ok(I.translate(slot, locale).includes("118 KiB"));
     assert.ok(I.translate("Escrituras bloqueadas: sin copia verificada.", locale).length > 20);
   }
@@ -68,13 +68,13 @@ test("geostationary pointing strings and skew templates are translated", () => {
 
 test("dynamic catalog messages preserve parameter values and Spanish is lossless", () => {
   assert.equal(I.translate("  Editando EA5KAO.  ", "en-US"), "  Editing EA5KAO.  ");
-  assert.equal(I.translate("3 contactos seleccionados (se conservan entre paginas).", "fr"),
+  assert.equal(I.translate("3 contactos seleccionados (se conservan entre páginas).", "fr"),
     "3 contacts sélectionnés (conservés entre les pages).");
   assert.equal(I.translate("1 de 42 registros recibidos. Sin fechas UTC ni valores RF calibrados.", "de"),
     "1 von 42 Einträgen empfangen. Keine UTC-Zeitangaben oder kalibrierten RF-Werte.");
   assert.equal(I.translate(" \nSin conexión.\n ", "es"), " \nSin conexión.\n ");
   assert.equal(I.translate("Copiar comando Bricohams: finalizado.", "en-US"), "Copy Bricohams command: completed.");
-  const connection = "WebUSB. En Windows, comprueba el controlador WinUSB indicado por el CPS. Este navegador expone la API requerida; se solicitaran permisos al conectar.";
+  const connection = "WebUSB. En Windows, comprueba el controlador WinUSB indicado por el CPS. Este navegador expone la API requerida; se solicitarán permisos al conectar.";
   assert.equal(I.translate(connection, "en-US"),
     "WebUSB. On Windows, check the WinUSB driver specified by the CPS. This browser provides the required API; permissions will be requested when connecting.");
 });
@@ -333,7 +333,7 @@ test("new DOM content and character changes are localized; native confirmation t
   assert.equal(status.textContent, "Profil gelöscht.");
   assert.equal(f.context.prompt("Conectar", "REINICIAR RADIO"), "REINICIAR RADIO");
   assert.deepEqual(f.dialogs[0], ["Verbinden", "REINICIAR RADIO"]);
-  f.context.prompt("Se modificara el codeplug de la radio.\nEl respaldo ya esta guardado. Esta accion modifica la radio. Escribe ESCRIBIR para confirmar.");
+  f.context.prompt("Se modificará el codeplug de la radio.\nEl respaldo ya está guardado. Esta acción modifica la radio. Escribe ESCRIBIR para confirmar.");
   assert.equal(f.dialogs[1][0], "Codeplug des Geräts wird geändert.\nSicherung bereits gespeichert. Diese Aktion verändert das Gerät. Zur Bestätigung ESCRIBIR eingeben.");
 });
 

@@ -296,7 +296,7 @@ test("the sidebar markup lists Inicio, Satelites, Radios and Ayuda in task order
   const app = read("app.js");
   const start = app.indexOf("const sidebarNav");
   const markup = app.slice(start, app.indexOf("</ul></nav>`", start));
-  assert.ok(start > 0 && markup.includes('<nav aria-label="Navegacion principal">'));
+  assert.ok(start > 0 && markup.includes('<nav aria-label="Navegación principal">'));
   let position = -1;
   for (const href of ["index.html", "herramientas.html", "satelites.html", "antenna.html", "radios.html", "ayuda.html"]) {
     const found = markup.indexOf(`navItem("${href}"`);

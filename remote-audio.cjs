@@ -45,7 +45,7 @@ function oggPage({ packet, granule = 0n, serial = 1, sequence = 0, headerType = 
   let left = packet.length;
   while (left >= 255) { segments.push(255); left -= 255; }
   segments.push(left);
-  if (segments.length > 255) throw new Error("Paquete demasiado grande para una pagina Ogg.");
+  if (segments.length > 255) throw new Error("Paquete demasiado grande para una página Ogg.");
   const header = Buffer.alloc(27 + segments.length);
   header.write("OggS", 0, "latin1");
   header[5] = headerType;

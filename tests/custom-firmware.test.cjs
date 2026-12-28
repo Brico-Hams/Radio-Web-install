@@ -28,7 +28,7 @@ test("las nueve imagenes publicadas enlazan el modulo CHIRP oficial de su versio
   assert.ok(bytes.toString("utf8").includes(`MODEL = "${manifest.model}"`));
   const panel = read("precompiled-catalog.js");
   assert.ok(panel.includes(`href="${manifest.path}" download`));
-  assert.match(panel, /UV-K5 generico/);
+  assert.match(panel, /UV-K5 genérico/);
   assert.match(panel, /descarga de nuevo desde la radio/);
   assert.match(panel, /migra sus canales por CSV/);
   const { ALLOWED_FILES } = require("../server.cjs");
@@ -79,9 +79,9 @@ test("una compilacion solo se acepta si cada archivo coincide con SHA256SUMS", a
   await assert.rejects(R.verifyCustomBuild([file("SHA256SUMS", sums), { name: "f4hwn.labs.bin", bytes: bin }]), /Falta build-info/);
   const unsigned = `${sha(bin)}  f4hwn.labs.bin
 `;
-  await assert.rejects(R.verifyCustomBuild([file("SHA256SUMS", unsigned), { name: "f4hwn.labs.bin", bytes: bin }, file("build-info.json", info)]), /no esta en SHA256SUMS/);
+  await assert.rejects(R.verifyCustomBuild([file("SHA256SUMS", unsigned), { name: "f4hwn.labs.bin", bytes: bin }, file("build-info.json", info)]), /no está en SHA256SUMS/);
   await assert.rejects(R.verifyCustomBuild([{ name: "f4hwn.labs.bin", bytes: bin }]), /Falta SHA256SUMS/);
-  await assert.rejects(R.verifyCustomBuild([file("SHA256SUMS", "not a sum line")]), /no valida/);
+  await assert.rejects(R.verifyCustomBuild([file("SHA256SUMS", "not a sum line")]), /no válida/);
 });
 test("la imagen seleccionada corresponde a build-info, no al primer binario del manifiesto", async () => {
   const other = file("other.bin", "other firmware");

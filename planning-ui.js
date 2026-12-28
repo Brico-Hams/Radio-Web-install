@@ -6,15 +6,15 @@
     panel.id = "planning-panel";
     panel.className = "panel operations planning-panel";
     panel.innerHTML = `<h2>Codeplug: contactos, repetidores y SAT</h2>
-      <p>Consulta proveedores solo al pulsar un boton. Los datos se preparan localmente; no se envian copias ni codeplugs. Todos los canales importados empiezan <strong>solo recepcion</strong>. Comprueba bandas, permisos, tonos y parametros antes de transmitir.</p>
+      <p>Consulta proveedores solo al pulsar un botón. Los datos se preparan localmente; no se envían copias ni codeplugs. Todos los canales importados empiezan <strong>solo recepción</strong>. Comprueba bandas, permisos, tonos y parámetros antes de transmitir.</p>
       <p class="card-note">${page === "quansheng"
-        ? "Quansheng es analogico: no admite contactos DMR. Puedes anadir canales FM a la configuracion F4HWN v6 abierta, o exportar CSV CHIRP. Escritura Beta solo con respaldo Flash completo; v6.0 permanece en solo lectura. SAT se prepara como memorias FM, no como lista orbital nativa."
-        : "Anade contactos privados (max. 1024 en total), canales y satelites (lista SAT, max. 25) a tu binario estandar abierto. No es la base masiva de indicativos DMR. Se preservan los registros existentes. Escribir en la radio sigue bloqueado sin respaldo MCU completo."}</p>
+        ? "Quansheng es analógico: no admite contactos DMR. Puedes añadir canales FM a la configuración F4HWN v6 abierta, o exportar CSV CHIRP. Escritura Beta solo con respaldo Flash completo; v6.0 permanece en solo lectura. SAT se prepara como memorias FM, no como lista orbital nativa."
+        : "Añade contactos privados (max. 1024 en total), canales y satélites (lista SAT, max. 25) a tu binario estándar abierto. No es la base masiva de indicativos DMR. Se preservan los registros existentes. Escribir en la radio sigue bloqueado sin respaldo MCU completo."}</p>
       <fieldset id="plan-controls" class="planning-controls">
-      <details><summary>Plantillas Murcia: aeropuertos, frecuencias aereas y radiodifusion FM</summary>
-        <p>Solo consulta y exportacion: no se convierten a FM VHF/UHF ni se escriben en el banco de canales. AM requiere receptor compatible; FM comercial requiere su receptor de radiodifusion. Las plantillas no prueban que tu firmware pueda programarlas. Verifica AIP/NOTAM y emisoras vigentes. Fuentes consultadas el 26-10-2026.</p>
+      <details><summary>Plantillas Murcia: aeropuertos, frecuencias aéreas y radiodifusión FM</summary>
+        <p>Solo consulta y exportación: no se convierten a FM VHF/UHF ni se escriben en el banco de canales. AM requiere receptor compatible; FM comercial requiere su receptor de radiodifusión. Las plantillas no prueban que tu firmware pueda programarlas. Verifica AIP/NOTAM y emisoras vigentes. Fuentes consultadas el 26-10-2026.</p>
         <div class="operation-buttons"><button id="plan-airports-save" type="button" class="button secondary">Descargar aeropuertos y guardia AM (JSON)</button><button id="plan-broadcast-save" type="button" class="button secondary">Descargar FM Murcia (JSON)</button></div>
-        <p>AM: Murcia LEMI, San Javier LELC, Alicante-Elche LEAL y guardia 121.500 MHz. Se muestra la portadora RF y, cuando procede, el designador 8.33 kHz por separado. FM Murcia: seleccion de Onda Regional y OR Musica; no es un catalogo exhaustivo de cadenas comerciales ni se filtra por ubicacion.</p>
+        <p>AM: Murcia LEMI, San Javier LELC, Alicante-Elche LEAL y guardia 121.500 MHz. Se muestra la portadora RF y, cuando procede, el designador 8.33 kHz por separado. FM Murcia: selección de Onda Regional y OR Música; no es un catálogo exhaustivo de cadenas comerciales ni se filtra por ubicación.</p>
         <div class="table-scroll"><table><thead><tr><th>Plantilla / servicio</th><th>RF MHz</th><th>Designador</th><th>Modo RX</th><th>Fuente</th></tr></thead><tbody id="plan-regional-templates"></tbody></table></div>
       </details>
       <div class="guide-tabs" role="group" aria-label="Tipo de datos">
@@ -23,116 +23,116 @@
         <button type="button" class="guide-tab" data-plan-tab="sat" aria-pressed="false">SAT / pases</button>
       </div>
       <div class="planning-filters" id="plan-geographic">
-        <div><label for="plan-country">Pais (nombre del proveedor, p. ej. Spain)</label><input id="plan-country" value="Spain" maxlength="80"></div>
+        <div><label for="plan-country">País (nombre del proveedor, p. ej. Spain)</label><input id="plan-country" value="Spain" maxlength="80"></div>
         <div><label for="plan-region">Zona / estado / provincia (opcional)</label><input id="plan-region" maxlength="80" placeholder="Madrid"></div>
         <div><label for="plan-query">Filtrar resultados visibles por nombre / indicativo / ID</label><input id="plan-query" maxlength="80"></div>
       </div>
       <div id="plan-repeaters">
-        <details id="plan-rb-config"><summary>Configurar API RepeaterBook (version instalada)</summary>
-          <p>Requiere aprobacion de RepeaterBook para esta aplicacion. Se conserva solo en memoria del servidor local hasta reiniciarlo; el token no se guarda en el navegador ni se devuelve por la API.</p>
+        <details id="plan-rb-config"><summary>Configurar API RepeaterBook (versión instalada)</summary>
+          <p>Requiere aprobación de RepeaterBook para esta aplicación. Se conserva solo en memoria del servidor local hasta reiniciarlo; el token no se guarda en el navegador ni se devuelve por la API.</p>
           <label for="plan-rb-token">Token individual rbuapp_</label><input id="plan-rb-token" type="password" autocomplete="off" maxlength="247">
           <label for="plan-rb-agent">User-Agent aprobado, con correo de contacto</label><input id="plan-rb-agent" maxlength="240" autocomplete="off">
-          <label class="check"><input id="plan-rb-approved" type="checkbox"> Dispongo de aprobacion para esta aplicacion y token</label>
-          <button id="plan-rb-config-save" type="button" class="button secondary">Aplicar configuracion local de esta sesion</button>
+          <label class="check"><input id="plan-rb-approved" type="checkbox"> Dispongo de aprobación para esta aplicación y token</label>
+          <button id="plan-rb-config-save" type="button" class="button secondary">Aplicar configuración local de esta sesión</button>
         </details>
-        <p><a href="https://www.repeaterbook.com/api/token_request.php" target="_blank" rel="noopener noreferrer">Solicitar aprobacion de RepeaterBook</a>. Data courtesy of RepeaterBook.com. Solo importacion para programar tu radio con autorizacion; sin scraping, mirrors ni directorio publico.</p>
+        <p><a href="https://www.repeaterbook.com/api/token_request.php" target="_blank" rel="noopener noreferrer">Solicitar aprobación de RepeaterBook</a>. Data courtesy of RepeaterBook.com. Solo importación para programar tu radio con autorización; sin scraping, mirrors ni directorio público.</p>
         <div class="planning-filters">
-          <div><label for="plan-mode">Modo de repetidores</label><select id="plan-mode"><option value="FM">FM analogica</option>${page !== "quansheng" ? '<option value="DMR">DMR (requiere plantilla DMR)</option>' : ""}</select></div>
-          <div><label for="plan-band">Banda de recepcion compatible con tu equipo</label><select id="plan-band"><option value="both">VHF y UHF (verificar hardware)</option><option value="vhf">Solo VHF</option><option value="uhf">Solo UHF</option></select></div>
+          <div><label for="plan-mode">Modo de repetidores</label><select id="plan-mode"><option value="FM">FM analógica</option>${page !== "quansheng" ? '<option value="DMR">DMR (requiere plantilla DMR)</option>' : ""}</select></div>
+          <div><label for="plan-band">Banda de recepción compatible con tu equipo</label><select id="plan-band"><option value="both">VHF y UHF (verificar hardware)</option><option value="vhf">Solo VHF</option><option value="uhf">Solo UHF</option></select></div>
           <div><label for="plan-state-id">ID de estado/provincia RepeaterBook (EE.UU./Canada/Mexico)</label><input id="plan-state-id" inputmode="numeric" maxlength="4"></div>
         </div>
-        <label class="check"><input id="plan-rb-consent" type="checkbox"><span>Tengo autorizacion para usar estos datos de RepeaterBook en la programacion personal de mi radio.</span></label>
-        <div class="operation-buttons"><button id="plan-rb-query" type="button" class="button secondary">Consultar RepeaterBook autorizado</button><button id="plan-rb-status" type="button" class="button secondary">Comprobar configuracion de acceso</button></div>
+        <label class="check"><input id="plan-rb-consent" type="checkbox"><span>Tengo autorización para usar estos datos de RepeaterBook en la programación personal de mi radio.</span></label>
+        <div class="operation-buttons"><button id="plan-rb-query" type="button" class="button secondary">Consultar RepeaterBook autorizado</button><button id="plan-rb-status" type="button" class="button secondary">Comprobar configuración de acceso</button></div>
         <label for="plan-rb-file">Importar repetidores: JSON RepeaterBook autorizado o CSV CHIRP / OpenGD77 (max. 8 MiB)</label><input id="plan-rb-file" type="file" accept=".json,.csv,application/json,text/csv">
-        <p>El JSON se muestra para seleccionar y filtrar. Un CSV compatible pasa directamente a Canales preparados; no necesita token RepeaterBook. Los formatos CPS propietarios no se interpretan por su extension.</p>
+        <p>El JSON se muestra para seleccionar y filtrar. Un CSV compatible pasa directamente a Canales preparados; no necesita token RepeaterBook. Los formatos CPS propietarios no se interpretan por su extensión.</p>
         <div class="operation-buttons"><button id="plan-bricohams-load" type="button" class="button secondary">Preparar 3 repetidores Bricohams Murcia</button><button id="plan-bricohams-download" type="button" class="button secondary">Descargar fichero preconfigurado CHIRP CSV</button></div>
-        <p>Preset del ZIP Bricohams Studio aportado: ED5YBF, ED5YAK y ED5YAL. Vigencia no confirmada; solo RX, sin programar CTCSS. No es el catalogo nacional RepeaterBook. El CSV bloquea TX con Duplex off y conserva TX nominal en el comentario.</p>
-        <p id="plan-rb-web-notice" role="status" hidden>La consulta API RepeaterBook requiere servidor y aprobacion. Sin instalar nada puedes importar aqui un JSON obtenido con autorizacion. No se pide ni guarda el token en Pages. <a id="plan-rb-release" href="#" target="_blank" rel="noopener noreferrer" hidden>Version instalada para consulta API</a></p>
+        <p>Preset del ZIP Bricohams Studio aportado: ED5YBF, ED5YAK y ED5YAL. Vigencia no confirmada; solo RX, sin programar CTCSS. No es el catálogo nacional RepeaterBook. El CSV bloquea TX con Duplex off y conserva TX nominal en el comentario.</p>
+        <p id="plan-rb-web-notice" role="status" hidden>La consulta API RepeaterBook requiere servidor y aprobación. Sin instalar nada puedes importar aquí un JSON obtenido con autorización. No se pide ni guarda el token en Pages. <a id="plan-rb-release" href="#" target="_blank" rel="noopener noreferrer" hidden>Versión instalada para consulta API</a></p>
         <p id="plan-rb-info" role="status">Sin consultas. El token individual se configura solo en el entorno del servidor.</p>
-        <div class="operation-buttons"><button id="plan-rb-select" type="button" class="button secondary">Seleccionar visibles</button><button id="plan-rb-stage" type="button" class="button primary">Anadir seleccion a canales preparados</button></div>
+        <div class="operation-buttons"><button id="plan-rb-select" type="button" class="button secondary">Seleccionar visibles</button><button id="plan-rb-stage" type="button" class="button primary">Añadir selección a canales preparados</button></div>
         <div class="table-scroll"><table><thead><tr><th>Elegir</th><th>Nombre</th><th>RX / TX MHz</th><th>Zona</th><th>Modo / tono</th></tr></thead><tbody id="plan-rb-results"></tbody></table></div>
       </div>
       <div id="plan-contacts" hidden>
         <fieldset id="plan-dmr-auto"><legend>Descarga de contactos y grupos DMR</legend>
-          <p>Consulta e importa al archivo local abierto al pulsar. No escribe la radio, no crea zonas ni asigna TG a canales. Maximo 1024 contactos totales, privados y grupos combinados. No sincroniza en segundo plano.</p>
-          <div id="plan-radioid-auto"><label for="plan-auto-pages">Maximo de paginas RadioID (1-10, pais y region de arriba)</label><input id="plan-auto-pages" type="number" min="1" max="10" value="1">
+          <p>Consulta e importa al archivo local abierto al pulsar. No escribe la radio, no crea zonas ni asigna TG a canales. Máximo 1024 contactos totales, privados y grupos combinados. No sincroniza en segundo plano.</p>
+          <div id="plan-radioid-auto"><label for="plan-auto-pages">Máximo de páginas RadioID (1-10, país y región de arriba)</label><input id="plan-auto-pages" type="number" min="1" max="10" value="1">
           <button id="plan-contacts-auto" type="button" class="button primary">Descargar e importar contactos RadioID</button></div>
-          <label for="plan-tg-prefix">Salas / grupos BrandMeister: prefijo TG (214 para Espana)</label><input id="plan-tg-prefix" value="214" inputmode="numeric" maxlength="7">
+          <label for="plan-tg-prefix">Salas / grupos BrandMeister: prefijo TG (214 para España)</label><input id="plan-tg-prefix" value="214" inputmode="numeric" maxlength="7">
           <button id="plan-tg-auto" type="button" class="button primary">Descargar e importar grupos BrandMeister</button>
         </fieldset>
-        <p id="plan-contacts-help">RadioID: busqueda paginada por pais y estado. La zona/ciudad adicional y el texto se filtran en la pagina actual. Selecciona paginas conscientemente; no se descarga toda la base automaticamente. Se anaden contactos privados, no grupos de conversacion.</p>
-        <div class="operation-buttons"><button id="plan-contacts-query" type="button" class="button secondary">Buscar contactos RadioID</button><button id="plan-contacts-prev" type="button" class="button secondary">Pagina anterior</button><button id="plan-contacts-next" type="button" class="button secondary">Pagina siguiente</button><button id="plan-contacts-select" type="button" class="button secondary">Seleccionar pagina visible</button></div>
+        <p id="plan-contacts-help">RadioID: búsqueda paginada por país y estado. La zona/ciudad adicional y el texto se filtran en la página actual. Selecciona páginas conscientemente; no se descarga toda la base automáticamente. Se añaden contactos privados, no grupos de conversación.</p>
+        <div class="operation-buttons"><button id="plan-contacts-query" type="button" class="button secondary">Buscar contactos RadioID</button><button id="plan-contacts-prev" type="button" class="button secondary">Página anterior</button><button id="plan-contacts-next" type="button" class="button secondary">Página siguiente</button><button id="plan-contacts-select" type="button" class="button secondary">Seleccionar página visible</button></div>
         <div id="plan-web-contacts" hidden>
           <p><a href="https://radioid.net/static/user.csv" target="_blank" rel="noopener noreferrer">Descargar user.csv en radioid.net &#8599;</a></p>
-          <label for="plan-contacts-csv">Cargar user.csv (max. 100 MiB; se filtra por el pais y la zona de arriba, max. 5000 contactos)</label><input id="plan-contacts-csv" type="file" accept=".csv,text/csv">
+          <label for="plan-contacts-csv">Cargar user.csv (max. 100 MiB; se filtra por el país y la zona de arriba, max. 5000 contactos)</label><input id="plan-contacts-csv" type="file" accept=".csv,text/csv">
           <fieldset><legend>Mi perfil (solo en este navegador, nunca se env&iacute;a)</legend>
             <div class="planning-filters">
               <div><label for="plan-profile-call">Indicativo</label><input id="plan-profile-call" maxlength="10" autocomplete="off"></div>
-              <div><label for="plan-profile-id">ID DMR (7 digitos)</label><input id="plan-profile-id" inputmode="numeric" maxlength="7" autocomplete="off"></div>
+              <div><label for="plan-profile-id">ID DMR (7 dígitos)</label><input id="plan-profile-id" inputmode="numeric" maxlength="7" autocomplete="off"></div>
             </div>
             <div class="operation-buttons"><button id="plan-profile-save" type="button" class="button secondary">Guardar perfil</button><button id="plan-profile-clear" type="button" class="button secondary">Borrar perfil</button></div>
             <p id="plan-profile-status" role="status"></p>
           </fieldset>
         </div>
         <p id="plan-contacts-info" role="status">Sin consulta.</p>
-        <div class="table-scroll"><table><thead><tr><th>Elegir</th><th>ID</th><th>Indicativo</th><th>Nombre</th><th>Pais / zona</th></tr></thead><tbody id="plan-contact-results"></tbody></table></div>
-        <div class="operation-buttons"><button id="plan-contacts-add" type="button" class="button primary">Anadir seleccion al codeplug local abierto</button><button id="plan-contacts-save" type="button" class="button secondary">Guardar seleccion de contactos JSON</button><button id="plan-contacts-clear" type="button" class="button secondary">Vaciar seleccion de contactos</button></div>
+        <div class="table-scroll"><table><thead><tr><th>Elegir</th><th>ID</th><th>Indicativo</th><th>Nombre</th><th>País / zona</th></tr></thead><tbody id="plan-contact-results"></tbody></table></div>
+        <div class="operation-buttons"><button id="plan-contacts-add" type="button" class="button primary">Añadir selección al codeplug local abierto</button><button id="plan-contacts-save" type="button" class="button secondary">Guardar selección de contactos JSON</button><button id="plan-contacts-clear" type="button" class="button secondary">Vaciar selección de contactos</button></div>
         <p id="plan-contacts-count" role="status">0 contactos seleccionados.</p>
       </div>
       <div id="plan-sat" hidden>
-        <p>Los pases se calculan con SGP4 en este navegador, no se descargan como horarios universales. La posicion no se envia a los proveedores. SatNOGS DB publica datos comunitarios: una frecuencia activa no garantiza que el satelite opere ahora como repetidor de voz.</p>
+        <p>Los pases se calculan con SGP4 en este navegador, no se descargan como horarios universales. La posición no se envía a los proveedores. SatNOGS DB publica datos comunitarios: una frecuencia activa no garantiza que el satélite opere ahora como repetidor de voz.</p>
         <div class="planning-filters">
-          <div><label for="plan-sat-preset">Elegir satelite (NORAD conocido, comprobar estado operativo)</label><select id="plan-sat-preset"><option value="">Otro NORAD / seleccion manual</option><option value="25544">ISS / 25544</option><option value="27607">SO-50 / 27607</option><option value="43017">AO-91 / 43017</option><option value="43678">PO-101 / 43678</option></select></div>
-          <div><label for="plan-norad">NORAD del satelite</label><input id="plan-norad" inputmode="numeric" value="25544" maxlength="5"></div>
+          <div><label for="plan-sat-preset">Elegir satélite (NORAD conocido, comprobar estado operativo)</label><select id="plan-sat-preset"><option value="">Otro NORAD / selección manual</option><option value="25544">ISS / 25544</option><option value="27607">SO-50 / 27607</option><option value="43017">AO-91 / 43017</option><option value="43678">PO-101 / 43678</option></select></div>
+          <div><label for="plan-norad">NORAD del satélite</label><input id="plan-norad" inputmode="numeric" value="25544" maxlength="5"></div>
           <div><label for="plan-orbit-source">Proveedor orbital</label><select id="plan-orbit-source"><option value="satnogs">SatNOGS DB (TLE)</option><option value="celestrak">CelesTrak (TLE)</option></select></div>
         </div>
         <div class="operation-buttons"><button id="plan-tle-load" type="button" class="button secondary">Actualizar elementos orbitales</button><button id="plan-tx-load" type="button" class="button secondary">Consultar frecuencias SatNOGS</button></div>
         <p id="plan-tle-info" role="status">Sin elementos orbitales.</p>
-        <label for="plan-tx">Frecuencia puntual FM de recepcion (solo VHF/UHF)</label><select id="plan-tx"><option value="">Consulta las frecuencias</option></select>
+        <label for="plan-tx">Frecuencia puntual FM de recepción (solo VHF/UHF)</label><select id="plan-tx"><option value="">Consulta las frecuencias</option></select>
         <p id="plan-tx-info" role="status">No se han consultado frecuencias.</p>
-        <div class="operation-buttons"><button id="plan-sat-stage" type="button" class="button secondary">Preparar canal SAT FM solo RX</button>${page !== "quansheng" ? '<button id="plan-sat-codeplug" type="button" class="button primary">Cargar satelite en lista SAT del codeplug local</button><button id="plan-sat-list" type="button" class="button secondary">Ver satelites del codeplug</button>' : ""}</div>
-        ${page !== "quansheng" ? '<p id="plan-sat-codeplug-info" role="status">Lista SAT OpenGD77 (max. 25, bloque de datos personalizados tipo 3). Solo RX: sin subida, tonos ni APRS. Se conservan los satelites existentes y el resto de bloques (imagen de arranque, melodia, tema).</p>' : ""}
+        <div class="operation-buttons"><button id="plan-sat-stage" type="button" class="button secondary">Preparar canal SAT FM solo RX</button>${page !== "quansheng" ? '<button id="plan-sat-codeplug" type="button" class="button primary">Cargar satélite en lista SAT del codeplug local</button><button id="plan-sat-list" type="button" class="button secondary">Ver satélites del codeplug</button>' : ""}</div>
+        ${page !== "quansheng" ? '<p id="plan-sat-codeplug-info" role="status">Lista SAT OpenGD77 (max. 25, bloque de datos personalizados tipo 3). Solo RX: sin subida, tonos ni APRS. Se conservan los satélites existentes y el resto de bloques (imagen de arranque, melodía, tema).</p>' : ""}
         <div class="planning-filters">
           <div><label for="plan-lat">Latitud (-90 a 90)</label><input id="plan-lat" type="number" step="any" min="-90" max="90"></div>
           <div><label for="plan-lon">Longitud (-180 a 180)</label><input id="plan-lon" type="number" step="any" min="-180" max="180"></div>
           <div><label for="plan-alt">Altitud del observador, metros (-500 a 9000)</label><input id="plan-alt" type="number" value="0" min="-500" max="9000"></div>
-          <div><label for="plan-hours">Proximas horas</label><select id="plan-hours"><option value="24">24</option><option value="48">48</option></select></div>
-          <div><label for="plan-elevation">Elevacion minima (grados)</label><input id="plan-elevation" type="number" value="10" min="0" max="60"></div>
+          <div><label for="plan-hours">Próximas horas</label><select id="plan-hours"><option value="24">24</option><option value="48">48</option></select></div>
+          <div><label for="plan-elevation">Elevación mínima (grados)</label><input id="plan-elevation" type="number" value="10" min="0" max="60"></div>
         </div>
-        <label class="check"><input id="plan-location-consent" type="checkbox"><span>Autorizo usar mi posicion para calcular pases localmente. Si exporto el plan, incluira esa posicion.</span></label>
-        <div class="operation-buttons"><button id="plan-gps" type="button" class="button secondary">Usar mi ubicacion (pedir permiso)</button><button id="plan-predict" type="button" class="button primary">Calcular proximos pases</button><button id="plan-pass-save" type="button" class="button secondary">Guardar plan de pases JSON</button><button id="plan-pass-ics" type="button" class="button secondary">Exportar pases a calendario (.ics)</button><button id="plan-tle-save" type="button" class="button secondary">Guardar TLE para herramienta compatible</button></div>
-        <label for="plan-pass-file">Reabrir plan de pases JSON guardado (incluye posicion; recalcula horarios actuales)</label><input id="plan-pass-file" type="file" accept=".json,application/json">
-        <p id="plan-pass-info" role="status">TLE obligatorio con epoca de menos de 7 dias. Precision de muestreo 5 s; cruces refinados a 0,5 s. Sin relieve ni correccion atmosferica. No controla antenas; el Doppler se compensa con canales por tramos.</p>
-        <div class="table-scroll"><table><thead><tr><th>Inicio UTC</th><th>Maximo UTC</th><th>Fin UTC</th><th>Elevacion max.</th><th>Azimut inicio / fin</th></tr></thead><tbody id="plan-pass-results"></tbody></table></div>
-        <label for="plan-dx-locator">Locator de la estacion DX (opcional, 4 a 8 caracteres)</label><input id="plan-dx-locator" type="text" maxlength="8" autocomplete="off" spellcheck="false">
-        <div class="operation-buttons"><button id="plan-mutual" type="button" class="button secondary">Buscar pases mutuos con la estacion DX</button></div>
+        <label class="check"><input id="plan-location-consent" type="checkbox"><span>Autorizo usar mi posición para calcular pases localmente. Si exporto el plan, incluirá esa posición.</span></label>
+        <div class="operation-buttons"><button id="plan-gps" type="button" class="button secondary">Usar mi ubicación (pedir permiso)</button><button id="plan-predict" type="button" class="button primary">Calcular próximos pases</button><button id="plan-pass-save" type="button" class="button secondary">Guardar plan de pases JSON</button><button id="plan-pass-ics" type="button" class="button secondary">Exportar pases a calendario (.ics)</button><button id="plan-tle-save" type="button" class="button secondary">Guardar TLE para herramienta compatible</button></div>
+        <label for="plan-pass-file">Reabrir plan de pases JSON guardado (incluye posición; recalcula horarios actuales)</label><input id="plan-pass-file" type="file" accept=".json,application/json">
+        <p id="plan-pass-info" role="status">TLE obligatorio con época de menos de 7 días. Precisión de muestreo 5 s; cruces refinados a 0,5 s. Sin relieve ni corrección atmosférica. No controla antenas; el Doppler se compensa con canales por tramos.</p>
+        <div class="table-scroll"><table><thead><tr><th>Inicio UTC</th><th>Máximo UTC</th><th>Fin UTC</th><th>Elevación max.</th><th>Azimut inicio / fin</th></tr></thead><tbody id="plan-pass-results"></tbody></table></div>
+        <label for="plan-dx-locator">Locator de la estación DX (opcional, 4 a 8 caracteres)</label><input id="plan-dx-locator" type="text" maxlength="8" autocomplete="off" spellcheck="false">
+        <div class="operation-buttons"><button id="plan-mutual" type="button" class="button secondary">Buscar pases mutuos con la estación DX</button></div>
         <p id="plan-mutual-info" role="status"></p>
-        <div class="table-scroll"><table><thead><tr><th>Inicio comun UTC</th><th>Fin comun UTC</th><th>Elevacion max. aqui</th><th>Elevacion max. DX</th></tr></thead><tbody id="plan-mutual-results"></tbody></table></div>
+        <div class="table-scroll"><table><thead><tr><th>Inicio común UTC</th><th>Fin común UTC</th><th>Elevación max. aquí</th><th>Elevación max. DX</th></tr></thead><tbody id="plan-mutual-results"></tbody></table></div>
         <div class="planning-filters">
           <div><label for="plan-doppler-pass">Pase para canales Doppler</label><select id="plan-doppler-pass"><option value="">Calcula los pases primero</option></select></div>
           <div><label for="plan-doppler-segments">Canales por pase (1 a 10)</label><input id="plan-doppler-segments" type="number" value="5" min="1" max="10"></div>
         </div>
         <div class="operation-buttons"><button id="plan-doppler-stage" type="button" class="button secondary">Preparar canales con Doppler corregido (solo RX)</button></div>
-        ${page === "quansheng" ? '<p>Quansheng: los canales Doppler se cargan como memorias FM escalonadas en la configuracion local F4HWN v6. No es control continuo del modulo Doppler ni carga de TLE en el firmware. Lee primero la configuracion y elige una plantilla FM abajo; el envio fisico mantiene los requisitos de respaldo.</p><button id="plan-qs-load" type="button" class="button primary">Cargar SAT / Doppler preparados en configuracion Quansheng</button>' : ""}
-        <p id="plan-doppler-info" role="status">Una memoria por salto de frecuencia igual del Doppler; las ventanas son mas cortas cerca del maximo. Cambia de memoria a la hora indicada; estas memorias no siguen el Doppler solas.</p>
+        ${page === "quansheng" ? '<p>Quansheng: los canales Doppler se cargan como memorias FM escalonadas en la configuración local F4HWN v6. No es control continuo del módulo Doppler ni carga de TLE en el firmware. Lee primero la configuración y elige una plantilla FM abajo; el envío físico mantiene los requisitos de respaldo.</p><button id="plan-qs-load" type="button" class="button primary">Cargar SAT / Doppler preparados en configuración Quansheng</button>' : ""}
+        <p id="plan-doppler-info" role="status">Una memoria por salto de frecuencia igual del Doppler; las ventanas son más cortas cerca del máximo. Cambia de memoria a la hora indicada; estas memorias no siguen el Doppler solas.</p>
         ${page === "quansheng" ? `<h3>Seguimiento CAT RX Bricohams Beta</h3>
-        <p>Solo imagen Satelites con CAT v1: entra en SAT RX y pulsa 8 en la radio. Selecciona un pase actualmente visible y una frecuencia FM. Este navegador calcula Doppler SGP4 y envia RX aproximadamente cada segundo; no carga TLE en la radio ni controla TX. Revisa el reloj del equipo. No inicia automaticamente pases futuros.</p>
+        <p>Solo imagen Satélites con CAT v1: entra en SAT RX y pulsa 8 en la radio. Selecciona un pase actualmente visible y una frecuencia FM. Este navegador calcula Doppler SGP4 y envía RX aproximadamente cada segundo; no carga TLE en la radio ni controla TX. Revisa el reloj del equipo. No inicia automáticamente pases futuros.</p>
         <div class="operation-buttons"><button id="plan-cat-start" type="button" class="button primary">Seguir pase seleccionado por CAT RX</button></div>` : ""}
       </div>
       <hr><h3>Canales preparados (sin escribir en la radio)</h3>
-      <button id="plan-pmr-stage" type="button" class="button secondary">Preparar PMR446 analogicos 1-16 (solo RX)</button>
+      <button id="plan-pmr-stage" type="button" class="button secondary">Preparar PMR446 analógicos 1-16 (solo RX)</button>
       <label for="plan-channel-csv">Importar lista CSV de canales (OpenGD77 CPS Channels.csv o CHIRP)</label>
       <input id="plan-channel-csv" type="file" accept=".csv,text/csv">
-      <p class="card-note">Se convierten canales FM dentro de VHF 136-174 / UHF 400-470 MHz. DMR, AM y formatos CSV propietarios se excluyen; contactos, TG Lists, zonas y tonos no se migran automaticamente. El canal se prepara solo para recepcion.</p>
-      <label for="plan-template">Plantilla del archivo abierto: se preservan sus ajustes no importados</label><select id="plan-template"><option value="">Abre o lee una configuracion primero</option></select><button id="plan-template-refresh" type="button" class="button secondary">Actualizar plantillas</button>
-      ${page === "quansheng" ? `<label for="plan-scan-group">Agrupacion de escaneo Quansheng</label><select id="plan-scan-group"><option value="none">Una lista para todo el lote</option><option value="zone">Por zona del canal</option><option value="region">Por provincia / region</option><option value="city">Por localidad</option></select>
-      <label for="plan-scan-list">Lista unica (0 ninguna, 1-24, 25 todas)</label><input id="plan-scan-list" type="number" min="0" max="25" value="25">
-      <p>Por defecto las memorias participan en todas las listas. Agrupar asigna numeros 1-24 libres sin reemplazar listas existentes. Si faltan datos geograficos, se informa y no se cambia el archivo.</p>` : ""}
-      <p id="plan-channel-count" role="status">0 canales preparados. Los tonos no se activan automaticamente; revisalos en el editor oficial.</p>
+      <p class="card-note">Se convierten canales FM dentro de VHF 136-174 / UHF 400-470 MHz. DMR, AM y formatos CSV propietarios se excluyen; contactos, TG Lists, zonas y tonos no se migran automáticamente. El canal se prepara solo para recepción.</p>
+      <label for="plan-template">Plantilla del archivo abierto: se preservan sus ajustes no importados</label><select id="plan-template"><option value="">Abre o lee una configuración primero</option></select><button id="plan-template-refresh" type="button" class="button secondary">Actualizar plantillas</button>
+      ${page === "quansheng" ? `<label for="plan-scan-group">Agrupación de escaneo Quansheng</label><select id="plan-scan-group"><option value="none">Una lista para todo el lote</option><option value="zone">Por zona del canal</option><option value="region">Por provincia / región</option><option value="city">Por localidad</option></select>
+      <label for="plan-scan-list">Lista única (0 ninguna, 1-24, 25 todas)</label><input id="plan-scan-list" type="number" min="0" max="25" value="25">
+      <p>Por defecto las memorias participan en todas las listas. Agrupar asigna números 1-24 libres sin reemplazar listas existentes. Si faltan datos geográficos, se informa y no se cambia el archivo.</p>` : ""}
+      <p id="plan-channel-count" role="status">0 canales preparados. Los tonos no se activan automáticamente; revísalos en el editor oficial.</p>
       <div class="table-scroll"><table><thead><tr><th>Nombre</th><th>RX / TX nominal</th><th>Modo</th><th>Fuente</th><th>Quitar</th></tr></thead><tbody id="plan-channel-results"></tbody></table></div>
-      <div class="operation-buttons"><button id="plan-channels-add" type="button" class="button primary">Anadir canales al archivo local abierto</button>${page === "quansheng" ? '<button id="plan-chirp-save" type="button" class="button secondary">Exportar canales FM CSV CHIRP (solo RX)</button>' : ""}<button id="plan-channel-save" type="button" class="button secondary">Guardar proyecto de canales JSON</button></div>
-      <button type="button" class="button secondary" disabled>Instalacion directa de estos datos no disponible con las garantias actuales</button>
-      </fieldset><p id="plan-status" role="status">Listo. Sin solicitudes externas ni geolocalizacion automatica.</p>`;
+      <div class="operation-buttons"><button id="plan-channels-add" type="button" class="button primary">Añadir canales al archivo local abierto</button>${page === "quansheng" ? '<button id="plan-chirp-save" type="button" class="button secondary">Exportar canales FM CSV CHIRP (solo RX)</button>' : ""}<button id="plan-channel-save" type="button" class="button secondary">Guardar proyecto de canales JSON</button></div>
+      <button type="button" class="button secondary" disabled>Instalación directa de estos datos no disponible con las garantías actuales</button>
+      </fieldset><p id="plan-status" role="status">Listo. Sin solicitudes externas ni geolocalización automática.</p>`;
     if (page === "quansheng") {
       const advanced = document.createElement("details"), summary = document.createElement("summary");
       advanced.id = "plan-advanced";
@@ -179,7 +179,7 @@
         <input id="plan-cat-uplink" type="text" inputmode="decimal" placeholder="145.925" aria-label="Uplink MHz"></p>
         <p class="card-note">Semidúplex (half duplex): la radio escucha el downlink y solo transmite en el uplink con Doppler mientras pulsas PTT; no oyes el downlink mientras transmites. Requiere firmware BricoHams con CAT RX v2 y TX armado en la radio (tecla 9); si no, solo RX.</p>
         <button id="plan-cat-stop" type="button" class="button secondary" disabled>Detener seguimiento CAT</button>
-        <p id="plan-cat-status" role="status">Seguimiento CAT detenido. El firmware caduca las ordenes tras 3 s sin renovacion.</p>`;
+        <p id="plan-cat-status" role="status">Seguimiento CAT detenido. El firmware caduca las órdenes tras 3 s sin renovación.</p>`;
       panel.append(controls);
       const catStatus = text => { $("plan-cat-status").textContent = text; };
       const updateCatControls = () => {
@@ -196,7 +196,7 @@
         let error = cause;
         try { await current.stop(); }
         catch (cleanup) {
-          error = error ? new AggregateError([error, cleanup], "Error CAT y de restauracion") : cleanup;
+          error = error ? new AggregateError([error, cleanup], "Error CAT y de restauración") : cleanup;
         } finally {
           tracker = null;
           catStopping = false;
@@ -218,7 +218,7 @@
         if (!current || catStopping) return;
         try {
           R.assert(document.visibilityState === "visible" && $("plan-location-consent").checked,
-            "Pagina no visible o permiso de posicion retirado.");
+            "Página no visible o permiso de posición retirado.");
           if (Date.now() >= current.plan.pass.los.time) {
             await stopTracking("Pase finalizado");
             return;
@@ -228,7 +228,7 @@
           if (tracker !== current || catStopping || !result) return;
           if (result.retry) { catStatus(result.error.message); catTimer = setTimeout(() => tickCat(), 250); return; }
           const up = result.uplink10Hz ? ` / TX ${(result.uplink10Hz / 100000).toFixed(5)} MHz (${result.state && result.state.uplinkSent ? "enviado" : result.state && result.state.uplinkReason === "tx-not-armed" ? "TX no armado: pulsa 9 en la radio" : result.state && result.state.uplinkReason === "v1-firmware" ? "firmware sin CAT v2: solo RX" : "no enviado"}), semidúplex: no oyes el downlink al transmitir` : "";
-          catStatus(`${prediction.name}: RX ${(result.frequency10Hz / 100000).toFixed(5)} MHz${up}; elevacion ${result.elevation.toFixed(1)} grados; ${new Date(result.time).toISOString()}. Confirmacion software.`);
+          catStatus(`${prediction.name}: RX ${(result.frequency10Hz / 100000).toFixed(5)} MHz${up}; elevación ${result.elevation.toFixed(1)} grados; ${new Date(result.time).toISOString()}. Confirmación software.`);
           catTimer = setTimeout(() => tickCat(), Math.max(0, 750 - (Date.now() - startedAt)));
         } catch (error) { await stopTracking("Seguimiento interrumpido", error); }
       }
@@ -236,7 +236,7 @@
         if (tracker || catStopping || uiBusy) return;
         try {
           requireOrbit(); consentLocation();
-          R.assert(document.visibilityState === "visible", "Mantener la pagina visible para CAT.");
+          R.assert(document.visibilityState === "visible", "Mantener la página visible para CAT.");
           R.assert(prediction && Date.now() - Date.parse(prediction.start) < 15 * 60000,
             "Calcula de nuevo los pases antes de iniciar CAT (caducidad 15 minutos).");
           R.assert($("plan-doppler-pass").value !== "", "Selecciona un pase.");
@@ -244,7 +244,7 @@
           const transmitter = transmitters.find(item => item.id === $("plan-tx").value);
           const uplinkText = $("plan-cat-uplink").value.trim().replace(",", ".");
           const uplinkMHz = uplinkText === "" ? 0 : Number(uplinkText);
-          R.assert(Number.isFinite(uplinkMHz) && uplinkMHz >= 0, "Uplink no valido.");
+          R.assert(Number.isFinite(uplinkMHz) && uplinkMHz >= 0, "Uplink no válido.");
           const plan = { orbital, transmitter, pass, observer: prediction.observer, uplinkHz: Math.round(uplinkMHz * 1e6) };
           R.catPassTarget(orbital, transmitter, pass, prediction.observer, Date.now(), plan.uplinkHz);
           tracker = new R.CatPassTracker(cat.connector(), plan);
@@ -257,16 +257,16 @@
       });
       $("plan-cat-stop").addEventListener("click", () => { void stopTracking("Detenido por el operador"); });
       document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState !== "visible") void stopTracking("Pagina en segundo plano");
+        if (document.visibilityState !== "visible") void stopTracking("Página en segundo plano");
       });
       root.addEventListener("pagehide", () => {
-        void stopTracking("Pagina cerrada; si no llega STOP, esperar caducidad del lease");
+        void stopTracking("Página cerrada; si no llega STOP, esperar caducidad del lease");
       });
       panel.addEventListener("change", event => {
-        if (tracker && event.target.closest("#plan-controls")) void stopTracking("Parametros cambiados");
+        if (tracker && event.target.closest("#plan-controls")) void stopTracking("Parámetros cambiados");
       });
       panel.addEventListener("input", event => {
-        if (tracker && event.target.closest("#plan-controls")) void stopTracking("Parametros cambiados");
+        if (tracker && event.target.closest("#plan-controls")) void stopTracking("Parámetros cambiados");
       });
     }
     const chosenRepeaters = new Set();
@@ -277,14 +277,14 @@
     function loadSatFile() {
       satFile = satFile || fetch("data/satellites.json", { credentials: "omit", cache: "no-cache", signal: AbortSignal.timeout(30000) })
         .then(async response => {
-          R.assert(response.ok, `Lista diaria de satelites no disponible (HTTP ${response.status}).`);
+          R.assert(response.ok, `Lista diaria de satélites no disponible (HTTP ${response.status}).`);
           return R.validateSatellitesFile(await response.json());
         });
       satFile.catch(() => { satFile = null; }); // allow a retry after a failure
       return satFile;
     }
     async function webSatellite(endpoint, params) {
-      R.assert(params.provider === undefined || params.provider === "satnogs", "En la web solo esta disponible SatNOGS.");
+      R.assert(params.provider === undefined || params.provider === "satnogs", "En la web solo está disponible SatNOGS.");
       const file = await loadSatFile();
       const sat = R.pickSatellite(file, params.norad);
       return endpoint === "satellite" ? { ...sat, fromFile: true }
@@ -295,7 +295,7 @@
         const response = await fetch("https://api.brandmeister.network/v2/talkgroup", {
           credentials: "omit", cache: "no-store", signal: AbortSignal.timeout(30000)
         });
-        R.assert(response.ok, `BrandMeister respondio HTTP ${response.status}.`);
+        R.assert(response.ok, `BrandMeister respondió HTTP ${response.status}.`);
         const raw = await response.text();
         R.assert(raw.length <= 2 * 1024 * 1024, "Lista BrandMeister demasiado grande.");
         return R.normalizeTalkgroups(JSON.parse(raw), params.prefix);
@@ -359,7 +359,7 @@
         checkbox.setAttribute("aria-label", `Elegir contacto ${entry.callsign} ${entry.id}`);
         checkbox.addEventListener("change", () => {
           if (checkbox.checked) chosenContacts.set(entry.id, entry); else chosenContacts.delete(entry.id);
-          $("plan-contacts-count").textContent = `${chosenContacts.size} contactos seleccionados (se conservan entre paginas).`;
+          $("plan-contacts-count").textContent = `${chosenContacts.size} contactos seleccionados (se conservan entre páginas).`;
         });
         cell(row, "").append(checkbox);
         const mine = web && profile && String(entry.id) === profile.dmrId;
@@ -369,9 +369,9 @@
       $("plan-contacts-info").textContent = contactResult?.csv
         ? `user.csv: ${contactResult.total} contactos coinciden${contactResult.truncated ? ` (se muestran los primeros ${contactResult.entries.length})` : ""}; ${visibleContacts().length} visibles.`
         : contactResult
-        ? `RadioID: pagina ${contactResult.page}/${contactResult.pages}; ${contactResult.total} contactos en la busqueda; ${visibleContacts().length} visibles. ${contactResult.fetchedAt}`
-        : "Sin consulta. Los filtros modificados requieren una nueva busqueda.";
-      $("plan-contacts-count").textContent = `${chosenContacts.size} contactos seleccionados (se conservan entre paginas).`;
+        ? `RadioID: página ${contactResult.page}/${contactResult.pages}; ${contactResult.total} contactos en la búsqueda; ${visibleContacts().length} visibles. ${contactResult.fetchedAt}`
+        : "Sin consulta. Los filtros modificados requieren una nueva búsqueda.";
+      $("plan-contacts-count").textContent = `${chosenContacts.size} contactos seleccionados (se conservan entre páginas).`;
     }
     function renderStaged() {
       $("plan-channel-results").replaceChildren();
@@ -391,17 +391,17 @@
     function stage(entries) {
       R.assert(entries.length > 0, "Selecciona registros primero.");
       const additional = entries.filter(entry => !staged.has(entry.key));
-      R.assert(staged.size + additional.length <= 1024, "Maximo 1024 canales preparados.");
+      R.assert(staged.size + additional.length <= 1024, "Máximo 1024 canales preparados.");
       entries.forEach(entry => staged.set(entry.key, entry));
       renderStaged();
-      notify(`${additional.length} canales anadidos al proyecto local; no se ha escrito en la radio.`);
+      notify(`${additional.length} canales añadidos al proyecto local; no se ha escrito en la radio.`);
     }
     function refreshTemplates() {
       if (!$("plan-template")) return;
       const channels = templates();
       const previous = $("plan-template").value;
       const compatible = channels.filter(channel => [0, 1].includes(channel.mode));
-      $("plan-template").replaceChildren(new Option(compatible.length ? "Selecciona canal plantilla con el mismo modo del lote" : "Abre o lee una configuracion con un canal FM plantilla", ""),
+      $("plan-template").replaceChildren(new Option(compatible.length ? "Selecciona canal plantilla con el mismo modo del lote" : "Abre o lee una configuración con un canal FM plantilla", ""),
         ...compatible.map(channel => new Option(`${channel.number}: ${channel.name} (${channel.mode ? "DMR" : "FM"})`, channel.number)));
       if (compatible.some(channel => String(channel.number) === previous)) $("plan-template").value = previous;
       else if (page === "quansheng" && compatible.length) $("plan-template").value = String(compatible[0].number);
@@ -417,7 +417,7 @@
       orbital = null;
       transmitters = [];
       $("plan-tx").replaceChildren(new Option("Consulta las frecuencias", ""));
-      $("plan-tle-info").textContent = "Satelite/proveedor cambiado: actualiza los elementos.";
+      $("plan-tle-info").textContent = "Satélite/proveedor cambiado: actualiza los elementos.";
       $("plan-tx-info").textContent = "Sin frecuencias consultadas.";
       invalidatePrediction();
     }
@@ -434,7 +434,7 @@
     });
     $("plan-band").addEventListener("change", renderRepeaters);
     $("plan-mode").addEventListener("change", () => { repeaters = []; rbRejected = []; chosenRepeaters.clear(); renderRepeaters(); });
-    function requireRB() { R.assert($("plan-rb-consent").checked, "Confirma tu autorizacion para usar los datos RepeaterBook."); }
+    function requireRB() { R.assert($("plan-rb-consent").checked, "Confirma tu autorización para usar los datos RepeaterBook."); }
     function acceptRepeaters(data) {
       const result = R.normalizeRepeaters(data, $("plan-mode").value);
       repeaters = result.entries;
@@ -445,7 +445,7 @@
     }
     attach("plan-rb-status", "Comprobar acceso RepeaterBook", async () => {
       const status = await request("status");
-      notify(`${status.repeaterbookConfigured ? "Entorno configurado; la aprobacion se comprueba al consultar." : "Acceso sin configurar."} ${status.notice}`);
+      notify(`${status.repeaterbookConfigured ? "Entorno configurado; la aprobación se comprueba al consultar." : "Acceso sin configurar."} ${status.notice}`);
     });
     attach("plan-bricohams-load", "Preparar repetidores Bricohams Murcia", async () => {
       stage(R.bricohamsRepeaterChannels());
@@ -467,20 +467,20 @@
       tr.append(td);
       $("plan-regional-templates").append(tr);
     }
-    attach("plan-airports-save", "Descargar plantilla aeronautica", async () => {
+    attach("plan-airports-save", "Descargar plantilla aeronáutica", async () => {
       download("bricohams-aeropuertos-murcia-alicante-rx.json", JSON.stringify(R.murciaAirportTemplate(), null, 2), "application/json");
       notify("Descarga de plantilla AM solicitada; no importada como FM ni escrita en la radio.");
     });
     attach("plan-broadcast-save", "Descargar plantilla FM Murcia", async () => {
       download("bricohams-fm-murcia-rx.json", JSON.stringify(R.murciaBroadcastTemplate(), null, 2), "application/json");
-      notify("Descarga de plantilla de radiodifusion solicitada. Sin escritura en la radio; usar receptor FM comercial.");
+      notify("Descarga de plantilla de radiodifusión solicitada. Sin escritura en la radio; usar receptor FM comercial.");
     });
     attach("plan-bricohams-download", "Descargar repetidores Bricohams Murcia", async () => {
       download("bricohams-repetidores-murcia-rx.csv", R.channelCSV(R.bricohamsRepeaterChannels()), "text/csv;charset=utf-8");
       notify("Descarga CSV solicitada; comprueba Descargas. Preset no verificado en RF, no escrito en la radio.");
     });
     attach("plan-rb-config-save", "Configurar RepeaterBook local", async () => {
-      R.assert((await R.runtime).mode === "local", "La configuracion de API requiere la version instalada.");
+      R.assert((await R.runtime).mode === "local", "La configuración de API requiere la versión instalada.");
       try {
         const response = await fetch("api/data/repeaterbook-config", {
           method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store",
@@ -489,7 +489,7 @@
         });
         const result = await response.json();
         R.assert(response.ok, result.error || "No se pudo configurar RepeaterBook.");
-        notify(`RepeaterBook configurado para esta sesion del servidor. ${result.notice}`);
+        notify(`RepeaterBook configurado para esta sesión del servidor. ${result.notice}`);
       } finally { $("plan-rb-token").value = ""; }
     });
     attach("plan-rb-query", "Consultar RepeaterBook", async () => {
@@ -520,7 +520,7 @@
     async function loadContacts(pageNumber, fresh = false) {
       R.assert(page !== "quansheng", "Esta radio no admite contactos DMR.");
       if (fresh) contactQuery = { country: $("plan-country").value, region: $("plan-region").value };
-      R.assert(contactQuery, "Realiza una nueva busqueda.");
+      R.assert(contactQuery, "Realiza una nueva búsqueda.");
       const result = await request("contacts", { ...contactQuery, page: String(pageNumber) });
       R.assert(Array.isArray(result.entries), "Contactos no reconocidos.");
       contactResult = result;
@@ -530,14 +530,14 @@
     attach("plan-contacts-auto", "Descargar e importar contactos RadioID", async () => {
       R.assert(page !== "quansheng" && templates().length > 0, "Abre o lee primero un codeplug OpenGD77 con canales.");
       const maximum = Number($("plan-auto-pages").value);
-      R.assert(Number.isInteger(maximum) && maximum >= 1 && maximum <= 10, "Selecciona 1-10 paginas.");
+      R.assert(Number.isInteger(maximum) && maximum >= 1 && maximum <= 10, "Selecciona 1-10 páginas.");
       const entries = [];
       const params = { country: $("plan-country").value, region: $("plan-region").value };
       for (let number = 1; number <= maximum; number++) {
         const result = await request("contacts", { ...params, page: String(number) });
         R.assert(Array.isArray(result.entries), "Contactos no reconocidos.");
         entries.push(...result.entries);
-        R.assert(entries.length <= 1024, "El lote supera 1024 contactos. Reduce paginas o acota la region. No se ha importado ningun contacto.");
+        R.assert(entries.length <= 1024, "El lote supera 1024 contactos. Reduce páginas o acota la región. No se ha importado ningún contacto.");
         if (number >= result.pages) break;
       }
       const result = importContacts(entries);
@@ -548,27 +548,27 @@
       const data = await request("talkgroups", { prefix: $("plan-tg-prefix").value });
       R.assert(Array.isArray(data.entries), "Grupos DMR no reconocidos.");
       const result = importContacts(data.entries);
-      notify(`${result.added} grupos BrandMeister importados; ${result.duplicates} duplicados. Se guardan como TG numerico; asigna los grupos a tus canales en el CPS.`);
+      notify(`${result.added} grupos BrandMeister importados; ${result.duplicates} duplicados. Se guardan como TG numérico; asigna los grupos a tus canales en el CPS.`);
     });
-    attach("plan-contacts-prev", "Pagina anterior RadioID", async () => {
-      R.assert(contactResult && contactResult.page > 1, "No hay pagina anterior.");
+    attach("plan-contacts-prev", "Página anterior RadioID", async () => {
+      R.assert(contactResult && contactResult.page > 1, "No hay página anterior.");
       await loadContacts(contactResult.page - 1);
     });
-    attach("plan-contacts-next", "Pagina siguiente RadioID", async () => {
-      R.assert(contactResult && contactResult.page < contactResult.pages, "No hay pagina siguiente.");
+    attach("plan-contacts-next", "Página siguiente RadioID", async () => {
+      R.assert(contactResult && contactResult.page < contactResult.pages, "No hay página siguiente.");
       await loadContacts(contactResult.page + 1);
     });
     attach("plan-contacts-select", "Seleccionar contactos visibles", async () => {
       R.assert(contactResult, "Busca contactos primero.");
       visibleContacts().forEach(entry => chosenContacts.set(entry.id, entry)); renderContacts();
     });
-    attach("plan-contacts-clear", "Vaciar seleccion", async () => { chosenContacts.clear(); renderContacts(); });
-    attach("plan-contacts-add", "Anadir contactos al codeplug local", async () => {
+    attach("plan-contacts-clear", "Vaciar selección", async () => { chosenContacts.clear(); renderContacts(); });
+    attach("plan-contacts-add", "Añadir contactos al codeplug local", async () => {
       R.assert(page !== "quansheng", "Quansheng no admite contactos DMR.");
       const result = importContacts([...chosenContacts.values()]);
-      notify(`${result.added} contactos privados anadidos; ${result.duplicates} duplicados omitidos. Guarda el binario en el editor. Sin escritura en la radio.`);
+      notify(`${result.added} contactos privados añadidos; ${result.duplicates} duplicados omitidos. Guarda el binario en el editor. Sin escritura en la radio.`);
     });
-    attach("plan-contacts-save", "Guardar seleccion RadioID", async () => {
+    attach("plan-contacts-save", "Guardar selección RadioID", async () => {
       R.assert(chosenContacts.size > 0, "No hay contactos seleccionados.");
       download("radioid-contact-selection.json", JSON.stringify({ format: "radio-workspace-contacts", source: "https://radioid.net",
         exportedAt: new Date().toISOString(), contacts: [...chosenContacts.values()] }, null, 2), "application/json");
@@ -582,7 +582,7 @@
       const added = result.channels.filter(entry => !staged.has(entry.key)).length;
       stage(result.channels);
       const exclusions = result.rejected.slice(0, 3).map(item => `fila ${item.row}: ${item.reason}`).join(" | ");
-      notify(`${result.format}: ${added} canales FM anadidos a la preparacion; ${result.channels.length - added} duplicados de la sesion; ${result.rejected.length} filas excluidas.${exclusions ? ` ${exclusions}` : ""} Solo RX; pulsa Anadir canales al archivo local abierto y despues Guarda configuracion local.`);
+      notify(`${result.format}: ${added} canales FM añadidos a la preparación; ${result.channels.length - added} duplicados de la sesión; ${result.rejected.length} filas excluidas.${exclusions ? ` ${exclusions}` : ""} Solo RX; pulsa Añadir canales al archivo local abierto y después Guarda configuración local.`);
     }
     $("plan-channel-csv").addEventListener("change", () => {
       const input = $("plan-channel-csv");
@@ -593,27 +593,27 @@
       }).finally(() => { input.value = ""; });
     });
     function channelOptions() {
-      R.assert($("plan-template").value !== "", "Abre o lee una configuracion y selecciona un canal plantilla. Una imagen de firmware no es una configuracion de canales.");
+      R.assert($("plan-template").value !== "", "Abre o lee una configuración y selecciona un canal plantilla. Una imagen de firmware no es una configuración de canales.");
       if (page !== "quansheng") return {};
       R.assert($("plan-scan-list").value !== "", "Introduce una lista de escaneo entre 0 y 25.");
       return { groupBy: $("plan-scan-group").value, scanList: Number($("plan-scan-list").value) };
     }
-    if ($("plan-channels-add")) attach("plan-channels-add", "Anadir canales al codeplug local", async () => {
+    if ($("plan-channels-add")) attach("plan-channels-add", "Añadir canales al codeplug local", async () => {
       const options = channelOptions();
       const result = importChannels([...staged.values()], Number($("plan-template").value), options);
       refreshTemplates();
-      notify(`${result.added} canales anadidos; ${result.duplicates} duplicados omitidos (conservan sus listas). Parser binario: ${result.verified} canales releidos y visibles. ${result.groups?.map(group => `${group.name}: lista ${group.list} para canales nuevos`).join("; ") || ""} Solo RX; guarda el archivo. No se ha escrito en la radio.`);
+      notify(`${result.added} canales añadidos; ${result.duplicates} duplicados omitidos (conservan sus listas). Parser binario: ${result.verified} canales releídos y visibles. ${result.groups?.map(group => `${group.name}: lista ${group.list} para canales nuevos`).join("; ") || ""} Solo RX; guarda el archivo. No se ha escrito en la radio.`);
     });
     if ($("plan-qs-load")) attach("plan-qs-load", "Cargar SAT Doppler en archivo Quansheng", async () => {
       const channels = [...staged.values()].filter(entry => entry.source?.includes("satnogs") || entry.window || entry.norad);
       R.assert(channels.length > 0, "Prepara primero canales SAT o Doppler desde un pase calculado.");
       const result = importChannels(channels, Number($("plan-template").value), channelOptions());
       refreshTemplates();
-      notify(`${result.added} memorias SAT/Doppler cargadas en la configuracion Quansheng local; ${result.duplicates} duplicadas. Guarda el binario. No se ha escrito la radio.`);
+      notify(`${result.added} memorias SAT/Doppler cargadas en la configuración Quansheng local; ${result.duplicates} duplicadas. Guarda el binario. No se ha escrito la radio.`);
     });
     if ($("plan-chirp-save")) attach("plan-chirp-save", "Exportar canales FM", async () => {
       download("quansheng-rx-channels.csv", R.channelCSV([...staged.values()]), "text/csv;charset=utf-8");
-      notify("CSV CHIRP solo RX exportado. Importalo y revisalo en un controlador compatible con tu modelo/firmware; no es un volcado binario ni una instalacion.");
+      notify("CSV CHIRP solo RX exportado. Impórtalo y revísalo en un controlador compatible con tu modelo/firmware; no es un volcado binario ni una instalación.");
     });
     attach("plan-channel-save", "Guardar proyecto local", async () => {
       R.assert(staged.size > 0, "No hay canales preparados.");
@@ -632,26 +632,26 @@
       const { epoch } = R.validateTLE(result);
       orbital = result;
       const warning = result.fromFile ? R.satelliteAgeWarning({ fetchedAt: result.fetchedAt }) : null;
-      $("plan-tle-info").textContent = `${warning ? `${warning} ` : ""}${result.name} / NORAD ${result.norad}. Epoca UTC ${new Date(epoch).toISOString()}. ${result.source}${result.stale ? " (dato del ultimo despliegue correcto)" : ""}. SatNOGS puede distribuir TLE de terceros; no son una garantia de disponibilidad operativa.`;
+      $("plan-tle-info").textContent = `${warning ? `${warning} ` : ""}${result.name} / NORAD ${result.norad}. Época UTC ${new Date(epoch).toISOString()}. ${result.source}${result.stale ? " (dato del último despliegue correcto)" : ""}. SatNOGS puede distribuir TLE de terceros; no son una garantía de disponibilidad operativa.`;
     }
     attach("plan-tle-load", "Actualizar TLE oficial", loadOrbit);
     $("plan-sat-preset").addEventListener("change", () => {
       if (!$("plan-sat-preset").value) return;
       $("plan-norad").value = $("plan-sat-preset").value;
-      perform("Actualizar TLE del satelite elegido", loadOrbit);
+      perform("Actualizar TLE del satélite elegido", loadOrbit);
     });
-    attach("plan-tx-load", "Consultar frecuencias de satelite", async () => {
+    attach("plan-tx-load", "Consultar frecuencias de satélite", async () => {
       requireOrbit();
       transmitters = [];
       $("plan-tx").replaceChildren(new Option("Consulta en curso", ""));
       const result = await request("transmitters", { norad: String(orbital.norad) });
-      R.assert(result.norad === orbital.norad && Array.isArray(result.entries), "Frecuencias de otro satelite.");
+      R.assert(result.norad === orbital.norad && Array.isArray(result.entries), "Frecuencias de otro satélite.");
       let excluded = 0;
       for (const entry of result.entries) {
         try { R.satelliteChannel(orbital, entry); transmitters.push(entry); }
         catch { excluded++; }
       }
-      $("plan-tx").replaceChildren(new Option("Selecciona frecuencia FM para recepcion", ""),
+      $("plan-tx").replaceChildren(new Option("Selecciona frecuencia FM para recepción", ""),
         ...transmitters.map(entry => new Option(`${entry.name}: ${(entry.downlink / 1000000).toFixed(5)} MHz (${entry.mode})`, entry.id)));
       $("plan-tx-info").textContent = `${transmitters.length} frecuencias FM compatibles; ${excluded} modos/rangos no compatibles excluidos. ${result.attribution}`;
     });
@@ -663,34 +663,34 @@
     function describeSatellites(list) {
       return list.length ? list.map(sat => `${sat.name} RX ${sat.rx1.toFixed(5)}${sat.tx1 ? ` / TX ${sat.tx1.toFixed(5)}` : " (solo RX)"}`).join("; ") : "ninguno";
     }
-    if ($("plan-sat-codeplug")) attach("plan-sat-codeplug", "Cargar satelite en codeplug local", async () => {
+    if ($("plan-sat-codeplug")) attach("plan-sat-codeplug", "Cargar satélite en codeplug local", async () => {
       requireOrbit();
       const entry = transmitters.find(item => item.id === $("plan-tx").value);
       const channel = R.satelliteChannel(orbital, entry);
       const result = importSatellites([{ name: orbital.name.replace(/\s*\(.*?\)\s*/g, " ").trim() || orbital.name, tle1: orbital.tle1, tle2: orbital.tle2, rx: Number(channel.rx) }]);
-      $("plan-sat-codeplug-info").textContent = `Satelites en el codeplug local (${result.total}/25): ${describeSatellites(result.satellites)}.`;
-      notify(`${result.added} satelite anadido, ${result.replaced} actualizado. Guarda el binario; la escritura en la radio sigue protegida por el respaldo verificado.`);
+      $("plan-sat-codeplug-info").textContent = `Satélites en el codeplug local (${result.total}/25): ${describeSatellites(result.satellites)}.`;
+      notify(`${result.added} satélite añadido, ${result.replaced} actualizado. Guarda el binario; la escritura en la radio sigue protegida por el respaldo verificado.`);
     });
     if ($("plan-sat-list")) attach("plan-sat-list", "Leer lista SAT del codeplug", async () => {
       const list = readSatellites();
-      $("plan-sat-codeplug-info").textContent = `Satelites en el codeplug local (${list.length}/25): ${describeSatellites(list)}.`;
+      $("plan-sat-codeplug-info").textContent = `Satélites en el codeplug local (${list.length}/25): ${describeSatellites(list)}.`;
     });
-    function consentLocation() { R.assert($("plan-location-consent").checked, "Autoriza expresamente el uso local de tu posicion."); }
-    attach("plan-gps", "Obtener posicion con consentimiento", async () => {
+    function consentLocation() { R.assert($("plan-location-consent").checked, "Autoriza expresamente el uso local de tu posición."); }
+    attach("plan-gps", "Obtener posición con consentimiento", async () => {
       consentLocation();
-      R.assert(navigator.geolocation, "Geolocalizacion no disponible; introduce coordenadas manuales.");
+      R.assert(navigator.geolocation, "Geolocalización no disponible; introduce coordenadas manuales.");
       const position = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve,
-        error => reject(new Error(`No se obtuvo la ubicacion (${error.code}). Introduce coordenadas manuales.`)),
+        error => reject(new Error(`No se obtuvo la ubicación (${error.code}). Introduce coordenadas manuales.`)),
         { timeout: 15000, maximumAge: 60000, enableHighAccuracy: false }));
       $("plan-lat").value = position.coords.latitude;
       $("plan-lon").value = position.coords.longitude;
       $("plan-alt").value = Number.isFinite(position.coords.altitude) ? Math.round(position.coords.altitude) : 0;
       invalidatePrediction();
-      notify(`Posicion obtenida solo para este navegador. Precision declarada: ${Math.round(position.coords.accuracy)} m. ${position.coords.altitude === null ? "Sin altitud GPS: se usa 0 m, revisala." : ""}`);
+      notify(`Posición obtenida solo para este navegador. Precisión declarada: ${Math.round(position.coords.accuracy)} m. ${position.coords.altitude === null ? "Sin altitud GPS: se usa 0 m, revísala." : ""}`);
     });
     function calculatePasses() {
       requireOrbit(); consentLocation();
-      const numeric = id => { R.assert($(id).value.trim() !== "", "Introduce todas las coordenadas y parametros."); return Number($(id).value); };
+      const numeric = id => { R.assert($(id).value.trim() !== "", "Introduce todas las coordenadas y parámetros."); return Number($(id).value); };
       const result = R.predictPasses(orbital, { latitude: numeric("plan-lat"), longitude: numeric("plan-lon"), height: numeric("plan-alt") / 1000 },
         { hours: numeric("plan-hours"), minimum: numeric("plan-elevation") });
       prediction = result;
@@ -704,7 +704,7 @@
       }
       $("plan-doppler-pass").replaceChildren(new Option(result.passes.length ? "Selecciona un pase" : "Sin pases en la ventana", ""),
         ...result.passes.map((pass, index) => new Option(`${new Date(pass.aos.time).toISOString().slice(0, 16)} UTC, max. ${pass.maximum.elevation.toFixed(0)} grados`, index)));
-      $("plan-pass-info").textContent = `${result.passes.length} pases por encima de ${result.minimumElevation} grados en ${result.hours} h desde ${result.start}. Epoca TLE: ${result.epoch}. Horas UTC, no hora local. Sin escritura en la radio; para el Doppler prepara canales por tramos.`;
+      $("plan-pass-info").textContent = `${result.passes.length} pases por encima de ${result.minimumElevation} grados en ${result.hours} h desde ${result.start}. Época TLE: ${result.epoch}. Horas UTC, no hora local. Sin escritura en la radio; para el Doppler prepara canales por tramos.`;
     }
     attach("plan-predict", "Calcular pases localmente", calculatePasses);
     $("plan-pass-file").addEventListener("change", () => {
@@ -727,7 +727,7 @@
         $("plan-tx").replaceChildren(new Option("Selecciona frecuencia FM", ""),
           ...transmitters.map(entry => new Option(`${entry.name}: ${(entry.downlink / 1000000).toFixed(5)} MHz`, entry.id)));
         if (plan.transmitter) $("plan-tx").value = plan.transmitter.id;
-        $("plan-tle-info").textContent = `${orbital.name} / ${orbital.norad}. TLE del plan local validado; no se ha consultado ningun proveedor.`;
+        $("plan-tle-info").textContent = `${orbital.name} / ${orbital.norad}. TLE del plan local validado; no se ha consultado ningún proveedor.`;
         calculatePasses();
         notify("Plan reabierto y pases recalculados para la hora actual. No se instala en la radio ni graba audio.");
       }).finally(() => { input.value = ""; });
@@ -742,25 +742,25 @@
       stage(channels);
       $("plan-doppler-info").textContent = channels.map(channel => `${channel.name}: ${channel.rx} MHz, ${channel.window} (error max. ${channel.errorHz} Hz)`).join("; ");
     });
-    attach("plan-pass-save", "Guardar prediccion de pases", async () => {
+    attach("plan-pass-save", "Guardar predicción de pases", async () => {
       requireOrbit(); consentLocation();
       R.assert(prediction, "Calcula primero los pases.");
       const result = await saveFile(`sat-${orbital.norad}-passes.json`, JSON.stringify({ format: "radio-workspace-satellite-plan", version: 1,
         orbital, prediction, transmitter: transmitters.find(entry => entry.id === $("plan-tx").value) || null,
-        warning: "Contiene tu posicion. Plan local, no formato de instalacion SAT nativo ni grabacion de audio." }, null, 2), "application/json");
-      notify(result === "saved" ? "Plan de pases escrito y cerrado en el archivo elegido. Contiene tu posicion." :
-        "Descarga del plan solicitada. Comprueba Descargas; el navegador no confirma que se haya guardado. Contiene tu posicion.");
+        warning: "Contiene tu posición. Plan local, no formato de instalación SAT nativo ni grabación de audio." }, null, 2), "application/json");
+      notify(result === "saved" ? "Plan de pases escrito y cerrado en el archivo elegido. Contiene tu posición." :
+        "Descarga del plan solicitada. Comprueba Descargas; el navegador no confirma que se haya guardado. Contiene tu posición.");
     });
     attach("plan-pass-ics", "Exportar pases a calendario", async () => {
       requireOrbit(); consentLocation();
       R.assert(prediction, "Calcula primero los pases.");
       const result = await saveFile(`sat-${orbital.norad}-passes.ics`, R.passesToIcs(orbital, prediction), "text/calendar");
-      notify(result === "saved" ? "Calendario de pases escrito en el archivo elegido. No incluye tu posicion." :
-        "Descarga del calendario solicitada. Comprueba Descargas. No incluye tu posicion.");
+      notify(result === "saved" ? "Calendario de pases escrito en el archivo elegido. No incluye tu posición." :
+        "Descarga del calendario solicitada. Comprueba Descargas. No incluye tu posición.");
     });
     attach("plan-mutual", "Buscar pases mutuos", async () => {
       requireOrbit(); consentLocation();
-      const numeric = id => { R.assert($(id).value.trim() !== "", "Introduce todas las coordenadas y parametros."); return Number($(id).value); };
+      const numeric = id => { R.assert($(id).value.trim() !== "", "Introduce todas las coordenadas y parámetros."); return Number($(id).value); };
       const locator = $("plan-dx-locator").value.trim();
       const dx = R.maidenheadToLatLon(locator);
       const result = R.mutualPasses(orbital, { latitude: numeric("plan-lat"), longitude: numeric("plan-lon"), height: numeric("plan-alt") / 1000 },
@@ -837,7 +837,7 @@
     model.addEventListener("change", () => {
       staged.clear(); chosenRepeaters.clear(); chosenContacts.clear();
       renderStaged(); renderContacts(); refreshTemplates();
-      notify("Destino cambiado: canales preparados y seleccion de contactos vaciados para no mezclar modelos.");
+      notify("Destino cambiado: canales preparados y selección de contactos vaciados para no mezclar modelos.");
     });
     return {
       setBusy(value) { busy = value; uiBusy = value; $("plan-controls").disabled = value || Boolean(tracker); },

@@ -70,7 +70,7 @@ test("0x0738 sin respuesta: una sola sonda, cacheada como no admitida y sin desc
   await assert.rejects(connector.readFlashBlockRaw(0, 128), error => {
     assert.equal(error.code, "FLASH_READ_UNSUPPORTED");
     assert.match(error.message, /no admite la copia de Flash externa/);
-    assert.match(error.message, /EEPROM y calibracion sigue disponible/);
+    assert.match(error.message, /EEPROM y calibración sigue disponible/);
     assert.doesNotMatch(error.message, /\.\./);
     return true;
   });

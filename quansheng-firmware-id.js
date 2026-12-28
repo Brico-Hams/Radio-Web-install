@@ -39,106 +39,106 @@
       source: "https://en.qsfj.com/support/downloads/3268", archive: "https://github.com/amnemonic/Quansheng_UV-K5_Firmware",
       checked: "archivo amnemonic@94a3600 (2026-01-29); web del fabricante no accesible desde la nube",
       detect: /^\*?(\d)\.(\d{2})\.(\d{2})$/,
-      detectEvidence: "hipotesis: version numerica X.YY.ZZ como en el archivo comunitario; sin captura propia de 0x0515 OEM",
+      detectEvidence: "hipótesis: versión numérica X.YY.ZZ como en el archivo comunitario; sin captura propia de 0x0515 OEM",
       features: { escaneo: D } },
     { id: "dualtachyon", name: "DualTachyon OEFW", platforms: ["dp32g030"], inventory: "base 2.1.27", license: "Apache-2.0",
       source: "https://github.com/DualTachyon/uv-k5-firmware", commit: "6f8afac", detect: /^OEFW-/,
-      detectEvidence: "codigo version.c: \"OEFW-\" GIT_HASH", features: {} },
+      detectEvidence: "código version.c: \"OEFW-\" GIT_HASH", features: {} },
     { id: "oneofeleven", name: "OneOfEleven", platforms: ["dp32g030"], inventory: "desarrollo", license: "Apache-2.0",
       source: "https://github.com/OneOfEleven/uv-k5-firmware-custom", commit: "5bdbf3f", detect: /^1o11-/,
-      detectEvidence: "codigo version.c: \"1o11-\" GIT_HASH", features: { escaneo: D } },
+      detectEvidence: "código version.c: \"1o11-\" GIT_HASH", features: { escaneo: D } },
     { id: "egzumer", name: "Egzumer", platforms: ["dp32g030"], inventory: "0.22", latestTag: "v0.22", license: "Apache-2.0",
       source: "https://github.com/egzumer/uv-k5-firmware-custom", commit: "7607f0a", detect: /^EGZUMER v\d/,
-      detectEvidence: "codigo version.c + Makefile: AUTHOR_STRING EGZUMER, VERSION_STRING = etiqueta git",
+      detectEvidence: "código version.c + Makefile: AUTHOR_STRING EGZUMER, VERSION_STRING = etiqueta git",
       features: { espectro: D, escaneo: D, "ssb-rx": E } },
     { id: "fagci", name: "Fagci mod (OSFW)", platforms: ["dp32g030"], inventory: "varias", latestTag: "v1.2.1", license: "Apache-2.0",
       source: "https://github.com/fagci/uv-k5-firmware-fagci-mod", commit: "34abc0f", detect: /^OSFW-/,
-      detectEvidence: "codigo version.c: \"OSFW-\" GIT_HASH", features: { espectro: D } },
+      detectEvidence: "código version.c: \"OSFW-\" GIT_HASH", features: { espectro: D } },
     { id: "fagci-reborn", name: "Fagci R3B0RN", platforms: ["dp32g030"], inventory: "nightly", latestTag: "v0.8.1-test5", license: "sin archivo de licencia",
       source: "https://github.com/fagci/uvk5-fagci-reborn", commit: "d377fd1", detect: /^R3b0rn/,
-      detectEvidence: "codigo src/driver/uart.c: Version[] = \"R3b0rn\"", features: { espectro: D, escaneo: D } },
+      detectEvidence: "código src/driver/uart.c: Version[] = \"R3b0rn\"", features: { espectro: D, escaneo: D } },
     { id: "f4hwn-v1", name: "F4HWN V1 (armel)", platforms: ["dp32g030"], inventory: "4.3", latestTag: "v4.3", license: "Apache-2.0",
       source: "https://github.com/armel/uv-k5-firmware-custom", commit: "fbcf26d", detect: /^F4HWN [vV]4\./,
       shared: ["f4hwn-muzkr", "f4hwn-v3", "joaquimorg"],
-      detectEvidence: "codigo version.c: AUTHOR_STRING_2 \" \" VERSION_STRING_2 = \"F4HWN v4.3\"; la edicion no viaja en 0x0515",
+      detectEvidence: "código version.c: AUTHOR_STRING_2 \" \" VERSION_STRING_2 = \"F4HWN v4.3\"; la edición no viaja en 0x0515",
       editions: ["Basic", "Bandscope", "Broadcast", "RescueOps", "Game"], features: { espectro: D, escaneo: D } },
     { id: "f4hwn-muzkr", name: "F4HWN Muzkr (port V2)", platforms: ["py32f030"], inventory: "4.3", latestTag: "v4.3", license: "Apache-2.0",
       source: "https://github.com/muzkr/uv-k5-firmware-custom", branch: "v2", commit: "2d09f04", detect: /^F4HWN [vV]4\./,
       shared: ["f4hwn-v1", "f4hwn-v3", "joaquimorg"],
-      detectEvidence: "codigo: AUTHOR_STRING_2 ?= F4HWN, VERSION_STRING_2 ?= v4.3 (mismo texto que V1)", features: { espectro: D, escaneo: D } },
+      detectEvidence: "código: AUTHOR_STRING_2 ?= F4HWN, VERSION_STRING_2 ?= v4.3 (mismo texto que V1)", features: { espectro: D, escaneo: D } },
     { id: "f4hwn-v3", name: "F4HWN V3/K1 (Fusion)", platforms: ["py32f071"], inventory: "8.0.0", latestTag: "v8.0.0", license: "Apache-2.0",
       source: "https://github.com/armel/uv-k1-k5v3-firmware-custom", commit: "11dae87", detect: /^F4HWN [vV][4-9]\./,
       shared: ["f4hwn-v1", "f4hwn-muzkr", "joaquimorg", "uvk1-japanese", "bad-apple", "bricohams-fusion"],
-      detectEvidence: "codigo App/version.c: \"F4HWN \" VERSION_STRING_2; etiquetas v4.3..v8.0.0; Fusion y Service (hasta v7) envian el mismo texto",
+      detectEvidence: "código App/version.c: \"F4HWN \" VERSION_STRING_2; etiquetas v4.3..v8.0.0; Fusion y Service (hasta v7) envían el mismo texto",
       editions: ["Fusion", "Service"],
       features: { espectro: D, escaneo: D, aprs: E, kiss: E, mensajeria: E, pocsag: E, ais: E, radiosondas: E, epirb: E, cw: E,
         "fox-hunt": D, "sstv-tx": E, "apps-instalables": E, "memoria-ampliada": D, "ssb-rx": E } },
     { id: "ijv", name: "IJV", platforms: ["dp32g030"], inventory: "3.60 (N/X/S)", latestTag: "3.60 (changelog 10/04/2025)",
-      license: "freeware: uso personal no comercial; prohibe modificar e ingenieria inversa (FIRMWARE-LICENSE.txt)",
+      license: "freeware: uso personal no comercial; prohíbe modificar e ingeniería inversa (FIRMWARE-LICENSE.txt)",
       source: "https://www.universirius.com/en/preppers/quansheng-uv-k5-manuale-del-firmware-ijv_v3/", detect: null,
       checked: "firmware_IJV_V3.60.zip sha256 e5ce0406b622636cbcf42cabdac4bb499568278657a627261707b1c7dc921d68",
-      detectEvidence: "sin codigo fuente e imagenes cifradas: texto de 0x0515 desconocido; N = EEPROM 24C64 original, S = 24M02 lenta, X = EEPROM > 64K (modificacion fisica)",
-      note: "No se reutiliza en BricoHams: la licencia prohibe modificarlo.",
+      detectEvidence: "sin código fuente e imágenes cifradas: texto de 0x0515 desconocido; N = EEPROM 24C64 original, S = 24M02 lenta, X = EEPROM > 64K (modificación física)",
+      note: "No se reutiliza en BricoHams: la licencia prohíbe modificarlo.",
       features: { "ssb-rx": D, cw: D, escaneo: D, "memoria-ampliada": E } },
     { id: "losehu", name: "LoseHu", platforms: ["dp32g030"], inventory: "varias", latestTag: "0.13.3 (y DPL0.3)", license: "Apache-2.0",
       source: "https://github.com/losehu/uv-k5-firmware-custom", commit: "49222a9", detect: /^LOSEHU\d/,
-      detectEvidence: "codigo version.c + Makefile: PACKED_FILE_SUFFIX = LOSEHU133 + sufijos E/K/H segun compilacion",
+      detectEvidence: "código version.c + Makefile: PACKED_FILE_SUFFIX = LOSEHU133 + sufijos E/K/H según compilación",
       features: { espectro: D, mensajeria: D, "satelites-doppler": D, "apps-instalables": E, "memoria-ampliada": E, "compilador-web": D, "ssb-rx": E } },
     { id: "kd8cec", name: "KD8CEC (HamsKey)", platforms: ["dp32g030"], inventory: "0.3V / 0.51HF", latestTag: "v0.3q / v_01HF", license: "Apache-2.0",
       source: "https://github.com/phdlee/uvk5cec", commit: "f17c0a5", detect: /^ ?CEC_\d/,
-      detectEvidence: "codigo version.c: Version[] = \" \" VERSION_STRING (CEC_0.3V / CEC_0.51HF)",
+      detectEvidence: "código version.c: Version[] = \" \" VERSION_STRING (CEC_0.3V / CEC_0.51HF)",
       features: { "ssb-rx": D, cw: D, "sstv-tx": D } },
-    { id: "quansheng-dock", name: "QuanshengDock (nicsure)", platforms: ["dp32g030"], inventory: "0.32.21q", latestTag: "0.32.21q", license: "Apache-2.0 (firmware) / GPL-2.0 (aplicacion)",
+    { id: "quansheng-dock", name: "QuanshengDock (nicsure)", platforms: ["dp32g030"], inventory: "0.32.21q", latestTag: "0.32.21q", license: "Apache-2.0 (firmware) / GPL-2.0 (aplicación)",
       source: "https://github.com/nicsure/quansheng-dock-fw", commit: "431deaa", detect: /^EGZUMER 0_\d+_\d+q/,
-      detectEvidence: "codigo version.c: con ENABLE_DOCK, \"EGZUMER\" \" 0_32_21q\"; protocolo propio, no Hamlib ni CHIRP",
+      detectEvidence: "código version.c: con ENABLE_DOCK, \"EGZUMER\" \" 0_32_21q\"; protocolo propio, no Hamlib ni CHIRP",
       features: { espectro: D, "control-remoto": D } },
     { id: "nunu", name: "NUNU (kamilsss655)", platforms: ["dp32g030"], inventory: "20.5", latestTag: "v.20.5", license: "Apache-2.0",
       source: "https://github.com/kamilsss655/uv-k5-firmware-custom", commit: "5be5b19", detect: /^NUNU\b/,
-      detectEvidence: "codigo version.c + Makefile: AUTHOR_STRING := NUNU", features: { mensajeria: D, espectro: D } },
+      detectEvidence: "código version.c + Makefile: AUTHOR_STRING := NUNU", features: { mensajeria: D, espectro: D } },
     { id: "matoz-mcfw", name: "Matoz MCFW", platforms: ["dp32g030"], inventory: "1.35.0D", license: "Apache-2.0",
       source: "https://github.com/spm81/MCFW_UV-K5_Open_Source_Firmware", commit: "f6489bb", detect: /^MCFW-/,
-      detectEvidence: "codigo version.c: \"MCFW-\" GIT_HASH", features: { espectro: D } },
+      detectEvidence: "código version.c: \"MCFW-\" GIT_HASH", features: { espectro: D } },
     { id: "joaquimorg", name: "Joaquimorg UV-KX", platforms: ["dp32g030"], inventory: "1.0", license: "Apache-2.0",
       source: "https://github.com/joaquimorg/UV-KX-firmware", commit: "a5aa43a", detect: /^F4HWN [vV]4\./,
       shared: ["f4hwn-v1", "f4hwn-muzkr", "f4hwn-v3"],
-      detectEvidence: "codigo src/radio/version.c: con ENABLE_FEAT_F4HWN envia \"F4HWN V4.3\"; sin el, solo \" V1.0\"",
+      detectEvidence: "código src/radio/version.c: con ENABLE_FEAT_F4HWN envía \"F4HWN V4.3\"; sin él, solo \" V1.0\"",
       features: { mensajeria: D } },
     { id: "ta1js", name: "TA1JS APRS", platforms: ["dp32g030"], inventory: "desarrollo", latestTag: "v1.3", license: "Apache-2.0",
       source: "https://github.com/bcanata/uv-k5-firmware-ta1js", commit: "845a910", detect: /^TA1JS v\d/,
-      detectEvidence: "codigo Makefile: AUTHOR_STRING_2 ?= TA1JS, VERSION_STRING_2 ?= v1.3",
-      note: "El README aclara que TX no es Bell 202 estandar: FFSK 1200/1800 Hz.",
+      detectEvidence: "código Makefile: AUTHOR_STRING_2 ?= TA1JS, VERSION_STRING_2 ?= v1.3",
+      note: "El README aclara que TX no es Bell 202 estándar: FFSK 1200/1800 Hz.",
       features: { aprs: D, mensajeria: D, "control-remoto": E } },
-    { id: "vuurwerk", name: "VUURWERK", platforms: ["dp32g030"], inventory: "desarrollo", latestTag: "v1.5.1", license: "GPL-3.0 con restricciones de extraccion",
+    { id: "vuurwerk", name: "VUURWERK", platforms: ["dp32g030"], inventory: "desarrollo", latestTag: "v1.5.1", license: "GPL-3.0 con restricciones de extracción",
       source: "https://github.com/Tokeloshe/vuurwerk-firmware", commit: "0b488bd", detect: /^VUURWERK\b/,
-      detectEvidence: "codigo Makefile: AUTHOR_STRING ?= VUURWERK, VERSION_STRING ?= v1.5.1",
-      note: "Su LICENSE prohibe extraer funciones propias a otro firmware sin licencia comercial: no reutilizar en BricoHams.",
+      detectEvidence: "código Makefile: AUTHOR_STRING ?= VUURWERK, VERSION_STRING ?= v1.5.1",
+      note: "Su LICENSE prohíbe extraer funciones propias a otro firmware sin licencia comercial: no reutilizar en BricoHams.",
       features: { espectro: D, escaneo: D } },
     { id: "gogufw", name: "GOGUFW", platforms: ["py32f071"], inventory: "3.6.3", latestTag: "v5.1.0", license: "Apache-2.0",
       source: "https://github.com/Gogu-Qs/GOGUFW-UV-K1-Messenger", commit: "f543e81", detect: /^GOGUFW\b/,
-      detectEvidence: "codigo CMakePresets.json: AUTHOR_STRING_2 GOGUFW, VERSION_STRING_2 v5.1.0",
+      detectEvidence: "código CMakePresets.json: AUTHOR_STRING_2 GOGUFW, VERSION_STRING_2 v5.1.0",
       features: { mensajeria: D, espectro: D, "apps-instalables": E } },
     { id: "n7six-apex", name: "N7SIX ApeX", platforms: ["py32f071"], inventory: "7.6.10D", latestTag: "v7.6.13", license: "Apache-2.0",
       source: "https://github.com/N7SIX/UV-K1Series_ApeX-Edition_v7.6.0", commit: "40a554a", detect: /^N7SIX\b/,
-      detectEvidence: "codigo CMakePresets.json: AUTHOR_STRING_2 N7SIX, VERSION_STRING_2 v7.6.12/v7.6.13", features: { espectro: D } },
+      detectEvidence: "código CMakePresets.json: AUTHOR_STRING_2 N7SIX, VERSION_STRING_2 v7.6.12/v7.6.13", features: { espectro: D } },
     { id: "n7six-dx1arm", name: "N7SIX DX1ARM", platforms: ["py32f071"], inventory: "7.6.1", license: "no comprobada", source: null, detect: null,
-      detectEvidence: "repositorio no localizado en esta revision", features: {} },
+      detectEvidence: "repositorio no localizado en esta revisión", features: {} },
     { id: "trakt", name: "TRAKT (Rust)", platforms: ["py32f071"], inventory: "desarrollo", latestTag: "sin etiquetas (README 0.5.29)", license: "0BSD/ISC (permiso sin condiciones)",
       source: "https://github.com/shorekeeper/trakt-quansheng", commit: "b0101d1", detect: null,
-      detectEvidence: "codigo src/: sin respuesta 0x0515 localizada", features: { escaneo: D, espectro: D } },
+      detectEvidence: "código src/: sin respuesta 0x0515 localizada", features: { escaneo: D, espectro: D } },
     { id: "ardf", name: "ARDF / Fox Hunt (DeDuben7)", platforms: ["dp32g030", "py32f030", "py32f071"], inventory: "desarrollo", latestTag: "v1.3", license: "Apache-2.0",
       source: "https://github.com/DeDuben7/quansheng-uvk5-ardf", commit: "52c12b6", detect: /^SCOUT\b/,
-      detectEvidence: "codigo platform/uv-k5-v1-dp32g030: AUTHOR_STRING ?= SCOUT; las plataformas V2/V3 no tienen respuesta 0x0515 localizada",
+      detectEvidence: "código platform/uv-k5-v1-dp32g030: AUTHOR_STRING ?= SCOUT; las plataformas V2/V3 no tienen respuesta 0x0515 localizada",
       note: "Una imagen por plataforma: nunca se intercambian.", features: { "fox-hunt": D } },
     { id: "uvk1-japanese", name: "UVK1 Japanese (RxJa)", platforms: ["py32f071"], inventory: "desarrollo", latestTag: "rxja-v3.0.0", license: "Apache-2.0",
       source: "https://github.com/dosei/uvk1-japanese", commit: "58d63b5", detect: /^F4HWN [vV]7\./,
       shared: ["f4hwn-v3", "bricohams-fusion"],
-      detectEvidence: "codigo App/version.c: Version = \"F4HWN v7.0.0\" (RxJa solo en DisplayVersion)", features: { "solo-rx": D } },
+      detectEvidence: "código App/version.c: Version = \"F4HWN v7.0.0\" (RxJa solo en DisplayVersion)", features: { "solo-rx": D } },
     { id: "bad-apple", name: "Bad Apple (demo)", platforms: ["py32f071"], inventory: "demo", license: "Apache-2.0",
       source: "https://github.com/booqoffsky/bad-apple-quansheng-uv-k1-k5v3", commit: "dd6fad3", detect: /^F4HWN [vV]5\.6/,
-      shared: ["f4hwn-v3", "bricohams-fusion"], detectEvidence: "codigo CMakePresets.json: VERSION_STRING_2 v5.6.0", features: {} },
+      shared: ["f4hwn-v3", "bricohams-fusion"], detectEvidence: "código CMakePresets.json: VERSION_STRING_2 v5.6.0", features: {} },
     { id: "bricohams-fusion", name: "BricoHams Fusion / Labs (sobre F4HWN)", platforms: ["py32f071"], inventory: "desarrollo propio", license: "Apache-2.0 (base F4HWN)",
       source: "docs/BRICOHAMS-FIRMWARE.md", detect: /^F4HWN [vV]6\./, shared: ["f4hwn-v3"],
-      detectEvidence: "repositorio: el hello envia el texto F4HWN de su base; el marcador BricoHams solo esta en la imagen de slot",
+      detectEvidence: "repositorio: el hello envía el texto F4HWN de su base; el marcador BricoHams solo está en la imagen de slot",
       features: { espectro: D, "fox-hunt": D, "control-remoto": E, "satelites-doppler": E } }
   ]);
   const familyById = id => FAMILIES.find(f => f.id === id) || null;
@@ -179,8 +179,8 @@
       oemHint: oem ? oem.hint : null,
       // The version string never proves the hardware generation.
       generationProven: false,
-      summary: !text ? "La radio no devolvio texto de version."
-        : !candidates.length ? `Firmware no reconocido: «${text}». Declaralo y comprueba el MCU antes de elegir imagen.`
+      summary: !text ? "La radio no devolvió texto de versión."
+        : !candidates.length ? `Firmware no reconocido: «${text}». Decláralo y comprueba el MCU antes de elegir imagen.`
           : candidates.length === 1 ? `Firmware: ${familyById(candidates[0]).name} (${text}).`
             : `Firmware ambiguo «${text}»: ${candidates.map(id => familyById(id).name).join(", ")}.`
     };
@@ -201,29 +201,29 @@
     const reasons = [];
     const bl = bootloader ? generationFromBootloader(bootloader) : null;
     const fw = firmware ? classifyVersionString(firmware) : null;
-    if (declared && !GENERATIONS[declared]) return { generation: null, platform: null, confirmed: false, blocked: true, reasons: ["Generacion declarada desconocida."] };
+    if (declared && !GENERATIONS[declared]) return { generation: null, platform: null, confirmed: false, blocked: true, reasons: ["Generación declarada desconocida."] };
     const declaredPlatform = declared ? GENERATIONS[declared].platform : null;
     if (bl && bl.proven) {
       if (declared && declaredPlatform !== bl.platform) {
         return { generation: null, platform: null, confirmed: false, blocked: true,
-          reasons: [`Contradiccion: declarada ${GENERATIONS[declared].mcu}, bootloader ${bl.text} indica ${GENERATIONS[bl.generation].mcu}.`] };
+          reasons: [`Contradicción: declarada ${GENERATIONS[declared].mcu}, bootloader ${bl.text} indica ${GENERATIONS[bl.generation].mcu}.`] };
       }
       reasons.push(`Bootloader ${bl.text}: ${GENERATIONS[bl.generation].name} (${GENERATIONS[bl.generation].mcu}).`);
       return { generation: bl.generation, platform: bl.platform, confirmed: true, blocked: false, reasons };
     }
     if (fw && fw.platforms.length && declaredPlatform && !fw.platforms.includes(declaredPlatform)) {
       return { generation: null, platform: null, confirmed: false, blocked: true,
-        reasons: [`Contradiccion: «${fw.text}» solo existe para ${fw.platforms.join("/")}, pero se declaro ${GENERATIONS[declared].mcu}.`] };
+        reasons: [`Contradicción: «${fw.text}» solo existe para ${fw.platforms.join("/")}, pero se declaró ${GENERATIONS[declared].mcu}.`] };
     }
     if (declared) {
       reasons.push(`Declarada por el propietario: ${GENERATIONS[declared].name} (${GENERATIONS[declared].mcu}). Sin prueba por protocolo.`);
       return { generation: declared, platform: declaredPlatform, confirmed: false, blocked: false, reasons };
     }
     if (fw && fw.platforms.length === 1) {
-      reasons.push(`El firmware solo se publica para ${fw.platforms[0]}, pero el texto de version no prueba el hardware.`);
+      reasons.push(`El firmware solo se publica para ${fw.platforms[0]}, pero el texto de versión no prueba el hardware.`);
       return { generation: null, platform: fw.platforms[0], confirmed: false, blocked: false, reasons };
     }
-    reasons.push("Generacion desconocida: comprueba el MCU (DP32G030, PY32F030 o PY32F071) y declaralo.");
+    reasons.push("Generación desconocida: comprueba el MCU (DP32G030, PY32F030 o PY32F071) y decláralo.");
     return { generation: null, platform: null, confirmed: false, blocked: false, reasons };
   }
 
@@ -238,7 +238,7 @@
   // Strict guard for a concrete image: its platform must equal the radio's confirmed platform.
   function checkImagePlatform(imagePlatform, resolution) {
     if (!PLATFORMS[imagePlatform]) return { allowed: false, reason: `Plataforma de imagen desconocida: ${imagePlatform}.` };
-    if (!resolution || resolution.blocked) return { allowed: false, reason: "Identificacion bloqueada por contradiccion." };
+    if (!resolution || resolution.blocked) return { allowed: false, reason: "Identificación bloqueada por contradicción." };
     if (!resolution.platform) return { allowed: false, reason: "MCU de la radio sin confirmar: no se ofrece ninguna imagen." };
     if (imagePlatform !== resolution.platform) {
       return { allowed: false, reason: `Imagen ${imagePlatform} incompatible con radio ${resolution.platform}. Las generaciones no son intercambiables.` };

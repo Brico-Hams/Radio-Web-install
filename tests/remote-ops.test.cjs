@@ -60,8 +60,8 @@ test("TX de invitado limitado a bandas y potencia, y rechazado si falta un dato"
   const perm = { transmit: true, bands: [{ name: "40m", minHz: 7_000_000, maxHz: 7_200_000 }], maxPowerW: 50 };
   assert.equal(ops.guestTxRefusal(perm, { freq: 7_100_000, rfpower: 0.5, rigMaxW: 100 }), null);
   assert.match(ops.guestTxRefusal(perm, { freq: 14_200_000, rfpower: 0.1, rigMaxW: 100 }), /bandas/);
-  assert.match(ops.guestTxRefusal(perm, { freq: 7_100_000, rfpower: 0.51, rigMaxW: 100 }), /limite/);
-  assert.match(ops.guestTxRefusal(perm, { freq: 7_100_000, rfpower: 0.1 }), /potencia maxima/);
+  assert.match(ops.guestTxRefusal(perm, { freq: 7_100_000, rfpower: 0.51, rigMaxW: 100 }), /límite/);
+  assert.match(ops.guestTxRefusal(perm, { freq: 7_100_000, rfpower: 0.1 }), /potencia máxima/);
   assert.match(ops.guestTxRefusal(perm, { freq: 7_100_000, rfpower: null, rigMaxW: 100 }), /desconocida/);
   assert.match(ops.guestTxRefusal(perm, { freq: null, rfpower: 0.1, rigMaxW: 100 }), /desconocida/);
   assert.ok(ops.guestTxRefusal({ ...perm, transmit: false }, { freq: 7_100_000, rfpower: 0.1, rigMaxW: 100 }));

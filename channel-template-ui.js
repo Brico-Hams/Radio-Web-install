@@ -3,47 +3,47 @@
   const R = root.RadioWorkspace;
   function mountCountryTemplates({ container, action, download, addChannels, loadPasses, nativeProfile = "" }) {
     container.innerHTML = `<h3>2. Elegir plantilla</h3>
-      <p>Elige pais y zona, revisa la seleccion y anadela al archivo local. La radio no se modifica.</p>
+      <p>Elige país y zona, revisa la selección y añádela al archivo local. La radio no se modifica.</p>
       <div class="template-filters">
-        <div><label for="country-template">Pais</label><select id="country-template"></select></div>
-        <div><label for="region-template">Region / estado</label><select id="region-template"><option value="">Todas las regiones</option></select></div>
+        <div><label for="country-template">País</label><select id="country-template"></select></div>
+        <div><label for="region-template">Región / estado</label><select id="region-template"><option value="">Todas las regiones</option></select></div>
         <div><label for="profile-template">Modelo de destino</label><select id="profile-template"></select></div>
       </div>
       <label for="search-template">Buscar indicativo o localidad</label><input id="search-template" type="search" maxlength="80">
-      <label class="check"><input id="airport-template" type="checkbox" checked> Anadir aeropuertos (AM solo RX, 118-136.975 MHz)</label>
-      <label class="check"><input id="pmr-template" type="checkbox" checked> Anadir PMR446 (16 canales solo RX)</label>
-      <label class="check"><input id="cb-template" type="checkbox"> Anadir CB 27 MHz (40 canales AM y FM, solo RX, ultima zona con PMR446; solo Espana y modelos que reciben 27 MHz)</label>
-      <label class="check"><input id="sat-template" type="checkbox"> Anadir memorias de satelites FM (solo RX)</label>
-      <p>PMR446 no autoriza transmitir con un walkie de radioaficionado. Las memorias SAT no contienen horarios ni seguimiento Doppler. Los aeropuertos son frecuencias publicadas, no para navegacion.</p>
+      <label class="check"><input id="airport-template" type="checkbox" checked> Añadir aeropuertos (AM solo RX, 118-136.975 MHz)</label>
+      <label class="check"><input id="pmr-template" type="checkbox" checked> Añadir PMR446 (16 canales solo RX)</label>
+      <label class="check"><input id="cb-template" type="checkbox"> Añadir CB 27 MHz (40 canales AM y FM, solo RX, última zona con PMR446; solo España y modelos que reciben 27 MHz)</label>
+      <label class="check"><input id="sat-template" type="checkbox"> Añadir memorias de satélites FM (solo RX)</label>
+      <p>PMR446 no autoriza transmitir con un walkie de radioaficionado. Las memorias SAT no contienen horarios ni seguimiento Doppler. Los aeropuertos son frecuencias publicadas, no para navegación.</p>
       <p id="template-coverage" role="status"></p>
       <p id="template-profile-note" role="status"></p>
       <ul id="template-zones" role="status" aria-label="Zonas de la radio"></ul>
-      <div class="operation-buttons"><button id="template-select" type="button" class="button secondary">Seleccionar resultados (max. 1024)</button><button id="template-clear" type="button" class="button secondary">Quitar seleccion</button></div>
+      <div class="operation-buttons"><button id="template-select" type="button" class="button secondary">Seleccionar resultados (max. 1024)</button><button id="template-clear" type="button" class="button secondary">Quitar selección</button></div>
       <div class="table-scroll template-preview"><table><thead><tr><th>Elegir</th><th>Nombre</th><th>RX MHz</th><th>Localidad</th></tr></thead><tbody id="template-preview"></tbody></table></div>
       <div class="operation-buttons"><button id="template-previous" type="button" class="button secondary">Anterior</button><span id="template-page" role="status"></span><button id="template-next" type="button" class="button secondary">Siguiente</button></div>
       <p id="template-count" role="status"></p>
-      <div class="operation-buttons"><button id="template-add" type="button" class="button primary">Anadir seleccion al archivo local</button><button id="template-export" type="button" class="button secondary">Descargar seleccion para el modelo</button></div>
+      <div class="operation-buttons"><button id="template-add" type="button" class="button primary">Añadir selección al archivo local</button><button id="template-export" type="button" class="button secondary">Descargar selección para el modelo</button></div>
       <details class="template-pass-panel"><summary>Pases del mes por zona</summary>
-        <p>Prevision orientativa, no operativa. Solo dias restantes del mes UTC. Mas de 7 dias desde el TLE: provisional. Recalcula con tu posicion y TLE reciente antes de usar.</p>
+        <p>Previsión orientativa, no operativa. Solo días restantes del mes UTC. Más de 7 días desde el TLE: provisional. Recalcula con tu posición y TLE reciente antes de usar.</p>
         <label for="template-pass-zone">Ciudad / punto de referencia</label><select id="template-pass-zone"></select>
         <p id="template-pass-position"></p>
         <div class="operation-buttons"><button id="template-pass-show" type="button" class="button secondary">Ver pases de referencia</button><button id="template-pass-export" type="button" class="button secondary">Descargar pases JSON</button><button id="template-pass-radio" type="button" class="button primary" hidden>Cargar pases en la radio (SAT)</button></div>
-        <p id="template-pass-radio-note" hidden>Graba hasta 64 pases futuros en el banco CFG activo de la imagen Bricohams Satelites y pone en hora UTC su reloj de pases. En la radio: SAT RX y tecla 0. Usa preferiblemente el calculo de 7 dias para tu posicion.</p>
-        <details><summary>Recalcular para mi posicion</summary>
+        <p id="template-pass-radio-note" hidden>Graba hasta 64 pases futuros en el banco CFG activo de la imagen Bricohams Satélites y pone en hora UTC su reloj de pases. En la radio: SAT RX y tecla 0. Usa preferiblemente el cálculo de 7 días para tu posición.</p>
+        <details><summary>Recalcular para mi posición</summary>
           <label for="template-lat">Latitud</label><input id="template-lat" type="number" min="-90" max="90" step="any">
           <label for="template-lon">Longitud</label><input id="template-lon" type="number" min="-180" max="180" step="any">
-          <button id="template-recalculate" type="button" class="button secondary">Recalcular mes (solo prevision)</button>
-          <button id="template-week" type="button" class="button secondary">Calcular 7 dias para mi posicion</button>
+          <button id="template-recalculate" type="button" class="button secondary">Recalcular mes (solo previsión)</button>
+          <button id="template-week" type="button" class="button secondary">Calcular 7 días para mi posición</button>
         </details>
         <p id="template-pass-status" role="status"></p>
-        <div class="table-scroll template-preview"><table><thead><tr><th>Satelite</th><th>Inicio UTC</th><th>Fin UTC</th><th>Elevacion max.</th><th>Provisional</th></tr></thead><tbody id="template-pass-rows"></tbody></table></div>
+        <div class="table-scroll template-preview"><table><thead><tr><th>Satélite</th><th>Inicio UTC</th><th>Fin UTC</th><th>Elevación max.</th><th>Provisional</th></tr></thead><tbody id="template-pass-rows"></tbody></table></div>
         <div class="operation-buttons"><button id="template-pass-previous" type="button" class="button secondary">Anterior</button><span id="template-pass-page"></span><button id="template-pass-next" type="button" class="button secondary">Siguiente</button></div>
       </details>
       <details class="template-repeater-panel"><summary>Plantillas de repetidores</summary>
-        <p>Archivos ya preparados para cada radio. Los repetidores se graban solo RX. Los paises marcados como pendiente de fuente no tienen datos y no se pueden descargar.</p>
+        <p>Archivos ya preparados para cada radio. Los repetidores se graban solo RX. Los países marcados como pendiente de fuente no tienen datos y no se pueden descargar.</p>
         <div class="template-filters">
           <div><label for="repeater-radio">Radio</label><select id="repeater-radio"></select></div>
-          <div><label for="repeater-country">Pais o zona</label><select id="repeater-country"></select></div>
+          <div><label for="repeater-country">País o zona</label><select id="repeater-country"></select></div>
         </div>
         <div class="operation-buttons"><button id="repeater-download" type="button" class="button secondary">Descargar</button><button id="repeater-apply" type="button" class="button primary">Aplicar</button></div>
         <p id="repeater-status" role="status"></p>
@@ -109,8 +109,8 @@
       count();
     }
     const PROFILE_NOTES = {
-      radicodex: "RadiCodex: CSV de referencia con modulacion y RX_Only explicitos. No programa ninguna radio.",
-      rt950pro: "Radtel RT-950 Pro: CSV FM/AM de referencia; no hay contrato de importacion verificado ni posiciones de memoria, y no se genera archivo CPS.",
+      radicodex: "RadiCodex: CSV de referencia con modulación y RX_Only explícitos. No programa ninguna radio.",
+      rt950pro: "Radtel RT-950 Pro: CSV FM/AM de referencia; no hay contrato de importación verificado ni posiciones de memoria, y no se genera archivo CPS.",
       uvk5v3: "UV-K5 V3: FM y AM solo RX con bloqueo de TX en la memoria; CSV compatible con CHIRP o carga al archivo local.",
       d878: "AT-D878: proyecto Bricohams AnyTone solo FM; no hay AM y no se genera archivo CPS.",
       ftx1: "FTX-1: CSV FM/AM de referencia. El editor CAT no garantiza el bloqueo de TX por memoria.",
@@ -125,7 +125,7 @@
       text("template-profile-note", `${PROFILE_NOTES[profile]} ${chosenEntries.length ? `${prepared.accepted.length} representables; ${prepared.omitted} omitidos${reasons ? ` (${reasons})` : ""}.` : ""}`);
       $("template-zones").replaceChildren(...(exportable ? prepared.zones : []).map(zone => {
         const item = document.createElement("li");
-        item.textContent = `Zona ${zone.index}: ${zone.name} (${zone.channels.length} canales)`;
+        item.textContent = `Zona ${zone.index}: ${zone.name} (canales: ${zone.channels.length})`;
         return item;
       }));
       updateButtons();
@@ -176,12 +176,12 @@
           (airports ? airports.frequencies.filter(entry => airports.airports[entry.ident].regionId === region.id).length : 0);
         $("region-template").add(new Option(`${region.name} (${total})`, region.id));
       }
-      text("template-coverage", `${data.airportsOnly ? "Sin plantilla de repetidores para este pais (sin fuente verificada): no hay repetidores FM." :
+      text("template-coverage", `${data.airportsOnly ? "Sin plantilla de repetidores para este país (sin fuente verificada): no hay repetidores FM." :
         `${file.channels.length} repetidores FM disponibles. HearHam.com · ${file.fetchedAt.slice(0, 10)}. Cobertura parcial; no es un registro nacional completo.`} ${airports ?
-        `${airports.frequencies.length} frecuencias AM de ${Object.keys(airports.airports).length} aeropuertos (OurAirports, dominio publico) · ${airports.fetchedAt.slice(0, 10)}; ${airports.rejected.total} excluidas. Cobertura parcial.` :
+        `${airports.frequencies.length} frecuencias AM de ${Object.keys(airports.airports).length} aeropuertos (OurAirports, dominio público) · ${airports.fetchedAt.slice(0, 10)}; ${airports.rejected.total} excluidas. Cobertura parcial.` :
         `Aeropuertos no disponibles: ${airportError}`}`);
       await preview();
-      text("template-status", "Selecciona una region o busca una localidad. Ningun canal se selecciona automaticamente.");
+      text("template-status", "Selecciona una región o busca una localidad. Ningún canal se selecciona automáticamente.");
     }
     function renderPasses() {
       const pages = Math.max(1, Math.ceil(passRows.length / 50));
@@ -207,7 +207,7 @@
       passRows = zone.passes.filter(pass => pass.end > Date.now()); passPage = 0;
       passSource = { ...forecast, zones: [{ ...zone, passes: passRows }] };
       text("template-pass-position", `${zone.name}: ${zone.latitude}, ${zone.longitude} · UTC`);
-      text("template-pass-status", `${passRows.length} pases. ${forecast.month} · ${forecast.generatedAt}. Solo prevision; no usar para CAT.`);
+      text("template-pass-status", `${passRows.length} pases. ${forecast.month} · ${forecast.generatedAt}. Solo previsión; no usar para CAT.`);
       renderPasses();
     }
     on("template-pass-show", "Ver pases de referencia", async () => {
@@ -215,8 +215,8 @@
       const data = await json(`${code}-passes`);
       if (code !== $("country-template").value) return;
       R.assert(data.format === "bricohams-monthly-passes" && data.planningOnly === true && data.operational === false &&
-        Array.isArray(data.zones) && data.month === new Date().toISOString().slice(0, 7), "Prevision mensual caducada o no valida.");
-      R.assert(Date.now() - Date.parse(data.generatedAt) <= 7 * 86400000, "Prevision sin actualizar en mas de siete dias.");
+        Array.isArray(data.zones) && data.month === new Date().toISOString().slice(0, 7), "Previsión mensual caducada o no válida.");
+      R.assert(Date.now() - Date.parse(data.generatedAt) <= 7 * 86400000, "Previsión sin actualizar en más de siete días.");
       forecast = data; $("template-pass-zone").replaceChildren(...data.zones.map(zone => new Option(zone.name, zone.id))); useZone();
     });
     $("template-pass-zone").addEventListener("change", useZone);
@@ -228,9 +228,9 @@
       R.assert($("template-lat").value.trim() && $("template-lon").value.trim(), "Introduce latitud y longitud.");
       const observer = { latitude: Number($("template-lat").value), longitude: Number($("template-lon").value), height: 0 };
       R.assert(Number.isFinite(observer.latitude) && Math.abs(observer.latitude) <= 90 &&
-        Number.isFinite(observer.longitude) && Math.abs(observer.longitude) <= 180, "Posicion no valida.");
+        Number.isFinite(observer.longitude) && Math.abs(observer.longitude) <= 180, "Posición no válida.");
       satellites = await json("satellites");
-      calculating = true; updateButtons(); text("template-pass-status", "Calculando prevision mensual...");
+      calculating = true; updateButtons(); text("template-pass-status", "Calculando previsión mensual...");
       const code = $("country-template").value;
       const worker = new Worker("channel-template-worker.js");
       try {
@@ -242,42 +242,42 @@
         if (code !== $("country-template").value) return;
         passRows = result.passes; passPage = 0; passSource = result;
         text("template-pass-position", `${observer.latitude}, ${observer.longitude} · UTC`);
-        text("template-pass-status", weekly ? `${passRows.length} pases en 7 dias (limitado a 7 dias desde cada TLE).` :
-          `${passRows.length} pases. Solo prevision; no usar para CAT.`);
+        text("template-pass-status", weekly ? `${passRows.length} pases en 7 días (limitado a 7 días desde cada TLE).` :
+          `${passRows.length} pases. Solo previsión; no usar para CAT.`);
         renderPasses();
       } finally { worker.terminate(); calculating = false; updateButtons(); }
     }
-    on("template-recalculate", "Recalcular mes (solo prevision)", () => calculate(false));
-    on("template-week", "Calcular pases de 7 dias", () => calculate(true));
+    on("template-recalculate", "Recalcular mes (solo previsión)", () => calculate(false));
+    on("template-week", "Calcular pases de 7 días", () => calculate(true));
     if (loadPasses) {
       $("template-pass-radio").hidden = false;
       $("template-pass-radio-note").hidden = false;
       on("template-pass-radio", "Cargar pases SAT en la radio", async () => {
         const result = await loadPasses(passRows);
-        text("template-pass-status", `${result.passes.length} pases grabados y releidos en la radio; reloj UTC ${result.radioClock}. En SAT RX pulsa 0 para verlos.`);
+        text("template-pass-status", `${result.passes.length} pases grabados y releídos en la radio; reloj UTC ${result.radioClock}. En SAT RX pulsa 0 para verlos.`);
       });
     }
-    $("country-template").addEventListener("change", () => run("Cargar plantilla de pais", load));
+    $("country-template").addEventListener("change", () => run("Cargar plantilla de país", load));
     for (const id of ["region-template", "pmr-template", "cb-template", "sat-template", "airport-template"]) $(id).addEventListener("change", () => run("Actualizar plantilla", preview));
     $("profile-template").addEventListener("change", count);
     $("search-template").addEventListener("input", () => run("Actualizar plantilla", preview));
     on("template-select", "Seleccionar resultados (max. 1024)", async () => {
-      R.assert(entries.length <= 1024, "Mas de 1024 canales: elige una region o filtra antes de seleccionar todos.");
+      R.assert(entries.length <= 1024, "Más de 1024 canales: elige una región o filtra antes de seleccionar todos.");
       entries.forEach(entry => selected.add(entry.key)); render();
     });
-    on("template-clear", "Quitar seleccion", async () => { selected.clear(); render(); });
+    on("template-clear", "Quitar selección", async () => { selected.clear(); render(); });
     on("template-previous", "Anterior", async () => { page--; render(); });
     on("template-next", "Siguiente", async () => { page++; render(); });
     on("template-pass-previous", "Anterior", async () => { passPage--; renderPasses(); });
     on("template-pass-next", "Siguiente", async () => { passPage++; renderPasses(); });
     const chosen = () => { const channels = entries.filter(entry => selected.has(entry.key)); R.assert(channels.length > 0, "Selecciona canales de la plantilla."); return channels; };
-    on("template-add", "Anadir seleccion al archivo local", async () => {
+    on("template-add", "Añadir selección al archivo local", async () => {
       const prepared = R.templateImportChannels($("profile-template").value, chosen());
-      R.assert(prepared.accepted.length > 0, "Ningun canal seleccionado es representable en el modelo con modo y bloqueo de TX seguros.");
+      R.assert(prepared.accepted.length > 0, "Ningún canal seleccionado es representable en el modelo con modo y bloqueo de TX seguros.");
       const result = await addChannels(prepared.accepted); selected.clear(); render();
-      text("template-status", `${result.added} canales anadidos; ${result.duplicates} duplicados omitidos; ${prepared.omitted} no representables en el modelo omitidos. La radio no se modifica.`);
+      text("template-status", `${result.added} canales añadidos; ${result.duplicates} duplicados omitidos; ${prepared.omitted} no representables en el modelo omitidos. La radio no se modifica.`);
     });
-    on("template-export", "Descargar seleccion para el modelo", async () => {
+    on("template-export", "Descargar selección para el modelo", async () => {
       const profile = $("profile-template").value;
       R.assert(Object.hasOwn(R.TEMPLATE_PROFILES, profile), "Elige un modelo exportable.");
       const result = R.templateExportFile(profile, chosen());
@@ -304,7 +304,7 @@
       $("repeater-radio").replaceChildren(...repeaterIndex.radios.map(radio => new Option(radio.name, radio.id)));
       if (repeaterIndex.radios.some(radio => radio.id === nativeProfile)) $("repeater-radio").value = nativeProfile;
       const groups = { europa: document.createElement("optgroup"), america: document.createElement("optgroup") };
-      groups.europa.label = label("Europa"); groups.america.label = label("America");
+      groups.europa.label = label("Europa"); groups.america.label = label("América");
       for (const country of repeaterIndex.countries) {
         const known = R.TEMPLATE_COUNTRIES.some(item => item.code === country.code);
         const option = new Option(country.status === "ok" ? country.name : `${country.name} (${label(PENDING)})`, country.code);
@@ -319,7 +319,7 @@
     for (const id of ["repeater-radio", "repeater-country"]) $(id).addEventListener("change", updateRepeaterButtons);
     on("repeater-download", "Descargar plantilla de repetidores", async () => {
       const entry = repeaterEntry();
-      R.assert(entry, "Esa combinacion de radio y pais no tiene archivo.");
+      R.assert(entry, "Esa combinación de radio y país no tiene archivo.");
       const response = await fetch(`templates/repeaters/${entry.path}`, { signal: AbortSignal.timeout(60000) });
       R.assert(response.ok, `Plantilla no disponible: HTTP ${response.status}.`);
       download(`repeaters-${entry.radio}-${entry.country}${entry.path.slice(entry.path.lastIndexOf("."))}`, await response.text(),
@@ -331,9 +331,9 @@
       R.assert(entry && nativeProfile && entry.radio === nativeProfile, "Esta radio no coincide con el archivo local abierto.");
       const data = R.validateCountryTemplate(await json(code), code);
       const prepared = R.templateImportChannels(nativeProfile, R.countryTemplateChannels(data, { pmr: false }));
-      R.assert(prepared.accepted.length > 0, "Ningun canal seleccionado es representable en el modelo con modo y bloqueo de TX seguros.");
+      R.assert(prepared.accepted.length > 0, "Ningún canal seleccionado es representable en el modelo con modo y bloqueo de TX seguros.");
       const result = await addChannels(prepared.accepted);
-      text("repeater-status", `${result.added} canales anadidos; ${result.duplicates} duplicados omitidos; ${prepared.omitted} no representables en el modelo omitidos. La radio no se modifica.`);
+      text("repeater-status", `${result.added} canales añadidos; ${result.duplicates} duplicados omitidos; ${prepared.omitted} no representables en el modelo omitidos. La radio no se modifica.`);
     });
     loadRepeaterIndex().catch(error => text("repeater-status", `Plantillas de repetidores no disponibles: ${error.message}`));
     // Countries with neither a repeater template nor airport data stay listed but disabled. Airport-only countries load
@@ -347,7 +347,7 @@
       const current = $("country-template").selectedOptions[0];
       if (current?.disabled) { const ok = [...$("country-template").options].find(option => !option.disabled); if (ok) $("country-template").value = ok.value; }
     }
-    run("Cargar plantilla de pais", async () => { await applyAvailability(); await load(); });
+    run("Cargar plantilla de país", async () => { await applyAvailability(); await load(); });
     return { setBusy(value) { blocked = value; container.querySelectorAll("input,select,button").forEach(control => { control.disabled = value; }); $("pmr-template").disabled = value || $("country-template").value === "US"; $("cb-template").disabled = value || $("country-template").value !== "ES"; $("airport-template").disabled = value || !airports; if (!value) { render(); renderPasses(); } updateButtons(); updateRepeaterButtons(); } };
   }
   R.mountCountryTemplates = mountCountryTemplates;

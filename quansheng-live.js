@@ -24,7 +24,7 @@
         }
         const type = this.buffer[start + 2];
         const size = (this.buffer[start + 3] << 8) | this.buffer[start + 4];
-        R.assert(size <= 8192, "Trama del visor fuera de limites.");
+        R.assert(size <= 8192, "Trama del visor fuera de límites.");
         const length = start + size + 6;
         if (this.buffer.length < length) break;
         R.assert(this.buffer[length - 1] === 10, "Terminador del visor incorrecto.");
@@ -33,12 +33,12 @@
         this.buffer.splice(0, length);
         if (type === 1 || type === 2) {
           if (type === 1) {
-            R.assert(size === 1024, "Captura LCD de tamano incorrecto.");
+            R.assert(size === 1024, "Captura LCD de tamaño incorrecto.");
             this.screen.set(payload);
           } else {
             R.assert(size % 9 === 0, "Diferencial LCD incompleto.");
             for (let i = 0; i < size; i += 9) {
-              R.assert(payload[i] < 128, "Indice LCD fuera de limites.");
+              R.assert(payload[i] < 128, "Índice LCD fuera de límites.");
               this.screen.set(payload.subarray(i + 1, i + 9), payload[i] * 8);
             }
           }
@@ -56,10 +56,10 @@
     parseRF(type, payload) {
       const main = type === 5;
       R.assert(main ? payload.length === 4 || payload.length === 1629 : payload.length === 1600,
-        "Registro RF: tamano no compatible.");
+        "Registro RF: tamaño no compatible.");
       const view = R.view(payload);
       if (main) {
-        R.assert(payload[0] === 2, `Registro RF: version ${payload[0]} no compatible.`);
+        R.assert(payload[0] === 2, `Registro RF: versión ${payload[0]} no compatible.`);
         R.assert(payload[2] <= 64, "Registro RF: demasiadas filas.");
         this.rfStatus = payload[1];
         if (this.rfStatus & 4) this.rows.clear();
@@ -104,7 +104,7 @@
       this.stopping = false;
     }
     start() {
-      R.assert(this.done == null, "El visor ya esta iniciado.");
+      R.assert(this.done == null, "El visor ya está iniciado.");
       this.done = this.connector.run("Visor Quansheng", async () => {
         const transport = this.connector.transport;
         let nextPing = 0;
@@ -133,7 +133,7 @@
           if (this.stopping && !drainingUntil) drainingUntil = Date.now() + 1200;
           await pause(20);
         }
-        R.assert(!this.decoder.buffer.length, "El visor termino con una trama incompleta. Reconecta antes de continuar.");
+        R.assert(!this.decoder.buffer.length, "El visor terminó con una trama incompleta. Reconecta antes de continuar.");
       });
       return this.done;
     }
@@ -141,12 +141,12 @@
       R.assert(this.done != null && !this.stopping && !this.keyPending &&
         this.connector.connected && !this.connector.transport.error, "Teclado no disponible: inicia el visor o espera la tecla anterior.");
       R.assert(Number.isInteger(code) && (code >= 0 && code <= 15 || code === 17 || code === 18) &&
-        typeof longPress === "boolean", "Tecla o tipo de pulsacion no valido; PTT no permitido.");
+        typeof longPress === "boolean", "Tecla o tipo de pulsación no válido; PTT no permitido.");
       R.assertBackup(this.connector, permit);
       this.keyPending = (async () => {
         await R.verifyBackup(this.connector, permit);
         R.assert(!this.stopping && this.connector.connected && !this.connector.transport.error,
-          "Visor detenido o conexion perdida antes de enviar la tecla.");
+          "Visor detenido o conexión pérdida antes de enviar la tecla.");
         await this.connector.transport.write(Uint8Array.of(170, 85, longPress ? 4 : 3, code));
       })();
       try { await this.keyPending; }
@@ -161,7 +161,7 @@
   }
   function filterRFLog(rows, query = "", event = "all") {
     R.assert(Array.isArray(rows) && rows.length <= 512 && typeof query === "string" &&
-      query.length <= 80 && ["all", "rx", "tx", "session"].includes(event), "Filtro RF no valido.");
+      query.length <= 80 && ["all", "rx", "tx", "session"].includes(event), "Filtro RF no válido.");
     const term = query.trim().toLocaleLowerCase();
     return rows.filter(row => {
       const kind = row.flags & 8 ? "session" : row.flags & 1 ? "tx" : "rx";

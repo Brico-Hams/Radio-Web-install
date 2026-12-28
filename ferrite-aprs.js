@@ -15,15 +15,15 @@
   class AprsError extends Error { constructor(code, msg) { super(msg); this.code = code; } }
   function normalizeAddressee(value) {
     const a = String(value || "").trim().toUpperCase();
-    if (!ADDRESSEE.test(a)) throw new AprsError("bad_addressee", "Destinatario no valido (1-9 de A-Z, 0-9, -).");
+    if (!ADDRESSEE.test(a)) throw new AprsError("bad_addressee", "Destinatario no válido (1-9 de A-Z, 0-9, -).");
     return a;
   }
   function validateText(text) {
     const t = String(text ?? "");
-    if (t.length === 0) throw new AprsError("empty", "El mensaje esta vacio.");
-    if (t.length > MAX_TEXT) throw new AprsError("too_long", `Maximo ${MAX_TEXT} caracteres (${t.length}).`);
+    if (t.length === 0) throw new AprsError("empty", "El mensaje está vacío.");
+    if (t.length > MAX_TEXT) throw new AprsError("too_long", `Máximo ${MAX_TEXT} caracteres (${t.length}).`);
     if (!/^[\x20-\x7e]+$/.test(t)) throw new AprsError("bad_chars", "Solo ASCII imprimible (sin acentos ni emojis).");
-    if (/[|~{]/.test(t)) throw new AprsError("bad_chars", "Los caracteres | ~ { estan reservados por APRS.");
+    if (/[|~{]/.test(t)) throw new AprsError("bad_chars", "Los caracteres | ~ { están reservados por APRS.");
     return t;
   }
   /** Radio-accepted payload for MSG_SEND. */
@@ -107,7 +107,7 @@
         catch (e) {
           item.lastError = e.message || String(e);
           // No answer does not mean the radio refused it: sending again could put it on the air twice.
-          if (e.code === "timeout") { item.state = STATE.SENT; item.lastError = "la radio no contesto: lee la bandeja para saber si lo tiene"; }
+          if (e.code === "timeout") { item.state = STATE.SENT; item.lastError = "la radio no contestó: lee la bandeja para saber si lo tiene"; }
           else if (item.tries >= this.maxTries) item.state = STATE.FAILED;
           else item.nextTryMs = this.now() + Math.min(this.baseDelayMs * 2 ** (item.tries - 1), this.maxDelayMs);
         } finally { this.inFlight.delete(item); }
@@ -127,8 +127,8 @@
       if (!item || (item.state !== STATE.SENT && item.state !== STATE.QUEUED)) return false;
       const name = RADIO_STATE[radioState];
       if (name === "confirmed") { item.state = STATE.ACKED; item.lastError = ""; }
-      else if (name === "failed") { item.state = STATE.FAILED; item.lastError = "El radio agoto los reintentos."; }
-      else if (name === "rejected") { item.state = STATE.REJECTED; item.lastError = "El destinatario rechazo el mensaje."; }
+      else if (name === "failed") { item.state = STATE.FAILED; item.lastError = "El radio agotó los reintentos."; }
+      else if (name === "rejected") { item.state = STATE.REJECTED; item.lastError = "El destinatario rechazó el mensaje."; }
       else if (name === "cancelled") { item.state = STATE.FAILED; item.lastError = "Cancelado en la radio."; }
       else if (name === "retrying") item.lastError = ""; // on the air: it no longer waits for APRS mode
       return true;
@@ -138,10 +138,10 @@
     toJSON() { return { schema: 1, nextId: this.nextId, items: this.items }; }
     static fromJSON(data, options) {
       const book = new ChatBook(options);
-      if (!data || data.schema !== 1 || !Array.isArray(data.items)) throw new AprsError("bad_history", "Historial no valido.");
+      if (!data || data.schema !== 1 || !Array.isArray(data.items)) throw new AprsError("bad_history", "Historial no válido.");
       for (const i of data.items) {
         if (!i || !["in", "out"].includes(i.dir) || !Object.values(STATE).includes(i.state) || !ADDRESSEE.test(i.peer) || typeof i.text !== "string" || i.text.length > 400)
-          throw new AprsError("bad_history", "Historial no valido.");
+          throw new AprsError("bad_history", "Historial no válido.");
         book.items.push({ id: i.id | 0, peer: i.peer, dir: i.dir, text: i.text, state: i.state, tries: i.tries | 0, createdMs: Number(i.createdMs) || 0, sentMs: Number(i.sentMs) || 0, nextTryMs: Number(i.nextTryMs) || 0, lastError: String(i.lastError || "").slice(0, 200) });
       }
       book.nextId = Number.isInteger(data.nextId) && data.nextId >= 1 && data.nextId <= 99999 ? data.nextId : 1;

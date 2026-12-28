@@ -7,7 +7,7 @@ const sha256 = data => createHash("sha256").update(data).digest("hex");
 function scriptHashes(html) {
   const hashes = [];
   for (const [, attributes, body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
-    if (/\bsrc\s*=/i.test(attributes)) throw new Error("Studio debe ser autonomo: no admite scripts externos.");
+    if (/\bsrc\s*=/i.test(attributes)) throw new Error("Studio debe ser autónomo: no admite scripts externos.");
     const type = /\btype\s*=\s*["']?([^"'\s>]+)/i.exec(attributes)?.[1].toLowerCase();
     if (type && !["text/javascript", "module", "application/javascript"].includes(type)) continue;
     hashes.push(`sha256-${createHash("sha256").update(body, "utf8").digest("base64")}`);

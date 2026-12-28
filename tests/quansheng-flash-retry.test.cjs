@@ -108,7 +108,7 @@ test("una direccion que siempre falla da error tras 3 reintentos, mantiene la co
   await assert.rejects(new R.BackupManager(store).create(connector).then(result => { permit = result.permit; }), error => {
     assert.equal(error.code, "FLASH_READ_INTERRUPTED");
     assert.match(error.message, /Lectura de Flash interrumpida en 0x41f00 tras 3 reintentos \(USB inestable\)\. Reintenta la copia; la radio sigue conectada\./);
-    assert.doesNotMatch(error.message, /carecer de lectura fisica/);
+    assert.doesNotMatch(error.message, /carecer de lectura física/);
     return true;
   });
   assert.equal(permit, null);

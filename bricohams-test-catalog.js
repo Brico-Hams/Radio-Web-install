@@ -5,7 +5,7 @@
   // The module is pure (no I/O); callers supply the parsed JSON and the detected radio/image hash.
   const R = root.RadioWorkspace = root.RadioWorkspace || {};
   const FORMAT = "bricohams-test-catalog";
-  const WARNING = "TEST BUILD - not validated on hardware. Compilacion modificada y NO oficial, sin firmar: solo descarga, nunca se flashea desde RadiCodex.";
+  const WARNING = "TEST BUILD - not validated on hardware. Compilación modificada y NO oficial, sin firmar: solo descarga, nunca se flashea desde RadiCodex.";
   const SHA = /^[0-9a-f]{64}$/;
   function fail(message) { throw new Error(message); }
   function safePath(path) {
@@ -13,12 +13,12 @@
     return path.split("/").every(part => part && part !== "." && part !== "..");
   }
   function validateTestCatalog(catalog) {
-    if (!catalog || catalog.format !== FORMAT || catalog.version !== 1 || !Array.isArray(catalog.firmwares) || !Array.isArray(catalog.apps)) fail("Catalogo de pruebas no valido.");
+    if (!catalog || catalog.format !== FORMAT || catalog.version !== 1 || !Array.isArray(catalog.firmwares) || !Array.isArray(catalog.apps)) fail("Catálogo de pruebas no válido.");
     const firmwareIds = new Set();
     const paths = new Set();
     const hashes = new Set();
     const addFile = (file, where) => {
-      if (!safePath(file.path) || !SHA.test(file.sha256 ?? "")) fail(`${where}: ruta o SHA-256 no validos.`);
+      if (!safePath(file.path) || !SHA.test(file.sha256 ?? "")) fail(`${where}: ruta o SHA-256 no válidos.`);
       if (paths.has(file.path)) fail(`${where}: ruta duplicada ${file.path}.`);
       paths.add(file.path);
     };
@@ -80,11 +80,11 @@
     if (!app) return { allowed: false, reason: "App desconocida." };
     const list = appsFor(catalog, detected, options);
     if (!list.ok) return { allowed: false, reason: list.reason };
-    if (!list.apps.some(a => a.id === appId)) return { allowed: false, reason: app.tx_capable && options.allowTx !== true ? "App con TX: requiere opt-in explicito." : "Par app/firmware incompatible." };
+    if (!list.apps.some(a => a.id === appId)) return { allowed: false, reason: app.tx_capable && options.allowTx !== true ? "App con TX: requiere opt-in explícito." : "Par app/firmware incompatible." };
     return { allowed: true, reason: "", warning: WARNING };
   }
   // The catalogue is never a flasher source.
-  function canFlash() { return { allowed: false, reason: "Catalogo de pruebas sin firmar: solo descarga." }; }
+  function canFlash() { return { allowed: false, reason: "Catálogo de pruebas sin firmar: solo descarga." }; }
   function downloadEntries(catalog) {
     return catalog.firmwares.flatMap(f => f.files.filter(x => x.role === "firmware").map(x => ({ id: f.id, radios: f.radios, state: f.state, path: x.path, sha256: x.sha256, warning: WARNING })));
   }

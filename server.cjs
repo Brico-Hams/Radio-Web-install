@@ -111,7 +111,7 @@ async function readJsonBody(request, limit = 4096) {
     const body = JSON.parse(length ? Buffer.concat(chunks).toString("utf8") : "{}");
     if (!body || typeof body !== "object" || Array.isArray(body)) throw new TypeError();
     return body;
-  } catch { throw Object.assign(new Error("JSON no valido."), { status: 400 }); }
+  } catch { throw Object.assign(new Error("JSON no válido."), { status: 400 }); }
 }
 // The console is served from this PC, never from the agent; the service worker is left out under this path.
 function consoleFile(rest) {
@@ -158,7 +158,7 @@ const server = http.createServer(async (request, response) => {
       response.writeHead(403); response.end("Origen o tipo no permitido."); return;
     }
     if (!diagnostics?.status().remote_enabled) {
-      response.writeHead(503); response.end("Diagnostico remoto no configurado o sin consentimiento."); return;
+      response.writeHead(503); response.end("Diagnóstico remoto no configurado o sin consentimiento."); return;
     }
     let body = "";
     try {
@@ -174,7 +174,7 @@ const server = http.createServer(async (request, response) => {
     } catch (error) {
       console.warn("Diagnostic relay failed; no private report fields logged.");
       response.writeHead(error instanceof SyntaxError || error instanceof TypeError ? 400 : 502);
-      response.end("Diagnostico no confirmado.");
+      response.end("Diagnóstico no confirmado.");
     }
     return;
   }
@@ -187,10 +187,10 @@ const server = http.createServer(async (request, response) => {
       let body = "";
       for await (const chunk of request) {
         body += chunk.toString("utf8");
-        if (Buffer.byteLength(body) > 2048) throw new Error("Configuracion demasiado grande.");
+        if (Buffer.byteLength(body) > 2048) throw new Error("Configuración demasiado grande.");
       }
       let config;
-      try { config = JSON.parse(body); } catch { throw new Error("Configuracion JSON no valida."); }
+      try { config = JSON.parse(body); } catch { throw new Error("Configuración JSON no válida."); }
       const result = providers.configureRepeaterbook(config);
       response.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
       response.end(JSON.stringify(result));
@@ -203,7 +203,7 @@ const server = http.createServer(async (request, response) => {
   if (request.url === "/api/remote-client/key" || request.url.startsWith("/api/remote-client/")) {
     // Same origin only: another site's page cannot ask for the key or use these routes.
     if (request.method !== (request.url === "/api/remote-client/stations" ? "GET" : "POST") ||
-      (request.method === "POST" && request.headers.origin !== `http://${request.headers.host}`)) { sendJson(response, 403, { error: "Origen o metodo no permitido." }); return; }
+      (request.method === "POST" && request.headers.origin !== `http://${request.headers.host}`)) { sendJson(response, 403, { error: "Origen o método no permitido." }); return; }
     if (request.url === "/api/remote-client/key") { sendJson(response, 200, { key: localKeyValue }); return; }
     if (!localKey(/^Bearer (\S+)$/.exec(request.headers.authorization ?? "")?.[1])) { sendJson(response, 403, { error: "Falta la clave local." }); return; }
     try {
@@ -246,23 +246,23 @@ const server = http.createServer(async (request, response) => {
     try {
       await require("./remote-station.cjs").handleRemoteApi(remoteStation(), request, response, new URL(request.url, "http://127.0.0.1"), { allowAdmin: true });
     } catch (error) {
-      console.error(`Estacion remota: ${error.message}`);
-      if (!response.headersSent) { response.writeHead(500, { "Content-Type": "application/json; charset=utf-8" }); response.end(JSON.stringify({ error: "Estacion remota no disponible." })); }
+      console.error(`Estación remota: ${error.message}`);
+      if (!response.headersSent) { response.writeHead(500, { "Content-Type": "application/json; charset=utf-8" }); response.end(JSON.stringify({ error: "Estación remota no disponible." })); }
     }
     return;
   }
   if (!["GET", "HEAD"].includes(request.method)) {
     response.writeHead(405, { Allow: "GET, HEAD" });
-    response.end("Metodo no permitido.");
+    response.end("Método no permitido.");
     return;
   }
   let url;
   try {
-    if (!request.url.startsWith("/") || request.url.startsWith("//")) throw new Error("Ruta invalida.");
+    if (!request.url.startsWith("/") || request.url.startsWith("//")) throw new Error("Ruta inválida.");
     url = new URL(request.url, "http://127.0.0.1");
   } catch {
     response.writeHead(400);
-    response.end("Ruta invalida.");
+    response.end("Ruta inválida.");
     return;
   }
   if (url.pathname.startsWith("/api/data/")) {
@@ -284,7 +284,7 @@ const server = http.createServer(async (request, response) => {
       const keys = [...url.searchParams.keys()];
       if (!route || keys.some(key => !route.keys.includes(key)) || new Set(keys).size !== keys.length) {
         response.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
-        response.end(JSON.stringify({ error: "Ruta o parametros de proveedor no permitidos." }));
+        response.end(JSON.stringify({ error: "Ruta o parámetros de proveedor no permitidos." }));
         return;
       }
       const result = await providers[route.method](Object.fromEntries(url.searchParams));
@@ -314,7 +314,7 @@ const server = http.createServer(async (request, response) => {
         result = { manifest: file.manifest, data: file.data.toString("base64") };
       } else {
         response.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
-        response.end(JSON.stringify({ error: "Ruta o parametros de firmware no permitidos." }));
+        response.end(JSON.stringify({ error: "Ruta o parámetros de firmware no permitidos." }));
         return;
       }
       response.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
@@ -340,14 +340,14 @@ const server = http.createServer(async (request, response) => {
       const missing = error.code === "ENOENT";
       if (!missing) console.error(`No se pudo leer Studio: ${error.message}`);
       response.writeHead(missing ? 404 : 500, { "Content-Type": "text/plain; charset=utf-8" });
-      response.end(missing ? "Studio no esta incluido en esta copia. Ejecuta: npm run fetch:studio" : "No se pudo leer Studio. Revisa el registro del servidor.");
+      response.end(missing ? "Studio no está incluido en esta copia. Ejecuta: npm run fetch:studio" : "No se pudo leer Studio. Revisa el registro del servidor.");
       return;
     }
     try { verifyStudio(body, studio.lock); }
     catch (error) {
       console.error(error.message);
       response.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
-      response.end("Studio no supera la verificacion SHA-256. Ejecuta: npm run fetch:studio");
+      response.end("Studio no supera la verificación SHA-256. Ejecuta: npm run fetch:studio");
       return;
     }
     response.setHeader("Content-Security-Policy", studioCSP(studio.lock));
@@ -414,6 +414,6 @@ void (async () => {
   server.listen(port, "127.0.0.1", () => console.log(`RadiCodex (BricoHams): http://127.0.0.1:${server.address().port} (solo equipo local)`));
   // Packaged Linux/FreeBSD/macOS client only (the launcher sets it): a signed update is staged and used at the next start.
   if (process.env.RADICODEX_OTA_STATE) require("./ota-updater.cjs").startOta({ stateDir: process.env.RADICODEX_OTA_STATE, appDir: __dirname, log: message => console.log(message) });
-})().catch(error => { console.error(`No se pudo iniciar el servidor o su diagnostico configurado: ${error && error.message}`); process.exitCode = 1; });
+})().catch(error => { console.error(`No se pudo iniciar el servidor o su diagnóstico configurado: ${error && error.message}`); process.exitCode = 1; });
 }
 module.exports = { createServer, ALLOWED_FILES, DESKTOP_ONLY_FILES };

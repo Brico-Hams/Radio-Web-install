@@ -80,7 +80,7 @@ la columna izquierda muestra las memorias del banco activo sin permiso de escrit
 En la derecha, elige PMR446 o repetidores Bricohams Murcia y pulsa
 **Preparar plantilla para arrastrar**. Tambien aparecen los canales preparados
 desde CSV y los otros catalogos. Arrastra una fila o una seleccion a la izquierda,
-o usa **Copiar seleccion** y **Pegar aqui**. Los canales de catalogo se insertan
+o usa **Copiar selección** y **Pegar aqui**. Los canales de catalogo se insertan
 solo RX usando una memoria FM existente como plantilla; no se convierten AM o DMR.
 El arrastre modifica exclusivamente la copia local. Guardala antes de releer:
 se pide confirmacion antes de sustituirla. La escritura fisica sigue exigiendo
@@ -523,9 +523,9 @@ CAT v1 de la imagen Bricohams Satelites.
    desde la copia parcial; tras una copia completa tambien se lee la
    configuracion activa. Para trabajar sin radio, abrir una configuracion
    logica F4HWN v6 de exactamente 41344 bytes, no un firmware ni Flash completa.
-3. Preparar **PMR446 analogicos 1-16 (solo RX)**, repetidores FM o memorias SAT/Doppler
+3. Preparar **PMR446 analógicos 1-16 (solo RX)**, repetidores FM o memorias SAT/Doppler
    desde el planificador. Seleccionar una memoria FM existente como plantilla
-   y pulsar **Anadir canales al archivo local abierto**. La primera plantilla
+   y pulsar **Añadir canales al archivo local abierto**. La primera plantilla
    FM se selecciona al abrir el archivo y se conserva al actualizar la tabla.
    Una configuracion sin memorias FM necesita una plantilla valida de su
    propio firmware; no se generan registros arbitrarios. Tambien puedes importar
@@ -543,7 +543,7 @@ CAT v1 de la imagen Bricohams Satelites.
    elimina esa memoria de la copia local. La edicion activa el bloqueo TX y conserva
    los bytes que no pertenecen a esos campos; ambas operaciones trabajan sobre
    una copia en memoria. Verifica de nuevo el canal que muestra el parser y
-   pulsa **Guardar configuracion local** y guarda el binario editado aparte del
+   pulsa **Guardar configuración local** y guarda el binario editado aparte del
    original. Cuando Chrome/Edge ofrece selector de archivo, la web escribe y
    cierra el archivo antes de confirmar. En navegadores sin ese selector solo
    solicita una descarga: comprobar Descargas y no confundir la solicitud con
@@ -612,7 +612,7 @@ En **Canales** hay dos tablas:
 - **Arrastrando:** de *para cargar* al walkie se insertan delante de la fila
   donde los sueltes, o al final si los sueltas en zona vacia. Del walkie a
   *para cargar* se copian con todos sus bytes, DCS incluido.
-- **Copiando y pegando:** selecciona filas y usa *Copiar seleccion* y *Pegar
+- **Copiando y pegando:** selecciona filas y usa *Copiar selección* y *Pegar
   aqui*, o Ctrl+C / Ctrl+V con la tabla enfocada. Al pegar en el walkie, los
   canales se insertan delante de la primera fila marcada, o al final si no hay
   ninguna marcada.
@@ -621,10 +621,10 @@ Al insertar, solo se desplazan las memorias contiguas hasta el primer hueco;
 las de despues del hueco no cambian.
 
 **Descargar canales del walkie (copia original)** relee y guarda el banco activo
-sin reemplazar la edicion local. **Guardar configuracion local** guarda la
+sin reemplazar la edicion local. **Guardar configuración local** guarda la
 version editada. Estado, progreso y desconexion estan disponibles en Canales.
 
-**Anadir canal** pide numero, nombre, RX, TX y lista de escaneo (0, 1-24 o 25).
+**Añadir canal** pide numero, nombre, RX, TX y lista de escaneo (0, 1-24 o 25).
 Si dejas el numero vacio se usa el final, o un hueco libre si la ultima memoria
 esta ocupada. Si el numero ya esta ocupado,
 pregunta si el canal nuevo va **antes** o **despues** del existente y desplaza
@@ -733,7 +733,7 @@ y seleccionar de nuevo la frecuencia FM.
 
 Para llevar un pase a la configuracion: seleccionar frecuencia y pase,
 **Preparar canales con Doppler corregido**, **Cargar SAT / Doppler preparados**
-y **Guardar configuracion local**. Guardar horarios no instala TLE en el
+y **Guardar configuración local**. Guardar horarios no instala TLE en el
 firmware. Estas opciones no graban audio de la radio.
 
 Para CAT: conectar en solo lectura, arrancar manualmente la imagen Bricohams
@@ -1027,7 +1027,7 @@ La base inspeccionada documenta 16 huecos y apps de radio, APRS, SSTV,
 diagnostico y demos. El conjunto cambia entre releases; no todas las apps
 estan disponibles ni son compatibles con todos los builds.
 
-**Catalogo de apps Labs precompiladas:** incluye SystemInfo, BroadcastFM,
+**Catálogo de apps Labs precompiladas:** incluye SystemInfo, BroadcastFM,
 Cube3D, Tetris, Breakout y Minesweeper, de la publicacion upstream v6.1.0.
 Se sirven junto con la web, tambien en la exportacion estatica, sin compilar.
 Son Apache-2.0 y conservan autoria original; no se renombran como propias.
@@ -1057,7 +1057,7 @@ desconocido equivale a dar codigo nativo acceso a la radio.
 codigo y recursos fisicos y verifica sus CRC antes de solicitar la descarga.
 Necesita firmware con lectura Flash fisica; no es una descarga del catalogo.
 
-**Mover app al hueco vacio** permite reordenar sin sobrescribir otra app.
+**Mover app al hueco vacío** permite reordenar sin sobrescribir otra app.
 Seleccionar origen y destino vacio, y escribir la confirmacion mostrada.
 Primero instala/relee/verifica el destino; solo despues borra el origen y
 comprueba que queda vacio. No es atomico: una interrupcion puede dejar dos

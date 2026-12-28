@@ -26,18 +26,18 @@
   <div id="app"></div>
   <template id="ftx1-content">
     <section class="hero"><span class="eyebrow accent">YAESU FTX-1 - BETA</span>
-      <h1>Memorias y configuracion del Yaesu FTX-1</h1>
-      <p>Lee, edita, copia y escribe las memorias y los ajustes del menu (EX) por CAT sobre el puerto USB.
+      <h1>Memorias y configuración del Yaesu FTX-1</h1>
+      <p>Lee, edita, copia y escribe las memorias y los ajustes del menú (EX) por CAT sobre el puerto USB.
         Cada escritura se verifica volviendo a leer la radio.</p>
-      <p><a href="ayuda-ftx1.html">Leer guia y limites del FTX-1</a></p>
+      <p><a href="ayuda-ftx1.html">Leer guía y límites del FTX-1</a></p>
     </section>
     <aside class="notice"><div><h2>Antes de conectar</h2>
-      <p>La radio crea dos puertos CP210x: Enhanced COM Port (CAT-1, de fabrica 38400) y Standard COM Port (CAT-2, de fabrica 4800).
+      <p>La radio crea dos puertos CP210x: Enhanced COM Port (CAT-1, de fábrica 38400) y Standard COM Port (CAT-2, de fábrica 4800).
         Se requiere el firmware MAIN 1.08 o posterior. Cierra antes cualquier otro programa que use el puerto CAT.</p>
-      <p>Descarga siempre la copia de seguridad antes de escribir. La frecuencia de tono, el codigo DCS y el ancho
-        del desplazamiento de repetidor no forman parte de MR/MW: son ajustes FM globales del menu (RPT SHIFT, TONE FREQ, DCS CODE).</p></div></aside>
+      <p>Descarga siempre la copia de seguridad antes de escribir. La frecuencia de tono, el código DCS y el ancho
+        del desplazamiento de repetidor no forman parte de MR/MW: son ajustes FM globales del menú (RPT SHIFT, TONE FREQ, DCS CODE).</p></div></aside>
     <section class="panel">
-      <h2>1. Conexion</h2>
+      <h2>1. Conexión</h2>
       <div class="planning-filters">
         <label>Velocidad CAT (baudios)
           <select id="ftx-baud">
@@ -50,9 +50,9 @@
         <button id="ftx-connect" class="button primary" type="button">Conectar</button>
         <button id="ftx-disconnect" class="button secondary" type="button" disabled>Desconectar</button>
       </div>
-      <p>La velocidad debe coincidir con CAT-1 RATE o CAT-2 RATE de la radio, segun el puerto elegido.</p>
-      <p id="ftx-status" role="status" aria-live="polite">Sin conexion.</p>
-      <progress id="ftx-progress" max="1" value="0" aria-label="Progreso de la operacion"></progress>
+      <p>La velocidad debe coincidir con CAT-1 RATE o CAT-2 RATE de la radio, según el puerto elegido.</p>
+      <p id="ftx-status" role="status" aria-live="polite">Sin conexión.</p>
+      <progress id="ftx-progress" max="1" value="0" aria-label="Progreso de la operación"></progress>
     </section>
     <section class="panel">
       <h2>2. Memorias</h2>
@@ -61,7 +61,7 @@
         <label>Hasta el canal <input id="ftx-mem-to" type="number" min="1" max="999" value="99"></label>
         <button id="ftx-mem-read" class="button primary" type="button" disabled>Leer memorias</button>
       </div>
-      <p>Canales de memoria 1-999. Un canal sin programar se muestra vacio y no se puede dejar vacio de nuevo: no hay borrado documentado.</p>
+      <p>Canales de memoria 1-999. Un canal sin programar se muestra vacío y no se puede dejar vacío de nuevo: no hay borrado documentado.</p>
       <div class="table-wrap"><table><thead><tr><th>Canal</th><th>Frecuencia MHz</th><th>Modo</th><th>Nombre</th><th>Tono</th><th>Desplazamiento</th><th>Clarificador</th></tr></thead><tbody id="ftx-mem-rows"></tbody></table></div>
       <h3>Copiar canal</h3>
       <div class="planning-filters">
@@ -85,30 +85,30 @@
       </div>
       <p>Para escribir: lee las memorias, descarga su copia y simula las diferencias actuales.</p>
       <p id="ftx-mem-summary" role="status"></p>
-      <div class="table-wrap"><table><thead><tr><th>Canal</th><th>Campo</th><th>Antes</th><th>Despues</th></tr></thead><tbody id="ftx-mem-diff"></tbody></table></div>
+      <div class="table-wrap"><table><thead><tr><th>Canal</th><th>Campo</th><th>Antes</th><th>Después</th></tr></thead><tbody id="ftx-mem-diff"></tbody></table></div>
     </section>
     <section class="panel">
-      <h2>3. Configuracion del equipo (menu)</h2>
+      <h2>3. Configuración del equipo (menú)</h2>
       <div class="planning-filters">
-        <label>Grupo del menu <select id="ftx-menu-group"></select></label>
-        <button id="ftx-menu-read" class="button primary" type="button" disabled>Leer configuracion</button>
+        <label>Grupo del menú <select id="ftx-menu-group"></select></label>
+        <button id="ftx-menu-read" class="button primary" type="button" disabled>Leer configuración</button>
       </div>
-      <p>Los elementos de solo lectura (por ejemplo CAT-1 RATE) nunca se escriben: pueden cortar el enlace CAT o son valores de calibracion.</p>
-      <div class="table-wrap"><table><thead><tr><th>Ajuste</th><th>Descripcion</th><th>Valor</th></tr></thead><tbody id="ftx-menu-rows"></tbody></table></div>
+      <p>Los elementos de solo lectura (por ejemplo CAT-1 RATE) nunca se escriben: pueden cortar el enlace CAT o son valores de calibración.</p>
+      <div class="table-wrap"><table><thead><tr><th>Ajuste</th><th>Descripción</th><th>Valor</th></tr></thead><tbody id="ftx-menu-rows"></tbody></table></div>
       <div class="planning-filters">
-        <button id="ftx-menu-backup" class="button secondary" type="button" disabled>Descargar copia de configuracion (JSON)</button>
-        <label>Restaurar copia de configuracion JSON <input id="ftx-menu-restore" type="file" accept=".json" disabled></label>
+        <button id="ftx-menu-backup" class="button secondary" type="button" disabled>Descargar copia de configuración (JSON)</button>
+        <label>Restaurar copia de configuración JSON <input id="ftx-menu-restore" type="file" accept=".json" disabled></label>
       </div>
       <div class="planning-filters">
-        <button id="ftx-menu-simulate" class="button secondary" type="button" disabled>Simular escritura de configuracion (diferencias)</button>
-        <button id="ftx-menu-write" class="button primary" type="button" disabled>Escribir configuracion en la radio</button>
+        <button id="ftx-menu-simulate" class="button secondary" type="button" disabled>Simular escritura de configuración (diferencias)</button>
+        <button id="ftx-menu-write" class="button primary" type="button" disabled>Escribir configuración en la radio</button>
       </div>
       <p id="ftx-menu-summary" role="status"></p>
-      <div class="table-wrap"><table><thead><tr><th>Ajuste</th><th>Antes</th><th>Despues</th></tr></thead><tbody id="ftx-menu-diff"></tbody></table></div>
+      <div class="table-wrap"><table><thead><tr><th>Ajuste</th><th>Antes</th><th>Después</th></tr></thead><tbody id="ftx-menu-diff"></tbody></table></div>
     </section>
     <section class="panel">
       <h2>4. Control remoto (CAT)</h2>
-      <p>Solo recepcion: no se envia ningun comando de transmision. Cada cambio se verifica volviendo a leer la radio.</p>
+      <p>Solo recepción: no se envía ningún comando de transmisión. Cada cambio se verifica volviendo a leer la radio.</p>
       <div class="planning-filters">
         <label>Lado <select id="ftx-ctl-side"><option value="0">MAIN</option><option value="1">SUB</option></select></label>
         <button id="ftx-ctl-read" class="button primary" type="button" disabled>Leer</button>
@@ -121,7 +121,7 @@
         <label>Squelch (0-255) <input id="ftx-ctl-sql" type="number" min="0" max="255" step="1" disabled></label>
       </div>
       <div class="planning-filters">
-        <label>Ancho de banda: indice 00-23 (Tabla 5 del manual) <input id="ftx-ctl-width" type="number" min="0" max="23" step="1" disabled></label>
+        <label>Ancho de banda: índice 00-23 (Tabla 5 del manual) <input id="ftx-ctl-width" type="number" min="0" max="23" step="1" disabled></label>
         <label>Desplazamiento IF (-1200 a +1200 Hz) <input id="ftx-ctl-ifshift" type="number" min="-1200" max="1200" step="20" disabled></label>
         <label>AGC <select id="ftx-ctl-agc" disabled></select></label>
       </div>
@@ -136,25 +136,25 @@
       </div>
       <div class="planning-filters">
         <label>Reductor de impulsos NB (0 = OFF, 1-10) <input id="ftx-ctl-nb" type="number" min="0" max="10" step="1" disabled></label>
-        <label>Reduccion de ruido DNR (0 = OFF, 1-10) <input id="ftx-ctl-dnr" type="number" min="0" max="10" step="1" disabled></label>
-        <label><input id="ftx-ctl-anotch" type="checkbox" disabled> Notch automatico</label>
+        <label>Reducción de ruido DNR (0 = OFF, 1-10) <input id="ftx-ctl-dnr" type="number" min="0" max="10" step="1" disabled></label>
+        <label><input id="ftx-ctl-anotch" type="checkbox" disabled> Notch automático</label>
         <label><input id="ftx-ctl-narrow" type="checkbox" disabled> Filtro estrecho (NAR)</label>
       </div>
       <div class="planning-filters">
         <label><input id="ftx-ctl-notchon" type="checkbox" disabled> Notch manual</label>
         <label>Frecuencia del notch manual (10-3200 Hz, pasos de 10) <input id="ftx-ctl-notchhz" type="number" min="10" max="3200" step="10" disabled></label>
-        <label><input id="ftx-ctl-clar" type="checkbox" disabled> Clarificador de recepcion</label>
+        <label><input id="ftx-ctl-clar" type="checkbox" disabled> Clarificador de recepción</label>
         <label>Offset del clarificador (-9999 a +9999 Hz) <input id="ftx-ctl-clarhz" type="number" min="-9999" max="9999" step="1" disabled></label>
       </div>
       <div class="planning-filters">
         <label>Velocidad CW (4-60 WPM) <input id="ftx-ctl-keyspeed" type="number" min="4" max="60" step="1" disabled></label>
         <label><input id="ftx-ctl-lock" type="checkbox" disabled> Bloqueo del panel</label>
       </div>
-      <p>El ancho se muestra solo como indice: su valor en Hz depende del modo (Tabla 5 del manual).</p>
+      <p>El ancho se muestra solo como índice: su valor en Hz depende del modo (Tabla 5 del manual).</p>
     </section>
     <section class="panel">
       <h2>5. VFO</h2>
-      <p>Solo recepcion: fija la frecuencia de VFO A/B, el modo de MAIN y el split. Cada cambio se verifica volviendo a leer la radio.</p>
+      <p>Solo recepción: fija la frecuencia de VFO A/B, el modo de MAIN y el split. Cada cambio se verifica volviendo a leer la radio.</p>
       <div class="planning-filters">
         <button id="ftx-vfo-read" class="button primary" type="button" disabled>Leer VFO</button>
         <label>VFO A (MHz) <input id="ftx-vfo-a" type="number" min="0.03" max="470" step="0.000001" disabled></label>

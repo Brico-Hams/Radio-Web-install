@@ -5,7 +5,7 @@
 
   // Default: the RT-950 programming cable (CH340). Other USB-serial bridges are only offered through the explicit "otro adaptador" option.
   const CABLE_FILTERS = Object.freeze([{ usbVendorId: 0x1a86 }]);
-  const OTHER_ADAPTER_WARNING = "Otro adaptador USB-serie: un cable CAT/PTT puede activar el transmisor (PTT) al abrir el puerto. Usa solo el cable de programacion.";
+  const OTHER_ADAPTER_WARNING = "Otro adaptador USB-serie: un cable CAT/PTT puede activar el transmisor (PTT) al abrir el puerto. Usa solo el cable de programación.";
 
   /** Web Serial port as the byte transport ferrite-backup.js expects: { write(bytes), onData(cb) } plus close().
    *  `otherAdapter` (explicit, with its warning shown by the caller) lifts the CH340 filter. */
@@ -20,7 +20,7 @@
       await port.setSignals({ dataTerminalReady: false, requestToSend: false });
     } catch (e) {
       try { await port.close(); } catch { /* already gone */ }
-      throw new Error(`No se pudieron bajar DTR/RTS (${(e && e.message) || e}): puerto cerrado y operacion cancelada.`);
+      throw new Error(`No se pudieron bajar DTR/RTS (${(e && e.message) || e}): puerto cerrado y operación cancelada.`);
     }
     let cb = () => {}, closed = false;
     const writer = port.writable.getWriter();
@@ -102,7 +102,7 @@
         $("fx-bk-saved-no").addEventListener("click", () => { $("fx-bk-saved").hidden = true; resolve(false); }, { once: true });
       });
     }
-    const describe = r => `Copia completa ${r.manifest.spi.bytes / 1048576} MB de la radio ${r.uid}: SHA-256 ${r.manifest.spi.sha256.slice(0, 16)}..., CRC ${r.radioCrc} (radio) = lectura${r.rereadCrc ? " = relectura" : ""}, calibracion CRC ${r.calibrationCrc32}.` + (r.warnings.length ? " Aviso: " + r.warnings.join(" ") : "");
+    const describe = r => `Copia completa ${r.manifest.spi.bytes / 1048576} MB de la radio ${r.uid}: SHA-256 ${r.manifest.spi.sha256.slice(0, 16)}..., CRC ${r.radioCrc} (radio) = lectura${r.rereadCrc ? " = relectura" : ""}, calibración CRC ${r.calibrationCrc32}.` + (r.warnings.length ? " Aviso: " + r.warnings.join(" ") : "");
 
     const Id = R.Rt950FirmwareId;
     if (Id && $("fx-bk-declared")) for (const f of Id.FAMILIES) {
@@ -117,23 +117,23 @@
       const s = new B.LinkSession(w); await s.claim();
       const r = await B.linkDataBackup(s, { onProgress: bar });
       download(doc, `ferrite-datos-${r.hello.version}-${stamp()}.zip`, r.zip);
-      set(`Copia de datos (${r.hello.version}, ${r.hello.kind}) descargada: SHA-256 ${r.manifest.data.sha256.slice(0, 16)}..., ${r.manifest.regions.length} regiones verificadas por la radio. NO incluye la calibracion.`);
+      set(`Copia de datos (${r.hello.version}, ${r.hello.kind}) descargada: SHA-256 ${r.manifest.data.sha256.slice(0, 16)}..., ${r.manifest.regions.length} regiones verificadas por la radio. NO incluye la calibración.`);
     }));
     $("fx-bk-reader-only").addEventListener("click", () => run("Leyendo con el lector", async w => {
       const r = await B.readerBackup(w, { onProgress: bar, onStep: s => set("Lector: " + s) });
-      if (!(await saveFbin(r.fbin, r))) throw new Error("La copia no se guardo.");
+      if (!(await saveFbin(r.fbin, r))) throw new Error("La copia no se guardó.");
       set(describe(r) + " Guardada. La radio sigue con el lector: reinstala Ferrite.");
     }));
-    $("fx-bk-full").addEventListener("click", () => run("Copia completa con calibracion", async w => {
+    $("fx-bk-full").addEventListener("click", () => run("Copia completa con calibración", async w => {
       const readerBtf = await fileBytes("fx-bk-reader"), ffw = await fileBytes("fx-bk-ffw"), readerSig = await fileText("fx-bk-reader-sig");
-      if (!readerBtf || !ffw) throw new Error("Elige ferrite-reader.btf, su .minisig y el .ffw de la version instalada.");
+      if (!readerBtf || !ffw) throw new Error("Elige ferrite-reader.btf, su .minisig y el .ffw de la versión instalada.");
       const r = await B.fullBackupWithReader(w, { readerBtf, readerSig, ffw, confirmation: $("fx-bk-confirm").value.trim(), saveBackup: saveFbin, onIdentity: saveId,
         onStep: s => set("Paso: " + s), onProgress: (what, d, t) => bar(d, t) });
       set(describe(r) + ` Ferrite ${r.ferriteAfter.version} reinstalado y respondiendo.` + (r.warnings.length ? " " + r.warnings.join(" ") : ""));
     }));
     $("fx-bk-reinstall").addEventListener("click", () => run("Reinstalando Ferrite", async w => {
       const ffw = await fileBytes("fx-bk-ffw");
-      if (!ffw) throw new Error("Elige el .ffw firmado de la version que tenia la radio.");
+      if (!ffw) throw new Error("Elige el .ffw firmado de la versión que tenía la radio.");
       const fbin = await fileBytes("fx-bk-reinstall-fbin");
       const r = await B.reinstallFerrite(w, { ffw, confirmation: $("fx-bk-reinstall-confirm").value.trim(), expect: expectFor, last: loadAll().last || null, fbin,
         override: $("fx-bk-reinstall-other").value.trim(), txConfirmation: $("fx-bk-reinstall-tx").value.trim(), onProgress: bar });

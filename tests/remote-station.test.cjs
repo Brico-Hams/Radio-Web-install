@@ -328,7 +328,7 @@ test("el supervisor lanza hamlib sin shell, arranca el agente y lo detiene limpi
   const status = sup.status();
   assert.equal(status.running, true);
   assert.equal(status.rigctld.running, true);
-  await assert.rejects(() => sup.start({}), /ya esta en marcha/);
+  await assert.rejects(() => sup.start({}), /ya está en marcha/);
   await sup.stop();
   assert.equal(agents[0].closed, true);
   assert.ok(calls.every(call => call.child.killed.length >= 1));
@@ -391,7 +391,7 @@ test("modo multioperador (v2): el supervisor arranca el central sin host, TLS ni
   const { sup, calls, dir } = makeStation({ createAgent, createCentral, readAccessMode: () => "v2" });
   await assert.rejects(() => sup.start(station.validateConfig({ radio: "yaesu-ftx-1", port: "COM7" }, catalog)), /red local/);
   await assert.rejects(() => sup.start(station.validateConfig({ radio: "yaesu-ftx-1", port: "COM7", listen: "lan",
-    relay: { url: "https://relay.example", station: "est1", secret: "s".repeat(32) } }, catalog)), /rele/);
+    relay: { url: "https://relay.example", station: "est1", secret: "s".repeat(32) } }, catalog)), /relé/);
   assert.equal(calls.length, 0);
   assert.equal(centrals.length, 0);
   await sup.start(station.validateConfig({ radio: "yaesu-ftx-1", port: "COM7", listen: "lan" }, catalog));

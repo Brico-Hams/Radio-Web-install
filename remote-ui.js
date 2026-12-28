@@ -1081,7 +1081,7 @@
     const cwActive = Boolean(state?.cw?.enabled && state.cw.active);
     const cwReason = txOff ? "Motivo: la TX está desactivada en la estación."
       : !state?.cw?.enabled ? "Motivo: el CW remoto está desactivado en el agente."
-      : cwActive ? "Motivo: ya se esta enviando CW. Usa Parar CW."
+      : cwActive ? "Motivo: ya se está enviando CW. Usa Parar CW."
         : view.locked ? "Motivo: el panel está bloqueado."
           : state.ptt || state.tune ? "Motivo: la radio está transmitiendo o sintonizando."
             : !free ? "Motivo: sin conexión con la radio o con el control de otro operador." : "";

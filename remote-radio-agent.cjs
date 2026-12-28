@@ -252,7 +252,7 @@ function runRadioAgent({ argv, ipc, exit, extra = {}, spawnProcess = spawn, find
     // With the broker, rigctld starts in prepare(), once the broker listens.
     if (!decision.address && !trusdx) spawnRigctld(rigctldArgs(parsed.rigctld, parsed.rigctldPort));
   }
-  if (decision?.reason && decision.reason !== "not-icom") log(`CI-V menus read-only: ${decision.reason}`);
+  if (decision?.reason && decision.reason !== "not-icom") log(`CI-V menús read-only: ${decision.reason}`);
   let prepared = null;
   const prepare = () => (prepared ||= (async () => {
     if (trusdx) {

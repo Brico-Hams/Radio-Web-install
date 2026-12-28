@@ -28,7 +28,7 @@
   }
   function checkName(name) {
     R.assert(typeof name === "string" && /^[\x20-\x7e]{0,12}$/.test(name) && !name.includes(";"),
-      "Nombre no valido: maximo 12 caracteres ASCII imprimibles, sin punto y coma.");
+      "Nombre no válido: máximo 12 caracteres ASCII imprimibles, sin punto y coma.");
     return name.trimEnd();
   }
   function normalizeMemory(input, forWrite = true) {
@@ -36,19 +36,19 @@
     const channel = checkChannel(input.channel);
     R.assert(Number.isInteger(input.frequencyHz) && input.frequencyHz >= MIN_HZ && input.frequencyHz <= MAX_HZ,
       "Frecuencia fuera de 30000 Hz - 470000000 Hz.");
-    R.assert(input.clarDirection === "+" || input.clarDirection === "-", "Direccion de clarificador no valida.");
+    R.assert(input.clarDirection === "+" || input.clarDirection === "-", "Dirección de clarificador no válida.");
     R.assert(Number.isInteger(input.clarOffsetHz) && input.clarOffsetHz >= 0 && input.clarOffsetHz <= MAX_CLAR,
       "Offset de clarificador fuera de 0-9990 Hz.");
-    R.assert(typeof input.rxClar === "boolean" && typeof input.txClar === "boolean", "Estado de clarificador no valido.");
+    R.assert(typeof input.rxClar === "boolean" && typeof input.txClar === "boolean", "Estado de clarificador no válido.");
     R.assert(typeof input.mode === "string" && (Object.hasOwn(MODES, input.mode) ||
       !forWrite && Object.hasOwn(UNDOCUMENTED_MODES, input.mode)),
     forWrite && Object.hasOwn(UNDOCUMENTED_MODES, input.mode)
       ? `Canal ${input.channel}: modo sin documentar en el manual; elige un modo antes de escribir.`
       : "Modo no admitido por el FTX-1.");
     const channelType = input.channelType === undefined ? "1" : input.channelType;
-    R.assert(typeof channelType === "string" && /^[0-5]$/.test(channelType), "Tipo de canal no valido.");
-    R.assert(typeof input.toneMode === "string" && Object.hasOwn(TONE_MODES, input.toneMode), "Modo de tono no valido.");
-    R.assert(typeof input.shift === "string" && Object.hasOwn(SHIFTS, input.shift), "Desplazamiento no valido.");
+    R.assert(typeof channelType === "string" && /^[0-5]$/.test(channelType), "Tipo de canal no válido.");
+    R.assert(typeof input.toneMode === "string" && Object.hasOwn(TONE_MODES, input.toneMode), "Modo de tono no válido.");
+    R.assert(typeof input.shift === "string" && Object.hasOwn(SHIFTS, input.shift), "Desplazamiento no válido.");
     return { channel, frequencyHz: input.frequencyHz, clarDirection: input.clarDirection,
       clarOffsetHz: input.clarOffsetHz, rxClar: input.rxClar, txClar: input.txClar, mode: input.mode,
       channelType, toneMode: input.toneMode, shift: input.shift };
@@ -56,7 +56,7 @@
   function parseMemory(answer) {
     if (answer === "?;") return null;
     const match = MEMORY_ANSWER.exec(String(answer));
-    R.assert(match, "Respuesta MR no valida.");
+    R.assert(match, "Respuesta MR no válida.");
     return normalizeMemory({ channel: Number(match[1]), frequencyHz: Number(match[2]), clarDirection: match[3],
       clarOffsetHz: Number(match[4]), rxClar: match[5] === "1", txClar: match[6] === "1", mode: match[7],
       channelType: match[8], toneMode: match[9], shift: match[10] }, false);
@@ -69,7 +69,7 @@
   function parseTag(answer, channel) {
     if (answer === "?;") return "";
     const match = TAG_ANSWER.exec(String(answer));
-    R.assert(match, "Respuesta MT no valida.");
+    R.assert(match, "Respuesta MT no válida.");
     R.assert(Number(match[1]) === checkChannel(channel), "Respuesta MT de otro canal.");
     return match[2].trimEnd();
   }
@@ -83,31 +83,31 @@
   function parseMenuAnswer(item, answer) {
     if (answer === "?;") return null;
     const match = MENU_ANSWER.exec(String(answer));
-    R.assert(match && match[1] === item.p1 && match[2] === item.p2 && match[3] === item.p3, "Respuesta EX no valida.");
+    R.assert(match && match[1] === item.p1 && match[2] === item.p2 && match[3] === item.p3, "Respuesta EX no válida.");
     return match[4];
   }
   // Shape check shared by reads, writes and backup restore; it does not forbid read-only items.
   // The length the radio answers wins over the manual: a real FTX-1 returns DCS CODE with 3 digits, not 2.
   function checkMenuValue(item, value, previous) {
-    R.assert(typeof value === "string", "Valor de menu no valido.");
+    R.assert(typeof value === "string", "Valor de menú no válido.");
     const read = typeof previous === "string" && previous.length > 0 ? previous.length : null;
     const length = item.kind === "text" ? Math.max(item.digits ?? 0, read ?? 0) || null : read ?? item.digits;
-    R.assert(length !== null && length > 0, "Longitud de valor de menu desconocida.");
+    R.assert(length !== null && length > 0, "Longitud de valor de menú desconocida.");
     let result = value;
     if (item.kind === "text") {
-      R.assert(/^[\x20-\x7e]*$/.test(value) && !value.includes(";"), "Texto de menu no valido (ASCII imprimible).");
-      R.assert(value.length <= length, "Valor de menu con longitud incorrecta.");
+      R.assert(/^[\x20-\x7e]*$/.test(value) && !value.includes(";"), "Texto de menú no válido (ASCII imprimible).");
+      R.assert(value.length <= length, "Valor de menú con longitud incorrecta.");
       result = value.padEnd(length, " ");
     } else {
-      R.assert(value.length === length, "Valor de menu con longitud incorrecta.");
-      if (item.kind === "signed") R.assert(/^[+-]\d+$/.test(value), "Valor con signo de menu no valido.");
-      else R.assert(/^\d+$/.test(value), "Valor numerico de menu no valido.");
+      R.assert(value.length === length, "Valor de menú con longitud incorrecta.");
+      if (item.kind === "signed") R.assert(/^[+-]\d+$/.test(value), "Valor con signo de menú no válido.");
+      else R.assert(/^\d+$/.test(value), "Valor numérico de menú no válido.");
     }
-    if (item.options) R.assert(item.options.some(([option]) => option === result), "Valor de menu fuera de las opciones.");
+    if (item.options) R.assert(item.options.some(([option]) => option === result), "Valor de menú fuera de las opciones.");
     return result;
   }
   function validateMenuValue(item, value, previous) {
-    R.assert(item && !item.readOnly, "Elemento de menu de solo lectura: no se escribe.");
+    R.assert(item && !item.readOnly, "Elemento de menú de solo lectura: no se escribe.");
     return checkMenuValue(item, value, previous);
   }
   function menuWriteCommand(item, value, previous) {
@@ -123,7 +123,7 @@
   const METER_NAMES = Object.freeze({ 1: "smeterMain", 2: "smeterSub", 3: "comp", 4: "alc", 5: "po", 6: "swr", 7: "idd", 8: "vdd" });
   const LEVEL_CODES = Object.freeze(["AG", "RG", "SQ"]);
   const checkSide = side => {
-    R.assert(side === 0 || side === 1, "Lado no valido: 0 = MAIN, 1 = SUB.");
+    R.assert(side === 0 || side === 1, "Lado no válido: 0 = MAIN, 1 = SUB.");
     return side;
   };
   function checkInt(value, min, max, message) {
@@ -133,7 +133,7 @@
   const checkLevel = value => checkInt(value, 0, 255, "Nivel fuera de rango 0-255.");
   function answerOf(code, answer, pattern) {
     const match = new RegExp(`^${code}${pattern};$`).exec(String(answer));
-    R.assert(match, `Respuesta ${code} no valida.`);
+    R.assert(match, `Respuesta ${code} no válida.`);
     return match;
   }
   function meterReadCommand(p1) {
@@ -157,7 +157,7 @@
     return match[1] !== "0";
   }
   function checkLevelCode(code) {
-    R.assert(LEVEL_CODES.includes(code), "Control de nivel no valido (AG, RG, SQ).");
+    R.assert(LEVEL_CODES.includes(code), "Control de nivel no válido (AG, RG, SQ).");
     return code;
   }
   const levelReadCommand = (code, side) => `${checkLevelCode(code)}${checkSide(side)};`;
@@ -167,7 +167,7 @@
     R.assert(Number(match[1]) === checkSide(side), `Respuesta ${code} de otro lado.`);
     return checkLevel(Number(match[2]));
   }
-  const checkWidth = index => checkInt(index, 0, 23, "Indice de ancho fuera de rango 00-23 (Tabla 5 del manual).");
+  const checkWidth = index => checkInt(index, 0, 23, "Índice de ancho fuera de rango 00-23 (Tabla 5 del manual).");
   const widthReadCommand = side => `SH${checkSide(side)};`;
   const widthWriteCommand = (side, index) => `SH${checkSide(side)}0${pad(checkWidth(index), 2)};`;
   function parseWidth(answer, side) {
@@ -196,7 +196,7 @@
     R.assert(Number(match[1]) === checkSide(side), "Respuesta GT de otro lado.");
     return Number(match[2]);
   }
-  const checkBand = band => checkInt(band, 0, 2, "Banda de pre-amplificador no valida: 0 HF/50, 1 VHF, 2 UHF.");
+  const checkBand = band => checkInt(band, 0, 2, "Banda de pre-amplificador no válida: 0 HF/50, 1 VHF, 2 UHF.");
   const checkPreamp = (band, value) => checkInt(value, 0, checkBand(band) === 0 ? 2 : 1,
     band === 0 ? "Pre-amplificador HF/50: 0 IPO, 1 AMP1, 2 AMP2." : "Pre-amplificador VHF/UHF: 0 OFF, 1 ON.");
   const preampReadCommand = band => `PA${checkBand(band)};`;
@@ -208,7 +208,7 @@
   }
   const attReadCommand = () => "RA0;";
   const attWriteCommand = on => {
-    R.assert(typeof on === "boolean", "Atenuador no valido.");
+    R.assert(typeof on === "boolean", "Atenuador no válido.");
     return `RA0${on ? 1 : 0};`;
   };
   const parseAtt = answer => answerOf("RA", answer, "0([01])")[1] === "1";
@@ -230,12 +230,12 @@
   // NL, RL, BC, BP, NA, CF, KS, LK, ST and MD follow the FTX-1 CAT manual 2508-C (and the matching commands in
   // third_party/ftx1: gnfrazier-ftxcat, git-jcw-FTX-1-WebUI, ew1abz-yaesu-ftx-1-control). None of them keys the transmitter.
   const checkFlag = on => {
-    R.assert(typeof on === "boolean", "Valor ON/OFF no valido.");
+    R.assert(typeof on === "boolean", "Valor ON/OFF no válido.");
     return on ? 1 : 0;
   };
   const SIDE_FLAG_CODES = Object.freeze(["BC", "NA"]);
   function checkFlagCode(code) {
-    R.assert(SIDE_FLAG_CODES.includes(code), "Control ON/OFF no valido (BC, NA).");
+    R.assert(SIDE_FLAG_CODES.includes(code), "Control ON/OFF no válido (BC, NA).");
     return code;
   }
   const sideFlagReadCommand = (code, side) => `${checkFlagCode(code)}${checkSide(side)};`;
@@ -276,7 +276,7 @@
     R.assert(Number(match[1]) === checkSide(side) && Number(match[2]) === p2, "Respuesta BP de otro lado o ajuste.");
     if (!/^\d{3}$/.test(match[3])) return null;
     if (p2 === 1) return checkNotchHz(Number(match[3]) * 10);
-    R.assert(match[3] === "000" || match[3] === "001", "Respuesta BP no valida.");
+    R.assert(match[3] === "000" || match[3] === "001", "Respuesta BP no válida.");
     return match[3] === "001";
   }
   const parseNotchOn = (answer, side) => parseNotch(answer, side, 0);
@@ -308,7 +308,7 @@
   const splitWriteCommand = on => `ST${checkFlag(on)};`;
   const parseSplit = answer => answerOf("ST", answer, "([01])")[1] === "1";
   const checkMode = mode => {
-    R.assert(Object.hasOwn(MODES, mode), "Modo no valido: solo los modos documentados del manual.");
+    R.assert(Object.hasOwn(MODES, mode), "Modo no válido: solo los modos documentados del manual.");
     return mode;
   };
   // MD0 = MAIN; the answer may carry a mode the manual does not document, so parsing does not restrict the code.
@@ -348,7 +348,7 @@
   }
 
   function backup(kind, data) {
-    R.assert(kind === "memories" || kind === "menu", "Tipo de copia no valido.");
+    R.assert(kind === "memories" || kind === "menu", "Tipo de copia no válido.");
     return { format: "bricohams-ftx1-backup", version: 1, kind, radio: "FTX-1", createdAt: new Date().toISOString(),
       data: clone(data) };
   }
@@ -356,27 +356,27 @@
     const json = typeof input === "string" ? JSON.parse(input) : input;
     R.assert(json && json.format === "bricohams-ftx1-backup" && json.version === 1 && json.radio === "FTX-1" &&
       (json.kind === "memories" || json.kind === "menu") && typeof json.createdAt === "string",
-    "Copia no reconocida: formato, version o tipo incorrectos.");
+    "Copia no reconocida: formato, versión o tipo incorrectos.");
     if (json.kind === "memories") {
-      R.assert(Array.isArray(json.data) && json.data.length <= MAX_CHANNEL, "Copia con datos no validos.");
+      R.assert(Array.isArray(json.data) && json.data.length <= MAX_CHANNEL, "Copia con datos no válidos.");
       const seen = new Set();
       const slots = json.data.map(slot => {
-        R.assert(slot && typeof slot === "object" && typeof slot.empty === "boolean", "Copia con datos no validos.");
+        R.assert(slot && typeof slot === "object" && typeof slot.empty === "boolean", "Copia con datos no válidos.");
         const channel = checkChannel(slot.channel);
         R.assert(!seen.has(channel), "Copia con canales repetidos.");
         seen.add(channel);
         if (slot.empty) return { channel, empty: true, memory: null, name: "" };
         const memory = normalizeMemory(slot.memory, false);
-        R.assert(memory.channel === channel, "Copia con datos no validos.");
+        R.assert(memory.channel === channel, "Copia con datos no válidos.");
         return { channel, empty: false, memory, name: checkName(slot.name) };
       });
       return { kind: "memories", createdAt: json.createdAt, data: slots.sort((a, b) => a.channel - b.channel) };
     }
-    R.assert(json.data && typeof json.data === "object" && !Array.isArray(json.data), "Copia con datos no validos.");
+    R.assert(json.data && typeof json.data === "object" && !Array.isArray(json.data), "Copia con datos no válidos.");
     const values = {};
     for (const [key, value] of Object.entries(json.data)) {
       const item = itemByKey(key);
-      R.assert(item, "Copia con elementos de menu desconocidos.");
+      R.assert(item, "Copia con elementos de menú desconocidos.");
       values[key] = checkMenuValue(item, value, value);
     }
     return { kind: "menu", createdAt: json.createdAt, data: values };
@@ -401,10 +401,10 @@
   }
   function importCSV(text, startChannel, slots) {
     R.assert(Number.isInteger(startChannel) && startChannel >= MIN_CHANNEL && startChannel <= MAX_CHANNEL,
-      "Canal de inicio no valido (1-999).");
+      "Canal de inicio no válido (1-999).");
     const parsed = R.parseChannelCSV(text);
-    R.assert(parsed.channels.length > 0, "El CSV no contiene canales validos.");
-    R.assert(startChannel + parsed.channels.length - 1 <= MAX_CHANNEL, "El CSV llegaria mas alla del canal 999.");
+    R.assert(parsed.channels.length > 0, "El CSV no contiene canales válidos.");
+    R.assert(startChannel + parsed.channels.length - 1 <= MAX_CHANNEL, "El CSV llegaría más allá del canal 999.");
     const result = clone(slots);
     parsed.channels.forEach((entry, index) => {
       const channel = startChannel + index;
@@ -426,7 +426,7 @@
     checkChannel(to);
     R.assert(from !== to, "Origen y destino deben ser distintos.");
     const source = slots.find(slot => slot.channel === from);
-    R.assert(source && !source.empty, "El canal origen esta vacio.");
+    R.assert(source && !source.empty, "El canal origen está vacío.");
     const result = clone(slots);
     const copy = clone(source);
     copy.channel = to;
@@ -444,7 +444,7 @@
     }
     command(text, expectAnswer = true) {
       const run = async () => {
-        R.assert(/^[\x20-\x7e]+;$/.test(text), "Comando CAT no valido.");
+        R.assert(/^[\x20-\x7e]+;$/.test(text), "Comando CAT no válido.");
         // Reads are retried after a lost reply (the stale buffer is flushed first); writes are never repeated.
         for (let attempt = 0; attempt < (expectAnswer ? 3 : 1); attempt++) {
           if (!this.transport.pending) this.transport.clear();
@@ -490,12 +490,12 @@
     }
     async setMode(mode) {
       await this.command(modeWriteCommand(mode), false);
-      R.assert(parseMode(await this.command(modeReadCommand())) === mode, "Verificacion fallida en MD: la radio no coincide con lo escrito.");
+      R.assert(parseMode(await this.command(modeReadCommand())) === mode, "Verificación fallida en MD: la radio no coincide con lo escrito.");
       return mode;
     }
     async setSplit(on) {
       await this.command(splitWriteCommand(on), false);
-      R.assert(parseSplit(await this.command(splitReadCommand())) === on, "Verificacion fallida en ST: la radio no coincide con lo escrito.");
+      R.assert(parseSplit(await this.command(splitReadCommand())) === on, "Verificación fallida en ST: la radio no coincide con lo escrito.");
       return on;
     }
     async connect() {
@@ -511,7 +511,7 @@
     }
     async readMemories(from, to, onProgress = () => {}) {
       R.assert(Number.isInteger(from) && Number.isInteger(to) && from >= MIN_CHANNEL && to <= MAX_CHANNEL && from <= to,
-        "Rango de canales no valido (1-999).");
+        "Rango de canales no válido (1-999).");
       const slots = [];
       for (let channel = from; channel <= to; channel++) {
         slots.push(await this.readMemory(channel));
@@ -522,7 +522,7 @@
     async writeMemories(changedSlots, onProgress = () => {}, originals = []) {
       const previous = new Map(originals.map(slot => [slot.channel, slot]));
       const jobs = changedSlots.map(slot => {
-        R.assert(slot && !slot.empty, `El canal ${slot?.channel} esta vacio: no hay borrado documentado, no se puede escribir un canal vacio.`);
+        R.assert(slot && !slot.empty, `El canal ${slot?.channel} está vacío: no hay borrado documentado, no se puede escribir un canal vacío.`);
         const memory = normalizeMemory(slot.memory);
         const name = checkName(slot.name);
         const old = previous.get(memory.channel);
@@ -538,7 +538,7 @@
           ? back.clarOffsetHz === 0 && job.memory.clarOffsetHz === 0 || back[field] === job.memory[field]
           : back[field] === job.memory[field]) && back.channelType === job.memory.channelType;
         const name = job.tag ? parseTag(await this.command(tagReadCommand(channel)), channel) : job.name;
-        R.assert(same && name === job.name, `Verificacion fallida en el canal ${channel}: la radio no coincide con lo escrito.`);
+        R.assert(same && name === job.name, `Verificación fallida en el canal ${channel}: la radio no coincide con lo escrito.`);
         verified.push({ channel, empty: false, memory: back, name });
         onProgress(index + 1, jobs.length);
       }
@@ -570,7 +570,7 @@
         const back = parseMenuAnswer(job.item, await this.command(menuReadCommand(job.item)));
         // Text items may come back without the trailing padding (an empty APRS CALLSIGN answers "EX060105;").
         const same = job.item.kind === "text" ? back?.trimEnd() === job.value.trimEnd() : back === job.value;
-        R.assert(same, `Verificacion fallida en el menu ${job.item.name}: la radio no coincide con lo escrito.`);
+        R.assert(same, `Verificación fallida en el menú ${job.item.name}: la radio no coincide con lo escrito.`);
         values[menuKey(job.item)] = back;
         onProgress(index + 1, jobs.length);
       }
@@ -627,7 +627,7 @@
     // notchOn, narrow, clar, lock) or { band, value } (preamp).
     async setControl(name, side, value) {
       const verify = (back, expected, label) => R.assert(back === expected,
-        `Verificacion fallida en ${label}: la radio no coincide con lo escrito.`);
+        `Verificación fallida en ${label}: la radio no coincide con lo escrito.`);
       if (name === "af" || name === "rf" || name === "sql") {
         const code = { af: "AG", rf: "RG", sql: "SQ" }[name];
         const command = levelWriteCommand(code, side, value);
@@ -646,10 +646,10 @@
         await this.command(command, false);
         const back = parseAgc(await this.command(agcReadCommand(side)), side);
         // AUTO (4) is answered as AUTO-FAST/MID/SLOW (4-6).
-        R.assert(value === 4 ? back >= 4 : back === value, "Verificacion fallida en GT: la radio no coincide con lo escrito.");
+        R.assert(value === 4 ? back >= 4 : back === value, "Verificación fallida en GT: la radio no coincide con lo escrito.");
         return back;
       } else if (name === "preamp") {
-        R.assert(value && typeof value === "object", "Pre-amplificador no valido.");
+        R.assert(value && typeof value === "object", "Pre-amplificador no válido.");
         const command = preampWriteCommand(value.band, value.value);
         await this.command(command, false);
         verify(parsePreamp(await this.command(preampReadCommand(value.band)), value.band), value.value, "PA");
@@ -662,7 +662,7 @@
         const command = powerWriteCommand(head, value);
         await this.command(command, false);
         const back = parsePower(await this.command(powerReadCommand()));
-        R.assert(back.head === head && back.watts === value, "Verificacion fallida en PC: la radio no coincide con lo escrito.");
+        R.assert(back.head === head && back.watts === value, "Verificación fallida en PC: la radio no coincide con lo escrito.");
         return back.watts;
       } else if (name === "nb") {
         await this.command(nbWriteCommand(side, value), false);
@@ -683,7 +683,7 @@
       } else if (name === "clar") {
         await this.command(clarWriteCommand(side, value), false);
         const back = parseClar(await this.command(clarReadCommand(side)), side);
-        R.assert(back.rx === value && !back.tx, "Verificacion fallida en CF: la radio no coincide con lo escrito.");
+        R.assert(back.rx === value && !back.tx, "Verificación fallida en CF: la radio no coincide con lo escrito.");
       } else if (name === "clarHz") {
         await this.command(clarHzWriteCommand(side, value), false);
         verify(parseClarHz(await this.command(clarHzReadCommand(side)), side), value, "CF");

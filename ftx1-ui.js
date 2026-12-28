@@ -51,8 +51,8 @@
       $("menu-write").disabled = !(on && haveMenu && menuBackup && menuChanged > 0 && menuSimulated === JSON.stringify(menuEdit));
     };
     async function radioTask(action) {
-      R.assert(!busy, "Hay otra operacion en curso.");
-      R.assert(cat, "No hay conexion con la radio.");
+      R.assert(!busy, "Hay otra operación en curso.");
+      R.assert(cat, "No hay conexión con la radio.");
       busy = true;
       try { return await action(); }
       finally { busy = false; progress(0, 0); }
@@ -94,7 +94,7 @@
       const text = controls.freq.value.trim().replace(",", ".");
       if (!text) return { channel, empty: true, memory: null, name: "" };
       const match = /^(\d{1,3})(?:\.(\d{1,6}))?$/.exec(text);
-      R.assert(match, "Frecuencia MHz no valida: usa hasta 6 decimales.");
+      R.assert(match, "Frecuencia MHz no válida: usa hasta 6 decimales.");
       const old = memEdit.find(slot => slot.channel === channel);
       const base = old && !old.empty ? old.memory
         : { clarDirection: "+", clarOffsetHz: 0, rxClar: false, txClar: false, channelType: "1" };
@@ -134,8 +134,8 @@
       }));
     }
     const FIELD_LABELS = { frequencyHz: "Frecuencia", mode: "Modo", name: "Nombre", toneMode: "Tono", shift: "Desplazamiento",
-      clarDirection: "Direccion del clarificador", clarOffsetHz: "Offset del clarificador", rxClar: "Clarificador RX",
-      txClar: "Clarificador TX", empty: "Canal vacio" };
+      clarDirection: "Dirección del clarificador", clarOffsetHz: "Offset del clarificador", rxClar: "Clarificador RX",
+      txClar: "Clarificador TX", empty: "Canal vacío" };
     const show = (field, value) => value === null || value === undefined ? "-"
       : field === "frequencyHz" ? `${mhz(value)} MHz`
         : field === "mode" ? R.ftx1ModeLabel(value) : field === "toneMode" ? R.FTX1_TONE_MODES[value]
@@ -215,7 +215,7 @@
     }
 
     bind("connect", "click", async () => {
-      R.assert(!cat && !transport, "Ya hay una conexion abierta.");
+      R.assert(!cat && !transport, "Ya hay una conexión abierta.");
       status("Conectando con el FTX-1...");
       const port = new R.SerialTransport();
       try {
@@ -225,7 +225,7 @@
         port.onDisconnect = error => {
           if (transport !== port) return;
           cat = null; transport = null;
-          status(`Conexion perdida: ${error.message}`);
+          status(`Conexión perdida: ${error.message}`);
           refresh();
         };
         transport = port; cat = session;
@@ -245,7 +245,7 @@
     bind("mem-read", "click", async () => {
       const from = channelNumber("mem-from");
       const to = channelNumber("mem-to");
-      R.assert(from <= to, "Rango de canales no valido (1-999).");
+      R.assert(from <= to, "Rango de canales no válido (1-999).");
       const slots = await radioTask(() => {
         status("Leyendo memorias...");
         return cat.readMemories(from, to, progress);
@@ -253,7 +253,7 @@
       memOriginal = slots; memEdit = clone(slots); memBackup = false; memSimulated = null; memChanged = 0;
       $("mem-diff").replaceChildren();
       renderMemories();
-      status(`Memorias leidas: ${slots.length} canales, ${slots.filter(slot => slot.empty).length} vacios. Descarga la copia antes de escribir.`);
+      status(`Memorias leídas: ${slots.length} canales, ${slots.filter(slot => slot.empty).length} vacíos. Descarga la copia antes de escribir.`);
     });
     bind("copy", "click", () => {
       memEdit = R.ftx1CopySlot(memEdit, channelNumber("copy-from"), channelNumber("copy-to"));
@@ -298,11 +298,11 @@
     });
     bind("mem-write", "click", async () => {
       R.assert(memOriginal, "Lee primero las memorias.");
-      R.assert(memBackup, "Descarga primero la copia de las memorias leidas.");
+      R.assert(memBackup, "Descarga primero la copia de las memorias leídas.");
       R.assert(memSimulated === JSON.stringify(memEdit), "Simula primero las diferencias actuales.");
       const diff = memoryDiff();
       R.assert(diff.length > 0, "Sin diferencias: nada que escribir.");
-      if (!root.confirm(`Se van a escribir ${diff.length} canales en la radio. Cada canal se verifica releyendolo. Continuar?`)) {
+      if (!root.confirm(`Se van a escribir ${diff.length} canales en la radio. Cada canal se verifica releyéndolo. Continuar?`)) {
         status("Escritura cancelada.");
         return;
       }
@@ -333,7 +333,7 @@
       const group = $("menu-group").value;
       const items = R.FTX1_MENU.filter(item => !group || item.group === group);
       const result = await radioTask(() => {
-        status("Leyendo configuracion...");
+        status("Leyendo configuración...");
         return cat.readMenu(items, progress);
       });
       menuOriginal = { ...menuOriginal, ...result.values };
@@ -344,7 +344,7 @@
       menuBackup = false; menuSimulated = null; menuChanged = 0;
       $("menu-diff").replaceChildren();
       renderMenu();
-      status(`Configuracion leida: ${Object.keys(result.values).length} elementos, ${result.unavailable.length} no disponibles. Descarga la copia antes de escribir.`);
+      status(`Configuración leída: ${Object.keys(result.values).length} elementos, ${result.unavailable.length} no disponibles. Descarga la copia antes de escribir.`);
     });
     bind("menu-backup", "click", () => {
       download(JSON.stringify(R.ftx1Backup("menu", menuOriginal), null, 2), "Bricohams-FTX1-configuracion.copia.json", "application/json");
@@ -352,11 +352,11 @@
     });
     bind("menu-restore", "change", async () => {
       const backup = R.readFtx1Backup(await readFile("menu-restore"));
-      R.assert(backup.kind === "menu", "La copia no es de configuracion.");
+      R.assert(backup.kind === "menu", "La copia no es de configuración.");
       const applicable = Object.entries(backup.data).filter(([key]) => Object.hasOwn(menuOriginal, key));
       menuEdit = { ...menuEdit, ...Object.fromEntries(applicable) };
       renderMenu();
-      status(`Copia de configuracion cargada: ${applicable.length} ajustes (la radio no se modifica).`);
+      status(`Copia de configuración cargada: ${applicable.length} ajustes (la radio no se modifica).`);
     });
     bind("menu-simulate", "click", () => {
       const diff = menuDiff();
@@ -372,12 +372,12 @@
         : "Sin diferencias: nada que escribir.";
     });
     bind("menu-write", "click", async () => {
-      R.assert(Object.keys(menuOriginal).length > 0, "Lee primero la configuracion.");
-      R.assert(menuBackup, "Descarga primero la copia de la configuracion leida.");
+      R.assert(Object.keys(menuOriginal).length > 0, "Lee primero la configuración.");
+      R.assert(menuBackup, "Descarga primero la copia de la configuración leída.");
       R.assert(menuSimulated === JSON.stringify(menuEdit), "Simula primero las diferencias actuales.");
       const diff = menuDiff();
       R.assert(diff.length > 0, "Sin diferencias: nada que escribir.");
-      if (!root.confirm(`Se van a escribir ${diff.length} ajustes en la radio. Cada ajuste se verifica releyendolo. Continuar?`)) {
+      if (!root.confirm(`Se van a escribir ${diff.length} ajustes en la radio. Cada ajuste se verifica releyéndolo. Continuar?`)) {
         status("Escritura cancelada.");
         return;
       }
@@ -391,7 +391,7 @@
         $("menu-diff").replaceChildren();
         $("menu-summary").textContent = "";
         renderMenu();
-        status(`Escritura de configuracion verificada: ${diff.length} ajustes. Descarga una copia nueva antes de volver a escribir.`);
+        status(`Escritura de configuración verificada: ${diff.length} ajustes. Descarga una copia nueva antes de volver a escribir.`);
       } catch (error) {
         menuSimulated = null;
         throw error;
@@ -489,7 +489,7 @@
     }
     const intOf = id => {
       const text = $(`ctl-${id}`).value.trim();
-      R.assert(/^[+-]?\d+$/.test(text), "Valor numerico no valido.");
+      R.assert(/^[+-]?\d+$/.test(text), "Valor numérico no válido.");
       return Number(text);
     };
     bindControl("af", "af", () => intOf("af"));
@@ -517,7 +517,7 @@
       showControls(values);
       ctlRead = true;
       $("ctl-meters").textContent = `S-meter ${sideName()}: ${values.smeter}`;
-      status("Control remoto leido.");
+      status("Control remoto leído.");
     });
     bind("ctl-side", "change", () => { ctlRead = false; });
     function showVfo(values) {
@@ -528,7 +528,7 @@
     }
     const hzOf = id => {
       const text = $(id).value.trim();
-      R.assert(/^\d{1,3}(\.\d{1,6})?$/.test(text), "Frecuencia en MHz no valida.");
+      R.assert(/^\d{1,3}(\.\d{1,6})?$/.test(text), "Frecuencia en MHz no válida.");
       return Math.round(Number(text) * 1e6);
     };
     // A failed write re-reads the VFO panel so it shows what the radio really holds.
@@ -547,7 +547,7 @@
       status("Leyendo VFO...");
       showVfo(await radioTask(() => cat.readVfo()));
       vfoRead = true;
-      status("VFO leido.");
+      status("VFO leído.");
     });
     bindVfo("vfo-a-set", "click", () => cat.setFrequency("A", hzOf("vfo-a")), "VFO A verificado.");
     bindVfo("vfo-b-set", "click", () => cat.setFrequency("B", hzOf("vfo-b")), "VFO B verificado.");

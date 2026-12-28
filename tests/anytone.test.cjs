@@ -31,11 +31,11 @@ test("AnyTone conserva CC/TS/TG y no confunde el modo numerico DMR con AM", () =
 });
 test("AnyTone AM exige capacidad confirmada y nunca permite TX", () => {
   const air = channel({ mode: "AM", rx: "123.450", tx: "145.5" });
-  assert.throws(() => R.validateAnytoneChannel(air), /AM aerea/);
+  assert.throws(() => R.validateAnytoneChannel(air), /AM aérea/);
   const result = R.validateAnytoneChannel(air, true);
   assert.equal(result.rx, "123.45000"); assert.equal(result.tx, result.rx);
   assert.equal(result.rxOnly, true);
-  assert.throws(() => R.validateAnytoneChannel({ ...air, rxOnly: false }, true), /solo recepcion/);
+  assert.throws(() => R.validateAnytoneChannel({ ...air, rxOnly: false }, true), /solo recepción/);
   assert.throws(() => R.validateAnytoneChannel({ ...air, rx: "137" }, true), /Banda/);
   assert.throws(() => R.validateAnytoneChannel({ ...air, rx: "118.005" }, true), /designador/);
   assert.equal(R.validateAnytoneChannel({ ...air, rx: "118.00833" }, true).rx, "118.00833");
@@ -48,7 +48,7 @@ test("AnyTone limita FM comercial a recepcion y exige confirmar cobertura", () =
   assert.equal(checked.rx, "99.50000");
   assert.equal(checked.tx, checked.rx);
   assert.equal(checked.broadcastOnly, true);
-  assert.throws(() => R.validateAnytoneChannel({ ...commercial, rxOnly: false }, false, true), /solo recepcion/);
+  assert.throws(() => R.validateAnytoneChannel({ ...commercial, rxOnly: false }, false, true), /solo recepción/);
   assert.throws(() => R.validateAnytoneChannel({ ...commercial, rx: "108.1" }, false, true), /Banda/);
   assert.throws(() => R.readAnytoneProject({ format: "bricohams-anytone-project", version: 1,
     profile: "D878", airband: false, fmBroadcast: true, channels: [] }), /capacidades confirmadas/);
@@ -86,7 +86,7 @@ test("AnyTone guardia aeronautica requiere recepcion AM confirmada", () => {
   assert.equal(channel.tx, channel.rx);
   assert.equal(channel.mode, "AM");
   assert.equal(channel.rxOnly, true);
-  assert.throws(() => R.mergeAnytoneChannels([], [channel]), /AM aerea/);
+  assert.throws(() => R.mergeAnytoneChannels([], [channel]), /AM aérea/);
   assert.equal(R.mergeAnytoneChannels([], [channel], true).channels.length, 1);
 });
 test("AnyTone importaciones atomicas, deduplicadas y limitadas", () => {

@@ -141,7 +141,7 @@ test("client reads channels by pages, verifies writes and reports clock", async 
 
 test("verify-after-write catches unconfirmed, corrupted and partial writes", async () => {
   let r = makeRadio({ channels: { 0: chan("A", 145000000) }, ackWrites: false });
-  await assert.rejects(new L.LinkClient(r.transport).writeVerified(L.WHAT.CHANNEL, 0, chan("A", 145000000)), /no confirmo/);
+  await assert.rejects(new L.LinkClient(r.transport).writeVerified(L.WHAT.CHANNEL, 0, chan("A", 145000000)), /no confirmó/);
   r = makeRadio({ channels: { 0: chan("A", 145000000) }, corruptReadback: true });
   await assert.rejects(new L.LinkClient(r.transport).writeVerified(L.WHAT.CHANNEL, 0, chan("A", 145000000)), /no coincide/);
   r = makeRadio({ channels: { 0: chan("A", 145000000), 1: chan("B", 146000000), 2: chan("C", 147000000) }, failIndex: 1 });

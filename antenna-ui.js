@@ -14,8 +14,8 @@
 <div class="ant-page">
   <header class="ant-head">
     <h1>Antenas</h1>
-    <p class="ant-lead">Disenador y analizador de antenas de hilo para HF y VHF. Los calculos se hacen en este navegador.</p>
-    <p class="ant-warning" role="note">Solo simulacion: conductores perfectos, sin suelo con perdidas. Comprueba la antena con un analizador antes de transmitir y no transmitas nunca sin una antena o carga adaptada.</p>
+    <p class="ant-lead">Diseñador y analizador de antenas de hilo para HF y VHF. Los cálculos se hacen en este navegador.</p>
+    <p class="ant-warning" role="note">Solo simulación: conductores perfectos, sin suelo con pérdidas. Comprueba la antena con un analizador antes de transmitir y no transmitas nunca sin una antena o carga adaptada.</p>
   </header>
   <div id="ant-status" class="ant-status" role="status" aria-live="polite"></div>
 
@@ -37,14 +37,14 @@
       <div class="ant-field"><label for="ant-height">Altura sobre el suelo (m)</label><input id="ant-height" type="number" step="any" min="0.1" value="10"></div>
       <div class="ant-field"><label for="ant-z0">Impedancia de referencia (ohm)</label><input id="ant-z0" type="number" step="any" min="1" value="50"></div>
       <div class="ant-field"><label for="ant-radius">Radio del hilo (mm)</label><input id="ant-radius" type="number" step="any" min="0.01" value="1"></div>
-      <div class="ant-field ant-check"><input id="ant-ground" type="checkbox"><label for="ant-ground">Tierra perfecta (sin perdidas del suelo)</label></div>
+      <div class="ant-field ant-check"><input id="ant-ground" type="checkbox"><label for="ant-ground">Tierra perfecta (sin pérdidas del suelo)</label></div>
     </div>
     <div class="ant-fields" id="ant-trap-fields" hidden>
       <div class="ant-field"><label for="ant-trap-bands">Bandas (MHz, de 2 a 5, separadas por comas)</label><input id="ant-trap-bands" value="14.2, 7.1"></div>
       <div class="ant-field"><label for="ant-trap-mode">Fijar en las trampas</label>
         <select id="ant-trap-mode"><option value="C">Condensador C (calcula L)</option><option value="L">Bobina L (calcula C)</option></select></div>
       <div class="ant-field"><label for="ant-trap-value">Valor fijado (pF o uH)</label><input id="ant-trap-value" type="number" step="any" min="0.001" value="100"></div>
-      <div class="ant-field"><label for="ant-trap-q">Q de la bobina (0 = sin perdidas)</label><input id="ant-trap-q" type="number" step="any" min="0" value="0"></div>
+      <div class="ant-field"><label for="ant-trap-q">Q de la bobina (0 = sin pérdidas)</label><input id="ant-trap-q" type="number" step="any" min="0" value="0"></div>
     </div>
     <div class="ant-row"><button type="button" id="ant-make" class="ant-btn ant-btn-primary">Crear plantilla</button></div>
     <p id="ant-trap-summary" class="ant-hint" aria-live="polite"></p>
@@ -53,41 +53,41 @@
   <section class="ant-card" aria-labelledby="ant-wires-title">
     <h2 id="ant-wires-title">Hilos y cargas</h2>
     <div class="ant-scroll"><table class="ant-table" id="ant-wire-table"><caption>Tabla de hilos</caption><thead><tr><th scope="col">N.</th><th scope="col">x1 (m)</th><th scope="col">y1 (m)</th><th scope="col">z1 (m)</th><th scope="col">x2 (m)</th><th scope="col">y2 (m)</th><th scope="col">z2 (m)</th><th scope="col">Radio (m)</th><th scope="col">Segmentos</th><th scope="col">Acción</th></tr></thead><tbody></tbody></table></div>
-    <div class="ant-row"><button type="button" id="ant-add-wire" class="ant-btn">Anadir hilo</button></div>
+    <div class="ant-row"><button type="button" id="ant-add-wire" class="ant-btn">Añadir hilo</button></div>
     <div class="ant-fields">
-      <div class="ant-field"><label for="ant-feed-row">Hilo de alimentacion</label><input id="ant-feed-row" type="number" min="1" step="1" value="1"></div>
-      <div class="ant-field"><label for="ant-feed-pos">Posicion de la alimentacion (0 a 1)</label><input id="ant-feed-pos" type="number" min="0" max="1" step="any" value="0.5"></div>
+      <div class="ant-field"><label for="ant-feed-row">Hilo de alimentación</label><input id="ant-feed-row" type="number" min="1" step="1" value="1"></div>
+      <div class="ant-field"><label for="ant-feed-pos">Posición de la alimentación (0 a 1)</label><input id="ant-feed-pos" type="number" min="0" max="1" step="any" value="0.5"></div>
     </div>
     <div class="ant-scroll"><table class="ant-table" id="ant-load-table"><caption>Tabla de cargas</caption><thead><tr><th scope="col">Hilo</th><th scope="col">Posición</th><th scope="col">Tipo</th><th scope="col">R (ohm)</th><th scope="col">L (uH)</th><th scope="col">C (pF)</th><th scope="col">Acción</th></tr></thead><tbody></tbody></table></div>
-    <div class="ant-row"><button type="button" id="ant-add-load" class="ant-btn">Anadir carga</button></div>
+    <div class="ant-row"><button type="button" id="ant-add-load" class="ant-btn">Añadir carga</button></div>
     <p id="ant-dims" class="ant-hint" aria-live="polite"></p>
   </section>
 
   <section class="ant-card" aria-labelledby="ant-geo-title">
-    <h2 id="ant-geo-title">Geometria</h2>
+    <h2 id="ant-geo-title">Geometría</h2>
     <div class="ant-fields">
       <div class="ant-field"><label for="ant-geo-mode">Vista</label><select id="ant-geo-mode"><option value="3d">3D</option><option value="top">2D planta (XY)</option><option value="side">2D alzado (XZ)</option></select></div>
       <div class="ant-field"><label for="ant-geo-az">Giro (grados)</label><input id="ant-geo-az" type="range" min="0" max="360" value="35"></div>
-      <div class="ant-field"><label for="ant-geo-el">Elevacion de la vista (grados)</label><input id="ant-geo-el" type="range" min="0" max="90" value="25"></div>
+      <div class="ant-field"><label for="ant-geo-el">Elevación de la vista (grados)</label><input id="ant-geo-el" type="range" min="0" max="90" value="25"></div>
     </div>
     <div id="ant-geo" class="ant-chart"></div>
     <p id="ant-geo-text" class="ant-hint"></p>
   </section>
 
   <section class="ant-card" aria-labelledby="ant-analysis-title">
-    <h2 id="ant-analysis-title">Analisis</h2>
+    <h2 id="ant-analysis-title">Análisis</h2>
     <div class="ant-fields">
       <div class="ant-field"><label for="ant-fmin">Frecuencia inicial (MHz)</label><input id="ant-fmin" type="number" step="any" min="0.1" value="13.5"></div>
       <div class="ant-field"><label for="ant-fmax">Frecuencia final (MHz)</label><input id="ant-fmax" type="number" step="any" min="0.1" value="15"></div>
       <div class="ant-field"><label for="ant-fn">Puntos</label><input id="ant-fn" type="number" step="1" min="3" max="201" value="31"></div>
-      <div class="ant-field"><label for="ant-tune-mode">Ajuste automatico</label><select id="ant-tune-mode"><option value="global">Escala global</option><option value="perRow">Escala por hilo</option></select></div>
+      <div class="ant-field"><label for="ant-tune-mode">Ajuste automático</label><select id="ant-tune-mode"><option value="global">Escala global</option><option value="perRow">Escala por hilo</option></select></div>
     </div>
     <div class="ant-row">
       <button type="button" id="ant-run-sweep" class="ant-btn ant-btn-primary">Calcular barrido</button>
-      <button type="button" id="ant-run-tune" class="ant-btn">Ajustar a SWR minimo</button>
-      <button type="button" id="ant-run-pattern" class="ant-btn">Calcular radiacion</button>
+      <button type="button" id="ant-run-tune" class="ant-btn">Ajustar a SWR mínimo</button>
+      <button type="button" id="ant-run-pattern" class="ant-btn">Calcular radiación</button>
     </div>
-    <progress id="ant-progress" max="1" value="0" aria-label="Progreso del calculo" hidden></progress>
+    <progress id="ant-progress" max="1" value="0" aria-label="Progreso del cálculo" hidden></progress>
     <div id="ant-results" class="ant-results" aria-live="polite"></div>
     <div class="ant-grid">
       <figure><div id="ant-swr" class="ant-chart"></div><figcaption id="ant-swr-text">Curva de SWR: sin datos.</figcaption></figure>
@@ -97,25 +97,25 @@
   </section>
 
   <section class="ant-card" aria-labelledby="ant-rad-title">
-    <h2 id="ant-rad-title">Radiacion</h2>
+    <h2 id="ant-rad-title">Radiación</h2>
     <div id="ant-gain" class="ant-results" aria-live="polite">Sin calcular.</div>
     <div class="ant-grid">
       <figure><div id="ant-az" class="ant-chart"></div><figcaption id="ant-az-text">Corte en azimut: sin datos.</figcaption></figure>
-      <figure><div id="ant-el" class="ant-chart"></div><figcaption id="ant-el-text">Corte en elevacion: sin datos.</figcaption></figure>
+      <figure><div id="ant-el" class="ant-chart"></div><figcaption id="ant-el-text">Corte en elevación: sin datos.</figcaption></figure>
       <figure><div id="ant-3d" class="ant-chart"></div><figcaption id="ant-3d-text">Diagrama 3D: sin datos.</figcaption></figure>
     </div>
   </section>
 
   <section class="ant-card" aria-labelledby="ant-match-title">
-    <h2 id="ant-match-title">Adaptacion y coaxial</h2>
+    <h2 id="ant-match-title">Adaptación y coaxial</h2>
     <div class="ant-fields">
       <div class="ant-field"><label for="ant-xfmr">Balun o unun</label><select id="ant-xfmr"><option value="1">1:1</option><option value="2">1:2</option><option value="4">1:4</option><option value="6">1:6</option><option value="9">1:9</option></select></div>
       <div class="ant-field"><label for="ant-vf">Factor de velocidad</label><input id="ant-vf" type="number" step="any" min="0.1" max="1" value="0.66"></div>
-      <div class="ant-field"><label for="ant-loss">Perdida (dB por 100 m)</label><input id="ant-loss" type="number" step="any" min="0" value="0"></div>
+      <div class="ant-field"><label for="ant-loss">Pérdida (dB por 100 m)</label><input id="ant-loss" type="number" step="any" min="0" value="0"></div>
       <div class="ant-field"><label for="ant-len">Longitud del coaxial (m)</label><input id="ant-len" type="number" step="any" min="0" value="10"></div>
       <div class="ant-field"><label for="ant-zc">Impedancia del coaxial (ohm)</label><input id="ant-zc" type="number" step="any" min="1" value="50"></div>
     </div>
-    <div class="ant-row"><button type="button" id="ant-run-match" class="ant-btn">Calcular adaptacion</button></div>
+    <div class="ant-row"><button type="button" id="ant-run-match" class="ant-btn">Calcular adaptación</button></div>
     <div id="ant-match" class="ant-results" aria-live="polite"></div>
   </section>
 
@@ -126,7 +126,7 @@
     </div>
     <div id="ant-meas" class="ant-results" aria-live="polite">Sin medida importada.</div>
     <h3>Medir SWR desde la radio</h3>
-    <p class="ant-hint" role="note">La aplicacion nunca pone la radio en transmision: transmite tu y la aplicacion solo lee el medidor mientras la radio indique TX. Nunca transmitas sin una carga adaptada o una antena.</p>
+    <p class="ant-hint" role="note">La aplicación nunca pone la radio en transmisión: transmite tú y la aplicación solo lee el medidor mientras la radio indique TX. Nunca transmitas sin una carga adaptada o una antena.</p>
     <div class="ant-row">
       <button type="button" id="ant-swr-serial" class="ant-btn">Conectar FTX-1 por Web Serial</button>
       <button type="button" id="ant-swr-start" class="ant-btn">Iniciar medida de SWR</button>
@@ -138,8 +138,8 @@
 
   <section class="ant-card" aria-labelledby="ant-adv-title">
     <h2 id="ant-adv-title">Asesor de antena</h2>
-    <p class="ant-hint">Cada sugerencia indica el numero calculado del que parte.</p>
-    <div class="ant-row"><button type="button" id="ant-run-adv" class="ant-btn">Revisar el diseno</button></div>
+    <p class="ant-hint">Cada sugerencia indica el número calculado del que parte.</p>
+    <div class="ant-row"><button type="button" id="ant-run-adv" class="ant-btn">Revisar el diseño</button></div>
     <ul id="ant-advice" class="ant-advice" aria-live="polite"></ul>
   </section>
 </div>`;
@@ -243,7 +243,7 @@
     svg.appendChild(el("circle", { cx: X(fp[0]), cy: Y(fp[1]), r: 5, class: "ant-feed" }));
     put("ant-geo", svg);
     const total = design.wires.reduce((s, r) => s + core.rowLength(r), 0);
-    $("ant-geo-text").textContent = `${design.wires.length} hilos, longitud total ${fmt(total, 3)} m. El punto marca la alimentacion.${currents ? " El color y el grosor indican la corriente (rojo = maxima)." : ""}`;
+    $("ant-geo-text").textContent = `${design.wires.length} hilos, longitud total ${fmt(total, 3)} m. El punto marca la alimentación.${currents ? " El color y el grosor indican la corriente (rojo = máxima)." : ""}`;
   }
 
   // ----------------------------------------------------------- tables
@@ -290,7 +290,7 @@
       rowIn.addEventListener("change", () => { l.row = Math.max(0, Math.min(state.design.wires.length - 1, Math.round(Number(rowIn.value)) - 1)); designChanged(); });
       rowTd.appendChild(rowIn); tr.appendChild(rowTd);
       const posTd = doc.createElement("td"), posIn = doc.createElement("input");
-      posIn.type = "number"; posIn.min = "0"; posIn.max = "1"; posIn.step = "any"; posIn.value = l.position ?? 0.5; posIn.setAttribute("aria-label", `Posicion, carga ${i + 1}`);
+      posIn.type = "number"; posIn.min = "0"; posIn.max = "1"; posIn.step = "any"; posIn.value = l.position ?? 0.5; posIn.setAttribute("aria-label", `Posición, carga ${i + 1}`);
       posIn.addEventListener("change", () => { l.position = Number(posIn.value); designChanged(); });
       posTd.appendChild(posIn); tr.appendChild(posTd);
       const typeTd = doc.createElement("td"), sel = doc.createElement("select");
@@ -321,7 +321,7 @@
       const built = core.buildFromDesign(d, num("ant-f") * 1e6);
       const lambda = core.C0 / (num("ant-f") * 1e6);
       const total = d.wires.reduce((s, r) => s + core.rowLength(r), 0);
-      $("ant-dims").textContent = `Longitud total ${fmt(total, 3)} m (${fmt(total / lambda, 3)} longitudes de onda a ${fmt(num("ant-f"), 3)} MHz). Incognitas del modelo: ${built.unknowns} de ${core.MAX_UNKNOWNS}. ${warnings.join(" ")}`;
+      $("ant-dims").textContent = `Longitud total ${fmt(total, 3)} m (${fmt(total / lambda, 3)} longitudes de onda a ${fmt(num("ant-f"), 3)} MHz). Incógnitas del modelo: ${built.unknowns} de ${core.MAX_UNKNOWNS}. ${warnings.join(" ")}`;
     } catch (error) {
       $("ant-dims").textContent = error.message;
     }
@@ -355,7 +355,7 @@
     const note = $("ant-band-note");
     if (info.status === "none") note.textContent = "Elige una radio para limitar las bandas a las que puede transmitir.";
     else if (info.status === "pending") note.textContent = "Bandas de TX: pendiente de fuente.";
-    else note.textContent = `Bandas de TX segun ${info.source}. Comprueba siempre tu licencia y el plan de bandas de tu pais.`;
+    else note.textContent = `Bandas de TX según ${info.source}. Comprueba siempre tu licencia y el plan de bandas de tu país.`;
   }
 
   // ----------------------------------------------------------- templates
@@ -440,11 +440,11 @@
     const cap = Math.max(...pts.map(p => Math.min(p.swr, 10)));
     plot("ant-swr", "Curva de SWR del modelo", [{ points: pts.map(p => [p.f / 1e6, Math.min(p.swr, 10)]) }].concat(state.measured ? [{ points: state.measured.points.map(p => [p.f / 1e6, Math.min(p.swr, 10)]), cls: 1 }] : []),
       { xLabel: "MHz", y0: 1, y1: Math.max(cap, 2), marks: [[min.f / 1e6, Math.min(min.swr, 10)]] });
-    $("ant-swr-text").textContent = `SWR minimo ${fmt(min.swr)} en ${mhz(min.f)} MHz (referencia ${fmt(z0, 0)} ohm).${state.measured ? " Linea 2: medida." : ""}`;
+    $("ant-swr-text").textContent = `SWR mínimo ${fmt(min.swr)} en ${mhz(min.f)} MHz (referencia ${fmt(z0, 0)} ohm).${state.measured ? " Línea 2: medida." : ""}`;
     plot("ant-rx", "Resistencia y reactancia del modelo", [{ points: pts.map(p => [p.f / 1e6, p.r]) }, { points: pts.map(p => [p.f / 1e6, p.x]), cls: 1 }], { xLabel: "MHz" });
-    $("ant-rx-text").textContent = `R en el minimo ${fmt(core.interpolate(pts, min.f, "r"), 1)} ohm, X ${fmt(core.interpolate(pts, min.f, "x"), 1)} ohm. ${res.length ? `Resonancia (X = 0) en ${mhz(res[0].f)} MHz.` : "X no cruza cero en el barrido."} Linea 1: R. Linea 2: X.`;
+    $("ant-rx-text").textContent = `R en el mínimo ${fmt(core.interpolate(pts, min.f, "r"), 1)} ohm, X ${fmt(core.interpolate(pts, min.f, "x"), 1)} ohm. ${res.length ? `Resonancia (X = 0) en ${mhz(res[0].f)} MHz.` : "X no cruza cero en el barrido."} Línea 1: R. Línea 2: X.`;
     drawSmith(pts, z0);
-    $("ant-results").textContent = `SWR minimo ${fmt(min.swr)} en ${mhz(min.f)} MHz. Z = ${fmt(core.interpolate(pts, min.f, "r"), 1)} ${core.interpolate(pts, min.f, "x") < 0 ? "-" : "+"} j${fmt(Math.abs(core.interpolate(pts, min.f, "x")), 1)} ohm.`;
+    $("ant-results").textContent = `SWR mínimo ${fmt(min.swr)} en ${mhz(min.f)} MHz. Z = ${fmt(core.interpolate(pts, min.f, "r"), 1)} ${core.interpolate(pts, min.f, "x") < 0 ? "-" : "+"} j${fmt(Math.abs(core.interpolate(pts, min.f, "x")), 1)} ohm.`;
     if (state.measured) showMeasured();
   }
   function drawSmith(pts, z0) {
@@ -481,24 +481,24 @@
 
   function runPattern() {
     readFeedFields();
-    return withBusy("Calculando la radiacion...", async () => {
+    return withBusy("Calculando la radiación...", async () => {
       const f0 = num("ant-f") * 1e6;
       const p = await runJob("pattern", { design: state.design, f: f0, options: { z0: state.design.z0 } });
       state.pattern = p;
-      $("ant-gain").textContent = `Ganancia maxima ${fmt(p.peak.gainDbi)} dBi (theta ${fmt(p.peak.thetaDeg, 0)} grados desde el cenit, azimut ${fmt(p.peak.phiDeg, 0)} grados), referida a la potencia de entrada. Z = ${fmt(p.z[0], 1)} ${p.z[1] < 0 ? "-" : "+"} j${fmt(Math.abs(p.z[1]), 1)} ohm.`;
+      $("ant-gain").textContent = `Ganancia máxima ${fmt(p.peak.gainDbi)} dBi (theta ${fmt(p.peak.thetaDeg, 0)} grados desde el cenit, azimut ${fmt(p.peak.phiDeg, 0)} grados), referida a la potencia de entrada. Z = ${fmt(p.z[0], 1)} ${p.z[1] < 0 ? "-" : "+"} j${fmt(Math.abs(p.z[1]), 1)} ohm.`;
       polar("ant-az", "Corte del diagrama en azimut", p.azimuth, p.floor, p.peak.gainDbi);
-      $("ant-az-text").textContent = `Corte en azimut a ${fmt(90 - p.cutThetaDeg, 0)} grados de elevacion. Maximo ${fmt(Math.max(...p.azimuth.map(v => v.gain)), 1)} dBi.`;
-      polar("ant-el", "Corte del diagrama en elevacion", p.elevation, p.floor, p.peak.gainDbi);
-      $("ant-el-text").textContent = `Corte en elevacion en el azimut del maximo (${fmt(p.peak.phiDeg, 0)} grados). El angulo se mide desde el cenit.`;
+      $("ant-az-text").textContent = `Corte en azimut a ${fmt(90 - p.cutThetaDeg, 0)} grados de elevación. Máximo ${fmt(Math.max(...p.azimuth.map(v => v.gain)), 1)} dBi.`;
+      polar("ant-el", "Corte del diagrama en elevación", p.elevation, p.floor, p.peak.gainDbi);
+      $("ant-el-text").textContent = `Corte en elevación en el azimut del máximo (${fmt(p.peak.phiDeg, 0)} grados). El ángulo se mide desde el cenit.`;
       drawPattern3d();
       drawGeometry();
-      status("Radiacion calculada.");
+      status("Radiación calculada.");
     });
   }
   function drawPattern3d() {
     const p = state.pattern; if (!p) return;
     const S = 260, c = S / 2, r0 = 100, az = num("ant-geo-az"), elv = num("ant-geo-el");
-    const svg = svgRoot(S, S, "Diagrama de radiacion 3D");
+    const svg = svgRoot(S, S, "Diagrama de radiación 3D");
     const radius = g => Math.max(0, (g - p.floor) / (p.peak.gainDbi - p.floor || 1));
     const point = (i, j) => {
       const th = Math.PI * i / (p.thetaCount - 1), ph = 2 * Math.PI * (j % p.phiCount) / p.phiCount, r = radius(p.grid[i][j % p.phiCount]);
@@ -508,7 +508,7 @@
     for (let i = 0; i < p.thetaCount; i += 2) svg.appendChild(el("path", { d: Array.from({ length: p.phiCount + 1 }, (_, j) => { const q = point(i, j); return `${j ? "L" : "M"}${q[0].toFixed(1)},${q[1].toFixed(1)}`; }).join(""), class: "ant-line ant-line-0", fill: "none" }));
     for (let j = 0; j < p.phiCount; j += 2) svg.appendChild(el("path", { d: Array.from({ length: p.thetaCount }, (_, i) => { const q = point(i, j); return `${i ? "L" : "M"}${q[0].toFixed(1)},${q[1].toFixed(1)}`; }).join(""), class: "ant-line ant-line-1", fill: "none" }));
     put("ant-3d", svg);
-    $("ant-3d-text").textContent = `Diagrama 3D normalizado: radio proporcional a la ganancia desde ${fmt(p.floor, 0)} dBi hasta ${fmt(p.peak.gainDbi, 1)} dBi. Usa los controles de giro y elevacion.`;
+    $("ant-3d-text").textContent = `Diagrama 3D normalizado: radio proporcional a la ganancia desde ${fmt(p.floor, 0)} dBi hasta ${fmt(p.peak.gainDbi, 1)} dBi. Usa los controles de giro y elevación.`;
   }
 
   // ----------------------------------------------------------- matching and coax
@@ -517,23 +517,23 @@
     if (!state.sweep.length) { out.textContent = "Calcula primero el barrido."; return; }
     const f0 = num("ant-f") * 1e6;
     const r = core.interpolate(state.sweep, f0, "r"), x = core.interpolate(state.sweep, f0, "x");
-    if (r === null) { out.textContent = "La frecuencia de la plantilla esta fuera del barrido."; return; }
+    if (r === null) { out.textContent = "La frecuencia de la plantilla está fuera del barrido."; return; }
     const z0 = state.design.z0, ratio = Number(num("ant-xfmr"));
     const lines = [];
     const zt = core.transformImpedance([r, x], ratio);
     lines.push(`Antena a ${mhz(f0)} MHz: ${fmt(r, 1)} ${x < 0 ? "-" : "+"} j${fmt(Math.abs(x), 1)} ohm (SWR ${fmt(core.swrFromZ([r, x], z0))}).`);
     lines.push(`Con el transformador 1:${ratio}: ${fmt(zt[0], 1)} ${zt[1] < 0 ? "-" : "+"} j${fmt(Math.abs(zt[1]), 1)} ohm (SWR ${fmt(core.swrFromZ(zt, z0))}).`);
     const best = core.bestTransformer(r, z0);
-    lines.push(`Mejor relacion para R = ${fmt(r, 1)} ohm: 1:${best.ratio}${best.inverted ? " (invertido)" : ""}, R resultante ${fmt(best.resistance, 1)} ohm.`);
+    lines.push(`Mejor relación para R = ${fmt(r, 1)} ohm: 1:${best.ratio}${best.inverted ? " (invertido)" : ""}, R resultante ${fmt(best.resistance, 1)} ohm.`);
     const nets = core.lNetwork([r, x], z0, f0);
-    if (!nets.length) lines.push("No hay red L con esta topologia para esta carga.");
+    if (!nets.length) lines.push("No hay red L con esta topología para esta carga.");
     nets.forEach((n, i) => {
       const check = core.lNetworkInput(n, [r, x], z0, f0);
-      lines.push(`Red L ${i + 1} (${n.topology === "shuntLoad" ? "paralelo en la carga y serie hacia la fuente" : "serie en la carga y paralelo hacia la fuente"}): serie ${n.series.kind} = ${fmt(n.series.kind === "L" ? n.series.value * 1e6 : n.series.value * 1e12, 3)} ${n.series.kind === "L" ? "uH" : "pF"}, paralelo ${n.shunt.kind} = ${fmt(n.shunt.kind === "L" ? n.shunt.value * 1e6 : n.shunt.value * 1e12, 3)} ${n.shunt.kind === "L" ? "uH" : "pF"}; comprobacion: ${fmt(check[0], 2)} ohm.`);
+      lines.push(`Red L ${i + 1} (${n.topology === "shuntLoad" ? "paralelo en la carga y serie hacia la fuente" : "serie en la carga y paralelo hacia la fuente"}): serie ${n.series.kind} = ${fmt(n.series.kind === "L" ? n.series.value * 1e6 : n.series.value * 1e12, 3)} ${n.series.kind === "L" ? "uH" : "pF"}, paralelo ${n.shunt.kind} = ${fmt(n.shunt.kind === "L" ? n.shunt.value * 1e6 : n.shunt.value * 1e12, 3)} ${n.shunt.kind === "L" ? "uH" : "pF"}; comprobación: ${fmt(check[0], 2)} ohm.`);
     });
     const coax = { z0: num("ant-zc"), lengthM: num("ant-len"), velocityFactor: num("ant-vf"), lossDbPer100m: num("ant-loss"), f: f0 };
     const zin = core.coaxInput(zt, coax);
-    lines.push(`Impedancia en el extremo de la radio (${fmt(coax.lengthM, 1)} m, FV ${fmt(coax.velocityFactor, 2)}): ${fmt(zin[0], 1)} ${zin[1] < 0 ? "-" : "+"} j${fmt(Math.abs(zin[1]), 1)} ohm; perdida adaptada ${fmt(core.coaxMatchedLossDb(coax.lengthM, coax.lossDbPer100m), 2)} dB.`);
+    lines.push(`Impedancia en el extremo de la radio (${fmt(coax.lengthM, 1)} m, FV ${fmt(coax.velocityFactor, 2)}): ${fmt(zin[0], 1)} ${zin[1] < 0 ? "-" : "+"} j${fmt(Math.abs(zin[1]), 1)} ohm; pérdida adaptada ${fmt(core.coaxMatchedLossDb(coax.lengthM, coax.lossDbPer100m), 2)} dB.`);
     out.replaceChildren(...lines.map(t => { const p = doc.createElement("p"); p.textContent = t; return p; }));
   }
 
@@ -548,7 +548,7 @@
     const out = $("ant-meas");
     if (!parsed.points.length) { out.textContent = parsed.errors.join(" ") || "No se pudo leer la medida."; return; }
     state.measured = parsed;
-    out.textContent = `${parsed.points.length} puntos leidos (unidad ${parsed.info.unit}, separador "${parsed.info.separator}"${parsed.info.decimalComma ? ", coma decimal" : ""}).${parsed.errors.length ? ` ${parsed.errors.length} lineas ignoradas.` : ""}`;
+    out.textContent = `${parsed.points.length} puntos leídos (unidad ${parsed.info.unit}, separador "${parsed.info.separator}"${parsed.info.decimalComma ? ", coma decimal" : ""}).${parsed.errors.length ? ` ${parsed.errors.length} líneas ignoradas.` : ""}`;
     if (state.sweep.length) showSweep(); else showMeasured();
   }
 
@@ -562,10 +562,10 @@
     if (meter.status === "pending") { setLiveText("Medidor de SWR por CAT de esta radio: pendiente de fuente."); return; }
     if (!sample.ptt) { setLiveText(`Esperando a que transmitas. Puntos: ${live.logger.size}.`); return; }
     const swr = sample.source === "hamlib" ? sample.swr : core.swrFromMeter(sample.radioId, sample.swr);
-    if (!Number.isFinite(swr)) { setLiveText("Sin lectura de SWR valida."); return; }
+    if (!Number.isFinite(swr)) { setLiveText("Sin lectura de SWR válida."); return; }
     if (!live.logger.add({ freqHz: sample.freqHz, swr, tx: true })) { setLiveText("Lectura ignorada."); return; }
     state.measured = { points: live.logger.points(), info: { unit: "SWR (CAT)", separator: ",", decimalComma: false }, errors: [] };
-    $("ant-meas").textContent = `${live.logger.size} puntos de SWR medidos por CAT${meter.status === "partial" ? " (calibracion aproximada)" : ""}.`;
+    $("ant-meas").textContent = `${live.logger.size} puntos de SWR medidos por CAT${meter.status === "partial" ? " (calibración aproximada)" : ""}.`;
     setLiveText(`SWR ${fmt(swr)} en ${mhz(sample.freqHz)} MHz. Puntos: ${live.logger.size}.`);
     if (state.sweep.length) showSweep(); else showMeasured();
   }
@@ -580,7 +580,7 @@
         const response = await root.fetch("api/remote/swr", { cache: "no-store" });
         handleSwrSample(response.ok ? await response.json() : null);
       }
-    } catch (error) { setLiveText(live.serial ? "No se pudo leer el FTX-1 por Web Serial." : "No se pudo leer la estacion remota."); } finally { live.busy = false; }
+    } catch (error) { setLiveText(live.serial ? "No se pudo leer el FTX-1 por Web Serial." : "No se pudo leer la estación remota."); } finally { live.busy = false; }
   }
   // Desktop Web Serial path: the FTX-1 page transport (transports.js + ftx1-core.js); reads only (TX; FA; RM6;), never PTT.
   async function disconnectSerial() {
@@ -590,7 +590,7 @@
     if (serial) { try { await serial.port.close(); } catch (error) { /* already closed */ } }
   }
   async function toggleSerial() {
-    if (live.serial) { stopSwr(); await disconnectSerial(); setLiveText("Conexion Web Serial cerrada."); return; }
+    if (live.serial) { stopSwr(); await disconnectSerial(); setLiveText("Conexión Web Serial cerrada."); return; }
     const R = root.RadioWorkspace;
     if (!root.navigator || !root.navigator.serial || !R.SerialTransport || !R.Ftx1Cat) { setLiveText("Web Serial no disponible en este navegador."); return; }
     const port = new R.SerialTransport();
@@ -598,7 +598,7 @@
       await port.open(38400, [{ usbVendorId: 0x10c4 }], { lowControlLines: true });
       const session = new R.Ftx1Cat(port);
       await session.connect();
-      port.onDisconnect = () => { if (live.serial && live.serial.port === port) { stopSwr(); live.serial = null; $("ant-swr-serial").textContent = "Conectar FTX-1 por Web Serial"; setLiveText("Conexion Web Serial cerrada."); } };
+      port.onDisconnect = () => { if (live.serial && live.serial.port === port) { stopSwr(); live.serial = null; $("ant-swr-serial").textContent = "Conectar FTX-1 por Web Serial"; setLiveText("Conexión Web Serial cerrada."); } };
       live.serial = { port, session };
       $("ant-swr-serial").textContent = "Desconectar Web Serial";
       setLiveText("Conectado por Web Serial al FTX-1 (solo lectura).");
@@ -628,14 +628,14 @@
   function showMeasured() {
     const m = state.measured; if (!m) return;
     const out = $("ant-meas");
-    const base = out.textContent.split(" Minimo")[0];
+    const base = out.textContent.split(" Mínimo")[0];
     if (!state.sweep.length) {
       plot("ant-swr", "Curva de SWR medida", [{ points: m.points.map(p => [p.f / 1e6, Math.min(p.swr, 10)]) }], { xLabel: "MHz", y0: 1 });
       $("ant-swr-text").textContent = "SWR medido.";
       return;
     }
     const cmp = core.compareMeasured(state.sweep, m.points);
-    out.textContent = `${base} Minimo del modelo ${fmt(cmp.modelSwr)} en ${mhz(cmp.modelF)} MHz; minimo medido ${fmt(cmp.measuredSwr)} en ${mhz(cmp.measuredF)} MHz; desplazamiento ${fmt(cmp.shiftHz / 1e3, 1)} kHz.`;
+    out.textContent = `${base} Mínimo del modelo ${fmt(cmp.modelSwr)} en ${mhz(cmp.modelF)} MHz; mínimo medido ${fmt(cmp.measuredSwr)} en ${mhz(cmp.measuredF)} MHz; desplazamiento ${fmt(cmp.shiftHz / 1e3, 1)} kHz.`;
   }
 
   // ----------------------------------------------------------- advisor

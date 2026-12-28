@@ -121,7 +121,7 @@ test("add-station stores only sha256(secret); list and remove work", () => {
     assert.ok(stored.includes(crypto.createHash("sha256").update(secret).digest("hex")));
     if (process.platform !== "win32") assert.equal(fs.statSync(file).mode & 0o777, 0o600);
     assert.throws(() => addStation(file, "ea5kao"), /ya existe/);
-    for (const bad of ["ab", "EA5KAO", "a".repeat(33), "ea_5"]) assert.throws(() => addStation(file, bad), /no valido/);
+    for (const bad of ["ab", "EA5KAO", "a".repeat(33), "ea_5"]) assert.throws(() => addStation(file, bad), /no válido/);
     assert.deepEqual(listStations(file).map(item => item.id), ["ea5kao"]);
     removeStation(file, "ea5kao");
     assert.deepEqual(listStations(file), []);

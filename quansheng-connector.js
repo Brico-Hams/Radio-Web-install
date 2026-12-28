@@ -4,15 +4,15 @@
   const CAT_NOT_ARMED_TEXT = "Entra primero en SAT RX en la radio y pulsa 8 (debe verse CAT READY RX)";
   const CAT_REMOTE_TEXT = "Activa «CAT remoto» en la radio (en SAT RX pulsa F+8; debe verse el indicador CAT en pantalla)";
   const CAT_TX_REMOTE_TEXT = "Activa «CAT remoto» en la radio (en SAT RX pulsa F+8) para permitir PTT por CAT";
-  const CAT_HOLDOFF_TEXT = ". Se pulso una tecla en la radio: espera unos segundos";
+  const CAT_HOLDOFF_TEXT = ". Se pulsó una tecla en la radio: espera unos segundos";
   const FLASH_PROBE_TIMEOUT_MS = 2500;
   // Slot reads in Studio wait 3000 ms (index.html:2024) and NOR block writes 8000 ms (index.html:2124).
   const SLOT_WRITE_TIMEOUT_MS = 8000;
   const SLOT_INFO_RETRY_DELAY_MS = 180;
   // Chunk sizes tried in order when a 0x0738 reply keeps getting lost (Studio never reads blocks above 0x80, index.html:975).
   const FLASH_CHUNK_SIZES = Object.freeze([128, 64, 32]);
-  const FLASH_UNSUPPORTED_TEXT = "Este firmware no admite la copia de Flash externa (0x0738). La copia de EEPROM y calibracion sigue disponible. Instala una compilacion Bricohams con 0x0738 para habilitarla.";
-  const FLASH_UNSUPPORTED_SCOPE = "Solo lectura: este firmware no admite la copia de Flash externa (0x0738). Calibracion y configuracion guardadas; escritura bloqueada. Instala una compilacion Bricohams con 0x0738 para habilitarla.";
+  const FLASH_UNSUPPORTED_TEXT = "Este firmware no admite la copia de Flash externa (0x0738). La copia de EEPROM y calibración sigue disponible. Instala una compilación Bricohams con 0x0738 para habilitarla.";
+  const FLASH_UNSUPPORTED_SCOPE = "Solo lectura: este firmware no admite la copia de Flash externa (0x0738). Calibración y configuración guardadas; escritura bloqueada. Instala una compilación Bricohams con 0x0738 para habilitarla.";
   const FLASH_CHUNK_RETRIES = 3;
   const stripPeriods = text => String(text).replace(/[.\s]+$/, "");
   const isLostReply = error => error.code === "READ_TIMEOUT" || /^No se recibio respuesta/.test(error.message);
@@ -47,7 +47,7 @@
     const body = frame.slice(4, -2);
     for (let i = 0; i < body.length; i++) body[i] ^= KEY[i % 16];
     const length = R.view(body).getUint16(2, true);
-    R.assert(length <= size - 4, "Longitud UART invalida.");
+    R.assert(length <= size - 4, "Longitud UART inválida.");
     // Host replies use 0xffff instead of a calculated CRC in this firmware.
     const crc = R.view(body).getUint16(size, true);
     const calculated = crc16(body.subarray(0, size));
@@ -68,15 +68,15 @@
   function baseFromFlash(flash) {
     R.bytes(flash, 0x200000);
     const header = slotHeader(flash.slice(0x20000, 0x20040));
-    R.assert(header.magic === 0x31424d46 && header.version === 1 && (header.flags & 1), "Main no inicializado o cabecera no compatible. No hay copia de firmware base valida.");
-    R.assert(header.size > 0 && header.size <= 0x1d800, "Tamano de Main invalido.");
+    R.assert(header.magic === 0x31424d46 && header.version === 1 && (header.flags & 1), "Main no inicializado o cabecera no compatible. No hay copia de firmware base válida.");
+    R.assert(header.size > 0 && header.size <= 0x1d800, "Tamaño de Main inválido.");
     const image = flash.slice(0x21000, 0x21000 + header.size);
     R.assert(R.crc32(image) === header.crc, "El CRC del firmware base Main no coincide.");
     return { header, image };
   }
   function inspectSlotImage(image, fileName = "") {
     R.bytes(image);
-    R.assert(image.length >= 256 && image.length <= 0x1d800, "Imagen fuera del limite de 118 KiB.");
+    R.assert(image.length >= 256 && image.length <= 0x1d800, "Imagen fuera del límite de 118 KiB.");
     R.assert(!fileName || (/\.bin$/i.test(fileName) && !/packed|sa818|beta|development|rolling/i.test(fileName)),
       "Variante local no admitida para slots: packed, SA818, beta o desarrollo.");
     const v = R.view(image);
@@ -84,26 +84,26 @@
     const reset = v.getUint32(4, true);
     R.assert(stack >= 0x20000000 && stack <= 0x20004000 && (stack & 3) === 0 &&
       (reset & 1) === 1 && reset >= 0x08002801 && reset < 0x08002800 + image.length,
-    "Vectores de aplicacion PY32 no validos. No uses firmware UV-K5 V1 en V3/UV-K1.");
+    "Vectores de aplicación PY32 no válidos. No uses firmware UV-K5 V1 en V3/UV-K1.");
     const content = new TextDecoder("ascii").decode(image);
     // Bricohams candidate builds of other upstream firmware carry a build-time marker (scripts/build-upstream-ardf.cjs).
     const candidate = content.match(/BHFW1:(scout-ardf|mili-admin-user):([0-9][0-9A-Za-z.+_-]{0,11})\0/);
     if (candidate) return { version: candidate[2], size: image.length, edition: candidate[1] };
     const version = content.match(/F4HWN[^\0\r\n]{0,12}?v(6\.\d+\.\d+)(?![-\w.])/i);
     R.assert(version && !/dev|rolling/i.test(version[0]),
-      "Solo se admiten imagenes F4HWN estables v6.x reconocibles. No Karina V1, stock, v5 ni desarrollo.");
+      "Solo se admiten imágenes F4HWN estables v6.x reconocibles. No Karina V1, stock, v5 ni desarrollo.");
     return { version: version[1], size: image.length };
   }
   // F4HWN Labs overlay apps (App/apps/app_overlay.h): a .app file is the 64-byte FAP1 header,
   // the code (written at slot+0x1000) and optional read-only assets (written at slot+0x100).
   const APP = Object.freeze({ magic: 0x31504146, base: 0x102000, stride: 0x2000, codeOffset: 0x1000, assetOffset: 0x100, codeMax: 0x1000, assetMax: 0xf00 });
-  const APP_STATUS = ["Valida", "Hueco fuera de rango", "Vacio", "ABI/API incompatible con este firmware", "Incompleta",
-    "Tamano invalido", "CRC invalido", "VMA incorrecta", "Autorizacion rechazada", "Falta una capacidad del firmware"];
+  const APP_STATUS = ["Válida", "Hueco fuera de rango", "Vacío", "ABI/API incompatible con este firmware", "Incompleta",
+    "Tamaño inválido", "CRC inválido", "VMA incorrecta", "Autorización rechazada", "Falta una capacidad del firmware"];
   function inspectSpectrumPresets(input) {
     const bytes = R.bytes(input, 208);
     const view = R.view(bytes);
     R.assert(R.text(bytes.subarray(0, 4)) === "BHSP" && bytes[4] === 1 &&
-      view.getUint32(204, true) === R.crc32(bytes.subarray(0, 204)), "Archivo BHSP v1 invalido o CRC incorrecto.");
+      view.getUint32(204, true) === R.crc32(bytes.subarray(0, 204)), "Archivo BHSP v1 inválido o CRC incorrecto.");
     R.assert(bytes[5] >= 1 && bytes[5] <= 8 && bytes[6] < bytes[5] &&
       bytes.subarray(7, 12).every(value => value === 0), "Cabecera BHSP no compatible.");
     const entries = [];
@@ -111,7 +111,7 @@
       const offset = 12 + index * 24;
       const record = bytes.subarray(offset, offset + 24);
       if (index >= bytes[5]) {
-        R.assert(record.every(value => value === 0), "Registros BHSP no usados deben estar vacios.");
+        R.assert(record.every(value => value === 0), "Registros BHSP no usados deben estar vacíos.");
         continue;
       }
       const nameBytes = record.subarray(0, 8);
@@ -119,7 +119,7 @@
       const name = end < 0 ? nameBytes : nameBytes.subarray(0, end);
       R.assert(name.length > 0 && name.every(value => value >= 32 && value <= 126) &&
         (end < 0 || nameBytes.subarray(end).every(value => value === 0)) &&
-        record.subarray(21).every(value => value === 0), "Nombre/reservados BHSP invalidos.");
+        record.subarray(21).every(value => value === 0), "Nombre/reservados BHSP inválidos.");
       const first10Hz = view.getUint32(offset + 8, true);
       const step10Hz = view.getUint32(offset + 12, true);
       const last10Hz = first10Hz + 127 * step10Hz;
@@ -133,8 +133,8 @@
   }
   // Bricohams pass table v1 (0x7B30/0x7B31): 32-byte records in the active config bank.
   const PASS = Object.freeze({ max: 64, entryBytes: 32, frameEntries: 4, maxDurationSeconds: 7200 });
-  const PASS_STATUS = ["OK", "Reservado", "Longitud invalida", "Version no admitida", "Operacion no admitida",
-    "Sesion no autorizada: reconecta", "Indice fuera de rango", "Pase rechazado por el firmware", "Verificacion de Flash fallida"];
+  const PASS_STATUS = ["OK", "Reservado", "Longitud inválida", "Versión no admitida", "Operación no admitida",
+    "Sesión no autorizada: reconecta", "Índice fuera de rango", "Pase rechazado por el firmware", "Verificación de Flash fallida"];
   const rxBand10Hz = value => (value >= 13600000 && value <= 17400000) || (value >= 40000000 && value <= 47000000);
   function passName(name) {
     const clean = String(name).replace(/\s*\(.*?\)\s*/g, " ").replace(/[^\x20-\x7e]/g, "").trim().toUpperCase().slice(0, 8).trim();
@@ -150,7 +150,7 @@
       Number.isFinite(aos) && aos > 0 && aos < 0xffffffff && los > 0 && los <= PASS.maxDurationSeconds &&
       tca >= 0 && tca <= los && Number.isFinite(pass.elevation) &&
       Number.isFinite(pass.azimuthStart) && Number.isFinite(pass.azimuthEnd) &&
-      (downlink10Hz === 0 || rxBand10Hz(downlink10Hz)), `Pase no valido para la radio: ${pass.name}.`);
+      (downlink10Hz === 0 || rxBand10Hz(downlink10Hz)), `Pase no válido para la radio: ${pass.name}.`);
     const bytes = new Uint8Array(PASS.entryBytes);
     const view = R.view(bytes);
     view.setUint32(0, pass.norad, true);
@@ -179,12 +179,12 @@
       pass.elevation <= 90 && pass.azimuthStart < 360 && pass.azimuthEnd < 360 && bytes[21] === 0 &&
       view.getUint16(26, true) === 0 && (pass.downlink === 0 || rxBand10Hz(pass.downlink / 10)) &&
       end !== 0 && name.subarray(0, end < 0 ? 8 : end).every(c => c >= 0x20 && c <= 0x7e) &&
-      (end < 0 || name.subarray(end).every(c => c === 0)), "Registro de pase de la radio no valido.");
+      (end < 0 || name.subarray(end).every(c => c === 0)), "Registro de pase de la radio no válido.");
     return pass;
   }
   // Upcoming passes, soonest first, capped to what the radio stores.
   function selectSatellitePasses(passes, now = Date.now()) {
-    R.assert(Array.isArray(passes), "Lista de pases no valida.");
+    R.assert(Array.isArray(passes), "Lista de pases no válida.");
     const upcoming = passes.filter(pass => pass.end > now).sort((a, b) => a.start - b.start).slice(0, PASS.max);
     R.assert(upcoming.length, "No hay pases futuros que cargar.");
     return upcoming;
@@ -204,15 +204,15 @@
     R.assert(bytes.length > 64, "Archivo .app demasiado corto.");
     const header = appHeader(bytes.subarray(0, 64));
     R.assert(header.magic === APP.magic && header.version === 1, "No es una app F4HWN (cabecera FAP1).");
-    R.assert(header.flags & 1, "La app no esta marcada como completa.");
-    R.assert(header.codeSize > 0 && header.codeSize <= APP.codeMax, "Codigo de la app fuera del limite de 4 KiB.");
+    R.assert(header.flags & 1, "La app no está marcada como completa.");
+    R.assert(header.codeSize > 0 && header.codeSize <= APP.codeMax, "Código de la app fuera del límite de 4 KiB.");
     R.assert(header.assetSize <= APP.assetMax && bytes.length === 64 + header.codeSize + header.assetSize,
-      "El tamano del archivo no coincide con la cabecera de la app.");
+      "El tamaño del archivo no coincide con la cabecera de la app.");
     const code = bytes.slice(64, 64 + header.codeSize);
     const assets = bytes.slice(64 + header.codeSize);
-    R.assert(R.crc32(code) === header.codeCRC, "CRC del codigo de la app incorrecto: archivo danado.");
-    R.assert(!assets.length || (R.crc32(assets) & 0xffff) === header.assetCRC, "CRC de los assets de la app incorrecto: archivo danado.");
-    R.assert(/^[\x20-\x7e]+$/.test(header.name), "Nombre de app no valido.");
+    R.assert(R.crc32(code) === header.codeCRC, "CRC del código de la app incorrecto: archivo dañado.");
+    R.assert(!assets.length || (R.crc32(assets) & 0xffff) === header.assetCRC, "CRC de los assets de la app incorrecto: archivo dañado.");
+    R.assert(/^[\x20-\x7e]+$/.test(header.name), "Nombre de app no válido.");
     return { header, headerBytes: bytes.slice(0, 64), code, assets };
   }
   class QuanshengConnector extends R.Connector {
@@ -236,7 +236,7 @@
       this.connected = true;
       this.flashReadSupport = null;
       this.flashResume = null;
-      return this.run("Identificacion F4HWN", async () => {
+      return this.run("Identificación F4HWN", async () => {
         this.model = model;
         await this.identify();
         return this.info;
@@ -262,7 +262,7 @@
         return await this.scanResponse(expected, deadline, recoverableTimeout, state);
       } catch (error) {
         if (state.rejected && error.code === "READ_TIMEOUT" && !/Ultima trama descartada/.test(error.message)) {
-          error.message += ` Ultima trama descartada: ${state.rejected.message}`;
+          error.message += ` Última trama descartada: ${state.rejected.message}`;
         }
         throw error;
       }
@@ -297,7 +297,7 @@
         if (response.type === expected) return response.data;
         previous = 0;
       }
-      const lost = new Error(`No se recibio respuesta 0x${expected.toString(16)}.${state.rejected ? ` Ultima trama descartada: ${state.rejected.message}` : ""}`);
+      const lost = new Error(`No se recibió respuesta 0x${expected.toString(16)}.${state.rejected ? ` Última trama descartada: ${state.rejected.message}` : ""}`);
       lost.code = "READ_TIMEOUT";
       throw lost;
     }
@@ -306,7 +306,7 @@
       const data = new Uint8Array(4);
       R.view(data).setUint32(0, this.timestamp, true);
       const response = await this.exchange(0x0514, data);
-      R.assert(response.length >= 16, "Respuesta de identificacion incompleta.");
+      R.assert(response.length >= 16, "Respuesta de identificación incompleta.");
       const firmware = R.text(response.subarray(0, 16));
       // Read-only classification of the hello text (quansheng-firmware-id.js); it never proves the hardware generation.
       const firmwareId = R.QuanshengFirmwareId ? R.QuanshengFirmwareId.classifyVersionString(firmware) : null;
@@ -336,7 +336,7 @@
     }
     async runCat(label, action) {
       R.assert(this.connected && !this.transport.error, "Radio no conectada. Vuelve a conectar.");
-      R.assert(!this.busy, "Hay otra operacion en curso.");
+      R.assert(!this.busy, "Hay otra operación en curso.");
       this.busy = true;
       try {
         return await action();
@@ -386,14 +386,14 @@
           candidate = await this.receiveResponse(replyId, Math.max(1, deadline - Date.now()), true);
         } catch (error) {
           if (this.transport.error) throw error;
-          if (stale) throw new Error("Respuesta CAT Bricohams invalida o fuera de secuencia.");
+          if (stale) throw new Error("Respuesta CAT Bricohams inválida o fuera de secuencia.");
           throw this.catError("CAT_TIMEOUT", "La radio no responde a CAT (sin respuesta en 1 s).");
         }
         if ((candidate.length === 16 || candidate.length === 20) && R.view(candidate).getUint16(2, true) !== sequence) { stale = true; continue; }
         // Firmware without v2 answers a v2 request with a v1 reply (16 bytes, version 1): the caller falls back.
         const accepted = v2 ? (candidate.length === 20 && candidate[0] === 2) || (candidate.length === 16 && candidate[0] === 1) :
           candidate.length === 16 && candidate[0] === 1;
-        R.assert(accepted, "Respuesta CAT Bricohams invalida o fuera de secuencia.");
+        R.assert(accepted, "Respuesta CAT Bricohams inválida o fuera de secuencia.");
         response = candidate;
       }
       return response;
@@ -411,10 +411,10 @@
       if (uplink10Hz !== null && response.length === 16) {
         // Old firmware (status 2/3 with a v1 reply): remember it and let the caller fall back to v1.
         this.catUplinkSupported = false;
-        throw this.catError("CAT_V2_UNSUPPORTED", "El firmware no admite CAT RX v2 (uplink); se usa CAT RX v1 solo recepcion.");
+        throw this.catError("CAT_V2_UNSUPPORTED", "El firmware no admite CAT RX v2 (uplink); se usa CAT RX v1 solo recepción.");
       }
-      const statuses = ["OK", "En cola", "Longitud/campos invalidos", "Version no admitida",
-        "Operacion no admitida", CAT_NOT_ARMED_TEXT, "Frecuencia fuera de banda RX o uplink fuera de banda TX"];
+      const statuses = ["OK", "En cola", "Longitud/campos inválidos", "Versión no admitida",
+        "Operación no admitida", CAT_NOT_ARMED_TEXT, "Frecuencia fuera de banda RX o uplink fuera de banda TX"];
       const status = response[1];
       const v2 = response.length === 20;
       const capabilities = R.view(response).getUint32(4, true);
@@ -462,10 +462,10 @@
     setCatReceive(frequency10Hz, uplink10Hz = 0) {
       R.assert(Number.isInteger(frequency10Hz) &&
         ((frequency10Hz >= 13600000 && frequency10Hz <= 17400000) ||
-        (frequency10Hz >= 40000000 && frequency10Hz <= 47000000)), "Frecuencia CAT RX fuera de banda o resolucion de 10 Hz.");
+        (frequency10Hz >= 40000000 && frequency10Hz <= 47000000)), "Frecuencia CAT RX fuera de banda o resolución de 10 Hz.");
       R.assert(uplink10Hz === 0 || (Number.isInteger(uplink10Hz) &&
         ((uplink10Hz >= 13600000 && uplink10Hz <= 17400000) || (uplink10Hz >= 40000000 && uplink10Hz <= 47000000))),
-      "Uplink CAT fuera de banda TX o resolucion de 10 Hz; no se transmite.");
+      "Uplink CAT fuera de banda TX o resolución de 10 Hz; no se transmite.");
       return this.catRun("Sintonizar CAT RX Bricohams Beta", () => this.catChange(1, frequency10Hz, uplink10Hz));
     }
     stopCatReceive() {
@@ -494,7 +494,7 @@
         if (state.pending) continue;
         // The echoed frequency is the only confirmation: a queued SET is not a tuned receiver.
         if (!(operation === 1 ? state.remote && state.appliedFrequency10Hz === frequency10Hz : !state.remote))
-          throw this.catError("CAT_UNCONFIRMED", "El receptor no confirma el cambio CAT solicitado; se reintentara.");
+          throw this.catError("CAT_UNCONFIRMED", "El receptor no confirma el cambio CAT solicitado; se reintentará.");
         const reason = !uplink10Hz ? "none" : !useV2 ? "v1-firmware" : !txArmed ? "tx-not-armed" : "sent";
         return { ...state, uplinkSent: Boolean(sent) && operation === 1, uplinkReason: reason };
       }
@@ -513,12 +513,12 @@
         deniedState: (flags >>> 8) & 0xff, keyedMilliseconds: R.view(response).getUint32(12, true), leaseMilliseconds: 1500 };
       if (status === 5) {
         const error = this.catError("CAT_TX_NOT_ARMED", outsideSat ? CAT_TX_REMOTE_TEXT + (state.holdoff ? CAT_HOLDOFF_TEXT : "") + "." :
-          "Arma la transmision CAT en la radio: SAT RX y tecla 9.");
+          "Arma la transmisión CAT en la radio: SAT RX y tecla 9.");
         error.catInfo = state;
         throw error;
       }
-      if (status === 7) throw this.catError("CAT_TX_DENIED", "La radio rechaza transmitir (bloqueo TX, banda o bateria). Pulsa una tecla y reintenta.");
-      if (status === 8) throw this.catError("CAT_TX_LIMIT", "Limite de 120 s de transmision alcanzado; la radio se desarma.");
+      if (status === 7) throw this.catError("CAT_TX_DENIED", "La radio rechaza transmitir (bloqueo TX, banda o batería). Pulsa una tecla y reintenta.");
+      if (status === 8) throw this.catError("CAT_TX_LIMIT", "Límite de 120 s de transmisión alcanzado; la radio se desarma.");
       R.assert(status === 0 || status === 1, `CAT TX rechazado: estado ${status}.`);
       return state;
     }
@@ -600,7 +600,7 @@
     // Keeps tuning alive by renewing the 3 s lease about every second. Transient failures are retried on the
     // next tick; "not armed" keeps polling until armed; only a lost link or a protocol violation stops it.
     holdCatReceive(frequency10Hz, { intervalMs = 1000, onState = () => {} } = {}) {
-      R.assert(Number.isInteger(frequency10Hz), "Frecuencia CAT no valida.");
+      R.assert(Number.isInteger(frequency10Hz), "Frecuencia CAT no válida.");
       this.stopCatHold();
       const hold = { frequency10Hz, stopped: false, timer: null };
       const tick = async () => {
@@ -636,9 +636,9 @@
       request.set(chunk, 6);
       const result = await this.exchange(0x7b10, request, 0x7b11, 1500);
       R.assert(result.length >= 6 && result[0] === 1 && R.view(result).getUint32(2, true) === token,
-        "Respuesta de presets Bricohams invalida o de otra transferencia.");
-      const errors = ["OK", "Reservado", "Solicitud invalida", "Pausa Espectro con 4, sin captura/multipreset ni bloqueo",
-        "No hay presets validos para exportar", "Transferencia caducada, interrumpida o fuera de orden",
+        "Respuesta de presets Bricohams inválida o de otra transferencia.");
+      const errors = ["OK", "Reservado", "Solicitud inválida", "Pausa Espectro con 4, sin captura/multipreset ni bloqueo",
+        "No hay presets válidos para exportar", "Transferencia caducada, interrumpida o fuera de orden",
         "Archivo BHSP corrupto", "Preset no admitido por esta imagen"];
       R.assert(result[1] === 0, `Presets rechazados: ${errors[result[1]] || `error ${result[1]}`}.`);
       R.assert(result.length === (operation <= 1 ? 110 : 6), "Longitud de respuesta de presets incorrecta.");
@@ -660,15 +660,15 @@
       return bytes;
     }
     readArdfStatistics() {
-      return this.run("Leer estadisticas ARDF Bricohams", async () => {
+      return this.run("Leer estadísticas ARDF Bricohams", async () => {
         const sequence = this.catSequence = (this.catSequence + 1) & 0xffff;
         const request = new Uint8Array(4);
         request[0] = 1;
         R.view(request).setUint16(2, sequence, true);
         const bytes = await this.exchange(0x7b20, request, 0x7b21, 1500);
         R.assert(bytes.length === 140 && bytes[0] === 1 && R.view(bytes).getUint16(4, true) === sequence,
-          "Respuesta de estadisticas ARDF invalida o fuera de secuencia.");
-        R.assert(bytes[1] === 0, bytes[1] === 3 ? "Entra al menos una vez en ARDF para iniciar una sesion." : `Estadisticas ARDF rechazadas: ${bytes[1]}.`);
+          "Respuesta de estadísticas ARDF inválida o fuera de secuencia.");
+        R.assert(bytes[1] === 0, bytes[1] === 3 ? "Entra al menos una vez en ARDF para iniciar una sesión." : `Estadísticas ARDF rechazadas: ${bytes[1]}.`);
         const view = R.view(bytes);
         const flags = bytes[2];
         const foxCount = bytes[3];
@@ -677,7 +677,7 @@
         const elapsedMilliseconds = view.getUint32(16, true);
         R.assert(flags <= 15 && foxCount <= 10 && view.getUint16(6, true) === 0 && session > 0 &&
           durationMilliseconds >= 15000 && durationMilliseconds <= 120000 && durationMilliseconds % 15000 === 0 &&
-          (!(flags & 2) || foxCount > 0), "Cabecera de estadisticas ARDF incoherente.");
+          (!(flags & 2) || foxCount > 0), "Cabecera de estadísticas ARDF incoherente.");
         const observations = [];
         for (let index = 0; index < 10; index++) {
           const offset = 20 + index * 12;
@@ -711,7 +711,7 @@
         await this.spectrumPresetExchange(3, token, bytes.subarray(104));
         await this.spectrumPresetExchange(4, token);
         const checked = await this.readSpectrumPresetsRaw();
-        R.assert(R.equal(checked, bytes), "Los presets RAM releidos no coinciden con el archivo. Importacion no verificada.");
+        R.assert(R.equal(checked, bytes), "Los presets RAM releídos no coinciden con el archivo. Importación no verificada.");
         return inspectSpectrumPresets(checked);
       });
     }
@@ -728,14 +728,14 @@
       request.set(entries, 12);
       const reply = await this.exchange(0x7b30, request, 0x7b31, operation === 1 ? 5000 : 2000);
       R.assert(reply.length >= 12 && reply[0] === 1 && reply[2] === operation && reply[10] === PASS.max &&
-        reply[11] === PASS.entryBytes, "Respuesta de tabla de pases Bricohams invalida: usa la imagen Satelites con pases.");
+        reply[11] === PASS.entryBytes, "Respuesta de tabla de pases Bricohams inválida: usa la imagen Satélites con pases.");
       R.assert(reply[1] === 0, `Tabla de pases rechazada: ${PASS_STATUS[reply[1]] || `estado ${reply[1]}`}.`);
       R.assert(reply.length === 12 + (operation === 4 ? count * PASS.entryBytes : 0), "Longitud de respuesta de pases incorrecta.");
       return { count: reply[3], clock: R.view(reply).getUint32(4, true), entries: reply.subarray(12) };
     }
     async readSatellitePassesRaw() {
       const { count, clock } = await this.passTableExchange(0);
-      R.assert(count <= PASS.max, "Numero de pases de la radio fuera de rango.");
+      R.assert(count <= PASS.max, "Número de pases de la radio fuera de rango.");
       const passes = [];
       for (let index = 0; index < count; index += PASS.frameEntries) {
         const size = Math.min(PASS.frameEntries, count - index);
@@ -772,16 +772,16 @@
           this.progress((index + chunk.length) / records.length, "Escribiendo pases");
         }
         const committed = await this.passTableExchange(3, 0, records.length);
-        R.assert(committed.count === records.length, "La radio no confirma el numero de pases.");
+        R.assert(committed.count === records.length, "La radio no confirma el número de pases.");
         const checked = await this.readSatellitePassesRaw();
         R.assert(checked.passes.length === records.length &&
           checked.passes.every((pass, index) => R.equal(encodeSatellitePass(pass), records[index])),
-        "Los pases releidos no coinciden con los enviados.");
+        "Los pases releídos no coinciden con los enviados.");
         return checked;
       });
     }
     async readConfigurationRaw() {
-      R.assert(/^F4HWN.*v[678]\./i.test(this.info?.firmware || ""), "La gestion de canales Beta solo admite F4HWN v6, v7 y v8.");
+      R.assert(/^F4HWN.*v[678]\./i.test(this.info?.firmware || ""), "La gestión de canales Beta solo admite F4HWN v6, v7 y v8.");
       const out = new Uint8Array(0xa180);
       for (let offset = 0; offset < out.length; offset += 128) {
         const length = Math.min(128, out.length - offset);
@@ -791,9 +791,9 @@
         R.view(request).setUint32(4, this.timestamp, true);
         const data = await this.exchange(0x051b, request);
         R.assert(data.length === length + 4 && R.view(data).getUint16(0, true) === offset &&
-          data[2] === length, `Respuesta de configuracion incorrecta en 0x${offset.toString(16)}.`);
+          data[2] === length, `Respuesta de configuración incorrecta en 0x${offset.toString(16)}.`);
         out.set(data.subarray(4), offset);
-        this.progress((offset + length) / out.length, "Leyendo configuracion Quansheng");
+        this.progress((offset + length) / out.length, "Leyendo configuración Quansheng");
       }
       return out;
     }
@@ -807,9 +807,9 @@
       await R.verifyBackup(this, permit);
       return this.run("Escribir canales Quansheng Beta", async () => {
         R.assert(R.equal(image.subarray(0x8800), original.subarray(0x8800)),
-          "Solo se pueden modificar memorias, nombres y atributos; VFO y ajustes estan protegidos.");
+          "Solo se pueden modificar memorias, nombres y atributos; VFO y ajustes están protegidos.");
         R.assert(R.equal(await this.readConfigurationRaw(), original),
-          "La configuracion de la radio ha cambiado. Vuelve a leer antes de escribir.");
+          "La configuración de la radio ha cambiado. Vuelve a leer antes de escribir.");
         const attributes = new Map();
         for (let channel = 0; channel < 1024; channel++) {
           const record = channel * 16;
@@ -847,7 +847,7 @@
           this.progress((index + 1) / writes.length, "Escribiendo memorias Quansheng Beta");
         }
         R.assert(R.equal(await this.readConfigurationRaw(), image),
-          "La relectura Quansheng no coincide. Escritura parcial o rechazada; conserva el respaldo y no continues.");
+          "La relectura Quansheng no coincide. Escritura parcial o rechazada; conserva el respaldo y no continúes.");
         return writes.length;
       });
     }
@@ -860,14 +860,14 @@
         v.setUint16(2, 16, true);
         v.setUint32(4, this.timestamp, true);
         const data = await this.exchange(0x051b, request);
-        R.assert(data.length === 20 && R.view(data).getUint16(0, true) === 0xb000 + offset && data[2] === 16, "Respuesta de calibracion incorrecta.");
+        R.assert(data.length === 20 && R.view(data).getUint16(0, true) === 0xb000 + offset && data[2] === 16, "Respuesta de calibración incorrecta.");
         out.set(data.subarray(4), offset);
-        this.progress((offset + 16) / 512, "Leyendo calibracion");
+        this.progress((offset + 16) / 512, "Leyendo calibración");
       }
       return out;
     }
     readCalibration() {
-      return this.run("Leer calibracion", () => this.readCalibrationRaw());
+      return this.run("Leer calibración", () => this.readCalibrationRaw());
     }
     flashUnsupportedError(cause) {
       const error = new Error(FLASH_UNSUPPORTED_TEXT, cause ? { cause } : undefined);
@@ -878,7 +878,7 @@
     // unsupported for the rest of the session so no later chunk waits for a full transport timeout.
     async readFlashBlockRaw(address, length) {
       R.assert(Number.isInteger(address) && address >= 0 && Number.isInteger(length) &&
-        length > 0 && length <= 128 && address + length <= 0x200000, "Rango de lectura Flash invalido.");
+        length > 0 && length <= 128 && address + length <= 0x200000, "Rango de lectura Flash inválido.");
       if (this.flashReadSupport === "unsupported") throw this.flashUnsupportedError();
       const probing = this.flashReadSupport === null;
       const request = new Uint8Array(10);
@@ -900,16 +900,16 @@
             throw this.flashInterruptedError(address, retries, error);
           }
           const hint = probing
-            ? "El firmware activo puede carecer de lectura fisica; leer canales con CHIRP no confirma esta capacidad. Comprueba una compilacion compatible y la conexion USB."
-            : "Comprueba la conexion USB.";
-          throw new Error(`Lectura Flash 0x0738 en 0x${address.toString(16)} (${length} bytes): ${stripPeriods(error.message)}. ${hint} No se habilitara escritura.`, { cause: error });
+            ? "El firmware activo puede carecer de lectura física; leer canales con CHIRP no confirma esta capacidad. Comprueba una compilación compatible y la conexión USB."
+            : "Comprueba la conexión USB.";
+          throw new Error(`Lectura Flash 0x0738 en 0x${address.toString(16)} (${length} bytes): ${stripPeriods(error.message)}. ${hint} No se habilitará escritura.`, { cause: error });
         }
         // A late reply to an earlier request can arrive after a resync: ignore it and ask again.
         const stale = data.length !== length + 7 || R.view(data).getUint32(0, true) !== address ||
           R.view(data).getUint16(4, true) !== length;
         if (stale && attempt < retries) { await this.resyncFlashLink(attempt + 1); continue; }
         R.assert(!stale && data[6] === 0,
-          `Lectura Flash 0x0738 rechazada en 0x${address.toString(16)}. Se requiere una compilacion con lectura fisica de Flash externa.`);
+          `Lectura Flash 0x0738 rechazada en 0x${address.toString(16)}. Se requiere una compilación con lectura física de Flash externa.`);
         this.flashReadSupport = "supported";
         return data.slice(7);
       }
@@ -944,10 +944,10 @@
       return "supported";
     }
     async readFlashRaw(progress = () => {}) {
-      this.progress(0, "Comprobando lectura fisica Flash y CRC con 128 bytes");
+      this.progress(0, "Comprobando lectura física Flash y CRC con 128 bytes");
       const probe = await this.readFlashBlockRaw(0, 128);
       R.assert(await this.flashRangeCRCRaw(0, probe.length) === R.crc32(probe),
-        "El CRC de la prueba de 128 bytes de Flash no coincide con la radio. No se habilitara escritura.");
+        "El CRC de la prueba de 128 bytes de Flash no coincide con la radio. No se habilitará escritura.");
       // An interrupted read keeps the verified chunks so "Reintentar copia" resumes at the failed address.
       const state = this.flashResume || (this.flashResume = { out: new Uint8Array(0x200000), address: 0, size: 128, good: 0 });
       const { out } = state;
@@ -983,7 +983,7 @@
     }
     async flashRangeCRCRaw(address, length) {
       R.assert(Number.isInteger(address) && Number.isInteger(length) && address >= 0 &&
-        length > 0 && length <= 4096 && address + length <= 0x200000, "Rango CRC Flash invalido.");
+        length > 0 && length <= 4096 && address + length <= 0x200000, "Rango CRC Flash inválido.");
       const request = new Uint8Array(12);
       const v = R.view(request);
       v.setUint32(0, address, true);
@@ -992,11 +992,11 @@
       let response;
       try { response = await this.exchange(0x073e, request, 0x073f, 30000); }
       catch (error) {
-        throw new Error(`CRC Flash 0x073e en 0x${address.toString(16)} (${length} bytes): ${stripPeriods(error.message)}. El firmware activo puede carecer de CRC de lectura fisica. Comprueba una compilacion compatible y la conexion USB. No se habilitara escritura.`, { cause: error });
+        throw new Error(`CRC Flash 0x073e en 0x${address.toString(16)} (${length} bytes): ${stripPeriods(error.message)}. El firmware activo puede carecer de CRC de lectura física. Comprueba una compilación compatible y la conexión USB. No se habilitará escritura.`, { cause: error });
       }
       R.assert(response.length === 13 && R.view(response).getUint32(0, true) === address &&
         R.view(response).getUint32(4, true) === length && response[12] === 0,
-      `CRC Flash 0x073e rechazado en 0x${address.toString(16)}. Se requiere una compilacion con CRC de lectura fisica.`);
+      `CRC Flash 0x073e rechazado en 0x${address.toString(16)}. Se requiere una compilación con CRC de lectura física.`);
       return R.view(response).getUint32(8, true);
     }
     async verifyFlashRaw(flash) {
@@ -1004,20 +1004,20 @@
       for (let address = 0; address < flash.length; address += 4096) {
         const checksum = await this.flashRangeCRCRaw(address, 4096);
         R.assert(checksum === R.crc32(flash.subarray(address, address + 4096)),
-          `El CRC de la Flash leida no coincide con la radio. Sector 0x${address.toString(16)}. No se habilitara escritura.`);
+          `El CRC de la Flash leída no coincide con la radio. Sector 0x${address.toString(16)}. No se habilitará escritura.`);
         this.progress((address + 4096) / flash.length, "Verificando CRC-32 de los 512 sectores Flash en la radio");
       }
       return R.crc32(flash);
     }
     async backup(emit) {
-      return this.run("Respaldo automatico", async () => {
+      return this.run("Respaldo automático", async () => {
         await this.identify();
         const calibration = await this.readCalibrationRaw();
-        await emit("calibration", calibration, { address: 0xb000, contains: "Calibracion especifica de esta unidad" });
+        await emit("calibration", calibration, { address: 0xb000, contains: "Calibración específica de esta unidad" });
         if (this.info.legacyReadOnly) {
           const configuration = await this.readConfigurationRaw();
-          await emit("configuration", configuration, { address: 0, contains: "Configuracion logica del banco activo; NO es una copia de toda la Flash" });
-          return { complete: false, scope: "Solo lectura: F4HWN v6.0 no admite el respaldo Flash completo requerido. Calibracion y configuracion guardadas; escritura bloqueada. Se requiere una compilacion compatible con lectura fisica de Flash externa y CRC." };
+          await emit("configuration", configuration, { address: 0, contains: "Configuración lógica del banco activo; NO es una copia de toda la Flash" });
+          return { complete: false, scope: "Solo lectura: F4HWN v6.0 no admite el respaldo Flash completo requerido. Calibración y configuración guardadas; escritura bloqueada. Se requiere una compilación compatible con lectura física de Flash externa y CRC." };
         }
         this.progress(0, "Flash externa 2 MiB: puede tardar 10-20 minutos a 38400 baudios. No desconectes.");
         let flash;
@@ -1025,19 +1025,19 @@
         catch (error) {
           if (error.code !== "FLASH_READ_UNSUPPORTED") throw error;
           const configuration = await this.readConfigurationRaw();
-          await emit("configuration", configuration, { address: 0, contains: "Configuracion logica del banco activo; NO es una copia de toda la Flash" });
+          await emit("configuration", configuration, { address: 0, contains: "Configuración lógica del banco activo; NO es una copia de toda la Flash" });
           return { complete: false, flashReadUnsupported: true, scope: FLASH_UNSUPPORTED_SCOPE };
         }
         const verifiedCRC32 = await this.verifyFlashRaw(flash);
         await emit("external-flash", flash, { address: 0, verifiedCRC32, contains: "Flash externa completa, configuraciones, Main, slots, apps y logs" });
-        R.assert(R.equal(calibration, flash.subarray(0x10000, 0x10200)), "La calibracion no coincide con la Flash fisica. Respaldo bloqueado.");
+        R.assert(R.equal(calibration, flash.subarray(0x10000, 0x10200)), "La calibración no coincide con la Flash física. Respaldo bloqueado.");
         const { image, header } = baseFromFlash(flash);
-        await emit("base-firmware", image, { address: 0x08002800, contains: "Aplicacion Main completa; NO incluye bootloader interno", header });
-        return { complete: true, scope: "Calibracion + Flash externa 2 MiB + aplicacion Main validada por CRC. Bootloader interno no accesible." };
+        await emit("base-firmware", image, { address: 0x08002800, contains: "Aplicación Main completa; NO incluye bootloader interno", header });
+        return { complete: true, scope: "Calibración + Flash externa 2 MiB + aplicación Main validada por CRC. Bootloader interno no accesible." };
       });
     }
     async infoRaw(slot) {
-      R.assert(Number.isInteger(slot) && slot >= 0 && slot <= 4, "Slot invalido.");
+      R.assert(Number.isInteger(slot) && slot >= 0 && slot <= 4, "Slot inválido.");
       // Read-only query: Studio retries it once after 180 ms before reporting a failure (index.html:2073-2090).
       let data;
       for (let attempt = 0; ; attempt++) {
@@ -1060,7 +1060,7 @@
     }
     async validateRaw(slot) {
       const data = await this.exchange(0x0726, Uint8Array.of(slot), 0x0727, 25000);
-      R.assert(data.length === 6 && data[4] === slot && data[5] === 0, `Slot ${slot}: verificacion rechazada (estado ${data[5]}).`);
+      R.assert(data.length === 6 && data[4] === slot && data[5] === 0, `Slot ${slot}: verificación rechazada (estado ${data[5]}).`);
       return R.view(data).getUint32(0, true);
     }
     validateSlot(slot) {
@@ -1072,12 +1072,12 @@
         try {
           const response = await this.exchange(type, data, type + 1,
             [0x0722, 0x0728, 0x0732].includes(type) ? 35000 : retryable ? SLOT_WRITE_TIMEOUT_MS : 5000, retryable);
-          R.assert(response.length === 2 && response[0] === slot && response[1] === 0, `Operacion de slot rechazada: ${response[1]}.`);
+          R.assert(response.length === 2 && response[0] === slot && response[1] === 0, `Operación de slot rechazada: ${response[1]}.`);
           return;
         } catch (error) {
           // Only identical NOR writes are idempotent; never retry erase/reset.
           if (!retryable || !isLostReply(error) || this.transport.error || attempt >= 4) throw error;
-          this.progress(0, `Respuesta perdida: reintentando bloque identico (${attempt + 1}/4).`);
+          this.progress(0, `Respuesta perdida: reintentando bloque idéntico (${attempt + 1}/4).`);
           // Studio waits 80 ms (index.html:2124); draining afterwards keeps a late ACK from answering the next block.
           await this.pause(this.slotRetryDelayMs);
           this.transport.clear();
@@ -1085,7 +1085,7 @@
       }
     }
     authSlot(slot) {
-      R.assert(Number.isInteger(slot) && slot >= 1 && slot <= 4, "Main esta protegido: solo se pueden modificar slots 1-4.");
+      R.assert(Number.isInteger(slot) && slot >= 1 && slot <= 4, "Main está protegido: solo se pueden modificar slots 1-4.");
       const data = new Uint8Array(6);
       data[0] = slot;
       R.view(data).setUint32(2, this.timestamp, true);
@@ -1101,7 +1101,7 @@
       R.assertBackup(this, permit);
       const data = this.authSlot(slot);
       await R.verifyBackup(this, permit);
-      return this.run("Restablecer banco de configuracion", () => this.slotMutation(0x0728, slot, data));
+      return this.run("Restablecer banco de configuración", () => this.slotMutation(0x0728, slot, data));
     }
     async writeSlot(slot, image, name, permit) {
       R.assertSlotReplacement(this, permit);
@@ -1146,7 +1146,7 @@
         // Studio also re-reads the slot header after the CRC check (index.html:2133-2134).
         const written = await this.infoRaw(slot);
         R.assert(written.status === 0 && written.magic === 0x31424d46 && written.size === image.length && written.crc === checksum,
-          "CRC verificado, pero el slot no informa una cabecera valida. No arranques el slot sin comprobarlo.");
+          "CRC verificado, pero el slot no informa una cabecera válida. No arranques el slot sin comprobarlo.");
       }
     }
     // F4HWN v8 stores apps in a page pool with its own header version: the fixed-slot commands below would damage it.
@@ -1167,7 +1167,7 @@
         for (let slot = 0; slot < 64; slot++) {
           let info;
           try { info = await this.appInfoRaw(slot); }
-          catch (error) { R.assert(slot > 0, "Este firmware no admite apps: arranca la edicion Labs."); throw error; }
+          catch (error) { R.assert(slot > 0, "Este firmware no admite apps: arranca la edición Labs."); throw error; }
           if (info.status === 1) break;
           apps.push(info);
         }
@@ -1176,7 +1176,7 @@
     }
     authApp(slot) {
       this.assertFixedAppSlots();
-      R.assert(Number.isInteger(slot) && slot >= 0 && slot < 64, "Hueco de app invalido.");
+      R.assert(Number.isInteger(slot) && slot >= 0 && slot < 64, "Hueco de app inválido.");
       const data = new Uint8Array(6);
       data[0] = slot;
       R.view(data).setUint32(2, this.timestamp, true);
@@ -1186,9 +1186,9 @@
       this.authApp(slot);
       return this.run("Exportar app", async () => {
         const info = await this.appInfoRaw(slot);
-        R.assert([0, 3, 9].includes(info.status), "La app no esta completa o el hueco esta vacio.");
+        R.assert([0, 3, 9].includes(info.status), "La app no está completa o el hueco está vacío.");
         R.assert(info.codeSize > 0 && info.codeSize <= APP.codeMax && info.assetSize <= APP.assetMax,
-          "Tamano de app fuera de limites.");
+          "Tamaño de app fuera de límites.");
         const result = new Uint8Array(64 + info.codeSize + info.assetSize);
         result.set(await this.readFlashBlockRaw(APP.base + slot * APP.stride, 64));
         let done = 64;
@@ -1212,14 +1212,14 @@
       await R.verifyBackup(this, permit);
       const apps = await this.listApps();
       R.assert(apps.some(app => app.slot === destination && app.status === 2),
-        "El destino debe ser un hueco vacio; no se reemplaza otra app.");
+        "El destino debe ser un hueco vacío; no se reemplaza otra app.");
       const bytes = await this.readApp(source);
       const installed = await this.installApp(destination, bytes, permit);
       R.assert(R.equal(await this.readApp(destination), bytes), "Destino distinto al origen; no se borra la app original.");
       await this.deleteApp(source, permit);
       const remaining = await this.listApps();
       R.assert(remaining.find(app => app.slot === source)?.status === 2,
-        "El origen no aparece vacio; la copia de destino se conserva. Consulta las apps.");
+        "El origen no aparece vacío; la copia de destino se conserva. Consulta las apps.");
       return installed;
     }
     async deleteAllApps(permit, acknowledgement) {
@@ -1227,7 +1227,7 @@
       R.assert(acknowledgement === "BORRAR TODAS LAS APPS", "Confirma el borrado global de apps.");
       await R.verifyBackup(this, permit);
       const apps = await this.listApps();
-      R.assert(apps.length > 0 && apps.every(app => app.status !== 1), "No hay inventario de apps valido.");
+      R.assert(apps.length > 0 && apps.every(app => app.status !== 1), "No hay inventario de apps válido.");
       let deleted = 0;
       for (const app of apps) {
         if (app.status === 2) continue;
@@ -1277,8 +1277,8 @@
         // Header last: it carries the "complete" flag, so an interrupted install never validates.
         await write(0, app.headerBytes);
         const data = await this.exchange(0x0736, Uint8Array.of(slot), 0x0737, 20000);
-        R.assert(data.length === 2 && data[0] === slot, "Respuesta de verificacion de app incorrecta.");
-        R.assert([0, 3, 9].includes(data[1]), `La app no se verifico: ${APP_STATUS[data[1]] || data[1]}.`);
+        R.assert(data.length === 2 && data[0] === slot, "Respuesta de verificación de app incorrecta.");
+        R.assert([0, 3, 9].includes(data[1]), `La app no se verificó: ${APP_STATUS[data[1]] || data[1]}.`);
         return { ...app.header, status: data[1], statusText: APP_STATUS[data[1]] };
       });
     }

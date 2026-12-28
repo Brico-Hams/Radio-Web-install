@@ -21,7 +21,7 @@
     <string name="template_load_error">No se pudo leer la plantilla: %1$s</string>
     <string name="template_error">Error de plantilla: %1$s</string>
     <string name="template_anytone_capacity">AnyTone admite 4000 canales por proyecto. Selecciona una zona.</string>
-    <string name="template_zone_line">Zona %1$d: %2$s (%3$d canales)</string>
+    <string name="template_zone_line">Zona %1$d: %2$s (canales: %3$d)</string>
     <string name="template_repeaters_title">Plantillas de repetidores</string>
     <string name="template_repeaters_help">Archivos ya preparados para cada radio. Los repetidores se graban solo RX. Los países pendientes de fuente no tienen datos y no aparecen: %1$s.</string>
     <string name="template_repeaters_radio">Radio</string>

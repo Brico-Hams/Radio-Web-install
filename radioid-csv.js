@@ -24,9 +24,9 @@
   }
   // shortcut: quoted fields with embedded newlines are not supported (user.csv has none); rows that break are skipped.
   function parseRadioIdCSV(text, { country, region = "" } = {}) {
-    R.assert(text && text.length <= MAX_CHARS, "El archivo supera 100 MiB o esta vacio: no parece el user.csv de RadioID.");
-    R.assert(typeof text === "string", "Contenido de RadioID no valido.");
-    R.assert(R.norm(country), "Indica un pais para filtrar el CSV de RadioID.");
+    R.assert(text && text.length <= MAX_CHARS, "El archivo supera 100 MiB o está vacío: no parece el user.csv de RadioID.");
+    R.assert(typeof text === "string", "Contenido de RadioID no válido.");
+    R.assert(R.norm(country), "Indica un país para filtrar el CSV de RadioID.");
     const first = text.indexOf("\n");
     const head = (first < 0 ? text : text.slice(0, first)).replace(/^\uFEFF/, "").trim();
     R.assert(head === HEADER, "El archivo no tiene la cabecera de RadioID (user.csv de radioid.net).");
@@ -64,8 +64,8 @@
     set({ callsign, dmrId }) {
       const call = String(callsign || "").trim().toUpperCase();
       const id = String(dmrId || "").trim();
-      R.assert(/^[A-Z0-9]{3,10}$/.test(call), "Indicativo no valido: 3 a 10 letras o numeros.");
-      R.assert(/^\d{7}$/.test(id), "ID DMR no valido: 7 digitos.");
+      R.assert(/^[A-Z0-9]{3,10}$/.test(call), "Indicativo no válido: 3 a 10 letras o números.");
+      R.assert(/^\d{7}$/.test(id), "ID DMR no válido: 7 dígitos.");
       try { root.localStorage.setItem(KEY, JSON.stringify({ callsign: call, dmrId: id })); }
       catch { throw new Error("No se pudo guardar el perfil: almacenamiento local no disponible."); }
       return { callsign: call, dmrId: id };

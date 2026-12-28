@@ -448,7 +448,7 @@ test("registration: static route, service worker, page, translations and build l
   const installers = (read("scripts/build-installers.sh") + read("scripts/stage-app.sh"));
   for (const name of ["remote-ftx.cjs", "remote-ftx-ui.js", "ftx-core.js", "ftx-ldpc174.json"]) assert.match(installers, new RegExp(name.replace(".", "\\.")));
   const rows = require("../ui-translations.js");
-  for (const key of ["FT8 (solo recepcion)", "Activar FT8", "Detener FT8", "FT8 apagado.", "FT4: todavia no disponible.", "Sin decodificaciones FT8 todavia.", "Mensaje"]) {
+  for (const key of ["FT8 (solo recepción)", "Activar FT8", "Detener FT8", "FT8 apagado.", "FT4: todavía no disponible.", "Sin decodificaciones FT8 todavía.", "Mensaje"]) {
     const row = rows.find(item => item[0] === key);
     assert.ok(row && row.length === 4, key);
   }

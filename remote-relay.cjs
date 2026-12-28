@@ -57,9 +57,9 @@ function writeStations(file, stations) {
 }
 
 function addStation(file, id) {
-  if (!isStationId(id)) throw new Error("Identificador no valido: 3-32 caracteres [a-z0-9-] o el agt_ de una estacion v2.");
+  if (!isStationId(id)) throw new Error("Identificador no válido: 3-32 caracteres [a-z0-9-] o el agt_ de una estación v2.");
   const stations = readStations(file);
-  if (Object.hasOwn(stations, id)) throw new Error(`La estacion ${id} ya existe.`);
+  if (Object.hasOwn(stations, id)) throw new Error(`La estación ${id} ya existe.`);
   const secret = crypto.randomBytes(32).toString("base64url");
   stations[id] = { hash: sha256(secret).toString("hex"), created: new Date().toISOString() };
   writeStations(file, stations);
@@ -68,7 +68,7 @@ function addStation(file, id) {
 
 function removeStation(file, id) {
   const stations = readStations(file);
-  if (!Object.hasOwn(stations, id)) throw new Error(`La estacion ${id} no existe.`);
+  if (!Object.hasOwn(stations, id)) throw new Error(`La estación ${id} no existe.`);
   delete stations[id];
   writeStations(file, stations);
 }
@@ -178,7 +178,7 @@ function createRelay(options = {}) {
 
   function readHead(socket, done) {
     let buffer = Buffer.alloc(0);
-    const timer = setTimeout(() => { cleanup(); reply(socket, 408, "Request Timeout", page("Tiempo agotado", "No se recibio la peticion completa.")); }, headTimeoutMs);
+    const timer = setTimeout(() => { cleanup(); reply(socket, 408, "Request Timeout", page("Tiempo agotado", "No se recibió la petición completa.")); }, headTimeoutMs);
     timer.unref?.();
     const cleanup = () => { clearTimeout(timer); socket.off("data", onData); };
     function onData(chunk) {
@@ -190,7 +190,7 @@ function createRelay(options = {}) {
         done(buffer.subarray(0, end).toString("latin1"), buffer.subarray(end + 4));
       } else if (buffer.length > MAX_HEAD || end >= 0) {
         cleanup();
-        reply(socket, 431, "Request Header Fields Too Large", page("Peticion demasiado grande", "La cabecera supera 16 KB."));
+        reply(socket, 431, "Request Header Fields Too Large", page("Petición demasiado grande", "La cabecera supera 16 KB."));
       }
     }
     socket.on("data", onData);
@@ -296,7 +296,7 @@ function createRelay(options = {}) {
     if (limiter.blocked(ip)) { reply(socket, 429, "Too Many Requests", "Demasiados intentos.", { "Retry-After": "60", "Content-Type": "text/plain; charset=utf-8" }); return; }
     if (!bearerOk(id, parsed)) {
       limiter.fail(ip);
-      reply(socket, 401, "Unauthorized", "Secreto no valido.", { "WWW-Authenticate": "Bearer", "Content-Type": "text/plain; charset=utf-8" });
+      reply(socket, 401, "Unauthorized", "Secreto no válido.", { "WWW-Authenticate": "Bearer", "Content-Type": "text/plain; charset=utf-8" });
       return;
     }
     const upgrade = headerOf(parsed, "upgrade").toLowerCase() === UPGRADE
@@ -304,7 +304,7 @@ function createRelay(options = {}) {
     if (parsed.method !== "GET" || !upgrade) { reply(socket, 426, "Upgrade Required", "Se requiere Upgrade.", { Upgrade: UPGRADE, "Content-Type": "text/plain; charset=utf-8" }); return; }
     if (!sessionId) { acceptControl(socket, id); return; }
     const session = SESSION_ID.test(sessionId) ? pending.get(sessionId) : null;
-    if (!session || session.id !== id) { reply(socket, 404, "Not Found", "Sesion desconocida.", { "Content-Type": "text/plain; charset=utf-8" }); return; }
+    if (!session || session.id !== id) { reply(socket, 404, "Not Found", "Sesión desconocida.", { "Content-Type": "text/plain; charset=utf-8" }); return; }
     clearTimeout(session.timer);
     pending.delete(sessionId);
     socket.write(`HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: ${UPGRADE}\r\n\r\n`);
@@ -377,7 +377,7 @@ function createRelay(options = {}) {
 
   function route(socket, headText, extra) {
     const parsed = parseHead(headText);
-    if (!parsed) { reply(socket, 400, "Bad Request", page("Peticion no valida", "No se pudo interpretar la peticion.")); return; }
+    if (!parsed) { reply(socket, 400, "Bad Request", page("Petición no válida", "No se pudo interpretar la petición.")); return; }
     const queryAt = parsed.target.indexOf("?");
     const pathname = queryAt < 0 ? parsed.target : parsed.target.slice(0, queryAt);
     if (pathname === "/healthz") { reply(socket, 200, "OK", "ok", { "Content-Type": "text/plain; charset=utf-8" }); return; }
@@ -439,11 +439,11 @@ function parseArgs(argv) {
     if (rest[i] === "--behind-proxy") { args.behindProxy = true; continue; }
     if (!rest[i].startsWith("--")) { args.positional.push(rest[i]); continue; }
     const name = flags[rest[i]];
-    if (!name || i + 1 >= rest.length) throw new Error(`Argumento no valido: ${rest[i]}`);
+    if (!name || i + 1 >= rest.length) throw new Error(`Argumento no válido: ${rest[i]}`);
     args[name] = rest[i += 1];
   }
   args.port = Number(args.port);
-  if (!Number.isInteger(args.port) || args.port < 0 || args.port > 65535) throw new Error("Puerto no valido.");
+  if (!Number.isInteger(args.port) || args.port < 0 || args.port > 65535) throw new Error("Puerto no válido.");
   return args;
 }
 
@@ -459,13 +459,13 @@ async function main() {
     case "add-station": {
       if (!args.positional[0]) throw new Error(USAGE);
       const secret = addStation(args.data, args.positional[0]);
-      console.log(`Estacion ${args.positional[0]} registrada. Secreto (se muestra solo ahora):\n${secret}`);
+      console.log(`Estación ${args.positional[0]} registrada. Secreto (se muestra solo ahora):\n${secret}`);
       return;
     }
     case "remove-station":
       if (!args.positional[0]) throw new Error(USAGE);
       removeStation(args.data, args.positional[0]);
-      console.log(`Estacion ${args.positional[0]} eliminada.`);
+      console.log(`Estación ${args.positional[0]} eliminada.`);
       return;
     case "list-stations": {
       const stations = listStations(args.data);
@@ -475,7 +475,7 @@ async function main() {
     }
     case "serve": {
       const useCert = Boolean(args.cert || args.key);
-      if (useCert === args.behindProxy) throw new Error("Usa --cert y --key (TLS) o --behind-proxy (HTTP detras de Caddy/nginx), no ambos ni ninguno.");
+      if (useCert === args.behindProxy) throw new Error("Usa --cert y --key (TLS) o --behind-proxy (HTTP detrás de Caddy/nginx), no ambos ni ninguno.");
       if (useCert && !(args.cert && args.key)) throw new Error("--cert y --key van juntos.");
       if (args.behindProxy && args.listen && !isLoopback(args.listen) && args.listen !== "localhost") throw new Error("Con --behind-proxy el relé solo escucha en 127.0.0.1.");
       const relay = createRelay({
@@ -484,7 +484,7 @@ async function main() {
         log: message => console.log(`[relay] ${message}`)
       });
       const address = await relay.start();
-      console.log(`Relé escuchando en ${address.address}:${address.port} (${useCert ? "TLS" : "HTTP detras de proxy"})`);
+      console.log(`Relé escuchando en ${address.address}:${address.port} (${useCert ? "TLS" : "HTTP detrás de proxy"})`);
       const stop = async () => { await relay.close().catch(() => {}); process.exit(0); };
       process.on("SIGINT", stop);
       process.on("SIGTERM", stop);

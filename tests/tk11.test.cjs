@@ -314,6 +314,6 @@ test("diffImages lists differing runs split by region and is read-only", () => {
     { start: 0x10010, end: 0x10011, region: "candidate-calibration-1" },
     { start: 0x17000, end: 0x17004, region: "power-on-password" }
   ]);
-  assert.throws(() => T.diffImages(a, new Uint8Array(10)), /imagenes completas/);
+  assert.throws(() => T.diffImages(a, new Uint8Array(10)), /imágenes completas/);
   assert.equal(T.describeOffset(0x0F9C0), "gap");
 });

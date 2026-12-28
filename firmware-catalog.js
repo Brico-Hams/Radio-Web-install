@@ -2,10 +2,10 @@
   "use strict";
   const R = root.RadioWorkspace;
   async function requestJSON(path) {
-    R.assert(root.location.protocol !== "file:", "El catalogo requiere el servidor local: npm start y http://127.0.0.1:8787.");
+    R.assert(root.location.protocol !== "file:", "El catálogo requiere el servidor local: npm start y http://127.0.0.1:8787.");
     const response = await fetch(path, { signal: AbortSignal.timeout(60000), credentials: "omit", cache: "no-store" });
     const type = response.headers.get("content-type") || "";
-    R.assert(type.includes("application/json"), "El servidor no ofrece la API de firmware. Reinicialo con npm start.");
+    R.assert(type.includes("application/json"), "El servidor no ofrece la API de firmware. Reinícialo con npm start.");
     const result = await response.json();
     R.assert(response.ok, result.error || `Error HTTP ${response.status} al consultar firmware.`);
     return result;
@@ -21,16 +21,16 @@
       manifest.slotCompatible === entry.slotCompatible &&
       manifest.expectedSHA256 === entry.expectedSHA256 && manifest.verification === entry.verification &&
       manifest.backupSubstitute === false, "El manifiesto no corresponde al firmware seleccionado.");
-    R.assert(typeof payload.data === "string" && payload.data.length <= 6 * 1024 * 1024, "Descarga fuera de limites.");
+    R.assert(typeof payload.data === "string" && payload.data.length <= 6 * 1024 * 1024, "Descarga fuera de límites.");
     const binary = root.atob(payload.data);
     const data = Uint8Array.from(binary, character => character.charCodeAt(0));
-    R.assert(data.length === entry.size, "El tamano recibido no coincide con el catalogo.");
+    R.assert(data.length === entry.size, "El tamaño recibido no coincide con el catálogo.");
     const checksum = await R.sha256(data);
     R.assert(checksum === manifest.sha256, "SHA-256 de descarga incorrecto.");
     if (entry.expectedSHA256) {
       R.assert(checksum === entry.expectedSHA256 && manifest.publisherHashVerified === true, "SHA-256 distinto al publicado por el editor.");
     } else {
-      R.assert(manifest.publisherHashVerified === false, "No se puede afirmar un hash del editor cuando no esta publicado.");
+      R.assert(manifest.publisherHashVerified === false, "No se puede afirmar un hash del editor cuando no está publicado.");
     }
     return { data, manifest };
   }
@@ -87,7 +87,7 @@
       const fallback = await loadStaticCatalog(url, fetchImpl, fallbackURL);
       if (fallback) { onNotice({ kind: "rate-limit", source: "static", cachedAt: fallback.generatedAt, resetAt }); return fallback.body; }
     }
-    throw new Error(`GitHub respondio HTTP ${response.status}. Reintenta mas tarde.`);
+    throw new Error(`GitHub respondió HTTP ${response.status}. Reintenta más tarde.`);
   }
   function catalogNoticeText(notice) {
     const date = formatDate(notice.cachedAt);
@@ -104,7 +104,7 @@
       R.assert(R.firmwareCore.TARGETS[entry.target]?.pattern?.test(fileName), "El nombre del archivo no corresponde al modelo seleccionado.");
       R.assert(data[0] === 0x50 && data[1] === 0x4b && data[2] === 3 && data[3] === 4, "El archivo no es un ZIP.");
     }
-    R.assert(entry.size == null || data.length === entry.size, "Tamano distinto al publicado. Archivo rechazado.");
+    R.assert(entry.size == null || data.length === entry.size, "Tamaño distinto al publicado. Archivo rechazado.");
     const sha256 = await R.sha256(data);
     if (entry.expectedSHA256) R.assert(sha256 === entry.expectedSHA256, "SHA-256 distinto al publicado por el editor. Archivo rechazado.");
     const verified = Boolean(entry.expectedSHA256);
@@ -115,8 +115,8 @@
         downloadedAt: new Date().toISOString(), ...entry, size: data.length, sha256,
         publisherHashVerified: verified,
         warning: verified
-          ? "SHA-256 coincide con GitHub Releases del editor; no es una firma digital ni una garantia de compatibilidad."
-          : "Archivo cargado por el usuario. SHA-256 calculado localmente; el editor no publica un hash en este indice. No acredita autenticidad criptografica.",
+          ? "SHA-256 coincide con GitHub Releases del editor; no es una firma digital ni una garantía de compatibilidad."
+          : "Archivo cargado por el usuario. SHA-256 calculado localmente; el editor no publica un hash en este índice. No acredita autenticidad criptográfica.",
         backupSubstitute: false
       }
     };
@@ -127,16 +127,16 @@
     const panel = document.createElement("section");
     panel.id = "official-firmware";
     panel.className = "panel operations firmware-panel";
-    panel.setAttribute("aria-label", "Catalogo oficial de firmware");
+    panel.setAttribute("aria-label", "Catálogo oficial de firmware");
     panel.innerHTML = `<h2>Descargar firmware de fuentes oficiales</h2>
-      <p class="muted">Solo publicaciones estables: Armel F4HWN y reald ARDF (GitHub Releases), y OpenGD77 (servidor oficial). Quansheng incluye el historial reconocido con SHA-256 publicado; ARDF, SA818 y F4HWN salvo la v6 son solo descarga, no imagenes para slots; v7 y v8 se instalan por DFU junto con sus recursos externos. Sin mirrors ni versiones de desarrollo. Descargar no escribe en la radio ni sustituye un respaldo.</p>
-      <label for="firmware-target">Modelo y revision exactos de destino (seleccion manual)</label>
+      <p class="muted">Solo publicaciones estables: Armel F4HWN y reald ARDF (GitHub Releases), y OpenGD77 (servidor oficial). Quansheng incluye el historial reconocido con SHA-256 publicado; ARDF, SA818 y F4HWN salvo la v6 son solo descarga, no imágenes para slots; v7 y v8 se instalan por DFU junto con sus recursos externos. Sin mirrors ni versiones de desarrollo. Descargar no escribe en la radio ni sustituye un respaldo.</p>
+      <label for="firmware-target">Modelo y revisión exactos de destino (selección manual)</label>
       <select id="firmware-target"><option value="">Primero consulta los modelos disponibles</option></select>
-      <div class="operation-buttons"><button id="firmware-targets" class="button secondary" type="button">Consultar modelos oficiales</button><button id="firmware-refresh" class="button secondary" type="button">${page === "quansheng" ? "Consultar versiones estables" : "Consultar ultima version estable"}</button></div>
+      <div class="operation-buttons"><button id="firmware-targets" class="button secondary" type="button">Consultar modelos oficiales</button><button id="firmware-refresh" class="button secondary" type="button">${page === "quansheng" ? "Consultar versiones estables" : "Consultar última versión estable"}</button></div>
       <p id="firmware-status" role="status" class="muted">No se ha consultado ninguna fuente. MD-380, DM-32 y UV008 no se ofrecen: fuente de activos no confirmada.</p>
-      <label for="firmware-entry">Firmware / variante</label><select id="firmware-entry" disabled><option value="">Sin catalogo</option></select>
+      <label for="firmware-entry">Firmware / variante</label><select id="firmware-entry" disabled><option value="">Sin catálogo</option></select>
       <p id="firmware-metadata" class="card-note"></p>
-      <label class="check"><input id="firmware-confirm" type="checkbox"><span>He comprobado el modelo, la revision y la variante. La descarga no demuestra compatibilidad con mi unidad.</span></label>
+      <label class="check"><input id="firmware-confirm" type="checkbox"><span>He comprobado el modelo, la revisión y la variante. La descarga no demuestra compatibilidad con mi unidad.</span></label>
       <div class="operation-buttons">${web ? '<a id="firmware-source" class="button secondary" target="_blank" rel="noopener noreferrer" hidden>Descargar en la fuente oficial ↗</a><label for="firmware-file">Cargar el archivo descargado</label><input id="firmware-file" type="file" accept=".bin,.zip" disabled>' : '<button id="firmware-download" class="button primary" type="button" disabled>Descargar y verificar</button>'}<button id="firmware-manifest" class="button secondary" type="button" disabled>Guardar manifiesto SHA-256</button>${page === "quansheng" ? '<button id="firmware-use" class="button secondary" type="button" disabled>Preparar imagen para slot (sin escribir)</button>' : ""}</div>`;
     document.getElementById("radio-operations").before(panel);
     const $ = id => document.getElementById(id);
@@ -144,7 +144,7 @@
     let loaded = null;
     let targets = [];
     let loading = false;
-    const sizeText = entry => entry.size == null ? "tamano no publicado" : `${entry.size} B`;
+    const sizeText = entry => entry.size == null ? "tamaño no publicado" : `${entry.size} B`;
     const family = () => page === "quansheng" ? "quansheng" : model.value;
     const selected = () => catalog?.entries.find(entry => entry.id === $("firmware-entry").value);
     function refreshState() {
@@ -174,7 +174,7 @@
     function clear(message) {
       catalog = null;
       loaded = null;
-      $("firmware-entry").replaceChildren(new Option("Sin catalogo", ""));
+      $("firmware-entry").replaceChildren(new Option("Sin catálogo", ""));
       $("firmware-confirm").checked = false;
       if ($("firmware-source")) $("firmware-source").hidden = true;
       if ($("firmware-file")) $("firmware-file").value = "";
@@ -187,12 +187,12 @@
       $("firmware-target").replaceChildren(new Option("Selecciona modelo exacto", ""),
         ...options.map(target => new Option(target.label, target.id)));
       if (page === "quansheng" && options.some(target => target.id === model.value)) $("firmware-target").value = model.value;
-      clear(options.length ? "Selecciona la revision exacta y consulta el catalogo estable." : "No hay una fuente de activos confirmada para la familia seleccionada.");
+      clear(options.length ? "Selecciona la revisión exacta y consulta el catálogo estable." : "No hay una fuente de activos confirmada para la familia seleccionada.");
     }
     $("firmware-targets").addEventListener("click", () => perform("Consultar modelos oficiales", async () => {
       targets = web ? Object.entries(TARGETS).map(([id, target]) => ({ id, family: target.family, label: target.label }))
         : await requestJSON("api/firmware/targets");
-      R.assert(Array.isArray(targets), "Lista de modelos no valida.");
+      R.assert(Array.isArray(targets), "Lista de modelos no válida.");
       renderTargets();
     }));
     async function webCatalog(target) {
@@ -215,12 +215,12 @@
       if (page === "quansheng") useImage(null, "F4HWN");
       renderTargets();
     });
-    $("firmware-refresh").addEventListener("click", () => perform("Consultar catalogo oficial", async () => {
+    $("firmware-refresh").addEventListener("click", () => perform("Consultar catálogo oficial", async () => {
       const target = $("firmware-target").value;
       R.assert(targets.some(item => item.id === target && item.family === family()), "Modelo no perteneciente a la familia seleccionada.");
       clear("Consultando fuente oficial...");
       const result = web ? await webCatalog(target) : await requestJSON(`api/firmware/catalog?target=${encodeURIComponent(target)}`);
-      R.assert(result.target === target && Array.isArray(result.entries) && result.entries.length > 0, "Catalogo sin activos reconocidos.");
+      R.assert(result.target === target && Array.isArray(result.entries) && result.entries.length > 0, "Catálogo sin activos reconocidos.");
       catalog = result;
       $("firmware-entry").replaceChildren(new Option("Selecciona firmware y variante", ""),
         ...result.entries.map(entry => new Option(`${entry.publisher} / ${entry.version} / ${entry.name} / ${sizeText(entry)}${entry.family === "quansheng" && !entry.slotCompatible ? " / solo descarga" : ""}`, entry.id)));
@@ -235,18 +235,18 @@
       metadata.replaceChildren();
       if (entry) {
         const info = document.createElement("span");
-        info.textContent = `${entry.publisher} | ${entry.name} | ${sizeText(entry)} | ${entry.family === "quansheng" && !entry.slotCompatible ? "Solo descarga: no se admite instalar esta variante en slots desde esta web. " : ""}${entry.expectedSHA256 ? `SHA-256 publicado: ${entry.expectedSHA256}` : web ? "Sin hash publicado: SHA-256 solo calculado localmente." : "Sin hash publicado: se verificaran HTTPS, tamano y formato ZIP; SHA-256 solo calculado localmente."} `;
+        info.textContent = `${entry.publisher} | ${entry.name} | ${sizeText(entry)} | ${entry.family === "quansheng" && !entry.slotCompatible ? "Solo descarga: no se admite instalar esta variante en slots desde esta web. " : ""}${entry.expectedSHA256 ? `SHA-256 publicado: ${entry.expectedSHA256}` : web ? "Sin hash publicado: SHA-256 solo calculado localmente." : "Sin hash publicado: se verificarán HTTPS, tamaño y formato ZIP; SHA-256 solo calculado localmente."} `;
         const source = document.createElement("a");
-        source.textContent = "Ver publicacion original";
+        source.textContent = "Ver publicación original";
         const url = new URL(entry.source);
-        R.assert(url.protocol === "https:" && ["github.com", "www.opengd77.com"].includes(url.hostname), "Fuente del catalogo no permitida.");
+        R.assert(url.protocol === "https:" && ["github.com", "www.opengd77.com"].includes(url.hostname), "Fuente del catálogo no permitida.");
         source.href = url.href;
         source.target = "_blank";
         source.rel = "noopener noreferrer";
         metadata.append(info, source);
         if (web) {
           const official = new URL(entry.url);
-          R.assert(official.protocol === "https:" && ["github.com", "www.opengd77.com"].includes(official.hostname), "Fuente del catalogo no permitida.");
+          R.assert(official.protocol === "https:" && ["github.com", "www.opengd77.com"].includes(official.hostname), "Fuente del catálogo no permitida.");
           $("firmware-source").href = official.href;
           $("firmware-source").hidden = false;
         }
@@ -287,10 +287,10 @@
     if ($("firmware-use")) $("firmware-use").addEventListener("click", () => perform("Preparar imagen oficial para slot", async () => {
       const entry = selected();
       R.assert(loaded && entry && entry.slotCompatible && loaded.manifest.publisherHashVerified &&
-        model.value === entry.target && $("firmware-confirm").checked, "El modelo o la verificacion no coinciden.");
-      R.assert(await R.sha256(loaded.data) === entry.expectedSHA256, "La imagen descargada cambio en memoria.");
+        model.value === entry.target && $("firmware-confirm").checked, "El modelo o la verificación no coinciden.");
+      R.assert(await R.sha256(loaded.data) === entry.expectedSHA256, "La imagen descargada cambió en memoria.");
       useImage(loaded.data.slice(), entry.edition);
-      $("firmware-status").textContent = "Imagen preparada, NO escrita. La instalacion sigue requiriendo respaldo automatico completo y confirmacion.";
+      $("firmware-status").textContent = "Imagen preparada, NO escrita. La instalación sigue requiriendo respaldo automático completo y confirmación.";
     }));
     refreshState();
   }

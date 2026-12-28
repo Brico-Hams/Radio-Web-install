@@ -57,7 +57,7 @@
         if (r.status === 0) return r.data;
         if (r.status === BUSY && ++busy < 1000) { await session.w.sleep(10); continue; }
         const why = r.status === INVALID ? " " + String.fromCharCode(...r.data) : "";
-        fail("radio_" + r.status, `La radio no acepto la imagen (estado ${r.status}${why}).`);
+        fail("radio_" + r.status, `La radio no aceptó la imagen (estado ${r.status}${why}).`);
       }
     };
     const program = (addr, bytes) => ask(DATA_WRITE, Uint8Array.from([1, ...p32(addr), ...bytes]));
@@ -72,12 +72,12 @@
     for (let o = 0; o < pixels.length; o += 0x8000) {
       const part = pixels.subarray(o, o + 0x8000);
       const d = await ask(DATA_READ, Uint8Array.from([1, ...p32(base + SECTOR + o), ...p32(part.length)]));
-      if (d.length < 4 || ((d[0] | (d[1] << 8) | (d[2] << 16) | (d[3] << 24)) >>> 0) !== B.crc32(0, part)) fail("verify", "La imagen guardada no coincide: el hueco queda vacio. Vuelve a enviarla.");
+      if (d.length < 4 || ((d[0] | (d[1] << 8) | (d[2] << 16) | (d[3] << 24)) >>> 0) !== B.crc32(0, part)) fail("verify", "La imagen guardada no coincide: el hueco queda vacío. Vuelve a enviarla.");
     }
     const h = header(name);
     await program(base, h);
     const back = await ask(DATA_READ, Uint8Array.from([0, ...p32(base), HEADER_LEN]));
-    if (back.length !== HEADER_LEN || back.some((v, i) => v !== h[i])) fail("verify", "La cabecera de la imagen no se guardo bien. Vuelve a enviarla.");
+    if (back.length !== HEADER_LEN || back.some((v, i) => v !== h[i])) fail("verify", "La cabecera de la imagen no se guardó bien. Vuelve a enviarla.");
     return { version: hello.version, slot };
   }
 
@@ -116,7 +116,7 @@
         set("Enviando la imagen. No quites el cable...");
         await session.claim();
         await upload(session, { slot: Number($("fx-sstv-slot").value), pixels, name, onProgress: (d, t) => { $("fx-sstv-progress").max = t; $("fx-sstv-progress").value = d; } });
-        set("Imagen guardada y comprobada. En la radio, abre SSTV y buscala con las flechas.");
+        set("Imagen guardada y comprobada. En la radio, abre SSTV y búscala con las flechas.");
       } catch (e) { set("Error: " + (e && e.message ? e.message : String(e))); }
       finally { if (port) try { await port.close(); } catch { /* already gone */ } send.disabled = false; }
     });

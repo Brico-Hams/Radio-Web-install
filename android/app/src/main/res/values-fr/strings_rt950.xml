@@ -133,7 +133,7 @@
     <string name="rt950_zp_preview">Aperçu du plan</string>
     <string name="rt950_zp_write">Écrire le modèle</string>
     <string name="rt950_zp_state_empty">vide dans la sauvegarde</string>
-    <string name="rt950_zp_state_occupied">occupée (%1$d canaux)</string>
+    <string name="rt950_zp_state_occupied">occupée (canaux : %1$d)</string>
     <string name="rt950_zp_zone_line">Zone %1$d « %2$s » : %3$d canaux, %4$s</string>
     <string name="rt950_zp_omitted">Omis ou non représentables : %1$d</string>
     <string name="rt950_zp_confirm_title">Écrire le modèle dans la radio ?</string>

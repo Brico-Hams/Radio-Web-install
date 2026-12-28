@@ -6,9 +6,9 @@
   const finite = value => typeof value === "number" && Number.isFinite(value);
 
   function latLonToLocator(lat, lon, length = 6) {
-    R.assert(finite(lat) && lat >= -90 && lat <= 90, "Latitud no valida (-90 a 90).");
-    R.assert(finite(lon) && lon >= -180 && lon <= 180, "Longitud no valida (-180 a 180).");
-    R.assert([4, 6, 8].includes(length), "Longitud de locator no valida (4, 6 u 8).");
+    R.assert(finite(lat) && lat >= -90 && lat <= 90, "Latitud no válida (-90 a 90).");
+    R.assert(finite(lon) && lon >= -180 && lon <= 180, "Longitud no válida (-180 a 180).");
+    R.assert([4, 6, 8].includes(length), "Longitud de locator no válida (4, 6 u 8).");
     // Cells of the 8-character grid (1/120 deg wide, 1/240 deg high); the pole and antimeridian fall in the last cell.
     const ix = Math.min(Math.floor((lon + 180) * 120), 43199);
     const iy = Math.min(Math.floor((lat + 90) * 240), 43199);
@@ -23,7 +23,7 @@
   function greatCircle(a, b) {
     for (const point of [a, b]) {
       R.assert(point && finite(point.latitude) && point.latitude >= -90 && point.latitude <= 90
-        && finite(point.longitude) && point.longitude >= -180 && point.longitude <= 180, "Coordenadas no validas.");
+        && finite(point.longitude) && point.longitude >= -180 && point.longitude <= 180, "Coordenadas no válidas.");
     }
     const rad = Math.PI / 180;
     const [p1, p2] = [a.latitude * rad, b.latitude * rad];
@@ -53,12 +53,12 @@
     };
   }
   function swrFromPower(forwardW, reflectedW) {
-    R.assert(finite(forwardW) && finite(reflectedW) && forwardW > 0 && reflectedW >= 0, "Introduce potencias validas: directa mayor que 0 y reflejada 0 o mas.");
+    R.assert(finite(forwardW) && finite(reflectedW) && forwardW > 0 && reflectedW >= 0, "Introduce potencias válidas: directa mayor que 0 y reflejada 0 o más.");
     R.assert(reflectedW < forwardW, "La potencia reflejada debe ser menor que la directa.");
     return swrResult(Math.sqrt(reflectedW / forwardW));
   }
   function swrFromRatio(swr) {
-    R.assert(finite(swr) && swr >= 1, "La ROE debe ser un numero igual o mayor que 1.");
+    R.assert(finite(swr) && swr >= 1, "La ROE debe ser un número igual o mayor que 1.");
     return swrResult((swr - 1) / (swr + 1));
   }
 
@@ -74,7 +74,7 @@
     R.assert(table, "Cable no reconocido.");
     const points = Object.entries(table).map(([f, db]) => [Number(f), db]).sort((x, y) => x[0] - y[0]);
     R.assert(finite(frequencyMHz) && frequencyMHz >= points[0][0] && frequencyMHz <= points[points.length - 1][0],
-      "Frecuencia fuera de la tabla del cable; introduce la atenuacion del fabricante.");
+      "Frecuencia fuera de la tabla del cable; introduce la atenuación del fabricante.");
     const upper = points.findIndex(([f]) => f >= frequencyMHz);
     if (points[upper][0] === frequencyMHz) return points[upper][1];
     const [f0, d0] = points[upper - 1], [f1, d1] = points[upper];
@@ -82,11 +82,11 @@
     return Math.exp(Math.log(d0) + t * Math.log(d1 / d0));
   }
   function coaxLoss({ cable, frequencyMHz, lengthM, powerW, customDbPer100m } = {}) {
-    R.assert(finite(lengthM) && lengthM >= 0, "Introduce una longitud valida (0 m o mas).");
-    R.assert(finite(powerW) && powerW >= 0, "Introduce una potencia valida (0 W o mas).");
+    R.assert(finite(lengthM) && lengthM >= 0, "Introduce una longitud válida (0 m o más).");
+    R.assert(finite(powerW) && powerW >= 0, "Introduce una potencia válida (0 W o más).");
     let dbPer100m;
     if (customDbPer100m !== undefined && customDbPer100m !== null) {
-      R.assert(finite(customDbPer100m) && customDbPer100m >= 0, "Introduce una atenuacion valida (0 dB/100 m o mas).");
+      R.assert(finite(customDbPer100m) && customDbPer100m >= 0, "Introduce una atenuación válida (0 dB/100 m o más).");
       dbPer100m = customDbPer100m;
     } else dbPer100m = coaxDbPer100m(cable, frequencyMHz);
     const lossDb = dbPer100m * lengthM / 100;
@@ -95,7 +95,7 @@
   }
 
   function power(value, unit) {
-    R.assert(finite(value), "Introduce un valor de potencia valido.");
+    R.assert(finite(value), "Introduce un valor de potencia válido.");
     R.assert(["W", "dBm", "dBW"].includes(unit), "Unidad no reconocida.");
     if (unit === "W") {
       R.assert(value > 0, "La potencia en W debe ser mayor que 0.");
@@ -107,14 +107,14 @@
 
   function erp({ powerW, lossDb, gainDbd } = {}) {
     R.assert(finite(powerW) && powerW > 0, "La potencia debe ser mayor que 0 W.");
-    R.assert(finite(lossDb) && lossDb >= 0, "La perdida del cable debe ser 0 dB o mas.");
-    R.assert(finite(gainDbd), "Introduce una ganancia de antena valida.");
+    R.assert(finite(lossDb) && lossDb >= 0, "La pérdida del cable debe ser 0 dB o más.");
+    R.assert(finite(gainDbd), "Introduce una ganancia de antena válida.");
     const erpW = powerW * 10 ** ((gainDbd - lossDb) / 10);
     return { erpW, eirpW: erpW * 10 ** 0.215 };
   }
 
   function antennaLengths(frequencyMHz, velocityFactor = 0.95) {
-    R.assert(finite(frequencyMHz) && frequencyMHz > 0, "Introduce una frecuencia valida mayor que 0 MHz.");
+    R.assert(finite(frequencyMHz) && frequencyMHz > 0, "Introduce una frecuencia válida mayor que 0 MHz.");
     R.assert(finite(velocityFactor) && velocityFactor >= 0.5 && velocityFactor <= 1, "El factor de velocidad debe estar entre 0,5 y 1.");
     const wavelengthM = SPEED_OF_LIGHT / frequencyMHz;
     return { wavelengthM, halfWaveM: wavelengthM / 2 * velocityFactor, quarterWaveM: wavelengthM / 4 * velocityFactor };
@@ -144,7 +144,7 @@
     .map(spec => ({ band: spec[0], minMHz: spec[region][0], maxMHz: spec[region][1] }))]));
 
   function bandOf(frequencyMHz, region = 1) {
-    R.assert(REGION_BANDS[region], "Region IARU no valida (1, 2 o 3).");
+    R.assert(REGION_BANDS[region], "Región IARU no válida (1, 2 o 3).");
     if (!finite(frequencyMHz)) return null;
     const hit = REGION_BANDS[region].find(entry => frequencyMHz >= entry.minMHz && frequencyMHz <= entry.maxMHz);
     return hit ? hit.band : null;
@@ -156,13 +156,13 @@
       4: "Legible sin dificultad", 5: "Perfectamente legible"
     },
     S: {
-      1: "Apenas perceptible", 2: "Muy debil", 3: "Debil", 4: "Regular", 5: "Bastante buena",
+      1: "Apenas perceptible", 2: "Muy débil", 3: "Débil", 4: "Regular", 5: "Bastante buena",
       6: "Buena", 7: "Moderadamente fuerte", 8: "Fuerte", 9: "Extremadamente fuerte"
     },
     T: {
-      1: "Zumbido de red muy aspero", 2: "Zumbido aspero y ancho", 3: "Tono aspero, rectificacion sin filtrar",
-      4: "Tono aspero, algo filtrado", 5: "Tono filtrado, muy modulado por rizado", 6: "Tono filtrado, ligero rizado",
-      7: "Tono casi puro, rastro de rizado", 8: "Tono casi perfecto, ligera modulacion", 9: "Tono perfecto, sin rizado"
+      1: "Zumbido de red muy áspero", 2: "Zumbido áspero y ancho", 3: "Tono áspero, rectificación sin filtrar",
+      4: "Tono áspero, algo filtrado", 5: "Tono filtrado, muy modulado por rizado", 6: "Tono filtrado, ligero rizado",
+      7: "Tono casi puro, rastro de rizado", 8: "Tono casi perfecto, ligera modulación", 9: "Tono perfecto, sin rizado"
     }
   };
 

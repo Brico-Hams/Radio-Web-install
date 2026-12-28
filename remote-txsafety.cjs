@@ -71,12 +71,12 @@ function occupiedSpan(carrierHz, mode, passbandHz) {
 // A malformed list throws instead of silently disabling the inhibit.
 function parseTxRanges(value) {
   if (value === undefined || value === null) return [];
-  if (!Array.isArray(value) || value.length > 64) throw new Error("txRanges no valido: se espera una lista de rangos {startHz, endHz}.");
+  if (!Array.isArray(value) || value.length > 64) throw new Error("txRanges no válido: se espera una lista de rangos {startHz, endHz}.");
   return value.map(range => {
     const start = range?.startHz;
     const end = range?.endHz;
     if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || start >= end) {
-      throw new Error("txRanges no valido: cada rango necesita startHz < endHz (enteros, Hz).");
+      throw new Error("txRanges no válido: cada rango necesita startHz < endHz (enteros, Hz).");
     }
     return { startHz: start, endHz: end };
   });

@@ -157,7 +157,7 @@ test("inputs, selects and gaps follow the spacing scale", () => {
 
 test("destructive and stop actions use the danger variant, writes to the radio included", () => {
   assert.ok(blocks(strip(styles)).some(rule => rule.selector.includes(":root #main .button[data-op=write]") && /--btn-danger-bg/.test(rule.body)));
-  assert.match(read("remoto-ui.js"), /rm-btn rm-btn-danger", type: "button", text: "Detener estacion"/);
+  assert.match(read("remoto-ui.js"), /rm-btn rm-btn-danger", type: "button", text: "Detener estación"/);
   assert.match(read("antenna-ui.js"), /id="ant-swr-stop" class="ant-btn ant-btn-danger"/);
   assert.match(read("antenna-ui.js"), /id="ant-swr-clear" class="ant-btn ant-btn-danger"/);
 });
@@ -249,6 +249,6 @@ test("below 900px the sidebar collapses into an accessible drawer opened by a me
   assert.match(app, /event\.key === "Escape"/);
   assert.match(app, /toggle\.setAttribute\("aria-expanded", String\(open\)\)/);
   const translations = read("ui-translations.js");
-  for (const label of ["Cerrar menu"]) assert.match(translations, new RegExp(`\\["${label}", "[^"]+", "[^"]+", "[^"]+"\\]`), label);
+  for (const label of ["Cerrar menú"]) assert.match(translations, new RegExp(`\\["${label}", "[^"]+", "[^"]+", "[^"]+"\\]`), label);
   assert.match(translations, /^Menú\|Menu\|Menu\|Menü$/m);
 });

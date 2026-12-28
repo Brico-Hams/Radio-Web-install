@@ -725,7 +725,7 @@ function createRemoteClient({ dir, keys, connect = connectPinned, connectRelay =
 
   async function startIqBridge(agentId, radio, mode) {
     if (typeof radio !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(radio) || (mode !== "rtl0" && mode !== "sdrpp")) {
-      throw Object.assign(new Error("Radio o protocolo I/Q no valido."), { status: 400 });
+      throw Object.assign(new Error("Radio o protocolo I/Q no válido."), { status: 400 });
     }
     const station = readStation(agentId);
     await session(agentId);

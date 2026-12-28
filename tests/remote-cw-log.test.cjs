@@ -174,7 +174,7 @@ test("MIDI parsing, relative knobs and bindings", () => {
 
 test("peripherals can never bind a transmit action", () => {
   for (const action of controls.FORBIDDEN) {
-    assert.throws(() => controls.createMidiMapper([{ type: "noteon", data1: 1, action }]), /periferico/);
+    assert.throws(() => controls.createMidiMapper([{ type: "noteon", data1: 1, action }]), /periférico/);
   }
   assert.throws(() => controls.createMidiMapper([{ type: "cc", data1: 1, action: "tune-step" }]), /relative/);
 });

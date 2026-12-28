@@ -8,25 +8,25 @@
   const FILTER_KEY = "bricohams.sat.filters";
   const STATION_KEY = "bricohams.station";
   const SOURCES = [
-    ["data/satellites.json", "Lista diaria de satelites"],
-    ["data/channel-templates/satellites.json", "Copia incluida con la aplicacion"]
+    ["data/satellites.json", "Lista diaria de satélites"],
+    ["data/channel-templates/satellites.json", "Copia incluida con la aplicación"]
   ];
   const LAND_URL = "data/world-land-110m.txt";
   const SVG_NS = "http://www.w3.org/2000/svg";
   const RADIUS = 160, CENTRE = 200;
-  const STATUS_TEXT = { next: "Proximo", live: "En curso", done: "Terminado" };
+  const STATUS_TEXT = { next: "Próximo", live: "En curso", done: "Terminado" };
   const STATUS_LABEL = { next: "AOS en", live: "En curso, LOS en", done: "Terminado" };
 
   const TEMPLATE = `
 <div class="sat-page">
   <header class="sat-head">
-    <h1>Satelites</h1>
-    <p class="sat-lead">Busca un pase, siguelo y prepara tu radio. Los calculos se hacen en este navegador.</p>
+    <h1>Satélites</h1>
+    <p class="sat-lead">Busca un pase, síguelo y prepara tu radio. Los cálculos se hacen en este navegador.</p>
   </header>
   <details id="sat-setup" class="sat-card sat-setup" open>
-  <summary><span class="sat-setup-title">Estacion y datos orbitales</span> <span id="sat-setup-sum" class="sat-hint"></span></summary>
+  <summary><span class="sat-setup-title">Estación y datos orbitales</span> <span id="sat-setup-sum" class="sat-hint"></span></summary>
   <section id="ubicacion" aria-labelledby="sat-loc-title" tabindex="-1">
-    <h2 id="sat-loc-title">Ubicacion de la estacion</h2>
+    <h2 id="sat-loc-title">Ubicación de la estación</h2>
     <form id="sat-station-form" novalidate>
       <div class="sat-fields">
         <div class="sat-field"><label for="sat-lat">Latitud (-90 a 90)</label><input id="sat-lat" type="number" step="any" min="-90" max="90" inputmode="decimal" autocomplete="off"></div>
@@ -35,12 +35,12 @@
         <div class="sat-field"><label for="sat-loc">Locator Maidenhead</label><input id="sat-loc" maxlength="8" autocomplete="off" spellcheck="false" placeholder="IM98ql"></div>
       </div>
       <div class="sat-row">
-        <button type="button" id="sat-geo" class="sat-btn">Usar mi ubicacion</button>
+        <button type="button" id="sat-geo" class="sat-btn">Usar mi ubicación</button>
         <button type="submit" class="sat-btn sat-btn-primary">Calcular pases</button>
         <label class="sat-check"><input id="sat-remember" type="checkbox"><span>Recordar en este navegador</span></label>
       </div>
       <p id="sat-station-msg" class="sat-msg" role="status"></p>
-      <p class="sat-hint">La posicion se usa solo en este navegador para calcular los pases y no se envia a ningun servidor.</p>
+      <p class="sat-hint">La posición se usa solo en este navegador para calcular los pases y no se envía a ningún servidor.</p>
     </form>
   </section>
   <section id="sat-source" aria-labelledby="sat-src-title">
@@ -56,9 +56,9 @@
       <h2 id="sat-list-title">Pases</h2>
       <div class="sat-filters">
         <div class="sat-field"><label for="sat-q">Buscar por nombre o NORAD</label><input id="sat-q" type="search" autocomplete="off" maxlength="60"></div>
-        <div class="sat-field"><label for="sat-min">Elevacion minima (grados)</label><input id="sat-min" type="number" min="0" max="60" step="1" inputmode="numeric"></div>
-        <div class="sat-field"><label for="sat-hours">Proximas horas</label><select id="sat-hours"><option value="24">24</option><option value="48">48</option></select></div>
-        <details class="sat-sats"><summary>Satelites</summary><div id="sat-checks" class="sat-checks"></div></details>
+        <div class="sat-field"><label for="sat-min">Elevación mínima (grados)</label><input id="sat-min" type="number" min="0" max="60" step="1" inputmode="numeric"></div>
+        <div class="sat-field"><label for="sat-hours">Próximas horas</label><select id="sat-hours"><option value="24">24</option><option value="48">48</option></select></div>
+        <details class="sat-sats"><summary>Satélites</summary><div id="sat-checks" class="sat-checks"></div></details>
       </div>
       <p id="sat-list-note" class="sat-msg" role="status"></p>
       <div id="sat-scroller" class="sat-scroller"><ol id="sat-list" class="sat-list" aria-labelledby="sat-list-title"></ol></div>
@@ -93,7 +93,7 @@
           <g id="sat-graticule"></g>
           <g id="sat-map-dyn"></g>
         </svg>
-        <p id="sat-map-note" class="sat-msg" hidden>Mapa base no disponible: se muestran solo la cuadricula y la trayectoria.</p>
+        <p id="sat-map-note" class="sat-msg" hidden>Mapa base no disponible: se muestran solo la cuadrícula y la trayectoria.</p>
       </div>
     </section>
     <section class="sat-zone sat-zone-data" aria-labelledby="sat-data-title">
@@ -105,7 +105,7 @@
         <p class="sat-d-count"><span id="sat-d-label"></span> <span id="sat-d-value" class="sat-big"></span></p>
         <div id="sat-d-events" class="sat-events"></div>
         <div id="sat-live" class="sat-live-box" hidden>
-          <h3>Posicion actual</h3>
+          <h3>Posición actual</h3>
           <p><span class="sat-lbl">Azimut</span> <span id="sat-live-az" class="sat-num"></span></p>
           <p><span class="sat-lbl">Elevación</span> <span id="sat-live-el" class="sat-num"></span></p>
           <p><span class="sat-lbl">Distancia</span> <span id="sat-live-range" class="sat-num"></span></p>
@@ -312,13 +312,13 @@
       const station = readStationForm();
       if (!station) {
         state.station = null;
-        stationMessage("Ubicacion no valida: latitud de -90 a 90, longitud de -180 a 180 y altura de -500 a 9000 m.", true);
+        stationMessage("Ubicación no válida: latitud de -90 a 90, longitud de -180 a 180 y altura de -500 a 9000 m.", true);
         removeKey("localStorage", STATION_KEY);
         recompute();
         return;
       }
       state.station = station;
-      stationMessage("Ubicacion aplicada.");
+      stationMessage("Ubicación aplicada.");
       if (ui.remember.checked) writeJSON("localStorage", STATION_KEY, station);
       setupSummary();
       recompute();
@@ -330,7 +330,7 @@
       if (!setup || !sum) return;
       sum.textContent = state.station
         ? `${state.station.latitude.toFixed(3)}, ${state.station.longitude.toFixed(3)} · ${ui["src-age"].textContent || ""}`.trim()
-        : "Falta la ubicacion";
+        : "Falta la ubicación";
     }
     ui.remember.addEventListener("change", () => {
       if (!ui.remember.checked) removeKey("localStorage", STATION_KEY);
@@ -352,8 +352,8 @@
       else removeKey("localStorage", STATION_KEY);
     });
     ui.geo.addEventListener("click", () => {
-      if (!root.navigator?.geolocation) { stationMessage("Este navegador no ofrece geolocalizacion. Introduce latitud y longitud o tu locator.", true); return; }
-      stationMessage("Obteniendo ubicacion...");
+      if (!root.navigator?.geolocation) { stationMessage("Este navegador no ofrece geolocalización. Introduce latitud y longitud o tu locator.", true); return; }
+      stationMessage("Obteniendo ubicación...");
       root.navigator.geolocation.getCurrentPosition(position => {
         ui.lat.value = position.coords.latitude.toFixed(5);
         ui.lon.value = position.coords.longitude.toFixed(5);
@@ -361,9 +361,9 @@
         ui.loc.value = "";
         applyStation();
       }, error => {
-        stationMessage(error.code === 1 ? "Permiso de ubicacion denegado. Introduce latitud y longitud o tu locator."
-          : error.code === 3 ? "Se agoto el tiempo al obtener la ubicacion. Vuelve a intentarlo o introducela a mano."
-            : "Ubicacion no disponible en este dispositivo. Introduce latitud y longitud o tu locator.", true);
+        stationMessage(error.code === 1 ? "Permiso de ubicación denegado. Introduce latitud y longitud o tu locator."
+          : error.code === 3 ? "Se agotó el tiempo al obtener la ubicación. Vuelve a intentarlo o introdúcela a mano."
+            : "Ubicación no disponible en este dispositivo. Introduce latitud y longitud o tu locator.", true);
       }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 });
     });
 
@@ -444,7 +444,7 @@
       const dot = svg("circle", { class: "sat-live-dot sat-off", cx: CENTRE, cy: CENTRE, r: 7 });
       group.append(dot);
       state.radarLive = dot;
-      ui.radar.setAttribute("aria-label", `Radar del pase de ${pass.name}: AOS azimut ${degrees(pass.aos.azimuth)}, elevacion maxima ${degrees(pass.max.elevation)}, LOS azimut ${degrees(pass.los.azimuth)}`);
+      ui.radar.setAttribute("aria-label", `Radar del pase de ${pass.name}: AOS azimut ${degrees(pass.aos.azimuth)}, elevación máxima ${degrees(pass.max.elevation)}, LOS azimut ${degrees(pass.los.azimuth)}`);
     }
 
     function drawMap(pass) {
@@ -469,7 +469,7 @@
       const text = svg("text", { class: "sat-mark-text", x: 0, y: 0 }, pass.name);
       group.append(dot, text);
       state.mapLive = { dot, text };
-      ui.map.setAttribute("aria-label", `Mapa del pase de ${pass.name}: trayectoria desde AOS hasta LOS, elevacion maxima ${degrees(pass.max.elevation)}, observador en ${state.station.latitude.toFixed(2)}, ${state.station.longitude.toFixed(2)}`);
+      ui.map.setAttribute("aria-label", `Mapa del pase de ${pass.name}: trayectoria desde AOS hasta LOS, elevación máxima ${degrees(pass.max.elevation)}, observador en ${state.station.latitude.toFixed(2)}, ${state.station.longitude.toFixed(2)}`);
     }
 
     function eventBox(label, point, kind) {
@@ -486,7 +486,7 @@
       ui["d-body"].hidden = false;
       ui["d-name"].textContent = pass.name;
       ui["d-norad"].textContent = `NORAD ${pass.norad}`;
-      ui["d-events"].replaceChildren(eventBox("AOS", pass.aos, "aos"), eventBox("Elevacion maxima", pass.max, "max"), eventBox("LOS", pass.los, "los"));
+      ui["d-events"].replaceChildren(eventBox("AOS", pass.aos, "aos"), eventBox("Elevación máxima", pass.max, "max"), eventBox("LOS", pass.los, "los"));
       ui.tx.replaceChildren();
       dopplerNodes = [];
       const transmitters = Array.isArray(pass.sat.transmitters) ? pass.sat.transmitters : [];
@@ -562,8 +562,8 @@
       state.selected = null;
       renderList();
       const messages = [];
-      if (!state.station) messages.push("Indica tu ubicacion para calcular los pases.");
-      else if (!state.sats.length) messages.push("No hay satelites con datos orbitales vigentes.");
+      if (!state.station) messages.push("Indica tu ubicación para calcular los pases.");
+      else if (!state.sats.length) messages.push("No hay satélites con datos orbitales vigentes.");
       else if (!state.passes.length) messages.push("No hay pases con estos filtros.");
       if (truncated) messages.push("Se muestran los primeros 150 pases.");
       ui["list-note"].replaceChildren(...[...messages.map(text => el("span", { text })), ...notices.map(text => el("span", { text }))]
@@ -673,7 +673,7 @@
 
     ui["act-rotor"].addEventListener("click", () => {
       const pass = state.selected;
-      if (!pass) { ui["act-msg"].textContent = "No hay ningun pase seleccionado."; return; }
+      if (!pass) { ui["act-msg"].textContent = "No hay ningún pase seleccionado."; return; }
       try {
         const file = R.passTrackFile(pass.sat, observer(), pass.raw, pass.name);
         const url = root.URL.createObjectURL(new Blob([JSON.stringify(file)], { type: "application/json" }));
@@ -710,7 +710,7 @@
 
     loadSatellites().then(result => {
       if (!result) {
-        ui["src-msg"].textContent = "No se pudo cargar la lista de satelites ni la copia incluida. Comprueba la conexion y recarga la pagina.";
+        ui["src-msg"].textContent = "No se pudo cargar la lista de satélites ni la copia incluida. Comprueba la conexión y recarga la página.";
         ui["src-msg"].classList.add("sat-error");
         recompute();
         return;
@@ -723,15 +723,15 @@
         catch (error) {
           // Only an expired/future epoch is "caducado"; any other failure is reported as it is.
           const reason = /caducado|futura/i.test(error.message) ? "Datos orbitales caducados: actualiza la lista"
-            : `Datos orbitales no validos: ${error.message}`;
+            : `Datos orbitales no válidos: ${error.message}`;
           const item = el("li", {}, el("span", { class: "sat-expired-name", text: `${entry?.name ?? "?"} (NORAD ${entry?.norad ?? "?"})` }), " ",
             el("span", { text: reason }));
           ui.expired.append(item);
         }
       }
       ui["src-name"].textContent = label;
-      ui["src-date"].textContent = `Lista de satelites del ${new Date(file.fetchedAt).toLocaleString(doc.documentElement.lang || "es")}`;
-      ui["src-age"].textContent = `Antiguedad: ${ageText(file.fetchedAt, now)}`;
+      ui["src-date"].textContent = `Lista de satélites del ${new Date(file.fetchedAt).toLocaleString(doc.documentElement.lang || "es")}`;
+      ui["src-age"].textContent = `Antigüedad: ${ageText(file.fetchedAt, now)}`;
       ui["src-attr"].replaceChildren(file.attribution, " ", el("a", { href: file.license, rel: "noopener noreferrer", text: "Licencia" }));
       const warning = R.satelliteAgeWarning(file, now);
       if (warning) ui["src-msg"].textContent = warning;

@@ -13,7 +13,7 @@
   };
   R.assertBackup = (connector, permit) => {
     R.assert(R.hasBackup(connector, permit),
-    "Escritura bloqueada: falta respaldo completo persistido y verificado de esta sesion.");
+    "Escritura bloqueada: falta respaldo completo persistido y verificado de esta sesión.");
   };
   R.verifyBackup = async (connector, permit) => {
     R.assertBackup(connector, permit);
@@ -24,14 +24,14 @@
   async function verifyStoredReceipt(connector, receipt) {
     try {
       const saved = await receipt.store.get(receipt.recordId);
-      R.assert(saved && saved.status === receipt.status && saved.files.length === receipt.hashes.length, "La copia persistente ya no esta completa.");
+      R.assert(saved && saved.status === receipt.status && saved.files.length === receipt.hashes.length, "La copia persistente ya no está completa.");
       for (const expected of receipt.hashes) {
         const file = saved.files.find(item => item.name === expected.name);
         R.assert(file && file.bytes.length === expected.size && await R.sha256(file.bytes) === expected.sha256,
-          "La copia persistente cambio o esta corrupta.");
+          "La copia persistente cambió o está corrupta.");
       }
       R.assert(connector.connected && connector.session === receipt.session && !connector.transport.error && !revoked.has(connector),
-        "La sesion ha cambiado.");
+        "La sesión ha cambiado.");
     } catch (error) {
       revoked.add(connector);
       throw new Error(`Escritura bloqueada al verificar el respaldo: ${error.message}`, { cause: error });
@@ -46,7 +46,7 @@
   };
   R.verifyPartialBackup = async (connector, permit) => {
     R.assert(R.hasPartialBackup(connector, permit),
-      "Escritura bloqueada: falta copia parcial persistida y verificada de esta sesion.");
+      "Escritura bloqueada: falta copia parcial persistida y verificada de esta sesión.");
     await verifyStoredReceipt(connector, partialPermits.get(permit));
   };
   // PRO mode only: explicit, per-session authority to write without a stored backup. It is bound to the
@@ -65,7 +65,7 @@
     const receipt = slotPermits.get(permit);
     R.assert(receipt && receipt.connector === connector && receipt.session === connector.session &&
       connector.connected && !connector.transport.error && !revoked.has(connector),
-      "Escritura bloqueada: falta autorizacion especifica de slot de esta sesion.");
+      "Escritura bloqueada: falta autorización específica de slot de esta sesión.");
   };
   R.verifySlotReplacement = async (connector, permit, slot, image, name) => {
     R.assertSlotReplacement(connector, permit);
@@ -73,23 +73,23 @@
     const receipt = slotPermits.get(permit);
     R.assert(receipt && receipt.connector === connector && receipt.session === connector.session &&
       connector.connected && !connector.transport.error && !revoked.has(connector),
-    "Escritura bloqueada: falta autorizacion especifica de slot de esta sesion.");
+    "Escritura bloqueada: falta autorización específica de slot de esta sesión.");
     const expected = receipt.images.find(item => item.slot === slot);
     R.assert(expected && !expected.used && expected.name === name && expected.size === image.length &&
-      expected.sha256 === await R.sha256(image), "Slot, nombre o imagen fuera de la autorizacion explicita.");
+      expected.sha256 === await R.sha256(image), "Slot, nombre o imagen fuera de la autorización explícita.");
     try {
       const record = await receipt.store.get(receipt.recordId);
       R.assert(record && record.status === "partial" &&
         JSON.stringify(record.slotReplacement) === JSON.stringify(receipt.audit) &&
-        record.files.length === receipt.hashes.length, "Autorizacion o copia parcial modificada.");
+        record.files.length === receipt.hashes.length, "Autorización o copia parcial modificada.");
       for (const saved of receipt.hashes) {
         const file = record.files.find(item => item.name === saved.name);
         R.assert(file && file.bytes.length === saved.size && await R.sha256(file.bytes) === saved.sha256,
           "Copia parcial ausente o corrupta.");
       }
       R.assert(connector.connected && connector.session === receipt.session &&
-        !connector.transport.error && !revoked.has(connector), "La sesion ha cambiado.");
-      R.assert(!expected.used, "Autorizacion de slot ya consumida.");
+        !connector.transport.error && !revoked.has(connector), "La sesión ha cambiado.");
+      R.assert(!expected.used, "Autorización de slot ya consumida.");
       expected.used = true;
     } catch (error) {
       revoked.add(connector);
@@ -104,11 +104,11 @@
         request.onupgradeneeded = () => request.result.createObjectStore("backups", { keyPath: "id" });
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
-        request.onblocked = () => reject(new Error("Base de copias bloqueada por otra pestana."));
+        request.onblocked = () => reject(new Error("Base de copias bloqueada por otra pestaña."));
       });
     }
     async transaction(mode, action) {
-      R.assert(this.db, "Almacen de copias no abierto.");
+      R.assert(this.db, "Almacén de copias no abierto.");
       return new Promise((resolve, reject) => {
         const tx = this.db.transaction("backups", mode);
         const request = action(tx.objectStore("backups"));
@@ -127,28 +127,28 @@
     constructor(store) { this.store = store; }
     async authorizeSlotReplacement(connector, images, acknowledgement) {
       R.assert(acknowledgement === "REEMPLAZAR SLOTS SIN RESPALDO DE FIRMWARE",
-        "Debes aceptar expresamente la perdida de las imagenes actuales sin copia recuperable.");
+        "Debes aceptar expresamente la pérdida de las imágenes actuales sin copia recuperable.");
       R.assert(connector.family === "quansheng" && connector.info?.legacyReadOnly,
-        "Esta autorizacion limitada es solo para Quansheng legacy con copia parcial.");
-      R.assert(Array.isArray(images) && images.length > 0 && images.length <= 4, "Seleccion de slots invalida.");
+        "Esta autorización limitada es solo para Quansheng legacy con copia parcial.");
+      R.assert(Array.isArray(images) && images.length > 0 && images.length <= 4, "Selección de slots inválida.");
       const entries = [];
       for (const item of images) {
         R.assert(Number.isInteger(item.slot) && item.slot >= 1 && item.slot <= 4 &&
           !entries.some(entry => entry.slot === item.slot), "Solo slots 1-4 sin duplicados; Main protegido.");
         const bytes = R.bytes(item.image);
         R.inspectQuanshengSlotImage(bytes);
-        R.assert(/^[\x20-\x7e]{1,15}$/.test(item.name), "Nombre de slot invalido.");
+        R.assert(/^[\x20-\x7e]{1,15}$/.test(item.name), "Nombre de slot inválido.");
         entries.push({ slot: item.slot, name: item.name, size: bytes.length, sha256: await R.sha256(bytes) });
       }
       const { record } = await this.create(connector);
       R.assert(record.status === "partial" &&
         record.files.some(file => file.name === "calibration") &&
-        record.files.some(file => file.name === "configuration"), "Falta copia parcial de esta sesion.");
+        record.files.some(file => file.name === "configuration"), "Falta copia parcial de esta sesión.");
       const audit = { acknowledgement, createdAt: new Date().toISOString(), images: entries };
       record.slotReplacement = audit;
       await this.store.put(record);
       const saved = await this.store.get(record.id);
-      R.assert(JSON.stringify(saved?.slotReplacement) === JSON.stringify(audit), "No se guardo la autorizacion.");
+      R.assert(JSON.stringify(saved?.slotReplacement) === JSON.stringify(audit), "No se guardó la autorización.");
       const permit = Object.freeze({});
       slotPermits.set(permit, { connector, session: connector.session, store: this.store, recordId: record.id,
         audit, images: entries.map(entry => ({ ...entry, used: false })),
@@ -172,21 +172,21 @@
           await this.store.put(record);
           const stored = await this.store.get(record.id);
           const saved = stored?.files.find(item => item.name === name);
-          R.assert(saved && saved.bytes.length === data.length && await R.sha256(saved.bytes) === file.sha256, `El respaldo ${name} no se guardo correctamente.`);
+          R.assert(saved && saved.bytes.length === data.length && await R.sha256(saved.bytes) === file.sha256, `El respaldo ${name} no se guardó correctamente.`);
           onRecord(record);
         });
-        R.assert(connector.connected && !connector.transport.error && connector.session === session, "La conexion cambio durante el respaldo.");
+        R.assert(connector.connected && !connector.transport.error && connector.session === session, "La conexión cambió durante el respaldo.");
         const tk11 = connector.family === "tk11";
         if (tk11) {
           R.assert(report.complete && ["memory", "manifest"].every(name => record.files.some(file => file.name === name)),
             "Falta la memoria completa del TK-11 o su manifiesto.");
-        } else R.assert(record.files.some(file => file.name === "calibration"), "Falta calibracion.");
+        } else R.assert(record.files.some(file => file.name === "calibration"), "Falta calibración.");
         if (report.complete && !tk11) {
           const stm32 = ["calibration-factory", "spi-flash", "mcu-rom", "manifest"].every(name => record.files.some(file => file.name === name));
           R.assert(stm32 && report.writeLocked || record.files.some(file => file.name === "base-firmware") && record.files.some(file => file.name === "external-flash"), "Falta firmware base o Flash completa.");
         }
         if (report.flashReadUnsupported) {
-          R.assert(!report.complete && record.files.some(file => file.name === "configuration"), "Falta copia parcial de configuracion.");
+          R.assert(!report.complete && record.files.some(file => file.name === "configuration"), "Falta copia parcial de configuración.");
         }
         record.status = report.complete ? "complete" : "partial";
         record.scope = report.scope;
@@ -232,7 +232,7 @@
   }
   async function exportBackup(record) {
     for (const file of record.files) {
-      R.assert(await R.sha256(file.bytes) === file.sha256, "Copia almacenada corrupta: no se exportara.");
+      R.assert(await R.sha256(file.bytes) === file.sha256, "Copia almacenada corrupta: no se exportará.");
     }
     return JSON.stringify({
       ...record,

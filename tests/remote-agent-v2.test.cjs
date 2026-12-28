@@ -234,7 +234,7 @@ test("the command line refuses v2 conflicts and prints no tokens or links", asyn
   for (const [args, env, text] of [
     [[], {}, /interfaz de red elegida no existe/], [["--listen", "127.0.0.1"], {}, /interfaz de red elegida no existe/],
     [["--no-tls"], {}, /TLS/], [["--relay", "https://relay.example.org"], {}, /relé/], [["--station-secret", LEGACY_TOKEN], {}, /relé/],
-    [["--allow-tx"], {}, /interfaz de red elegida no existe/], [["--tx-gate", "x"], {}, /Argumento no valido/]
+    [["--allow-tx"], {}, /interfaz de red elegida no existe/], [["--tx-gate", "x"], {}, /Argumento no válido/]
   ]) {
     const result = childProcess.spawnSync(process.execPath, [path.join(__dirname, "..", "remote-agent.cjs"), "--config-dir", dir, ...safe, ...args],
       { encoding: "utf8", env: { ...process.env, REMOTE_LISTEN: "", ...env }, timeout: 20_000 });

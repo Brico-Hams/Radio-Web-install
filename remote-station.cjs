@@ -175,7 +175,7 @@ function runCommand(command, args, { spawn = childProcess.spawn, timeoutMs = 15_
     let output = "";
     let child;
     try { child = spawn(command, args, { stdio: ["ignore", "pipe", "ignore"], windowsHide: true, shell: false }); } catch (error) { reject(error); return; }
-    const timer = setTimeout(() => { child.kill(); reject(new Error("La deteccion de puertos tardo demasiado.")); }, timeoutMs);
+    const timer = setTimeout(() => { child.kill(); reject(new Error("La detección de puertos tardó demasiado.")); }, timeoutMs);
     child.stdout.on("data", chunk => { if (output.length < 1_000_000) output += chunk; });
     child.once("error", error => { clearTimeout(timer); reject(error); });
     child.once("close", () => { clearTimeout(timer); resolve(output); });
@@ -201,16 +201,16 @@ async function detectPorts({ platform = process.platform, run = runCommand, fsIm
 // ---- Configuration ----
 function validateRelay(value) {
   if (value === null || value === undefined) return null;
-  if (typeof value !== "object" || Array.isArray(value)) throw fail("Rele no valido.");
-  for (const key of Object.keys(value)) if (!["url", "station", "secret"].includes(key)) throw fail(`Campo de rele no admitido: ${key}`);
+  if (typeof value !== "object" || Array.isArray(value)) throw fail("Relé no válido.");
+  for (const key of Object.keys(value)) if (!["url", "station", "secret"].includes(key)) throw fail(`Campo de relé no admitido: ${key}`);
   let url;
-  try { url = new URL(String(value.url)); } catch { throw fail("La URL del rele no es valida."); }
+  try { url = new URL(String(value.url)); } catch { throw fail("La URL del relé no es válida."); }
   const host = url.hostname.replace(/^\[|\]$/g, "");
   const loopback = host === "localhost" || host === "::1" || /^127\./.test(host);
-  if (!(url.protocol === "https:" || (url.protocol === "http:" && loopback)) || url.username || url.password) throw fail("El rele debe usar https.");
-  if (typeof value.station !== "string" || !RELAY_STATION.test(value.station)) throw fail("Estacion de rele no valida (3-32 letras minusculas, cifras o guiones).");
+  if (!(url.protocol === "https:" || (url.protocol === "http:" && loopback)) || url.username || url.password) throw fail("El relé debe usar https.");
+  if (typeof value.station !== "string" || !RELAY_STATION.test(value.station)) throw fail("Estación de relé no válida (3-32 letras minúsculas, cifras o guiones).");
   const secret = value.secret === undefined || value.secret === null ? "" : value.secret;
-  if (typeof secret !== "string" || secret.length > 256 || /[\s\u0000-\u001f]/.test(secret)) throw fail("Secreto de rele no valido.");
+  if (typeof secret !== "string" || secret.length > 256 || /[\s\u0000-\u001f]/.test(secret)) throw fail("Secreto de relé no válido.");
   return { url: url.href.replace(/\/+$/, ""), station: value.station, secret };
 }
 
@@ -218,12 +218,12 @@ const AUDIO_DEVICE = /^[^\u0000-\u001f\u007f"'`]{0,128}$/;
 
 function validateAudio(value) {
   if (value === null || value === undefined) return { input: "", output: "" };
-  if (typeof value !== "object" || Array.isArray(value)) throw fail("Audio no valido.");
+  if (typeof value !== "object" || Array.isArray(value)) throw fail("Audio no válido.");
   for (const key of Object.keys(value)) if (!["input", "output"].includes(key)) throw fail(`Campo de audio no admitido: ${key}`);
   const audio = {};
   for (const key of ["input", "output"]) {
     const device = value[key] === undefined || value[key] === null ? "" : value[key];
-    if (typeof device !== "string" || !AUDIO_DEVICE.test(device)) throw fail("Nombre de dispositivo de audio no valido (maximo 128 caracteres, sin comillas ni saltos de linea).");
+    if (typeof device !== "string" || !AUDIO_DEVICE.test(device)) throw fail("Nombre de dispositivo de audio no válido (máximo 128 caracteres, sin comillas ni saltos de línea).");
     audio[key] = device.trim();
   }
   return audio;
@@ -234,12 +234,12 @@ const MAX_RADIOS = 8;
 
 // v2 only: the radios the supervisor starts, each with its own agent and rigctld. Unknown keys are rejected.
 function validateRadios(input, catalog) {
-  if (!Array.isArray(input) || input.length < 1 || input.length > MAX_RADIOS) throw fail("Lista de radios no valida.");
+  if (!Array.isArray(input) || input.length < 1 || input.length > MAX_RADIOS) throw fail("Lista de radios no válida.");
   const seen = new Set();
   return input.map(item => {
-    if (!item || typeof item !== "object" || Array.isArray(item)) throw fail("Radio no valida.");
+    if (!item || typeof item !== "object" || Array.isArray(item)) throw fail("Radio no válida.");
     for (const key of Object.keys(item)) if (!["id", "external", "model", "path", "baud", "setConf", "audioInput", "audioOutput", "profile", "sdrangelSpectrumPort", "sdrangelRfOffsetHz", "rtlIqPort", "sdrppServer", "accessories"].includes(key)) throw fail(`Campo de radio no admitido: ${key}`);
-    if (typeof item.id !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(item.id) || seen.has(item.id)) throw fail("Identificador de radio no valido o repetido.");
+    if (typeof item.id !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(item.id) || seen.has(item.id)) throw fail("Identificador de radio no válido o repetido.");
     seen.add(item.id);
     let radio;
     if (item.external !== undefined) {
@@ -248,21 +248,21 @@ function validateRadios(input, catalog) {
       if (error) throw fail(error);
       radio = { id: item.id, external: item.external };
     } else {
-      if (!Number.isInteger(item.model) || item.model < 1 || item.model > 99999) throw fail("Modelo Hamlib no valido.");
-      if (!isValidPort(item.path)) throw fail("Puerto serie de la radio no valido.");
+      if (!Number.isInteger(item.model) || item.model < 1 || item.model > 99999) throw fail("Modelo Hamlib no válido.");
+      if (!isValidPort(item.path)) throw fail("Puerto serie de la radio no válido.");
       radio = { id: item.id, model: item.model, path: item.path };
     }
     if (item.baud !== undefined && item.external === undefined) {
-      if (!SERIAL_BAUDS.has(item.baud)) throw fail("Velocidad no valida.");
+      if (!SERIAL_BAUDS.has(item.baud)) throw fail("Velocidad no válida.");
       radio.baud = item.baud;
     }
     if (item.setConf !== undefined && item.external === undefined) {
-      if (typeof item.setConf !== "string" || !/^[A-Za-z0-9_=,.-]{1,120}$/.test(item.setConf)) throw fail("Ajuste de la radio no valido.");
+      if (typeof item.setConf !== "string" || !/^[A-Za-z0-9_=,.-]{1,120}$/.test(item.setConf)) throw fail("Ajuste de la radio no válido.");
       radio.setConf = item.setConf;
     }
     if (item.profile !== undefined) {
       const profile = findStationRadio(item.profile, catalog);
-      if (!profile || (radio.external ? profile.bridge === false : profile.hamlibModel !== radio.model || profile.usb === false)) throw fail("Perfil de radio no valido.");
+      if (!profile || (radio.external ? profile.bridge === false : profile.hamlibModel !== radio.model || profile.usb === false)) throw fail("Perfil de radio no válido.");
       radio.profile = profile.id;
     }
     if (item.accessories !== undefined) {
@@ -271,29 +271,29 @@ function validateRadios(input, catalog) {
       catch (error) { throw fail(error.message); }
     }
     if (item.rtlIqPort !== undefined) {
-      if (!Number.isInteger(item.rtlIqPort) || item.rtlIqPort < 1024 || item.rtlIqPort > 65535) throw fail("Puerto I/Q no valido.");
+      if (!Number.isInteger(item.rtlIqPort) || item.rtlIqPort < 1024 || item.rtlIqPort > 65535) throw fail("Puerto I/Q no válido.");
       radio.rtlIqPort = item.rtlIqPort;
     }
     if (item.sdrppServer !== undefined) {
-      if (typeof item.sdrppServer !== "boolean") throw fail("Configuracion SDR++ no valida.");
+      if (typeof item.sdrppServer !== "boolean") throw fail("Configuración SDR++ no válida.");
       radio.sdrppServer = item.sdrppServer;
     }
     if (item.sdrangelRfOffsetHz !== undefined) {
       const offset = item.sdrangelRfOffsetHz;
-      if (!Number.isSafeInteger(offset) || Math.abs(offset) > 100_000_000_000) throw fail("Desplazamiento RF no valido.");
+      if (!Number.isSafeInteger(offset) || Math.abs(offset) > 100_000_000_000) throw fail("Desplazamiento RF no válido.");
       radio.sdrangelRfOffsetHz = offset;
     }
     if (item.sdrangelSpectrumPort !== undefined) {
       const port = item.sdrangelSpectrumPort;
-      if (!Number.isInteger(port) || port < 1024 || port > 65535) throw fail("Puerto de espectro SDRangel no valido.");
+      if (!Number.isInteger(port) || port < 1024 || port > 65535) throw fail("Puerto de espectro SDRangel no válido.");
       radio.sdrangelSpectrumPort = port;
     }
     if (item.audioInput !== undefined) {
-      if (typeof item.audioInput !== "string" || !AUDIO_DEVICE.test(item.audioInput)) throw fail("Nombre de dispositivo de audio no valido (maximo 128 caracteres, sin comillas ni saltos de linea).");
+      if (typeof item.audioInput !== "string" || !AUDIO_DEVICE.test(item.audioInput)) throw fail("Nombre de dispositivo de audio no válido (máximo 128 caracteres, sin comillas ni saltos de línea).");
       if (item.audioInput.trim()) radio.audioInput = item.audioInput.trim();
     }
     if (item.audioOutput !== undefined) {
-      if (typeof item.audioOutput !== "string" || !AUDIO_DEVICE.test(item.audioOutput)) throw fail("Nombre de dispositivo de audio no valido (maximo 128 caracteres, sin comillas ni saltos de linea).");
+      if (typeof item.audioOutput !== "string" || !AUDIO_DEVICE.test(item.audioOutput)) throw fail("Nombre de dispositivo de audio no válido (máximo 128 caracteres, sin comillas ni saltos de línea).");
       if (item.audioOutput.trim()) radio.audioOutput = item.audioOutput.trim();
     }
     return radio;
@@ -302,73 +302,73 @@ function validateRadios(input, catalog) {
 
 // Returns the normalised configuration or throws an error with status 400. Unknown keys are rejected.
 function validateConfig(input, catalog = loadCatalog()) {
-  if (!input || typeof input !== "object" || Array.isArray(input)) throw fail("Configuracion no valida.");
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw fail("Configuración no válida.");
   for (const key of Object.keys(input)) if (!CONFIG_KEYS.includes(key)) throw fail(`Campo no admitido: ${key}`);
   const radio = typeof input.radio === "string" ? findStationRadio(input.radio, catalog) : null;
   if (!radio) throw fail("Radio desconocida.");
   const link = input.link === undefined ? radio.links[0] : input.link;
-  if (link !== "usb" && link !== "lan") throw fail("Enlace no valido (usb o lan).");
+  if (link !== "usb" && link !== "lan") throw fail("Enlace no válido (usb o lan).");
   if (link === "usb" && !radio.links.includes("usb")) throw fail("Esta radio no tiene enlace USB.");
   if (link === "lan" && input.radios === undefined && !radio.links.some(item => item === "lan" || item === "wifi")) throw fail("Esta radio no tiene enlace de red.");
   const config = { radio: radio.id, link, listen: "local", agentPort: DEFAULT_AGENT_PORT, rotor: null, relay: null };
   if (link === "usb") {
-    if (!isValidPort(input.port)) throw fail("Puerto serie no valido (COMn o /dev/ttyUSBn, /dev/ttyACMn, /dev/serial/by-id/...).");
+    if (!isValidPort(input.port)) throw fail("Puerto serie no válido (COMn o /dev/ttyUSBn, /dev/ttyACMn, /dev/serial/by-id/...).");
     config.port = input.port;
     if (input.baud !== undefined) {
-      if (!Number.isInteger(input.baud) || input.baud < 300 || input.baud > 4_000_000) throw fail("Velocidad no valida.");
+      if (!Number.isInteger(input.baud) || input.baud < 300 || input.baud > 4_000_000) throw fail("Velocidad no válida.");
       config.baud = input.baud;
     }
     if (input.netAddress !== undefined) throw fail("netAddress solo se usa con enlace de red.");
   } else {
-    if (!isValidNetAddress(input.netAddress)) throw fail("Direccion de red no valida (equipo:puerto).");
+    if (!isValidNetAddress(input.netAddress)) throw fail("Dirección de red no válida (equipo:puerto).");
     config.netAddress = input.netAddress;
     if (input.port !== undefined || input.baud !== undefined) throw fail("port y baud solo se usan con enlace USB.");
   }
   if (input.rotor !== undefined && input.rotor !== null) {
     const rotor = input.rotor;
-    if (typeof rotor !== "object" || Array.isArray(rotor)) throw fail("Rotor no valido.");
+    if (typeof rotor !== "object" || Array.isArray(rotor)) throw fail("Rotor no válido.");
     for (const key of Object.keys(rotor)) if (!["id", "port", "baud", "motion", "park", "azimuthOffset", "elevationOffset", "resource"].includes(key)) throw fail(`Campo de rotor no admitido: ${key}`);
     const rotorEntry = typeof rotor.id === "string" ? findRotor(rotor.id, catalog) : null;
     if (!rotorEntry) throw fail("Rotor desconocido.");
-    if (rotorEntry.link && rotorEntry.link !== "serial") throw fail("Este perfil de rotor no usa puerto serie y aun no se admite.");
-    if (!isValidPort(rotor.port)) throw fail("Puerto del rotor no valido.");
+    if (rotorEntry.link && rotorEntry.link !== "serial") throw fail("Este perfil de rotor no usa puerto serie y aún no se admite.");
+    if (!isValidPort(rotor.port)) throw fail("Puerto del rotor no válido.");
     config.rotor = { id: rotor.id, port: rotor.port };
     if (rotor.motion !== undefined) {
-      if (typeof rotor.motion !== "boolean") throw fail("Movimiento del rotor no valido.");
+      if (typeof rotor.motion !== "boolean") throw fail("Movimiento del rotor no válido.");
       // Profiles that are only documented never move: the flag is stored as false until bench evidence exists.
       config.rotor.motion = rotor.motion && rotorMotionAllowed(rotorEntry);
     }
     if (rotor.park !== undefined && rotor.park !== null) {
       const park = rotor.park;
-      if (typeof park !== "object" || !Number.isFinite(park.azimuth) || !Number.isFinite(park.elevation)) throw fail("Aparcado del rotor no valido.");
+      if (typeof park !== "object" || !Number.isFinite(park.azimuth) || !Number.isFinite(park.elevation)) throw fail("Aparcado del rotor no válido.");
       config.rotor.park = { azimuth: park.azimuth, elevation: park.elevation };
     }
     for (const key of ["azimuthOffset", "elevationOffset"]) {
       if (rotor[key] === undefined) continue;
-      if (!Number.isFinite(rotor[key]) || Math.abs(rotor[key]) > 180) throw fail("Calibracion del rotor no valida.");
+      if (!Number.isFinite(rotor[key]) || Math.abs(rotor[key]) > 180) throw fail("Calibración del rotor no válida.");
       config.rotor[key] = rotor[key];
     }
     if (rotor.resource !== undefined && rotor.resource !== null && rotor.resource !== "") {
-      if (typeof rotor.resource !== "string" || !/^[a-z0-9-]{1,32}$/.test(rotor.resource)) throw fail("Recurso de antena del rotor no valido.");
+      if (typeof rotor.resource !== "string" || !/^[a-z0-9-]{1,32}$/.test(rotor.resource)) throw fail("Recurso de antena del rotor no válido.");
       config.rotor.resource = rotor.resource;
     }
     if (rotor.baud !== undefined) {
-      if (!Number.isInteger(rotor.baud) || rotor.baud < 300 || rotor.baud > 115200) throw fail("Velocidad del rotor no valida.");
+      if (!Number.isInteger(rotor.baud) || rotor.baud < 300 || rotor.baud > 115200) throw fail("Velocidad del rotor no válida.");
       config.rotor.baud = rotor.baud;
     }
   }
   config.relay = validateRelay(input.relay);
   config.audio = validateAudio(input.audio);
   if (input.tunerKind !== undefined) {
-    if (!TUNER_KINDS.includes(input.tunerKind)) throw fail("Sintonizador no valido (interno o atas).");
+    if (!TUNER_KINDS.includes(input.tunerKind)) throw fail("Sintonizador no válido (interno o atas).");
     config.tunerKind = input.tunerKind;
   }
   if (input.listen !== undefined) {
-    if (input.listen !== "local" && input.listen !== "lan") throw fail("Modo de escucha no valido (local o lan).");
+    if (input.listen !== "local" && input.listen !== "lan") throw fail("Modo de escucha no válido (local o lan).");
     config.listen = input.listen;
   }
   if (input.agentPort !== undefined) {
-    if (!Number.isInteger(input.agentPort) || input.agentPort < 1024 || input.agentPort > 65535 || input.agentPort === RIGCTLD_PORT || input.agentPort === ROTCTLD_PORT) throw fail("Puerto del agente no valido.");
+    if (!Number.isInteger(input.agentPort) || input.agentPort < 1024 || input.agentPort > 65535 || input.agentPort === RIGCTLD_PORT || input.agentPort === ROTCTLD_PORT) throw fail("Puerto del agente no válido.");
     config.agentPort = input.agentPort;
   }
   if (input.radios !== undefined) config.radios = validateRadios(input.radios, catalog);
@@ -383,7 +383,7 @@ function loadStationConfig(dir, catalog = loadCatalog()) {
     throw error;
   }
   let stored;
-  try { stored = JSON.parse(text); } catch { throw new Error(`Configuracion corrupta: ${file}`); }
+  try { stored = JSON.parse(text); } catch { throw new Error(`Configuración corrupta: ${file}`); }
   return validateConfig(stored, catalog);
 }
 
@@ -501,7 +501,7 @@ function createManaged({ name, command, args, spawn, log, backoff, now = Date.no
     const delay = immediate ? 0 : Math.min(backoff.max, backoff.min * 2 ** (failures - 1));
     immediate = false;
     state.restarts += 1;
-    log(`${name} termino; reintento en ${delay} ms`);
+    log(`${name} terminó; reintento en ${delay} ms`);
     timer = setTimeout(launch, delay);
     timer.unref?.();
   }
@@ -643,7 +643,7 @@ function createStation(options = {}) {
     if (Date.now() - (lastRestartAt.get(radioId) ?? -Infinity) < restartCooldownMs) return Promise.resolve();
     lastRestartAt.set(radioId, Date.now());
     emergency = (async () => {
-      log("rigctld no responde con TX activo: se reinicia para parar la transmision");
+      log("rigctld no responde con TX activo: se reinicia para parar la transmisión");
       rig?.restart();
       const deadline = Date.now() + emergencyMs;
       let stopped = false;
@@ -665,14 +665,14 @@ function createStation(options = {}) {
   }
 
   async function start(config) {
-    if (running || starting) throw fail("La estacion ya esta en marcha.", 409);
+    if (running || starting) throw fail("La estación ya está en marcha.", 409);
     starting = true;
     failure = null;
     try {
       // F9: in the new (v2) mode the agent chooses its own LAN address, always uses TLS with its stable key and has no
       // relay, so an incompatible setting is an error and is never ignored. Checked before any process starts.
       const v2 = readAccessMode(configDir) === "v2";
-      if (v2 && config.relay) throw fail("El modo multioperador no admite rele: quita el rele de la configuracion.", 409);
+      if (v2 && config.relay) throw fail("El modo multioperador no admite relé: quita el relé de la configuración.", 409);
       if (v2 && config.listen !== "lan") throw fail("El modo multioperador solo escucha en la red local: usa listen \"lan\".", 409);
       if (!v2 && config.radios) throw fail("La lista de radios solo se usa en el modo multioperador.", 409);
       let ports = {};
@@ -860,8 +860,8 @@ function createController(options = {}) {
     },
     configureAdminRadio(input, register) {
       const profile = typeof input.profile === "string" && findStationRadio(input.profile, catalog);
-      if (!profile || !["usb", "bridge"].includes(input.transport)) throw fail("Elige un modelo y un enlace validos.");
-      if (input.transport === "bridge" && profile.bridge === false) throw fail("El backend necesita un adaptador especifico.");
+      if (!profile || !["usb", "bridge"].includes(input.transport)) throw fail("Elige un modelo y un enlace válidos.");
+      if (input.transport === "bridge" && profile.bridge === false) throw fail("El backend necesita un adaptador específico.");
       if (input.transport === "usb" && (!profile.links.includes("usb") || profile.hamlibModel === null)) throw fail("Este perfil no admite CAT por USB. Usa un puente rigctld compatible.");
       const previous = readConfig();
       const existing = configuredRadios(previous);
@@ -892,7 +892,7 @@ function createController(options = {}) {
         if (value !== undefined && value !== null) entry[key] = value;
       }
       const endpointKey = value => String(value.external ?? value.path).toLowerCase().replace(/^localhost:/, "127.0.0.1:");
-      if (existing.some(value => value.id !== entry.id && endpointKey(value) === endpointKey(entry))) throw fail("Otra radio ya usa ese puerto o direccion.", 409);
+      if (existing.some(value => value.id !== entry.id && endpointKey(value) === endpointKey(entry))) throw fail("Otra radio ya usa ese puerto o dirección.", 409);
       const radios = existing.some(value => value.id === entry.id)
         ? existing.map(value => value.id === entry.id ? entry : value) : [...existing, entry];
       const base = previous ?? (input.transport === "usb"
@@ -912,13 +912,13 @@ function createController(options = {}) {
       return { available: true, mode: this.mode, config: redactConfig(config), configError, ...station.status() };
     },
     saveConfig(body) {
-      if (station.running) throw fail("Deten la estacion antes de cambiar la configuracion.", 409);
+      if (station.running) throw fail("Detén la estación antes de cambiar la configuración.", 409);
       const config = validateConfig(body, catalog);
       if (config.relay && !config.relay.secret) {
         let previous = null;
         try { previous = readConfig(); } catch { /* corrupt file is replaced */ }
         if (!previous?.relay?.secret || previous.relay.url !== config.relay.url || previous.relay.station !== config.relay.station) {
-          throw fail("Indica el secreto del rele.");
+          throw fail("Indica el secreto del relé.");
         }
         config.relay.secret = previous.relay.secret;
       }
@@ -932,10 +932,10 @@ function createController(options = {}) {
     swrSample: () => (station.swrSample ? station.swrSample() : { running: false, connected: false, ptt: false, radioId: null, freqHz: null, swr: null, source: null }),
     async start() {
       const config = readConfig();
-      if (!config) throw fail("Guarda primero la configuracion.", 409);
+      if (!config) throw fail("Guarda primero la configuración.", 409);
       await station.start(config);
       // In v2 the local administration starts with the station.
-      if (readAccessModeOf(configDir) === "v2") await this.adminStart().catch(error => log(`Administracion: ${error.message}`));
+      if (readAccessModeOf(configDir) === "v2") await this.adminStart().catch(error => log(`Administración: ${error.message}`));
       return this.status();
     },
     async stop() {
@@ -977,7 +977,7 @@ async function readBody(request) {
   let size = 0;
   for await (const chunk of request) {
     size += chunk.length;
-    if (size > BODY_LIMIT) throw fail("Peticion demasiado grande.", 413);
+    if (size > BODY_LIMIT) throw fail("Petición demasiado grande.", 413);
     chunks.push(chunk);
   }
   return Buffer.concat(chunks).toString("utf8");
@@ -1005,10 +1005,10 @@ async function handleRemoteApi(controller, request, response, url, { protocol = 
   const route = routes[`${request.method} ${url.pathname}`];
   if (!route) {
     const known = Object.keys(routes).some(key => key.endsWith(` ${url.pathname}`));
-    send(known ? 405 : 404, { error: known ? "Metodo no permitido." : "Ruta no encontrada." });
+    send(known ? 405 : 404, { error: known ? "Método no permitido." : "Ruta no encontrada." });
     return true;
   }
-  if (url.search) { send(400, { error: "Parametros no permitidos." }); return true; }
+  if (url.search) { send(400, { error: "Parámetros no permitidos." }); return true; }
   try {
     if (authorize) {
       const denied = authorize(request);
@@ -1021,15 +1021,15 @@ async function handleRemoteApi(controller, request, response, url, { protocol = 
       const text = await readBody(request);
       if (url.pathname === "/api/remote/config") {
         if (request.headers["content-type"] !== "application/json") throw fail("Tipo no permitido.", 403);
-        try { body = JSON.parse(text); } catch { throw fail("Configuracion JSON no valida."); }
+        try { body = JSON.parse(text); } catch { throw fail("Configuración JSON no válida."); }
       } else if (text.trim() !== "" && text.trim() !== "{}") {
-        throw fail("Esta peticion no admite cuerpo.");
+        throw fail("Esta petición no admite cuerpo.");
       }
     }
     send(200, await route(body));
   } catch (error) {
-    send(error.status || 500, { error: error.status ? error.message : "Error interno de la estacion." });
-    if (!error.status) console.error(`Estacion remota: ${error.message}`);
+    send(error.status || 500, { error: error.status ? error.message : "Error interno de la estación." });
+    if (!error.status) console.error(`Estación remota: ${error.message}`);
   }
   return true;
 }
@@ -1095,7 +1095,7 @@ function createSetupServer({ controller, pin, tlsIdentity, log = () => {}, close
   };
   server = tlsIdentity ? https.createServer({ key: tlsIdentity.key, cert: tlsIdentity.cert }, handler) : http.createServer(handler);
   function close() {
-    log("Configuracion guardada: el servidor de configuracion se cierra.");
+    log("Configuración guardada: el servidor de configuración se cierra.");
     return new Promise(resolve => { server.close(() => resolve()); server.closeAllConnections?.(); });
   }
   return { server, close };
@@ -1109,9 +1109,9 @@ function parseHeadlessArgs(argv) {
     else if (argv[i] === "--config-dir" && i + 1 < argv.length) args.configDir = argv[i += 1];
     else if (argv[i] === "--setup-port" && i + 1 < argv.length) {
       const port = Number(argv[i += 1]);
-      if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error("Puerto de configuracion no valido.");
+      if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error("Puerto de configuración no válido.");
       args.setupPort = port;
-    } else throw new Error(`Argumento no valido: ${argv[i]}`);
+    } else throw new Error(`Argumento no válido: ${argv[i]}`);
   }
   return args;
 }
@@ -1120,8 +1120,8 @@ function printLinks(status) {
   for (const url of status.links?.console || []) console.log(`Consola: ${url}`);
   for (const url of status.links?.android || []) console.log(`Android: ${url}`);
   if (status.links?.relay) {
-    console.log(`Consola por rele: ${status.links.relay.console}`);
-    console.log(`Android por rele: ${status.links.relay.android}`);
+    console.log(`Consola por relé: ${status.links.relay.console}`);
+    console.log(`Android por relé: ${status.links.relay.android}`);
   }
 }
 
@@ -1150,7 +1150,7 @@ async function runHeadless(argv = process.argv.slice(2)) {
   if (controller.hasConfig()) {
     printLinks(await controller.start());
     // Old mode: only with --admin. In v2 it already started with the station. Without a screen, use an SSH tunnel.
-    if (args.admin) console.log(`Administracion (solo este PC): ${(await controller.adminStart()).url}`);
+    if (args.admin) console.log(`Administración (solo este PC): ${(await controller.adminStart()).url}`);
     return controller;
   }
   const pin = generatePin();
@@ -1161,8 +1161,8 @@ async function runHeadless(argv = process.argv.slice(2)) {
   const port = setup.server.address().port;
   const banner = `PIN de configuración RadiCodex: ${pin}`;
   console.log(banner);
-  for (const ip of lanAddresses()) console.log(`Configura la estacion en https://${ip}:${port}/ (huella TLS SHA-256: ${remoteTls.fingerprint(tlsIdentity.cert)})`);
-  console.log("El PIN solo sirve una vez: se descarta al guardar y arrancar la estacion.");
+  for (const ip of lanAddresses()) console.log(`Configura la estación en https://${ip}:${port}/ (huella TLS SHA-256: ${remoteTls.fingerprint(tlsIdentity.cert)})`);
+  console.log("El PIN solo sirve una vez: se descarta al guardar y arrancar la estación.");
   return controller;
 }
 

@@ -86,8 +86,8 @@ test("QMX y truSDX usan FA de 11 digitos y truSDX arranca a 115200 configurable"
   assert.equal(R.rigFrequencyCommand(R.RIG_PROFILES.trusdx, "B", 7074000), "FB00007074000;");
   assert.equal(R.rigFrequencyCommand(R.RIG_PROFILES.ftx1, "A", 439300000), "FA439300000;");
   assert.equal(R.parseRigFrequency(R.RIG_PROFILES.ftx1, "FA439300000;"), 439300000);
-  assert.throws(() => R.parseRigFrequency(R.RIG_PROFILES.ftx1, "FA00439300000;"), /invalida/);
-  assert.throws(() => R.parseRigFrequency(R.RIG_PROFILES.qmx, "FA439300000;"), /invalida/);
+  assert.throws(() => R.parseRigFrequency(R.RIG_PROFILES.ftx1, "FA00439300000;"), /inválida/);
+  assert.throws(() => R.parseRigFrequency(R.RIG_PROFILES.qmx, "FA439300000;"), /inválida/);
   assert.throws(() => R.rigFrequencyCommand(R.RIG_PROFILES.ftx1, "A", 10 ** 9), /fuera de rango/);
   assert.equal(R.RIG_PROFILES.trusdx.defaultBaud, 115200);
   assert.deepEqual(R.RIG_PROFILES.trusdx.fallbackBauds, [38400]);
@@ -177,7 +177,7 @@ test("un comando sin ';' o sin respuesta falla con error claro y sin colgarse", 
   const port = fakePort(new FakeRig());
   const link = new R.RigCatLink("ftx1", { api: fakeApi([port]), sessionOptions: { ...fast, retries: 1 } });
   await link.connect(port);
-  await assert.rejects(link.session.command("FA", { answer: true }), /termina|terminar|valido/);
+  await assert.rejects(link.session.command("FA", { answer: true }), /termina|terminar|válido/);
   port.rig.dropReplies = 10;
   await assert.rejects(link.getFrequency("A"), error => error.code === "RIG_TIMEOUT");
   await link.close();

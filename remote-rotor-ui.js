@@ -26,7 +26,7 @@
       if (!sample || !finite(sample.t) || !finite(sample.az) || !finite(sample.el) || sample.t <= previous || sample.el < -90 || sample.el > 90) throw new Error("Archivo de pase no válido.");
       previous = sample.t;
     }
-    if (samples[samples.length - 1].t - samples[0].t > MAX_TRACK_MS) throw new Error("El pase dura mas de 30 minutos.");
+    if (samples[samples.length - 1].t - samples[0].t > MAX_TRACK_MS) throw new Error("El pase dura más de 30 minutos.");
     return { name: typeof data.name === "string" ? data.name.slice(0, 60) : "", samples: samples.map(({ t, az, el }) => ({ t, az: wrap(az), el })) };
   }
 
@@ -65,8 +65,8 @@
   const ERRORS = Object.freeze({
     rotor_busy: "Otro operador tiene el control del rotor.",
     rotor_motion_disabled: "El movimiento del rotor está desactivado en la estación.",
-    rotor_lease_expired: "Se perdio el control del rotor.",
-    rotor_stop_unconfirmed: "La parada del rotor no esta confirmada: pulsa Parar.",
+    rotor_lease_expired: "Se perdió el control del rotor.",
+    rotor_stop_unconfirmed: "La parada del rotor no está confirmada: pulsa Parar.",
     rotor_transport_failed: "No se puede hablar con rotctld.",
     rotor_invalid_response: "Respuesta no válida de rotctld.",
     rotor_invalid_position: "Posición del rotor no válida.",
@@ -245,7 +245,7 @@
         state.info = { ...state.info, ...(await api("api/rotor", { method: "POST", body: JSON.stringify({ operation: "stop" }) })) };
       } catch (error) {
         if (error?.status === 404 || error?.message === "rotor_not_configured") { state.info = null; render(); return; }
-        notify("La parada del rotor no esta confirmada: pulsa Parar.");
+        notify("La parada del rotor no está confirmada: pulsa Parar.");
       }
       render();
     }

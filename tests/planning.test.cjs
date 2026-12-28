@@ -13,8 +13,8 @@ test("configuracion RepeaterBook local valida aprobacion y no devuelve ni altera
   const service = new DataService(fetch, env);
   assert.throws(() => service.configureRepeaterbook({ token: "bad", agent: "a@b.com", approved: true }), /Token/);
   assert.throws(() => service.configureRepeaterbook({ token: "ab".repeat(32), agent: "app a@b.com", approved: true }), /Auth V2.*rbuapp_/);
-  assert.throws(() => service.configureRepeaterbook({ token: "rbuapp_test", agent: "a@b.com", approved: true }), /identificar la aplicacion/);
-  assert.throws(() => service.configureRepeaterbook({ token: "rbuapp_test", agent: "app a@b.com", approved: false }), /aprobacion/);
+  assert.throws(() => service.configureRepeaterbook({ token: "rbuapp_test", agent: "a@b.com", approved: true }), /identificar la aplicación/);
+  assert.throws(() => service.configureRepeaterbook({ token: "rbuapp_test", agent: "app a@b.com", approved: false }), /aprobación/);
   assert.throws(() => service.configureRepeaterbook({ token: "rbuapp_test", agent: "app\r\na@b.com", approved: true }), /User-Agent/);
   const result = service.configureRepeaterbook({ token: "rbuapp_test", agent: "app a@b.com", approved: true });
   assert.equal(result.repeaterbookConfigured, true);
@@ -29,7 +29,7 @@ test("grupos BrandMeister usan origen fijo, prefijo y tipo grupo", async () => {
   const result = await service.talkgroups({ prefix: "214" });
   assert.deepEqual(result.entries.map(item => [item.id, item.type]), [[214, 0], [21401, 0]]);
   await assert.rejects(service.talkgroups({ prefix: "" }), /Prefijo/);
-  await assert.rejects(service.talkgroups({ prefix: "999" }), /vacia/);
+  await assert.rejects(service.talkgroups({ prefix: "999" }), /vacía/);
 });
 test("configuracion HTTP RepeaterBook requiere POST JSON mismo origen y nunca expone token", async () => {
   const server = createServer({}, new DataService(fetch, {}));
@@ -114,7 +114,7 @@ test("CAT de pase calcula Doppler RX con rango SGP4 y valida limites de tiempo/p
   for (const at of [plan.pass.aos.time - 1, plan.pass.los.time, NaN]) {
     assert.throws(() => R.catPassTarget(orbital, plan.transmitter, plan.pass, observer, at), /CAT/);
   }
-  assert.throws(() => R.catPassTarget(orbital, plan.transmitter, plan.pass, { ...observer, height: 10 }, time), /Posicion/);
+  assert.throws(() => R.catPassTarget(orbital, plan.transmitter, plan.pass, { ...observer, height: 10 }, time), /Posición/);
   assert.throws(() => R.catPassTarget(orbital, { ...plan.transmitter, mode: "USB" }, plan.pass, observer, time), /puntuales/);
 });
 test("CAT semidúplex: downlink 436.888 e uplink 145.925 con Doppler opuesto y el uplink viaja con el SET", async () => {
@@ -198,11 +198,11 @@ test("fallos CAT y desconexion no se convierten en restauracion exitosa", async 
   await assert.rejects(tracker.start(), /USB perdido/);
   assert.equal(tracker.active, false);
   fixture.connector.connected = false;
-  await assert.rejects(tracker.stop(), /sin restauracion confirmada/);
+  await assert.rejects(tracker.stop(), /sin restauración confirmada/);
   const late = catFixture();
   late.connector.setCatReceive = async () => { late.setTime(late.clock() + 2000); return {}; };
   const delayed = new R.CatPassTracker(late.connector, late.plan, late.clock);
-  await assert.rejects(delayed.start(), /demasiado tardia/);
+  await assert.rejects(delayed.start(), /demasiado tardía/);
   assert.equal(delayed.active, false);
   await delayed.stop();
 });
@@ -234,7 +234,7 @@ test("CAT no inicia fuera del pase y no reabre una sesion ya cancelada", async (
   assert.equal(fixture.commands.length, 0);
   const cancelled = new R.CatPassTracker(fixture.connector, fixture.plan, fixture.clock);
   await cancelled.stop();
-  await assert.rejects(cancelled.start(), /sesion CAT nueva/);
+  await assert.rejects(cancelled.start(), /sesión CAT nueva/);
   fixture.connector.stopCatReceive = async () => { throw new Error("STOP rechazado"); };
   const failed = new R.CatPassTracker(fixture.connector, fixture.plan, fixture.clock);
   await assert.rejects(failed.stop(), error => error instanceof AggregateError && error.errors[0].message === "STOP rechazado");
@@ -297,7 +297,7 @@ test("borrado OpenGD77 limpia zonas, listas y prioridades sin renumerar ni tocar
   assert.deepEqual(result.subarray(0x3790, 0x3790 + 56), new Uint8Array(56).fill(255));
   assert.deepEqual(result.subarray(0x3790 + 56, 0x3790 + 112), original.subarray(0x3790 + 56, 0x3790 + 112));
   assert.deepEqual(result.subarray(0x17620), original.subarray(0x17620));
-  assert.throws(() => R.deleteChannel(result, 1), /vacio/);
+  assert.throws(() => R.deleteChannel(result, 1), /vacío/);
   assert.throws(() => R.deleteChannel(image, 1025), /1-1024/);
 });
 test("borrado OpenGD77 cubre ultimo banco, ultima zona y ultima lista sin modificar las inactivas", () => {
@@ -363,10 +363,10 @@ test("Restore Quansheng copia solo canales, conserva ajustes y exige version ide
   assert.equal(R.readQuanshengChannels(restored).length, 17);
   assert.deepEqual(restored.subarray(0x8800), current.subarray(0x8800));
   assert.deepEqual(current, snapshot);
-  assert.throws(() => R.restoreQuanshengChannels(new Uint8Array(8), current), /41344|Tamano|bytes/i);
+  assert.throws(() => R.restoreQuanshengChannels(new Uint8Array(8), current), /41344|Tamaño|bytes/i);
   const other = backup.slice();
   other.set(new TextEncoder().encode("v6.1.0"), 0xa160);
-  assert.throws(() => R.restoreQuanshengChannels(other, current), /misma version/);
+  assert.throws(() => R.restoreQuanshengChannels(other, current), /misma versión/);
 });
 function quanshengConfig() {
   const image = new Uint8Array(R.QUANSHENG_CONFIG_SIZE).fill(255);
@@ -397,8 +397,8 @@ test("Quansheng inserta memorias desplazando solo hasta el primer hueco y codifi
   assert.deepEqual(inserted.subarray(0x8800), withSix.subarray(0x8800));
   // Inserting at a free memory just writes it there.
   assert.deepEqual(memory(R.insertQuanshengMemory(withSix, pasted, 5), 5), memory(withSix, 3));
-  assert.throws(() => R.insertQuanshengMemory(withSix, { ...pasted, attributes: Uint8Array.of(7, 0) }, 2), /vacia/);
-  assert.throws(() => R.readQuanshengMemory(withSix, 5), /vacio/);
+  assert.throws(() => R.insertQuanshengMemory(withSix, { ...pasted, attributes: Uint8Array.of(7, 0) }, 2), /vacía/);
+  assert.throws(() => R.readQuanshengMemory(withSix, 5), /vacío/);
   const full = quanshengConfig();
   for (let number = 2; number <= 1024; number++) full.set(full.subarray(0, 16), (number - 1) * 16), full[0x8000 + (number - 1) * 2] = 2;
   assert.throws(() => R.insertQuanshengMemory(full, pasted, 1), /No hay memorias libres/);
@@ -420,7 +420,7 @@ test("Quansheng copia y mueve memorias byte a byte, incluidos DCS y banderas no 
   assert.deepEqual(memory(copied.image, 5), memory(original, 2));
   assert.equal(R.copyQuanshengChannel(original, 2, 900).number, 900);
   assert.throws(() => R.copyQuanshengChannel(original, 2, 3), /ocupada/);
-  assert.throws(() => R.copyQuanshengChannel(original, 10), /vacio/);
+  assert.throws(() => R.copyQuanshengChannel(original, 10), /vacío/);
   const moved = R.moveQuanshengChannel(original, 2, 4);
   assert.deepEqual([3, 4, 2].map(number => memory(original, number)), [2, 3, 4].map(number => memory(moved, number)));
   assert.deepEqual(memory(moved, 1), memory(original, 1));
@@ -428,7 +428,7 @@ test("Quansheng copia y mueve memorias byte a byte, incluidos DCS y banderas no 
   assert.deepEqual(back, original);
   assert.deepEqual(moved.subarray(0x8800), original.subarray(0x8800));
   assert.throws(() => R.moveQuanshengChannel(original, 2, 1025), /1-1024/);
-  assert.throws(() => R.moveQuanshengChannel(original, 10, 2), /vacio/);
+  assert.throws(() => R.moveQuanshengChannel(original, 10, 2), /vacío/);
 });
 test("Quansheng arrastra selecciones ordenadas antes o despues sin perder bytes ni modificar ajustes", () => {
   const original = R.appendQuanshengChannels(quanshengConfig(), R.pmrChannels().slice(0, 5), 1).image;
@@ -457,7 +457,7 @@ test("Quansheng arrastra selecciones ordenadas antes o despues sin perder bytes 
     assert.throws(() => R.moveQuanshengChannels(original, numbers, 1));
   }
   assert.throws(() => R.moveQuanshengChannels(original, [1], 0), /1-1024/);
-  assert.throws(() => R.moveQuanshengChannels(original, [1], 3, "invalid"), /antes o despues/);
+  assert.throws(() => R.moveQuanshengChannels(original, [1], 3, "invalid"), /antes o después/);
 });
 test("PMR446 ofrece 16 frecuencias exactas, ordenadas y solo RX", () => {
   const channels = R.pmrChannels();
@@ -580,19 +580,19 @@ test("plan de pases guardado valida posicion, TLE y frecuencia para recalcular s
     { start, hours: loaded.hours, minimum: loaded.minimum }).passes.length, prediction.passes.length);
   assert.equal(R.validateSatellitePlan({ ...plan, transmitter: null }, start).transmitter, null);
   assert.throws(() => R.validateSatellitePlan({ ...plan, version: 2 }, start), /Formato/);
-  assert.throws(() => R.validateSatellitePlan({ ...plan, prediction: { ...prediction, observer: { ...observer, latitude: 91 } } }, start), /Posicion/);
+  assert.throws(() => R.validateSatellitePlan({ ...plan, prediction: { ...prediction, observer: { ...observer, latitude: 91 } } }, start), /Posición/);
   assert.throws(() => R.validateSatellitePlan({ ...plan, transmitter: { ...plan.transmitter, mode: "USB" } }, start), /puntuales/);
   assert.throws(() => R.validateSatellitePlan(plan, start + 10 * 86400000), /TLE/);
 });
 test("Quansheng rechaza formato incorrecto, DMR, frecuencias no soportadas y plantilla ausente", () => {
   const original = quanshengConfig();
-  assert.throws(() => R.readQuanshengChannels(new Uint8Array(512)), /Tamano/);
-  assert.throws(() => R.readQuanshengChannels(new Uint8Array(R.QUANSHENG_CONFIG_SIZE)), /version F4HWN/);
+  assert.throws(() => R.readQuanshengChannels(new Uint8Array(512)), /Tamaño/);
+  assert.throws(() => R.readQuanshengChannels(new Uint8Array(R.QUANSHENG_CONFIG_SIZE)), /versión F4HWN/);
   assert.throws(() => R.appendQuanshengChannels(original, [channel], 2), /plantilla/);
-  assert.throws(() => R.appendQuanshengChannels(original, [{ ...channel, mode: 1 }], 1), /FM analogicos/);
+  assert.throws(() => R.appendQuanshengChannels(original, [{ ...channel, mode: 1 }], 1), /FM analógicos/);
   assert.throws(() => R.appendQuanshengChannels(original, [{ ...channel, rx: "27.00000" }], 1), /limita/);
   assert.throws(() => R.deleteQuanshengChannel(original, 0), /1-1024/);
-  assert.throws(() => R.deleteQuanshengChannel(original, 1024), /vacio/);
+  assert.throws(() => R.deleteQuanshengChannel(original, 1024), /vacío/);
 });
 test("append channels clones explicit template, sets free bitmap, preserves all original records and forces RX-only", () => {
   const original = blankCodeplug();
@@ -731,8 +731,8 @@ test("CSV acepta ceros decimales finales sin redondear frecuencias u offsets", (
     ["145.60000", "145.00000"], ["446.00625", "446.00625"]
   ]);
   assert.equal(result.rejected.length, 2);
-  assert.match(result.rejected[0].reason, /frecuencia MHz invalida/);
-  assert.match(result.rejected[1].reason, /Offset CHIRP invalido/);
+  assert.match(result.rejected[0].reason, /frecuencia MHz inválida/);
+  assert.match(result.rejected[1].reason, /Offset CHIRP inválido/);
 });
 test("CHIRP CSV resolves duplex safely, excludes unsupported modes and handles quoted commas", () => {
   const csv = 'Location,Name,Frequency,Duplex,Offset,Tone,Mode,Comment\r\n' +
@@ -880,7 +880,7 @@ test("RepeaterBook requires app approval and individual token before any outboun
   let calls = 0;
   for (const config of [{}, { ...env, RB_APPROVED: "no" }, { ...env, RB_USER_TOKEN: "app_not_for_distributed_clients" }]) {
     const service = new DataService(async () => { calls++; }, config);
-    await assert.rejects(service.repeaters({ country: "Spain" }), /aprobacion/);
+    await assert.rejects(service.repeaters({ country: "Spain" }), /aprobación/);
     assert.equal(service.status().repeaterbookConfigured, false);
   }
   assert.equal(calls, 0);
@@ -1018,7 +1018,7 @@ test("OpenGD77 SAT list preserves other custom blocks and existing satellites, s
 });
 test("OpenGD77 SAT list rejects corrupt/unknown regions, invalid TLE, out-of-band frequency and >25 satellites atomically", () => {
   const unknown = blankCodeplug(); unknown[0x1ee60 + 100] = 1;
-  assert.throws(() => R.writeSatellites(unknown, [satellite]), /no vacia/);
+  assert.throws(() => R.writeSatellites(unknown, [satellite]), /no vacía/);
   const corrupt = blankCodeplug();
   corrupt.set(new TextEncoder().encode("OpenGD77"), 0x1ee60); corrupt.fill(0, 0x1ee68, 0x1ee6c);
   corrupt.set([1, 0, 0, 0, 0xff, 0xff, 0, 0], 0x1ee6c);

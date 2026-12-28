@@ -120,7 +120,7 @@
     }));
     $("fx-ctl-go").addEventListener("click", control(slot => {
       const text = $("fx-ctl-channel").value.trim();
-      if (!/^\d{1,4}$/.test(text) || Number(text) < 1 || Number(text) > 4000) throw new Error("Numero de canal no valido.");
+      if (!/^\d{1,4}$/.test(text) || Number(text) < 1 || Number(text) > 4000) throw new Error("Número de canal no válido.");
       return client.tuneChannel(slot, Number(text) - 1);
     }));
     function renderChannels() {
@@ -131,7 +131,7 @@
       try {
         set("fx-link-status", "Leyendo canales...");
         channels = (await client.readAll(L.WHAT.CHANNEL, { onProgress: (d, t) => set("fx-link-status", `Leyendo canales: ${d} de ${t}...`) })).map(r => L.decodeChannel(r.index, r.raw));
-        renderChannels(); set("fx-link-status", `${channels.length} canales leidos.`);
+        renderChannels(); set("fx-link-status", `${channels.length} canales leídos.`);
       } catch (e) { fail("fx-link-status", e); }
       refreshLinkButtons();
     });
@@ -153,7 +153,7 @@
       try {
         contacts = (await client.readAll(L.WHAT.CONTACT)).map(r => L.decodeContact(r.raw));
         $("fx-contacts").replaceChildren(...contacts.map(c => { const li = doc.createElement("li"); li.textContent = `${c.callsign} ${c.name}`; return li; }));
-        set("fx-link-status", `${contacts.length} contactos leidos.`);
+        set("fx-link-status", `${contacts.length} contactos leídos.`);
       } catch (e) { fail("fx-link-status", e); }
     });
     $("fx-ct-save").addEventListener("click", async () => {
@@ -188,25 +188,25 @@
       try {
         if (!pkgBytes) throw new Error("Elige un archivo .fpkg.");
         const key = parseHexKey($("fx-pk").value, 32);
-        if (!key) throw new Error("Clave publica de confianza no valida (64 hex).");
+        if (!key) throw new Error("Clave pública de confianza no válida (64 hex).");
         const id = identityFromForm({ model: $("fx-id-model").value, hwRev: $("fx-id-hw").value, abi: $("fx-id-abi").value, api: $("fx-id-api").value, granted: $("fx-id-perm").value, maxState: $("fx-id-state").value, maxPayload: $("fx-id-payload").value });
         const inst = new F.PackageInstaller(id, [F.trustedKey(key)], new F.InstallState(load("bricohams.ferrite.installed") || undefined));
         const v = inst.preflight(pkgBytes);
         lastValidation = v;
-        set("fx-pkg-result", `Valido: ${v.manifest.appId} ${v.manifest.version.join(".")} (codigo ${v.manifest.versionCode}), permisos: ${F.permissionNames(v.manifest.permissions).join(", ") || "ninguno"}. Instalacion real bloqueada.`);
+        set("fx-pkg-result", `Válido: ${v.manifest.appId} ${v.manifest.version.join(".")} (codigo ${v.manifest.versionCode}), permisos: ${F.permissionNames(v.manifest.permissions).join(", ") || "ninguno"}. Instalación real bloqueada.`);
       } catch (e) { set("fx-pkg-result", "Rechazado: " + (e.message || e)); }
     });
-    fetch("ferrite-catalog.json", { cache: "no-store" }).then(r => (r.ok ? r.text() : Promise.reject(new Error("sin catalogo")))).then(text => {
+    fetch("ferrite-catalog.json", { cache: "no-store" }).then(r => (r.ok ? r.text() : Promise.reject(new Error("sin catálogo")))).then(text => {
       const cat = F.parseCatalog(text);
       $("fx-catalog").replaceChildren(...(cat.apps.length ? cat.apps.map(a => { const li = doc.createElement("li"); li.textContent = `${a.name} ${a.version} (${a.appId}) - ${a.description}`; return li; })
-        : [Object.assign(doc.createElement("li"), { textContent: "Catalogo vacio: aun no hay paquetes firmados publicados." })]));
-    }).catch(() => { $("fx-catalog").replaceChildren(Object.assign(doc.createElement("li"), { textContent: "Catalogo no disponible." })); });
+        : [Object.assign(doc.createElement("li"), { textContent: "Catálogo vacío: aún no hay paquetes firmados publicados." })]));
+    }).catch(() => { $("fx-catalog").replaceChildren(Object.assign(doc.createElement("li"), { textContent: "Catálogo no disponible." })); });
 
     // ---- APRS
     let book;
     try { book = A.ChatBook.fromJSON(load("bricohams.ferrite.chat")); } catch { book = new A.ChatBook(); }
     // Only a press of Enviar in this session transmits, never what an earlier one left waiting.
-    for (const i of book.items) if (i.dir === "out" && i.state === A.STATE.QUEUED) { i.state = A.STATE.FAILED; i.lastError = "no enviado en la sesion anterior"; }
+    for (const i of book.items) if (i.dir === "out" && i.state === A.STATE.QUEUED) { i.state = A.STATE.FAILED; i.lastError = "no enviado en la sesión anterior"; }
     const sender = { send: payload => client.ok(L.OP.MSG_SEND, payload) };
     function renderChat() {
       $("fx-aprs-list").replaceChildren(...book.items.slice(-50).map(i => { const li = doc.createElement("li"); li.textContent = `${i.dir === "out" ? "->" : "<-"} ${i.peer}: ${i.text} [${i.state}${i.lastError ? ": " + i.lastError : ""}]`; return li; }));
@@ -271,7 +271,7 @@
     $("fx-rm-connect").addEventListener("click", async () => {
       try {
         const key = parseHexKey($("fx-rm-key").value);
-        if (!key) throw new Error("Clave de cliente no valida.");
+        if (!key) throw new Error("Clave de cliente no válida.");
         set("fx-rm-status", "Conectando...");
         session = new X.RemoteSession(await wsTransport($("fx-rm-url").value.trim()), { clientId: $("fx-rm-client").value.trim(), clientKey: key });
         const info = await session.handshake();
@@ -280,7 +280,7 @@
         set("fx-rm-status", `Agente autenticado. Rol: ${info.role}. Leyendo estado...`);
         $("fx-rm-close").disabled = false;
         await refreshRemote();
-        set("fx-rm-status", `Rol: ${info.role}. Estado leido; controles segun rol.`);
+        set("fx-rm-status", `Rol: ${info.role}. Estado leído; controles según rol.`);
       } catch (e) { fail("fx-rm-status", e); }
     });
     $("fx-rm-close").addEventListener("click", async () => { if (session) await session.bye(); session = null; $("fx-rm-close").disabled = true; set("fx-rm-status", "Desconectado."); $("fx-rm-controls").replaceChildren(); });

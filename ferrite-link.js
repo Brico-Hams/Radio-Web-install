@@ -10,7 +10,7 @@
   const ANSWER = 0x80; // the radio answers with the request's type and this bit
   // After 10 s without a frame the radio gives the port back to its terminal and the next frame is lost, unless a 0x00 comes first.
   const SYNC_QUIET_MS = 5000;
-  const STATUS = Object.freeze(["ok", "trama erronea", "tipo desconocido", "argumento erroneo", "rechazado", "falta el PIN de la radio", "pendiente", "ocupado", "no encontrado", "no valido", "cancelado en la radio"]);
+  const STATUS = Object.freeze(["ok", "trama erronea", "tipo desconocido", "argumento erroneo", "rechazado", "falta el PIN de la radio", "pendiente", "ocupado", "no encontrado", "no válido", "cancelado en la radio"]);
   const BUSY = 7, INVALID = 9;
   // SLOT mask: the fields that follow, in bit order. VFO and ACTIVE carry no bytes.
   const SLOT = Object.freeze({ FREQ: 1, MODE: 2, POWER: 4, RX_TONE: 8, TX_TONE: 16, VFO: 32, ACTIVE: 64, OFFSET: 128 });
@@ -45,7 +45,7 @@
     const out = [];
     for (let i = 0; i < data.length;) {
       const code = data[i++];
-      if (code === 0 || i + code - 1 > data.length) throw new LinkError("bad_cobs", "COBS no valido.");
+      if (code === 0 || i + code - 1 > data.length) throw new LinkError("bad_cobs", "COBS no válido.");
       for (let j = 1; j < code; j++) out.push(data[i++]);
       if (code < 0xff && i < data.length) out.push(0);
     }
@@ -133,18 +133,18 @@
   const asciiPrintable = s => /^[\x20-\x7e]*$/.test(s);
   function encodeContact(call, name) {
     const c = String(call).trim().toUpperCase(), n = String(name || "").trim();
-    if (!CALL_RE.test(c)) throw new LinkError("bad_callsign", "Indicativo no valido (3-9 de A-Z, 0-9, -).");
-    if (n.length > 12 || !asciiPrintable(n)) throw new LinkError("bad_name", "Nombre no valido (max. 12 ASCII imprimibles).");
+    if (!CALL_RE.test(c)) throw new LinkError("bad_callsign", "Indicativo no válido (3-9 de A-Z, 0-9, -).");
+    if (n.length > 12 || !asciiPrintable(n)) throw new LinkError("bad_name", "Nombre no válido (max. 12 ASCII imprimibles).");
     const out = new Uint8Array(CONTACT_LEN);
     for (let i = 0; i < c.length; i++) out[i] = c.charCodeAt(i);
     for (let i = 0; i < n.length; i++) out[10 + i] = n.charCodeAt(i);
     return out;
   }
   function decodeContact(raw) {
-    if (raw.length !== CONTACT_LEN || raw[22] !== 0) throw new LinkError("bad_contact", "Registro de contacto no valido.");
-    const cut = (a, b) => { let e = a; while (e < b && raw[e] !== 0) e++; for (let i = e; i < b; i++) if (raw[i] !== 0) throw new LinkError("bad_contact", "Relleno no valido."); return String.fromCharCode(...raw.subarray(a, e)); };
+    if (raw.length !== CONTACT_LEN || raw[22] !== 0) throw new LinkError("bad_contact", "Registro de contacto no válido.");
+    const cut = (a, b) => { let e = a; while (e < b && raw[e] !== 0) e++; for (let i = e; i < b; i++) if (raw[i] !== 0) throw new LinkError("bad_contact", "Relleno no válido."); return String.fromCharCode(...raw.subarray(a, e)); };
     const call = cut(0, 10), name = cut(10, 22);
-    if (!CALL_RE.test(call) || !asciiPrintable(name)) throw new LinkError("bad_contact", "Contacto no valido.");
+    if (!CALL_RE.test(call) || !asciiPrintable(name)) throw new LinkError("bad_contact", "Contacto no válido.");
     return { callsign: call, name };
   }
   function decodeChannel(index, raw) {
@@ -164,7 +164,7 @@
       out[4] = v & 255; out[5] = (v >> 8) & 255; out[6] = (v >> 16) & 255; out[7] = (v >>> 24) & 255;
     }
     if (name !== undefined) {
-      if (name.length > 16 || !asciiPrintable(name)) throw new LinkError("bad_name", "Nombre no valido (max. 16 ASCII).");
+      if (name.length > 16 || !asciiPrintable(name)) throw new LinkError("bad_name", "Nombre no válido (max. 16 ASCII).");
       out.fill(0, 8, 24);
       for (let i = 0; i < name.length; i++) out[8 + i] = name.charCodeAt(i);
     }
@@ -208,7 +208,7 @@
         // busy: nothing was applied, ask again; for the PIN it means locked out, never insist
         if (r[0] === BUSY && type !== OP.AUTH && tries < 20) { await new Promise(res => this.setTimer(res, this.busyMs)); continue; }
         const why = r[0] === INVALID ? String.fromCharCode(...r.subarray(1)).replace(/[^\x20-\x7e]/g, "") : "";
-        throw new LinkError("radio_error", `La radio respondio: ${STATUS[r[0]] || "error " + (r[0] ?? "?")}${why ? " (" + why + ")" : ""}.`);
+        throw new LinkError("radio_error", `La radio respondió: ${STATUS[r[0]] || "error " + (r[0] ?? "?")}${why ? " (" + why + ")" : ""}.`);
       }
     }
     /** Reading changes nothing, so one lost answer is asked again instead of losing the whole download. */
@@ -233,14 +233,14 @@
       if (!(mode in MODES)) throw new LinkError("bad_mode", "Modo no válido.");
       const v = rxHz / 10;
       const s = parseSlot(await this.ok(OP.SLOT, Uint8Array.from([slot, SLOT.FREQ | SLOT.MODE | SLOT.VFO | SLOT.ACTIVE, ...p16(v & 0xffff), ...p16(v >>> 16), MODES[mode]])));
-      if (s.slot !== slot || s.rxHz !== rxHz || s.mode !== mode) throw new LinkError("verify_failed", "La radio no quedo en la frecuencia o el modo pedidos.");
+      if (s.slot !== slot || s.rxHz !== rxHz || s.mode !== mode) throw new LinkError("verify_failed", "La radio no quedó en la frecuencia o el modo pedidos.");
       return s;
     }
     /** Puts a slot on a stored channel (0-based). */
     async tuneChannel(slot, index) {
       await this.ok(OP.SLOT, Uint8Array.of(slot, SLOT.ACTIVE));
       const s = parseSlot(await this.ok(OP.TUNE, Uint8Array.from([slot, 1, ...p16(index)])));
-      if (s.channel !== index) throw new LinkError("verify_failed", "La radio no quedo en el canal pedido.");
+      if (s.channel !== index) throw new LinkError("verify_failed", "La radio no quedó en el canal pedido.");
       return s;
     }
     async readAll(what, { pageSize = 5, maxRecords = 4000, onProgress = () => {} } = {}) {
@@ -256,7 +256,7 @@
         const first = used.used[i];
         onProgress(records.length, used.used.length);
         const page = parseReadMany(await this.read(OP.READ_MANY, readManyPayload(what, first, pageSize)));
-        if (!page.records.length) throw new LinkError("incomplete", "Descarga incompleta: pagina vacia en " + first + ".");
+        if (!page.records.length) throw new LinkError("incomplete", "Descarga incompleta: página vacía en " + first + ".");
         for (const r of page.records) if (used.used.includes(r.index)) records.push(r);
         while (i < used.used.length && used.used[i] < Math.max(page.next, first + 1)) i++;
       }
@@ -267,11 +267,11 @@
     /** Write one record, then re-read it and compare byte by byte. Returns {verified, readback}. */
     async writeVerified(what, index, record) {
       const ack = await this.ok(OP.WRITE_MANY, writeManyPayload(what, index, record));
-      if (ack.length < 1 || ack[0] !== 1) throw new LinkError("not_confirmed", "El radio no confirmo el registro.");
+      if (ack.length < 1 || ack[0] !== 1) throw new LinkError("not_confirmed", "El radio no confirmó el registro.");
       if (index === 0xffff) return { verified: null, readback: null };
       const page = parseReadMany(await this.read(OP.READ_MANY, readManyPayload(what, index, 1)));
       const rec = page.records.find(r => r.index === index);
-      if (!rec) throw new LinkError("verify_failed", "Escrito, pero la lectura posterior no devolvio el registro.");
+      if (!rec) throw new LinkError("verify_failed", "Escrito, pero la lectura posterior no devolvió el registro.");
       if (!sameBytes(rec.raw, record)) throw new LinkError("verify_failed", "La lectura posterior no coincide con lo escrito.");
       return { verified: true, readback: rec.raw };
     }
@@ -295,13 +295,13 @@
     }
     async readClock() {
       const d = await this.ok(OP.CLOCK, new Uint8Array(0));
-      if (d.length < 5 || d[4] > 2) throw new LinkError("bad_clock", "Respuesta de reloj no valida.");
+      if (d.length < 5 || d[4] > 2) throw new LinkError("bad_clock", "Respuesta de reloj no válida.");
       return { utc: u32(d, 0), source: ["none", "gps", "link"][d[4]] };
     }
     async setClock(utcSeconds) {
       if (!Number.isInteger(utcSeconds) || utcSeconds < CLOCK_MIN || utcSeconds >= CLOCK_MAX) throw new LinkError("bad_clock", "Hora UTC fuera de 2020-2100.");
       const d = await this.ok(OP.CLOCK, Uint8Array.from([utcSeconds & 255, (utcSeconds >> 8) & 255, (utcSeconds >> 16) & 255, (utcSeconds >>> 24) & 255]));
-      if (d.length < 5 || d[4] > 2) throw new LinkError("bad_clock", "Respuesta de reloj no valida.");
+      if (d.length < 5 || d[4] > 2) throw new LinkError("bad_clock", "Respuesta de reloj no válida.");
       return { utc: u32(d, 0), source: ["none", "gps", "link"][d[4]] };
     }
     /** Explicit user action: uses the host clock epoch, never a timezone guess. */

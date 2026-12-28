@@ -92,9 +92,9 @@ async function stageUpdate({ stateDir, currentVersion, fetchJson, fetchBytes, pu
       fs.mkdirSync(partial, { recursive: true, mode: 0o700 });
       extract(result.file, partial);
       for (const name of ["server.cjs", "remote-station.cjs", "ota-updater.cjs"]) {
-        if (!fs.existsSync(path.join(partial, name))) throw new Error(`falta ${name} en la actualizacion`);
+        if (!fs.existsSync(path.join(partial, name))) throw new Error(`falta ${name} en la actualización`);
       }
-      if (appVersion(partial) !== tag.slice(1)) throw new Error(`la version del paquete no es ${tag}`);
+      if (appVersion(partial) !== tag.slice(1)) throw new Error(`la versión del paquete no es ${tag}`);
       fs.rmSync(target, { recursive: true, force: true });
       fs.renameSync(partial, target);
     }
@@ -114,7 +114,7 @@ function extractTar(file, destination) {
 const UPDATE_HOSTS = ["api.github.com", "github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"];
 async function fetchFrom(url, kind) {
   const reply = await fetch(url, { headers: { "User-Agent": "RadiCodex-OTA" }, signal: AbortSignal.timeout(120_000), redirect: "follow" });
-  if (!UPDATE_HOSTS.includes(new URL(reply.url).hostname)) throw new Error("redireccion a un servidor no permitido");
+  if (!UPDATE_HOSTS.includes(new URL(reply.url).hostname)) throw new Error("redirección a un servidor no permitido");
   if (!reply.ok) throw new Error(`HTTP ${reply.status}`);
   return kind === "json" ? reply.json() : reply.arrayBuffer();
 }
@@ -124,16 +124,16 @@ async function fetchFrom(url, kind) {
 function startOta({ stateDir, appDir, log, isIdle = () => true, restart = null, firstCheckMs = 120_000, everyMs = 6 * 3_600_000 }) {
   const currentVersion = appVersion(appDir);
   const timers = [];
-  timers.push(setTimeout(() => { if (markHealthy(stateDir, currentVersion)) log(`OTA: version ${currentVersion} confirmada.`); }, HEALTHY_MS));
+  timers.push(setTimeout(() => { if (markHealthy(stateDir, currentVersion)) log(`OTA: versión ${currentVersion} confirmada.`); }, HEALTHY_MS));
   let busy = false;
   const check = async () => {
     if (busy) return;
     busy = true;
     try {
       const result = await stageUpdate({ stateDir, currentVersion, fetchJson: url => fetchFrom(url, "json"), fetchBytes: url => fetchFrom(url, "bytes") });
-      if (result.status === "unsigned") log(`OTA: ${result.version} no tiene una firma valida; no se instala.`);
+      if (result.status === "unsigned") log(`OTA: ${result.version} no tiene una firma válida; no se instala.`);
       if (result.status !== "staged" && result.status !== "pending") return;
-      if (!restart) { log(`OTA: ${result.version} lista; se aplicara en el proximo arranque.`); return; }
+      if (!restart) { log(`OTA: ${result.version} lista; se aplicará en el próximo arranque.`); return; }
       while (!isIdle()) await new Promise(resolve => setTimeout(resolve, 30_000));
       log(`OTA: reiniciando para aplicar ${result.version}.`);
       restart();

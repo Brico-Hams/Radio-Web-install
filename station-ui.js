@@ -2,12 +2,12 @@
   "use strict";
   function stationURL(value) {
     if (typeof value !== "string" || value !== value.trim() || value.length > 2048) {
-      throw new Error("Introduce una URL HTTPS del host sin credenciales, ruta ni parametros.");
+      throw new Error("Introduce una URL HTTPS del host sin credenciales, ruta ni parámetros.");
     }
     const url = new URL(value);
     if (url.protocol !== "https:" || !url.hostname || url.username || url.password ||
       url.pathname !== "/" || url.search || url.hash) {
-      throw new Error("Introduce una URL HTTPS del host sin credenciales, ruta ni parametros.");
+      throw new Error("Introduce una URL HTTPS del host sin credenciales, ruta ni parámetros.");
     }
     return url.origin + "/";
   }
@@ -24,9 +24,9 @@
       try {
         open.href = stationURL(input.value);
         open.hidden = false;
-        status.textContent = "Direccion preparada; inicia sesion solo en tu host HTTPS.";
+        status.textContent = "Dirección preparada; inicia sesión solo en tu host HTTPS.";
       } catch {
-        status.textContent = "Introduce una URL HTTPS del host sin credenciales, ruta ni parametros.";
+        status.textContent = "Introduce una URL HTTPS del host sin credenciales, ruta ni parámetros.";
       }
     });
   }

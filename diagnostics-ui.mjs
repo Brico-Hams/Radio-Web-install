@@ -16,13 +16,13 @@ function boot() {
   const panel = document.createElement("section");
   panel.className = "panel";
   const title = document.createElement("h2");
-  title.textContent = "Diagnostico tecnico sin datos personales";
+  title.textContent = "Diagnóstico técnico sin datos personales";
   const notice = document.createElement("p");
-  notice.textContent = "Registro local acotado; sin tokens, indicativos, QSO, frecuencias, audio, ubicacion ni identificadores del dispositivo. Revisa el JSON antes de enviarlo. El receptor HTTPS puede conocer la IP y metadatos de conexion. En Pages descarga el informe e importalo en Configuracion del cliente HTTPS; no se debilita la CSP ni se usa GitHub como receptor.";
+  notice.textContent = "Registro local acotado; sin tokens, indicativos, QSO, frecuencias, audio, ubicación ni identificadores del dispositivo. Revisa el JSON antes de enviarlo. El receptor HTTPS puede conocer la IP y metadatos de conexión. En Pages descarga el informe e impórtalo en Configuración del cliente HTTPS; no se debilita la CSP ni se usa GitHub como receptor.";
   const preview = document.createElement("pre");
   const details = document.createElement("details");
   const summary = document.createElement("summary");
-  summary.textContent = "Revisar informe tecnico";
+  summary.textContent = "Revisar informe técnico";
   details.append(summary, preview);
   details.addEventListener("toggle", () => { preview.textContent = JSON.stringify(buffer.report(), null, 2); });
   const status = document.createElement("p");
@@ -33,18 +33,18 @@ function boot() {
     control.addEventListener("click", action);
     return control;
   }
-  const download = button("Descargar informe tecnico", () => {
+  const download = button("Descargar informe técnico", () => {
     const report = buffer.report();
-    if (!report) { status.textContent = "No hay registros tecnicos."; return; }
+    if (!report) { status.textContent = "No hay registros técnicos."; return; }
     const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }));
     const link = document.createElement("a");
     link.href = url; link.download = "bricohams-diagnostic-report.json"; link.click();
     URL.revokeObjectURL(url);
   });
-  const clear = button("Borrar registros tecnicos locales", () => { buffer.clear(); preview.textContent = ""; });
+  const clear = button("Borrar registros técnicos locales", () => { buffer.clear(); preview.textContent = ""; });
   const send = button("Enviar una vez mediante el host local autorizado", async () => {
     const report = buffer.report();
-    if (!report) { status.textContent = "No hay registros tecnicos."; return; }
+    if (!report) { status.textContent = "No hay registros técnicos."; return; }
     send.disabled = true;
     try {
       const response = await fetch("api/diagnostic-report", {
@@ -68,7 +68,7 @@ function boot() {
       if (!acknowledgement || Object.keys(acknowledgement).length !== 1 || acknowledgement.accepted !== true) {
         throw new Error("Diagnostic acknowledgement invalid");
       }
-      status.textContent = "El receptor HTTPS ha confirmado la recepcion del informe.";
+      status.textContent = "El receptor HTTPS ha confirmado la recepción del informe.";
     } catch (error) {
       if (!(error instanceof Error)) throw error;
       status.textContent = "Entrega no confirmada. Configura el receptor y consentimiento del host local, o descarga e importa el informe en el cliente HTTPS.";

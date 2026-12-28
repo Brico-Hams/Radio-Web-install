@@ -78,14 +78,14 @@ test("web installer accepts a good signed firmware and refuses tampered or unsig
   const tampered = bytes.slice();
   tampered[0] ^= 0xff;
   await assert.rejects(FirmwareSignature.verifyFirmware("alpha.bin", tampered, files, options), /rechazado/);
-  await assert.rejects(FirmwareSignature.verifyFirmware("alpha.bin", bytes, { ...files, fileSig: read("beta.bin.sig") }, options), /Firma del firmware no valida/);
-  await assert.rejects(FirmwareSignature.verifyFirmware("alpha.bin", bytes, { ...files, sumsSig: read("beta.bin.sig") }, options), /SHA256SUMS no valida/);
+  await assert.rejects(FirmwareSignature.verifyFirmware("alpha.bin", bytes, { ...files, fileSig: read("beta.bin.sig") }, options), /Firma del firmware no válida/);
+  await assert.rejects(FirmwareSignature.verifyFirmware("alpha.bin", bytes, { ...files, sumsSig: read("beta.bin.sig") }, options), /SHA256SUMS no válida/);
   const forgedSums = files.sumsText.replace(/^[0-9a-f]{64}/, crypto.createHash("sha256").update(tampered).digest("hex"));
-  await assert.rejects(FirmwareSignature.verifyFirmware("alpha.bin", tampered, { ...files, sumsText: forgedSums }, options), /SHA256SUMS no valida/);
+  await assert.rejects(FirmwareSignature.verifyFirmware("alpha.bin", tampered, { ...files, sumsText: forgedSums }, options), /SHA256SUMS no válida/);
   await assert.rejects(FirmwareSignature.verifyFirmware("alpha.bin", bytes, { ...files, fileSig: "" }, options), /Faltan las firmas/);
   await assert.rejects(FirmwareSignature.verifyFirmware("gamma.bin", bytes, files, options), /no figura/);
   const otherKey = sign.publicHex(crypto.generateKeyPairSync("ed25519").privateKey);
-  await assert.rejects(FirmwareSignature.verifyFirmware("alpha.bin", bytes, files, { publicKeyHex: otherKey }), /no valida/);
+  await assert.rejects(FirmwareSignature.verifyFirmware("alpha.bin", bytes, files, { publicKeyHex: otherKey }), /no válida/);
 
   const unconfigured = await FirmwareSignature.verifyFirmware("alpha.bin", bytes, null, { publicKeyHex: "" });
   assert.equal(unconfigured.status, "unconfigured");

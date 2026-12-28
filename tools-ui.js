@@ -5,7 +5,7 @@
   if (!doc || !R || typeof R.latLonToLocator !== "function") return;
 
   const STATION_KEY = "bricohams.station";
-  const GEO_UNSUPPORTED = "Este navegador no ofrece geolocalizacion. Introduce latitud y longitud o tu locator.";
+  const GEO_UNSUPPORTED = "Este navegador no ofrece geolocalización. Introduce latitud y longitud o tu locator.";
 
   function el(tag, attrs, ...children) {
     const node = doc.createElement(tag);
@@ -159,7 +159,7 @@
         dynamic.replaceChildren();
         if (!data) { frame.setAttribute("aria-label", MAP_EMPTY); return; }
         dynamic.append(svg("path", { class: "tl-route", d: routePath(arcPoints(data.a, data.b)) }),
-          ...marker("tl-pt-a", data.a, "Estación"), ...marker("tl-pt-b", data.b, "Otra estacion"));
+          ...marker("tl-pt-a", data.a, "Estación"), ...marker("tl-pt-b", data.b, "Otra estación"));
         frame.setAttribute("aria-label", `Mapa del camino entre ${data.mine} y ${data.other}: ${fmt(data.result.distanceKm, 0)} km, rumbo ${bearingText(data.result.bearing)}`);
       }
     };
@@ -217,7 +217,7 @@
       const [x, y] = spot(result.swr, radius - 18);
       children.push(line("tl-needle", cx, cy, x, y), svg("circle", { class: "tl-hub", cx, cy, r: 7 }),
         text("tl-gauge-value", cx, cy + 38, fmt(result.swr, 2), "middle"));
-      label = `Indicador de ROE: ${fmt(result.swr, 2)}, zona ${{ ok: "verde (buena)", warn: "ambar (aceptable)", bad: "roja (mala)" }[zoneOf(result.swr)]}`;
+      label = `Indicador de ROE: ${fmt(result.swr, 2)}, zona ${{ ok: "verde (buena)", warn: "ámbar (aceptable)", bad: "roja (mala)" }[zoneOf(result.swr)]}`;
     }
     chart(box, "0 0 300 192", label, ...children);
   }
@@ -233,7 +233,7 @@
   function drawCoaxCurve(box, { cable, freq }) {
     const table = R.COAX_TABLE[cable];
     if (!table) {
-      chart(box, "0 0 360 210", "Curva de atenuacion: elige un cable de la tabla", text("tl-muted", 180, 105, "dB/100 m", "middle"));
+      chart(box, "0 0 360 210", "Curva de atenuación: elige un cable de la tabla", text("tl-muted", 180, 105, "dB/100 m", "middle"));
       return;
     }
     const freqs = Object.keys(table).map(Number).sort((a, b) => a - b);
@@ -258,12 +258,12 @@
       return `${index ? "L" : "M"}${p1(x(frequency))} ${p1(y(at(frequency)))}`;
     }).join("");
     children.push(svg("path", { class: "tl-curve", d: curve }));
-    let label = `Atenuacion de ${cable} segun la frecuencia: de ${fmt(at(fMin), 2)} a ${fmt(at(fMax), 2)} dB/100 m`;
+    let label = `Atenuación de ${cable} según la frecuencia: de ${fmt(at(fMin), 2)} a ${fmt(at(fMax), 2)} dB/100 m`;
     if (Number.isFinite(freq) && freq >= fMin && freq <= fMax) {
       const db = at(freq), mx = x(freq), my = y(db);
       children.push(line("tl-marker-line", mx, top, mx, bottom), svg("circle", { class: "tl-pt-b", cx: p1(mx), cy: p1(my), r: 5 }),
         text("tl-value", mx > 250 ? mx - 9 : mx + 9, my - 9, `${fmt(db, 2)} dB/100 m`, mx > 250 ? "end" : "start"));
-      label = `Atenuacion de ${cable} segun la frecuencia: ${fmt(db, 2)} dB/100 m a ${trim(freq, 3)} MHz`;
+      label = `Atenuación de ${cable} según la frecuencia: ${fmt(db, 2)} dB/100 m a ${trim(freq, 3)} MHz`;
     }
     chart(box, "0 0 360 210", label, ...children);
   }
@@ -278,7 +278,7 @@
     chart(box, "0 0 360 76", `Reparto de potencia: ${fmt(result.powerOutW, 1)} W en la antena y ${fmt(lost, 1)} W perdidos en el cable`,
       svg("rect", { class: "tl-fill tl-ok", x: 0, y: 4, width: p1(360 * result.efficiencyPercent / 100), height: 22, rx: 4 }),
       svg("rect", { class: "tl-fill tl-bad", x: p1(360 * result.efficiencyPercent / 100), y: 4, width: p1(360 * (1 - result.efficiencyPercent / 100)), height: 22 }),
-      ...legend("tl-ok", 48, "Potencia en la antena", result.powerOutW), ...legend("tl-bad", 68, "Perdida en el cable", lost));
+      ...legend("tl-ok", 48, "Potencia en la antena", result.powerOutW), ...legend("tl-bad", 68, "Pérdida en el cable", lost));
   }
 
   function drawLadder(box, dBm) {
@@ -302,7 +302,7 @@
     const arm = (x1, x2) => line("tl-element", x1, 70, x2, 70);
     const children = [
       arm(20, 96), arm(104, 180), svg("circle", { class: "tl-hub", cx: 100, cy: 70, r: 4 }),
-      line("tl-feed", 100, 74, 100, 118), text("tl-muted", 100, 134, "Alimentacion", "middle"),
+      line("tl-feed", 100, 74, 100, 118), text("tl-muted", 100, 134, "Alimentación", "middle"),
       line("tl-dim", 20, 40, 180, 40), line("tl-dim", 20, 34, 20, 46), line("tl-dim", 180, 34, 180, 46),
       text("", 100, 224, "Dipolo de media onda", "middle"),
       line("tl-element", 300, 160, 300, 40), line("tl-dim", 330, 40, 330, 160), line("tl-dim", 324, 40, 336, 40), line("tl-dim", 324, 160, 336, 160),
@@ -336,14 +336,14 @@
         svg("rect", { class: active ? "tl-band-on" : "tl-band-off", x: p1(x(entry.minMHz)), y: y + 2, width: p1(width), height: 14, rx: 3 }),
         text(active ? "tl-strong" : "tl-muted", right + 8, y + 13, `${entry.minMHz}\u2013${entry.maxMHz} MHz`, "start"));
     });
-    let label = `Plan de bandas de la region ${region}: ${bands.length} bandas, ninguna resaltada`;
+    let label = `Plan de bandas de la región ${region}: ${bands.length} bandas, ninguna resaltada`;
     if (Number.isFinite(frequency) && frequency >= fMin && frequency <= fMax) {
       children.push(line("tl-marker-line", x(frequency), top - 8, x(frequency), top + bands.length * rowHeight - 4),
         text("tl-value", clamp(x(frequency), 40, 500), 10, `${trim(frequency, 4)} MHz`, "middle"));
     }
     if (Number.isFinite(frequency)) {
-      label = found ? `Plan de bandas de la region ${region}: ${trim(frequency, 4)} MHz esta en la banda ${found}`
-        : `Plan de bandas de la region ${region}: ${trim(frequency, 4)} MHz esta fuera de las bandas`;
+      label = found ? `Plan de bandas de la región ${region}: ${trim(frequency, 4)} MHz está en la banda ${found}`
+        : `Plan de bandas de la región ${region}: ${trim(frequency, 4)} MHz está fuera de las bandas`;
     }
     chart(box, `0 0 540 ${top + bands.length * rowHeight + 6}`, label, ...children);
   }
@@ -361,7 +361,7 @@
     main.replaceChildren(el("div", { class: "tl-page tl-page-single" },
       el("section", { class: "tl-card", "aria-labelledby": "tl-desktop-title" },
         el("h1", { id: "tl-desktop-title", text: "Herramientas de radio" }),
-        el("p", { text: "Esta herramienta esta en la app de escritorio RadiCodex y en la app Android." }),
+        el("p", { text: "Esta herramienta está en la app de escritorio RadiCodex y en la app Android." }),
         el("a", { class: "tl-btn tl-btn-primary", href: "ayuda.html#inicio", text: "Instalar en local" }))));
   }
 
@@ -369,19 +369,19 @@
     const station = readStation();
     const page = el("div", { class: "tl-page" },
       el("header", { class: "tl-head" }, el("h1", { text: "Herramientas de radio" }),
-        el("p", { class: "tl-lead", text: "Calculadoras de radioaficionado. Los calculos se hacen en este navegador." })));
+        el("p", { class: "tl-lead", text: "Calculadoras de radioaficionado. Los cálculos se hacen en este navegador." })));
     const cards = [];
     const add = card => { cards.push(card); page.append(card); return card; };
 
     // a. Locator
     const myLocator = station ? R.latLonToLocator(station.latitude, station.longitude, 6) : "";
-    const locatorCard = add(section("locator", "Locator Maidenhead", "Convierte coordenadas en locator Maidenhead y al reves."));
+    const locatorCard = add(section("locator", "Locator Maidenhead", "Convierte coordenadas en locator Maidenhead y al revés."));
     let distanceMine;
     const geoButton = (inputs, out, run) => {
-      const button = el("button", { type: "button", class: "tl-btn", text: "Usar mi ubicacion" });
+      const button = el("button", { type: "button", class: "tl-btn", text: "Usar mi ubicación" });
       button.addEventListener("click", () => {
         if (!root.navigator?.geolocation) { fail(out, GEO_UNSUPPORTED); return; }
-        out.replaceChildren(el("p", { text: "Obteniendo ubicacion..." }));
+        out.replaceChildren(el("p", { text: "Obteniendo ubicación..." }));
         root.navigator.geolocation.getCurrentPosition(position => {
           inputs.lat.value = position.coords.latitude.toFixed(5);
           inputs.lon.value = position.coords.longitude.toFixed(5);
@@ -391,9 +391,9 @@
             distanceMine.dispatchEvent(new root.Event("input", { bubbles: true }));
           }
         }, error => {
-          fail(out, error.code === 1 ? "Permiso de ubicacion denegado. Introduce latitud y longitud o tu locator."
-            : error.code === 3 ? "Se agoto el tiempo al obtener la ubicacion. Vuelve a intentarlo o introducela a mano."
-              : "Ubicacion no disponible en este dispositivo. Introduce latitud y longitud o tu locator.");
+          fail(out, error.code === 1 ? "Permiso de ubicación denegado. Introduce latitud y longitud o tu locator."
+            : error.code === 3 ? "Se agotó el tiempo al obtener la ubicación. Vuelve a intentarlo o introdúcela a mano."
+              : "Ubicación no disponible en este dispositivo. Introduce latitud y longitud o tu locator.");
         }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 });
       });
       return button;
@@ -419,7 +419,7 @@
     const distance = form(distanceCard, {
       id: "dist", button: "Calcular distancia",
       fields: [["mine", "Mi locator", { type: "text", maxlength: 8, value: myLocator, placeholder: "IN80dk" }],
-        ["other", "Locator de la otra estacion", { type: "text", maxlength: 8, placeholder: "FN31pr" }]],
+        ["other", "Locator de la otra estación", { type: "text", maxlength: 8, placeholder: "FN31pr" }]],
       run: ({ mine, other }) => {
         const result = R.greatCircle(R.maidenheadToLatLon(mine.value), R.maidenheadToLatLon(other.value));
         return [["Camino corto", `${fmt(result.distanceKm, 1)} km`], ["Camino largo", `${fmt(result.longPathKm, 1)} km`],
@@ -468,9 +468,9 @@
     });
 
     // c. SWR
-    const swrCard = add(section("swr", "ROE (relacion de ondas estacionarias)", "Cuanto menor es la ROE, menos potencia vuelve al equipo; hasta 1,5 se considera buena."));
-    const swrRows = result => [["ROE", fmt(result.swr, 2)], ["Perdida de retorno", `${fmt(result.returnLossDb, 2)} dB`],
-      ["Perdida por desadaptacion", `${fmt(result.mismatchLossDb, 3)} dB`], ["Potencia reflejada", `${fmt(result.reflectedPercent, 2)} %`]];
+    const swrCard = add(section("swr", "ROE (relación de ondas estacionarias)", "Cuanto menor es la ROE, menos potencia vuelve al equipo; hasta 1,5 se considera buena."));
+    const swrRows = result => [["ROE", fmt(result.swr, 2)], ["Pérdida de retorno", `${fmt(result.returnLossDb, 2)} dB`],
+      ["Pérdida por desadaptación", `${fmt(result.mismatchLossDb, 3)} dB`], ["Potencia reflejada", `${fmt(result.reflectedPercent, 2)} %`]];
     const swrPower = form(swrCard, {
       id: "swrp", heading: "Desde potencia directa y reflejada", button: "Calcular ROE",
       fields: [["fwd", "Potencia directa (W)"], ["ref", "Potencia reflejada (W)"]],
@@ -478,7 +478,7 @@
     });
     const swrRatio = form(swrCard, {
       id: "swrr", heading: "Desde el valor de ROE", button: "Calcular desde ROE",
-      fields: [["swr", "ROE (1 o mas)"]],
+      fields: [["swr", "ROE (1 o más)"]],
       run: ({ swr }) => swrRows(R.swrFromRatio(num(swr)))
     });
     const gaugeBox = chartBox("tl-chart-gauge"), reflectedBox = chartBox("tl-chart-bar");
@@ -488,16 +488,16 @@
     live(swrRatio, ({ swr }) => { try { showSwr(R.swrFromRatio(num(swr))); } catch { showSwr(null); } });
 
     // d. Cable loss
-    const cableCard = add(section("coax", "Perdida en el cable", "Estima la potencia que llega a la antena segun el cable, la frecuencia y la longitud."));
+    const cableCard = add(section("coax", "Pérdida en el cable", "Estima la potencia que llega a la antena según el cable, la frecuencia y la longitud."));
     const cable = form(cableCard, {
-      id: "coax", button: "Calcular perdida",
+      id: "coax", button: "Calcular pérdida",
       fields: [["cable", "Cable", { options: [...Object.keys(R.COAX_TABLE).map(name => [name, name]), ["custom", "Otro (dB/100 m)"]] }],
-        ["custom", "Atenuacion (dB/100 m)"], ["freq", "Frecuencia (MHz)"], ["len", "Longitud (m)"], ["pw", "Potencia (W)"]],
+        ["custom", "Atenuación (dB/100 m)"], ["freq", "Frecuencia (MHz)"], ["len", "Longitud (m)"], ["pw", "Potencia (W)"]],
       run: ({ cable: type, custom, freq, len, pw }) => {
         const isCustom = type.value === "custom";
         const result = R.coaxLoss({ cable: type.value, frequencyMHz: num(freq), lengthM: num(len), powerW: num(pw),
           customDbPer100m: isCustom ? num(custom) : undefined });
-        return [["Atenuacion", `${fmt(result.dbPer100m, 2)} dB/100 m`], ["Perdida en el cable", `${fmt(result.lossDb, 2)} dB`],
+        return [["Atenuación", `${fmt(result.dbPer100m, 2)} dB/100 m`], ["Pérdida en el cable", `${fmt(result.lossDb, 2)} dB`],
           ["Potencia en la antena", `${fmt(result.powerOutW, 1)} W`], ["Eficiencia", `${fmt(result.efficiencyPercent, 1)} %`]];
       }
     });
@@ -516,12 +516,12 @@
       } catch { /* incomplete input while typing: show the empty chart */ }
       drawLossBar(lossBox, result, num(pw));
     });
-    cableCard.append(el("p", { class: "tl-hint", text: "Valores tipicos de catalogo; consulta el fabricante." }));
+    cableCard.append(el("p", { class: "tl-hint", text: "Valores típicos de catálogo; consulta el fabricante." }));
 
     // e. Power and ERP
     const powerCard = add(section("power", "Potencia", "Convierte entre vatios, dBm y dBW y calcula la PRA y la PIRE."));
     const unitForm = form(powerCard, {
-      id: "pw", heading: "Conversion de unidades", button: "Convertir",
+      id: "pw", heading: "Conversión de unidades", button: "Convertir",
       fields: [["value", "Valor"], ["unit", "Unidad", { options: [["W", "W"], ["dBm", "dBm"], ["dBW", "dBW"]], untranslated: true }]],
       run: ({ value, unit }) => {
         const result = R.power(num(value), unit.value);
@@ -535,7 +535,7 @@
     });
     form(powerCard, {
       id: "erp", heading: "PRA (ERP) y PIRE (EIRP)", button: "Calcular PRA",
-      fields: [["p", "Potencia del equipo (W)"], ["loss", "Perdida del cable (dB)", { value: 0 }], ["gain", "Ganancia de antena (dBd)"]],
+      fields: [["p", "Potencia del equipo (W)"], ["loss", "Pérdida del cable (dB)", { value: 0 }], ["gain", "Ganancia de antena (dBd)"]],
       run: ({ p, loss, gain }) => {
         const result = R.erp({ powerW: num(p), lossDb: num(loss), gainDbd: num(gain) });
         return [["PRA (ERP)", `${fmt(result.erpW, 2)} W`], ["PIRE (EIRP)", `${fmt(result.eirpW, 2)} W`]];
@@ -561,11 +561,11 @@
 
     // g. Band plan
     const bandCard = add(section("band", "Plan de bandas",
-      "Limites segun el Reglamento de Radiocomunicaciones de la UIT; las normas nacionales pueden ser mas estrictas."));
+      "Límites según el Reglamento de Radiocomunicaciones de la UIT; las normas nacionales pueden ser más estrictas."));
     bandCard.classList.add("tl-card-wide");
     const band = form(bandCard, {
       id: "band", button: "Buscar banda",
-      fields: [["region", "Region IARU", { options: [["1", "Region 1: Europa, Africa y Oriente Medio"], ["2", "Region 2: America"], ["3", "Region 3: Asia y Pacifico"]] }],
+      fields: [["region", "Región IARU", { options: [["1", "Región 1: Europa, África y Oriente Medio"], ["2", "Región 2: América"], ["3", "Región 3: Asia y Pacífico"]] }],
         ["freq", "Frecuencia (MHz)"]],
       run: ({ region, freq }) => {
         const found = R.bandOf(num(freq), Number(region.value));
@@ -587,11 +587,11 @@
     bandCard.append(el("div", { class: "tl-scroll" }, table));
 
     // h. RST
-    const rstCard = add(section("rst", "Codigo RST"));
+    const rstCard = add(section("rst", "Código RST"));
     const rstTable = el("table", { class: "tl-table" },
       el("thead", {}, el("tr", {}, el("th", { scope: "col", text: "Cifra" }), el("th", { scope: "col", text: "Significado" }))));
     const rstBody = el("tbody");
-    for (const [letter, title] of [["R", "Legibilidad (R)"], ["S", "Intensidad de la senal (S)"], ["T", "Tono (T, solo CW)"]]) {
+    for (const [letter, title] of [["R", "Legibilidad (R)"], ["S", "Intensidad de la señal (S)"], ["T", "Tono (T, solo CW)"]]) {
       rstBody.append(el("tr", {}, el("th", { scope: "colgroup", colspan: "2", class: "tl-group", text: title })));
       for (const [digit, meaning] of Object.entries(R.RST[letter])) {
         rstBody.append(el("tr", {}, el("th", { scope: "row", text: digit }), el("td", { text: meaning })));

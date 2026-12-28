@@ -120,7 +120,7 @@ test("shared catalog loads both publishers, sorts versions and paginates without
   assert.equal(requests.length, 3);
   assert.deepEqual(entries.map(entry => entry.version), ["v6.2.0", "v5.2.0", "ARDF-K5v3_K1-v0.5"]);
   await assert.rejects(loadQuanshengEntries("UV-K1", async () => ({})), /Historial/);
-  await assert.rejects(loadQuanshengEntries("UV-K1", async () => []), /No hay imagenes/);
+  await assert.rejects(loadQuanshengEntries("UV-K1", async () => []), /No hay imágenes/);
   await assert.rejects(loadQuanshengEntries("UV-K1", async () => Array(100).fill({ prerelease: true })), /incompleto/);
 });
 test("ARDF catalog download retains publisher provenance and rejects changed bytes", async () => {
@@ -185,10 +185,10 @@ test("bounded fetching follows permitted redirects and rejects redirect loops an
 });
 test("declared and streamed byte limits reject oversized and empty responses", async () => {
   for (const length of ["999", "-1", "invalid"]) {
-    await assert.rejects(fetchLimited(api, 3, async () => new Response("abc", { headers: { "content-length": length } })), /limite/);
+    await assert.rejects(fetchLimited(api, 3, async () => new Response("abc", { headers: { "content-length": length } })), /límite/);
   }
-  await assert.rejects(fetchLimited(api, 3, async () => new Response("abcd")), /limite/);
-  await assert.rejects(fetchLimited(api, 3, async () => new Response(null)), /vacia/);
+  await assert.rejects(fetchLimited(api, 3, async () => new Response("abcd")), /límite/);
+  await assert.rejects(fetchLimited(api, 3, async () => new Response(null)), /vacía/);
   assert.equal((await fetchLimited(api, 3, async () => new Response("abc"))).length, 3);
 });
 test("directory parser extracts exact bytes and excludes traversal, other hosts and nested paths", () => {
@@ -239,7 +239,7 @@ test("binary verifier rejects bad size, hash, vectors and HTML masquerading as Z
   const good = image();
   const entry = parseF4Release(release(good), "UV-K1")[0];
   assert.equal(verifyDownload(entry, good), sha(good));
-  assert.throws(() => verifyDownload(entry, good.subarray(1)), /Tamano/);
+  assert.throws(() => verifyDownload(entry, good.subarray(1)), /Tamaño/);
   const changed = Buffer.from(good); changed[50] = 1;
   assert.throws(() => verifyDownload(entry, changed), /SHA-256/);
   for (const [offset, value] of [[0, 0x10000000], [0, 0x20003001], [4, 0x08002840], [4, 0x08002800 + good.length + 1]]) {
@@ -250,7 +250,7 @@ test("binary verifier rejects bad size, hash, vectors and HTML masquerading as Z
   const large = Buffer.concat([good, Buffer.alloc(0x1d800)]); // v7/v8 carry their resource pack
   const listed = version => ({ ...entry, version, size: large.length, expectedSHA256: sha(large) });
   assert.equal(verifyDownload(listed("v8.0.0"), large), sha(large));
-  assert.throws(() => verifyDownload(listed("v6.3.0"), large), /limites/);
+  assert.throws(() => verifyDownload(listed("v6.3.0"), large), /límites/);
 });
 test("catalog cache deduplicates requests and expires download identifiers", async () => {
   let now = 1000000;
@@ -271,7 +271,7 @@ test("unknown model/ID never fetches a client-provided URL", async () => {
   let calls = 0;
   const service = new FirmwareService(async () => { calls++; throw new Error("Should not fetch"); });
   for (const target of ["__proto__", "DM-32", "UV008", "https://evil.test", ""]) await assert.rejects(service.catalog(target), /confirmada/);
-  for (const id of ["https://evil.test", "", "abc"]) await assert.rejects(service.download(id), /invalido/);
+  for (const id of ["https://evil.test", "", "abc"]) await assert.rejects(service.download(id), /inválido/);
   await assert.rejects(service.download("0".repeat(64)), /caducado/);
   assert.equal(calls, 0);
 });
@@ -316,7 +316,7 @@ test("browser independently verifies payload, model, source, size and publisher 
     { manifestFormat: "backup" }, { manifestVersion: 2 }, { slotCompatible: false }]) {
     await assert.rejects(R.verifyFirmwarePayload(entry, { ...payload, manifest: { ...payload.manifest, ...patch } }));
   }
-  await assert.rejects(R.verifyFirmwarePayload(entry, { ...payload, data: "AA==" }), /tamano/);
+  await assert.rejects(R.verifyFirmwarePayload(entry, { ...payload, data: "AA==" }), /tamaño/);
   await assert.rejects(R.verifyFirmwarePayload(entry, { ...payload, data: "!invalid-base64" }));
   const changed = Buffer.from(file.data); changed[20] = 1;
   await assert.rejects(R.verifyFirmwarePayload(entry, { ...payload, data: changed.toString("base64") }), /SHA-256/);

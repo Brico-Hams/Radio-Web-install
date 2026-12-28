@@ -52,7 +52,7 @@ function validateParity(data, { catalog, androidProfiles = [], root = __dirname 
     ids.add(row.id);
     const family = data.families && data.families[row.family];
     if (!family) { add(`${where}: familia desconocida ${row.family}`); continue; }
-    if (!Array.isArray(row.features) || row.features.length !== FEATURES.length || row.features.some(value => !STATUSES.includes(value))) { add(`${where}: features no validas`); continue; }
+    if (!Array.isArray(row.features) || row.features.length !== FEATURES.length || row.features.some(value => !STATUSES.includes(value))) { add(`${where}: features no válidas`); continue; }
     const radio = radios.get(row.id);
     for (const feature of FEATURES) {
       const status = statusOf(row, feature);
@@ -74,7 +74,7 @@ function validateParity(data, { catalog, androidProfiles = [], root = __dirname 
       if (hamlib !== (family.adapter === "hamlib")) add(`${where}: el adaptador ${family.adapter} no coincide con hamlibModel`);
     }
   }
-  for (const id of radios.keys()) if (!ids.has(id)) add(`${id}: radio del catalogo sin fila en la matriz`);
+  for (const id of radios.keys()) if (!ids.has(id)) add(`${id}: radio del catálogo sin fila en la matriz`);
   for (const name of androidProfiles) if (!rows.some(row => row.androidProfile === name)) add(`perfil Android ${name} sin fila en la matriz`);
   return problems;
 }

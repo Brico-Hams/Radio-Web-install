@@ -80,7 +80,7 @@ function createRelayLink({ address, secret, stationId, onChannel, log = () => {}
     request.on("error", error => { log(`rele: ${error.code || "error de red"}`); if (!up) scheduleRetry(); });
     request.on("response", reply => {
       reply.resume();
-      log(reply.statusCode === 401 ? "rele: secreto o estacion no validos" : `rele: respuesta ${reply.statusCode}`);
+      log(reply.statusCode === 401 ? "relé: secreto o estación no válidos" : `relé: respuesta ${reply.statusCode}`);
     });
     request.on("close", () => { if (!up) scheduleRetry(); });
     request.on("upgrade", (reply, socket, head) => {
@@ -91,7 +91,7 @@ function createRelayLink({ address, secret, stationId, onChannel, log = () => {}
       control?.destroy();
       control = socket;
       attempt = 0;
-      log("rele conectado");
+      log("relé conectado");
       let buffer = "";
       // The relay pings every 20 s; a silent link means a dead relay or NAT mapping.
       let idle = setTimeout(() => socket.destroy(), 60_000);
@@ -116,7 +116,7 @@ function createRelayLink({ address, secret, stationId, onChannel, log = () => {}
         clearTimeout(idle);
         if (control === socket) {
           control = null;
-          log("rele desconectado");
+          log("relé desconectado");
           scheduleRetry();
         }
       });

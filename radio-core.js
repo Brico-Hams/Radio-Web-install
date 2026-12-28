@@ -6,7 +6,7 @@
   };
   const bytes = (value, length) => {
     assert(value instanceof Uint8Array, "Se requieren bytes Uint8Array.");
-    if (length !== undefined) assert(value.length === length, `Tamano incorrecto: ${value.length}; esperado: ${length}.`);
+    if (length !== undefined) assert(value.length === length, `Tamaño incorrecto: ${value.length}; esperado: ${length}.`);
     return value;
   };
   const view = value => new DataView(value.buffer, value.byteOffset, value.byteLength);
@@ -36,7 +36,7 @@
   function validateCalibration(data) {
     bytes(data);
     assert(data.length >= 512 && !data.every(value => value === 0) && !data.every(value => value === 255),
-      "Calibracion vacia o borrada. No se autorizara ninguna escritura.");
+      "Calibración vacía o borrada. No se autorizará ninguna escritura.");
   }
   class Connector {
     constructor(transport) {
@@ -47,7 +47,7 @@
       this.onProgress = () => {};
     }
     async run(label, action) {
-      assert(!this.busy, "Hay otra operacion en curso.");
+      assert(!this.busy, "Hay otra operación en curso.");
       assert(this.connected && !this.transport.error, "Radio no conectada. Vuelve a conectar.");
       this.busy = true;
       try {
@@ -62,7 +62,7 @@
       }
     }
     async disconnect() {
-      assert(!this.busy, "No desconectes durante una operacion.");
+      assert(!this.busy, "No desconectes durante una operación.");
       this.connected = false;
       this.session = root.crypto.randomUUID();
       await this.transport.close();

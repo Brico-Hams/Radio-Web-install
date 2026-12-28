@@ -31,15 +31,15 @@
     let memory = null;
     let channels = [];
     let busy = false;
-    const status = el("p", { id: "tk11-status", role: "status", text: "TK-11 sin conexion." });
+    const status = el("p", { id: "tk11-status", role: "status", text: "TK-11 sin conexión." });
     const firmware = el("span", { id: "tk11-firmware", translate: "no" });
     const settingsBody = el("tbody", { id: "tk11-settings-body" });
     const channelsBody = el("tbody", { id: "tk11-channels-body" });
     const hexView = el("pre", { id: "tk11-hex", translate: "no", tabIndex: 0 });
     const fileInput = el("input", { type: "file", accept: ".bin", id: "tk11-restore-file", hidden: true });
     const csvInput = el("input", { type: "file", accept: ".csv,text/csv", id: "tk11-import-csv-file", hidden: true });
-    const templateSelect = el("select", { id: "tk11-template-country", "aria-label": "Pais de la plantilla" },
-      el("option", { value: "", text: "Selecciona un pais" }),
+    const templateSelect = el("select", { id: "tk11-template-country", "aria-label": "País de la plantilla" },
+      el("option", { value: "", text: "Selecciona un país" }),
       ...R.TEMPLATE_COUNTRIES.map(country => el("option", { value: country.code, text: country.name })));
     const hexOffset = el("input", { type: "text", id: "tk11-hex-offset", value: "0", size: 8, translate: "no", "aria-label": "Desplazamiento hexadecimal" });
     const buttons = {};
@@ -142,14 +142,14 @@
       download(`tk11-memory-${result.record.id}.bin`, files.memory, "application/octet-stream");
       download(`tk11-manifest-${result.record.id}.json`, files.manifest, "application/json");
       await load();
-      status.textContent = "Copia verificada y descargada. Escritura habilitada en esta sesion.";
+      status.textContent = "Copia verificada y descargada. Escritura habilitada en esta sesión.";
     }));
     buttons.disconnect = button("Desconectar TK-11", () => action("Desconectando", async () => {
       R.revokeBackup(connector);
       permit = null;
       await connector.disconnect();
       connector = null;
-      status.textContent = "TK-11 sin conexion.";
+      status.textContent = "TK-11 sin conexión.";
     }));
     buttons.reload = button("Releer ajustes y canales", () => action("Leyendo el TK-11", async () => {
       await load();
@@ -174,9 +174,9 @@
       R.assert(file && file.size === T.MEMORY_SIZE, "La copia debe ser un archivo .bin de memoria TK-11 completo.");
       const report = await connector.restore(new Uint8Array(await file.arrayBuffer()), permit);
       await load();
-      status.textContent = report.written ? "Copia restaurada y verificada. La calibracion y las zonas desconocidas no se tocan." : "La radio ya coincide con la copia.";
+      status.textContent = report.written ? "Copia restaurada y verificada. La calibración y las zonas desconocidas no se tocan." : "La radio ya coincide con la copia.";
     });
-    buttons.download = button("Descargar memoria leida", () => download("tk11-memory.bin", memory, "application/octet-stream"));
+    buttons.download = button("Descargar memoria leída", () => download("tk11-memory.bin", memory, "application/octet-stream"));
     buttons.csv = button("Exportar canales (CSV)", () => download("tk11-channels.csv", T.channelsToCsv(channels), "text/csv"));
     buttons["csv-tk11"] = button("Exportar CSV TK-11 Manager", () => download("tk11-manager-channels.csv", T.channelsToTk11Csv(channels), "text/csv"));
     buttons["import-csv"] = button("Importar CSV (TK-11 o CHIRP)", () => csvInput.click());
@@ -185,12 +185,12 @@
       csvInput.value = "";
       R.assert(file && file.size <= 2 * 1024 * 1024, "Selecciona un archivo CSV de menos de 2 MB.");
       const result = T.channelsFromCsv(await file.text());
-      R.assert(result.channels.some(Boolean), "El CSV no contiene ningun canal valido.");
+      R.assert(result.channels.some(Boolean), "El CSV no contiene ningún canal válido.");
       channels = result.channels;
       renderChannels();
       status.textContent = `${channels.filter(Boolean).length} canales importados del CSV; ${result.skipped.length} filas omitidas. La radio no se modifica hasta pulsar Escribir canales.`;
     });
-    buttons.template = button("Importar plantilla de pais", () => action("Cargando plantilla", async () => {
+    buttons.template = button("Importar plantilla de país", () => action("Cargando plantilla", async () => {
       const code = templateSelect.value;
       const response = await fetch(`data/channel-templates/${code}.json`);
       R.assert(response.ok, "No se pudo descargar la plantilla.");
@@ -217,8 +217,8 @@
     templateSelect.onchange = refresh;
     main.append(el("section", { id: "tk11-panel", className: "panel" },
       el("h2", { text: "TK-11 (Quansheng)" }),
-      el("p", { className: "notice", text: "Sin flasheo de firmware para el TK-11: no existe un protocolo de actualizacion publico y el riesgo de dejar la radio inservible es alto. Este panel solo lee y escribe ajustes, canales y copia de memoria." }),
-      el("p", { text: "Solo se escribe en zonas confirmadas por el driver CHIRP; la calibracion y las zonas desconocidas nunca se modifican. Toda escritura exige antes una copia completa verificada con dos lecturas identicas." }),
+      el("p", { className: "notice", text: "Sin flasheo de firmware para el TK-11: no existe un protocolo de actualización público y el riesgo de dejar la radio inservible es alto. Este panel solo lee y escribe ajustes, canales y copia de memoria." }),
+      el("p", { text: "Solo se escribe en zonas confirmadas por el driver CHIRP; la calibración y las zonas desconocidas nunca se modifican. Toda escritura exige antes una copia completa verificada con dos lecturas idénticas." }),
       el("p", {}, el("span", { text: "Firmware de la radio:" }), " ", firmware),
       el("div", { className: "actions" }, buttons.connect, buttons.disconnect, buttons.reload, buttons.download, buttons.restore, fileInput),
       status,
@@ -228,7 +228,7 @@
       el("h3", { text: "Canales (999)" }),
       el("div", { className: "actions" }, templateSelect, buttons.template, buttons["import-csv"], csvInput, buttons.csv, buttons["csv-tk11"], buttons["write-channels"]),
       el("table", {}, el("thead", {}, el("tr", {}, el("th", { text: "Canal" }), el("th", { text: "Nombre" }), el("th", { text: "RX MHz" }),
-        el("th", { text: "Desplazamiento MHz" }), el("th", { text: "Direccion" }), el("th", { text: "Modo" }), el("th", { text: "Potencia" }))), channelsBody),
+        el("th", { text: "Desplazamiento MHz" }), el("th", { text: "Sentido" }), el("th", { text: "Modo" }), el("th", { text: "Potencia" }))), channelsBody),
       el("h3", { text: "Memoria" }),
       el("div", { className: "actions" }, hexOffset, buttons.hex),
       hexView,
