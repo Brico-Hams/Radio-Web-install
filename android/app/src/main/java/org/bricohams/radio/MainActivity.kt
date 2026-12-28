@@ -1133,7 +1133,7 @@ class MainActivity : LocalizedActivity() {
         } else {
             running.stop(); compass = null
             val azimuth = compassAzimuth
-            if (azimuth == null) { message(getString(R.string.tri_compass_missing)); return }
+            if (azimuth == null) { message(getString(R.string.live_compass_waiting)); return }
             compassText = f(azimuth, 0)
             bearing.setText(compassText)
             huntReference?.setSelection(0)

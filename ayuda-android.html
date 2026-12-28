@@ -257,6 +257,15 @@
 </ul>
 <h3 id="ubicacion-gps">Ubicación GPS</h3>
 <p>En Satélites, Obtener posición del teléfono pide el permiso de ubicación, precisa o aproximada. Busca hasta 180 s con GPS, red y fusionado, muestra los satélites visibles y usados y afina la precisión antes de que revises y guardes. Con permiso aproximado la precisión es de varios km, suficiente para pases. Si no llega posición, sal al exterior, comprueba la ubicación del teléfono, usa la última posición guardada o escribe las coordenadas. La posición se queda en el teléfono.</p>
+<h3 id="grapheneos">GrapheneOS</h3>
+<p>La app no usa servicios de Google ni lleva código nativo, así que no necesita Google Play. Comprobado en un emulador de Android 16 sin servicios de Google, con los sensores cortados y sin JIT en la vista web; aún no se ha probado en un Pixel con GrapheneOS.</p>
+<ul>
+<li><strong>USB:</strong> GrapheneOS bloquea por defecto las conexiones USB nuevas con el móvil bloqueado. Desbloquéalo y conecta entonces el cable. El ajuste está en Ajustes &gt; Seguridad &gt; Protección contra exploits &gt; Puerto USB-C.</li>
+<li><strong>Sensores:</strong> si quitas el permiso de sensores, la brújula no entrega datos y Apuntar, el rotor y ARDF no pueden orientar el móvil.</li>
+<li><strong>Red:</strong> sin el permiso de red no funcionan la estación remota, los TLE ni las actualizaciones. CAT, canales y SSTV siguen funcionando.</li>
+<li><strong>Ubicación:</strong> por defecto solo hay GPS, y la primera posición puede tardar más. También puedes escribir el locator.</li>
+<li><strong>Archivos:</strong> la app usa el selector del sistema y no pide permiso de almacenamiento.</li>
+</ul>
 <h3 id="actualizaciones-ota">Actualizaciones (OTA)</h3>
 <p>Solo en la compilación de GitHub; la de F-Droid no incluye el actualizador. Inicio y Actualizaciones busca versiones nuevas a mano o cada día, por defecto en redes sin tarifa. Antes de abrir el instalador de Android se verifican firma del manifiesto, SHA-256, tamaño, paquete y certificado; Android siempre pide tu confirmación y no hay instalaciones silenciosas. Tras actualizar, la app muestra las novedades y avisa también cuando cambia el firmware de una radio conectada.</p>
 <h2 id="compilacion">Compilacion</h2>

@@ -782,6 +782,16 @@ Dalla Home apri Bridge / USB diagnostics. Rileva le radio collegate via OTG (Qua
 
 In Satellites, Get phone position chiede il permesso di localizzazione, precisa o approssimata. Cerca fino a 180 s con GPS, rete e fused, mostra i satelliti visti e usati e affina la precisione prima che tu controlli e salvi. Con il permesso approssimato la precisione è di diversi km, sufficiente per i passaggi. Se non arriva la posizione, esci all'aperto, controlla la localizzazione del telefono, usa l'ultima posizione salvata o scrivi le coordinate. La posizione resta sul telefono.
 
+### GrapheneOS
+
+L'app non usa servizi Google e non contiene codice nativo, quindi non ha bisogno di Google Play. Verificata su un emulatore Android 16 senza servizi Google, con i sensori disattivati e senza JIT nella vista web; non ancora provata su un Pixel con GrapheneOS.
+
+- **USB:** per impostazione predefinita GrapheneOS blocca le nuove connessioni USB a telefono bloccato. Sbloccalo e poi collega il cavo. L'opzione è in Impostazioni > Sicurezza > Protezione dagli exploit > Porta USB-C.
+- **Sensori:** senza il permesso Sensori la bussola non fornisce dati e Punta, il rotore e l'ARDF non possono orientare il telefono.
+- **Rete:** senza il permesso Rete non funzionano la stazione remota, i TLE e gli aggiornamenti. CAT, canali e SSTV continuano a funzionare.
+- **Posizione:** per impostazione predefinita c'è solo il GPS e la prima posizione può richiedere più tempo. Puoi anche scrivere il locator.
+- **File:** l'app usa il selettore di sistema e non chiede permessi di archiviazione.
+
 ### Aggiornamenti (OTA)
 
 Solo nella build GitHub; la build F-Droid non ha l'aggiornatore. Updates, dalla Home, cerca nuove versioni a mano o ogni giorno, di default su reti non a consumo. Prima dell'installer Android si verificano firma del manifest, SHA-256, dimensione, pacchetto e certificato; Android chiede sempre la tua conferma e non ci sono installazioni silenziose. Dopo l'aggiornamento l'app mostra le novità e avvisa anche quando cambia il firmware di una radio collegata.

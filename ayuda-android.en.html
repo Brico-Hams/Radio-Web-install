@@ -257,6 +257,15 @@
 </ul>
 <h3 id="ubicacion-gps">GPS location</h3>
 <p>In Satellites, Get phone position asks for location permission, precise or approximate. It searches up to 180 s with GPS, network and fused providers, shows satellites seen and used and refines the accuracy before you review and save. With approximate permission accuracy is several km, enough for passes. If no position arrives, go outdoors, check the phone location setting, use the last saved position or type the coordinates. The position stays on the phone.</p>
+<h3 id="grapheneos">GrapheneOS</h3>
+<p>The app uses no Google services and ships no native code, so it does not need Google Play. Checked on an Android 16 emulator without Google services, with sensors cut off and no JIT in the web view; not yet tried on a Pixel running GrapheneOS.</p>
+<ul>
+<li><strong>USB:</strong> by default GrapheneOS blocks new USB connections while the phone is locked. Unlock it, then plug the cable in. The setting is in Settings &gt; Security &gt; Exploit protection &gt; USB-C port.</li>
+<li><strong>Sensors:</strong> without the Sensors permission the compass delivers no data, so Aim, the rotor and ARDF cannot orient the phone.</li>
+<li><strong>Network:</strong> without the Network permission the remote station, TLE downloads and updates do not work. CAT, channels and SSTV keep working.</li>
+<li><strong>Location:</strong> by default there is only GPS, and the first fix can take longer. You can also type the locator.</li>
+<li><strong>Files:</strong> the app uses the system picker and asks for no storage permission.</li>
+</ul>
 <h3 id="actualizaciones-ota">Updates (OTA)</h3>
 <p>GitHub build only; the F-Droid build has no updater. Home and Updates checks for new versions manually or daily, by default on unmetered networks. Before opening the Android installer the manifest signature, SHA-256, size, package and certificate are verified; Android always asks for your confirmation and there are no silent installs. After updating, the app shows the release notes and also warns when the firmware of a connected radio changes.</p>
 <h2 id="compilacion">Build</h2>

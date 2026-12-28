@@ -257,6 +257,15 @@
 </ul>
 <h3 id="ubicacion-gps">Position GPS</h3>
 <p>Dans Satellites, Obtenir la position du téléphone demande la permission de localisation, précise ou approximative. Il cherche jusqu&#39;à 180 s avec GPS, réseau et fusionné, affiche les satellites vus et utilisés et affine la précision avant que vous vérifiiez et enregistriez. Avec la permission approximative la précision est de plusieurs km, suffisante pour les passages. Si aucune position n&#39;arrive, sortez, vérifiez la localisation du téléphone, utilisez la dernière position enregistrée ou saisissez les coordonnées. La position reste sur le téléphone.</p>
+<h3 id="grapheneos">GrapheneOS</h3>
+<p>L&#39;application n&#39;utilise aucun service Google et ne contient aucun code natif : elle n&#39;a pas besoin de Google Play. Vérifié sur un émulateur Android 16 sans services Google, capteurs coupés et sans JIT dans la vue web ; pas encore essayé sur un Pixel sous GrapheneOS.</p>
+<ul>
+<li><strong>USB :</strong> par défaut, GrapheneOS bloque les nouvelles connexions USB quand le téléphone est verrouillé. Déverrouillez-le, puis branchez le câble. Le réglage se trouve dans Paramètres &gt; Sécurité &gt; Protection contre les exploits &gt; Port USB-C.</li>
+<li><strong>Capteurs :</strong> sans l&#39;autorisation Capteurs, la boussole ne donne aucune donnée ; Pointer, le rotor et l&#39;ARDF ne peuvent pas orienter le téléphone.</li>
+<li><strong>Réseau :</strong> sans l&#39;autorisation Réseau, la station distante, les TLE et les mises à jour ne fonctionnent pas. CAT, canaux et SSTV continuent de fonctionner.</li>
+<li><strong>Position :</strong> par défaut, seul le GPS est disponible et la première position peut prendre plus de temps. Vous pouvez aussi saisir le locator.</li>
+<li><strong>Fichiers :</strong> l&#39;application utilise le sélecteur du système et ne demande pas d&#39;autorisation de stockage.</li>
+</ul>
 <h3 id="actualizaciones-ota">Mises à jour (OTA)</h3>
 <p>Build GitHub uniquement ; le build F-Droid n&#39;a pas de mise à jour intégrée. Accueil et Mises à jour cherche les nouvelles versions à la main ou chaque jour, par défaut sur les réseaux non facturés. Avant l&#39;installateur Android on vérifie signature du manifeste, SHA-256, taille, paquet et certificat ; Android demande toujours votre confirmation et il n&#39;y a pas d&#39;installation silencieuse. Après la mise à jour l&#39;app affiche les nouveautés et prévient aussi quand le firmware d&#39;une radio connectée change.</p>
 <h2 id="compilacion">Compilation</h2>

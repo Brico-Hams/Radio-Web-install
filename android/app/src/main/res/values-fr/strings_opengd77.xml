@@ -10,7 +10,7 @@
     <string name="gd77_clock_done">Horloge envoyée : %1$s UTC. Rouvrez le menu Satellite pour recalculer les passages.</string>
     <string name="gd77_ping_done">Liaison correcte.</string>
     <string name="gd77_screen_description">Écran de la radio OpenGD77</string>
-    <string name="gd77_no_devices">Aucune radio USB CDC connectée. Utilisez un câble OTG de données.</string>
+    <string name="gd77_no_devices">Aucune radio USB CDC connectée. Utilisez un câble OTG de données. Branchez le câble téléphone déverrouillé.</string>
     <string name="gd77_connected">%1$s connectée. Firmware %2$s, compilé %3$s.</string>
     <string name="gd77_capabilities_title">Fonctions USB sur %1$s</string>
     <string name="gd77_supported">Pris en charge</string>

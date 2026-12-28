@@ -768,6 +768,16 @@ From Home open USB Bridge / Diagnostics. It detects radios connected by OTG (Qua
 
 In Satellites, Get phone position asks for location permission, precise or approximate. It searches up to 180 s with GPS, network and fused providers, shows satellites seen and used and refines the accuracy before you review and save. With approximate permission accuracy is several km, enough for passes. If no position arrives, go outdoors, check the phone location setting, use the last saved position or type the coordinates. The position stays on the phone.
 
+### GrapheneOS
+
+The app uses no Google services and ships no native code, so it does not need Google Play. Checked on an Android 16 emulator without Google services, with sensors cut off and no JIT in the web view; not yet tried on a Pixel running GrapheneOS.
+
+- **USB:** by default GrapheneOS blocks new USB connections while the phone is locked. Unlock it, then plug the cable in. The setting is in Settings > Security > Exploit protection > USB-C port.
+- **Sensors:** without the Sensors permission the compass delivers no data, so Aim, the rotor and ARDF cannot orient the phone.
+- **Network:** without the Network permission the remote station, TLE downloads and updates do not work. CAT, channels and SSTV keep working.
+- **Location:** by default there is only GPS, and the first fix can take longer. You can also type the locator.
+- **Files:** the app uses the system picker and asks for no storage permission.
+
 ### Updates (OTA)
 
 GitHub build only; the F-Droid build has no updater. Home and Updates checks for new versions manually or daily, by default on unmetered networks. Before opening the Android installer the manifest signature, SHA-256, size, package and certificate are verified; Android always asks for your confirmation and there are no silent installs. After updating, the app shows the release notes and also warns when the firmware of a connected radio changes.

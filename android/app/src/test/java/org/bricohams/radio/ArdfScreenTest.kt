@@ -76,6 +76,15 @@ class ArdfScreenTest {
         assertEquals(app.getString(R.string.tri_err_position), status(activity))
     }
 
+    /** GrapheneOS lists the compass but delivers nothing while the Sensors permission is off. */
+    @Test fun aCompassWithoutDataPointsToTheSensorsPermissionInsteadOfSayingThereIsNone() {
+        val activity = open()
+        field(activity, R.string.tri_locator).setText("IM98")
+        click(activity, R.string.tri_compass)
+        click(activity, R.string.tri_compass)
+        assertEquals(app.getString(R.string.live_compass_waiting), status(activity))
+    }
+
     private fun shows(activity: Activity, id: Int, vararg args: Any) = texts(activity).any { it.text.toString() == app.getString(id, *args) }
     private fun time(seconds: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(seconds))
 

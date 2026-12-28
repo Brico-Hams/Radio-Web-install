@@ -453,6 +453,7 @@ class RotorActivity : LocalizedActivity() {
         if (sensor.available) {
             sensor.start(position)
             layout.addView(TextView(this).apply { text = getString(R.string.rotor_declination, sensor.declination) })
+            reading.setText(R.string.live_compass_waiting)
             layout.addView(reading)
             layout.addView(Brand.button(this, getString(R.string.rotor_use_compass)) {
                 RotorCompass.circularMean(headings.toList())?.let { field.setText(String.format(Locale.ROOT, "%.1f", it)) }

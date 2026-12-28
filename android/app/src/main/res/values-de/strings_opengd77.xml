@@ -10,7 +10,7 @@
     <string name="gd77_clock_done">Uhr gesendet: %1$s UTC. Öffne das Satellitenmenü erneut, um die Überflüge neu zu berechnen.</string>
     <string name="gd77_ping_done">Verbindung in Ordnung.</string>
     <string name="gd77_screen_description">Bildschirm des OpenGD77-Funkgeräts</string>
-    <string name="gd77_no_devices">Kein USB-CDC-Funkgerät verbunden. Verwende ein OTG-Datenkabel.</string>
+    <string name="gd77_no_devices">Kein USB-CDC-Funkgerät verbunden. Verwende ein OTG-Datenkabel. Schließen Sie das Kabel bei entsperrtem Telefon an.</string>
     <string name="gd77_connected">%1$s verbunden. Firmware %2$s, erstellt %3$s.</string>
     <string name="gd77_capabilities_title">USB-Funktionen am %1$s</string>
     <string name="gd77_supported">Unterstützt</string>

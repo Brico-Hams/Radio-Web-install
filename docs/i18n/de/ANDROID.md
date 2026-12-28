@@ -849,6 +849,16 @@ Die TLEs kommen von CelesTrak und bei Ausfall von SatNOGS und danach AMSAT; du k
 
 In Satelliten fragt Telefonposition abrufen die Standortberechtigung ab, genau oder ungefähr. Es sucht bis zu 180 s mit GPS, Netz und Fused, zeigt gesehene und genutzte Satelliten und verfeinert die Genauigkeit, bevor du prüfst und speicherst. Mit ungefährer Berechtigung beträgt die Genauigkeit mehrere km, genug für Überflüge. Kommt keine Position, geh ins Freie, prüfe die Standorteinstellung, nutze die zuletzt gespeicherte Position oder gib die Koordinaten ein. Die Position bleibt auf dem Handy.
 
+### GrapheneOS
+
+Die App nutzt keine Google-Dienste und enthält keinen nativen Code, sie braucht also kein Google Play. Geprüft in einem Android-16-Emulator ohne Google-Dienste, mit abgeschalteten Sensoren und ohne JIT in der Webansicht; noch nicht auf einem Pixel mit GrapheneOS ausprobiert.
+
+- **USB:** GrapheneOS sperrt neue USB-Verbindungen standardmäßig, solange das Telefon gesperrt ist. Erst entsperren, dann das Kabel anschließen. Die Einstellung liegt unter Einstellungen > Sicherheit > Exploit-Schutz > USB-C-Anschluss.
+- **Sensoren:** Ohne die Sensoren-Berechtigung liefert der Kompass keine Daten; Zielen, Rotor und ARDF können das Telefon dann nicht ausrichten.
+- **Netzwerk:** Ohne die Netzwerk-Berechtigung funktionieren Fernstation, TLE-Abruf und Updates nicht. CAT, Kanäle und SSTV funktionieren weiter.
+- **Standort:** Standardmäßig gibt es nur GPS, die erste Position kann länger dauern. Der Locator lässt sich auch eintippen.
+- **Dateien:** Die App nutzt die Systemauswahl und fragt keine Speicherberechtigung ab.
+
 ### Updates (OTA)
 
 Nur im GitHub-Build; der F-Droid-Build hat keinen Updater. Start und Updates sucht manuell oder täglich nach neuen Versionen, standardmäßig in ungemessenen Netzen. Vor dem Android-Installer werden Manifest-Signatur, SHA-256, Größe, Paket und Zertifikat geprüft; Android fragt immer nach deiner Bestätigung, es gibt keine stillen Installationen. Nach dem Update zeigt die App die Neuigkeiten und warnt auch, wenn sich die Firmware eines verbundenen Geräts ändert.

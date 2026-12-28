@@ -14,7 +14,7 @@
     <string name="satellite_gps_refining">Position reçue : affinage de la précision pendant %1$d s de plus…</string>
     <string name="satellite_gps_sats">Satellites visibles %1$d, utilisés %2$d</string>
     <string name="satellite_gps_cancel">Annuler la recherche</string>
-    <string name="satellite_gps_network_hint">Pas de localisation réseau. Activez la Précision de la localisation Google et la recherche Wi-Fi dans les paramètres de localisation pour obtenir rapidement une position.</string>
+    <string name="satellite_gps_network_hint">Pas de localisation réseau. Activez la localisation par le réseau (ou la précision de la localisation) et la recherche Wi-Fi dans les paramètres de localisation pour obtenir rapidement une position.</string>
     <string name="satellite_gps_open_settings">Ouvrir les paramètres de localisation</string>
     <string name="satellite_gps_use_saved">Utiliser la dernière position enregistrée (%1$s)</string>
     <string name="satellite_gps_timeout">Aucune position reçue à temps. Sortez à l\'extérieur, vérifiez la localisation du téléphone ou saisissez les coordonnées.</string>
@@ -26,7 +26,7 @@
     <string name="diag_title">Pont / Diagnostic</string>
     <string name="diag_intro">Branchez les radios en USB OTG. Le test lit seulement, règle en réception et restaure la fréquence : il n\'émet pas et n\'écrit pas en mémoire.</string>
     <string name="diag_refresh">Rechercher les appareils USB</string>
-    <string name="diag_no_devices">Aucun adaptateur USB série. Branchez la radio en OTG et appuyez sur Rechercher.</string>
+    <string name="diag_no_devices">Aucun adaptateur USB série. Branchez la radio en OTG et appuyez sur Rechercher. Branchez le câble téléphone déverrouillé.</string>
     <string name="diag_kind_unknown">Non reconnu</string>
     <string name="diag_device_line">%1$s · pilote %2$s · %3$d port(s)</string>
     <string name="diag_test_one">Tester</string>

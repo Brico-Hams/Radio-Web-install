@@ -784,6 +784,16 @@ Depuis l'accueil ouvrez Pont USB / Diagnostic. Il détecte les radios branchées
 
 Dans Satellites, Obtenir la position du téléphone demande la permission de localisation, précise ou approximative. Il cherche jusqu'à 180 s avec GPS, réseau et fusionné, affiche les satellites vus et utilisés et affine la précision avant que vous vérifiiez et enregistriez. Avec la permission approximative la précision est de plusieurs km, suffisante pour les passages. Si aucune position n'arrive, sortez, vérifiez la localisation du téléphone, utilisez la dernière position enregistrée ou saisissez les coordonnées. La position reste sur le téléphone.
 
+### GrapheneOS
+
+L'application n'utilise aucun service Google et ne contient aucun code natif : elle n'a pas besoin de Google Play. Vérifié sur un émulateur Android 16 sans services Google, capteurs coupés et sans JIT dans la vue web ; pas encore essayé sur un Pixel sous GrapheneOS.
+
+- **USB :** par défaut, GrapheneOS bloque les nouvelles connexions USB quand le téléphone est verrouillé. Déverrouillez-le, puis branchez le câble. Le réglage se trouve dans Paramètres > Sécurité > Protection contre les exploits > Port USB-C.
+- **Capteurs :** sans l'autorisation Capteurs, la boussole ne donne aucune donnée ; Pointer, le rotor et l'ARDF ne peuvent pas orienter le téléphone.
+- **Réseau :** sans l'autorisation Réseau, la station distante, les TLE et les mises à jour ne fonctionnent pas. CAT, canaux et SSTV continuent de fonctionner.
+- **Position :** par défaut, seul le GPS est disponible et la première position peut prendre plus de temps. Vous pouvez aussi saisir le locator.
+- **Fichiers :** l'application utilise le sélecteur du système et ne demande pas d'autorisation de stockage.
+
 ### Mises à jour (OTA)
 
 Build GitHub uniquement ; le build F-Droid n'a pas de mise à jour intégrée. Accueil et Mises à jour cherche les nouvelles versions à la main ou chaque jour, par défaut sur les réseaux non facturés. Avant l'installateur Android on vérifie signature du manifeste, SHA-256, taille, paquet et certificat ; Android demande toujours votre confirmation et il n'y a pas d'installation silencieuse. Après la mise à jour l'app affiche les nouveautés et prévient aussi quand le firmware d'une radio connectée change.

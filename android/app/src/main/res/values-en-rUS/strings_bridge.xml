@@ -14,7 +14,7 @@
     <string name="satellite_gps_refining">Position received: refining accuracy for %1$d more s…</string>
     <string name="satellite_gps_sats">Satellites visible %1$d, used %2$d</string>
     <string name="satellite_gps_cancel">Cancel search</string>
-    <string name="satellite_gps_network_hint">No network location. Turn on Google Location Accuracy and Wi-Fi scanning in the location settings to get a quick position.</string>
+    <string name="satellite_gps_network_hint">No network location. Turn on network location (or location accuracy) and Wi-Fi scanning in the location settings to get a quick position.</string>
     <string name="satellite_gps_open_settings">Open location settings</string>
     <string name="satellite_gps_use_saved">Use last saved position (%1$s)</string>
     <string name="satellite_gps_timeout">No position arrived in time. Go outdoors, check the phone location settings or enter the coordinates manually.</string>
@@ -26,7 +26,7 @@
     <string name="diag_title">Bridge / Diagnostics</string>
     <string name="diag_intro">Connect the radios over USB OTG. The test only reads and tunes in receive mode and restores the frequency: it does not transmit or write memory.</string>
     <string name="diag_refresh">Scan USB devices</string>
-    <string name="diag_no_devices">No USB serial adapters. Connect the radio over OTG and tap Scan.</string>
+    <string name="diag_no_devices">No USB serial adapters. Connect the radio over OTG and tap Scan. Plug the cable in while the phone is unlocked.</string>
     <string name="diag_kind_unknown">Not recognized</string>
     <string name="diag_device_line">%1$s · driver %2$s · %3$d port(s)</string>
     <string name="diag_test_one">Test</string>

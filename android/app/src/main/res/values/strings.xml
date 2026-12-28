@@ -45,7 +45,7 @@
     <string name="cat_sstv_help">SSTV (Robot36/72, Martin M2, Scottie S2, PD50/90 para TX; todos los modos para RX). RX: inicia el Doppler o sintoniza, conecta el altavoz de la radio al micrófono del móvil y graba. TX: cable de audio del móvil a la entrada de micrófono de la radio; en la radio arma la PTT CAT con la tecla 9 en SAT RX. Emite en la frecuencia TX del VFO, respeta TX lock y bandas, corta a los 120 s, y cualquier tecla de la radio aborta. Indicativo obligatorio: se imprime en la imagen. Requiere licencia y una frecuencia autorizada para SSTV.</string>
     <string name="cat_frequency_label">Frecuencia RX MHz (hasta 5 decimales)</string>
     <string name="cat_invalid_frequency">Introduce MHz en pasos de 10 Hz, VHF 136-174 o UHF 400-470.</string>
-    <string name="cat_no_devices">No hay dispositivo USB reconocido de un puerto. Comprueba OTG, cable y firmware. No se sustituye por un dispositivo arbitrario.</string>
+    <string name="cat_no_devices">No hay dispositivo USB reconocido de un puerto. Comprueba OTG, cable y firmware. No se sustituye por un dispositivo arbitrario. Conecta el cable con el móvil desbloqueado.</string>
     <string name="cat_waiting_permission">Esperando permiso USB. No se conecta sin autorización Android.</string>
     <string name="cat_permission_error">Android rechazó la solicitud USB: %1$s.</string>
     <string name="cat_stale_permission">Respuesta de permiso USB caducada o de otro dispositivo. Vuelve a elegir USB.</string>
@@ -155,7 +155,7 @@
     <string name="live_mode_compass">Brújula</string>
     <string name="live_heading">Rumbo %1$.0f°</string>
     <string name="live_compass_missing">Este móvil no tiene brújula: solo se muestra Norte arriba.</string>
-    <string name="live_compass_waiting">Esperando datos de la brújula…</string>
+    <string name="live_compass_waiting">Esperando datos de la brújula… Si no llegan, revisa que la app tenga permiso de sensores.</string>
     <string name="live_compass_calibrate">Brújula imprecisa: calibra moviendo el móvil en forma de ocho y aléjalo de metales.</string>
     <string name="pass_aim">Apuntar</string>
     <string name="pass_aim_left">Gira %1$d° a la izquierda</string>
@@ -469,7 +469,7 @@
     <string name="channel_write">6. Escribir en la radio y releer</string>
     <string name="channel_usb_detached">USB desconectado: sesión cerrada. Vuelve a conectar y a respaldar antes de escribir.</string>
     <string name="channel_screen_closed">Pantalla cerrada: sesión USB terminada. Vuelve a conectar y respaldar antes de escribir.</string>
-    <string name="channel_no_devices">No hay cable USB-serie o CDC reconocido. Conecta el cable por OTG.</string>
+    <string name="channel_no_devices">No hay cable USB-serie o CDC reconocido. Conecta el cable por OTG con el móvil desbloqueado.</string>
     <string name="channel_waiting_permission">Esperando permiso USB de Android.</string>
     <string name="channel_permission_rejected">Permiso USB rechazado por Android: %1$s</string>
     <string name="channel_other_device">Permiso de otro dispositivo ignorado.</string>
@@ -932,7 +932,7 @@
     <string name="rig_disconnect">Desconectar</string>
     <string name="rig_connecting">Conectando con la radio…</string>
     <string name="rig_connected">Conectado: %1$s</string>
-    <string name="rig_no_devices">No hay dispositivos USB serie conectados.</string>
+    <string name="rig_no_devices">No hay dispositivos USB serie conectados. Conecta el cable con el móvil desbloqueado.</string>
     <string name="rig_invalid_baud">Velocidad no válida.</string>
     <string name="rig_invalid_address">Dirección CI-V no válida (01 a DF en hexadecimal).</string>
     <string name="rig_connect_first">Conecta primero la radio.</string>

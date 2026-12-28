@@ -39,7 +39,7 @@
     <string name="cat_sstv_help">SSTV (Robot36/72, Martin M2, Scottie S2, PD50/90 for TX; all modes for RX). RX: start Doppler or tune, connect the radio speaker to the phone microphone and record. TX: audio cable from the phone to the radio microphone input; on the radio arm CAT PTT with key 9 in SAT RX. Transmits on the VFO TX frequency, respects TX lock and bands, cuts off after 120 s, and any radio key aborts. Callsign required: it is printed on the image. Requires a license and a frequency authorized for SSTV.</string>
     <string name="cat_frequency_label">RX frequency MHz (up to 5 decimals)</string>
     <string name="cat_invalid_frequency">Enter MHz in 10 Hz steps, VHF 136-174 or UHF 400-470.</string>
-    <string name="cat_no_devices">No recognized single-port USB device. Check OTG, cable and firmware. An arbitrary device is never used instead.</string>
+    <string name="cat_no_devices">No recognized single-port USB device. Check OTG, cable and firmware. An arbitrary device is never used instead. Plug the cable in while the phone is unlocked.</string>
     <string name="cat_waiting_permission">Waiting for USB permission. Nothing connects without Android authorization.</string>
     <string name="cat_permission_error">Android rejected the USB request: %1$s.</string>
     <string name="cat_stale_permission">USB permission response expired or from another device. Choose USB again.</string>
@@ -315,7 +315,7 @@
     <string name="channel_write">6. Write to the radio and read back</string>
     <string name="channel_usb_detached">USB disconnected: session closed. Reconnect and back up again before writing.</string>
     <string name="channel_screen_closed">Screen closed: USB session ended. Reconnect and back up again before writing.</string>
-    <string name="channel_no_devices">No recognized USB-serial or CDC cable. Connect the cable via OTG.</string>
+    <string name="channel_no_devices">No recognized USB-serial or CDC cable. Connect the cable via OTG while the phone is unlocked.</string>
     <string name="channel_waiting_permission">Waiting for Android USB permission.</string>
     <string name="channel_permission_rejected">USB permission rejected by Android: %1$s</string>
     <string name="channel_other_device">Permission for another device ignored.</string>
@@ -656,7 +656,7 @@
     <string name="live_mode_compass">Compass</string>
     <string name="live_heading">Heading %1$.0f°</string>
     <string name="live_compass_missing">This phone has no compass: only North up is shown.</string>
-    <string name="live_compass_waiting">Waiting for compass data…</string>
+    <string name="live_compass_waiting">Waiting for compass data… If none arrives, check that the app has the Sensors permission.</string>
     <string name="live_compass_calibrate">Compass inaccurate: calibrate by moving the phone in a figure eight and keep it away from metal.</string>
     <string name="pass_aim">Aim</string>
     <string name="pass_aim_left">Turn %1$d° left</string>
@@ -921,7 +921,7 @@
     <string name="rig_disconnect">Disconnect</string>
     <string name="rig_connecting">Connecting to the radio…</string>
     <string name="rig_connected">Connected: %1$s</string>
-    <string name="rig_no_devices">No USB serial devices are connected.</string>
+    <string name="rig_no_devices">No USB serial devices are connected. Plug the cable in while the phone is unlocked.</string>
     <string name="rig_invalid_baud">Invalid baud rate.</string>
     <string name="rig_invalid_address">Invalid CI-V address (01 to DF in hexadecimal).</string>
     <string name="rig_connect_first">Connect the radio first.</string>

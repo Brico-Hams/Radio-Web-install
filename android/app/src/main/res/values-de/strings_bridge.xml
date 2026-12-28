@@ -14,7 +14,7 @@
     <string name="satellite_gps_refining">Position empfangen: Genauigkeit wird noch %1$d s verfeinert…</string>
     <string name="satellite_gps_sats">Sichtbare Satelliten %1$d, verwendet %2$d</string>
     <string name="satellite_gps_cancel">Suche abbrechen</string>
-    <string name="satellite_gps_network_hint">Kein Netzwerkstandort. Google-Standortgenauigkeit und WLAN-Suche in den Standorteinstellungen aktivieren, um schnell eine Position zu erhalten.</string>
+    <string name="satellite_gps_network_hint">Kein Netzwerkstandort. Netzwerkstandort (oder Standortgenauigkeit) und WLAN-Suche in den Standorteinstellungen aktivieren, um schnell eine Position zu erhalten.</string>
     <string name="satellite_gps_open_settings">Standorteinstellungen öffnen</string>
     <string name="satellite_gps_use_saved">Zuletzt gespeicherte Position verwenden (%1$s)</string>
     <string name="satellite_gps_timeout">Keine Position rechtzeitig empfangen. Ins Freie gehen, Standorteinstellungen prüfen oder Koordinaten manuell eingeben.</string>
@@ -26,7 +26,7 @@
     <string name="diag_title">Bridge / Diagnose</string>
     <string name="diag_intro">Funkgeräte per USB-OTG verbinden. Der Test liest nur, stimmt im Empfang ab und stellt die Frequenz wieder her: Er sendet nicht und schreibt keinen Speicher.</string>
     <string name="diag_refresh">USB-Geräte suchen</string>
-    <string name="diag_no_devices">Keine USB-Seriell-Adapter. Funkgerät per OTG verbinden und Suchen tippen.</string>
+    <string name="diag_no_devices">Keine USB-Seriell-Adapter. Funkgerät per OTG verbinden und Suchen tippen. Schließen Sie das Kabel bei entsperrtem Telefon an.</string>
     <string name="diag_kind_unknown">Nicht erkannt</string>
     <string name="diag_device_line">%1$s · Treiber %2$s · %3$d Port(s)</string>
     <string name="diag_test_one">Testen</string>

@@ -21,7 +21,7 @@ despues el TG al canal en el CPS. No suscribe el hotspot ni abre una sala.
 No escribe la radio y no sincroniza silenciosamente al arrancar.
 
 Para Quansheng, en SAT/pases prepara canales FM o Doppler y pulsa **Cargar SAT /
-Doppler preparados en configuracion Quansheng** tras elegir plantilla FM.
+Doppler preparados en configuración Quansheng** tras elegir plantilla FM.
 Requiere haber leido/abierto configuracion F4HWN v6. No carga TLE en el modulo
 del firmware: prepara memorias escalonadas de recepcion con cambio manual.
 

@@ -785,6 +785,16 @@ Desde Inicio abre Puente / Diagnóstico USB. Detecta las radios conectadas por O
 
 En Satélites, Obtener posición del teléfono pide el permiso de ubicación, precisa o aproximada. Busca hasta 180 s con GPS, red y fusionado, muestra los satélites visibles y usados y afina la precisión antes de que revises y guardes. Con permiso aproximado la precisión es de varios km, suficiente para pases. Si no llega posición, sal al exterior, comprueba la ubicación del teléfono, usa la última posición guardada o escribe las coordenadas. La posición se queda en el teléfono.
 
+### GrapheneOS
+
+La app no usa servicios de Google ni lleva código nativo, así que no necesita Google Play. Comprobado en un emulador de Android 16 sin servicios de Google, con los sensores cortados y sin JIT en la vista web; aún no se ha probado en un Pixel con GrapheneOS.
+
+- **USB:** GrapheneOS bloquea por defecto las conexiones USB nuevas con el móvil bloqueado. Desbloquéalo y conecta entonces el cable. El ajuste está en Ajustes > Seguridad > Protección contra exploits > Puerto USB-C.
+- **Sensores:** si quitas el permiso de sensores, la brújula no entrega datos y Apuntar, el rotor y ARDF no pueden orientar el móvil.
+- **Red:** sin el permiso de red no funcionan la estación remota, los TLE ni las actualizaciones. CAT, canales y SSTV siguen funcionando.
+- **Ubicación:** por defecto solo hay GPS, y la primera posición puede tardar más. También puedes escribir el locator.
+- **Archivos:** la app usa el selector del sistema y no pide permiso de almacenamiento.
+
 ### Actualizaciones (OTA)
 
 Solo en la compilación de GitHub; la de F-Droid no incluye el actualizador. Inicio y Actualizaciones busca versiones nuevas a mano o cada día, por defecto en redes sin tarifa. Antes de abrir el instalador de Android se verifican firma del manifiesto, SHA-256, tamaño, paquete y certificado; Android siempre pide tu confirmación y no hay instalaciones silenciosas. Tras actualizar, la app muestra las novedades y avisa también cuando cambia el firmware de una radio conectada.

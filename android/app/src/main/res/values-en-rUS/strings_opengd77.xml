@@ -10,7 +10,7 @@
     <string name="gd77_clock_done">Clock sent: %1$s UTC. Reopen the Satellite menu to recalculate passes.</string>
     <string name="gd77_ping_done">Link OK.</string>
     <string name="gd77_screen_description">OpenGD77 radio screen</string>
-    <string name="gd77_no_devices">No USB CDC radio connected. Use an OTG data cable.</string>
+    <string name="gd77_no_devices">No USB CDC radio connected. Use an OTG data cable. Plug the cable in while the phone is unlocked.</string>
     <string name="gd77_connected">%1$s connected. Firmware %2$s, built %3$s.</string>
     <string name="gd77_capabilities_title">USB functions on %1$s</string>
     <string name="gd77_supported">Supported</string>

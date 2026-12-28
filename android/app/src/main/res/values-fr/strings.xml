@@ -39,7 +39,7 @@
     <string name="cat_sstv_help">SSTV (Robot36/72, Martin M2, Scottie S2, PD50/90 en TX ; tous les modes en RX). RX : lancez le Doppler ou accordez, reliez le haut-parleur de la radio au microphone du téléphone et enregistrez. TX : câble audio du téléphone vers l\'entrée micro de la radio ; sur la radio, armez la PTT CAT avec la touche 9 en SAT RX. Émet sur la fréquence TX du VFO, respecte le verrouillage TX et les bandes, coupe après 120 s, et toute touche de la radio interrompt. Indicatif obligatoire : il est imprimé sur l\'image. Nécessite une licence et une fréquence autorisée pour la SSTV.</string>
     <string name="cat_frequency_label">Fréquence RX MHz (jusqu\'à 5 décimales)</string>
     <string name="cat_invalid_frequency">Saisissez des MHz par pas de 10 Hz, VHF 136-174 ou UHF 400-470.</string>
-    <string name="cat_no_devices">Aucun périphérique USB à un port reconnu. Vérifiez l\'OTG, le câble et le firmware. Aucun périphérique arbitraire n\'est utilisé à la place.</string>
+    <string name="cat_no_devices">Aucun périphérique USB à un port reconnu. Vérifiez l\'OTG, le câble et le firmware. Aucun périphérique arbitraire n\'est utilisé à la place. Branchez le câble téléphone déverrouillé.</string>
     <string name="cat_waiting_permission">En attente de l\'autorisation USB. Aucune connexion sans autorisation Android.</string>
     <string name="cat_permission_error">Android a refusé la demande USB : %1$s.</string>
     <string name="cat_stale_permission">Réponse d\'autorisation USB expirée ou d\'un autre périphérique. Choisissez de nouveau l\'USB.</string>
@@ -315,7 +315,7 @@
     <string name="channel_write">6. Écrire dans la radio et relire</string>
     <string name="channel_usb_detached">USB déconnecté : session fermée. Reconnectez et refaites la sauvegarde avant d\'écrire.</string>
     <string name="channel_screen_closed">Écran fermé : session USB terminée. Reconnectez et refaites la sauvegarde avant d\'écrire.</string>
-    <string name="channel_no_devices">Aucun câble USB-série ou CDC reconnu. Branchez le câble via OTG.</string>
+    <string name="channel_no_devices">Aucun câble USB-série ou CDC reconnu. Branchez le câble via OTG, téléphone déverrouillé.</string>
     <string name="channel_waiting_permission">En attente de l\'autorisation USB d\'Android.</string>
     <string name="channel_permission_rejected">Autorisation USB refusée par Android : %1$s</string>
     <string name="channel_other_device">Autorisation d\'un autre périphérique ignorée.</string>
@@ -656,7 +656,7 @@
     <string name="live_mode_compass">Boussole</string>
     <string name="live_heading">Cap %1$.0f°</string>
     <string name="live_compass_missing">Ce téléphone n\'a pas de boussole : seul Nord en haut est affiché.</string>
-    <string name="live_compass_waiting">En attente des données de la boussole…</string>
+    <string name="live_compass_waiting">En attente des données de la boussole… Si rien n’arrive, vérifiez que l’application a l’autorisation Capteurs.</string>
     <string name="live_compass_calibrate">Boussole imprécise : calibrez en bougeant le téléphone en huit, loin des métaux.</string>
     <string name="pass_aim">Viser</string>
     <string name="pass_aim_left">Tournez de %1$d° vers la gauche</string>
@@ -921,7 +921,7 @@
     <string name="rig_disconnect">Déconnecter</string>
     <string name="rig_connecting">Connexion à la radio…</string>
     <string name="rig_connected">Connecté : %1$s</string>
-    <string name="rig_no_devices">Aucun périphérique USB série connecté.</string>
+    <string name="rig_no_devices">Aucun périphérique USB série connecté. Branchez le câble téléphone déverrouillé.</string>
     <string name="rig_invalid_baud">Vitesse non valide.</string>
     <string name="rig_invalid_address">Adresse CI-V non valide (01 à DF en hexadécimal).</string>
     <string name="rig_connect_first">Connecte d\’abord la radio.</string>

@@ -14,7 +14,7 @@
     <string name="satellite_gps_refining">Posición recibida: afinando la precisión durante %1$d s más…</string>
     <string name="satellite_gps_sats">Satélites visibles %1$d, usados %2$d</string>
     <string name="satellite_gps_cancel">Cancelar búsqueda</string>
-    <string name="satellite_gps_network_hint">Sin ubicación por red. Activa Precisión de ubicación de Google y el escaneo de Wi-Fi en los ajustes de ubicación para obtener una posición rápida.</string>
+    <string name="satellite_gps_network_hint">Sin ubicación por red. Activa la ubicación por red (o la precisión de ubicación) y el escaneo de Wi-Fi en los ajustes de ubicación para obtener una posición rápida.</string>
     <string name="satellite_gps_open_settings">Abrir ajustes de ubicación</string>
     <string name="satellite_gps_use_saved">Usar última posición guardada (%1$s)</string>
     <string name="satellite_gps_timeout">No llegó ninguna posición a tiempo. Sal al exterior, comprueba la ubicación del teléfono o escribe las coordenadas a mano.</string>
@@ -26,7 +26,7 @@
     <string name="diag_title">Puente / Diagnóstico</string>
     <string name="diag_intro">Conecta las radios por USB OTG. La prueba solo lee y sintoniza en recepción y restaura la frecuencia: no transmite ni escribe memoria.</string>
     <string name="diag_refresh">Buscar dispositivos USB</string>
-    <string name="diag_no_devices">No hay adaptadores USB serie. Conecta la radio por OTG y pulsa Buscar.</string>
+    <string name="diag_no_devices">No hay adaptadores USB serie. Conecta la radio por OTG y pulsa Buscar. Conecta el cable con el móvil desbloqueado.</string>
     <string name="diag_kind_unknown">No reconocido</string>
     <string name="diag_device_line">%1$s · driver %2$s · %3$d puerto(s)</string>
     <string name="diag_test_one">Probar</string>
