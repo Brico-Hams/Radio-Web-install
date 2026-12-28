@@ -39,10 +39,11 @@ class Dm32ActivityTest {
         shadowOf(Looper.getMainLooper()).idle()
         drain(activity)
     }
-    private fun connect(activity: Dm32Activity, radio: FakeDm32, unit: String = "one") {
+    private fun connect(activity: Dm32Activity, radio: FakeDm32) {
         ReflectionHelpers.setField(activity, "transport", radio)
-        ReflectionHelpers.setField(activity, "cps", Dm32Cps(radio) { })
-        ReflectionHelpers.setField(activity, "info", Dm32Cps.Info(6, "test-build", "20261201120000", unit))
+        val cps = Dm32Cps(radio) { }
+        ReflectionHelpers.setField(activity, "cps", cps)
+        ReflectionHelpers.setField(activity, "info", cps.identify())
     }
     private fun screen(check: (Dm32Activity) -> Unit) {
         val controller = Robolectric.buildActivity(Dm32Activity::class.java).setup()
@@ -84,6 +85,9 @@ class Dm32ActivityTest {
         scroll.scrollTo(0, 0)
         ReflectionHelpers.callInstanceMethod<Unit>(scroll.viewTreeObserver, "dispatchOnScrollChanged")
         assertEquals(1, copies().size)
+        scroll.scrollTo(0, scroll.getChildAt(0).height)
+        click(activity, R.string.dm32_write)
+        assertEquals("the same message again", 2, copies().size)
     }
 
     @Test fun backupEditWriteAndReadBack() = screen { activity ->
@@ -131,6 +135,87 @@ class Dm32ActivityTest {
         accept(activity)
         assertTrue(radio.committed.isEmpty())
         assertTrue(radio.closed)
+    }
+
+    /** Same codeplug, but its own factory calibration. */
+    private fun anotherRadio() = FakeDm32().also { it.flash[0x5010] = 1 }
+
+    @Test fun movingTheCableToAnotherRadioIsNoticed() {
+        for (button in listOf(R.string.dm32_write, R.string.dm32_restore, R.string.dm32_backup)) screen { activity ->
+            val radio = FakeDm32()
+            connect(activity, radio)
+            click(activity, R.string.dm32_backup)
+            rename(activity)
+            radio.flash[0x5010] = 1
+            radio.flash[0x703000] = 1
+            click(activity, button)
+            if (button == R.string.dm32_restore) {
+                shadowOf(ShadowAlertDialog.getLatestAlertDialog()).clickOnItem(0)
+                shadowOf(Looper.getMainLooper()).idle()
+            }
+            if (button != R.string.dm32_backup) accept(activity)
+            assertTrue(text(activity), text(activity).contains(activity.getString(R.string.dm32_err_other_radio)))
+            assertTrue(radio.committed.isEmpty())
+            assertTrue(radio.closed)
+        }
+    }
+
+    private fun restore(activity: Dm32Activity, index: Int): String {
+        click(activity, R.string.dm32_restore)
+        val list = shadowOf(ShadowAlertDialog.getLatestAlertDialog())
+        val label = list.items[index].toString()
+        list.clickOnItem(index)
+        shadowOf(Looper.getMainLooper()).idle()
+        accept(activity)
+        return label
+    }
+
+    /** What the radio held just before is the good copy, not the old one that was half restored. */
+    @Test fun anInterruptedRestoreOffersTheBackupOfThatDay() {
+        val radio = FakeDm32()
+        screen { activity ->
+            connect(activity, radio)
+            click(activity, R.string.dm32_backup)
+            radio.flash[0x703000] = 1
+            radio.flash[0x708000] = 1
+            val today = radio.flash.copyOf()
+            click(activity, R.string.dm32_backup)
+            radio.pullAfterCommits = 1
+            restore(activity, 1)
+            assertEquals(View.VISIBLE, notice(activity).visibility)
+            assertFalse(today.contentEquals(radio.flash))
+            val again = FakeDm32(radio.flash)
+            connect(activity, again)
+            click(activity, R.string.dm32_backup)
+            assertEquals(activity.getString(R.string.dm32_restore), latestTitle())
+            accept(activity)
+            assertArrayEquals(today, again.flash)
+            assertEquals(View.GONE, notice(activity).visibility)
+        }
+    }
+
+    @Test fun aMixedCopyRepairsNoRadio() {
+        val mix = interruptedFlash()
+        screen { activity ->
+            connect(activity, FakeDm32(mix))
+            click(activity, R.string.dm32_backup)
+            ShadowAlertDialog.getLatestAlertDialog().dismiss()
+        }
+        screen { activity ->
+            val radio = anotherRadio()
+            connect(activity, radio)
+            click(activity, R.string.dm32_backup)
+            assertEquals(View.GONE, notice(activity).visibility)
+            val label = restore(activity, 1)
+            assertTrue(label, label.contains(activity.getString(R.string.dm32_backup_mixed)))
+            assertTrue(label, label.contains(activity.getString(R.string.dm32_backup_other)))
+            assertEquals("its own good backup is still pointed at", View.VISIBLE, notice(activity).visibility)
+        }
+    }
+    private fun interruptedFlash(): ByteArray {
+        var flash = ByteArray(0)
+        screen { flash = interrupt(it, FakeDm32().flash, 1) }
+        return flash
     }
 
     private fun notice(activity: Dm32Activity) = ReflectionHelpers.getField<TextView>(activity, "unfinishedNotice")
@@ -191,7 +276,7 @@ class Dm32ActivityTest {
         screen { activity ->
             assertEquals(View.VISIBLE, notice(activity).visibility)
             ShadowAlertDialog.reset()
-            connect(activity, FakeDm32(), "other")
+            connect(activity, anotherRadio())
             click(activity, R.string.dm32_backup)
             assertNull(ShadowAlertDialog.getLatestAlertDialog())
             assertEquals(View.GONE, notice(activity).visibility)
@@ -200,8 +285,9 @@ class Dm32ActivityTest {
     }
 
     @Test fun aPulledCableEndsTheSession() = screen { activity ->
-        val radio = FakeDm32().apply { disconnectAfter = 30 }
+        val radio = FakeDm32()
         connect(activity, radio)
+        radio.disconnectAfter = 30
         click(activity, R.string.dm32_backup)
         assertTrue(text(activity).contains("Sesión invalidada"))
         assertTrue(radio.closed)

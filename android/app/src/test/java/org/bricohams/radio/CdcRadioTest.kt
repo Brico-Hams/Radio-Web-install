@@ -219,9 +219,14 @@ class CdcRadioTest {
             controller.pause().stop()
             check(controller, device)
         } finally {
-            controller.pause().stop().destroy()
+            if (!controller.get().isDestroyed) controller.pause().stop().destroy()
             Connection.emulateCat = false
         }
+    }
+    /** Android may destroy the screen while the picker is in front; its time limit must not outlive it. */
+    @Test fun aScreenDestroyedBehindThePickerLeavesNothingPending() = behindThePicker { controller, _ ->
+        controller.destroy()
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMinutes(6))
     }
     @Test fun theTuneIsRenewedBehindThePickerButNotForEver() = behindThePicker { controller, _ ->
         val connection = Connection.last

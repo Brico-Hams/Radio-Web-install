@@ -235,15 +235,17 @@ class Dm32Cps(
 
 /** Backups in the app's private storage: one flat image, its SHA-256 and what radio firmware it came from. */
 class Dm32Backups(private val root: File) {
-    data class Receipt(val directory: File, val sha256: String, val firmware: String, val created: Long, val unit: String = "")
+    /** [mixed]: read while an interrupted write was pending, so it may hold two codeplugs. */
+    data class Receipt(val directory: File, val sha256: String, val firmware: String, val created: Long, val unit: String = "",
+        val mixed: Boolean = false)
 
-    fun save(info: Dm32Cps.Info, image: ByteArray, now: Long = System.currentTimeMillis()): Receipt {
+    fun save(info: Dm32Cps.Info, image: ByteArray, now: Long = System.currentTimeMillis(), mixed: Boolean = false): Receipt {
         requireUi(image.size == Dm32Codeplug.IMAGE_SIZE) { UiText(R.string.err_backup_incomplete) }
         val directory = File(root, "$PREFIX$now")
         if (!directory.mkdirs()) throw LocalizedIOException(UiText(R.string.err_backup_folder))
-        val receipt = Receipt(directory, sha256(image), "${info.git} ${info.build}".trim(), now, info.unit)
+        val receipt = Receipt(directory, sha256(image), "${info.git} ${info.build}".trim(), now, info.unit, mixed)
         File(directory, IMAGE).writeBytes(image)
-        File(directory, INFO).writeText("radio=DM-32UV\nfirmware=${receipt.firmware}\ncreated=$now\nunit=${info.unit}\n")
+        File(directory, INFO).writeText("radio=DM-32UV\nfirmware=${receipt.firmware}\ncreated=$now\nunit=${info.unit}\nmixed=$mixed\n")
         File(directory, SUMS).writeText("${receipt.sha256}  $IMAGE\n")
         load(receipt)
         return receipt
@@ -262,7 +264,8 @@ class Dm32Backups(private val root: File) {
         val sum = File(directory, SUMS).takeIf { it.isFile }?.readText()?.substringBefore("  ") ?: return@mapNotNull null
         val info = File(directory, INFO).takeIf { it.isFile }?.readLines().orEmpty()
         fun value(key: String) = info.firstOrNull { it.startsWith("$key=") }?.substringAfter('=').orEmpty()
-        Receipt(directory, sum, value("firmware"), directory.name.removePrefix(PREFIX).toLongOrNull() ?: return@mapNotNull null, value("unit"))
+        Receipt(directory, sum, value("firmware"), directory.name.removePrefix(PREFIX).toLongOrNull() ?: return@mapNotNull null, value("unit"),
+            value("mixed").toBoolean())
     }.sortedByDescending { it.created }
 
     fun files(receipt: Receipt): List<File> {

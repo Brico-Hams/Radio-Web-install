@@ -107,8 +107,10 @@ class FerriteSatelliteActivityTest {
     @Test fun theOpenedPassIsAlreadyChosen() {
         val chosen = Regex("Paso elegido: (.*)")
         lateinit var labels: List<String>
+        fun listed(activity: android.app.Activity) =
+            views(activity.window.decorView).filterIsInstance<Button>().map { it.text.toString() }.filter { it.contains("elevación máx.") }
         run(pass()) { activity ->
-            labels = views(activity.window.decorView).filterIsInstance<Button>().map { it.text.toString() }.filter { it.contains("elevación máx.") }
+            labels = listed(activity)
             assertEquals("the current or next one", labels.first(), chosen.find(text(activity))!!.groupValues[1])
         }
         // The same precise orbit as the pass list, not an approximation.
@@ -119,7 +121,8 @@ class FerriteSatelliteActivityTest {
         val format = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.MEDIUM)
         assertTrue(labels[2], labels[2].startsWith(format.format(java.util.Date(passes[2].aos.time)).dropLast(1)))
         run(pass().putExtra(FerriteSatelliteActivity.EXTRA_LOS, passes[2].los.time + 4_000)) { activity ->
-            assertEquals("the one opened in the list", labels[2], chosen.find(text(activity))!!.groupValues[1])
+            // Its own list: a pass worked out again a moment later may round to the next second.
+            assertEquals("the one opened in the list", listed(activity)[2], chosen.find(text(activity))!!.groupValues[1])
         }
     }
 

@@ -53,5 +53,8 @@
     <string name="dm32_err_changed">La radio a changé depuis la sauvegarde. Rien n’a été écrit : faites une autre sauvegarde.</string>
     <string name="dm32_err_reply">Réponse de la radio non valide.</string>
     <string name="dm32_err_protected">Écriture refusée : elle toucherait une zone protégée de la radio.</string>
+    <string name="dm32_err_other_radio">La radio connectée n’est pas celle du début. Reconnectez-la et faites sa copie complète.</string>
+    <string name="dm32_backup_mixed">mélange possible</string>
+    <string name="dm32_backup_other">autre radio</string>
     <string name="dm32_unfinished">La dernière écriture ne s’est pas terminée : la radio peut mélanger deux configurations. Connectez-la, faites la copie complète et restaurez celle du %1$s.</string>
 </resources>

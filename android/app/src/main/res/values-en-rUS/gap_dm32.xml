@@ -53,5 +53,8 @@
     <string name="dm32_err_changed">The radio has changed since the backup. Nothing was written: make another backup.</string>
     <string name="dm32_err_reply">Invalid answer from the radio.</string>
     <string name="dm32_err_protected">Write refused: it would touch a protected area of the radio.</string>
+    <string name="dm32_err_other_radio">The connected radio is not the one you started with. Connect again and make its full backup.</string>
+    <string name="dm32_backup_mixed">possible mix</string>
+    <string name="dm32_backup_other">another radio</string>
     <string name="dm32_unfinished">The last write did not finish: the radio may hold a mix of two configurations. Connect, make the full backup and restore the one from %1$s.</string>
 </resources>

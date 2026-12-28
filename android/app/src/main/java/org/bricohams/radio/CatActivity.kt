@@ -689,7 +689,7 @@ class CatActivity : LocalizedActivity() {
     override fun onStart() {
         super.onStart()
         foreground = true
-        window.decorView.removeCallbacks(pickerTimeout)
+        mainHandler.removeCallbacks(pickerTimeout)
         // Unplugged behind the picker, when nobody was listening.
         requested?.let { device ->
             if (transport != null && manager.deviceList.values.none { it.deviceName == device.deviceName }) detached()
@@ -824,10 +824,11 @@ class CatActivity : LocalizedActivity() {
         capture?.cancel()
         passRecorder?.stop()
         if (!pickingImage) suspendConnection(getString(R.string.cat_suspended))
-        else window.decorView.postDelayed(pickerTimeout, PICKER_TIMEOUT_MS)
+        else mainHandler.postDelayed(pickerTimeout, PICKER_TIMEOUT_MS)
         super.onStop()
     }
     override fun onDestroy() {
+        mainHandler.removeCallbacks(pickerTimeout)
         if (transport != null) worker.execute {
             try { closeRadio() } catch (error: IOException) { android.util.Log.w("BricohamsCAT", "Close", error) }
         }

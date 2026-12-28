@@ -207,13 +207,21 @@ class Dm32Activity : LocalizedActivity() {
 
     private fun radio() = requireNotNullUi(cps) { UiText(R.string.channel_connect_first) }
 
+    /** Worker thread. Moving the plug to another radio leaves the USB cable connected, so nothing else tells. */
+    private fun sameRadio(): Dm32Cps {
+        val link = radio()
+        checkUi(link.identify().unit == info?.unit) { UiText(R.string.dm32_err_other_radio) }
+        return link
+    }
+
     // Backup and channel list
 
     private fun backup() = operation(R.string.channel_op_backup) {
-        val image = radio().readImage { progress(getString(R.string.dm32_reading, (it * 100).toInt())) }
-        receipt = backups.save(info!!, image)
+        val image = sameRadio().readImage { progress(getString(R.string.dm32_reading, (it * 100).toInt())) }
+        val pending = unfinished()
+        receipt = backups.save(info!!, image, mixed = pending != null)
         adopt(image)
-        unfinished()?.let { saved -> followUp = { confirmRestore(saved) } }
+        pending?.let { saved -> followUp = { confirmRestore(saved) } }
         getString(R.string.dm32_backup_done, Dm32Codeplug.read(image).size, receipt!!.sha256)
     }
 
@@ -332,13 +340,14 @@ class Dm32Activity : LocalizedActivity() {
 
     private fun write(image: ByteArray, base: ByteArray) = operation(R.string.dm32_op_write) {
         val saved = verifiedBackup()
-        val sectors = guarded(saved, restoring = false) { it.write(image, base) { progress(getString(R.string.dm32_writing, (it * 100).toInt())) } }
+        sameRadio()
+        val sectors = guarded(saved, restored = null) { it.write(image, base) { progress(getString(R.string.dm32_writing, (it * 100).toInt())) } }
         adopt(image)
         getString(R.string.dm32_write_done, sectors)
     }
 
     /** After a difference the copy on the phone no longer says what the radio holds: only restoring is offered. */
-    private fun guarded(saved: Dm32Backups.Receipt, restoring: Boolean, action: (Dm32Cps) -> Int): Int = try { tracked(saved, restoring, action) } catch (error: Dm32MismatchException) {
+    private fun guarded(saved: Dm32Backups.Receipt, restored: Dm32Backups.Receipt?, action: (Dm32Cps) -> Int): Int = try { tracked(saved, restored, action) } catch (error: Dm32MismatchException) {
         original = null; working = null
         val good = unfinished() ?: saved
         followUp = {
@@ -353,21 +362,24 @@ class Dm32Activity : LocalizedActivity() {
 
     /**
      * Notes the backup to go back to before the first sector, so that even a killed app remembers it. An older note stays: what was
-     * copied from the radio after it may be the mix. Only restoring that backup, or one made before it, clears it.
+     * copied from the radio after it may be the mix. Only restoring a backup that is not one of those clears it.
+     * [saved] is this session's backup and [restored] the one being written back, if any.
      */
-    private fun tracked(saved: Dm32Backups.Receipt, restoring: Boolean, action: (Dm32Cps) -> Int): Int {
+    private fun tracked(saved: Dm32Backups.Receipt, restored: Dm32Backups.Receipt?, action: (Dm32Cps) -> Int): Int {
         val link = radio()
         val unit = info?.unit.orEmpty()
-        val noted = unfinished()
-        val before = noted?.directory?.name
+        val before = unfinished()?.directory?.name
         fun note(name: String?) = check(preferences.edit().putString(UNFINISHED + unit, name).commit())
         note(before ?: saved.directory.name)
-        val repairs = restoring && (noted == null || saved.unit != unit || saved.created <= noted.created)
         var finished = false
         try {
             return action(link).also { finished = true }
         } finally {
-            if (finished) note(before.takeUnless { repairs }) else if (!link.touched) note(before)
+            when {
+                !finished -> if (!link.touched) note(before)
+                restored == null -> note(before)
+                !restored.mixed -> note(null)
+            }
         }
     }
 
@@ -379,9 +391,10 @@ class Dm32Activity : LocalizedActivity() {
     }
 
     private fun restore(saved: Dm32Backups.Receipt) = operation(R.string.dm32_op_write) {
-        verifiedBackup()
+        val current = verifiedBackup()
         val image = backups.load(saved)
-        val sectors = guarded(saved, restoring = true) { it.restore(image) { progress(getString(R.string.dm32_writing, (it * 100).toInt())) } }
+        sameRadio()
+        val sectors = guarded(current, restored = saved) { it.restore(image) { progress(getString(R.string.dm32_writing, (it * 100).toInt())) } }
         // What the radio keeps on its own (settings area, live VFO) is not in the copy, so the list needs a fresh read.
         original = null; working = null; receipt = null
         getString(R.string.dm32_restore_done, sectors)
@@ -399,7 +412,9 @@ class Dm32Activity : LocalizedActivity() {
     }
 
     private fun label(saved: Dm32Backups.Receipt) =
-        "${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(saved.created))} · ${saved.firmware}"
+        "${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(saved.created))} · ${saved.firmware}" +
+            (if (saved.mixed) " · " + getString(R.string.dm32_backup_mixed) else "") +
+            if (saved.unit.isNotEmpty() && info?.unit.orEmpty().let { it.isNotEmpty() && it != saved.unit }) " · " + getString(R.string.dm32_backup_other) else ""
 
     private fun export(saved: Dm32Backups.Receipt) {
         AlertDialog.Builder(this).setTitle(R.string.chan_backup_export).setMessage(R.string.dm32_export_warning)

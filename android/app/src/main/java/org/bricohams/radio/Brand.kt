@@ -168,15 +168,12 @@ object Brand {
             val visible = Rect()
             return !status.isLaidOut || status.getGlobalVisibleRect(visible) && visible.height() >= minOf(status.height, dp(context, 24))
         }
-        var last = status.text.toString()
         status.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) = Unit
             override fun afterTextChanged(text: Editable) {
-                if (text.toString() == last) return
-                last = text.toString()
-                strip.text = last
-                strip.visibility = if (inSight() || last.isBlank()) View.GONE else View.VISIBLE
+                strip.text = text.toString()
+                strip.visibility = if (inSight() || text.isBlank()) View.GONE else View.VISIBLE
             }
         })
         scroll.viewTreeObserver.addOnScrollChangedListener { if (strip.visibility == View.VISIBLE && inSight()) strip.visibility = View.GONE }
