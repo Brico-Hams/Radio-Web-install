@@ -70,8 +70,9 @@ class BluetoothRadioTest {
 
     @Test fun closingOnPurposeIsNotALossAndBreaksAWaitingRead() {
         val link = open()
-        Thread { Thread.sleep(100); link.close() }.start()
+        val closer = Thread { Thread.sleep(100); link.close() }.apply { start() }
         error(R.string.err_bt_closed) { link.read(1, 60_000) }
+        closer.join(5_000) // the read wakes up before the link itself is closed
         link.close()
         error(R.string.err_bt_closed) { link.write(ascii("FA;"), 500) }
         assertEquals(0, losses.get())
