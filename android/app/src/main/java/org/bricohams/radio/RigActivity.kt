@@ -68,6 +68,7 @@ import java.util.concurrent.TimeUnit
  */
 class RigActivity : LocalizedActivity() {
     companion object {
+        private const val PICKER_TIMEOUT_MS = 300_000L
         const val EXTRA_PLAN = "rig-plan"
         const val EXTRA_TRANSMITTERS = "rig-transmitters"
         private const val USB_PERMISSION = "org.bricohams.radio.RIG_USB_PERMISSION"
@@ -226,18 +227,23 @@ class RigActivity : LocalizedActivity() {
             @Suppress("DEPRECATION")
             val device = intent.getParcelableExtra<UsbDevice>(UsbManager.EXTRA_DEVICE)
             if (intent.action != UsbManager.ACTION_USB_DEVICE_DETACHED || device == null) return
-            for (form in listOf(main, second)) {
-                val name = device.deviceName
-                if (form.usb?.deviceName != name && form.linked != name) continue
-                if (form.usb?.deviceName == name) form.usb = null
-                // Only chosen, while another link is open: nothing to close.
-                if (form.linked != null && form.linked != name) continue
-                if (form === second && uplinkTransport == null) { form.linked = null; continue }
-                if (form === main) reconnectTo = if (twoRadios) null else device.vendorId to device.productId
-                linkLost(form, getString(R.string.cat_usb_detached))
-            }
+            detached(device)
         }
     }
+    private fun detached(device: UsbDevice) {
+        for (form in listOf(main, second)) {
+            val name = device.deviceName
+            if (form.usb?.deviceName != name && form.linked != name) continue
+            if (form.usb?.deviceName == name) form.usb = null
+            // Only chosen, while another link is open: nothing to close.
+            if (form.linked != null && form.linked != name) continue
+            if (form === second && uplinkTransport == null) { form.linked = null; continue }
+            if (form === main) reconnectTo = if (twoRadios) null else device.vendorId to device.productId
+            linkLost(form, getString(R.string.cat_usb_detached))
+        }
+    }
+    /** Leaving the picker with Home must not keep the link open for ever. */
+    private val pickerTimeout = Runnable { if (!foreground) suspendConnection(getString(R.string.rig_suspended)) }
     /** Auto-reconnect: the same adapter plugged back in (cable wobble, radio power cycle) reopens the link by itself. */
     private val attachReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -2175,6 +2181,9 @@ class RigActivity : LocalizedActivity() {
     override fun onStart() {
         super.onStart()
         foreground = true
+        mainHandler.removeCallbacks(pickerTimeout)
+        // Unplugged behind the picker, when nobody was listening.
+        for (device in listOfNotNull(main.usb, second.usb)) if (manager.deviceList.values.none { it.deviceName == device.deviceName }) detached(device)
         registerUsbReceiver(detachReceiver, UsbManager.ACTION_USB_DEVICE_DETACHED)
         registerUsbReceiver(attachReceiver, UsbManager.ACTION_USB_DEVICE_ATTACHED)
         registerUsbReceiver(permissionReceiver, USB_PERMISSION)
@@ -2201,6 +2210,7 @@ class RigActivity : LocalizedActivity() {
         unregisterReceiver(attachReceiver)
         // The system document picker stops this screen; nothing is keyed or tracked at that point, so keep the link open.
         if (!pickingImage) suspendConnection(getString(R.string.rig_suspended))
+        else mainHandler.postDelayed(pickerTimeout, PICKER_TIMEOUT_MS)
         super.onStop()
     }
 

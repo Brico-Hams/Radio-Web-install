@@ -400,6 +400,59 @@ class RigActivityTest {
         assertTrue(text(activity).contains(activity.getString(R.string.rig_up_radio) + ": gone"))
     }
 
+    /** The radio on USB, with the gallery in front: [check] runs while the screen is stopped. */
+    private fun behindThePicker(check: (org.robolectric.android.controller.ActivityController<RigActivity>, android.hardware.usb.UsbDevice, RadioBytes) -> Unit) {
+        val int = Int::class.javaPrimitiveType
+        fun number(value: Int) = ReflectionHelpers.ClassParameter.from(int, value)
+        fun string(value: String) = ReflectionHelpers.ClassParameter.from(String::class.java, value)
+        val device = ReflectionHelpers.callConstructor(android.hardware.usb.UsbDevice::class.java, string("/dev/usb/main"), number(1), number(2),
+            number(0), number(0), number(0), string("Test"), string("Serial"), string("1.0"), string("test"))
+        val usb = shadowOf(RuntimeEnvironment.getApplication().getSystemService(android.content.Context.USB_SERVICE) as android.hardware.usb.UsbManager)
+        usb.addOrUpdateUsbDevice(device, true)
+        val controller = Robolectric.buildActivity(RigActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            val line = bluetooth()
+            val main = ReflectionHelpers.getField<Any>(activity, "main")
+            ReflectionHelpers.setField(main, "usb", device)
+            ReflectionHelpers.setField(main, "linked", device.deviceName)
+            ReflectionHelpers.setField(activity, "rig", PttRecordingRig(RigModel.IC705))
+            ReflectionHelpers.setField(activity, "transport", line)
+            ReflectionHelpers.setField(activity, "pickingImage", true)
+            controller.pause().stop()
+            check(controller, device, line)
+        } finally {
+            usb.removeUsbDevice(device)
+            if (!controller.get().isDestroyed) controller.pause().stop().destroy()
+        }
+    }
+
+    private fun closed(line: RadioBytes) { assertThrows(IllegalStateException::class.java) { line.write(byteArrayOf(1), 100) } }
+
+    @Test fun aRadioUnpluggedBehindThePickerIsNotShownAsConnected() = behindThePicker { controller, device, line ->
+        shadowOf(RuntimeEnvironment.getApplication().getSystemService(android.content.Context.USB_SERVICE) as android.hardware.usb.UsbManager).removeUsbDevice(device)
+        controller.start().resume()
+        waitForWorker(controller.get())
+        closed(line)
+        assertNull(ReflectionHelpers.getField<Any?>(controller.get(), "transport"))
+        assertTrue(text(controller.get()).contains(controller.get().getString(R.string.cat_usb_detached)))
+    }
+
+    @Test fun aRadioStillPluggedInComesBackFromThePickerConnected() = behindThePicker { controller, _, line ->
+        controller.start().resume()
+        waitForWorker(controller.get())
+        assertSame(line, ReflectionHelpers.getField<Any?>(controller.get(), "transport"))
+    }
+
+    @Test fun theLinkIsNotKeptForEverBehindThePicker() = behindThePicker { controller, _, line ->
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMinutes(4))
+        waitForWorker(controller.get())
+        assertSame(line, ReflectionHelpers.getField<Any?>(controller.get(), "transport"))
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMinutes(2))
+        waitForWorker(controller.get())
+        closed(line)
+    }
+
     @Test fun unpluggingAnIdleUplinkAdapterKeepsTheSession() = withPlan { activity, _, _ ->
         val int = Int::class.javaPrimitiveType
         fun number(value: Int) = ReflectionHelpers.ClassParameter.from(int, value)
