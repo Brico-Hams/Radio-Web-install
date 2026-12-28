@@ -51,6 +51,10 @@ class SstvActivity : LocalizedActivity() {
         }
         status = TextView(this).apply { setText(R.string.sstv_intro); textSize = 17f }
         layout.addView(status)
+        layout.addView(Button(this).apply {
+            setText(R.string.sstv_with_phone)
+            setOnClickListener { startActivity(Intent(this@SstvActivity, LiveAudioActivity::class.java).putExtra(LiveAudioActivity.EXTRA_SSTV, true)) }
+        })
         layout.addView(TextView(this).apply { setText(R.string.sstv_limits) })
         layout.addView(TextView(this).apply { setText(R.string.parity_mode_label) })
         lock = Spinner(this).apply {

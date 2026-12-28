@@ -296,6 +296,17 @@ class GpsFlowTest {
         simulate(activity, location())
         assertEquals("41.50000", latitude(activity).text.toString())
     }
+    @Test fun theGpsPositionCountsWithoutPressingSave() {
+        grant()
+        val activity = satelliteSettings().get()
+        click(activity, R.string.satellite_use_gps)
+        simulate(activity, location())
+        val saved = activity.getSharedPreferences("satellite-observer", android.content.Context.MODE_PRIVATE)
+        assertEquals("41.50000", saved.getString("latitude", null))
+        assertTrue(ReflectionHelpers.getField(activity, "dirty"))
+        click(activity, R.string.satellite_tab_passes)
+        assertFalse("calculated for the new place", ReflectionHelpers.getField(activity, "dirty"))
+    }
     @Test fun catalogueDownloadKeepsTypedAndGpsCoordinates() {
         grant()
         val release = CountDownLatch(1)

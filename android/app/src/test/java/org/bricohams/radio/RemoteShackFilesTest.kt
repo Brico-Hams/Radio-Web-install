@@ -37,11 +37,14 @@ class RemoteShackFilesTest {
 
     private fun open(): RemoteShackActivity {
         assertTrue(RemoteShackStore.save(app, station))
+        RemoteShackActivity.probeForTest = { _, _ -> true }
         controller = Robolectric.buildActivity(RemoteShackActivity::class.java).setup()
+        ReflectionHelpers.getField<java.util.concurrent.ExecutorService>(activity, "worker").submit {}.get()
+        shadowOf(Looper.getMainLooper()).idle()
         shadowOf(web).webViewClient.onPageFinished(web, web.url)
         return activity
     }
-    @After fun tearDown() { runCatching { controller.pause().stop().destroy() } }
+    @After fun tearDown() { RemoteShackActivity.probeForTest = null; runCatching { controller.pause().stop().destroy() } }
 
     private fun choose(answers: MutableList<List<Uri>?>) = shadowOf(web).webChromeClient.onShowFileChooser(web,
         ValueCallback { answers.add(it?.toList()) }, null)

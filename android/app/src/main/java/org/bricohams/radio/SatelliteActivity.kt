@@ -87,7 +87,7 @@ class SatelliteActivity : LocalizedActivity() {
     /** Pass to open once the next recompute finishes (from Home, or restored after process recreation). */
     private data class OpenRequest(val norad: Int, val aosMs: Long, val scroll: Int? = null, val expanded: Boolean = false)
     private data class OrbitKey(val tle: Tle, val observer: ObserverPosition)
-    private class Card(val track: PassTrack, val countdown: TextView, val progress: ProgressBar)
+    private class Card(val track: PassTrack, val countdown: TextView, val progress: ProgressBar, val view: View)
 
     private val worker = Executors.newSingleThreadExecutor()
     private val audioWorker = Executors.newSingleThreadExecutor()
@@ -107,6 +107,8 @@ class SatelliteActivity : LocalizedActivity() {
     private var passes: List<PassTrack> = emptyList()
     private val cards = ArrayList<Card>()
     private var dirty = true
+    /** When the list on the screen was calculated; 0 while there is none. */
+    private var computedAt = 0L
     private var passesShown = PASSES_SHOWN
     private var opened: PassTrack? = null
     private var liveRadar: PassRadarView? = null
@@ -409,14 +411,19 @@ class SatelliteActivity : LocalizedActivity() {
     /** A first calculation still running: an empty list does not mean yet that there are no passes. */
     private var computing = false
 
-    private fun recompute() {
+    /** [refresh] keeps the present list, its length and its scroll until the new one is complete. */
+    private fun recompute() = recompute(refresh = false)
+    private fun recompute(refresh: Boolean) {
         dirty = false
+        computedAt = 0L
         computing = false
         val observer = observer()
         val chosen = chosenSatellites()
         val token = ++generation
-        passes = emptyList()
-        passesShown = PASSES_SHOWN
+        if (!refresh) {
+            passes = emptyList()
+            passesShown = PASSES_SHOWN
+        }
         fun noPasses(message: Int) {
             preferences.edit().remove(PREF_NEXT_PASS).apply()
             status.setText(message)
@@ -462,6 +469,8 @@ class SatelliteActivity : LocalizedActivity() {
                 if (token == generation && !isDestroyed) {
                     val dayDone = done == chosen.size
                     val allDone = dayDone && day == days - 1
+                    if (allDone) computedAt = now
+                    if (refresh && !allDone) return@runOnUiThread
                     passes = snapshot
                     if (allDone) computing = false
                     status.text = when {
@@ -472,7 +481,7 @@ class SatelliteActivity : LocalizedActivity() {
                     // Cards just rebuilt have no place on the screen yet and miss taps, so not for every satellite.
                     if (page == Page.PASSES && (allDone || day == 0 && dayDone || cards.isEmpty() && snapshot.isNotEmpty() ||
                             android.os.SystemClock.uptimeMillis() - passesDrawnAt >= PASS_REDRAW_MS)) {
-                        if (touching) redrawPasses = true else renderPasses()
+                        if (touching) redrawPasses = true else if (refresh) redrawInPlace() else renderPasses()
                     }
                     if (allDone || day == 0 && dayDone) finishRecompute(snapshot, allDone)
                 }
@@ -505,6 +514,20 @@ class SatelliteActivity : LocalizedActivity() {
 
     private fun nextPass(): PassTrack? = System.currentTimeMillis().let { now -> passes.firstOrNull { it.plan.pass.los.time > now } }
 
+    private fun redrawInPlace() {
+        val scroll = pages[Page.PASSES]?.scrollY ?: 0
+        renderPasses()
+        pages[Page.PASSES]?.let { it.post { it.scrollTo(0, scroll) } }
+    }
+    /** Passes that ended leave the list, and an hour-old list is calculated again so that new ones come in at the end. */
+    private fun keepPassesCurrent(now: Long) {
+        if (page != Page.PASSES || touching) return
+        val ended = cards.filter { it.track.plan.pass.los.time <= now }
+        for (card in ended) (card.view.parent as? android.view.ViewGroup)?.removeView(card.view)
+        cards.removeAll(ended)
+        if (ended.isNotEmpty() && cards.isEmpty()) renderPasses()
+        if (!computing && computedAt > 0 && now - computedAt >= HOUR_MS) recompute(refresh = true)
+    }
     private fun renderPasses() {
         cards.clear()
         page(Page.PASSES) {
@@ -571,15 +594,13 @@ class SatelliteActivity : LocalizedActivity() {
                     progressTintList = android.content.res.ColorStateList.valueOf(colors.accent)
                 }
                 card.addView(bar)
-                cards.add(Card(track, remaining, bar))
+                cards.add(Card(track, remaining, bar, card))
                 addView(card)
             }
             if (all.size > upcoming.size) addView(Brand.button(this@SatelliteActivity,
                 getString(R.string.satellite_more_passes, upcoming.size, all.size)) {
-                val scroll = pages[Page.PASSES]?.scrollY ?: 0
                 passesShown += PASSES_SHOWN
-                renderPasses()
-                pages[Page.PASSES]?.let { it.post { it.scrollTo(0, scroll) } }
+                redrawInPlace()
             })
         }
         passesDrawnAt = android.os.SystemClock.uptimeMillis()
@@ -1271,7 +1292,12 @@ class SatelliteActivity : LocalizedActivity() {
         val ageS = fix.ageMs(System.currentTimeMillis()) / 1000
         val accuracy = fix.accuracyM?.let { String.format(Locale.ROOT, "%.0f m", it) } ?: "?"
         val note = if (PhoneLocation.precise(this)) "" else " " + getString(R.string.satellite_gps_approximate)
-        status.text = getString(R.string.satellite_gps_fix_detail, fix.source, accuracy, ageS) + note
+        // The position counts at once: filling only the fields left the passes on the old one until "Save" was pressed.
+        val editor = preferences.edit()
+        for (key in listOf("latitude", "longitude", "height")) editor.putString(key, fields.getValue(key).text.toString().trim())
+        editor.apply()
+        dirty = true
+        status.text = getString(R.string.satellite_gps_applied, fix.source, accuracy, ageS) + note
     }
     @Deprecated("Platform callback")
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -1283,6 +1309,7 @@ class SatelliteActivity : LocalizedActivity() {
 
     private fun tick() {
         val now = System.currentTimeMillis()
+        keepPassesCurrent(now)
         val next = nextPass()
         if (next == null) {
             countdown.text = getString(R.string.satellite_countdown_none)

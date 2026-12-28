@@ -70,10 +70,10 @@
     <string name="tool_templates_desc">Listas regionales listas para exportar (solo RX).</string>
     <string name="tool_templates_help">Genera plantillas sin conexión para tu radio; no hace falta conectar nada. Comprueba la normativa local antes de transmitir.</string>
     <string name="tool_sstv_title">SSTV desde audio</string>
-    <string name="tool_sstv_desc">Decodifica imágenes SSTV de un archivo de audio.</string>
+    <string name="tool_sstv_desc">Recibe y envía imágenes SSTV con el micrófono y el altavoz del móvil, o decodifica un archivo.</string>
     <string name="tool_sstv_help">Elige una grabación WAV, FLAC o MP3 y obtén la imagen. Funciona con cualquier radio, o sin radio, y no transmite.</string>
     <string name="tool_live_title">Morse y SSTV en vivo</string>
-    <string name="tool_live_desc">Recibe con el micrófono del móvil y decodifica.</string>
+    <string name="tool_live_desc">Recibe con el micrófono del móvil y envía SSTV por su altavoz, sin CAT.</string>
     <string name="tool_live_help">Acerca el altavoz de la radio al micrófono del móvil y concede el permiso cuando se pida. También puedes enviar una imagen SSTV por el altavoz, siempre tras confirmarlo.</string>
     <string name="tool_rotor_title">Rotor AZ/EL</string>
     <string name="tool_rotor_desc">Apunta tu antena con el rotor BricoHams.</string>
@@ -85,7 +85,7 @@
     <string name="tool_satellites_desc">Pases, mapa y Doppler, sin conexión.</string>
     <string name="tool_satellites_help">Calcula pases con TLE guardados y la posición de tu perfil. No necesita radio; con CAT puede corregir el Doppler.</string>
     <string name="tool_ftx_title">FT8 y modos digitales</string>
-    <string name="tool_ftx_desc">Decodifica y transmite FT8/FT4.</string>
+    <string name="tool_ftx_desc">Decodifica y transmite FT8, FT4 y FT2 con el micrófono y el altavoz del móvil o con audio USB.</string>
     <string name="tool_ftx_help">Necesitas la radio conectada, la hora del móvil exacta y tu indicativo en el perfil. Transmitir emite en el aire: comprueba potencia y licencia.</string>
     <string name="tool_logbook_title">Libro de guardia</string>
     <string name="tool_logbook_desc">Registra contactos; importa y exporta ADIF.</string>

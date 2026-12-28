@@ -103,6 +103,7 @@ class RemoteShackActivity : LocalizedActivity() {
         private const val RENEW_BEFORE_MS = 120_000L
         private const val RETRY_MS = 15_000L
         private const val LAN_PROBE_MS = 1_500
+        private const val REPROBE_MS = 5_000L
         private const val CONTROL_EXPIRY_MS = RemoteControlHold.CONTROL_EXPIRY_MS
         internal const val BLANK_PAGE = "about:blank"
         /** While bridged, the page is replaced before the loopback port is freed; direct stations keep their page. */
@@ -116,6 +117,7 @@ class RemoteShackActivity : LocalizedActivity() {
         /** Tests only. */
         internal var keysForTest: DeviceKeys? = null
         internal var transportForTest: RemoteTransportV2? = null
+        internal var probeForTest: ((String, Int) -> Boolean)? = null
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -531,6 +533,7 @@ class RemoteShackActivity : LocalizedActivity() {
             if (stageLink(input.text.toString())) { input.setText(""); render() }
             else status?.text = getString(R.string.remote_pair_invalid)
         })
+        layout.addView(BrandUi.secondaryButton(this, getString(R.string.remote_own_server)) { startActivity(Intent(this, RemoteStationActivity::class.java)) })
         status = Brand.text(this, 14f).apply { setPadding(0, pad, 0, 0) }
         layout.addView(status)
         setContentView(layout)
@@ -573,24 +576,53 @@ class RemoteShackActivity : LocalizedActivity() {
         loadConsole(view, current)
     }
 
+    /** The agent did not answer: it is tried again while the screen is in front. */
+    private var waiting = false
+    private var inFront = false
+    private val reprobe = Runnable {
+        val view = web
+        val current = pairing
+        if (view != null && current != null) loadConsole(view, current)
+    }
+
     private fun closeBridge() {
         bridge?.close()
         bridge = null
     }
 
     /** True unless the LAN host definitely cannot be reached (nothing connected, no request byte sent). */
-    private fun lanReachable(agent: RemoteAgentV2): Boolean = try {
-        java.net.Socket().use { it.connect(java.net.InetSocketAddress(agent.host, agent.port), LAN_PROBE_MS) }
+    private fun lanReachable(host: String, port: Int): Boolean = probeForTest?.invoke(host, port) ?: try {
+        java.net.Socket().use { it.connect(java.net.InetSocketAddress(host, port), LAN_PROBE_MS) }
         true
     } catch (error: IOException) {
         !(error is java.net.ConnectException || error is java.net.NoRouteToHostException || error is java.net.UnknownHostException ||
             error is java.net.SocketTimeoutException)
     }
 
+    /** The browser takes two minutes to give up on a computer that is off, with a blank page meanwhile: ask first and say so. */
+    private fun loadDirect(view: WebView, current: RemoteTarget) {
+        viaRelay = false
+        val (host, port) = when (current) {
+            is RemoteAgentV2 -> current.host to current.port
+            is RemotePairing -> current.host to current.port
+            else -> { view.loadUrl(current.consoleUrl); return }
+        }
+        background({ lanReachable(host, port) }) { result ->
+            if (web !== view || pairing != current) return@background
+            if (result.getOrDefault(true)) { status?.visibility = View.GONE; view.loadUrl(current.consoleUrl); return@background }
+            waiting = true
+            if (!inFront) return@background
+            status?.apply { text = getString(R.string.remote_agent_unreachable, "$host:$port"); visibility = View.VISIBLE }
+            handler.postDelayed(reprobe, REPROBE_MS)
+        }
+    }
+
     /** A v2 station with a relay whose LAN host is out of reach is opened through the in-app loopback bridge. */
     private fun loadConsole(view: WebView, current: RemoteTarget) {
-        if (current !is RemoteAgentV2 || current.relay == null) { viaRelay = false; view.loadUrl(current.consoleUrl); return }
-        background({ lanReachable(current) }) { result ->
+        handler.removeCallbacks(reprobe)
+        waiting = false
+        if (current !is RemoteAgentV2 || current.relay == null) { loadDirect(view, current); return }
+        background({ lanReachable(current.host, current.port) }) { result ->
             if (web !== view || pairing != current) return@background
             if (result.getOrDefault(true)) { viaRelay = false; pageLoaded = false; view.loadUrl(current.consoleUrl); return@background }
             closeBridge()
@@ -839,6 +871,7 @@ class RemoteShackActivity : LocalizedActivity() {
 
     override fun onResume() {
         super.onResume()
+        inFront = true
         handler.removeCallbacks(pickerTimeout)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         web?.onResume()
@@ -846,10 +879,11 @@ class RemoteShackActivity : LocalizedActivity() {
         // The session may have run out while paused: ask for a fresh one.
         val view = web
         val agent = pairing
+        if (waiting) { handler.removeCallbacks(reprobe); handler.post(reprobe); return }
         if (view != null && agent is RemoteAgentV2 && viaRelay && bridge == null) { loadConsole(view, agent); return }
         // Opened at home and resumed away from it: the page still points at the LAN, so it is opened again through the relay.
         if (view != null && agent is RemoteAgentV2 && agent.relay != null && !viaRelay && pageLoaded) {
-            background({ lanReachable(agent) }) { result ->
+            background({ lanReachable(agent.host, agent.port) }) { result ->
                 if (web === view && pairing == agent && !viaRelay && !result.getOrDefault(true)) loadConsole(view, agent)
             }
         }
@@ -857,6 +891,8 @@ class RemoteShackActivity : LocalizedActivity() {
     }
 
     override fun onPause() {
+        inFront = false
+        handler.removeCallbacks(reprobe)
         releasePage()
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // With its notice on screen the console keeps listening; the page never transmits while it is hidden.
@@ -888,6 +924,7 @@ class RemoteShackActivity : LocalizedActivity() {
 
     override fun onDestroy() {
         handler.removeCallbacks(pickerTimeout)
+        handler.removeCallbacks(reprobe)
         stopNotice()
         stopRenewing()
         closeBridge()

@@ -67,6 +67,11 @@ class CatActivity : LocalizedActivity() {
     /** Leaving the picker with Home must not keep the radio tuned for ever. */
     private val pickerTimeout = Runnable { if (!foreground) suspendConnection(getString(R.string.cat_suspended)) }
     @Volatile private var transport: RadioBytes? = null
+        set(value) {
+            field = value
+            // Leaving the screen releases the radio, so it must not go to sleep on its own while connected.
+            runOnUiThread { status.keepScreenOn = value != null }
+        }
     @Volatile private var protocol: CatProtocol? = null
     @Volatile private var busy = false
     @Volatile private var foreground = false
@@ -760,19 +765,25 @@ class CatActivity : LocalizedActivity() {
                     assets.open("satellite-6.0.1.js").bufferedReader().use { it.readText() },
                     assets.open("orbital-engine.js").bufferedReader().use { it.readText() })
                 orbit = engine
-                tracker = SatelliteTracking({ engine.target(plan, it) }, { frequency, permit -> cat.tune(frequency, permit) },
-                    tuneWithUplink = { frequency, uplink, permit -> cat.tune(frequency, permit, uplink10Hz = uplink) })
-                trackingStep(token)
+                val patience = TrackingPatience(plan.pass.los.time)
+                fun follow() {
+                    tracker = SatelliteTracking({ engine.target(plan, it) }, { frequency, permit -> cat.tune(frequency, permit) },
+                        tuneWithUplink = { frequency, uplink, permit -> cat.tune(frequency, permit, uplink10Hz = uplink) })
+                    trackingStep(token, patience, ::follow)
+                }
+                follow()
             } catch (error: IllegalArgumentException) { trackingError(token, error) }
             catch (error: IllegalStateException) { trackingError(token, error) }
             catch (error: IOException) { trackingError(token, error) }
         }
     }
-    private fun trackingStep(token: Int) {
+    /** [follow] starts again with a new session after a failure that [patience] still allows. */
+    private fun trackingStep(token: Int, patience: TrackingPatience, follow: () -> Unit) {
         if (token != generation || !trackingRequested) return
         try {
             val current = requireNotNull(tracker) { getString(R.string.cat_no_tracking_session) }
             val next = current.step()
+            patience.good()
             if (next != null && token == generation && trackingRequested) {
                 runOnUiThread {
                     if (!isDestroyed && token == generation && trackingRequested) {
@@ -791,13 +802,20 @@ class CatActivity : LocalizedActivity() {
                         } else base
                     }
                 }
-                worker.schedule({ trackingStep(token) }, 750, TimeUnit.MILLISECONDS)
+                worker.schedule({ trackingStep(token, patience, follow) }, 750, TimeUnit.MILLISECONDS)
             }
-        } catch (error: IllegalArgumentException) { trackingError(token, error) }
-        catch (error: IllegalStateException) { trackingError(token, error) }
-        catch (error: IOException) { trackingError(token, error) }
+        } catch (error: IllegalArgumentException) { retryTracking(token, error, patience, follow) }
+        catch (error: IllegalStateException) { retryTracking(token, error, patience, follow) }
+        catch (error: IOException) { retryTracking(token, error, patience, follow) }
         catch (error: SecurityException) { trackingError(token, error) }
         catch (error: UnsupportedOperationException) { trackingError(token, error) }
+    }
+    private fun retryTracking(token: Int, error: Exception, patience: TrackingPatience, follow: () -> Unit) {
+        if (token != generation || !trackingRequested) return
+        if (!patience.mayRetry(error)) { trackingError(token, error); return }
+        val message = getString(R.string.cat_tracking_retry, errorText(error))
+        runOnUiThread { if (!isDestroyed && token == generation && trackingRequested) status.text = message }
+        worker.schedule({ if (token == generation && trackingRequested) follow() }, 750, TimeUnit.MILLISECONDS)
     }
     private fun trackingError(token: Int, error: Exception) {
         if (token != generation) return

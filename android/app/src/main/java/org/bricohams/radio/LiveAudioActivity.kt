@@ -26,9 +26,11 @@ import java.util.concurrent.CancellationException
 import java.util.concurrent.Executors
 
 class LiveAudioActivity : LocalizedActivity() {
-    private companion object {
+    companion object {
+        /** Opens the screen on SSTV instead of Morse. */
+        const val EXTRA_SSTV = "sstv"
         /** Received pictures kept on the screen; the largest takes 2 MB. */
-        const val MAX_RECEIVED = 12
+        private const val MAX_RECEIVED = 12
     }
     private val worker = Executors.newSingleThreadExecutor()
     private val handler = Handler(Looper.getMainLooper())
@@ -180,6 +182,7 @@ class LiveAudioActivity : LocalizedActivity() {
             id = R.id.live_mode
             adapter = ArrayAdapter(this@LiveAudioActivity, android.R.layout.simple_spinner_dropdown_item,
                 listOf("Morse", "SSTV"))
+            if (intent.getBooleanExtra(EXTRA_SSTV, false) || intent.action == Intent.ACTION_SEND) setSelection(1)
         }
         layout.addView(mode)
         fun field(label: Int, identifier: Int, value: String): EditText {

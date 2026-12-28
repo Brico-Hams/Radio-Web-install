@@ -99,10 +99,12 @@ object SatelliteSources {
     }
 
     /** SatNOGS DB /api/satellites: NORAD ids whose status is "alive" (re-entered/dead/future are dropped). */
+    /** SatNOGS renamed "alive" to "in orbit" in 2026; both are accepted. */
+    private val ORBITING = setOf("alive", "in orbit")
     fun parseAliveSatellites(text: String): Set<Int> = try {
         val array = JSONArray(text)
         (0 until array.length()).map { array.getJSONObject(it) }
-            .filter { it.optString("status") == "alive" }
+            .filter { it.optString("status") in ORBITING }
             .map { it.optInt("norad_cat_id", -1) }.filter { it > 0 }.toSet()
     } catch (error: JSONException) {
         throw IllegalArgumentException("Respuesta SatNOGS no valida: ${error.message}", error)

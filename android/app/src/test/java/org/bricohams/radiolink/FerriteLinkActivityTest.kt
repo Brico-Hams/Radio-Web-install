@@ -98,6 +98,11 @@ class FerriteLinkActivityTest {
             ReflectionHelpers.setField(activity, "channels", list)
             ReflectionHelpers.callInstanceMethod<Any>(activity, "showChannels", from(FerriteDownload::class.java, list))
             assertEquals(100, rows().size); shows(100, 1011)
+            repeat(10) { page ->
+                views(activity.window.decorView).filterIsInstance<Button>()
+                    .single { it.text == activity.getString(R.string.ferrite_more_rows, 100 * (page + 1), 1011) }.performClick()
+            }
+            assertEquals("the whole list can be reached without searching", 1011, rows().size); shows(1011, 1011)
 
             views(activity.window.decorView).filterIsInstance<EditText>()
                 .single { it.contentDescription == activity.getString(R.string.ferrite_search) }.setText("1011 ")

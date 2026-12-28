@@ -103,7 +103,7 @@ abstract class FerriteScreen : LocalizedActivity() {
     protected fun button(parent: LinearLayout, label: Int, primary: Boolean = false, action: () -> Unit): Button =
         Brand.button(this, getString(label), primary, action).also { parent.addView(it) }
 
-    /** Lists up to [LIST_ROWS] records; a longer list gets a search box, so that every record can be reached. */
+    /** Lists [LIST_ROWS] records at a time; a longer list also gets a search box. */
     protected fun <T> browse(list: LinearLayout, records: List<T>, label: (T) -> String, row: (T) -> View) {
         list.removeAllViews()
         if (records.size <= LIST_ROWS) { list.tag = null; records.forEach { list.addView(row(it)) }; return }
@@ -113,9 +113,17 @@ abstract class FerriteScreen : LocalizedActivity() {
         fun show(query: String) {
             val hits = records.filter { label(it).contains(query.trim(), ignoreCase = true) }
             list.tag = query
-            count.text = getString(R.string.ferrite_showing, minOf(hits.size, LIST_ROWS), hits.size)
             rows.removeAllViews()
-            hits.take(LIST_ROWS).forEach { rows.addView(row(it)) }
+            var shown = 0
+            fun more() {
+                hits.drop(shown).take(LIST_ROWS).forEach { rows.addView(row(it)) }
+                shown = minOf(hits.size, shown + LIST_ROWS)
+                count.text = getString(R.string.ferrite_showing, shown, hits.size)
+                if (shown < hits.size) Brand.button(this, getString(R.string.ferrite_more_rows, shown, hits.size)) {
+                    rows.removeViewAt(rows.childCount - 1); more()
+                }.also(rows::addView)
+            }
+            more()
         }
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit

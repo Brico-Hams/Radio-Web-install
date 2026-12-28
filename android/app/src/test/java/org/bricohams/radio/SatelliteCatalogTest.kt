@@ -121,7 +121,7 @@ class SatelliteCatalogTest {
             {"norad_cat_id":901,"alive":false,"status":"active","service":"Amateur","downlink_low":145900000,"mode":"FM"},
             {"norad_cat_id":902,"alive":true,"status":"active","service":"Earth Exploration","downlink_low":137100000,"mode":"FM"}
         ]"""
-        val satellites = """[{"norad_cat_id":25544,"status":"alive"},{"norad_cat_id":900,"status":"re-entered"},
+        val satellites = """[{"norad_cat_id":25544,"status":"in orbit"},{"norad_cat_id":900,"status":"re-entered"},
             {"norad_cat_id":901,"status":"alive"},{"norad_cat_id":902,"status":"alive"}]"""
         val result = SatelliteSources.download({ url, _ ->
             when (url) {

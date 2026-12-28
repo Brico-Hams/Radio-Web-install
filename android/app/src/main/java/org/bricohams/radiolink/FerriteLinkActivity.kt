@@ -37,7 +37,7 @@ class FerriteLinkActivity : FerriteScreen() {
     companion object {
         private const val PERMISSION_REQUEST = 96
         private const val PICTURE_REQUEST = 97
-        private const val BATTERY_MS = 60_000L
+        private const val BATTERY_MS = 30_000L
         private const val SCAN_MS = 15_000L
         const val SEND_COOLDOWN_MS = 10_000L
     }
@@ -58,6 +58,7 @@ class FerriteLinkActivity : FerriteScreen() {
     private lateinit var pictureSlot: Spinner
     private var pictureName = ""
     @Volatile private var picture: ByteArray? = null
+    private lateinit var aprsState: TextView
     private var stopScan: (() -> Unit)? = null
     private val found = HashSet<String>()
     @Volatile private var channels: FerriteDownload<RadioRecords.Channel>? = null
@@ -108,7 +109,8 @@ class FerriteLinkActivity : FerriteScreen() {
             pictureSlot = spinner(card, R.string.ferrite_sstv_slot, listOf("1", "2"))
             button(card, R.string.ferrite_sstv_send, true) { sendPicture() }
             note(card, R.string.ferrite_sstv_bluetooth)
-            button(card, R.string.ferrite_sstv_live) { startActivity(Intent(this, org.bricohams.radio.LiveAudioActivity::class.java)) }
+            button(card, R.string.ferrite_sstv_live) { startActivity(Intent(this, org.bricohams.radio.LiveAudioActivity::class.java)
+                .putExtra(org.bricohams.radio.LiveAudioActivity.EXTRA_SSTV, true)) }
         }
         section(R.string.ferrite_section_clock, R.string.ferrite_help_clock) { card ->
             note(card, R.string.ferrite_clock_note)
@@ -131,6 +133,8 @@ class FerriteLinkActivity : FerriteScreen() {
             refreshSnapshotInfo()
         }
         section(R.string.ferrite_section_aprs, R.string.ferrite_help_aprs) { card ->
+            aprsState = live(card)
+            note(card, R.string.ferrite_aprs_afsk)
             val to = field(card, R.string.ferrite_aprs_to, "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS)
             val text = field(card, R.string.ferrite_aprs_text)
             button(card, R.string.ferrite_aprs_send, true) { confirmSend(to.text.toString(), text.text.toString(), text) }
@@ -161,11 +165,12 @@ class FerriteLinkActivity : FerriteScreen() {
         super.onPause()
     }
 
-    /** Asked on connecting and once a minute while the screen is open; a radio that doesn't answer it shows none. */
+    /** Battery, APRS mode and messages: asked on connecting and every [BATTERY_MS] while the screen is open. */
     private val batteryTick = object : Runnable {
         override fun run() {
             ui.removeCallbacks(this)
             readBattery()
+            if (session?.ready == true) readMessages(quiet = true)
             ui.postDelayed(this, BATTERY_MS)
         }
     }
@@ -180,6 +185,14 @@ class FerriteLinkActivity : FerriteScreen() {
 
     private fun showState() {
         val s = session
+        // A phone that goes to sleep closes this screen and, with it, the reason to be connected.
+        status.keepScreenOn = s?.ready == true
+        val aprs = battery?.takeIf { it.first === s && s?.ready == true }?.second?.aprs
+        aprsState.text = when (aprs) {
+            null -> ""
+            FerriteAprs.ON -> getString(R.string.ferrite_aprs_mode_on)
+            else -> getString(R.string.ferrite_aprs_mode_stopped, aprs.radioName)
+        }
         status.text = when {
             s == null || s.closed -> getString(R.string.ferrite_disconnected)
             s.ready -> getString(R.string.ferrite_connected, s.hello?.firmware ?: "?", s.hello?.protocol ?: 0) +
@@ -466,11 +479,12 @@ class FerriteLinkActivity : FerriteScreen() {
 
     // APRS messages. Sending is a transmission request: confirmed by the operator, rate limited, needs the profile callsign.
 
-    private fun readMessages() = work {
-        val list = ready().readMessages()
+    /** [quiet]: the periodic refresh, which never replaces what the operator is being told. */
+    private fun readMessages(quiet: Boolean = false) = work {
+        val list = try { ready().readMessages() } catch (error: IOException) { if (quiet) return@work else throw error }
         runOnUiThread {
             messageList.removeAllViews()
-            if (list.isEmpty()) notice.setText(R.string.ferrite_aprs_empty)
+            if (list.isEmpty() && !quiet) notice.setText(R.string.ferrite_aprs_empty)
             list.forEach { m ->
                 messageList.addView(TextView(this).apply {
                     text = getString(if (m.incoming) R.string.ferrite_aprs_in else R.string.ferrite_aprs_out, m.who,
@@ -489,7 +503,8 @@ class FerriteLinkActivity : FerriteScreen() {
             notice.setText(R.string.ferrite_err_aprs_input); return
         }
         AlertDialog.Builder(this).setTitle(R.string.ferrite_aprs_confirm_title)
-            .setMessage(getString(R.string.ferrite_aprs_confirm, to.trim().uppercase(Locale.ROOT), text))
+            .setMessage(getString(R.string.ferrite_aprs_confirm, to.trim().uppercase(Locale.ROOT), text) +
+                (battery?.second?.aprs?.takeIf { it != FerriteAprs.ON }?.let { "\n\n" + getString(R.string.ferrite_aprs_mode_stopped, it.radioName) } ?: ""))
             .setNegativeButton(R.string.action_cancel, null)
             .setPositiveButton(R.string.ferrite_aprs_send) { _, _ ->
                 lastSendAt = System.currentTimeMillis()

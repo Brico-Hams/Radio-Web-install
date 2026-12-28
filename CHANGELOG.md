@@ -7,6 +7,16 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
 ## [Sin publicar]
 
+### Corregido
+
+- Android, satélites: la posición del GPS cuenta en cuanto llega, sin pulsar «Guardar». Los pases terminados salen solos de la lista y esta se recalcula cada hora. La fuente de reserva SatNOGS vuelve a funcionar.
+- Android, Ferrite: la lista de memorias se puede ver entera, de 100 en 100, sin usar el buscador.
+- Android, APRS con Ferrite: la app dice si el modo APRS de la radio está parado (menú 0 5 3) antes de enviar, lee todos los mensajes guardados y los actualiza cada 30 segundos.
+- Android, FT8/FT4/FT2: se puede elegir el micrófono del propio móvil aunque haya una radio por USB, y entonces la señal sale por su altavoz. La pantalla no se apaga al escuchar y se ve el nivel de audio.
+- Android, SSTV: la pantalla de archivos lleva a la de recibir con el micrófono y enviar por el altavoz, que se abre ya en SSTV.
+- Android, CAT: una respuesta perdida ya no corta el pase de satélite ni la conexión, y la pantalla no se apaga mientras la radio está conectada.
+- Android, estación remota: el botón de inicio abre «Shack remoto». Si el agente no responde, se avisa al momento y se reintenta solo.
+
 ## [Android 1.8.5] - 2026-12-28
 
 ### Corregido

@@ -50,11 +50,16 @@ internal class SstvSpectrum {
 
 /** Level bar over a small waterfall with the SSTV tones marked; [feed] may run on the capture thread. */
 internal class SstvScope(context: Context) : View(context) {
-    private companion object {
-        const val ROWS = 64
-        const val LOW_DB = -45f
-        const val CLIP_DB = -0.5f
-        val MARKS = intArrayOf(1200, 1500, 2300)
+    companion object {
+        private const val ROWS = 64
+        private const val LOW_DB = -45f
+        private const val CLIP_DB = -0.5f
+        private val MARKS = intArrayOf(1200, 1500, 2300)
+        fun state(db: Float) = when {
+            db > CLIP_DB -> R.string.parity_level_clip
+            db < LOW_DB -> R.string.parity_level_low
+            else -> R.string.parity_level_good
+        }
     }
     private val spectrum = SstvSpectrum()
     private val pixels = IntArray(SstvSpectrum.COLUMNS * ROWS) { Color.BLACK }
@@ -73,11 +78,6 @@ internal class SstvScope(context: Context) : View(context) {
             for (x in columns.indices) pixels[x] = color((columns[x] + 80) / 65)
         }
         post { describe(state(level)); invalidate() }
-    }
-    private fun state(db: Float) = when {
-        db > CLIP_DB -> R.string.parity_level_clip
-        db < LOW_DB -> R.string.parity_level_low
-        else -> R.string.parity_level_good
     }
     private fun describe(text: Int) { contentDescription = context.getString(R.string.parity_scope, context.getString(text)) }
     private fun color(value: Float): Int {

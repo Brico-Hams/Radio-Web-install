@@ -201,6 +201,11 @@ class RigActivity : LocalizedActivity() {
     private var orbit: SatelliteOrbit? = null
     @Volatile private var rig: Rig? = null
     @Volatile private var transport: RadioBytes? = null
+        set(value) {
+            field = value
+            // Leaving the screen releases the radio, so it must not go to sleep on its own while connected.
+            runOnUiThread { status.keepScreenOn = value != null }
+        }
     @Volatile private var uplinkRig: Rig? = null
     @Volatile private var uplinkTransport: RadioBytes? = null
     /**

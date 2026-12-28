@@ -67,10 +67,10 @@
     <string name="tool_templates_desc">Regionale Listen zum Exportieren (nur RX).</string>
     <string name="tool_templates_help">Erstellt Offline-Vorlagen für Ihr Funkgerät; nichts muss verbunden sein. Vor dem Senden die örtlichen Vorschriften prüfen.</string>
     <string name="tool_sstv_title">SSTV aus Audio</string>
-    <string name="tool_sstv_desc">SSTV-Bilder aus einer Audiodatei dekodieren.</string>
+    <string name="tool_sstv_desc">SSTV-Bilder mit Mikrofon und Lautsprecher des Telefons empfangen und senden oder eine Datei dekodieren.</string>
     <string name="tool_sstv_help">Wählen Sie eine Aufnahme (WAV, FLAC oder MP3) und erhalten Sie das Bild. Funktioniert mit jedem oder ohne Funkgerät und sendet nicht.</string>
     <string name="tool_live_title">Morse und SSTV live</string>
-    <string name="tool_live_desc">Mit dem Telefonmikrofon empfangen und dekodieren.</string>
+    <string name="tool_live_desc">Mit dem Telefonmikrofon empfangen und SSTV über den Lautsprecher senden, ohne CAT.</string>
     <string name="tool_live_help">Halten Sie den Lautsprecher des Funkgeräts nahe ans Mikrofon des Telefons und erteilen Sie die Berechtigung. Sie können auch ein SSTV-Bild über den Lautsprecher senden, immer erst nach Bestätigung.</string>
     <string name="tool_rotor_title">AZ/EL-Rotor</string>
     <string name="tool_rotor_desc">Antenne mit dem BricoHams-Rotor ausrichten.</string>
@@ -82,7 +82,7 @@
     <string name="tool_satellites_desc">Überflüge, Karte und Doppler, offline.</string>
     <string name="tool_satellites_help">Berechnet Überflüge aus gespeicherten TLE und Ihrer Profilposition. Kein Funkgerät nötig; mit CAT kann es den Doppler korrigieren.</string>
     <string name="tool_ftx_title">FT8 und digitale Betriebsarten</string>
-    <string name="tool_ftx_desc">FT8/FT4 dekodieren und senden.</string>
+    <string name="tool_ftx_desc">FT8, FT4 und FT2 mit Mikrofon und Lautsprecher des Telefons oder USB-Audio dekodieren und senden.</string>
     <string name="tool_ftx_help">Sie brauchen das verbundene Funkgerät, die genaue Telefonzeit und Ihr Rufzeichen im Profil. Senden geht auf Sendung: Leistung und Lizenz prüfen.</string>
     <string name="tool_logbook_title">Logbuch</string>
     <string name="tool_logbook_desc">Kontakte erfassen; ADIF importieren und exportieren.</string>

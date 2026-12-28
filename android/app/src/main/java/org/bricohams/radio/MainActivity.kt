@@ -420,9 +420,9 @@ class MainActivity : LocalizedActivity() {
             try { build() } finally { content = parent }
         }
         section(R.string.home_next_pass_title, R.string.home_group_satellites_help) { nextPass() }
-        section(R.string.remote_title, R.string.remote_help) {
+        section(R.string.remote_title, R.string.tool_remote_help) {
             content.addView(BrandUi.primaryButton(this, getString(R.string.remote_connect)) {
-                startActivity(Intent(this, RemoteStationActivity::class.java))
+                startActivity(Intent(this, RemoteShackActivity::class.java))
             })
         }
         section(R.string.anon_diag_title, R.string.anon_diag_disabled) {

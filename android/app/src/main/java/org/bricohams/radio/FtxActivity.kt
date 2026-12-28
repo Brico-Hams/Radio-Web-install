@@ -53,7 +53,9 @@ class FtxActivity : LocalizedActivity() {
     private val colors by lazy { Brand.Palette(this) }
     private val clockFormat = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ROOT).withZone(ZoneOffset.UTC)
     internal var inputFactory: (AudioDeviceInfo?) -> FtxInput = { FtxMicrophone(applicationContext, it) }
-    internal var sinkFactory: () -> AudioSink = { AudioTrackSink(FtxCodecs.RATE, applicationContext) }
+    /** The operator chose the phone microphone: the signal goes out through the phone too, whatever is plugged in. */
+    @Volatile private var phoneAudio = false
+    internal var sinkFactory: () -> AudioSink = { AudioTrackSink(FtxCodecs.RATE, applicationContext, speaker = phoneAudio) }
     internal var clock: () -> Long = System::currentTimeMillis
     private val codecs = FtxCodecs { assets.open(LDPC_ASSET).use { Ldpc174.load(it) } }
 
@@ -79,6 +81,7 @@ class FtxActivity : LocalizedActivity() {
     private lateinit var decodeWav: Button
     private lateinit var unavailable: TextView
     private lateinit var rxStatus: TextView
+    private lateinit var rxLevel: TextView
     private lateinit var resultRows: LinearLayout
     private lateinit var callField: TextView
     private lateinit var dxField: EditText
@@ -129,6 +132,7 @@ class FtxActivity : LocalizedActivity() {
                 setText(R.string.ftx_rx_idle)
             }
             card.addView(rxStatus)
+            rxLevel = Brand.text(this, 14f, colors.text).also(card::addView)
             card.addView(Brand.text(this, 13f, colors.muted, true).apply { setText(R.string.ftx_col_header) })
             resultRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             card.addView(resultRows)
@@ -145,7 +149,7 @@ class FtxActivity : LocalizedActivity() {
                 getSharedPreferences(RigActivity.PREFERENCES, MODE_PRIVATE).getString(DX_CALL_PREFERENCE, "") ?: "",
                 InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
             card.addView(dxField)
-            messageField = field(R.id.ftx_message, R.string.ftx_message_hint, "",
+            messageField = field(R.id.ftx_message, R.string.ftx_message_hint, cqMessage(),
                 InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
             card.addView(messageField)
             toneField = field(R.id.ftx_tone, R.string.ftx_tone_hint, "1500",
@@ -238,6 +242,10 @@ class FtxActivity : LocalizedActivity() {
             getString(if (DigitalClock.isEvenSlot(now, mode.slotMs)) R.string.rig_dig_even else R.string.rig_dig_odd))
     }
 
+    private fun cqMessage(): String = callOrNull()?.let { call ->
+        "CQ $call ${ProfileStore.load(this).locator.take(4)}".trim().uppercase(Locale.ROOT).takeIf { FtxMessages.problem(it) == null }
+    }.orEmpty()
+
     private fun callOrNull(): String? = try { ProfileStore.requireCallsign(this) } catch (error: IllegalArgumentException) { null }
 
     /** Why the frame cannot be built, or null: message and tone only (enough to save a WAV). */
@@ -261,6 +269,8 @@ class FtxActivity : LocalizedActivity() {
         ap = ApContext(callOrNull(), dxField.text.toString())
         val decodable = codecs.decoder(mode) != null
         val listening = receiver != null
+        // A screen that times out pauses this screen, and pausing stops both.
+        listen.keepScreenOn = listening || txActive
         listen.isEnabled = decodable && !listening && !txActive && !busy
         stopRx.isEnabled = listening
         decodeWav.isEnabled = decodable && !listening && !busy
@@ -308,12 +318,17 @@ class FtxActivity : LocalizedActivity() {
 
     private fun refreshInputs() {
         val manager = getSystemService(AUDIO_SERVICE) as? AudioManager
-        inputs = FtxMicrophone.inputs(manager)
-        val names = listOf(getString(R.string.ftx_input_auto)) + inputs.map { device ->
+        val chosen = inputs.getOrNull(inputSpinner.selectedItemPosition - 1)?.id
+        val phone = FtxMicrophone.builtIn(manager)
+        inputs = listOfNotNull(phone) + FtxMicrophone.inputs(manager)
+            .filter { it.id != phone?.id && it.productName.toString() != android.os.Build.MODEL } // the phone lists its FM, telephony and second microphones under its own name
+        val names = listOf(getString(if (AudioRouting.usbInput(manager) == null) R.string.ftx_input_auto else R.string.ftx_input_auto_usb)) + inputs.map { device ->
+            if (device.id == phone?.id) return@map getString(R.string.ftx_input_phone)
             val usb = if (device.type == AudioDeviceInfo.TYPE_USB_DEVICE || device.type == AudioDeviceInfo.TYPE_USB_HEADSET) " (USB)" else ""
             (device.productName?.toString()?.takeIf { it.isNotBlank() } ?: "#${device.id}") + usb
         }
         inputSpinner.adapter = adapterOf(names)
+        inputSpinner.setSelection(inputs.indexOfFirst { it.id == chosen } + 1)
     }
 
     private fun startListening() {
@@ -329,6 +344,9 @@ class FtxActivity : LocalizedActivity() {
             override fun listening(inputRate: Int) = ui {
                 if (token == generation) rxStatus.text = getString(R.string.ftx_rx_listening, mode.label, inputRate)
             }
+            override fun level(db: Float) = ui {
+                if (token == generation) rxLevel.text = getString(R.string.parity_level, getString(SstvScope.state(db)), Math.round(db))
+            }
             override fun decoded(slotStartUtcMs: Long, messages: List<DecodedMessage>) = ui {
                 if (token != generation) return@ui
                 addResults(messages)
@@ -341,7 +359,7 @@ class FtxActivity : LocalizedActivity() {
                 if (token == generation) rxStatus.text = getString(R.string.ftx_rx_failed, text.resolve(this@FtxActivity))
             }
             override fun finished() = ui {
-                if (token == generation) { receiver = null; refresh() }
+                if (token == generation) { receiver = null; rxLevel.text = ""; refresh() }
             }
         }, clock) { ap }
         receiver = rx
@@ -357,6 +375,7 @@ class FtxActivity : LocalizedActivity() {
         receiver = null
         generation++
         rx.stop()
+        rxLevel.text = ""
         if (announce) rxStatus.setText(R.string.ftx_rx_stopped)
         refresh()
     }
@@ -457,6 +476,7 @@ class FtxActivity : LocalizedActivity() {
         val selected = mode
         val message = FtxMessages.normalize(messageField.text.toString())
         val toneHz = FtxCodecs.parseTone(selected, toneField.text.toString())
+        phoneAudio = inputs.getOrNull(inputSpinner.selectedItemPosition - 1)?.type == AudioDeviceInfo.TYPE_BUILTIN_MIC
         val player = FtxTransmitter(clock)
         transmitter = player
         txActive = true

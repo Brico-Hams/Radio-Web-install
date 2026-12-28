@@ -43,7 +43,11 @@ internal data class FerriteSlot(
     val txTone: Int = 0
 )
 
-internal data class FerriteBattery(val percent: Int, val volts: Double, val low: Boolean)
+/** What MENU 0 5 3 is doing: only [ON] receives and sends APRS messages. */
+internal enum class FerriteAprs(val radioName: String) { ON("On"), OFF("Off"), KISS("KISS"), PAGER("Pager") }
+
+/** [aprs] is null when the radio does not tell. */
+internal data class FerriteBattery(val percent: Int, val volts: Double, val low: Boolean, val aprs: FerriteAprs? = null)
 
 internal data class FerriteDownload<T>(val announced: Int, val records: List<T>) {
     val complete: Boolean get() = PageValidator.isComplete(announced, records.size)
@@ -83,6 +87,8 @@ internal class FerriteSession(private val transport: FerriteTransport, private v
         const val MASK_ACTIVE = 64
         const val MASK_OFFSET = 128
         const val PAGE = 5
+        /** Flags byte of slot C in STATE: 16 bytes of radio, then 29 per slot. */
+        private const val STATE_SLOT_C = 16 + 2 * 29
         const val UPSERT_INDEX = 0xffff
         const val MAX_CHANNEL_SLOTS = 4000
         const val SATELLITE_PLACES = 32
@@ -91,6 +97,7 @@ internal class FerriteSession(private val transport: FerriteTransport, private v
         /** The radio's second ISS record (its pictures): its own number, the ISS's orbit. */
         private const val ISS_PICTURES = 2_000_025_544L
         private val PIN = Regex("[0-9]{4,6}")
+        private val REPEATABLE = setOf(FerriteProtocol.USED, FerriteProtocol.READ_MANY, FerriteProtocol.SLOT, FerriteProtocol.STATE, FerriteProtocol.MSGS)
     }
 
     private class Pending(val type: Int, val seq: Int) {
@@ -166,11 +173,12 @@ internal class FerriteSession(private val transport: FerriteTransport, private v
 
     /**
      * Sends one request and returns the body after the status byte. A busy radio applied nothing, so it is asked again.
-     * Listing and reading records change nothing either, so one lost answer is asked again instead of losing the whole download.
+     * Reading changes nothing either and SLOT carries absolute values, so one lost answer is asked again instead of losing
+     * the whole download or the satellite pass.
      */
     fun request(type: Int, payload: ByteArray, timeoutMs: Long = defaultTimeoutMs): ByteArray = synchronized(requestLock) {
         val until = clock() + BUSY_RETRY_MS
-        var mayRepeat = type == FerriteProtocol.USED || type == FerriteProtocol.READ_MANY
+        var mayRepeat = type in REPEATABLE
         while (true) {
             try {
                 return@synchronized exchange(type, payload, timeoutMs)
@@ -240,7 +248,15 @@ internal class FerriteSession(private val transport: FerriteTransport, private v
         requireReady()
         val data = request(FerriteProtocol.STATE, ByteArray(0))
         if (data.size < 6 || data[0].toInt() != 1 || data[3] !in 0..100) return null
-        return FerriteBattery(data[3].toInt(), FerriteProtocol.u16(data, 4) / 1000.0, data[2].toInt() and 8 != 0)
+        val flags = data[2].toInt()
+        val aprs = when {
+            data.size <= STATE_SLOT_C -> null
+            flags and 16 != 0 -> FerriteAprs.PAGER
+            flags and 32 != 0 -> FerriteAprs.KISS
+            data[STATE_SLOT_C].toInt() and 16 != 0 -> FerriteAprs.ON
+            else -> FerriteAprs.OFF
+        }
+        return FerriteBattery(data[3].toInt(), FerriteProtocol.u16(data, 4) / 1000.0, flags and 8 != 0, aprs)
     }
 
     // Slots: frequency, mode and channel. Nothing here keys the transmitter.
@@ -394,8 +410,14 @@ internal class FerriteSession(private val transport: FerriteTransport, private v
 
     fun readMessages(): List<FerriteAprsMessage> {
         requireReady()
-        val data = request(FerriteProtocol.MSGS, byteArrayOf(0, 0), 12_000)
-        return parseMessages(data)
+        val out = ArrayList<FerriteAprsMessage>()
+        // An answer holds what fits in one frame: the rest is asked from where it stopped.
+        do {
+            val data = request(FerriteProtocol.MSGS, byteArrayOf(out.size.toByte(), (out.size ushr 8).toByte()), 12_000)
+            val page = parseMessages(data)
+            out.addAll(page)
+        } while (page.isNotEmpty() && out.size < FerriteProtocol.u16(data, 0))
+        return out
     }
 
     /** Queues one APRS message in the radio, or throws. True: APRS mode is on and it goes now; false: it waits there for APRS mode. */

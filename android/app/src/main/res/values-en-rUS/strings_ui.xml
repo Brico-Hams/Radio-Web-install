@@ -67,10 +67,10 @@
     <string name="tool_templates_desc">Regional lists ready to export (RX only).</string>
     <string name="tool_templates_help">Builds offline templates for your radio; nothing needs to be connected. Check local regulations before transmitting.</string>
     <string name="tool_sstv_title">SSTV from audio</string>
-    <string name="tool_sstv_desc">Decode SSTV pictures from an audio file.</string>
+    <string name="tool_sstv_desc">Receive and send SSTV pictures with the phone microphone and speaker, or decode a file.</string>
     <string name="tool_sstv_help">Pick a WAV, FLAC or MP3 recording and get the picture. Works with any radio, or without one, and does not transmit.</string>
     <string name="tool_live_title">Live Morse and SSTV</string>
-    <string name="tool_live_desc">Receive with the phone microphone and decode.</string>
+    <string name="tool_live_desc">Receive with the phone microphone and send SSTV through its speaker, without CAT.</string>
     <string name="tool_live_help">Hold the radio speaker near the phone microphone and grant the permission when asked. You can also send an SSTV picture through the speaker, always after confirming.</string>
     <string name="tool_rotor_title">AZ/EL rotor</string>
     <string name="tool_rotor_desc">Point your antenna with the BricoHams rotor.</string>
@@ -82,7 +82,7 @@
     <string name="tool_satellites_desc">Passes, map and Doppler, offline.</string>
     <string name="tool_satellites_help">Computes passes from saved TLEs and your profile position. No radio needed; with CAT it can correct Doppler.</string>
     <string name="tool_ftx_title">FT8 and digital modes</string>
-    <string name="tool_ftx_desc">Decode and transmit FT8/FT4.</string>
+    <string name="tool_ftx_desc">Decode and transmit FT8, FT4 and FT2 with the phone microphone and speaker or with USB audio.</string>
     <string name="tool_ftx_help">You need the radio connected, the phone clock accurate and your callsign in the profile. Transmitting goes on the air: check power and licence.</string>
     <string name="tool_logbook_title">Logbook</string>
     <string name="tool_logbook_desc">Log contacts; import and export ADIF.</string>

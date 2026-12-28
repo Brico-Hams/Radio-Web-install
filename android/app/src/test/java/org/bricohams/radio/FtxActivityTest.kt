@@ -91,6 +91,31 @@ class FtxActivityTest {
     private fun saveProfile(call: String) = ProfileStore.save(RuntimeEnvironment.getApplication(),
         StationProfile(ProfileRadio.FT817, call, CatTransport.USB_SERIAL, 4800))
 
+    @Test fun aCallToEveryoneIsReadyToSendAndListeningKeepsTheScreenOnAndShowsTheLevel() {
+        saveProfile("EA1ABC")
+        withActivity { activity ->
+            assertTrue(activity.findViewById<EditText>(R.id.ftx_message).text.startsWith("CQ EA1ABC"))
+            shadowOf(activity.application).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
+            activity.inputFactory = { object : FtxInput {
+                override val sampleRate = 12_000
+                override fun start() {}
+                override fun read(buffer: ShortArray, count: Int): Int { Thread.sleep(20); buffer.fill(3277, 0, count); return count }
+                override fun stop() {}
+                override fun close() {}
+            } }
+            fun awake() = views(activity.window.decorView).any { it.keepScreenOn }
+            assertFalse(awake())
+            button(activity, activity.getString(R.string.ftx_listen)).performClick()
+            assertTrue(awake())
+            val level = activity.getString(R.string.parity_level, activity.getString(R.string.parity_level_good), -20)
+            val until = System.currentTimeMillis() + 5_000
+            while (level !in texts(activity) && System.currentTimeMillis() < until) { Thread.sleep(20); shadowOf(Looper.getMainLooper()).idle() }
+            assertTrue(texts(activity).toString(), level in texts(activity))
+            button(activity, activity.getString(R.string.ftx_stop_rx)).performClick()
+            assertFalse(awake())
+        }
+    }
+
     @Test fun invalidMessageShowsTranslatedReasonAndKeepsTxDisabled() {
         saveProfile("EA1ABC")
         withActivity { activity ->

@@ -49,3 +49,23 @@ class SatelliteTracking(
         }
     }
 }
+
+/**
+ * Decides whether a failed step ends the pass. A lost or late answer is asked again for [WAIT_MS] and a radio that is only out of
+ * SAT RX is waited for until [losMs]; anything else (the pass itself, a rejected frequency, a closed port) ends it at once.
+ */
+class TrackingPatience(private val losMs: Long, private val clock: () -> Long = System::currentTimeMillis) {
+    private var lastGood = clock()
+    fun good() { lastGood = clock() }
+    fun mayRetry(error: Exception): Boolean {
+        val now = clock()
+        if (now >= losMs) return false
+        if (error is CatNotArmedException) { lastGood = now; return true }
+        return now - lastGood < WAIT_MS && (error is java.io.IOException || (error as? LocalizedError)?.text?.id in TRANSIENT)
+    }
+    companion object {
+        const val WAIT_MS = 10_000L
+        private val TRANSIENT = setOf(R.string.err_tracking_clock, R.string.err_cat_response_late, R.string.err_doppler_unconfirmed,
+            R.string.err_cat_change_unconfirmed, R.string.err_cat_left_sat_rx)
+    }
+}

@@ -25,6 +25,8 @@ internal class FtxMicrophone(context: Context, device: AudioDeviceInfo?) : FtxIn
         val RATES = intArrayOf(48000, 44100, 16000, 12000)
         fun inputs(manager: AudioManager?): List<AudioDeviceInfo> =
             manager?.getDevices(AudioManager.GET_DEVICES_INPUTS)?.filter { it.isSource }.orEmpty()
+        /** The phone's own microphone, for when a connected radio offers its own USB audio. */
+        fun builtIn(manager: AudioManager?) = inputs(manager).firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_MIC }
     }
 
     private val recorder: AudioRecord
@@ -87,6 +89,8 @@ internal class FtxReceiver(
 ) {
     interface Listener {
         fun listening(inputRate: Int)
+        /** Peak heard in the last half second, in dB below full scale: tells a silent input from one with nothing to decode. */
+        fun level(db: Float) {}
         fun decoded(slotStartUtcMs: Long, messages: List<DecodedMessage>)
         fun skipped(slotStartUtcMs: Long)
         fun failed(text: UiText)
@@ -130,6 +134,8 @@ internal class FtxReceiver(
             val rate = source.sampleRate
             listener.listening(rate)
             val buffer = ShortArray(rate / 10)
+            var peak = SstvSpectrum.FLOOR_DB
+            var chunks = 0
             while (running) {
                 val count = source.read(buffer, buffer.size)
                 if (count <= 0) {
@@ -138,6 +144,8 @@ internal class FtxReceiver(
                 }
                 val chunk = buffer.copyOf(count)
                 val arrived = clock()
+                peak = maxOf(peak, SstvSpectrum.peakDb(buffer, count))
+                if (++chunks % 5 == 0) { listener.level(peak); peak = SstvSpectrum.FLOOR_DB }
                 processor.execute { process(chunk, rate, arrived) }
             }
         } catch (error: RejectedExecutionException) {

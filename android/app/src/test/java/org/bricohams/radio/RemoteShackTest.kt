@@ -235,6 +235,27 @@ class RemoteShackListTest {
         }
     }
 
+    @Test fun aStoppedAgentIsSaidAtOnceAndOpenedByItselfWhenItStarts() {
+        val context = RuntimeEnvironment.getApplication()
+        var running = false
+        RemoteShackActivity.probeForTest = { _, _ -> running }
+        assertTrue(RemoteShackStore.save(context, RemotePairing("192.168.1.20", 8443, token, fp)))
+        val controller = org.robolectric.Robolectric.buildActivity(RemoteShackActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            val message = activity.getString(R.string.remote_agent_unreachable, "192.168.1.20:8443")
+            fun shown() = views(activity.window.decorView).filterIsInstance<android.widget.TextView>()
+                .any { it.text == message && it.visibility == android.view.View.VISIBLE }
+            val page = org.robolectric.Shadows.shadowOf(views(activity.window.decorView).filterIsInstance<android.webkit.WebView>().single())
+            waitFor { shown() }
+            assertNull("nothing to load yet", page.lastLoadedUrl)
+            running = true
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(6))
+            waitFor { page.lastLoadedUrl?.startsWith("https://192.168.1.20:8443/") == true }
+            assertFalse(shown())
+        } finally { controller.pause().stop().destroy(); RemoteShackActivity.probeForTest = null }
+    }
+
     @Test fun severalStationsShowAnAccessibleListAndRemovingOneDeletesItsKey() {
         val context = RuntimeEnvironment.getApplication()
         val keys = FakeKeys().apply { create(agent.agentId) }

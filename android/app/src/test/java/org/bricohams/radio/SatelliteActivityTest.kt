@@ -395,6 +395,31 @@ class SatelliteActivityTest {
         assertTrue("sorted and without repeats", list.zipWithNext().all { (a, b) -> a.plan.pass.los.time < b.plan.pass.aos.time })
         return (list.last().plan.pass.aos.time - System.currentTimeMillis()) / 86_400_000.0
     }
+    @Test fun endedPassesLeaveTheListAndAnOldListIsCalculatedAgain() {
+        issFixture()
+        val controller = Robolectric.buildActivity(SatelliteActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            idle(activity)
+            fun cards() = ReflectionHelpers.getField<List<*>>(activity, "cards").size
+            val list = ReflectionHelpers.getField<List<PassTrack>>(activity, "passes")
+            val soon = System.currentTimeMillis() + 1_500
+            val ending = list.first().let { it.copy(plan = it.plan.copy(pass = it.plan.pass.copy(los = it.plan.pass.los.copy(time = soon)))) }
+            ReflectionHelpers.setField(activity, "passes", listOf(ending) + list)
+            ReflectionHelpers.callInstanceMethod<Unit>(activity, "renderPasses")
+            val before = cards()
+            Thread.sleep(1_600)
+            ReflectionHelpers.callInstanceMethod<Unit>(activity, "tick")
+            assertEquals(before - 1, cards())
+
+            ReflectionHelpers.setField(activity, "computedAt", System.currentTimeMillis() - 3_600_000L)
+            ReflectionHelpers.callInstanceMethod<Unit>(activity, "tick")
+            assertTrue("the old list stays while the new one is calculated", cards() > 0)
+            idle(activity); idle(activity)
+            assertTrue(System.currentTimeMillis() - ReflectionHelpers.getField<Long>(activity, "computedAt") < 60_000)
+            assertEquals(list.size, cards())
+        } finally { controller.pause().stop().destroy() }
+    }
     @Test fun passesCoverTheChosenHoursUpToTheLifeOfTheTleAndCanBeShownInUtc() {
         issFixture()
         val controller = Robolectric.buildActivity(SatelliteActivity::class.java).setup()

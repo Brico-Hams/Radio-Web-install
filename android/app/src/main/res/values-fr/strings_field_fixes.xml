@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="satellite_gps_applied">Source %1$s, précision %2$s, âge %3$d s. Position enregistrée : les passages sont calculés avec elle.</string>
+    <string name="ferrite_more_rows">Afficher plus (%1$d sur %2$d)</string>
+    <string name="ferrite_aprs_mode_on">APRS en marche sur la radio.</string>
+    <string name="ferrite_aprs_mode_stopped">APRS arrêté : le menu 0 5 3 de la radio est sur « %1$s », elle ne reçoit donc pas de messages et ceux que vous envoyez restent en mémoire. Mettez-le sur « On ».</string>
+    <string name="ferrite_aprs_afsk">C’est de l’APRS en FM (AFSK, 144,800 MHz en Europe). Un iGate LoRa (433,775 MHz) ne peut pas l’entendre.</string>
+    <string name="cat_tracking_retry">La radio n’a pas répondu correctement ; nouvel essai. %1$s</string>
+    <string name="ftx_input_auto_usb">Automatique (audio USB de la radio)</string>
+    <string name="ftx_input_phone">Micro du téléphone</string>
+    <string name="sstv_with_phone">Recevoir avec le micro et envoyer par le haut-parleur</string>
+    <string name="remote_agent_unreachable">L’agent ne répond pas à %1$s. Vérifiez que RadiCodex Station est démarré sur l’ordinateur et que le téléphone est sur son réseau. Nouvel essai automatique.</string>
+    <string name="remote_own_server">Serveur personnel avec HTTPS public</string>
+</resources>

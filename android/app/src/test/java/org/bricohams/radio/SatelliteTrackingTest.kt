@@ -25,6 +25,19 @@ class SatelliteTrackingTest {
             CatState(true, true, badReply, frequency)
         }, { utc }, { elapsed })
     }
+    @Test fun aLostAnswerDoesNotEndThePassButASilentRadioDoes() {
+        var now = 0L
+        val patience = TrackingPatience(100_000L) { now }
+        val silence = LocalizedIOException(UiText(R.string.err_cat_timeout))
+        now = 9_000; assertTrue(patience.mayRetry(silence))
+        now = 9_500; patience.good()
+        now = 19_000; assertTrue(patience.mayRetry(LocalizedIllegalArgumentForTest(R.string.err_cat_response_late)))
+        now = 19_500; assertFalse(patience.mayRetry(silence))
+        assertFalse("the pass itself", patience.mayRetry(IllegalArgumentException("Fuera del pase")))
+        now = 90_000; assertTrue("out of SAT RX", patience.mayRetry(CatNotArmedException()))
+        now = 100_000; assertFalse(patience.mayRetry(CatNotArmedException()))
+    }
+    private class LocalizedIllegalArgumentForTest(id: Int) : IllegalArgumentException(), LocalizedError { override val text = UiText(id) }
     @Test fun renewsEvenIfFrequencyIsUnchangedAndStopsImmediatelyOnCancel() {
         val fixture = Fixture()
         assertEquals(target.frequency10Hz, fixture.tracking.step()?.frequency10Hz)
