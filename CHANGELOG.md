@@ -7,6 +7,19 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
 ## [Sin publicar]
 
+## [Android 1.8.5] - 2026-12-28
+
+### Corregido
+
+- Android: el diseñador de antenas vuelve a dibujarse (en la 1.8.4 salía en blanco).
+- Android: si la radio se desenchufa mientras eliges una imagen, ya no figura como conectada.
+- Android, GrapheneOS y otros sistemas sin Google: la app avisa si la brújula no da datos por falta del permiso de sensores, si no se ve el USB porque se conectó con el móvil bloqueado y si no hay ubicación por red. Probado en un emulador sin servicios de Google; pendiente en un teléfono real.
+- Web, estación remota y escritorio: tildes en los textos en español.
+
+### Añadido
+
+- Android: CAT por Bluetooth, dos radios para satélites, más medidores ARDF, fotos de la cámara y texto en SSTV, y edición de canales del DM-32UV con copia y recuperación por radio (Beta: la escritura no se ha probado en una radio real).
+
 ## [0.13.3] - 2026-12-27 (Android 1.8.4)
 
 ### Corregido
