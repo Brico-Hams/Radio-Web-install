@@ -7,6 +7,8 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
 ## [Sin publicar]
 
+## [Android 1.8.6] - 2026-12-28
+
 ### Corregido
 
 - Android, satélites: la posición del GPS cuenta en cuanto llega, sin pulsar «Guardar». Los pases terminados salen solos de la lista y esta se recalcula cada hora. La fuente de reserva SatNOGS vuelve a funcionar.
