@@ -115,6 +115,9 @@ try {
       $cer = Join-Path $Output "radicodex-msix-test.cer"
       Export-Certificate -Cert $cert -FilePath $cer -Type CERT | Out-Null
       Write-Output "Test certificate (public part only): $cer"
+    } else {
+      # Published next to the MSIX: Windows refuses the package until this certificate is trusted (docs/DEPLOYMENT.md).
+      Export-Certificate -Cert $cert -FilePath (Join-Path $Output "BricoHams.cer") -Type CERT | Out-Null
     }
   } else {
     Write-Warning "Unsigned MSIX: sign it (-CertThumbprint or -DevCert) before installing."

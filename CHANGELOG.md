@@ -7,6 +7,10 @@ Para el estado real y lo que falta, ver `docs/estado/INVENTARIO-2026-12-07.md`.
 
 ## [Sin publicar]
 
+### Añadido
+
+- Windows: la Release incluye `BricoHams.cer` y la guía de despliegue explica cómo instalar los paquetes MSIX, que Windows rechazaba con el error `0x800B010A` por no conocer el certificado
+
 ## [Android 1.8.6] - 2026-12-28
 
 ### Corregido

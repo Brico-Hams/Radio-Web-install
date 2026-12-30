@@ -78,6 +78,18 @@ cat SHA256SUMS</code></pre>
 <li>Abre ese acceso. Si el navegador predeterminado no es Chrome, Edge o Brave, abre manualmente <a href="http://127.0.0.1:8787" target="_blank" rel="noopener noreferrer">http://127.0.0.1:8787</a> en uno de ellos.</li>
 </ol>
 <p><code>ExecutionPolicy Bypass</code> afecta únicamente al proceso que ejecuta el comando; no cambies permanentemente la política de PowerShell. Una política corporativa puede impedir scripts incluso con esta opción: consulta al administrador. El instalador actual es un ZIP con scripts, no un <code>.exe</code>/MSI firmado, y no instala controladores WinUSB.</p>
+<h3 id="windows-11-paquetes-msix">Windows 11: paquetes MSIX</h3>
+<p>La Release incluye también <code>radicodex-windows-x64.msix</code> (cliente) y <code>radicodex-station-windows-x64.msix</code> (agente de estación remota, que arranca al iniciar sesión). Están firmados con el certificado propio de BricoHams. Windows no lo conoce y muestra «Publisher: Unknown» y el error <code>0x800B010A</code> hasta que confíes en él. Es un paso único por equipo y requiere administrador; si no quieres hacerlo, usa el ZIP para el cliente.</p>
+<ol>
+<li>Descarga de la misma Release el <code>.msix</code> y <code>BricoHams.cer</code> (solo contiene la parte pública del certificado).</li>
+<li>Abre PowerShell <strong>como administrador</strong>, entra en la carpeta de descarga con <code>cd</code> y muestra la huella:</li>
+</ol>
+<pre><code>(Get-PfxCertificate .\BricoHams.cer).Thumbprint</code></pre>
+<p>Continúa solo si la huella es exactamente <code>5F32E97D9BF2A4F80642F52CDEAFE494457B78D4</code>. Después ejecuta:</p>
+<pre><code>Import-Certificate -FilePath .\BricoHams.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople</code></pre>
+<p>Cierra la ventana del instalador si estaba abierta, abre de nuevo el <code>.msix</code> y pulsa <strong>Instalar</strong>.</p>
+<p>Este paso hace que el equipo acepte cualquier paquete firmado con ese certificado. No lo añadas a «Entidades de certificación raíz de confianza»: no hace falta. Para retirar la confianza, ejecuta como administrador:</p>
+<pre><code>Remove-Item Cert:\LocalMachine\TrustedPeople\5F32E97D9BF2A4F80642F52CDEAFE494457B78D4</code></pre>
 <h3 id="debian-ubuntu-y-raspberry-pi-os">Debian, Ubuntu y Raspberry Pi OS</h3>
 <p>Consulta la arquitectura del <strong>sistema operativo</strong> (no solo la del procesador):</p>
 <pre><code>dpkg --print-architecture</code></pre>

@@ -78,6 +78,18 @@ cat SHA256SUMS</code></pre>
 <li>Öffne diese Verknüpfung. Ist der Standardbrowser nicht Chrome, Edge oder Brave, öffne <a href="http://127.0.0.1:8787" target="_blank" rel="noopener noreferrer">http://127.0.0.1:8787</a> manuell in einem davon.</li>
 </ol>
 <p><code>ExecutionPolicy Bypass</code> betrifft nur den Prozess, der den Befehl ausführt; ändere die PowerShell-Richtlinie nicht dauerhaft. Unternehmensrichtlinien können Skripte auch mit dieser Option blockieren: Wende dich an die Administration. Der aktuelle Installer ist ein ZIP mit Skripten, keine signierte <code>.exe</code>/MSI-Datei, und installiert keine WinUSB-Treiber.</p>
+<h3 id="windows-11-paquetes-msix">Windows 11: MSIX-Pakete</h3>
+<p>Die Release enthält auch <code>radicodex-windows-x64.msix</code> (Client) und <code>radicodex-station-windows-x64.msix</code> (Agent der Fernstation, startet bei der Anmeldung). Sie sind mit dem eigenen Zertifikat von BricoHams signiert. Windows kennt es nicht und zeigt „Publisher: Unknown“ und den Fehler <code>0x800B010A</code>, bis du ihm vertraust. Das ist einmal pro Computer nötig und erfordert Administratorrechte; andernfalls nutze für den Client das ZIP.</p>
+<ol>
+<li>Lade aus derselben Release die <code>.msix</code>-Datei und <code>BricoHams.cer</code> herunter (enthält nur den öffentlichen Teil des Zertifikats).</li>
+<li>Öffne PowerShell <strong>als Administrator</strong>, wechsle mit <code>cd</code> in den Download-Ordner und zeige den Fingerabdruck an:</li>
+</ol>
+<pre><code>(Get-PfxCertificate .\BricoHams.cer).Thumbprint</code></pre>
+<p>Fahre nur fort, wenn der Fingerabdruck genau <code>5F32E97D9BF2A4F80642F52CDEAFE494457B78D4</code> lautet. Führe dann aus:</p>
+<pre><code>Import-Certificate -FilePath .\BricoHams.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople</code></pre>
+<p>Schließe das Installationsfenster, falls es offen war, öffne die <code>.msix</code>-Datei erneut und klicke auf <strong>Installieren</strong>.</p>
+<p>Danach akzeptiert der Computer jedes mit diesem Zertifikat signierte Paket. Füge es nicht zu den „Vertrauenswürdigen Stammzertifizierungsstellen“ hinzu: Das ist nicht nötig. Um das Vertrauen zu entfernen, führe als Administrator aus:</p>
+<pre><code>Remove-Item Cert:\LocalMachine\TrustedPeople\5F32E97D9BF2A4F80642F52CDEAFE494457B78D4</code></pre>
 <h3 id="debian-ubuntu-y-raspberry-pi-os">Debian, Ubuntu und Raspberry Pi OS</h3>
 <p>Prüfe die Architektur des <strong>Betriebssystems</strong> (nicht nur des Prozessors):</p>
 <pre><code>dpkg --print-architecture</code></pre>

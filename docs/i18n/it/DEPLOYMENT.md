@@ -85,6 +85,31 @@ Su FreeBSD usa `sha256 nombre-del-archivo`. Sostituisci nome/versione con il fil
 
 `ExecutionPolicy Bypass` riguarda solo il processo che esegue il comando; non modificare permanentemente la policy PowerShell. Una policy aziendale può impedire gli script anche con questa opzione: consulta l'amministratore. L'installer attuale è uno ZIP con script, non un `.exe`/MSI firmato, e non installa driver WinUSB.
 
+### Windows 11: pacchetti MSIX
+
+La Release include anche `radicodex-windows-x64.msix` (client) e `radicodex-station-windows-x64.msix` (agente della stazione remota, che si avvia all’accesso). Sono firmati con il certificato proprio di BricoHams. Windows non lo conosce e mostra «Publisher: Unknown» e l’errore `0x800B010A` finché non lo consideri attendibile. Si fa una sola volta per computer e servono i diritti di amministratore; in alternativa usa lo ZIP per il client.
+
+1. Dalla stessa Release scarica il file `.msix` e `BricoHams.cer` (contiene solo la parte pubblica del certificato).
+2. Apri PowerShell **come amministratore**, vai nella cartella dei download con `cd` e mostra l’impronta:
+
+```powershell
+(Get-PfxCertificate .\BricoHams.cer).Thumbprint
+```
+
+Continua solo se l’impronta è esattamente `5F32E97D9BF2A4F80642F52CDEAFE494457B78D4`. Poi esegui:
+
+```powershell
+Import-Certificate -FilePath .\BricoHams.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
+```
+
+Chiudi la finestra dell’installazione se era aperta, riapri il file `.msix` e premi **Installa**.
+
+Dopo questo passaggio il computer accetta qualsiasi pacchetto firmato con quel certificato. Non aggiungerlo alle «Autorità di certificazione radice attendibili»: non serve. Per rimuovere l’attendibilità, esegui come amministratore:
+
+```powershell
+Remove-Item Cert:\LocalMachine\TrustedPeople\5F32E97D9BF2A4F80642F52CDEAFE494457B78D4
+```
+
 ### Debian, Ubuntu e Raspberry Pi OS
 
 Controlla l'architettura del **sistema operativo** (non solo quella del processore):

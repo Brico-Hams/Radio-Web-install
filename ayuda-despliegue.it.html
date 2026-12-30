@@ -78,6 +78,18 @@ cat SHA256SUMS</code></pre>
 <li>Apri quel collegamento. Se il browser predefinito non è Chrome, Edge o Brave, apri manualmente <a href="http://127.0.0.1:8787" target="_blank" rel="noopener noreferrer">http://127.0.0.1:8787</a> in uno di essi.</li>
 </ol>
 <p><code>ExecutionPolicy Bypass</code> riguarda solo il processo che esegue il comando; non modificare permanentemente la policy PowerShell. Una policy aziendale può impedire gli script anche con questa opzione: consulta l&#39;amministratore. L&#39;installer attuale è uno ZIP con script, non un <code>.exe</code>/MSI firmato, e non installa driver WinUSB.</p>
+<h3 id="windows-11-paquetes-msix">Windows 11: pacchetti MSIX</h3>
+<p>La Release include anche <code>radicodex-windows-x64.msix</code> (client) e <code>radicodex-station-windows-x64.msix</code> (agente della stazione remota, che si avvia all’accesso). Sono firmati con il certificato proprio di BricoHams. Windows non lo conosce e mostra «Publisher: Unknown» e l’errore <code>0x800B010A</code> finché non lo consideri attendibile. Si fa una sola volta per computer e servono i diritti di amministratore; in alternativa usa lo ZIP per il client.</p>
+<ol>
+<li>Dalla stessa Release scarica il file <code>.msix</code> e <code>BricoHams.cer</code> (contiene solo la parte pubblica del certificato).</li>
+<li>Apri PowerShell <strong>come amministratore</strong>, vai nella cartella dei download con <code>cd</code> e mostra l’impronta:</li>
+</ol>
+<pre><code>(Get-PfxCertificate .\BricoHams.cer).Thumbprint</code></pre>
+<p>Continua solo se l’impronta è esattamente <code>5F32E97D9BF2A4F80642F52CDEAFE494457B78D4</code>. Poi esegui:</p>
+<pre><code>Import-Certificate -FilePath .\BricoHams.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople</code></pre>
+<p>Chiudi la finestra dell’installazione se era aperta, riapri il file <code>.msix</code> e premi <strong>Installa</strong>.</p>
+<p>Dopo questo passaggio il computer accetta qualsiasi pacchetto firmato con quel certificato. Non aggiungerlo alle «Autorità di certificazione radice attendibili»: non serve. Per rimuovere l’attendibilità, esegui come amministratore:</p>
+<pre><code>Remove-Item Cert:\LocalMachine\TrustedPeople\5F32E97D9BF2A4F80642F52CDEAFE494457B78D4</code></pre>
 <h3 id="debian-ubuntu-y-raspberry-pi-os">Debian, Ubuntu e Raspberry Pi OS</h3>
 <p>Controlla l&#39;architettura del <strong>sistema operativo</strong> (non solo quella del processore):</p>
 <pre><code>dpkg --print-architecture</code></pre>

@@ -78,6 +78,18 @@ cat SHA256SUMS</code></pre>
 <li>Ouvrir ce raccourci. Si le navigateur par défaut n&#39;est ni Chrome, ni Edge, ni Brave, ouvrir manuellement <a href="http://127.0.0.1:8787" target="_blank" rel="noopener noreferrer">http://127.0.0.1:8787</a> dans l&#39;un d&#39;eux.</li>
 </ol>
 <p><code>ExecutionPolicy Bypass</code> n&#39;affecte que le processus exécutant la commande ; ne pas modifier définitivement la stratégie PowerShell. Une stratégie d&#39;entreprise peut bloquer les scripts même avec cette option : consulter l&#39;administrateur. L&#39;installateur actuel est un ZIP avec scripts, pas un <code>.exe</code>/MSI signé, et n&#39;installe pas de pilotes WinUSB.</p>
+<h3 id="windows-11-paquetes-msix">Windows 11 : paquets MSIX</h3>
+<p>La Release contient aussi <code>radicodex-windows-x64.msix</code> (client) et <code>radicodex-station-windows-x64.msix</code> (agent de station distante, lancé à l’ouverture de session). Ils sont signés avec le certificat propre à BricoHams. Windows ne le connaît pas et affiche « Publisher: Unknown » et l’erreur <code>0x800B010A</code> tant que vous ne lui faites pas confiance. Cette étape se fait une seule fois par ordinateur et exige les droits d’administrateur ; sinon, utilisez le ZIP pour le client.</p>
+<ol>
+<li>Dans la même Release, téléchargez le <code>.msix</code> et <code>BricoHams.cer</code> (il ne contient que la partie publique du certificat).</li>
+<li>Ouvrez PowerShell <strong>en tant qu’administrateur</strong>, allez dans le dossier de téléchargement avec <code>cd</code> et affichez l’empreinte :</li>
+</ol>
+<pre><code>(Get-PfxCertificate .\BricoHams.cer).Thumbprint</code></pre>
+<p>Continuez seulement si l’empreinte est exactement <code>5F32E97D9BF2A4F80642F52CDEAFE494457B78D4</code>. Exécutez ensuite :</p>
+<pre><code>Import-Certificate -FilePath .\BricoHams.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople</code></pre>
+<p>Fermez la fenêtre de l’installateur si elle était ouverte, rouvrez le <code>.msix</code> et cliquez sur <strong>Installer</strong>.</p>
+<p>Après cette étape, l’ordinateur accepte tout paquet signé avec ce certificat. Ne l’ajoutez pas aux « Autorités de certification racines de confiance » : ce n’est pas nécessaire. Pour retirer la confiance, exécutez en tant qu’administrateur :</p>
+<pre><code>Remove-Item Cert:\LocalMachine\TrustedPeople\5F32E97D9BF2A4F80642F52CDEAFE494457B78D4</code></pre>
 <h3 id="debian-ubuntu-y-raspberry-pi-os">Debian, Ubuntu et Raspberry Pi OS</h3>
 <p>Vérifier l&#39;architecture du <strong>système d&#39;exploitation</strong> (pas seulement celle du processeur) :</p>
 <pre><code>dpkg --print-architecture</code></pre>

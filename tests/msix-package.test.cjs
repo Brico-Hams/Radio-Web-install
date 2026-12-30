@@ -40,6 +40,17 @@ test("RadiCodex Station MSIX: agent entry, starts at sign-in, updated by Windows
   }
 });
 
+test("the release carries the public signing certificate and every guide names its thumbprint", () => {
+  const read = name => fs.readFileSync(path.join(__dirname, "..", name), "utf8");
+  assert.match(read("scripts/build-msix.ps1"), /Export-Certificate -Cert \$cert -FilePath \(Join-Path \$Output "BricoHams\.cer"\) -Type CERT/);
+  assert.match(read(".github/workflows/release-installers.yml"), /gh release upload "\$RELEASE_TAG" dist\/msix\/\* --clobber/);
+  for (const guide of ["docs/DEPLOYMENT.md", ...["en", "fr", "de", "it"].map(lang => `docs/i18n/${lang}/DEPLOYMENT.md`)]) {
+    const text = read(guide);
+    assert.equal(text.split("5F32E97D9BF2A4F80642F52CDEAFE494457B78D4").length, 3, guide);
+    assert.match(text, /Import-Certificate -FilePath \.\\BricoHams\.cer -CertStoreLocation Cert:\\LocalMachine\\TrustedPeople/, guide);
+  }
+});
+
 test("agent-only Linux package enables its service; the client package never does", () => {
   const read = name => fs.readFileSync(path.join(__dirname, "..", name), "utf8");
   assert.match(read("installers/linux/radicodex-station-only.postinst"), /systemctl enable radicodex-station\.service/);

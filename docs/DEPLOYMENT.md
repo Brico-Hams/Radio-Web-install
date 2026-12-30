@@ -85,6 +85,31 @@ En FreeBSD usa `sha256 nombre-del-archivo`. Sustituye el nombre/version por el a
 
 `ExecutionPolicy Bypass` afecta únicamente al proceso que ejecuta el comando; no cambies permanentemente la política de PowerShell. Una política corporativa puede impedir scripts incluso con esta opción: consulta al administrador. El instalador actual es un ZIP con scripts, no un `.exe`/MSI firmado, y no instala controladores WinUSB.
 
+### Windows 11: paquetes MSIX
+
+La Release incluye también `radicodex-windows-x64.msix` (cliente) y `radicodex-station-windows-x64.msix` (agente de estación remota, que arranca al iniciar sesión). Están firmados con el certificado propio de BricoHams. Windows no lo conoce y muestra «Publisher: Unknown» y el error `0x800B010A` hasta que confíes en él. Es un paso único por equipo y requiere administrador; si no quieres hacerlo, usa el ZIP para el cliente.
+
+1. Descarga de la misma Release el `.msix` y `BricoHams.cer` (solo contiene la parte pública del certificado).
+2. Abre PowerShell **como administrador**, entra en la carpeta de descarga con `cd` y muestra la huella:
+
+```powershell
+(Get-PfxCertificate .\BricoHams.cer).Thumbprint
+```
+
+Continúa solo si la huella es exactamente `5F32E97D9BF2A4F80642F52CDEAFE494457B78D4`. Después ejecuta:
+
+```powershell
+Import-Certificate -FilePath .\BricoHams.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
+```
+
+Cierra la ventana del instalador si estaba abierta, abre de nuevo el `.msix` y pulsa **Instalar**.
+
+Este paso hace que el equipo acepte cualquier paquete firmado con ese certificado. No lo añadas a «Entidades de certificación raíz de confianza»: no hace falta. Para retirar la confianza, ejecuta como administrador:
+
+```powershell
+Remove-Item Cert:\LocalMachine\TrustedPeople\5F32E97D9BF2A4F80642F52CDEAFE494457B78D4
+```
+
 ### Debian, Ubuntu y Raspberry Pi OS
 
 Consulta la arquitectura del **sistema operativo** (no solo la del procesador):

@@ -165,6 +165,7 @@ Après l’installation, pour préparer une Quansheng, suivez le [parcours de 0 
 et consultez l’[atlas technique UV-K5 V3](docs/i18n/fr/ATLAS-UV-K5-V3.md).
 
 - Windows 11 x64 : extrayez tout le contenu de `*-windows-x64.zip`, ouvrez PowerShell dans ce dossier et exécutez `powershell -NoProfile -ExecutionPolicy Bypass -File .\Install.ps1`. Node.js est inclus ; aucun droit administrateur n’est requis. Lancez l’application depuis le menu Démarrer.
+- Windows 11 x64 (MSIX) : faites d’abord confiance à `BricoHams.cer` ; étapes dans [Déploiement](docs/i18n/fr/DEPLOYMENT.md#windows-11--paquets-msix).
 - Debian, Ubuntu et Raspberry Pi OS : vérifiez `dpkg --print-architecture`, téléchargez **uniquement** le fichier `.deb` correspondant à votre architecture (amd64, arm64 ou armhf), puis exécutez `sudo apt install ./nombre-del-paquete.deb`. Node.js est inclus ; armhf nécessite un processeur ARMv7 ou ultérieur. Ouvrez l’application depuis le menu ou lancez `radicodex`.
 - Arch Linux : installez `base-devel` et `nodejs` avec pacman, extrayez `*-arch.tar.gz`, vérifiez `PKGBUILD` et exécutez `makepkg -si` en tant qu’utilisateur normal. Lancez avec `radicodex`.
 - FreeBSD 14 amd64 : extrayez `*-freebsd-amd64.tar.gz`, ouvrez le dossier et exécutez `su -c './install.sh'` (Node 22 est installé avec `pkg` s’il manque). Lancez `radicodex` en tant qu’utilisateur normal.

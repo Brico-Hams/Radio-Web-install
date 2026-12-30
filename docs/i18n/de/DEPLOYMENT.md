@@ -85,6 +85,31 @@ Unter FreeBSD verwende `sha256 nombre-del-archivo`. Ersetze Name/Version durch d
 
 `ExecutionPolicy Bypass` betrifft nur den Prozess, der den Befehl ausführt; ändere die PowerShell-Richtlinie nicht dauerhaft. Unternehmensrichtlinien können Skripte auch mit dieser Option blockieren: Wende dich an die Administration. Der aktuelle Installer ist ein ZIP mit Skripten, keine signierte `.exe`/MSI-Datei, und installiert keine WinUSB-Treiber.
 
+### Windows 11: MSIX-Pakete
+
+Die Release enthält auch `radicodex-windows-x64.msix` (Client) und `radicodex-station-windows-x64.msix` (Agent der Fernstation, startet bei der Anmeldung). Sie sind mit dem eigenen Zertifikat von BricoHams signiert. Windows kennt es nicht und zeigt „Publisher: Unknown“ und den Fehler `0x800B010A`, bis du ihm vertraust. Das ist einmal pro Computer nötig und erfordert Administratorrechte; andernfalls nutze für den Client das ZIP.
+
+1. Lade aus derselben Release die `.msix`-Datei und `BricoHams.cer` herunter (enthält nur den öffentlichen Teil des Zertifikats).
+2. Öffne PowerShell **als Administrator**, wechsle mit `cd` in den Download-Ordner und zeige den Fingerabdruck an:
+
+```powershell
+(Get-PfxCertificate .\BricoHams.cer).Thumbprint
+```
+
+Fahre nur fort, wenn der Fingerabdruck genau `5F32E97D9BF2A4F80642F52CDEAFE494457B78D4` lautet. Führe dann aus:
+
+```powershell
+Import-Certificate -FilePath .\BricoHams.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
+```
+
+Schließe das Installationsfenster, falls es offen war, öffne die `.msix`-Datei erneut und klicke auf **Installieren**.
+
+Danach akzeptiert der Computer jedes mit diesem Zertifikat signierte Paket. Füge es nicht zu den „Vertrauenswürdigen Stammzertifizierungsstellen“ hinzu: Das ist nicht nötig. Um das Vertrauen zu entfernen, führe als Administrator aus:
+
+```powershell
+Remove-Item Cert:\LocalMachine\TrustedPeople\5F32E97D9BF2A4F80642F52CDEAFE494457B78D4
+```
+
 ### Debian, Ubuntu und Raspberry Pi OS
 
 Prüfe die Architektur des **Betriebssystems** (nicht nur des Prozessors):

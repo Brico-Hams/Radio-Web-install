@@ -78,6 +78,18 @@ cat SHA256SUMS</code></pre>
 <li>Open that shortcut. If your default browser is not Chrome, Edge, or Brave, manually open <a href="http://127.0.0.1:8787" target="_blank" rel="noopener noreferrer">http://127.0.0.1:8787</a> in one of them.</li>
 </ol>
 <p><code>ExecutionPolicy Bypass</code> affects only the process running the command; do not permanently change PowerShell policy. Corporate policy may block scripts even with this option: consult your administrator. The current installer is a ZIP with scripts, not a signed <code>.exe</code>/MSI, and does not install WinUSB drivers.</p>
+<h3 id="windows-11-paquetes-msix">Windows 11: MSIX packages</h3>
+<p>The Release also includes <code>radicodex-windows-x64.msix</code> (client) and <code>radicodex-station-windows-x64.msix</code> (remote station agent, which starts at sign-in). They are signed with BricoHams’ own certificate. Windows does not know it and shows “Publisher: Unknown” and error <code>0x800B010A</code> until you trust it. You do this once per computer and need administrator rights; if you prefer not to, use the ZIP for the client.</p>
+<ol>
+<li>From the same Release, download the <code>.msix</code> and <code>BricoHams.cer</code> (it only holds the public part of the certificate).</li>
+<li>Open PowerShell <strong>as administrator</strong>, go to the download folder with <code>cd</code> and show the thumbprint:</li>
+</ol>
+<pre><code>(Get-PfxCertificate .\BricoHams.cer).Thumbprint</code></pre>
+<p>Continue only if the thumbprint is exactly <code>5F32E97D9BF2A4F80642F52CDEAFE494457B78D4</code>. Then run:</p>
+<pre><code>Import-Certificate -FilePath .\BricoHams.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople</code></pre>
+<p>Close the installer window if it was open, open the <code>.msix</code> again and press <strong>Install</strong>.</p>
+<p>After this step the computer accepts any package signed with that certificate. Do not add it to “Trusted Root Certification Authorities”: it is not needed. To remove the trust, run as administrator:</p>
+<pre><code>Remove-Item Cert:\LocalMachine\TrustedPeople\5F32E97D9BF2A4F80642F52CDEAFE494457B78D4</code></pre>
 <h3 id="debian-ubuntu-y-raspberry-pi-os">Debian, Ubuntu, and Raspberry Pi OS</h3>
 <p>Check the <strong>operating system</strong> architecture (not just the processor):</p>
 <pre><code>dpkg --print-architecture</code></pre>

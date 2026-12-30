@@ -85,6 +85,31 @@ Sous FreeBSD, utiliser `sha256 nombre-del-archivo`. Remplacer le nom/la version 
 
 `ExecutionPolicy Bypass` n'affecte que le processus exécutant la commande ; ne pas modifier définitivement la stratégie PowerShell. Une stratégie d'entreprise peut bloquer les scripts même avec cette option : consulter l'administrateur. L'installateur actuel est un ZIP avec scripts, pas un `.exe`/MSI signé, et n'installe pas de pilotes WinUSB.
 
+### Windows 11 : paquets MSIX
+
+La Release contient aussi `radicodex-windows-x64.msix` (client) et `radicodex-station-windows-x64.msix` (agent de station distante, lancé à l’ouverture de session). Ils sont signés avec le certificat propre à BricoHams. Windows ne le connaît pas et affiche « Publisher: Unknown » et l’erreur `0x800B010A` tant que vous ne lui faites pas confiance. Cette étape se fait une seule fois par ordinateur et exige les droits d’administrateur ; sinon, utilisez le ZIP pour le client.
+
+1. Dans la même Release, téléchargez le `.msix` et `BricoHams.cer` (il ne contient que la partie publique du certificat).
+2. Ouvrez PowerShell **en tant qu’administrateur**, allez dans le dossier de téléchargement avec `cd` et affichez l’empreinte :
+
+```powershell
+(Get-PfxCertificate .\BricoHams.cer).Thumbprint
+```
+
+Continuez seulement si l’empreinte est exactement `5F32E97D9BF2A4F80642F52CDEAFE494457B78D4`. Exécutez ensuite :
+
+```powershell
+Import-Certificate -FilePath .\BricoHams.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
+```
+
+Fermez la fenêtre de l’installateur si elle était ouverte, rouvrez le `.msix` et cliquez sur **Installer**.
+
+Après cette étape, l’ordinateur accepte tout paquet signé avec ce certificat. Ne l’ajoutez pas aux « Autorités de certification racines de confiance » : ce n’est pas nécessaire. Pour retirer la confiance, exécutez en tant qu’administrateur :
+
+```powershell
+Remove-Item Cert:\LocalMachine\TrustedPeople\5F32E97D9BF2A4F80642F52CDEAFE494457B78D4
+```
+
 ### Debian, Ubuntu et Raspberry Pi OS
 
 Vérifier l'architecture du **système d'exploitation** (pas seulement celle du processeur) :
