@@ -6,6 +6,51 @@
   "fmBroadcast": false,
   "channels": [
     {
+      "name": "OK0BH",
+      "rx": "439.00000",
+      "tx": "431.40000",
+      "mode": "FM",
+      "colorCode": 0,
+      "timeslot": 1,
+      "talkgroup": 0,
+      "bandwidth": "pending",
+      "broadcastOnly": false,
+      "rxOnly": true,
+      "source": "https://hearham.com/repeaters/27640",
+      "zone": "Jihomoravský",
+      "notes": "RX only; nominal TX and published tone are reference information, not enabled. Verify local activity, restrictions and licence."
+    },
+    {
+      "name": "OK0BZ",
+      "rx": "439.15000",
+      "tx": "431.55000",
+      "mode": "FM",
+      "colorCode": 0,
+      "timeslot": 1,
+      "talkgroup": 0,
+      "bandwidth": "pending",
+      "broadcastOnly": false,
+      "rxOnly": true,
+      "source": "https://hearham.com/repeaters/27641",
+      "zone": "Jihomoravský",
+      "notes": "RX only; nominal TX and published tone are reference information, not enabled. Verify local activity, restrictions and licence."
+    },
+    {
+      "name": "OK0H",
+      "rx": "145.67500",
+      "tx": "145.07500",
+      "mode": "FM",
+      "colorCode": 0,
+      "timeslot": 1,
+      "talkgroup": 0,
+      "bandwidth": "pending",
+      "broadcastOnly": false,
+      "rxOnly": true,
+      "source": "https://hearham.com/repeaters/27639",
+      "zone": "Jihomoravský",
+      "notes": "RX only; nominal TX and published tone are reference information, not enabled. Verify local activity, restrictions and licence."
+    },
+    {
       "name": "OK0DAS",
       "rx": "438.30000",
       "tx": "430.70000",
@@ -138,21 +183,6 @@
       "rxOnly": true,
       "source": "https://hearham.com/repeaters/24382",
       "zone": "Ústecký",
-      "notes": "RX only; nominal TX and published tone are reference information, not enabled. Verify local activity, restrictions and licence."
-    },
-    {
-      "name": "IR8ZZP",
-      "rx": "145.58700",
-      "tx": "144.98700",
-      "mode": "FM",
-      "colorCode": 0,
-      "timeslot": 1,
-      "talkgroup": 0,
-      "bandwidth": "pending",
-      "broadcastOnly": false,
-      "rxOnly": true,
-      "source": "https://hearham.com/repeaters/26387",
-      "zone": "Vysočina",
       "notes": "RX only; nominal TX and published tone are reference information, not enabled. Verify local activity, restrictions and licence."
     }
   ]
